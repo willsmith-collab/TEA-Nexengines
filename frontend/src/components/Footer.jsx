@@ -19,7 +19,7 @@ const Footer = () => {
               </div>
             </div>
             <p className="mono-body text-[12px] leading-relaxed max-w-md">
-              A digital infrastructure initiative by the <span className="text-nex-silver">Learning Institute For Empowerment LLC.</span> Established 2023 · Founder: William O. Smith · Vision 828 · The Life Foundation.
+              A digital infrastructure initiative by the <span className="text-nex-silver">Learning Institute For Empowerment LLC.</span> Established 2023 · Founder: William O. Smith · The Life Foundation.
             </p>
           </div>
 

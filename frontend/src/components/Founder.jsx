@@ -31,7 +31,7 @@ const Founder = () => {
               <div className="mono-label mb-2">// Founder & President</div>
               <div className="serif-head text-3xl text-nex-silver">William O. Smith</div>
               <div className="mono-body text-[11px] mt-1">
-                LIFE LLC · Life Foundation · Vision 828
+                LIFE LLC · Life Foundation
               </div>
             </div>
           </div>
@@ -63,7 +63,7 @@ const Founder = () => {
           </p>
 
           <p className="text-nex-chrome text-lg leading-relaxed mb-8">
-            Today, William leads the institutional expansion of the "Life Navigation" ecosystem — including the <span className="text-nex-silver">$4.5M Kingston/Hilton undertaking</span> — while serving as Chairperson of Governance & Compliance for Vision 828. NEX is the digital infrastructure arm of this life's work.
+            Today, William leads the institutional expansion of the "Life Navigation" ecosystem — including the <span className="text-nex-silver">$4.5M Kingston/Hilton undertaking</span> — and directs the build-out of a 6-acre multi-service educational and vocational site. NEX is the digital infrastructure arm of this life's work.
           </p>
 
           {/* philosophy */}
