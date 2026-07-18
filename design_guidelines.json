@@ -1,0 +1,130 @@
+{
+  "theme": "Dark Mode (Industrial Tech / High Authority)",
+  "brand": {
+    "name": "NEX (Nexus Enterprise X-Engine)",
+    "parent": "Learning Institute For Empowerment (LIFE)",
+    "founder": "William O. Smith",
+    "positioning": "Operational Architect (Not a web developer)",
+    "vibe": "Brushed-chrome institutional authority fused with tech-startup velocity. Precision machinery, combustion engine, cinematic industrial dashboard."
+  },
+  "colors": {
+    "background": {
+      "primary": "#0B0F19",
+      "secondary": "#121A2A",
+      "tertiary": "#1E293B"
+    },
+    "text": {
+      "primary": "#F8FAFC",
+      "secondary": "#94A3B8",
+      "accent": "#E2E8F0"
+    },
+    "brand": {
+      "navy": "#0A192F",
+      "silver": "#E2E8F0",
+      "chrome": "#94A3B8",
+      "gold": "#D4AF37",
+      "red_accent": "#DC2626"
+    },
+    "surface": {
+      "card": "#0F172A",
+      "border": "#334155",
+      "glass": "rgba(15, 23, 42, 0.7)"
+    }
+  },
+  "typography": {
+    "strategy": "The 'Old Money Tech' - Classic Serif Head + Sterile Mono Body",
+    "fonts": {
+      "headings": "Playfair Display",
+      "body": "Manrope",
+      "technical_accent": "JetBrains Mono"
+    },
+    "rules": {
+      "h1": "text-5xl sm:text-6xl font-serif tracking-tight text-silver",
+      "h2": "text-3xl sm:text-4xl font-serif tracking-tight text-white",
+      "h3": "text-xl sm:text-2xl font-serif text-white",
+      "body": "text-base font-sans leading-relaxed text-secondary",
+      "labels": "text-xs font-mono uppercase tracking-[0.2em] text-gold",
+      "wordmark": "font-mono font-black tracking-tighter"
+    }
+  },
+  "layouts": {
+    "spacing": "Generous Spacing Philosophy. Use p-8, p-12, p-16 to ensure high-end breathing room.",
+    "grid_strategy": "The 'Technical' Look - Use grid borders, expose the skeleton. border-collapse style layouts for features. High density for the embedded demo.",
+    "hero": "Asymmetrical layout with overlapping technical UI elements on a dark mechanical blueprint background.",
+    "bento_features": "3 Engine Cards in a tight md:grid-cols-3 layout with 1px borders and subtle inner shadows to simulate brushed metal."
+  },
+  "visual_enhancers": {
+    "borders": "1px solid #334155 or border-white/10 to mimic precision cut metal.",
+    "shadows": "Minimal outer shadows. Rely on 1px inner borders and soft ambient lighting (glows behind active elements).",
+    "textures": "Subtle noise overlay or SVG grid blueprints in the background.",
+    "glassmorphism": "Used for sticky header and floating panels. MUST have high opacity (bg-slate-900/80) and 1px border. NO fully transparent headers."
+  },
+  "components": {
+    "buttons": {
+      "primary": "Sharp edges, bg-gold text-navy font-bold font-sans tracking-wide hover:bg-white transition-colors, 1px border border-gold",
+      "secondary": "Sharp edges, bg-transparent text-silver border border-silver/30 hover:border-silver hover:bg-white/5 font-mono text-sm"
+    },
+    "cards": {
+      "style": "Flat background (#0F172A), 1px border (border-white/10), sharp or minimal 4px radius, hover:-translate-y-1 hover:border-silver/40 transition-all"
+    },
+    "navigation": {
+      "header": "Sticky, z-50, backdrop-blur-xl bg-[#0B0F19]/90 border-b border-white/10. Must contain LIFE logo on left with divider 'NEX | Custom Business Engines'."
+    },
+    "forms": {
+      "inputs": "bg-[#1E293B] border-white/10 text-white rounded-none focus:ring-1 focus:ring-gold focus:border-gold font-mono text-sm"
+    }
+  },
+  "motion": {
+    "strategy": "Subtle parallax on scroll, staggered reveals for grid items, smooth state transitions. Use Framer Motion.",
+    "hero_animation": "Slow pan over an abstract engine schematic. Reveal text elements with a slight upward translation and opacity fade.",
+    "interaction": "Buttons and links must have a crisp hover state (color shift + slight glow). Hover states must have higher contrast."
+  },
+  "media": {
+    "images": {
+      "hero_bg": "https://images.unsplash.com/photo-1557592494-37448a3f4b11?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzd8MHwxfHNlYXJjaHwyfHxwcmVjaXNpb24lMjBpbmR1c3RyaWFsJTIwbWFjaGluZSUyMG1ldGFsJTIwZGFya3xlbnwwfHx8fDE3ODM1MzA0NjR8MA&ixlib=rb-4.1.0&q=85",
+      "flow_engine": "https://images.unsplash.com/photo-1741655262435-4890ab9918fa?crop=entropy&cs=srgb&fm=jpg&ixid=M3w8NjAzMzl8MHwxfHNlYXJjaHwzfHxtb2Rlcm4lMjBsb2dpc3RpY3MlMjB3YXJlaG91c2UlMjBkYXJrJTIwY2luZW1hdGljfGVufDB8fHx8MTc4NDM3Nzk1Mnww&ixlib=rb-4.1.0&q=85",
+      "booking_engine": "https://images.unsplash.com/photo-1698864551603-0f7aefaebeb4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzN8MHwxfHNlYXJjaHwyfHxwcmVtaXVtJTIwaG9zcGl0YWxpdHklMjBzZXJ2aWNlJTIwZGFyayUyMGFlc3RoZXRpY3xlbnwwfHx8fDE3ODQzNzc5NTJ8MA&ixlib=rb-4.1.0&q=85",
+      "capital_engine": "https://images.pexels.com/photos/5239882/pexels-photo-5239882.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "founder": "https://images.pexels.com/photos/7468182/pexels-photo-7468182.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "life_logo": "https://customer-assets-gfyr7b9c.emergentagent.net/job_flow-enterprise-1/artifacts/l2wolqgj_LOGO%20Reimagined%20v2.png",
+      "case_study": "https://images.unsplash.com/photo-1764237769241-a6405c55176d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzR8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBnb3Zlcm5tZW50JTIwYnVpbGRpbmclMjBhcmNoaXRlY3R1cmUlMjBkYXJrJTIwYmx1ZSUyMHNreXxlbnwwfHx8fDE3ODQzNzc5NTJ8MA&ixlib=rb-4.1.0&q=85"
+    }
+  },
+  "sections_to_build": [
+    "1. Header: Left lockup (LIFE Logo + 'NEX | Custom Business Engines'). Right nav + CTA.",
+    "2. Hero: Dark industrial/mechanical motif background. Bold NEX wordmark (sharp X). Tagline 'Deployed in 14 Days'. CTAs.",
+    "3. Trust Bar: Process visualization 'Friction Audit → 48-Hour Prototype → 14-Day Deploy'. Technical mono font.",
+    "4. Engines Matrix (Bento): Cards for Flow (Trades/Logistics), Booking (Service/Hospitality), Capital (Retail/B2B).",
+    "5. Live Demo: Embedded Flow Engine simulation. Very dense, technical grid. Ticker, price check, inventory grid.",
+    "6. Case Study: 'The Exchange Alliance' callout. Saved county $500K+.",
+    "7. Empowerment Timeline: 3-Phase Program (LIFE Training → NEX Deployment → Scale). Blueprint style.",
+    "8. Pricing: Tier 1 ($3.5K-$5K), Tier 2 ($8.5K-$12K), Retainer ($499-$1,499/mo).",
+    "9. Friction Audit: Multi-step interactive questionnaire (use framer-motion for step transitions).",
+    "10. Founder: William O. Smith bio with 'Build, Educate, Recycle' philosophy.",
+    "11. Footer: LIFE parent lockup 'Powered By Learning Institute For Empowerment LLC'."
+  ],
+  "accessibility": {
+    "contrast": "Maintain 4.5:1 contrast for normal text. Avoid pure black, use #0B0F19.",
+    "focus": "All inputs and buttons must have distinct focus rings (e.g., focus:ring-gold).",
+    "data_testid": "MANDATORY on all interactive elements (buttons, inputs, tabs, links)."
+  },
+  "instructions_to_main_agent": [
+    "This is a premium agency site. DO NOT make it look like a generic SaaS template.",
+    "Strictly follow the color palette. Rely on Navy, Brushed Silver, and Gold. NO purple/violet gradients.",
+    "Use Playfair Display for authoritative headings and JetBrains Mono for data/technical elements.",
+    "The 'X' in NEX should be styled uniquely, perhaps using a span with a distinct class (e.g., text-gold, italic, or custom SVG).",
+    "Implement the live Flow Engine demo as an actual interactive React component within a mock terminal/dashboard window.",
+    "Use Shadcn UI for forms, inputs, and tabs, but customize them heavily to remove the default rounded borders and gray tones.",
+    "For the multi-step form (Friction Audit), use Framer Motion to slide between steps.",
+    "Ensure all backgrounds that contain content are either solid or heavily blurred glassmorphism. NO fully transparent layers that make text unreadable."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": {
+    "avoid_slop": "Do not use generic centered layouts or simplistic gradients. Build layered designs with depth.",
+    "transitions": "NEVER use 'transition: all'. Apply specific transitions to interactive elements.",
+    "alignment": "Paragraphs and dense content must be left-aligned. Center alignment is only for hero or section titles if justified.",
+    "icons": "Use lucide-react. NEVER use emojis as UI icons.",
+    "toasts": "Use Sonner for toasts.",
+    "testing": "All interactive elements MUST include data-testid.",
+    "images": "Use the provided image URLs only. NEVER use placeholder services."
+  }
+}
