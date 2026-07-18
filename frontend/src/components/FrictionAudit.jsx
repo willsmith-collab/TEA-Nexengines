@@ -81,7 +81,10 @@ const FrictionAudit = () => {
       setResult(data);
       toast.success("Friction audit received. Check your email.");
     } catch (err) {
-      const detail = err?.response?.data?.detail || err.message || "Submission failed";
+      const raw = err?.response?.data?.detail;
+      const detail = Array.isArray(raw)
+        ? raw.map((e) => e.msg || JSON.stringify(e)).join(" · ")
+        : raw || err.message || "Submission failed";
       toast.error(String(detail));
     } finally {
       setSubmitting(false);
