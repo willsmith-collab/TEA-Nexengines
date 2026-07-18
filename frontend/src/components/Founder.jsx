@@ -19,9 +19,14 @@ const Founder = () => {
             <img
               src={IMAGES.founder}
               alt="William O. Smith"
-              className="w-full h-[520px] object-cover grayscale contrast-125 opacity-90"
+              className="w-full h-[560px] object-cover object-top"
+              style={{ filter: "saturate(0.85) contrast(1.05)" }}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A] via-transparent to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A] via-[#0F172A]/25 to-transparent" />
+            <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#0F172A]/60 to-transparent" />
+            {/* subtle gold corner accent */}
+            <div className="absolute top-4 left-4 w-14 h-14 border-t border-l border-nex-gold/60" />
+            <div className="absolute bottom-28 right-4 w-14 h-14 border-b border-r border-nex-gold/60" />
             <div className="absolute bottom-0 left-0 right-0 p-6">
               <div className="mono-label mb-2">// Founder & President</div>
               <div className="serif-head text-3xl text-nex-silver">William O. Smith</div>
