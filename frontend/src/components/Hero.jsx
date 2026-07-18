@@ -47,7 +47,7 @@ const Hero = () => {
             <span className="italic text-nex-gold">Business Engines.</span>
             <br />
             <span className="chrome-text">Deployed in</span>{" "}
-            <span className="text-nex-silver">14 days.</span>
+            <span className="font-black text-nex-silver" style={{ fontWeight: 900, letterSpacing: "-0.03em" }}>14 days.</span>
           </motion.h1>
 
           <motion.p variants={item} className="max-w-2xl text-lg md:text-xl text-nex-chrome leading-relaxed mb-10">
@@ -80,14 +80,14 @@ const Hero = () => {
               <div className="mono-body mt-1 text-[11px]">vs. 4 months traditional</div>
             </div>
             <div>
-              <div className="mono-label mb-2">Client Savings</div>
-              <div className="serif-head text-2xl md:text-3xl gold-text">$500K+</div>
-              <div className="mono-body mt-1 text-[11px]">Exchange Alliance / county</div>
+              <div className="mono-label mb-2">Ops Waste Recovered</div>
+              <div className="serif-head text-2xl md:text-3xl gold-text">6-Figures</div>
+              <div className="mono-body mt-1 text-[11px]">avg · per full ecosystem deploy</div>
             </div>
             <div>
-              <div className="mono-label mb-2">Retainer</div>
-              <div className="serif-head text-2xl md:text-3xl">$499<span className="text-nex-chrome text-lg">/mo</span></div>
-              <div className="mono-body mt-1 text-[11px]">starting · fully managed</div>
+              <div className="mono-label mb-2">Custom Build</div>
+              <div className="serif-head text-2xl md:text-3xl">100<span className="text-nex-chrome text-lg">%</span></div>
+              <div className="mono-body mt-1 text-[11px]">bespoke · your workflow · your stack</div>
             </div>
           </motion.div>
         </motion.div>
