@@ -71,14 +71,13 @@ body {
     letter-spacing: -0.04em;
 }
 
-.nex-wordmark .x {
-    background: linear-gradient(135deg, #D4AF37 0%, #F4CE5C 45%, #E2E8F0 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    font-style: italic;
-    display: inline-block;
-    transform: skewX(-8deg);
+.nex-x-mark {
+    filter: drop-shadow(0 0 8px rgba(212, 175, 55, 0.25));
+    transition: filter 260ms ease, transform 260ms ease;
+}
+.nex-wordmark:hover .nex-x-mark {
+    filter: drop-shadow(0 0 14px rgba(212, 175, 55, 0.55));
+    transform: translateY(0.05em) rotate(-2deg);
 }
 
 .mono-label {
