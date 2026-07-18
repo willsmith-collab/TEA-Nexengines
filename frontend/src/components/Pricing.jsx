@@ -1,6 +1,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { Check, ArrowRight } from "lucide-react";
+import { useSmartScroll } from "@/lib/useSmartScroll";
 
 const TIERS = [
   {
@@ -62,10 +63,7 @@ const TIERS = [
 ];
 
 const Pricing = () => {
-  const scrollTo = (href) => (e) => {
-    e.preventDefault();
-    document.querySelector(href)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  const smart = useSmartScroll();
 
   return (
     <section id="pricing" data-testid="pricing-section" className="relative py-28 lg:py-36">
@@ -132,14 +130,13 @@ const Pricing = () => {
                 ))}
               </ul>
 
-              <a
-                href="#friction-audit"
-                onClick={scrollTo("#friction-audit")}
+              <button
+                onClick={() => smart("#friction-audit")}
                 data-testid={`pricing-cta-${t.id}`}
                 className={t.feature ? "tick-btn-primary justify-center w-full" : "tick-btn-secondary justify-center w-full"}
               >
                 {t.cta} <ArrowRight size={14} />
-              </a>
+              </button>
             </motion.div>
           ))}
         </div>

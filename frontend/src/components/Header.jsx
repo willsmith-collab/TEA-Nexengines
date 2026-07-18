@@ -1,20 +1,24 @@
 import React, { useEffect, useState } from "react";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { LIFE_LOGO } from "@/lib/assets";
 import NexWordmark from "@/components/NexWordmark";
+import { useSmartScroll } from "@/lib/useSmartScroll";
 import { Menu, X } from "lucide-react";
 
 const NAV = [
-  { label: "Engines", href: "#engines" },
-  { label: "Live Demo", href: "#demo" },
-  { label: "Case Study", href: "#case-study" },
-  { label: "Program", href: "#program" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "Founder", href: "#founder" },
+  { label: "Engines", to: "/engines" },
+  { label: "Live Demo", to: "/demo" },
+  { label: "Case Study", to: "/case-study" },
+  { label: "Program", to: "/program" },
+  { label: "Pricing", to: "/pricing" },
+  { label: "Founder", to: "/founder" },
 ];
 
 const Header = () => {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
+  const location = useLocation();
+  const smart = useSmartScroll();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -22,22 +26,18 @@ const Header = () => {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const scrollTo = (href) => (e) => {
-    e.preventDefault();
-    const el = document.querySelector(href);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-    setOpen(false);
-  };
+  // close mobile menu on route change
+  useEffect(() => setOpen(false), [location.pathname]);
 
   return (
     <header
       data-testid="site-header"
       className={`fixed top-0 inset-x-0 z-50 transition-[background-color,border-color] duration-300 ${
-        scrolled ? "bg-[#0B0F19]/90 border-b border-white/10 backdrop-blur-xl" : "bg-transparent border-b border-transparent"
+        scrolled || location.pathname !== "/" ? "bg-[#0B0F19]/90 border-b border-white/10 backdrop-blur-xl" : "bg-transparent border-b border-transparent"
       }`}
     >
       <div className="max-w-[1400px] mx-auto px-6 lg:px-10 h-20 flex items-center justify-between gap-6">
-        <a href="#top" data-testid="header-lockup" onClick={scrollTo("#top")} className="flex items-center gap-4 shrink-0">
+        <Link to="/" data-testid="header-lockup" className="flex items-center gap-4 shrink-0">
           <img src={LIFE_LOGO} alt="Learning Institute For Empowerment" className="h-11 w-11 object-contain" />
           <div className="hidden sm:flex items-center gap-4">
             <div className="w-px h-9 bg-nex-border" />
@@ -48,31 +48,33 @@ const Header = () => {
               </span>
             </div>
           </div>
-        </a>
+        </Link>
 
         <nav className="hidden lg:flex items-center gap-8">
           {NAV.map((n) => (
-            <a
-              key={n.href}
-              href={n.href}
-              onClick={scrollTo(n.href)}
+            <NavLink
+              key={n.to}
+              to={n.to}
               data-testid={`nav-${n.label.toLowerCase().replace(/\s/g, "-")}`}
-              className="text-sm font-medium text-nex-chrome hover:text-nex-gold transition-colors duration-200"
+              className={({ isActive }) =>
+                `text-sm font-medium transition-colors duration-200 ${
+                  isActive ? "text-nex-gold" : "text-nex-chrome hover:text-nex-gold"
+                }`
+              }
             >
               {n.label}
-            </a>
+            </NavLink>
           ))}
         </nav>
 
         <div className="flex items-center gap-3">
-          <a
-            href="#friction-audit"
-            onClick={scrollTo("#friction-audit")}
+          <button
             data-testid="header-cta-audit"
+            onClick={() => smart("#friction-audit")}
             className="tick-btn-primary text-sm hidden md:inline-flex"
           >
             Start Friction Audit
-          </a>
+          </button>
           <button
             data-testid="mobile-menu-toggle"
             onClick={() => setOpen((o) => !o)}
@@ -88,24 +90,24 @@ const Header = () => {
         <div className="lg:hidden bg-[#0B0F19]/98 border-t border-white/10 backdrop-blur-xl">
           <div className="px-6 py-6 flex flex-col gap-4">
             {NAV.map((n) => (
-              <a
-                key={n.href}
-                href={n.href}
-                onClick={scrollTo(n.href)}
+              <NavLink
+                key={n.to}
+                to={n.to}
                 data-testid={`mobile-nav-${n.label.toLowerCase().replace(/\s/g, "-")}`}
-                className="text-nex-silver mono-body text-sm tracking-[0.15em] uppercase"
+                className={({ isActive }) =>
+                  `mono-body text-sm tracking-[0.15em] uppercase ${isActive ? "text-nex-gold" : "text-nex-silver"}`
+                }
               >
                 {n.label}
-              </a>
+              </NavLink>
             ))}
-            <a
-              href="#friction-audit"
-              onClick={scrollTo("#friction-audit")}
+            <button
+              onClick={() => smart("#friction-audit")}
               data-testid="mobile-cta-audit"
               className="tick-btn-primary text-sm justify-center"
             >
               Start Friction Audit
-            </a>
+            </button>
           </div>
         </div>
       )}

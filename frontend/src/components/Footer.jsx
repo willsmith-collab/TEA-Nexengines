@@ -1,4 +1,5 @@
 import React from "react";
+import { Link } from "react-router-dom";
 import { LIFE_LOGO } from "@/lib/assets";
 import NexWordmark from "@/components/NexWordmark";
 import { Mail, MapPin, Phone } from "lucide-react";
@@ -10,14 +11,14 @@ const Footer = () => {
         <div className="grid lg:grid-cols-12 gap-10 pb-14 border-b border-white/10">
           {/* Lockup */}
           <div className="lg:col-span-5">
-            <div className="flex items-center gap-5 mb-6">
+            <Link to="/" className="inline-flex items-center gap-5 mb-6">
               <img src={LIFE_LOGO} alt="LIFE LLC" className="h-16 w-16 object-contain" />
               <div className="w-px h-14 bg-nex-border" />
               <div>
                 <NexWordmark size="text-3xl" />
                 <div className="mono-body text-[10px] tracking-[0.28em] uppercase mt-1">Custom Business Engines</div>
               </div>
-            </div>
+            </Link>
             <p className="mono-body text-[12px] leading-relaxed max-w-md">
               A digital infrastructure initiative by the <span className="text-nex-silver">Learning Institute For Empowerment LLC.</span> Established 2023 · Founder: William O. Smith · The Life Foundation.
             </p>
@@ -27,10 +28,10 @@ const Footer = () => {
           <div className="lg:col-span-3">
             <div className="mono-label mb-5">// Engine Suite</div>
             <ul className="space-y-3 text-sm">
-              <li><a href="#engines" data-testid="footer-flow" className="text-nex-silver hover:text-nex-gold transition-colors">Flow Engine · Trades</a></li>
-              <li><a href="#engines" data-testid="footer-booking" className="text-nex-silver hover:text-nex-gold transition-colors">Booking Engine · Service</a></li>
-              <li><a href="#engines" data-testid="footer-capital" className="text-nex-silver hover:text-nex-gold transition-colors">Capital Engine · Retail/B2B</a></li>
-              <li><a href="#demo" data-testid="footer-demo" className="text-nex-silver hover:text-nex-gold transition-colors">Live Demo</a></li>
+              <li><Link to="/engines" data-testid="footer-flow" className="text-nex-silver hover:text-nex-gold transition-colors">Flow Engine · Trades</Link></li>
+              <li><Link to="/engines" data-testid="footer-booking" className="text-nex-silver hover:text-nex-gold transition-colors">Booking Engine · Service</Link></li>
+              <li><Link to="/engines" data-testid="footer-capital" className="text-nex-silver hover:text-nex-gold transition-colors">Capital Engine · Retail/B2B</Link></li>
+              <li><Link to="/demo" data-testid="footer-demo" className="text-nex-silver hover:text-nex-gold transition-colors">Live Demo</Link></li>
             </ul>
           </div>
 
@@ -38,10 +39,10 @@ const Footer = () => {
           <div className="lg:col-span-2">
             <div className="mono-label mb-5">// Institute</div>
             <ul className="space-y-3 text-sm">
-              <li><a href="#program" data-testid="footer-program" className="text-nex-silver hover:text-nex-gold transition-colors">3-Phase Program</a></li>
-              <li><a href="#case-study" data-testid="footer-case" className="text-nex-silver hover:text-nex-gold transition-colors">Case Study</a></li>
-              <li><a href="#founder" data-testid="footer-founder" className="text-nex-silver hover:text-nex-gold transition-colors">Founder</a></li>
-              <li><a href="#pricing" data-testid="footer-pricing" className="text-nex-silver hover:text-nex-gold transition-colors">Pricing</a></li>
+              <li><Link to="/program" data-testid="footer-program" className="text-nex-silver hover:text-nex-gold transition-colors">3-Phase Program</Link></li>
+              <li><Link to="/case-study" data-testid="footer-case" className="text-nex-silver hover:text-nex-gold transition-colors">Case Study</Link></li>
+              <li><Link to="/founder" data-testid="footer-founder" className="text-nex-silver hover:text-nex-gold transition-colors">Founder</Link></li>
+              <li><Link to="/pricing" data-testid="footer-pricing" className="text-nex-silver hover:text-nex-gold transition-colors">Pricing</Link></li>
             </ul>
           </div>
 

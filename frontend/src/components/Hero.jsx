@@ -1,8 +1,10 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, PlayCircle } from "lucide-react";
+import { Link } from "react-router-dom";
 import NexWordmark from "@/components/NexWordmark";
 import { IMAGES } from "@/lib/assets";
+import { useSmartScroll } from "@/lib/useSmartScroll";
 
 const stagger = { animate: { transition: { staggerChildren: 0.09 } } };
 const item = {
@@ -11,10 +13,7 @@ const item = {
 };
 
 const Hero = () => {
-  const scrollTo = (href) => (e) => {
-    e.preventDefault();
-    document.querySelector(href)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  const smart = useSmartScroll();
 
   return (
     <section id="top" data-testid="hero-section" className="relative min-h-[100vh] pt-32 pb-24 overflow-hidden">
@@ -55,22 +54,20 @@ const Hero = () => {
           </motion.p>
 
           <motion.div variants={item} className="flex flex-wrap items-center gap-4 mb-14">
-            <a
-              href="#friction-audit"
-              onClick={scrollTo("#friction-audit")}
+            <button
+              onClick={() => smart("#friction-audit")}
               data-testid="hero-cta-primary"
               className="tick-btn-primary text-base"
             >
               Start Friction Audit <ArrowRight size={18} />
-            </a>
-            <a
-              href="#demo"
-              onClick={scrollTo("#demo")}
+            </button>
+            <Link
+              to="/demo"
               data-testid="hero-cta-secondary"
               className="tick-btn-secondary"
             >
               <PlayCircle size={16} /> See Live Engine
-            </a>
+            </Link>
           </motion.div>
 
           <motion.div variants={item} className="grid grid-cols-3 gap-6 max-w-2xl border-t border-white/10 pt-8">

@@ -1,7 +1,9 @@
 import React from "react";
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 import { Truck, CalendarCheck2, LineChart, ArrowUpRight } from "lucide-react";
 import { IMAGES } from "@/lib/assets";
+import { useSmartScroll } from "@/lib/useSmartScroll";
 
 const ENGINES = [
   {
@@ -61,10 +63,7 @@ const cardVariant = {
 };
 
 const EnginesMatrix = () => {
-  const scrollTo = (href) => (e) => {
-    e.preventDefault();
-    document.querySelector(href)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
+  const smart = useSmartScroll();
 
   return (
     <section id="engines" data-testid="engines-section" className="relative py-28 lg:py-36">
@@ -127,23 +126,21 @@ const EnginesMatrix = () => {
                 <p className="mono-body text-[11px] italic mb-4">{e.footnote}</p>
 
                 {e.id === "flow" ? (
-                  <a
-                    href="#demo"
-                    onClick={scrollTo("#demo")}
+                  <Link
+                    to="/demo"
                     data-testid={`engine-cta-${e.id}`}
                     className="inline-flex items-center gap-2 text-nex-gold hover:text-nex-goldbright text-sm font-semibold transition-colors"
                   >
                     See Live Demo <ArrowUpRight size={14} />
-                  </a>
+                  </Link>
                 ) : (
-                  <a
-                    href="#friction-audit"
-                    onClick={scrollTo("#friction-audit")}
+                  <button
+                    onClick={() => smart("#friction-audit")}
                     data-testid={`engine-cta-${e.id}`}
                     className="inline-flex items-center gap-2 text-nex-chrome hover:text-nex-gold text-sm font-medium transition-colors"
                   >
                     Request build <ArrowUpRight size={14} />
-                  </a>
+                  </button>
                 )}
               </motion.article>
             );
