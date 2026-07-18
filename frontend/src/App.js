@@ -1,6 +1,6 @@
 import React from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { Toaster } from "sonner";
 
 import Header from "@/components/Header";
@@ -15,13 +15,49 @@ import ProgramPage from "@/pages/ProgramPage";
 import PricingPage from "@/pages/PricingPage";
 import FounderPage from "@/pages/FounderPage";
 
-function App() {
+import LoginPage from "@/pages/admin/LoginPage";
+import AdminDashboard from "@/pages/admin/AdminDashboard";
+import BriefDetail from "@/pages/admin/BriefDetail";
+import PreviewManager from "@/pages/admin/PreviewManager";
+import PreviewPublic from "@/pages/PreviewPublic";
+import CheckoutSuccess from "@/pages/CheckoutSuccess";
+import CheckoutCancel from "@/pages/CheckoutCancel";
+
+import { AuthProvider, ProtectedRoute } from "@/lib/auth";
+
+// Public pages get header + footer; admin/preview/checkout pages don't (they have their own chrome)
+const PublicShell = ({ children }) => (
+  <>
+    <Header />
+    <main>{children}</main>
+    <Footer />
+  </>
+);
+
+const AppRoutes = () => {
+  const { pathname } = useLocation();
+  const bareRoute =
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/preview/") ||
+    pathname.startsWith("/checkout");
+
   return (
-    <BrowserRouter>
-      <ScrollToTop />
-      <div className="App min-h-screen">
-        <Header />
-        <main>
+    <div className="App min-h-screen">
+      {bareRoute ? (
+        <Routes>
+          {/* Admin */}
+          <Route path="/admin/login" element={<LoginPage />} />
+          <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
+          <Route path="/admin/brief/:id" element={<ProtectedRoute><BriefDetail /></ProtectedRoute>} />
+          <Route path="/admin/previews" element={<ProtectedRoute><PreviewManager /></ProtectedRoute>} />
+          {/* Client preview */}
+          <Route path="/preview/:slug" element={<PreviewPublic />} />
+          {/* Checkout */}
+          <Route path="/checkout/success" element={<CheckoutSuccess />} />
+          <Route path="/checkout/cancel" element={<CheckoutCancel />} />
+        </Routes>
+      ) : (
+        <PublicShell>
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/engines" element={<EnginesPage />} />
@@ -31,8 +67,18 @@ function App() {
             <Route path="/pricing" element={<PricingPage />} />
             <Route path="/founder" element={<FounderPage />} />
           </Routes>
-        </main>
-        <Footer />
+        </PublicShell>
+      )}
+    </div>
+  );
+};
+
+function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <ScrollToTop />
+        <AppRoutes />
         <Toaster
           position="top-right"
           theme="dark"
@@ -47,7 +93,7 @@ function App() {
             },
           }}
         />
-      </div>
+      </AuthProvider>
     </BrowserRouter>
   );
 }
