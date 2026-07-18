@@ -3,58 +3,74 @@
 ## Original Problem Statement
 Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** — a "Custom Business Engine" agency operating as the digital infrastructure arm of **Learning Institute For Empowerment LLC (LIFE)**, founded by William O. Smith. Position: "Operational Architect" — not a web developer. Speed is the moat: 14-day deploys vs. 4-month traditional. Sell three engine templates (Flow / Booking / Capital) at $3.5K–$12K per build plus $499–$1,499/mo retainer. Flagship case study: The Exchange Alliance — first NEX Engine deployed for The Life Foundation, saved county $500K+.
 
+## Full Client Journey (Implemented)
+1. **Public Site** — visitor lands on nexengines.com, browses pages, reads case study
+2. **Engine Brief Intake** — visitor completes 5-step Friction Audit (deep intake: identity, tech stack, bottlenecks, goals, timing/contact)
+3. **Owner Alert** — William gets structured email with entire brief + friction score + recommended engine
+4. **Owner Console** — William logs in at /admin/login, sees brief in dashboard, opens detail, adds private notes
+5. **Acceptance + Fee** — William sets consultation fee, clicks Accept → Stripe Checkout Session created → prospect receives branded email with pay link from hello@nexengines.com
+6. **Payment** — prospect pays via Stripe → webhook flips brief.status to "paid" → checkout success page confirms
+7. **Prototype Preview** — William creates hidden preview slot at /admin/previews with slug + preview URL + optional access code
+8. **Client Preview** — client visits /preview/{slug}, enters access code, sees live iframe of their prototype
+
 ## Architecture
-- **Frontend**: React 19 + Tailwind + Framer Motion + Sonner (toasts) + Lucide icons. Fonts: Playfair Display (serif head) + Manrope (body) + JetBrains Mono (technical). Palette: navy #0B0F19, silver #E2E8F0, gold #D4AF37.
-- **Backend**: FastAPI + Motor (async MongoDB). Routes prefixed `/api`.
-- **Storage**: MongoDB `friction_audits` collection.
-- **Email**: Resend (graceful fallback if `RESEND_API_KEY` empty).
+- **Frontend**: React 19 + Tailwind + Framer Motion + Sonner + Lucide + react-router-dom
+- **Backend**: FastAPI + Motor async MongoDB + PyJWT + bcrypt + Stripe SDK + Resend
+- **Palette**: navy #0B0F19, silver #E2E8F0, gold #D4AF37
+- **Fonts**: Playfair Display (serif), Manrope (body), JetBrains Mono (technical)
+- **Auth**: JWT Bearer token in localStorage, 30-day TTL, single admin
+- **Payments**: Stripe Emergent Claimable Sandbox (test mode) — dynamic `price_data` line items for per-brief consultation fees
+- **Email**: Resend from `hello@nexengines.com` (domain fully verified)
 
-## User Personas
-1. **Primary — SMB Owner (Trades / Service / Retail):** Business bleeding money via paper, texts, spreadsheets. Wants a custom engine deployed fast without a $200K SaaS commitment.
-2. **Secondary — Partners / Consultants:** Referring peers into the NEX pipeline via LIFE's institutional credibility.
-3. **Founder (Admin) — William O. Smith:** Receives lead alerts; needs a low-friction way to convert prospects.
+## Sessions Log
+### Session 1 (2026-07-15/16)
+- 11-section landing page (Header, Hero, TrustBar, Engines, LiveDemo, CaseStudy, Program, Pricing, FrictionAudit, Founder, Footer)
+- LIFE parent brand lockup + NEX wordmark with custom SVG X mark
+- Interactive Flow Engine live demo
+- Multi-step Friction Audit (4 steps → later expanded to 5)
+- Resend email pipeline + graceful no-key fallback
+- Deep polish (typography, real founder photo, hero copy tweaks, Vision 828 removed)
 
-## Core Requirements
-- Static branded landing page (11 sections)
-- LIFE parent brand lockup (logo + wordmark + "Powered By" line)
-- Interactive Flow Engine live demo (inventory ledger + field log + supplier price-check)
-- Multi-step Friction Audit (4 steps) with on-screen friction report
-- Resend email delivery (owner alert + prospect confirmation)
-- Mongo persistence of every audit
-- All interactive elements carry `data-testid` attributes
+### Session 2 (2026-07-18)
+- **Multi-page architecture** — /engines, /demo, /case-study, /program, /pricing, /founder (react-router)
+- **Domain go-live** — nexengines.com, all Resend DNS records verified, live emails flowing
+- **Deep Engine Brief intake** — 5 steps capturing tech stack, bottlenecks, goals, timing
+- **Owner Admin Console** — /admin/login + /admin dashboard + /admin/brief/:id detail view + /admin/previews manager
+- **Stripe consultation fee flow** — accept brief → Checkout Session with dynamic amount → email pay link → webhook + polling to confirm
+- **Hidden prototype previews** — /preview/{slug} with optional access-code gate + iframe embed of external prototype URL
+- **JWT auth** — bcrypt-hashed password, idempotent admin seed on startup
+- Testing agent iteration 2: 100% pass (26 backend tests + all frontend flows)
 
-## What's Been Implemented (Session · 2026-01-18)
-- ✅ Full 11-section landing page (Header, Hero, TrustBar, EnginesMatrix, LiveDemo, CaseStudy, EmpowermentTimeline, Pricing, FrictionAudit, Founder, Footer)
-- ✅ Custom NEX wordmark component with slanted gold "X"
-- ✅ Interactive Flow Engine demo (5 SKUs, KPI stats, rotating field log, 4 supplier price-check)
-- ✅ Multi-step Friction Audit form with step indicator, validation, Framer Motion transitions
-- ✅ Backend `POST /api/friction-audit` — engine recommender + friction score (40–98) + Resend dispatch (graceful no-key fallback) + Mongo persistence
-- ✅ Backend `GET /api/friction-audit` — audit list endpoint (for future dashboard)
-- ✅ Pricing tiers: $3.5K–$5K / $8.5K–$12K / $499–$1,499/mo retainer
-- ✅ Case study: The Exchange Alliance / LIFE Foundation / $500K+ county savings
-- ✅ Founder section with William O. Smith full bio, Build/Educate/Recycle philosophy, stat grid
-- ✅ Sonner toast + smooth-scroll nav + sticky glassmorphism header
-- ✅ 100% pass on backend + frontend testing agent (iteration_1)
+## What's Been Implemented
+- ✅ Full public landing site (multi-page routing)
+- ✅ Deep 5-step Engine Brief intake
+- ✅ Owner console (login + dashboard + brief detail + preview manager)
+- ✅ Stripe consultation fee via Checkout Sessions (dynamic amounts, per-brief)
+- ✅ Hidden prototype preview pages with slug + access-code gating
+- ✅ Live email delivery (Resend + verified domain)
+- ✅ JWT auth with bcrypt + idempotent admin seed
+- ✅ All routes: /, /engines, /demo, /case-study, /program, /pricing, /founder, /admin/*, /preview/:slug, /checkout/success, /checkout/cancel
+- ✅ SEO meta (Open Graph, Twitter cards, canonical, favicon)
+- ✅ Multi-page nav (each tab = own URL)
 
-## Backlog / Next Actions
-### P0 — Ship-critical
-- [ ] User provides `RESEND_API_KEY` + verified sender domain to enable live lead emails
-- [ ] User provides real `OWNER_EMAIL` (currently placeholder `william@nexengines.com`)
+## Backlog / P1 Enhancements
+- [ ] Booking + Capital Engine mini-demos to match Flow Engine interactivity
+- [ ] Owner console: pagination for briefs when count > 100
+- [ ] Owner console: bulk actions (accept multiple, reject multiple)
+- [ ] Preview: allow uploading progress screenshots directly in admin (instead of just iframe URL)
+- [ ] Preview: version timeline showing multiple iterations
+- [ ] Client-facing status updates timeline on /preview/:slug
+- [ ] "Book a call" Cal.com/Calendly embed on brief acceptance email
+- [ ] SMS notifications via Twilio when a brief comes in
 
-### P1 — High-impact
-- [ ] Owner dashboard at `/admin` (authenticated) to view + filter friction audits
-- [ ] Booking Engine + Capital Engine mini-demos to match Flow Engine
-- [ ] Real Wired SC testimonial + before/after numbers
-- [ ] Calendar embed (Cal.com / Calendly) on the result screen for instant booking
+## Backlog / P2
+- [ ] Public /blog for SEO
+- [ ] Google Analytics / Plausible
+- [ ] robots.txt + sitemap.xml
+- [ ] Refresh token flow (currently just a 30-day access token)
+- [ ] Password reset flow (currently: William updates env if needed)
+- [ ] Brute-force protection on /api/auth/login
 
-### P2 — Enhancements
-- [ ] Blog / Case Study index route for SEO
-- [ ] `/partners` page for referral program
-- [ ] PDF export of the friction report auto-generated post-submit
-- [ ] Google Analytics / Plausible + conversion tracking
-- [ ] robots.txt + sitemap.xml + Open Graph meta
-
-## Known Deviations / MOCKED Items
-- **Resend integration is INSTALLED but INACTIVE** until user provides RESEND_API_KEY. Currently returns `email_sent: false` and logs `[EMAIL SKIPPED]`. Everything else (persistence, engine matching, friction scoring) works live.
-- Founder image is a stock photo placeholder — replace with William's real photo when ready.
-- Wired SC results in Hero stat grid use the confirmed $500K Exchange Alliance number; real Wired SC-specific numbers TBD.
+## Known Deviations / Mocked
+- **Stripe is on Emergent Claimable Sandbox (test mode)** — William needs to claim the account via STRIPE_ONBOARDING_URL to go live. Platform will auto-swap keys post-claim.
+- Founder image is William's real portrait (uploaded).

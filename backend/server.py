@@ -468,6 +468,22 @@ async def accept_brief(brief_id: str, body: AcceptIn, _=Depends(get_current_user
     if not brief:
         raise HTTPException(status_code=404, detail="Brief not found")
 
+    # Idempotency — if we already have a live Stripe session for this brief, reuse it
+    existing_sid = brief.get("stripe_session_id")
+    if existing_sid and brief.get("payment_status") != "failed":
+        try:
+            existing = stripe.checkout.Session.retrieve(existing_sid)
+            if existing.status in ("open", "complete") and existing.url:
+                return {
+                    "success": True,
+                    "checkout_url": existing.url,
+                    "session_id": existing_sid,
+                    "email_sent": False,
+                    "reused": True,
+                }
+        except Exception:
+            pass  # fall through and create fresh
+
     fee = body.consultation_fee or brief.get("consultation_fee") or CONSULTATION_FEE_DEFAULT
     origin = body.origin_url.rstrip("/")
 
