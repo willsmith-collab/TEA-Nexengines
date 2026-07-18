@@ -1,72 +1,259 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
+import asyncio
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from pydantic import BaseModel, Field, EmailStr, ConfigDict
+from typing import List, Optional
 import uuid
 from datetime import datetime, timezone
-
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
+# ---- Resend (optional; graceful fallback if key missing) ----
+RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '').strip()
+SENDER_EMAIL = os.environ.get('SENDER_EMAIL', 'onboarding@resend.dev')
+OWNER_EMAIL = os.environ.get('OWNER_EMAIL', 'william@nexengines.com')
+
+resend = None
+if RESEND_API_KEY:
+    try:
+        import resend as _resend
+        _resend.api_key = RESEND_API_KEY
+        resend = _resend
+    except Exception as _e:
+        logging.warning(f"Resend not initialized: {_e}")
+
+# ---- Mongo ----
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
-
-# Create a router with the /api prefix
+# ---- FastAPI ----
+app = FastAPI(title="NEX API")
 api_router = APIRouter(prefix="/api")
 
 
-# Define Models
+# ============================================================
+# MODELS
+# ============================================================
 class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     client_name: str
     timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
+
 class StatusCheckCreate(BaseModel):
     client_name: str
 
-# Add your routes to the router instead of directly to app
+
+class FrictionAuditCreate(BaseModel):
+    # Step 1 — Business
+    business_name: str
+    industry: str
+    team_size: str
+    # Step 2 — Friction
+    bottleneck: str
+    current_tools: Optional[str] = ""
+    revenue_impact: Optional[str] = ""
+    # Step 3 — Timeline & Budget
+    timeline: str
+    budget_tier: Optional[str] = ""
+    # Step 4 — Contact
+    full_name: str
+    email: EmailStr
+    phone: Optional[str] = ""
+
+
+class FrictionAuditRecord(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    business_name: str
+    industry: str
+    team_size: str
+    bottleneck: str
+    current_tools: Optional[str] = ""
+    revenue_impact: Optional[str] = ""
+    timeline: str
+    budget_tier: Optional[str] = ""
+    full_name: str
+    email: str
+    phone: Optional[str] = ""
+    engine_recommendation: str
+    friction_score: int
+    submitted_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+# ============================================================
+# BUSINESS LOGIC
+# ============================================================
+FLOW_INDUSTRIES = {"trades", "logistics", "construction", "hvac", "landscaping", "manufacturing", "field service"}
+BOOKING_INDUSTRIES = {"hospitality", "salon", "clinic", "medical", "wellness", "service", "restaurant"}
+CAPITAL_INDUSTRIES = {"retail", "b2b", "ecommerce", "wholesale", "professional services", "consulting"}
+
+
+def recommend_engine(industry: str, bottleneck: str) -> str:
+    text = f"{industry} {bottleneck}".lower()
+    if any(k in text for k in FLOW_INDUSTRIES):
+        return "Flow Engine"
+    if any(k in text for k in BOOKING_INDUSTRIES):
+        return "Booking Engine"
+    if any(k in text for k in CAPITAL_INDUSTRIES):
+        return "Capital Engine"
+    # bottleneck-based fallback
+    if any(k in text for k in ["inventory", "field", "shop", "supplier", "truck", "route"]):
+        return "Flow Engine"
+    if any(k in text for k in ["booking", "schedule", "appointment", "client"]):
+        return "Booking Engine"
+    return "Capital Engine"
+
+
+def compute_friction_score(payload: FrictionAuditCreate) -> int:
+    score = 40
+    if len(payload.bottleneck) > 40:
+        score += 15
+    if payload.revenue_impact:
+        score += 15
+    if payload.timeline.lower() in {"asap", "urgent", "this month", "immediate"}:
+        score += 20
+    if int(''.join([c for c in payload.team_size if c.isdigit()]) or 0) >= 5:
+        score += 10
+    return min(score, 98)
+
+
+def build_owner_email_html(record: FrictionAuditRecord) -> str:
+    return f"""
+    <table width="100%" cellpadding="0" cellspacing="0" style="font-family: -apple-system, sans-serif; background:#0B0F19; padding:24px;">
+      <tr><td>
+        <table width="600" cellpadding="0" cellspacing="0" align="center" style="background:#0F172A; border:1px solid #334155;">
+          <tr><td style="padding:24px; border-bottom:1px solid #334155;">
+            <div style="font-family: 'JetBrains Mono', monospace; font-size:11px; letter-spacing:3px; color:#D4AF37; text-transform:uppercase;">NEX // FRICTION AUDIT</div>
+            <h2 style="color:#F8FAFC; margin:8px 0 0; font-size:22px;">New Lead: {record.business_name}</h2>
+            <div style="font-family:'JetBrains Mono', monospace; font-size:12px; color:#94A3B8; margin-top:6px;">Friction Score: <span style="color:#D4AF37; font-weight:700;">{record.friction_score}/100</span> · Recommended: <span style="color:#F8FAFC;">{record.engine_recommendation}</span></div>
+          </td></tr>
+          <tr><td style="padding:24px; color:#E2E8F0; font-size:14px; line-height:1.7;">
+            <p><strong style="color:#94A3B8;">Contact:</strong><br/>{record.full_name} · {record.email} · {record.phone or 'no phone'}</p>
+            <p><strong style="color:#94A3B8;">Business:</strong><br/>{record.business_name} · {record.industry} · {record.team_size}</p>
+            <p><strong style="color:#94A3B8;">Bottleneck:</strong><br/>{record.bottleneck}</p>
+            <p><strong style="color:#94A3B8;">Current tools:</strong> {record.current_tools or '—'}</p>
+            <p><strong style="color:#94A3B8;">Revenue impact:</strong> {record.revenue_impact or '—'}</p>
+            <p><strong style="color:#94A3B8;">Timeline:</strong> {record.timeline} · <strong style="color:#94A3B8;">Budget tier:</strong> {record.budget_tier or '—'}</p>
+          </td></tr>
+          <tr><td style="padding:16px 24px; border-top:1px solid #334155; font-family:'JetBrains Mono', monospace; font-size:10px; color:#64748B; letter-spacing:2px;">
+            SUBMITTED {record.submitted_at.strftime('%Y-%m-%d %H:%M UTC')} · REF {record.id[:8].upper()}
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+    """
+
+
+def build_confirmation_email_html(record: FrictionAuditRecord) -> str:
+    return f"""
+    <table width="100%" cellpadding="0" cellspacing="0" style="font-family:-apple-system, sans-serif; background:#0B0F19; padding:24px;">
+      <tr><td>
+        <table width="600" cellpadding="0" cellspacing="0" align="center" style="background:#0F172A; border:1px solid #334155;">
+          <tr><td style="padding:32px 24px; border-bottom:1px solid #334155;">
+            <div style="font-family:'JetBrains Mono', monospace; font-size:11px; letter-spacing:3px; color:#D4AF37; text-transform:uppercase;">NEX // AUDIT RECEIVED</div>
+            <h1 style="color:#F8FAFC; margin:12px 0 0; font-size:28px; font-family:Georgia, serif;">Your Friction Audit is In.</h1>
+          </td></tr>
+          <tr><td style="padding:24px; color:#E2E8F0; font-size:15px; line-height:1.7;">
+            <p>{record.full_name.split(' ')[0]},</p>
+            <p>We received your friction audit for <strong style="color:#F8FAFC;">{record.business_name}</strong>. Based on your inputs, our engine matcher recommends the <strong style="color:#D4AF37;">{record.engine_recommendation}</strong> as your fastest path to relief.</p>
+            <p><strong style="color:#94A3B8;">Preliminary friction score:</strong> <span style="color:#D4AF37; font-weight:700; font-family:'JetBrains Mono', monospace;">{record.friction_score}/100</span></p>
+            <p>William O. Smith or a NEX Operational Architect will reach out within <strong>one business day</strong> to schedule your 48-hour prototype call.</p>
+            <p style="margin-top:24px; color:#94A3B8; font-size:13px;">— The NEX Team<br/>A digital infrastructure initiative by Learning Institute For Empowerment LLC</p>
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+    """
+
+
+async def send_email_safe(to: str, subject: str, html: str) -> Optional[str]:
+    if not resend:
+        logger.info(f"[EMAIL SKIPPED — no RESEND key] to={to} subj={subject}")
+        return None
+    try:
+        params = {"from": SENDER_EMAIL, "to": [to], "subject": subject, "html": html}
+        result = await asyncio.to_thread(resend.Emails.send, params)
+        return result.get("id") if isinstance(result, dict) else None
+    except Exception as e:
+        logger.error(f"Resend send failed to {to}: {e}")
+        return None
+
+
+# ============================================================
+# ROUTES
+# ============================================================
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"service": "NEX", "status": "engine online"}
+
 
 @api_router.post("/status", response_model=StatusCheck)
 async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
+    status_obj = StatusCheck(**input.model_dump())
     doc = status_obj.model_dump()
     doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
+    await db.status_checks.insert_one(doc)
     return status_obj
+
 
 @api_router.get("/status", response_model=List[StatusCheck])
 async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+    docs = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+    for d in docs:
+        if isinstance(d.get('timestamp'), str):
+            d['timestamp'] = datetime.fromisoformat(d['timestamp'])
+    return docs
 
-# Include the router in the main app
+
+@api_router.post("/friction-audit")
+async def submit_friction_audit(payload: FrictionAuditCreate):
+    engine = recommend_engine(payload.industry, payload.bottleneck)
+    score = compute_friction_score(payload)
+
+    record = FrictionAuditRecord(
+        **payload.model_dump(),
+        engine_recommendation=engine,
+        friction_score=score,
+    )
+
+    doc = record.model_dump()
+    doc['submitted_at'] = doc['submitted_at'].isoformat()
+    await db.friction_audits.insert_one(doc)
+
+    # Fire emails (best-effort, non-blocking behavior for user response)
+    owner_html = build_owner_email_html(record)
+    confirm_html = build_confirmation_email_html(record)
+
+    owner_id = await send_email_safe(OWNER_EMAIL, f"[NEX] Friction Audit — {record.business_name} ({score}/100)", owner_html)
+    confirm_id = await send_email_safe(record.email, "Your NEX Friction Audit — Received", confirm_html)
+
+    return {
+        "success": True,
+        "id": record.id,
+        "engine_recommendation": engine,
+        "friction_score": score,
+        "email_sent": bool(owner_id or confirm_id),
+    }
+
+
+@api_router.get("/friction-audit")
+async def list_friction_audits():
+    docs = await db.friction_audits.find({}, {"_id": 0}).sort("submitted_at", -1).to_list(500)
+    return {"count": len(docs), "items": docs}
+
+
+# ============================================================
+# APP WIRING
+# ============================================================
 app.include_router(api_router)
 
 app.add_middleware(
@@ -77,12 +264,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
