@@ -247,7 +247,7 @@ const FrictionAudit = () => {
               Confirmation sent to <span className="text-nex-silver">{form.email}</span>.
             </p>
             {result.email_sent && (
-              <p className="mono-body text-[11px] mb-8">✓ Owner alert dispatched from hello@nexengines.com</p>
+              <p className="mono-body text-[11px] mb-8">✓ Owner alert dispatched from will.s@nexengines.com</p>
             )}
 
             <button onClick={restart} data-testid="restart-audit-btn" className="tick-btn-secondary mx-auto">

@@ -50,7 +50,7 @@ const Footer = () => {
           <div className="lg:col-span-2">
             <div className="mono-label mb-5">// Contact</div>
             <ul className="space-y-3 text-sm text-nex-silver">
-              <li className="flex items-start gap-2"><Mail size={13} className="text-nex-gold mt-1" /> hello@nexengines.com</li>
+              <li className="flex items-start gap-2"><Mail size={13} className="text-nex-gold mt-1" /> will.s@nexengines.com</li>
               <li className="flex items-start gap-2"><Phone size={13} className="text-nex-gold mt-1" /> by appointment</li>
               <li className="flex items-start gap-2"><MapPin size={13} className="text-nex-gold mt-1" /> LIFE LLC · United States</li>
             </ul>
