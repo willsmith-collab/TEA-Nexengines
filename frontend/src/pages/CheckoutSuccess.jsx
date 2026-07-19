@@ -72,6 +72,21 @@ const CheckoutSuccess = () => {
               <p className="text-nex-chrome leading-relaxed mb-8">
                 Your consultation fee is paid. William starts your <span className="text-nex-silver">48-hour prototype build</span> immediately. You'll receive a private preview link within one business day.
               </p>
+              {process.env.REACT_APP_CAL_COM_URL ? (
+                <div className="border border-nex-gold/40 bg-nex-gold/5 p-6 mb-6 text-left">
+                  <div className="mono-label mb-3 text-center">// LOCK IN YOUR KICKOFF CALL</div>
+                  <p className="text-nex-chrome text-sm mb-4 text-center">While William is building, grab a 30-min call slot to walk through your prototype together.</p>
+                  <a
+                    href={process.env.REACT_APP_CAL_COM_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    data-testid="cal-book-btn"
+                    className="tick-btn-primary w-full justify-center"
+                  >
+                    Book Your Kickoff Call →
+                  </a>
+                </div>
+              ) : null}
               <Link to="/" data-testid="checkout-home" className="tick-btn-secondary inline-flex">← Back to NEX</Link>
             </>
           )}

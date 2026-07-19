@@ -127,20 +127,20 @@ const EnginesMatrix = () => {
 
                 {e.id === "flow" ? (
                   <Link
-                    to="/demo"
+                    to="/demo?engine=flow"
                     data-testid={`engine-cta-${e.id}`}
                     className="inline-flex items-center gap-2 text-nex-gold hover:text-nex-goldbright text-sm font-semibold transition-colors"
                   >
                     See Live Demo <ArrowUpRight size={14} />
                   </Link>
                 ) : (
-                  <button
-                    onClick={() => smart("#friction-audit")}
+                  <Link
+                    to={`/demo?engine=${e.id}`}
                     data-testid={`engine-cta-${e.id}`}
-                    className="inline-flex items-center gap-2 text-nex-chrome hover:text-nex-gold text-sm font-medium transition-colors"
+                    className="inline-flex items-center gap-2 text-nex-gold hover:text-nex-goldbright text-sm font-semibold transition-colors"
                   >
-                    Request build <ArrowUpRight size={14} />
-                  </button>
+                    See Live Demo <ArrowUpRight size={14} />
+                  </Link>
                 )}
               </motion.article>
             );

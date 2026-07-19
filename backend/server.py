@@ -40,6 +40,7 @@ STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 STRIPE_MODE = os.environ.get("STRIPE_MODE", "test")
 CONSULTATION_FEE_DEFAULT = int(os.environ.get("CONSULTATION_FEE_DEFAULT", "499"))
 STRIPE_ONBOARDING_URL = os.environ.get("STRIPE_ONBOARDING_URL", "")
+CAL_COM_URL = os.environ.get("CAL_COM_URL", "").strip()
 
 stripe.api_key = STRIPE_SECRET_KEY
 
@@ -337,6 +338,14 @@ def build_confirmation_email_html(r: dict) -> str:
 
 def build_acceptance_email_html(r: dict, checkout_url: str, fee: int) -> str:
     first = r['full_name'].split(' ')[0]
+    cal_block = ""
+    if CAL_COM_URL:
+        cal_block = f"""
+            <div style="margin:24px 0;padding:18px;background:#0B0F19;border:1px solid #334155;text-align:center;">
+              <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:2px;color:#94A3B8;margin-bottom:10px;">// OR SCHEDULE YOUR 48-HR KICKOFF CALL FIRST</div>
+              <a href="{CAL_COM_URL}" style="display:inline-block;color:#D4AF37;text-decoration:none;font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:0.15em;text-transform:uppercase;border:1px solid #D4AF37;padding:10px 20px;">→ Book a Kickoff Call</a>
+            </div>
+        """
     return f"""
     <table width="100%" cellpadding="0" cellspacing="0" style="font-family:-apple-system,sans-serif;background:#0B0F19;padding:24px;">
       <tr><td>
@@ -356,6 +365,7 @@ def build_acceptance_email_html(r: dict, checkout_url: str, fee: int) -> str:
             <div style="text-align:center;margin:28px 0;">
               <a href="{checkout_url}" style="display:inline-block;background:#D4AF37;color:#0A192F;font-weight:700;padding:16px 36px;text-decoration:none;letter-spacing:0.02em;">Accept &amp; Pay Consultation Fee →</a>
             </div>
+            {cal_block}
             <p style="color:#94A3B8;font-size:13px;">This link is unique to you. Secure payment via Stripe.</p>
             <p style="margin-top:20px;color:#94A3B8;font-size:13px;">— William O. Smith<br/>NEX · Learning Institute For Empowerment LLC</p>
           </td></tr>

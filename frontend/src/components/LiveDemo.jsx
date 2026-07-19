@@ -38,7 +38,7 @@ const badgeStyle = (t) => {
   }
 };
 
-const LiveDemo = () => {
+const LiveDemo = ({ embedded = false }) => {
   const [inventory] = useState(INITIAL_INVENTORY);
   const [tickerIdx, setTickerIdx] = useState(0);
   const [selectedSupplier, setSelectedSupplier] = useState(0);
@@ -54,7 +54,7 @@ const LiveDemo = () => {
     return { totalValue, lowStock, skuCount: inventory.length };
   }, [inventory]);
 
-  return (
+  const Shell = ({ children }) => embedded ? <>{children}</> : (
     <section id="demo" data-testid="live-demo-section" className="relative py-28 lg:py-36 bg-[#0A0F1C]">
       <div className="absolute inset-0 blueprint-bg opacity-40 pointer-events-none" />
       <div className="max-w-[1400px] mx-auto px-6 lg:px-10 relative">
@@ -73,9 +73,18 @@ const LiveDemo = () => {
             &gt; This is a scaled-down build of the real engine we deployed for a specialty trades company. Inventory, field ledger, and supplier price-check — all in one operational surface.
           </p>
         </div>
+        {children}
+        <p className="mono-body text-center mt-8 text-[12px] max-w-2xl mx-auto">
+          &gt; This is a demo replica. Your engine ships with your brand colors, your SKUs, your workflow — deployed on your infrastructure inside 14 days.
+        </p>
+      </div>
+    </section>
+  );
 
-        {/* Dashboard shell */}
-        <div className="card-industrial corner-tick relative overflow-hidden">
+  return (
+    <Shell>
+      {/* Dashboard shell */}
+      <div className="card-industrial corner-tick relative overflow-hidden">
           {/* window chrome */}
           <div className="flex items-center justify-between px-5 py-3 border-b border-white/10 bg-[#0B0F19]">
             <div className="flex items-center gap-3">
@@ -222,12 +231,7 @@ const LiveDemo = () => {
             </div>
           </div>
         </div>
-
-        <p className="mono-body text-center mt-8 text-[12px] max-w-2xl mx-auto">
-          &gt; This is a demo replica. Your engine ships with your brand colors, your SKUs, your workflow — deployed on your infrastructure inside 14 days.
-        </p>
-      </div>
-    </section>
+    </Shell>
   );
 };
 
