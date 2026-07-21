@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /preview
+Disallow: /checkout-success
+
+Sitemap: https://nexengines.com/sitemap.xml
