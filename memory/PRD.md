@@ -41,36 +41,48 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - **JWT auth** — bcrypt-hashed password, idempotent admin seed on startup
 - Testing agent iteration 2: 100% pass (26 backend tests + all frontend flows)
 
+### Session 3 (2026-02-18)
+- **Google Search Console verification** — meta tag in index.html head
+- **Bing Webmaster Tools verification** — meta tag in index.html head
+- **sitemap.xml** — /app/frontend/public/sitemap.xml with all 7 public routes (lastmod 2026-02-18)
+- **robots.txt** — allows all crawlers, disallows /admin, /preview, /checkout-success, points to sitemap
+- **QR code asset** — /app/frontend/public/nex-qr.png (740x740, navy on white, 30% error correction) pointing to https://nexengines.com/
+- **Stripe production LIVE** — user confirmed live $1.00 charge, `pk_live_...DB7Q` publishable key active
+
 ## What's Been Implemented
 - ✅ Full public landing site (multi-page routing)
 - ✅ Deep 5-step Engine Brief intake
 - ✅ Owner console (login + dashboard + brief detail + preview manager)
-- ✅ Stripe consultation fee via Checkout Sessions (dynamic amounts, per-brief)
+- ✅ Stripe consultation fee via Checkout Sessions — **LIVE in production**
 - ✅ Hidden prototype preview pages with slug + access-code gating
 - ✅ Live email delivery (Resend + verified domain)
 - ✅ JWT auth with bcrypt + idempotent admin seed
 - ✅ All routes: /, /engines, /demo, /case-study, /program, /pricing, /founder, /admin/*, /preview/:slug, /checkout/success, /checkout/cancel
 - ✅ SEO meta (Open Graph, Twitter cards, canonical, favicon)
 - ✅ Multi-page nav (each tab = own URL)
+- ✅ **Google + Bing site verification tags**
+- ✅ **sitemap.xml + robots.txt**
+- ✅ **Downloadable QR code (nex-qr.png)**
 
 ## Backlog / P1 Enhancements
+- [ ] Custom NEX favicon (gold X on navy) to replace LIFE badge in browser tabs
+- [ ] Owner analytics dashboard (daily leads, funnel conversion %, MRR)
+- [ ] Complete Phase 3 hidden prototype UI rendering (/preview/:slug iframe expansion)
 - [ ] Booking + Capital Engine mini-demos to match Flow Engine interactivity
 - [ ] Owner console: pagination for briefs when count > 100
 - [ ] Owner console: bulk actions (accept multiple, reject multiple)
 - [ ] Preview: allow uploading progress screenshots directly in admin (instead of just iframe URL)
 - [ ] Preview: version timeline showing multiple iterations
 - [ ] Client-facing status updates timeline on /preview/:slug
-- [ ] "Book a call" Cal.com/Calendly embed on brief acceptance email
 - [ ] SMS notifications via Twilio when a brief comes in
 
 ## Backlog / P2
 - [ ] Public /blog for SEO
 - [ ] Google Analytics / Plausible
-- [ ] robots.txt + sitemap.xml
 - [ ] Refresh token flow (currently just a 30-day access token)
 - [ ] Password reset flow (currently: William updates env if needed)
 - [ ] Brute-force protection on /api/auth/login
 
 ## Known Deviations / Mocked
-- **Stripe is on Emergent Claimable Sandbox (test mode)** — William needs to claim the account via STRIPE_ONBOARDING_URL to go live. Platform will auto-swap keys post-claim.
+- **None currently** — Stripe is LIVE in production (`sk_live_...` confirmed via $1.00 real charge on 2026-02-18)
 - Founder image is William's real portrait (uploaded).
