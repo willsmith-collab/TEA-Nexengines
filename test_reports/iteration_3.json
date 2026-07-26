@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend-only verification of the NEX logo asset swap on preview (https://flow-enterprise-1.preview.emergentagent.com). Verified /nex-mark.png and /nex-logo.png serve HTTP 200, all NexWordmark placements render <img data-testid='nex-wordmark' src='/nex-mark.png'> across /, /demo, /engines, /case-study, /program, /pricing, /founder, /admin/login (4 marks on home, 3 per inner page, 1 on admin login), zero broken images (naturalWidth>0 for every img), hero NEX_CORE_STATUS panel and footer both render the compact mark. OG/twitter meta tags were STALE until frontend restart (CRA caches public/index.html at server start) — after restart they correctly serve https://nexengines.com/nex-logo.png. Favicon tags reference /favicon.ico + /nex-favicon.png (both 200x200 PNG present). Functional assertions PASS, but two real asset-quality defects found in nex-mark.png (contrast + transparent padding/clipping).",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "NexWordmark / nex-mark.png", "issue": "The 'NE' glyphs in the crop are dark gray (#434343) on the site's dark navy background (#0B0F19) — effectively invisible. Header/footer/hero read as just a gold 'X' with a barely visible 'N'; the 'E' is not perceivable at all. Needs a light/cream variant of the mark for dark surfaces (or invert NE to white/cream).", "selector": "[data-testid=\"nex-wordmark\"]", "priority": "HIGH"},
+      {"component": "nex-mark.png crop", "issue": "Canvas is 128x70 but the opaque pixel bbox is (31,33)-(96,70): ~47% of the canvas is transparent padding on the top and left, and the glyphs touch the bottom edge (y=70) meaning the crop clips the letter baseline. Result: at height=32px in the header the visible mark is only ~17px tall and sits offset right/low, misaligned with the adjacent LIFE LLC seal. Re-crop tight to the NE|X glyphs with small even padding.", "selector": "[data-testid=\"nex-wordmark\"]", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "public/index.html meta tags", "issue": "Edits to public/index.html are not hot-reloaded by CRA; the preview kept serving the previous og:image (LIFE LLC .webp artifact URL) until 'supervisorctl restart frontend'. Verified correct after restart. Main agent must restart frontend after touching index.html.", "affected_selectors": ["meta[property='og:image']", "meta[name='twitter:image']"]}
+    ],
+    "design_issues": [
+      {"screen": "Header (all pages)", "issues": ["Compact mark visually reduced to a lone gold X due to dark NE on dark bg", "Mark baseline sits lower than the LIFE LLC seal due to transparent padding in the PNG"]},
+      {"screen": "Footer / Hero NEX_CORE_STATUS", "issues": ["Same low-contrast NE issue; footer background wordmark is nearly invisible"]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Re-export /nex-mark.png tight-cropped to the NE|X glyphs (no large transparent padding, no bottom clipping).",
+    "Provide a light-on-dark variant of the mark (cream/white NE + gold X) since every placement is on a dark navy surface.",
+    "Remember to restart the frontend service after editing public/index.html (CRA does not hot-reload it).",
+    "Unrelated pre-existing console error on every page: React 'Encountered two children with the same key' warning — fix duplicate keys in a list render."
+  ],
+  "critical_code_review_comments": [
+    "NexWordmark maps Tailwind text-* sizes to fixed pixel heights; because the PNG contains ~50% transparent padding, every declared size renders ~half as large as intended. Fix the asset rather than the size map.",
+    "React duplicate-key warning logged on all routes indicates a non-unique key in a mapped list (likely in a nav/marquee/stats component)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested", "frontend": "100% of functional logo assertions passed (10/10); 2 asset/design defects reported"},
+  "seed_data_creation": "none",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Logo swap functionally verified on preview: all data-testid='nex-wordmark' images point to /nex-mark.png and load (no 404s). Remaining work is asset quality: nex-mark.png has dark #434343 NE letters (invisible on dark navy) and heavy transparent padding with bottom clipping (opaque bbox 31,33-96,70 in a 128x70 canvas). Meta tags verified only after a frontend restart.",
+  "rca_of_the_issue": "og:image staleness RCA: create-react-app's dev server generates index.html via HtmlWebpackPlugin at startup and does not watch public/index.html, so the old meta tags kept being served; restarting the frontend supervisor process resolved it. Mark rendering RCA: the crop from the 200x200 source retained the source's white-background letterforms (dark gray NE) and a large transparent margin, so the effective rendered glyph height is ~half the requested height and NE has ~1.3:1 contrast against #0B0F19."
+}
