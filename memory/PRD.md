@@ -48,6 +48,7 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - **robots.txt** — allows all crawlers, disallows /admin, /preview, /checkout-success, points to sitemap
 - **QR code asset** — /app/frontend/public/nex-qr.png (740x740, navy on white, 30% error correction) pointing to https://nexengines.com/
 - **Stripe production LIVE** — user confirmed live $1.00 charge, `pk_live_...DB7Q` publishable key active
+- **Official NEXENGINES logo swap (site-wide)** — replaced inline SVG NexWordmark with user's official 200x200 lockup. `/nex-logo.png` = full lockup (light-inverted for dark surfaces). `/nex-mark.png` = tight-cropped compact NE|X used at every on-page placement (header, hero, footer, admin, checkout, preview) — light silver NE + gold X, visible on navy background. Favicon/apple-touch-icon updated. OG + Twitter share image now use /nex-logo.png. Verified via testing_agent iteration_4: 8/8 routes, 21/21 images load, 0 errors.
 
 ## What's Been Implemented
 - ✅ Full public landing site (multi-page routing)
