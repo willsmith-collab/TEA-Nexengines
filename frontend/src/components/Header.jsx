@@ -41,12 +41,7 @@ const Header = () => {
           <img src={LIFE_LOGO} alt="Learning Institute For Empowerment" className="h-11 w-11 object-contain" />
           <div className="hidden sm:flex items-center gap-4">
             <div className="w-px h-9 bg-nex-border" />
-            <div className="flex flex-col leading-tight">
-              <NexWordmark size="text-2xl" />
-              <span className="mono-body text-[10px] tracking-[0.28em] uppercase text-nex-chrome mt-0.5">
-                Custom Business Engines
-              </span>
-            </div>
+            <NexWordmark size="text-2xl" />
           </div>
         </Link>
 
