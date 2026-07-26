@@ -1,0 +1,31 @@
+{
+  "summary": "Iteration 4 frontend-only retest of the two HIGH defects from iteration_3 on preview (https://flow-enterprise-1.preview.emergentagent.com). BOTH HIGH DEFECTS ARE FIXED. Pixel analysis of the live /nex-mark.png (240x153, 32KB, HTTP 200): NE glyphs now light cream/silver (mean RGB ~ (208,200,185), max channels 255; only 0.4% dark pixels remain as anti-alias edges) and X is gold (mean ~ (249,197,91) -> R>180, G>130, B<130). Opaque alpha bbox is (24,26)-(219,135) => gaps L=24 T=26 R=20 B=17 px, so NO letter clipping at any edge. Rendered NE|X composited on the site navy (#0B0F19) is clearly legible. Browser sweep across /, /demo, /engines, /case-study, /program, /pricing, /founder, /admin/login: 4 marks on home, 3 per inner page, 1 on admin login, all src=/nex-mark.png, all naturalWidth=240/naturalHeight=153, zero broken images, ZERO HTTP >=400 requests across all 8 routes. Hero NEX_CORE_STATUS panel renders the mark at 151x96 with both light NE and gold X clearly visible; footer watermark visible; admin login mark visible against dark bg; header mark (63x40) now vertically aligned with the LIFE LLC seal. og:image and twitter:image both = https://nexengines.com/nex-logo.png (verified via curl). /nex-logo.png also regenerated and light-inverted (NE light, X gold) and serves 200.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "nex-mark.png asset (all placements)", "issues": [
+        "MINOR: a stray semi-transparent remnant band survives below the NE|X glyphs. Main glyph rows end at y=124, then rows y=125-132 are empty and y=133-135 contain ~6 faint gold pixels — these are the clipped tops of the smaller 'NEXENGINES' wordmark from the source lockup. It renders as a faint dotted line under the mark, most noticeable at the hero (151x96) and the 240x153 placement. Crop 18px more off the bottom to remove it.",
+        "MINOR: padding is still larger than the stated 6px@3x (=18px) target and is uneven: L=24, T=26, R=20, B=28 (to real content). Glyph band occupies only ~64% of canvas height, so a header size=text-2xl (40px box) renders ~26px of actual letters. Not blocking, but tightening the crop would make every declared size render at its intended optical weight."
+      ]},
+      {"screen": "All routes (pre-existing, out of scope of this fix)", "issues": ["React console error 'Encountered two children with the same key' still logged on every route — duplicate key in a mapped list."]}
+    ]
+  },
+  "test_report_links": ["/app/tests/analyze_mark.py"],
+  "action_items": [
+    "Optional polish: re-crop /nex-mark.png ~18px tighter at the bottom to drop the residual dotted NEXENGINES fragment, and even out the L/T/R/B padding to ~18px.",
+    "Unrelated: fix the duplicate React key warning present on all routes."
+  ],
+  "critical_code_review_comments": [
+    "NexWordmark.jsx unchanged and correct: single <img data-testid='nex-wordmark' src='/nex-mark.png'> with a Tailwind-size->pixel-height map; since the asset still carries ~36% vertical padding, every mapped height still under-renders the glyphs by ~1/3. Consider trimming the asset rather than inflating the size map."
+  ],
+  "updated_files": ["/app/tests/analyze_mark.py (new, read-only pixel analysis helper)"],
+  "success_rate": {"backend": "not tested", "frontend": "100% — both HIGH iteration_3 defects verified fixed; 8/8 routes pass, 21/21 wordmark images load, 0 4xx/5xx"},
+  "seed_data_creation": "none",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "not required (frontend-only asset verification; no login performed)",
+  "context_for_next_testing_agent": "Logo swap is done and verified on preview. /nex-mark.png = 240x153, light NE + gold X, alpha bbox (24,26)-(219,135), no clipping. All 8 routes render the mark with no broken images and no failed requests. Only remaining nits are a faint residual NEXENGINES pixel band at y>=133 in the mark and slightly loose padding. Use /app/tests/analyze_mark.py to re-verify asset pixels after any regeneration.",
+  "rca_of_the_issue": "Iteration_3 root causes (dark #434343 NE inherited from the white-background source lockup, and a 47%-padded/bottom-clipped crop) were both resolved by the regeneration: dark pixels were inverted to cream while gold was preserved, and content-band detection re-cropped to the NE|X band with real margins on all four sides. Residual dotted band is because the detected content band's lower boundary was set a few px into the gap above the NEXENGINES text rather than immediately below the NE|X baselines."
+}
