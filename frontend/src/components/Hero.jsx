@@ -30,13 +30,13 @@ const Hero = () => {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[900px] bg-radial-gold opacity-70 blur-3xl" />
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 grid lg:grid-cols-12 gap-8 items-center">
-        {/* Left rail — 30-second intro commercial (shown only at xl+ where there's room) */}
+      <div className="max-w-[1440px] mx-auto px-8 grid lg:grid-cols-[1.2fr_1.6fr_1.2fr] gap-10 items-center">
+        {/* Left rail — 30-second intro commercial */}
         <motion.div
           variants={item}
           initial="initial"
           animate="animate"
-          className="xl:col-span-2 hidden xl:block"
+          className="hidden lg:block"
         >
           <HeroVideoCard />
         </motion.div>
@@ -45,14 +45,13 @@ const Hero = () => {
           variants={stagger}
           initial="initial"
           animate="animate"
-          className="lg:col-span-9 xl:col-span-7"
         >
           <motion.div variants={item} className="flex items-center gap-4 mb-8">
             <div className="h-px w-12 bg-nex-gold" />
             <span className="mono-label">A LIFE LLC Initiative // Est. 2023</span>
           </motion.div>
 
-          <motion.h1 variants={item} className="serif-head hero-glow text-5xl md:text-6xl lg:text-[72px] leading-[1.02] mb-8">
+          <motion.h1 variants={item} className="serif-head hero-glow text-[clamp(2.5rem,3.5vw,3.25rem)] leading-[1.08] mb-8">
             <span className="text-nex-silver">Custom</span>{" "}
             <span className="italic text-nex-gold">Business Engines.</span>
             <br />
@@ -105,9 +104,10 @@ const Hero = () => {
           variants={item}
           initial="initial"
           animate="animate"
-          className="lg:col-span-3 hidden lg:block"
+          className="hidden lg:block"
+          data-testid="hero-status-rail"
         >
-          <div className="card-industrial corner-tick p-6 relative overflow-hidden scanline">
+          <div data-testid="hero-status-card" className="card-industrial corner-tick p-6 relative overflow-hidden scanline">
             <div className="flex items-center justify-between mb-5">
               <span className="mono-label">// NEX_CORE_STATUS</span>
               <span className="flex items-center gap-2 mono-body text-[11px]">

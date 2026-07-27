@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend-only verification of the Hero 3-column grid spec (iteration 9). Measured computed styles at 1280/1440/1600/1920 viewports plus a console/broken-image regression sweep across /demo, /engines, /case-study, /program, /pricing, /founder. All 10 requested checks PASS. No console errors, no duplicate-key React warnings, no broken images.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Hero (desktop 1600px)", "issues": ["Left video card renders visually shorter than the right NEX_CORE_STATUS card (equal width per spec, but ~30% less height), so the rails look asymmetric vertically even though align-items:center is applied. Cosmetic only.", "Section uses min-h-[100vh] + pb-24, leaving a large empty band below the stat row at 1080px-tall viewports."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Right-rail status card had no data-testid; added data-testid=\"hero-status-card\" (and hero-status-rail) in Hero.jsx for testability. Keep it."
+  ],
+  "updated_files": ["/app/frontend/src/components/Hero.jsx"],
+  "success_rate": {"backend": "not tested", "frontend": "100% (10/10 spec checks)"},
+  "seed_data_creation": "none",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Measured values: container max-width 1440px, padding-left/right 32px, grid-template-columns at 1440+ = 388.797px / 518.391px / 388.812px (exact 1.2:1.6:1.2), column-gap 40px, align-items center. hero-video-card width 388.797px vs hero-status-card 388.812px (0.015px delta, well within 5px). Inner .aspect-video ratio 1.7779. H1 renders exactly 3 line boxes at all four desktop widths with '14 days.' unbroken on line 3. H1 computed font-size: 44.8px@1280, 50.4px@1440, 52px@1600 and 52px@1920 (clamp max 3.25rem reached). document.scrollWidth == innerWidth at all desktop widths (no desktop overflow). 768px overflow not re-tested (pre-existing LOW).",
+  "rca_of_the_issue": "N/A - no defects found."
+}

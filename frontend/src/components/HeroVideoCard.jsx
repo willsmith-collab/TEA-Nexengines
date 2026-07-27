@@ -43,7 +43,7 @@ const HeroVideoCard = () => {
         </span>
       </div>
 
-      <div className="relative aspect-[3/4] w-full overflow-hidden bg-black">
+      <div className="relative aspect-video w-full overflow-hidden bg-black">
         <video
           ref={videoRef}
           data-testid="hero-video-player"
