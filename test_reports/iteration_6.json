@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 6 frontend-only verification of the new 3-column hero (2-7-3: video / headline / status). Verified element rendering, video asset HTTP, headline overflow at 6 viewports (1920/1536/1280/1024/768/390), status-card row wrapping, play-button actionability, and regression sweep of /demo, /engines, /case-study, /program, /pricing, /founder. Core layout works, but the primary goal of the change (headline no longer wrapping awkwardly) is NOT met: at every desktop width the h1 still breaks into 4-5 lines instead of the intended 2.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Hero h1", "issue": "Headline is NOT clipped/overflowing horizontally (scrollWidth == clientWidth at all widths), but the intended 2-line break is broken: at 1920px & 1536px the middle column is only 757px wide while line 1 'Custom Business Engines.' needs ~1030px at the lg:text-[92px] size, so it renders as 4 lines ('Custom Business' / 'Engines.' / 'Deployed in 14' / 'days.'). At 1024px it becomes 5 lines. This is the same awkward wrap the user originally reported. Fix requires either widening the text column further (col-span-8 with a narrower left rail) or reducing the lg font size from 92px to ~68-72px.", "selector": "[data-testid='hero-section'] h1", "priority": "HIGH"},
+      {"component": "Hero NEX_CORE_STATUS list", "issue": "React console error on every home-page load: 'Encountered two children with the same key, module'. The .map() in Hero.jsx uses key={k} and three rows share the key 'module' (Flow/Booking/Capital.Engine). Use key={`${k}-${v}`} or the array index.", "selector": "[data-testid='hero-section'] .card-industrial .space-y-3", "priority": "MEDIUM"},
+      {"component": "Page root @768px", "issue": "Minor horizontal overflow at 768px viewport (document.scrollWidth 785 vs clientWidth 768, ~17px). Culprit is a 'serif-head text-3xl md:text-4xl text-nex-gold' span extending to right=785 (plus the 900px bg-radial-gold glow). Pre-existing, unrelated to the hero video change; no overflow at 1920/1536/1280/1024/390.", "selector": "span.serif-head.text-3xl.md\\:text-4xl.text-nex-gold", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home hero @1024px", "issues": ["Left video card compresses to ~150px wide with an aspect-[3/4] frame; the 80px play button nearly fills it and the headline drops to 5 lines. Consider hiding the video card below xl instead of lg."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Headline still wraps to 4 lines at desktop — widen the text column (e.g. 2-8-2 / narrower rails) or drop lg:text-[92px] to ~lg:text-[68px] so 'Custom Business Engines.' fits on one line.",
+    "Fix duplicate React key warning in Hero.jsx status-module map (key={k} -> key={`${k}-${v}`}).",
+    "Optional: investigate ~17px horizontal overflow at 768px caused by a gold serif-head span (pre-existing)."
+  ],
+  "critical_code_review_comments": [
+    "Hero.jsx line 130: key={k} is not unique across the 6-row array (three 'module' rows) — produces a React console error and can cause row reconciliation bugs.",
+    "HeroVideoCard.jsx handlePlay catch block sets v.controls = true AND setPlaying(true); when playback actually fails the user sees native controls on a still-broken source with no error messaging. Consider an explicit error state."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested", "frontend": "83% (5/6 requested checks pass; headline-wrap requirement fails)"},
+  "seed_data_creation": "none",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "PASSING: (1) 3 columns visible at >=1024 — [data-testid='hero-video-card'], hero-video-player, hero-video-play all render; (2) '// NEX_INTRO' + '30 SEC' labels present and mirror '// NEX_CORE_STATUS' + 'ONLINE'; (3) video URL https://customer-assets-gfyr7b9c.emergentagent.net/.../e51hg8b3_NEXCOM5.mp4 -> HTTP 200, content-type video/mp4, and is set as the <source> src; (4) all 6 status rows render on a single line each (height 18px == line-height 18px, no wrapping); (5) at 768px and 390px both video card and status card are correctly hidden, only middle text shows; (6) /demo, /engines, /case-study, /program, /pricing, /founder — zero broken images, zero HTTP>=400, no horizontal overflow; hero-cta-secondary navigates to /demo?engine=flow; (7) hero-video-play passes a normal (non-forced) Playwright click => no overlay obstruction. NOT VERIFIED: actual MP4 playback — Playwright chromium reports networkState=3 (NO_SOURCE), readyState=0, no MediaError; this is the expected missing-H.264 codec limitation and was intentionally skipped. FAILING: h1 line count — measured lines/width: 1920=>4 lines @757px, 1536=>4 @757px, 1280=>4 @687px, 1024=>5 @537px, 768=>3 @720px, 390=>5 @342px. After the fix, re-measure with el.scrollHeight/lineHeight and expect 2 lines at >=1280.",
+  "rca_of_the_issue": "The 2-7-3 rebalance gives the middle column 757px inside the max-w-[1400px] container (1400 - px-10*2 = 1320 usable; 7/12 of 1320 minus two 32px gaps = ~757px). The serif headline at lg:text-[92px] needs roughly 1030px to fit 'Custom Business Engines.' on one line, so the column is still ~270px too narrow. Widening the grid alone cannot fix it without also shrinking the rails or the font size."
+}

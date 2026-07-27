@@ -36,7 +36,7 @@ const Hero = () => {
           variants={item}
           initial="initial"
           animate="animate"
-          className="lg:col-span-3 hidden lg:block"
+          className="lg:col-span-2 hidden lg:block"
         >
           <HeroVideoCard />
         </motion.div>
@@ -45,7 +45,7 @@ const Hero = () => {
           variants={stagger}
           initial="initial"
           animate="animate"
-          className="lg:col-span-6"
+          className="lg:col-span-7"
         >
           <motion.div variants={item} className="flex items-center gap-4 mb-8">
             <div className="h-px w-12 bg-nex-gold" />
