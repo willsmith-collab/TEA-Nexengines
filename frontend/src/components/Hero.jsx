@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { ArrowRight, PlayCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import NexWordmark from "@/components/NexWordmark";
+import HeroVideoCard from "@/components/HeroVideoCard";
 import { IMAGES } from "@/lib/assets";
 import { useSmartScroll } from "@/lib/useSmartScroll";
 
@@ -29,12 +30,22 @@ const Hero = () => {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[900px] bg-radial-gold opacity-70 blur-3xl" />
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 grid lg:grid-cols-12 gap-12 items-center">
+      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 grid lg:grid-cols-12 gap-8 items-center">
+        {/* Left rail — 30-second intro commercial */}
+        <motion.div
+          variants={item}
+          initial="initial"
+          animate="animate"
+          className="lg:col-span-3 hidden lg:block"
+        >
+          <HeroVideoCard />
+        </motion.div>
+
         <motion.div
           variants={stagger}
           initial="initial"
           animate="animate"
-          className="lg:col-span-8"
+          className="lg:col-span-6"
         >
           <motion.div variants={item} className="flex items-center gap-4 mb-8">
             <div className="h-px w-12 bg-nex-gold" />
@@ -94,7 +105,7 @@ const Hero = () => {
           variants={item}
           initial="initial"
           animate="animate"
-          className="lg:col-span-4 hidden lg:block"
+          className="lg:col-span-3 hidden lg:block"
         >
           <div className="card-industrial corner-tick p-6 relative overflow-hidden scanline">
             <div className="flex items-center justify-between mb-5">
