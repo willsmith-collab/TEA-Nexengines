@@ -1,0 +1,28 @@
+{
+  "summary": "Iteration 8 frontend-only verification of the hero responsive fix (video rail moved from lg to xl breakpoint). Measured h1 word-level line boxes, middle-column width, computed display of the hero video card, console errors, and horizontal overflow at 1920x900, 1536x900, 1440x900, 1280x800, 1024x768 and 768x1024; plus regression sweep of /demo /engines /case-study /program /pricing /founder. All 9 requested checks pass, including the previously failing 1024px headline wrap.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Page root @768px", "issue": "Pre-existing ~17px horizontal overflow persists (scrollWidth 785 vs clientWidth 768). Accepted as LOW per request; not introduced by this change.", "selector": "html", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Hero NEX_CORE_STATUS card @1024px", "issues": ["Header row overflows the card: the 'ONLINE' status text is clipped by the card's overflow-hidden ('// NEX_CORE_STATUS' + ONLINE too wide for the ~220px lg:col-span-3 rail) — renders as 'ONL' cut at the card edge.", "Module rows wrap to two lines at 1024px (e.g. 'Flow.Engine' / 'v3.2', 'LIFE LLC (EIN' / 'Verified)'). Cosmetic only; consider stacking label above value or reducing font size below xl."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional/cosmetic: fix clipped 'ONLINE' badge and 2-line module rows in the hero status card at 1024-1279px (wrap header in flex-wrap or shrink mono-label at lg)."
+  ],
+  "critical_code_review_comments": [
+    "Hero.jsx grid classes verified: video rail `xl:col-span-2 hidden xl:block`, text `lg:col-span-9 xl:col-span-7`, status rail `lg:col-span-3 hidden lg:block` — column math is consistent (9+3=12 at lg, 2+7+3=12 at xl).",
+    "HeroVideoCard.jsx still lacks an explicit user-visible error state in the handlePlay catch (carried over from iteration_6; not re-tested here)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested", "frontend": "100% (9/9 requested checks pass)"},
+  "seed_data_creation": "none",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Measured values this run — 1920/1536/1440: colWidth 757, fontSize 72px, 3 lines ['Custom Business','Engines.','Deployed in 14 days.'], video card display:block & visible, no overflow. 1280x800: colWidth 687, 72px, same 3 lines, video visible (is_visible()=True), no overflow. 1024x768: video card hidden via ancestor display:none (hidden xl:block), colWidth 700 (col-span-9), 72px, 3 clean lines with '14 days.' intact — iteration_7 defect FIXED. 768x1024: video + status both hidden, colWidth 720, 60px, 2 lines; pre-existing 785 vs 768 overflow remains. Console on home: only the React DevTools info message — zero errors/warnings, no duplicate-key warning. Regression: all 6 routes return 200, zero pageerrors, no overflow at 1440. Video codec playback intentionally skipped (Chromium).",
+  "rca_of_the_issue": "Previous 1024px 4-line wrap was caused by the 2/7/3 column split at lg leaving the text column only 537px for a 72px serif headline. Moving the video rail to xl and giving the text column lg:col-span-9 raises the 1024px column width to 700px, which fits 'Deployed in 14 days.' on one line. Verified by direct client-rect line grouping, not visual inspection alone."
+}

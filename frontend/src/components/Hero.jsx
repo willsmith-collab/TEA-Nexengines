@@ -31,12 +31,12 @@ const Hero = () => {
       </div>
 
       <div className="max-w-[1400px] mx-auto px-6 lg:px-10 grid lg:grid-cols-12 gap-8 items-center">
-        {/* Left rail — 30-second intro commercial */}
+        {/* Left rail — 30-second intro commercial (shown only at xl+ where there's room) */}
         <motion.div
           variants={item}
           initial="initial"
           animate="animate"
-          className="lg:col-span-2 hidden lg:block"
+          className="xl:col-span-2 hidden xl:block"
         >
           <HeroVideoCard />
         </motion.div>
@@ -45,7 +45,7 @@ const Hero = () => {
           variants={stagger}
           initial="initial"
           animate="animate"
-          className="lg:col-span-7"
+          className="lg:col-span-9 xl:col-span-7"
         >
           <motion.div variants={item} className="flex items-center gap-4 mb-8">
             <div className="h-px w-12 bg-nex-gold" />
