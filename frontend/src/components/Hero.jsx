@@ -52,7 +52,7 @@ const Hero = () => {
             <span className="mono-label">A LIFE LLC Initiative // Est. 2023</span>
           </motion.div>
 
-          <motion.h1 variants={item} className="serif-head hero-glow text-5xl md:text-7xl lg:text-[92px] leading-[0.98] mb-8">
+          <motion.h1 variants={item} className="serif-head hero-glow text-5xl md:text-6xl lg:text-[72px] leading-[1.02] mb-8">
             <span className="text-nex-silver">Custom</span>{" "}
             <span className="italic text-nex-gold">Business Engines.</span>
             <br />
@@ -127,7 +127,7 @@ const Hero = () => {
                 ["founded", "01.10.2023"],
                 ["arch", "Modular Scalability"],
               ].map(([k, v]) => (
-                <div key={k} className="flex justify-between border-b border-white/5 pb-2">
+                <div key={`${k}-${v}`} className="flex justify-between border-b border-white/5 pb-2">
                   <span className="text-nex-muted uppercase tracking-widest">{k}</span>
                   <span className="text-nex-silver">{v}</span>
                 </div>

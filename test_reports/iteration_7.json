@@ -1,0 +1,27 @@
+{
+  "summary": "Iteration 7 frontend-only retest of the hero headline sizing fix and duplicate React key fix. Measured h1 line boxes (per-word client rects) at 1920/1536/1280/1024/768, checked console errors on home, verified video card + play button + NEX_INTRO label, 6 status rows single-line, and regression sweep of /demo /engines /case-study /program /pricing /founder. Both iteration_6 defects are fixed at 1280+; one residual wrap issue remains at exactly 1024px.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Hero h1 @1024px", "issue": "At the lg breakpoint exactly (1024px viewport) the middle column is only 537px, so lg:text-[72px] still wraps to 4 lines: 'Custom Business' / 'Engines.' / 'Deployed in 14' / 'days.' — i.e. '14 days.' breaks across lines, which is the specific failure the fix targeted. 1280/1536/1920 are correct (3 lines, '14 days.' intact). Suggest applying text-[72px] only at xl and keeping ~text-5xl/6xl at lg, or hiding the left video rail below xl to widen the column.", "selector": "[data-testid='hero-section'] h1", "priority": "MEDIUM"},
+      {"component": "Page root @768px", "issue": "Pre-existing ~17px horizontal overflow persists at 768px (scrollWidth 785 vs clientWidth 768). Accepted as pre-existing/LOW per request.", "selector": "html", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: fix residual 4-line headline wrap at exactly 1024px (move the 72px size to xl:, or hide hero video card below xl)."
+  ],
+  "critical_code_review_comments": [
+    "Hero.jsx line 130 key={`${k}-${v}`} — verified unique, duplicate-key React error is gone.",
+    "HeroVideoCard.jsx still lacks an explicit error state in handlePlay catch (carried over from iteration_6, not re-tested)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested", "frontend": "94% (6/7 requested checks fully pass; headline 3-line requirement passes at 1280/1536/1920, fails only at 1024)"},
+  "seed_data_creation": "none",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Measured values this run — fontSize 72px / lineHeight 72 at lg+. 1920: colWidth 757, 3 lines ['Custom Business','Engines.','Deployed in 14 days.']; 1536: same; 1280: colWidth 687, 3 lines same; 1024: colWidth 537, 4 lines ('Deployed in 14' / 'days.'); 768: fontSize 60px, 2 lines. Zero console errors/warnings on home load (duplicate-key error FIXED). hero-video-card + hero-video-play visible at 1920, NEX_INTRO label present. All 6 NEX_CORE_STATUS rows render at 27px height (single line each). Regression: /demo /engines /case-study /program /pricing /founder all load with zero console errors and no horizontal overflow at 1920. Video codec playback intentionally skipped.",
+  "rca_of_the_issue": "Middle column width = 7/12 of container minus gaps. At 1024px viewport it collapses to 537px, which cannot hold 'Deployed in 14 days.' at 72px serif (~640px needed). The lg: breakpoint starts at 1024 so the largest font size is applied at the narrowest column width in the lg range."
+}
