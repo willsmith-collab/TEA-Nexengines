@@ -17,7 +17,7 @@ const Hero = () => {
   const smart = useSmartScroll();
 
   return (
-    <section id="top" data-testid="hero-section" className="relative min-h-[100vh] pt-32 pb-24 overflow-hidden">
+    <section id="top" data-testid="hero-section" className="relative pt-32 pb-0 overflow-hidden">
       {/* background layers */}
       <div className="absolute inset-0 -z-10">
         <img
@@ -30,40 +30,53 @@ const Hero = () => {
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[900px] h-[900px] bg-radial-gold opacity-70 blur-3xl" />
       </div>
 
-      <div className="max-w-[1440px] mx-auto px-8 grid lg:grid-cols-[1.2fr_1.6fr_1.2fr] gap-10 items-center">
-        {/* Left rail — 30-second intro commercial */}
-        <motion.div
-          variants={item}
-          initial="initial"
-          animate="animate"
-          className="hidden lg:block"
-        >
-          <HeroVideoCard />
-        </motion.div>
+      {/* Editorial chrome — floating coordinates in the side margins (visible at xl+) */}
+      <div className="hidden xl:block absolute top-40 left-6 mono-body text-[10px] text-white/30 tracking-widest -rotate-90 origin-top-left translate-y-4">
+        LAT 40.7128° · LON −74.0060° · v3.2
+      </div>
+      <div className="hidden xl:block absolute top-40 right-6 mono-body text-[10px] text-white/30 tracking-widest rotate-90 origin-top-right -translate-y-4">
+        NEX_CORE // BUILD 2026.02 // LIVE
+      </div>
 
+      {/* Top strip — A LIFE LLC INITIATIVE (full-width) */}
+      <motion.div
+        variants={item}
+        initial="initial"
+        animate="animate"
+        className="max-w-[1600px] mx-auto px-8 flex items-center justify-center gap-4 mb-10"
+      >
+        <div className="h-px w-16 bg-nex-gold" />
+        <span className="mono-label text-nex-gold">A LIFE LLC Initiative // Est. 2023</span>
+        <div className="h-px w-16 bg-nex-gold" />
+      </motion.div>
+
+      {/* Full-width headline banner */}
+      <motion.h1
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0, transition: { duration: 0.8, ease: [0.19, 1, 0.22, 1] } }}
+        className="serif-head hero-glow text-center max-w-[1600px] mx-auto px-8 mb-16 text-[clamp(2rem,3.6vw,4rem)] whitespace-nowrap py-2"
+        style={{ lineHeight: 1.15 }}
+        data-testid="hero-headline"
+      >
+        <span className="text-nex-silver">Custom</span>{" "}
+        <span className="italic text-nex-gold">Business Engines.</span>{" "}
+        <span className="chrome-text">Deployed in</span>{" "}
+        <span className="font-black text-nex-silver" style={{ fontWeight: 900, letterSpacing: "-0.03em" }}>14 days.</span>
+      </motion.h1>
+
+      {/* 3-column card layout: description | video | status */}
+      <div className="max-w-[1600px] mx-auto px-8 grid lg:grid-cols-3 gap-10 items-start pb-20">
+        {/* Left column — description, CTAs, stats */}
         <motion.div
           variants={stagger}
           initial="initial"
           animate="animate"
         >
-          <motion.div variants={item} className="flex items-center gap-4 mb-8">
-            <div className="h-px w-12 bg-nex-gold" />
-            <span className="mono-label">A LIFE LLC Initiative // Est. 2023</span>
-          </motion.div>
-
-          <motion.h1 variants={item} className="serif-head hero-glow text-[clamp(2.5rem,3.5vw,3.25rem)] leading-[1.08] mb-8">
-            <span className="text-nex-silver">Custom</span>{" "}
-            <span className="italic text-nex-gold">Business Engines.</span>
-            <br />
-            <span className="chrome-text">Deployed in</span>{" "}
-            <span className="font-black text-nex-silver" style={{ fontWeight: 900, letterSpacing: "-0.03em" }}>14 days.</span>
-          </motion.h1>
-
-          <motion.p variants={item} className="max-w-2xl text-lg md:text-xl text-nex-chrome leading-relaxed mb-10">
+          <motion.p variants={item} className="text-lg text-nex-chrome leading-relaxed mb-10">
             We are not web developers. We are <span className="text-nex-silver font-semibold">Operational Architects</span>. NEX is a proprietary software framework that replaces paper, spreadsheets, and duct-taped SaaS with a single custom engine — tuned to your industry, deployed on your terms, in a fraction of the time.
           </motion.p>
 
-          <motion.div variants={item} className="flex flex-wrap items-center gap-4 mb-14">
+          <motion.div variants={item} className="flex flex-wrap items-center gap-4 mb-12">
             <button
               onClick={() => smart("#friction-audit")}
               data-testid="hero-cta-primary"
@@ -80,7 +93,7 @@ const Hero = () => {
             </Link>
           </motion.div>
 
-          <motion.div variants={item} className="grid grid-cols-3 gap-6 max-w-2xl border-t border-white/10 pt-8">
+          <motion.div variants={item} className="grid grid-cols-3 gap-4 border-t border-white/10 pt-8">
             <div>
               <div className="mono-label mb-2">Deploy Speed</div>
               <div className="serif-head text-2xl md:text-3xl">14 <span className="text-nex-chrome text-lg">days</span></div>
@@ -99,7 +112,17 @@ const Hero = () => {
           </motion.div>
         </motion.div>
 
-        {/* Right rail — technical readout */}
+        {/* Middle column — 30-second intro commercial */}
+        <motion.div
+          variants={item}
+          initial="initial"
+          animate="animate"
+          className="hidden lg:block"
+        >
+          <HeroVideoCard />
+        </motion.div>
+
+        {/* Right column — technical readout */}
         <motion.div
           variants={item}
           initial="initial"
@@ -133,14 +156,23 @@ const Hero = () => {
                 </div>
               ))}
             </div>
-
-            <div className="metal-divider my-6" />
-            <p className="mono-body text-[11px] leading-relaxed text-nex-chrome">
-              &gt; <span className="text-nex-gold">Nexus Enterprise X-Engine</span> is the digital infrastructure arm of Learning Institute For Empowerment LLC.
-            </p>
           </div>
         </motion.div>
       </div>
+
+      {/* Full-width contrast band — Nexus Enterprise X-Engine attribution */}
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1, transition: { duration: 0.8, delay: 0.4 } }}
+        data-testid="hero-attribution-band"
+        className="relative w-full bg-[#0f1524] border-y border-nex-gold/40 py-6"
+      >
+        <div className="max-w-[1600px] mx-auto px-8">
+          <p className="mono-body text-sm md:text-base text-nex-chrome text-center leading-relaxed">
+            &gt; <span className="text-nex-gold">Nexus Enterprise X-Engine</span> is the digital infrastructure arm of <span className="text-nex-silver">Learning Institute For Empowerment LLC</span>.
+          </p>
+        </div>
+      </motion.div>
     </section>
   );
 };

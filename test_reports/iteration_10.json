@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only verification of the iteration-10 Hero redesign (full-width headline banner + 3-col description|video|status grid + full-width bottom attribution band). All 10 requested desktop checks PASS at 1280/1440/1600/1920. Regression sweep of /demo, /engines, /case-study, /program, /pricing, /founder = 200, no console/page errors. One NEW HIGH severity mobile regression: whitespace-nowrap + overflow-hidden truncates the headline at 390px (half the sentence is invisible).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Hero headline", "issue": "At 390px viewport the h1 uses whitespace-nowrap + overflow-hidden: scrollWidth=712px inside clientWidth=390px, so 'Deployed in 14 days.' is completely clipped off-screen (confirmed visually). The nowrap intended for desktop must be gated to lg/xl (e.g. lg:whitespace-nowrap) or the overflow-hidden removed for small screens.", "selector": "[data-testid=\"hero-headline\"]", "priority": "HIGH"},
+      {"component": "Editorial chrome (rotated coordinate labels)", "issue": "Both rotated labels are positioned with negative top (left label rect y=-77px, right label y=-95px) so their upper portion is clipped by the section's overflow-hidden — the right label renders as 'UILD 2026.02 // LIVE' with 'NEX_CORE // B' cut off at every desktop width. Adjust top offset/origin so full text is visible.", "selector": "text=NEX_CORE // BUILD 2026.02 // LIVE", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Hero desktop 1440px", "issues": ["Left column stat blocks are cramped at 1440 and below: '6-Figures' wraps to two lines ('6-' / 'Figures') and the CTA row wraps so 'See Live Engine' drops below 'Start Friction Audit'.", "Middle/right columns end ~250px above the left column bottom at 1440/1920, leaving a visible empty gap under the video and status cards (items-start)."]},
+      {"screen": "Hero 768px (tablet)", "issues": ["Pre-existing horizontal overflow persists: document.scrollWidth=785 vs innerWidth=768 (17px). Accepted as LOW per request."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Gate whitespace-nowrap to lg+ (or drop overflow-hidden below lg) so the mobile headline is not truncated at 390px",
+    "Fix negative top offset of the xl+ rotated coordinate labels so the right label text is not clipped by the section overflow-hidden",
+    "Optional: reduce stat-block font/gap at 1440 so '6-Figures' does not wrap"
+  ],
+  "critical_code_review_comments": [
+    "whitespace-nowrap combined with overflow-hidden on the h1 silently hides content instead of degrading — always pair nowrap with a responsive breakpoint guard.",
+    "Rotated absolute chrome elements use origin-top-left/right with translate, producing negative bounding-box y; verify visibility rather than just display:block."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested", "frontend": "100% of 10 requested desktop checks; 1 new HIGH mobile bug outside requested list"},
+  "seed_data_creation": "none",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Measured: headline exactly 1.00 line boxes at 1280/1440/1600/1920 (font-size 46.08 / 51.84 / 57.6 / 64px, line-height 1.05, text-align center, no horizontal doc overflow at any desktop width). Grid = 3 equal columns (378.66px @1280, 432 @1440, 485.33 @1600/1920), gap 40px, max-width 1600px, padding 32px; order = description (left) | hero-video-card (middle) | hero-status-card (right). hero-attribution-band is hero's lastElementChild, width == innerWidth at all widths (1280/1440/1600/1920), bg rgb(15,21,36), border-top/bottom 1px rgba(212,175,55,0.4), exact text '> Nexus Enterprise X-Engine is the digital infrastructure arm of Learning Institute For Empowerment LLC.'. Status card innerText no longer contains the Nexus paragraph. CTAs work: primary scrolls to friction audit (scrollY 6600), secondary navigates to /demo?engine=flow. Video/status columns are hidden below lg (hidden lg:block) — expected.",
+  "rca_of_the_issue": "Mobile headline truncation: className includes both 'whitespace-nowrap' and 'overflow-hidden' unconditionally in Hero.jsx line 57. clamp() floors font-size at 2rem (32px) so the single-line sentence needs ~712px; at 390px the overflow is hidden rather than scrolled, hiding 'Deployed in 14 days.' entirely."
+}

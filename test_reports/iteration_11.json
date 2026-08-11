@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend-only visual regression test of the Hero headline descender-clipping fix at https://flow-enterprise-1.preview.emergentagent.com. Verified computed styles, per-glyph pixel analysis of the g/p/y descenders (tight clipped screenshots analysed with PIL for ink rows), single-line rendering at 1280/1440/1600/1920, vertical gap to the description text, attribution band + 3-column layout regressions, and console errors. Result: the clipping bug is FIXED visually (overflow is now visible; g in 'Engines', p in 'Deployed', y in 'days' are fully rendered with ~26px of clean background below the last ink row). One discrepancy: the intended line-height change to 1.15 did NOT take effect (computed line-height is still 1.05x).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Hero.jsx h1 / index.css .serif-head", "issue": "Tailwind class leading-[1.15] has no effect - computed line-height is 67.2px at 64px font (ratio 1.05), and 48.384px@46.08px, 54.432px@51.84px, 60.48px@57.6px at 1280/1440/1600 (all 1.05). Cause: `.serif-head { line-height: 1.05 }` is declared in /app/frontend/src/index.css (line ~184) AFTER the @tailwind utilities directive, so with equal specificity it wins over the arbitrary leading utility. Descenders are no longer clipped (thanks to removing overflow-hidden + py-2), but the stated 1.15 leading fix is silently overridden.", "selector": "[data-testid=\"hero-headline\"]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/tests/analyze_descenders.py"],
+  "action_items": [
+    "If 1.15 leading is actually desired, override it properly: add `!` (leading-[1.15]!) / use inline style, or move `.serif-head` into `@layer components` in index.css so Tailwind utilities take precedence. Current rendered leading is 1.05."
+  ],
+  "critical_code_review_comments": [
+    "index.css defines component classes (.serif-head, .chrome-text, .hero-glow) outside any @layer after @tailwind utilities; these silently beat Tailwind utilities and will keep breaking future utility overrides (font-size/leading/color). Wrap them in @layer components.",
+    ".chrome-text uses background-clip:text + color:transparent; combined with any ancestor overflow-hidden this is a recurring clipping risk - keep overflow visible on text containers."
+  ],
+  "updated_files": ["/app/tests/analyze_descenders.py"],
+  "success_rate": {"backend": "not tested", "frontend": "90% (9/10 checks passed)"},
+  "seed_data_creation": "none",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Hero headline verified: overflow=visible, py-2 present, one line at 1280/1440/1600/1920 with no horizontal overflow (scrollWidth==clientWidth, doc has no h-overflow), gap between headline bottom and description paragraph top = 64px at all widths, attribution band spans full 1920px width and contains 'Nexus Enterprise X-Engine', grid is 3 equal columns (485px each) with video element present, zero console errors. Pixel analysis method: crop word rect via Range.getBoundingClientRect + PIL ink-row scan (last ink row 88 of 115px crop => no clipping). Only open item: computed line-height still 1.05 (leading-[1.15] overridden by .serif-head).",
+  "rca_of_the_issue": "Original clipping was caused by overflow-hidden on the h1 whose line box (1.05 x font-size) is shorter than the font's content area, so descenders painted outside the padding box were cut. Removing overflow-hidden and adding py-2 resolved it; the line-height bump itself never applied because of CSS ordering/specificity with .serif-head."
+}
