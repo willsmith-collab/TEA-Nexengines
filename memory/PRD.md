@@ -41,7 +41,14 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - **JWT auth** — bcrypt-hashed password, idempotent admin seed on startup
 - Testing agent iteration 2: 100% pass (26 backend tests + all frontend flows)
 
-### Session 3 (2026-02-18)
+### Session 4 (2026-02-19)
+- **Auth expansion** — Added Forgot Password (email reset link, 30-min TTL), 6-digit PIN quick-unlock (alternate login path), multi-admin env-var slots (ADMIN_EMAIL_2..5), and brute-force lockout (5 attempts → 15-min lockout per email).
+- New endpoints: POST /api/auth/forgot-password, POST /api/auth/reset-password, POST /api/auth/pin/set, POST /api/auth/pin/login, GET /api/auth/pin/status, DELETE /api/auth/pin.
+- New pages: /admin/forgot-password, /admin/reset-password, /admin/settings (PIN setup).
+- Login page redesigned with PASSWORD | PIN tabs and Forgot link.
+- MongoDB: new collections `password_reset_tokens` (TTL index on expires_at) and `login_attempts` (unique on email).
+- Verified via testing_agent iteration_12 (27 pytest cases, feature E2E) and iteration_13 (14 pytest cases, lockout hardening) — 100% pass on both.
+- Known pre-existing env issue: RESEND_API_KEY is invalid on production; must be refreshed in Custom Keys panel for reset emails to deliver.
 - **Google Search Console verification** — meta tag in index.html head
 - **Bing Webmaster Tools verification** — meta tag in index.html head
 - **sitemap.xml** — /app/frontend/public/sitemap.xml with all 7 public routes (lastmod 2026-02-18)

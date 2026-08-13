@@ -1,0 +1,37 @@
+{
+  "summary": "Iteration 13 retest of brute-force lockout + Origin-header removal. Created /app/backend/tests/test_login_lockout.py (14 pytest cases) — ALL 14 PASSED against the public preview URL. Verified: 5x401 then 423 on /api/auth/login; correct password also 423 while locked (no bypass); successful login clears the counter (3 fail -> 200 -> 5 more fails all 401); /api/auth/pin/login same 5x401 -> 423; malformed PINs ('12345','abcdef') now return 401 with detail 'Invalid PIN or email' AND increment the counter; login_attempts has unique index on email; lockout doc contains email/count/last_attempt_at/locked_until (ISO strings). Regressions passed: normal login + /auth/me, bcrypt hash starts with $2b$, forgot-password (token persisted, no email enumeration), invalid reset token rejected, PIN set/status/login/delete cycle. Frontend: /admin/forgot-password submits with ZERO console errors (no 'Origin'/CORS/'Refused to set unsafe header' messages) and shows the 'Check your inbox' success panel; login page surfaces the 423 toast 'Account locked due to too many failed attempts. Try again in 15 minutes.'; real admin login into /admin dashboard works. All login_attempts documents were deleted at end of run (collection empty) — william@nexengines.com is NOT locked out.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "CORS middleware", "issue": "allow_credentials=True combined with allow_origins=['*'] (CORS_ORIGINS='*') is an invalid combo per the CORS spec — browsers reject credentialed requests. Currently harmless because auth uses a Bearer token in localStorage (no cookies), but should be explicit origins if cookies are ever adopted."},
+      {"endpoint": "/api/auth/forgot-password", "issue": "Backend logs 'Resend failed ... API key is invalid' — pre-existing env issue (RESEND_API_KEY), not a code defect. Endpoint still returns success by design."},
+      {"endpoint": "lockout design note", "issue": "Lockout is keyed only on email, not IP, and returns a distinguishable 423 for existing vs non-existing emails equally (fine), but an attacker can lock out a known admin email indefinitely (DoS-by-lockout). Also no admin/manual unlock path exists. Consider IP-scoped counting or exponential backoff."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_login_lockout.py",
+    "/app/test_reports/pytest/iteration_13_results.xml"
+  ],
+  "action_items": [
+    "Optional hardening: consider IP-based throttling in addition to per-email lockout, and an admin unlock path (lockout-as-DoS on a known admin email).",
+    "Optional: set explicit CORS_ORIGINS instead of '*' since allow_credentials=True."
+  ],
+  "critical_code_review_comments": [
+    "check_lockout/record_failed_login/reset_login_attempts are correctly ordered in both /auth/login and /auth/pin/login (check before verify, record on fail, reset on success) — no bypass path found.",
+    "record_failed_login sets locked_until on the 5th failure, so 5 x 401 then 423 on the 6th — matches spec.",
+    "server.py is 950 lines; consider splitting auth/admin/payments routers into modules (>700 line guideline)."
+  ],
+  "updated_files": ["/app/backend/tests/test_login_lockout.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Random throwaway emails lockout-test-<uuid>@example.com and lockout-ui-<uuid>@example.com used for lockout triggering; all login_attempts docs deleted afterwards (collection verified empty). Admin PIN 246813 was set and then deleted (has_pin=false restored).",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg (from /app/memory/test_credentials.md) — account verified unlocked and working at end of run",
+  "context_for_next_testing_agent": "Lockout regression suite lives at /app/backend/tests/test_login_lockout.py — run with `pytest tests/test_login_lockout.py -n 0` (pytest.ini uses xdist loadscope; -n 0 keeps the sequential ordering these tests need). ALWAYS delete login_attempts docs for william@nexengines.com after running, the fixtures already do this. Resend email delivery still fails (invalid RESEND_API_KEY) — env issue, out of scope.",
+  "rca_of_the_issue": "N/A — both iteration_12 findings are fixed and verified. Initial 7 test failures in my first run were my own test-harness bugs (wrong health path /api/health vs /api/, and a credentials regex that captured '**' from the markdown bold), fixed in the test file; no application defects."
+}

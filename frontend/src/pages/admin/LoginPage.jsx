@@ -3,14 +3,16 @@ import { useLocation, useNavigate, Link } from "react-router-dom";
 import { useAuth, formatApiError } from "@/lib/auth";
 import NexWordmark from "@/components/NexWordmark";
 import { LIFE_LOGO } from "@/lib/assets";
-import { Lock, LogIn, Loader2 } from "lucide-react";
+import { Lock, LogIn, Loader2, KeyRound } from "lucide-react";
 import { toast } from "sonner";
 
 const LoginPage = () => {
-  const [email, setEmail] = useState("william@nexengines.com");
+  const [mode, setMode] = useState("password"); // "password" | "pin"
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
-  const { login } = useAuth();
+  const { login, pinLogin } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from?.pathname || "/admin";
@@ -19,8 +21,8 @@ const LoginPage = () => {
     e.preventDefault();
     setBusy(true);
     try {
-      await login(email, password);
-      toast.success("Welcome back, William.");
+      const user = mode === "password" ? await login(email, password) : await pinLogin(email, pin);
+      toast.success(`Welcome back, ${user.name.split(" ")[0]}.`);
       navigate(from, { replace: true });
     } catch (err) {
       toast.error(formatApiError(err));
@@ -49,6 +51,26 @@ const LoginPage = () => {
             <h1 className="serif-head text-3xl">Sign in</h1>
           </div>
 
+          {/* Tabs */}
+          <div className="flex gap-2 bg-black/30 p-1 rounded" data-testid="login-mode-tabs">
+            <button
+              type="button"
+              data-testid="login-tab-password"
+              onClick={() => setMode("password")}
+              className={`flex-1 py-2 mono-label transition-colors ${mode === "password" ? "bg-nex-gold/20 text-nex-gold" : "text-nex-chrome hover:text-nex-silver"}`}
+            >
+              Password
+            </button>
+            <button
+              type="button"
+              data-testid="login-tab-pin"
+              onClick={() => setMode("pin")}
+              className={`flex-1 py-2 mono-label transition-colors ${mode === "pin" ? "bg-nex-gold/20 text-nex-gold" : "text-nex-chrome hover:text-nex-silver"}`}
+            >
+              PIN
+            </button>
+          </div>
+
           <div>
             <label className="mono-label block mb-2">Email</label>
             <input
@@ -57,33 +79,70 @@ const LoginPage = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="input-industrial"
+              placeholder="you@nexengines.com"
               required
               autoComplete="username"
             />
           </div>
-          <div>
-            <label className="mono-label block mb-2">Password</label>
-            <input
-              data-testid="login-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="input-industrial"
-              required
-              autoComplete="current-password"
-            />
-          </div>
+
+          {mode === "password" ? (
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="mono-label">Password</label>
+                <Link
+                  to="/admin/forgot-password"
+                  data-testid="forgot-password-link"
+                  className="mono-body text-[11px] text-nex-gold hover:underline"
+                >
+                  Forgot?
+                </Link>
+              </div>
+              <input
+                data-testid="login-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="input-industrial"
+                required
+                autoComplete="current-password"
+              />
+            </div>
+          ) : (
+            <div>
+              <label className="mono-label block mb-2">6-digit PIN</label>
+              <input
+                data-testid="login-pin"
+                type="password"
+                inputMode="numeric"
+                pattern="\d{6}"
+                maxLength={6}
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                className="input-industrial tracking-[0.5em] text-center text-xl"
+                placeholder="••••••"
+                required
+              />
+              <div className="mono-body text-[10px] text-nex-muted mt-2">
+                Set your PIN in Console → Settings after logging in with your password once.
+              </div>
+            </div>
+          )}
+
           <button
             type="submit"
-            disabled={busy}
+            disabled={busy || (mode === "pin" && pin.length !== 6)}
             data-testid="login-submit"
             className="tick-btn-primary w-full justify-center disabled:opacity-50"
           >
-            {busy ? <><Loader2 size={16} className="animate-spin" /> Signing in...</> : <>Sign In <LogIn size={16} /></>}
+            {busy ? <><Loader2 size={16} className="animate-spin" /> Signing in...</> : (
+              mode === "password"
+                ? <>Sign In <LogIn size={16} /></>
+                : <>Unlock with PIN <KeyRound size={16} /></>
+            )}
           </button>
 
           <div className="mono-body text-[10px] uppercase tracking-[0.25em] text-nex-muted text-center pt-2">
-            Access restricted to William O. Smith
+            Access restricted · NEX Owner Console
           </div>
         </form>
 

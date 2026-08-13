@@ -119,6 +119,24 @@ class LoginIn(BaseModel):
     password: str
 
 
+class ForgotPasswordIn(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordIn(BaseModel):
+    token: str
+    new_password: str
+
+
+class PinSetIn(BaseModel):
+    pin: str  # 6 digits
+
+
+class PinLoginIn(BaseModel):
+    email: EmailStr
+    pin: str
+
+
 class FrictionAuditCreate(BaseModel):
     business_name: str
     industry: str
@@ -421,25 +439,201 @@ async def submit_friction_audit(payload: FrictionAuditCreate):
     }
 
 
+MAX_LOGIN_ATTEMPTS = 5
+LOCKOUT_MINUTES = 15
+
+
+async def check_lockout(email: str) -> None:
+    """Raise 423 if this email is currently locked out from too many failed logins."""
+    doc = await db.login_attempts.find_one({"email": email})
+    if not doc:
+        return
+    locked_until = doc.get("locked_until")
+    if not locked_until:
+        return
+    if isinstance(locked_until, str):
+        locked_until = datetime.fromisoformat(locked_until)
+    if locked_until.tzinfo is None:
+        locked_until = locked_until.replace(tzinfo=timezone.utc)
+    now = datetime.now(timezone.utc)
+    if now < locked_until:
+        minutes_left = int((locked_until - now).total_seconds() / 60) + 1
+        raise HTTPException(
+            status_code=423,
+            detail=f"Account locked due to too many failed attempts. Try again in {minutes_left} minutes.",
+        )
+
+
+async def record_failed_login(email: str) -> None:
+    """Increment failed-login count and lock the account after MAX_LOGIN_ATTEMPTS."""
+    doc = await db.login_attempts.find_one({"email": email})
+    count = (doc.get("count", 0) if doc else 0) + 1
+    update = {"email": email, "count": count, "last_attempt_at": datetime.now(timezone.utc).isoformat()}
+    if count >= MAX_LOGIN_ATTEMPTS:
+        update["locked_until"] = (datetime.now(timezone.utc) + timedelta(minutes=LOCKOUT_MINUTES)).isoformat()
+    await db.login_attempts.update_one({"email": email}, {"$set": update}, upsert=True)
+
+
+async def reset_login_attempts(email: str) -> None:
+    await db.login_attempts.delete_one({"email": email})
+
+
 # ============================================================
 # AUTH ROUTES
 # ============================================================
 @api.post("/auth/login")
 async def login(payload: LoginIn):
     email = payload.email.lower()
+    await check_lockout(email)
     user = await db.users.find_one({"email": email})
     if not user or not verify_password(payload.password, user["password_hash"]):
+        await record_failed_login(email)
         raise HTTPException(status_code=401, detail="Invalid credentials")
+    await reset_login_attempts(email)
     token = create_access_token(user["id"], user["email"])
     return {
         "token": token,
-        "user": {"id": user["id"], "email": user["email"], "name": user.get("name", "Owner"), "role": user.get("role", "admin")},
+        "user": {
+            "id": user["id"],
+            "email": user["email"],
+            "name": user.get("name", "Owner"),
+            "role": user.get("role", "admin"),
+            "has_pin": bool(user.get("pin_hash")),
+        },
     }
 
 
 @api.get("/auth/me")
 async def me(current=Depends(get_current_user)):
     return current
+
+
+@api.post("/auth/forgot-password")
+async def forgot_password(payload: ForgotPasswordIn, request: Request):
+    """Generate a reset token and email a reset link. Always returns success
+    to avoid leaking whether an email is registered."""
+    email = payload.email.lower()
+    user = await db.users.find_one({"email": email})
+    if user:
+        # Invalidate any prior unused tokens for this user
+        await db.password_reset_tokens.update_many(
+            {"user_id": user["id"], "used_at": None},
+            {"$set": {"used_at": datetime.now(timezone.utc).isoformat()}},
+        )
+        token = secrets.token_urlsafe(32)
+        expires = datetime.now(timezone.utc) + timedelta(minutes=30)
+        await db.password_reset_tokens.insert_one({
+            "id": str(uuid.uuid4()),
+            "token": token,
+            "user_id": user["id"],
+            "email": email,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "expires_at": expires,
+            "used_at": None,
+        })
+
+        # Build reset URL from request Origin (falls back to nexengines.com)
+        origin = request.headers.get("Origin") or request.headers.get("Referer") or "https://nexengines.com"
+        if origin.endswith("/"):
+            origin = origin[:-1]
+        reset_url = f"{origin}/admin/reset-password?token={token}"
+
+        html = f"""
+        <div style="font-family:Georgia,serif;background:#0B0F19;color:#E2E8F0;padding:40px;max-width:560px;margin:0 auto">
+          <h1 style="color:#D4AF37;font-size:22px;margin:0 0 24px">NEX Engines · Password Reset</h1>
+          <p style="line-height:1.6;font-size:15px">Hi {user.get('name', 'Admin')},</p>
+          <p style="line-height:1.6;font-size:15px">We received a request to reset your NEX Owner Console password. Click below to set a new password. This link expires in 30 minutes.</p>
+          <p style="margin:32px 0"><a href="{reset_url}" style="background:#D4AF37;color:#0B0F19;padding:14px 28px;text-decoration:none;font-weight:bold;border-radius:2px;letter-spacing:0.05em">RESET PASSWORD</a></p>
+          <p style="line-height:1.5;font-size:12px;color:#94A3B8">If the button doesn't work, paste this URL:<br><a href="{reset_url}" style="color:#D4AF37;word-break:break-all">{reset_url}</a></p>
+          <p style="line-height:1.5;font-size:12px;color:#94A3B8;margin-top:32px">If you did not request this reset, ignore this email. Your password will remain unchanged.</p>
+          <div style="border-top:1px solid #1E293B;margin-top:32px;padding-top:16px;font-size:11px;color:#64748B">NEX Engines · A LIFE LLC Initiative</div>
+        </div>
+        """
+        await send_email_safe(email, "NEX Owner Console · Password reset link", html)
+        logger.info(f"Password reset requested for {email}")
+
+    return {"success": True, "message": "If that email is registered, a reset link has been sent."}
+
+
+@api.post("/auth/reset-password")
+async def reset_password(payload: ResetPasswordIn):
+    if len(payload.new_password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    doc = await db.password_reset_tokens.find_one({"token": payload.token})
+    if not doc:
+        raise HTTPException(status_code=400, detail="Invalid or expired reset link")
+    if doc.get("used_at"):
+        raise HTTPException(status_code=400, detail="This reset link has already been used")
+    expires_at = doc.get("expires_at")
+    if isinstance(expires_at, str):
+        expires_at = datetime.fromisoformat(expires_at)
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) > expires_at:
+        raise HTTPException(status_code=400, detail="This reset link has expired. Request a new one.")
+
+    await db.users.update_one(
+        {"id": doc["user_id"]},
+        {"$set": {"password_hash": hash_password(payload.new_password), "password_updated_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    await db.password_reset_tokens.update_one(
+        {"token": payload.token},
+        {"$set": {"used_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    logger.info(f"Password reset completed for user {doc['user_id']}")
+    return {"success": True, "message": "Password updated. You can now log in."}
+
+
+@api.post("/auth/pin/set")
+async def set_pin(payload: PinSetIn, current=Depends(get_current_user)):
+    if not (payload.pin.isdigit() and len(payload.pin) == 6):
+        raise HTTPException(status_code=400, detail="PIN must be exactly 6 digits")
+    await db.users.update_one(
+        {"id": current["id"]},
+        {"$set": {"pin_hash": hash_password(payload.pin), "pin_updated_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    return {"success": True, "has_pin": True}
+
+
+@api.delete("/auth/pin")
+async def remove_pin(current=Depends(get_current_user)):
+    await db.users.update_one(
+        {"id": current["id"]},
+        {"$unset": {"pin_hash": "", "pin_updated_at": ""}},
+    )
+    return {"success": True, "has_pin": False}
+
+
+@api.get("/auth/pin/status")
+async def pin_status(current=Depends(get_current_user)):
+    user = await db.users.find_one({"id": current["id"]}, {"_id": 0, "pin_hash": 1})
+    return {"has_pin": bool(user and user.get("pin_hash"))}
+
+
+@api.post("/auth/pin/login")
+async def pin_login(payload: PinLoginIn):
+    email = payload.email.lower()
+    await check_lockout(email)
+    if not (payload.pin.isdigit() and len(payload.pin) == 6):
+        # Also count malformed PINs as failed attempts (prevents probing)
+        await record_failed_login(email)
+        raise HTTPException(status_code=401, detail="Invalid PIN or email")
+    user = await db.users.find_one({"email": email})
+    if not user or not user.get("pin_hash") or not verify_password(payload.pin, user["pin_hash"]):
+        await record_failed_login(email)
+        raise HTTPException(status_code=401, detail="Invalid PIN or email")
+    await reset_login_attempts(email)
+    token = create_access_token(user["id"], user["email"])
+    return {
+        "token": token,
+        "user": {
+            "id": user["id"],
+            "email": user["email"],
+            "name": user.get("name", "Owner"),
+            "role": user.get("role", "admin"),
+            "has_pin": True,
+        },
+    }
 
 
 # ============================================================
@@ -700,24 +894,40 @@ async def startup():
         await db.previews.create_index("slug", unique=True)
         await db.previews.create_index("id", unique=True)
         await db.payment_transactions.create_index("session_id", unique=True)
+        await db.password_reset_tokens.create_index("token", unique=True)
+        await db.password_reset_tokens.create_index("expires_at", expireAfterSeconds=0)
+        await db.login_attempts.create_index("email", unique=True)
     except Exception as e:
         logger.warning(f"Index create warn: {e}")
 
-    # Seed admin
-    existing = await db.users.find_one({"email": ADMIN_EMAIL})
-    if not existing:
-        await db.users.insert_one({
-            "id": str(uuid.uuid4()),
-            "email": ADMIN_EMAIL,
-            "password_hash": hash_password(ADMIN_PASSWORD),
-            "name": "William O. Smith",
-            "role": "admin",
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        })
-        logger.info(f"Admin seeded: {ADMIN_EMAIL}")
-    elif not verify_password(ADMIN_PASSWORD, existing["password_hash"]):
-        await db.users.update_one({"email": ADMIN_EMAIL}, {"$set": {"password_hash": hash_password(ADMIN_PASSWORD)}})
-        logger.info(f"Admin password refreshed for {ADMIN_EMAIL}")
+    # Seed admins — reads ADMIN_EMAIL/ADMIN_PASSWORD (primary) and
+    # ADMIN_EMAIL_2..5 / ADMIN_PASSWORD_2..5 / ADMIN_NAME_2..5 for additional admins.
+    async def seed_admin(email: str, password: str, name: str):
+        email = email.lower()
+        existing = await db.users.find_one({"email": email})
+        if not existing:
+            await db.users.insert_one({
+                "id": str(uuid.uuid4()),
+                "email": email,
+                "password_hash": hash_password(password),
+                "name": name,
+                "role": "admin",
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            })
+            logger.info(f"Admin seeded: {email}")
+        elif not verify_password(password, existing["password_hash"]):
+            await db.users.update_one({"email": email}, {"$set": {"password_hash": hash_password(password), "name": name}})
+            logger.info(f"Admin password refreshed for {email}")
+
+    # Primary admin
+    await seed_admin(ADMIN_EMAIL, ADMIN_PASSWORD, os.environ.get("ADMIN_NAME", "William O. Smith"))
+    # Additional admins (slots 2..5)
+    for i in range(2, 6):
+        e = os.environ.get(f"ADMIN_EMAIL_{i}", "").strip()
+        p = os.environ.get(f"ADMIN_PASSWORD_{i}", "").strip()
+        n = os.environ.get(f"ADMIN_NAME_{i}", "").strip() or f"Admin {i}"
+        if e and p:
+            await seed_admin(e, p, n)
 
 
 @app.on_event("shutdown")

@@ -48,12 +48,19 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   };
 
+  const pinLogin = async (email, pin) => {
+    const { data } = await apiClient.post("/auth/pin/login", { email, pin });
+    localStorage.setItem(TOKEN_KEY, data.token);
+    setUser(data.user);
+    return data.user;
+  };
+
   const logout = () => {
     localStorage.removeItem(TOKEN_KEY);
     setUser(null);
   };
 
-  return <AuthCtx.Provider value={{ user, loading, login, logout }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ user, loading, login, pinLogin, logout }}>{children}</AuthCtx.Provider>;
 };
 
 export const useAuth = () => useContext(AuthCtx);

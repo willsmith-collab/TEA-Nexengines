@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration 12 - full backend + frontend E2E test of the three new auth features (forgot/reset password, 6-digit PIN quick-unlock, multi-admin env seed slots) on the preview URL. Created /app/backend/tests/test_auth_features.py (27 pytest cases): 25 passed, 2 failed (both security-hardening gaps, not functional regressions). Verified reset-token documents + TTL/unique indexes directly in MongoDB, ran the complete reset lifecycle (issue -> use -> reuse rejected -> old password invalid -> restore), the complete PIN lifecycle (set/login/status/delete), and multi-admin seeding by temporarily adding ADMIN_EMAIL_2/ADMIN_PASSWORD_2 (seeded + password-rotation refresh both verified, then removed and .env restored). Playwright covered login PASSWORD|PIN tabs, forgot link/page, reset page (bad token, mismatch, no-token, and a REAL token success + redirect), Settings nav link, PIN setup validation, PIN sign-in and PIN removal. All feature flows work. The one feature-blocking defect is external: the Resend API key is invalid so the reset email is never actually delivered.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/auth/forgot-password", "issue": "Reset emails are NEVER delivered - backend log for every request: 'Resend failed to william@nexengines.com: API key is invalid' (RESEND_API_KEY in backend/.env is a 36-char re_YFS... key rejected by Resend). The endpoint still returns success:true, so the whole forgot-password feature is unusable for a real user even though the token is created correctly. Fix the key (and/or surface a 502/log-level alert when send_email_safe fails).", "priority": "CRITICAL"},
+      {"endpoint": "POST /api/auth/login, POST /api/auth/pin/login", "issue": "No brute-force lockout or rate limiting. 6 consecutive wrong-password attempts all returned 401 (playbook requires lockout after 5). This is far more severe for pin/login: a 6-digit PIN has only 1e6 combinations and can be enumerated unthrottled from an unauthenticated endpoint. Add per-email/IP attempt counter + lockout (423/429).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "CORS middleware (server.py:896)", "issue": "CORS_ORIGINS=\"*\" combined with allow_credentials=True. Preflight returns Access-Control-Allow-Origin: * ; playbook requires explicit origins when credentials are allowed. Works today only because auth uses a Bearer header, but it is an invalid/unsafe CORS combination."},
+      {"endpoint": "POST /api/auth/reset-password", "issue": "Password change does not invalidate previously issued JWTs (30-day TTL), so a stolen session survives a password reset. Consider a token_version / password_updated_at check in get_current_user."},
+      {"endpoint": "POST /api/auth/pin/login", "issue": "Malformed PIN (non-6-digit) returns 400 'PIN must be exactly 6 digits' while a wrong PIN returns 401 - differing response shapes on an unauthenticated endpoint. Cosmetic/low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ForgotPasswordPage.jsx:19", "issue": "Manually sets the forbidden 'Origin' header on the axios POST -> browser console error 'Refused to set unsafe header \"Origin\"' on every submit. The header is set by the browser automatically; remove it from the axios config.", "selector": "[data-testid=\"forgot-submit\"]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin (dashboard header)", "issues": ["Header right cluster (PREVIEWS / SETTINGS / email / logout) runs to the very edge at 1920px and the long admin email sits directly under the sonner toast region, so the toast overlaps the email/logout area for a few seconds after login. Consider truncating the email or moving the toast position."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_auth_features.py",
+    "/app/test_reports/pytest/iteration_12_results.xml"
+  ],
+  "action_items": [
+    "Replace the invalid RESEND_API_KEY - forgot-password mail currently never sends (log: 'Resend failed: API key is invalid'). Nothing else in the reset flow is broken.",
+    "Add brute-force lockout / rate limiting to /api/auth/login and especially /api/auth/pin/login (6-digit PIN is trivially enumerable today).",
+    "Set explicit CORS_ORIGINS instead of '*' since allow_credentials=True.",
+    "Remove the manual Origin header in ForgotPasswordPage.jsx (console error on every submit).",
+    "Optional: invalidate existing JWTs after a password reset."
+  ],
+  "critical_code_review_comments": [
+    "forgot-password builds reset_url from the request Origin/Referer header, which is attacker-controllable; a spoofed Origin makes the emailed link point to an arbitrary host (token leak). Use a server-side FRONTEND_URL env var with an allowlist instead.",
+    "send_email_safe swallows delivery failures, so the reset endpoint reports success while no mail is sent - exactly the failure mode observed here. At minimum log at ERROR + expose a health/metric, or return a soft error when the provider is misconfigured.",
+    "server.py is 901 lines - approaching the 700-line guidance; split auth routes into backend/routes/auth.py.",
+    "Reset-password validates new_password length before checking the token - harmless, but move token validation first so invalid tokens are always reported consistently."
+  ],
+  "updated_files": ["/app/backend/tests/test_auth_features.py"],
+  "success_rate": {"backend": "93% (25/27 pytest cases; 2 failures are security-hardening gaps: no login lockout, wildcard CORS)", "frontend": "100% (all 16 UI checks passed)"},
+  "seed_data_creation": "Temporarily seeded test_admin2@nexengines.com via ADMIN_EMAIL_2/ADMIN_PASSWORD_2 to verify multi-admin slots + password-rotation refresh; user deleted and backend/.env restored (verified only william@nexengines.com remains). Reset-token docs created in password_reset_tokens (harmless, TTL-expiring). Admin password verified restored to qz4CDXZirHsKDuMM9mHoLg and PIN removed (pin_hash absent) at end of testing.",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg - verified working at end of testing (credentials file remains accurate).",
+  "context_for_next_testing_agent": "Regression suite for all new auth endpoints lives at /app/backend/tests/test_auth_features.py. IMPORTANT: run it with `-n 0` (serial) - the reset E2E class changes the admin password and races with other classes under the default xdist loadscope; it restores the original password at the end and asserts the restore. TestPlaybookControls::test_brute_force_lockout and ::test_cors_credentials_explicit_origin are the two known/expected failures documenting missing hardening. All feature flows (forgot/reset lifecycle, PIN set/login/status/delete, PASSWORD|PIN tabs, /admin/forgot-password, /admin/reset-password, /admin/settings, nav-settings link) were verified working end-to-end via API+Mongo+Playwright.",
+  "rca_of_the_issue": "Forgot-password appears to work (200 + success message + token row in password_reset_tokens with a BSON expires_at ~30 min ahead, TTL index expireAfterSeconds=0 confirmed) but the outbound email fails inside send_email_safe with Resend 'API key is invalid'; the exception is caught and logged only, so the API still returns success. Root cause = invalid RESEND_API_KEY in backend/.env, aggravated by swallowed provider errors. The two failing pytest cases are design gaps, not bugs in the new code: server.py has no attempt counter for login/pin-login, and CORS_ORIGINS defaults to '*' while allow_credentials=True."
+}
