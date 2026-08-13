@@ -41,6 +41,12 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - **JWT auth** — bcrypt-hashed password, idempotent admin seed on startup
 - Testing agent iteration 2: 100% pass (26 backend tests + all frontend flows)
 
+### Session 6 (2026-02-19)
+- **Staff Management** — Robert Hatch seeded directly into `users` collection (RFH75@yahoo.com / Nexengines2024! / role admin). New /admin/users page with list + add + reset-password + remove flows. "Staff" nav link added to admin header.
+- New endpoints: GET /api/admin/users, POST /api/admin/users, POST /api/admin/users/{id}/reset-password, DELETE /api/admin/users/{id}.
+- Security hardening after testing_agent iteration_15 review: `/auth/me` no longer leaks pin_hash; GET /admin/users correctly reports has_pin (was always false due to projection bug); DELETE now protects the primary owner (ADMIN_EMAIL) and blocks deletion of the last admin.
+- UsersPage reset modal shows a success state with the new password so the operator can copy it after submit instead of losing it.
+
 ### Session 5 (2026-02-19)
 - **Billing & Usage** — /admin/billing page. Manual top-up + usage entries stored in new billing_ledger MongoDB collection. Server-side 1.25x markup on all usage (1 raw credit → 1.25 displayed). $1.25 burn rate per displayed credit compounds to $1.5625 per raw credit consumed. Partner-visible metrics: Total Purchased, Total Used (×1.25), Balance, Dollar Burn (with margin badge). Daily burn chart last 30 days via recharts. Overdrawn + low-balance warnings.
 - New endpoints: POST /api/admin/billing/topup, POST /api/admin/billing/usage, GET /api/admin/billing/summary, GET /api/admin/billing/entries, DELETE /api/admin/billing/entries/{id}, GET /api/admin/billing/daily?days=N.

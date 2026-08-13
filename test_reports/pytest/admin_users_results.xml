@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="23" time="9.371" timestamp="2026-08-13T16:41:52.836127+00:00" hostname="agent-env-407d33f3-baa5-4763-a6bc-981120844199"><testcase classname="tests.test_admin_users.TestPartnerLogin" name="test_partner_login_case_insensitive" time="0.799" /><testcase classname="tests.test_admin_users.TestPartnerLogin" name="test_partner_login_lowercase_email" time="0.356" /><testcase classname="tests.test_admin_users.TestPartnerLogin" name="test_partner_bcrypt_hash_format" time="0.084" /><testcase classname="tests.test_admin_users.TestListUsers" name="test_requires_auth" time="0.157" /><testcase classname="tests.test_admin_users.TestListUsers" name="test_list_users" time="0.138" /><testcase classname="tests.test_admin_users.TestListUsers" name="test_has_pin_reflects_db_state" time="0.082" /><testcase classname="tests.test_admin_users.TestCreateUser" name="test_requires_auth" time="0.111" /><testcase classname="tests.test_admin_users.TestCreateUser" name="test_short_password_400" time="0.075" /><testcase classname="tests.test_admin_users.TestCreateUser" name="test_invalid_email_422" time="0.075" /><testcase classname="tests.test_admin_users.TestCreateUser" name="test_create_and_verify_persistence" time="0.724" /><testcase classname="tests.test_admin_users.TestCreateUser" name="test_duplicate_email_409" time="0.071" /><testcase classname="tests.test_admin_users.TestCreateUser" name="test_duplicate_email_different_case_409" time="0.097" /><testcase classname="tests.test_admin_users.TestResetPassword" name="test_requires_auth" time="0.519" /><testcase classname="tests.test_admin_users.TestResetPassword" name="test_short_password_400" time="0.079" /><testcase classname="tests.test_admin_users.TestResetPassword" name="test_nonexistent_user_404" time="0.296" /><testcase classname="tests.test_admin_users.TestResetPassword" name="test_reset_changes_login" time="1.339" /><testcase classname="tests.test_admin_users.TestDeleteUser" name="test_requires_auth" time="0.227" /><testcase classname="tests.test_admin_users.TestDeleteUser" name="test_self_delete_blocked_400" time="0.229" /><testcase classname="tests.test_admin_users.TestDeleteUser" name="test_nonexistent_404" time="0.081" /><testcase classname="tests.test_admin_users.TestDeleteUser" name="test_delete_other_and_verify_removal" time="0.730" /><testcase classname="tests.test_admin_users.TestRegression" name="test_owner_and_partner_still_work" time="0.697" /><testcase classname="tests.test_admin_users.TestRegression" name="test_cors_credentials_config" time="0.735" /><testcase classname="tests.test_users_haspin" name="test_has_pin_true_after_pin_set" time="1.587"><failure message="AssertionError: GET /admin/users has_pin is False even though pin_hash exists (pin_hash excluded by projection)&#10;assert False is True">owner = &lt;requests.sessions.Session object at 0xf9f2b05c9ad0&gt;
+
+    def test_has_pin_true_after_pin_set(owner):
+        # cleanup leftovers
+        for u in owner.get(f"{API}/admin/users", timeout=30).json()["users"]:
+            if u["email"] == TMP_EMAIL:
+                owner.delete(f"{API}/admin/users/{u['id']}", timeout=30)
+    
+        cr = owner.post(f"{API}/admin/users", json={"name": "Pin Probe", "email": TMP_EMAIL, "password": TMP_PW}, timeout=30)
+        assert cr.status_code == 200, cr.text[:200]
+        uid = cr.json()["user"]["id"]
+        try:
+            tok = _login(TMP_EMAIL, TMP_PW).json()["token"]
+            pr = requests.post(f"{API}/auth/pin/set", json={"pin": "123456"},
+                               headers={"Authorization": f"Bearer {tok}"}, timeout=30)
+            assert pr.status_code == 200, pr.text[:200]
+            assert pr.json()["has_pin"] is True
+    
+            listed = owner.get(f"{API}/admin/users", timeout=30).json()["users"]
+            row = [u for u in listed if u["id"] == uid][0]
+&gt;           assert row["has_pin"] is True, "GET /admin/users has_pin is False even though pin_hash exists (pin_hash excluded by projection)"
+E           AssertionError: GET /admin/users has_pin is False even though pin_hash exists (pin_hash excluded by projection)
+E           assert False is True
+
+tests/test_users_haspin.py:46: AssertionError</failure></testcase></testsuite></testsuites>

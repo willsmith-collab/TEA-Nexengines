@@ -4,7 +4,7 @@ import { apiClient, useAuth, formatApiError } from "@/lib/auth";
 import NexWordmark from "@/components/NexWordmark";
 import { LIFE_LOGO } from "@/lib/assets";
 import {
-  LogOut, Inbox, CheckCircle2, XCircle, DollarSign, Search, ExternalLink, Loader2, Layers, KeyRound,
+  LogOut, Inbox, CheckCircle2, XCircle, DollarSign, Search, ExternalLink, Loader2, Layers, KeyRound, Users,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -89,6 +89,9 @@ const AdminDashboard = () => {
           <div className="flex items-center gap-4">
             <Link to="/admin/previews" data-testid="nav-previews" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold">
               <Layers size={12} className="inline mr-1" /> Previews
+            </Link>
+            <Link to="/admin/users" data-testid="nav-staff" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold">
+              <Users size={12} className="inline mr-1" /> Staff
             </Link>
             <Link to="/admin/billing" data-testid="nav-billing" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold">
               <DollarSign size={12} className="inline mr-1" /> Billing

@@ -137,6 +137,16 @@ class PinLoginIn(BaseModel):
     pin: str
 
 
+class UserCreateIn(BaseModel):
+    name: str
+    email: EmailStr
+    password: str
+
+
+class ResetUserPasswordIn(BaseModel):
+    new_password: str
+
+
 class FrictionAuditCreate(BaseModel):
     business_name: str
     industry: str
@@ -505,7 +515,8 @@ async def login(payload: LoginIn):
 
 @api.get("/auth/me")
 async def me(current=Depends(get_current_user)):
-    return current
+    # Never leak pin_hash — pass through _user_public which whitelists safe fields.
+    return _user_public(current)
 
 
 @api.post("/auth/forgot-password")
@@ -752,6 +763,81 @@ async def reject_brief(brief_id: str, _=Depends(get_current_user)):
     r = await db.friction_audits.update_one({"id": brief_id}, {"$set": {"status": "rejected"}})
     if r.matched_count == 0:
         raise HTTPException(status_code=404, detail="Brief not found")
+    return {"success": True}
+
+
+# ============================================================
+# STAFF / USER MANAGEMENT (admin-only CRUD)
+# ============================================================
+def _user_public(u: dict) -> dict:
+    return {
+        "id": u.get("id"),
+        "email": u.get("email"),
+        "name": u.get("name"),
+        "role": u.get("role", "admin"),
+        "has_pin": bool(u.get("pin_hash")),
+        "created_at": u.get("created_at"),
+    }
+
+
+@api.get("/admin/users")
+async def list_users(current=Depends(get_current_user)):
+    docs = await db.users.find({}, {"_id": 0, "password_hash": 0}).sort("created_at", 1).to_list(length=200)
+    return {"users": [_user_public(d) for d in docs]}
+
+
+@api.post("/admin/users")
+async def create_user(payload: UserCreateIn, current=Depends(get_current_user)):
+    email = payload.email.lower().strip()
+    if len(payload.password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
+    existing = await db.users.find_one({"email": email})
+    if existing:
+        raise HTTPException(status_code=409, detail=f"A user with email {email} already exists.")
+    doc = {
+        "id": str(uuid.uuid4()),
+        "email": email,
+        "password_hash": hash_password(payload.password),
+        "name": payload.name.strip(),
+        "role": "admin",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.users.insert_one(doc)
+    return {"success": True, "user": _user_public(doc)}
+
+
+@api.post("/admin/users/{user_id}/reset-password")
+async def admin_reset_user_password(user_id: str, payload: ResetUserPasswordIn, current=Depends(get_current_user)):
+    if len(payload.new_password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
+    res = await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"password_hash": hash_password(payload.new_password), "password_updated_at": datetime.now(timezone.utc).isoformat()}},
+    )
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="User not found.")
+    # Reset lockout state (fresh start after password reset)
+    target = await db.users.find_one({"id": user_id})
+    if target:
+        await db.login_attempts.delete_one({"email": target["email"]})
+    return {"success": True}
+
+
+@api.delete("/admin/users/{user_id}")
+async def delete_user(user_id: str, current=Depends(get_current_user)):
+    if current["id"] == user_id:
+        raise HTTPException(status_code=400, detail="You can't remove your own account.")
+    target = await db.users.find_one({"id": user_id})
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+    # Protect the primary owner (the ADMIN_EMAIL env slot) from deletion.
+    if target.get("email", "").lower() == ADMIN_EMAIL.lower():
+        raise HTTPException(status_code=403, detail="The primary owner account is protected and can't be removed.")
+    # Safety net: never allow deleting the last remaining admin.
+    total = await db.users.count_documents({})
+    if total <= 1:
+        raise HTTPException(status_code=400, detail="Can't remove the only remaining admin.")
+    await db.users.delete_one({"id": user_id})
     return {"success": True}
 
 
