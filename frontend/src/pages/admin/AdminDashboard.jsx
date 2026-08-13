@@ -90,6 +90,9 @@ const AdminDashboard = () => {
             <Link to="/admin/previews" data-testid="nav-previews" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold">
               <Layers size={12} className="inline mr-1" /> Previews
             </Link>
+            <Link to="/admin/billing" data-testid="nav-billing" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold">
+              <DollarSign size={12} className="inline mr-1" /> Billing
+            </Link>
             <Link to="/admin/settings" data-testid="nav-settings" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold">
               <KeyRound size={12} className="inline mr-1" /> Settings
             </Link>

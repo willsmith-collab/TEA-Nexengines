@@ -1,0 +1,50 @@
+{
+  "summary": "Iteration 14 — Billing & Usage feature (backend + frontend E2E). Created /app/backend/tests/test_billing.py (24 pytest cases): ALL 24 PASSED when run serially (pytest tests/test_billing.py -n 0). Verified compound 1.25x math end-to-end: topup 200 credits -> display_credits=200 (NOT marked up), cost_usd=250 explicit and auto-calculated (200x$1.25) and with cost_usd=null (80 -> $100); topup credits<=0 -> 400 'Credits must be greater than zero.'; missing credits -> 422. Usage 40 raw -> display 50.0, cost $62.50; 1 raw -> 1.25 displayed -> $1.5625 burn; actual_credits<=0 -> 400. Summary verified against an independently recomputed ledger snapshot plus all spec identities (balance = purchased - used, margin = burn - paid, used = raw x 1.25, burn = used x 1.25, markup=1.25, cost_per_credit_usd=1.25); with a clean ledger + 200 topup + 40 usage the values were exactly purchased=200, used=50, balance=150, burn=62.5, paid=250, margin=-187.5, raw=40. /entries sorted occurred_at DESC and no MongoDB _id leaks. DELETE removes the row (list count -1); DELETE nonexistent-id -> 404. /daily?days=30 returns {days, series:[{date,credits,cost_usd,entries}]} aggregated by yyyy-mm-dd ascending, usage-only (a 500-credit topup on the same day did NOT leak into the series; 8 raw -> credits 10.0 / cost 12.5). All 6 billing endpoints reject unauthenticated calls (403). Mongo indexes on billing_ledger.occurred_at and .type confirmed via motor index_information. FRONTEND E2E: /admin/billing redirects to /admin/login when unauthenticated; after admin login, nav-billing link on /admin navigates to /admin/billing; all 8 testids present (metric-purchased/used/balance/burn, billing-topup-form, billing-usage-form, billing-ledger-table, billing-daily-chart). Topup 100/$125/'test-topup-e2e' -> success toast '+100 credits added', new ledger row, Purchased '100' / '$125.00 paid'. Usage live preview showed '-> shown as 25.00 credits · burn $31.25' for input 20. Usage submit -> Used '25' (20 raw x 1.25), Balance '75', Dollar Burn '$31.25'. Chart rendered 3 recharts-bar-rectangle bars for 3 usage days (and 1 bar for 1 day). Both entries deleted via trash buttons -> ledger empty state + metrics back to 0. Regression: /admin, /admin/settings, /admin/previews load with ZERO console errors. ALL test billing entries deleted — ledger is empty and summary is all zeros at end of run.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/admin/billing/summary", "issue": "totals[row['_id']] = {...} assigns by aggregation key without a guard. Any billing_ledger doc whose type is not exactly 'topup'/'usage' (future type, bad manual insert) raises KeyError -> HTTP 500. Use totals.setdefault / ignore unknown types."},
+      {"endpoint": "POST /api/admin/billing/topup|usage", "issue": "occurred_at is accepted as a free-form unvalidated string and stored verbatim. GET /daily filters with a lexicographic string $gte on occurred_at and substrings chars 0-10 for the date, so a non-UTC-offset or date-only value silently lands in the wrong bucket or is excluded. Parse/normalise occurred_at to an ISO-8601 UTC string (reject unparseable input with 400)."},
+      {"endpoint": "GET /api/admin/billing/entries", "issue": "limit is unbounded and unvalidated (limit=0 / negative / 10^9 accepted). Add ge/le constraints via Query and no pagination cursor exists for large ledgers."},
+      {"endpoint": "billing_ledger tests", "issue": "The ledger is a single global collection, so the suite is not xdist-safe; pytest.ini forces -n auto and concurrent workers cross-contaminate summary/count assertions. Run with -n 0 (documented at the top of test_billing.py)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BillingPage MetricCard (Dollar Burn)", "issue": "fmtUsd() prefixes the $ before the sign, so a negative margin renders as '$-93.75' instead of '-$93.75'. Same for any negative USD value.", "selector": "[data-testid=\"metric-burn\"]", "priority": "LOW"},
+      {"component": "BillingPage balancePct", "issue": "When total_purchased_credits is 0 but usage exists, Balance shows a negative number (e.g. -35) while the subtitle reads '100% remaining'. The low-balance warning is also suppressed because it requires total_purchased_credits > 0, so an overdrawn pool shows no alert.", "selector": "[data-testid=\"metric-balance\"]", "priority": "MEDIUM"},
+      {"component": "BillingPage initial load error path", "issue": "load() catch only toasts; loading is set to false with summary still null, and the render dereferences summary.total_purchased_credits -> blank/crashed page if the summary call fails. Guard with `summary &&` or render an error state.", "selector": "[data-testid=\"billing-metrics\"]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin/billing daily burn chart", "issues": ["With a single day of usage recharts stretches one bar across the full plot width (looks like a filled block rather than a bar). Set maxBarSize (e.g. 48) on <Bar>.", "X axis tick labels were not present in the DOM text query for the 3-day dataset render path in one run (labels rendered visually); low-risk cosmetic, but consider explicit interval/tick config."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_billing.py",
+    "/app/test_reports/pytest/billing_results.xml",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Guard the /billing/summary aggregation against unknown ledger `type` values (currently KeyError -> 500).",
+    "Validate/normalise occurred_at to ISO UTC on topup & usage so /daily bucketing cannot be skewed by client input.",
+    "Fix negative USD formatting ('-$93.75' not '$-93.75') and the '100% remaining' subtitle when balance is negative / purchased is 0; show the low-balance warning for negative balances too.",
+    "Render an error state on BillingPage when the summary fetch fails (summary is null but loading is false -> crash).",
+    "Add maxBarSize to the recharts <Bar> so a single-day series does not render as a full-width block.",
+    "Bound the /billing/entries limit query param."
+  ],
+  "critical_code_review_comments": [
+    "/app/backend/server.py is 1104 lines — split the billing, auth, preview and payment sections into APIRouter modules before it grows further.",
+    "Pre-existing (not billing): CORS allow_credentials=True with CORS_ORIGINS='*' is an invalid CORS combination; harmless today because auth is a Bearer token in localStorage (no httpOnly cookie is set on login), but must become explicit origins if cookies are adopted. Same finding as iteration 13.",
+    "Pre-existing unrelated failures observed in the full suite run: test_admin_payments_previews stripe accept fails with 'Expired API Key provided' (STRIPE key expired), test_nex_backend status/friction-audit list tests get 404/405 (removed legacy endpoints), test_auth_features CORS wildcard assertion. None are caused by the billing feature.",
+    "Running the whole suite in one shot briefly locks the admin account (test_login_lockout intentionally triggers the 5-failure lockout, which then 423s later test logins). Isolate that module or clear login_attempts between modules."
+  ],
+  "updated_files": ["/app/backend/tests/test_billing.py"],
+  "success_rate": {"backend": "100% (24/24 billing tests, run serially)", "frontend": "100% of specified billing flows"},
+  "seed_data_creation": "All test billing_ledger entries (TEST_* and the e2e 100-credit topup / 20-credit usage) were deleted. Verified: GET /admin/billing/entries -> [] and summary all zeros at end of run. login_attempts collection verified empty; admin login returns 200 (not locked).",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg (from /app/memory/test_credentials.md) — valid, login 200.",
+  "context_for_next_testing_agent": "Billing feature is functionally correct end-to-end; only cosmetic/defensive issues remain (see action_items). Run billing tests with: cd /app/backend && python -m pytest tests/test_billing.py -q -n 0 (pytest.ini forces xdist, which breaks these global-ledger tests). Do NOT run the whole tests/ dir in one process without expecting the lockout test to 423 subsequent logins. Stripe accept test fails on an expired sk_test key — unrelated to billing.",
+  "rca_of_the_issue": "No functional defect found in the billing feature. The two test failures seen during the first run were test-harness artifacts: (1) pytest-xdist parallel workers mutating the shared global billing_ledger while another worker asserted absolute summary totals / row counts — fixed by recomputing expected aggregates from an entries snapshot and running serially; (2) HTTP 423 login failures across the full suite came from test_login_lockout.py deliberately triggering the 5-attempt brute-force lockout, which then blocks later modules that log in with the same admin email."
+}

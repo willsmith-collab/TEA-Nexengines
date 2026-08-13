@@ -19,6 +19,7 @@ import LoginPage from "@/pages/admin/LoginPage";
 import ForgotPasswordPage from "@/pages/admin/ForgotPasswordPage";
 import ResetPasswordPage from "@/pages/admin/ResetPasswordPage";
 import PinSettingsPage from "@/pages/admin/PinSettingsPage";
+import BillingPage from "@/pages/admin/BillingPage";
 import AdminDashboard from "@/pages/admin/AdminDashboard";
 import BriefDetail from "@/pages/admin/BriefDetail";
 import PreviewManager from "@/pages/admin/PreviewManager";
@@ -53,6 +54,7 @@ const AppRoutes = () => {
           <Route path="/admin/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/admin/reset-password" element={<ResetPasswordPage />} />
           <Route path="/admin/settings" element={<ProtectedRoute><PinSettingsPage /></ProtectedRoute>} />
+          <Route path="/admin/billing" element={<ProtectedRoute><BillingPage /></ProtectedRoute>} />
           <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/brief/:id" element={<ProtectedRoute><BriefDetail /></ProtectedRoute>} />
           <Route path="/admin/previews" element={<ProtectedRoute><PreviewManager /></ProtectedRoute>} />

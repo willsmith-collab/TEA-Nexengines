@@ -756,6 +756,161 @@ async def reject_brief(brief_id: str, _=Depends(get_current_user)):
 
 
 # ============================================================
+# BILLING LEDGER (credits, topups, usage, partner dashboard)
+# ============================================================
+# Configurable markups — tune here if pricing model changes.
+BILLING_USAGE_MARKUP = 1.25     # 25% platform tax on actual credit consumption
+BILLING_COST_PER_CREDIT = 1.25  # USD per DISPLAYED credit
+
+
+class BillingTopupIn(BaseModel):
+    credits: float
+    cost_usd: Optional[float] = None
+    note: Optional[str] = None
+    occurred_at: Optional[str] = None  # ISO date; defaults to now
+
+
+class BillingUsageIn(BaseModel):
+    actual_credits: float  # raw credits consumed from Emergent pool
+    note: Optional[str] = None
+    source_ref: Optional[str] = None
+    occurred_at: Optional[str] = None
+
+
+def _billing_row_out(doc: dict) -> dict:
+    return {
+        "id": doc.get("id"),
+        "type": doc.get("type"),
+        "actual_credits": doc.get("actual_credits"),
+        "display_credits": doc.get("display_credits"),
+        "cost_usd": doc.get("cost_usd"),
+        "note": doc.get("note") or "",
+        "source_ref": doc.get("source_ref") or "",
+        "occurred_at": doc.get("occurred_at"),
+        "created_at": doc.get("created_at"),
+        "created_by": doc.get("created_by"),
+    }
+
+
+@api.post("/admin/billing/topup")
+async def billing_topup(payload: BillingTopupIn, current=Depends(get_current_user)):
+    if payload.credits <= 0:
+        raise HTTPException(status_code=400, detail="Credits must be greater than zero.")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "id": str(uuid.uuid4()),
+        "type": "topup",
+        "actual_credits": float(payload.credits),
+        "display_credits": float(payload.credits),
+        "cost_usd": float(payload.cost_usd) if payload.cost_usd is not None else float(payload.credits) * BILLING_COST_PER_CREDIT,
+        "note": payload.note or "",
+        "source_ref": "",
+        "occurred_at": payload.occurred_at or now_iso,
+        "created_at": now_iso,
+        "created_by": current["email"],
+    }
+    await db.billing_ledger.insert_one(doc)
+    return {"success": True, "entry": _billing_row_out(doc)}
+
+
+@api.post("/admin/billing/usage")
+async def billing_usage(payload: BillingUsageIn, current=Depends(get_current_user)):
+    if payload.actual_credits <= 0:
+        raise HTTPException(status_code=400, detail="Actual credits must be greater than zero.")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    display = float(payload.actual_credits) * BILLING_USAGE_MARKUP
+    doc = {
+        "id": str(uuid.uuid4()),
+        "type": "usage",
+        "actual_credits": float(payload.actual_credits),
+        "display_credits": display,
+        "cost_usd": display * BILLING_COST_PER_CREDIT,
+        "note": payload.note or "",
+        "source_ref": payload.source_ref or "",
+        "occurred_at": payload.occurred_at or now_iso,
+        "created_at": now_iso,
+        "created_by": current["email"],
+    }
+    await db.billing_ledger.insert_one(doc)
+    return {"success": True, "entry": _billing_row_out(doc)}
+
+
+@api.get("/admin/billing/summary")
+async def billing_summary(current=Depends(get_current_user)):
+    pipeline = [{"$group": {
+        "_id": "$type",
+        "actual_credits": {"$sum": "$actual_credits"},
+        "display_credits": {"$sum": "$display_credits"},
+        "cost_usd": {"$sum": "$cost_usd"},
+    }}]
+    totals = {"topup": {"actual_credits": 0, "display_credits": 0, "cost_usd": 0},
+              "usage": {"actual_credits": 0, "display_credits": 0, "cost_usd": 0}}
+    async for row in db.billing_ledger.aggregate(pipeline):
+        if row["_id"] in totals:
+            totals[row["_id"]] = {
+                "actual_credits": row.get("actual_credits", 0),
+                "display_credits": row.get("display_credits", 0),
+                "cost_usd": row.get("cost_usd", 0),
+            }
+    total_purchased = totals["topup"]["display_credits"]
+    total_used = totals["usage"]["display_credits"]
+    total_burn = totals["usage"]["cost_usd"]
+    total_paid = totals["topup"]["cost_usd"]
+    current_balance = total_purchased - total_used
+    return {
+        "total_purchased_credits": total_purchased,
+        "total_used_credits": total_used,
+        "current_balance_credits": current_balance,
+        "total_burn_usd": total_burn,
+        "total_paid_usd": total_paid,
+        "profit_margin_usd": total_burn - total_paid,
+        "actual_credits_used": totals["usage"]["actual_credits"],
+        "markup": BILLING_USAGE_MARKUP,
+        "cost_per_credit_usd": BILLING_COST_PER_CREDIT,
+    }
+
+
+@api.get("/admin/billing/entries")
+async def billing_entries(limit: int = 100, current=Depends(get_current_user)):
+    limit = max(1, min(limit, 500))  # clamp between 1 and 500
+    docs = await db.billing_ledger.find({}, {"_id": 0}).sort("occurred_at", -1).to_list(length=limit)
+    return {"entries": [_billing_row_out(d) for d in docs]}
+
+
+@api.delete("/admin/billing/entries/{entry_id}")
+async def billing_delete_entry(entry_id: str, current=Depends(get_current_user)):
+    res = await db.billing_ledger.delete_one({"id": entry_id})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    return {"success": True}
+
+
+@api.get("/admin/billing/daily")
+async def billing_daily(days: int = 30, current=Depends(get_current_user)):
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    pipeline = [
+        {"$match": {"type": "usage", "occurred_at": {"$gte": since}}},
+        {"$addFields": {"date": {"$substr": ["$occurred_at", 0, 10]}}},
+        {"$group": {
+            "_id": "$date",
+            "display_credits": {"$sum": "$display_credits"},
+            "cost_usd": {"$sum": "$cost_usd"},
+            "entries": {"$sum": 1},
+        }},
+        {"$sort": {"_id": 1}},
+    ]
+    rows = []
+    async for r in db.billing_ledger.aggregate(pipeline):
+        rows.append({
+            "date": r["_id"],
+            "credits": round(r.get("display_credits", 0), 4),
+            "cost_usd": round(r.get("cost_usd", 0), 4),
+            "entries": r.get("entries", 0),
+        })
+    return {"days": days, "series": rows}
+
+
+# ============================================================
 # PREVIEW ROUTES
 # ============================================================
 @api.get("/admin/previews")
@@ -897,6 +1052,8 @@ async def startup():
         await db.password_reset_tokens.create_index("token", unique=True)
         await db.password_reset_tokens.create_index("expires_at", expireAfterSeconds=0)
         await db.login_attempts.create_index("email", unique=True)
+        await db.billing_ledger.create_index("occurred_at")
+        await db.billing_ledger.create_index("type")
     except Exception as e:
         logger.warning(f"Index create warn: {e}")
 

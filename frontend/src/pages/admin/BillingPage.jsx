@@ -1,0 +1,354 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { apiClient, formatApiError } from "@/lib/auth";
+import {
+  ArrowLeft, Wallet, TrendingUp, TrendingDown, DollarSign, Plus, Trash2,
+  Loader2, Zap, Activity, PiggyBank, AlertCircle,
+} from "lucide-react";
+import { toast } from "sonner";
+import {
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
+} from "recharts";
+
+const fmtUsd = (v) => {
+  const n = Number(v || 0);
+  const sign = n < 0 ? "-" : "";
+  return `${sign}$${Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+const fmtCredits = (v) => `${Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+
+const BillingPage = () => {
+  const [summary, setSummary] = useState(null);
+  const [entries, setEntries] = useState([]);
+  const [daily, setDaily] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  // Topup form
+  const [topupCredits, setTopupCredits] = useState("");
+  const [topupCost, setTopupCost] = useState("");
+  const [topupNote, setTopupNote] = useState("");
+  // Usage form
+  const [usageCredits, setUsageCredits] = useState("");
+  const [usageNote, setUsageNote] = useState("");
+
+  const load = async () => {
+    try {
+      const [s, e, d] = await Promise.all([
+        apiClient.get("/admin/billing/summary"),
+        apiClient.get("/admin/billing/entries?limit=200"),
+        apiClient.get("/admin/billing/daily?days=30"),
+      ]);
+      setSummary(s.data);
+      setEntries(e.data.entries || []);
+      setDaily(d.data.series || []);
+    } catch (err) {
+      toast.error(formatApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { load(); }, []);
+
+  const addTopup = async (e) => {
+    e.preventDefault();
+    if (!topupCredits || Number(topupCredits) <= 0) return toast.error("Enter a positive credit amount");
+    setBusy(true);
+    try {
+      await apiClient.post("/admin/billing/topup", {
+        credits: Number(topupCredits),
+        cost_usd: topupCost ? Number(topupCost) : null,
+        note: topupNote,
+      });
+      toast.success(`+${topupCredits} credits added`);
+      setTopupCredits(""); setTopupCost(""); setTopupNote("");
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setBusy(false); }
+  };
+
+  const addUsage = async (e) => {
+    e.preventDefault();
+    if (!usageCredits || Number(usageCredits) <= 0) return toast.error("Enter a positive usage amount");
+    setBusy(true);
+    try {
+      await apiClient.post("/admin/billing/usage", {
+        actual_credits: Number(usageCredits),
+        note: usageNote,
+      });
+      const dc = (Number(usageCredits) * 1.25).toFixed(2);
+      toast.success(`Logged ${usageCredits} raw credits (${dc} with markup)`);
+      setUsageCredits(""); setUsageNote("");
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setBusy(false); }
+  };
+
+  const removeEntry = async (id) => {
+    if (!window.confirm("Delete this ledger entry?")) return;
+    try {
+      await apiClient.delete(`/admin/billing/entries/${id}`);
+      toast.success("Entry deleted");
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
+  const balancePct = useMemo(() => {
+    if (!summary || !summary.total_purchased_credits) return 0;
+    const bal = summary.current_balance_credits;
+    return Math.max(0, Math.min(100, (bal / summary.total_purchased_credits) * 100));
+  }, [summary]);
+
+  const isOverdrawn = summary && summary.current_balance_credits < 0;
+  const isLowBalance = summary && summary.total_purchased_credits > 0 && summary.current_balance_credits >= 0 && summary.current_balance_credits < 20;
+
+  return (
+    <div className="min-h-screen bg-[#0B0F19] p-6 md:p-10">
+      <div className="max-w-6xl mx-auto">
+        <Link to="/admin" className="mono-body text-[11px] text-nex-chrome hover:text-nex-gold inline-flex items-center gap-2 mb-6">
+          <ArrowLeft size={14} /> Back to Console
+        </Link>
+
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <div className="mono-label mb-2">// BILLING &amp; USAGE</div>
+            <h1 className="serif-head text-3xl md:text-4xl">Credits Ledger</h1>
+            <p className="text-nex-chrome mt-2 text-sm">
+              1 raw credit shown as <span className="text-nex-gold">1.25 credits</span> · Burn rate <span className="text-nex-gold">$1.25</span> per displayed credit
+            </p>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="text-center py-20"><Loader2 className="animate-spin text-nex-gold mx-auto" /></div>
+        ) : !summary ? (
+          <div className="card-industrial corner-tick p-10 text-center">
+            <AlertCircle className="text-red-300 mx-auto mb-3" size={26} />
+            <h2 className="serif-head text-xl mb-2">Couldn&apos;t load billing data</h2>
+            <p className="text-nex-chrome text-sm mb-6">Please check your connection and try again.</p>
+            <button onClick={load} className="tick-btn-secondary">Retry</button>
+          </div>
+        ) : (
+          <>
+            {/* 4 KEY METRICS */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-10" data-testid="billing-metrics">
+              <MetricCard
+                icon={<PiggyBank size={18} />}
+                label="Purchased"
+                value={fmtCredits(summary.total_purchased_credits)}
+                sub={fmtUsd(summary.total_paid_usd) + " paid"}
+                testid="metric-purchased"
+              />
+              <MetricCard
+                icon={<Activity size={18} />}
+                label="Used (1.25×)"
+                value={fmtCredits(summary.total_used_credits)}
+                sub={fmtCredits(summary.actual_credits_used) + " raw × 1.25"}
+                accent="silver"
+                testid="metric-used"
+              />
+              <MetricCard
+                icon={<Wallet size={18} />}
+                label="Balance"
+                value={fmtCredits(summary.current_balance_credits)}
+                sub={isOverdrawn
+                  ? <span className="text-red-300">Overdrawn — top up now</span>
+                  : `${balancePct.toFixed(0)}% remaining`}
+                accent={isOverdrawn ? "red" : (isLowBalance ? "red" : "gold")}
+                testid="metric-balance"
+              />
+              <MetricCard
+                icon={<DollarSign size={18} />}
+                label="Dollar Burn"
+                value={fmtUsd(summary.total_burn_usd)}
+                sub={summary.profit_margin_usd >= 0
+                  ? <span className="text-nex-gold inline-flex items-center gap-1"><TrendingUp size={11} /> {fmtUsd(summary.profit_margin_usd)} margin</span>
+                  : <span className="text-red-300 inline-flex items-center gap-1"><TrendingDown size={11} /> {fmtUsd(summary.profit_margin_usd)}</span>}
+                testid="metric-burn"
+              />
+            </div>
+
+            {/* Balance warning */}
+            {(isLowBalance || isOverdrawn) && (
+              <div className="border border-red-500/40 bg-red-500/10 p-4 mb-8 flex items-center gap-3">
+                <AlertCircle className="text-red-300" size={18} />
+                <div className="text-red-200 text-sm">
+                  {isOverdrawn ? "Balance is overdrawn — usage has exceeded purchases. Add a top-up now." : "Balance is running low. Add a top-up below to keep the pool funded."}
+                </div>
+              </div>
+            )}
+
+            {/* DAILY BURN CHART */}
+            <div data-testid="billing-daily-chart" className="card-industrial corner-tick p-6 md:p-8 mb-10">
+              <div className="flex items-center justify-between mb-6">
+                <div>
+                  <div className="mono-label mb-1">// DAILY BURN · LAST 30 DAYS</div>
+                  <h2 className="serif-head text-xl">Cost per day</h2>
+                </div>
+                <div className="mono-body text-[10px] text-nex-muted">All figures include 1.25× markup</div>
+              </div>
+              {daily.length === 0 ? (
+                <div className="text-center py-16">
+                  <Zap className="text-nex-muted mx-auto mb-3" size={26} />
+                  <p className="text-nex-chrome text-sm">No usage yet. Log some usage below to see the chart populate.</p>
+                </div>
+              ) : (
+                <div className="h-72" data-testid="billing-chart-canvas">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={daily} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" />
+                      <XAxis dataKey="date" stroke="#64748B" fontSize={11} tickFormatter={(v) => v.slice(5)} />
+                      <YAxis stroke="#64748B" fontSize={11} tickFormatter={(v) => `$${v}`} />
+                      <Tooltip
+                        contentStyle={{ background: "#0f1524", border: "1px solid #1E293B", color: "#E2E8F0", fontSize: 12 }}
+                        formatter={(value, name) => name === "cost_usd" ? [fmtUsd(value), "Cost"] : [fmtCredits(value), "Credits"]}
+                      />
+                      <Bar dataKey="cost_usd" fill="#D4AF37" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </div>
+
+            {/* ENTRY FORMS */}
+            <div className="grid md:grid-cols-2 gap-6 mb-10">
+              {/* Topup */}
+              <form onSubmit={addTopup} className="card-industrial corner-tick p-6" data-testid="billing-topup-form">
+                <div className="flex items-center gap-2 mb-4">
+                  <Plus className="text-nex-gold" size={16} />
+                  <div className="mono-label">// ADD TOP-UP</div>
+                </div>
+                <h3 className="serif-head text-lg mb-4">Record a credit purchase</h3>
+                <div className="space-y-4">
+                  <div>
+                    <label className="mono-label block mb-1.5">Credits purchased</label>
+                    <input data-testid="topup-credits" type="number" step="0.01" min="0" value={topupCredits} onChange={(e) => setTopupCredits(e.target.value)} className="input-industrial" placeholder="e.g. 250" required />
+                  </div>
+                  <div>
+                    <label className="mono-label block mb-1.5">Cost paid (USD, optional)</label>
+                    <input data-testid="topup-cost" type="number" step="0.01" min="0" value={topupCost} onChange={(e) => setTopupCost(e.target.value)} className="input-industrial" placeholder="Leave blank to auto-calc at $1.25/credit" />
+                  </div>
+                  <div>
+                    <label className="mono-label block mb-1.5">Note (optional)</label>
+                    <input data-testid="topup-note" value={topupNote} onChange={(e) => setTopupNote(e.target.value)} className="input-industrial" placeholder="e.g. Feb top-up · Stripe receipt #123" />
+                  </div>
+                  <button type="submit" disabled={busy} data-testid="topup-submit" className="tick-btn-primary w-full justify-center disabled:opacity-50">
+                    {busy ? <Loader2 size={16} className="animate-spin" /> : <><Plus size={16} /> Add Top-up</>}
+                  </button>
+                </div>
+              </form>
+
+              {/* Usage */}
+              <form onSubmit={addUsage} className="card-industrial corner-tick p-6" data-testid="billing-usage-form">
+                <div className="flex items-center gap-2 mb-4">
+                  <Zap className="text-nex-gold" size={16} />
+                  <div className="mono-label">// LOG USAGE</div>
+                </div>
+                <h3 className="serif-head text-lg mb-4">Record credits consumed</h3>
+                <div className="space-y-4">
+                  <div>
+                    <label className="mono-label block mb-1.5">Actual credits consumed</label>
+                    <input data-testid="usage-credits" type="number" step="0.01" min="0" value={usageCredits} onChange={(e) => setUsageCredits(e.target.value)} className="input-industrial" placeholder="raw credits from Emergent pool" required />
+                    {usageCredits && Number(usageCredits) > 0 && (
+                      <div className="mono-body text-[11px] text-nex-chrome mt-1">
+                        → shown as <span className="text-nex-gold">{(Number(usageCredits) * 1.25).toFixed(2)}</span> credits · burn <span className="text-nex-gold">{fmtUsd(Number(usageCredits) * 1.25 * 1.25)}</span>
+                      </div>
+                    )}
+                  </div>
+                  <div>
+                    <label className="mono-label block mb-1.5">Note (optional)</label>
+                    <input data-testid="usage-note" value={usageNote} onChange={(e) => setUsageNote(e.target.value)} className="input-industrial" placeholder="e.g. GPT-5.2 bulk brief re-scoring" />
+                  </div>
+                  <button type="submit" disabled={busy} data-testid="usage-submit" className="tick-btn-primary w-full justify-center disabled:opacity-50">
+                    {busy ? <Loader2 size={16} className="animate-spin" /> : <><Zap size={16} /> Log Usage</>}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* LEDGER TABLE */}
+            <div className="card-industrial corner-tick p-6 md:p-8" data-testid="billing-ledger-table">
+              <div className="flex items-center justify-between mb-6">
+                <div>
+                  <div className="mono-label mb-1">// LEDGER · MOST RECENT FIRST</div>
+                  <h2 className="serif-head text-xl">All entries</h2>
+                </div>
+                <div className="mono-body text-[11px] text-nex-muted">{entries.length} entries</div>
+              </div>
+              {entries.length === 0 ? (
+                <div className="text-center py-10 text-nex-chrome text-sm">No entries yet.</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left border-b border-white/10">
+                        <th className="mono-label pb-3 pr-4">When</th>
+                        <th className="mono-label pb-3 pr-4">Type</th>
+                        <th className="mono-label pb-3 pr-4 text-right">Raw</th>
+                        <th className="mono-label pb-3 pr-4 text-right">Displayed (×1.25)</th>
+                        <th className="mono-label pb-3 pr-4 text-right">USD</th>
+                        <th className="mono-label pb-3 pr-4">Note</th>
+                        <th className="mono-label pb-3 pr-4">By</th>
+                        <th className="pb-3"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {entries.map((e) => (
+                        <tr key={e.id} className="border-b border-white/5 hover:bg-white/[0.02]">
+                          <td className="py-3 pr-4 mono-body text-[11px] text-nex-chrome whitespace-nowrap">
+                            {new Date(e.occurred_at).toLocaleString()}
+                          </td>
+                          <td className="py-3 pr-4">
+                            <span className={`mono-label px-2 py-1 text-[10px] ${e.type === "topup" ? "bg-nex-gold/15 text-nex-gold" : "bg-white/5 text-nex-silver"}`}>
+                              {e.type === "topup" ? "TOP-UP" : "USAGE"}
+                            </span>
+                          </td>
+                          <td className="py-3 pr-4 text-right text-nex-chrome">{fmtCredits(e.actual_credits)}</td>
+                          <td className="py-3 pr-4 text-right text-nex-silver">{fmtCredits(e.display_credits)}</td>
+                          <td className={`py-3 pr-4 text-right ${e.type === "topup" ? "text-nex-silver" : "text-nex-gold"}`}>
+                            {e.type === "topup" ? "−" : "+"}{fmtUsd(e.cost_usd)}
+                          </td>
+                          <td className="py-3 pr-4 text-nex-chrome truncate max-w-xs">{e.note || "—"}</td>
+                          <td className="py-3 pr-4 mono-body text-[11px] text-nex-muted">{e.created_by?.split("@")[0]}</td>
+                          <td className="py-3">
+                            <button
+                              onClick={() => removeEntry(e.id)}
+                              data-testid={`entry-delete-${e.id}`}
+                              className="text-nex-muted hover:text-red-400 p-1"
+                              aria-label="Delete entry"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const MetricCard = ({ icon, label, value, sub, accent = "silver", testid }) => {
+  const accentClass = accent === "gold"
+    ? "text-nex-gold" : accent === "red"
+    ? "text-red-300"
+    : "text-nex-silver";
+  return (
+    <div className="card-industrial corner-tick p-5" data-testid={testid}>
+      <div className="flex items-center justify-between mb-3">
+        <div className="mono-label">{label}</div>
+        <div className={accentClass}>{icon}</div>
+      </div>
+      <div className={`serif-head text-3xl ${accentClass}`}>{value}</div>
+      <div className="mono-body text-[10px] text-nex-muted mt-2">{sub}</div>
+    </div>
+  );
+};
+
+export default BillingPage;

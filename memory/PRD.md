@@ -41,6 +41,12 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - **JWT auth** — bcrypt-hashed password, idempotent admin seed on startup
 - Testing agent iteration 2: 100% pass (26 backend tests + all frontend flows)
 
+### Session 5 (2026-02-19)
+- **Billing & Usage** — /admin/billing page. Manual top-up + usage entries stored in new billing_ledger MongoDB collection. Server-side 1.25x markup on all usage (1 raw credit → 1.25 displayed). $1.25 burn rate per displayed credit compounds to $1.5625 per raw credit consumed. Partner-visible metrics: Total Purchased, Total Used (×1.25), Balance, Dollar Burn (with margin badge). Daily burn chart last 30 days via recharts. Overdrawn + low-balance warnings.
+- New endpoints: POST /api/admin/billing/topup, POST /api/admin/billing/usage, GET /api/admin/billing/summary, GET /api/admin/billing/entries, DELETE /api/admin/billing/entries/{id}, GET /api/admin/billing/daily?days=N.
+- Constants BILLING_USAGE_MARKUP=1.25 and BILLING_COST_PER_CREDIT=1.25 tunable in server.py.
+- Verified via testing_agent iteration_14: 24/24 pytest cases + 100% frontend E2E flows pass. Compound math verified end-to-end (200 topup + 40 raw usage → purchased=200, used=50, balance=150, burn=$62.50, paid=$250).
+
 ### Session 4 (2026-02-19)
 - **Auth expansion** — Added Forgot Password (email reset link, 30-min TTL), 6-digit PIN quick-unlock (alternate login path), multi-admin env-var slots (ADMIN_EMAIL_2..5), and brute-force lockout (5 attempts → 15-min lockout per email).
 - New endpoints: POST /api/auth/forgot-password, POST /api/auth/reset-password, POST /api/auth/pin/set, POST /api/auth/pin/login, GET /api/auth/pin/status, DELETE /api/auth/pin.
