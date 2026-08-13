@@ -41,6 +41,11 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - **JWT auth** — bcrypt-hashed password, idempotent admin seed on startup
 - Testing agent iteration 2: 100% pass (26 backend tests + all frontend flows)
 
+### Session 7 (2026-02-19)
+- **Leads Dashboard Management** — /admin now supports full CRUD on briefs: per-row Edit modal (business_name / full_name / email / status), Delete, Archive/Restore, row checkboxes + bulk Archive/Delete, working status filters (all/new/reviewed/accepted/paid/rejected + archived toggle), sortable Submitted + Score columns, real-time search on business/name/email/industry. Selection is auto-pruned when the filter or search changes so bulk actions never touch off-screen leads.
+- New endpoints: DELETE /api/admin/briefs/{id}, POST /api/admin/briefs/{id}/archive, POST /api/admin/briefs/{id}/unarchive, POST /api/admin/briefs/bulk-delete, POST /api/admin/briefs/bulk-archive. GET /api/admin/briefs now accepts include_archived=bool. BriefUpdate expanded to accept business_name/full_name/email/archived.
+- Verified via testing_agent iteration_16: 13/13 pytest cases + 20/20 frontend E2E flows pass.
+
 ### Session 6 (2026-02-19)
 - **Staff Management** — Robert Hatch seeded directly into `users` collection (RFH75@yahoo.com / Nexengines2024! / role admin). New /admin/users page with list + add + reset-password + remove flows. "Staff" nav link added to admin header.
 - New endpoints: GET /api/admin/users, POST /api/admin/users, POST /api/admin/users/{id}/reset-password, DELETE /api/admin/users/{id}.

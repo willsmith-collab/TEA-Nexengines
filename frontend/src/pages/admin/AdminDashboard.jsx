@@ -4,7 +4,8 @@ import { apiClient, useAuth, formatApiError } from "@/lib/auth";
 import NexWordmark from "@/components/NexWordmark";
 import { LIFE_LOGO } from "@/lib/assets";
 import {
-  LogOut, Inbox, CheckCircle2, XCircle, DollarSign, Search, ExternalLink, Loader2, Layers, KeyRound, Users,
+  LogOut, Inbox, DollarSign, Search, ExternalLink, Loader2, Layers, KeyRound, Users,
+  Trash2, Archive, ArchiveRestore, Edit3, ArrowUp, ArrowDown, X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -15,8 +16,8 @@ const STATUS_COLORS = {
   paid: "text-emerald-300 border-emerald-500/40 bg-emerald-500/5",
   rejected: "text-red-400 border-red-500/40 bg-red-500/5",
 };
-
 const FILTERS = ["all", "new", "reviewed", "accepted", "paid", "rejected"];
+const EDITABLE_STATUSES = ["new", "reviewed", "accepted", "paid", "rejected"];
 
 const AdminDashboard = () => {
   const { user, logout } = useAuth();
@@ -25,57 +26,125 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
+  const [sortKey, setSortKey] = useState("submitted_at");
+  const [sortDir, setSortDir] = useState("desc");
+  const [selected, setSelected] = useState(new Set());
+  const [editing, setEditing] = useState(null); // brief being edited
+  const [busy, setBusy] = useState(false);
 
   const load = async () => {
     setLoading(true);
     try {
-      const { data } = await apiClient.get("/admin/briefs");
+      const { data } = await apiClient.get(`/admin/briefs?include_archived=${showArchived}`);
       setItems(data.items || []);
-    } catch (e) {
-      toast.error(formatApiError(e));
-    } finally {
-      setLoading(false);
-    }
+      setSelected(new Set());
+    } catch (e) { toast.error(formatApiError(e)); }
+    finally { setLoading(false); }
   };
+  useEffect(() => { load(); }, [showArchived]);
 
+  // Prune selection whenever the filter/search changes so bulk actions
+  // never touch a lead that isn't currently visible.
   useEffect(() => {
-    load();
-  }, []);
+    setSelected((prev) => {
+      const visible = new Set(filtered.map((b) => b.id));
+      const next = new Set([...prev].filter((id) => visible.has(id)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [filter, search, showArchived, items]);
 
   const filtered = useMemo(() => {
     let out = items;
     if (filter !== "all") out = out.filter((x) => (x.status || "new") === filter);
     if (search.trim()) {
       const q = search.trim().toLowerCase();
-      out = out.filter(
-        (x) =>
-          x.business_name?.toLowerCase().includes(q) ||
-          x.full_name?.toLowerCase().includes(q) ||
-          x.email?.toLowerCase().includes(q) ||
-          x.industry?.toLowerCase().includes(q),
+      out = out.filter((x) =>
+        x.business_name?.toLowerCase().includes(q) ||
+        x.full_name?.toLowerCase().includes(q) ||
+        x.email?.toLowerCase().includes(q) ||
+        x.industry?.toLowerCase().includes(q)
       );
     }
+    out = [...out].sort((a, b) => {
+      let va, vb;
+      if (sortKey === "friction_score") { va = a.friction_score || 0; vb = b.friction_score || 0; }
+      else { va = new Date(a.submitted_at).getTime(); vb = new Date(b.submitted_at).getTime(); }
+      return sortDir === "asc" ? va - vb : vb - va;
+    });
     return out;
-  }, [items, filter, search]);
+  }, [items, filter, search, sortKey, sortDir]);
 
   const stats = useMemo(() => {
     const s = { total: items.length, new: 0, accepted: 0, paid: 0, rejected: 0 };
-    items.forEach((x) => {
-      const st = x.status || "new";
-      if (s[st] !== undefined) s[st]++;
-    });
+    items.forEach((x) => { const st = x.status || "new"; if (s[st] !== undefined) s[st]++; });
     return s;
   }, [items]);
 
-  const doLogout = () => {
-    logout();
-    navigate("/admin/login");
-    toast.success("Signed out.");
+  const toggleSort = (k) => {
+    if (sortKey === k) setSortDir(sortDir === "asc" ? "desc" : "asc");
+    else { setSortKey(k); setSortDir("desc"); }
   };
+  const sortIcon = (k) => sortKey !== k ? null : (sortDir === "asc" ? <ArrowUp size={11} className="inline ml-1" /> : <ArrowDown size={11} className="inline ml-1" />);
+
+  const toggleSelect = (id) => {
+    const s = new Set(selected);
+    s.has(id) ? s.delete(id) : s.add(id);
+    setSelected(s);
+  };
+  const toggleSelectAll = () => setSelected(selected.size === filtered.length ? new Set() : new Set(filtered.map((b) => b.id)));
+
+  const deleteOne = async (b) => {
+    if (!window.confirm(`Delete "${b.business_name}"? This cannot be undone.`)) return;
+    try { await apiClient.delete(`/admin/briefs/${b.id}`); toast.success("Deleted"); await load(); }
+    catch (e) { toast.error(formatApiError(e)); }
+  };
+  const archiveOne = async (b) => {
+    try {
+      await apiClient.post(`/admin/briefs/${b.id}/${b.archived ? "unarchive" : "archive"}`);
+      toast.success(b.archived ? "Restored" : "Archived");
+      await load();
+    } catch (e) { toast.error(formatApiError(e)); }
+  };
+  const bulkDelete = async () => {
+    if (selected.size === 0) return;
+    if (!window.confirm(`Delete ${selected.size} lead${selected.size === 1 ? "" : "s"}? This cannot be undone.`)) return;
+    try {
+      const r = await apiClient.post("/admin/briefs/bulk-delete", { ids: Array.from(selected) });
+      toast.success(`Deleted ${r.data.deleted}`);
+      await load();
+    } catch (e) { toast.error(formatApiError(e)); }
+  };
+  const bulkArchive = async () => {
+    if (selected.size === 0) return;
+    try {
+      const r = await apiClient.post("/admin/briefs/bulk-archive", { ids: Array.from(selected) });
+      toast.success(`Archived ${r.data.archived}`);
+      await load();
+    } catch (e) { toast.error(formatApiError(e)); }
+  };
+
+  const submitEdit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await apiClient.patch(`/admin/briefs/${editing.id}`, {
+        business_name: editing.business_name,
+        full_name: editing.full_name,
+        email: editing.email,
+        status: editing.status,
+      });
+      toast.success("Lead updated");
+      setEditing(null);
+      await load();
+    } catch (e2) { toast.error(formatApiError(e2)); }
+    finally { setBusy(false); }
+  };
+
+  const doLogout = () => { logout(); navigate("/admin/login"); toast.success("Signed out."); };
 
   return (
     <div className="min-h-screen bg-[#0B0F19]">
-      {/* Top bar */}
       <div className="border-b border-white/10 bg-[#0A0E17] sticky top-0 z-40 backdrop-blur-xl">
         <div className="max-w-[1500px] mx-auto px-6 lg:px-10 h-16 flex items-center justify-between">
           <Link to="/admin" className="flex items-center gap-4">
@@ -87,28 +156,17 @@ const AdminDashboard = () => {
             </div>
           </Link>
           <div className="flex items-center gap-4">
-            <Link to="/admin/previews" data-testid="nav-previews" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold">
-              <Layers size={12} className="inline mr-1" /> Previews
-            </Link>
-            <Link to="/admin/users" data-testid="nav-staff" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold">
-              <Users size={12} className="inline mr-1" /> Staff
-            </Link>
-            <Link to="/admin/billing" data-testid="nav-billing" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold">
-              <DollarSign size={12} className="inline mr-1" /> Billing
-            </Link>
-            <Link to="/admin/settings" data-testid="nav-settings" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold">
-              <KeyRound size={12} className="inline mr-1" /> Settings
-            </Link>
+            <Link to="/admin/previews" data-testid="nav-previews" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Layers size={12} className="inline mr-1" /> Previews</Link>
+            <Link to="/admin/users" data-testid="nav-staff" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Users size={12} className="inline mr-1" /> Staff</Link>
+            <Link to="/admin/billing" data-testid="nav-billing" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><DollarSign size={12} className="inline mr-1" /> Billing</Link>
+            <Link to="/admin/settings" data-testid="nav-settings" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><KeyRound size={12} className="inline mr-1" /> Settings</Link>
             <span className="mono-body text-[11px] text-nex-chrome hidden md:inline">{user?.email}</span>
-            <button onClick={doLogout} data-testid="logout-btn" className="tick-btn-secondary text-xs !py-2 !px-3">
-              <LogOut size={13} /> Sign Out
-            </button>
+            <button onClick={doLogout} data-testid="logout-btn" className="tick-btn-secondary text-xs !py-2 !px-3"><LogOut size={13} /> Sign Out</button>
           </div>
         </div>
       </div>
 
       <div className="max-w-[1500px] mx-auto px-6 lg:px-10 py-10">
-        {/* Header + stats */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
           <div>
             <div className="mono-label mb-3">// Engine Briefs · Owner Dashboard</div>
@@ -130,97 +188,128 @@ const AdminDashboard = () => {
           </div>
         </div>
 
-        {/* Filters + search */}
         <div className="flex flex-col md:flex-row md:items-center gap-4 mb-6">
           <div className="flex gap-2 flex-wrap">
             {FILTERS.map((f) => (
-              <button
-                key={f}
-                data-testid={`filter-${f}`}
-                onClick={() => setFilter(f)}
-                className={`px-3 py-1.5 text-[12px] mono-body uppercase tracking-widest border transition-colors ${
-                  filter === f
-                    ? "border-nex-gold text-nex-gold bg-nex-gold/10"
-                    : "border-white/10 text-nex-chrome hover:border-white/30"
-                }`}
-              >
-                {f}
-              </button>
+              <button key={f} data-testid={`filter-${f}`} onClick={() => setFilter(f)} className={`px-3 py-1.5 text-[12px] mono-body uppercase tracking-widest border transition-colors ${filter === f ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-chrome hover:border-white/30"}`}>{f}</button>
             ))}
+            <button data-testid="filter-archived" onClick={() => setShowArchived(!showArchived)} className={`px-3 py-1.5 text-[12px] mono-body uppercase tracking-widest border transition-colors ${showArchived ? "border-nex-silver text-nex-silver bg-white/5" : "border-white/10 text-nex-muted hover:border-white/30"}`}>
+              <Archive size={11} className="inline mr-1" /> Archived
+            </button>
           </div>
           <div className="relative flex-1 max-w-md">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-nex-muted" />
-            <input
-              data-testid="search-input"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by business, name, email, industry..."
-              className="input-industrial pl-9 !py-2 text-sm"
-            />
+            <input data-testid="search-input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by business, name, email, industry..." className="input-industrial pl-9 !py-2 text-sm" />
           </div>
         </div>
 
-        {/* Briefs list */}
+        {selected.size > 0 && (
+          <div data-testid="bulk-bar" className="flex items-center justify-between bg-nex-gold/10 border border-nex-gold/40 px-4 py-3 mb-4">
+            <div className="mono-body text-[11px] text-nex-silver">{selected.size} selected</div>
+            <div className="flex gap-2">
+              <button data-testid="bulk-archive" onClick={bulkArchive} className="tick-btn-secondary text-xs !py-1.5 !px-3"><Archive size={13} /> Archive</button>
+              <button data-testid="bulk-delete" onClick={bulkDelete} className="tick-btn-secondary text-xs !py-1.5 !px-3 text-red-400 hover:text-red-300"><Trash2 size={13} /> Delete</button>
+              <button onClick={() => setSelected(new Set())} className="tick-btn-secondary text-xs !py-1.5 !px-3">Clear</button>
+            </div>
+          </div>
+        )}
+
         {loading ? (
-          <div className="py-20 text-center mono-body text-[12px] text-nex-chrome">
-            <Loader2 size={16} className="animate-spin inline mr-2" /> Loading briefs...
-          </div>
+          <div className="py-20 text-center mono-body text-[12px] text-nex-chrome"><Loader2 size={16} className="animate-spin inline mr-2" /> Loading briefs...</div>
         ) : filtered.length === 0 ? (
-          <div className="py-20 text-center">
-            <Inbox size={32} className="mx-auto text-nex-muted mb-3" />
-            <div className="mono-body text-[12px] text-nex-chrome">No briefs match — the pipeline is quiet.</div>
-          </div>
+          <div className="py-20 text-center"><Inbox size={32} className="mx-auto text-nex-muted mb-3" /><div className="mono-body text-[12px] text-nex-chrome">No briefs match — the pipeline is quiet.</div></div>
         ) : (
           <div className="card-industrial">
-            <div className="grid grid-cols-12 mono-body text-[10px] uppercase tracking-widest px-4 py-3 bg-[#0B0F19] border-b border-white/10 text-nex-muted">
-              <div className="col-span-3">Business</div>
-              <div className="col-span-2">Contact</div>
-              <div className="col-span-2">Engine · Score</div>
-              <div className="col-span-2">Submitted</div>
-              <div className="col-span-1 text-center">Status</div>
-              <div className="col-span-2 text-right">Actions</div>
+            <div className="grid grid-cols-[36px_2.5fr_2fr_1.5fr_1.5fr_1fr_2fr] mono-body text-[10px] uppercase tracking-widest px-4 py-3 bg-[#0B0F19] border-b border-white/10 text-nex-muted gap-3 items-center">
+              <div>
+                <input type="checkbox" data-testid="select-all" checked={selected.size === filtered.length && filtered.length > 0} onChange={toggleSelectAll} className="accent-nex-gold" />
+              </div>
+              <div>Business</div>
+              <div>Contact</div>
+              <button data-testid="sort-score" onClick={() => toggleSort("friction_score")} className="text-left uppercase tracking-widest text-nex-muted hover:text-nex-gold">Engine · Score{sortIcon("friction_score")}</button>
+              <button data-testid="sort-date" onClick={() => toggleSort("submitted_at")} className="text-left uppercase tracking-widest text-nex-muted hover:text-nex-gold">Submitted{sortIcon("submitted_at")}</button>
+              <div className="text-center">Status</div>
+              <div className="text-right">Actions</div>
             </div>
             {filtered.map((b) => {
               const status = b.status || "new";
               const dt = new Date(b.submitted_at);
+              const isSel = selected.has(b.id);
               return (
-                <div
-                  key={b.id}
-                  data-testid={`brief-row-${b.id}`}
-                  className="grid grid-cols-12 px-4 py-4 items-center text-sm border-b border-white/5 last:border-b-0 hover:bg-white/[0.02] transition-colors"
-                >
-                  <div className="col-span-3">
-                    <div className="text-nex-silver font-medium">{b.business_name}</div>
+                <div key={b.id} data-testid={`brief-row-${b.id}`} className={`grid grid-cols-[36px_2.5fr_2fr_1.5fr_1.5fr_1fr_2fr] gap-3 px-4 py-4 items-center text-sm border-b border-white/5 last:border-b-0 transition-colors ${isSel ? "bg-nex-gold/5" : "hover:bg-white/[0.02]"} ${b.archived ? "opacity-60" : ""}`}>
+                  <div>
+                    <input type="checkbox" data-testid={`select-${b.id}`} checked={isSel} onChange={() => toggleSelect(b.id)} className="accent-nex-gold" />
+                  </div>
+                  <div>
+                    <div className="text-nex-silver font-medium flex items-center gap-2">
+                      {b.business_name}
+                      {b.archived && <Archive size={11} className="text-nex-muted" title="Archived" />}
+                    </div>
                     <div className="mono-body text-[11px]">{b.industry} · {b.team_size}</div>
                   </div>
-                  <div className="col-span-2">
+                  <div>
                     <div className="text-nex-silver">{b.full_name}</div>
                     <a href={`mailto:${b.email}`} className="mono-body text-[11px] text-nex-gold hover:underline">{b.email}</a>
                   </div>
-                  <div className="col-span-2">
+                  <div>
                     <div className="text-nex-silver">{b.engine_recommendation}</div>
                     <div className="mono-body text-[11px] gold-text font-bold">{b.friction_score}/100</div>
                   </div>
-                  <div className="col-span-2 mono-body text-[11px]">
+                  <div className="mono-body text-[11px]">
                     {dt.toLocaleDateString()} <span className="text-nex-muted">·</span> {dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   </div>
-                  <div className="col-span-1 text-center">
-                    <span className={`inline-block px-2 py-1 mono-body text-[9px] uppercase tracking-widest border ${STATUS_COLORS[status] || STATUS_COLORS.new}`}>
-                      {status}
-                    </span>
+                  <div className="text-center">
+                    <span className={`inline-block px-2 py-1 mono-body text-[9px] uppercase tracking-widest border ${STATUS_COLORS[status] || STATUS_COLORS.new}`}>{status}</span>
                   </div>
-                  <div className="col-span-2 text-right">
-                    <Link
-                      to={`/admin/brief/${b.id}`}
-                      data-testid={`open-brief-${b.id}`}
-                      className="inline-flex items-center gap-1.5 text-nex-gold hover:text-nex-goldbright text-xs font-semibold"
-                    >
-                      Open <ExternalLink size={12} />
+                  <div className="text-right flex items-center justify-end gap-1">
+                    <Link to={`/admin/brief/${b.id}`} data-testid={`open-brief-${b.id}`} className="inline-flex items-center gap-1 text-nex-gold hover:text-nex-goldbright text-xs font-semibold px-2 py-1">
+                      Open <ExternalLink size={11} />
                     </Link>
+                    <button onClick={() => setEditing({ ...b, status: b.status || "new" })} data-testid={`edit-brief-${b.id}`} title="Edit" className="p-2 text-nex-chrome hover:text-nex-gold"><Edit3 size={13} /></button>
+                    <button onClick={() => archiveOne(b)} data-testid={`archive-brief-${b.id}`} title={b.archived ? "Restore" : "Archive"} className="p-2 text-nex-chrome hover:text-nex-silver">
+                      {b.archived ? <ArchiveRestore size={13} /> : <Archive size={13} />}
+                    </button>
+                    <button onClick={() => deleteOne(b)} data-testid={`delete-brief-${b.id}`} title="Delete" className="p-2 text-nex-chrome hover:text-red-400"><Trash2 size={13} /></button>
                   </div>
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {editing && (
+          <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-6" onClick={() => !busy && setEditing(null)}>
+            <form onSubmit={submitEdit} onClick={(e) => e.stopPropagation()} className="card-industrial corner-tick p-8 w-full max-w-md relative" data-testid="edit-modal">
+              <button type="button" onClick={() => !busy && setEditing(null)} className="absolute top-4 right-4 text-nex-muted hover:text-nex-silver"><X size={16} /></button>
+              <div className="mono-label mb-2">// EDIT LEAD</div>
+              <h2 className="serif-head text-2xl mb-6">{editing.business_name}</h2>
+              <div className="space-y-4">
+                <div>
+                  <label className="mono-label block mb-1.5">Business name</label>
+                  <input data-testid="edit-business" value={editing.business_name || ""} onChange={(e) => setEditing({ ...editing, business_name: e.target.value })} className="input-industrial" required />
+                </div>
+                <div>
+                  <label className="mono-label block mb-1.5">Contact name</label>
+                  <input data-testid="edit-full-name" value={editing.full_name || ""} onChange={(e) => setEditing({ ...editing, full_name: e.target.value })} className="input-industrial" />
+                </div>
+                <div>
+                  <label className="mono-label block mb-1.5">Email</label>
+                  <input data-testid="edit-email" type="email" value={editing.email || ""} onChange={(e) => setEditing({ ...editing, email: e.target.value })} className="input-industrial" />
+                </div>
+                <div>
+                  <label className="mono-label block mb-1.5">Status</label>
+                  <select data-testid="edit-status" value={editing.status} onChange={(e) => setEditing({ ...editing, status: e.target.value })} className="input-industrial">
+                    {EDITABLE_STATUSES.map((s) => <option key={s} value={s}>{s.toUpperCase()}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="flex gap-3 mt-6">
+                <button type="button" onClick={() => setEditing(null)} disabled={busy} className="tick-btn-secondary flex-1 justify-center">Cancel</button>
+                <button type="submit" disabled={busy} data-testid="edit-submit" className="tick-btn-primary flex-1 justify-center disabled:opacity-50">
+                  {busy ? <Loader2 size={16} className="animate-spin" /> : <><Edit3 size={16} /> Save Changes</>}
+                </button>
+              </div>
+            </form>
           </div>
         )}
       </div>

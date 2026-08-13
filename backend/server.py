@@ -184,6 +184,14 @@ class BriefUpdate(BaseModel):
     status: Optional[str] = None
     notes: Optional[str] = None
     consultation_fee: Optional[int] = None
+    business_name: Optional[str] = None
+    full_name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    archived: Optional[bool] = None
+
+
+class BriefIds(BaseModel):
+    ids: List[str]
 
 
 class AcceptIn(BaseModel):
@@ -651,8 +659,16 @@ async def pin_login(payload: PinLoginIn):
 # ADMIN ROUTES
 # ============================================================
 @api.get("/admin/briefs")
-async def list_briefs(status: Optional[str] = None, _=Depends(get_current_user)):
-    q = {"status": status} if status else {}
+async def list_briefs(
+    status: Optional[str] = None,
+    include_archived: bool = False,
+    _=Depends(get_current_user),
+):
+    q = {}
+    if status:
+        q["status"] = status
+    if not include_archived:
+        q["archived"] = {"$ne": True}
     docs = await db.friction_audits.find(q, {"_id": 0}).sort("submitted_at", -1).to_list(500)
     return {"count": len(docs), "items": docs}
 
@@ -675,6 +691,49 @@ async def update_brief(brief_id: str, upd: BriefUpdate, _=Depends(get_current_us
         raise HTTPException(status_code=404, detail="Brief not found")
     doc = await db.friction_audits.find_one({"id": brief_id}, {"_id": 0})
     return doc
+
+
+@api.delete("/admin/briefs/{brief_id}")
+async def delete_brief(brief_id: str, _=Depends(get_current_user)):
+    r = await db.friction_audits.delete_one({"id": brief_id})
+    if r.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Brief not found")
+    return {"success": True}
+
+
+@api.post("/admin/briefs/{brief_id}/archive")
+async def archive_brief(brief_id: str, _=Depends(get_current_user)):
+    r = await db.friction_audits.update_one({"id": brief_id}, {"$set": {"archived": True}})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Brief not found")
+    return {"success": True, "archived": True}
+
+
+@api.post("/admin/briefs/{brief_id}/unarchive")
+async def unarchive_brief(brief_id: str, _=Depends(get_current_user)):
+    r = await db.friction_audits.update_one({"id": brief_id}, {"$set": {"archived": False}})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Brief not found")
+    return {"success": True, "archived": False}
+
+
+@api.post("/admin/briefs/bulk-delete")
+async def bulk_delete_briefs(payload: BriefIds, _=Depends(get_current_user)):
+    if not payload.ids:
+        raise HTTPException(status_code=400, detail="No IDs provided")
+    r = await db.friction_audits.delete_many({"id": {"$in": payload.ids}})
+    return {"success": True, "deleted": r.deleted_count}
+
+
+@api.post("/admin/briefs/bulk-archive")
+async def bulk_archive_briefs(payload: BriefIds, _=Depends(get_current_user)):
+    if not payload.ids:
+        raise HTTPException(status_code=400, detail="No IDs provided")
+    r = await db.friction_audits.update_many(
+        {"id": {"$in": payload.ids}},
+        {"$set": {"archived": True}},
+    )
+    return {"success": True, "archived": r.modified_count}
 
 
 @api.post("/admin/briefs/{brief_id}/accept")

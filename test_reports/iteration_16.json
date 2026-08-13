@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration 16 — Admin leads-table management (delete/archive/bulk/edit/filter/search/sort). Backend: new /app/backend/tests/test_brief_management.py, 13/13 PASS when run serially (pytest -o addopts=\"\"). Verified: POST /api/friction-audit creates brief -> visible in GET /api/admin/briefs; DELETE /api/admin/briefs/{id} -> {success:true} and gone even with include_archived=true; 404 on unknown id. POST /{id}/archive -> {success:true,archived:true}, excluded from default GET, present with include_archived=true and archived:true; /unarchive -> {success:true,archived:false} and back in default list; 404 on unknown id. bulk-delete with 3 fresh ids -> {success:true,deleted:3} and all gone; bulk-archive with 2 ids -> {success:true,archived:2} and excluded from default GET; empty ids -> 400 for BOTH bulk endpoints. PATCH updates business_name/full_name/email/status together, response + follow-up GET both reflect all four; invalid email -> 422; {archived:false} via PATCH works (False not dropped by the None filter); unknown id -> 404. All 7 admin brief routes reject unauthenticated calls (403). No MongoDB _id leaked in any list/detail response. FRONTEND E2E on /admin (logged in as william): table rendered 33 rows; search-input filters live on business name, industry and email (6/33 for 'QA-UI-Lead', empty state on no match); filter-all/new/reviewed/accepted/paid/rejected each show only rows of that status; filter-archived toggles include_archived and reveals archived rows with the archive icon; sort-score sorts desc then asc with an arrow icon; sort-date toggles order. Per-row select-{id}/open-brief-{id}/edit-brief-{id}/archive-brief-{id}/delete-brief-{id} all present. Edit modal saved business_name+full_name+email+status -> toast 'Lead updated', modal closed, row updated in place. Archive -> toast 'Archived' + row disappears; archived filter -> row reappears; ArchiveRestore -> toast 'Restored' + back in default view. Single delete -> window.confirm ('Delete \"X\"? This cannot be undone.') -> toast 'Deleted' + row removed. select-all checked all 5 visible rows and toggled off (bulk bar hidden); 2 checkboxes -> bulk-bar '2 selected' + Archive/Delete/Clear; bulk-archive -> toast 'Archived 2' + rows gone; bulk-delete -> confirm -> POST 200 -> toast 'Deleted 3' + 0 rows left. Regression: /admin/billing ('Credits Ledger'), /admin/users ('Team Members'), /admin/settings (PIN) and /admin/previews all render; ZERO console errors across all runs. All QA- test briefs cleaned up (verified 0 remaining, include_archived=true).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/briefs/bulk-archive", "issue": "Returns modified_count, so re-archiving already-archived briefs (or ids that do not exist) returns {success:true, archived:0} with no signal that nothing matched. Consider returning matched_count or a not_found list so the UI toast ('Archived 0') is meaningful."},
+      {"endpoint": "CORS middleware (server.py:1250)", "issue": "PRE-EXISTING: allow_credentials=True with allow_origins from CORS_ORIGINS which defaults to '*' (backend/.env has CORS_ORIGINS=\"*\"). tests/test_auth_features.py::TestPlaybookControls::test_cors_credentials_explicit_origin fails on this. Harmless today (auth uses Bearer/localStorage, no cookies are set) but it is a playbook deviation — set explicit origins."},
+      {"endpoint": "POST /api/admin/briefs/{id}/archive|unarchive, bulk-*", "issue": "No role/permission gating beyond 'any authenticated user' (get_current_user). Destructive bulk-delete of customer leads is available to every admin-level token; consider owner-only gating + an audit log entry."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Bulk actions after changing filter/search", "issue": "MEDIUM: `selected` ids persist when the status filter or search text changes, and bulk-archive/bulk-delete send every selected id — including rows no longer visible. A user can select rows, type in search, and silently delete off-screen leads. The confirm text only shows a count, not names. Recommend pruning `selected` to the currently filtered ids on filter/search change (or intersecting before the bulk call). Also select-all's checked state (selected.size === filtered.length) can render as checked/indeterminate incorrectly after a filter change.", "affected_selectors": ["select-all", "bulk-delete", "bulk-archive", "search-input", "filter-new"]}
+    ],
+    "design_issues": [
+      {"screen": "/admin leads table", "issues": ["'ARCHIVED' filter sits in the same button row as the status filters but behaves as an include-archived toggle rather than an 'archived only' view, so it reads as a 7th mutually-exclusive status filter. Consider a separate toggle/switch or an archived-only mode.", "Row action icons (edit/archive/delete) are icon-only with title tooltips at ~13px — small hit area for a destructive delete; no visual separation between the destructive delete and the safe actions."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_brief_management.py",
+    "/app/backend/tests/qa_brief_seed.py",
+    "/app/test_reports/pytest/iter16_briefs.xml"
+  ],
+  "action_items": [
+    "Prune/intersect `selected` with the visible (filtered) rows on filter/search change so bulk archive/delete cannot hit off-screen leads.",
+    "Make bulk-archive report matched (not modified) count, or return not_found ids.",
+    "Set explicit CORS_ORIGINS (pre-existing; allow_credentials=True with '*').",
+    "Carry over from iteration 15 (still open): has_pin always false in GET /api/admin/users, pin_hash leaked by GET /api/auth/me, owner/last-admin not protected from DELETE /api/admin/users/{id}, no unique index on users.email."
+  ],
+  "critical_code_review_comments": [
+    "PATCH /admin/briefs filters with `v is not None`, which correctly preserves archived=false — verified by test. Keep this in mind if the filter is ever changed to a truthiness check.",
+    "bulk-delete/bulk-archive accept an unbounded ids list with no per-item validation; add a max length (e.g. 200) and validate UUID format to avoid unbounded $in queries.",
+    "Frontend load() refetches the full list after every single-row action (delete/archive/edit). Fine at 33 rows, but the 500-doc cap in list_briefs plus full refetch will not scale; consider optimistic local state updates.",
+    "AdminDashboard.jsx is 311 lines and holding 9 pieces of state; extracting the edit modal and the bulk bar into components would keep it maintainable."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_brief_management.py",
+    "/app/backend/tests/qa_brief_seed.py"
+  ],
+  "success_rate": {"backend": "100% (13/13 new brief-management cases)", "frontend": "100% (all 20 E2E checks passed)"},
+  "seed_data_creation": "Created QA-Delete-Test-*/QA-UI-Lead-* briefs via POST /api/friction-audit for delete/archive/bulk/edit coverage. ALL removed at end of run — verified 0 briefs with business_name starting 'QA-' via GET /api/admin/briefs?include_archived=true. No real/TEST_ customer briefs were touched.",
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_self_test": true,
+  "test_credentials": "william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg (from /app/memory/test_credentials.md)",
+  "context_for_next_testing_agent": "Run tests/test_brief_management.py SERIALLY: `cd /app/backend && python -m pytest tests/test_brief_management.py -o addopts=\"\" -v`. Under the pytest.ini xdist config, the per-worker module cleanup fixture deletes QA- briefs another worker still has in flight (one false failure in TestArchive). Use tests/qa_brief_seed.py {seed N|cleanup} to create/remove UI test leads. Playwright gotcha: window.confirm handlers MUST await dialog.accept() (page.on('dialog', lambda d: asyncio.ensure_future(handle(d)))) — a bare lambda d: d.accept() leaves the coroutine unawaited, the page stays blocked and the click times out (this produced a false bulk-delete failure). Remaining backend features not re-tested this round: Stripe/billing flows, Resend email (RESEND key is invalid in preview — expected log noise), video codec.",
+  "rca_of_the_issue": "Two failures observed during the run were test-harness artifacts, not product defects: (1) TestArchive.test_archive_unarchive_cycle failed under pytest-xdist because worker gw0's module-scoped cleanup fixture deleted all QA- briefs while gw1 was mid-test — passes 13/13 serially; (2) the bulk-delete Playwright click timed out because the dialog handler called dialog.accept() without awaiting it, leaving the JS confirm unresolved and the page blocked (screenshot also timed out). With a properly awaited handler the flow returns POST /admin/briefs/bulk-delete 200 and toast 'Deleted 3'."
+}
