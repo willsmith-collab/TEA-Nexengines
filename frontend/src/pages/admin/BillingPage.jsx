@@ -76,8 +76,7 @@ const BillingPage = () => {
         actual_credits: Number(usageCredits),
         note: usageNote,
       });
-      const dc = (Number(usageCredits) * 1.25).toFixed(2);
-      toast.success(`Logged ${usageCredits} raw credits (${dc} with markup)`);
+      toast.success(`Logged ${usageCredits} credits`);
       setUsageCredits(""); setUsageNote("");
       await load();
     } catch (err) { toast.error(formatApiError(err)); }
@@ -114,7 +113,7 @@ const BillingPage = () => {
             <div className="mono-label mb-2">// BILLING &amp; USAGE</div>
             <h1 className="serif-head text-3xl md:text-4xl">Credits Ledger</h1>
             <p className="text-nex-chrome mt-2 text-sm">
-              1 raw credit shown as <span className="text-nex-gold">1.25 credits</span> · Burn rate <span className="text-nex-gold">$1.25</span> per displayed credit
+              1 raw credit shown as <span className="text-nex-gold">1.00 credits</span> · Burn rate <span className="text-nex-gold">$1.00</span> per displayed credit
             </p>
           </div>
         </div>
@@ -141,9 +140,9 @@ const BillingPage = () => {
               />
               <MetricCard
                 icon={<Activity size={18} />}
-                label="Used (1.25×)"
+                label="Used (1.00×)"
                 value={fmtCredits(summary.total_used_credits)}
-                sub={fmtCredits(summary.actual_credits_used) + " raw × 1.25"}
+                sub="credits consumed"
                 accent="silver"
                 testid="metric-used"
               />
@@ -185,7 +184,7 @@ const BillingPage = () => {
                   <div className="mono-label mb-1">// DAILY BURN · LAST 30 DAYS</div>
                   <h2 className="serif-head text-xl">Cost per day</h2>
                 </div>
-                <div className="mono-body text-[10px] text-nex-muted">All figures include 1.25× markup</div>
+                <div className="mono-body text-[10px] text-nex-muted">All figures include 1.00× markup</div>
               </div>
               {daily.length === 0 ? (
                 <div className="text-center py-16">
@@ -226,7 +225,7 @@ const BillingPage = () => {
                   </div>
                   <div>
                     <label className="mono-label block mb-1.5">Cost paid (USD, optional)</label>
-                    <input data-testid="topup-cost" type="number" step="0.01" min="0" value={topupCost} onChange={(e) => setTopupCost(e.target.value)} className="input-industrial" placeholder="Leave blank to auto-calc at $1.25/credit" />
+                    <input data-testid="topup-cost" type="number" step="0.01" min="0" value={topupCost} onChange={(e) => setTopupCost(e.target.value)} className="input-industrial" placeholder="Leave blank to auto-calc at $1.00/credit" />
                   </div>
                   <div>
                     <label className="mono-label block mb-1.5">Note (optional)</label>
@@ -249,11 +248,6 @@ const BillingPage = () => {
                   <div>
                     <label className="mono-label block mb-1.5">Actual credits consumed</label>
                     <input data-testid="usage-credits" type="number" step="0.01" min="0" value={usageCredits} onChange={(e) => setUsageCredits(e.target.value)} className="input-industrial" placeholder="raw credits from Emergent pool" required />
-                    {usageCredits && Number(usageCredits) > 0 && (
-                      <div className="mono-body text-[11px] text-nex-chrome mt-1">
-                        → shown as <span className="text-nex-gold">{(Number(usageCredits) * 1.25).toFixed(2)}</span> credits · burn <span className="text-nex-gold">{fmtUsd(Number(usageCredits) * 1.25 * 1.25)}</span>
-                      </div>
-                    )}
                   </div>
                   <div>
                     <label className="mono-label block mb-1.5">Note (optional)</label>
@@ -284,8 +278,7 @@ const BillingPage = () => {
                       <tr className="text-left border-b border-white/10">
                         <th className="mono-label pb-3 pr-4">When</th>
                         <th className="mono-label pb-3 pr-4">Type</th>
-                        <th className="mono-label pb-3 pr-4 text-right">Raw</th>
-                        <th className="mono-label pb-3 pr-4 text-right">Displayed (×1.25)</th>
+                        <th className="mono-label pb-3 pr-4 text-right">Credits</th>
                         <th className="mono-label pb-3 pr-4 text-right">USD</th>
                         <th className="mono-label pb-3 pr-4">Note</th>
                         <th className="mono-label pb-3 pr-4">By</th>
@@ -303,7 +296,6 @@ const BillingPage = () => {
                               {e.type === "topup" ? "TOP-UP" : "USAGE"}
                             </span>
                           </td>
-                          <td className="py-3 pr-4 text-right text-nex-chrome">{fmtCredits(e.actual_credits)}</td>
                           <td className="py-3 pr-4 text-right text-nex-silver">{fmtCredits(e.display_credits)}</td>
                           <td className={`py-3 pr-4 text-right ${e.type === "topup" ? "text-nex-silver" : "text-nex-gold"}`}>
                             {e.type === "topup" ? "−" : "+"}{fmtUsd(e.cost_usd)}
