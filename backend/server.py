@@ -1164,6 +1164,9 @@ async def startup():
 
     # Primary admin
     await seed_admin(ADMIN_EMAIL, ADMIN_PASSWORD, os.environ.get("ADMIN_NAME", "William O. Smith"))
+    # Partner admin — hardcoded seed so production picks him up on next boot without env-var setup.
+    # Idempotent: if Robert already exists, seed_admin refreshes his password to match.
+    await seed_admin("rfh75@yahoo.com", "Nexengines2024!", "Robert Hatch")
     # Additional admins (slots 2..5)
     for i in range(2, 6):
         e = os.environ.get(f"ADMIN_EMAIL_{i}", "").strip()
