@@ -93,6 +93,7 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - ✅ **Sender email** switched to `hello@nexengines.com` (verified in Resend).
 - ✅ **Partner workspace account** `r.hatch@nexengines.com` seeded idempotently so Google SSO works on first login.
 - ✅ **SMS engine ported** (2026-02-18) — `sms_engine.py` from The Exchange Alliance ported into NEX. SMSGate Cloud dispatcher wired to the friction-audit hook so new-lead alerts also fan out via SMS to `ADMIN_ALERT_PHONES` in parallel with the dual-email alert. Dormant by default (`SMS_ENABLED=false`) — flip on when SMSGate creds + admin phones are set. Every attempt audited in `sms_dispatch_audit` + `sms_message_logs`.
+- ✅ **SMS Console** at `/admin/sms` (2026-02-18) — live dispatch feed with status banner (DORMANT / MISCONFIGURED / LIVE), 7-day summary metrics (total, sent, errors, skipped), test-dispatch widget for pre-activation verification, auto-refresh (10s), status filters, and phone/preview search. Backend endpoints: `GET /api/admin/sms/config | /summary | /logs`, `POST /api/admin/sms/test`.
 
 ## Backlog / P1 Enhancements
 - [ ] Activate SMS: set `SMS_ENABLED=true`, `SMSGATE_USERNAME`, `SMSGATE_PASSWORD`, `ADMIN_ALERT_PHONES=+1XXX,+1YYY` in `backend/.env`

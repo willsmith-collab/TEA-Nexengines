@@ -4,7 +4,7 @@ import { apiClient, useAuth, formatApiError } from "@/lib/auth";
 import NexWordmark from "@/components/NexWordmark";
 import { LIFE_LOGO } from "@/lib/assets";
 import {
-  LogOut, Inbox, DollarSign, Search, ExternalLink, Loader2, Layers, KeyRound, Users,
+  LogOut, Inbox, DollarSign, Search, ExternalLink, Loader2, Layers, KeyRound, Users, MessageSquare,
   Trash2, Archive, ArchiveRestore, Edit3, ArrowUp, ArrowDown, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -159,6 +159,7 @@ const AdminDashboard = () => {
             <Link to="/admin/previews" data-testid="nav-previews" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Layers size={12} className="inline mr-1" /> Previews</Link>
             <Link to="/admin/users" data-testid="nav-staff" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Users size={12} className="inline mr-1" /> Staff</Link>
             <Link to="/admin/billing" data-testid="nav-billing" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><DollarSign size={12} className="inline mr-1" /> Billing</Link>
+            <Link to="/admin/sms" data-testid="nav-sms" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><MessageSquare size={12} className="inline mr-1" /> SMS</Link>
             <Link to="/admin/settings" data-testid="nav-settings" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><KeyRound size={12} className="inline mr-1" /> Settings</Link>
             <span className="mono-body text-[11px] text-nex-chrome hidden md:inline">{user?.email}</span>
             <button onClick={doLogout} data-testid="logout-btn" className="tick-btn-secondary text-xs !py-2 !px-3"><LogOut size={13} /> Sign Out</button>

@@ -80,7 +80,7 @@ client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ["DB_NAME"]]
 
 # SMS engine (SMSGate Cloud) — silent no-op until SMS_ENABLED=true and creds present
-from sms_engine import SmsNotificationEngine, template_new_lead_alert
+from sms_engine import SmsNotificationEngine, template_new_lead_alert, normalize_e164
 sms_engine = SmsNotificationEngine(db)
 
 # Logging
@@ -1179,6 +1179,103 @@ async def billing_daily(days: int = 30, current=Depends(get_current_user)):
             "entries": r.get("entries", 0),
         })
     return {"days": days, "series": rows}
+
+
+# ============================================================
+# SMS CONSOLE (dispatch log + status summary + test-send)
+# ============================================================
+class SmsTestSendIn(BaseModel):
+    phone: str
+    message: Optional[str] = None
+
+
+@api.get("/admin/sms/config")
+async def sms_config(_=Depends(get_current_user)):
+    """Return SMS engine status so the console can display a live badge."""
+    return {
+        "enabled": sms_engine.enabled,
+        "provider": sms_engine.provider,
+        "has_credentials": sms_engine.has_credentials(),
+        "sender_label": sms_engine.sender_label if sms_engine.sender_label_enabled else None,
+        "admin_phones": ADMIN_ALERT_PHONES,
+        "queue_delay_seconds": sms_engine.queue_delay_seconds,
+    }
+
+
+@api.get("/admin/sms/summary")
+async def sms_summary(days: int = 7, _=Depends(get_current_user)):
+    """Counts by status over the last N days (default 7)."""
+    days = max(1, min(days, 90))
+    since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    pipeline = [
+        {"$match": {"at": {"$gte": since}}},
+        {"$group": {"_id": "$status", "count": {"$sum": 1}}},
+    ]
+    counts = {}
+    total = 0
+    async for row in db.sms_message_logs.aggregate(pipeline):
+        counts[row["_id"]] = row["count"]
+        total += row["count"]
+    return {
+        "days": days,
+        "since": since,
+        "total": total,
+        "counts": counts,
+        "sent": counts.get("sent", 0),
+        "errors": counts.get("gateway_error", 0) + counts.get("failure", 0),
+        "skipped": sum(v for k, v in counts.items() if k.startswith("skipped_") or k in ("invalid_phone", "no_gateway")),
+    }
+
+
+@api.get("/admin/sms/logs")
+async def sms_logs(
+    limit: int = 100,
+    status: Optional[str] = None,       # comma-separated allow-list
+    hide_disabled: bool = True,         # exclude skipped_disabled from dormant era
+    category: Optional[str] = None,
+    search: Optional[str] = None,       # matches phone or preview substring
+    _=Depends(get_current_user),
+):
+    limit = max(1, min(limit, 500))
+    q: dict = {}
+    if status:
+        wanted = [s.strip() for s in status.split(",") if s.strip()]
+        if wanted:
+            q["status"] = {"$in": wanted}
+    elif hide_disabled:
+        q["status"] = {"$ne": "skipped_disabled"}
+    if category:
+        q["category"] = category
+    if search:
+        rx = re.escape(search.strip())
+        q["$or"] = [
+            {"recipient_phone": {"$regex": rx, "$options": "i"}},
+            {"message_preview": {"$regex": rx, "$options": "i"}},
+            {"recipient_name": {"$regex": rx, "$options": "i"}},
+        ]
+    docs = await db.sms_message_logs.find(q, {"_id": 0}).sort("at", -1).to_list(length=limit)
+    return {"count": len(docs), "items": docs}
+
+
+@api.post("/admin/sms/test")
+async def sms_test_send(payload: SmsTestSendIn, current=Depends(get_current_user)):
+    """Fire a one-off SMS to verify the pipeline is live. Uses the SMS engine
+    directly so all normal gating (enabled flag, credentials, E.164) applies."""
+    normalized = normalize_e164(payload.phone) or payload.phone
+    body = (payload.message or "").strip() or (
+        f"NEX SMS test · {datetime.now(timezone.utc).strftime('%b %d %H:%M UTC')} · "
+        f"sent by {current.get('email')}"
+    )
+    result = await sms_engine.send(
+        recipient_phone=normalized,
+        recipient_name="Test",
+        recipient_kind="admin",
+        message_body=body,
+        category="test_send",
+        sms_alerts_enabled=True,
+        actor_email=current.get("email"),
+    )
+    return result
 
 
 # ============================================================
