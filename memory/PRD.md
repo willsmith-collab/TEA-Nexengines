@@ -92,9 +92,10 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - ✅ **Dual-partner system alerts** (2026-02-18) — all new-lead & incident emails sent to BOTH `william@nexengines.com` and `r.hatch@nexengines.com` in the same To: header (transparent collaboration); overridable via `ADMIN_ALERT_EMAILS` env var.
 - ✅ **Sender email** switched to `hello@nexengines.com` (verified in Resend).
 - ✅ **Partner workspace account** `r.hatch@nexengines.com` seeded idempotently so Google SSO works on first login.
+- ✅ **SMS engine ported** (2026-02-18) — `sms_engine.py` from The Exchange Alliance ported into NEX. SMSGate Cloud dispatcher wired to the friction-audit hook so new-lead alerts also fan out via SMS to `ADMIN_ALERT_PHONES` in parallel with the dual-email alert. Dormant by default (`SMS_ENABLED=false`) — flip on when SMSGate creds + admin phones are set. Every attempt audited in `sms_dispatch_audit` + `sms_message_logs`.
 
 ## Backlog / P1 Enhancements
-- [ ] Port user's `sms_engine.py` (SMSGate Cloud) for dual SMS alerts — BLOCKED on user pasting the file
+- [ ] Activate SMS: set `SMS_ENABLED=true`, `SMSGATE_USERNAME`, `SMSGATE_PASSWORD`, `ADMIN_ALERT_PHONES=+1XXX,+1YYY` in `backend/.env`
 - [ ] Custom NEX favicon (gold X on navy) to replace LIFE badge in browser tabs
 - [ ] Owner analytics dashboard (daily leads, funnel conversion %, MRR)
 - [ ] Complete Phase 3 hidden prototype UI rendering (/preview/:slug iframe expansion)

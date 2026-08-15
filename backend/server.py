@@ -38,6 +38,13 @@ ADMIN_ALERT_EMAILS = [
     ).split(",") if e.strip()
 ]
 
+# Comma-separated list of admin phones (E.164) that receive the same alerts
+# via SMS. Silent no-op if empty or SMS_ENABLED is false — SMS engine handles
+# all gating internally.
+ADMIN_ALERT_PHONES = [
+    p.strip() for p in os.environ.get("ADMIN_ALERT_PHONES", "").split(",") if p.strip()
+]
+
 # Emergent Auth endpoint (Google SSO — validated per playbook)
 EMERGENT_AUTH_SESSION_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
 
@@ -71,6 +78,10 @@ if RESEND_API_KEY:
 mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ["DB_NAME"]]
+
+# SMS engine (SMSGate Cloud) — silent no-op until SMS_ENABLED=true and creds present
+from sms_engine import SmsNotificationEngine, template_new_lead_alert
+sms_engine = SmsNotificationEngine(db)
 
 # Logging
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
@@ -304,6 +315,28 @@ async def send_email_safe(to, subject: str, html: str) -> Optional[str]:
     return await asyncio.to_thread(send_email_safe_sync, to, subject, html)
 
 
+async def send_admin_sms_alert(body: str, category: str = "general") -> None:
+    """Fan out an SMS alert to every configured admin phone in parallel.
+    Silent no-op when SMS_ENABLED is false or no admin phones are set.
+    Every attempt is audited by the SMS engine — this helper never raises."""
+    if not ADMIN_ALERT_PHONES:
+        return
+    try:
+        await asyncio.gather(*[
+            sms_engine.send(
+                recipient_phone=phone,
+                recipient_name=None,
+                recipient_kind="admin",
+                message_body=body,
+                category=category,
+                sms_alerts_enabled=True,
+            )
+            for phone in ADMIN_ALERT_PHONES
+        ], return_exceptions=True)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[sms] admin fan-out failed: {e}")
+
+
 # ============================================================
 # EMAIL TEMPLATES
 # ============================================================
@@ -465,6 +498,17 @@ async def submit_friction_audit(payload: FrictionAuditCreate):
         rec["email"],
         "Your NEX Engine Brief — Received",
         build_confirmation_email_html(rec),
+    )
+
+    # Fan out an SMS alert to every configured admin phone (silent no-op if unset).
+    await send_admin_sms_alert(
+        template_new_lead_alert(
+            business_name=rec["business_name"],
+            friction_score=score,
+            engine=engine,
+            contact_name=rec["full_name"],
+        ),
+        category="new_lead",
     )
 
     return {
@@ -1281,6 +1325,10 @@ async def startup():
         await db.login_attempts.create_index("email", unique=True)
         await db.billing_ledger.create_index("occurred_at")
         await db.billing_ledger.create_index("type")
+        await db.sms_dispatch_audit.create_index("at")
+        await db.sms_dispatch_audit.create_index("category")
+        await db.sms_message_logs.create_index("at")
+        await db.sms_message_logs.create_index("category")
     except Exception as e:
         logger.warning(f"Index create warn: {e}")
 
