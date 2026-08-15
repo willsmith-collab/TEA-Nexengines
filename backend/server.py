@@ -14,6 +14,7 @@ from datetime import datetime, timezone, timedelta
 from typing import List, Optional
 
 import bcrypt
+import httpx
 import jwt
 import stripe
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Header, Body
@@ -25,8 +26,20 @@ from pydantic import BaseModel, Field, EmailStr, ConfigDict
 # CONFIG
 # ============================================================
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
-SENDER_EMAIL = os.environ.get("SENDER_EMAIL", "onboarding@resend.dev")
+SENDER_EMAIL = os.environ.get("SENDER_EMAIL", "hello@nexengines.com")
 OWNER_EMAIL = os.environ.get("OWNER_EMAIL", "william@nexengines.com")
+
+# Comma-separated list of admin emails that receive ALL system alerts
+# (new leads, incidents, financial notifications). Both partners see everything.
+ADMIN_ALERT_EMAILS = [
+    e.strip().lower() for e in os.environ.get(
+        "ADMIN_ALERT_EMAILS",
+        "william@nexengines.com,r.hatch@nexengines.com",
+    ).split(",") if e.strip()
+]
+
+# Emergent Auth endpoint (Google SSO — validated per playbook)
+EMERGENT_AUTH_SESSION_URL = "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data"
 
 JWT_SECRET = os.environ.get("JWT_SECRET", secrets.token_hex(32))
 JWT_ALGO = "HS256"
@@ -269,20 +282,25 @@ def slugify(text: str) -> str:
     return (s or "preview") + "-" + secrets.token_urlsafe(4).lower().replace("_", "").replace("-", "")[:6]
 
 
-def send_email_safe_sync(to: str, subject: str, html: str) -> Optional[str]:
+def send_email_safe_sync(to, subject: str, html: str) -> Optional[str]:
+    """Send an email via Resend. `to` may be a string (single) or a list (multi-recipient To:)."""
+    recipients = [to] if isinstance(to, str) else list(to)
+    recipients = [r for r in recipients if r]
+    if not recipients:
+        return None
     if not resend:
-        logger.info(f"[EMAIL SKIPPED — no RESEND key] to={to} subj={subject}")
+        logger.info(f"[EMAIL SKIPPED — no RESEND key] to={recipients} subj={subject}")
         return None
     try:
-        params = {"from": SENDER_EMAIL, "to": [to], "subject": subject, "html": html}
+        params = {"from": SENDER_EMAIL, "to": recipients, "subject": subject, "html": html}
         result = resend.Emails.send(params)
         return result.get("id") if isinstance(result, dict) else None
     except Exception as e:
-        logger.error(f"Resend failed to {to}: {e}")
+        logger.error(f"Resend failed to {recipients}: {e}")
         return None
 
 
-async def send_email_safe(to: str, subject: str, html: str) -> Optional[str]:
+async def send_email_safe(to, subject: str, html: str) -> Optional[str]:
     return await asyncio.to_thread(send_email_safe_sync, to, subject, html)
 
 
@@ -437,8 +455,9 @@ async def submit_friction_audit(payload: FrictionAuditCreate):
     }
     await db.friction_audits.insert_one({**rec})
 
+    # Dual-partner visibility: send new-lead alert to both admin emails in a single To: header
     owner_id = await send_email_safe(
-        OWNER_EMAIL,
+        ADMIN_ALERT_EMAILS or [OWNER_EMAIL],
         f"[NEX] Engine Brief — {rec['business_name']} ({score}/100)",
         build_owner_email_html(rec),
     )
@@ -651,6 +670,69 @@ async def pin_login(payload: PinLoginIn):
             "name": user.get("name", "Owner"),
             "role": user.get("role", "admin"),
             "has_pin": True,
+        },
+    }
+
+
+# REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
+@api.post("/auth/google/exchange")
+async def google_exchange(x_session_id: Optional[str] = Header(None, alias="X-Session-ID")):
+    """Exchange an Emergent Google OAuth session_id for a NEX JWT.
+    STRICT allowlist: only emails already in db.users (seeded admins or created via
+    Staff Management) can complete Google login. All other emails receive 403.
+    """
+    if not x_session_id:
+        raise HTTPException(status_code=400, detail="Missing session_id")
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as c:
+            r = await c.get(EMERGENT_AUTH_SESSION_URL, headers={"X-Session-ID": x_session_id})
+    except Exception as e:
+        logger.error(f"Emergent Auth call failed: {e}")
+        raise HTTPException(status_code=502, detail="Auth provider unreachable. Try again.")
+
+    if r.status_code != 200:
+        logger.warning(f"Emergent session-data rejected: {r.status_code} {r.text[:120]}")
+        raise HTTPException(status_code=401, detail="Invalid or expired Google session")
+
+    data = r.json() or {}
+    email = (data.get("email") or "").lower().strip()
+    if not email:
+        raise HTTPException(status_code=401, detail="Google session missing email")
+
+    # STRICT allowlist: pre-approved admins only
+    user = await db.users.find_one({"email": email})
+    if not user:
+        logger.info(f"Google login denied — not in allowlist: {email}")
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                f"{email} is not an authorized admin. "
+                "Ask the owner to add you via Staff Management, then try again."
+            ),
+        )
+
+    # Optionally sync Google profile fields (name/picture) if we don't have them yet
+    updates = {}
+    if data.get("name") and not user.get("name"):
+        updates["name"] = data["name"]
+    if data.get("picture") and user.get("picture") != data.get("picture"):
+        updates["picture"] = data["picture"]
+    if updates:
+        await db.users.update_one({"id": user["id"]}, {"$set": updates})
+        user = {**user, **updates}
+
+    await reset_login_attempts(email)
+    token = create_access_token(user["id"], user["email"])
+    return {
+        "token": token,
+        "user": {
+            "id": user["id"],
+            "email": user["email"],
+            "name": user.get("name", email),
+            "role": user.get("role", "admin"),
+            "has_pin": bool(user.get("pin_hash")),
+            "picture": user.get("picture"),
         },
     }
 
@@ -1223,9 +1305,11 @@ async def startup():
 
     # Primary admin
     await seed_admin(ADMIN_EMAIL, ADMIN_PASSWORD, os.environ.get("ADMIN_NAME", "William O. Smith"))
-    # Partner admin — hardcoded seed so production picks him up on next boot without env-var setup.
-    # Idempotent: if Robert already exists, seed_admin refreshes his password to match.
+    # Partner admins — hardcoded seeds so production picks them up on next boot without env-var setup.
+    # Idempotent: if the user already exists, seed_admin refreshes the password to match.
+    # Robert can log in with EITHER his yahoo email (password) OR his workspace email (Google SSO).
     await seed_admin("rfh75@yahoo.com", "Nexengines2024!", "Robert Hatch")
+    await seed_admin("r.hatch@nexengines.com", "Nexengines2024!", "Robert Hatch")
     # Additional admins (slots 2..5)
     for i in range(2, 6):
         e = os.environ.get(f"ADMIN_EMAIL_{i}", "").strip()

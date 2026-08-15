@@ -18,6 +18,7 @@ import FounderPage from "@/pages/FounderPage";
 import LoginPage from "@/pages/admin/LoginPage";
 import ForgotPasswordPage from "@/pages/admin/ForgotPasswordPage";
 import ResetPasswordPage from "@/pages/admin/ResetPasswordPage";
+import AuthCallback from "@/pages/admin/AuthCallback";
 import PinSettingsPage from "@/pages/admin/PinSettingsPage";
 import BillingPage from "@/pages/admin/BillingPage";
 import UsersPage from "@/pages/admin/UsersPage";
@@ -54,6 +55,7 @@ const AppRoutes = () => {
           <Route path="/admin/login" element={<LoginPage />} />
           <Route path="/admin/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/admin/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/admin/auth/callback" element={<AuthCallback />} />
           <Route path="/admin/settings" element={<ProtectedRoute><PinSettingsPage /></ProtectedRoute>} />
           <Route path="/admin/billing" element={<ProtectedRoute><BillingPage /></ProtectedRoute>} />
           <Route path="/admin/users" element={<ProtectedRoute><UsersPage /></ProtectedRoute>} />

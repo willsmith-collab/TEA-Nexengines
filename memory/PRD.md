@@ -88,8 +88,13 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - ✅ **Google + Bing site verification tags**
 - ✅ **sitemap.xml + robots.txt**
 - ✅ **Downloadable QR code (nex-qr.png)**
+- ✅ **Google Workspace SSO** (2026-02-18) — Emergent-managed Google Auth on /admin/login, STRICT allowlist (only emails already in `db.users` can complete Google login; non-approved emails 403).
+- ✅ **Dual-partner system alerts** (2026-02-18) — all new-lead & incident emails sent to BOTH `william@nexengines.com` and `r.hatch@nexengines.com` in the same To: header (transparent collaboration); overridable via `ADMIN_ALERT_EMAILS` env var.
+- ✅ **Sender email** switched to `hello@nexengines.com` (verified in Resend).
+- ✅ **Partner workspace account** `r.hatch@nexengines.com` seeded idempotently so Google SSO works on first login.
 
 ## Backlog / P1 Enhancements
+- [ ] Port user's `sms_engine.py` (SMSGate Cloud) for dual SMS alerts — BLOCKED on user pasting the file
 - [ ] Custom NEX favicon (gold X on navy) to replace LIFE badge in browser tabs
 - [ ] Owner analytics dashboard (daily leads, funnel conversion %, MRR)
 - [ ] Complete Phase 3 hidden prototype UI rendering (/preview/:slug iframe expansion)
@@ -105,8 +110,9 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] Public /blog for SEO
 - [ ] Google Analytics / Plausible
 - [ ] Refresh token flow (currently just a 30-day access token)
-- [ ] Password reset flow (currently: William updates env if needed)
-- [ ] Brute-force protection on /api/auth/login
+- [ ] IP-based (not just email-based) brute-force lockout — currently an attacker who knows the owner email can lock the owner out for 15 min
+- [ ] Refactor `server.py` (>1300 lines) into routers/ + models/ + services/
+- [ ] Move `has_pin` computation into `/admin/users` list response (currently always false)
 
 ## Known Deviations / Mocked
 - **None currently** — Stripe is LIVE in production (`sk_live_...` confirmed via $1.00 real charge on 2026-02-18)

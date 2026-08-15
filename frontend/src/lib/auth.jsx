@@ -38,6 +38,12 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
+    // CRITICAL (Emergent Google Auth playbook): if returning from OAuth callback,
+    // skip the /auth/me check so AuthCallback can exchange the session_id first.
+    if (typeof window !== "undefined" && window.location.hash?.includes("session_id=")) {
+      setLoading(false);
+      return;
+    }
     check();
   }, [check]);
 
@@ -55,12 +61,24 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   };
 
+  // Exchange an Emergent Google session_id for a NEX JWT (allowlisted admins only).
+  const googleExchange = async (sessionId) => {
+    const { data } = await apiClient.post(
+      "/auth/google/exchange",
+      null,
+      { headers: { "X-Session-ID": sessionId } }
+    );
+    localStorage.setItem(TOKEN_KEY, data.token);
+    setUser(data.user);
+    return data.user;
+  };
+
   const logout = () => {
     localStorage.removeItem(TOKEN_KEY);
     setUser(null);
   };
 
-  return <AuthCtx.Provider value={{ user, loading, login, pinLogin, logout }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ user, loading, login, pinLogin, googleExchange, logout }}>{children}</AuthCtx.Provider>;
 };
 
 export const useAuth = () => useContext(AuthCtx);
