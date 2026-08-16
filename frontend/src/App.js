@@ -29,6 +29,9 @@ import FinanceExpenses from "@/pages/admin/finance/ExpensesPage";
 import FinanceDistributions from "@/pages/admin/finance/DistributionsPage";
 import FinanceForecast from "@/pages/admin/finance/ForecastPage";
 import FinanceReports from "@/pages/admin/finance/ReportsPage";
+import ContactsListPage from "@/pages/admin/crm/ContactsListPage";
+import ContactDetailPage from "@/pages/admin/crm/ContactDetailPage";
+import MicroLandingPage from "@/pages/public/MicroLandingPage";
 import AdminDashboard from "@/pages/admin/AdminDashboard";
 import BriefDetail from "@/pages/admin/BriefDetail";
 import PreviewManager from "@/pages/admin/PreviewManager";
@@ -52,7 +55,8 @@ const AppRoutes = () => {
   const bareRoute =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/preview/") ||
-    pathname.startsWith("/checkout");
+    pathname.startsWith("/checkout") ||
+    pathname.startsWith("/c/");
 
   return (
     <div className="App min-h-screen">
@@ -73,6 +77,9 @@ const AppRoutes = () => {
           <Route path="/admin/finance/distributions" element={<ProtectedRoute><FinanceDistributions /></ProtectedRoute>} />
           <Route path="/admin/finance/forecast" element={<ProtectedRoute><FinanceForecast /></ProtectedRoute>} />
           <Route path="/admin/finance/reports" element={<ProtectedRoute><FinanceReports /></ProtectedRoute>} />
+          <Route path="/admin/contacts" element={<ProtectedRoute><ContactsListPage /></ProtectedRoute>} />
+          <Route path="/admin/contacts/:id" element={<ProtectedRoute><ContactDetailPage /></ProtectedRoute>} />
+          <Route path="/c/:token" element={<MicroLandingPage />} />
           <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/brief/:id" element={<ProtectedRoute><BriefDetail /></ProtectedRoute>} />
           <Route path="/admin/previews" element={<ProtectedRoute><PreviewManager /></ProtectedRoute>} />

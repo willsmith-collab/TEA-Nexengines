@@ -1,0 +1,342 @@
+import React, { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { apiClient, formatApiError } from "@/lib/auth";
+import NexWordmark from "@/components/NexWordmark";
+import {
+  ArrowLeft, Mail, Phone, Building2, Loader2, Send, Copy, Link2, Tag as TagIcon,
+  Sparkles, Video, ExternalLink, CheckCircle2, Trash2, Plus, X,
+} from "lucide-react";
+import { toast } from "sonner";
+
+const KIND_ICONS = {
+  brief_submitted:     "📝",
+  contact_created:     "✨",
+  stage_changed:       "🔀",
+  tags_updated:        "🏷",
+  note_added:          "🗒",
+  email_sent:          "✉️",
+  sms_sent:            "💬",
+  link_created:        "🔗",
+  link_opened:         "👁",
+  link_step_completed: "✅",
+  checkout_started:    "💳",
+  payment_received:    "💰",
+  consultation_booked: "📅",
+};
+
+const ContactDetailPage = () => {
+  const { id } = useParams();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [note, setNote] = useState("");
+  const [tagInput, setTagInput] = useState("");
+  // Action-link form
+  const [showLink, setShowLink] = useState(false);
+  const [lTitle, setLTitle] = useState("Your NEX Onboarding");
+  const [lSubtitle, setLSubtitle] = useState("Complete these steps to activate your engine");
+  const [lVideo, setLVideo] = useState("");
+  const [lBody, setLBody] = useState("");
+  const [lSteps, setLSteps] = useState([
+    { title: "Sign NDA", kind: "link", href: "" },
+    { title: "Upload Logo", kind: "form", prompt: "Paste your logo URL" },
+    { title: "Pay Deployment Fee", kind: "checkout" },
+  ]);
+  const [busy, setBusy] = useState(false);
+
+  const load = async () => {
+    try {
+      const { data } = await apiClient.get(`/crm/contacts/${id}`);
+      setData(data);
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
+
+  const setStage = async (stage) => {
+    try {
+      await apiClient.post(`/crm/contacts/${id}/stage`, { stage });
+      toast.success(`Moved to ${stage.replace(/_/g, " ")}`);
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
+  const addTag = async () => {
+    const t = tagInput.trim();
+    if (!t) return;
+    const next = Array.from(new Set([...(data.contact.tags || []), t]));
+    try {
+      await apiClient.post(`/crm/contacts/${id}/tags`, { tags: next });
+      setTagInput("");
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
+  const removeTag = async (t) => {
+    const next = (data.contact.tags || []).filter(x => x !== t);
+    try {
+      await apiClient.post(`/crm/contacts/${id}/tags`, { tags: next });
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
+  const saveNote = async (e) => {
+    e.preventDefault();
+    if (!note.trim()) return;
+    try {
+      await apiClient.post(`/crm/contacts/${id}/notes`, { body: note.trim() });
+      setNote("");
+      await load();
+      toast.success("Note added");
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
+  const createLink = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const { data: res } = await apiClient.post("/crm/action-links", {
+        contact_id: id,
+        title: lTitle,
+        subtitle: lSubtitle,
+        kind: "onboarding",
+        video_url: lVideo || null,
+        body_md: lBody,
+        steps: lSteps.map(s => ({ ...s })),
+      });
+      toast.success(`Link created · nexengines.com/c/${res.link.token}`);
+      setShowLink(false);
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setBusy(false); }
+  };
+
+  const copyLink = (token) => {
+    const url = `${window.location.origin}/c/${token}`;
+    navigator.clipboard.writeText(url);
+    toast.success("Link copied");
+  };
+
+  const deleteLink = async (linkId) => {
+    if (!window.confirm("Delete this link?")) return;
+    try {
+      await apiClient.delete(`/crm/action-links/${linkId}`);
+      await load();
+      toast.success("Deleted");
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
+  if (loading) return (
+    <div className="min-h-screen bg-[#0B0F19] flex items-center justify-center">
+      <Loader2 className="animate-spin text-nex-gold" />
+    </div>
+  );
+  if (!data) return null;
+  const { contact, timeline, action_links, stages } = data;
+
+  return (
+    <div className="min-h-screen bg-[#0B0F19]">
+      <div className="border-b border-nex-border bg-black/40 backdrop-blur">
+        <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-4 flex items-center gap-4">
+          <Link to="/admin/contacts" className="flex items-center gap-2 text-nex-chrome hover:text-nex-gold">
+            <ArrowLeft size={14} /> <span className="mono-body text-[11px] uppercase tracking-[0.2em]">Contacts</span>
+          </Link>
+          <span className="text-nex-muted">·</span>
+          <NexWordmark size="text-lg" />
+        </div>
+      </div>
+
+      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-8 grid lg:grid-cols-[360px_1fr] gap-6" data-testid="contact-detail">
+        {/* LEFT — Contact card + tags + notes + stage */}
+        <aside className="space-y-6">
+          <div className="card-industrial corner-tick p-6" data-testid="contact-card">
+            <div className="mono-label mb-3">// CONTACT</div>
+            <h1 className="serif-head text-2xl mb-1">{contact.full_name}</h1>
+            {contact.business_name && (
+              <div className="text-nex-chrome text-sm flex items-center gap-2 mb-3">
+                <Building2 size={13} /> {contact.business_name}
+              </div>
+            )}
+            <div className="space-y-2 text-sm mb-4">
+              <a href={`mailto:${contact.email}`} className="text-nex-silver hover:text-nex-gold inline-flex items-center gap-2 break-all">
+                <Mail size={13} /> {contact.email}
+              </a>
+              {contact.phone && (
+                <div className="text-nex-chrome flex items-center gap-2">
+                  <Phone size={13} /> {contact.phone}
+                </div>
+              )}
+            </div>
+            <div className="border-t border-nex-border pt-4">
+              <div className="mono-label !text-[9px] mb-2">STAGE</div>
+              <select
+                value={contact.stage}
+                onChange={(e) => setStage(e.target.value)}
+                className="input-industrial w-full"
+                data-testid="stage-select"
+              >
+                {stages.map(s => <option key={s} value={s}>{s.replace(/_/g, " ")}</option>)}
+              </select>
+            </div>
+            <div className="border-t border-nex-border pt-4 mt-4">
+              <div className="mono-label !text-[9px] mb-2">LEAD SCORE</div>
+              <div className="serif-head text-2xl text-nex-gold">{contact.lead_score || 0}</div>
+            </div>
+          </div>
+
+          <div className="card-industrial corner-tick p-5" data-testid="tags-block">
+            <div className="mono-label mb-3">// TAGS</div>
+            <div className="flex flex-wrap gap-2 mb-3">
+              {(contact.tags || []).map(t => (
+                <span key={t} className="mono-body text-[10px] uppercase text-nex-gold border border-nex-gold/30 px-2 py-1 inline-flex items-center gap-1">
+                  <TagIcon size={9} /> {t}
+                  <button onClick={() => removeTag(t)} className="ml-1 hover:text-red-300"><X size={11} /></button>
+                </span>
+              ))}
+              {(contact.tags || []).length === 0 && <span className="text-nex-muted text-xs">No tags yet</span>}
+            </div>
+            <div className="flex gap-2">
+              <input value={tagInput} onChange={e => setTagInput(e.target.value)} placeholder="Add tag" className="input-industrial flex-1" onKeyDown={e => e.key === "Enter" && (e.preventDefault(), addTag())} data-testid="tag-input" />
+              <button onClick={addTag} className="tick-btn-secondary text-xs !py-2 !px-3" data-testid="tag-add">Add</button>
+            </div>
+          </div>
+
+          <form onSubmit={saveNote} className="card-industrial corner-tick p-5" data-testid="note-block">
+            <div className="mono-label mb-3">// ADD NOTE</div>
+            <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} placeholder="What did they say on the call?" className="input-industrial w-full mb-3" data-testid="note-input" />
+            <button type="submit" disabled={!note.trim()} className="tick-btn-primary w-full justify-center text-xs" data-testid="note-save">
+              <Send size={13} /> Log note
+            </button>
+          </form>
+        </aside>
+
+        {/* RIGHT — Action Links + Timeline */}
+        <main className="space-y-6 min-w-0">
+          {/* ACTION LINKS */}
+          <section className="card-industrial corner-tick p-6" data-testid="action-links-block">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Sparkles size={16} className="text-nex-gold" />
+                <div className="mono-label">// MICRO-LANDING PAGES</div>
+              </div>
+              <button onClick={() => setShowLink(s => !s)} className="tick-btn-primary text-xs !py-2 !px-3" data-testid="new-link-btn">
+                <Plus size={13} /> New link
+              </button>
+            </div>
+            {showLink && (
+              <form onSubmit={createLink} className="border border-nex-border p-4 mb-4 space-y-3" data-testid="new-link-form">
+                <input value={lTitle} onChange={e => setLTitle(e.target.value)} placeholder="Title" className="input-industrial w-full" data-testid="link-title" />
+                <input value={lSubtitle} onChange={e => setLSubtitle(e.target.value)} placeholder="Subtitle" className="input-industrial w-full" data-testid="link-subtitle" />
+                <div className="flex gap-2 items-center">
+                  <Video size={14} className="text-nex-muted" />
+                  <input value={lVideo} onChange={e => setLVideo(e.target.value)} placeholder="Loom or YouTube embed URL (optional)" className="input-industrial flex-1" data-testid="link-video" />
+                </div>
+                <textarea value={lBody} onChange={e => setLBody(e.target.value)} rows={2} placeholder="Short greeting (optional, markdown)" className="input-industrial w-full" data-testid="link-body" />
+                <div className="space-y-2">
+                  <div className="mono-label !text-[9px]">Onboarding steps</div>
+                  {lSteps.map((s, i) => (
+                    <div key={i} className="grid grid-cols-[1fr_140px_1fr_auto] gap-2">
+                      <input value={s.title} onChange={e => setLSteps(prev => prev.map((x, xi) => xi === i ? { ...x, title: e.target.value } : x))} placeholder="Step title" className="input-industrial" />
+                      <select value={s.kind} onChange={e => setLSteps(prev => prev.map((x, xi) => xi === i ? { ...x, kind: e.target.value } : x))} className="input-industrial">
+                        <option value="confirm">Confirm click</option>
+                        <option value="link">External link</option>
+                        <option value="form">Form input</option>
+                        <option value="checkout">Stripe checkout</option>
+                      </select>
+                      <input
+                        value={s.kind === "link" ? (s.href || "") : (s.prompt || "")}
+                        onChange={e => setLSteps(prev => prev.map((x, xi) => xi === i ? { ...x, [s.kind === "link" ? "href" : "prompt"]: e.target.value } : x))}
+                        placeholder={s.kind === "link" ? "URL" : s.kind === "form" ? "Prompt" : "—"}
+                        disabled={s.kind === "confirm" || s.kind === "checkout"}
+                        className="input-industrial disabled:opacity-40"
+                      />
+                      <button type="button" onClick={() => setLSteps(prev => prev.filter((_, xi) => xi !== i))} className="text-nex-muted hover:text-red-300"><Trash2 size={14} /></button>
+                    </div>
+                  ))}
+                  <button type="button" onClick={() => setLSteps(prev => [...prev, { title: "New step", kind: "confirm" }])} className="mono-body text-[11px] uppercase text-nex-gold">+ add step</button>
+                </div>
+                <button type="submit" disabled={busy} className="tick-btn-primary w-full justify-center" data-testid="link-submit">
+                  {busy ? <Loader2 size={13} className="animate-spin" /> : <>Create link <Sparkles size={13} /></>}
+                </button>
+              </form>
+            )}
+
+            {action_links.length === 0 ? (
+              <div className="text-center py-6 text-nex-chrome text-sm">
+                No links yet. Create one to send this contact a tokenized action page.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {action_links.map(l => (
+                  <div key={l.id} className="border border-nex-border p-4" data-testid={`link-row-${l.id}`}>
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-nex-silver">{l.title}</div>
+                        <div className="mono-body text-[10px] text-nex-muted mt-1">
+                          nexengines.com/c/{l.token} · {l.click_count} view{l.click_count === 1 ? "" : "s"}
+                          {l.last_seen_at && ` · last opened ${new Date(l.last_seen_at).toLocaleString()}`}
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button onClick={() => copyLink(l.token)} className="tick-btn-secondary text-xs !py-1.5 !px-2" data-testid={`copy-link-${l.id}`}>
+                          <Copy size={12} /> Copy
+                        </button>
+                        <a href={`/c/${l.token}`} target="_blank" rel="noopener noreferrer" className="tick-btn-secondary text-xs !py-1.5 !px-2" data-testid={`open-link-${l.id}`}>
+                          <ExternalLink size={12} /> Open
+                        </a>
+                        <button onClick={() => deleteLink(l.id)} className="text-nex-muted hover:text-red-300 p-1" data-testid={`delete-link-${l.id}`}>
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex gap-1">
+                      {l.steps.map((s, i) => (
+                        <div key={i} className={`flex-1 h-1 ${s.completed_at ? "bg-emerald-500" : i === l.current_step_index ? "bg-nex-gold" : "bg-white/10"}`} title={s.title} />
+                      ))}
+                    </div>
+                    <div className="mono-body text-[10px] text-nex-muted mt-2">
+                      Step {Math.min(l.current_step_index + 1, l.steps.length)} of {l.steps.length}
+                      {l.current_step_index >= l.steps.length && <span className="text-emerald-300"> · complete</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* TIMELINE */}
+          <section className="card-industrial corner-tick p-6" data-testid="timeline-block">
+            <div className="mono-label mb-4">// UNIFIED TIMELINE ({timeline.length})</div>
+            {timeline.length === 0 ? (
+              <div className="text-center py-6 text-nex-chrome text-sm">No events yet.</div>
+            ) : (
+              <div className="space-y-3">
+                {timeline.map((e) => (
+                  <div key={e.id} className="flex gap-3 pb-3 border-b border-nex-border/40 last:border-b-0" data-testid={`event-${e.id}`}>
+                    <div className="text-2xl leading-none">{KIND_ICONS[e.kind] || "•"}</div>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-nex-silver text-sm">
+                        {e.label}
+                        {e.payload?.body && <span className="text-nex-chrome"> — {e.payload.body}</span>}
+                        {e.payload?.step_title && <span className="text-nex-chrome"> — {e.payload.step_title}</span>}
+                        {e.payload?.from && e.payload?.to && (
+                          <span className="text-nex-chrome"> — {e.payload.from} → {e.payload.to}</span>
+                        )}
+                      </div>
+                      <div className="mono-body text-[10px] text-nex-muted mt-1">
+                        {new Date(e.at).toLocaleString()}
+                        {e.actor && ` · ${e.actor}`}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </main>
+      </div>
+    </div>
+  );
+};
+
+export default ContactDetailPage;

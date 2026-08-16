@@ -500,6 +500,14 @@ async def submit_friction_audit(payload: FrictionAuditCreate):
     }
     await db.friction_audits.insert_one({**rec})
 
+    # CRM hook: find-or-create Contact and drop a brief_submitted event on their timeline.
+    # Silent-fail so a CRM issue never blocks the public intake form.
+    try:
+        from crm import upsert_contact_from_brief
+        await upsert_contact_from_brief(db, rec)
+    except Exception as _e:
+        logger.warning(f"[crm] Failed to sync friction-audit into CRM: {_e}")
+
     # Dual-partner visibility: send new-lead alert to both admin emails in a single To: header
     owner_id = await send_email_safe(
         ADMIN_ALERT_EMAILS or [OWNER_EMAIL],
@@ -1528,6 +1536,12 @@ api.include_router(build_finance_router(
     admin_alert_emails=ADMIN_ALERT_EMAILS,
     send_admin_sms_alert=send_admin_sms_alert,
 ))
+
+# Mount CRM router (admin + public sub-routers)
+from crm import build_crm_router
+_crm_admin, _crm_public = build_crm_router(db=db, get_current_user=get_current_user)
+api.include_router(_crm_admin)     # /api/crm/*
+api.include_router(_crm_public)    # /api/public/c/*
 
 app.include_router(api)
 
