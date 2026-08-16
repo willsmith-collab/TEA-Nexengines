@@ -1472,6 +1472,19 @@ async def startup():
         await db.finance_reserve_movements.create_index("at")
         await db.finance_distributions.create_index("partner_email")
         await db.plaid_items.create_index("item_id", unique=True)
+        # CRM indexes
+        await db.crm_contacts.create_index("email", unique=True)
+        await db.crm_contacts.create_index("last_activity_at")
+        await db.crm_contacts.create_index("stage")
+        await db.crm_contacts.create_index("tags")
+        await db.crm_timeline_events.create_index([("contact_id", 1), ("at", -1)])
+        await db.crm_action_links.create_index("token", unique=True)
+        await db.crm_action_links.create_index("contact_id")
+        # Documents indexes
+        await db.documents.create_index("id", unique=True)
+        await db.documents.create_index("contact_id")
+        await db.documents.create_index("is_deleted")
+        await db.documents.create_index("kind")
     except Exception as e:
         logger.warning(f"Index create warn: {e}")
 
@@ -1538,10 +1551,20 @@ api.include_router(build_finance_router(
 ))
 
 # Mount CRM router (admin + public sub-routers)
-from crm import build_crm_router
+from crm import build_crm_router, log_timeline_event
 _crm_admin, _crm_public = build_crm_router(db=db, get_current_user=get_current_user)
 api.include_router(_crm_admin)     # /api/crm/*
 api.include_router(_crm_public)    # /api/public/c/*
+
+# Mount Documents router (file upload + object storage) — init storage once on load
+from documents import build_documents_router, init_storage as _init_storage
+try:
+    _init_storage()
+except Exception as _e:  # noqa: BLE001
+    logger.warning(f"[storage] init at boot failed (will retry on first upload): {_e}")
+api.include_router(build_documents_router(
+    db=db, get_current_user=get_current_user, log_timeline_event=log_timeline_event,
+))
 
 app.include_router(api)
 

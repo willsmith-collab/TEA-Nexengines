@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { apiClient, formatApiError } from "@/lib/auth";
+import { apiClient, formatApiError, API } from "@/lib/auth";
 import NexWordmark from "@/components/NexWordmark";
+import { KindIcon, KindBadge, fmtBytes } from "@/pages/admin/documents/kindMeta";
 import {
   ArrowLeft, Mail, Phone, Building2, Loader2, Send, Copy, Link2, Tag as TagIcon,
-  Sparkles, Video, ExternalLink, CheckCircle2, Trash2, Plus, X,
+  Sparkles, Video, ExternalLink, CheckCircle2, Trash2, Plus, X, Upload, FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -52,6 +53,46 @@ const ContactDetailPage = () => {
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [id]);
+
+  // Documents attached to this contact
+  const [docs, setDocs] = useState([]);
+  const [docBusy, setDocBusy] = useState(false);
+  const fileRef = React.useRef(null);
+  const loadDocs = React.useCallback(async () => {
+    try {
+      const { data } = await apiClient.get(`/documents?contact_id=${id}`);
+      setDocs(data.items);
+    } catch { /* ignore */ }
+  }, [id]);
+  useEffect(() => { loadDocs(); }, [loadDocs]);
+
+  const uploadFile = async (file) => {
+    if (!file) return;
+    setDocBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file); fd.append("contact_id", id);
+      await apiClient.post("/documents/upload", fd, { headers: { "Content-Type": "multipart/form-data" } });
+      toast.success(`Uploaded ${file.name}`);
+      if (fileRef.current) fileRef.current.value = "";
+      await Promise.all([loadDocs(), load()]);
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setDocBusy(false); }
+  };
+
+  const openDoc = (docId) => {
+    const token = localStorage.getItem("nex_token");
+    window.open(`${API}/documents/${docId}/download?auth=${encodeURIComponent(token)}`, "_blank", "noopener");
+  };
+
+  const removeDoc = async (docId) => {
+    if (!window.confirm("Delete this file?")) return;
+    try {
+      await apiClient.delete(`/documents/${docId}`);
+      await loadDocs();
+      toast.success("Deleted");
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
 
   const setStage = async (stage) => {
     try {
@@ -298,6 +339,53 @@ const ContactDetailPage = () => {
                       Step {Math.min(l.current_step_index + 1, l.steps.length)} of {l.steps.length}
                       {l.current_step_index >= l.steps.length && <span className="text-emerald-300"> · complete</span>}
                     </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* FILES */}
+          <section className="card-industrial corner-tick p-6" data-testid="files-block">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <FileText size={16} className="text-nex-gold" />
+                <div className="mono-label">// FILES ({docs.length})</div>
+              </div>
+              <button onClick={() => fileRef.current?.click()} disabled={docBusy} className="tick-btn-primary text-xs !py-2 !px-3" data-testid="contact-upload-btn">
+                {docBusy ? <><Loader2 size={13} className="animate-spin" /> Uploading</> : <><Upload size={13} /> Upload</>}
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md"
+                onChange={e => uploadFile(e.target.files?.[0])}
+                className="hidden"
+                data-testid="contact-file-input"
+              />
+            </div>
+            {docs.length === 0 ? (
+              <div className="text-center py-6 text-nex-chrome text-sm">
+                No files yet. Upload PDFs, Word docs, Excel sheets, or CSVs.
+              </div>
+            ) : (
+              <div className="space-y-2" data-testid="contact-files-list">
+                {docs.map(d => (
+                  <div key={d.id} className="flex items-center gap-3 border border-nex-border p-3" data-testid={`contact-doc-${d.id}`}>
+                    <KindIcon kind={d.kind} size={16} />
+                    <div className="flex-1 min-w-0">
+                      <div className="text-nex-silver truncate text-sm">{d.original_filename}</div>
+                      <div className="mono-body text-[10px] text-nex-muted mt-1">
+                        {fmtBytes(d.size)} · {new Date(d.created_at).toLocaleDateString()} · {d.uploaded_by}
+                      </div>
+                    </div>
+                    <KindBadge kind={d.kind} />
+                    <button onClick={() => openDoc(d.id)} className="tick-btn-secondary text-xs !py-1.5 !px-2">
+                      <ExternalLink size={12} />
+                    </button>
+                    <button onClick={() => removeDoc(d.id)} className="text-nex-muted hover:text-red-300 p-1">
+                      <Trash2 size={13} />
+                    </button>
                   </div>
                 ))}
               </div>
