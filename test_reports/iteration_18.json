@@ -1,0 +1,39 @@
+{
+  "summary": "Backend-only testing of the NEX 3-phase finance engine (Phase 1 banking/reserve, Phase 2 dual approval/distributions, Phase 3 forecast/PDF reports) plus partner-role regression. Created /app/backend/tests/test_finance.py (56 pytest cases across 9 modules). Result: 55 passed / 1 failed (98.2%). All Plaid dormancy gates, auto-categorization, 10% reserve hold+void, CSV import, dual-approval state machine, require_partner 403 enforcement, distributions math + partner dedup, 36-month compounded forecast, all 3 PDF reports, and JWT gating on 12 finance routes behave as specified. One real defect (new users get role='admin' instead of 'staff') and two governance holes found by manual probing.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/admin/users", "issue": "Hardcodes role='admin' (server.py line 1003) instead of the specified default 'staff'. is_partner correctly resolves to false so require_partner still returns 403, but the persisted role contradicts _user_public()'s 'staff' default and the governance spec; any future check for role=='admin' would silently grant staff elevated rights.", "priority": "HIGH"},
+      {"endpoint": "POST /api/finance/expenses/{id}/reject", "issue": "No status guard — a SINGLE partner can reject an expense that has already been dual-approved (verified: returns 200 and flips status to 'rejected'). This breaks the dual-approval guarantee and contradicts DELETE's 'Approved expenses are locked for audit' rule. Reject should 400 when status != 'pending_dual_approval'.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "DELETE /api/finance/expenses/{id}", "issue": "Submitter can delete a pending expense that already carries one partner approval (verified 200). Destroys the approval audit trail; block deletion once approvals is non-empty."},
+      {"endpoint": "GET /api/finance/reserve/summary", "issue": "Reserve model supports 'release' movements but no endpoint exists to create one, so total_released is permanently 0 and the reserve can never be drawn down."},
+      {"endpoint": "POST /api/finance/expenses (>$1000)", "issue": "Dual-approval alert email is dispatched to BOTH partners correctly, but Resend returns 'API key is invalid' in the preview env (backend.err.log). Pre-existing env/key issue, not new code. SMS path is dormant as designed."},
+      {"endpoint": "POST /api/finance/distributions/paid", "issue": "partner_email is not validated against known partners — any arbitrary email is accepted and silently excluded from the summary rollup."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_finance.py", "/app/backend/tests/cleanup_qa18.py", "/app/test_reports/pytest/iteration_18.xml"],
+  "action_items": [
+    "server.py line 1003: change POST /api/admin/users role to 'staff' (or accept an explicit role param restricted to 'staff').",
+    "finance.py reject_expense: reject only when status == 'pending_dual_approval'; otherwise 400.",
+    "finance.py delete_expense: block deletion when approvals list is non-empty.",
+    "Add a reserve release endpoint (or document that releases are out of scope) so total_released is reachable.",
+    "Validate partner_email in POST /finance/distributions/paid against role='partner' users."
+  ],
+  "critical_code_review_comments": [
+    "finance.py is 1077 lines — split into finance/transactions.py, finance/governance.py, finance/reports.py.",
+    "_distributions_data() duplicates distributions_summary() math (~40 lines DRY violation); extract one shared computation used by both API and PDF.",
+    "Plaid access_token is stored in plaintext in db.plaid_items (acknowledged in a comment) — acceptable single-tenant, but flag before multi-tenant.",
+    "Distribution/P&L aggregations filter on lexicographic string dates ('date' as YYYY-MM-DD); any malformed date row silently drops out of every financial report. Consider validating TransactionCreate.date format with a regex/date type (currently a free-form str).",
+    "forecast() month stepping uses timedelta(days=32*i).replace(day=1) — verified to produce 36 unique ascending months, but relativedelta would be safer/clearer."
+  ],
+  "updated_files": ["/app/backend/tests/test_finance.py", "/app/backend/tests/cleanup_qa18.py"],
+  "success_rate": {"backend": "98% (55/56 pytest cases)", "frontend": "not tested (backend-only request)"},
+  "seed_data_creation": "All seed data removed via /app/backend/tests/cleanup_qa18.py: TEST_QA18_* transactions + paired reserve movements, TEST_QA18 expenses, TEST_QA18 distributions, the temp staff user (deleted via API), and the QA18 Co friction-audit brief. William/Robert accounts untouched.",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg (role=partner), r.hatch@nexengines.com & rfh75@yahoo.com / Nexengines2024! (role=partner) — all three verified returning role='partner' + is_partner=true",
+  "context_for_next_testing_agent": "Run `python -m pytest tests/test_finance.py -v` from /app/backend (pytest.ini already sets -n 2 --dist loadscope). Reserve assertions use before/after deltas so they are safe under xdist. After any run, execute `python tests/cleanup_qa18.py` from /app/backend to purge seed rows. Do NOT run tests/test_auth_features.py before this suite (brute-force case locks william). Verified working: Plaid 503 gates, deployment_fee/retainer/software auto-categorization, 750/50 reserve holds, delete->void reserve, CSV import (3 rows auto-categorized), dual-approval state machine incl. duplicate-approval 400, staff 403 on approve/reject/distributions, partner dedup (Robert once with 2 emails), forecast compounding, all 3 PDFs (%PDF- magic + application/pdf), 401 on 12 unauthenticated finance routes. Only known failing assertion is test_create_staff_user_defaults_to_staff_role (real bug, expects 'staff', gets 'admin').",
+  "rca_of_the_issue": "1) POST /api/admin/users builds its doc with a literal \"role\": \"admin\" (server.py:998-1005) — seed_admin was updated to take a role param but the admin-created-user path was not. 2) reject_expense (finance.py:544-557) performs an unconditional $set of status='rejected' with no check on the current status, unlike approve_expense which guards on 'pending_dual_approval'; hence a lone partner can void a fully dual-approved expense. 3) delete_expense only checks submitter + status != 'approved', so a pending expense holding one partner signature is deletable."
+}

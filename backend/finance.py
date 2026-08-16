@@ -1,0 +1,1098 @@
+"""
+NEX Finance Engine — Banking, Reserve, Governance, Distributions, Forecast, Reports.
+
+Public surface (all routes prefixed /api/finance, JWT-protected):
+
+  Transactions:
+    POST  /plaid/link-token           — dormant if no PLAID_CLIENT_ID
+    POST  /plaid/exchange             — dormant if no keys
+    POST  /plaid/sync                 — dormant if no keys
+    GET   /transactions               — list w/ filters
+    POST  /transactions               — manual entry
+    PATCH /transactions/{id}          — edit
+    DELETE /transactions/{id}
+    POST  /transactions/import-csv    — multipart CSV upload
+
+  Reserve:
+    GET   /reserve/summary            — total reserved, balance, movements
+
+  Expenses (dual approval when > threshold):
+    GET   /expenses
+    POST  /expenses                   — auto-flags pending_dual_approval if amount > 1000
+    POST  /expenses/{id}/approve      — partner-only
+    POST  /expenses/{id}/reject       — partner-only
+    DELETE /expenses/{id}             — own drafts only
+
+  Partner distributions:
+    GET   /distributions/summary      — YTD net + per-partner split
+    POST  /distributions/paid         — record a partner distribution
+
+  Forecast:
+    GET   /forecast                   — 3-year revenue projection
+
+  Reports (PDF):
+    GET   /reports/pl.pdf             — Profit & Loss for a period
+    GET   /reports/k1-summary.pdf     — CPA-ready K-1 summary per partner
+    GET   /reports/tax-package.pdf    — bundled tax package (P&L + K-1s + distributions)
+"""
+from __future__ import annotations
+
+import csv
+import io
+import os
+import uuid
+import logging
+from datetime import datetime, date, timezone, timedelta
+from typing import List, Optional, Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+
+log = logging.getLogger("finance")
+
+# ============================================================
+# CONSTANTS — tune here if governance rules change
+# ============================================================
+DEPLOYMENT_FEE_USD = 7500.00
+RETAINER_FEE_USD = 500.00
+RESERVE_RATE = 0.10          # 10% Working Capital Reserve on inbound revenue
+COGS_RATE = 0.20             # 20% cost of goods sold (approximation for distribution math)
+DUAL_APPROVAL_THRESHOLD = 1000.00
+
+INCOME_CATEGORIES = {
+    "deployment_fee":    "Deployment Fee",
+    "retainer":          "Infrastructure Retainer",
+    "consultation":      "Consultation Fee",
+    "other_income":      "Other Income",
+}
+EXPENSE_CATEGORIES = {
+    "software":          "Software / SaaS",
+    "contractor":        "Contractor Payment",
+    "advertising":       "Advertising / Growth",
+    "office":            "Office / Admin",
+    "travel":            "Travel",
+    "cogs":              "Cost of Goods Sold",
+    "other_expense":     "Other Expense",
+}
+ALL_CATEGORIES = {**INCOME_CATEGORIES, **EXPENSE_CATEGORIES}
+
+
+# ============================================================
+# AUTO-CATEGORIZATION RULES
+# ============================================================
+def auto_categorize(*, amount: float, direction: str, name: str = "") -> str:
+    """Deterministic classifier for imported/manual transactions."""
+    n = (name or "").lower()
+    if direction == "in":
+        # Deployment fee is the exact $7,500 signature
+        if abs(amount - DEPLOYMENT_FEE_USD) < 0.01 or "deployment" in n:
+            return "deployment_fee"
+        if abs(amount - RETAINER_FEE_USD) < 0.01 or "retainer" in n:
+            return "retainer"
+        if "consult" in n:
+            return "consultation"
+        return "other_income"
+    # outbound
+    if any(k in n for k in ["aws", "vercel", "stripe", "saas", "software", "subscription"]):
+        return "software"
+    if any(k in n for k in ["contractor", "freelance", "1099"]):
+        return "contractor"
+    if any(k in n for k in ["ads", "google", "meta", "linkedin"]):
+        return "advertising"
+    if any(k in n for k in ["travel", "flight", "hotel", "uber", "lyft"]):
+        return "travel"
+    return "other_expense"
+
+
+# ============================================================
+# PLAID CLIENT (dormant until PLAID_CLIENT_ID + PLAID_SECRET set)
+# ============================================================
+class PlaidGate:
+    """Lazy-init Plaid client. Reports enabled/dormant so routes can 503 cleanly."""
+
+    def __init__(self):
+        self.client_id = (os.environ.get("PLAID_CLIENT_ID") or "").strip()
+        self.secret = (os.environ.get("PLAID_SECRET") or "").strip()
+        self.env = (os.environ.get("PLAID_ENV") or "sandbox").strip().lower()
+        self._client = None
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.client_id and self.secret)
+
+    def get_client(self):
+        if not self.enabled:
+            raise HTTPException(
+                status_code=503,
+                detail="Plaid is dormant. Set PLAID_CLIENT_ID and PLAID_SECRET in backend/.env to activate.",
+            )
+        if self._client is not None:
+            return self._client
+        try:
+            import plaid
+            from plaid.api import plaid_api
+            host = plaid.Environment.Production if self.env == "production" else plaid.Environment.Sandbox
+            cfg = plaid.Configuration(host=host, api_key={"clientId": self.client_id, "secret": self.secret})
+            self._client = plaid_api.PlaidApi(plaid.ApiClient(cfg))
+            return self._client
+        except Exception as e:  # noqa: BLE001
+            log.exception("Plaid client init failed")
+            raise HTTPException(status_code=503, detail=f"Plaid SDK unavailable: {e}")
+
+
+plaid_gate = PlaidGate()
+
+
+# ============================================================
+# MODELS
+# ============================================================
+class TransactionCreate(BaseModel):
+    amount: float = Field(gt=0)
+    direction: str  # "in" | "out"
+    date: str       # YYYY-MM-DD
+    name: str
+    category: Optional[str] = None
+    account: Optional[str] = "Manual"
+    notes: Optional[str] = None
+
+
+class TransactionUpdate(BaseModel):
+    category: Optional[str] = None
+    direction: Optional[str] = None
+    name: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class ExpenseCreate(BaseModel):
+    amount: float = Field(gt=0)
+    vendor: str
+    description: Optional[str] = ""
+    category: Optional[str] = "other_expense"
+    incurred_at: Optional[str] = None
+
+
+class DistributionPaidIn(BaseModel):
+    partner_email: str
+    amount: float = Field(gt=0)
+    paid_at: Optional[str] = None
+    note: Optional[str] = ""
+
+
+class PublicTokenIn(BaseModel):
+    public_token: str
+
+
+# ============================================================
+# HELPERS
+# ============================================================
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _row_out(doc: dict) -> dict:
+    """Strip _id from any Mongo doc for API safety."""
+    return {k: v for k, v in doc.items() if k != "_id"}
+
+
+def _resolve_direction(amount: float, plaid_amount: Optional[float] = None) -> str:
+    """Plaid convention: positive amount = money OUT of account, negative = money IN."""
+    if plaid_amount is not None:
+        return "out" if plaid_amount > 0 else "in"
+    return "out" if amount < 0 else "in"
+
+
+# ============================================================
+# ROUTER FACTORY
+# ============================================================
+def build_finance_router(*, db, get_current_user, require_partner, send_email_safe,
+                        admin_alert_emails, send_admin_sms_alert):
+    """All finance routes wired against the injected NEX auth + comms helpers.
+
+    Injecting deps this way keeps this module self-contained without importing
+    server.py (avoids circular import)."""
+
+    router = APIRouter(prefix="/finance", tags=["finance"])
+
+    # ─────────────────────────────────────────────────────────
+    # PLAID
+    # ─────────────────────────────────────────────────────────
+    @router.get("/plaid/status")
+    async def plaid_status(_=Depends(get_current_user)):
+        return {"enabled": plaid_gate.enabled, "env": plaid_gate.env}
+
+    @router.post("/plaid/link-token")
+    async def create_link_token(current=Depends(get_current_user)):
+        client = plaid_gate.get_client()
+        from plaid.model.country_code import CountryCode
+        from plaid.model.products import Products
+        from plaid.model.link_token_create_request import LinkTokenCreateRequest
+        from plaid.model.link_token_create_request_user import LinkTokenCreateRequestUser
+        req = LinkTokenCreateRequest(
+            user=LinkTokenCreateRequestUser(client_user_id=str(current["id"])),
+            client_name="NEX Owner Console",
+            products=[Products("transactions")],
+            country_codes=[CountryCode("US")],
+            language="en",
+        )
+        try:
+            resp = client.link_token_create(req).to_dict()
+            return {"link_token": resp["link_token"]}
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(status_code=502, detail=f"Plaid link-token failed: {e}")
+
+    @router.post("/plaid/exchange")
+    async def exchange_public_token(payload: PublicTokenIn, current=Depends(get_current_user)):
+        client = plaid_gate.get_client()
+        from plaid.model.item_public_token_exchange_request import ItemPublicTokenExchangeRequest
+        try:
+            result = client.item_public_token_exchange(
+                ItemPublicTokenExchangeRequest(public_token=payload.public_token)
+            ).to_dict()
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(status_code=502, detail=f"Plaid exchange failed: {e}")
+
+        await db.plaid_items.update_one(
+            {"item_id": result["item_id"]},
+            {"$set": {
+                "item_id": result["item_id"],
+                # NOTE: in-plaintext storage acceptable for owner-console single-tenant use.
+                # If moving to multi-tenant, wrap with CSFLE/KMS.
+                "access_token": result["access_token"],
+                "cursor": None,
+                "updated_at": _now_iso(),
+                "linked_by": current["email"],
+            }, "$setOnInsert": {"created_at": _now_iso()}},
+            upsert=True,
+        )
+        return {"item_id": result["item_id"], "message": "Bank connected"}
+
+    @router.post("/plaid/sync")
+    async def sync_transactions(current=Depends(get_current_user)):
+        client = plaid_gate.get_client()
+        from plaid.model.transactions_sync_request import TransactionsSyncRequest
+        items = await db.plaid_items.find({}, {"_id": 0}).to_list(length=20)
+        if not items:
+            raise HTTPException(status_code=404, detail="No bank connected. Click Connect Bank first.")
+
+        added_total, modified_total, removed_total = 0, 0, 0
+        for item in items:
+            cursor = item.get("cursor")
+            page_cursor = cursor
+            added, modified, removed = [], [], []
+            try:
+                while True:
+                    kwargs = {"access_token": item["access_token"], "count": 500}
+                    if page_cursor:
+                        kwargs["cursor"] = page_cursor
+                    page = client.transactions_sync(TransactionsSyncRequest(**kwargs)).to_dict()
+                    added.extend(page.get("added", []))
+                    modified.extend(page.get("modified", []))
+                    removed.extend(page.get("removed", []))
+                    page_cursor = page.get("next_cursor")
+                    if not page.get("has_more"):
+                        break
+            except Exception as e:  # noqa: BLE001
+                log.exception("Plaid sync page failure")
+                raise HTTPException(status_code=502, detail=f"Plaid sync failed: {e}")
+
+            for tx in added + modified:
+                direction = _resolve_direction(0, plaid_amount=tx.get("amount", 0))
+                amount = abs(float(tx.get("amount", 0)))
+                name = tx.get("merchant_name") or tx.get("name") or ""
+                category = auto_categorize(amount=amount, direction=direction, name=name)
+                await _upsert_transaction(db, {
+                    "external_id": tx["transaction_id"],
+                    "source": "plaid",
+                    "item_id": item["item_id"],
+                    "amount": amount,
+                    "direction": direction,
+                    "date": tx.get("date"),
+                    "name": name,
+                    "category": category,
+                    "account": tx.get("account_id"),
+                    "pending": tx.get("pending", False),
+                    "removed": False,
+                    "raw": None,  # keep out of the ledger snapshot; audit lives in plaid_items
+                })
+
+            for tx in removed:
+                await db.finance_transactions.update_one(
+                    {"external_id": tx["transaction_id"]},
+                    {"$set": {"removed": True, "updated_at": _now_iso()}},
+                )
+
+            await db.plaid_items.update_one(
+                {"item_id": item["item_id"]},
+                {"$set": {"cursor": page_cursor, "last_sync_at": _now_iso()}},
+            )
+            added_total += len(added); modified_total += len(modified); removed_total += len(removed)
+
+        return {"added": added_total, "modified": modified_total, "removed": removed_total}
+
+    # ─────────────────────────────────────────────────────────
+    # TRANSACTIONS
+    # ─────────────────────────────────────────────────────────
+    @router.get("/transactions")
+    async def list_transactions(
+        limit: int = Query(200, ge=1, le=1000),
+        direction: Optional[str] = None,
+        category: Optional[str] = None,
+        search: Optional[str] = None,
+        _=Depends(get_current_user),
+    ):
+        q: dict = {"removed": {"$ne": True}}
+        if direction: q["direction"] = direction
+        if category: q["category"] = category
+        if search:
+            import re as _re
+            rx = _re.escape(search.strip())
+            q["$or"] = [
+                {"name": {"$regex": rx, "$options": "i"}},
+                {"notes": {"$regex": rx, "$options": "i"}},
+            ]
+        docs = await db.finance_transactions.find(q, {"_id": 0}).sort("date", -1).to_list(length=limit)
+        return {"count": len(docs), "items": docs, "categories": ALL_CATEGORIES}
+
+    @router.post("/transactions")
+    async def create_manual_transaction(payload: TransactionCreate, current=Depends(get_current_user)):
+        if payload.direction not in ("in", "out"):
+            raise HTTPException(status_code=400, detail="direction must be 'in' or 'out'")
+        category = payload.category or auto_categorize(
+            amount=payload.amount, direction=payload.direction, name=payload.name,
+        )
+        doc = await _upsert_transaction(db, {
+            "external_id": f"manual_{uuid.uuid4()}",
+            "source": "manual",
+            "amount": float(payload.amount),
+            "direction": payload.direction,
+            "date": payload.date,
+            "name": payload.name,
+            "category": category,
+            "account": payload.account or "Manual",
+            "notes": payload.notes or "",
+            "removed": False,
+            "created_by": current["email"],
+        })
+        return {"success": True, "transaction": doc}
+
+    @router.patch("/transactions/{tx_id}")
+    async def update_transaction(tx_id: str, payload: TransactionUpdate, _=Depends(get_current_user)):
+        patch = {k: v for k, v in payload.model_dump().items() if v is not None}
+        if not patch:
+            raise HTTPException(status_code=400, detail="No fields to update")
+        patch["updated_at"] = _now_iso()
+        r = await db.finance_transactions.update_one({"id": tx_id}, {"$set": patch})
+        if r.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Transaction not found")
+        doc = await db.finance_transactions.find_one({"id": tx_id}, {"_id": 0})
+        return doc
+
+    @router.delete("/transactions/{tx_id}")
+    async def delete_transaction(tx_id: str, _=Depends(get_current_user)):
+        r = await db.finance_transactions.update_one({"id": tx_id}, {"$set": {"removed": True, "updated_at": _now_iso()}})
+        if r.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Transaction not found")
+        # Also void any reserve movement tied to it (audit-preserving, not hard delete)
+        await db.finance_reserve_movements.update_many(
+            {"source_tx_id": tx_id}, {"$set": {"voided": True, "voided_at": _now_iso()}},
+        )
+        return {"success": True}
+
+    @router.post("/transactions/import-csv")
+    async def import_csv(file: UploadFile = File(...), current=Depends(get_current_user)):
+        """Accepts a CSV with headers: date, name, amount, direction (in/out).
+        Category is auto-inferred; users can edit afterward."""
+        if not file.filename.lower().endswith(".csv"):
+            raise HTTPException(status_code=400, detail="Please upload a .csv file")
+        content = (await file.read()).decode("utf-8-sig", errors="replace")
+        reader = csv.DictReader(io.StringIO(content))
+        imported = 0
+        errors: List[str] = []
+        for i, row in enumerate(reader, start=2):
+            try:
+                d = (row.get("date") or "").strip()
+                name = (row.get("name") or row.get("description") or "").strip()
+                amount = float(str(row.get("amount") or "0").replace(",", "").replace("$", ""))
+                direction = (row.get("direction") or "").strip().lower()
+                if direction not in ("in", "out"):
+                    # infer from sign
+                    direction = "out" if amount < 0 else "in"
+                    amount = abs(amount)
+                if not (d and name):
+                    errors.append(f"row {i}: missing date or name")
+                    continue
+                cat = auto_categorize(amount=amount, direction=direction, name=name)
+                await _upsert_transaction(db, {
+                    "external_id": f"csv_{uuid.uuid4()}",
+                    "source": "csv",
+                    "amount": float(amount),
+                    "direction": direction,
+                    "date": d,
+                    "name": name,
+                    "category": cat,
+                    "account": "CSV Import",
+                    "removed": False,
+                    "created_by": current["email"],
+                })
+                imported += 1
+            except Exception as e:  # noqa: BLE001
+                errors.append(f"row {i}: {e}")
+        return {"imported": imported, "errors": errors[:20]}
+
+    # ─────────────────────────────────────────────────────────
+    # RESERVE
+    # ─────────────────────────────────────────────────────────
+    @router.get("/reserve/summary")
+    async def reserve_summary(_=Depends(get_current_user)):
+        pipeline = [
+            {"$match": {"voided": {"$ne": True}}},
+            {"$group": {
+                "_id": "$type",
+                "total": {"$sum": "$amount"},
+                "count": {"$sum": 1},
+            }},
+        ]
+        totals = {"hold": {"total": 0, "count": 0}, "release": {"total": 0, "count": 0}}
+        async for row in db.finance_reserve_movements.aggregate(pipeline):
+            if row["_id"] in totals:
+                totals[row["_id"]] = {"total": row.get("total", 0), "count": row.get("count", 0)}
+        held = totals["hold"]["total"]; released = totals["release"]["total"]
+        balance = held - released
+        recent = await db.finance_reserve_movements.find(
+            {"voided": {"$ne": True}}, {"_id": 0}
+        ).sort("at", -1).to_list(length=20)
+        return {
+            "reserve_rate": RESERVE_RATE,
+            "total_held": held,
+            "total_released": released,
+            "balance": balance,
+            "recent_movements": recent,
+        }
+
+    # ─────────────────────────────────────────────────────────
+    # EXPENSES + DUAL APPROVAL
+    # ─────────────────────────────────────────────────────────
+    @router.get("/expenses")
+    async def list_expenses(
+        status: Optional[str] = None,
+        _=Depends(get_current_user),
+    ):
+        q: dict = {}
+        if status:
+            q["status"] = status
+        docs = await db.finance_expenses.find(q, {"_id": 0}).sort("created_at", -1).to_list(length=300)
+        pending_count = await db.finance_expenses.count_documents({"status": "pending_dual_approval"})
+        return {
+            "count": len(docs),
+            "items": docs,
+            "pending_dual_approval": pending_count,
+            "threshold_usd": DUAL_APPROVAL_THRESHOLD,
+        }
+
+    @router.post("/expenses")
+    async def create_expense(payload: ExpenseCreate, current=Depends(get_current_user)):
+        needs_dual = payload.amount > DUAL_APPROVAL_THRESHOLD
+        status = "pending_dual_approval" if needs_dual else "approved"
+        doc = {
+            "id": str(uuid.uuid4()),
+            "amount": float(payload.amount),
+            "vendor": payload.vendor.strip(),
+            "description": (payload.description or "").strip(),
+            "category": payload.category or "other_expense",
+            "incurred_at": payload.incurred_at or datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            "status": status,
+            "approvals": [],  # list of {partner_email, approved_at}
+            "submitted_by": current["email"],
+            "created_at": _now_iso(),
+        }
+        await db.finance_expenses.insert_one({**doc})
+
+        # Alert both partners when dual approval kicks in
+        if needs_dual:
+            subject = f"[NEX] Expense pending dual approval — {payload.vendor} · ${payload.amount:,.2f}"
+            html = _build_expense_alert_html(doc)
+            await send_email_safe(admin_alert_emails, subject, html)
+            await send_admin_sms_alert(
+                f"NEX Governance: ${payload.amount:,.2f} expense for {payload.vendor} pending dual approval — sign off at nexengines.com/admin/finance/expenses",
+                category="expense_approval",
+            )
+        return {"success": True, "expense": doc}
+
+    @router.post("/expenses/{expense_id}/approve")
+    async def approve_expense(expense_id: str, current=Depends(require_partner)):
+        exp = await db.finance_expenses.find_one({"id": expense_id})
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expense not found")
+        if exp["status"] not in ("pending_dual_approval",):
+            raise HTTPException(status_code=400, detail=f"Expense is {exp['status']}, cannot approve")
+        approvals = exp.get("approvals", [])
+        emails = {a["partner_email"] for a in approvals}
+        if current["email"] in emails:
+            raise HTTPException(status_code=400, detail="You already approved this expense")
+        approvals.append({"partner_email": current["email"], "approved_at": _now_iso()})
+
+        # Need TWO distinct partner sign-offs to finalize
+        finalized = len({a["partner_email"] for a in approvals}) >= 2
+        new_status = "approved" if finalized else "pending_dual_approval"
+        await db.finance_expenses.update_one(
+            {"id": expense_id},
+            {"$set": {"approvals": approvals, "status": new_status, "updated_at": _now_iso()}},
+        )
+        return {"success": True, "status": new_status, "approvals": approvals}
+
+    @router.post("/expenses/{expense_id}/reject")
+    async def reject_expense(expense_id: str, current=Depends(require_partner)):
+        exp = await db.finance_expenses.find_one({"id": expense_id})
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expense not found")
+        # Only pending expenses can be rejected — never approved (dual-signed) or already rejected ones.
+        # This preserves the audit trail: once both partners sign, the expense is locked.
+        if exp["status"] != "pending_dual_approval":
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot reject a {exp['status']} expense. Only pending items can be rejected.",
+            )
+        await db.finance_expenses.update_one(
+            {"id": expense_id},
+            {"$set": {
+                "status": "rejected",
+                "rejected_by": current["email"],
+                "rejected_at": _now_iso(),
+            }},
+        )
+        return {"success": True}
+
+    @router.delete("/expenses/{expense_id}")
+    async def delete_expense(expense_id: str, current=Depends(get_current_user)):
+        exp = await db.finance_expenses.find_one({"id": expense_id})
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expense not found")
+        # Only submitter can delete AND only while still draft/pending WITHOUT any approvals.
+        # Once a partner has signed off, the record is part of the governance audit trail.
+        if exp.get("submitted_by") != current["email"]:
+            raise HTTPException(status_code=403, detail="You can only delete your own submissions")
+        if exp["status"] == "approved":
+            raise HTTPException(status_code=400, detail="Approved expenses are locked for audit")
+        if exp.get("approvals"):
+            raise HTTPException(
+                status_code=400,
+                detail="Cannot delete an expense that already carries a partner approval — reject it instead.",
+            )
+        await db.finance_expenses.delete_one({"id": expense_id})
+        return {"success": True}
+
+    # ─────────────────────────────────────────────────────────
+    # DISTRIBUTIONS
+    # ─────────────────────────────────────────────────────────
+    @router.get("/distributions/summary")
+    async def distributions_summary(year: Optional[int] = None, current=Depends(get_current_user)):
+        year = year or datetime.now(timezone.utc).year
+        start = f"{year}-01-01"
+        end = f"{year}-12-31"
+
+        # Revenue (income transactions this year)
+        rev_agg = db.finance_transactions.aggregate([
+            {"$match": {"direction": "in", "removed": {"$ne": True}, "date": {"$gte": start, "$lte": end}}},
+            {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
+        ])
+        revenue = 0.0
+        async for r in rev_agg:
+            revenue = float(r.get("total", 0))
+
+        # Approved expenses this year
+        exp_agg = db.finance_expenses.aggregate([
+            {"$match": {"status": "approved", "incurred_at": {"$gte": start, "$lte": end}}},
+            {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
+        ])
+        expenses_total = 0.0
+        async for r in exp_agg:
+            expenses_total = float(r.get("total", 0))
+
+        cogs = revenue * COGS_RATE
+        reserve = revenue * RESERVE_RATE
+        net_before_expenses = revenue - cogs - reserve
+        net_distributable = max(0.0, net_before_expenses - expenses_total)
+        per_partner_share = net_distributable / 2.0
+
+        # Partners known to the system — dedupe by name so accounts with
+        # multiple emails (e.g. workspace + personal) count once.
+        raw_partners = await db.users.find({"role": "partner"}, {"_id": 0, "email": 1, "name": 1}).to_list(length=10)
+        partners_by_name: dict = {}
+        for p in raw_partners:
+            key = (p.get("name") or p["email"]).strip().lower()
+            if key not in partners_by_name:
+                partners_by_name[key] = {"emails": [p["email"]], "name": p.get("name") or p["email"]}
+            else:
+                partners_by_name[key]["emails"].append(p["email"])
+        partners = list(partners_by_name.values())
+        per_partner_share = net_distributable / max(1, len(partners))
+
+        # Sum distributions already paid this year (across ALL emails for a partner)
+        paid_by_email: dict = {}
+        paid_agg = db.finance_distributions.aggregate([
+            {"$match": {"paid_at": {"$gte": start, "$lte": end}}},
+            {"$group": {"_id": "$partner_email", "paid": {"$sum": "$amount"}}},
+        ])
+        async for r in paid_agg:
+            paid_by_email[r["_id"]] = float(r.get("paid", 0))
+
+        def _paid_for(emails):
+            return sum(paid_by_email.get(e.lower(), 0.0) for e in emails)
+
+        return {
+            "year": year,
+            "revenue": revenue,
+            "cogs": cogs,
+            "cogs_rate": COGS_RATE,
+            "reserve": reserve,
+            "reserve_rate": RESERVE_RATE,
+            "expenses": expenses_total,
+            "net_distributable": net_distributable,
+            "per_partner_share": per_partner_share,
+            "partners": [
+                {
+                    "email": p["emails"][0],
+                    "emails": p["emails"],
+                    "name": p["name"],
+                    "share": per_partner_share,
+                    "paid": _paid_for(p["emails"]),
+                    "remaining": per_partner_share - _paid_for(p["emails"]),
+                } for p in partners
+            ],
+        }
+
+    @router.post("/distributions/paid")
+    async def record_distribution(payload: DistributionPaidIn, current=Depends(require_partner)):
+        partner_email = payload.partner_email.lower().strip()
+        # Validate partner_email against known partners so distributions can't be silently
+        # attributed to a stranger's mailbox (would silently vanish from the summary rollup).
+        target = await db.users.find_one({"email": partner_email, "role": "partner"})
+        if not target:
+            raise HTTPException(
+                status_code=400,
+                detail=f"{partner_email} is not a Partner. Add them via Staff Management + upgrade role.",
+            )
+        doc = {
+            "id": str(uuid.uuid4()),
+            "partner_email": partner_email,
+            "amount": float(payload.amount),
+            "paid_at": payload.paid_at or datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+            "note": payload.note or "",
+            "recorded_by": current["email"],
+            "created_at": _now_iso(),
+        }
+        await db.finance_distributions.insert_one({**doc})
+        return {"success": True, "distribution": doc}
+
+    # ─────────────────────────────────────────────────────────
+    # FORECAST (3-year revenue projection)
+    # ─────────────────────────────────────────────────────────
+    @router.get("/forecast")
+    async def forecast(
+        months: int = Query(36, ge=6, le=60),
+        growth_rate: float = Query(0.10, ge=-0.5, le=1.0),
+        _=Depends(get_current_user),
+    ):
+        # Baseline = last 3 months average of retainer + deployment revenue
+        since = (datetime.now(timezone.utc) - timedelta(days=90)).strftime("%Y-%m-%d")
+        retainer_agg = db.finance_transactions.aggregate([
+            {"$match": {"direction": "in", "category": "retainer", "removed": {"$ne": True}, "date": {"$gte": since}}},
+            {"$group": {"_id": None, "sum": {"$sum": "$amount"}, "count": {"$sum": 1}}},
+        ])
+        deployment_agg = db.finance_transactions.aggregate([
+            {"$match": {"direction": "in", "category": "deployment_fee", "removed": {"$ne": True}, "date": {"$gte": since}}},
+            {"$group": {"_id": None, "sum": {"$sum": "$amount"}, "count": {"$sum": 1}}},
+        ])
+        retainer_monthly = 0; retainer_count = 0
+        async for r in retainer_agg:
+            retainer_monthly = float(r.get("sum", 0)) / 3.0
+            retainer_count = int(r.get("count", 0))
+        deployment_monthly = 0; deployment_count = 0
+        async for r in deployment_agg:
+            deployment_monthly = float(r.get("sum", 0)) / 3.0
+            deployment_count = int(r.get("count", 0))
+
+        base_monthly = retainer_monthly + deployment_monthly
+        monthly_growth = (1.0 + growth_rate) ** (1/12) - 1  # annualized → monthly
+
+        series = []
+        today = datetime.now(timezone.utc).replace(day=1)
+        for i in range(months):
+            month_date = (today.replace(day=1) + timedelta(days=32 * i)).replace(day=1)
+            projected = base_monthly * ((1 + monthly_growth) ** i)
+            cogs = projected * COGS_RATE
+            reserve = projected * RESERVE_RATE
+            net = projected - cogs - reserve
+            series.append({
+                "month": month_date.strftime("%Y-%m"),
+                "revenue": round(projected, 2),
+                "cogs": round(cogs, 2),
+                "reserve": round(reserve, 2),
+                "net": round(net, 2),
+            })
+
+        return {
+            "months": months,
+            "annual_growth_rate": growth_rate,
+            "baseline_monthly": round(base_monthly, 2),
+            "baseline_retainer_monthly": round(retainer_monthly, 2),
+            "baseline_deployment_monthly": round(deployment_monthly, 2),
+            "recent_retainer_count": retainer_count,
+            "recent_deployment_count": deployment_count,
+            "series": series,
+        }
+
+    # ─────────────────────────────────────────────────────────
+    # REPORTS (PDF)
+    # ─────────────────────────────────────────────────────────
+    @router.get("/reports/pl.pdf")
+    async def report_pl_pdf(
+        start: Optional[str] = None,
+        end: Optional[str] = None,
+        _=Depends(get_current_user),
+    ):
+        year = datetime.now(timezone.utc).year
+        start = start or f"{year}-01-01"
+        end = end or f"{year}-12-31"
+        income, expense = await _pl_data(db, start, end)
+        pdf_bytes = _build_pl_pdf(start, end, income, expense)
+        return StreamingResponse(
+            io.BytesIO(pdf_bytes),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="NEX-PL-{start}-to-{end}.pdf"'},
+        )
+
+    @router.get("/reports/k1-summary.pdf")
+    async def report_k1_summary_pdf(year: Optional[int] = None, _=Depends(get_current_user)):
+        year = year or datetime.now(timezone.utc).year
+        summary = await _distributions_data(db, year)
+        pdf_bytes = _build_k1_pdf(year, summary)
+        return StreamingResponse(
+            io.BytesIO(pdf_bytes),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="NEX-K1-Summary-{year}.pdf"'},
+        )
+
+    @router.get("/reports/tax-package.pdf")
+    async def report_tax_package_pdf(year: Optional[int] = None, _=Depends(get_current_user)):
+        year = year or datetime.now(timezone.utc).year
+        start = f"{year}-01-01"; end = f"{year}-12-31"
+        income, expense = await _pl_data(db, start, end)
+        dist = await _distributions_data(db, year)
+        pdf_bytes = _build_tax_package_pdf(year, income, expense, dist)
+        return StreamingResponse(
+            io.BytesIO(pdf_bytes),
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="NEX-Tax-Package-{year}.pdf"'},
+        )
+
+    return router
+
+
+# ============================================================
+# INTERNAL: upsert transaction + 10% reserve on income
+# ============================================================
+async def _upsert_transaction(db, base: dict) -> dict:
+    """Upsert a transaction by external_id. On income tx creation, generate
+    a paired 10% Working Capital Reserve hold entry (idempotent per tx)."""
+    now = _now_iso()
+    external_id = base["external_id"]
+    existing = await db.finance_transactions.find_one({"external_id": external_id}, {"_id": 0})
+    if existing:
+        # update mutable fields only, preserve id + reserve linkage
+        update = {**base, "updated_at": now}
+        update.pop("external_id", None)
+        await db.finance_transactions.update_one({"external_id": external_id}, {"$set": update})
+        doc = await db.finance_transactions.find_one({"external_id": external_id}, {"_id": 0})
+    else:
+        tx_id = str(uuid.uuid4())
+        doc = {**base, "id": tx_id, "created_at": now, "updated_at": now}
+        await db.finance_transactions.insert_one({**doc})
+
+    # Auto-generate 10% reserve hold for INCOME rows once per tx
+    if doc.get("direction") == "in" and not doc.get("removed"):
+        already = await db.finance_reserve_movements.find_one({"source_tx_id": doc["id"], "type": "hold"})
+        if not already:
+            hold_amount = round(float(doc["amount"]) * RESERVE_RATE, 2)
+            await db.finance_reserve_movements.insert_one({
+                "id": str(uuid.uuid4()),
+                "type": "hold",
+                "amount": hold_amount,
+                "rate": RESERVE_RATE,
+                "source_tx_id": doc["id"],
+                "source_amount": float(doc["amount"]),
+                "source_name": doc.get("name", ""),
+                "at": now,
+            })
+    return _row_out(doc)
+
+
+# ============================================================
+# INTERNAL: P&L + Distributions data (used by API + PDFs)
+# ============================================================
+async def _pl_data(db, start: str, end: str) -> tuple[dict, dict]:
+    income = {"total": 0.0, "by_category": {}}
+    expense = {"total": 0.0, "by_category": {}}
+
+    async for r in db.finance_transactions.aggregate([
+        {"$match": {"direction": "in", "removed": {"$ne": True}, "date": {"$gte": start, "$lte": end}}},
+        {"$group": {"_id": "$category", "sum": {"$sum": "$amount"}}},
+    ]):
+        cat = r["_id"] or "other_income"
+        income["by_category"][cat] = float(r.get("sum", 0))
+        income["total"] += float(r.get("sum", 0))
+
+    # Approved expenses
+    async for r in db.finance_expenses.aggregate([
+        {"$match": {"status": "approved", "incurred_at": {"$gte": start, "$lte": end}}},
+        {"$group": {"_id": "$category", "sum": {"$sum": "$amount"}}},
+    ]):
+        cat = r["_id"] or "other_expense"
+        expense["by_category"][cat] = float(r.get("sum", 0))
+        expense["total"] += float(r.get("sum", 0))
+
+    return income, expense
+
+
+async def _distributions_data(db, year: int) -> dict:
+    """Mirror of distributions_summary but standalone for PDF generation."""
+    start = f"{year}-01-01"; end = f"{year}-12-31"
+    income, expense = await _pl_data(db, start, end)
+    revenue = income["total"]; expenses_total = expense["total"]
+    cogs = revenue * COGS_RATE
+    reserve = revenue * RESERVE_RATE
+    net_distributable = max(0.0, revenue - cogs - reserve - expenses_total)
+
+    raw_partners = await db.users.find({"role": "partner"}, {"_id": 0, "email": 1, "name": 1}).to_list(length=10)
+    partners_by_name: dict = {}
+    for p in raw_partners:
+        key = (p.get("name") or p["email"]).strip().lower()
+        if key not in partners_by_name:
+            partners_by_name[key] = {"emails": [p["email"]], "name": p.get("name") or p["email"]}
+        else:
+            partners_by_name[key]["emails"].append(p["email"])
+    partners = list(partners_by_name.values())
+    per_partner_share = net_distributable / max(1, len(partners))
+
+    paid_by_email: dict = {}
+    async for r in db.finance_distributions.aggregate([
+        {"$match": {"paid_at": {"$gte": start, "$lte": end}}},
+        {"$group": {"_id": "$partner_email", "paid": {"$sum": "$amount"}}},
+    ]):
+        paid_by_email[r["_id"]] = float(r.get("paid", 0))
+
+    def _paid_for(emails):
+        return sum(paid_by_email.get(e.lower(), 0.0) for e in emails)
+
+    return {
+        "year": year,
+        "revenue": revenue,
+        "cogs": cogs,
+        "reserve": reserve,
+        "expenses": expenses_total,
+        "net_distributable": net_distributable,
+        "per_partner_share": per_partner_share,
+        "partners": [
+            {
+                "email": p["emails"][0],
+                "name": p["name"],
+                "share": per_partner_share,
+                "paid": _paid_for(p["emails"]),
+                "remaining": per_partner_share - _paid_for(p["emails"]),
+            } for p in partners
+        ],
+    }
+
+
+# ============================================================
+# INTERNAL: HTML for email alerts
+# ============================================================
+def _build_expense_alert_html(exp: dict) -> str:
+    return f"""
+    <div style="font-family:Georgia,serif;background:#0B0F19;color:#E2E8F0;padding:40px;max-width:560px;margin:0 auto">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:#D4AF37;text-transform:uppercase;">
+        NEX // GOVERNANCE · DUAL APPROVAL REQUIRED
+      </div>
+      <h1 style="color:#F8FAFC;margin:12px 0 20px;font-size:22px;">Expense pending your sign-off</h1>
+      <table cellpadding="8" style="border-collapse:collapse;font-size:14px;">
+        <tr><td style="color:#94A3B8">Vendor</td><td>{exp['vendor']}</td></tr>
+        <tr><td style="color:#94A3B8">Amount</td><td style="color:#D4AF37;font-weight:700;">${exp['amount']:,.2f}</td></tr>
+        <tr><td style="color:#94A3B8">Category</td><td>{ALL_CATEGORIES.get(exp['category'], exp['category'])}</td></tr>
+        <tr><td style="color:#94A3B8">Submitted by</td><td>{exp['submitted_by']}</td></tr>
+        <tr><td style="color:#94A3B8">Description</td><td>{exp.get('description','') or '—'}</td></tr>
+      </table>
+      <p style="margin-top:24px"><a href="https://nexengines.com/admin/finance/expenses"
+        style="background:#D4AF37;color:#0B0F19;padding:14px 28px;text-decoration:none;font-weight:bold;letter-spacing:0.05em">
+        REVIEW &amp; APPROVE →</a></p>
+      <p style="color:#64748B;font-size:11px;margin-top:32px">
+        This message was sent to both partners. Both must approve before this expense is finalized.
+      </p>
+    </div>
+    """
+
+
+# ============================================================
+# PDF BUILDERS (ReportLab)
+# ============================================================
+def _pdf_style():
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.enums import TA_LEFT
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle("NexH1", parent=styles["Heading1"], fontSize=22, textColor="#0B0F19",
+                              spaceAfter=8, alignment=TA_LEFT))
+    styles.add(ParagraphStyle("NexH2", parent=styles["Heading2"], fontSize=14, textColor="#334155",
+                              spaceBefore=14, spaceAfter=6))
+    styles.add(ParagraphStyle("NexMono", parent=styles["Normal"], fontName="Courier",
+                              fontSize=9, textColor="#64748B", spaceAfter=4))
+    styles.add(ParagraphStyle("NexLabel", parent=styles["Normal"], fontSize=8, textColor="#94A3B8",
+                              spaceAfter=2))
+    return styles
+
+
+def _pdf_header(story, title: str, subtitle: str):
+    from reportlab.platypus import Paragraph, Spacer
+    styles = _pdf_style()
+    story.append(Paragraph("NEX // CUSTOM BUSINESS ENGINES", styles["NexMono"]))
+    story.append(Paragraph(title, styles["NexH1"]))
+    story.append(Paragraph(subtitle, styles["NexMono"]))
+    story.append(Spacer(1, 12))
+
+
+def _pl_table(income: dict, expense: dict):
+    from reportlab.platypus import Table, TableStyle
+    from reportlab.lib import colors
+    rows = [["Category", "Amount"]]
+    rows.append(["INCOME", ""])
+    for k, v in sorted(income["by_category"].items(), key=lambda x: -x[1]):
+        rows.append([f"  {ALL_CATEGORIES.get(k, k)}", f"${v:,.2f}"])
+    rows.append(["  Total Income", f"${income['total']:,.2f}"])
+    rows.append(["EXPENSES", ""])
+    for k, v in sorted(expense["by_category"].items(), key=lambda x: -x[1]):
+        rows.append([f"  {ALL_CATEGORIES.get(k, k)}", f"${v:,.2f}"])
+    rows.append(["  Total Expenses", f"${expense['total']:,.2f}"])
+    rows.append(["NET INCOME", f"${(income['total'] - expense['total']):,.2f}"])
+    t = Table(rows, colWidths=[320, 140])
+    t.setStyle(TableStyle([
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 10),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#0B0F19")),
+        ("LINEBELOW", (0, 0), (-1, 0), 1, colors.HexColor("#0B0F19")),
+        ("LINEBELOW", (0, -1), (-1, -1), 1.5, colors.HexColor("#D4AF37")),
+        ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#FDF6E3")),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    return t
+
+
+def _distributions_table(dist: dict):
+    from reportlab.platypus import Table, TableStyle
+    from reportlab.lib import colors
+    rows = [["Partner", "Share (50%)", "Paid YTD", "Remaining"]]
+    for p in dist["partners"]:
+        rows.append([p["name"], f"${p['share']:,.2f}", f"${p['paid']:,.2f}", f"${p['remaining']:,.2f}"])
+    t = Table(rows, colWidths=[220, 100, 90, 90])
+    t.setStyle(TableStyle([
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 10),
+        ("LINEBELOW", (0, 0), (-1, 0), 1, colors.HexColor("#0B0F19")),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    return t
+
+
+def _build_pl_pdf(start: str, end: str, income: dict, expense: dict) -> bytes:
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=(612, 792), leftMargin=48, rightMargin=48, topMargin=48, bottomMargin=48)
+    story: List[Any] = []
+    _pdf_header(story, "Profit &amp; Loss Statement", f"Period: {start} → {end}")
+    story.append(_pl_table(income, expense))
+    story.append(Spacer(1, 24))
+    styles = _pdf_style()
+    story.append(Paragraph(
+        f"Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} · "
+        f"NEX Owner Console · Internal management report",
+        styles["NexMono"],
+    ))
+    doc.build(story)
+    return buf.getvalue()
+
+
+def _build_k1_pdf(year: int, dist: dict) -> bytes:
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    from reportlab.lib import colors
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=(612, 792), leftMargin=48, rightMargin=48, topMargin=48, bottomMargin=48)
+    story: List[Any] = []
+    styles = _pdf_style()
+    _pdf_header(story, f"Schedule K-1 Summary · {year}", "CPA-ready member share summary · not IRS-filed")
+
+    story.append(Paragraph("Partnership summary", styles["NexH2"]))
+    partnership_rows = [
+        ["Gross Revenue", f"${dist['revenue']:,.2f}"],
+        [f"Cost of Goods Sold ({int(COGS_RATE*100)}%)", f"$({dist['cogs']:,.2f})"],
+        [f"Working Capital Reserve ({int(RESERVE_RATE*100)}%)", f"$({dist['reserve']:,.2f})"],
+        ["Approved Operating Expenses", f"$({dist['expenses']:,.2f})"],
+        ["Net Distributable Income", f"${dist['net_distributable']:,.2f}"],
+    ]
+    t = Table(partnership_rows, colWidths=[320, 140])
+    t.setStyle(TableStyle([
+        ("FONTSIZE", (0, 0), (-1, -1), 10),
+        ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+        ("LINEBELOW", (0, -1), (-1, -1), 1.5, colors.HexColor("#D4AF37")),
+        ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#FDF6E3")),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+    ]))
+    story.append(t)
+
+    story.append(Paragraph("Partner distributions", styles["NexH2"]))
+    story.append(_distributions_table(dist))
+    story.append(Spacer(1, 20))
+    story.append(Paragraph(
+        "This is a management summary intended for your CPA. The IRS Schedule K-1 must be filed by "
+        "your accountant using this data as inputs. Ownership: 50% / 50% between the two partners "
+        "listed. Ordinary business income share equals Net Distributable Income divided by two.",
+        styles["NexMono"],
+    ))
+    doc.build(story)
+    return buf.getvalue()
+
+
+def _build_tax_package_pdf(year: int, income: dict, expense: dict, dist: dict) -> bytes:
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, PageBreak, Spacer
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=(612, 792), leftMargin=48, rightMargin=48, topMargin=48, bottomMargin=48)
+    story: List[Any] = []
+    styles = _pdf_style()
+
+    _pdf_header(story, f"Tax Package · {year}", "P&amp;L + Partner K-1 Summary + Distributions Ledger")
+    story.append(Paragraph("Section 1 · Profit &amp; Loss", styles["NexH2"]))
+    story.append(_pl_table(income, expense))
+    story.append(PageBreak())
+
+    _pdf_header(story, f"Section 2 · K-1 Summary · {year}", "CPA-ready member share summary")
+    story.append(_distributions_table(dist))
+    story.append(Spacer(1, 20))
+    story.append(Paragraph(
+        f"Net distributable: ${dist['net_distributable']:,.2f} · "
+        f"50/50 split · Per-partner share: ${dist['per_partner_share']:,.2f}",
+        styles["NexMono"],
+    ))
+    story.append(PageBreak())
+
+    _pdf_header(story, f"Section 3 · Cover Letter", "For your CPA")
+    story.append(Paragraph(
+        f"To whom it may concern: enclosed is the {year} tax package for "
+        f"Learning Institute For Empowerment LLC (dba NEX Custom Business Engines). "
+        f"The partnership is a two-member LLC taxed as a partnership. Ownership is 50% / 50%. "
+        f"This package includes the Profit &amp; Loss statement, member share summary (K-1 inputs), "
+        f"and distributions paid year-to-date. Please prepare official Schedule K-1s using these figures.",
+        styles["NexMono"],
+    ))
+    doc.build(story)
+    return buf.getvalue()

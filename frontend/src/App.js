@@ -23,6 +23,12 @@ import PinSettingsPage from "@/pages/admin/PinSettingsPage";
 import BillingPage from "@/pages/admin/BillingPage";
 import UsersPage from "@/pages/admin/UsersPage";
 import SmsConsolePage from "@/pages/admin/SmsConsolePage";
+import FinanceOverview from "@/pages/admin/finance/OverviewPage";
+import FinanceTransactions from "@/pages/admin/finance/TransactionsPage";
+import FinanceExpenses from "@/pages/admin/finance/ExpensesPage";
+import FinanceDistributions from "@/pages/admin/finance/DistributionsPage";
+import FinanceForecast from "@/pages/admin/finance/ForecastPage";
+import FinanceReports from "@/pages/admin/finance/ReportsPage";
 import AdminDashboard from "@/pages/admin/AdminDashboard";
 import BriefDetail from "@/pages/admin/BriefDetail";
 import PreviewManager from "@/pages/admin/PreviewManager";
@@ -61,6 +67,12 @@ const AppRoutes = () => {
           <Route path="/admin/billing" element={<ProtectedRoute><BillingPage /></ProtectedRoute>} />
           <Route path="/admin/users" element={<ProtectedRoute><UsersPage /></ProtectedRoute>} />
           <Route path="/admin/sms" element={<ProtectedRoute><SmsConsolePage /></ProtectedRoute>} />
+          <Route path="/admin/finance" element={<ProtectedRoute><FinanceOverview /></ProtectedRoute>} />
+          <Route path="/admin/finance/transactions" element={<ProtectedRoute><FinanceTransactions /></ProtectedRoute>} />
+          <Route path="/admin/finance/expenses" element={<ProtectedRoute><FinanceExpenses /></ProtectedRoute>} />
+          <Route path="/admin/finance/distributions" element={<ProtectedRoute><FinanceDistributions /></ProtectedRoute>} />
+          <Route path="/admin/finance/forecast" element={<ProtectedRoute><FinanceForecast /></ProtectedRoute>} />
+          <Route path="/admin/finance/reports" element={<ProtectedRoute><FinanceReports /></ProtectedRoute>} />
           <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/brief/:id" element={<ProtectedRoute><BriefDetail /></ProtectedRoute>} />
           <Route path="/admin/previews" element={<ProtectedRoute><PreviewManager /></ProtectedRoute>} />

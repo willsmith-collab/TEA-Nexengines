@@ -135,6 +135,18 @@ async def get_current_user(authorization: Optional[str] = Header(None)) -> dict:
         raise HTTPException(status_code=401, detail="Invalid token")
 
 
+async def require_partner(current=Depends(get_current_user)) -> dict:
+    """Partner-only endpoints (dual approval, distributions). William + Robert
+    are seeded as role='partner'; every other admin is role='staff' and cannot
+    approve expenses or record distributions."""
+    if current.get("role") != "partner":
+        raise HTTPException(
+            status_code=403,
+            detail="Partner access required. Only Partners can approve expenses or record distributions.",
+        )
+    return current
+
+
 # ============================================================
 # MODELS
 # ============================================================
@@ -578,7 +590,8 @@ async def login(payload: LoginIn):
             "id": user["id"],
             "email": user["email"],
             "name": user.get("name", "Owner"),
-            "role": user.get("role", "admin"),
+            "role": user.get("role", "staff"),
+            "is_partner": user.get("role") == "partner",
             "has_pin": bool(user.get("pin_hash")),
         },
     }
@@ -712,7 +725,8 @@ async def pin_login(payload: PinLoginIn):
             "id": user["id"],
             "email": user["email"],
             "name": user.get("name", "Owner"),
-            "role": user.get("role", "admin"),
+            "role": user.get("role", "staff"),
+            "is_partner": user.get("role") == "partner",
             "has_pin": True,
         },
     }
@@ -774,7 +788,8 @@ async def google_exchange(x_session_id: Optional[str] = Header(None, alias="X-Se
             "id": user["id"],
             "email": user["email"],
             "name": user.get("name", email),
-            "role": user.get("role", "admin"),
+            "role": user.get("role", "staff"),
+            "is_partner": user.get("role") == "partner",
             "has_pin": bool(user.get("pin_hash")),
             "picture": user.get("picture"),
         },
@@ -959,7 +974,8 @@ def _user_public(u: dict) -> dict:
         "id": u.get("id"),
         "email": u.get("email"),
         "name": u.get("name"),
-        "role": u.get("role", "admin"),
+        "role": u.get("role", "staff"),
+        "is_partner": u.get("role") == "partner",
         "has_pin": bool(u.get("pin_hash")),
         "created_at": u.get("created_at"),
     }
@@ -984,7 +1000,10 @@ async def create_user(payload: UserCreateIn, current=Depends(get_current_user)):
         "email": email,
         "password_hash": hash_password(payload.password),
         "name": payload.name.strip(),
-        "role": "admin",
+        # New admins default to 'staff' (view-only, cannot approve expenses or record distributions).
+        # Elevate to 'partner' only via direct DB update — never through this API to keep the
+        # dual-approval security guarantee intact.
+        "role": "staff",
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.users.insert_one(doc)
@@ -1435,12 +1454,22 @@ async def startup():
         await db.sms_dispatch_audit.create_index("category")
         await db.sms_message_logs.create_index("at")
         await db.sms_message_logs.create_index("category")
+        # Finance indexes
+        await db.finance_transactions.create_index("external_id", unique=True)
+        await db.finance_transactions.create_index("date")
+        await db.finance_transactions.create_index("category")
+        await db.finance_expenses.create_index("id", unique=True)
+        await db.finance_expenses.create_index("status")
+        await db.finance_reserve_movements.create_index("source_tx_id")
+        await db.finance_reserve_movements.create_index("at")
+        await db.finance_distributions.create_index("partner_email")
+        await db.plaid_items.create_index("item_id", unique=True)
     except Exception as e:
         logger.warning(f"Index create warn: {e}")
 
     # Seed admins — reads ADMIN_EMAIL/ADMIN_PASSWORD (primary) and
     # ADMIN_EMAIL_2..5 / ADMIN_PASSWORD_2..5 / ADMIN_NAME_2..5 for additional admins.
-    async def seed_admin(email: str, password: str, name: str):
+    async def seed_admin(email: str, password: str, name: str, role: str = "staff"):
         email = email.lower()
         existing = await db.users.find_one({"email": email})
         if not existing:
@@ -1449,21 +1478,29 @@ async def startup():
                 "email": email,
                 "password_hash": hash_password(password),
                 "name": name,
-                "role": "admin",
+                "role": role,
                 "created_at": datetime.now(timezone.utc).isoformat(),
             })
-            logger.info(f"Admin seeded: {email}")
-        elif not verify_password(password, existing["password_hash"]):
-            await db.users.update_one({"email": email}, {"$set": {"password_hash": hash_password(password), "name": name}})
-            logger.info(f"Admin password refreshed for {email}")
+            logger.info(f"Admin seeded: {email} (role={role})")
+            return
+        updates = {}
+        if not verify_password(password, existing["password_hash"]):
+            updates["password_hash"] = hash_password(password)
+            updates["name"] = name
+        # Upgrade legacy 'admin' role to intended role (partner or staff)
+        if existing.get("role") != role:
+            updates["role"] = role
+        if updates:
+            await db.users.update_one({"email": email}, {"$set": updates})
+            logger.info(f"Admin refreshed: {email} (role={role}, changes={list(updates.keys())})")
 
-    # Primary admin
-    await seed_admin(ADMIN_EMAIL, ADMIN_PASSWORD, os.environ.get("ADMIN_NAME", "William O. Smith"))
+    # Primary admin (partner)
+    await seed_admin(ADMIN_EMAIL, ADMIN_PASSWORD, os.environ.get("ADMIN_NAME", "William O. Smith"), role="partner")
     # Partner admins — hardcoded seeds so production picks them up on next boot without env-var setup.
-    # Idempotent: if the user already exists, seed_admin refreshes the password to match.
+    # Idempotent: if the user already exists, seed_admin refreshes the password + role to match.
     # Robert can log in with EITHER his yahoo email (password) OR his workspace email (Google SSO).
-    await seed_admin("rfh75@yahoo.com", "Nexengines2024!", "Robert Hatch")
-    await seed_admin("r.hatch@nexengines.com", "Nexengines2024!", "Robert Hatch")
+    await seed_admin("rfh75@yahoo.com", "Nexengines2024!", "Robert Hatch", role="partner")
+    await seed_admin("r.hatch@nexengines.com", "Nexengines2024!", "Robert Hatch", role="partner")
     # Additional admins (slots 2..5)
     for i in range(2, 6):
         e = os.environ.get(f"ADMIN_EMAIL_{i}", "").strip()
@@ -1481,6 +1518,17 @@ async def shutdown():
 # ============================================================
 # APP WIRING
 # ============================================================
+# Mount finance router into the /api prefix
+from finance import build_finance_router
+api.include_router(build_finance_router(
+    db=db,
+    get_current_user=get_current_user,
+    require_partner=require_partner,
+    send_email_safe=send_email_safe,
+    admin_alert_emails=ADMIN_ALERT_EMAILS,
+    send_admin_sms_alert=send_admin_sms_alert,
+))
+
 app.include_router(api)
 
 app.add_middleware(
