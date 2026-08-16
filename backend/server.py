@@ -328,22 +328,39 @@ async def send_email_safe(to, subject: str, html: str) -> Optional[str]:
 
 
 async def send_admin_sms_alert(body: str, category: str = "general") -> None:
-    """Fan out an SMS alert to every configured admin phone in parallel.
-    Silent no-op when SMS_ENABLED is false or no admin phones are set.
+    """Fan out an SMS alert to every admin who has both a mobile_phone_number set
+    AND sms_alerts_enabled=true in the users collection. Falls back to the legacy
+    ADMIN_ALERT_PHONES env-var list only when NO opted-in admins exist yet.
+    Silent no-op when SMS_ENABLED is false or no recipients resolve.
     Every attempt is audited by the SMS engine — this helper never raises."""
-    if not ADMIN_ALERT_PHONES:
+    # Preferred: per-user opt-ins from the users collection
+    recipients: list[tuple[str, str, bool]] = []  # (user_id, phone, enabled)
+    try:
+        async for u in db.users.find(
+            {"mobile_phone_number": {"$exists": True, "$ne": ""}, "sms_alerts_enabled": True},
+            {"_id": 0, "id": 1, "mobile_phone_number": 1, "name": 1, "sms_alerts_enabled": 1},
+        ):
+            recipients.append((u["id"], u["mobile_phone_number"], True))
+    except Exception as _e:  # noqa: BLE001
+        logger.warning(f"[sms] failed to resolve user opt-ins: {_e}")
+
+    # Legacy fallback for setups where nobody has opted in yet.
+    if not recipients and ADMIN_ALERT_PHONES:
+        recipients = [(None, p, True) for p in ADMIN_ALERT_PHONES]
+    if not recipients:
         return
     try:
         await asyncio.gather(*[
             sms_engine.send(
                 recipient_phone=phone,
                 recipient_name=None,
+                recipient_user_id=uid,
                 recipient_kind="admin",
                 message_body=body,
                 category=category,
-                sms_alerts_enabled=True,
+                sms_alerts_enabled=enabled,
             )
-            for phone in ADMIN_ALERT_PHONES
+            for (uid, phone, enabled) in recipients
         ], return_exceptions=True)
     except Exception as e:  # noqa: BLE001
         logger.warning(f"[sms] admin fan-out failed: {e}")
@@ -985,8 +1002,18 @@ def _user_public(u: dict) -> dict:
         "role": u.get("role", "staff"),
         "is_partner": u.get("role") == "partner",
         "has_pin": bool(u.get("pin_hash")),
+        "mobile_phone_number": u.get("mobile_phone_number", ""),
+        "sms_alerts_enabled": bool(u.get("sms_alerts_enabled", False)),
         "created_at": u.get("created_at"),
     }
+
+
+class UserProfileIn(BaseModel):
+    """Editable profile fields on the Staff Management modal.
+    Phone must be E.164 (e.g. +15125551234) or empty to clear."""
+    name: Optional[str] = None
+    mobile_phone_number: Optional[str] = None
+    sms_alerts_enabled: Optional[bool] = None
 
 
 @api.get("/admin/users")
@@ -1033,6 +1060,44 @@ async def admin_reset_user_password(user_id: str, payload: ResetUserPasswordIn, 
     if target:
         await db.login_attempts.delete_one({"email": target["email"]})
     return {"success": True}
+
+
+@api.patch("/admin/users/{user_id}/profile")
+async def admin_update_user_profile(user_id: str, payload: UserProfileIn, current=Depends(get_current_user)):
+    """Update editable profile fields — name, mobile_phone_number, sms_alerts_enabled.
+    Phone (if provided) is normalized to strict E.164; empty string clears it and
+    also auto-disables sms_alerts_enabled so the SMS engine never tries to text a blank."""
+    target = await db.users.find_one({"id": user_id})
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found.")
+    updates: dict = {}
+    if payload.name is not None:
+        n = payload.name.strip()
+        if n:
+            updates["name"] = n
+    if payload.mobile_phone_number is not None:
+        raw = payload.mobile_phone_number.strip()
+        if raw:
+            from sms_engine import normalize_e164, is_valid_e164
+            e164 = normalize_e164(raw)
+            if not e164 or not is_valid_e164(e164):
+                raise HTTPException(status_code=400, detail="Phone must be a valid number (e.g. +15125551234).")
+            updates["mobile_phone_number"] = e164
+        else:
+            updates["mobile_phone_number"] = ""
+            updates["sms_alerts_enabled"] = False  # auto-disable when phone cleared
+    if payload.sms_alerts_enabled is not None:
+        # Cannot enable alerts without a phone on file
+        proposed_phone = updates.get("mobile_phone_number", target.get("mobile_phone_number", ""))
+        if payload.sms_alerts_enabled and not proposed_phone:
+            raise HTTPException(status_code=400, detail="Add a mobile number before enabling SMS alerts.")
+        updates["sms_alerts_enabled"] = bool(payload.sms_alerts_enabled)
+    if not updates:
+        raise HTTPException(status_code=400, detail="Nothing to update.")
+    updates["profile_updated_at"] = datetime.now(timezone.utc).isoformat()
+    await db.users.update_one({"id": user_id}, {"$set": updates})
+    fresh = await db.users.find_one({"id": user_id})
+    return {"success": True, "user": _user_public(fresh)}
 
 
 @api.delete("/admin/users/{user_id}")
@@ -1517,11 +1582,28 @@ async def startup():
 
     # Primary admin (partner)
     await seed_admin(ADMIN_EMAIL, ADMIN_PASSWORD, os.environ.get("ADMIN_NAME", "William O. Smith"), role="partner")
-    # Partner admins — hardcoded seeds so production picks them up on next boot without env-var setup.
-    # Idempotent: if the user already exists, seed_admin refreshes the password + role to match.
-    # Robert can log in with EITHER his yahoo email (password) OR his workspace email (Google SSO).
-    await seed_admin("rfh75@yahoo.com", "Nexengines2024!", "Robert Hatch", role="partner")
+    # Partner admin — Robert Hatch uses his workspace email (Google SSO). Legacy yahoo
+    # duplicate is retired here; the migration below deletes any stale row on next boot.
     await seed_admin("r.hatch@nexengines.com", "Nexengines2024!", "Robert Hatch", role="partner")
+
+    # One-time migration: remove the legacy rfh75@yahoo.com Robert duplicate so the
+    # Team Members list shows exactly one Partner row per person.
+    try:
+        legacy = await db.users.find_one({"email": "rfh75@yahoo.com"})
+        canonical = await db.users.find_one({"email": "r.hatch@nexengines.com"})
+        if legacy and canonical and legacy["id"] != canonical["id"]:
+            # Preserve any opt-in fields the legacy row had, then delete it.
+            keep_phone = legacy.get("mobile_phone_number") or canonical.get("mobile_phone_number") or ""
+            keep_sms = bool(legacy.get("sms_alerts_enabled") or canonical.get("sms_alerts_enabled", False))
+            await db.users.update_one({"id": canonical["id"]}, {"$set": {
+                "mobile_phone_number": keep_phone,
+                "sms_alerts_enabled": keep_sms,
+            }})
+            await db.users.delete_one({"id": legacy["id"]})
+            await db.login_attempts.delete_one({"email": "rfh75@yahoo.com"})
+            logger.info("Merged legacy Robert Hatch (yahoo) into workspace account.")
+    except Exception as _e:  # noqa: BLE001
+        logger.warning(f"Robert dedup migration skipped: {_e}")
     # Additional admins (slots 2..5)
     for i in range(2, 6):
         e = os.environ.get(f"ADMIN_EMAIL_{i}", "").strip()

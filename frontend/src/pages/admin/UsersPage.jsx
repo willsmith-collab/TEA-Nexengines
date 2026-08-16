@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { apiClient, useAuth, formatApiError } from "@/lib/auth";
 import {
   ArrowLeft, UserPlus, Loader2, Trash2, KeyRound, Users, ShieldCheck, X, Copy,
+  Phone as PhoneIcon, MessageSquare,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -20,9 +21,13 @@ const UsersPage = () => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [resetTarget, setResetTarget] = useState(null); // { id, email, name }
+  const [resetTarget, setResetTarget] = useState(null); // { id, email, name, mobile_phone_number, sms_alerts_enabled }
   const [resetPw, setResetPw] = useState("");
   const [resetDone, setResetDone] = useState(false);   // holds the just-generated password after submit
+  // Profile fields (phone + SMS alerts) editable in the same modal
+  const [profilePhone, setProfilePhone] = useState("");
+  const [profileSms, setProfileSms] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
 
   const load = async () => {
     try {
@@ -62,6 +67,31 @@ const UsersPage = () => {
     setResetTarget(null);
     setResetPw("");
     setResetDone(false);
+    setProfilePhone("");
+    setProfileSms(false);
+  };
+
+  // Pre-fill profile fields whenever a new target is opened
+  useEffect(() => {
+    if (resetTarget) {
+      setProfilePhone(resetTarget.mobile_phone_number || "");
+      setProfileSms(!!resetTarget.sms_alerts_enabled);
+    }
+  }, [resetTarget]);
+
+  const saveProfile = async (e) => {
+    e.preventDefault();
+    setProfileSaving(true);
+    try {
+      const { data } = await apiClient.patch(`/admin/users/${resetTarget.id}/profile`, {
+        mobile_phone_number: profilePhone,
+        sms_alerts_enabled: profileSms,
+      });
+      toast.success("Profile saved");
+      setResetTarget((prev) => ({ ...prev, ...data.user }));
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setProfileSaving(false); }
   };
 
   const removeUser = async (u) => {
@@ -202,49 +232,92 @@ const UsersPage = () => {
           </div>
         )}
 
-        {/* RESET PASSWORD MODAL */}
+        {/* RESET PASSWORD + PROFILE MODAL */}
         {resetTarget && (
-          <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-6" onClick={() => !busy && closeReset()}>
-            <form onSubmit={submitReset} onClick={(e) => e.stopPropagation()} className="card-industrial corner-tick p-8 w-full max-w-md relative" data-testid="users-reset-modal">
+          <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-6 overflow-y-auto" onClick={() => !busy && !profileSaving && closeReset()}>
+            <div onClick={(e) => e.stopPropagation()} className="card-industrial corner-tick p-8 w-full max-w-md relative my-8" data-testid="users-reset-modal">
               <button type="button" onClick={closeReset} className="absolute top-4 right-4 text-nex-muted hover:text-nex-silver"><X size={16} /></button>
-              <div className="mono-label mb-2">// RESET PASSWORD</div>
+              <div className="mono-label mb-2">// TEAM MEMBER PROFILE</div>
               <h2 className="serif-head text-2xl mb-2">{resetTarget.name}</h2>
               <p className="text-nex-chrome text-sm mb-6 font-mono">{resetTarget.email}</p>
-              {resetDone ? (
-                <div data-testid="reset-done" className="space-y-4">
-                  <div className="flex items-center gap-2 bg-nex-gold/10 border border-nex-gold/40 p-4">
-                    <ShieldCheck className="text-nex-gold" size={18} />
-                    <div className="mono-body text-sm text-nex-silver">Password updated. Copy it now — you won&apos;t see it again.</div>
+
+              {/* PROFILE SECTION — phone + SMS toggle */}
+              <form onSubmit={saveProfile} className="space-y-4 border-b border-nex-border pb-6 mb-6" data-testid="profile-form">
+                <div>
+                  <label className="mono-label block mb-1.5 flex items-center gap-2"><PhoneIcon size={12} /> Mobile Phone Number</label>
+                  <input
+                    type="tel"
+                    value={profilePhone}
+                    onChange={(e) => setProfilePhone(e.target.value)}
+                    placeholder="+15125551234"
+                    className="input-industrial font-mono"
+                    data-testid="profile-phone"
+                  />
+                  <div className="mono-body text-[10px] text-nex-muted mt-1">
+                    Full E.164 format (e.g. +15125551234). Clear to remove.
                   </div>
-                  <div>
-                    <label className="mono-label block mb-1.5">New password</label>
-                    <div className="flex gap-2">
-                      <input readOnly value={resetPw} className="input-industrial font-mono" data-testid="reset-pw-final" />
-                      <button type="button" onClick={() => copyToClipboard(resetPw)} className="tick-btn-secondary !py-2 !px-3" title="Copy"><Copy size={14} /></button>
-                    </div>
-                  </div>
-                  <button type="button" onClick={closeReset} data-testid="reset-close" className="tick-btn-primary w-full justify-center">Done</button>
                 </div>
-              ) : (
-                <>
+                <label className="flex items-start gap-3 cursor-pointer" data-testid="profile-sms-toggle">
+                  <input
+                    type="checkbox"
+                    checked={profileSms}
+                    onChange={(e) => setProfileSms(e.target.checked)}
+                    className="mt-1 accent-nex-gold"
+                    data-testid="profile-sms-checkbox"
+                  />
                   <div>
-                    <label className="mono-label block mb-1.5">New password</label>
-                    <div className="flex gap-2">
-                      <input data-testid="reset-pw" type="text" value={resetPw} onChange={(e) => setResetPw(e.target.value)} className="input-industrial font-mono" minLength={8} required />
-                      <button type="button" onClick={() => setResetPw(randomPassword())} className="tick-btn-secondary !py-2 !px-3" title="Generate new"><KeyRound size={14} /></button>
-                      <button type="button" onClick={() => copyToClipboard(resetPw)} className="tick-btn-secondary !py-2 !px-3" title="Copy"><Copy size={14} /></button>
+                    <div className="text-nex-silver text-sm inline-flex items-center gap-2">
+                      <MessageSquare size={13} /> Enable SMS Alerts
                     </div>
-                    <div className="mono-body text-[10px] text-nex-muted mt-1">Share this privately. Their previous password stops working immediately.</div>
+                    <div className="mono-body text-[10px] text-nex-muted mt-1">
+                      Receives new-lead alerts, dual-approval notices, and any other admin SMS. Requires a mobile number on file.
+                    </div>
                   </div>
-                  <div className="flex gap-3 mt-6">
-                    <button type="button" onClick={closeReset} disabled={busy} className="tick-btn-secondary flex-1 justify-center">Cancel</button>
-                    <button type="submit" disabled={busy} data-testid="reset-submit" className="tick-btn-primary flex-1 justify-center disabled:opacity-50">
-                      {busy ? <Loader2 size={16} className="animate-spin" /> : <><KeyRound size={16} /> Reset Password</>}
-                    </button>
+                </label>
+                <button type="submit" disabled={profileSaving} className="tick-btn-primary w-full justify-center text-xs" data-testid="profile-save">
+                  {profileSaving ? <Loader2 size={13} className="animate-spin" /> : "Save profile"}
+                </button>
+              </form>
+
+              {/* PASSWORD SECTION */}
+              <form onSubmit={submitReset}>
+                <div className="mono-label mb-2">// RESET PASSWORD</div>
+                {resetDone ? (
+                  <div data-testid="reset-done" className="space-y-4">
+                    <div className="flex items-center gap-2 bg-nex-gold/10 border border-nex-gold/40 p-4">
+                      <ShieldCheck className="text-nex-gold" size={18} />
+                      <div className="mono-body text-sm text-nex-silver">Password updated. Copy it now — you won&apos;t see it again.</div>
+                    </div>
+                    <div>
+                      <label className="mono-label block mb-1.5">New password</label>
+                      <div className="flex gap-2">
+                        <input readOnly value={resetPw} className="input-industrial font-mono" data-testid="reset-pw-final" />
+                        <button type="button" onClick={() => copyToClipboard(resetPw)} className="tick-btn-secondary !py-2 !px-3" title="Copy"><Copy size={14} /></button>
+                      </div>
+                    </div>
+                    <button type="button" onClick={closeReset} data-testid="reset-close" className="tick-btn-primary w-full justify-center">Done</button>
                   </div>
-                </>
-              )}
-            </form>
+                ) : (
+                  <>
+                    <div>
+                      <label className="mono-label block mb-1.5">New password</label>
+                      <div className="flex gap-2">
+                        <input data-testid="reset-pw" type="text" value={resetPw} onChange={(e) => setResetPw(e.target.value)} className="input-industrial font-mono" minLength={8} required />
+                        <button type="button" onClick={() => setResetPw(randomPassword())} className="tick-btn-secondary !py-2 !px-3" title="Generate new"><KeyRound size={14} /></button>
+                        <button type="button" onClick={() => copyToClipboard(resetPw)} className="tick-btn-secondary !py-2 !px-3" title="Copy"><Copy size={14} /></button>
+                      </div>
+                      <div className="mono-body text-[10px] text-nex-muted mt-1">Share this privately. Their previous password stops working immediately.</div>
+                    </div>
+                    <div className="flex gap-3 mt-6">
+                      <button type="button" onClick={closeReset} disabled={busy} className="tick-btn-secondary flex-1 justify-center">Close</button>
+                      <button type="submit" disabled={busy || !resetPw} data-testid="reset-submit" className="tick-btn-primary flex-1 justify-center disabled:opacity-50">
+                        {busy ? <Loader2 size={16} className="animate-spin" /> : <><KeyRound size={16} /> Reset Password</>}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </form>
+            </div>
           </div>
         )}
       </div>
