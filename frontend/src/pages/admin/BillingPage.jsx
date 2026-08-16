@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiClient, formatApiError } from "@/lib/auth";
 import {
-  ArrowLeft, Wallet, TrendingUp, TrendingDown, DollarSign, Plus, Trash2,
+  ArrowLeft, Wallet, DollarSign, Plus, Trash2,
   Loader2, Zap, Activity, PiggyBank, AlertCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -160,9 +160,7 @@ const BillingPage = () => {
                 icon={<DollarSign size={18} />}
                 label="Dollar Burn"
                 value={fmtUsd(summary.total_burn_usd)}
-                sub={summary.profit_margin_usd >= 0
-                  ? <span className="text-nex-gold inline-flex items-center gap-1"><TrendingUp size={11} /> {fmtUsd(summary.profit_margin_usd)} margin</span>
-                  : <span className="text-red-300 inline-flex items-center gap-1"><TrendingDown size={11} /> {fmtUsd(summary.profit_margin_usd)}</span>}
+                sub="only what we've used"
                 testid="metric-burn"
               />
             </div>

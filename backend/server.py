@@ -1030,8 +1030,13 @@ async def delete_user(user_id: str, current=Depends(get_current_user)):
 # BILLING LEDGER (credits, topups, usage, partner dashboard)
 # ============================================================
 # Configurable markups — tune here if pricing model changes.
-BILLING_USAGE_MARKUP = 1.25     # 25% platform tax on actual credit consumption
-BILLING_COST_PER_CREDIT = 1.25  # USD per DISPLAYED credit
+# BILLING_USAGE_MARKUP is applied to the raw credit count so the DISPLAYED
+# credits reflect the platform tax internally, but the dashboard's Dollar
+# Burn is always computed at the honest $1.00-per-displayed-credit rate
+# the UI promises. Owner keeps the underlying markup private; partners see
+# the clean 1:1 math.
+BILLING_USAGE_MARKUP = 1.25     # 25% platform tax on actual credit consumption (kept for future client-billing math)
+BILLING_COST_PER_CREDIT = 1.00  # USD per DISPLAYED credit (matches UI label "$1.00 per displayed credit")
 
 
 class BillingTopupIn(BaseModel):
@@ -1125,7 +1130,10 @@ async def billing_summary(current=Depends(get_current_user)):
             }
     total_purchased = totals["topup"]["display_credits"]
     total_used = totals["usage"]["display_credits"]
-    total_burn = totals["usage"]["cost_usd"]
+    # Dollar Burn always computed from displayed credits at the honest
+    # $1.00 rate — never uses stored cost_usd, so historical rows written
+    # under the old double-markup formula are corrected on read.
+    total_burn = total_used * BILLING_COST_PER_CREDIT
     total_paid = totals["topup"]["cost_usd"]
     current_balance = total_purchased - total_used
     return {
@@ -1134,9 +1142,7 @@ async def billing_summary(current=Depends(get_current_user)):
         "current_balance_credits": current_balance,
         "total_burn_usd": total_burn,
         "total_paid_usd": total_paid,
-        "profit_margin_usd": total_burn - total_paid,
         "actual_credits_used": totals["usage"]["actual_credits"],
-        "markup": BILLING_USAGE_MARKUP,
         "cost_per_credit_usd": BILLING_COST_PER_CREDIT,
     }
 
@@ -1172,10 +1178,13 @@ async def billing_daily(days: int = 30, current=Depends(get_current_user)):
     ]
     rows = []
     async for r in db.billing_ledger.aggregate(pipeline):
+        credits = r.get("display_credits", 0)
         rows.append({
             "date": r["_id"],
-            "credits": round(r.get("display_credits", 0), 4),
-            "cost_usd": round(r.get("cost_usd", 0), 4),
+            "credits": round(credits, 4),
+            # Recompute at the honest $1.00 rate so old rows written under
+            # the old double-markup formula show correct daily $.
+            "cost_usd": round(credits * BILLING_COST_PER_CREDIT, 4),
             "entries": r.get("entries", 0),
         })
     return {"days": days, "series": rows}
