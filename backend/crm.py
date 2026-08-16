@@ -157,6 +157,18 @@ class CompleteStepIn(BaseModel):
     payload: Optional[dict] = None
 
 
+class BroadcastSmsIn(BaseModel):
+    """Fan-out SMS to N selected contacts. Supports simple mail-merge placeholders:
+      {first_name}  — first token of contact.full_name
+      {business}    — contact.business_name (or "" if unset)
+      {link}        — nexengines.com/c/<token> (only when generate_link=True)
+    """
+    contact_ids: List[str] = Field(..., min_length=1, max_length=500)
+    message: str = Field(..., min_length=1, max_length=1500)
+    generate_link: bool = False
+    link_title: Optional[str] = "Your NEX update"
+
+
 # ============================================================
 # HELPERS
 # ============================================================
@@ -254,7 +266,7 @@ async def upsert_contact_from_brief(db, brief: dict) -> str:
 # ============================================================
 # ROUTER FACTORY
 # ============================================================
-def build_crm_router(*, db, get_current_user):
+def build_crm_router(*, db, get_current_user, sms_engine=None):
     router = APIRouter(prefix="/crm", tags=["crm"])
     public = APIRouter(prefix="/public/c", tags=["public"])
 
@@ -420,6 +432,111 @@ def build_crm_router(*, db, get_current_user):
             else:
                 created += 1
         return {"created": created, "already_existed": matched}
+
+    # ─── SMS BROADCAST ───────────────────────────────────────
+    @router.post("/broadcast/sms")
+    async def broadcast_sms(payload: BroadcastSmsIn, current=Depends(get_current_user)):
+        """Fan-out SMS to selected contacts. Every attempt lands in the SMS
+        audit log AND drops an `sms_sent` event on the recipient's timeline
+        so it appears in their unified feed alongside emails and link opens."""
+        if sms_engine is None:
+            raise HTTPException(status_code=503, detail="SMS engine not wired.")
+
+        contacts = await db.crm_contacts.find(
+            {"id": {"$in": payload.contact_ids}}, {"_id": 0},
+        ).to_list(length=len(payload.contact_ids))
+        if not contacts:
+            raise HTTPException(status_code=404, detail="No contacts found for those ids.")
+
+        results = {"sent": 0, "skipped_no_phone": 0, "gateway_error": 0, "failed": 0, "audit": []}
+        for c in contacts:
+            phone = (c.get("phone") or "").strip()
+            if not phone:
+                results["skipped_no_phone"] += 1
+                results["audit"].append({"contact_id": c["id"], "name": c.get("full_name"), "status": "skipped_no_phone"})
+                continue
+
+            first = (c.get("full_name") or "").split(" ")[0]
+            business = c.get("business_name") or ""
+
+            # Optionally mint a personalized ActionLink per contact
+            link_url = ""
+            link_token = None
+            if payload.generate_link:
+                for _ in range(5):
+                    tok = _new_token()
+                    if not await db.crm_action_links.find_one({"token": tok}):
+                        link_token = tok
+                        break
+                if link_token:
+                    await db.crm_action_links.insert_one({
+                        "id": str(uuid.uuid4()),
+                        "token": link_token,
+                        "contact_id": c["id"],
+                        "title": payload.link_title or "Your NEX update",
+                        "subtitle": "",
+                        "kind": "broadcast",
+                        "steps": [{"title": "Acknowledge", "kind": "confirm", "completed_at": None}],
+                        "current_step_index": 0,
+                        "video_url": None,
+                        "body_md": payload.message,
+                        "click_count": 0,
+                        "first_seen_at": None, "last_seen_at": None,
+                        "created_at": _now_iso(),
+                        "created_by": current["email"],
+                    })
+                    link_url = f"https://nexengines.com/c/{link_token}"
+                    await log_timeline_event(db, c["id"], kind="link_created",
+                                             payload={"token": link_token, "title": payload.link_title or "Your NEX update", "kind": "broadcast"},
+                                             actor=current["email"])
+
+            body = (payload.message
+                    .replace("{first_name}", first)
+                    .replace("{business}", business)
+                    .replace("{link}", link_url))
+
+            try:
+                r = await sms_engine.send(
+                    recipient_phone=phone,
+                    recipient_name=c.get("full_name"),
+                    recipient_kind="contact",
+                    message_body=body,
+                    category="broadcast",
+                    sms_alerts_enabled=True,
+                    related_entity={"kind": "contact", "id": c["id"]},
+                    actor_email=current["email"],
+                )
+                status = r.get("status", "failed")
+            except Exception as e:  # noqa: BLE001
+                log.exception("Broadcast send failed")
+                status = "failed"
+                r = {"status": "failed", "error": str(e)[:200]}
+
+            if status == "sent":
+                results["sent"] += 1
+                await log_timeline_event(db, c["id"], kind="sms_sent", payload={
+                    "channel": "sms", "category": "broadcast",
+                    "body_preview": body[:200],
+                    "link_token": link_token,
+                    "provider_message_id": r.get("provider_message_id"),
+                }, actor=current["email"])
+            elif status.startswith("skipped") or status in ("no_gateway", "invalid_phone", "gateway_error"):
+                # Still log the attempt so partners see it was tried
+                results["gateway_error" if status in ("gateway_error", "no_gateway") else "skipped_no_phone"] += 1
+                await log_timeline_event(db, c["id"], kind="sms_sent", payload={
+                    "channel": "sms", "category": "broadcast",
+                    "body_preview": body[:200], "status": status,
+                    "error": r.get("error"),
+                }, actor=current["email"])
+            else:
+                results["failed"] += 1
+
+            results["audit"].append({
+                "contact_id": c["id"], "name": c.get("full_name"), "phone": phone,
+                "status": status, "error": r.get("error"),
+            })
+
+        return results
 
     # ─── ACTION LINKS ────────────────────────────────────────
     @router.get("/action-links")

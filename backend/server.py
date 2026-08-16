@@ -1634,7 +1634,9 @@ api.include_router(build_finance_router(
 
 # Mount CRM router (admin + public sub-routers)
 from crm import build_crm_router, log_timeline_event
-_crm_admin, _crm_public = build_crm_router(db=db, get_current_user=get_current_user)
+_crm_admin, _crm_public = build_crm_router(
+    db=db, get_current_user=get_current_user, sms_engine=sms_engine,
+)
 api.include_router(_crm_admin)     # /api/crm/*
 api.include_router(_crm_public)    # /api/public/c/*
 

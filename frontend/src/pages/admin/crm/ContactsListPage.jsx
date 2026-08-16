@@ -4,6 +4,7 @@ import { apiClient, formatApiError } from "@/lib/auth";
 import NexWordmark from "@/components/NexWordmark";
 import {
   ArrowLeft, Search, Plus, Loader2, TrendingUp, Tag as TagIcon, Filter, RefreshCw,
+  Send, X, MessageSquare, Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -28,6 +29,13 @@ const ContactsListPage = () => {
   const [minScore, setMinScore] = useState(0);
   const [showAdd, setShowAdd] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Selection + broadcast
+  const [selected, setSelected] = useState(new Set());
+  const [showBcast, setShowBcast] = useState(false);
+  const [bcastMsg, setBcastMsg] = useState("Hi {first_name}, quick update from NEX. Reply YES to schedule a call.");
+  const [bcastGenLink, setBcastGenLink] = useState(false);
+  const [bcastTitle, setBcastTitle] = useState("Your NEX update");
+  const [bcastSending, setBcastSending] = useState(false);
   // add form
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -73,6 +81,50 @@ const ContactsListPage = () => {
     finally { setBusy(false); }
   };
 
+  const toggle = (id) => {
+    setSelected(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  };
+  const toggleAll = () => {
+    setSelected(prev => prev.size === items.length ? new Set() : new Set(items.map(c => c.id)));
+  };
+
+  const preview = (() => {
+    const first = items.find(c => selected.has(c.id));
+    if (!first) return bcastMsg;
+    return bcastMsg
+      .replace("{first_name}", (first.full_name || "").split(" ")[0] || "there")
+      .replace("{business}", first.business_name || "")
+      .replace("{link}", bcastGenLink ? "nexengines.com/c/abc123" : "");
+  })();
+
+  const sendBroadcast = async () => {
+    if (selected.size === 0) return toast.error("Select at least one contact");
+    if (!bcastMsg.trim()) return toast.error("Write a message");
+    setBcastSending(true);
+    try {
+      const { data } = await apiClient.post("/crm/broadcast/sms", {
+        contact_ids: Array.from(selected),
+        message: bcastMsg,
+        generate_link: bcastGenLink,
+        link_title: bcastTitle,
+      });
+      const parts = [];
+      if (data.sent) parts.push(`✓ ${data.sent} sent`);
+      if (data.skipped_no_phone) parts.push(`⚠ ${data.skipped_no_phone} no phone`);
+      if (data.gateway_error) parts.push(`⏸ ${data.gateway_error} gateway err`);
+      if (data.failed) parts.push(`✗ ${data.failed} failed`);
+      toast.success(`Broadcast complete — ${parts.join(" · ")}`);
+      setShowBcast(false);
+      setSelected(new Set());
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setBcastSending(false); }
+  };
+
   return (
     <div className="min-h-screen bg-[#0B0F19]">
       <div className="border-b border-nex-border bg-black/40 backdrop-blur">
@@ -116,6 +168,18 @@ const ContactsListPage = () => {
           </form>
         )}
 
+        {selected.size > 0 && (
+          <div className="card-industrial corner-tick p-4 mb-4 bg-nex-gold/5 border-nex-gold/40 flex items-center justify-between gap-3 flex-wrap" data-testid="selection-bar">
+            <div className="flex items-center gap-3">
+              <span className="mono-label !text-nex-gold">// {selected.size} selected</span>
+              <button onClick={() => setSelected(new Set())} className="text-nex-muted hover:text-nex-silver mono-body text-[10px] uppercase">Clear</button>
+            </div>
+            <button onClick={() => setShowBcast(true)} className="tick-btn-primary text-xs !py-2 !px-4" data-testid="broadcast-btn">
+              <MessageSquare size={13} /> SMS Broadcast
+            </button>
+          </div>
+        )}
+
         <div className="grid md:grid-cols-4 gap-3 mb-4" data-testid="contact-filters">
           <div className="relative md:col-span-2">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-nex-muted" />
@@ -143,6 +207,15 @@ const ContactsListPage = () => {
               <table className="w-full text-sm">
                 <thead className="bg-black/30 border-b border-nex-border">
                   <tr className="mono-body text-[10px] uppercase tracking-[0.15em] text-nex-chrome">
+                    <th className="text-left px-3 py-3 w-8">
+                      <input
+                        type="checkbox"
+                        checked={selected.size === items.length && items.length > 0}
+                        onChange={toggleAll}
+                        className="accent-nex-gold"
+                        data-testid="select-all"
+                      />
+                    </th>
                     <th className="text-left px-4 py-3">Contact</th>
                     <th className="text-left px-4 py-3">Business</th>
                     <th className="text-left px-4 py-3">Stage</th>
@@ -154,6 +227,15 @@ const ContactsListPage = () => {
                 <tbody>
                   {items.map(c => (
                     <tr key={c.id} onClick={() => nav(`/admin/contacts/${c.id}`)} className="border-b border-nex-border/50 hover:bg-white/[0.02] cursor-pointer" data-testid={`contact-row-${c.id}`}>
+                      <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={selected.has(c.id)}
+                          onChange={() => toggle(c.id)}
+                          className="accent-nex-gold"
+                          data-testid={`select-${c.id}`}
+                        />
+                      </td>
                       <td className="px-4 py-3">
                         <div className="text-nex-silver">{c.full_name}</div>
                         <div className="mono-body text-[10px] text-nex-muted">{c.email}</div>
@@ -184,6 +266,73 @@ const ContactsListPage = () => {
             </div>
           )}
         </div>
+
+        {showBcast && (
+          <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 overflow-y-auto" onClick={() => !bcastSending && setShowBcast(false)}>
+            <div onClick={(e) => e.stopPropagation()} className="card-industrial corner-tick p-6 md:p-8 w-full max-w-lg relative my-8" data-testid="broadcast-modal">
+              <button type="button" onClick={() => setShowBcast(false)} className="absolute top-4 right-4 text-nex-muted hover:text-nex-silver"><X size={16} /></button>
+              <div className="flex items-center gap-2 mb-2">
+                <Sparkles className="text-nex-gold" size={16} />
+                <div className="mono-label">// SMS BROADCAST</div>
+              </div>
+              <h2 className="serif-head text-2xl mb-1">Send to {selected.size} contact{selected.size === 1 ? "" : "s"}</h2>
+              <p className="text-nex-chrome text-sm mb-5">Placeholders: <code className="text-nex-gold">{"{first_name}"}</code> · <code className="text-nex-gold">{"{business}"}</code> · <code className="text-nex-gold">{"{link}"}</code></p>
+
+              <label className="mono-label !text-[9px] block mb-1.5">Message</label>
+              <textarea
+                value={bcastMsg}
+                onChange={(e) => setBcastMsg(e.target.value)}
+                rows={4}
+                maxLength={1500}
+                className="input-industrial w-full mb-1"
+                data-testid="broadcast-message"
+              />
+              <div className="mono-body text-[10px] text-nex-muted text-right mb-4">{bcastMsg.length}/1500</div>
+
+              <label className="flex items-start gap-3 cursor-pointer mb-4" data-testid="broadcast-genlink-toggle">
+                <input
+                  type="checkbox"
+                  checked={bcastGenLink}
+                  onChange={(e) => setBcastGenLink(e.target.checked)}
+                  className="mt-1 accent-nex-gold"
+                />
+                <div>
+                  <div className="text-nex-silver text-sm">Generate a personalized ActionLink per contact</div>
+                  <div className="mono-body text-[10px] text-nex-muted mt-1">
+                    Each contact gets a unique <code>nexengines.com/c/&lt;token&gt;</code> — inject via <code>{"{link}"}</code>. Opens & taps auto-log to their timeline.
+                  </div>
+                </div>
+              </label>
+
+              {bcastGenLink && (
+                <div className="mb-4">
+                  <label className="mono-label !text-[9px] block mb-1.5">Link title (shown at top of the landing page)</label>
+                  <input
+                    value={bcastTitle}
+                    onChange={(e) => setBcastTitle(e.target.value)}
+                    className="input-industrial w-full"
+                    data-testid="broadcast-link-title"
+                  />
+                </div>
+              )}
+
+              <div className="border border-nex-border p-3 mb-5 bg-black/30">
+                <div className="mono-label !text-[9px] mb-2">// PREVIEW (first selected contact)</div>
+                <div className="text-nex-silver text-sm whitespace-pre-wrap font-mono">{preview}</div>
+              </div>
+
+              <div className="flex gap-3">
+                <button onClick={() => setShowBcast(false)} disabled={bcastSending} className="tick-btn-secondary flex-1 justify-center">Cancel</button>
+                <button onClick={sendBroadcast} disabled={bcastSending || !bcastMsg.trim()} className="tick-btn-primary flex-1 justify-center" data-testid="broadcast-send">
+                  {bcastSending ? <><Loader2 size={13} className="animate-spin" /> Sending</> : <><Send size={13} /> Broadcast to {selected.size}</>}
+                </button>
+              </div>
+              <div className="mono-body text-[10px] text-nex-muted text-center mt-4">
+                Sends are rate-limited (10s between each) so we don&apos;t trip carrier spam filters.
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
