@@ -1633,12 +1633,17 @@ api.include_router(build_finance_router(
 ))
 
 # Mount CRM router (admin + public sub-routers)
-from crm import build_crm_router, log_timeline_event
+from crm import build_crm_router, build_response_router, log_timeline_event
 _crm_admin, _crm_public = build_crm_router(
-    db=db, get_current_user=get_current_user, sms_engine=sms_engine,
+    db=db, get_current_user=get_current_user, sms_engine=sms_engine, send_email_safe=send_email_safe,
 )
-api.include_router(_crm_admin)     # /api/crm/*
-api.include_router(_crm_public)    # /api/public/c/*
+_resp_admin, _resp_public = build_response_router(
+    db=db, get_current_user=get_current_user, sms_engine=sms_engine, send_email_safe=send_email_safe,
+)
+api.include_router(_crm_admin)      # /api/crm/*
+api.include_router(_crm_public)     # /api/public/c/*
+api.include_router(_resp_admin)     # /api/crm/response-links + /api/crm/quick-responses
+api.include_router(_resp_public)    # /api/public/r/*
 
 # Mount Documents router (file upload + object storage) — init storage once on load
 from documents import build_documents_router, init_storage as _init_storage

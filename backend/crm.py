@@ -54,10 +54,21 @@ DEAL_STAGES = [
     "audit_submitted",
     "proposal_sent",
     "proposal_viewed",
+    "call_required",           # auto-set when contact taps "Requesting a Callback" on /r/:token
     "consultation_booked",
     "deployment_signed",
     "retainer_active",
     "lost",
+]
+
+# Preset one-tap responses (business-ready). If a client taps "Requesting a Callback",
+# their deal stage is auto-moved to `call_required` so nothing slips.
+QUICK_RESPONSES = [
+    {"key": "confirming_deployment", "label": "Confirming Deployment",         "tone": "success"},
+    {"key": "reviewing_brief",       "label": "Reviewing Brief · Talk soon",   "tone": "neutral"},
+    {"key": "callback",              "label": "Requesting a Callback",         "tone": "urgent"},
+    {"key": "interested_more",       "label": "Interested · Send more details", "tone": "gold"},
+    {"key": "not_now",               "label": "Not at this time",               "tone": "muted"},
 ]
 
 TIMELINE_KINDS = {
@@ -74,6 +85,7 @@ TIMELINE_KINDS = {
     "link_created":         "ActionLink created",
     "link_opened":          "Link opened",
     "link_step_completed":  "Onboarding step completed",
+    "response_received":    "Response received",
     # commerce
     "checkout_started":     "Checkout started",
     "payment_received":     "Payment received",
@@ -167,6 +179,16 @@ class BroadcastSmsIn(BaseModel):
     message: str = Field(..., min_length=1, max_length=1500)
     generate_link: bool = False
     link_title: Optional[str] = "Your NEX update"
+
+
+class ResponseLinkCreate(BaseModel):
+    contact_id: str
+    prompt: Optional[str] = "Please tap the response that best fits."
+
+
+class ResponseLinkReply(BaseModel):
+    response_key: Optional[str] = None    # one of QUICK_RESPONSES keys
+    custom_text: Optional[str] = None     # free-form fallback
 
 
 # ============================================================
@@ -266,9 +288,10 @@ async def upsert_contact_from_brief(db, brief: dict) -> str:
 # ============================================================
 # ROUTER FACTORY
 # ============================================================
-def build_crm_router(*, db, get_current_user, sms_engine=None):
+def build_crm_router(*, db, get_current_user, sms_engine=None, send_email_safe=None):
     router = APIRouter(prefix="/crm", tags=["crm"])
     public = APIRouter(prefix="/public/c", tags=["public"])
+    response_public = APIRouter(prefix="/public/r", tags=["response"])
 
     # ─── CONTACTS ────────────────────────────────────────────
     @router.get("/contacts")
@@ -751,6 +774,171 @@ def build_crm_router(*, db, get_current_user, sms_engine=None):
         return {"success": True, "current_step_index": next_idx, "all_completed": all_done}
 
     return router, public
+
+
+# ============================================================
+# Response Links Router — built separately and mounted at /public/r/
+# ============================================================
+def build_response_router(*, db, get_current_user, sms_engine=None, send_email_safe=None):
+    """/api/crm/response-links (admin) + /api/public/r/{token} (client) endpoints."""
+    admin = APIRouter(prefix="/crm", tags=["response-links"])
+    public = APIRouter(prefix="/public/r", tags=["response-public"])
+
+    @admin.get("/quick-responses")
+    async def list_quick_responses(_=Depends(get_current_user)):
+        return {"presets": QUICK_RESPONSES}
+
+    @admin.post("/response-links")
+    async def create_response_link(payload: ResponseLinkCreate, current=Depends(get_current_user)):
+        c = await db.crm_contacts.find_one({"id": payload.contact_id})
+        if not c:
+            raise HTTPException(status_code=404, detail="Contact not found")
+        token = None
+        for _ in range(5):
+            candidate = _new_token()
+            if not await db.crm_response_links.find_one({"token": candidate}):
+                token = candidate; break
+        if not token:
+            raise HTTPException(status_code=500, detail="Could not allocate a token")
+        doc = {
+            "id": str(uuid.uuid4()),
+            "token": token,
+            "contact_id": payload.contact_id,
+            "prompt": (payload.prompt or "").strip() or "Please tap the response that best fits.",
+            "sender_email": current["email"],
+            "sender_name": current.get("name") or current["email"],
+            "responded": False,
+            "response_at": None,
+            "response_key": None,
+            "response_label": None,
+            "response_custom": None,
+            "click_count": 0,
+            "created_at": _now_iso(),
+        }
+        await db.crm_response_links.insert_one({**doc})
+        await log_timeline_event(db, payload.contact_id, kind="link_created", payload={
+            "token": token, "kind": "quick_response", "title": "One-tap response request",
+        }, actor=current["email"])
+        return {"success": True, "link": _clean_out(doc), "url": f"https://nexengines.com/r/{token}"}
+
+    @public.get("/{token}")
+    async def resolve_response_link(token: str):
+        link = await db.crm_response_links.find_one({"token": token})
+        if not link:
+            raise HTTPException(status_code=404, detail="This link is invalid or expired.")
+        contact = await db.crm_contacts.find_one({"id": link["contact_id"]}, {"_id": 0}) or {}
+        await db.crm_response_links.update_one({"id": link["id"]}, {"$inc": {"click_count": 1}, "$set": {"last_seen_at": _now_iso()}})
+        await log_timeline_event(db, link["contact_id"], kind="link_opened", payload={
+            "token": token, "kind": "quick_response",
+        })
+        return {
+            "token": token,
+            "prompt": link["prompt"],
+            "responded": link.get("responded", False),
+            "response_label": link.get("response_label"),
+            "response_custom": link.get("response_custom"),
+            "contact": {
+                "first_name": (contact.get("full_name") or "").split(" ")[0],
+                "business_name": contact.get("business_name"),
+            },
+            "presets": QUICK_RESPONSES,
+        }
+
+    @public.post("/{token}/respond")
+    async def submit_response(token: str, payload: ResponseLinkReply):
+        link = await db.crm_response_links.find_one({"token": token})
+        if not link:
+            raise HTTPException(status_code=404, detail="Invalid link")
+        if link.get("responded"):
+            raise HTTPException(status_code=400, detail="This response has already been submitted.")
+
+        preset = None
+        if payload.response_key:
+            preset = next((r for r in QUICK_RESPONSES if r["key"] == payload.response_key), None)
+            if not preset:
+                raise HTTPException(status_code=400, detail="Unknown response key.")
+        custom_text = (payload.custom_text or "").strip()
+        if not preset and not custom_text:
+            raise HTTPException(status_code=400, detail="Pick a response or type a message.")
+
+        response_label = preset["label"] if preset else "Custom message"
+        response_summary = response_label + (f" — {custom_text}" if custom_text else "")
+
+        await db.crm_response_links.update_one({"id": link["id"]}, {"$set": {
+            "responded": True,
+            "response_at": _now_iso(),
+            "response_key": preset["key"] if preset else None,
+            "response_label": response_label,
+            "response_custom": custom_text or None,
+        }})
+
+        # Log timeline event
+        await log_timeline_event(db, link["contact_id"], kind="response_received", payload={
+            "token": token,
+            "response_key": preset["key"] if preset else None,
+            "response_label": response_label,
+            "response_custom": custom_text or None,
+            "summary": response_summary,
+        })
+
+        # Auto-move stage on "Requesting a Callback"
+        if preset and preset["key"] == "callback":
+            existing = await db.crm_contacts.find_one({"id": link["contact_id"]})
+            if existing and existing.get("stage") != "call_required":
+                await db.crm_contacts.update_one({"id": link["contact_id"]}, {"$set": {
+                    "stage": "call_required", "last_activity_at": _now_iso(),
+                }})
+                await log_timeline_event(db, link["contact_id"], kind="stage_changed", payload={
+                    "from": existing.get("stage"), "to": "call_required", "reason": "auto_from_response",
+                })
+
+        # Relay to the staff member who sent it — email + SMS
+        contact = await db.crm_contacts.find_one({"id": link["contact_id"]}, {"_id": 0}) or {}
+        staff_email = link["sender_email"]
+        contact_name = contact.get("full_name") or "Contact"
+
+        if send_email_safe:
+            subject = f"[NEX] {contact_name} responded — {response_label}"
+            html = f"""
+            <div style="font-family:Georgia,serif;background:#0B0F19;color:#E2E8F0;padding:32px;max-width:520px;margin:0 auto">
+              <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:#D4AF37;text-transform:uppercase;">
+                NEX // ONE-TAP RESPONSE
+              </div>
+              <h1 style="color:#F8FAFC;margin:12px 0 20px;font-size:22px;">{contact_name} responded</h1>
+              <div style="border-left:3px solid #D4AF37;padding:12px 16px;background:#111827;margin:20px 0">
+                <div style="color:#D4AF37;font-weight:bold">{response_label}</div>
+                {f'<div style="color:#94A3B8;margin-top:8px;white-space:pre-wrap">{custom_text}</div>' if custom_text else ''}
+              </div>
+              <p style="color:#64748B;font-size:11px">Business: {contact.get('business_name') or '—'} · Phone: {contact.get('phone') or '—'}</p>
+              <p><a href="https://nexengines.com/admin/contacts/{link['contact_id']}"
+                 style="background:#D4AF37;color:#0B0F19;padding:12px 24px;text-decoration:none;font-weight:bold">OPEN CONTACT →</a></p>
+            </div>
+            """
+            try:
+                await send_email_safe(staff_email, subject, html)
+            except Exception as e:  # noqa: BLE001
+                log.warning(f"[response] email relay failed: {e}")
+
+        if sms_engine:
+            # Look up staff phone from users collection
+            staff = await db.users.find_one({"email": staff_email})
+            if staff and staff.get("mobile_phone_number") and staff.get("sms_alerts_enabled"):
+                try:
+                    await sms_engine.send(
+                        recipient_phone=staff["mobile_phone_number"],
+                        recipient_name=staff.get("name"),
+                        recipient_user_id=staff["id"],
+                        recipient_kind="admin",
+                        message_body=f"Lead {contact_name} has responded from NEXENGINES: {response_summary[:200]}",
+                        category="response_relay",
+                        sms_alerts_enabled=True,
+                    )
+                except Exception as e:  # noqa: BLE001
+                    log.warning(f"[response] sms relay failed: {e}")
+
+        return {"success": True, "response_label": response_label, "moved_to_call_required": preset and preset["key"] == "callback"}
+
+    return admin, public
 
 
 # ============================================================

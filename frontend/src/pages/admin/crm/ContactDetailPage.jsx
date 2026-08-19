@@ -158,6 +158,15 @@ const ContactDetailPage = () => {
     toast.success("Link copied");
   };
 
+  const createResponseLink = async () => {
+    try {
+      const { data } = await apiClient.post("/crm/response-links", { contact_id: id });
+      navigator.clipboard.writeText(data.url);
+      toast.success(`Response link copied — ${data.url}`);
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
   const deleteLink = async (linkId) => {
     if (!window.confirm("Delete this link?")) return;
     try {
@@ -262,6 +271,9 @@ const ContactDetailPage = () => {
               </div>
               <button onClick={() => setShowLink(s => !s)} className="tick-btn-primary text-xs !py-2 !px-3" data-testid="new-link-btn">
                 <Plus size={13} /> New link
+              </button>
+              <button onClick={createResponseLink} className="tick-btn-secondary text-xs !py-2 !px-3" data-testid="new-response-link-btn" title="Copies a /r/ one-tap response link">
+                <Sparkles size={13} /> Response link
               </button>
             </div>
             {showLink && (

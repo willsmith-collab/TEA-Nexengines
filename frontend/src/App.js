@@ -33,6 +33,7 @@ import ContactsListPage from "@/pages/admin/crm/ContactsListPage";
 import ContactDetailPage from "@/pages/admin/crm/ContactDetailPage";
 import DocumentCenterPage from "@/pages/admin/documents/DocumentCenterPage";
 import MicroLandingPage from "@/pages/public/MicroLandingPage";
+import ResponsePage from "@/pages/public/ResponsePage";
 import AdminDashboard from "@/pages/admin/AdminDashboard";
 import BriefDetail from "@/pages/admin/BriefDetail";
 import PreviewManager from "@/pages/admin/PreviewManager";
@@ -57,7 +58,8 @@ const AppRoutes = () => {
     pathname.startsWith("/admin") ||
     pathname.startsWith("/preview/") ||
     pathname.startsWith("/checkout") ||
-    pathname.startsWith("/c/");
+    pathname.startsWith("/c/") ||
+    pathname.startsWith("/r/");
 
   return (
     <div className="App min-h-screen">
@@ -82,6 +84,7 @@ const AppRoutes = () => {
           <Route path="/admin/contacts/:id" element={<ProtectedRoute><ContactDetailPage /></ProtectedRoute>} />
           <Route path="/admin/documents" element={<ProtectedRoute><DocumentCenterPage /></ProtectedRoute>} />
           <Route path="/c/:token" element={<MicroLandingPage />} />
+          <Route path="/r/:token" element={<ResponsePage />} />
           <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/brief/:id" element={<ProtectedRoute><BriefDetail /></ProtectedRoute>} />
           <Route path="/admin/previews" element={<ProtectedRoute><PreviewManager /></ProtectedRoute>} />
