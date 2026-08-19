@@ -105,12 +105,18 @@ def get_object(path: str) -> tuple[bytes, str]:
 MAX_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB
 
 FILE_KINDS = {
-    "pdf":  {"exts": ["pdf"],          "mimes": ["application/pdf"],                                                                                                     "label": "PDF"},
-    "word": {"exts": ["doc", "docx"],  "mimes": ["application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],                        "label": "Word"},
-    "excel":{"exts": ["xls", "xlsx"],  "mimes": ["application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],                        "label": "Excel"},
-    "csv":  {"exts": ["csv"],          "mimes": ["text/csv", "application/csv", "application/vnd.ms-excel", "text/x-csv"],                                                "label": "CSV"},
-    "text": {"exts": ["txt", "md"],    "mimes": ["text/plain", "text/markdown"],                                                                                          "label": "Text"},
+    "pdf":   {"exts": ["pdf"],                    "mimes": ["application/pdf"],                                                                                                     "label": "PDF"},
+    "word":  {"exts": ["doc", "docx"],            "mimes": ["application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],                        "label": "Word"},
+    "excel": {"exts": ["xls", "xlsx"],            "mimes": ["application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],                        "label": "Excel"},
+    "csv":   {"exts": ["csv"],                    "mimes": ["text/csv", "application/csv", "application/vnd.ms-excel", "text/x-csv"],                                                "label": "CSV"},
+    "text":  {"exts": ["txt", "md"],              "mimes": ["text/plain", "text/markdown"],                                                                                          "label": "Text"},
+    "image": {"exts": ["jpg", "jpeg", "png", "webp", "heic", "heif", "gif"],
+              "mimes": ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/gif"],
+              "label": "Image"},
 }
+
+# Status values allowed on any uploaded doc (surfaced primarily for invoices).
+INVOICE_STATUSES = {"none", "pending", "paid", "disputed"}
 
 
 def _classify(filename: str, mime: str) -> Optional[str]:
@@ -176,6 +182,7 @@ def build_documents_router(*, db, get_current_user, log_timeline_event=None):
             "size": result.get("size") or len(content),
             "contact_id": contact_id,
             "note": (note or "").strip(),
+            "invoice_status": "none",          # partners tag PDFs/Word/Excel later
             "uploaded_by": current["email"],
             "is_deleted": False,
             "created_at": datetime.now(timezone.utc).isoformat(),
@@ -199,12 +206,25 @@ def build_documents_router(*, db, get_current_user, log_timeline_event=None):
         contact_id: Optional[str] = None,
         kind: Optional[str] = None,
         search: Optional[str] = None,
+        date_from: Optional[str] = None,           # YYYY-MM-DD (inclusive)
+        date_to: Optional[str] = None,             # YYYY-MM-DD (inclusive)
+        invoice_status: Optional[str] = None,      # "pending"|"paid"|"disputed"|"none"
         limit: int = Query(200, ge=1, le=500),
         _=Depends(get_current_user),
     ):
         q: dict = {"is_deleted": False}
         if contact_id: q["contact_id"] = contact_id
         if kind:       q["kind"] = kind
+        if invoice_status and invoice_status in INVOICE_STATUSES:
+            q["invoice_status"] = invoice_status
+        # ISO string comparison works because created_at is stored in ISO8601 form.
+        if date_from or date_to:
+            date_q: dict = {}
+            if date_from:
+                date_q["$gte"] = f"{date_from}T00:00:00+00:00"
+            if date_to:
+                date_q["$lte"] = f"{date_to}T23:59:59+00:00"
+            q["created_at"] = date_q
         if search:
             import re as _re
             rx = _re.escape(search.strip())
@@ -269,6 +289,26 @@ def build_documents_router(*, db, get_current_user, log_timeline_event=None):
             media_type=doc.get("content_type", ctype),
             headers={"Content-Disposition": f'inline; filename="{filename}"'},
         )
+
+    @router.patch("/{doc_id}/status")
+    async def set_invoice_status(doc_id: str, body: dict, current=Depends(get_current_user)):
+        """Tag any document with a bill-tracking status: pending / paid / disputed / none.
+        Turns the Doc Center into a lightweight accounts-payable tracker."""
+        status = (body.get("status") or "").strip().lower()
+        if status not in INVOICE_STATUSES:
+            raise HTTPException(status_code=400, detail=f"Invalid status. Allowed: {sorted(INVOICE_STATUSES)}")
+        doc = await db.documents.find_one({"id": doc_id, "is_deleted": False})
+        if not doc:
+            raise HTTPException(status_code=404, detail="Document not found")
+        await db.documents.update_one(
+            {"id": doc_id},
+            {"$set": {
+                "invoice_status": status,
+                "invoice_status_updated_at": datetime.now(timezone.utc).isoformat(),
+                "invoice_status_updated_by": current["email"],
+            }},
+        )
+        return {"success": True, "status": status}
 
     @router.delete("/{doc_id}")
     async def delete_document(doc_id: str, current=Depends(get_current_user)):

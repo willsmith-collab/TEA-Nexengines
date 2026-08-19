@@ -2,35 +2,47 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiClient, formatApiError, API } from "@/lib/auth";
 import NexWordmark from "@/components/NexWordmark";
-import { KindIcon, KindBadge, fmtBytes, KIND_META } from "./kindMeta";
-import { ArrowLeft, Upload, Search, Loader2, Trash2, Download, FileText, ExternalLink } from "lucide-react";
+import { KindIcon, KindBadge, StatusBadge, fmtBytes, KIND_META, STATUS_META } from "./kindMeta";
+import {
+  ArrowLeft, Upload, Search, Loader2, Trash2, FileText, ExternalLink,
+  Calendar, X, ChevronDown, Check,
+} from "lucide-react";
 import { toast } from "sonner";
 
-const ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md";
+// Accept full multi-format catalogue including images (per owner request)
+const ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif";
 
 const DocumentCenterPage = () => {
   const [items, setItems] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const [uploadQueue, setUploadQueue] = useState([]);   // [{name, status: 'pending'|'uploading'|'done'|'error', error?}]
   const [search, setSearch] = useState("");
   const [kind, setKind] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   // Upload form
   const [contactId, setContactId] = useState("");
   const [note, setNote] = useState("");
   const fileRef = useRef(null);
   const [dragOver, setDragOver] = useState(false);
+  // Inline status editor state
+  const [statusOpenId, setStatusOpenId] = useState(null);
 
   const load = useCallback(async () => {
     try {
       const params = new URLSearchParams();
       if (kind) params.set("kind", kind);
       if (search.trim()) params.set("search", search.trim());
+      if (dateFrom) params.set("date_from", dateFrom);
+      if (dateTo) params.set("date_to", dateTo);
+      if (statusFilter) params.set("invoice_status", statusFilter);
       const { data } = await apiClient.get(`/documents?${params.toString()}`);
       setItems(data.items);
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setLoading(false); }
-  }, [kind, search]);
+  }, [kind, search, dateFrom, dateTo, statusFilter]);
 
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
@@ -43,23 +55,35 @@ const DocumentCenterPage = () => {
     })();
   }, []);
 
-  const upload = async (file) => {
-    if (!file) return;
-    setBusy(true);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      if (contactId) fd.append("contact_id", contactId);
-      if (note.trim()) fd.append("note", note.trim());
-      const { data } = await apiClient.post("/documents/upload", fd, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      toast.success(`Uploaded ${data.document.original_filename}`);
-      setNote("");
-      if (fileRef.current) fileRef.current.value = "";
-      await load();
-    } catch (err) { toast.error(formatApiError(err)); }
-    finally { setBusy(false); }
+  // Multi-file upload — process sequentially so progress is legible + storage
+  // key rotation logic in the backend stays predictable.
+  const uploadFiles = async (files) => {
+    const list = Array.from(files || []).filter(Boolean);
+    if (list.length === 0) return;
+    setUploadQueue(list.map(f => ({ name: f.name, status: "pending" })));
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i];
+      setUploadQueue(q => q.map((it, ix) => ix === i ? { ...it, status: "uploading" } : it));
+      try {
+        const fd = new FormData();
+        fd.append("file", f);
+        if (contactId) fd.append("contact_id", contactId);
+        if (note.trim()) fd.append("note", note.trim());
+        await apiClient.post("/documents/upload", fd, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+        setUploadQueue(q => q.map((it, ix) => ix === i ? { ...it, status: "done" } : it));
+      } catch (err) {
+        setUploadQueue(q => q.map((it, ix) => ix === i ? { ...it, status: "error", error: formatApiError(err) } : it));
+      }
+    }
+    const done = uploadQueue.filter(x => x.status === "done").length;
+    toast.success(`Uploaded ${list.length} file${list.length === 1 ? "" : "s"}${done ? "" : ""}`);
+    setNote("");
+    if (fileRef.current) fileRef.current.value = "";
+    // Clear the queue banner after a short delay so operators can read it
+    setTimeout(() => setUploadQueue([]), 3500);
+    await load();
   };
 
   const remove = async (id) => {
@@ -71,6 +95,15 @@ const DocumentCenterPage = () => {
     } catch (err) { toast.error(formatApiError(err)); }
   };
 
+  const setStatus = async (id, status) => {
+    setStatusOpenId(null);
+    try {
+      await apiClient.patch(`/documents/${id}/status`, { status });
+      toast.success(status === "none" ? "Status cleared" : `Marked ${STATUS_META[status].label}`);
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
   const openDoc = (id) => {
     const token = localStorage.getItem("nex_token");
     window.open(`${API}/documents/${id}/download?auth=${encodeURIComponent(token)}`, "_blank", "noopener");
@@ -78,9 +111,12 @@ const DocumentCenterPage = () => {
 
   const handleDrop = (e) => {
     e.preventDefault(); setDragOver(false);
-    const f = e.dataTransfer.files?.[0];
-    if (f) upload(f);
+    const files = e.dataTransfer.files;
+    if (files?.length) uploadFiles(files);
   };
+
+  const busy = uploadQueue.some(x => x.status === "uploading" || x.status === "pending");
+  const clearDateFilter = () => { setDateFrom(""); setDateTo(""); };
 
   return (
     <div className="min-h-screen bg-[#0B0F19]">
@@ -89,16 +125,16 @@ const DocumentCenterPage = () => {
           <Link to="/admin" className="flex items-center gap-2 text-nex-chrome hover:text-nex-gold">
             <ArrowLeft size={14} /> <NexWordmark size="text-xl" />
           </Link>
-          <span className="mono-body text-[10px] tracking-[0.25em] uppercase text-nex-gold">// DOCUMENTS</span>
+          <span className="mono-body text-[10px] tracking-[0.25em] uppercase text-nex-gold">// DOC CENTER</span>
         </div>
       </div>
 
       <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-8">
         <div className="mb-6">
-          <div className="mono-label mb-2">// FILE VAULT</div>
-          <h1 className="serif-head text-3xl">Document Center</h1>
+          <div className="mono-label mb-2">// FILE VAULT · INVOICE TRACKER</div>
+          <h1 className="serif-head text-3xl">Doc Center</h1>
           <p className="text-nex-chrome mt-1 text-sm">
-            PDFs, Word docs, Excel sheets, CSVs — persistent object storage · optionally attach to any Contact
+            PDFs · Word · Excel · CSVs · Images — persistent object storage · attach to any Contact · tag invoices by payment status
           </p>
         </div>
 
@@ -112,39 +148,57 @@ const DocumentCenterPage = () => {
         >
           <div className="flex items-center gap-2 mb-4">
             <Upload size={16} className="text-nex-gold" />
-            <div className="mono-label">// UPLOAD</div>
+            <div className="mono-label">// UPLOAD · MULTI-FILE</div>
           </div>
           <div className="grid md:grid-cols-[1fr_1fr_auto] gap-3 items-start">
             <select value={contactId} onChange={e => setContactId(e.target.value)} className="input-industrial" data-testid="upload-contact">
               <option value="">— No contact / general —</option>
               {contacts.map(c => <option key={c.id} value={c.id}>{c.full_name}{c.business_name ? ` · ${c.business_name}` : ""}</option>)}
             </select>
-            <input value={note} onChange={e => setNote(e.target.value)} placeholder="Note (optional)" className="input-industrial" data-testid="upload-note" />
+            <input value={note} onChange={e => setNote(e.target.value)} placeholder="Note applied to every file (optional)" className="input-industrial" data-testid="upload-note" />
             <button
               onClick={() => fileRef.current?.click()}
               disabled={busy}
               className="tick-btn-primary text-xs !py-2 !px-4 justify-center"
               data-testid="pick-file-btn"
             >
-              {busy ? <><Loader2 size={13} className="animate-spin" /> Uploading</> : <><Upload size={13} /> Pick file</>}
+              {busy ? <><Loader2 size={13} className="animate-spin" /> Uploading</> : <><Upload size={13} /> Pick files</>}
             </button>
             <input
               ref={fileRef}
               type="file"
+              multiple
               accept={ACCEPT}
-              onChange={e => upload(e.target.files?.[0])}
+              onChange={e => uploadFiles(e.target.files)}
               className="hidden"
               data-testid="file-input"
             />
           </div>
           <div className="mono-body text-[10px] text-nex-muted mt-3 text-center">
-            or drag & drop · max 25 MB · accepts PDF · Word · Excel · CSV · Text
+            or drag & drop multiple files · max 25 MB each · PDF · Word · Excel · CSV · Text · JPG/PNG/WebP
           </div>
+
+          {/* Multi-upload progress */}
+          {uploadQueue.length > 0 && (
+            <div className="mt-4 border border-nex-border/50 divide-y divide-nex-border/40" data-testid="upload-queue">
+              {uploadQueue.map((f, i) => (
+                <div key={i} className="flex items-center justify-between px-3 py-2">
+                  <span className="text-nex-silver text-xs truncate mr-3">{f.name}</span>
+                  <span className="flex items-center gap-1 mono-body text-[10px] uppercase tracking-widest shrink-0">
+                    {f.status === "uploading" && <><Loader2 size={11} className="animate-spin text-nex-gold" /> <span className="text-nex-gold">Uploading</span></>}
+                    {f.status === "pending" && <span className="text-nex-muted">Queued</span>}
+                    {f.status === "done" && <><Check size={11} className="text-emerald-300" /> <span className="text-emerald-300">Done</span></>}
+                    {f.status === "error" && <><X size={11} className="text-red-300" /> <span className="text-red-300" title={f.error}>Failed</span></>}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* FILTERS */}
-        <div className="grid md:grid-cols-3 gap-3 mb-4" data-testid="doc-filters">
-          <div className="relative md:col-span-2">
+        <div className="grid md:grid-cols-[1fr_180px_180px_180px] gap-3 mb-3" data-testid="doc-filters">
+          <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-nex-muted" />
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search filename or note" className="input-industrial !pl-9" data-testid="doc-search" />
           </div>
@@ -152,21 +206,60 @@ const DocumentCenterPage = () => {
             <option value="">All file types</option>
             {Object.entries(KIND_META).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}
           </select>
+          <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="input-industrial" data-testid="status-filter">
+            <option value="">All statuses</option>
+            <option value="none">No status</option>
+            <option value="pending">Pending Payment</option>
+            <option value="paid">Paid</option>
+            <option value="disputed">Disputed</option>
+          </select>
+          <div className="flex items-center gap-2">
+            {(dateFrom || dateTo) && (
+              <button onClick={clearDateFilter} className="text-nex-muted hover:text-red-300 p-2" title="Clear dates" data-testid="clear-date-filter">
+                <X size={14} />
+              </button>
+            )}
+            <div className="mono-body text-[10px] uppercase tracking-widest text-nex-muted shrink-0">Dates</div>
+          </div>
+        </div>
+        <div className="grid md:grid-cols-2 gap-3 mb-4">
+          <div className="relative">
+            <Calendar size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-nex-muted pointer-events-none" />
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={e => setDateFrom(e.target.value)}
+              className="input-industrial !pl-9"
+              data-testid="date-from"
+              aria-label="Filter from date"
+            />
+          </div>
+          <div className="relative">
+            <Calendar size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-nex-muted pointer-events-none" />
+            <input
+              type="date"
+              value={dateTo}
+              onChange={e => setDateTo(e.target.value)}
+              className="input-industrial !pl-9"
+              data-testid="date-to"
+              aria-label="Filter to date"
+            />
+          </div>
         </div>
 
         {/* LIST */}
-        <div className="card-industrial corner-tick overflow-hidden" data-testid="doc-list">
+        <div className="card-industrial corner-tick overflow-visible" data-testid="doc-list">
           {loading ? (
             <div className="text-center py-16"><Loader2 className="animate-spin text-nex-gold mx-auto" /></div>
           ) : items.length === 0 ? (
             <div className="text-center py-16 text-nex-chrome text-sm">
               <FileText className="text-nex-muted mx-auto mb-3" size={28} />
-              No documents yet. Drop a file above to get started.
+              No documents match your filters. Drop files above or clear filters.
             </div>
           ) : (
             <div className="divide-y divide-nex-border/40">
               {items.map(d => (
-                <div key={d.id} className="flex items-center gap-4 p-4 hover:bg-white/[0.02]" data-testid={`doc-row-${d.id}`}>
+                <div key={d.id} className="flex items-center gap-4 p-4 hover:bg-white/[0.02] relative" data-testid={`doc-row-${d.id}`}>
                   <KindIcon kind={d.kind} />
                   <div className="flex-1 min-w-0">
                     <div className="text-nex-silver truncate">{d.original_filename}</div>
@@ -188,6 +281,41 @@ const DocumentCenterPage = () => {
                     {d.note && <div className="text-nex-chrome text-xs mt-1">{d.note}</div>}
                   </div>
                   <KindBadge kind={d.kind} />
+
+                  {/* Status pill + dropdown */}
+                  <div className="relative">
+                    <button
+                      onClick={() => setStatusOpenId(statusOpenId === d.id ? null : d.id)}
+                      data-testid={`status-btn-${d.id}`}
+                      className="flex items-center gap-1"
+                      title="Change payment status"
+                    >
+                      {d.invoice_status && d.invoice_status !== "none"
+                        ? <StatusBadge status={d.invoice_status} />
+                        : <span className="mono-body text-[10px] tracking-[0.15em] uppercase px-2 py-1 border border-dashed border-nex-border text-nex-muted hover:border-nex-gold hover:text-nex-gold">Tag status</span>}
+                      <ChevronDown size={10} className="text-nex-muted" />
+                    </button>
+                    {statusOpenId === d.id && (
+                      <div
+                        className="absolute right-0 top-full mt-1 z-30 card-industrial border border-nex-border/70 shadow-xl min-w-[180px]"
+                        data-testid={`status-menu-${d.id}`}
+                        onMouseLeave={() => setStatusOpenId(null)}
+                      >
+                        {["pending", "paid", "disputed", "none"].map(s => (
+                          <button
+                            key={s}
+                            onClick={() => setStatus(d.id, s)}
+                            data-testid={`status-opt-${d.id}-${s}`}
+                            className={`w-full text-left px-3 py-2 text-xs border-b border-nex-border/30 hover:bg-nex-gold/10 flex items-center gap-2 ${STATUS_META[s].color}`}
+                          >
+                            <span className={`w-2 h-2 rounded-full ${STATUS_META[s].bg.split(" ")[0]}`} />
+                            {STATUS_META[s].label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
                   <div className="flex items-center gap-1">
                     <button onClick={() => openDoc(d.id)} title="Open" className="tick-btn-secondary text-xs !py-1.5 !px-2" data-testid={`open-doc-${d.id}`}>
                       <ExternalLink size={13} />

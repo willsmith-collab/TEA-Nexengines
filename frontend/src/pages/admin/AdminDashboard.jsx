@@ -5,7 +5,7 @@ import NexWordmark from "@/components/NexWordmark";
 import { LIFE_LOGO } from "@/lib/assets";
 import {
   LogOut, Inbox, DollarSign, Search, ExternalLink, Loader2, Layers, KeyRound, Users, MessageSquare, Wallet, UserSquare, FolderOpen,
-  Trash2, Archive, ArchiveRestore, Edit3, ArrowUp, ArrowDown, X,
+  Trash2, Archive, ArchiveRestore, Edit3, ArrowUp, ArrowDown, X, ChevronDown, BarChart3,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -18,6 +18,59 @@ const STATUS_COLORS = {
 };
 const FILTERS = ["all", "new", "reviewed", "accepted", "paid", "rejected"];
 const EDITABLE_STATUSES = ["new", "reviewed", "accepted", "paid", "rejected"];
+
+// Hover-drop-down nav group. Keeps the top bar clean by consolidating
+// financial + reporting surfaces under a single "Reports" trigger.
+const ReportsMenu = () => {
+  const [open, setOpen] = useState(false);
+  const items = [
+    { to: "/admin/finance",   label: "Finance",    icon: Wallet,     testid: "nav-report-finance",  desc: "Bank sync · reserves · distributions" },
+    { to: "/admin/billing",   label: "Billing",    icon: DollarSign, testid: "nav-report-billing",  desc: "Credits ledger · burn rate" },
+    { to: "/admin/documents", label: "Doc Center", icon: FolderOpen, testid: "nav-report-docs",     desc: "Invoices · statements · files" },
+  ];
+  return (
+    <div
+      className="relative"
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        data-testid="nav-reports"
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold flex items-center gap-1"
+      >
+        <BarChart3 size={12} /> Reports
+        <ChevronDown size={11} className={`transition-transform ${open ? "rotate-180 text-nex-gold" : ""}`} />
+      </button>
+      {open && (
+        <div
+          className="absolute right-0 top-full pt-2 z-40"
+          data-testid="reports-menu"
+        >
+          <div className="w-64 card-industrial border border-nex-border/70 shadow-xl divide-y divide-nex-border/40">
+            {items.map(({ to, label, icon: Icon, testid, desc }) => (
+              <Link
+                key={to}
+                to={to}
+                data-testid={testid}
+                onClick={() => setOpen(false)}
+                className="flex items-start gap-3 px-4 py-3 hover:bg-nex-gold/10 transition-colors group"
+              >
+                <Icon size={16} className="text-nex-gold mt-0.5 shrink-0 group-hover:scale-110 transition-transform" />
+                <div className="min-w-0">
+                  <div className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-silver group-hover:text-nex-gold">{label}</div>
+                  <div className="mono-body text-[10px] text-nex-muted mt-0.5">{desc}</div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const AdminDashboard = () => {
   const { user, logout } = useAuth();
@@ -158,10 +211,8 @@ const AdminDashboard = () => {
           <div className="flex items-center gap-4">
             <Link to="/admin/previews" data-testid="nav-previews" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Layers size={12} className="inline mr-1" /> Previews</Link>
             <Link to="/admin/users" data-testid="nav-staff" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Users size={12} className="inline mr-1" /> Staff</Link>
-            <Link to="/admin/billing" data-testid="nav-billing" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><DollarSign size={12} className="inline mr-1" /> Billing</Link>
-            <Link to="/admin/finance" data-testid="nav-finance" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Wallet size={12} className="inline mr-1" /> Finance</Link>
             <Link to="/admin/contacts" data-testid="nav-contacts" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><UserSquare size={12} className="inline mr-1" /> CRM</Link>
-            <Link to="/admin/documents" data-testid="nav-documents" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><FolderOpen size={12} className="inline mr-1" /> Docs</Link>
+            <ReportsMenu />
             <Link to="/admin/sms" data-testid="nav-sms" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><MessageSquare size={12} className="inline mr-1" /> SMS</Link>
             <Link to="/admin/settings" data-testid="nav-settings" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><KeyRound size={12} className="inline mr-1" /> Settings</Link>
             <span className="mono-body text-[11px] text-nex-chrome hidden md:inline">{user?.email}</span>

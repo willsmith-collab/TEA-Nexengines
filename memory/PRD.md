@@ -127,6 +127,17 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] SMS notifications via Twilio when a brief comes in
 
 
+## 2026-02-19 · Doc Center v2 · Reports Dropdown · Invoice Status Tracker
+- **Reports hover-dropdown** in admin nav (`AdminDashboard.jsx`): consolidates Finance + Billing + Doc Center under one clean trigger. Hover/click opens a card with icon + label + one-line description for each surface.
+- **Doc Center upgrades** (`documents.py` + `DocumentCenterPage.jsx`):
+  - **Multi-file upload**: single `<input type="file" multiple>` + sequential POST with per-file queue banner (Queued / Uploading / Done / Failed).
+  - **Image support**: new `image` kind accepts `.jpg .jpeg .png .webp .heic .heif .gif` (backend `FILE_KINDS.image` + fuchsia badge in `kindMeta.js`).
+  - **Date filter**: `date_from` + `date_to` query params on `/api/documents`, wired to two date inputs. Clearable via X icon.
+  - **Invoice status tags**: new `invoice_status` field on every doc — `none | pending | paid | disputed`. Inline dropdown on each row lets any partner tag the doc; `PATCH /api/documents/{id}/status` persists it. Filter dropdown on the list view for quick AP triage.
+- **`kindMeta.js`**: added `image` kind, `STATUS_META`, and `<StatusBadge>` component reused across pages.
+- Verified: curl upload → PATCH status pending → list `invoice_status=pending` returns 1 → DELETE cleans up. Nav screenshot shows Reports dropdown opening with 3 nested items.
+
+
 ## 2026-02-19 · Billing Formula v3 — Buffer-Preserving Unit-Cost Model
 - **Constants** (`server.py`): `BILLING_MARKUP = 1.25` + `BILLING_UNIT_COST = $0.1667` (500/3000). Legacy aliases retained.
 - **Storage model** (buffer-preserving, per Emmy's math):
