@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { apiClient, formatApiError } from "@/lib/auth";
 import {
   ArrowLeft, Wallet, DollarSign, Plus, Trash2,
-  Loader2, Zap, Activity, PiggyBank, AlertCircle,
+  Loader2, Zap, Activity, PiggyBank, AlertCircle, RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -16,6 +16,11 @@ const fmtUsd = (v) => {
   return `${sign}$${Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
 const fmtCredits = (v) => `${Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+
+// Partner-visible pricing: $500 buys 3,000 raw credits.
+// Effective burn rate per raw credit = $0.2083 (1.25× hidden markup baked in).
+const RAW_CREDIT_RATE_USD = 500 / 3000;                    // $0.1667 top-up rate
+const EFFECTIVE_BURN_PER_CREDIT = 0.2083;                  // rounded display value
 
 const BillingPage = () => {
   const [summary, setSummary] = useState(null);
@@ -30,6 +35,8 @@ const BillingPage = () => {
   // Usage form
   const [usageCredits, setUsageCredits] = useState("");
   const [usageNote, setUsageNote] = useState("");
+  // Retroactive sweep
+  const [recalcBusy, setRecalcBusy] = useState(false);
 
   const load = async () => {
     try {
@@ -92,6 +99,17 @@ const BillingPage = () => {
     } catch (err) { toast.error(formatApiError(err)); }
   };
 
+  const recalculateHistory = async () => {
+    if (!window.confirm("Recompute cost_usd on every past ledger row using the current $0.2083/credit formula? Safe to run multiple times.")) return;
+    setRecalcBusy(true);
+    try {
+      const { data } = await apiClient.post("/admin/billing/recalculate");
+      toast.success(`History settled · ${data.updated_usage_rows} usage rows, ${data.updated_topup_rows} top-ups`);
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setRecalcBusy(false); }
+  };
+
   const balancePct = useMemo(() => {
     if (!summary || !summary.total_purchased_credits) return 0;
     const bal = summary.current_balance_credits;
@@ -113,9 +131,21 @@ const BillingPage = () => {
             <div className="mono-label mb-2">// BILLING &amp; USAGE</div>
             <h1 className="serif-head text-3xl md:text-4xl">Credits Ledger</h1>
             <p className="text-nex-chrome mt-2 text-sm">
-              1 raw credit shown as <span className="text-nex-gold">1.25 credits</span> · Burn rate <span className="text-nex-gold">$1.25</span> per displayed credit
+              Top-up rate <span className="text-nex-gold">${RAW_CREDIT_RATE_USD.toFixed(4)}</span> per credit
+              · Burn rate <span className="text-nex-gold">${EFFECTIVE_BURN_PER_CREDIT.toFixed(4)}</span> per credit
             </p>
           </div>
+          <button
+            onClick={recalculateHistory}
+            disabled={recalcBusy}
+            data-testid="billing-recalculate-btn"
+            className="tick-btn-secondary text-xs !py-2 !px-3 disabled:opacity-50"
+            title="One-time sweep: recompute cost_usd on every past ledger row using the current formula."
+          >
+            {recalcBusy
+              ? <><Loader2 size={13} className="animate-spin" /> Recalculating</>
+              : <><RefreshCw size={13} /> Recalculate History</>}
+          </button>
         </div>
 
         {loading ? (
@@ -140,7 +170,7 @@ const BillingPage = () => {
               />
               <MetricCard
                 icon={<Activity size={18} />}
-                label="Used (1.25×)"
+                label="Used"
                 value={fmtCredits(summary.total_used_credits)}
                 sub="credits consumed"
                 accent="silver"
@@ -182,7 +212,7 @@ const BillingPage = () => {
                   <div className="mono-label mb-1">// DAILY BURN · LAST 30 DAYS</div>
                   <h2 className="serif-head text-xl">Cost per day</h2>
                 </div>
-                <div className="mono-body text-[10px] text-nex-muted">All figures include 1.25× markup</div>
+                <div className="mono-body text-[10px] text-nex-muted">${EFFECTIVE_BURN_PER_CREDIT.toFixed(4)} per credit</div>
               </div>
               {daily.length === 0 ? (
                 <div className="text-center py-16">
@@ -223,7 +253,7 @@ const BillingPage = () => {
                   </div>
                   <div>
                     <label className="mono-label block mb-1.5">Cost paid (USD, optional)</label>
-                    <input data-testid="topup-cost" type="number" step="0.01" min="0" value={topupCost} onChange={(e) => setTopupCost(e.target.value)} className="input-industrial" placeholder="Leave blank to auto-calc at $1.00/credit" />
+                    <input data-testid="topup-cost" type="number" step="0.01" min="0" value={topupCost} onChange={(e) => setTopupCost(e.target.value)} className="input-industrial" placeholder="Leave blank to auto-calc at $0.1667/credit" />
                   </div>
                   <div>
                     <label className="mono-label block mb-1.5">Note (optional)</label>

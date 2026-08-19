@@ -5,13 +5,15 @@ import { CheckCircle2, PhoneCall, Send, Loader2, Sparkles, XCircle, Eye } from "
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-// Tone → gradient/bg mapping (industrial/high-tech aesthetic)
+// Every button gets the dark base + gold accent brand treatment. Semantic
+// tone is preserved via a coloured icon + border edge (not a flat fill) so
+// the console still looks like NEX — never like a generic form.
 const TONE = {
-  success: { bg: "bg-emerald-500 hover:bg-emerald-400", text: "text-black", Icon: CheckCircle2 },
-  neutral: { bg: "bg-nex-silver/90 hover:bg-nex-silver", text: "text-black", Icon: Eye },
-  urgent:  { bg: "bg-red-500 hover:bg-red-400",         text: "text-white", Icon: PhoneCall },
-  gold:    { bg: "bg-nex-gold hover:bg-nex-gold/90",    text: "text-black", Icon: Sparkles },
-  muted:   { bg: "bg-white/10 hover:bg-white/20 border border-nex-border", text: "text-nex-silver", Icon: XCircle },
+  success: { accent: "text-emerald-300", edge: "border-emerald-400/50", Icon: CheckCircle2 },
+  neutral: { accent: "text-nex-silver",   edge: "border-nex-silver/40", Icon: Eye },
+  urgent:  { accent: "text-red-300",      edge: "border-red-400/50",    Icon: PhoneCall },
+  gold:    { accent: "text-nex-gold",     edge: "border-nex-gold/60",   Icon: Sparkles },
+  muted:   { accent: "text-nex-chrome",   edge: "border-nex-border",    Icon: XCircle },
 };
 
 const ResponsePage = () => {
@@ -59,7 +61,7 @@ const ResponsePage = () => {
   );
   if (error) return (
     <div className="min-h-screen bg-[#0B0F19] flex flex-col items-center justify-center px-6 text-center">
-      <div className="mono-body text-[10px] tracking-[0.4em] uppercase text-nex-gold mb-3">NEXENGINES</div>
+      <div className="mono-body text-[13px] tracking-[0.5em] uppercase text-nex-gold font-bold mb-4">NEXENGINES</div>
       <div className="mono-label !text-red-300 mb-2">// LINK ERROR</div>
       <p className="text-nex-chrome max-w-md">{error}</p>
     </div>
@@ -69,11 +71,21 @@ const ResponsePage = () => {
 
   return (
     <div className="min-h-screen bg-[#0B0F19]" data-testid="response-page">
-      {/* Bold branded header */}
-      <div className="border-b border-nex-gold/20 bg-black/60">
-        <div className="max-w-md mx-auto px-5 py-5 flex items-center justify-between">
-          <div className="mono-body text-[11px] tracking-[0.5em] uppercase text-nex-gold font-bold">
-            NEXENGINES
+      {/* Bold branded header — dark base, gold wordmark, gold hairline */}
+      <div className="border-b-2 border-nex-gold/50 bg-black">
+        <div className="max-w-md mx-auto px-5 py-6 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 border border-nex-gold/60 flex items-center justify-center">
+              <Sparkles size={14} className="text-nex-gold" />
+            </div>
+            <div>
+              <div className="mono-body text-[13px] tracking-[0.5em] uppercase text-nex-gold font-bold leading-none">
+                NEXENGINES
+              </div>
+              <div className="mono-body text-[8px] tracking-[0.3em] uppercase text-nex-chrome mt-1">
+                Custom Business Engines
+              </div>
+            </div>
           </div>
           <div className="mono-body text-[9px] tracking-[0.25em] uppercase text-nex-muted">
             One-tap · secure
@@ -114,10 +126,12 @@ const ResponsePage = () => {
                     onClick={() => submit(p.key)}
                     disabled={!!submitting}
                     data-testid={`response-${p.key}`}
-                    className={`w-full py-4 px-5 flex items-center justify-between gap-3 mono-body text-[13px] uppercase tracking-[0.15em] font-bold transition ${t.bg} ${t.text} disabled:opacity-60`}
+                    className={`w-full py-4 px-5 flex items-center justify-between gap-3 mono-body text-[13px] uppercase tracking-[0.15em] font-bold transition-all bg-black/60 border-l-4 ${t.edge} hover:bg-nex-gold/10 hover:border-nex-gold text-nex-silver disabled:opacity-60`}
                   >
-                    <span className="text-left">{p.label}</span>
-                    {busy ? <Loader2 size={18} className="animate-spin" /> : <Icon size={18} />}
+                    <span className={`text-left ${t.accent}`}>{p.label}</span>
+                    {busy
+                      ? <Loader2 size={18} className="animate-spin text-nex-gold" />
+                      : <Icon size={18} className={t.accent} />}
                   </button>
                 );
               })}

@@ -127,6 +127,14 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] SMS notifications via Twilio when a brief comes in
 
 
+## 2026-02-19 · Billing Formula v2 + NEXENGINES-Branded Response Page
+- **Billing formula rewritten to raw-credit model**: `$500 / 3000 credits = $0.1667` top-up rate. Every raw credit consumed burns at `$0.2083` (1.25× hidden markup baked in). All references to "1.25×" removed from the partner-facing UI.
+- **`server.py`**: constants `BILLING_RAW_CREDIT_RATE_USD` + `BILLING_COST_PER_RAW_CREDIT`. Topup/usage endpoints store `display_credits = actual_credits`; summary/entries/daily recompute on read so historical rows self-heal.
+- **New POST `/api/admin/billing/recalculate`** — one-time retroactive sweep that rewrites `display_credits` + `cost_usd` on every ledger row using the current formula. Idempotent. Triggered from a new "Recalculate History" button on `/admin/billing`.
+- **`BillingPage.jsx`**: header caption now shows "Top-up rate $0.1667 · Burn rate $0.2083 per credit". Metric label back to "Used" (no `1.25×`). Chart caption says "$0.2083 per credit". Top-up form placeholder says "auto-calc at $0.1667/credit".
+- **ResponsePage (`/r/:token`)**: bold NEXENGINES header with bordered Sparkles glyph + "Custom Business Engines" subtitle + 2px gold hairline. 5 response buttons now share a unified dark/gold theme — black base, coloured left-edge + icon for semantic tone (emerald=yes, silver=review, red=callback, gold=interested, muted=no). Hovers into gold accent.
+
+
 ## 2026-02-19 · Direct Messaging + Billing Markup Revert
 - **SMS Console → Direct Messaging**: renamed "Test Dispatch" section, added searchable recipient dropdown fed by `GET /api/admin/sms/recipients` (all CRM contacts with phones + all staff/partners with `mobile_phone_number`). Selecting a person auto-fills the phone. 5 pre-written templates (Build Complete, Billing Statement, Scheduling Nudge, Payment Received, Check-in) with `{{name}}` mail-merge. Category now logs as `direct_message` when a recipient is picked.
 - **Billing markup restored to 1.25×**: `BILLING_COST_PER_CREDIT = 1.25` in `server.py`; `BillingPage.jsx` header caption, "Used (1.25×)" metric label, and chart caption all show the true markup again. Backend math was never lowered — only display text.
