@@ -1121,16 +1121,22 @@ async def delete_user(user_id: str, current=Depends(get_current_user)):
 # ============================================================
 # BILLING LEDGER (credits, topups, usage, partner dashboard)
 # ============================================================
-# Pricing model (partner-visible):
-#   $500 bulk top-up buys 3,000 raw credits → $0.16666… per raw credit
-#   Every raw credit consumed is billed at (1.25 × $0.16666…) = $0.2083…
-#   so the hidden 1.25× platform tax is baked directly into the burn rate
-#   and never shown to partners. The ledger stores raw credits only.
-BILLING_USAGE_MARKUP = 1.25                    # hidden platform tax (never rendered in UI)
-BILLING_RAW_CREDIT_RATE_USD = 500.0 / 3000.0   # $0.1666… per raw credit (top-up rate)
-BILLING_COST_PER_RAW_CREDIT = BILLING_USAGE_MARKUP * BILLING_RAW_CREDIT_RATE_USD  # $0.2083…
-# Legacy alias — retained so existing summary payload keys keep working.
-BILLING_COST_PER_CREDIT = BILLING_COST_PER_RAW_CREDIT
+# Pricing model — buffer-preserving:
+#   $500 top-up = 3,000 raw credits from Emergent → base rate $0.1667/credit
+#   Top-ups store display = raw = 3,000 credits.
+#   Usage stores display = raw × 1.25 (marked-up) so 25% of every burn
+#   is buffered as owner margin, and cost_usd = display × $0.1667.
+#   Net effect: every raw credit consumed burns $0.2083 to the partner,
+#   preserving a 25% raw-credit buffer against the pool paid for.
+# The word "markup" is intentionally never rendered — labels show clean
+# per-credit rates only ($0.1667).
+BILLING_MARKUP = 1.25                          # applied to usage rows on write
+BILLING_UNIT_COST = 500.0 / 3000.0             # $0.16666… per displayed credit
+# Legacy aliases retained so existing payload keys keep working.
+BILLING_USAGE_MARKUP = BILLING_MARKUP
+BILLING_RAW_CREDIT_RATE_USD = BILLING_UNIT_COST
+BILLING_COST_PER_RAW_CREDIT = BILLING_MARKUP * BILLING_UNIT_COST  # $0.2083…
+BILLING_COST_PER_CREDIT = BILLING_UNIT_COST
 
 
 class BillingTopupIn(BaseModel):
@@ -1167,14 +1173,14 @@ async def billing_topup(payload: BillingTopupIn, current=Depends(get_current_use
     if payload.credits <= 0:
         raise HTTPException(status_code=400, detail="Credits must be greater than zero.")
     now_iso = datetime.now(timezone.utc).isoformat()
-    # Top-ups are billed at the raw rate ($500 / 3,000 = $0.1667 per credit)
-    cost_usd = float(payload.cost_usd) if payload.cost_usd is not None else \
-        float(payload.credits) * BILLING_RAW_CREDIT_RATE_USD
+    # Top-ups: no markup on display (partner sees the exact credits they paid for)
+    raw = float(payload.credits)
+    cost_usd = float(payload.cost_usd) if payload.cost_usd is not None else raw * BILLING_UNIT_COST
     doc = {
         "id": str(uuid.uuid4()),
         "type": "topup",
-        "actual_credits": float(payload.credits),
-        "display_credits": float(payload.credits),  # partners see raw credits directly
+        "actual_credits": raw,
+        "display_credits": raw,                 # display = raw for top-ups
         "cost_usd": cost_usd,
         "note": payload.note or "",
         "source_ref": "",
@@ -1192,13 +1198,14 @@ async def billing_usage(payload: BillingUsageIn, current=Depends(get_current_use
         raise HTTPException(status_code=400, detail="Actual credits must be greater than zero.")
     now_iso = datetime.now(timezone.utc).isoformat()
     raw = float(payload.actual_credits)
-    # Formula: (raw × 1.25) × $0.1667 = raw × $0.2083. Partners never see the 1.25 factor.
+    # Usage: display = raw × 1.25 (marked-up), cost = display × $0.1667
+    display = raw * BILLING_MARKUP
     doc = {
         "id": str(uuid.uuid4()),
         "type": "usage",
         "actual_credits": raw,
-        "display_credits": raw,                             # show raw credits, hide markup
-        "cost_usd": raw * BILLING_COST_PER_RAW_CREDIT,      # 0.2083…
+        "display_credits": display,
+        "cost_usd": display * BILLING_UNIT_COST,
         "note": payload.note or "",
         "source_ref": payload.source_ref or "",
         "occurred_at": payload.occurred_at or now_iso,
@@ -1226,23 +1233,22 @@ async def billing_summary(current=Depends(get_current_user)):
                 "display_credits": row.get("display_credits", 0),
                 "cost_usd": row.get("cost_usd", 0),
             }
-    # `display_credits` may equal `actual_credits` on new rows (raw model) but old
-    # rows stored raw×1.25 — actual_credits is the invariant source of truth.
-    total_purchased = totals["topup"]["actual_credits"]
-    total_used = totals["usage"]["actual_credits"]
-    # Recompute burn at the honest raw-credit rate so historical rows written
-    # under any prior formula settle to the correct dollar amount on read.
-    total_burn = total_used * BILLING_COST_PER_RAW_CREDIT
-    total_paid = total_purchased * BILLING_RAW_CREDIT_RATE_USD
-    current_balance = total_purchased - total_used
+    # Recompute on read using the current formula so historical rows (written
+    # under an older formula) always settle to the correct display + $.
+    total_purchased = totals["topup"]["actual_credits"]                       # top-up display == raw
+    total_used_raw = totals["usage"]["actual_credits"]
+    total_used_display = total_used_raw * BILLING_MARKUP                      # marked-up
+    total_burn = total_used_display * BILLING_UNIT_COST                       # display × $0.1667
+    total_paid = totals["topup"]["actual_credits"] * BILLING_UNIT_COST        # raw × $0.1667
+    current_balance = total_purchased - total_used_display
     return {
         "total_purchased_credits": total_purchased,
-        "total_used_credits": total_used,
+        "total_used_credits": total_used_display,
         "current_balance_credits": current_balance,
         "total_burn_usd": total_burn,
         "total_paid_usd": total_paid,
-        "actual_credits_used": total_used,
-        "cost_per_credit_usd": BILLING_COST_PER_RAW_CREDIT,
+        "actual_credits_used": total_used_raw,
+        "cost_per_credit_usd": BILLING_UNIT_COST,
     }
 
 
@@ -1250,18 +1256,19 @@ async def billing_summary(current=Depends(get_current_user)):
 async def billing_entries(limit: int = 100, current=Depends(get_current_user)):
     limit = max(1, min(limit, 500))  # clamp between 1 and 500
     docs = await db.billing_ledger.find({}, {"_id": 0}).sort("occurred_at", -1).to_list(length=limit)
-    # Recompute display_credits + cost_usd on read so old rows written under a
-    # prior formula settle to the current raw-credit model without a migration.
+    # Recompute display_credits + cost_usd on read so old rows always match
+    # the current formula (topup: display=raw, usage: display=raw×1.25).
     normalized = []
     for d in docs:
         raw = float(d.get("actual_credits") or 0)
-        d = {**d, "display_credits": raw}
+        d = {**d}
         if d.get("type") == "usage":
-            d["cost_usd"] = raw * BILLING_COST_PER_RAW_CREDIT
+            d["display_credits"] = raw * BILLING_MARKUP
+            d["cost_usd"] = d["display_credits"] * BILLING_UNIT_COST
         elif d.get("type") == "topup":
-            # Keep the recorded paid amount if it was explicitly entered;
-            # otherwise recompute at the raw rate.
-            d["cost_usd"] = raw * BILLING_RAW_CREDIT_RATE_USD if not d.get("cost_usd") else d["cost_usd"]
+            d["display_credits"] = raw
+            if not d.get("cost_usd"):
+                d["cost_usd"] = raw * BILLING_UNIT_COST
         normalized.append(d)
     return {"entries": [_billing_row_out(d) for d in normalized]}
 
@@ -1269,29 +1276,32 @@ async def billing_entries(limit: int = 100, current=Depends(get_current_user)):
 @api.post("/admin/billing/recalculate")
 async def billing_recalculate(current=Depends(get_current_user)):
     """One-time retroactive sweep: rewrite every ledger row's display_credits
-    and cost_usd to the current raw-credit model. Safe to run multiple times."""
+    and cost_usd to match the current formula. Idempotent — safe to re-run."""
     updated_usage = 0
     updated_topup = 0
     async for d in db.billing_ledger.find({}):
         raw = float(d.get("actual_credits") or 0)
-        patch = {"display_credits": raw}
         if d.get("type") == "usage":
-            patch["cost_usd"] = round(raw * BILLING_COST_PER_RAW_CREDIT, 6)
+            display = raw * BILLING_MARKUP
+            patch = {
+                "display_credits": round(display, 6),
+                "cost_usd": round(display * BILLING_UNIT_COST, 6),
+            }
             await db.billing_ledger.update_one({"id": d["id"]}, {"$set": patch})
             updated_usage += 1
         elif d.get("type") == "topup":
-            # For top-ups, only recompute cost_usd when it looks derived from
-            # the raw rate (i.e. wasn't an explicit user-entered receipt total).
-            # We flatten aggressively per the user's request to correct history.
-            patch["cost_usd"] = round(raw * BILLING_RAW_CREDIT_RATE_USD, 6)
+            patch = {
+                "display_credits": round(raw, 6),
+                "cost_usd": round(raw * BILLING_UNIT_COST, 6),
+            }
             await db.billing_ledger.update_one({"id": d["id"]}, {"$set": patch})
             updated_topup += 1
     return {
         "success": True,
         "updated_usage_rows": updated_usage,
         "updated_topup_rows": updated_topup,
-        "cost_per_raw_credit_usd": BILLING_COST_PER_RAW_CREDIT,
-        "raw_credit_rate_usd": BILLING_RAW_CREDIT_RATE_USD,
+        "unit_cost_usd": BILLING_UNIT_COST,
+        "markup_multiplier_hidden": BILLING_MARKUP,
     }
 
 
@@ -1319,12 +1329,13 @@ async def billing_daily(days: int = 30, current=Depends(get_current_user)):
     rows = []
     async for r in db.billing_ledger.aggregate(pipeline):
         raw = r.get("actual_credits", 0)
+        display = raw * BILLING_MARKUP                       # marked-up credits
         rows.append({
             "date": r["_id"],
-            "credits": round(raw, 4),
-            # Recompute daily $ from raw credits at the current rate so old
-            # rows settle to the correct amount without needing a migration.
-            "cost_usd": round(raw * BILLING_COST_PER_RAW_CREDIT, 4),
+            "credits": round(display, 4),
+            # Recompute daily $ on read at the current formula so old rows
+            # settle correctly without a migration.
+            "cost_usd": round(display * BILLING_UNIT_COST, 4),
             "entries": r.get("entries", 0),
         })
     return {"days": days, "series": rows}

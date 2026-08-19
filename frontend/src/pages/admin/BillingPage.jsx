@@ -17,10 +17,12 @@ const fmtUsd = (v) => {
 };
 const fmtCredits = (v) => `${Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
-// Partner-visible pricing: $500 buys 3,000 raw credits.
-// Effective burn rate per raw credit = $0.2083 (1.25× hidden markup baked in).
-const RAW_CREDIT_RATE_USD = 500 / 3000;                    // $0.1667 top-up rate
-const EFFECTIVE_BURN_PER_CREDIT = 0.2083;                  // rounded display value
+// Partner-visible pricing (buffer-preserving model):
+//   Top-ups store credits 1:1 at $0.1667 base rate.
+//   Usage rows are marked up 1.25× internally before being displayed,
+//   then billed at $0.1667 per displayed credit (owner keeps a 25%
+//   raw-credit buffer). The word "markup" never appears on this page.
+const BILLING_UNIT_COST = 500 / 3000;                      // $0.1667 per credit shown
 
 const BillingPage = () => {
   const [summary, setSummary] = useState(null);
@@ -100,7 +102,7 @@ const BillingPage = () => {
   };
 
   const recalculateHistory = async () => {
-    if (!window.confirm("Recompute cost_usd on every past ledger row using the current $0.2083/credit formula? Safe to run multiple times.")) return;
+    if (!window.confirm("Recompute credits + cost_usd on every past ledger row using the current formula? Safe to run multiple times.")) return;
     setRecalcBusy(true);
     try {
       const { data } = await apiClient.post("/admin/billing/recalculate");
@@ -131,8 +133,8 @@ const BillingPage = () => {
             <div className="mono-label mb-2">// BILLING &amp; USAGE</div>
             <h1 className="serif-head text-3xl md:text-4xl">Credits Ledger</h1>
             <p className="text-nex-chrome mt-2 text-sm">
-              Top-up rate <span className="text-nex-gold">${RAW_CREDIT_RATE_USD.toFixed(4)}</span> per credit
-              · Burn rate <span className="text-nex-gold">${EFFECTIVE_BURN_PER_CREDIT.toFixed(4)}</span> per credit
+              Rate <span className="text-nex-gold">${BILLING_UNIT_COST.toFixed(4)}</span> per credit
+              · pool of 3,000 credits per <span className="text-nex-gold">$500</span> top-up
             </p>
           </div>
           <button
@@ -140,7 +142,7 @@ const BillingPage = () => {
             disabled={recalcBusy}
             data-testid="billing-recalculate-btn"
             className="tick-btn-secondary text-xs !py-2 !px-3 disabled:opacity-50"
-            title="One-time sweep: recompute cost_usd on every past ledger row using the current formula."
+            title="One-time sweep: recompute credits + cost_usd on every past ledger row using the current formula."
           >
             {recalcBusy
               ? <><Loader2 size={13} className="animate-spin" /> Recalculating</>
@@ -212,7 +214,7 @@ const BillingPage = () => {
                   <div className="mono-label mb-1">// DAILY BURN · LAST 30 DAYS</div>
                   <h2 className="serif-head text-xl">Cost per day</h2>
                 </div>
-                <div className="mono-body text-[10px] text-nex-muted">${EFFECTIVE_BURN_PER_CREDIT.toFixed(4)} per credit</div>
+                <div className="mono-body text-[10px] text-nex-muted">${BILLING_UNIT_COST.toFixed(4)} per credit</div>
               </div>
               {daily.length === 0 ? (
                 <div className="text-center py-16">

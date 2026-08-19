@@ -127,6 +127,17 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] SMS notifications via Twilio when a brief comes in
 
 
+## 2026-02-19 · Billing Formula v3 — Buffer-Preserving Unit-Cost Model
+- **Constants** (`server.py`): `BILLING_MARKUP = 1.25` + `BILLING_UNIT_COST = $0.1667` (500/3000). Legacy aliases retained.
+- **Storage model** (buffer-preserving, per Emmy's math):
+  - Top-ups: `display_credits = actual_credits` (raw), `cost_usd = raw × $0.1667`. So $500 top-up → 3,000 credits shown.
+  - Usage: `display_credits = actual × 1.25` (marked-up on write), `cost_usd = display × $0.1667`. Effective per-raw burn = $0.2083 → owner keeps a 25% raw-credit buffer.
+- **Summary + entries + daily** all recompute display + cost on read using the current formula, so historical rows self-heal without a migration.
+- **`/api/admin/billing/recalculate`** rewrites BOTH `display_credits` AND `cost_usd` on every row (idempotent). Wired to the "Recalculate History" button on the Billing page.
+- **UI labels** — the word "markup" is fully hidden. Header shows `Rate $0.1667 per credit · pool of 3,000 credits per $500 top-up`. Chart caption `$0.1667 per credit`. Top-up placeholder `auto-calc at $0.1667/credit`. Metric label `USED`.
+- Verified: raw `397.25` → display `496.5625` credits → USD `$82.7604` ≈ `$82.76`. Exactly matches Emmy's example.
+
+
 ## 2026-02-19 · Billing Formula v2 + NEXENGINES-Branded Response Page
 - **Billing formula rewritten to raw-credit model**: `$500 / 3000 credits = $0.1667` top-up rate. Every raw credit consumed burns at `$0.2083` (1.25× hidden markup baked in). All references to "1.25×" removed from the partner-facing UI.
 - **`server.py`**: constants `BILLING_RAW_CREDIT_RATE_USD` + `BILLING_COST_PER_RAW_CREDIT`. Topup/usage endpoints store `display_credits = actual_credits`; summary/entries/daily recompute on read so historical rows self-heal.
