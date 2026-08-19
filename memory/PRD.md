@@ -126,6 +126,11 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] Client-facing status updates timeline on /preview/:slug
 - [ ] SMS notifications via Twilio when a brief comes in
 
+
+## 2026-02-19 · Direct Messaging + Billing Markup Revert
+- **SMS Console → Direct Messaging**: renamed "Test Dispatch" section, added searchable recipient dropdown fed by `GET /api/admin/sms/recipients` (all CRM contacts with phones + all staff/partners with `mobile_phone_number`). Selecting a person auto-fills the phone. 5 pre-written templates (Build Complete, Billing Statement, Scheduling Nudge, Payment Received, Check-in) with `{{name}}` mail-merge. Category now logs as `direct_message` when a recipient is picked.
+- **Billing markup restored to 1.25×**: `BILLING_COST_PER_CREDIT = 1.25` in `server.py`; `BillingPage.jsx` header caption, "Used (1.25×)" metric label, and chart caption all show the true markup again. Backend math was never lowered — only display text.
+
 ## Backlog / P2
 - [ ] Public /blog for SEO
 - [ ] Google Analytics / Plausible

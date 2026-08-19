@@ -1127,8 +1127,8 @@ async def delete_user(user_id: str, current=Depends(get_current_user)):
 # Burn is always computed at the honest $1.00-per-displayed-credit rate
 # the UI promises. Owner keeps the underlying markup private; partners see
 # the clean 1:1 math.
-BILLING_USAGE_MARKUP = 1.25     # 25% platform tax on actual credit consumption (kept for future client-billing math)
-BILLING_COST_PER_CREDIT = 1.00  # USD per DISPLAYED credit (matches UI label "$1.00 per displayed credit")
+BILLING_USAGE_MARKUP = 1.25     # 25% platform tax on actual credit consumption
+BILLING_COST_PER_CREDIT = 1.25  # USD per DISPLAYED credit (matches UI label "1.25× markup")
 
 
 class BillingTopupIn(BaseModel):
@@ -1288,6 +1288,8 @@ async def billing_daily(days: int = 30, current=Depends(get_current_user)):
 class SmsTestSendIn(BaseModel):
     phone: str
     message: Optional[str] = None
+    recipient_name: Optional[str] = None
+    recipient_kind: Optional[str] = None  # "contact" | "staff" | "admin"
 
 
 @api.get("/admin/sms/config")
@@ -1360,23 +1362,77 @@ async def sms_logs(
 
 @api.post("/admin/sms/test")
 async def sms_test_send(payload: SmsTestSendIn, current=Depends(get_current_user)):
-    """Fire a one-off SMS to verify the pipeline is live. Uses the SMS engine
-    directly so all normal gating (enabled flag, credentials, E.164) applies."""
+    """Direct Messaging: fire an SMS to a chosen contact/staff or a raw
+    phone number. Uses the SMS engine directly so all normal gating
+    (enabled flag, credentials, E.164) applies."""
     normalized = normalize_e164(payload.phone) or payload.phone
     body = (payload.message or "").strip() or (
         f"NEX SMS test · {datetime.now(timezone.utc).strftime('%b %d %H:%M UTC')} · "
         f"sent by {current.get('email')}"
     )
+    kind = (payload.recipient_kind or "admin").lower()
+    if kind not in {"contact", "staff", "admin"}:
+        kind = "admin"
     result = await sms_engine.send(
         recipient_phone=normalized,
-        recipient_name="Test",
-        recipient_kind="admin",
+        recipient_name=(payload.recipient_name or "").strip() or "Direct",
+        recipient_kind=kind,
         message_body=body,
-        category="test_send",
+        category="direct_message" if payload.recipient_name else "test_send",
         sms_alerts_enabled=True,
         actor_email=current.get("email"),
     )
     return result
+
+
+@api.get("/admin/sms/recipients")
+async def sms_recipient_directory(_=Depends(get_current_user)):
+    """Unified searchable directory for the Direct Messaging widget:
+    every CRM contact with a phone + every staff/partner with a mobile
+    number. Frontend renders these in a single dropdown so operators pick
+    a person instead of typing raw digits."""
+    contact_docs = await db.crm_contacts.find(
+        {"phone": {"$exists": True, "$nin": [None, ""]}},
+        {"_id": 0, "id": 1, "full_name": 1, "business_name": 1, "phone": 1, "stage": 1},
+    ).sort("last_activity_at", -1).to_list(length=500)
+
+    contacts = []
+    for c in contact_docs:
+        phone = (c.get("phone") or "").strip()
+        if not phone:
+            continue
+        contacts.append({
+            "id": c.get("id"),
+            "kind": "contact",
+            "name": (c.get("full_name") or "").strip() or "(no name)",
+            "subtitle": (c.get("business_name") or "").strip() or (c.get("stage") or ""),
+            "phone": phone,
+        })
+
+    user_docs = await db.users.find(
+        {"mobile_phone_number": {"$exists": True, "$nin": [None, ""]}},
+        {"_id": 0, "id": 1, "name": 1, "email": 1, "mobile_phone_number": 1, "role": 1},
+    ).sort("name", 1).to_list(length=200)
+
+    staff = []
+    for u in user_docs:
+        phone = (u.get("mobile_phone_number") or "").strip()
+        if not phone:
+            continue
+        role = (u.get("role") or "staff").title()
+        staff.append({
+            "id": u.get("id"),
+            "kind": "staff",
+            "name": (u.get("name") or "").strip() or u.get("email", ""),
+            "subtitle": f"{role} · {u.get('email', '')}",
+            "phone": phone,
+        })
+
+    return {
+        "contacts": contacts,
+        "staff": staff,
+        "total": len(contacts) + len(staff),
+    }
 
 
 # ============================================================

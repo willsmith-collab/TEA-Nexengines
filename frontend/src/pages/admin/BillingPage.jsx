@@ -113,7 +113,7 @@ const BillingPage = () => {
             <div className="mono-label mb-2">// BILLING &amp; USAGE</div>
             <h1 className="serif-head text-3xl md:text-4xl">Credits Ledger</h1>
             <p className="text-nex-chrome mt-2 text-sm">
-              1 raw credit shown as <span className="text-nex-gold">1.00 credits</span> · Burn rate <span className="text-nex-gold">$1.00</span> per displayed credit
+              1 raw credit shown as <span className="text-nex-gold">1.25 credits</span> · Burn rate <span className="text-nex-gold">$1.25</span> per displayed credit
             </p>
           </div>
         </div>
@@ -140,7 +140,7 @@ const BillingPage = () => {
               />
               <MetricCard
                 icon={<Activity size={18} />}
-                label="Used (1.00×)"
+                label="Used (1.25×)"
                 value={fmtCredits(summary.total_used_credits)}
                 sub="credits consumed"
                 accent="silver"
@@ -182,7 +182,7 @@ const BillingPage = () => {
                   <div className="mono-label mb-1">// DAILY BURN · LAST 30 DAYS</div>
                   <h2 className="serif-head text-xl">Cost per day</h2>
                 </div>
-                <div className="mono-body text-[10px] text-nex-muted">All figures include 1.00× markup</div>
+                <div className="mono-body text-[10px] text-nex-muted">All figures include 1.25× markup</div>
               </div>
               {daily.length === 0 ? (
                 <div className="text-center py-16">
