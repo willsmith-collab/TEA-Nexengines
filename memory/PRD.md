@@ -127,6 +127,13 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] SMS notifications via Twilio when a brief comes in
 
 
+## 2026-02-20 · Tutorial Welcome Modal — No-Blur + Picture-in-Picture
+- **Backdrop blur removed** on `/sandbox` welcome tutorial modal — the sandbox deck stays fully visible behind the video so prospects can follow what the presenter is talking about.
+- **Modal repositioned** from center-of-screen to a compact bottom-right side panel (max-w-sm) so it never covers the 20-tile capabilities deck.
+- **"Start the demo" no longer kills the video** — clicking it now collapses the modal into a small floating **Picture-in-Picture** window (bottom-right, 256px wide) that keeps playing the tour audio while the prospect clicks through the deck. PIP has mute, expand-back, and full-close controls. Backdrop click behaves the same (collapses to PIP, not full dismiss).
+- Files touched: `/app/frontend/src/components/TutorialPopup.jsx` (`TutorialWelcomeModal` component).
+
+
 ## 2026-02-20 · Multi-Industry 10-Step Flows + Roadmap Stack
 - **`FIELD_SERVICES_STEPS` refactored to `INDUSTRY_FLOWS` map** — one 10-step deck per vertical, same layout, tailored copy:
   - `field_services`: Inbound Request → Closeout · Recurring

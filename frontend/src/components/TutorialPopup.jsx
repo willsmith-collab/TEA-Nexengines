@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Volume2, VolumeX, Play } from "lucide-react";
+import { X, Volume2, VolumeX, Play, Maximize2 } from "lucide-react";
 import {
   fetchTutorial, isTutorialAvailable, markTutorialSeen,
   optOutAllTutorials, getTitle,
@@ -19,9 +19,11 @@ import {
 export const TutorialWelcomeModal = ({ tutorialKey = "sandbox.overview", autoOpenDelayMs = 500 }) => {
   const [entry, setEntry] = useState(null);
   const [open, setOpen]   = useState(false);
+  const [pip, setPip]     = useState(false);      // Floating picture-in-picture mode
   const [muted, setMuted] = useState(true);
   const [dontShow, setShow] = useState(false);
   const videoRef = useRef(null);
+  const pipVideoRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,91 +37,162 @@ export const TutorialWelcomeModal = ({ tutorialKey = "sandbox.overview", autoOpe
     return () => { cancelled = true; };
   }, [tutorialKey, autoOpenDelayMs]);
 
-  const dismiss = () => {
+  // When the panel closes into PIP, keep the media playing seamlessly.
+  useEffect(() => {
+    if (pip && pipVideoRef.current) {
+      pipVideoRef.current.play().catch(() => {});
+    }
+  }, [pip]);
+
+  const startDemo = () => {
+    // Do NOT kill the video — collapse it into a floating PIP so the
+    // presenter keeps talking while the prospect explores the deck.
     markTutorialSeen(tutorialKey);
     if (dontShow) optOutAllTutorials();
     setOpen(false);
+    setPip(true);
+  };
+
+  const dismissFully = () => {
+    markTutorialSeen(tutorialKey);
+    if (dontShow) optOutAllTutorials();
+    setOpen(false);
+    setPip(false);
   };
 
   if (!entry) return null;
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          {/* Backdrop — click to dismiss (non-blocking behaviour) */}
-          <motion.div
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-slate-900/70 backdrop-blur-md z-[75]"
-            onClick={dismiss}
-            data-testid="welcome-backdrop"
-          />
-          <motion.div
-            initial={{ opacity: 0, y: 30, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0,  scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            transition={{ type: "spring", damping: 22, stiffness: 240 }}
-            className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[80] w-full max-w-2xl px-4"
-            data-testid="welcome-modal"
-          >
-            <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
-              <div className="relative bg-slate-900 aspect-video">
-                <video
-                  ref={videoRef}
-                  src={entry.url}
-                  autoPlay muted={muted} playsInline
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-                <button
-                  onClick={() => setMuted(m => !m)}
-                  data-testid="welcome-mute"
-                  className="absolute bottom-3 right-3 flex items-center gap-1.5 px-3 py-2 rounded-lg bg-black/60 hover:bg-black/80 text-white transition-colors"
-                  aria-label={muted ? "Unmute" : "Mute"}
-                >
-                  {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                  <span className="text-[10px] uppercase font-bold tracking-widest">
-                    {muted ? "Tap for sound" : "Sound on"}
-                  </span>
-                </button>
-                <button
-                  onClick={dismiss}
-                  data-testid="welcome-close"
-                  className="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center"
-                  aria-label="Close welcome"
-                >
-                  <X size={16} />
-                </button>
-              </div>
-              <div className="p-6">
-                <div className="text-[10px] uppercase tracking-[0.3em] font-bold text-indigo-700">
-                  Welcome to NEX
-                </div>
-                <h2 className="text-2xl font-bold text-slate-900 mt-1 leading-tight">
-                  {entry.title || getTitle(tutorialKey)}
-                </h2>
-                <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-                  Here&apos;s what you&apos;re about to explore. Dismiss anytime to start clicking the deck yourself — every capability has its own short tour inside its side panel.
-                </p>
-                <div className="flex items-center justify-between mt-5 gap-3 flex-wrap">
-                  <label className="flex items-center gap-2 text-[12px] text-slate-500 cursor-pointer select-none">
-                    <input type="checkbox" checked={dontShow} onChange={e => setShow(e.target.checked)}
-                           data-testid="welcome-optout" className="accent-indigo-600" />
-                    Don&apos;t show tutorials again
-                  </label>
+    <>
+      <AnimatePresence>
+        {open && (
+          <>
+            {/* Transparent click-catcher — no blur, no dim; deck stays fully visible */}
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[70]"
+              onClick={startDemo}
+              data-testid="welcome-backdrop"
+            />
+            <motion.div
+              initial={{ opacity: 0, x: 40, scale: 0.96 }}
+              animate={{ opacity: 1, x: 0,  scale: 1 }}
+              exit={{ opacity: 0, x: 40, scale: 0.96 }}
+              transition={{ type: "spring", damping: 24, stiffness: 260 }}
+              className="fixed bottom-6 right-6 z-[80] w-full max-w-sm"
+              data-testid="welcome-modal"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="bg-white rounded-2xl shadow-2xl ring-1 ring-slate-900/10 overflow-hidden">
+                <div className="relative bg-slate-900 aspect-video">
+                  <video
+                    ref={videoRef}
+                    src={entry.url}
+                    autoPlay muted={muted} playsInline
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
                   <button
-                    onClick={dismiss}
-                    data-testid="welcome-start"
-                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-[12px] font-bold uppercase tracking-widest hover:shadow-lg transition-all flex items-center gap-2"
+                    onClick={() => setMuted(m => !m)}
+                    data-testid="welcome-mute"
+                    className="absolute bottom-2 right-2 flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-black/70 hover:bg-black/90 text-white transition-colors"
+                    aria-label={muted ? "Unmute" : "Mute"}
                   >
-                    <Play size={13} /> Start the demo
+                    {muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+                    <span className="text-[9px] uppercase font-bold tracking-widest">
+                      {muted ? "Tap for sound" : "Sound on"}
+                    </span>
+                  </button>
+                  <button
+                    onClick={dismissFully}
+                    data-testid="welcome-close"
+                    className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/70 hover:bg-black/90 text-white flex items-center justify-center"
+                    aria-label="Close welcome"
+                  >
+                    <X size={14} />
                   </button>
                 </div>
+                <div className="p-4">
+                  <div className="text-[9px] uppercase tracking-[0.3em] font-bold text-indigo-700">
+                    Welcome to NEX
+                  </div>
+                  <h2 className="text-lg font-bold text-slate-900 mt-1 leading-tight">
+                    {entry.title || getTitle(tutorialKey)}
+                  </h2>
+                  <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                    Click any card on the deck to see it in action — the presenter keeps talking in the corner.
+                  </p>
+                  <div className="flex items-center justify-between mt-3 gap-3 flex-wrap">
+                    <label className="flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer select-none">
+                      <input type="checkbox" checked={dontShow} onChange={e => setShow(e.target.checked)}
+                             data-testid="welcome-optout" className="accent-indigo-600" />
+                      Don&apos;t show again
+                    </label>
+                    <button
+                      onClick={startDemo}
+                      data-testid="welcome-start"
+                      className="px-4 py-2 rounded-lg bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-[11px] font-bold uppercase tracking-widest hover:shadow-lg transition-all flex items-center gap-1.5"
+                    >
+                      <Play size={12} /> Start the demo
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Floating picture-in-picture: video keeps playing in a bottom corner
+          while the prospect interacts with the deck. Click to re-expand. */}
+      <AnimatePresence>
+        {pip && (
+          <motion.div
+            initial={{ opacity: 0, y: 20, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0,  scale: 1 }}
+            exit={{ opacity: 0, y: 20, scale: 0.9 }}
+            transition={{ type: "spring", damping: 22, stiffness: 260 }}
+            className="fixed bottom-4 right-4 z-[70] w-64 rounded-xl overflow-hidden shadow-2xl ring-1 ring-slate-900/20 bg-slate-900"
+            data-testid="welcome-pip"
+          >
+            <div className="relative aspect-video">
+              <video
+                ref={pipVideoRef}
+                src={entry.url}
+                autoPlay muted={muted} playsInline loop
+                className="absolute inset-0 w-full h-full object-cover"
+              />
+              <button
+                onClick={() => setMuted(m => !m)}
+                data-testid="pip-mute"
+                className="absolute bottom-1.5 left-1.5 w-7 h-7 rounded-full bg-black/70 hover:bg-black/90 text-white flex items-center justify-center"
+                aria-label={muted ? "Unmute" : "Mute"}
+              >
+                {muted ? <VolumeX size={11} /> : <Volume2 size={11} />}
+              </button>
+              <button
+                onClick={() => { setPip(false); setOpen(true); }}
+                data-testid="pip-expand"
+                className="absolute bottom-1.5 left-10 w-7 h-7 rounded-full bg-black/70 hover:bg-black/90 text-white flex items-center justify-center"
+                aria-label="Expand"
+              >
+                <Maximize2 size={11} />
+              </button>
+              <button
+                onClick={dismissFully}
+                data-testid="pip-close"
+                className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/70 hover:bg-black/90 text-white flex items-center justify-center"
+                aria-label="Close"
+              >
+                <X size={11} />
+              </button>
+              <div className="absolute top-1.5 left-1.5 text-[8px] font-bold uppercase tracking-widest text-white/95 bg-indigo-600 px-1.5 py-0.5 rounded">
+                Live tour
               </div>
             </div>
           </motion.div>
-        </>
-      )}
-    </AnimatePresence>
+        )}
+      </AnimatePresence>
+    </>
   );
 };
 

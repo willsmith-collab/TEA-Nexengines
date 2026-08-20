@@ -1546,7 +1546,7 @@ async def upload_tutorial(
     from documents import put_object as _put_object
     storage_path = f"tutorials/{key}.{ext}"
     result = _put_object(storage_path, content, file.content_type or f"video/{ext}")
-    url = result.get("url") or f"/api/tutorials/{key}/download"
+    url = f"/api/tutorials/{key}/download"
 
     now = datetime.now(timezone.utc).isoformat()
     doc = {
@@ -1575,16 +1575,40 @@ async def delete_tutorial(key: str, current=Depends(get_current_user)):
 
 
 @api.get("/tutorials/{key}/download")
-async def download_tutorial(key: str):
-    """Stream the mp4 back to the browser (used when the storage URL isn't
-    directly publicly accessible)."""
+async def download_tutorial(key: str, request: Request):
+    """Stream the mp4 back to the browser with HTTP Range support so
+    <video> tags can seek + auto-play."""
     from documents import get_object as _get_object
     doc = await db.tutorial_videos.find_one({"key": key})
     if not doc:
         raise HTTPException(404, "Tutorial not found")
     content, ctype = _get_object(doc["storage_path"])
+    total = len(content)
+    range_hdr = request.headers.get("range") or request.headers.get("Range")
     from fastapi.responses import Response
-    return Response(content=content, media_type=ctype)
+    headers = {
+        "Accept-Ranges":  "bytes",
+        "Content-Type":   ctype or "video/mp4",
+        "Cache-Control":  "public, max-age=3600",
+    }
+    if range_hdr and range_hdr.startswith("bytes="):
+        try:
+            spec = range_hdr[6:].split("-", 1)
+            start = int(spec[0]) if spec[0] else 0
+            end = int(spec[1]) if len(spec) > 1 and spec[1] else total - 1
+            end = min(end, total - 1)
+            if start > end or start >= total:
+                return Response(status_code=416, headers={"Content-Range": f"bytes */{total}"})
+            chunk = content[start:end + 1]
+            headers.update({
+                "Content-Range":  f"bytes {start}-{end}/{total}",
+                "Content-Length": str(len(chunk)),
+            })
+            return Response(content=chunk, status_code=206, headers=headers, media_type=ctype)
+        except Exception:
+            pass
+    headers["Content-Length"] = str(total)
+    return Response(content=content, headers=headers, media_type=ctype)
 
 
 
