@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { motion, AnimatePresence, useSpring, useTransform } from "framer-motion";
 import axios from "axios";
 import { toast } from "sonner";
-import TutorialPopup from "@/components/TutorialPopup";
+import TutorialInline, { TutorialWelcomeModal } from "@/components/TutorialPopup";
 import { resetAllTutorials } from "@/lib/tutorials";
 import {
   Activity, Users, DollarSign, Calendar, FileText, Zap, Bell,
@@ -303,8 +303,8 @@ const SandboxPage = ({ isPresenter = false }) => {
         )}
       </AnimatePresence>
 
-      {/* Sandbox overview tutorial (auto-shown on first visit if a clip is wired) */}
-      <TutorialPopup tutorialKey="sandbox.overview" />
+      {/* Non-blocking welcome modal on first sandbox visit · industry-scoped */}
+      <TutorialWelcomeModal tutorialKey={`${session.industry}.overview`} />
 
       {/* HEADER */}
       <div className="border-b border-slate-200 bg-white/80 backdrop-blur-xl sticky top-0 z-40 shadow-sm">
@@ -423,7 +423,7 @@ const SandboxPage = ({ isPresenter = false }) => {
                   docs:      { title: step.drawerTitle, body: <DocsBody preset={preset} session={session} refresh={refresh} docs={docs} /> },
                   notify:    { title: step.drawerTitle, body: <NotifyBody preset={preset} session={session} refresh={refresh} fireRipple={fireRipple} /> },
                 }[step.key];
-                setDrawer({ key: `${step.key}-${step.step}`, title: cfg.title, body: cfg.body, score: step.score, tutorialKey: `sandbox.${step.key}` });
+                setDrawer({ key: `${step.key}-${step.step}`, title: cfg.title, body: cfg.body, score: step.score, tutorialKey: `${session.industry}.step_${step.step}` });
               }}
             />
           )}
@@ -626,6 +626,8 @@ const Drawer = ({ children, onClose, title, theme, score, tutorialKey }) => {
         </button>
       </div>
       <div className="px-6 py-6 relative">
+        {/* Per-capability tutorial video · plays inline at top of side panel */}
+        {tutorialKey && <TutorialInline tutorialKey={tutorialKey} />}
         <AnimatePresence>
           {scoreOpen && score && (
             <Score10Overlay theme={theme} score={score} onDismiss={() => setScoreOpen(false)} />
@@ -633,8 +635,6 @@ const Drawer = ({ children, onClose, title, theme, score, tutorialKey }) => {
         </AnimatePresence>
         {children}
       </div>
-      {/* Per-capability tutorial popup (auto-shows if a 15s clip is wired) */}
-      {tutorialKey && <TutorialPopup tutorialKey={tutorialKey} autoOpenDelayMs={1200} />}
     </motion.div>
   </>
   );

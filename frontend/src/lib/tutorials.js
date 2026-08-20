@@ -12,18 +12,12 @@ const OPT_OUT_KEY = "nex_tutorial_optout";
 const SEEN_KEY_FN = (k) => `nex_tutorial_seen__${k}`;
 
 // Titles per capability so an unpopulated slot still renders sensibly.
+// Keys follow the `<industry>.<slot>` pattern — 33 total (3 verticals ×
+// (1 overview + 10 steps)). The admin uploader lists all 33 explicitly.
 const DEFAULT_TITLES = {
-  "sandbox.overview":  "NEX Sandbox · Quick Tour",
-  "sandbox.crm":       "CRM · 15s Tour",
-  "sandbox.intake":    "Dynamic Intake · 15s Tour",
-  "sandbox.kanban":    "Job Board · 15s Tour",
-  "sandbox.docs":      "Document Vault · 15s Tour",
-  "sandbox.inv":       "Invoicing · 15s Tour",
-  "sandbox.pay":       "Payments · 15s Tour",
-  "sandbox.analytics": "Analytics · 15s Tour",
-  "sandbox.sched":     "Scheduling · 15s Tour",
-  "sandbox.wf":        "Workflow · 15s Tour",
-  "sandbox.notify":    "Notifications · 15s Tour",
+  "field_services.overview":   "Field Services · Welcome Tour",
+  "legal_finance.overview":    "Legal & Finance · Welcome Tour",
+  "health_wellness.overview":  "Health & Wellness · Welcome Tour",
 };
 
 let _manifest = null;
@@ -58,6 +52,10 @@ export function markTutorialSeen(key) { localStorage.setItem(SEEN_KEY_FN(key), "
 export function optOutAllTutorials()  { localStorage.setItem(OPT_OUT_KEY, "1"); }
 export function resetAllTutorials() {
   localStorage.removeItem(OPT_OUT_KEY);
-  Object.keys(DEFAULT_TITLES).forEach(k => localStorage.removeItem(SEEN_KEY_FN(k)));
-  _manifest = null;  // force refetch so a just-uploaded clip reflows in
+  // Sweep every possible seen flag across all 33 slots.
+  const industries = ["field_services", "legal_finance", "health_wellness"];
+  const slots = ["overview", "step_1", "step_2", "step_3", "step_4", "step_5",
+                 "step_6", "step_7", "step_8", "step_9", "step_10"];
+  industries.forEach(i => slots.forEach(s => localStorage.removeItem(SEEN_KEY_FN(`${i}.${s}`))));
+  _manifest = null;
 }

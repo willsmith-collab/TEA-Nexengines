@@ -1509,9 +1509,10 @@ async def sandbox_share(payload: SandboxShareIn, current=Depends(get_current_use
 # by /documents; metadata lives in the sandbox tutorial_videos collection.
 # ============================================================
 TUTORIAL_KEYS = {
-    "sandbox.overview", "sandbox.crm", "sandbox.intake", "sandbox.pay",
-    "sandbox.inv", "sandbox.kanban", "sandbox.analytics", "sandbox.sched",
-    "sandbox.wf", "sandbox.docs", "sandbox.notify",
+    f"{industry}.{slot}"
+    for industry in ("field_services", "legal_finance", "health_wellness")
+    for slot in ("overview", "step_1", "step_2", "step_3", "step_4", "step_5",
+                 "step_6", "step_7", "step_8", "step_9", "step_10")
 }
 
 

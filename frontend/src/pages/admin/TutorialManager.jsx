@@ -1,28 +1,60 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiClient, formatApiError } from "@/lib/auth";
-import { ArrowLeft, Upload, Loader2, CheckCircle2, X, Play, Film } from "lucide-react";
+import { ArrowLeft, Upload, Loader2, CheckCircle2, X } from "lucide-react";
 import { toast } from "sonner";
 import NexWordmark from "@/components/NexWordmark";
 import { resetAllTutorials } from "@/lib/tutorials";
 
-const TUTORIAL_SLOTS = [
-  { key: "sandbox.overview",  label: "Sandbox Home · Overview",       hint: "First-visit walkthrough of the whole sandbox landing page" },
-  { key: "sandbox.crm",       label: "CRM · Customers/Clients/Patients", hint: "Explain the stage pipeline" },
-  { key: "sandbox.intake",    label: "Dynamic Intake",                hint: "How the form pipes straight into the CRM" },
-  { key: "sandbox.pay",       label: "Stripe Payments",               hint: "Terminal, tap-to-pay, and SMS links" },
-  { key: "sandbox.inv",       label: "Automated Invoicing",           hint: "Quote → invoice → paid link" },
-  { key: "sandbox.kanban",    label: "Job / Case / Treatment Board",  hint: "Drag cards across the pipeline" },
-  { key: "sandbox.analytics", label: "Real-Time Analytics",           hint: "Live KPIs + charts ticking up" },
-  { key: "sandbox.sched",     label: "Scheduling",                    hint: "Book any slot in one tap" },
-  { key: "sandbox.wf",        label: "Workflow Logic",                hint: "When-this-then-that automation" },
-  { key: "sandbox.docs",      label: "Document Vault",                hint: "Upload contracts, photos, forms" },
-  { key: "sandbox.notify",    label: "Notifications",                 hint: "Email + SMS broadcast" },
+// Industry roster + per-industry step titles (must mirror INDUSTRY_FLOWS
+// in SandboxPage.jsx). Kept as literals here so this page is self-contained.
+const INDUSTRIES = [
+  { key: "field_services",  label: "Field Services · Trades",     accent: "border-cyan-500/40 text-cyan-300 bg-cyan-500/5" },
+  { key: "legal_finance",   label: "Legal · Financial · Admin",  accent: "border-violet-500/40 text-violet-300 bg-violet-500/5" },
+  { key: "health_wellness", label: "Health · Wellness · Care",   accent: "border-emerald-500/40 text-emerald-300 bg-emerald-500/5" },
 ];
+
+const STEP_TITLES = {
+  field_services: [
+    "Inbound Service Request",       "Dispatch & Route Scheduling",
+    "On-Site Inspection",            "Digital Estimate · Sign-Off",
+    "Job Execution · Parts Tracking","Customer Sign-Off · After-Photos",
+    "On-Site Invoice Generation",    "Immediate Payment Capture",
+    "Deposit · Ledger · GL Sync",    "Closeout · Review · Recurring",
+  ],
+  legal_finance: [
+    "New Matter · Inquiry Intake",   "Conflict Check · KYC",
+    "Engagement Letter · Retainer",  "Discovery · Case Prep",
+    "Evidence · Brief Filing",       "Court Dates · Client Meetings",
+    "Billable Time · Expense Capture","Trust Draw · Bill Generation",
+    "Payment · Retainer Refill",     "Matter Closure · Client Retention",
+  ],
+  health_wellness: [
+    "Patient Referral · Inquiry",    "Insurance Verification · HIPAA",
+    "Session Scheduling",            "Evaluation · Treatment Plan",
+    "Session Delivery · Progress Notes","Progress Photos · Outcome Logs",
+    "Superbill · Charge Capture",    "Copay · Claim Submission",
+    "Revenue Cycle · Posting",       "Discharge · Wellness Plan",
+  ],
+};
+
+// Build the full 33-slot roster: 3 industries × (1 overview + 10 steps)
+const buildSlots = () => {
+  const out = [];
+  INDUSTRIES.forEach(({ key: ind, label }) => {
+    out.push({ key: `${ind}.overview`, label: `${label} · Welcome Tour`, hint: "Non-blocking intro that opens on first visit", industry: ind, isOverview: true });
+    STEP_TITLES[ind].forEach((title, i) => {
+      out.push({ key: `${ind}.step_${i + 1}`, label: `Step ${String(i + 1).padStart(2, "0")} · ${title}`, hint: "Plays inside the side panel when the step opens", industry: ind, step: i + 1 });
+    });
+  });
+  return out;
+};
 
 const TutorialManager = () => {
   const [items, setItems] = useState({});
   const [busyKey, setBusyKey] = useState(null);
+  const [activeInd, setActiveInd] = useState("field_services");
+  const slots = buildSlots();
 
   const load = async () => {
     try {
@@ -44,8 +76,8 @@ const TutorialManager = () => {
       await apiClient.post("/admin/tutorials/upload", fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      toast.success("Clip uploaded — it'll auto-play for prospects next visit");
-      resetAllTutorials();       // so the operator's own browser reshows it
+      toast.success("Clip uploaded — auto-plays for prospects next visit");
+      resetAllTutorials();
       await load();
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setBusyKey(null); }
@@ -60,11 +92,16 @@ const TutorialManager = () => {
     } catch (err) { toast.error(formatApiError(err)); }
   };
 
+  const uploadedCountForInd = (ind) =>
+    slots.filter(s => s.industry === ind && items[s.key]).length;
+
+  const visibleSlots = slots.filter(s => s.industry === activeInd);
+
   return (
     <div className="min-h-screen bg-[#0B0F19]">
       <div className="border-b border-nex-border bg-black/40 backdrop-blur">
         <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-4 flex items-center gap-3">
-          <Link to="/admin" className="flex items-center gap-2 text-nex-chrome hover:text-nex-gold">
+          <Link to="/admin/previews" className="flex items-center gap-2 text-nex-chrome hover:text-nex-gold">
             <ArrowLeft size={14} /> <NexWordmark size="text-xl" />
           </Link>
           <span className="mono-body text-[10px] tracking-[0.25em] uppercase text-nex-gold">// TUTORIAL VIDEOS</span>
@@ -73,23 +110,45 @@ const TutorialManager = () => {
 
       <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-8">
         <div className="mb-6">
-          <div className="mono-label mb-2">// 15-SEC WALKTHROUGH LIBRARY</div>
+          <div className="mono-label mb-2">// 15-SEC WALKTHROUGH LIBRARY · 33 SLOTS</div>
           <h1 className="serif-head text-3xl">Sandbox Tutorial Videos</h1>
           <p className="text-nex-chrome mt-1 text-sm">
-            Upload one clip per slot. Files auto-play for prospects when they open that surface.
-            Max 25 MB · .mp4, .webm, or .mov · 15–30s recommended.
+            One welcome tour + ten step tours per industry = 33 total slots. Max 25 MB · .mp4/.webm/.mov · 15-30s.
           </p>
         </div>
 
+        {/* Industry tabs */}
+        <div className="flex gap-2 mb-6 flex-wrap" data-testid="industry-tabs">
+          {INDUSTRIES.map(i => {
+            const done = uploadedCountForInd(i.key);
+            const active = activeInd === i.key;
+            return (
+              <button
+                key={i.key}
+                onClick={() => setActiveInd(i.key)}
+                data-testid={`tab-${i.key}`}
+                className={`flex items-center gap-2 px-4 py-2.5 border transition-colors mono-body text-[11px] uppercase tracking-widest ${
+                  active ? `${i.accent} border-current` : "border-nex-border text-nex-chrome hover:text-nex-gold hover:border-nex-gold"
+                }`}
+              >
+                {i.label}
+                <span className="text-[9px] px-1.5 py-0.5 bg-black/40 rounded">
+                  {done}/11
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
         <div className="grid md:grid-cols-2 gap-4">
-          {TUTORIAL_SLOTS.map(({ key, label, hint }) => (
+          {visibleSlots.map(s => (
             <TutorialSlot
-              key={key}
-              slot={{ key, label, hint }}
-              current={items[key]}
-              busy={busyKey === key}
-              onUpload={(file, title) => upload(key, file, title)}
-              onRemove={() => remove(key)}
+              key={s.key}
+              slot={s}
+              current={items[s.key]}
+              busy={busyKey === s.key}
+              onUpload={(file, title) => upload(s.key, file, title)}
+              onRemove={() => remove(s.key)}
             />
           ))}
         </div>
@@ -104,25 +163,23 @@ const TutorialSlot = ({ slot, current, busy, onUpload, onRemove }) => {
   useEffect(() => { if (current?.title) setTitle(current.title); }, [current?.title]);
 
   return (
-    <div className="card-industrial corner-tick p-5" data-testid={`tut-slot-${slot.key}`}>
-      <div className="flex items-start justify-between mb-3">
-        <div>
-          <div className="mono-body text-[10px] uppercase tracking-widest text-nex-muted">{slot.key}</div>
-          <div className="text-nex-silver font-semibold">{slot.label}</div>
+    <div className={`card-industrial corner-tick p-5 ${slot.isOverview ? "border-l-4 border-l-nex-gold" : ""}`} data-testid={`tut-slot-${slot.key}`}>
+      <div className="flex items-start justify-between mb-3 gap-3">
+        <div className="min-w-0">
+          <div className="mono-body text-[10px] uppercase tracking-widest text-nex-muted truncate">{slot.key}</div>
+          <div className="text-nex-silver font-semibold text-sm">{slot.label}</div>
           <div className="mono-body text-[10px] text-nex-muted mt-0.5">{slot.hint}</div>
         </div>
         {current
-          ? <span className="mono-body text-[9px] uppercase tracking-widest px-2 py-1 bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 flex items-center gap-1"><CheckCircle2 size={11} /> Live</span>
-          : <span className="mono-body text-[9px] uppercase tracking-widest px-2 py-1 border border-nex-border text-nex-muted">Empty</span>}
+          ? <span className="mono-body text-[9px] uppercase tracking-widest px-2 py-1 bg-emerald-500/10 border border-emerald-500/40 text-emerald-300 flex items-center gap-1 shrink-0"><CheckCircle2 size={11} /> Live</span>
+          : <span className="mono-body text-[9px] uppercase tracking-widest px-2 py-1 border border-nex-border text-nex-muted shrink-0">Empty</span>}
       </div>
 
       {current && (
         <video src={current.url} controls className="w-full aspect-video bg-black rounded-md mb-3 border border-nex-border/40" />
       )}
 
-      <div className="grid grid-cols-[1fr_auto] gap-2 mb-2">
-        <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Clip title (shown to prospects)" className="input-industrial !py-2 text-xs" data-testid={`tut-title-${slot.key}`} />
-      </div>
+      <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Clip title (shown to prospects)" className="input-industrial !py-2 text-xs mb-2" data-testid={`tut-title-${slot.key}`} />
 
       <input
         type="file"
