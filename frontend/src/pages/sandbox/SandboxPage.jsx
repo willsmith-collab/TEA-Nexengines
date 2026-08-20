@@ -1,21 +1,61 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { motion, AnimatePresence, useSpring, useTransform } from "framer-motion";
 import axios from "axios";
 import { toast } from "sonner";
 import {
-  Activity, Users, Briefcase, DollarSign, Calendar, FileText, Zap, Bell,
-  KanbanSquare, ClipboardList, Layers, Sparkles, ShieldCheck, Lock,
-  Package, Database, Bug, Building2, Cable, UserSquare, PanelsTopLeft,
-  Trash2, Plus, Loader2, ChevronRight, Timer, RefreshCw, CreditCard,
-  CheckCircle2, ArrowRight, Play,
+  Activity, Users, DollarSign, Calendar, FileText, Zap, Bell,
+  KanbanSquare, ClipboardList, Sparkles, ShieldCheck, Lock,
+  Package, Database, Bug, Building2, Cable, UserSquare,
+  Plus, Loader2, ChevronRight, Timer, RefreshCw, CreditCard,
+  CheckCircle2, ArrowRight, Play, X, TrendingUp,
 } from "lucide-react";
-import NexWordmark from "@/components/NexWordmark";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
-// -----------------------------------------------------------
-// Session countdown badge (public demos live for 48h)
-// -----------------------------------------------------------
+/* ============================================================
+   Per-industry accent palette — the whole page re-themes to match
+   ============================================================ */
+const INDUSTRY_THEME = {
+  field_services: {
+    primary:  "#1E40AF",  // electric indigo
+    primarySoft: "#DBEAFE",
+    accent:   "#0891B2",  // cyan
+    label:    "Field Services",
+    short:    "Field",
+  },
+  legal_finance: {
+    primary:  "#6D28D9",  // deep violet
+    primarySoft: "#EDE9FE",
+    accent:   "#B45309",  // amber
+    label:    "Legal & Finance",
+    short:    "Legal",
+  },
+  health_wellness: {
+    primary:  "#059669",  // emerald
+    primarySoft: "#D1FAE5",
+    accent:   "#0891B2",  // teal
+    label:    "Health & Wellness",
+    short:    "Health",
+  },
+};
+
+/* ============================================================
+   Animated count-up hook (framer spring on any numeric value)
+   ============================================================ */
+const AnimatedNumber = ({ value, prefix = "", suffix = "", decimals = 0, className = "" }) => {
+  const spring = useSpring(0, { stiffness: 90, damping: 22, mass: 1 });
+  const display = useTransform(spring, (v) => {
+    const n = decimals ? v.toFixed(decimals) : Math.round(v);
+    return `${prefix}${Number(n).toLocaleString()}${suffix}`;
+  });
+  useEffect(() => { spring.set(Number(value) || 0); }, [value, spring]);
+  return <motion.span className={className}>{display}</motion.span>;
+};
+
+/* ============================================================
+   Countdown badge — 48h for public sessions
+   ============================================================ */
 const useCountdown = (expiresAt) => {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -32,9 +72,9 @@ const useCountdown = (expiresAt) => {
   return `${h}h ${m}m ${s}s`;
 };
 
-// -----------------------------------------------------------
-// Root page (both /sandbox and /admin/sandbox)
-// -----------------------------------------------------------
+/* ============================================================
+   ROOT PAGE
+   ============================================================ */
 const SandboxPage = ({ isPresenter = false }) => {
   const nav = useNavigate();
   const { sessionId: urlSessionId } = useParams();
@@ -44,9 +84,12 @@ const SandboxPage = ({ isPresenter = false }) => {
   const [activity, setActivity] = useState([]);
   const [industries, setIndustries] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [payModal, setPayModal] = useState(null);   // invoice being paid
+  const [payModal, setPayModal] = useState(null);
+  const [drawer, setDrawer] = useState(null);           // { key, title, body }
+  const [ripple, setRipple] = useState(null);           // { x, y, key }
 
-  // --------- API helpers ---------
+  const theme = INDUSTRY_THEME[session?.industry] || INDUSTRY_THEME.field_services;
+
   const refresh = useCallback(async (sid) => {
     if (!sid) return;
     try {
@@ -66,14 +109,12 @@ const SandboxPage = ({ isPresenter = false }) => {
     }
   }, []);
 
-  // --------- Bootstrap ---------
   useEffect(() => {
     (async () => {
       try {
         const inds = await axios.get(`${API}/sandbox/industries`);
         setIndustries(inds.data.industries);
       } catch { /* ignore */ }
-
       let sid = urlSessionId || localStorage.getItem("nex_sandbox_session");
       if (!sid) {
         const { data } = await axios.post(`${API}/sandbox/session`, { industry: "field_services" });
@@ -85,7 +126,6 @@ const SandboxPage = ({ isPresenter = false }) => {
     })();
   }, []);
 
-  // Live polling — activity feed feels alive
   useEffect(() => {
     if (!session?.id) return;
     const t = setInterval(() => refresh(session.id), 5000);
@@ -98,7 +138,7 @@ const SandboxPage = ({ isPresenter = false }) => {
     await axios.post(`${API}/sandbox/session/${session.id}/switch`, { industry: key });
     await refresh(session.id);
     setLoading(false);
-    toast.success(`Re-skinned to ${industries.find(i => i.key === key)?.label || key}`);
+    toast.success(`Re-skinned to ${INDUSTRY_THEME[key]?.label}`);
   };
 
   const purge = async () => {
@@ -111,14 +151,19 @@ const SandboxPage = ({ isPresenter = false }) => {
       });
       await refresh(session.id);
       toast.success("Sandbox reset · ready for the next prospect");
-    } catch (err) {
+    } catch {
       toast.error("Sign in as an admin to purge.");
     }
   };
 
+  const fireRipple = (e) => {
+    if (!e) return;
+    setRipple({ x: e.clientX, y: e.clientY, key: Math.random() });
+    setTimeout(() => setRipple(null), 900);
+  };
+
   const countdown = useCountdown(session?.expires_at);
   const kpis = session?.kpis || {};
-
   const contacts    = records.filter(r => r.kind === "contact");
   const jobs        = records.filter(r => r.kind === "job");
   const invoices    = records.filter(r => r.kind === "invoice");
@@ -127,8 +172,8 @@ const SandboxPage = ({ isPresenter = false }) => {
 
   if (loading || !session || !preset) {
     return (
-      <div className="min-h-screen bg-[#0B0F19] flex items-center justify-center">
-        <Loader2 className="animate-spin text-nex-gold" size={28} />
+      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
+        <Loader2 className="animate-spin" size={32} style={{ color: theme.primary }} />
       </div>
     );
   }
@@ -136,472 +181,261 @@ const SandboxPage = ({ isPresenter = false }) => {
   const t = preset.terminology;
 
   return (
-    <div className="min-h-screen bg-[#0B0F19] text-nex-silver">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans">
+      {/* GLOBAL RIPPLE */}
+      <AnimatePresence>
+        {ripple && (
+          <motion.div
+            key={ripple.key}
+            initial={{ scale: 0, opacity: 0.5 }}
+            animate={{ scale: 8, opacity: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.9, ease: "easeOut" }}
+            className="fixed pointer-events-none rounded-full z-[60]"
+            style={{
+              left: ripple.x - 24, top: ripple.y - 24,
+              width: 48, height: 48,
+              background: theme.primary + "33",
+              border: `2px solid ${theme.primary}`,
+            }}
+          />
+        )}
+      </AnimatePresence>
+
       {/* HEADER */}
-      <div className="border-b-2 border-nex-gold/40 bg-black/60 backdrop-blur sticky top-0 z-30">
+      <div className="border-b border-slate-200 bg-white/80 backdrop-blur-xl sticky top-0 z-40 shadow-sm">
         <div className="max-w-[1500px] mx-auto px-5 lg:px-10 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <NexWordmark size="text-xl" />
-            <span className="mono-body text-[10px] tracking-[0.3em] uppercase text-nex-gold shrink-0">
-              // SANDBOX{isPresenter ? " · PRESENTER" : ""}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center shadow-sm shrink-0"
+                 style={{ background: `linear-gradient(135deg, ${theme.primary}, ${theme.accent})` }}>
+              <Sparkles size={18} className="text-white" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-bold text-slate-900 tracking-tight text-lg leading-tight">NEXENGINES</div>
+              <div className="text-[10px] uppercase tracking-[0.3em] font-semibold" style={{ color: theme.primary }}>
+                Sandbox{isPresenter ? " · Presenter" : ""}
+              </div>
+            </div>
+            {/* Live pulse */}
+            <span className="ml-2 flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+              </span>
+              Live
             </span>
           </div>
           <div className="flex items-center gap-2 flex-wrap justify-end">
-            {/* Industry switcher */}
-            {industries.map(i => (
-              <button
-                key={i.key}
-                onClick={() => switchIndustry(i.key)}
-                data-testid={`industry-${i.key}`}
-                className={`mono-body text-[10px] uppercase tracking-[0.15em] px-3 py-1.5 border transition-colors ${
-                  session.industry === i.key
-                    ? "border-nex-gold text-nex-gold bg-nex-gold/10"
-                    : "border-nex-border text-nex-chrome hover:border-nex-gold hover:text-nex-gold"
-                }`}
-              >
-                {i.label.split(",")[0]}
-              </button>
-            ))}
             {isPresenter && (
               <button onClick={purge} data-testid="purge-btn"
-                className="mono-body text-[10px] uppercase tracking-[0.15em] px-3 py-1.5 border border-red-400/40 text-red-300 hover:bg-red-500/10 flex items-center gap-1">
+                className="text-[11px] font-semibold uppercase tracking-wider px-3 py-2 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 flex items-center gap-1.5 transition-all">
                 <RefreshCw size={12} /> Reset
               </button>
             )}
             {countdown && !isPresenter && (
-              <span data-testid="session-countdown" className="mono-body text-[10px] uppercase tracking-[0.15em] px-3 py-1.5 border border-nex-border text-nex-chrome flex items-center gap-1">
-                <Timer size={12} className="text-nex-gold" /> {countdown}
+              <span data-testid="session-countdown" className="text-[11px] font-semibold uppercase tracking-wider px-3 py-2 rounded-lg bg-slate-100 text-slate-700 flex items-center gap-1.5">
+                <Timer size={12} style={{ color: theme.primary }} /> {countdown}
               </span>
             )}
           </div>
         </div>
       </div>
 
-      {/* KPI STRIP (live-ticking) */}
-      <div className="border-b border-nex-border bg-black/30">
-        <div className="max-w-[1500px] mx-auto px-5 lg:px-10 py-4 grid grid-cols-2 md:grid-cols-4 gap-3">
-          <Kpi label={preset.kpi_labels.revenue}  value={`$${Math.round(kpis.revenue_usd || 0).toLocaleString()}`} accent="text-nex-gold" testid="kpi-revenue" />
-          <Kpi label={preset.kpi_labels.pipeline} value={kpis.open_pipeline ?? 0}                                accent="text-nex-silver" testid="kpi-pipeline" />
-          <Kpi label={preset.kpi_labels.active}   value={kpis.staff_active ?? 0}                                 accent="text-emerald-300" testid="kpi-active" />
-          <Kpi label={preset.kpi_labels.avg}      value={`$${Math.round(kpis.avg_ticket || 0).toLocaleString()}`} accent="text-cyan-300" testid="kpi-avg" />
-        </div>
-        <div className="max-w-[1500px] mx-auto px-5 lg:px-10 pb-3 mono-body text-[10px] text-nex-muted">
-          {preset.tagline} · session {session.id.slice(0, 8)} · {kpis.actions_total || 0} actions logged
+      {/* FLOATING INDUSTRY SWITCHER */}
+      <div className="max-w-[1500px] mx-auto px-5 lg:px-10 pt-6">
+        <div className="flex gap-2 p-1.5 bg-white rounded-2xl border border-slate-200 shadow-md inline-flex">
+          {industries.map(i => {
+            const th = INDUSTRY_THEME[i.key];
+            const active = session.industry === i.key;
+            return (
+              <button
+                key={i.key}
+                onClick={() => switchIndustry(i.key)}
+                data-testid={`industry-${i.key}`}
+                className="relative text-[11px] font-bold uppercase tracking-widest px-4 py-2.5 rounded-xl transition-all"
+                style={{
+                  background: active ? `linear-gradient(135deg, ${th.primary}, ${th.accent})` : "transparent",
+                  color: active ? "#fff" : "#475569",
+                  boxShadow: active ? `0 8px 20px -8px ${th.primary}` : "none",
+                }}
+              >
+                {th.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* MAIN GRID */}
-      <div className="max-w-[1500px] mx-auto px-5 lg:px-10 py-8 grid lg:grid-cols-[1fr_320px] gap-6">
-        <div className="space-y-6">
-          {/* TOP 10 INTERACTIVE */}
-          <SectionHeader label="10 · Live Capabilities" note="Interact with any tile — metrics update in real time." />
-          <div className="grid md:grid-cols-2 gap-5">
-            <TileCRM        preset={preset} session={session} refresh={refresh} contacts={contacts} />
-            <TileIntake     preset={preset} session={session} refresh={refresh} />
-            <TilePayments   preset={preset} session={session} refresh={refresh} invoices={invoices} onPay={setPayModal} />
-            <TileInvoicing  preset={preset} session={session} refresh={refresh} contacts={contacts} />
-            <TileKanban     preset={preset} session={session} refresh={refresh} jobs={jobs} />
-            <TileAnalytics  preset={preset} kpis={kpis} activity={activity} />
-            <TileScheduling preset={preset} session={session} refresh={refresh} appointments={appointments} contacts={contacts} />
-            <TileWorkflow   preset={preset} session={session} refresh={refresh} />
-            <TileDocs       preset={preset} session={session} refresh={refresh} docs={docs} />
-            <TileNotify     preset={preset} session={session} refresh={refresh} />
+      {/* KPI STRIP · animated */}
+      <div className="max-w-[1500px] mx-auto px-5 lg:px-10 py-6 grid grid-cols-2 md:grid-cols-4 gap-4">
+        <KpiCard label={preset.kpi_labels.revenue}  value={kpis.revenue_usd || 0} prefix="$" theme={theme} Icon={TrendingUp} testid="kpi-revenue" />
+        <KpiCard label={preset.kpi_labels.pipeline} value={kpis.open_pipeline || 0} theme={theme} Icon={KanbanSquare} testid="kpi-pipeline" />
+        <KpiCard label={preset.kpi_labels.active}   value={kpis.staff_active || 0} theme={theme} Icon={Users} testid="kpi-active" />
+        <KpiCard label={preset.kpi_labels.avg}      value={kpis.avg_ticket || 0} prefix="$" theme={theme} Icon={DollarSign} testid="kpi-avg" />
+      </div>
+
+      {/* MAIN GRID: showcase deck + activity rail */}
+      <div className="max-w-[1500px] mx-auto px-5 lg:px-10 pb-14 grid lg:grid-cols-[1fr_340px] gap-6">
+        <div>
+          <div className="mb-4 flex items-baseline justify-between">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-[0.25em]" style={{ color: theme.primary }}>
+                20 · Capabilities Showcase
+              </div>
+              <h2 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">
+                Every operation your business runs — in one platform
+              </h2>
+            </div>
+            <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
+              {preset.tagline}
+            </div>
           </div>
 
-          {/* PREVIEW TILES */}
-          <SectionHeader label="10 · Coming in Session" note="Preview surfaces — we activate these live during the pitch." />
+          {/* ONE COHESIVE DECK */}
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {PREVIEW_TILES.map(p => <PreviewTile key={p.label} {...p} />)}
+            <InteractiveCard testid="card-crm" Icon={Users} title={`CRM · ${t.contact_plural}`} theme={theme}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "crm", title: `Unified ${t.contact_plural} Pipeline`, body: <CrmBody preset={preset} session={session} refresh={refresh} contacts={contacts} /> }); }}
+              stat={`${contacts.length} live`}
+            />
+            <InteractiveCard testid="card-intake" Icon={ClipboardList} title="Dynamic Intake" theme={theme}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "intake", title: "Dynamic Intake Form", body: <IntakeBody preset={preset} session={session} refresh={refresh} close={() => setDrawer(null)} /> }); }}
+              stat="Form → CRM in 0s"
+            />
+            <InteractiveCard testid="card-payments" Icon={CreditCard} title="Stripe Payments" theme={theme}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "pay", title: "Simulated Stripe Terminal", body: <PaymentsBody preset={preset} invoices={invoices} onPay={(inv) => { setPayModal(inv); setDrawer(null); }} /> }); }}
+              stat={`${invoices.filter(i => i.data.status !== "paid").length} open`}
+            />
+            <InteractiveCard testid="card-invoicing" Icon={DollarSign} title={`Automated ${t.invoice}`} theme={theme}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "inv", title: `Issue ${t.invoice}`, body: <InvoicingBody preset={preset} session={session} refresh={refresh} contacts={contacts} close={() => setDrawer(null)} /> }); }}
+              stat="Quote → paid link"
+            />
+            <InteractiveCard testid="card-kanban" Icon={KanbanSquare} title={`${t.job} Board`} theme={theme}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "kanban", title: `${t.job} Board · Drag to advance`, body: <KanbanBody preset={preset} session={session} refresh={refresh} jobs={jobs} /> }); }}
+              stat={`${jobs.length} in flight`}
+            />
+            <InteractiveCard testid="card-analytics" Icon={Activity} title="Real-Time Analytics" theme={theme}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "analytics", title: "Live Metrics", body: <AnalyticsBody preset={preset} kpis={kpis} activity={activity} /> }); }}
+              stat="Live"
+            />
+            <InteractiveCard testid="card-scheduling" Icon={Calendar} title={`${t.appointment} Booking`} theme={theme}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "sched", title: `Book ${t.appointment}`, body: <SchedulingBody preset={preset} session={session} refresh={refresh} appointments={appointments} contacts={contacts} close={() => setDrawer(null)} /> }); }}
+              stat={`${appointments.length} booked`}
+            />
+            <InteractiveCard testid="card-workflow" Icon={Zap} title="Workflow Logic" theme={theme}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "wf", title: "When-This-Then-That Automation", body: <WorkflowBody preset={preset} session={session} refresh={refresh} fireRipple={fireRipple} /> }); }}
+              stat="When / Then"
+            />
+            <InteractiveCard testid="card-docs" Icon={FileText} title="Document Vault" theme={theme}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "docs", title: "Secure Documents", body: <DocsBody preset={preset} session={session} refresh={refresh} docs={docs} /> }); }}
+              stat={`${docs.length} files`}
+            />
+            <InteractiveCard testid="card-notify" Icon={Bell} title="Notifications" theme={theme}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "notify", title: "Email + SMS Broadcast", body: <NotifyBody preset={preset} session={session} refresh={refresh} fireRipple={fireRipple} /> }); }}
+              stat="Email · SMS"
+            />
+
+            {/* Preview tiles — same visual family, subtle "coming in session" chip */}
+            {PREVIEW_TILES.map(p => (
+              <PreviewCard key={p.label} theme={theme} {...p} />
+            ))}
           </div>
         </div>
 
-        {/* ACTIVITY FEED */}
-        <ActivityFeed activity={activity} />
+        {/* ACTIVITY RAIL */}
+        <ActivityRail activity={activity} theme={theme} />
       </div>
 
-      {/* PAY MODAL */}
-      {payModal && (
-        <PayModal
-          invoice={payModal}
-          onClose={() => setPayModal(null)}
-          session={session}
-          preset={preset}
-          refresh={refresh}
-        />
-      )}
-    </div>
-  );
-};
-
-// -----------------------------------------------------------
-// Shared primitives
-// -----------------------------------------------------------
-const Kpi = ({ label, value, accent, testid }) => (
-  <div data-testid={testid} className="border border-nex-border p-3">
-    <div className="mono-body text-[10px] uppercase tracking-[0.2em] text-nex-muted">{label}</div>
-    <div className={`serif-head text-2xl ${accent}`}>{value}</div>
-  </div>
-);
-
-const SectionHeader = ({ label, note }) => (
-  <div className="flex items-end justify-between mt-2">
-    <div>
-      <div className="mono-label">// {label.toUpperCase()}</div>
-      <div className="mono-body text-[10px] text-nex-muted mt-1">{note}</div>
-    </div>
-  </div>
-);
-
-const Tile = ({ testid, Icon, title, subtitle, children }) => (
-  <div data-testid={testid} className="card-industrial corner-tick p-5">
-    <div className="flex items-start gap-3 mb-3">
-      <div className="w-9 h-9 border border-nex-gold/40 bg-nex-gold/10 flex items-center justify-center shrink-0">
-        <Icon size={16} className="text-nex-gold" />
-      </div>
-      <div className="min-w-0">
-        <div className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-silver">{title}</div>
-        {subtitle && <div className="mono-body text-[10px] text-nex-muted mt-0.5">{subtitle}</div>}
-      </div>
-    </div>
-    <div>{children}</div>
-  </div>
-);
-
-const btnPrimary = "mono-body text-[10px] uppercase tracking-[0.15em] px-3 py-2 bg-nex-gold text-black font-bold hover:bg-nex-gold/90 flex items-center justify-center gap-1 disabled:opacity-50";
-const btnSecondary = "mono-body text-[10px] uppercase tracking-[0.15em] px-3 py-2 border border-nex-border text-nex-chrome hover:border-nex-gold hover:text-nex-gold flex items-center justify-center gap-1 disabled:opacity-50";
-
-// -----------------------------------------------------------
-// TILES · Interactive
-// -----------------------------------------------------------
-const TileCRM = ({ preset, session, refresh, contacts }) => {
-  const t = preset.terminology;
-  return (
-    <Tile testid="tile-crm" Icon={Users}
-      title={`Unified CRM · ${t.contact_plural}`}
-      subtitle={`${contacts.length} live · click any stage to advance`}>
-      <div className="space-y-2 max-h-52 overflow-auto pr-1">
-        {contacts.map(c => (
-          <button key={c.id} data-testid={`crm-row-${c.id}`}
-            onClick={async () => {
-              const stages = preset.kanban_stages;
-              const idx = stages.indexOf(c.data.stage);
-              const next = stages[(idx + 1) % stages.length];
-              await axios.patch(`${API}/sandbox/session/${session.id}/records/${c.id}`, { data: { stage: next } });
-              await refresh(session.id);
-              toast.success(`${c.data.name} → ${next}`);
-            }}
-            className="w-full flex items-center justify-between px-3 py-2 border border-nex-border/60 hover:border-nex-gold hover:bg-nex-gold/5 text-left group">
-            <div className="min-w-0">
-              <div className="text-sm text-nex-silver truncate">{c.data.name}</div>
-              <div className="mono-body text-[10px] text-nex-muted truncate">{c.data.business}</div>
-            </div>
-            <span className="mono-body text-[9px] uppercase tracking-[0.15em] text-nex-gold shrink-0 flex items-center gap-1">
-              {c.data.stage} <ChevronRight size={11} />
-            </span>
-          </button>
-        ))}
-      </div>
-    </Tile>
-  );
-};
-
-const TileIntake = ({ preset, session, refresh }) => {
-  const t = preset.terminology;
-  const [name, setName] = useState("");
-  const [busi, setBusi] = useState("");
-  const [busy, setBusy] = useState(false);
-  const submit = async () => {
-    if (!name.trim()) return toast.error(`${t.contact} name required`);
-    setBusy(true);
-    await axios.post(`${API}/sandbox/session/${session.id}/records`, {
-      kind: "contact",
-      data: { name: name.trim(), business: busi.trim(), stage: preset.kanban_stages[0] },
-    });
-    setName(""); setBusi("");
-    await refresh(session.id);
-    setBusy(false);
-    toast.success(`New ${t.contact.toLowerCase()} intake captured`);
-  };
-  return (
-    <Tile testid="tile-intake" Icon={ClipboardList}
-      title="Dynamic Intake Form"
-      subtitle="Adds directly to the CRM · zero glue code">
-      <div className="space-y-2">
-        <input data-testid="intake-name"  value={name} onChange={e=>setName(e.target.value)} placeholder={`${t.contact} name`} className="input-industrial !py-2 text-sm" />
-        <input data-testid="intake-busi"  value={busi} onChange={e=>setBusi(e.target.value)} placeholder="Business / notes" className="input-industrial !py-2 text-sm" />
-        <button data-testid="intake-submit" onClick={submit} disabled={busy} className={btnPrimary + " w-full"}>
-          {busy ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />} Capture Intake
-        </button>
-      </div>
-    </Tile>
-  );
-};
-
-const TilePayments = ({ preset, invoices, onPay }) => {
-  const t = preset.terminology;
-  const open = invoices.filter(i => i.data.status !== "paid");
-  return (
-    <Tile testid="tile-payments" Icon={CreditCard}
-      title="Simulated Stripe Payments"
-      subtitle="Test card 4242 · watch the KPIs tick">
-      {open.length === 0 ? (
-        <div className="mono-body text-[10px] text-nex-muted p-3 text-center border border-dashed border-nex-border">
-          No open {t.invoice.toLowerCase()}s. Issue one from Invoicing →
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {open.map(i => (
-            <button key={i.id} data-testid={`pay-inv-${i.id}`} onClick={() => onPay(i)}
-              className="w-full flex items-center justify-between px-3 py-2 border border-nex-gold/40 bg-nex-gold/5 hover:bg-nex-gold/10 text-left">
-              <div className="min-w-0">
-                <div className="text-sm text-nex-silver truncate">{i.data.contact}</div>
-                <div className="mono-body text-[10px] text-nex-muted">{t.invoice} · Test Mode</div>
-              </div>
-              <div className="mono-body text-[11px] text-nex-gold shrink-0 flex items-center gap-1">
-                ${Number(i.data.amount).toLocaleString()} <ArrowRight size={12} />
-              </div>
-            </button>
-          ))}
-        </div>
-      )}
-    </Tile>
-  );
-};
-
-const TileInvoicing = ({ preset, session, refresh, contacts }) => {
-  const t = preset.terminology;
-  const [contact, setContact] = useState("");
-  const [amount, setAmount] = useState("");
-  const submit = async () => {
-    const amt = parseFloat(amount);
-    if (!contact || !amt) return toast.error(`${t.contact} + amount required`);
-    await axios.post(`${API}/sandbox/session/${session.id}/records`, {
-      kind: "invoice",
-      data: { contact, amount: amt, status: "unpaid", issued_at: new Date().toISOString() },
-    });
-    setAmount("");
-    await refresh(session.id);
-    toast.success(`${t.invoice} issued for $${amt}`);
-  };
-  return (
-    <Tile testid="tile-invoicing" Icon={DollarSign}
-      title={`Automated ${t.invoice}`}
-      subtitle="Quote → invoice → payment link in seconds">
-      <div className="space-y-2">
-        <select data-testid="inv-contact" value={contact} onChange={e=>setContact(e.target.value)} className="input-industrial !py-2 text-sm">
-          <option value="">Choose {t.contact.toLowerCase()}…</option>
-          {contacts.map(c => <option key={c.id} value={c.data.name}>{c.data.name}</option>)}
-        </select>
-        <div className="flex gap-2">
-          <input data-testid="inv-amount" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="$ Amount" type="number" className="input-industrial !py-2 text-sm flex-1" />
-          <button data-testid="inv-submit" onClick={submit} className={btnPrimary}>Issue</button>
-        </div>
-      </div>
-    </Tile>
-  );
-};
-
-const TileKanban = ({ preset, session, refresh, jobs }) => {
-  const stages = preset.kanban_stages;
-  const advance = async (j) => {
-    const idx = stages.indexOf(j.data.stage);
-    const next = stages[(idx + 1) % stages.length];
-    await axios.patch(`${API}/sandbox/session/${session.id}/records/${j.id}`, { data: { stage: next } });
-    await refresh(session.id);
-  };
-  return (
-    <Tile testid="tile-kanban" Icon={KanbanSquare}
-      title={`${preset.terminology.job} Board`}
-      subtitle="Tap any card to move it forward">
-      <div className="grid grid-cols-4 gap-1.5 mt-1">
-        {stages.map(s => (
-          <div key={s} className="border border-nex-border/50 p-1.5 min-h-[110px]">
-            <div className="mono-body text-[9px] uppercase tracking-[0.1em] text-nex-muted mb-1 truncate">{s}</div>
-            <div className="space-y-1">
-              {jobs.filter(j => j.data.stage === s).map(j => (
-                <button key={j.id} data-testid={`kanban-card-${j.id}`} onClick={() => advance(j)}
-                  className="w-full text-left px-1.5 py-1 border border-nex-gold/30 bg-nex-gold/5 hover:bg-nex-gold/15">
-                  <div className="text-[10px] text-nex-silver truncate">{j.data.title}</div>
-                  <div className="mono-body text-[9px] text-nex-gold">${j.data.value}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-    </Tile>
-  );
-};
-
-const TileAnalytics = ({ preset, kpis, activity }) => {
-  const bars = activity.slice(0, 12).reverse();
-  return (
-    <Tile testid="tile-analytics" Icon={Activity}
-      title="Real-Time Analytics"
-      subtitle="Each action pushes new data live">
-      <div className="grid grid-cols-2 gap-2 mb-3">
-        <MiniStat label={preset.kpi_labels.revenue} value={`$${Math.round(kpis.revenue_usd || 0).toLocaleString()}`} />
-        <MiniStat label="Actions" value={kpis.actions_total || 0} />
-      </div>
-      <div className="flex items-end gap-1 h-16">
-        {bars.length === 0 && <div className="text-[10px] text-nex-muted">Take an action to populate the chart.</div>}
-        {bars.map((_, i) => (
-          <div key={i} className="flex-1 bg-nex-gold/50 hover:bg-nex-gold transition-all"
-               style={{ height: `${20 + (i % 5) * 15 + Math.random() * 20}%` }} />
-        ))}
-      </div>
-    </Tile>
-  );
-};
-
-const MiniStat = ({ label, value }) => (
-  <div className="border border-nex-border/50 px-2 py-1.5">
-    <div className="mono-body text-[9px] uppercase text-nex-muted tracking-[0.15em]">{label}</div>
-    <div className="text-nex-gold text-sm">{value}</div>
-  </div>
-);
-
-const TileScheduling = ({ preset, session, refresh, appointments, contacts }) => {
-  const t = preset.terminology;
-  const slots = ["9:00 AM", "11:30 AM", "2:00 PM", "4:15 PM"];
-  const [contact, setContact] = useState("");
-  const [slot, setSlot] = useState(slots[0]);
-  const book = async () => {
-    if (!contact) return toast.error(`Pick a ${t.contact.toLowerCase()}`);
-    await axios.post(`${API}/sandbox/session/${session.id}/records`, {
-      kind: "appointment",
-      data: { contact, at: `Today · ${slot}`, service: preset.terminology.appointment },
-    });
-    await refresh(session.id);
-    toast.success(`${t.appointment} confirmed for ${contact} @ ${slot}`);
-  };
-  return (
-    <Tile testid="tile-scheduling" Icon={Calendar}
-      title={`${t.appointment} Booking`}
-      subtitle="Resource-aware calendar · instant confirmation">
-      <div className="space-y-2">
-        <select data-testid="sched-contact" value={contact} onChange={e=>setContact(e.target.value)} className="input-industrial !py-2 text-sm">
-          <option value="">Pick {t.contact.toLowerCase()}…</option>
-          {contacts.map(c => <option key={c.id} value={c.data.name}>{c.data.name}</option>)}
-        </select>
-        <div className="flex gap-1 flex-wrap">
-          {slots.map(s => (
-            <button key={s} data-testid={`slot-${s}`} onClick={()=>setSlot(s)}
-              className={`mono-body text-[10px] px-2 py-1 border ${slot === s ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-nex-border text-nex-chrome hover:border-nex-gold"}`}>
-              {s}
-            </button>
-          ))}
-        </div>
-        <button data-testid="sched-book" onClick={book} className={btnPrimary + " w-full"}>
-          <Calendar size={12} /> Confirm {t.appointment}
-        </button>
-        {appointments.length > 0 && (
-          <div className="mono-body text-[10px] text-nex-muted pt-1">Latest: {appointments[0].data.contact} · {appointments[0].data.at}</div>
+      {/* DRAWER */}
+      <AnimatePresence>
+        {drawer && (
+          <Drawer key={drawer.key} onClose={() => setDrawer(null)} title={drawer.title} theme={theme}>
+            {drawer.body}
+          </Drawer>
         )}
-      </div>
-    </Tile>
+      </AnimatePresence>
+
+      {/* STRIPE MODAL */}
+      <AnimatePresence>
+        {payModal && (
+          <PayModal
+            invoice={payModal}
+            onClose={() => setPayModal(null)}
+            session={session}
+            preset={preset}
+            refresh={refresh}
+            theme={theme}
+          />
+        )}
+      </AnimatePresence>
+    </div>
   );
 };
 
-const TileWorkflow = ({ preset, session, refresh }) => {
-  const [busy, setBusy] = useState(false);
-  const trigger = async () => {
-    setBusy(true);
-    await axios.post(`${API}/sandbox/session/${session.id}/workflow/trigger`, {
-      when_field: "stage",
-      when_value: preset.kanban_stages[preset.kanban_stages.length - 1],
-      then_action: "send_notification",
-      then_message: `Auto-notify: ${preset.terminology.job} closed · trigger CSAT SMS`,
-    });
-    await refresh(session.id);
-    setBusy(false);
-    toast.success("Workflow rule fired · check activity feed");
-  };
-  return (
-    <Tile testid="tile-workflow" Icon={Zap}
-      title="Automated Workflow Logic"
-      subtitle={`When "${preset.kanban_stages[preset.kanban_stages.length - 1]}" → Send CSAT`}>
-      <div className="mono-body text-[10px] leading-relaxed text-nex-chrome mb-3 p-2 border-l-2 border-nex-gold/60 bg-nex-gold/5">
-        <span className="text-nex-gold">WHEN</span> {preset.terminology.job} stage = <span className="text-nex-silver">{preset.kanban_stages[preset.kanban_stages.length - 1]}</span><br />
-        <span className="text-nex-gold">THEN</span> auto-send follow-up SMS &amp; email
+/* ============================================================
+   Card primitives
+   ============================================================ */
+const KpiCard = ({ label, value, prefix = "", theme, Icon, testid }) => (
+  <motion.div
+    data-testid={testid}
+    whileHover={{ y: -3 }}
+    className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition-shadow"
+  >
+    <div className="flex items-center justify-between mb-2">
+      <div className="text-[10px] uppercase font-bold tracking-widest text-slate-500">{label}</div>
+      <div className="w-7 h-7 rounded-lg flex items-center justify-center"
+           style={{ background: theme.primarySoft, color: theme.primary }}>
+        <Icon size={14} />
       </div>
-      <button data-testid="wf-trigger" onClick={trigger} disabled={busy} className={btnPrimary + " w-full"}>
-        {busy ? <Loader2 size={12} className="animate-spin" /> : <Play size={12} />} Fire Rule
-      </button>
-    </Tile>
-  );
-};
+    </div>
+    <AnimatedNumber value={value} prefix={prefix} className="text-2xl font-bold text-slate-900 tabular-nums" />
+  </motion.div>
+);
 
-const TileDocs = ({ preset, session, refresh, docs }) => {
-  const fake = ["Insurance-Cert.pdf", "PO-4471.xlsx", "Photo-Site-A.jpg", "Contract-v2.docx"];
-  const upload = async () => {
-    const name = fake[Math.floor(Math.random() * fake.length)];
-    await axios.post(`${API}/sandbox/session/${session.id}/records`, {
-      kind: "document",
-      data: { name, size_kb: 120 + Math.floor(Math.random() * 900) },
-    });
-    await refresh(session.id);
-    toast.success(`Filed ${name}`);
-  };
-  return (
-    <Tile testid="tile-docs" Icon={FileText}
-      title="Document Vault"
-      subtitle="Secure storage · tag any file to a record">
-      <button data-testid="doc-upload" onClick={upload} className={btnSecondary + " w-full mb-2"}>
-        <Plus size={12} /> Simulate Upload
-      </button>
-      <div className="space-y-1 max-h-28 overflow-auto">
-        {docs.slice(0, 5).map(d => (
-          <div key={d.id} className="flex items-center justify-between text-[11px] text-nex-chrome border-b border-nex-border/30 py-1">
-            <span className="truncate mr-2">{d.data.name}</span>
-            <span className="mono-body text-[9px] text-nex-muted shrink-0">{d.data.size_kb} KB</span>
-          </div>
-        ))}
-        {docs.length === 0 && <div className="mono-body text-[10px] text-nex-muted">No files yet.</div>}
+const InteractiveCard = ({ testid, Icon, title, stat, theme, onClick }) => (
+  <motion.button
+    data-testid={testid}
+    onClick={onClick}
+    whileHover={{ y: -4, boxShadow: "0 20px 40px -20px rgba(15, 23, 42, 0.25)" }}
+    whileTap={{ scale: 0.98 }}
+    className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm hover:border-slate-300 text-left group relative overflow-hidden"
+  >
+    {/* Accent bar */}
+    <div className="absolute inset-x-0 top-0 h-1 rounded-t-2xl"
+         style={{ background: `linear-gradient(90deg, ${theme.primary}, ${theme.accent})` }} />
+    <div className="flex items-center justify-between mb-3">
+      <div className="w-11 h-11 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110"
+           style={{ background: theme.primarySoft, color: theme.primary }}>
+        <Icon size={20} />
       </div>
-    </Tile>
-  );
-};
+      <span className="text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded-full"
+            style={{ background: "#F1F5F9", color: theme.primary }}>
+        {stat}
+      </span>
+    </div>
+    <div className="text-base font-bold text-slate-900 leading-tight">{title}</div>
+    <div className="flex items-center gap-1 mt-2 text-[11px] font-semibold" style={{ color: theme.primary }}>
+      Open live demo <ChevronRight size={12} className="group-hover:translate-x-1 transition-transform" />
+    </div>
+  </motion.button>
+);
 
-const TileNotify = ({ preset, session, refresh }) => {
-  const [channel, setChannel] = useState("email");
-  const send = async () => {
-    await axios.post(`${API}/sandbox/session/${session.id}/records`, {
-      kind: "notification",
-      data: { channel, body: `${preset.terminology.contact} broadcast · ${new Date().toLocaleTimeString()}` },
-    });
-    // Log via workflow-style activity so it shows in feed
-    await axios.post(`${API}/sandbox/session/${session.id}/workflow/trigger`, {
-      when_field: "channel",
-      when_value: channel,
-      then_action: `notify_${channel}`,
-      then_message: `Broadcast ${channel} to all ${preset.terminology.contact_plural.toLowerCase()}`,
-    });
-    await refresh(session.id);
-    toast.success(`${channel.toUpperCase()} broadcast dispatched`);
-  };
-  return (
-    <Tile testid="tile-notify" Icon={Bell}
-      title="Notifications & Alerts"
-      subtitle="Email · SMS · triggered on any status change">
-      <div className="flex gap-1 mb-2">
-        {["email", "sms"].map(c => (
-          <button key={c} onClick={()=>setChannel(c)} data-testid={`notify-ch-${c}`}
-            className={`flex-1 mono-body text-[10px] px-2 py-1.5 border ${channel === c ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-nex-border text-nex-chrome hover:border-nex-gold"}`}>
-            {c.toUpperCase()}
-          </button>
-        ))}
+const PreviewCard = ({ Icon, label, desc, theme }) => (
+  <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm relative overflow-hidden opacity-95 hover:opacity-100 transition-opacity">
+    <div className="absolute inset-x-0 top-0 h-1 rounded-t-2xl bg-slate-200" />
+    <div className="flex items-center justify-between mb-3">
+      <div className="w-11 h-11 rounded-xl flex items-center justify-center bg-slate-100 text-slate-500">
+        <Icon size={20} />
       </div>
-      <button data-testid="notify-send" onClick={send} className={btnPrimary + " w-full"}>
-        <Bell size={12} /> Broadcast Now
-      </button>
-    </Tile>
-  );
-};
+      <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-1 rounded-full border"
+            style={{ borderColor: theme.primarySoft, color: theme.primary, background: theme.primarySoft }}>
+        Live in session
+      </span>
+    </div>
+    <div className="text-base font-bold text-slate-900 leading-tight">{label}</div>
+    <div className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">{desc}</div>
+  </div>
+);
 
-// -----------------------------------------------------------
-// PREVIEW TILES · 10 "coming in session"
-// -----------------------------------------------------------
 const PREVIEW_TILES = [
   { Icon: Sparkles,    label: "Natural-Language UI Mods",     desc: "Prompt the platform to add a column, hide a field, or re-brand a button — live." },
   { Icon: UserSquare,  label: "Client / Patient Portals",     desc: "External surfaces for prospects to review jobs, approve quotes, upload files." },
@@ -615,92 +449,493 @@ const PREVIEW_TILES = [
   { Icon: Cable,       label: "API & Legacy Connectivity",    desc: "Bridge to old databases, POS systems, and vendor APIs." },
 ];
 
-const PreviewTile = ({ Icon, label, desc }) => (
-  <div className="card-industrial corner-tick p-4 hover:border-nex-gold/60 transition-colors">
-    <div className="flex items-start gap-3">
-      <div className="w-9 h-9 border border-nex-border flex items-center justify-center shrink-0">
-        <Icon size={15} className="text-nex-chrome" />
+/* ============================================================
+   DRAWER
+   ============================================================ */
+const Drawer = ({ children, onClose, title, theme }) => (
+  <>
+    <motion.div
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50" onClick={onClose}
+    />
+    <motion.div
+      initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }}
+      transition={{ type: "spring", damping: 28, stiffness: 260 }}
+      className="fixed right-0 top-0 h-full w-full max-w-xl bg-white z-50 shadow-2xl overflow-y-auto"
+      data-testid="drawer"
+    >
+      <div className="sticky top-0 bg-white/95 backdrop-blur border-b border-slate-200 px-6 py-4 flex items-center justify-between z-10">
+        <div>
+          <div className="text-[10px] font-bold uppercase tracking-[0.25em]" style={{ color: theme.primary }}>Live · Sandbox</div>
+          <h3 className="text-lg font-bold text-slate-900 mt-0.5">{title}</h3>
+        </div>
+        <button onClick={onClose} data-testid="drawer-close" className="w-9 h-9 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-500 hover:text-slate-900 transition-colors">
+          <X size={18} />
+        </button>
       </div>
-      <div className="min-w-0">
-        <div className="mono-body text-[10px] uppercase tracking-[0.2em] text-nex-silver">{label}</div>
-        <div className="mono-body text-[10px] text-nex-muted mt-1 leading-relaxed">{desc}</div>
-        <div className="mono-body text-[9px] uppercase tracking-[0.2em] text-nex-gold mt-2">Live demo · coming in session</div>
-      </div>
-    </div>
-  </div>
+      <div className="px-6 py-6">{children}</div>
+    </motion.div>
+  </>
 );
 
-// -----------------------------------------------------------
-// ACTIVITY FEED (sticky right rail)
-// -----------------------------------------------------------
-const ActivityFeed = ({ activity }) => (
-  <aside className="lg:sticky lg:top-40 h-fit">
-    <div className="card-industrial corner-tick p-4">
-      <div className="flex items-center gap-2 mb-3">
-        <span className="w-1.5 h-1.5 rounded-full bg-nex-gold animate-pulse-gold" />
-        <div className="mono-label">// LIVE SYSTEM FEED</div>
+/* ============================================================
+   Common styled controls (light theme)
+   ============================================================ */
+const inputCls = "w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-indigo-500";
+const btnPrimary = (theme) => ({
+  className: "w-full px-4 py-2.5 rounded-lg text-sm font-bold text-white flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all disabled:opacity-50",
+  style: { background: `linear-gradient(135deg, ${theme.primary}, ${theme.accent})` },
+});
+
+/* ============================================================
+   Drawer bodies
+   ============================================================ */
+const CrmBody = ({ preset, session, refresh, contacts }) => {
+  const stages = preset.kanban_stages;
+  const advance = async (c) => {
+    const idx = stages.indexOf(c.data.stage);
+    const next = stages[(idx + 1) % stages.length];
+    await axios.patch(`${API}/sandbox/session/${session.id}/records/${c.id}`, { data: { stage: next } });
+    await refresh(session.id);
+    toast.success(`${c.data.name} → ${next}`);
+  };
+  return (
+    <div className="space-y-2">
+      {contacts.map(c => (
+        <button key={c.id} onClick={() => advance(c)}
+          className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 text-left transition-all">
+          <div>
+            <div className="font-semibold text-slate-800">{c.data.name}</div>
+            <div className="text-xs text-slate-500">{c.data.business}</div>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-1 rounded-full bg-indigo-50 text-indigo-700 flex items-center gap-1">
+            {c.data.stage} <ChevronRight size={11} />
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+};
+
+const IntakeBody = ({ preset, session, refresh, close }) => {
+  const t = preset.terminology;
+  const theme = INDUSTRY_THEME[session.industry];
+  const [name, setName] = useState(""); const [busi, setBusi] = useState(""); const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!name.trim()) return toast.error(`${t.contact} name required`);
+    setBusy(true);
+    await axios.post(`${API}/sandbox/session/${session.id}/records`, {
+      kind: "contact", data: { name: name.trim(), business: busi.trim(), stage: preset.kanban_stages[0] },
+    });
+    await refresh(session.id); setBusy(false); close(); toast.success(`New ${t.contact.toLowerCase()} captured`);
+  };
+  return (
+    <div className="space-y-3">
+      <div>
+        <label className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1 block">{t.contact} name</label>
+        <input value={name} onChange={e=>setName(e.target.value)} className={inputCls} placeholder={`e.g. Acme Corp`} data-testid="intake-name" />
       </div>
-      <div className="space-y-2 max-h-[560px] overflow-auto pr-1" data-testid="activity-feed">
-        {activity.length === 0 && <div className="mono-body text-[10px] text-nex-muted">Nothing yet — take an action.</div>}
-        {activity.map(a => (
-          <div key={a.id} className="border-l-2 border-nex-gold/40 pl-2 py-1">
-            <div className="text-[11px] text-nex-silver leading-tight">
-              <span className="text-nex-gold">{a.verb}</span> <span className="text-nex-chrome">{a.subject}</span>
-            </div>
-            <div className="mono-body text-[9px] text-nex-muted mt-0.5">
-              {new Date(a.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
-              {a.meta?.amount && <> · ${Number(a.meta.amount).toLocaleString()}</>}
-            </div>
+      <div>
+        <label className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1 block">Business / notes</label>
+        <input value={busi} onChange={e=>setBusi(e.target.value)} className={inputCls} placeholder="Optional detail" data-testid="intake-busi" />
+      </div>
+      <button data-testid="intake-submit" onClick={submit} disabled={busy} {...btnPrimary(theme)}>
+        {busy ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />} Capture Intake
+      </button>
+    </div>
+  );
+};
+
+const PaymentsBody = ({ preset, invoices, onPay }) => {
+  const open = invoices.filter(i => i.data.status !== "paid");
+  if (open.length === 0) return <div className="text-center py-10 text-slate-500 text-sm">No open {preset.terminology.invoice.toLowerCase()}s. Issue one from the Invoicing tile first.</div>;
+  return (
+    <div className="space-y-2">
+      {open.map(i => (
+        <button key={i.id} data-testid={`pay-inv-${i.id}`} onClick={() => onPay(i)}
+          className="w-full flex items-center justify-between px-4 py-3 rounded-xl border-2 border-indigo-200 bg-indigo-50/40 hover:bg-indigo-50 text-left transition-all">
+          <div>
+            <div className="font-semibold text-slate-900">{i.data.contact}</div>
+            <div className="text-xs text-slate-500">{preset.terminology.invoice} · Test mode</div>
+          </div>
+          <div className="text-indigo-700 font-bold flex items-center gap-1">
+            ${Number(i.data.amount).toLocaleString()} <ArrowRight size={13} />
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+};
+
+const InvoicingBody = ({ preset, session, refresh, contacts, close }) => {
+  const t = preset.terminology;
+  const theme = INDUSTRY_THEME[session.industry];
+  const [contact, setContact] = useState(""); const [amount, setAmount] = useState("");
+  const submit = async () => {
+    const amt = parseFloat(amount);
+    if (!contact || !amt) return toast.error(`${t.contact} + amount required`);
+    await axios.post(`${API}/sandbox/session/${session.id}/records`, {
+      kind: "invoice", data: { contact, amount: amt, status: "unpaid", issued_at: new Date().toISOString() },
+    });
+    await refresh(session.id); close(); toast.success(`${t.invoice} issued for $${amt}`);
+  };
+  return (
+    <div className="space-y-3">
+      <div>
+        <label className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1 block">{t.contact}</label>
+        <select value={contact} onChange={e=>setContact(e.target.value)} className={inputCls} data-testid="inv-contact">
+          <option value="">Choose {t.contact.toLowerCase()}…</option>
+          {contacts.map(c => <option key={c.id} value={c.data.name}>{c.data.name}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1 block">Amount ($)</label>
+        <input value={amount} onChange={e=>setAmount(e.target.value)} type="number" className={inputCls} placeholder="1500" data-testid="inv-amount" />
+      </div>
+      <button onClick={submit} {...btnPrimary(theme)} data-testid="inv-submit"><DollarSign size={13} /> Issue {t.invoice}</button>
+    </div>
+  );
+};
+
+const KanbanBody = ({ preset, session, refresh, jobs }) => {
+  const stages = preset.kanban_stages;
+  const [dragId, setDragId] = useState(null);
+  const drop = async (stage) => {
+    if (!dragId) return;
+    await axios.patch(`${API}/sandbox/session/${session.id}/records/${dragId}`, { data: { stage } });
+    setDragId(null);
+    await refresh(session.id);
+    toast.success(`Advanced to ${stage}`);
+  };
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+      {stages.map(s => (
+        <div key={s}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={() => drop(s)}
+          className="min-h-[220px] rounded-xl border-2 border-dashed border-slate-200 bg-slate-50/60 p-2">
+          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-1 py-1">{s}</div>
+          <div className="space-y-1.5">
+            {jobs.filter(j => j.data.stage === s).map(j => (
+              <div key={j.id}
+                draggable
+                onDragStart={() => setDragId(j.id)}
+                data-testid={`kanban-card-${j.id}`}
+                className="cursor-grab active:cursor-grabbing bg-white rounded-lg p-2.5 border border-slate-200 shadow-sm hover:shadow-md transition-all">
+                <div className="text-xs font-semibold text-slate-800 truncate">{j.data.title}</div>
+                <div className="text-[10px] text-slate-500 truncate">{j.data.contact}</div>
+                <div className="text-xs font-bold text-indigo-700 mt-1">${j.data.value}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const AnalyticsBody = ({ preset, kpis, activity }) => {
+  const theme = INDUSTRY_THEME[preset.terminology === preset.terminology ? "field_services" : "field_services"];
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="p-4 rounded-xl bg-gradient-to-br from-indigo-50 to-cyan-50">
+          <div className="text-[10px] font-bold uppercase text-slate-500">{preset.kpi_labels.revenue}</div>
+          <AnimatedNumber value={kpis.revenue_usd || 0} prefix="$" className="text-3xl font-bold text-slate-900" />
+        </div>
+        <div className="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-teal-50">
+          <div className="text-[10px] font-bold uppercase text-slate-500">Actions</div>
+          <AnimatedNumber value={kpis.actions_total || 0} className="text-3xl font-bold text-slate-900" />
+        </div>
+      </div>
+      <div className="flex items-end gap-1.5 h-24 p-3 bg-white rounded-xl border border-slate-200">
+        {activity.slice(0, 14).reverse().map((_, i) => (
+          <motion.div key={i}
+            initial={{ height: 0 }}
+            animate={{ height: `${25 + (i % 5) * 15 + Math.random() * 25}%` }}
+            transition={{ delay: i * 0.05 }}
+            className="flex-1 rounded-t-md bg-gradient-to-t from-indigo-500 to-cyan-400" />
+        ))}
+        {activity.length === 0 && <div className="text-xs text-slate-400 m-auto">Trigger actions to see the chart populate</div>}
+      </div>
+    </div>
+  );
+};
+
+const SchedulingBody = ({ preset, session, refresh, appointments, contacts, close }) => {
+  const t = preset.terminology;
+  const theme = INDUSTRY_THEME[session.industry];
+  const slots = ["9:00 AM", "11:30 AM", "2:00 PM", "4:15 PM"];
+  const [contact, setContact] = useState(""); const [slot, setSlot] = useState(slots[0]);
+  const book = async () => {
+    if (!contact) return toast.error(`Pick a ${t.contact.toLowerCase()}`);
+    await axios.post(`${API}/sandbox/session/${session.id}/records`, {
+      kind: "appointment", data: { contact, at: `Today · ${slot}`, service: t.appointment },
+    });
+    await refresh(session.id); close(); toast.success(`${t.appointment} confirmed for ${contact}`);
+  };
+  return (
+    <div className="space-y-3">
+      <div>
+        <label className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1 block">{t.contact}</label>
+        <select value={contact} onChange={e=>setContact(e.target.value)} className={inputCls} data-testid="sched-contact">
+          <option value="">Pick {t.contact.toLowerCase()}…</option>
+          {contacts.map(c => <option key={c.id} value={c.data.name}>{c.data.name}</option>)}
+        </select>
+      </div>
+      <div>
+        <label className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-2 block">Available slots</label>
+        <div className="grid grid-cols-2 gap-2">
+          {slots.map(s => (
+            <button key={s} onClick={() => setSlot(s)}
+              data-testid={`slot-${s}`}
+              className={`px-3 py-2 rounded-lg font-semibold text-sm border-2 transition-all ${
+                slot === s ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 hover:border-indigo-300"
+              }`}>
+              {s}
+            </button>
+          ))}
+        </div>
+      </div>
+      <button onClick={book} {...btnPrimary(theme)} data-testid="sched-book"><Calendar size={13} /> Confirm {t.appointment}</button>
+    </div>
+  );
+};
+
+const WorkflowBody = ({ preset, session, refresh, fireRipple }) => {
+  const theme = INDUSTRY_THEME[session.industry];
+  const [busy, setBusy] = useState(false);
+  const trigger = async (e) => {
+    setBusy(true); fireRipple(e);
+    await axios.post(`${API}/sandbox/session/${session.id}/workflow/trigger`, {
+      when_field: "stage",
+      when_value: preset.kanban_stages[preset.kanban_stages.length - 1],
+      then_action: "send_notification",
+      then_message: `Auto-notify: ${preset.terminology.job} closed`,
+    });
+    await refresh(session.id); setBusy(false);
+    toast.success("⚡ Workflow fired · check the activity rail");
+  };
+  return (
+    <div className="space-y-4">
+      <div className="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-100 font-mono text-sm space-y-1">
+        <div><span className="text-amber-700 font-bold">WHEN</span> <span className="text-slate-600">{preset.terminology.job.toLowerCase()}.stage ==</span> <span className="text-slate-900 font-semibold">&ldquo;{preset.kanban_stages[preset.kanban_stages.length - 1]}&rdquo;</span></div>
+        <div><span className="text-emerald-700 font-bold">THEN</span> <span className="text-slate-600">send SMS + email + log CSAT survey</span></div>
+      </div>
+      <button onClick={trigger} disabled={busy} {...btnPrimary(theme)} data-testid="wf-trigger">
+        {busy ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} />} Fire Rule Now
+      </button>
+    </div>
+  );
+};
+
+const DocsBody = ({ preset, session, refresh, docs }) => {
+  const theme = INDUSTRY_THEME[session.industry];
+  const fake = ["Insurance-Cert.pdf", "PO-4471.xlsx", "Photo-Site-A.jpg", "Contract-v2.docx"];
+  const upload = async () => {
+    const name = fake[Math.floor(Math.random() * fake.length)];
+    await axios.post(`${API}/sandbox/session/${session.id}/records`, {
+      kind: "document", data: { name, size_kb: 120 + Math.floor(Math.random() * 900) },
+    });
+    await refresh(session.id);
+    toast.success(`Filed ${name}`);
+  };
+  return (
+    <div className="space-y-3">
+      <button onClick={upload} {...btnPrimary(theme)} data-testid="doc-upload"><Plus size={13} /> Simulate Upload</button>
+      <div className="space-y-1.5">
+        {docs.map(d => (
+          <div key={d.id} className="flex items-center justify-between px-3 py-2 rounded-lg border border-slate-200">
+            <span className="text-sm text-slate-700 truncate mr-2">{d.data.name}</span>
+            <span className="text-[10px] font-bold text-slate-500 shrink-0">{d.data.size_kb} KB</span>
           </div>
         ))}
+        {docs.length === 0 && <div className="text-center py-6 text-slate-400 text-sm">No files yet.</div>}
+      </div>
+    </div>
+  );
+};
+
+const NotifyBody = ({ preset, session, refresh, fireRipple }) => {
+  const theme = INDUSTRY_THEME[session.industry];
+  const [channel, setChannel] = useState("email");
+  const send = async (e) => {
+    fireRipple(e);
+    await axios.post(`${API}/sandbox/session/${session.id}/workflow/trigger`, {
+      when_field: "channel", when_value: channel,
+      then_action: `notify_${channel}`,
+      then_message: `Broadcast ${channel} to ${preset.terminology.contact_plural.toLowerCase()}`,
+    });
+    await refresh(session.id);
+    toast.success(`📣 ${channel.toUpperCase()} broadcast dispatched to ${preset.terminology.contact_plural.toLowerCase()}`);
+  };
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        {["email", "sms"].map(c => (
+          <button key={c} onClick={() => setChannel(c)}
+            data-testid={`notify-ch-${c}`}
+            className={`flex-1 px-3 py-2.5 rounded-lg font-bold text-sm border-2 transition-all ${
+              channel === c ? "border-indigo-500 bg-indigo-50 text-indigo-700" : "border-slate-200 hover:border-indigo-300 text-slate-600"
+            }`}>
+            {c.toUpperCase()}
+          </button>
+        ))}
+      </div>
+      <button onClick={send} {...btnPrimary(theme)} data-testid="notify-send"><Bell size={13} /> Broadcast to {preset.terminology.contact_plural}</button>
+    </div>
+  );
+};
+
+/* ============================================================
+   ACTIVITY RAIL
+   ============================================================ */
+const ActivityRail = ({ activity, theme }) => (
+  <aside className="lg:sticky lg:top-32 h-fit">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-4">
+      <div className="flex items-center gap-2 mb-4">
+        <span className="relative flex h-2 w-2">
+          <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+        </span>
+        <div className="text-[10px] uppercase font-bold tracking-[0.25em] text-slate-700">Live System Feed</div>
+      </div>
+      <div className="space-y-2 max-h-[560px] overflow-auto pr-1" data-testid="activity-feed">
+        <AnimatePresence initial={false}>
+          {activity.length === 0 && <div className="text-xs text-slate-400 py-6 text-center">Nothing yet — take an action.</div>}
+          {activity.map(a => (
+            <motion.div key={a.id}
+              initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }}
+              className="border-l-4 pl-3 py-1.5" style={{ borderColor: theme.primary }}>
+              <div className="text-xs text-slate-700 leading-snug">
+                <span className="font-semibold" style={{ color: theme.primary }}>{a.verb}</span>{" "}
+                <span className="font-medium text-slate-900">{a.subject}</span>
+              </div>
+              <div className="text-[10px] text-slate-400 mt-0.5 font-mono">
+                {new Date(a.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                {a.meta?.amount && <> · ${Number(a.meta.amount).toLocaleString()}</>}
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
     </div>
   </aside>
 );
 
-// -----------------------------------------------------------
-// PAY MODAL (fake Stripe test-card flow)
-// -----------------------------------------------------------
-const PayModal = ({ invoice, onClose, session, preset, refresh }) => {
-  const [card, setCard] = useState("4242 4242 4242 4242");
+/* ============================================================
+   STRIPE MODAL · flip card + confetti
+   ============================================================ */
+const PayModal = ({ invoice, onClose, session, preset, refresh, theme }) => {
+  const [card] = useState("4242 4242 4242 4242");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const pay = async () => {
     setBusy(true);
-    await new Promise(r => setTimeout(r, 900));   // fake network latency
+    await new Promise(r => setTimeout(r, 1200));
     await axios.post(`${API}/sandbox/session/${session.id}/pay`, {
-      invoice_id: invoice.id,
-      card_last4: card.replace(/\D/g, "").slice(-4),
+      invoice_id: invoice.id, card_last4: "4242",
     });
     setBusy(false); setDone(true);
     await refresh(session.id);
-    setTimeout(onClose, 1400);
+    setTimeout(onClose, 2000);
   };
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center px-4" onClick={onClose}>
-      <div className="card-industrial corner-tick p-6 w-full max-w-md" onClick={e => e.stopPropagation()} data-testid="pay-modal">
-        <div className="mono-label mb-2">// STRIPE TEST MODE</div>
-        <div className="serif-head text-2xl mb-1">Charge {preset.terminology.contact}</div>
-        <div className="mono-body text-[11px] text-nex-muted mb-4">
-          {invoice.data.contact} · <span className="text-nex-gold">${Number(invoice.data.amount).toLocaleString()}</span>
+    <motion.div
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[70] flex items-center justify-center px-4"
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ scale: 0.9, y: 30 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 30 }}
+        transition={{ type: "spring", damping: 22 }}
+        className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden relative"
+        onClick={e => e.stopPropagation()}
+        data-testid="pay-modal"
+      >
+        {/* Confetti burst on success */}
+        {done && <ConfettiBurst />}
+
+        <div className="p-6 border-b border-slate-100">
+          <div className="text-[10px] uppercase font-bold tracking-[0.25em]" style={{ color: theme.primary }}>Stripe · Test Mode</div>
+          <div className="text-2xl font-bold text-slate-900 mt-1">Charge {preset.terminology.contact}</div>
+          <div className="text-sm text-slate-500 mt-1">{invoice.data.contact} · <span className="font-bold text-slate-900">${Number(invoice.data.amount).toLocaleString()}</span></div>
         </div>
-        {done ? (
-          <div className="text-center py-6">
-            <CheckCircle2 size={56} className="text-emerald-300 mx-auto mb-3" />
-            <div className="mono-body text-[11px] uppercase tracking-[0.2em] text-emerald-300">Payment Successful</div>
-            <div className="mono-body text-[10px] text-nex-muted mt-1">KPIs updating in real time…</div>
+
+        <div className="p-6">
+          {/* Card visual · flips on payment */}
+          <div className="perspective-[1200px]">
+            <motion.div
+              animate={{ rotateY: done ? 180 : 0 }}
+              transition={{ duration: 0.7 }}
+              className="relative w-full h-44 rounded-2xl [transform-style:preserve-3d] mb-5"
+            >
+              {/* FRONT */}
+              <div
+                className="absolute inset-0 rounded-2xl p-5 text-white [backface-visibility:hidden] shadow-xl"
+                style={{ background: `linear-gradient(135deg, ${theme.primary}, ${theme.accent})` }}
+              >
+                <div className="flex justify-between items-start">
+                  <div className="w-10 h-7 bg-white/30 rounded-md" />
+                  <div className="text-[10px] uppercase tracking-widest font-bold opacity-80">Test</div>
+                </div>
+                <div className="text-lg font-mono tracking-[0.2em] mt-6 tabular-nums">{card}</div>
+                <div className="flex justify-between mt-4 text-[11px] uppercase font-semibold">
+                  <div>
+                    <div className="opacity-60">Card holder</div>
+                    <div>Nex Sandbox</div>
+                  </div>
+                  <div>
+                    <div className="opacity-60">Expires</div>
+                    <div>12 / 28</div>
+                  </div>
+                </div>
+              </div>
+              {/* BACK */}
+              <div className="absolute inset-0 rounded-2xl [backface-visibility:hidden] [transform:rotateY(180deg)] flex flex-col items-center justify-center bg-gradient-to-br from-emerald-500 to-teal-500 text-white shadow-xl">
+                <CheckCircle2 size={56} strokeWidth={2} className="mb-2" />
+                <div className="text-[11px] uppercase font-bold tracking-[0.25em]">Payment Successful</div>
+                <div className="text-sm opacity-90 mt-1">${Number(invoice.data.amount).toLocaleString()} captured · KPIs ticking</div>
+              </div>
+            </motion.div>
           </div>
-        ) : (
-          <>
-            <label className="mono-body text-[10px] uppercase tracking-[0.15em] text-nex-muted">Card Number</label>
-            <input data-testid="pay-card-input" value={card} onChange={e=>setCard(e.target.value)} className="input-industrial mt-1 mb-4" />
-            <button data-testid="pay-submit" onClick={pay} disabled={busy} className={btnPrimary + " w-full !py-3"}>
-              {busy ? <><Loader2 size={13} className="animate-spin" /> Processing</> : <>Pay ${Number(invoice.data.amount).toLocaleString()}</>}
+
+          {!done && (
+            <button onClick={pay} disabled={busy} {...btnPrimary(theme)} className={btnPrimary(theme).className + " !py-3.5"} data-testid="pay-submit">
+              {busy ? <><Loader2 size={14} className="animate-spin" /> Processing…</> : <><CreditCard size={14} /> Pay ${Number(invoice.data.amount).toLocaleString()}</>}
             </button>
-            <div className="mono-body text-[9px] text-nex-muted mt-2 text-center">Test-mode only · no real card is charged</div>
-          </>
-        )}
-      </div>
+          )}
+          <div className="text-[10px] text-slate-400 mt-3 text-center">Test-mode simulation · no real card is charged</div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+};
+
+/* ============================================================
+   CONFETTI · lightweight, pure DOM particles
+   ============================================================ */
+const CONFETTI_COLORS = ["#6366F1", "#0EA5E9", "#10B981", "#F59E0B", "#EF4444", "#EC4899"];
+const ConfettiBurst = () => {
+  const pieces = useMemo(() => Array.from({ length: 40 }, (_, i) => ({
+    id: i,
+    x: (Math.random() - 0.5) * 400,
+    y: -50 - Math.random() * 300,
+    rot: Math.random() * 720,
+    color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+    delay: Math.random() * 0.2,
+  })), []);
+  return (
+    <div className="absolute inset-0 overflow-hidden pointer-events-none z-30">
+      {pieces.map(p => (
+        <motion.div key={p.id}
+          initial={{ x: 0, y: 0, rotate: 0, opacity: 1 }}
+          animate={{ x: p.x, y: p.y + 400, rotate: p.rot, opacity: 0 }}
+          transition={{ duration: 1.8, delay: p.delay, ease: "easeOut" }}
+          className="absolute left-1/2 top-1/2 w-2 h-3 rounded-sm"
+          style={{ background: p.color }}
+        />
+      ))}
     </div>
   );
 };

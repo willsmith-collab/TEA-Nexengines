@@ -127,6 +127,19 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] SMS notifications via Twilio when a brief comes in
 
 
+## 2026-02-20 · Sandbox v2 · Modern Light-Theme Overhaul
+- **Full visual re-skin** of `/sandbox` + `/admin/sandbox` from dark-terminal to modern light-theme SaaS aesthetic (slate + white + industry-specific accent).
+- **Per-industry gradient palette** — Field Services (indigo/cyan), Legal & Finance (violet/amber), Health & Wellness (emerald/teal). Switching an industry re-themes header icon, pill, KPI icons, card accent bars, activity feed border, and Stripe card.
+- **Polished cards**: 2xl rounded borders, drop shadows, lift-on-hover via framer, accent bar strip on top, gradient icon squares.
+- **Animated count-up KPIs**: `AnimatedNumber` uses `useSpring` + `useTransform` — every dollar/count tabulates up rather than snapping.
+- **Slide-out drawer** replaces the previous static tile grid — clicking any capability card fires a ripple at the click point and slides in a right-side detail panel with the full interactive form/board.
+- **Drag-and-drop Kanban** — HTML5 native drag/drop inside the Job Board drawer moves cards between stages.
+- **Realistic Stripe modal** — 3D perspective card with number/holder/expiry, flips 180° to a green "Payment Successful" back-face + 40-piece confetti burst on capture.
+- **Cohesive 20-tile deck** — the 10 interactive + 10 preview tiles share one grid; preview tiles carry a subtle "Live in session" chip.
+- **Pulsing "Live" badge** in header, ping-animated dot on activity rail, slide-in framer transitions on new activity rows.
+- Verified in preview: theme switch (Field → Health) re-themed entire UI · invoice + fake-Stripe 4242 payment shows flip + confetti · KPI ticked from $250 to $700 (screenshots captured).
+
+
 ## 2026-02-19 · Sandbox Mode Live Demo Engine
 - **Purpose**: interactive playground for pitches — walks prospects through 20 NEX capabilities re-skinned to their vertical.
 - **Backend** (`sandbox.py`): 3 industry presets (Field Services · Legal · Health) each with terminology, kanban stages, activity verbs, sample data, KPI labels. Endpoints: session CRUD, record CRUD (contact/job/invoice/appointment/document), industry switch (wipes + reseeds), simulated `/pay` (test-card feel, no real Stripe hit), workflow trigger, activity feed. TTL 48h auto-purge via Mongo index.
