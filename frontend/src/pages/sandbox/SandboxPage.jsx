@@ -303,8 +303,12 @@ const SandboxPage = ({ isPresenter = false }) => {
         )}
       </AnimatePresence>
 
-      {/* Non-blocking welcome modal on first sandbox visit · industry-scoped */}
-      <TutorialWelcomeModal tutorialKey={`${session.industry}.overview`} />
+      {/* Non-blocking main welcome modal (shared across the platform) */}
+      <TutorialWelcomeModal tutorialKey="main.overview" />
+      {/* Non-blocking per-industry overview — plays the first time a
+          prospect enters each vertical. Key changes with `session.industry`
+          so React re-mounts and re-checks the seen flag. */}
+      <TutorialWelcomeModal key={session.industry} tutorialKey={`${session.industry}.overview`} autoOpenDelayMs={1500} />
 
       {/* HEADER */}
       <div className="border-b border-slate-200 bg-white/80 backdrop-blur-xl sticky top-0 z-40 shadow-sm">

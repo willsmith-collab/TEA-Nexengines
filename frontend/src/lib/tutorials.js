@@ -11,13 +11,11 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const OPT_OUT_KEY = "nex_tutorial_optout";
 const SEEN_KEY_FN = (k) => `nex_tutorial_seen__${k}`;
 
-// Titles per capability so an unpopulated slot still renders sensibly.
-// Keys follow the `<industry>.<slot>` pattern — 33 total (3 verticals ×
-// (1 overview + 10 steps)). The admin uploader lists all 33 explicitly.
 const DEFAULT_TITLES = {
-  "field_services.overview":   "Field Services · Welcome Tour",
-  "legal_finance.overview":    "Legal & Finance · Welcome Tour",
-  "health_wellness.overview":  "Health & Wellness · Welcome Tour",
+  "main.overview":            "NEX · Platform Welcome",
+  "field_services.overview":  "Field Services · Industry Overview",
+  "legal_finance.overview":   "Legal & Finance · Industry Overview",
+  "health_wellness.overview": "Health & Wellness · Industry Overview",
 };
 
 let _manifest = null;
@@ -52,10 +50,13 @@ export function markTutorialSeen(key) { localStorage.setItem(SEEN_KEY_FN(key), "
 export function optOutAllTutorials()  { localStorage.setItem(OPT_OUT_KEY, "1"); }
 export function resetAllTutorials() {
   localStorage.removeItem(OPT_OUT_KEY);
-  // Sweep every possible seen flag across all 33 slots.
+  localStorage.removeItem(SEEN_KEY_FN("main.overview"));
   const industries = ["field_services", "legal_finance", "health_wellness"];
-  const slots = ["overview", "step_1", "step_2", "step_3", "step_4", "step_5",
-                 "step_6", "step_7", "step_8", "step_9", "step_10"];
-  industries.forEach(i => slots.forEach(s => localStorage.removeItem(SEEN_KEY_FN(`${i}.${s}`))));
+  for (const ind of industries) {
+    localStorage.removeItem(SEEN_KEY_FN(`${ind}.overview`));
+    for (let n = 1; n <= 10; n++) {
+      localStorage.removeItem(SEEN_KEY_FN(`${ind}.step_${n}`));
+    }
+  }
   _manifest = null;
 }

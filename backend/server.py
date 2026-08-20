@@ -1508,11 +1508,12 @@ async def sandbox_share(payload: SandboxShareIn, current=Depends(get_current_use
 # Videos are stored in the same Emergent Object Storage bucket used
 # by /documents; metadata lives in the sandbox tutorial_videos collection.
 # ============================================================
-TUTORIAL_KEYS = {
-    f"{industry}.{slot}"
+TUTORIAL_KEYS = {"main.overview"} | {
+    f"{industry}.overview" for industry in ("field_services", "legal_finance", "health_wellness")
+} | {
+    f"{industry}.step_{n}"
     for industry in ("field_services", "legal_finance", "health_wellness")
-    for slot in ("overview", "step_1", "step_2", "step_3", "step_4", "step_5",
-                 "step_6", "step_7", "step_8", "step_9", "step_10")
+    for n in range(1, 11)
 }
 
 

@@ -38,11 +38,12 @@ const STEP_TITLES = {
   ],
 };
 
-// Build the full 33-slot roster: 3 industries × (1 overview + 10 steps)
+// Build the full 34-slot roster: 1 shared main + 3 industries × (1 industry overview + 10 steps)
+const MAIN_SLOT = { key: "main.overview", label: "Main · Platform Welcome", hint: "First-ever visit intro · plays across every industry", industry: "main", isMain: true };
 const buildSlots = () => {
   const out = [];
   INDUSTRIES.forEach(({ key: ind, label }) => {
-    out.push({ key: `${ind}.overview`, label: `${label} · Welcome Tour`, hint: "Non-blocking intro that opens on first visit", industry: ind, isOverview: true });
+    out.push({ key: `${ind}.overview`, label: `${label} · Industry Overview`, hint: "Plays the first time a prospect switches to this vertical", industry: ind, isOverview: true });
     STEP_TITLES[ind].forEach((title, i) => {
       out.push({ key: `${ind}.step_${i + 1}`, label: `Step ${String(i + 1).padStart(2, "0")} · ${title}`, hint: "Plays inside the side panel when the step opens", industry: ind, step: i + 1 });
     });
@@ -110,11 +111,25 @@ const TutorialManager = () => {
 
       <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-8">
         <div className="mb-6">
-          <div className="mono-label mb-2">// 15-SEC WALKTHROUGH LIBRARY · 33 SLOTS</div>
+          <div className="mono-label mb-2">// 15-SEC WALKTHROUGH LIBRARY · 34 SLOTS</div>
           <h1 className="serif-head text-3xl">Sandbox Tutorial Videos</h1>
           <p className="text-nex-chrome mt-1 text-sm">
-            One welcome tour + ten step tours per industry = 33 total slots. Max 25 MB · .mp4/.webm/.mov · 15-30s.
+            1 platform welcome + 3 industry overviews + 30 step tours (10 per industry). Max 25 MB · .mp4/.webm/.mov · 15-30s.
           </p>
+        </div>
+
+        {/* Shared main platform slot — always visible above the industry tabs */}
+        <div className="mb-6">
+          <div className="mono-body text-[10px] uppercase tracking-widest text-nex-gold mb-2">// SHARED · PLATFORM WELCOME</div>
+          <div className="grid md:grid-cols-2 gap-4">
+            <TutorialSlot
+              slot={MAIN_SLOT}
+              current={items[MAIN_SLOT.key]}
+              busy={busyKey === MAIN_SLOT.key}
+              onUpload={(file, title) => upload(MAIN_SLOT.key, file, title)}
+              onRemove={() => remove(MAIN_SLOT.key)}
+            />
+          </div>
         </div>
 
         {/* Industry tabs */}
