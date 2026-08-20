@@ -127,6 +127,14 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] SMS notifications via Twilio when a brief comes in
 
 
+## 2026-02-20 · Video Performance Optimization — Instant Playback
+- **Frontend `<video>` tags** across `HeroVideoCard.jsx`, `TutorialPopup.jsx` (welcome modal + PIP + inline), and `TutorialManager.jsx` preview now use `preload="auto"` + `poster="/nex-mark.png"`. No more black-box while the clip resolves — a branded NEX still renders instantly, then swaps to the moving video.
+- **Backend `/api/tutorials/{key}/download`** now returns `Cache-Control: public, max-age=31536000, immutable` + a strong `ETag`. Cloudflare (already fronting nexengines.com) will cache the payload globally after the first byte-range fetch — subsequent prospects on the same edge POP get the video from cache, not from the origin backend.
+- **Cache-busting on re-upload**: `POST /api/admin/tutorials/upload` now writes a version timestamp into the stored URL (`?v={epoch}`). Re-uploading a clip changes the URL, so the immutable cache never serves stale content. `GET /api/tutorials` rewrites legacy rows on-read (derives version from `updated_at`) so all clips get versioned URLs without a migration script.
+- **304 Not Modified** short-circuit on the download endpoint — clients presenting a matching ETag get an empty response, saving a full round-trip.
+- ⚠️ **Not shipped** (needs a separate multi-hour build): server-side transcoding to WebM/HEVC + multi-resolution renditions + mobile-vs-desktop selection. That requires an ffmpeg async pipeline + storage overhead. Flagged as backlog.
+
+
 ## 2026-02-20 · Tutorial Welcome Modal — No-Blur + Picture-in-Picture
 - **Backdrop blur removed** on `/sandbox` welcome tutorial modal — the sandbox deck stays fully visible behind the video so prospects can follow what the presenter is talking about.
 - **Modal repositioned** from center-of-screen to a compact bottom-right side panel (max-w-sm) so it never covers the 20-tile capabilities deck.

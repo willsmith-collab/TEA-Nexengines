@@ -92,7 +92,9 @@ export const TutorialWelcomeModal = ({
                   <video
                     ref={videoRef}
                     src={entry.url}
+                    poster="/nex-mark.png"
                     autoPlay muted={muted} playsInline
+                    preload="auto"
                     className="absolute inset-0 w-full h-full object-cover"
                   />
                   <button
@@ -162,7 +164,9 @@ export const TutorialWelcomeModal = ({
               <video
                 ref={pipVideoRef}
                 src={entry.url}
+                poster="/nex-mark.png"
                 autoPlay muted={muted} playsInline loop
+                preload="auto"
                 className="absolute inset-0 w-full h-full object-cover"
               />
               <button
@@ -245,7 +249,9 @@ export const TutorialInline = ({ tutorialKey }) => {
       <div className="relative bg-slate-900 aspect-video">
         <video
           src={entry.url}
+          poster="/nex-mark.png"
           autoPlay muted={muted} playsInline loop
+          preload="auto"
           className="absolute inset-0 w-full h-full object-cover"
         />
         <button

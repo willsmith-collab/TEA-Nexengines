@@ -191,7 +191,7 @@ const TutorialSlot = ({ slot, current, busy, onUpload, onRemove }) => {
       </div>
 
       {current && (
-        <video src={current.url} controls className="w-full aspect-video bg-black rounded-md mb-3 border border-nex-border/40" />
+        <video src={current.url} poster="/nex-mark.png" preload="metadata" controls className="w-full aspect-video bg-black rounded-md mb-3 border border-nex-border/40" />
       )}
 
       <input value={title} onChange={e => setTitle(e.target.value)} placeholder="Clip title (shown to prospects)" className="input-industrial !py-2 text-xs mb-2" data-testid={`tut-title-${slot.key}`} />

@@ -43,6 +43,7 @@ const HeroVideoCard = () => {
           ref={videoRef}
           data-testid="hero-video-player"
           src={NEX_INTRO_VIDEO}
+          poster="/nex-mark.png"
           autoPlay
           muted
           loop

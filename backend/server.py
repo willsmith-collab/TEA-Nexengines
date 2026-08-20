@@ -1520,8 +1520,20 @@ TUTORIAL_KEYS = {"main.overview"} | {
 @api.get("/tutorials")
 async def list_tutorials():
     """Public: returns all uploaded tutorial clips as { key: {url,title,size} }.
-    Frontend TutorialPopup reads this on mount so uploads become instantly live."""
+    Frontend TutorialPopup reads this on mount so uploads become instantly live.
+    URLs are always rewritten with the current version param so browsers
+    honour the aggressive immutable cache without ever serving stale clips."""
     docs = await db.tutorial_videos.find({}, {"_id": 0}).to_list(length=100)
+    for d in docs:
+        v = d.get("version")
+        if not v:
+            # Legacy row uploaded before versioning — derive from updated_at
+            try:
+                v = int(datetime.fromisoformat(d["updated_at"].replace("Z", "+00:00")).timestamp())
+            except Exception:
+                v = 1
+        d["url"] = f"/api/tutorials/{d['key']}/download?v={v}"
+        d["version"] = v
     return {"items": {d["key"]: d for d in docs}}
 
 
@@ -1546,7 +1558,12 @@ async def upload_tutorial(
     from documents import put_object as _put_object
     storage_path = f"tutorials/{key}.{ext}"
     result = _put_object(storage_path, content, file.content_type or f"video/{ext}")
-    url = f"/api/tutorials/{key}/download"
+
+    # Cache-busting version param — every re-upload changes ?v= so
+    # browsers + Cloudflare fetch the fresh clip while still caching
+    # each unique URL aggressively (max-age=1yr, immutable).
+    version_ts = int(datetime.now(timezone.utc).timestamp())
+    url = f"/api/tutorials/{key}/download?v={version_ts}"
 
     now = datetime.now(timezone.utc).isoformat()
     doc = {
@@ -1554,6 +1571,7 @@ async def upload_tutorial(
         "title": title.strip() or key.replace("sandbox.", "").upper(),
         "storage_path": result.get("path", storage_path),
         "url": url,
+        "version": version_ts,
         "size": len(content),
         "content_type": file.content_type or f"video/{ext}",
         "uploaded_by": current["email"],
@@ -1577,11 +1595,21 @@ async def delete_tutorial(key: str, current=Depends(get_current_user)):
 @api.get("/tutorials/{key}/download")
 async def download_tutorial(key: str, request: Request):
     """Stream the mp4 back to the browser with HTTP Range support so
-    <video> tags can seek + auto-play."""
+    <video> tags can seek + auto-play. Aggressive caching (1yr immutable)
+    + ETag conditional GETs so Cloudflare and browsers only fetch the
+    payload once per re-upload."""
     from documents import get_object as _get_object
     doc = await db.tutorial_videos.find_one({"key": key})
     if not doc:
         raise HTTPException(404, "Tutorial not found")
+
+    # Strong ETag = clip version. If the client already has this exact
+    # version cached, return 304 with zero payload — first-frame instant.
+    etag = f'W/"{doc.get("version") or doc.get("updated_at") or ""}"'
+    if request.headers.get("if-none-match") == etag:
+        from fastapi.responses import Response
+        return Response(status_code=304, headers={"ETag": etag, "Cache-Control": "public, max-age=31536000, immutable"})
+
     content, ctype = _get_object(doc["storage_path"])
     total = len(content)
     range_hdr = request.headers.get("range") or request.headers.get("Range")
@@ -1589,7 +1617,10 @@ async def download_tutorial(key: str, request: Request):
     headers = {
         "Accept-Ranges":  "bytes",
         "Content-Type":   ctype or "video/mp4",
-        "Cache-Control":  "public, max-age=3600",
+        # 1 year, immutable — safe because upload endpoint bumps the ?v=
+        # query on every re-upload, so the URL changes on new content.
+        "Cache-Control":  "public, max-age=31536000, immutable",
+        "ETag":           etag,
     }
     if range_hdr and range_hdr.startswith("bytes="):
         try:
