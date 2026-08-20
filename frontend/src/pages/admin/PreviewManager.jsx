@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { apiClient, formatApiError } from "@/lib/auth";
 import NexWordmark from "@/components/NexWordmark";
 import { LIFE_LOGO } from "@/lib/assets";
-import { ArrowLeft, Plus, Trash2, Save, ExternalLink, Copy, CheckCheck, Loader2, Eye, Lock, Layers, Send, Mail, MessageSquare, Sparkles, Play } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Save, ExternalLink, Copy, CheckCheck, Loader2, Eye, Lock, Layers, Send, Mail, MessageSquare, Sparkles, Play, Film } from "lucide-react";
 import { toast } from "sonner";
 
 const STATUS_OPTIONS = ["in_progress", "review", "delivered", "archived"];
@@ -106,6 +106,27 @@ const SandboxShareCard = () => {
           </div>
         </div>
       </div>
+
+      {/* Tutorial Manager — quick access to upload the 15-sec walkthrough clips */}
+      <Link
+        to="/admin/tutorials"
+        data-testid="open-tutorial-manager"
+        className="flex items-center justify-between gap-3 border border-indigo-400/50 bg-indigo-500/10 hover:bg-indigo-500/20 px-4 py-3 transition-colors mb-5 group"
+      >
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 flex items-center justify-center border border-indigo-400/60 bg-indigo-500/20">
+            <Film size={16} className="text-indigo-300" />
+          </div>
+          <div>
+            <div className="mono-label !text-[10px] !text-indigo-300">// TUTORIAL VIDEO MANAGER</div>
+            <div className="text-nex-silver text-sm">Upload 15-sec walkthroughs · one per sandbox capability</div>
+            <div className="mono-body text-[10px] text-nex-muted mt-0.5">Clips auto-play in-drawer for prospects on first visit</div>
+          </div>
+        </div>
+        <div className="mono-body text-[10px] uppercase tracking-widest text-indigo-300 flex items-center gap-1 group-hover:text-indigo-100">
+          Manage clips <ExternalLink size={12} />
+        </div>
+      </Link>
 
       {/* Send via email or SMS */}
       <form onSubmit={send} className="border-t border-nex-border/40 pt-4" data-testid="sandbox-share-form">
