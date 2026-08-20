@@ -1770,6 +1770,14 @@ api.include_router(build_documents_router(
     db=db, get_current_user=get_current_user, log_timeline_event=log_timeline_event,
 ))
 
+# Mount Sandbox router (live demo mode · isolated sandbox_* collections + TTL)
+from sandbox import build_sandbox_router, ensure_sandbox_ttl_index
+api.include_router(build_sandbox_router(db=db, get_current_user=get_current_user))
+
+@app.on_event("startup")
+async def _sandbox_startup():
+    await ensure_sandbox_ttl_index(db)
+
 app.include_router(api)
 
 app.add_middleware(

@@ -32,6 +32,7 @@ import FinanceReports from "@/pages/admin/finance/ReportsPage";
 import ContactsListPage from "@/pages/admin/crm/ContactsListPage";
 import ContactDetailPage from "@/pages/admin/crm/ContactDetailPage";
 import DocumentCenterPage from "@/pages/admin/documents/DocumentCenterPage";
+import SandboxPage from "@/pages/sandbox/SandboxPage";
 import MicroLandingPage from "@/pages/public/MicroLandingPage";
 import ResponsePage from "@/pages/public/ResponsePage";
 import AdminDashboard from "@/pages/admin/AdminDashboard";
@@ -59,7 +60,8 @@ const AppRoutes = () => {
     pathname.startsWith("/preview/") ||
     pathname.startsWith("/checkout") ||
     pathname.startsWith("/c/") ||
-    pathname.startsWith("/r/");
+    pathname.startsWith("/r/") ||
+    pathname.startsWith("/sandbox");
 
   return (
     <div className="App min-h-screen">
@@ -83,6 +85,9 @@ const AppRoutes = () => {
           <Route path="/admin/contacts" element={<ProtectedRoute><ContactsListPage /></ProtectedRoute>} />
           <Route path="/admin/contacts/:id" element={<ProtectedRoute><ContactDetailPage /></ProtectedRoute>} />
           <Route path="/admin/documents" element={<ProtectedRoute><DocumentCenterPage /></ProtectedRoute>} />
+          <Route path="/admin/sandbox" element={<ProtectedRoute><SandboxPage isPresenter /></ProtectedRoute>} />
+          <Route path="/sandbox" element={<SandboxPage />} />
+          <Route path="/sandbox/:sessionId" element={<SandboxPage />} />
           <Route path="/c/:token" element={<MicroLandingPage />} />
           <Route path="/r/:token" element={<ResponsePage />} />
           <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />

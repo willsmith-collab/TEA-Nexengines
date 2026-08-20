@@ -127,6 +127,18 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] SMS notifications via Twilio when a brief comes in
 
 
+## 2026-02-19 · Sandbox Mode Live Demo Engine
+- **Purpose**: interactive playground for pitches — walks prospects through 20 NEX capabilities re-skinned to their vertical.
+- **Backend** (`sandbox.py`): 3 industry presets (Field Services · Legal · Health) each with terminology, kanban stages, activity verbs, sample data, KPI labels. Endpoints: session CRUD, record CRUD (contact/job/invoice/appointment/document), industry switch (wipes + reseeds), simulated `/pay` (test-card feel, no real Stripe hit), workflow trigger, activity feed. TTL 48h auto-purge via Mongo index.
+- **Routes**:
+  - Public: `/sandbox` (auto-creates session, 48h countdown, localStorage-persisted)
+  - Presenter: `/admin/sandbox` (protected, Reset button hard-purges + reseeds)
+- **10 fully interactive tiles**: CRM stage-advance · Dynamic Intake · Simulated Stripe Payments · Automated Invoicing · Kanban Board · Real-Time Analytics · Scheduling · Workflow Rule Trigger · Doc Vault · Notifications Broadcast.
+- **10 preview tiles** (Live demo · coming in session): Natural-Language UI · Portals · RBAC · Custom Schema · Native Auth · Time Tracking · Inventory · Logic Debugging · Multi-Tenant · API Connectivity.
+- **Sticky Live System Feed** on the right rail polls every 5s so metrics + activity tick in real time.
+- Verified: field_services → industry switch to health_wellness re-skins entire UI (Patients / Treatment Plan Board / Statement / Collections KPI). Intake + invoice + fake Stripe payment on card 4242 → toast "Payment Successful" → Revenue KPI ticked from $250 seed to $600 in <2s via polling.
+
+
 ## 2026-02-19 · Doc Center v2 · Reports Dropdown · Invoice Status Tracker
 - **Reports hover-dropdown** in admin nav (`AdminDashboard.jsx`): consolidates Finance + Billing + Doc Center under one clean trigger. Hover/click opens a card with icon + label + one-line description for each surface.
 - **Doc Center upgrades** (`documents.py` + `DocumentCenterPage.jsx`):
