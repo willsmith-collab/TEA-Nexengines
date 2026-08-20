@@ -1,30 +1,27 @@
-import React, { useRef, useState } from "react";
-import { Volume2, VolumeX } from "lucide-react";
-import { NEX_INTRO_VIDEO } from "@/lib/assets";
+import React from "react";
 
 /**
- * Middle-column hero card: 30-second NEX brand loop.
- * Auto-plays muted + loops forever so the hero always feels alive (all
- * modern browsers block autoplay unless the video is muted). Visitors
- * can tap the speaker toggle in the corner to unmute and hear the
- * commercial without ever stopping the loop.
+ * Middle-column hero card: 30-second NEX brand loop, embedded from YouTube.
+ * Background-style embed — auto-plays, muted, loops forever, no chrome.
+ * YouTube's global CDN handles delivery so first-frame is near-instant.
  */
+const YT_ID = "ZteeLN_ddpI";
+const YT_EMBED_URL =
+  `https://www.youtube.com/embed/${YT_ID}` +
+  `?autoplay=1` +
+  `&mute=1` +
+  `&loop=1` +
+  `&playlist=${YT_ID}` +      // required for loop=1 on a single video
+  `&controls=0` +
+  `&modestbranding=1` +
+  `&showinfo=0` +
+  `&rel=0` +
+  `&iv_load_policy=3` +       // hide video annotations
+  `&playsinline=1` +
+  `&disablekb=1` +
+  `&fs=0`;
+
 const HeroVideoCard = () => {
-  const videoRef = useRef(null);
-  const [muted, setMuted] = useState(true);
-
-  const toggleMute = () => {
-    const v = videoRef.current;
-    if (!v) return;
-    const next = !muted;
-    v.muted = next;
-    if (!next) {
-      // Nudge playback back on in case the browser paused between mutes.
-      v.play().catch(() => {});
-    }
-    setMuted(next);
-  };
-
   return (
     <div
       data-testid="hero-video-card"
@@ -39,35 +36,20 @@ const HeroVideoCard = () => {
       </div>
 
       <div className="relative aspect-video w-full overflow-hidden bg-black">
-        <video
-          ref={videoRef}
+        <iframe
           data-testid="hero-video-player"
-          src={NEX_INTRO_VIDEO}
-          poster="/nex-mark.png"
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="auto"
-          className="w-full h-full object-cover"
+          src={YT_EMBED_URL}
+          title="NEX Intro"
+          frameBorder="0"
+          allow="autoplay; encrypted-media; picture-in-picture"
+          allowFullScreen={false}
+          loading="eager"
+          // Scale to fully cover the container and hide YouTube's edge UI
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[177.77vh] h-[56.25vw] min-w-full min-h-full pointer-events-none"
         />
-
-        {/* Tap-to-unmute — small, on-brand, corner-anchored */}
-        <button
-          type="button"
-          onClick={toggleMute}
-          data-testid="hero-video-mute-toggle"
-          aria-label={muted ? "Unmute NEX intro video" : "Mute NEX intro video"}
-          aria-pressed={!muted}
-          className="absolute bottom-3 right-3 flex items-center gap-1.5 px-2.5 py-1.5 bg-black/70 hover:bg-black/90 border border-nex-gold/50 hover:border-nex-gold text-nex-gold transition-all backdrop-blur-sm group"
-        >
-          {muted
-            ? <VolumeX size={13} className="group-hover:scale-110 transition-transform" />
-            : <Volume2 size={13} className="group-hover:scale-110 transition-transform" />}
-          <span className="mono-body text-[9px] tracking-[0.2em] uppercase font-bold">
-            {muted ? "Tap for sound" : "Sound on"}
-          </span>
-        </button>
+        {/* Click-catcher overlay so hovering the card never surfaces YouTube's
+            branding tooltips — the loop is background-only. */}
+        <div className="absolute inset-0 pointer-events-none" />
       </div>
 
       <div className="metal-divider my-4" />
