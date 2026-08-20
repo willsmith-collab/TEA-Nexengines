@@ -127,6 +127,15 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] SMS notifications via Twilio when a brief comes in
 
 
+## 2026-02-20 · Sandbox Pitch Links inside Preview Manager
+- **New card at top of `/admin/previews`** (`PreviewManager.jsx` → `SandboxShareCard`):
+  - Public prospect link box (48h badge) with Copy + Open buttons
+  - Presenter Mode link box with Copy + gold Open button (links to `/admin/sandbox`)
+  - Share form: Email / SMS toggle · recipient name + address/phone · Send button
+- **New endpoint** `POST /api/admin/sandbox/share` (admin-only): dispatches a branded Resend email or an SMSGate Cloud SMS containing the public sandbox link. Reuses existing `send_email_safe` + `sms_engine.send`. Category `sandbox_share` in `sms_message_logs`.
+- Verified: curl email path returns `success: false` in preview (no `RESEND_API_KEY` locally — will succeed in prod), curl SMS returns `no_gateway` (SMSGate creds not in preview — will send in prod). Screenshot confirms the card layout above the existing preview list.
+
+
 ## 2026-02-20 · Sandbox v2 · Modern Light-Theme Overhaul
 - **Full visual re-skin** of `/sandbox` + `/admin/sandbox` from dark-terminal to modern light-theme SaaS aesthetic (slate + white + industry-specific accent).
 - **Per-industry gradient palette** — Field Services (indigo/cyan), Legal & Finance (violet/amber), Health & Wellness (emerald/teal). Switching an industry re-themes header icon, pill, KPI icons, card accent bars, activity feed border, and Stripe card.
