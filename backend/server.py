@@ -17,7 +17,7 @@ import bcrypt
 import httpx
 import jwt
 import stripe
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Header, Body
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Header, Body, Form, File, UploadFile
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, EmailStr, ConfigDict
@@ -1500,6 +1500,90 @@ async def sandbox_share(payload: SandboxShareIn, current=Depends(get_current_use
         actor_email=current.get("email"),
     )
     return result
+
+
+# ============================================================
+# TUTORIAL VIDEOS — 15-sec capability walkthroughs
+# Public read (frontend renders popup), admin write (upload/delete).
+# Videos are stored in the same Emergent Object Storage bucket used
+# by /documents; metadata lives in the sandbox tutorial_videos collection.
+# ============================================================
+TUTORIAL_KEYS = {
+    "sandbox.overview", "sandbox.crm", "sandbox.intake", "sandbox.pay",
+    "sandbox.inv", "sandbox.kanban", "sandbox.analytics", "sandbox.sched",
+    "sandbox.wf", "sandbox.docs", "sandbox.notify",
+}
+
+
+@api.get("/tutorials")
+async def list_tutorials():
+    """Public: returns all uploaded tutorial clips as { key: {url,title,size} }.
+    Frontend TutorialPopup reads this on mount so uploads become instantly live."""
+    docs = await db.tutorial_videos.find({}, {"_id": 0}).to_list(length=100)
+    return {"items": {d["key"]: d for d in docs}}
+
+
+@api.post("/admin/tutorials/upload")
+async def upload_tutorial(
+    key: str = Form(...),
+    title: str = Form(""),
+    file: UploadFile = File(...),
+    current=Depends(get_current_user),
+):
+    """Upload a 15-sec mp4/webm clip for a given tutorial slot.
+    Overwrites any existing clip on that key so operators can iterate."""
+    if key not in TUTORIAL_KEYS:
+        raise HTTPException(400, f"Unknown tutorial key. Allowed: {sorted(TUTORIAL_KEYS)}")
+    ext = (file.filename or "").rsplit(".", 1)[-1].lower()
+    if ext not in {"mp4", "webm", "mov"}:
+        raise HTTPException(415, "Video must be .mp4, .webm, or .mov")
+    content = await file.read()
+    if len(content) > 25 * 1024 * 1024:
+        raise HTTPException(413, "Video exceeds 25 MB limit")
+
+    from documents import put_object as _put_object
+    storage_path = f"tutorials/{key}.{ext}"
+    result = _put_object(storage_path, content, file.content_type or f"video/{ext}")
+    url = result.get("url") or f"/api/tutorials/{key}/download"
+
+    now = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "key": key,
+        "title": title.strip() or key.replace("sandbox.", "").upper(),
+        "storage_path": result.get("path", storage_path),
+        "url": url,
+        "size": len(content),
+        "content_type": file.content_type or f"video/{ext}",
+        "uploaded_by": current["email"],
+        "updated_at": now,
+    }
+    await db.tutorial_videos.update_one(
+        {"key": key},
+        {"$set": doc, "$setOnInsert": {"created_at": now}},
+        upsert=True,
+    )
+    return {"success": True, "tutorial": doc}
+
+
+@api.delete("/admin/tutorials/{key}")
+async def delete_tutorial(key: str, current=Depends(get_current_user)):
+    """Remove the clip for a slot so the popup goes back to inert."""
+    result = await db.tutorial_videos.delete_one({"key": key})
+    return {"success": True, "deleted": result.deleted_count}
+
+
+@api.get("/tutorials/{key}/download")
+async def download_tutorial(key: str):
+    """Stream the mp4 back to the browser (used when the storage URL isn't
+    directly publicly accessible)."""
+    from documents import get_object as _get_object
+    doc = await db.tutorial_videos.find_one({"key": key})
+    if not doc:
+        raise HTTPException(404, "Tutorial not found")
+    content, ctype = _get_object(doc["storage_path"])
+    from fastapi.responses import Response
+    return Response(content=content, media_type=ctype)
+
 
 
 
