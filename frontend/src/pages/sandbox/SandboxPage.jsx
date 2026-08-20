@@ -37,28 +37,80 @@ const SCORE10_MAP = {
    Numbered coaching deck that replaces the generic tile grid.
    Each step maps to (existing) drawer body + its own coaching card.
    ============================================================ */
-const FIELD_SERVICES_STEPS = [
-  { step: 1,  key: "intake",   Icon: PhoneCall,       title: "Inbound Service Request",       stat: "Zero-friction intake",   drawerTitle: "Automated Intake Portal",
-    score: { title: "10/10 Inbound Intake",           body: "Eliminate every friction point during initial contact. Use an automated, zero-wait intake portal that captures job details, equipment models, and photos up front. Send instant SMS confirmations so the customer knows help is on the way." } },
-  { step: 2,  key: "kanban",   Icon: MapPin,          title: "Dispatch & Route Scheduling",   stat: "GPS-aware routing",      drawerTitle: "Dispatch & Route Board",
-    score: { title: "10/10 Automated Dispatch",       body: "Replace manual scheduling with intelligent location-aware dispatching. Use real-time GPS tracking to route the closest tech with the right parts, cutting transit costs. Send customers automated updates with exact arrival windows and live route tracking." } },
-  { step: 3,  key: "docs",     Icon: ClipboardCheck,  title: "On-Site Inspection",            stat: "Digital checklist",      drawerTitle: "Inspection Checklist & Photos",
-    score: { title: "10/10 On-Site Diagnostic",       body: "Standardize digital mobile checklists instead of paper notes. Technicians must conduct visual inspections, capture 'before' photos, and log findings directly into the job file to protect the business legally and build customer transparency." } },
-  { step: 4,  key: "inv",      Icon: FileText,        title: "Digital Estimate · Sign-Off",   stat: "Good / Better / Best",   drawerTitle: "Tiered Estimate & E-Signature",
-    score: { title: "10/10 Instant Estimate",         body: "Offer flexible 'Good/Better/Best' tiered pricing options right on tablet screens. Present transparent line items without pressure, and secure an electronic signature on the spot to lock in job approvals instantly." } },
-  { step: 5,  key: "kanban",   Icon: Wrench,          title: "Job Execution · Parts Tracking",stat: "Live labor + inventory", drawerTitle: "Job Board · Advance stage",
-    score: { title: "10/10 Job Execution",            body: "Integrate real-time inventory and labor tracking directly into the technician's mobile workflow. Log every part pulled from truck stock alongside live timers to capture every billable minute accurately and prevent cost overruns." } },
-  { step: 6,  key: "docs",     Icon: Camera,          title: "Customer Sign-Off · After-Photos", stat: "Digital signature",    drawerTitle: "Completion Photos & Sign-Off",
-    score: { title: "10/10 Customer Sign-Off",        body: "Eliminate post-job disputes by capturing high-resolution 'after' photos showing completed work. Demonstrate the repair to the customer and secure a final digital sign-off before leaving the driveway." } },
-  { step: 7,  key: "inv",      Icon: Receipt,         title: "On-Site Invoice Generation",    stat: "Auto quote → invoice",   drawerTitle: "Instant Itemized Invoice",
-    score: { title: "10/10 Real-Time Invoice",        body: "Eliminate back-office data entry delays by converting signed estimates into final itemized invoices automatically. Compile parts, labor, warranties, and taxes into a clean digital bill immediately upon job completion." } },
-  { step: 8,  key: "pay",      Icon: CreditCard,      title: "Immediate Payment Capture",     stat: "Stripe · Tap · Link",    drawerTitle: "Stripe Terminal · Tap to Pay",
-    score: { title: "10/10 Zero-Day Collection",      body: "Collect payment before the service vehicle leaves the job site. Equip techs with mobile terminals for credit cards, tap-to-pay, or instant SMS payment links to drop average collection times to zero." } },
-  { step: 9,  key: "analytics",Icon: TrendingUp,      title: "Deposit · Ledger · GL Sync",    stat: "Real-time books",        drawerTitle: "Live Ledger + Accounting Sync",
-    score: { title: "10/10 Automated Bookkeeping",    body: "Automate bookkeeping instantly. Captured payments must automatically post to the general ledger, update daily revenue counters, and sync with accounting software to give management real-time margin visibility." } },
-  { step: 10, key: "notify",   Icon: BadgeCheck,      title: "Closeout · Review · Recurring", stat: "Auto CSAT + Rebook",     drawerTitle: "Closeout · Review · Maintenance Plan",
-    score: { title: "10/10 Lifetime Recurring Revenue", body: "Turn one-off repairs into lifetime recurring revenue. Automatically send a text review link immediately after the job, and auto-enroll the client into a 6-month service plan to lock in future business." } },
-];
+/* ============================================================
+   INDUSTRY 10-STEP REVENUE FLOWS
+   Same visual layout across all 3 verticals; step titles + Score 10
+   strategies are tuned per business. Every step maps to an existing
+   drawer body via `key`.
+   ============================================================ */
+const INDUSTRY_FLOWS = {
+  field_services: [
+    { step: 1,  key: "intake",   Icon: PhoneCall,       title: "Inbound Service Request",       stat: "Zero-friction intake",   drawerTitle: "Automated Intake Portal",
+      score: { title: "10/10 Inbound Intake",           body: "Eliminate every friction point during initial contact. Use an automated, zero-wait intake portal that captures job details, equipment models, and photos up front. Send instant SMS confirmations so the customer knows help is on the way." } },
+    { step: 2,  key: "kanban",   Icon: MapPin,          title: "Dispatch & Route Scheduling",   stat: "GPS-aware routing",      drawerTitle: "Dispatch & Route Board",
+      score: { title: "10/10 Automated Dispatch",       body: "Replace manual scheduling with intelligent location-aware dispatching. Use real-time GPS tracking to route the closest tech with the right parts, cutting transit costs. Send customers automated updates with exact arrival windows and live route tracking." } },
+    { step: 3,  key: "docs",     Icon: ClipboardCheck,  title: "On-Site Inspection",            stat: "Digital checklist",      drawerTitle: "Inspection Checklist & Photos",
+      score: { title: "10/10 On-Site Diagnostic",       body: "Standardize digital mobile checklists instead of paper notes. Technicians must conduct visual inspections, capture 'before' photos, and log findings directly into the job file to protect the business legally and build customer transparency." } },
+    { step: 4,  key: "inv",      Icon: FileText,        title: "Digital Estimate · Sign-Off",   stat: "Good / Better / Best",   drawerTitle: "Tiered Estimate & E-Signature",
+      score: { title: "10/10 Instant Estimate",         body: "Offer flexible 'Good/Better/Best' tiered pricing options right on tablet screens. Present transparent line items without pressure, and secure an electronic signature on the spot to lock in job approvals instantly." } },
+    { step: 5,  key: "kanban",   Icon: Wrench,          title: "Job Execution · Parts Tracking",stat: "Live labor + inventory", drawerTitle: "Job Board · Advance stage",
+      score: { title: "10/10 Job Execution",            body: "Integrate real-time inventory and labor tracking directly into the technician's mobile workflow. Log every part pulled from truck stock alongside live timers to capture every billable minute accurately and prevent cost overruns." } },
+    { step: 6,  key: "docs",     Icon: Camera,          title: "Customer Sign-Off · After-Photos", stat: "Digital signature",    drawerTitle: "Completion Photos & Sign-Off",
+      score: { title: "10/10 Customer Sign-Off",        body: "Eliminate post-job disputes by capturing high-resolution 'after' photos showing completed work. Demonstrate the repair to the customer and secure a final digital sign-off before leaving the driveway." } },
+    { step: 7,  key: "inv",      Icon: Receipt,         title: "On-Site Invoice Generation",    stat: "Auto quote → invoice",   drawerTitle: "Instant Itemized Invoice",
+      score: { title: "10/10 Real-Time Invoice",        body: "Eliminate back-office data entry delays by converting signed estimates into final itemized invoices automatically. Compile parts, labor, warranties, and taxes into a clean digital bill immediately upon job completion." } },
+    { step: 8,  key: "pay",      Icon: CreditCard,      title: "Immediate Payment Capture",     stat: "Stripe · Tap · Link",    drawerTitle: "Stripe Terminal · Tap to Pay",
+      score: { title: "10/10 Zero-Day Collection",      body: "Collect payment before the service vehicle leaves the job site. Equip techs with mobile terminals for credit cards, tap-to-pay, or instant SMS payment links to drop average collection times to zero." } },
+    { step: 9,  key: "analytics",Icon: TrendingUp,      title: "Deposit · Ledger · GL Sync",    stat: "Real-time books",        drawerTitle: "Live Ledger + Accounting Sync",
+      score: { title: "10/10 Automated Bookkeeping",    body: "Automate bookkeeping instantly. Captured payments must automatically post to the general ledger, update daily revenue counters, and sync with accounting software to give management real-time margin visibility." } },
+    { step: 10, key: "notify",   Icon: BadgeCheck,      title: "Closeout · Review · Recurring", stat: "Auto CSAT + Rebook",     drawerTitle: "Closeout · Review · Maintenance Plan",
+      score: { title: "10/10 Lifetime Recurring Revenue", body: "Turn one-off repairs into lifetime recurring revenue. Automatically send a text review link immediately after the job, and auto-enroll the client into a 6-month service plan to lock in future business." } },
+  ],
+  legal_finance: [
+    { step: 1,  key: "intake",   Icon: PhoneCall,       title: "New Matter · Inquiry Intake",   stat: "Prospect qualified in 60s", drawerTitle: "New Client Inquiry Portal",
+      score: { title: "10/10 First Contact",             body: "Capture every inquiry with a smart intake form that pre-qualifies matter type, urgency, and budget before it ever hits a paralegal's desk. Auto-route hot leads to the right associate within minutes." } },
+    { step: 2,  key: "docs",     Icon: ShieldCheck,     title: "Conflict Check · KYC",          stat: "Ethics compliant",          drawerTitle: "Automated Conflict Search",
+      score: { title: "10/10 Bar-Compliant Onboarding",  body: "Run automated conflict-of-interest searches against every existing matter before you sign a retainer. Fail-safe compliance protects your bar license and your book of business." } },
+    { step: 3,  key: "inv",      Icon: FileText,        title: "Engagement Letter · Retainer",  stat: "E-sign in-portal",          drawerTitle: "Engagement Letter Builder",
+      score: { title: "10/10 Retainer Locked",           body: "Convert a signed proposal into an engagement letter and trust-account retainer invoice in one click. Clients sign on any device and the retainer clears before day-one work begins." } },
+    { step: 4,  key: "kanban",   Icon: ClipboardCheck,  title: "Discovery · Case Prep",         stat: "Matter pipeline",           drawerTitle: "Matter Board · Advance stage",
+      score: { title: "10/10 Discovery Pipeline",        body: "Track every matter through Intake → Discovery → Review → Closed on a single board. Deadlines auto-alert the associate the moment status changes, so nothing slips past a statute of limitations." } },
+    { step: 5,  key: "docs",     Icon: Camera,          title: "Evidence · Brief Filing",       stat: "Version-controlled",        drawerTitle: "Legal Document Vault",
+      score: { title: "10/10 Bulletproof Records",       body: "Store every brief, exhibit, and filing in a version-controlled vault with automatic redaction and privileged-doc flags. Discovery response goes from weeks to hours." } },
+    { step: 6,  key: "sched",    Icon: Calendar,        title: "Court Dates · Client Meetings", stat: "Auto-remind clients",       drawerTitle: "Consultation & Docket Calendar",
+      score: { title: "10/10 Never a Missed Date",       body: "Sync every court date, deposition, and client meeting to associates + clients with automated reminders 72h and 24h out. Missed appearances drop to zero." } },
+    { step: 7,  key: "analytics",Icon: Timer,           title: "Billable Time · Expense Capture", stat: "Live timers",             drawerTitle: "Billable Hour Tracking",
+      score: { title: "10/10 Every Minute Captured",     body: "Live timers on every matter capture billable minutes as they happen. Expense receipts photograph straight to the file. Associates recover 3–6 hidden hours per week." } },
+    { step: 8,  key: "inv",      Icon: Receipt,         title: "Trust Draw · Bill Generation",  stat: "Trust-compliant",           drawerTitle: "Bill Builder · Trust Account",
+      score: { title: "10/10 Trust-Compliant Billing",   body: "Draw against trust and issue itemized bills in one motion. Every entry references its time slip so bills are audit-proof and clients pay without pushback." } },
+    { step: 9,  key: "pay",      Icon: CreditCard,      title: "Payment · Retainer Refill",     stat: "ACH · Card · Link",         drawerTitle: "Payments & Retainer Refill",
+      score: { title: "10/10 Fast Collections",          body: "Accept card, ACH, and payment-link retainer refills straight from the bill email. Aged AR shrinks from 90 days to under 15." } },
+    { step: 10, key: "notify",   Icon: BadgeCheck,      title: "Matter Closure · Client Retention", stat: "Referral loop",         drawerTitle: "Closeout · Referral · Follow-up",
+      score: { title: "10/10 Lifetime Client Value",     body: "On matter close, auto-request a review, mail a thank-you, and add the client to a quarterly check-in cadence. Referrals compound and cost-per-acquisition trends toward zero." } },
+  ],
+  health_wellness: [
+    { step: 1,  key: "intake",   Icon: PhoneCall,       title: "Patient Referral · Inquiry",    stat: "Zero-wait intake",       drawerTitle: "Patient Intake Portal",
+      score: { title: "10/10 Frictionless Referral",     body: "Convert every referral fax, web form, or phone call into a digital record in under 60 seconds. Insurance card and ID photo capture at intake means the front desk never chases paperwork again." } },
+    { step: 2,  key: "docs",     Icon: ShieldCheck,     title: "Insurance Verification · HIPAA",stat: "Auto eligibility check", drawerTitle: "Insurance & HIPAA Vault",
+      score: { title: "10/10 Verified Before Visit",     body: "Auto-verify insurance eligibility the moment a patient books. HIPAA-secure document vault stores signed consents so denials from missing paperwork drop to zero." } },
+    { step: 3,  key: "sched",    Icon: Calendar,        title: "Session Scheduling",            stat: "Self-serve booking",     drawerTitle: "Appointment Booking",
+      score: { title: "10/10 Full Book of Business",     body: "Let patients self-schedule from a portal with real-time practitioner availability. Automated reminders 48h and 2h out slash no-show rates below 5%." } },
+    { step: 4,  key: "inv",      Icon: ClipboardCheck,  title: "Evaluation · Treatment Plan",   stat: "Sign-off on tablet",     drawerTitle: "Treatment Plan Builder",
+      score: { title: "10/10 Plan Adherence",            body: "Present a visual, tiered treatment plan on the tablet at initial eval. Patients see the arc of care, sign off, and commit — plan completion rates jump 30%." } },
+    { step: 5,  key: "kanban",   Icon: Wrench,          title: "Session Delivery · Progress Notes", stat: "Charting in seconds", drawerTitle: "Treatment Board · Advance stage",
+      score: { title: "10/10 Documented Care",           body: "Practitioners chart via templated SOAP notes tied to the treatment plan. Every session auto-advances the patient on the care board so no one gets lost between visits." } },
+    { step: 6,  key: "docs",     Icon: Camera,          title: "Progress Photos · Outcome Logs",stat: "Visual proof of care",   drawerTitle: "Progress Photos & Outcomes",
+      score: { title: "10/10 Outcome-Driven Care",       body: "Capture before/after photos, ROM measurements, and pain scores at every visit. Visual proof drives patient buy-in and gives insurers audit-proof outcomes for authorization renewals." } },
+    { step: 7,  key: "inv",      Icon: Receipt,         title: "Superbill · Charge Capture",    stat: "Auto CPT codes",         drawerTitle: "Superbill Generator",
+      score: { title: "10/10 Clean Claims",              body: "Auto-generate CPT-coded superbills from session notes the moment charting is done. Front-office rejection rates fall and cash flows in 15 days instead of 45." } },
+    { step: 8,  key: "pay",      Icon: CreditCard,      title: "Copay · Claim Submission",      stat: "Card · HSA · Payer",     drawerTitle: "Copay & Insurance Claim",
+      score: { title: "10/10 Point-of-Care Collection",  body: "Collect the copay before the patient walks out — card, HSA, or tap-to-pay. Claims file to the payer automatically the same night. Aged AR essentially disappears." } },
+    { step: 9,  key: "analytics",Icon: TrendingUp,      title: "Revenue Cycle · Posting",       stat: "Live collections",       drawerTitle: "Revenue Cycle Dashboard",
+      score: { title: "10/10 Real-Time RCM",             body: "Every payment posts to the ledger the moment it lands. Owners see collections, days-in-AR, and payer mix live — no more month-end surprises." } },
+    { step: 10, key: "notify",   Icon: BadgeCheck,      title: "Discharge · Wellness Plan",     stat: "Auto follow-up cadence", drawerTitle: "Discharge · Reviews · Wellness Plan",
+      score: { title: "10/10 Lifetime Wellness Program", body: "On discharge, auto-request a review, mail a thank-you, and enroll the patient in a maintenance-visit cadence. One-time patients become lifetime wellness clients." } },
+  ],
+};
 
 /* ============================================================
    Per-industry accent palette — the whole page re-themes to match
@@ -338,9 +390,10 @@ const SandboxPage = ({ isPresenter = false }) => {
             </div>
           </div>
 
-          {/* Field Services: 10-step numbered revenue flow (only shown when field_services) */}
-          {session.industry === "field_services" && (
-            <FieldServicesFlow
+          {/* Industry-specific 10-step numbered revenue flow (all 3 verticals) */}
+          {INDUSTRY_FLOWS[session.industry] && (
+            <IndustryFlow
+              steps={INDUSTRY_FLOWS[session.industry]}
               theme={theme}
               onOpen={(step, e) => {
                 fireRipple(e);
@@ -362,16 +415,14 @@ const SandboxPage = ({ isPresenter = false }) => {
           )}
 
           {/* Full 20-tile capabilities deck — always visible so prospects can see the growth path */}
-          {session.industry === "field_services" && (
-            <div className="mt-8 mb-4">
-              <div className="text-xs font-bold uppercase tracking-[0.25em]" style={{ color: theme.primary }}>
-                Full Platform Roadmap · 20 Capabilities
-              </div>
-              <div className="text-sm text-slate-600 mt-1">
-                The 10 steps above are the sequence — these 20 are every operational surface we deploy for your business.
-              </div>
+          <div className="mt-8 mb-4">
+            <div className="text-xs font-bold uppercase tracking-[0.25em]" style={{ color: theme.primary }}>
+              Full Platform Roadmap · 20 Capabilities
             </div>
-          )}
+            <div className="text-sm text-slate-600 mt-1">
+              The 10 steps above are the sequence — these 20 are every operational surface we deploy for your business.
+            </div>
+          </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             <InteractiveCard testid="card-crm" Icon={Users} title={`CRM · ${t.contact_plural}`} theme={theme}
               onClick={(e) => { fireRipple(e); setDrawer({ key: "crm", title: `Unified ${t.contact_plural} Pipeline`, body: <CrmBody preset={preset} session={session} refresh={refresh} contacts={contacts} />, score: SCORE10_MAP.crm }); }}
@@ -610,9 +661,10 @@ const Score10Overlay = ({ theme, score, onDismiss }) => (
 );
 
 /* ============================================================
-   FIELD SERVICES · 10-step numbered revenue flow
+   INDUSTRY 10-STEP NUMBERED REVENUE FLOW
+   Same visual layout · steps + Score 10 vary per vertical.
    ============================================================ */
-const FieldServicesFlow = ({ theme, onOpen }) => (
+const IndustryFlow = ({ steps, theme, onOpen }) => (
   <div>
     <div className="mb-4 rounded-xl p-4 border border-slate-200 bg-white shadow-sm">
       <div className="flex items-center gap-2">
@@ -622,18 +674,18 @@ const FieldServicesFlow = ({ theme, onOpen }) => (
         </div>
         <div>
           <div className="text-[10px] uppercase font-bold tracking-[0.25em]" style={{ color: theme.primary }}>10-Step Revenue Flow</div>
-          <div className="text-sm font-semibold text-slate-800">From inbound call to lifetime customer — click any step for a Score 10 coaching card.</div>
+          <div className="text-sm font-semibold text-slate-800">From first contact to lifetime customer — click any step for a Score 10 coaching card.</div>
         </div>
       </div>
     </div>
     <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-3">
-      {FIELD_SERVICES_STEPS.map((s) => (
+      {steps.map((s) => (
         <motion.button
           key={s.step}
           onClick={(e) => onOpen(s, e)}
           whileHover={{ y: -4, boxShadow: "0 20px 40px -20px rgba(15, 23, 42, 0.25)" }}
           whileTap={{ scale: 0.98 }}
-          data-testid={`fs-step-${s.step}`}
+          data-testid={`step-${s.step}`}
           className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm text-left group relative overflow-hidden"
         >
           <div className="absolute inset-x-0 top-0 h-1 rounded-t-2xl"

@@ -127,6 +127,17 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] SMS notifications via Twilio when a brief comes in
 
 
+## 2026-02-20 · Multi-Industry 10-Step Flows + Roadmap Stack
+- **`FIELD_SERVICES_STEPS` refactored to `INDUSTRY_FLOWS` map** — one 10-step deck per vertical, same layout, tailored copy:
+  - `field_services`: Inbound Request → Closeout · Recurring
+  - `legal_finance`: New Matter Intake → Matter Closure · Retention (Conflict/KYC, Engagement Letter, Discovery, Evidence Filing, Court Dates, Billable Timers, Trust Draw, Retainer Refill)
+  - `health_wellness`: Patient Referral → Discharge · Wellness Plan (HIPAA vault, Session Scheduling, Treatment Plan, Progress Photos, Superbill CPT, Copay/Claim, Revenue Cycle)
+- Each step carries its own **Score 10 Strategy** overlay body (30 unique coaching cards total across 3 verticals).
+- Renamed component `FieldServicesFlow` → `IndustryFlow` (accepts `steps` prop) so it renders identically for any vertical.
+- **Full 20-tile capabilities roadmap** is now always visible below the 10-step deck on ALL three industries (previously Field Services only) so prospects see the growth path in every pitch.
+- Verified: Field/Legal/Health show 10 unique step titles + violet/emerald/indigo theming. Legal Step 3 (Engagement Letter) opens with "10/10 Retainer Locked" Score 10 overlay.
+
+
 ## 2026-02-20 · Field Services 10-Step Revenue Flow + Score 10 Overlay
 - **Field Services deck rewritten** to the 10-step revenue flow (`FieldServicesFlow` + `FIELD_SERVICES_STEPS` in `SandboxPage.jsx`) — Intake → Dispatch → Inspection → Estimate → Job Exec → Sign-Off → Invoice → Payment → Ledger → Closeout. Each card carries a bold "STEP 01…10" pill, icon, title, and stat.
 - **Score 10 coaching overlay** (`Score10Overlay`) slides in 180ms after any drawer opens: gradient card w/ star badge, "⭐ SCORE 10 STRATEGY" label, tailored title + strategy body per step, "Got it ×" dismiss button. Underneath drawer stays fully interactive.
