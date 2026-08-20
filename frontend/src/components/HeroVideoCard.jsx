@@ -5,7 +5,7 @@ import React from "react";
  * Background-style embed — auto-plays, muted, loops forever, no chrome.
  * YouTube's global CDN handles delivery so first-frame is near-instant.
  */
-const YT_ID = "ZteeLN_ddpI";
+const YT_ID = "ZteeLN_ddpl";
 const YT_EMBED_URL =
   `https://www.youtube.com/embed/${YT_ID}` +
   `?autoplay=1` +
