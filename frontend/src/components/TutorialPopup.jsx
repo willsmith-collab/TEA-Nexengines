@@ -67,21 +67,15 @@ export const TutorialWelcomeModal = ({ tutorialKey = "sandbox.overview", autoOpe
       <AnimatePresence>
         {open && (
           <>
-            {/* Transparent click-catcher — no blur, no dim; deck stays fully visible */}
-            <motion.div
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[70]"
-              onClick={startDemo}
-              data-testid="welcome-backdrop"
-            />
+            {/* NO fullscreen backdrop — the deck stays fully clickable behind
+                the corner modal. Only the modal itself captures clicks. */}
             <motion.div
               initial={{ opacity: 0, x: 40, scale: 0.96 }}
               animate={{ opacity: 1, x: 0,  scale: 1 }}
               exit={{ opacity: 0, x: 40, scale: 0.96 }}
               transition={{ type: "spring", damping: 24, stiffness: 260 }}
-              className="fixed bottom-6 right-6 z-[80] w-full max-w-xl"
+              className="fixed bottom-6 right-6 z-[80] w-full max-w-3xl md:max-w-4xl"
               data-testid="welcome-modal"
-              onClick={(e) => e.stopPropagation()}
             >
               <div className="bg-white rounded-2xl shadow-2xl ring-1 ring-slate-900/10 overflow-hidden">
                 <div className="relative bg-slate-900 aspect-video">
