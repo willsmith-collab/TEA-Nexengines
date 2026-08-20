@@ -67,7 +67,7 @@ const TutorialManager = () => {
 
   const upload = async (key, file, title) => {
     if (!file) return;
-    if (file.size > 25 * 1024 * 1024) return toast.error("Max 25 MB per clip");
+    if (file.size > 100 * 1024 * 1024) return toast.error("Max 100 MB per clip");
     setBusyKey(key);
     try {
       const fd = new FormData();
@@ -114,7 +114,7 @@ const TutorialManager = () => {
           <div className="mono-label mb-2">// 15-SEC WALKTHROUGH LIBRARY · 34 SLOTS</div>
           <h1 className="serif-head text-3xl">Sandbox Tutorial Videos</h1>
           <p className="text-nex-chrome mt-1 text-sm">
-            1 platform welcome + 3 industry overviews + 30 step tours (10 per industry). Max 25 MB · .mp4/.webm/.mov · 15-30s.
+            1 platform welcome + 3 industry overviews + 30 step tours (10 per industry). Max 100 MB · .mp4/.webm/.mov · 15-30s.
           </p>
         </div>
 

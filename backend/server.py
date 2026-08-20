@@ -1540,8 +1540,8 @@ async def upload_tutorial(
     if ext not in {"mp4", "webm", "mov"}:
         raise HTTPException(415, "Video must be .mp4, .webm, or .mov")
     content = await file.read()
-    if len(content) > 25 * 1024 * 1024:
-        raise HTTPException(413, "Video exceeds 25 MB limit")
+    if len(content) > 100 * 1024 * 1024:
+        raise HTTPException(413, "Video exceeds 100 MB limit")
 
     from documents import put_object as _put_object
     storage_path = f"tutorials/{key}.{ext}"
