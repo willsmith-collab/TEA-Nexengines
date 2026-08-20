@@ -3,6 +3,8 @@ import { useNavigate, useParams } from "react-router-dom";
 import { motion, AnimatePresence, useSpring, useTransform } from "framer-motion";
 import axios from "axios";
 import { toast } from "sonner";
+import TutorialPopup from "@/components/TutorialPopup";
+import { resetAllTutorials } from "@/lib/tutorials";
 import {
   Activity, Users, DollarSign, Calendar, FileText, Zap, Bell,
   KanbanSquare, ClipboardList, Sparkles, ShieldCheck, Lock,
@@ -301,6 +303,9 @@ const SandboxPage = ({ isPresenter = false }) => {
         )}
       </AnimatePresence>
 
+      {/* Sandbox overview tutorial (auto-shown on first visit if a clip is wired) */}
+      <TutorialPopup tutorialKey="sandbox.overview" />
+
       {/* HEADER */}
       <div className="border-b border-slate-200 bg-white/80 backdrop-blur-xl sticky top-0 z-40 shadow-sm">
         <div className="max-w-[1500px] mx-auto px-5 lg:px-10 py-4 flex items-center justify-between gap-4">
@@ -325,6 +330,15 @@ const SandboxPage = ({ isPresenter = false }) => {
             </span>
           </div>
           <div className="flex items-center gap-2 flex-wrap justify-end">
+            {isPresenter && (
+              <button
+                onClick={() => { resetAllTutorials(); toast.success("Tutorials reset · will reshow on next visit"); }}
+                data-testid="reset-tutorials-btn"
+                className="text-[11px] font-semibold uppercase tracking-wider px-3 py-2 rounded-lg border border-indigo-200 text-indigo-600 hover:bg-indigo-50 flex items-center gap-1.5 transition-all"
+              >
+                <Play size={12} /> Reset Tutorials
+              </button>
+            )}
             {isPresenter && (
               <button onClick={purge} data-testid="purge-btn"
                 className="text-[11px] font-semibold uppercase tracking-wider px-3 py-2 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 flex items-center gap-1.5 transition-all">
@@ -409,7 +423,7 @@ const SandboxPage = ({ isPresenter = false }) => {
                   docs:      { title: step.drawerTitle, body: <DocsBody preset={preset} session={session} refresh={refresh} docs={docs} /> },
                   notify:    { title: step.drawerTitle, body: <NotifyBody preset={preset} session={session} refresh={refresh} fireRipple={fireRipple} /> },
                 }[step.key];
-                setDrawer({ key: `${step.key}-${step.step}`, title: cfg.title, body: cfg.body, score: step.score });
+                setDrawer({ key: `${step.key}-${step.step}`, title: cfg.title, body: cfg.body, score: step.score, tutorialKey: `sandbox.${step.key}` });
               }}
             />
           )}
@@ -479,7 +493,7 @@ const SandboxPage = ({ isPresenter = false }) => {
       {/* DRAWER */}
       <AnimatePresence>
         {drawer && (
-          <Drawer key={drawer.key} onClose={() => setDrawer(null)} title={drawer.title} theme={theme} score={drawer.score}>
+          <Drawer key={drawer.key} onClose={() => setDrawer(null)} title={drawer.title} theme={theme} score={drawer.score} tutorialKey={drawer.tutorialKey}>
             {drawer.body}
           </Drawer>
         )}
@@ -583,11 +597,11 @@ const PREVIEW_TILES = [
 /* ============================================================
    DRAWER · with Score 10 coaching overlay
    ============================================================ */
-const Drawer = ({ children, onClose, title, theme, score }) => {
+const Drawer = ({ children, onClose, title, theme, score, tutorialKey }) => {
   const [scoreOpen, setScoreOpen] = useState(false);
   useEffect(() => {
     if (!score) return;
-    const t = setTimeout(() => setScoreOpen(true), 180);   // slide in ~150ms after panel
+    const t = setTimeout(() => setScoreOpen(true), 180);
     return () => clearTimeout(t);
   }, [score]);
   return (
@@ -619,6 +633,8 @@ const Drawer = ({ children, onClose, title, theme, score }) => {
         </AnimatePresence>
         {children}
       </div>
+      {/* Per-capability tutorial popup (auto-shows if a 15s clip is wired) */}
+      {tutorialKey && <TutorialPopup tutorialKey={tutorialKey} autoOpenDelayMs={1200} />}
     </motion.div>
   </>
   );
