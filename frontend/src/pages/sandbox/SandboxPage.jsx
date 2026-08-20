@@ -338,8 +338,8 @@ const SandboxPage = ({ isPresenter = false }) => {
             </div>
           </div>
 
-          {/* ONE COHESIVE DECK */}
-          {session.industry === "field_services" ? (
+          {/* Field Services: 10-step numbered revenue flow (only shown when field_services) */}
+          {session.industry === "field_services" && (
             <FieldServicesFlow
               theme={theme}
               onOpen={(step, e) => {
@@ -359,7 +359,19 @@ const SandboxPage = ({ isPresenter = false }) => {
                 setDrawer({ key: `${step.key}-${step.step}`, title: cfg.title, body: cfg.body, score: step.score });
               }}
             />
-          ) : (
+          )}
+
+          {/* Full 20-tile capabilities deck — always visible so prospects can see the growth path */}
+          {session.industry === "field_services" && (
+            <div className="mt-8 mb-4">
+              <div className="text-xs font-bold uppercase tracking-[0.25em]" style={{ color: theme.primary }}>
+                Full Platform Roadmap · 20 Capabilities
+              </div>
+              <div className="text-sm text-slate-600 mt-1">
+                The 10 steps above are the sequence — these 20 are every operational surface we deploy for your business.
+              </div>
+            </div>
+          )}
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             <InteractiveCard testid="card-crm" Icon={Users} title={`CRM · ${t.contact_plural}`} theme={theme}
               onClick={(e) => { fireRipple(e); setDrawer({ key: "crm", title: `Unified ${t.contact_plural} Pipeline`, body: <CrmBody preset={preset} session={session} refresh={refresh} contacts={contacts} />, score: SCORE10_MAP.crm }); }}
@@ -407,7 +419,6 @@ const SandboxPage = ({ isPresenter = false }) => {
               <PreviewCard key={p.label} theme={theme} {...p} />
             ))}
           </div>
-          )}
         </div>
 
         {/* ACTIVITY RAIL */}
