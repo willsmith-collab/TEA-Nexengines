@@ -79,7 +79,7 @@ export const TutorialWelcomeModal = ({ tutorialKey = "sandbox.overview", autoOpe
               animate={{ opacity: 1, x: 0,  scale: 1 }}
               exit={{ opacity: 0, x: 40, scale: 0.96 }}
               transition={{ type: "spring", damping: 24, stiffness: 260 }}
-              className="fixed bottom-6 right-6 z-[80] w-full max-w-sm"
+              className="fixed bottom-6 right-6 z-[80] w-full max-w-xl"
               data-testid="welcome-modal"
               onClick={(e) => e.stopPropagation()}
             >
@@ -94,35 +94,35 @@ export const TutorialWelcomeModal = ({ tutorialKey = "sandbox.overview", autoOpe
                   <button
                     onClick={() => setMuted(m => !m)}
                     data-testid="welcome-mute"
-                    className="absolute bottom-2 right-2 flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-black/70 hover:bg-black/90 text-white transition-colors"
+                    className="absolute bottom-3 right-3 flex items-center gap-1.5 px-3 py-2 rounded-lg bg-black/70 hover:bg-black/90 text-white transition-colors"
                     aria-label={muted ? "Unmute" : "Mute"}
                   >
-                    {muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
-                    <span className="text-[9px] uppercase font-bold tracking-widest">
+                    {muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                    <span className="text-[10px] uppercase font-bold tracking-widest">
                       {muted ? "Tap for sound" : "Sound on"}
                     </span>
                   </button>
                   <button
                     onClick={dismissFully}
                     data-testid="welcome-close"
-                    className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/70 hover:bg-black/90 text-white flex items-center justify-center"
+                    className="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/70 hover:bg-black/90 text-white flex items-center justify-center"
                     aria-label="Close welcome"
                   >
-                    <X size={14} />
+                    <X size={16} />
                   </button>
                 </div>
-                <div className="p-4">
-                  <div className="text-[9px] uppercase tracking-[0.3em] font-bold text-indigo-700">
+                <div className="p-5">
+                  <div className="text-[10px] uppercase tracking-[0.3em] font-bold text-indigo-700">
                     Welcome to NEX
                   </div>
-                  <h2 className="text-lg font-bold text-slate-900 mt-1 leading-tight">
+                  <h2 className="text-xl font-bold text-slate-900 mt-1 leading-tight">
                     {entry.title || getTitle(tutorialKey)}
                   </h2>
-                  <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                  <p className="text-sm text-slate-600 mt-2 leading-relaxed">
                     Click any card on the deck to see it in action — the presenter keeps talking in the corner.
                   </p>
-                  <div className="flex items-center justify-between mt-3 gap-3 flex-wrap">
-                    <label className="flex items-center gap-1.5 text-[11px] text-slate-500 cursor-pointer select-none">
+                  <div className="flex items-center justify-between mt-4 gap-3 flex-wrap">
+                    <label className="flex items-center gap-2 text-[12px] text-slate-500 cursor-pointer select-none">
                       <input type="checkbox" checked={dontShow} onChange={e => setShow(e.target.checked)}
                              data-testid="welcome-optout" className="accent-indigo-600" />
                       Don&apos;t show again
@@ -130,9 +130,9 @@ export const TutorialWelcomeModal = ({ tutorialKey = "sandbox.overview", autoOpe
                     <button
                       onClick={startDemo}
                       data-testid="welcome-start"
-                      className="px-4 py-2 rounded-lg bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-[11px] font-bold uppercase tracking-widest hover:shadow-lg transition-all flex items-center gap-1.5"
+                      className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-[12px] font-bold uppercase tracking-widest hover:shadow-lg transition-all flex items-center gap-2"
                     >
-                      <Play size={12} /> Start the demo
+                      <Play size={13} /> Start the demo
                     </button>
                   </div>
                 </div>
@@ -151,7 +151,7 @@ export const TutorialWelcomeModal = ({ tutorialKey = "sandbox.overview", autoOpe
             animate={{ opacity: 1, y: 0,  scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.9 }}
             transition={{ type: "spring", damping: 22, stiffness: 260 }}
-            className="fixed bottom-4 right-4 z-[70] w-64 rounded-xl overflow-hidden shadow-2xl ring-1 ring-slate-900/20 bg-slate-900"
+            className="fixed bottom-4 right-4 z-[70] w-96 rounded-xl overflow-hidden shadow-2xl ring-1 ring-slate-900/20 bg-slate-900"
             data-testid="welcome-pip"
           >
             <div className="relative aspect-video">
