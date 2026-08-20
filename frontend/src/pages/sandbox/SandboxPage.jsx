@@ -8,10 +8,57 @@ import {
   KanbanSquare, ClipboardList, Sparkles, ShieldCheck, Lock,
   Package, Database, Bug, Building2, Cable, UserSquare,
   Plus, Loader2, ChevronRight, Timer, RefreshCw, CreditCard,
-  CheckCircle2, ArrowRight, Play, X, TrendingUp,
+  CheckCircle2, ArrowRight, Play, X, TrendingUp, Star,
+  PhoneCall, MapPin, Wrench, ClipboardCheck, Camera, Receipt,
+  BadgeCheck, TrendingDown as TrendingLedger,
 } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+
+/* ============================================================
+   SCORE 10 CONTENT (drawer coaching overlays)
+   Keyed by drawer.key — every interactive card carries one.
+   ============================================================ */
+const SCORE10_MAP = {
+  crm:       { title: "10/10 Customer Intake & Pipeline", body: "To score a 10, eliminate friction points during initial contact. An automated, zero-wait intake portal captures job details and photos up front, sending instant SMS confirmations so the customer knows help is on the way." },
+  intake:    { title: "10/10 Zero-Touch Job Prep",         body: "To score a 10, capture equipment models and photo attachments automatically at initial intake to eliminate back-and-forth phone calls and pre-stage field inventory." },
+  pay:       { title: "10/10 Immediate Cash Flow",         body: "To score a 10, collect payment before leaving the driveway. Mobile tap-to-pay and automated text payment links drop average collection times down to zero days." },
+  inv:       { title: "10/10 Instant Digital Billing",     body: "To score a 10, convert signed estimates into itemized digital invoices automatically the second work is completed, eliminating back-office entry delays." },
+  kanban:    { title: "10/10 Smart Route Dispatching",     body: "To score a 10, use location-aware routing and real-time job status tracking to cut transit costs, maximize technician billable hours, and update clients automatically." },
+  analytics: { title: "10/10 Live General Ledger Sync",    body: "To score a 10, sync captured payments instantly to the general ledger, giving management complete visibility into exact daily gross margins and available working capital." },
+  sched:     { title: "10/10 Arrival-Window Precision",    body: "To score a 10, commit to a 30-minute arrival window with live GPS tracking texts. Customers stop calling for updates and NPS scores jump 20+ points." },
+  wf:        { title: "10/10 Zero-Touch Automation",       body: "To score a 10, replace every manual handoff with a rule: job closed → CSAT SMS → 6-month reminder → auto-quote. The platform runs 24/7 while you sleep." },
+  docs:      { title: "10/10 Bulletproof Legal Cover",     body: "To score a 10, capture before/after photos and signed digital forms on every job. Disputes evaporate and insurance claims are pre-documented." },
+  notify:    { title: "10/10 Automated Follow-Through",    body: "To score a 10, trigger email + SMS on every status change. Customers feel served, no one falls through the cracks, and rebooking rates spike." },
+};
+
+/* ============================================================
+   FIELD SERVICES · 10-STEP REVENUE FLOW
+   Numbered coaching deck that replaces the generic tile grid.
+   Each step maps to (existing) drawer body + its own coaching card.
+   ============================================================ */
+const FIELD_SERVICES_STEPS = [
+  { step: 1,  key: "intake",   Icon: PhoneCall,       title: "Inbound Service Request",       stat: "Zero-friction intake",   drawerTitle: "Automated Intake Portal",
+    score: { title: "10/10 Inbound Intake",           body: "Eliminate every friction point during initial contact. Use an automated, zero-wait intake portal that captures job details, equipment models, and photos up front. Send instant SMS confirmations so the customer knows help is on the way." } },
+  { step: 2,  key: "kanban",   Icon: MapPin,          title: "Dispatch & Route Scheduling",   stat: "GPS-aware routing",      drawerTitle: "Dispatch & Route Board",
+    score: { title: "10/10 Automated Dispatch",       body: "Replace manual scheduling with intelligent location-aware dispatching. Use real-time GPS tracking to route the closest tech with the right parts, cutting transit costs. Send customers automated updates with exact arrival windows and live route tracking." } },
+  { step: 3,  key: "docs",     Icon: ClipboardCheck,  title: "On-Site Inspection",            stat: "Digital checklist",      drawerTitle: "Inspection Checklist & Photos",
+    score: { title: "10/10 On-Site Diagnostic",       body: "Standardize digital mobile checklists instead of paper notes. Technicians must conduct visual inspections, capture 'before' photos, and log findings directly into the job file to protect the business legally and build customer transparency." } },
+  { step: 4,  key: "inv",      Icon: FileText,        title: "Digital Estimate · Sign-Off",   stat: "Good / Better / Best",   drawerTitle: "Tiered Estimate & E-Signature",
+    score: { title: "10/10 Instant Estimate",         body: "Offer flexible 'Good/Better/Best' tiered pricing options right on tablet screens. Present transparent line items without pressure, and secure an electronic signature on the spot to lock in job approvals instantly." } },
+  { step: 5,  key: "kanban",   Icon: Wrench,          title: "Job Execution · Parts Tracking",stat: "Live labor + inventory", drawerTitle: "Job Board · Advance stage",
+    score: { title: "10/10 Job Execution",            body: "Integrate real-time inventory and labor tracking directly into the technician's mobile workflow. Log every part pulled from truck stock alongside live timers to capture every billable minute accurately and prevent cost overruns." } },
+  { step: 6,  key: "docs",     Icon: Camera,          title: "Customer Sign-Off · After-Photos", stat: "Digital signature",    drawerTitle: "Completion Photos & Sign-Off",
+    score: { title: "10/10 Customer Sign-Off",        body: "Eliminate post-job disputes by capturing high-resolution 'after' photos showing completed work. Demonstrate the repair to the customer and secure a final digital sign-off before leaving the driveway." } },
+  { step: 7,  key: "inv",      Icon: Receipt,         title: "On-Site Invoice Generation",    stat: "Auto quote → invoice",   drawerTitle: "Instant Itemized Invoice",
+    score: { title: "10/10 Real-Time Invoice",        body: "Eliminate back-office data entry delays by converting signed estimates into final itemized invoices automatically. Compile parts, labor, warranties, and taxes into a clean digital bill immediately upon job completion." } },
+  { step: 8,  key: "pay",      Icon: CreditCard,      title: "Immediate Payment Capture",     stat: "Stripe · Tap · Link",    drawerTitle: "Stripe Terminal · Tap to Pay",
+    score: { title: "10/10 Zero-Day Collection",      body: "Collect payment before the service vehicle leaves the job site. Equip techs with mobile terminals for credit cards, tap-to-pay, or instant SMS payment links to drop average collection times to zero." } },
+  { step: 9,  key: "analytics",Icon: TrendingUp,      title: "Deposit · Ledger · GL Sync",    stat: "Real-time books",        drawerTitle: "Live Ledger + Accounting Sync",
+    score: { title: "10/10 Automated Bookkeeping",    body: "Automate bookkeeping instantly. Captured payments must automatically post to the general ledger, update daily revenue counters, and sync with accounting software to give management real-time margin visibility." } },
+  { step: 10, key: "notify",   Icon: BadgeCheck,      title: "Closeout · Review · Recurring", stat: "Auto CSAT + Rebook",     drawerTitle: "Closeout · Review · Maintenance Plan",
+    score: { title: "10/10 Lifetime Recurring Revenue", body: "Turn one-off repairs into lifetime recurring revenue. Automatically send a text review link immediately after the job, and auto-enroll the client into a 6-month service plan to lock in future business." } },
+];
 
 /* ============================================================
    Per-industry accent palette — the whole page re-themes to match
@@ -292,45 +339,66 @@ const SandboxPage = ({ isPresenter = false }) => {
           </div>
 
           {/* ONE COHESIVE DECK */}
+          {session.industry === "field_services" ? (
+            <FieldServicesFlow
+              theme={theme}
+              onOpen={(step, e) => {
+                fireRipple(e);
+                const cfg = {
+                  crm:       { title: `Unified ${t.contact_plural} Pipeline`, body: <CrmBody preset={preset} session={session} refresh={refresh} contacts={contacts} /> },
+                  intake:    { title: step.drawerTitle, body: <IntakeBody preset={preset} session={session} refresh={refresh} close={() => setDrawer(null)} /> },
+                  pay:       { title: step.drawerTitle, body: <PaymentsBody preset={preset} invoices={invoices} onPay={(inv) => { setPayModal(inv); setDrawer(null); }} /> },
+                  inv:       { title: step.drawerTitle, body: <InvoicingBody preset={preset} session={session} refresh={refresh} contacts={contacts} close={() => setDrawer(null)} /> },
+                  kanban:    { title: step.drawerTitle, body: <KanbanBody preset={preset} session={session} refresh={refresh} jobs={jobs} /> },
+                  analytics: { title: step.drawerTitle, body: <AnalyticsBody preset={preset} kpis={kpis} activity={activity} /> },
+                  sched:     { title: step.drawerTitle, body: <SchedulingBody preset={preset} session={session} refresh={refresh} appointments={appointments} contacts={contacts} close={() => setDrawer(null)} /> },
+                  wf:        { title: step.drawerTitle, body: <WorkflowBody preset={preset} session={session} refresh={refresh} fireRipple={fireRipple} /> },
+                  docs:      { title: step.drawerTitle, body: <DocsBody preset={preset} session={session} refresh={refresh} docs={docs} /> },
+                  notify:    { title: step.drawerTitle, body: <NotifyBody preset={preset} session={session} refresh={refresh} fireRipple={fireRipple} /> },
+                }[step.key];
+                setDrawer({ key: `${step.key}-${step.step}`, title: cfg.title, body: cfg.body, score: step.score });
+              }}
+            />
+          ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
             <InteractiveCard testid="card-crm" Icon={Users} title={`CRM · ${t.contact_plural}`} theme={theme}
-              onClick={(e) => { fireRipple(e); setDrawer({ key: "crm", title: `Unified ${t.contact_plural} Pipeline`, body: <CrmBody preset={preset} session={session} refresh={refresh} contacts={contacts} /> }); }}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "crm", title: `Unified ${t.contact_plural} Pipeline`, body: <CrmBody preset={preset} session={session} refresh={refresh} contacts={contacts} />, score: SCORE10_MAP.crm }); }}
               stat={`${contacts.length} live`}
             />
             <InteractiveCard testid="card-intake" Icon={ClipboardList} title="Dynamic Intake" theme={theme}
-              onClick={(e) => { fireRipple(e); setDrawer({ key: "intake", title: "Dynamic Intake Form", body: <IntakeBody preset={preset} session={session} refresh={refresh} close={() => setDrawer(null)} /> }); }}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "intake", title: "Dynamic Intake Form", body: <IntakeBody preset={preset} session={session} refresh={refresh} close={() => setDrawer(null)} />, score: SCORE10_MAP.intake }); }}
               stat="Form → CRM in 0s"
             />
             <InteractiveCard testid="card-payments" Icon={CreditCard} title="Stripe Payments" theme={theme}
-              onClick={(e) => { fireRipple(e); setDrawer({ key: "pay", title: "Simulated Stripe Terminal", body: <PaymentsBody preset={preset} invoices={invoices} onPay={(inv) => { setPayModal(inv); setDrawer(null); }} /> }); }}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "pay", title: "Simulated Stripe Terminal", body: <PaymentsBody preset={preset} invoices={invoices} onPay={(inv) => { setPayModal(inv); setDrawer(null); }} />, score: SCORE10_MAP.pay }); }}
               stat={`${invoices.filter(i => i.data.status !== "paid").length} open`}
             />
             <InteractiveCard testid="card-invoicing" Icon={DollarSign} title={`Automated ${t.invoice}`} theme={theme}
-              onClick={(e) => { fireRipple(e); setDrawer({ key: "inv", title: `Issue ${t.invoice}`, body: <InvoicingBody preset={preset} session={session} refresh={refresh} contacts={contacts} close={() => setDrawer(null)} /> }); }}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "inv", title: `Issue ${t.invoice}`, body: <InvoicingBody preset={preset} session={session} refresh={refresh} contacts={contacts} close={() => setDrawer(null)} />, score: SCORE10_MAP.inv }); }}
               stat="Quote → paid link"
             />
             <InteractiveCard testid="card-kanban" Icon={KanbanSquare} title={`${t.job} Board`} theme={theme}
-              onClick={(e) => { fireRipple(e); setDrawer({ key: "kanban", title: `${t.job} Board · Drag to advance`, body: <KanbanBody preset={preset} session={session} refresh={refresh} jobs={jobs} /> }); }}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "kanban", title: `${t.job} Board · Drag to advance`, body: <KanbanBody preset={preset} session={session} refresh={refresh} jobs={jobs} />, score: SCORE10_MAP.kanban }); }}
               stat={`${jobs.length} in flight`}
             />
             <InteractiveCard testid="card-analytics" Icon={Activity} title="Real-Time Analytics" theme={theme}
-              onClick={(e) => { fireRipple(e); setDrawer({ key: "analytics", title: "Live Metrics", body: <AnalyticsBody preset={preset} kpis={kpis} activity={activity} /> }); }}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "analytics", title: "Live Metrics", body: <AnalyticsBody preset={preset} kpis={kpis} activity={activity} />, score: SCORE10_MAP.analytics }); }}
               stat="Live"
             />
             <InteractiveCard testid="card-scheduling" Icon={Calendar} title={`${t.appointment} Booking`} theme={theme}
-              onClick={(e) => { fireRipple(e); setDrawer({ key: "sched", title: `Book ${t.appointment}`, body: <SchedulingBody preset={preset} session={session} refresh={refresh} appointments={appointments} contacts={contacts} close={() => setDrawer(null)} /> }); }}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "sched", title: `Book ${t.appointment}`, body: <SchedulingBody preset={preset} session={session} refresh={refresh} appointments={appointments} contacts={contacts} close={() => setDrawer(null)} />, score: SCORE10_MAP.sched }); }}
               stat={`${appointments.length} booked`}
             />
             <InteractiveCard testid="card-workflow" Icon={Zap} title="Workflow Logic" theme={theme}
-              onClick={(e) => { fireRipple(e); setDrawer({ key: "wf", title: "When-This-Then-That Automation", body: <WorkflowBody preset={preset} session={session} refresh={refresh} fireRipple={fireRipple} /> }); }}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "wf", title: "When-This-Then-That Automation", body: <WorkflowBody preset={preset} session={session} refresh={refresh} fireRipple={fireRipple} />, score: SCORE10_MAP.wf }); }}
               stat="When / Then"
             />
             <InteractiveCard testid="card-docs" Icon={FileText} title="Document Vault" theme={theme}
-              onClick={(e) => { fireRipple(e); setDrawer({ key: "docs", title: "Secure Documents", body: <DocsBody preset={preset} session={session} refresh={refresh} docs={docs} /> }); }}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "docs", title: "Secure Documents", body: <DocsBody preset={preset} session={session} refresh={refresh} docs={docs} />, score: SCORE10_MAP.docs }); }}
               stat={`${docs.length} files`}
             />
             <InteractiveCard testid="card-notify" Icon={Bell} title="Notifications" theme={theme}
-              onClick={(e) => { fireRipple(e); setDrawer({ key: "notify", title: "Email + SMS Broadcast", body: <NotifyBody preset={preset} session={session} refresh={refresh} fireRipple={fireRipple} /> }); }}
+              onClick={(e) => { fireRipple(e); setDrawer({ key: "notify", title: "Email + SMS Broadcast", body: <NotifyBody preset={preset} session={session} refresh={refresh} fireRipple={fireRipple} />, score: SCORE10_MAP.notify }); }}
               stat="Email · SMS"
             />
 
@@ -339,6 +407,7 @@ const SandboxPage = ({ isPresenter = false }) => {
               <PreviewCard key={p.label} theme={theme} {...p} />
             ))}
           </div>
+          )}
         </div>
 
         {/* ACTIVITY RAIL */}
@@ -348,7 +417,7 @@ const SandboxPage = ({ isPresenter = false }) => {
       {/* DRAWER */}
       <AnimatePresence>
         {drawer && (
-          <Drawer key={drawer.key} onClose={() => setDrawer(null)} title={drawer.title} theme={theme}>
+          <Drawer key={drawer.key} onClose={() => setDrawer(null)} title={drawer.title} theme={theme} score={drawer.score}>
             {drawer.body}
           </Drawer>
         )}
@@ -450,9 +519,16 @@ const PREVIEW_TILES = [
 ];
 
 /* ============================================================
-   DRAWER
+   DRAWER · with Score 10 coaching overlay
    ============================================================ */
-const Drawer = ({ children, onClose, title, theme }) => (
+const Drawer = ({ children, onClose, title, theme, score }) => {
+  const [scoreOpen, setScoreOpen] = useState(false);
+  useEffect(() => {
+    if (!score) return;
+    const t = setTimeout(() => setScoreOpen(true), 180);   // slide in ~150ms after panel
+    return () => clearTimeout(t);
+  }, [score]);
+  return (
   <>
     <motion.div
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -473,9 +549,103 @@ const Drawer = ({ children, onClose, title, theme }) => (
           <X size={18} />
         </button>
       </div>
-      <div className="px-6 py-6">{children}</div>
+      <div className="px-6 py-6 relative">
+        <AnimatePresence>
+          {scoreOpen && score && (
+            <Score10Overlay theme={theme} score={score} onDismiss={() => setScoreOpen(false)} />
+          )}
+        </AnimatePresence>
+        {children}
+      </div>
     </motion.div>
   </>
+  );
+};
+
+/* ============================================================
+   SCORE 10 · pinned coaching overlay
+   ============================================================ */
+const Score10Overlay = ({ theme, score, onDismiss }) => (
+  <motion.div
+    initial={{ y: -30, opacity: 0, scale: 0.95 }}
+    animate={{ y: 0, opacity: 1, scale: 1 }}
+    exit={{ y: -20, opacity: 0 }}
+    transition={{ type: "spring", damping: 20, stiffness: 340 }}
+    className="relative rounded-2xl mb-5 shadow-xl overflow-hidden"
+    style={{ background: `linear-gradient(135deg, ${theme.primary}, ${theme.accent})` }}
+    data-testid="score10-overlay"
+  >
+    <div className="absolute inset-0 opacity-20"
+         style={{ backgroundImage: "radial-gradient(circle at 20% 10%, rgba(255,255,255,0.4), transparent 40%), radial-gradient(circle at 90% 80%, rgba(255,255,255,0.25), transparent 40%)" }} />
+    <div className="relative p-5 text-white">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <div className="w-9 h-9 rounded-xl bg-white/20 backdrop-blur flex items-center justify-center">
+            <Star size={17} fill="white" stroke="white" />
+          </div>
+          <div>
+            <div className="text-[10px] uppercase tracking-[0.25em] font-bold opacity-80">⭐ Score 10 Strategy</div>
+            <div className="text-lg font-bold leading-tight mt-0.5">{score.title}</div>
+          </div>
+        </div>
+        <button onClick={onDismiss} data-testid="score10-dismiss"
+          className="text-[10px] uppercase tracking-widest font-bold px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/30 transition-colors flex items-center gap-1">
+          Got it <X size={11} />
+        </button>
+      </div>
+      <p className="text-sm leading-relaxed mt-3 opacity-95">{score.body}</p>
+    </div>
+  </motion.div>
+);
+
+/* ============================================================
+   FIELD SERVICES · 10-step numbered revenue flow
+   ============================================================ */
+const FieldServicesFlow = ({ theme, onOpen }) => (
+  <div>
+    <div className="mb-4 rounded-xl p-4 border border-slate-200 bg-white shadow-sm">
+      <div className="flex items-center gap-2">
+        <div className="w-8 h-8 rounded-lg flex items-center justify-center"
+             style={{ background: theme.primarySoft, color: theme.primary }}>
+          <TrendingUp size={16} />
+        </div>
+        <div>
+          <div className="text-[10px] uppercase font-bold tracking-[0.25em]" style={{ color: theme.primary }}>10-Step Revenue Flow</div>
+          <div className="text-sm font-semibold text-slate-800">From inbound call to lifetime customer — click any step for a Score 10 coaching card.</div>
+        </div>
+      </div>
+    </div>
+    <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-3">
+      {FIELD_SERVICES_STEPS.map((s) => (
+        <motion.button
+          key={s.step}
+          onClick={(e) => onOpen(s, e)}
+          whileHover={{ y: -4, boxShadow: "0 20px 40px -20px rgba(15, 23, 42, 0.25)" }}
+          whileTap={{ scale: 0.98 }}
+          data-testid={`fs-step-${s.step}`}
+          className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm text-left group relative overflow-hidden"
+        >
+          <div className="absolute inset-x-0 top-0 h-1 rounded-t-2xl"
+               style={{ background: `linear-gradient(90deg, ${theme.primary}, ${theme.accent})` }} />
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[9px] font-black uppercase tracking-widest px-2 py-1 rounded-full text-white"
+                  style={{ background: theme.primary }}>
+              Step {String(s.step).padStart(2, "0")}
+            </span>
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center"
+                 style={{ background: theme.primarySoft, color: theme.primary }}>
+              <s.Icon size={15} />
+            </div>
+          </div>
+          <div className="text-sm font-bold text-slate-900 leading-snug">{s.title}</div>
+          <div className="text-[10px] font-semibold mt-1.5" style={{ color: theme.primary }}>{s.stat}</div>
+          <div className="mt-2 flex items-center gap-1 text-[10px] font-bold text-slate-500 group-hover:text-slate-800">
+            Open · Score 10 <ChevronRight size={11} className="group-hover:translate-x-1 transition-transform" />
+          </div>
+        </motion.button>
+      ))}
+    </div>
+  </div>
 );
 
 /* ============================================================

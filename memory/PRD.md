@@ -127,6 +127,13 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] SMS notifications via Twilio when a brief comes in
 
 
+## 2026-02-20 · Field Services 10-Step Revenue Flow + Score 10 Overlay
+- **Field Services deck rewritten** to the 10-step revenue flow (`FieldServicesFlow` + `FIELD_SERVICES_STEPS` in `SandboxPage.jsx`) — Intake → Dispatch → Inspection → Estimate → Job Exec → Sign-Off → Invoice → Payment → Ledger → Closeout. Each card carries a bold "STEP 01…10" pill, icon, title, and stat.
+- **Score 10 coaching overlay** (`Score10Overlay`) slides in 180ms after any drawer opens: gradient card w/ star badge, "⭐ SCORE 10 STRATEGY" label, tailored title + strategy body per step, "Got it ×" dismiss button. Underneath drawer stays fully interactive.
+- **Non-Field industries (Legal, Health)** still use the 20-tile deck but every interactive tile now maps to `SCORE10_MAP` so its drawer also shows a Score 10 overlay (CRM, Intake, Payments, Invoice, Kanban, Analytics, etc.).
+- Verified in preview: field_services grid renders 10 numbered steps · Step 8 click opens Stripe drawer + Score 10 "10/10 Zero-Day Collection" overlay · dismiss removes overlay cleanly.
+
+
 ## 2026-02-20 · Sandbox Pitch Links inside Preview Manager
 - **New card at top of `/admin/previews`** (`PreviewManager.jsx` → `SandboxShareCard`):
   - Public prospect link box (48h badge) with Copy + Open buttons
