@@ -306,9 +306,15 @@ const SandboxPage = ({ isPresenter = false }) => {
       {/* Non-blocking main welcome modal (shared across the platform) */}
       <TutorialWelcomeModal tutorialKey="main.overview" />
       {/* Non-blocking per-industry overview — plays the first time a
-          prospect enters each vertical. Key changes with `session.industry`
-          so React re-mounts and re-checks the seen flag. */}
-      <TutorialWelcomeModal key={session.industry} tutorialKey={`${session.industry}.overview`} autoOpenDelayMs={1500} />
+          prospect enters each vertical. `waitForKey` makes it stand down
+          while the shared main welcome is still pending, so we never
+          have two videos auto-playing at once. */}
+      <TutorialWelcomeModal
+        key={session.industry}
+        tutorialKey={`${session.industry}.overview`}
+        autoOpenDelayMs={1500}
+        waitForKey="main.overview"
+      />
 
       {/* HEADER */}
       <div className="border-b border-slate-200 bg-white/80 backdrop-blur-xl sticky top-0 z-40 shadow-sm">

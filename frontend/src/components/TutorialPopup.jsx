@@ -16,7 +16,14 @@ import {
  *   - the user hasn't already seen it
  *   - the user hasn't opted out of tutorials globally
  */
-export const TutorialWelcomeModal = ({ tutorialKey = "sandbox.overview", autoOpenDelayMs = 500 }) => {
+export const TutorialWelcomeModal = ({
+  tutorialKey = "sandbox.overview",
+  autoOpenDelayMs = 500,
+  waitForKey = null,   // If set, this modal defers to `waitForKey` — it won't
+                       // open on this visit while `waitForKey` still has an
+                       // unwatched video available. Prevents two auto-play
+                       // welcome videos from firing at the same time.
+}) => {
   const [entry, setEntry] = useState(null);
   const [open, setOpen]   = useState(false);
   const [pip, setPip]     = useState(false);      // Floating picture-in-picture mode
@@ -28,6 +35,9 @@ export const TutorialWelcomeModal = ({ tutorialKey = "sandbox.overview", autoOpe
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // Defer to a higher-priority key if one is still pending (e.g. main
+      // welcome should play before per-industry overviews).
+      if (waitForKey && await isTutorialAvailable(waitForKey)) return;
       if (!(await isTutorialAvailable(tutorialKey))) return;
       const t = await fetchTutorial(tutorialKey);
       if (cancelled || !t) return;
@@ -35,7 +45,7 @@ export const TutorialWelcomeModal = ({ tutorialKey = "sandbox.overview", autoOpe
       setTimeout(() => { if (!cancelled) setOpen(true); }, autoOpenDelayMs);
     })();
     return () => { cancelled = true; };
-  }, [tutorialKey, autoOpenDelayMs]);
+  }, [tutorialKey, autoOpenDelayMs, waitForKey]);
 
   // When the panel closes into PIP, keep the media playing seamlessly.
   useEffect(() => {
