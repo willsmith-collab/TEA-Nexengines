@@ -4,7 +4,6 @@ import { motion, AnimatePresence, useSpring, useTransform } from "framer-motion"
 import axios from "axios";
 import { toast } from "sonner";
 import TutorialInline, { TutorialWelcomeModal } from "@/components/TutorialPopup";
-import SandboxYouTubeWelcome from "@/components/SandboxYouTubeWelcome";
 import { resetAllTutorials } from "@/lib/tutorials";
 import {
   Activity, Users, DollarSign, Calendar, FileText, Zap, Bell,
@@ -303,11 +302,6 @@ const SandboxPage = ({ isPresenter = false }) => {
           />
         )}
       </AnimatePresence>
-
-      {/* YouTube-embedded platform welcome — auto-plays on first visit
-          in a bottom-right corner modal with picture-in-picture. Uses the
-          shared NEX platform-tour video (delivered by YouTube's CDN). */}
-      <SandboxYouTubeWelcome />
 
       {/* Non-blocking main welcome modal (shared across the platform) —
           plays any file-uploaded clip from /admin/tutorials if one is
