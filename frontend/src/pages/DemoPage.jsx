@@ -5,6 +5,7 @@ import { Truck, CalendarCheck2, LineChart } from "lucide-react";
 import LiveDemo from "@/components/LiveDemo";
 import BookingDemo from "@/components/BookingDemo";
 import CapitalDemo from "@/components/CapitalDemo";
+import DemoYouTubeHero from "@/components/DemoYouTubeHero";
 import PageCTA from "@/components/PageCTA";
 
 const TABS = [
@@ -41,6 +42,8 @@ const DemoPage = () => {
         <p className="text-nex-chrome text-lg max-w-2xl leading-relaxed mb-10">
           These are working demos on generic industry data. Your engine ships with your brand, your workflow, and your data — deployed in 14 days.
         </p>
+
+        <DemoYouTubeHero />
 
         <div className="flex flex-wrap gap-3 border-b border-white/10 pb-6">
           {TABS.map((t) => {
