@@ -61,8 +61,13 @@ const Footer = () => {
           <p className="mono-body text-[11px]">
             © {new Date().getFullYear()} Learning Institute For Empowerment LLC · NEX™ is a proprietary framework of LIFE LLC.
           </p>
-          <div className="mono-body text-[10px] uppercase tracking-[0.25em] text-nex-muted">
-            Build · Educate · Recycle
+          <div className="flex items-center gap-4">
+            <Link to="/privacy" data-testid="footer-privacy" className="mono-body text-[10px] uppercase tracking-[0.25em] text-nex-chrome hover:text-nex-gold transition-colors">
+              Privacy Policy
+            </Link>
+            <span className="mono-body text-[10px] uppercase tracking-[0.25em] text-nex-muted">
+              Build · Educate · Recycle
+            </span>
           </div>
         </div>
       </div>

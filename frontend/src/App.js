@@ -43,6 +43,7 @@ import PreviewManager from "@/pages/admin/PreviewManager";
 import PreviewPublic from "@/pages/PreviewPublic";
 import CheckoutSuccess from "@/pages/CheckoutSuccess";
 import CheckoutCancel from "@/pages/CheckoutCancel";
+import PrivacyPage from "@/pages/PrivacyPage";
 
 import { AuthProvider, ProtectedRoute } from "@/lib/auth";
 
@@ -63,7 +64,8 @@ const AppRoutes = () => {
     pathname.startsWith("/checkout") ||
     pathname.startsWith("/c/") ||
     pathname.startsWith("/r/") ||
-    pathname.startsWith("/sandbox");
+    pathname.startsWith("/sandbox") ||
+    pathname === "/privacy";
 
   return (
     <div className="App min-h-screen">
@@ -102,6 +104,7 @@ const AppRoutes = () => {
           {/* Checkout */}
           <Route path="/checkout/success" element={<CheckoutSuccess />} />
           <Route path="/checkout/cancel" element={<CheckoutCancel />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
         </Routes>
       ) : (
         <PublicShell>
