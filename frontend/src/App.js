@@ -26,6 +26,7 @@ import SmsConsolePage from "@/pages/admin/SmsConsolePage";
 import FinanceOverview from "@/pages/admin/finance/OverviewPage";
 import FinanceTransactions from "@/pages/admin/finance/TransactionsPage";
 import FinanceExpenses from "@/pages/admin/finance/ExpensesPage";
+import FinanceBills from "@/pages/admin/finance/BillsPage";
 import FinanceDistributions from "@/pages/admin/finance/DistributionsPage";
 import FinanceForecast from "@/pages/admin/finance/ForecastPage";
 import FinanceReports from "@/pages/admin/finance/ReportsPage";
@@ -80,6 +81,7 @@ const AppRoutes = () => {
           <Route path="/admin/finance" element={<ProtectedRoute><FinanceOverview /></ProtectedRoute>} />
           <Route path="/admin/finance/transactions" element={<ProtectedRoute><FinanceTransactions /></ProtectedRoute>} />
           <Route path="/admin/finance/expenses" element={<ProtectedRoute><FinanceExpenses /></ProtectedRoute>} />
+          <Route path="/admin/finance/bills" element={<ProtectedRoute><FinanceBills /></ProtectedRoute>} />
           <Route path="/admin/finance/distributions" element={<ProtectedRoute><FinanceDistributions /></ProtectedRoute>} />
           <Route path="/admin/finance/forecast" element={<ProtectedRoute><FinanceForecast /></ProtectedRoute>} />
           <Route path="/admin/finance/reports" element={<ProtectedRoute><FinanceReports /></ProtectedRoute>} />

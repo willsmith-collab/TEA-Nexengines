@@ -127,6 +127,20 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 - [ ] SMS notifications via Twilio when a brief comes in
 
 
+## 2026-08-26 · Bills & Banking — AP Dashboard + Plaid Live
+- **Plaid activated** in sandbox mode. Credentials wired into `backend/.env` (PLAID_CLIENT_ID, PLAID_SECRET, PLAID_ENV=sandbox). `GET /finance/plaid/status` returns `{enabled: true, env: "sandbox"}`.
+- **Plaid /exchange enhanced** — on bank link, now auto-fetches every linked account from Plaid (`accounts_get` + `institutions_get_by_id`) and upserts them into a new `bank_accounts` collection. First linked account is auto-elected as primary.
+- **New collection `bank_accounts`**: `{id, nickname, institution, last4, balance, is_primary, plaid_account_id, plaid_item_id, source, created_at, ...}`. Powers the entire AP flow.
+- **New collection `bills`**: `{id, vendor_name, amount, due_date, memo, document_id, contact_id, status: pending|scheduled|paid|cancelled, paid_at, paid_by, paid_from_account_id, transaction_id, reference}`. Can link to a Doc Center invoice (`document_id`) so status stays in sync between the two.
+- **New endpoints** (all prefixed `/finance`):
+  - `GET /bank-accounts`, `POST /bank-accounts`, `PATCH /bank-accounts/{id}`, `DELETE /bank-accounts/{id}` (partner-only delete), `POST /bank-accounts/{id}/deposit` (logs deposit + writes ledger transaction + bumps balance).
+  - `GET /bills` (with summary aggregate), `POST /bills` (auto-tags linked doc as pending), `PATCH /bills/{id}`, `DELETE /bills/{id}` (clears the linked doc's pending tag), `POST /bills/{id}/pay` (decrements bank balance, writes ledger transaction, syncs linked doc to paid; partner-only for ≥ $1,000).
+- **New page `/admin/finance/bills`** — Bills & Banking dashboard. Summary strip (Pending count, Pending total, Overdue count, Paid this month). Bank Accounts grid with per-account Deposit + Make Primary + Delete controls. Bills table with Pending / Paid / All filters. Modal-based flows for Add Account, New Bill, Pay (with bank selector + reference #), and Deposit. Pay button auto-disabled for staff on bills ≥ $1,000 with hover-tooltip explaining the partner-only rule.
+- **FinanceLayout NAV** updated — new "Bills" tab between Transactions and Expenses.
+- **Verified end-to-end via curl**: create bank account ($15k opening) → create bill ($249.50) → pay bill → balance decrements to $14,750.50 → ledger transaction created. Screenshot confirms nav + page render.
+- **NOT yet built (per user direction — later phase)**: ACH origination (Dwolla / Stripe Treasury / Increase), Stripe pay-to-vendor. Current pay flow is bookkeeping-only — user pays via their bank's website, then confirms in NEX.
+
+
 ## 2026-02-20 · Video Performance Optimization — Instant Playback
 - **Frontend `<video>` tags** across `HeroVideoCard.jsx`, `TutorialPopup.jsx` (welcome modal + PIP + inline), and `TutorialManager.jsx` preview now use `preload="auto"` + `poster="/nex-mark.png"`. No more black-box while the clip resolves — a branded NEX still renders instantly, then swaps to the moving video.
 - **Backend `/api/tutorials/{key}/download`** now returns `Cache-Control: public, max-age=31536000, immutable` + a strong `ETag`. Cloudflare (already fronting nexengines.com) will cache the payload globally after the first byte-range fetch — subsequent prospects on the same edge POP get the video from cache, not from the origin backend.

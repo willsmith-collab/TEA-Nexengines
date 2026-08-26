@@ -183,6 +183,53 @@ class PublicTokenIn(BaseModel):
     public_token: str
 
 
+class BankAccountCreate(BaseModel):
+    nickname: str
+    institution: Optional[str] = ""
+    last4: Optional[str] = ""
+    opening_balance: float = 0.0
+    is_primary: bool = False
+
+
+class BankAccountUpdate(BaseModel):
+    nickname: Optional[str] = None
+    institution: Optional[str] = None
+    last4: Optional[str] = None
+    balance: Optional[float] = None
+    is_primary: Optional[bool] = None
+
+
+class DepositIn(BaseModel):
+    amount: float = Field(gt=0)
+    date: Optional[str] = None
+    memo: Optional[str] = ""
+
+
+class BillCreate(BaseModel):
+    vendor_name: str
+    amount: float = Field(gt=0)
+    due_date: str                 # YYYY-MM-DD
+    memo: Optional[str] = ""
+    document_id: Optional[str] = None
+    contact_id: Optional[str] = None
+
+
+class BillUpdate(BaseModel):
+    vendor_name: Optional[str] = None
+    amount: Optional[float] = None
+    due_date: Optional[str] = None
+    memo: Optional[str] = None
+
+
+class BillPayIn(BaseModel):
+    bank_account_id: str
+    paid_at: Optional[str] = None  # YYYY-MM-DD, defaults to today
+    reference: Optional[str] = ""  # confirmation # from your bank
+
+
+BILL_PAY_APPROVAL_THRESHOLD_USD = 1000.0
+
+
 # ============================================================
 # HELPERS
 # ============================================================
@@ -245,6 +292,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
     async def exchange_public_token(payload: PublicTokenIn, current=Depends(get_current_user)):
         client = plaid_gate.get_client()
         from plaid.model.item_public_token_exchange_request import ItemPublicTokenExchangeRequest
+        from plaid.model.accounts_get_request import AccountsGetRequest
         try:
             result = client.item_public_token_exchange(
                 ItemPublicTokenExchangeRequest(public_token=payload.public_token)
@@ -265,6 +313,52 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             }, "$setOnInsert": {"created_at": _now_iso()}},
             upsert=True,
         )
+
+        # Auto-populate the Bank Accounts registry with every linked account.
+        # This is what powers /admin/finance/bills — vendors get paid from
+        # one of these accounts, deposits land in one of these accounts.
+        try:
+            accounts_resp = client.accounts_get(
+                AccountsGetRequest(access_token=result["access_token"])
+            ).to_dict()
+            institution_name = ""
+            try:
+                inst_id = accounts_resp.get("item", {}).get("institution_id")
+                if inst_id:
+                    from plaid.model.institutions_get_by_id_request import InstitutionsGetByIdRequest
+                    from plaid.model.country_code import CountryCode
+                    inst = client.institutions_get_by_id(InstitutionsGetByIdRequest(
+                        institution_id=inst_id, country_codes=[CountryCode("US")]
+                    )).to_dict()
+                    institution_name = inst.get("institution", {}).get("name", "")
+            except Exception:
+                pass
+
+            existing_primary = await db.bank_accounts.find_one({"is_primary": True})
+            for i, acct in enumerate(accounts_resp.get("accounts", [])):
+                await db.bank_accounts.update_one(
+                    {"plaid_account_id": acct["account_id"]},
+                    {"$set": {
+                        "plaid_account_id": acct["account_id"],
+                        "plaid_item_id":    result["item_id"],
+                        "nickname":         acct.get("name") or acct.get("official_name") or "Checking",
+                        "institution":      institution_name,
+                        "last4":            acct.get("mask") or "",
+                        "balance":          float(acct.get("balances", {}).get("current") or 0.0),
+                        "type":             acct.get("subtype") or acct.get("type") or "",
+                        "source":           "plaid",
+                        "updated_at":       _now_iso(),
+                    }, "$setOnInsert": {
+                        "id":         str(uuid.uuid4()),
+                        "is_primary": (not existing_primary) and i == 0,
+                        "created_at": _now_iso(),
+                        "created_by": current["email"],
+                    }},
+                    upsert=True,
+                )
+        except Exception as e:  # noqa: BLE001
+            log.warning(f"[plaid] account auto-import failed: {e}")
+
         return {"item_id": result["item_id"], "message": "Bank connected"}
 
     @router.post("/plaid/sync")
@@ -786,6 +880,269 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             media_type="application/pdf",
             headers={"Content-Disposition": f'attachment; filename="NEX-Tax-Package-{year}.pdf"'},
         )
+
+    # ─────────────────────────────────────────────────────────
+    # BANK ACCOUNTS · registry of accounts that hold your money.
+    # Auto-populated from Plaid on link (see /plaid/exchange above).
+    # Also supports manual add for accounts you don't want to link
+    # (petty cash, PayPal balance, etc.).
+    # ─────────────────────────────────────────────────────────
+    @router.get("/bank-accounts")
+    async def list_bank_accounts(_=Depends(get_current_user)):
+        docs = await db.bank_accounts.find({}, {"_id": 0}).sort([("is_primary", -1), ("nickname", 1)]).to_list(length=100)
+        return {"items": docs}
+
+    @router.post("/bank-accounts")
+    async def create_bank_account(payload: BankAccountCreate, current=Depends(get_current_user)):
+        # If this is being marked primary, demote any existing primary.
+        if payload.is_primary:
+            await db.bank_accounts.update_many({"is_primary": True}, {"$set": {"is_primary": False}})
+        # If there's no primary yet, auto-elect this one.
+        has_primary = await db.bank_accounts.find_one({"is_primary": True})
+        doc = {
+            "id":         str(uuid.uuid4()),
+            "nickname":   payload.nickname.strip(),
+            "institution": (payload.institution or "").strip(),
+            "last4":      (payload.last4 or "").strip(),
+            "balance":    float(payload.opening_balance),
+            "is_primary": payload.is_primary or (not has_primary),
+            "source":     "manual",
+            "created_at": _now_iso(),
+            "created_by": current["email"],
+            "updated_at": _now_iso(),
+        }
+        await db.bank_accounts.insert_one({**doc})
+        return {"success": True, "account": doc}
+
+    @router.patch("/bank-accounts/{account_id}")
+    async def update_bank_account(account_id: str, payload: BankAccountUpdate, _=Depends(get_current_user)):
+        updates = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
+        if not updates:
+            return {"success": True}
+        if updates.get("is_primary"):
+            await db.bank_accounts.update_many(
+                {"is_primary": True, "id": {"$ne": account_id}},
+                {"$set": {"is_primary": False}},
+            )
+        updates["updated_at"] = _now_iso()
+        result = await db.bank_accounts.update_one({"id": account_id}, {"$set": updates})
+        if not result.matched_count:
+            raise HTTPException(status_code=404, detail="Account not found")
+        return {"success": True}
+
+    @router.delete("/bank-accounts/{account_id}")
+    async def delete_bank_account(account_id: str, _=Depends(require_partner)):
+        result = await db.bank_accounts.delete_one({"id": account_id})
+        if not result.deleted_count:
+            raise HTTPException(status_code=404, detail="Account not found")
+        return {"success": True}
+
+    @router.post("/bank-accounts/{account_id}/deposit")
+    async def log_deposit(account_id: str, payload: DepositIn, current=Depends(get_current_user)):
+        """Log a deposit into a bank account. Increments balance + writes
+        a corresponding finance_transaction so it shows up in the ledger."""
+        acct = await db.bank_accounts.find_one({"id": account_id})
+        if not acct:
+            raise HTTPException(status_code=404, detail="Account not found")
+        deposit_date = payload.date or _now_iso()[:10]
+        # Bump the running balance
+        await db.bank_accounts.update_one(
+            {"id": account_id},
+            {"$inc": {"balance": float(payload.amount)}, "$set": {"updated_at": _now_iso()}},
+        )
+        # Ledger entry so it lands in Transactions + reserve rule fires
+        await _upsert_transaction(db, {
+            "external_id": None,
+            "source": "deposit",
+            "amount": float(payload.amount),
+            "direction": "in",
+            "date": deposit_date,
+            "name": (payload.memo or f"Deposit · {acct['nickname']}").strip(),
+            "category": "other_income",
+            "account": acct["nickname"],
+            "bank_account_id": account_id,
+            "pending": False,
+            "removed": False,
+            "raw": None,
+        })
+        return {"success": True}
+
+    # ─────────────────────────────────────────────────────────
+    # BILLS · Accounts Payable dashboard.
+    # A Bill is a payable — it can be created ad-hoc OR linked to an
+    # invoice document already in the Doc Center. Pay flow decrements
+    # a bank account's balance and writes a finance transaction.
+    # ─────────────────────────────────────────────────────────
+    @router.get("/bills")
+    async def list_bills(
+        status: Optional[str] = None,   # pending | scheduled | paid | cancelled
+        _=Depends(get_current_user),
+    ):
+        q: dict = {}
+        if status:
+            q["status"] = status
+        docs = await db.bills.find(q, {"_id": 0}).sort([("due_date", 1)]).to_list(length=500)
+        # Enrich with linked document filename + contact name for the UI
+        doc_ids = list({b["document_id"] for b in docs if b.get("document_id")})
+        contact_ids = list({b["contact_id"] for b in docs if b.get("contact_id")})
+        doc_map = {}
+        if doc_ids:
+            async for d in db.documents.find(
+                {"id": {"$in": doc_ids}}, {"_id": 0, "id": 1, "original_filename": 1}
+            ):
+                doc_map[d["id"]] = d
+        contact_map = {}
+        if contact_ids:
+            async for c in db.crm_contacts.find(
+                {"id": {"$in": contact_ids}}, {"_id": 0, "id": 1, "full_name": 1, "business_name": 1}
+            ):
+                contact_map[c["id"]] = c
+        for b in docs:
+            if b.get("document_id") and b["document_id"] in doc_map:
+                b["document"] = doc_map[b["document_id"]]
+            if b.get("contact_id") and b["contact_id"] in contact_map:
+                b["contact"] = contact_map[b["contact_id"]]
+        # Aggregate summary for the top-of-page metric cards
+        summary = {"pending_count": 0, "pending_total": 0.0, "overdue_count": 0, "paid_this_month": 0.0}
+        today = datetime.now(timezone.utc).date().isoformat()
+        month_prefix = today[:7]
+        for b in docs:
+            if b.get("status") == "pending":
+                summary["pending_count"] += 1
+                summary["pending_total"] += float(b.get("amount") or 0)
+                if (b.get("due_date") or "9999") < today:
+                    summary["overdue_count"] += 1
+            elif b.get("status") == "paid":
+                if (b.get("paid_at") or "")[:7] == month_prefix:
+                    summary["paid_this_month"] += float(b.get("amount") or 0)
+        return {"items": docs, "summary": summary}
+
+    @router.post("/bills")
+    async def create_bill(payload: BillCreate, current=Depends(get_current_user)):
+        # If linking to a document, verify it exists and tag it pending in
+        # the Doc Center so the same status shows in both places.
+        if payload.document_id:
+            doc = await db.documents.find_one({"id": payload.document_id, "is_deleted": False})
+            if not doc:
+                raise HTTPException(status_code=404, detail="Document not found")
+            await db.documents.update_one(
+                {"id": payload.document_id},
+                {"$set": {"invoice_status": "pending", "invoice_status_updated_at": _now_iso(),
+                          "invoice_status_updated_by": current["email"]}},
+            )
+        bill = {
+            "id":          str(uuid.uuid4()),
+            "vendor_name": payload.vendor_name.strip(),
+            "amount":      float(payload.amount),
+            "due_date":    payload.due_date,
+            "memo":        (payload.memo or "").strip(),
+            "document_id": payload.document_id,
+            "contact_id":  payload.contact_id,
+            "status":      "pending",
+            "created_at":  _now_iso(),
+            "created_by":  current["email"],
+        }
+        await db.bills.insert_one({**bill})
+        return {"success": True, "bill": bill}
+
+    @router.patch("/bills/{bill_id}")
+    async def update_bill(bill_id: str, payload: BillUpdate, _=Depends(get_current_user)):
+        bill = await db.bills.find_one({"id": bill_id})
+        if not bill:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        if bill.get("status") == "paid":
+            raise HTTPException(status_code=400, detail="Cannot edit a paid bill — void it first")
+        updates = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
+        if not updates:
+            return {"success": True}
+        updates["updated_at"] = _now_iso()
+        await db.bills.update_one({"id": bill_id}, {"$set": updates})
+        return {"success": True}
+
+    @router.delete("/bills/{bill_id}")
+    async def delete_bill(bill_id: str, current=Depends(get_current_user)):
+        """Cancel/void a bill. If it was paid, this does NOT reverse the
+        transaction — that requires an explicit reversal. Only pending or
+        scheduled bills can be deleted."""
+        bill = await db.bills.find_one({"id": bill_id})
+        if not bill:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        if bill.get("status") == "paid":
+            raise HTTPException(status_code=400, detail="Cannot delete a paid bill — void the transaction instead")
+        # If it was linked to a doc, clear the pending tag on the doc
+        if bill.get("document_id"):
+            await db.documents.update_one(
+                {"id": bill["document_id"]},
+                {"$set": {"invoice_status": "none", "invoice_status_updated_at": _now_iso(),
+                          "invoice_status_updated_by": current["email"]}},
+            )
+        await db.bills.delete_one({"id": bill_id})
+        return {"success": True}
+
+    @router.post("/bills/{bill_id}/pay")
+    async def pay_bill(bill_id: str, payload: BillPayIn, current=Depends(get_current_user)):
+        """Mark a bill paid from a specific bank account. Decrements the
+        account balance, writes a finance transaction, updates the linked
+        Doc Center invoice status. Partner-only for anything ≥ $1,000."""
+        bill = await db.bills.find_one({"id": bill_id})
+        if not bill:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        if bill.get("status") == "paid":
+            raise HTTPException(status_code=400, detail="Bill already paid")
+        amount = float(bill["amount"])
+        # Dual-approval gate: matches the existing Expenses > $1,000 rule
+        if amount >= BILL_PAY_APPROVAL_THRESHOLD_USD and not current.get("is_partner"):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Bills of ${BILL_PAY_APPROVAL_THRESHOLD_USD:.0f}+ require a partner to pay.",
+            )
+        acct = await db.bank_accounts.find_one({"id": payload.bank_account_id})
+        if not acct:
+            raise HTTPException(status_code=404, detail="Bank account not found")
+
+        paid_at = (payload.paid_at or _now_iso()[:10])
+        # Decrement the running balance
+        await db.bank_accounts.update_one(
+            {"id": acct["id"]},
+            {"$inc": {"balance": -amount}, "$set": {"updated_at": _now_iso()}},
+        )
+        # Write the corresponding ledger entry
+        tx = await _upsert_transaction(db, {
+            "external_id": None,
+            "source": "bill_pay",
+            "amount": amount,
+            "direction": "out",
+            "date": paid_at,
+            "name": f"Bill · {bill['vendor_name']}",
+            "category": "other_expense",
+            "account": acct["nickname"],
+            "bank_account_id": acct["id"],
+            "bill_id": bill_id,
+            "pending": False,
+            "removed": False,
+            "raw": None,
+        })
+        # Mark the bill paid
+        await db.bills.update_one(
+            {"id": bill_id},
+            {"$set": {
+                "status": "paid",
+                "paid_at": paid_at,
+                "paid_by": current["email"],
+                "paid_from_account_id": acct["id"],
+                "reference": (payload.reference or "").strip(),
+                "transaction_id": tx.get("id"),
+                "updated_at": _now_iso(),
+            }},
+        )
+        # Sync the Doc Center invoice status if linked
+        if bill.get("document_id"):
+            await db.documents.update_one(
+                {"id": bill["document_id"]},
+                {"$set": {"invoice_status": "paid", "invoice_status_updated_at": _now_iso(),
+                          "invoice_status_updated_by": current["email"]}},
+            )
+        return {"success": True, "transaction_id": tx.get("id")}
 
     return router
 

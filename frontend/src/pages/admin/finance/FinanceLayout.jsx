@@ -3,7 +3,7 @@ import { NavLink, Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import NexWordmark from "@/components/NexWordmark";
 import {
-  ArrowLeft, LayoutDashboard, Receipt, ShieldCheck, PieChart, TrendingUp, FileText, LogOut,
+  ArrowLeft, LayoutDashboard, Receipt, ShieldCheck, PieChart, TrendingUp, FileText, LogOut, Landmark,
 } from "lucide-react";
 
 export const fmtUsd = (v) => {
@@ -15,6 +15,7 @@ export const fmtUsd = (v) => {
 const NAV = [
   { to: "/admin/finance",              label: "Overview",       Icon: LayoutDashboard },
   { to: "/admin/finance/transactions", label: "Transactions",   Icon: Receipt },
+  { to: "/admin/finance/bills",        label: "Bills",          Icon: Landmark },
   { to: "/admin/finance/expenses",     label: "Expenses",       Icon: ShieldCheck },
   { to: "/admin/finance/distributions",label: "Distributions",  Icon: PieChart },
   { to: "/admin/finance/forecast",     label: "Forecast",       Icon: TrendingUp },
