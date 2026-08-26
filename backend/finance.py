@@ -172,6 +172,14 @@ class ExpenseCreate(BaseModel):
     incurred_at: Optional[str] = None
 
 
+class ExpenseUpdate(BaseModel):
+    amount: Optional[float] = Field(default=None, gt=0)
+    vendor: Optional[str] = None
+    description: Optional[str] = None
+    category: Optional[str] = None
+    incurred_at: Optional[str] = None
+
+
 class DistributionPaidIn(BaseModel):
     partner_email: str
     amount: float = Field(gt=0)
@@ -570,13 +578,18 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
     @router.get("/expenses")
     async def list_expenses(
         status: Optional[str] = None,
+        include_archived: bool = False,
         _=Depends(get_current_user),
     ):
         q: dict = {}
         if status:
             q["status"] = status
+        if not include_archived:
+            q["archived"] = {"$ne": True}
         docs = await db.finance_expenses.find(q, {"_id": 0}).sort("created_at", -1).to_list(length=300)
-        pending_count = await db.finance_expenses.count_documents({"status": "pending_dual_approval"})
+        pending_count = await db.finance_expenses.count_documents(
+            {"status": "pending_dual_approval", "archived": {"$ne": True}}
+        )
         return {
             "count": len(docs),
             "items": docs,
@@ -662,18 +675,57 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         exp = await db.finance_expenses.find_one({"id": expense_id})
         if not exp:
             raise HTTPException(status_code=404, detail="Expense not found")
-        # Only submitter can delete AND only while still draft/pending WITHOUT any approvals.
-        # Once a partner has signed off, the record is part of the governance audit trail.
-        if exp.get("submitted_by") != current["email"]:
-            raise HTTPException(status_code=403, detail="You can only delete your own submissions")
-        if exp["status"] == "approved":
-            raise HTTPException(status_code=400, detail="Approved expenses are locked for audit")
-        if exp.get("approvals"):
-            raise HTTPException(
-                status_code=400,
-                detail="Cannot delete an expense that already carries a partner approval — reject it instead.",
-            )
+        # Partners can delete any expense at any status (they own the audit trail).
+        # Non-partners can only delete their own submissions and only while draft.
+        if not current.get("is_partner"):
+            if exp.get("submitted_by") != current["email"]:
+                raise HTTPException(status_code=403, detail="You can only delete your own submissions")
+            if exp["status"] == "approved":
+                raise HTTPException(status_code=400, detail="Approved expenses are locked for audit")
+            if exp.get("approvals"):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Cannot delete an expense that already carries a partner approval — reject it instead.",
+                )
         await db.finance_expenses.delete_one({"id": expense_id})
+        return {"success": True}
+
+    @router.patch("/expenses/{expense_id}")
+    async def update_expense(expense_id: str, payload: ExpenseUpdate, current=Depends(require_partner)):
+        """Partner-only edit of any expense field. Amount, vendor, description,
+        category, incurred_at. Partners own the audit trail — this is how
+        Will and Rob correct typos, re-categorize, or re-date bookings."""
+        exp = await db.finance_expenses.find_one({"id": expense_id})
+        if not exp:
+            raise HTTPException(status_code=404, detail="Expense not found")
+        updates = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
+        if not updates:
+            return {"success": True}
+        updates["updated_at"] = _now_iso()
+        updates["updated_by"] = current["email"]
+        await db.finance_expenses.update_one({"id": expense_id}, {"$set": updates})
+        return {"success": True}
+
+    @router.post("/expenses/{expense_id}/archive")
+    async def archive_expense(expense_id: str, current=Depends(require_partner)):
+        """Partner-only archive. Row is hidden from the default list but
+        remains queryable via ?include_archived=true for reports/audit."""
+        r = await db.finance_expenses.update_one(
+            {"id": expense_id},
+            {"$set": {"archived": True, "archived_at": _now_iso(), "archived_by": current["email"]}},
+        )
+        if not r.matched_count:
+            raise HTTPException(status_code=404, detail="Expense not found")
+        return {"success": True}
+
+    @router.post("/expenses/{expense_id}/unarchive")
+    async def unarchive_expense(expense_id: str, current=Depends(require_partner)):
+        r = await db.finance_expenses.update_one(
+            {"id": expense_id},
+            {"$set": {"archived": False}, "$unset": {"archived_at": "", "archived_by": ""}},
+        )
+        if not r.matched_count:
+            raise HTTPException(status_code=404, detail="Expense not found")
         return {"success": True}
 
     # ─────────────────────────────────────────────────────────

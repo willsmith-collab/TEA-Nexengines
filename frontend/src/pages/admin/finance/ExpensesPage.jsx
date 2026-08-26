@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { apiClient, formatApiError } from "@/lib/auth";
 import { useAuth } from "@/lib/auth";
 import FinanceLayout, { fmtUsd } from "./FinanceLayout";
-import { Plus, CheckCircle2, XCircle, Loader2, ShieldCheck, Trash2 } from "lucide-react";
+import { Plus, CheckCircle2, XCircle, Loader2, ShieldCheck, Trash2, Pencil, Archive, ArchiveRestore, X } from "lucide-react";
 import { toast } from "sonner";
 
 const statusMeta = {
@@ -10,6 +10,11 @@ const statusMeta = {
   approved:              { label: "Approved",              color: "text-emerald-300", bg: "bg-emerald-500/10 border-emerald-500/30" },
   rejected:              { label: "Rejected",              color: "text-red-300",   bg: "bg-red-500/10 border-red-500/30" },
 };
+
+const CATEGORIES = [
+  ["software", "Software / SaaS"], ["contractor", "Contractor"], ["advertising", "Advertising"],
+  ["office", "Office"], ["travel", "Travel"], ["cogs", "COGS"], ["other_expense", "Other"],
+];
 
 const ExpensesPage = () => {
   const { user } = useAuth();
@@ -19,16 +24,26 @@ const ExpensesPage = () => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
   // Add form
   const [amount, setAmount] = useState("");
   const [vendor, setVendor] = useState("");
   const [description, setDescription] = useState("");
   const [category, setCategory] = useState("software");
+  // Edit modal
+  const [editing, setEditing] = useState(null);
+  const [e_amount, setEAmount] = useState("");
+  const [e_vendor, setEVendor] = useState("");
+  const [e_desc, setEDesc] = useState("");
+  const [e_category, setECategory] = useState("software");
+  const [e_date, setEDate] = useState("");
 
   const load = async () => {
     try {
-      const q = statusFilter ? `?status=${statusFilter}` : "";
-      const { data } = await apiClient.get(`/finance/expenses${q}`);
+      const params = new URLSearchParams();
+      if (statusFilter) params.set("status", statusFilter);
+      if (showArchived) params.set("include_archived", "true");
+      const { data } = await apiClient.get(`/finance/expenses?${params.toString()}`);
       setItems(data.items);
       setPending(data.pending_dual_approval);
       setThreshold(data.threshold_usd);
@@ -36,7 +51,7 @@ const ExpensesPage = () => {
     finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [statusFilter]);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [statusFilter, showArchived]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -73,11 +88,48 @@ const ExpensesPage = () => {
     } catch (err) { toast.error(formatApiError(err)); }
   };
 
-  const remove = async (id) => {
-    if (!window.confirm("Delete this expense?")) return;
+  const remove = async (exp) => {
+    const partnerNote = user?.is_partner ? " (Partner: any expense, any status)" : "";
+    if (!window.confirm(`Delete expense to ${exp.vendor} for ${fmtUsd(exp.amount)}?${partnerNote}`)) return;
     try {
-      await apiClient.delete(`/finance/expenses/${id}`);
+      await apiClient.delete(`/finance/expenses/${exp.id}`);
       toast.success("Deleted");
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
+  const openEdit = (exp) => {
+    setEditing(exp);
+    setEAmount(String(exp.amount));
+    setEVendor(exp.vendor);
+    setEDesc(exp.description || "");
+    setECategory(exp.category || "software");
+    setEDate(exp.incurred_at || "");
+  };
+
+  const saveEdit = async (e) => {
+    e.preventDefault();
+    if (!editing) return;
+    setBusy(true);
+    try {
+      await apiClient.patch(`/finance/expenses/${editing.id}`, {
+        amount: Number(e_amount),
+        vendor: e_vendor,
+        description: e_desc,
+        category: e_category,
+        incurred_at: e_date,
+      });
+      toast.success("Expense updated");
+      setEditing(null);
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setBusy(false); }
+  };
+
+  const archive = async (exp) => {
+    try {
+      await apiClient.post(`/finance/expenses/${exp.id}/${exp.archived ? "unarchive" : "archive"}`);
+      toast.success(exp.archived ? "Restored" : "Archived");
       await load();
     } catch (err) { toast.error(formatApiError(err)); }
   };
@@ -87,6 +139,13 @@ const ExpensesPage = () => {
     if (exp.status !== "pending_dual_approval") return false;
     const already = (exp.approvals || []).some((a) => a.partner_email === user.email);
     return !already;
+  };
+
+  const canDelete = (exp) => {
+    if (user?.is_partner) return true;                                        // partners: full delete
+    if (exp.submitted_by !== user?.email) return false;                        // staff: own only
+    if (exp.status === "approved" || (exp.approvals || []).length > 0) return false;
+    return true;
   };
 
   return (
@@ -100,6 +159,7 @@ const ExpensesPage = () => {
         <p className="text-nex-chrome mt-2 text-sm">
           Any expense over <span className="text-nex-gold">${threshold.toLocaleString()}</span> requires both partners to sign off before it&apos;s finalized.
           Currently <span className="text-amber-300">{pending} pending</span>.
+          {user?.is_partner && <span className="ml-2 text-nex-gold mono-body text-[10px] uppercase tracking-widest">· Partner mode: edit / archive / delete any row</span>}
         </p>
       </div>
 
@@ -109,26 +169,32 @@ const ExpensesPage = () => {
         <input type="text" value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="Vendor" className="input-industrial" data-testid="exp-vendor" />
         <input type="text" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Description (optional)" className="input-industrial md:col-span-2" data-testid="exp-description" />
         <select value={category} onChange={(e) => setCategory(e.target.value)} className="input-industrial" data-testid="exp-category">
-          <option value="software">Software / SaaS</option>
-          <option value="contractor">Contractor</option>
-          <option value="advertising">Advertising</option>
-          <option value="office">Office</option>
-          <option value="travel">Travel</option>
-          <option value="cogs">COGS</option>
-          <option value="other_expense">Other</option>
+          {CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
         <button type="submit" disabled={busy} className="tick-btn-primary justify-center" data-testid="exp-submit">
           {busy ? <Loader2 size={13} className="animate-spin" /> : <><Plus size={13} /> Submit</>}
         </button>
       </form>
 
-      <div className="mb-4 flex items-center gap-3" data-testid="exp-filters">
+      <div className="mb-4 flex items-center gap-3 flex-wrap" data-testid="exp-filters">
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="input-industrial md:w-64" data-testid="exp-status-filter">
           <option value="">All statuses</option>
           <option value="pending_dual_approval">Pending Dual Approval</option>
           <option value="approved">Approved</option>
           <option value="rejected">Rejected</option>
         </select>
+        {user?.is_partner && (
+          <label className="flex items-center gap-2 text-nex-chrome text-xs cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={showArchived}
+              onChange={(e) => setShowArchived(e.target.checked)}
+              data-testid="show-archived"
+              className="accent-nex-gold"
+            />
+            Show archived
+          </label>
+        )}
       </div>
 
       <div className="card-industrial corner-tick overflow-hidden" data-testid="expenses-table">
@@ -153,10 +219,13 @@ const ExpensesPage = () => {
                 {items.map((exp) => {
                   const meta = statusMeta[exp.status] || { label: exp.status, color: "text-nex-chrome", bg: "bg-white/5 border-white/10" };
                   return (
-                    <tr key={exp.id} className="border-b border-nex-border/50 hover:bg-white/[0.02]" data-testid={`exp-row-${exp.id}`}>
+                    <tr key={exp.id} className={`border-b border-nex-border/50 hover:bg-white/[0.02] ${exp.archived ? "opacity-50" : ""}`} data-testid={`exp-row-${exp.id}`}>
                       <td className="px-4 py-3 mono-body text-[11px] text-nex-chrome">{exp.incurred_at}</td>
                       <td className="px-4 py-3">
-                        <div className="text-nex-silver">{exp.vendor}</div>
+                        <div className="text-nex-silver flex items-center gap-2">
+                          {exp.vendor}
+                          {exp.archived && <span className="mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 bg-nex-border/40 text-nex-muted">Archived</span>}
+                        </div>
                         {exp.description && <div className="text-nex-muted text-xs mt-1">{exp.description}</div>}
                         <div className="mono-body text-[10px] text-nex-muted mt-1">submitted by {exp.submitted_by}</div>
                       </td>
@@ -185,8 +254,18 @@ const ExpensesPage = () => {
                             </button>
                           </>
                         )}
-                        {exp.submitted_by === user?.email && exp.status !== "approved" && (
-                          <button onClick={() => remove(exp.id)} className="text-nex-muted hover:text-red-300" data-testid={`delete-exp-${exp.id}`} title="Delete">
+                        {user?.is_partner && (
+                          <>
+                            <button onClick={() => openEdit(exp)} className="text-nex-chrome hover:text-nex-gold mr-3" data-testid={`edit-exp-${exp.id}`} title="Edit">
+                              <Pencil size={14} />
+                            </button>
+                            <button onClick={() => archive(exp)} className="text-nex-chrome hover:text-nex-gold mr-3" data-testid={`archive-exp-${exp.id}`} title={exp.archived ? "Restore" : "Archive"}>
+                              {exp.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                            </button>
+                          </>
+                        )}
+                        {canDelete(exp) && (
+                          <button onClick={() => remove(exp)} className="text-nex-muted hover:text-red-300" data-testid={`delete-exp-${exp.id}`} title="Delete">
                             <Trash2 size={14} />
                           </button>
                         )}
@@ -199,6 +278,50 @@ const ExpensesPage = () => {
           </div>
         )}
       </div>
+
+      {/* EDIT MODAL */}
+      {editing && (
+        <>
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[75]" onClick={() => setEditing(null)} />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[80] w-full max-w-lg px-4" data-testid="edit-expense-modal">
+            <div className="card-industrial corner-tick p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="serif-head text-xl">Edit Expense</h3>
+                <button onClick={() => setEditing(null)} className="text-nex-muted hover:text-nex-silver" data-testid="edit-close"><X size={18} /></button>
+              </div>
+              <form onSubmit={saveEdit} className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="block">
+                    <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Amount ($)</div>
+                    <input type="number" step="0.01" value={e_amount} onChange={(e) => setEAmount(e.target.value)} className="input-industrial w-full" data-testid="edit-amount" />
+                  </label>
+                  <label className="block">
+                    <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Incurred date</div>
+                    <input type="date" value={e_date} onChange={(e) => setEDate(e.target.value)} className="input-industrial w-full" data-testid="edit-date" />
+                  </label>
+                </div>
+                <label className="block">
+                  <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Vendor</div>
+                  <input type="text" value={e_vendor} onChange={(e) => setEVendor(e.target.value)} className="input-industrial w-full" data-testid="edit-vendor" />
+                </label>
+                <label className="block">
+                  <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Description</div>
+                  <input type="text" value={e_desc} onChange={(e) => setEDesc(e.target.value)} className="input-industrial w-full" data-testid="edit-desc" />
+                </label>
+                <label className="block">
+                  <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Category</div>
+                  <select value={e_category} onChange={(e) => setECategory(e.target.value)} className="input-industrial w-full" data-testid="edit-category">
+                    {CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                  </select>
+                </label>
+                <button type="submit" disabled={busy} className="tick-btn-primary w-full justify-center mt-2" data-testid="edit-save">
+                  {busy ? <Loader2 size={13} className="animate-spin" /> : "Save changes"}
+                </button>
+              </form>
+            </div>
+          </div>
+        </>
+      )}
     </FinanceLayout>
   );
 };
