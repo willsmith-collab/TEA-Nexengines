@@ -14,6 +14,9 @@ const DistributionsPage = () => {
   const [showArchived, setShowArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  // Live allocation totals broadcast from SmartAllocationCard so we can
+  // compute the effective Net Distributable in real-time.
+  const [allocated, setAllocated] = useState({ operating: 0, growth: 0, reserve: 0, total: 0 });
   // record paid form
   const [selectedPartner, setSelectedPartner] = useState("");
   const [payAmount, setPayAmount] = useState("");
@@ -145,54 +148,79 @@ const DistributionsPage = () => {
         <div className="text-center py-20"><Loader2 className="animate-spin text-nex-gold mx-auto" /></div>
       ) : (
         <>
-          <SmartAllocationCard revenue={summary.revenue || 0} />
+          {/* Liquid Cash = revenue − categorized expenses (the pile). */}
+          {/* Effective Net Distributable = Liquid Cash − Allocations.  */}
+          <SmartAllocationCard
+            liquidCash={summary.net_distributable}
+            onAllocationChange={setAllocated}
+          />
 
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-8" data-testid="dist-summary">
-            <Metric
-              label="Revenue"
-              value={fmtUsd(summary.revenue)}
-              onClick={() => navigate("/admin/finance/transactions?direction=in")}
-              testid="dist-metric-revenue"
-              hint="From Income transactions"
-            />
-            <Metric
-              label="COGS"
-              value={fmtUsd(summary.cogs)}
-              muted
-              onClick={() => navigate("/admin/finance/expenses?category=cogs")}
-              testid="dist-metric-cogs"
-              hint="Expenses · category COGS"
-            />
-            <Metric
-              label="Reserve"
-              value={fmtUsd(summary.reserve)}
-              muted
-              onClick={() => navigate("/admin/finance/expenses?category=reserve")}
-              testid="dist-metric-reserve"
-              hint="Expenses · category Reserve"
-            />
-            <Metric
-              label="OP Expenses"
-              value={fmtUsd(summary.op_expenses)}
-              muted
-              onClick={() => navigate("/admin/finance/expenses?category=operating")}
-              testid="dist-metric-op"
-              hint="Expenses · category Operating"
-            />
-            <Metric
-              label="Net Distributable"
-              value={fmtUsd(summary.net_distributable)}
-              accent={summary.net_distributable < 0 ? "red" : "gold"}
-              testid="dist-metric-net"
-              hint={`= Revenue − (COGS + Reserve + OP)`}
-            />
-          </div>
+          {(() => {
+            const liquidCash = summary.net_distributable;
+            const effectiveNet = liquidCash - allocated.total;
+            const perPartner = effectiveNet / Math.max(1, (summary.partners || []).length);
+            return (
+              <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-8" data-testid="dist-summary">
+                <Metric
+                  label="Revenue"
+                  value={fmtUsd(summary.revenue)}
+                  onClick={() => navigate("/admin/finance/transactions?direction=in")}
+                  testid="dist-metric-revenue"
+                  hint="From Income transactions"
+                />
+                <Metric
+                  label="COGS"
+                  value={fmtUsd(summary.cogs)}
+                  muted
+                  onClick={() => navigate("/admin/finance/expenses?category=cogs")}
+                  testid="dist-metric-cogs"
+                  hint="Expenses · category COGS"
+                />
+                <Metric
+                  label="Reserve"
+                  value={fmtUsd(summary.reserve)}
+                  muted
+                  onClick={() => navigate("/admin/finance/expenses?category=reserve")}
+                  testid="dist-metric-reserve"
+                  hint="Expenses · category Reserve"
+                />
+                <Metric
+                  label="OP Expenses"
+                  value={fmtUsd(summary.op_expenses)}
+                  muted
+                  onClick={() => navigate("/admin/finance/expenses?category=operating")}
+                  testid="dist-metric-op"
+                  hint="Expenses · category Operating"
+                />
+                <Metric
+                  label="Net Distributable"
+                  value={fmtUsd(effectiveNet)}
+                  accent={effectiveNet < 0 ? "red" : "gold"}
+                  testid="dist-metric-net"
+                  hint={`Liquid Cash ${fmtUsd(liquidCash)} − Alloc ${fmtUsd(allocated.total)}`}
+                />
+              </div>
+            );
+          })()}
 
           <div className="card-industrial corner-tick overflow-hidden mb-8" data-testid="partners-table">
-            <div className="p-5 border-b border-nex-border">
-              <div className="mono-label mb-1">// PER-PARTNER SHARE</div>
-              <h2 className="serif-head text-xl">{summary.year} · {fmtUsd(summary.per_partner_share)} each</h2>
-            </div>
+            {(() => {
+              const liquidCash = summary.net_distributable;
+              const effectiveNet = liquidCash - allocated.total;
+              const partnerCount = Math.max(1, (summary.partners || []).length);
+              const perPartner = effectiveNet / partnerCount;
+              return (
+                <div className="p-5 border-b border-nex-border">
+                  <div className="mono-label mb-1">// PER-PARTNER SHARE</div>
+                  <h2 className={`serif-head text-xl ${effectiveNet < 0 ? "text-red-300" : ""}`}>
+                    {summary.year} · {fmtUsd(perPartner)} each
+                  </h2>
+                  <p className="mono-body text-[10px] uppercase tracking-widest text-nex-muted mt-1">
+                    After allocation of {fmtUsd(allocated.total)} to Operating + Growth + Reserve
+                  </p>
+                </div>
+              );
+            })()}
             <table className="w-full text-sm">
               <thead className="bg-black/30 border-b border-nex-border">
                 <tr className="mono-body text-[10px] uppercase tracking-[0.15em] text-nex-chrome">
@@ -203,19 +231,26 @@ const DistributionsPage = () => {
                 </tr>
               </thead>
               <tbody>
-                {summary.partners.map((p) => (
-                  <tr key={p.email} className="border-b border-nex-border/50" data-testid={`partner-row-${p.email}`}>
-                    <td className="px-4 py-3">
-                      <div className="text-nex-silver">{p.name}</div>
-                      <div className="mono-body text-[10px] text-nex-muted">{p.email}</div>
-                    </td>
-                    <td className="px-4 py-3 text-right text-nex-silver">{fmtUsd(p.share)}</td>
-                    <td className="px-4 py-3 text-right text-nex-chrome">{fmtUsd(p.paid)}</td>
-                    <td className={`px-4 py-3 text-right font-medium ${p.remaining > 0 ? "text-nex-gold" : "text-emerald-300"}`}>
-                      {fmtUsd(p.remaining)}
-                    </td>
-                  </tr>
-                ))}
+                {summary.partners.map((p) => {
+                  const liquidCash = summary.net_distributable;
+                  const effectiveNet = liquidCash - allocated.total;
+                  const partnerCount = Math.max(1, summary.partners.length);
+                  const share = effectiveNet / partnerCount;
+                  const remaining = share - (p.paid || 0);
+                  return (
+                    <tr key={p.email} className="border-b border-nex-border/50" data-testid={`partner-row-${p.email}`}>
+                      <td className="px-4 py-3">
+                        <div className="text-nex-silver">{p.name}</div>
+                        <div className="mono-body text-[10px] text-nex-muted">{p.email}</div>
+                      </td>
+                      <td className={`px-4 py-3 text-right ${share < 0 ? "text-red-300" : "text-nex-silver"}`}>{fmtUsd(share)}</td>
+                      <td className="px-4 py-3 text-right text-nex-chrome">{fmtUsd(p.paid)}</td>
+                      <td className={`px-4 py-3 text-right font-medium ${remaining < 0 ? "text-red-300" : remaining > 0 ? "text-nex-gold" : "text-emerald-300"}`}>
+                        {fmtUsd(remaining)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
