@@ -1010,8 +1010,10 @@ def _user_public(u: dict) -> dict:
 
 class UserProfileIn(BaseModel):
     """Editable profile fields on the Staff Management modal.
-    Phone must be E.164 (e.g. +15125551234) or empty to clear."""
+    Phone must be E.164 (e.g. +15125551234) or empty to clear.
+    Email changes are partner-only and check for collision with existing users."""
     name: Optional[str] = None
+    email: Optional[str] = None
     mobile_phone_number: Optional[str] = None
     sms_alerts_enabled: Optional[bool] = None
 
@@ -1075,6 +1077,18 @@ async def admin_update_user_profile(user_id: str, payload: UserProfileIn, curren
         n = payload.name.strip()
         if n:
             updates["name"] = n
+    if payload.email is not None:
+        # Email edit — partner-only guard + collision check.
+        if current.get("role") != "partner":
+            raise HTTPException(status_code=403, detail="Only partners can change a user's email.")
+        new_email = payload.email.strip().lower()
+        if not new_email or "@" not in new_email:
+            raise HTTPException(status_code=400, detail="A valid email is required.")
+        if new_email != target["email"]:
+            collision = await db.users.find_one({"email": new_email, "id": {"$ne": user_id}})
+            if collision:
+                raise HTTPException(status_code=400, detail=f"{new_email} is already in use.")
+            updates["email"] = new_email
     if payload.mobile_phone_number is not None:
         raw = payload.mobile_phone_number.strip()
         if raw:
@@ -1309,6 +1323,35 @@ async def billing_recalculate(current=Depends(get_current_user)):
 async def billing_delete_entry(entry_id: str, current=Depends(get_current_user)):
     res = await db.billing_ledger.delete_one({"id": entry_id})
     if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Entry not found")
+    return {"success": True}
+
+
+class BillingEntryUpdate(BaseModel):
+    note: Optional[str] = None
+    amount_usd: Optional[float] = None
+    actual_credits: Optional[float] = None
+    occurred_at: Optional[str] = None
+    task_description: Optional[str] = None
+
+
+@api.patch("/admin/billing/entries/{entry_id}")
+async def billing_update_entry(entry_id: str, payload: BillingEntryUpdate, current=Depends(get_current_user)):
+    """Partner-only edit of any billing ledger row (note, amount, credits, date, task)."""
+    if not (current.get("role") == "partner"):
+        raise HTTPException(status_code=403, detail="Only partners can edit billing ledger entries")
+    updates = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
+    if not updates:
+        return {"success": True}
+    # If amount or credits change, re-derive the display_credits so the ledger stays consistent.
+    if "amount_usd" in updates or "actual_credits" in updates:
+        row = await db.billing_ledger.find_one({"id": entry_id})
+        actual = float(updates.get("actual_credits", row.get("actual_credits", 0) or 0))
+        updates["display_credits"] = round(actual * BILLING_MARKUP, 4)
+    updates["updated_at"] = datetime.now(timezone.utc).isoformat()
+    updates["updated_by"] = current["email"]
+    r = await db.billing_ledger.update_one({"id": entry_id}, {"$set": updates})
+    if not r.matched_count:
         raise HTTPException(status_code=404, detail="Entry not found")
     return {"success": True}
 

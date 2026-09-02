@@ -72,7 +72,9 @@ EXPENSE_CATEGORIES = {
     "advertising":       "Advertising / Growth",
     "office":            "Office / Admin",
     "travel":            "Travel",
-    "cogs":              "Cost of Goods Sold",
+    "cogs":              "COGS",
+    "reserve":           "Reserve",
+    "operating":         "Operating Expense",
     "other_expense":     "Other Expense",
 }
 ALL_CATEGORIES = {**INCOME_CATEGORIES, **EXPENSE_CATEGORIES}
@@ -162,6 +164,15 @@ class TransactionUpdate(BaseModel):
     direction: Optional[str] = None
     name: Optional[str] = None
     notes: Optional[str] = None
+    amount: Optional[float] = Field(default=None, gt=0)
+    date: Optional[str] = None
+    account: Optional[str] = None
+
+
+class DistributionUpdate(BaseModel):
+    amount: Optional[float] = Field(default=None, gt=0)
+    paid_at: Optional[str] = None
+    memo: Optional[str] = None
 
 
 class ExpenseCreate(BaseModel):
@@ -441,9 +452,12 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         direction: Optional[str] = None,
         category: Optional[str] = None,
         search: Optional[str] = None,
+        include_archived: bool = False,
         _=Depends(get_current_user),
     ):
         q: dict = {"removed": {"$ne": True}}
+        if not include_archived:
+            q["archived"] = {"$ne": True}
         if direction: q["direction"] = direction
         if category: q["category"] = category
         if search:
@@ -479,11 +493,17 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         return {"success": True, "transaction": doc}
 
     @router.patch("/transactions/{tx_id}")
-    async def update_transaction(tx_id: str, payload: TransactionUpdate, _=Depends(get_current_user)):
+    async def update_transaction(tx_id: str, payload: TransactionUpdate, current=Depends(get_current_user)):
         patch = {k: v for k, v in payload.model_dump().items() if v is not None}
         if not patch:
             raise HTTPException(status_code=400, detail="No fields to update")
+        # Guard: amount/direction/date changes are partner-only (they alter the ledger math).
+        if any(k in patch for k in ("amount", "direction", "date")) and not (current.get("role") == "partner"):
+            raise HTTPException(status_code=403, detail="Amount, direction, and date can only be changed by a partner.")
+        if patch.get("direction") and patch["direction"] not in ("in", "out"):
+            raise HTTPException(status_code=400, detail="direction must be 'in' or 'out'")
         patch["updated_at"] = _now_iso()
+        patch["updated_by"] = current["email"]
         r = await db.finance_transactions.update_one({"id": tx_id}, {"$set": patch})
         if r.matched_count == 0:
             raise HTTPException(status_code=404, detail="Transaction not found")
@@ -499,6 +519,26 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         await db.finance_reserve_movements.update_many(
             {"source_tx_id": tx_id}, {"$set": {"voided": True, "voided_at": _now_iso()}},
         )
+        return {"success": True}
+
+    @router.post("/transactions/{tx_id}/archive")
+    async def archive_transaction(tx_id: str, current=Depends(require_partner)):
+        r = await db.finance_transactions.update_one(
+            {"id": tx_id},
+            {"$set": {"archived": True, "archived_at": _now_iso(), "archived_by": current["email"]}},
+        )
+        if not r.matched_count:
+            raise HTTPException(status_code=404, detail="Transaction not found")
+        return {"success": True}
+
+    @router.post("/transactions/{tx_id}/unarchive")
+    async def unarchive_transaction(tx_id: str, _=Depends(require_partner)):
+        r = await db.finance_transactions.update_one(
+            {"id": tx_id},
+            {"$set": {"archived": False}, "$unset": {"archived_at": "", "archived_by": ""}},
+        )
+        if not r.matched_count:
+            raise HTTPException(status_code=404, detail="Transaction not found")
         return {"success": True}
 
     @router.post("/transactions/import-csv")
@@ -677,7 +717,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             raise HTTPException(status_code=404, detail="Expense not found")
         # Partners can delete any expense at any status (they own the audit trail).
         # Non-partners can only delete their own submissions and only while draft.
-        if not current.get("is_partner"):
+        if not (current.get("role") == "partner"):
             if exp.get("submitted_by") != current["email"]:
                 raise HTTPException(status_code=403, detail="You can only delete your own submissions")
             if exp["status"] == "approved":
@@ -746,20 +786,25 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         async for r in rev_agg:
             revenue = float(r.get("total", 0))
 
-        # Approved expenses this year
-        exp_agg = db.finance_expenses.aggregate([
-            {"$match": {"status": "approved", "incurred_at": {"$gte": start, "$lte": end}}},
-            {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
-        ])
-        expenses_total = 0.0
-        async for r in exp_agg:
-            expenses_total = float(r.get("total", 0))
+        # Category-driven expense buckets (all from manual entries in the
+        # Expenses ledger — no auto-percentages). Approved expenses only,
+        # grouped by category so the dashboard is a mirror of what the
+        # partners actually booked.
+        buckets = {"cogs": 0.0, "reserve": 0.0, "operating": 0.0, "other": 0.0}
+        async for r in db.finance_expenses.aggregate([
+            {"$match": {"status": "approved", "incurred_at": {"$gte": start, "$lte": end}, "archived": {"$ne": True}}},
+            {"$group": {"_id": "$category", "total": {"$sum": "$amount"}}},
+        ]):
+            cat = (r["_id"] or "").lower()
+            key = cat if cat in ("cogs", "reserve", "operating") else "other"
+            buckets[key] += float(r.get("total", 0))
 
-        cogs = revenue * COGS_RATE
-        reserve = revenue * RESERVE_RATE
-        net_before_expenses = revenue - cogs - reserve
-        net_distributable = max(0.0, net_before_expenses - expenses_total)
-        per_partner_share = net_distributable / 2.0
+        cogs = buckets["cogs"]
+        reserve = buckets["reserve"]
+        op_expenses = buckets["operating"]
+        other_expenses = buckets["other"]
+        # Real balance — NO floor at $0. Partners see actual position.
+        net_distributable = revenue - (cogs + reserve + op_expenses + other_expenses)
 
         # Partners known to the system — dedupe by name so accounts with
         # multiple emails (e.g. workspace + personal) count once.
@@ -790,10 +835,10 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             "year": year,
             "revenue": revenue,
             "cogs": cogs,
-            "cogs_rate": COGS_RATE,
             "reserve": reserve,
-            "reserve_rate": RESERVE_RATE,
-            "expenses": expenses_total,
+            "op_expenses": op_expenses,
+            "other_expenses": other_expenses,
+            "expenses": cogs + reserve + op_expenses + other_expenses,  # legacy total for consumers
             "net_distributable": net_distributable,
             "per_partner_share": per_partner_share,
             "partners": [
@@ -830,6 +875,59 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         }
         await db.finance_distributions.insert_one({**doc})
         return {"success": True, "distribution": doc}
+
+    @router.get("/distributions")
+    async def list_distributions(
+        year: Optional[int] = None,
+        include_archived: bool = False,
+        _=Depends(get_current_user),
+    ):
+        q: dict = {}
+        if year:
+            q["paid_at"] = {"$regex": f"^{year}-"}
+        if not include_archived:
+            q["archived"] = {"$ne": True}
+        docs = await db.finance_distributions.find(q, {"_id": 0}).sort("paid_at", -1).to_list(length=500)
+        return {"items": docs}
+
+    @router.patch("/distributions/{dist_id}")
+    async def update_distribution(dist_id: str, payload: DistributionUpdate, current=Depends(require_partner)):
+        updates = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
+        if not updates:
+            return {"success": True}
+        updates["updated_at"] = _now_iso()
+        updates["updated_by"] = current["email"]
+        r = await db.finance_distributions.update_one({"id": dist_id}, {"$set": updates})
+        if not r.matched_count:
+            raise HTTPException(status_code=404, detail="Distribution not found")
+        return {"success": True}
+
+    @router.delete("/distributions/{dist_id}")
+    async def delete_distribution(dist_id: str, _=Depends(require_partner)):
+        r = await db.finance_distributions.delete_one({"id": dist_id})
+        if not r.deleted_count:
+            raise HTTPException(status_code=404, detail="Distribution not found")
+        return {"success": True}
+
+    @router.post("/distributions/{dist_id}/archive")
+    async def archive_distribution(dist_id: str, current=Depends(require_partner)):
+        r = await db.finance_distributions.update_one(
+            {"id": dist_id},
+            {"$set": {"archived": True, "archived_at": _now_iso(), "archived_by": current["email"]}},
+        )
+        if not r.matched_count:
+            raise HTTPException(status_code=404, detail="Distribution not found")
+        return {"success": True}
+
+    @router.post("/distributions/{dist_id}/unarchive")
+    async def unarchive_distribution(dist_id: str, _=Depends(require_partner)):
+        r = await db.finance_distributions.update_one(
+            {"id": dist_id},
+            {"$set": {"archived": False}, "$unset": {"archived_at": "", "archived_by": ""}},
+        )
+        if not r.matched_count:
+            raise HTTPException(status_code=404, detail="Distribution not found")
+        return {"success": True}
 
     # ─────────────────────────────────────────────────────────
     # FORECAST (3-year revenue projection)
@@ -1028,11 +1126,14 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
     @router.get("/bills")
     async def list_bills(
         status: Optional[str] = None,   # pending | scheduled | paid | cancelled
+        include_archived: bool = False,
         _=Depends(get_current_user),
     ):
         q: dict = {}
         if status:
             q["status"] = status
+        if not include_archived:
+            q["archived"] = {"$ne": True}
         docs = await db.bills.find(q, {"_id": 0}).sort([("due_date", 1)]).to_list(length=500)
         # Enrich with linked document filename + contact name for the UI
         doc_ids = list({b["document_id"] for b in docs if b.get("document_id")})
@@ -1098,29 +1199,30 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         return {"success": True, "bill": bill}
 
     @router.patch("/bills/{bill_id}")
-    async def update_bill(bill_id: str, payload: BillUpdate, _=Depends(get_current_user)):
+    async def update_bill(bill_id: str, payload: BillUpdate, current=Depends(get_current_user)):
         bill = await db.bills.find_one({"id": bill_id})
         if not bill:
             raise HTTPException(status_code=404, detail="Bill not found")
-        if bill.get("status") == "paid":
-            raise HTTPException(status_code=400, detail="Cannot edit a paid bill — void it first")
+        # Partners can edit paid bills (audit-trail correction). Staff cannot.
+        if bill.get("status") == "paid" and not (current.get("role") == "partner"):
+            raise HTTPException(status_code=400, detail="Only partners can edit a paid bill")
         updates = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
         if not updates:
             return {"success": True}
         updates["updated_at"] = _now_iso()
+        updates["updated_by"] = current["email"]
         await db.bills.update_one({"id": bill_id}, {"$set": updates})
         return {"success": True}
 
     @router.delete("/bills/{bill_id}")
     async def delete_bill(bill_id: str, current=Depends(get_current_user)):
-        """Cancel/void a bill. If it was paid, this does NOT reverse the
-        transaction — that requires an explicit reversal. Only pending or
-        scheduled bills can be deleted."""
+        """Cancel/void a bill. Partners can delete a paid bill (voids the
+        original ledger transaction). Staff can only delete pending bills."""
         bill = await db.bills.find_one({"id": bill_id})
         if not bill:
             raise HTTPException(status_code=404, detail="Bill not found")
-        if bill.get("status") == "paid":
-            raise HTTPException(status_code=400, detail="Cannot delete a paid bill — void the transaction instead")
+        if bill.get("status") == "paid" and not (current.get("role") == "partner"):
+            raise HTTPException(status_code=400, detail="Only partners can delete a paid bill")
         # If it was linked to a doc, clear the pending tag on the doc
         if bill.get("document_id"):
             await db.documents.update_one(
@@ -1128,7 +1230,33 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
                 {"$set": {"invoice_status": "none", "invoice_status_updated_at": _now_iso(),
                           "invoice_status_updated_by": current["email"]}},
             )
+        # If it was paid, void the corresponding ledger transaction (audit-preserving)
+        if bill.get("transaction_id"):
+            await db.finance_transactions.update_one(
+                {"id": bill["transaction_id"]},
+                {"$set": {"removed": True, "voided_reason": f"bill {bill_id} deleted by {current['email']}"}},
+            )
         await db.bills.delete_one({"id": bill_id})
+        return {"success": True}
+
+    @router.post("/bills/{bill_id}/archive")
+    async def archive_bill(bill_id: str, current=Depends(require_partner)):
+        r = await db.bills.update_one(
+            {"id": bill_id},
+            {"$set": {"archived": True, "archived_at": _now_iso(), "archived_by": current["email"]}},
+        )
+        if not r.matched_count:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        return {"success": True}
+
+    @router.post("/bills/{bill_id}/unarchive")
+    async def unarchive_bill(bill_id: str, _=Depends(require_partner)):
+        r = await db.bills.update_one(
+            {"id": bill_id},
+            {"$set": {"archived": False}, "$unset": {"archived_at": "", "archived_by": ""}},
+        )
+        if not r.matched_count:
+            raise HTTPException(status_code=404, detail="Bill not found")
         return {"success": True}
 
     @router.post("/bills/{bill_id}/pay")
@@ -1143,7 +1271,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             raise HTTPException(status_code=400, detail="Bill already paid")
         amount = float(bill["amount"])
         # Dual-approval gate: matches the existing Expenses > $1,000 rule
-        if amount >= BILL_PAY_APPROVAL_THRESHOLD_USD and not current.get("is_partner"):
+        if amount >= BILL_PAY_APPROVAL_THRESHOLD_USD and not (current.get("role") == "partner"):
             raise HTTPException(
                 status_code=403,
                 detail=f"Bills of ${BILL_PAY_APPROVAL_THRESHOLD_USD:.0f}+ require a partner to pay.",
@@ -1265,13 +1393,27 @@ async def _pl_data(db, start: str, end: str) -> tuple[dict, dict]:
 
 
 async def _distributions_data(db, year: int) -> dict:
-    """Mirror of distributions_summary but standalone for PDF generation."""
+    """Mirror of distributions_summary but standalone for PDF generation.
+    Uses the SAME category-driven math so the K-1 PDF matches the dashboard
+    exactly. NO auto-percentages, NO floor at $0."""
     start = f"{year}-01-01"; end = f"{year}-12-31"
-    income, expense = await _pl_data(db, start, end)
-    revenue = income["total"]; expenses_total = expense["total"]
-    cogs = revenue * COGS_RATE
-    reserve = revenue * RESERVE_RATE
-    net_distributable = max(0.0, revenue - cogs - reserve - expenses_total)
+    income, _expense_unused = await _pl_data(db, start, end)
+    revenue = income["total"]
+
+    buckets = {"cogs": 0.0, "reserve": 0.0, "operating": 0.0, "other": 0.0}
+    async for r in db.finance_expenses.aggregate([
+        {"$match": {"status": "approved", "incurred_at": {"$gte": start, "$lte": end}, "archived": {"$ne": True}}},
+        {"$group": {"_id": "$category", "total": {"$sum": "$amount"}}},
+    ]):
+        cat = (r["_id"] or "").lower()
+        key = cat if cat in ("cogs", "reserve", "operating") else "other"
+        buckets[key] += float(r.get("total", 0))
+
+    cogs = buckets["cogs"]
+    reserve = buckets["reserve"]
+    op_expenses = buckets["operating"]
+    other_expenses = buckets["other"]
+    net_distributable = revenue - (cogs + reserve + op_expenses + other_expenses)
 
     raw_partners = await db.users.find({"role": "partner"}, {"_id": 0, "email": 1, "name": 1}).to_list(length=10)
     partners_by_name: dict = {}
@@ -1299,7 +1441,9 @@ async def _distributions_data(db, year: int) -> dict:
         "revenue": revenue,
         "cogs": cogs,
         "reserve": reserve,
-        "expenses": expenses_total,
+        "op_expenses": op_expenses,
+        "other_expenses": other_expenses,
+        "expenses": cogs + reserve + op_expenses + other_expenses,
         "net_distributable": net_distributable,
         "per_partner_share": per_partner_share,
         "partners": [
@@ -1442,12 +1586,14 @@ def _build_k1_pdf(year: int, dist: dict) -> bytes:
 
     story.append(Paragraph("Partnership summary", styles["NexH2"]))
     partnership_rows = [
-        ["Gross Revenue", f"${dist['revenue']:,.2f}"],
-        [f"Cost of Goods Sold ({int(COGS_RATE*100)}%)", f"$({dist['cogs']:,.2f})"],
-        [f"Working Capital Reserve ({int(RESERVE_RATE*100)}%)", f"$({dist['reserve']:,.2f})"],
-        ["Approved Operating Expenses", f"$({dist['expenses']:,.2f})"],
-        ["Net Distributable Income", f"${dist['net_distributable']:,.2f}"],
+        ["Gross Revenue",           f"${dist['revenue']:,.2f}"],
+        ["COGS",                    f"$({dist['cogs']:,.2f})"],
+        ["Reserve",                 f"$({dist['reserve']:,.2f})"],
+        ["Operating Expenses",      f"$({dist['op_expenses']:,.2f})"],
     ]
+    if dist.get("other_expenses"):
+        partnership_rows.append(["Other Approved Expenses", f"$({dist['other_expenses']:,.2f})"])
+    partnership_rows.append(["Net Distributable", f"${dist['net_distributable']:,.2f}"])
     t = Table(partnership_rows, colWidths=[320, 140])
     t.setStyle(TableStyle([
         ("FONTSIZE", (0, 0), (-1, -1), 10),

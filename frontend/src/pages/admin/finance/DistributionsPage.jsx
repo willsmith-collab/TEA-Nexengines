@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import FinanceLayout, { fmtUsd } from "./FinanceLayout";
-import { Loader2, Plus, PieChart, DollarSign } from "lucide-react";
+import { Loader2, Plus, PieChart, DollarSign, Pencil, Archive, ArchiveRestore, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 const DistributionsPage = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [summary, setSummary] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [showArchived, setShowArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   // record paid form
@@ -14,17 +18,28 @@ const DistributionsPage = () => {
   const [payAmount, setPayAmount] = useState("");
   const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
   const [note, setNote] = useState("");
+  // edit modal
+  const [editing, setEditing] = useState(null);
+  const [e_amount, setEAmount] = useState("");
+  const [e_paid_at, setEPaidAt] = useState("");
+  const [e_memo, setEMemo] = useState("");
 
   const load = async () => {
     try {
-      const { data } = await apiClient.get("/finance/distributions/summary");
-      setSummary(data);
-      if (data.partners?.[0]) setSelectedPartner(data.partners[0].email);
+      const params = new URLSearchParams();
+      if (showArchived) params.set("include_archived", "true");
+      const [s, h] = await Promise.all([
+        apiClient.get("/finance/distributions/summary"),
+        apiClient.get(`/finance/distributions?${params.toString()}`),
+      ]);
+      setSummary(s.data);
+      setHistory(h.data.items);
+      if (s.data.partners?.[0]) setSelectedPartner((prev) => prev || s.data.partners[0].email);
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [showArchived]);
 
   const recordPaid = async (e) => {
     e.preventDefault();
@@ -45,6 +60,47 @@ const DistributionsPage = () => {
     finally { setBusy(false); }
   };
 
+  const openEdit = (d) => {
+    setEditing(d);
+    setEAmount(String(d.amount));
+    setEPaidAt(d.paid_at);
+    setEMemo(d.note || d.memo || "");
+  };
+
+  const saveEdit = async (ev) => {
+    ev.preventDefault();
+    if (!editing) return;
+    setBusy(true);
+    try {
+      await apiClient.patch(`/finance/distributions/${editing.id}`, {
+        amount: Number(e_amount),
+        paid_at: e_paid_at,
+        memo: e_memo,
+      });
+      toast.success("Distribution updated");
+      setEditing(null);
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setBusy(false); }
+  };
+
+  const archiveDist = async (d) => {
+    try {
+      await apiClient.post(`/finance/distributions/${d.id}/${d.archived ? "unarchive" : "archive"}`);
+      toast.success(d.archived ? "Restored" : "Archived");
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
+  const deleteDist = async (d) => {
+    if (!window.confirm(`Delete this distribution to ${d.partner_email} for ${fmtUsd(d.amount)}?`)) return;
+    try {
+      await apiClient.delete(`/finance/distributions/${d.id}`);
+      toast.success("Deleted");
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
   return (
     <FinanceLayout>
       <div className="mb-6">
@@ -54,7 +110,7 @@ const DistributionsPage = () => {
         </div>
         <h1 className="serif-head text-3xl">Distributions</h1>
         <p className="text-nex-chrome mt-2 text-sm">
-          Revenue − 20% COGS − 10% Reserve − Approved Expenses = Net Distributable · 50/50 split
+          Every figure is pulled directly from what you booked in Transactions and Expenses — no auto-percentages, no floor. Click any tile to jump to the ledger it&apos;s pulled from.
         </p>
       </div>
 
@@ -63,11 +119,44 @@ const DistributionsPage = () => {
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-8" data-testid="dist-summary">
-            <Metric label="Revenue"            value={fmtUsd(summary.revenue)} />
-            <Metric label="COGS (20%)"         value={fmtUsd(summary.cogs)} muted />
-            <Metric label="Reserve (10%)"      value={fmtUsd(summary.reserve)} muted />
-            <Metric label="Op Expenses"        value={fmtUsd(summary.expenses)} muted />
-            <Metric label="Net Distributable"  value={fmtUsd(summary.net_distributable)} accent="gold" />
+            <Metric
+              label="Revenue"
+              value={fmtUsd(summary.revenue)}
+              onClick={() => navigate("/admin/finance/transactions?direction=in")}
+              testid="dist-metric-revenue"
+              hint="From Income transactions"
+            />
+            <Metric
+              label="COGS"
+              value={fmtUsd(summary.cogs)}
+              muted
+              onClick={() => navigate("/admin/finance/expenses?category=cogs")}
+              testid="dist-metric-cogs"
+              hint="Expenses · category COGS"
+            />
+            <Metric
+              label="Reserve"
+              value={fmtUsd(summary.reserve)}
+              muted
+              onClick={() => navigate("/admin/finance/expenses?category=reserve")}
+              testid="dist-metric-reserve"
+              hint="Expenses · category Reserve"
+            />
+            <Metric
+              label="OP Expenses"
+              value={fmtUsd(summary.op_expenses)}
+              muted
+              onClick={() => navigate("/admin/finance/expenses?category=operating")}
+              testid="dist-metric-op"
+              hint="Expenses · category Operating"
+            />
+            <Metric
+              label="Net Distributable"
+              value={fmtUsd(summary.net_distributable)}
+              accent={summary.net_distributable < 0 ? "red" : "gold"}
+              testid="dist-metric-net"
+              hint={`= Revenue − (COGS + Reserve + OP)`}
+            />
           </div>
 
           <div className="card-industrial corner-tick overflow-hidden mb-8" data-testid="partners-table">
@@ -126,19 +215,120 @@ const DistributionsPage = () => {
               Only Partners can record distributions.
             </div>
           )}
+
+          {/* HISTORY */}
+          <div className="mt-8">
+            <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
+              <div className="mono-label">// DISTRIBUTION HISTORY</div>
+              {user?.is_partner && (
+                <label className="flex items-center gap-2 text-nex-chrome text-xs cursor-pointer select-none">
+                  <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} data-testid="dist-show-archived" className="accent-nex-gold" />
+                  Show archived
+                </label>
+              )}
+            </div>
+            <div className="card-industrial corner-tick overflow-hidden" data-testid="dist-history">
+              {history.length === 0 ? (
+                <div className="text-center py-10 text-nex-chrome text-sm">No distributions recorded yet.</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-black/30 border-b border-nex-border">
+                      <tr className="mono-body text-[10px] uppercase tracking-[0.15em] text-nex-chrome">
+                        <th className="text-left px-4 py-3">Date</th>
+                        <th className="text-left px-4 py-3">Partner</th>
+                        <th className="text-right px-4 py-3">Amount</th>
+                        <th className="text-left px-4 py-3">Note</th>
+                        <th className="text-right px-4 py-3"></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {history.map((d) => (
+                        <tr key={d.id} className={`border-b border-nex-border/50 hover:bg-white/[0.02] ${d.archived ? "opacity-50" : ""}`} data-testid={`dist-row-${d.id}`}>
+                          <td className="px-4 py-3 mono-body text-[11px] text-nex-chrome">{d.paid_at}</td>
+                          <td className="px-4 py-3 text-nex-silver">
+                            {d.partner_email}
+                            {d.archived && <span className="ml-2 mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 bg-nex-border/40 text-nex-muted">Archived</span>}
+                          </td>
+                          <td className="px-4 py-3 text-right font-medium text-nex-silver">{fmtUsd(d.amount)}</td>
+                          <td className="px-4 py-3 text-nex-muted text-[12px]">{d.note || d.memo}</td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            {user?.is_partner && (
+                              <>
+                                <button onClick={() => openEdit(d)} className="text-nex-chrome hover:text-nex-gold mr-3" data-testid={`edit-dist-${d.id}`} title="Edit"><Pencil size={14} /></button>
+                                <button onClick={() => archiveDist(d)} className="text-nex-chrome hover:text-nex-gold mr-3" data-testid={`archive-dist-${d.id}`} title={d.archived ? "Restore" : "Archive"}>
+                                  {d.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                                </button>
+                                <button onClick={() => deleteDist(d)} className="text-nex-muted hover:text-red-300" data-testid={`delete-dist-${d.id}`} title="Delete"><Trash2 size={14} /></button>
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {editing && (
+        <>
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[75]" onClick={() => setEditing(null)} />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[80] w-full max-w-md px-4" data-testid="edit-dist-modal">
+            <div className="card-industrial corner-tick p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="serif-head text-xl">Edit Distribution</h3>
+                <button onClick={() => setEditing(null)} className="text-nex-muted hover:text-nex-silver" data-testid="edit-dist-close"><X size={18} /></button>
+              </div>
+              <form onSubmit={saveEdit} className="space-y-3">
+                <label className="block">
+                  <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Amount ($)</div>
+                  <input type="number" step="0.01" value={e_amount} onChange={(ev) => setEAmount(ev.target.value)} className="input-industrial w-full" data-testid="edit-dist-amount" />
+                </label>
+                <label className="block">
+                  <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Paid on</div>
+                  <input type="date" value={e_paid_at} onChange={(ev) => setEPaidAt(ev.target.value)} className="input-industrial w-full" data-testid="edit-dist-date" />
+                </label>
+                <label className="block">
+                  <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Note</div>
+                  <input type="text" value={e_memo} onChange={(ev) => setEMemo(ev.target.value)} className="input-industrial w-full" data-testid="edit-dist-memo" />
+                </label>
+                <button type="submit" disabled={busy} className="tick-btn-primary w-full justify-center" data-testid="edit-dist-save">
+                  {busy ? <Loader2 size={13} className="animate-spin" /> : "Save changes"}
+                </button>
+              </form>
+            </div>
+          </div>
         </>
       )}
     </FinanceLayout>
   );
 };
 
-const Metric = ({ label, value, muted, accent }) => (
-  <div className="card-industrial p-4">
-    <div className="mono-label !text-[9px] mb-2">{label}</div>
-    <div className={`serif-head text-2xl ${accent === "gold" ? "text-nex-gold" : muted ? "text-nex-chrome" : "text-nex-silver"}`}>
-      {value}
+const Metric = ({ label, value, muted, accent, onClick, testid, hint }) => {
+  const colorClass = accent === "gold"
+    ? "text-nex-gold"
+    : accent === "red"
+      ? "text-red-300"
+      : muted ? "text-nex-chrome" : "text-nex-silver";
+  const clickable = typeof onClick === "function";
+  return (
+    <div
+      className={`card-industrial p-4 ${clickable ? "cursor-pointer hover:border-nex-gold/60 hover:bg-white/[0.02] transition-colors" : ""}`}
+      onClick={onClick}
+      role={clickable ? "button" : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onKeyDown={clickable ? (e) => { if (e.key === "Enter" || e.key === " ") onClick(); } : undefined}
+      data-testid={testid}
+    >
+      <div className="mono-label !text-[9px] mb-2">{label}</div>
+      <div className={`serif-head text-2xl ${colorClass}`}>{value}</div>
+      {hint && <div className="mono-body text-[10px] text-nex-muted mt-1.5">{hint}</div>}
     </div>
-  </div>
-);
+  );
+};
 
 export default DistributionsPage;

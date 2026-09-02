@@ -310,6 +310,31 @@ def build_documents_router(*, db, get_current_user, log_timeline_event=None):
         )
         return {"success": True, "status": status}
 
+    @router.patch("/{doc_id}")
+    async def update_document(doc_id: str, body: dict, current=Depends(get_current_user)):
+        """Rename or annotate a document. `original_filename` is the visible
+        title in the Doc Center; `note` is a free-text memo shown under it.
+        Partner-only to keep the document record's integrity."""
+        if current.get("role") != "partner":
+            raise HTTPException(status_code=403, detail="Only partners can rename or edit document metadata.")
+        doc = await db.documents.find_one({"id": doc_id, "is_deleted": False})
+        if not doc:
+            raise HTTPException(status_code=404, detail="Document not found")
+        updates: dict = {}
+        if "original_filename" in body:
+            new_name = (body.get("original_filename") or "").strip()
+            if not new_name:
+                raise HTTPException(status_code=400, detail="Filename cannot be empty.")
+            updates["original_filename"] = new_name
+        if "note" in body:
+            updates["note"] = (body.get("note") or "").strip()
+        if not updates:
+            raise HTTPException(status_code=400, detail="Nothing to update.")
+        updates["updated_at"] = datetime.now(timezone.utc).isoformat()
+        updates["updated_by"] = current["email"]
+        await db.documents.update_one({"id": doc_id}, {"$set": updates})
+        return {"success": True, **updates}
+
     @router.delete("/{doc_id}")
     async def delete_document(doc_id: str, current=Depends(get_current_user)):
         doc = await db.documents.find_one({"id": doc_id, "is_deleted": False})

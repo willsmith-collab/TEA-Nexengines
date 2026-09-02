@@ -4,6 +4,7 @@ import FinanceLayout, { fmtUsd } from "./FinanceLayout";
 import {
   Plus, Loader2, Trash2, Building2, Landmark, Wallet, Receipt,
   AlertTriangle, CheckCircle2, DollarSign, Star, StarOff,
+  Pencil, Archive, ArchiveRestore, X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -42,18 +43,29 @@ const BillsPage = () => {
   const [d_amount, setDAmount] = useState("");
   const [d_memo, setDMemo] = useState("");
 
+  // Edit bill modal (partner)
+  const [editingBill, setEditingBill] = useState(null);
+  const [eb_vendor, setEbVendor] = useState("");
+  const [eb_amount, setEbAmount] = useState("");
+  const [eb_due, setEbDue] = useState("");
+  const [eb_memo, setEbMemo] = useState("");
+  const [showBillsArchived, setShowBillsArchived] = useState(false);
+
   const load = useCallback(async () => {
     try {
+      const params = new URLSearchParams();
+      if (statusFilter) params.set("status", statusFilter);
+      if (showBillsArchived) params.set("include_archived", "true");
       const [a, b] = await Promise.all([
         apiClient.get("/finance/bank-accounts"),
-        apiClient.get(`/finance/bills${statusFilter ? `?status=${statusFilter}` : ""}`),
+        apiClient.get(`/finance/bills?${params.toString()}`),
       ]);
       setAccounts(a.data.items);
       setBills(b.data.items);
       setSummary(b.data.summary);
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setLoading(false); }
-  }, [statusFilter]);
+  }, [statusFilter, showBillsArchived]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -159,6 +171,40 @@ const BillsPage = () => {
     finally { setBusy(false); }
   };
 
+  const openEditBill = (bill) => {
+    setEditingBill(bill);
+    setEbVendor(bill.vendor_name);
+    setEbAmount(String(bill.amount));
+    setEbDue(bill.due_date);
+    setEbMemo(bill.memo || "");
+  };
+
+  const saveEditBill = async (e) => {
+    e.preventDefault();
+    if (!editingBill) return;
+    setBusy(true);
+    try {
+      await apiClient.patch(`/finance/bills/${editingBill.id}`, {
+        vendor_name: eb_vendor,
+        amount: Number(eb_amount),
+        due_date: eb_due,
+        memo: eb_memo,
+      });
+      toast.success("Bill updated");
+      setEditingBill(null);
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setBusy(false); }
+  };
+
+  const archiveBill = async (bill) => {
+    try {
+      await apiClient.post(`/finance/bills/${bill.id}/${bill.archived ? "unarchive" : "archive"}`);
+      toast.success(bill.archived ? "Restored" : "Archived");
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
   const isOverdue = (bill) => bill.status === "pending" && bill.due_date < todayIso();
   const partnerRequired = (amount) => amount >= 1000 && !user?.is_partner;
 
@@ -243,23 +289,31 @@ const BillsPage = () => {
 
       {/* ── BILLS ── */}
       <div>
-        <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div className="mono-label flex items-center gap-2">
             <Receipt size={12} /> BILLS
           </div>
-          <div className="flex gap-1">
-            {["pending", "paid", ""].map((s) => (
-              <button
-                key={s || "all"}
-                onClick={() => setStatusFilter(s)}
-                data-testid={`filter-${s || "all"}`}
-                className={`mono-body text-[10px] uppercase tracking-[0.15em] px-3 py-1.5 border transition-colors ${
-                  statusFilter === s ? "border-nex-gold text-nex-gold bg-nex-gold/5" : "border-nex-border text-nex-chrome hover:text-nex-silver"
-                }`}
-              >
-                {s || "All"}
-              </button>
-            ))}
+          <div className="flex items-center gap-3">
+            {user?.is_partner && (
+              <label className="flex items-center gap-2 text-nex-chrome text-xs cursor-pointer select-none">
+                <input type="checkbox" checked={showBillsArchived} onChange={(e) => setShowBillsArchived(e.target.checked)} data-testid="bills-show-archived" className="accent-nex-gold" />
+                Show archived
+              </label>
+            )}
+            <div className="flex gap-1">
+              {["pending", "paid", ""].map((s) => (
+                <button
+                  key={s || "all"}
+                  onClick={() => setStatusFilter(s)}
+                  data-testid={`filter-${s || "all"}`}
+                  className={`mono-body text-[10px] uppercase tracking-[0.15em] px-3 py-1.5 border transition-colors ${
+                    statusFilter === s ? "border-nex-gold text-nex-gold bg-nex-gold/5" : "border-nex-border text-nex-chrome hover:text-nex-silver"
+                  }`}
+                >
+                  {s || "All"}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -283,8 +337,13 @@ const BillsPage = () => {
                 </thead>
                 <tbody>
                   {bills.map((bill) => (
-                    <tr key={bill.id} className="border-b border-nex-border/50 hover:bg-white/[0.02]" data-testid={`bill-row-${bill.id}`}>
-                      <td className="px-4 py-3 text-nex-silver font-medium">{bill.vendor_name}</td>
+                    <tr key={bill.id} className={`border-b border-nex-border/50 hover:bg-white/[0.02] ${bill.archived ? "opacity-50" : ""}`} data-testid={`bill-row-${bill.id}`}>
+                      <td className="px-4 py-3 text-nex-silver font-medium">
+                        <div className="flex items-center gap-2">
+                          {bill.vendor_name}
+                          {bill.archived && <span className="mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 bg-nex-border/40 text-nex-muted">Archived</span>}
+                        </div>
+                      </td>
                       <td className={`px-4 py-3 mono-body text-[11px] whitespace-nowrap ${isOverdue(bill) ? "text-red-300" : "text-nex-chrome"}`}>
                         {bill.due_date}{isOverdue(bill) && " · OVERDUE"}
                       </td>
@@ -295,23 +354,32 @@ const BillsPage = () => {
                       <td className="px-4 py-3 text-nex-muted text-[12px]">{bill.memo}</td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         {bill.status === "pending" && (
-                          <>
-                            <button
-                              onClick={() => openPay(bill)}
-                              disabled={partnerRequired(bill.amount)}
-                              title={partnerRequired(bill.amount) ? "Partner-only (bill ≥ $1,000)" : ""}
-                              data-testid={`pay-${bill.id}`}
-                              className="tick-btn-primary text-[10px] !py-1.5 !px-3 disabled:opacity-40 disabled:cursor-not-allowed mr-1"
-                            >
-                              Pay
-                            </button>
-                            <button onClick={() => deleteBill(bill.id)} className="text-nex-muted hover:text-red-300 inline-block align-middle" data-testid={`delete-bill-${bill.id}`}>
-                              <Trash2 size={14} />
-                            </button>
-                          </>
+                          <button
+                            onClick={() => openPay(bill)}
+                            disabled={partnerRequired(bill.amount)}
+                            title={partnerRequired(bill.amount) ? "Partner-only (bill ≥ $1,000)" : ""}
+                            data-testid={`pay-${bill.id}`}
+                            className="tick-btn-primary text-[10px] !py-1.5 !px-3 disabled:opacity-40 disabled:cursor-not-allowed mr-2"
+                          >
+                            Pay
+                          </button>
                         )}
                         {bill.status === "paid" && (
-                          <span className="mono-body text-[10px] text-emerald-300">Paid {bill.paid_at}</span>
+                          <span className="mono-body text-[10px] text-emerald-300 mr-2">Paid {bill.paid_at}</span>
+                        )}
+                        {user?.is_partner && (
+                          <>
+                            <button onClick={() => openEditBill(bill)} className="text-nex-chrome hover:text-nex-gold mr-3" data-testid={`edit-bill-${bill.id}`} title="Edit"><Pencil size={14} /></button>
+                            <button onClick={() => archiveBill(bill)} className="text-nex-chrome hover:text-nex-gold mr-3" data-testid={`archive-bill-${bill.id}`} title={bill.archived ? "Restore" : "Archive"}>
+                              {bill.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                            </button>
+                            <button onClick={() => deleteBill(bill.id)} className="text-nex-muted hover:text-red-300" data-testid={`delete-bill-${bill.id}`} title="Delete"><Trash2 size={14} /></button>
+                          </>
+                        )}
+                        {!user?.is_partner && bill.status === "pending" && (
+                          <button onClick={() => deleteBill(bill.id)} className="text-nex-muted hover:text-red-300" data-testid={`delete-bill-${bill.id}`}>
+                            <Trash2 size={14} />
+                          </button>
                         )}
                       </td>
                     </tr>
@@ -390,6 +458,26 @@ const BillsPage = () => {
               {busy ? <Loader2 size={13} className="animate-spin" /> : "Log deposit"}
             </button>
           </div>
+        </Modal>
+      )}
+
+      {/* ── EDIT BILL MODAL (partner) ── */}
+      {editingBill && (
+        <Modal onClose={() => setEditingBill(null)} title={`Edit Bill · ${editingBill.vendor_name}`} testid="edit-bill-modal">
+          <form onSubmit={saveEditBill} className="space-y-3">
+            <Field label="Vendor"     value={eb_vendor} onChange={setEbVendor} placeholder="Vendor name" testid="ebill-vendor" />
+            <Field label="Amount ($)" value={eb_amount} onChange={setEbAmount} type="number"             testid="ebill-amount" />
+            <Field label="Due date"   value={eb_due}    onChange={setEbDue}    type="date"               testid="ebill-due" />
+            <Field label="Memo"       value={eb_memo}   onChange={setEbMemo}   placeholder="Optional"    testid="ebill-memo" />
+            <button type="submit" disabled={busy} className="tick-btn-primary w-full justify-center" data-testid="ebill-save">
+              {busy ? <Loader2 size={13} className="animate-spin" /> : "Save changes"}
+            </button>
+            {editingBill.status === "paid" && (
+              <p className="text-[11px] text-amber-300/80 text-center leading-relaxed">
+                Editing a paid bill only updates NEX bookkeeping — it does not reverse the ACH sent from your bank.
+              </p>
+            )}
+          </form>
         </Modal>
       )}
     </FinanceLayout>

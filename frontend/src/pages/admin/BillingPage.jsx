@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { apiClient, formatApiError } from "@/lib/auth";
+import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import {
-  ArrowLeft, Wallet, DollarSign, Plus, Trash2,
+  ArrowLeft, Wallet, DollarSign, Plus, Trash2, Pencil, X,
   Loader2, Zap, Activity, PiggyBank, AlertCircle, RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -25,6 +25,7 @@ const fmtCredits = (v) => `${Number(v || 0).toLocaleString(undefined, { maximumF
 const BILLING_UNIT_COST = 500 / 3000;                      // $0.1667 per credit shown
 
 const BillingPage = () => {
+  const { user } = useAuth();
   const [summary, setSummary] = useState(null);
   const [entries, setEntries] = useState([]);
   const [daily, setDaily] = useState([]);
@@ -99,6 +100,38 @@ const BillingPage = () => {
       toast.success("Entry deleted");
       await load();
     } catch (err) { toast.error(formatApiError(err)); }
+  };
+
+  // Partner-only edit modal for a ledger entry
+  const [editing, setEditing] = useState(null);
+  const [e_note, setENote] = useState("");
+  const [e_credits, setECredits] = useState("");
+  const [e_cost, setECost] = useState("");
+  const [busyEdit, setBusyEdit] = useState(false);
+
+  const openEditEntry = (row) => {
+    setEditing(row);
+    setENote(row.note || "");
+    setECredits(String(row.actual_credits ?? row.display_credits ?? ""));
+    setECost(String(row.cost_usd ?? row.amount_usd ?? ""));
+  };
+
+  const saveEntryEdit = async (ev) => {
+    ev.preventDefault();
+    if (!editing) return;
+    setBusyEdit(true);
+    try {
+      const payload = { note: e_note };
+      if (e_credits !== "") payload.actual_credits = Number(e_credits);
+      if (e_cost !== "") {
+        payload.amount_usd = Number(e_cost);
+      }
+      await apiClient.patch(`/admin/billing/entries/${editing.id}`, payload);
+      toast.success("Entry updated");
+      setEditing(null);
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setBusyEdit(false); }
   };
 
   const recalculateHistory = async () => {
@@ -333,6 +366,17 @@ const BillingPage = () => {
                           <td className="py-3 pr-4 text-nex-chrome truncate max-w-xs">{e.note || "—"}</td>
                           <td className="py-3 pr-4 mono-body text-[11px] text-nex-muted">{e.created_by?.split("@")[0]}</td>
                           <td className="py-3">
+                            {user?.is_partner && (
+                              <button
+                                onClick={() => openEditEntry(e)}
+                                data-testid={`entry-edit-${e.id}`}
+                                className="text-nex-muted hover:text-nex-gold p-1 mr-1"
+                                aria-label="Edit entry"
+                                title="Edit"
+                              >
+                                <Pencil size={14} />
+                              </button>
+                            )}
                             <button
                               onClick={() => removeEntry(e.id)}
                               data-testid={`entry-delete-${e.id}`}
@@ -352,6 +396,40 @@ const BillingPage = () => {
           </>
         )}
       </div>
+
+      {editing && (
+        <>
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[75]" onClick={() => setEditing(null)} />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[80] w-full max-w-md px-4" data-testid="edit-entry-modal">
+            <div className="bg-nex-panel border border-nex-border p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="serif-head text-xl text-nex-silver">Edit Ledger Entry</h3>
+                <button onClick={() => setEditing(null)} className="text-nex-muted hover:text-nex-silver" data-testid="edit-entry-close"><X size={18} /></button>
+              </div>
+              <form onSubmit={saveEntryEdit} className="space-y-3">
+                <label className="block">
+                  <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Actual credits</div>
+                  <input type="number" step="0.01" value={e_credits} onChange={(ev) => setECredits(ev.target.value)} className="input-industrial w-full" data-testid="edit-entry-credits" />
+                </label>
+                <label className="block">
+                  <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Cost (USD)</div>
+                  <input type="number" step="0.01" value={e_cost} onChange={(ev) => setECost(ev.target.value)} className="input-industrial w-full" data-testid="edit-entry-cost" />
+                </label>
+                <label className="block">
+                  <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Note</div>
+                  <input type="text" value={e_note} onChange={(ev) => setENote(ev.target.value)} className="input-industrial w-full" data-testid="edit-entry-note" />
+                </label>
+                <button type="submit" disabled={busyEdit} className="tick-btn-primary w-full justify-center" data-testid="edit-entry-save">
+                  {busyEdit ? <Loader2 size={13} className="animate-spin" /> : "Save changes"}
+                </button>
+                <p className="text-[11px] text-amber-300/80 text-center leading-relaxed">
+                  Display credits will auto-recompute from actual × 1.25 markup.
+                </p>
+              </form>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };

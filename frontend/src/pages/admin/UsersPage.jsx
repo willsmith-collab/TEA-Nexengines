@@ -24,7 +24,9 @@ const UsersPage = () => {
   const [resetTarget, setResetTarget] = useState(null); // { id, email, name, mobile_phone_number, sms_alerts_enabled }
   const [resetPw, setResetPw] = useState("");
   const [resetDone, setResetDone] = useState(false);   // holds the just-generated password after submit
-  // Profile fields (phone + SMS alerts) editable in the same modal
+  // Profile fields (name + email + phone + SMS alerts) editable in the same modal
+  const [profileName, setProfileName] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
   const [profilePhone, setProfilePhone] = useState("");
   const [profileSms, setProfileSms] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
@@ -67,6 +69,8 @@ const UsersPage = () => {
     setResetTarget(null);
     setResetPw("");
     setResetDone(false);
+    setProfileName("");
+    setProfileEmail("");
     setProfilePhone("");
     setProfileSms(false);
   };
@@ -74,6 +78,8 @@ const UsersPage = () => {
   // Pre-fill profile fields whenever a new target is opened
   useEffect(() => {
     if (resetTarget) {
+      setProfileName(resetTarget.name || "");
+      setProfileEmail(resetTarget.email || "");
       setProfilePhone(resetTarget.mobile_phone_number || "");
       setProfileSms(!!resetTarget.sms_alerts_enabled);
     }
@@ -83,10 +89,16 @@ const UsersPage = () => {
     e.preventDefault();
     setProfileSaving(true);
     try {
-      const { data } = await apiClient.patch(`/admin/users/${resetTarget.id}/profile`, {
+      const payload = {
+        name: profileName,
         mobile_phone_number: profilePhone,
         sms_alerts_enabled: profileSms,
-      });
+      };
+      // Only send email if the partner actually changed it (avoids the collision check on unchanged rows)
+      if (profileEmail && profileEmail.toLowerCase() !== (resetTarget.email || "").toLowerCase()) {
+        payload.email = profileEmail;
+      }
+      const { data } = await apiClient.patch(`/admin/users/${resetTarget.id}/profile`, payload);
       toast.success("Profile saved");
       setResetTarget((prev) => ({ ...prev, ...data.user }));
       await load();
@@ -243,6 +255,29 @@ const UsersPage = () => {
 
               {/* PROFILE SECTION — phone + SMS toggle */}
               <form onSubmit={saveProfile} className="space-y-4 border-b border-nex-border pb-6 mb-6" data-testid="profile-form">
+                <div className="grid md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="mono-label block mb-1.5">Name</label>
+                    <input
+                      type="text"
+                      value={profileName}
+                      onChange={(e) => setProfileName(e.target.value)}
+                      className="input-industrial"
+                      data-testid="profile-name"
+                    />
+                  </div>
+                  <div>
+                    <label className="mono-label block mb-1.5">Email {me?.is_partner && <span className="text-nex-gold">· editable</span>}</label>
+                    <input
+                      type="email"
+                      value={profileEmail}
+                      onChange={(e) => setProfileEmail(e.target.value)}
+                      disabled={!me?.is_partner}
+                      className="input-industrial disabled:opacity-60 disabled:cursor-not-allowed"
+                      data-testid="profile-email"
+                    />
+                  </div>
+                </div>
                 <div>
                   <label className="mono-label block mb-1.5 flex items-center gap-2"><PhoneIcon size={12} /> Mobile Phone Number</label>
                   <input

@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { apiClient, formatApiError, API } from "@/lib/auth";
+import { apiClient, formatApiError, useAuth, API } from "@/lib/auth";
 import NexWordmark from "@/components/NexWordmark";
 import { KindIcon, KindBadge, StatusBadge, fmtBytes, KIND_META, STATUS_META } from "./kindMeta";
 import {
-  ArrowLeft, Upload, Search, Loader2, Trash2, FileText, ExternalLink,
+  ArrowLeft, Upload, Search, Loader2, Trash2, FileText, ExternalLink, Pencil,
   Calendar, X, ChevronDown, Check,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ import { toast } from "sonner";
 const ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.md,.jpg,.jpeg,.png,.webp,.heic,.heif,.gif";
 
 const DocumentCenterPage = () => {
+  const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -22,6 +23,11 @@ const DocumentCenterPage = () => {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  // Rename modal (partner)
+  const [renaming, setRenaming] = useState(null);
+  const [r_filename, setRFilename] = useState("");
+  const [r_note, setRNote] = useState("");
+  const [renameSaving, setRenameSaving] = useState(false);
   // Upload form
   const [contactId, setContactId] = useState("");
   const [note, setNote] = useState("");
@@ -102,6 +108,28 @@ const DocumentCenterPage = () => {
       toast.success(status === "none" ? "Status cleared" : `Marked ${STATUS_META[status].label}`);
       await load();
     } catch (err) { toast.error(formatApiError(err)); }
+  };
+
+  const openRename = (d) => {
+    setRenaming(d);
+    setRFilename(d.original_filename || "");
+    setRNote(d.note || "");
+  };
+
+  const saveRename = async (e) => {
+    e.preventDefault();
+    if (!renaming) return;
+    setRenameSaving(true);
+    try {
+      await apiClient.patch(`/documents/${renaming.id}`, {
+        original_filename: r_filename,
+        note: r_note,
+      });
+      toast.success("Document updated");
+      setRenaming(null);
+      await load();
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setRenameSaving(false); }
   };
 
   const openDoc = (id) => {
@@ -320,6 +348,11 @@ const DocumentCenterPage = () => {
                     <button onClick={() => openDoc(d.id)} title="Open" className="tick-btn-secondary text-xs !py-1.5 !px-2" data-testid={`open-doc-${d.id}`}>
                       <ExternalLink size={13} />
                     </button>
+                    {user?.is_partner && (
+                      <button onClick={() => openRename(d)} title="Rename / edit note" className="text-nex-muted hover:text-nex-gold p-2" data-testid={`edit-doc-${d.id}`}>
+                        <Pencil size={14} />
+                      </button>
+                    )}
                     <button onClick={() => remove(d.id)} title="Delete" className="text-nex-muted hover:text-red-300 p-2" data-testid={`delete-doc-${d.id}`}>
                       <Trash2 size={14} />
                     </button>
@@ -330,6 +363,33 @@ const DocumentCenterPage = () => {
           )}
         </div>
       </div>
+
+      {renaming && (
+        <>
+          <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[75]" onClick={() => setRenaming(null)} />
+          <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[80] w-full max-w-lg px-4" data-testid="rename-doc-modal">
+            <div className="bg-nex-panel border border-nex-border p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="serif-head text-xl text-nex-silver">Rename / Edit Note</h3>
+                <button onClick={() => setRenaming(null)} className="text-nex-muted hover:text-nex-silver" data-testid="rename-doc-close"><X size={18} /></button>
+              </div>
+              <form onSubmit={saveRename} className="space-y-3">
+                <label className="block">
+                  <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Filename</div>
+                  <input type="text" value={r_filename} onChange={(e) => setRFilename(e.target.value)} className="input-industrial w-full" data-testid="rename-doc-filename" />
+                </label>
+                <label className="block">
+                  <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Note</div>
+                  <textarea rows={3} value={r_note} onChange={(e) => setRNote(e.target.value)} className="input-industrial w-full" data-testid="rename-doc-note" />
+                </label>
+                <button type="submit" disabled={renameSaving} className="tick-btn-primary w-full justify-center" data-testid="rename-doc-save">
+                  {renameSaving ? <Loader2 size={13} className="animate-spin" /> : "Save"}
+                </button>
+              </form>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 };

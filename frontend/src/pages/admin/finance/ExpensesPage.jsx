@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { apiClient, formatApiError } from "@/lib/auth";
 import { useAuth } from "@/lib/auth";
 import FinanceLayout, { fmtUsd } from "./FinanceLayout";
@@ -12,18 +13,27 @@ const statusMeta = {
 };
 
 const CATEGORIES = [
-  ["software", "Software / SaaS"], ["contractor", "Contractor"], ["advertising", "Advertising"],
-  ["office", "Office"], ["travel", "Travel"], ["cogs", "COGS"], ["other_expense", "Other"],
+  ["cogs", "COGS"],
+  ["reserve", "Reserve"],
+  ["operating", "Operating Expense"],
+  ["software", "Software / SaaS"],
+  ["contractor", "Contractor"],
+  ["advertising", "Advertising"],
+  ["office", "Office"],
+  ["travel", "Travel"],
+  ["other_expense", "Other"],
 ];
 
 const ExpensesPage = () => {
   const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [items, setItems] = useState([]);
   const [pending, setPending] = useState(0);
   const [threshold, setThreshold] = useState(1000);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState(searchParams.get("category") || "");
   const [showArchived, setShowArchived] = useState(false);
   // Add form
   const [amount, setAmount] = useState("");
@@ -44,14 +54,28 @@ const ExpensesPage = () => {
       if (statusFilter) params.set("status", statusFilter);
       if (showArchived) params.set("include_archived", "true");
       const { data } = await apiClient.get(`/finance/expenses?${params.toString()}`);
-      setItems(data.items);
+      const filtered = categoryFilter
+        ? data.items.filter((i) => (i.category || "").toLowerCase() === categoryFilter)
+        : data.items;
+      setItems(filtered);
       setPending(data.pending_dual_approval);
       setThreshold(data.threshold_usd);
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [statusFilter, showArchived]);
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [statusFilter, showArchived, categoryFilter]);
+
+  // Keep URL param in sync with categoryFilter so back/forward works cleanly
+  useEffect(() => {
+    if (categoryFilter) {
+      searchParams.set("category", categoryFilter);
+    } else {
+      searchParams.delete("category");
+    }
+    setSearchParams(searchParams, { replace: true });
+    /* eslint-disable-next-line */
+  }, [categoryFilter]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -183,6 +207,20 @@ const ExpensesPage = () => {
           <option value="approved">Approved</option>
           <option value="rejected">Rejected</option>
         </select>
+        <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="input-industrial md:w-64" data-testid="exp-category-filter">
+          <option value="">All categories</option>
+          {CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+        {categoryFilter && (
+          <button
+            type="button"
+            onClick={() => setCategoryFilter("")}
+            data-testid="clear-category-filter"
+            className="mono-body text-[10px] uppercase tracking-widest text-nex-gold hover:text-nex-silver inline-flex items-center gap-1"
+          >
+            <X size={11} /> Clear category
+          </button>
+        )}
         {user?.is_partner && (
           <label className="flex items-center gap-2 text-nex-chrome text-xs cursor-pointer select-none">
             <input
