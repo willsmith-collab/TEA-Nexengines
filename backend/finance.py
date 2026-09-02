@@ -169,6 +169,19 @@ class TransactionUpdate(BaseModel):
     account: Optional[str] = None
 
 
+class AllocationConfigIn(BaseModel):
+    """Smart Allocation Engine — target buckets for revenue split.
+    Percentages must sum to 100 (validated server-side). Dollars are
+    free-form and can total more/less than revenue (the UI shows delta)."""
+    mode: str = Field("percent", pattern="^(percent|dollars)$")
+    operating_pct: float = Field(70, ge=0, le=100)
+    growth_pct: float = Field(20, ge=0, le=100)
+    reserve_pct: float = Field(10, ge=0, le=100)
+    operating_dollars: float = Field(0, ge=0)
+    growth_dollars: float = Field(0, ge=0)
+    reserve_dollars: float = Field(0, ge=0)
+
+
 class DistributionUpdate(BaseModel):
     amount: Optional[float] = Field(default=None, gt=0)
     paid_at: Optional[str] = None
@@ -928,6 +941,49 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         if not r.matched_count:
             raise HTTPException(status_code=404, detail="Distribution not found")
         return {"success": True}
+
+    # ─────────────────────────────────────────────────────────
+    # SMART ALLOCATION ENGINE
+    # A planning layer on top of Distributions — target percentages
+    # (or dollar amounts) for how revenue should split into
+    # Operating / Growth / Reserve. Stored as a single config row
+    # so refresh + browser reload survive. Read-only for staff,
+    # writable by partners only.
+    # ─────────────────────────────────────────────────────────
+    @router.get("/allocation-config")
+    async def get_allocation_config(_=Depends(get_current_user)):
+        doc = await db.allocation_config.find_one({"_singleton": True}, {"_id": 0})
+        if not doc:
+            doc = {
+                "mode": "percent",
+                "operating_pct": 70.0,
+                "growth_pct": 20.0,
+                "reserve_pct": 10.0,
+                "operating_dollars": 0.0,
+                "growth_dollars": 0.0,
+                "reserve_dollars": 0.0,
+            }
+        return doc
+
+    @router.patch("/allocation-config")
+    async def update_allocation_config(payload: AllocationConfigIn, current=Depends(require_partner)):
+        # Server-side guardrail: sum of percentages must == 100 (small
+        # rounding tolerance). Prevents a bad UI state from ever getting
+        # persisted and breaking downstream math.
+        total_pct = payload.operating_pct + payload.growth_pct + payload.reserve_pct
+        if payload.mode == "percent" and abs(total_pct - 100.0) > 0.05:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Percentages must total 100 (got {total_pct:.2f})",
+            )
+        data = payload.model_dump()
+        data["_singleton"] = True
+        data["updated_at"] = _now_iso()
+        data["updated_by"] = current["email"]
+        await db.allocation_config.update_one(
+            {"_singleton": True}, {"$set": data}, upsert=True,
+        )
+        return {"success": True, **data}
 
     # ─────────────────────────────────────────────────────────
     # FORECAST (3-year revenue projection)

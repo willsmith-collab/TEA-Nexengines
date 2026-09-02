@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import FinanceLayout, { fmtUsd } from "./FinanceLayout";
+import SmartAllocationCard from "./SmartAllocationCard";
 import { Loader2, Plus, PieChart, DollarSign, Pencil, Archive, ArchiveRestore, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -118,6 +119,8 @@ const DistributionsPage = () => {
         <div className="text-center py-20"><Loader2 className="animate-spin text-nex-gold mx-auto" /></div>
       ) : (
         <>
+          <SmartAllocationCard revenue={summary.revenue || 0} />
+
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-8" data-testid="dist-summary">
             <Metric
               label="Revenue"
