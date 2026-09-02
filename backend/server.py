@@ -2021,6 +2021,16 @@ api.include_router(build_sandbox_router(db=db, get_current_user=get_current_user
 async def _sandbox_startup():
     await ensure_sandbox_ttl_index(db)
 
+
+@app.on_event("startup")
+async def _global_category_mapping_migration():
+    """Run the Global Category Mapping migration once on every boot.
+    Idempotent — noop when there are no legacy rows left."""
+    from finance import migrate_legacy_expense_categories
+    result = await migrate_legacy_expense_categories(db)
+    if result.get("migrated"):
+        logger.info(f"[migration] Expense category mapping: {result['migrated']} row(s) folded into 3 canonical buckets")
+
 app.include_router(api)
 
 app.add_middleware(

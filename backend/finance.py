@@ -67,15 +67,20 @@ INCOME_CATEGORIES = {
     "other_income":      "Other Income",
 }
 EXPENSE_CATEGORIES = {
-    "software":          "Software / SaaS",
-    "contractor":        "Contractor Payment",
-    "advertising":       "Advertising / Growth",
-    "office":            "Office / Admin",
-    "travel":            "Travel",
-    "cogs":              "COGS",
-    "reserve":           "Reserve",
-    "operating":         "Operating Expense",
-    "other_expense":     "Other Expense",
+    "operating": "Operating",
+    "cogs":      "COGS",
+    "reserve":   "Reserve",
+}
+# Legacy category values that were used before the Global Category
+# Mapping consolidation (Sept 2026). Any expense row still tagged with
+# one of these on backend boot is remapped to the closest new bucket.
+LEGACY_EXPENSE_CATEGORY_MAP = {
+    "software":      "operating",
+    "contractor":    "operating",
+    "advertising":   "operating",
+    "office":        "operating",
+    "travel":        "operating",
+    "other_expense": "operating",
 }
 ALL_CATEGORIES = {**INCOME_CATEGORIES, **EXPENSE_CATEGORIES}
 
@@ -192,7 +197,7 @@ class ExpenseCreate(BaseModel):
     amount: float = Field(gt=0)
     vendor: str
     description: Optional[str] = ""
-    category: Optional[str] = "other_expense"
+    category: Optional[str] = "operating"
     incurred_at: Optional[str] = None
 
 
@@ -1381,6 +1386,32 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         return {"success": True, "transaction_id": tx.get("id")}
 
     return router
+
+
+async def migrate_legacy_expense_categories(db):
+    """Global Category Mapping migration (Sept 2026): fold every legacy
+    Expense-ledger category value into one of the three canonical buckets
+    (Operating / COGS / Reserve). Runs on every backend boot but only
+    touches rows whose category is still on the legacy list — idempotent."""
+    legacy_keys = list(LEGACY_EXPENSE_CATEGORY_MAP.keys())
+    to_migrate = await db.finance_expenses.find(
+        {"category": {"$in": legacy_keys}}, {"_id": 0, "id": 1, "category": 1}
+    ).to_list(length=5000)
+    if not to_migrate:
+        return {"migrated": 0}
+    migrated = 0
+    for row in to_migrate:
+        new_cat = LEGACY_EXPENSE_CATEGORY_MAP.get(row["category"], "operating")
+        await db.finance_expenses.update_one(
+            {"id": row["id"]},
+            {"$set": {
+                "category": new_cat,
+                "category_migrated_from": row["category"],
+                "category_migrated_at": _now_iso(),
+            }},
+        )
+        migrated += 1
+    return {"migrated": migrated}
 
 
 # ============================================================

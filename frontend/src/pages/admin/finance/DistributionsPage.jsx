@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import FinanceLayout, { fmtUsd } from "./FinanceLayout";
 import SmartAllocationCard from "./SmartAllocationCard";
-import { Loader2, Plus, PieChart, DollarSign, Pencil, Archive, ArchiveRestore, Trash2, X } from "lucide-react";
+import { Loader2, Plus, PieChart, DollarSign, Pencil, Archive, ArchiveRestore, Trash2, X, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 const DistributionsPage = () => {
@@ -25,7 +25,7 @@ const DistributionsPage = () => {
   const [e_paid_at, setEPaidAt] = useState("");
   const [e_memo, setEMemo] = useState("");
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
       const params = new URLSearchParams();
       if (showArchived) params.set("include_archived", "true");
@@ -38,9 +38,24 @@ const DistributionsPage = () => {
       if (s.data.partners?.[0]) setSelectedPartner((prev) => prev || s.data.partners[0].email);
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setLoading(false); }
-  };
+  }, [showArchived]);
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [showArchived]);
+  useEffect(() => { load(); }, [load]);
+
+  // Auto-refresh whenever the partner returns to this tab. Guarantees
+  // any category change made on the Expenses board (potentially in
+  // another tab or by another partner) flows into the Distributions
+  // math the moment we come back to look at it.
+  useEffect(() => {
+    const onFocus = () => load();
+    const onVisibility = () => { if (document.visibilityState === "visible") load(); };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [load]);
 
   const recordPaid = async (e) => {
     e.preventDefault();
@@ -104,15 +119,26 @@ const DistributionsPage = () => {
 
   return (
     <FinanceLayout>
-      <div className="mb-6">
-        <div className="flex items-center gap-3 mb-2">
-          <PieChart size={20} className="text-nex-gold" />
-          <div className="mono-label">// PARTNER SPLITS</div>
+      <div className="mb-6 flex items-start justify-between flex-wrap gap-3">
+        <div>
+          <div className="flex items-center gap-3 mb-2">
+            <PieChart size={20} className="text-nex-gold" />
+            <div className="mono-label">// PARTNER SPLITS</div>
+          </div>
+          <h1 className="serif-head text-3xl">Distributions</h1>
+          <p className="text-nex-chrome mt-2 text-sm">
+            Every figure is pulled directly from what you booked in Transactions and Expenses — no auto-percentages, no floor. Click any tile to jump to the ledger it&apos;s pulled from.
+          </p>
         </div>
-        <h1 className="serif-head text-3xl">Distributions</h1>
-        <p className="text-nex-chrome mt-2 text-sm">
-          Every figure is pulled directly from what you booked in Transactions and Expenses — no auto-percentages, no floor. Click any tile to jump to the ledger it&apos;s pulled from.
-        </p>
+        <button
+          type="button"
+          onClick={load}
+          data-testid="dist-refresh"
+          className="tick-btn-secondary text-xs !py-2 !px-3"
+          title="Refresh totals"
+        >
+          <RefreshCw size={13} /> Refresh
+        </button>
       </div>
 
       {loading ? (

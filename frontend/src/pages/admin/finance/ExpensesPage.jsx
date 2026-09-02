@@ -13,15 +13,9 @@ const statusMeta = {
 };
 
 const CATEGORIES = [
+  ["operating", "Operating"],
   ["cogs", "COGS"],
   ["reserve", "Reserve"],
-  ["operating", "Operating Expense"],
-  ["software", "Software / SaaS"],
-  ["contractor", "Contractor"],
-  ["advertising", "Advertising"],
-  ["office", "Office"],
-  ["travel", "Travel"],
-  ["other_expense", "Other"],
 ];
 
 const ExpensesPage = () => {
@@ -39,13 +33,13 @@ const ExpensesPage = () => {
   const [amount, setAmount] = useState("");
   const [vendor, setVendor] = useState("");
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState("software");
+  const [category, setCategory] = useState("operating");
   // Edit modal
   const [editing, setEditing] = useState(null);
   const [e_amount, setEAmount] = useState("");
   const [e_vendor, setEVendor] = useState("");
   const [e_desc, setEDesc] = useState("");
-  const [e_category, setECategory] = useState("software");
+  const [e_category, setECategory] = useState("operating");
   const [e_date, setEDate] = useState("");
 
   const load = async () => {
@@ -127,7 +121,7 @@ const ExpensesPage = () => {
     setEAmount(String(exp.amount));
     setEVendor(exp.vendor);
     setEDesc(exp.description || "");
-    setECategory(exp.category || "software");
+    setECategory(exp.category || "operating");
     setEDate(exp.incurred_at || "");
   };
 
