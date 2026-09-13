@@ -40,12 +40,16 @@ import ResponsePage from "@/pages/public/ResponsePage";
 import AdminDashboard from "@/pages/admin/AdminDashboard";
 import BriefDetail from "@/pages/admin/BriefDetail";
 import PreviewManager from "@/pages/admin/PreviewManager";
+import LayoutEditorPage from "@/pages/admin/LayoutEditorPage";
+import LabelsEditorPage from "@/pages/admin/LabelsEditorPage";
 import PreviewPublic from "@/pages/PreviewPublic";
 import CheckoutSuccess from "@/pages/CheckoutSuccess";
 import CheckoutCancel from "@/pages/CheckoutCancel";
 import PrivacyPage from "@/pages/PrivacyPage";
 
 import { AuthProvider, ProtectedRoute } from "@/lib/auth";
+import { DynamicEngineProvider } from "@/lib/dynamicEngine";
+import "@/lib/labelKeys";   // seeds label registry at boot
 
 // Public pages get header + footer; admin/preview/checkout pages don't (they have their own chrome)
 const PublicShell = ({ children }) => (
@@ -99,6 +103,8 @@ const AppRoutes = () => {
           <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/brief/:id" element={<ProtectedRoute><BriefDetail /></ProtectedRoute>} />
           <Route path="/admin/previews" element={<ProtectedRoute><PreviewManager /></ProtectedRoute>} />
+          <Route path="/admin/layout" element={<ProtectedRoute><LayoutEditorPage /></ProtectedRoute>} />
+          <Route path="/admin/labels" element={<ProtectedRoute><LabelsEditorPage /></ProtectedRoute>} />
           {/* Client preview */}
           <Route path="/preview/:slug" element={<PreviewPublic />} />
           {/* Checkout */}
@@ -127,22 +133,24 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <ScrollToTop />
-        <AppRoutes />
-        <Toaster
-          position="top-right"
-          theme="dark"
-          toastOptions={{
-            style: {
-              background: "#0F172A",
-              border: "1px solid #334155",
-              color: "#E2E8F0",
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: "12px",
-              borderRadius: "0",
-            },
-          }}
-        />
+        <DynamicEngineProvider>
+          <ScrollToTop />
+          <AppRoutes />
+          <Toaster
+            position="top-right"
+            theme="dark"
+            toastOptions={{
+              style: {
+                background: "#0F172A",
+                border: "1px solid #334155",
+                color: "#E2E8F0",
+                fontFamily: "'JetBrains Mono', monospace",
+                fontSize: "12px",
+                borderRadius: "0",
+              },
+            }}
+          />
+        </DynamicEngineProvider>
       </AuthProvider>
     </BrowserRouter>
   );

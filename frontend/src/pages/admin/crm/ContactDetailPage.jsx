@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { apiClient, formatApiError, API } from "@/lib/auth";
+import { useLabel, useLayout, Section } from "@/lib/dynamicEngine";
 import NexWordmark from "@/components/NexWordmark";
 import { KindIcon, KindBadge, fmtBytes } from "@/pages/admin/documents/kindMeta";
 import {
@@ -32,6 +33,21 @@ const ContactDetailPage = () => {
   const [loading, setLoading] = useState(true);
   const [note, setNote] = useState("");
   const [tagInput, setTagInput] = useState("");
+  // Dynamic Engine — labels + layout
+  const notesHeading = useLabel("contact_detail.notes.heading", "// ADD NOTE");
+  const timelineHeading = useLabel("contact_detail.timeline.heading", "// UNIFIED TIMELINE");
+  const filesHeading = useLabel("contact_detail.files.heading", "// FILES");
+  const linksHeading = useLabel("contact_detail.links.heading", "// MICRO-LANDING PAGES");
+  const tagsHeading = useLabel("contact_detail.tags.heading", "// TAGS");
+  const contactHeading = useLabel("contact_detail.contact.heading", "// CONTACT");
+  useLayout("contact_detail", [
+    { id: "contact_card",   order: 0 },
+    { id: "tags_block",     order: 1 },
+    { id: "note_block",     order: 2 },
+    { id: "action_links",   order: 3 },
+    { id: "files_block",    order: 4 },
+    { id: "timeline_block", order: 5 },
+  ]);
   // Action-link form
   const [showLink, setShowLink] = useState(false);
   const [lTitle, setLTitle] = useState("Your NEX Onboarding");
@@ -231,8 +247,9 @@ const ContactDetailPage = () => {
       <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-8 grid lg:grid-cols-[360px_1fr] gap-6" data-testid="contact-detail">
         {/* LEFT — Contact card + tags + notes + stage */}
         <aside className="space-y-6">
+          <Section scope="contact_detail" id="contact_card">
           <div className="card-industrial corner-tick p-6" data-testid="contact-card">
-            <div className="mono-label mb-3">// CONTACT</div>
+            <div className="mono-label mb-3">{contactHeading}</div>
             <h1 className="serif-head text-2xl mb-1">{contact.full_name}</h1>
             {contact.business_name && (
               <div className="text-nex-chrome text-sm flex items-center gap-2 mb-3">
@@ -265,9 +282,11 @@ const ContactDetailPage = () => {
               <div className="serif-head text-2xl text-nex-gold">{contact.lead_score || 0}</div>
             </div>
           </div>
+          </Section>
 
+          <Section scope="contact_detail" id="tags_block">
           <div className="card-industrial corner-tick p-5" data-testid="tags-block">
-            <div className="mono-label mb-3">// TAGS</div>
+            <div className="mono-label mb-3">{tagsHeading}</div>
             <div className="flex flex-wrap gap-2 mb-3">
               {(contact.tags || []).map(t => (
                 <span key={t} className="mono-body text-[10px] uppercase text-nex-gold border border-nex-gold/30 px-2 py-1 inline-flex items-center gap-1">
@@ -282,24 +301,28 @@ const ContactDetailPage = () => {
               <button onClick={addTag} className="tick-btn-secondary text-xs !py-2 !px-3" data-testid="tag-add">Add</button>
             </div>
           </div>
+          </Section>
 
+          <Section scope="contact_detail" id="note_block">
           <form onSubmit={saveNote} className="card-industrial corner-tick p-5" data-testid="note-block">
-            <div className="mono-label mb-3">// ADD NOTE</div>
+            <div className="mono-label mb-3">{notesHeading}</div>
             <textarea value={note} onChange={e => setNote(e.target.value)} rows={3} placeholder="What did they say on the call?" className="input-industrial w-full mb-3" data-testid="note-input" />
             <button type="submit" disabled={!note.trim()} className="tick-btn-primary w-full justify-center text-xs" data-testid="note-save">
               <Send size={13} /> Log note
             </button>
           </form>
+          </Section>
         </aside>
 
         {/* RIGHT — Action Links + Timeline */}
         <main className="space-y-6 min-w-0">
           {/* ACTION LINKS */}
+          <Section scope="contact_detail" id="action_links">
           <section className="card-industrial corner-tick p-6" data-testid="action-links-block">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Sparkles size={16} className="text-nex-gold" />
-                <div className="mono-label">// MICRO-LANDING PAGES</div>
+                <div className="mono-label">{linksHeading}</div>
               </div>
               <button onClick={() => setShowLink(s => !s)} className="tick-btn-primary text-xs !py-2 !px-3" data-testid="new-link-btn">
                 <Plus size={13} /> New link
@@ -388,13 +411,15 @@ const ContactDetailPage = () => {
               </div>
             )}
           </section>
+          </Section>
 
           {/* FILES */}
+          <Section scope="contact_detail" id="files_block">
           <section className="card-industrial corner-tick p-6" data-testid="files-block">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <FileText size={16} className="text-nex-gold" />
-                <div className="mono-label">// FILES ({docs.length})</div>
+                <div className="mono-label">{filesHeading} ({docs.length})</div>
               </div>
               <button onClick={() => fileRef.current?.click()} disabled={docBusy} className="tick-btn-primary text-xs !py-2 !px-3" data-testid="contact-upload-btn">
                 {docBusy ? <><Loader2 size={13} className="animate-spin" /> Uploading</> : <><Upload size={13} /> Upload</>}
@@ -435,10 +460,12 @@ const ContactDetailPage = () => {
               </div>
             )}
           </section>
+          </Section>
 
           {/* TIMELINE */}
+          <Section scope="contact_detail" id="timeline_block">
           <section className="card-industrial corner-tick p-6" data-testid="timeline-block">
-            <div className="mono-label mb-4">// UNIFIED TIMELINE ({timeline.length})</div>
+            <div className="mono-label mb-4">{timelineHeading} ({timeline.length})</div>
             {timeline.length === 0 ? (
               <div className="text-center py-6 text-nex-chrome text-sm">No events yet.</div>
             ) : (
@@ -525,6 +552,7 @@ const ContactDetailPage = () => {
               </div>
             )}
           </section>
+          </Section>
         </main>
       </div>
     </div>

@@ -2017,6 +2017,14 @@ api.include_router(build_documents_router(
 from sandbox import build_sandbox_router, ensure_sandbox_ttl_index
 api.include_router(build_sandbox_router(db=db, get_current_user=get_current_user))
 
+# Mount Dynamic Engine (layout config + label overrides — Phases 2 & 3)
+from dynamic_engine import build_dynamic_engine_router
+_de_public, _de_admin = build_dynamic_engine_router(
+    db=db, get_current_user=get_current_user, require_partner=require_partner,
+)
+api.include_router(_de_public)   # /api/labels
+api.include_router(_de_admin)    # /api/admin/layout/* + /api/admin/labels
+
 @app.on_event("startup")
 async def _sandbox_startup():
     await ensure_sandbox_ttl_index(db)

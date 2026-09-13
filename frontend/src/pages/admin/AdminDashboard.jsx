@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiClient, useAuth, formatApiError } from "@/lib/auth";
+import { useLabel, useLayout, Section } from "@/lib/dynamicEngine";
 import NexWordmark from "@/components/NexWordmark";
 import { LIFE_LOGO } from "@/lib/assets";
 import {
   LogOut, Inbox, DollarSign, Search, ExternalLink, Loader2, Layers, KeyRound, Users, MessageSquare, Wallet, UserSquare, FolderOpen,
-  Trash2, Archive, ArchiveRestore, Edit3, ArrowUp, ArrowDown, X, ChevronDown, BarChart3,
+  Trash2, Archive, ArchiveRestore, Edit3, ArrowUp, ArrowDown, X, ChevronDown, BarChart3, Type,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -85,6 +86,17 @@ const AdminDashboard = () => {
   const [selected, setSelected] = useState(new Set());
   const [editing, setEditing] = useState(null); // brief being edited
   const [busy, setBusy] = useState(false);
+
+  // Dynamic Engine — labels + layout
+  const heroLabel = useLabel("admin_dashboard.hero.title", "Every lead, every stack, every friction.");
+  const heroKicker = useLabel("admin_dashboard.hero.kicker", "// Engine Briefs · Owner Dashboard");
+  const searchPlaceholder = useLabel("admin_dashboard.search.placeholder", "Search by business, name, email, industry...");
+  useLayout("admin_dashboard", [
+    { id: "kpi_strip",    order: 0 },
+    { id: "filters_bar",  order: 1 },
+    { id: "bulk_actions", order: 2 },
+    { id: "leads_table",  order: 3 },
+  ]);
 
   const load = async () => {
     setLoading(true);
@@ -215,6 +227,8 @@ const AdminDashboard = () => {
             <ReportsMenu />
             <Link to="/admin/sms" data-testid="nav-sms" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><MessageSquare size={12} className="inline mr-1" /> SMS</Link>
             <Link to="/admin/settings" data-testid="nav-settings" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><KeyRound size={12} className="inline mr-1" /> Settings</Link>
+            <Link to="/admin/layout" data-testid="nav-layout" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Layers size={12} className="inline mr-1" /> Layout</Link>
+            <Link to="/admin/labels" data-testid="nav-labels" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Type size={12} className="inline mr-1" /> Labels</Link>
             <span className="mono-body text-[11px] text-nex-chrome hidden md:inline">{user?.email}</span>
             <button onClick={doLogout} data-testid="logout-btn" className="tick-btn-secondary text-xs !py-2 !px-3"><LogOut size={13} /> Sign Out</button>
           </div>
@@ -222,52 +236,60 @@ const AdminDashboard = () => {
       </div>
 
       <div className="max-w-[1500px] mx-auto px-6 lg:px-10 py-10">
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
-          <div>
-            <div className="mono-label mb-3">// Engine Briefs · Owner Dashboard</div>
-            <h1 className="serif-head text-4xl md:text-5xl">Every lead, every stack, every friction.</h1>
-          </div>
-          <div className="grid grid-cols-5 gap-3">
-            {[
-              { k: "total", label: "Total", cls: "text-nex-silver" },
-              { k: "new", label: "New", cls: "text-cyan-300" },
-              { k: "accepted", label: "Accepted", cls: "text-nex-gold" },
-              { k: "paid", label: "Paid", cls: "text-emerald-300" },
-              { k: "rejected", label: "Rejected", cls: "text-red-400" },
-            ].map(({ k, label, cls }) => (
-              <div key={k} data-testid={`stat-${k}`} className="border border-white/10 p-3 min-w-[70px]">
-                <div className="mono-body text-[9px] uppercase tracking-widest text-nex-muted">{label}</div>
-                <div className={`serif-head text-2xl ${cls}`}>{stats[k]}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex flex-col md:flex-row md:items-center gap-4 mb-6">
-          <div className="flex gap-2 flex-wrap">
-            {FILTERS.map((f) => (
-              <button key={f} data-testid={`filter-${f}`} onClick={() => setFilter(f)} className={`px-3 py-1.5 text-[12px] mono-body uppercase tracking-widest border transition-colors ${filter === f ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-chrome hover:border-white/30"}`}>{f}</button>
-            ))}
-            <button data-testid="filter-archived" onClick={() => setShowArchived(!showArchived)} className={`px-3 py-1.5 text-[12px] mono-body uppercase tracking-widest border transition-colors ${showArchived ? "border-nex-silver text-nex-silver bg-white/5" : "border-white/10 text-nex-muted hover:border-white/30"}`}>
-              <Archive size={11} className="inline mr-1" /> Archived
-            </button>
-          </div>
-          <div className="relative flex-1 max-w-md">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-nex-muted" />
-            <input data-testid="search-input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by business, name, email, industry..." className="input-industrial pl-9 !py-2 text-sm" />
-          </div>
-        </div>
-
-        {selected.size > 0 && (
-          <div data-testid="bulk-bar" className="flex items-center justify-between bg-nex-gold/10 border border-nex-gold/40 px-4 py-3 mb-4">
-            <div className="mono-body text-[11px] text-nex-silver">{selected.size} selected</div>
-            <div className="flex gap-2">
-              <button data-testid="bulk-archive" onClick={bulkArchive} className="tick-btn-secondary text-xs !py-1.5 !px-3"><Archive size={13} /> Archive</button>
-              <button data-testid="bulk-delete" onClick={bulkDelete} className="tick-btn-secondary text-xs !py-1.5 !px-3 text-red-400 hover:text-red-300"><Trash2 size={13} /> Delete</button>
-              <button onClick={() => setSelected(new Set())} className="tick-btn-secondary text-xs !py-1.5 !px-3">Clear</button>
+        <Section scope="admin_dashboard" id="kpi_strip">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+            <div>
+              <div className="mono-label mb-3">{heroKicker}</div>
+              <h1 className="serif-head text-4xl md:text-5xl">{heroLabel}</h1>
+            </div>
+            <div className="grid grid-cols-5 gap-3">
+              {[
+                { k: "total", label: "Total", cls: "text-nex-silver" },
+                { k: "new", label: "New", cls: "text-cyan-300" },
+                { k: "accepted", label: "Accepted", cls: "text-nex-gold" },
+                { k: "paid", label: "Paid", cls: "text-emerald-300" },
+                { k: "rejected", label: "Rejected", cls: "text-red-400" },
+              ].map(({ k, label, cls }) => (
+                <div key={k} data-testid={`stat-${k}`} className="border border-white/10 p-3 min-w-[70px]">
+                  <div className="mono-body text-[9px] uppercase tracking-widest text-nex-muted">{label}</div>
+                  <div className={`serif-head text-2xl ${cls}`}>{stats[k]}</div>
+                </div>
+              ))}
             </div>
           </div>
+        </Section>
+
+        <Section scope="admin_dashboard" id="filters_bar">
+          <div className="flex flex-col md:flex-row md:items-center gap-4 mb-6">
+            <div className="flex gap-2 flex-wrap">
+              {FILTERS.map((f) => (
+                <button key={f} data-testid={`filter-${f}`} onClick={() => setFilter(f)} className={`px-3 py-1.5 text-[12px] mono-body uppercase tracking-widest border transition-colors ${filter === f ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-chrome hover:border-white/30"}`}>{f}</button>
+              ))}
+              <button data-testid="filter-archived" onClick={() => setShowArchived(!showArchived)} className={`px-3 py-1.5 text-[12px] mono-body uppercase tracking-widest border transition-colors ${showArchived ? "border-nex-silver text-nex-silver bg-white/5" : "border-white/10 text-nex-muted hover:border-white/30"}`}>
+                <Archive size={11} className="inline mr-1" /> Archived
+              </button>
+            </div>
+            <div className="relative flex-1 max-w-md">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-nex-muted" />
+              <input data-testid="search-input" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={searchPlaceholder} className="input-industrial pl-9 !py-2 text-sm" />
+            </div>
+          </div>
+        </Section>
+
+        {selected.size > 0 && (
+          <Section scope="admin_dashboard" id="bulk_actions">
+            <div data-testid="bulk-bar" className="flex items-center justify-between bg-nex-gold/10 border border-nex-gold/40 px-4 py-3 mb-4">
+              <div className="mono-body text-[11px] text-nex-silver">{selected.size} selected</div>
+              <div className="flex gap-2">
+                <button data-testid="bulk-archive" onClick={bulkArchive} className="tick-btn-secondary text-xs !py-1.5 !px-3"><Archive size={13} /> Archive</button>
+                <button data-testid="bulk-delete" onClick={bulkDelete} className="tick-btn-secondary text-xs !py-1.5 !px-3 text-red-400 hover:text-red-300"><Trash2 size={13} /> Delete</button>
+                <button onClick={() => setSelected(new Set())} className="tick-btn-secondary text-xs !py-1.5 !px-3">Clear</button>
+              </div>
+            </div>
+          </Section>
         )}
+
+        <Section scope="admin_dashboard" id="leads_table">
 
         {loading ? (
           <div className="py-20 text-center mono-body text-[12px] text-nex-chrome"><Loader2 size={16} className="animate-spin inline mr-2" /> Loading briefs...</div>
@@ -331,6 +353,7 @@ const AdminDashboard = () => {
             })}
           </div>
         )}
+        </Section>
 
         {editing && (
           <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-6" onClick={() => !busy && setEditing(null)}>

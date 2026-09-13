@@ -268,4 +268,33 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
   - Every edited note now renders a subtle "edited {timestamp} by {user}" gold-tinted footer under the timestamp — clear audit trail visible right next to the entry.
   - `data-testid` coverage: `event-edit-{id}`, `event-delete-{id}`, `event-edit-input-{id}`, `event-edit-save-{id}`, `event-edit-cancel-{id}`.
 - Verified end-to-end via curl (create → PATCH → verify `edited_at` + `edited_by` → DELETE → verify hidden from timeline) and Playwright (hover reveals icons, pencil opens inline editor pre-filled with note body).
-- **Not yet built**: Full version history (user opted for lean soft-delete + last-edit tracking). CRUD extension to non-CRM notes (bill memos, transaction memos, billing ledger notes) — already have PATCH endpoints, will layer edit-audit onto them in a follow-up sweep.
+
+
+## 2026-02-20 · Dynamic Engine · Phase 2 (Modular Layout) & Phase 3 (Editable Labels)
+- **Goal**: give partners the ability to reorder + hide any section on the admin console (Phase 2) and rename any button/header/section label live (Phase 3) — no code changes.
+- **Backend** (new `dynamic_engine.py`):
+  - Two new collections: `layout_config` (`scope`, `section_id`, `order`, `hidden`, `updated_at`, `updated_by`) and `label_overrides` (`key`, `value`, `updated_at`, `updated_by`).
+  - `GET /api/labels` — **public** (no auth) — returns `{overrides: {key: value}}` so labels are available before login too.
+  - `GET/PUT /api/admin/layout/{scope}` — GET open to any admin; PUT partner-only. PUT wipes+re-inserts the whole scope in one call; sending `{items: []}` resets to code defaults.
+  - `GET /api/admin/labels` — admin list of every override.
+  - `PUT /api/admin/labels` (partner-only) — upsert one `{key, value}`.
+  - `DELETE /api/admin/labels/{key}` (partner-only) — reset a label to its code default.
+- **Frontend** (new `lib/dynamicEngine.jsx`):
+  - `<DynamicEngineProvider>` mounted in `App.js`, loads label overrides at boot (public endpoint, no token needed) and lazy-loads each layout scope on first `useLayout(...)` call.
+  - `useLabel(key, defaultText)` — hook returns overridden or default text; auto-registers the key in a module-scoped registry so `/admin/labels` shows every seen label.
+  - `useLayout(scope, defaultSections)` — hook merges saved config with code defaults; returns `items` (ordered) + `isHidden(id)`.
+  - `<Section scope id>` — thin wrapper that renders nothing when the scope's config marks it hidden; adds `data-section-id` for debugging.
+  - `seedLabelDefault(key, defaultText)` — pre-registers labels at boot via `lib/labelKeys.js` (9 curated keys) so `/admin/labels` shows the full catalog on a fresh hard-refresh.
+- **Admin pages**:
+  - `/admin/layout` (`LayoutEditorPage.jsx`) — scope dropdown (Admin Dashboard · Contact Detail · Finance Bills), per-section rows with move-up / move-down / eye-toggle, **Save** / **Reset**. Direct link to the affected page opens in a new tab.
+  - `/admin/labels` (`LabelsEditorPage.jsx`) — searchable list of all registered keys, per-row input + Save + Reset. Custom badge on any label that has an override.
+  - Nav links added to the Admin Dashboard header (`LAYOUT` · `LABELS`).
+- **Instrumentation**:
+  - Admin Dashboard now wraps its 4 top sections (`kpi_strip`, `filters_bar`, `bulk_actions`, `leads_table`) in `<Section>` and uses `useLabel` for hero title, kicker, and search placeholder.
+  - Contact Detail page wraps all 6 sections (`contact_card`, `tags_block`, `note_block`, `action_links`, `files_block`, `timeline_block`) in `<Section>` and uses `useLabel` for every heading.
+- **Verified**: testing_agent iteration_19 — 11/11 backend pytest cases pass (public labels, PUT/DELETE overrides, layout GET/PUT/reset, Phase 1 regression); frontend Playwright confirms /admin/layout hides kpi_strip live, /admin/labels shows all 9 pre-seeded keys, renaming hero title propagates to /admin H1 instantly, reset restores default.
+- **Advisory notes from code review** (all deferred, none blocking):
+  - Consider deep-copying `rows` before insert_many for future-proofing.
+  - `GET /api/admin/labels` list is auth-only (not partner-only) — reads are non-sensitive.
+  - LabelsEditorPage polls registry every 1.5s; fine for <50 labels, revisit if we grow to hundreds.
+  - Intentionally-blank overrides fall back to code default (documented in the module comment).
