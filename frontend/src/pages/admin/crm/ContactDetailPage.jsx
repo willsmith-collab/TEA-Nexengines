@@ -6,6 +6,7 @@ import { KindIcon, KindBadge, fmtBytes } from "@/pages/admin/documents/kindMeta"
 import {
   ArrowLeft, Mail, Phone, Building2, Loader2, Send, Copy, Link2, Tag as TagIcon,
   Sparkles, Video, ExternalLink, CheckCircle2, Trash2, Plus, X, Upload, FileText,
+  Pencil, Check,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -129,6 +130,37 @@ const ContactDetailPage = () => {
       setNote("");
       await load();
       toast.success("Note added");
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
+  // ── Edit / Delete note (timeline event) ──
+  const [editingId, setEditingId] = useState(null);
+  const [editBody, setEditBody] = useState("");
+
+  const startEditNote = (event) => {
+    setEditingId(event.id);
+    setEditBody(event.payload?.body || "");
+  };
+  const cancelEditNote = () => {
+    setEditingId(null);
+    setEditBody("");
+  };
+  const saveEditNote = async () => {
+    const trimmed = editBody.trim();
+    if (!trimmed) { toast.error("Note cannot be empty"); return; }
+    try {
+      await apiClient.patch(`/crm/contacts/${id}/notes/${editingId}`, { body: trimmed });
+      cancelEditNote();
+      await load();
+      toast.success("Note updated");
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+  const deleteEvent = async (eventId, label) => {
+    if (!window.confirm(`Delete this ${label.toLowerCase()}? It will be hidden from the timeline.`)) return;
+    try {
+      await apiClient.delete(`/crm/contacts/${id}/timeline/${eventId}`);
+      await load();
+      toast.success("Deleted");
     } catch (err) { toast.error(formatApiError(err)); }
   };
 
@@ -411,25 +443,85 @@ const ContactDetailPage = () => {
               <div className="text-center py-6 text-nex-chrome text-sm">No events yet.</div>
             ) : (
               <div className="space-y-3">
-                {timeline.map((e) => (
-                  <div key={e.id} className="flex gap-3 pb-3 border-b border-nex-border/40 last:border-b-0" data-testid={`event-${e.id}`}>
-                    <div className="text-2xl leading-none">{KIND_ICONS[e.kind] || "•"}</div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-nex-silver text-sm">
-                        {e.label}
-                        {e.payload?.body && <span className="text-nex-chrome"> — {e.payload.body}</span>}
-                        {e.payload?.step_title && <span className="text-nex-chrome"> — {e.payload.step_title}</span>}
-                        {e.payload?.from && e.payload?.to && (
-                          <span className="text-nex-chrome"> — {e.payload.from} → {e.payload.to}</span>
+                {timeline.map((e) => {
+                  const isNote = e.kind === "note_added";
+                  const isEditing = editingId === e.id;
+                  return (
+                    <div key={e.id} className="group flex gap-3 pb-3 border-b border-nex-border/40 last:border-b-0" data-testid={`event-${e.id}`}>
+                      <div className="text-2xl leading-none">{KIND_ICONS[e.kind] || "•"}</div>
+                      <div className="flex-1 min-w-0">
+                        {isEditing ? (
+                          <div className="space-y-2">
+                            <textarea
+                              value={editBody}
+                              onChange={(ev) => setEditBody(ev.target.value)}
+                              rows={3}
+                              className="input-industrial w-full text-sm"
+                              autoFocus
+                              data-testid={`event-edit-input-${e.id}`}
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                onClick={saveEditNote}
+                                className="tick-btn-primary text-xs !py-1.5 !px-3"
+                                data-testid={`event-edit-save-${e.id}`}
+                              >
+                                <Check size={12} /> Save
+                              </button>
+                              <button
+                                onClick={cancelEditNote}
+                                className="tick-btn-secondary text-xs !py-1.5 !px-3"
+                                data-testid={`event-edit-cancel-${e.id}`}
+                              >
+                                <X size={12} /> Cancel
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="text-nex-silver text-sm">
+                              {e.label}
+                              {e.payload?.body && <span className="text-nex-chrome"> — {e.payload.body}</span>}
+                              {e.payload?.step_title && <span className="text-nex-chrome"> — {e.payload.step_title}</span>}
+                              {e.payload?.from && e.payload?.to && (
+                                <span className="text-nex-chrome"> — {e.payload.from} → {e.payload.to}</span>
+                              )}
+                            </div>
+                            <div className="mono-body text-[10px] text-nex-muted mt-1">
+                              {new Date(e.at).toLocaleString()}
+                              {e.actor && ` · ${e.actor}`}
+                              {e.edited_at && (
+                                <span className="text-nex-gold/70"> · edited {new Date(e.edited_at).toLocaleString()}{e.edited_by ? ` by ${e.edited_by}` : ""}</span>
+                              )}
+                            </div>
+                          </>
                         )}
                       </div>
-                      <div className="mono-body text-[10px] text-nex-muted mt-1">
-                        {new Date(e.at).toLocaleString()}
-                        {e.actor && ` · ${e.actor}`}
-                      </div>
+                      {!isEditing && (
+                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          {isNote && (
+                            <button
+                              onClick={() => startEditNote(e)}
+                              className="text-nex-muted hover:text-nex-gold p-1"
+                              title="Edit note"
+                              data-testid={`event-edit-${e.id}`}
+                            >
+                              <Pencil size={13} />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => deleteEvent(e.id, e.label || "entry")}
+                            className="text-nex-muted hover:text-red-300 p-1"
+                            title="Delete entry"
+                            data-testid={`event-delete-${e.id}`}
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      )}
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>

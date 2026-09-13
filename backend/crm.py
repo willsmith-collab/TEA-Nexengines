@@ -126,6 +126,10 @@ class NoteIn(BaseModel):
     body: str = Field(min_length=1, max_length=4000)
 
 
+class NoteUpdate(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
 class TagsIn(BaseModel):
     tags: List[str] = Field(default_factory=list)
 
@@ -354,7 +358,10 @@ def build_crm_router(*, db, get_current_user, sms_engine=None, send_email_safe=N
         if not doc:
             raise HTTPException(status_code=404, detail="Contact not found")
         events = await db.crm_timeline_events.find(
-            {"contact_id": contact_id}, {"_id": 0},
+            {"contact_id": contact_id, "$or": [
+                {"deleted_at": {"$exists": False}},
+                {"deleted_at": None},
+            ]}, {"_id": 0},
         ).sort("at", -1).to_list(length=500)
         links = await db.crm_action_links.find(
             {"contact_id": contact_id}, {"_id": 0},
@@ -434,9 +441,56 @@ def build_crm_router(*, db, get_current_user, sms_engine=None, send_email_safe=N
     @router.get("/contacts/{contact_id}/timeline")
     async def contact_timeline(contact_id: str, limit: int = 500, _=Depends(get_current_user)):
         events = await db.crm_timeline_events.find(
-            {"contact_id": contact_id}, {"_id": 0},
+            {"contact_id": contact_id, "$or": [
+                {"deleted_at": {"$exists": False}},
+                {"deleted_at": None},
+            ]}, {"_id": 0},
         ).sort("at", -1).to_list(length=limit)
         return {"count": len(events), "items": events}
+
+    @router.patch("/contacts/{contact_id}/notes/{event_id}")
+    async def edit_note(contact_id: str, event_id: str, payload: NoteUpdate, current=Depends(get_current_user)):
+        """Edit a note timeline event body. Only note_added events are editable."""
+        event = await db.crm_timeline_events.find_one({"id": event_id, "contact_id": contact_id})
+        if not event:
+            raise HTTPException(status_code=404, detail="Note not found")
+        if event.get("kind") != "note_added":
+            raise HTTPException(status_code=400, detail="Only notes are editable")
+        if event.get("deleted_at"):
+            raise HTTPException(status_code=400, detail="Cannot edit a deleted note")
+        new_body = payload.body.strip()
+        if not new_body:
+            raise HTTPException(status_code=400, detail="Body cannot be empty")
+        await db.crm_timeline_events.update_one(
+            {"id": event_id},
+            {"$set": {
+                "payload.body": new_body,
+                "edited_at": _now_iso(),
+                "edited_by": current["email"],
+            }},
+        )
+        await db.crm_contacts.update_one(
+            {"id": contact_id}, {"$set": {"last_activity_at": _now_iso()}},
+        )
+        updated = await db.crm_timeline_events.find_one({"id": event_id}, {"_id": 0})
+        return {"success": True, "event": updated}
+
+    @router.delete("/contacts/{contact_id}/timeline/{event_id}")
+    async def delete_timeline_event(contact_id: str, event_id: str, current=Depends(get_current_user)):
+        """Soft-delete any timeline event (note, log, message). Retained for audit."""
+        event = await db.crm_timeline_events.find_one({"id": event_id, "contact_id": contact_id})
+        if not event:
+            raise HTTPException(status_code=404, detail="Event not found")
+        if event.get("deleted_at"):
+            return {"success": True, "already_deleted": True}
+        await db.crm_timeline_events.update_one(
+            {"id": event_id},
+            {"$set": {
+                "deleted_at": _now_iso(),
+                "deleted_by": current["email"],
+            }},
+        )
+        return {"success": True}
 
     @router.post("/contacts/backfill-from-briefs")
     async def backfill_from_briefs(_=Depends(get_current_user)):

@@ -253,3 +253,19 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
 ## Known Deviations / Mocked
 - **None currently** — Stripe is LIVE in production (`sk_live_...` confirmed via $1.00 real charge on 2026-02-18)
 - Founder image is William's real portrait (uploaded).
+
+
+## 2026-02-20 · Dynamic Engine · Phase 1 · Editable Notes & Messages
+- **Goal**: give partners full CRUD over every note / message / log entry on a contact's timeline so the CRM is manageable without engineering.
+- **Backend** (`crm.py`):
+  - `PATCH /api/crm/contacts/{contact_id}/notes/{event_id}` — edits `payload.body` of a `note_added` timeline event. Non-notes are rejected (400). Deleted notes are rejected (400). Every edit stamps `edited_at` + `edited_by` and bumps the contact's `last_activity_at`.
+  - `DELETE /api/crm/contacts/{contact_id}/timeline/{event_id}` — soft-delete for **any** timeline event kind (notes, log entries, link opens, stage changes). Sets `deleted_at` + `deleted_by`. Idempotent (double-delete returns `already_deleted: true`).
+  - `GET /crm/contacts/{id}` and `/crm/contacts/{id}/timeline` now filter out any event with `deleted_at` set so soft-deleted rows disappear from the UI while still living in the DB for audit.
+- **Frontend** (`ContactDetailPage.jsx`):
+  - Every timeline row gets hover-revealed action icons: **Pencil** (notes only) + **Trash** (all entries).
+  - Inline edit mode swaps the note body for a textarea with **Save** / **Cancel** buttons. Save fires PATCH, refreshes the contact, and shows toast.
+  - Delete triggers a confirm dialog, then soft-deletes and refreshes. Row disappears from the timeline instantly.
+  - Every edited note now renders a subtle "edited {timestamp} by {user}" gold-tinted footer under the timestamp — clear audit trail visible right next to the entry.
+  - `data-testid` coverage: `event-edit-{id}`, `event-delete-{id}`, `event-edit-input-{id}`, `event-edit-save-{id}`, `event-edit-cancel-{id}`.
+- Verified end-to-end via curl (create → PATCH → verify `edited_at` + `edited_by` → DELETE → verify hidden from timeline) and Playwright (hover reveals icons, pencil opens inline editor pre-filled with note body).
+- **Not yet built**: Full version history (user opted for lean soft-delete + last-edit tracking). CRUD extension to non-CRM notes (bill memos, transaction memos, billing ledger notes) — already have PATCH endpoints, will layer edit-audit onto them in a follow-up sweep.
