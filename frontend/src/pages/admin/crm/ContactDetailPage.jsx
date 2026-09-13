@@ -14,6 +14,7 @@ import { toast } from "sonner";
 const KIND_ICONS = {
   brief_submitted:     "📝",
   contact_created:     "✨",
+  contact_updated:     "✏️",
   stage_changed:       "🔀",
   tags_updated:        "🏷",
   note_added:          "🗒",
@@ -180,6 +181,47 @@ const ContactDetailPage = () => {
     } catch (err) { toast.error(formatApiError(err)); }
   };
 
+  // ── Edit contact info (name / email / business / phone / industry) ──
+  const [editingContact, setEditingContact] = useState(false);
+  const [contactDraft, setContactDraft] = useState({});
+  const [savingContact, setSavingContact] = useState(false);
+
+  const startEditContact = () => {
+    setContactDraft({
+      full_name:     data?.contact?.full_name || "",
+      email:         data?.contact?.email || "",
+      business_name: data?.contact?.business_name || "",
+      phone:         data?.contact?.phone || "",
+      industry:      data?.contact?.industry || "",
+    });
+    setEditingContact(true);
+  };
+  const cancelEditContact = () => {
+    setEditingContact(false);
+    setContactDraft({});
+  };
+  const saveEditContact = async () => {
+    const name = (contactDraft.full_name || "").trim();
+    const email = (contactDraft.email || "").trim();
+    if (!name)  { toast.error("Name is required"); return; }
+    if (!email) { toast.error("Email is required"); return; }
+    setSavingContact(true);
+    try {
+      await apiClient.patch(`/crm/contacts/${id}`, {
+        full_name:     name,
+        email,
+        business_name: (contactDraft.business_name || "").trim() || null,
+        phone:         (contactDraft.phone || "").trim() || null,
+        industry:      (contactDraft.industry || "").trim() || null,
+      });
+      cancelEditContact();
+      await load();
+      toast.success("Contact updated");
+    } catch (err) {
+      toast.error(formatApiError(err));
+    } finally { setSavingContact(false); }
+  };
+
   const createLink = async (e) => {
     e.preventDefault();
     setBusy(true);
@@ -249,23 +291,117 @@ const ContactDetailPage = () => {
         <aside className="space-y-6">
           <Section scope="contact_detail" id="contact_card">
           <div className="card-industrial corner-tick p-6" data-testid="contact-card">
-            <div className="mono-label mb-3">{contactHeading}</div>
-            <h1 className="serif-head text-2xl mb-1">{contact.full_name}</h1>
-            {contact.business_name && (
-              <div className="text-nex-chrome text-sm flex items-center gap-2 mb-3">
-                <Building2 size={13} /> {contact.business_name}
-              </div>
-            )}
-            <div className="space-y-2 text-sm mb-4">
-              <a href={`mailto:${contact.email}`} className="text-nex-silver hover:text-nex-gold inline-flex items-center gap-2 break-all">
-                <Mail size={13} /> {contact.email}
-              </a>
-              {contact.phone && (
-                <div className="text-nex-chrome flex items-center gap-2">
-                  <Phone size={13} /> {contact.phone}
-                </div>
+            <div className="flex items-center justify-between mb-3">
+              <div className="mono-label">{contactHeading}</div>
+              {!editingContact && (
+                <button
+                  onClick={startEditContact}
+                  className="text-nex-muted hover:text-nex-gold p-1 -mr-1"
+                  title="Edit contact info"
+                  data-testid="contact-edit-btn"
+                >
+                  <Pencil size={13} />
+                </button>
               )}
             </div>
+
+            {editingContact ? (
+              <div className="space-y-3" data-testid="contact-edit-form">
+                <div>
+                  <label className="mono-label !text-[9px] mb-1 block">FULL NAME</label>
+                  <input
+                    value={contactDraft.full_name}
+                    onChange={(e) => setContactDraft({ ...contactDraft, full_name: e.target.value })}
+                    className="input-industrial w-full"
+                    autoFocus
+                    data-testid="contact-edit-name"
+                  />
+                </div>
+                <div>
+                  <label className="mono-label !text-[9px] mb-1 block">EMAIL</label>
+                  <input
+                    type="email"
+                    value={contactDraft.email}
+                    onChange={(e) => setContactDraft({ ...contactDraft, email: e.target.value })}
+                    className="input-industrial w-full"
+                    data-testid="contact-edit-email"
+                  />
+                </div>
+                <div>
+                  <label className="mono-label !text-[9px] mb-1 block">BUSINESS</label>
+                  <input
+                    value={contactDraft.business_name}
+                    onChange={(e) => setContactDraft({ ...contactDraft, business_name: e.target.value })}
+                    className="input-industrial w-full"
+                    placeholder="Company name"
+                    data-testid="contact-edit-business"
+                  />
+                </div>
+                <div>
+                  <label className="mono-label !text-[9px] mb-1 block">PHONE</label>
+                  <input
+                    value={contactDraft.phone}
+                    onChange={(e) => setContactDraft({ ...contactDraft, phone: e.target.value })}
+                    className="input-industrial w-full"
+                    placeholder="+1 555-000-0000"
+                    data-testid="contact-edit-phone"
+                  />
+                </div>
+                <div>
+                  <label className="mono-label !text-[9px] mb-1 block">INDUSTRY</label>
+                  <input
+                    value={contactDraft.industry}
+                    onChange={(e) => setContactDraft({ ...contactDraft, industry: e.target.value })}
+                    className="input-industrial w-full"
+                    placeholder="Trades · Retail · SaaS..."
+                    data-testid="contact-edit-industry"
+                  />
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    onClick={saveEditContact}
+                    disabled={savingContact}
+                    className="tick-btn-primary text-xs !py-2 !px-3 flex-1 justify-center"
+                    data-testid="contact-edit-save"
+                  >
+                    {savingContact ? <Loader2 size={12} className="animate-spin" /> : <><Check size={12} /> Save</>}
+                  </button>
+                  <button
+                    onClick={cancelEditContact}
+                    disabled={savingContact}
+                    className="tick-btn-secondary text-xs !py-2 !px-3"
+                    data-testid="contact-edit-cancel"
+                  >
+                    <X size={12} /> Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <h1 className="serif-head text-2xl mb-1">{contact.full_name}</h1>
+                {contact.business_name && (
+                  <div className="text-nex-chrome text-sm flex items-center gap-2 mb-3">
+                    <Building2 size={13} /> {contact.business_name}
+                  </div>
+                )}
+                <div className="space-y-2 text-sm mb-4">
+                  <a href={`mailto:${contact.email}`} className="text-nex-silver hover:text-nex-gold inline-flex items-center gap-2 break-all">
+                    <Mail size={13} /> {contact.email}
+                  </a>
+                  {contact.phone && (
+                    <div className="text-nex-chrome flex items-center gap-2">
+                      <Phone size={13} /> {contact.phone}
+                    </div>
+                  )}
+                  {contact.industry && (
+                    <div className="text-nex-muted mono-body text-[11px] uppercase tracking-widest">
+                      {contact.industry}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
             <div className="border-t border-nex-border pt-4">
               <div className="mono-label !text-[9px] mb-2">STAGE</div>
               <select

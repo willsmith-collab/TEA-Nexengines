@@ -114,6 +114,7 @@ class ContactCreate(BaseModel):
 
 class ContactUpdate(BaseModel):
     full_name: Optional[str] = None
+    email: Optional[str] = None
     business_name: Optional[str] = None
     phone: Optional[str] = None
     industry: Optional[str] = None
@@ -387,6 +388,17 @@ def build_crm_router(*, db, get_current_user, sms_engine=None, send_email_safe=N
         if "tags" in patch and set(patch["tags"]) != set(existing.get("tags", [])):
             await log_timeline_event(db, contact_id, kind="tags_updated",
                                      payload={"tags": patch["tags"]}, actor=current["email"])
+        # Log field edits on the timeline for audit trail (excluding stage/tags,
+        # which have their own dedicated log events above).
+        edited_fields = [
+            k for k in ("full_name", "email", "business_name", "phone", "industry", "lead_score")
+            if k in patch and patch[k] != existing.get(k)
+        ]
+        if edited_fields:
+            await log_timeline_event(db, contact_id, kind="contact_updated", payload={
+                "fields": edited_fields,
+                "changes": {f: {"from": existing.get(f), "to": patch[f]} for f in edited_fields},
+            }, actor=current["email"])
         doc = await db.crm_contacts.find_one({"id": contact_id}, {"_id": 0})
         return {"success": True, "contact": doc}
 
