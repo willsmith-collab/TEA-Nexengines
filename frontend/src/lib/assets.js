@@ -1,6 +1,6 @@
 export const LIFE_LOGO = "https://customer-assets-gfyr7b9c.emergentagent.net/job_flow-enterprise-1/artifacts/jpvfldj7_LIFE%20LLC%20LOGO%20V2.webp";
 
-export const NEX_INTRO_VIDEO = "https://customer-assets-gfyr7b9c.emergentagent.net/job_flow-enterprise-1/artifacts/0ob629i7_90%20SEC%20flow%20engine%20Demo.mp4";
+export const NEX_INTRO_VIDEO = "https://customer-assets-gfyr7b9c.emergentagent.net/job_flow-enterprise-1/artifacts/ytf6eudj_NEXENGINES%20COM-LIVE.mp4";
 
 export const IMAGES = {
   heroBg: "https://images.unsplash.com/photo-1557592494-37448a3f4b11?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzd8MHwxfHNlYXJjaHwyfHxwcmVjaXNpb24lMjBpbmR1c3RyaWFsJTIwbWFjaGluZSUyMG1ldGFsJTIwZGFya3xlbnwwfHx8fDE3ODM1MzA0NjR8MA&ixlib=rb-4.1.0&q=85",

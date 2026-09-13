@@ -43,7 +43,7 @@ const DemoPage = () => {
           These are working demos on generic industry data. Your engine ships with your brand, your workflow, and your data — deployed in 14 days.
         </p>
 
-        <DemoYouTubeHero />
+        {active === "flow" && <DemoYouTubeHero />}
 
         <div className="flex flex-wrap gap-3 border-b border-white/10 pb-6">
           {TABS.map((t) => {
