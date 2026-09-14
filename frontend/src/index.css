@@ -12,16 +12,20 @@ html, body, #root {
     -moz-osx-font-smoothing: grayscale;
 }
 
-/* Fluid typography — every rem-based text element scales with viewport.
-   Baseline 16px through 1400px, then linearly ramps to 24px at 3840px so
-   every text element grows on large monitors. This is the fix for "everything
-   looks tiny on my ultrawide screen."                                        */
+/* Fluid typography — scales every rem-based text element with the viewport.
+   Baseline stays 16px through 1920px (unchanged for the vast majority of users),
+   then linearly ramps up to ~22px at 3840px so body text stays legible on 2K,
+   4K, and ultrawide monitors. Formula:
+     - <=1920px  → 16px
+     - 1920→3840 → 16px → 22px  (linear, via calc + vw)
+     - >=3840px  → 22px (capped)                                                     */
 html {
     font-size: 16px;
 }
-@media (min-width: 1401px) {
+@media (min-width: 1921px) {
     html {
-        font-size: clamp(16px, calc(16px + ((100vw - 1400px) / 2440) * 8), 24px);
+        /* clamp base at 16, top at 22, ramp with (vw - 1920) / (3840 - 1920). */
+        font-size: clamp(16px, calc(16px + ((100vw - 1920px) / 1920) * 6), 22px);
     }
 }
 
