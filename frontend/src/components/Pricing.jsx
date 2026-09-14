@@ -110,10 +110,10 @@ const Pricing = () => {
               <p className="mono-body text-[12px] mb-6">{t.tagline}</p>
 
               <div className="border-y border-white/10 py-5 mb-6">
-                <div className="flex items-baseline gap-2 mb-1">
-                  <span className="serif-head text-4xl md:text-5xl text-nex-silver">{t.price}</span>
-                  <span className="serif-head text-2xl text-nex-chrome">–</span>
-                  <span className="serif-head text-3xl md:text-4xl text-nex-gold">{t.priceHigh}</span>
+                <div className="flex items-baseline gap-2 mb-1 flex-wrap">
+                  <span className="serif-head text-3xl md:text-4xl lg:text-5xl text-nex-silver">{t.price}</span>
+                  <span className="serif-head text-xl md:text-2xl text-nex-chrome">–</span>
+                  <span className="serif-head text-2xl md:text-3xl lg:text-4xl text-nex-gold">{t.priceHigh}</span>
                 </div>
                 <div className="flex justify-between mono-body text-[11px]">
                   <span>{t.unit}</span>

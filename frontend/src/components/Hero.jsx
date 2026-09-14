@@ -54,7 +54,7 @@ const Hero = () => {
       <motion.h1
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0, transition: { duration: 0.8, ease: [0.19, 1, 0.22, 1] } }}
-        className="serif-head hero-glow text-center max-w-[1600px] mx-auto px-8 mb-16 text-[clamp(2rem,3.6vw,4rem)] whitespace-nowrap py-2"
+        className="serif-head hero-glow text-center max-w-[1600px] mx-auto px-6 md:px-8 mb-16 text-[clamp(1.75rem,7vw,4rem)] lg:whitespace-nowrap py-2 leading-[1.05]"
         style={{ lineHeight: 1.15 }}
         data-testid="hero-headline"
       >
