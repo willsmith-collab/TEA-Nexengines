@@ -20,25 +20,25 @@ const Founder = () => {
               src={IMAGES.founder}
               alt="William O. Smith"
               className="w-full h-[560px] object-cover object-top"
-              style={{ filter: "saturate(0.9) contrast(1.08) brightness(0.95)" }}
+              style={{ filter: "saturate(1) contrast(1.05) brightness(1.05)" }}
             />
-            {/* Strong radial vignette — feathers the hard background-removal
-                edges of the headshot into the dark surround so it reads as a
-                studio-lit portrait instead of a floating cutout. */}
+            {/* Soft radial vignette — hides the background-removal edges while
+                keeping the full portrait clearly visible. */}
             <div
               className="absolute inset-0 pointer-events-none"
               style={{
                 background:
-                  "radial-gradient(ellipse 65% 75% at 50% 42%, transparent 0%, transparent 35%, rgba(10,15,28,0.55) 70%, rgba(10,15,28,0.95) 100%)",
+                  "radial-gradient(ellipse 90% 95% at 50% 45%, transparent 0%, transparent 65%, rgba(10,15,28,0.35) 88%, rgba(10,15,28,0.75) 100%)",
               }}
             />
-            {/* Additional bottom-heavy gradient to blend the name plate. */}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0A0F1C] via-[#0A0F1C]/50 to-transparent pointer-events-none" />
-            <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#0A0F1C]/85 to-transparent pointer-events-none" />
-            {/* Inner shadow to soften the card's frame edges against the portrait */}
+            {/* Gentle bottom gradient just for the name plate. */}
+            <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0A0F1C] via-[#0A0F1C]/60 to-transparent pointer-events-none" />
+            {/* Very light top fade to blend the card frame. */}
+            <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#0A0F1C]/50 to-transparent pointer-events-none" />
+            {/* Subtle inner shadow to soften only the very edges of the card frame */}
             <div
               className="absolute inset-0 pointer-events-none"
-              style={{ boxShadow: "inset 0 0 80px 20px rgba(10,15,28,0.85)" }}
+              style={{ boxShadow: "inset 0 0 40px 8px rgba(10,15,28,0.55)" }}
             />
             {/* subtle gold corner accent */}
             <div className="absolute top-4 left-4 w-14 h-14 border-t border-l border-nex-gold/60" />
