@@ -11,7 +11,7 @@ const CaseStudy = () => {
         <div className="absolute inset-0 bg-gradient-to-r from-[#0B0F19] via-[#0B0F19]/80 to-[#0B0F19]/50" />
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 grid lg:grid-cols-12 gap-10">
+      <div className="max-w-[1800px] mx-auto px-6 lg:px-12 xl:px-16 grid lg:grid-cols-12 gap-10">
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}

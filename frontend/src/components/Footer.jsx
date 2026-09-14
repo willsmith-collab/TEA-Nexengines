@@ -7,7 +7,7 @@ import { Mail, MapPin, Phone } from "lucide-react";
 const Footer = () => {
   return (
     <footer data-testid="site-footer" className="relative border-t border-white/10 bg-[#0A0E17] pt-20 pb-10">
-      <div className="max-w-[1400px] mx-auto px-6 lg:px-10">
+      <div className="max-w-[1800px] mx-auto px-6 lg:px-12 xl:px-16">
         <div className="grid lg:grid-cols-12 gap-10 pb-14 border-b border-white/10">
           {/* Lockup */}
           <div className="lg:col-span-5">
@@ -72,7 +72,7 @@ const Footer = () => {
         </div>
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 mt-10">
+      <div className="max-w-[1800px] mx-auto px-6 lg:px-12 xl:px-16 mt-10">
         <NexWordmark size="text-[120px] md:text-[220px]" className="block leading-none opacity-[0.08] select-none pointer-events-none" />
       </div>
     </footer>

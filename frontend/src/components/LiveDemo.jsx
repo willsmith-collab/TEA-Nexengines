@@ -57,7 +57,7 @@ const LiveDemo = ({ embedded = false }) => {
   const Shell = ({ children }) => embedded ? <>{children}</> : (
     <section id="demo" data-testid="live-demo-section" className="relative py-28 lg:py-36 bg-[#0A0F1C]">
       <div className="absolute inset-0 blueprint-bg opacity-40 pointer-events-none" />
-      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 relative">
+      <div className="max-w-[1800px] mx-auto px-6 lg:px-12 xl:px-16 relative">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
           <div>
             <div className="flex items-center gap-4 mb-5">
