@@ -99,7 +99,7 @@ body {
 
 .mono-label {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 11px;
+    font-size: 0.6875rem;
     font-weight: 500;
     letter-spacing: 0.28em;
     text-transform: uppercase;
@@ -180,7 +180,7 @@ body {
     padding: 13px 24px;
     letter-spacing: 0.08em;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 12px;
+    font-size: 0.75rem;
     text-transform: uppercase;
     transition: border-color 220ms ease, background-color 220ms ease, color 220ms ease;
     display: inline-flex;
@@ -204,7 +204,7 @@ body {
 
 .mono-body {
     font-family: 'JetBrains Mono', monospace;
-    font-size: 12px;
+    font-size: 0.75rem;
     color: #94A3B8;
     letter-spacing: 0.02em;
 }
@@ -241,7 +241,7 @@ body {
     color: #F8FAFC;
     padding: 14px 16px;
     font-family: 'Manrope', sans-serif;
-    font-size: 15px;
+    font-size: 0.9375rem;
     border-radius: 0;
     width: 100%;
     transition: border-color 220ms ease, background-color 220ms ease;
@@ -254,7 +254,7 @@ body {
 .input-industrial::placeholder {
     color: #64748B;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 13px;
+    font-size: 0.8125rem;
 }
 
 /* subtle text glow for headline hero */
