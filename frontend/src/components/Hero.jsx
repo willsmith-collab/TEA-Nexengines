@@ -54,7 +54,7 @@ const Hero = () => {
       <motion.h1
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0, transition: { duration: 0.8, ease: [0.19, 1, 0.22, 1] } }}
-        className="serif-head hero-glow text-center w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 mb-16 text-[clamp(1.75rem,5.5vw,5rem)] py-2 leading-[1.05] [text-wrap:balance]"
+        className="serif-head hero-glow text-center w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 mb-16 text-[clamp(2rem,8vw,8rem)] py-2 leading-[1.02] [text-wrap:balance]"
         style={{ lineHeight: 1.15 }}
         data-testid="hero-headline"
       >
@@ -72,7 +72,7 @@ const Hero = () => {
           initial="initial"
           animate="animate"
         >
-          <motion.p variants={item} className="text-lg text-nex-chrome leading-relaxed mb-10">
+          <motion.p variants={item} className="text-lg lg:text-xl xl:text-2xl text-nex-chrome leading-relaxed mb-10">
             We are not web developers. We are <span className="text-nex-silver font-semibold">Operational Architects</span>. NEX is a proprietary software framework that replaces paper, spreadsheets, and duct-taped SaaS with a single custom engine — tuned to your industry, deployed on your terms, in a fraction of the time.
           </motion.p>
 
@@ -80,14 +80,14 @@ const Hero = () => {
             <button
               onClick={() => smart("#friction-audit")}
               data-testid="hero-cta-primary"
-              className="tick-btn-primary text-base"
+              className="tick-btn-primary text-base lg:text-lg"
             >
               Start Friction Audit <ArrowRight size={18} />
             </button>
             <Link
               to="/demo"
               data-testid="hero-cta-secondary"
-              className="tick-btn-secondary"
+              className="tick-btn-secondary text-base lg:text-lg"
             >
               <PlayCircle size={16} /> See Live Engine
             </Link>
@@ -96,18 +96,18 @@ const Hero = () => {
           <motion.div variants={item} className="grid grid-cols-3 gap-4 border-t border-white/10 pt-8">
             <div>
               <div className="mono-label mb-2">Deploy Speed</div>
-              <div className="serif-head text-2xl md:text-3xl">14 <span className="text-nex-chrome text-lg">days</span></div>
-              <div className="mono-body mt-1 text-[11px]">vs. 4 months traditional</div>
+              <div className="serif-head text-3xl md:text-4xl xl:text-5xl">14 <span className="text-nex-chrome text-xl">days</span></div>
+              <div className="mono-body mt-1 text-xs lg:text-sm">vs. 4 months traditional</div>
             </div>
             <div>
               <div className="mono-label mb-2">Ops Waste Recovered</div>
-              <div className="serif-head text-2xl md:text-3xl gold-text">6-Figures</div>
-              <div className="mono-body mt-1 text-[11px]">avg · per full ecosystem deploy</div>
+              <div className="serif-head text-3xl md:text-4xl xl:text-5xl gold-text">6-Figures</div>
+              <div className="mono-body mt-1 text-xs lg:text-sm">avg · per full ecosystem deploy</div>
             </div>
             <div>
               <div className="mono-label mb-2">Custom Build</div>
-              <div className="serif-head text-2xl md:text-3xl">100<span className="text-nex-chrome text-lg">%</span></div>
-              <div className="mono-body mt-1 text-[11px]">bespoke · your workflow · your stack</div>
+              <div className="serif-head text-3xl md:text-4xl xl:text-5xl">100<span className="text-nex-chrome text-xl">%</span></div>
+              <div className="mono-body mt-1 text-xs lg:text-sm">bespoke · your workflow · your stack</div>
             </div>
           </motion.div>
         </motion.div>
