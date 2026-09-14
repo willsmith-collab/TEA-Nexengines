@@ -18,38 +18,17 @@ const Founder = () => {
           <div className="card-industrial corner-tick overflow-hidden relative">
             <img
               src={IMAGES.founder}
-              alt="William O. Smith"
-              className="w-full h-[560px] object-cover object-top"
-              style={{ filter: "saturate(1) contrast(1.05) brightness(1.05)" }}
+              alt="William O. Smith — NEX · Custom Business Development Initiative"
+              className="w-full h-auto aspect-square object-contain bg-[#0A0F1C]"
             />
-            {/* Soft radial vignette — hides the background-removal edges while
-                keeping the full portrait clearly visible. */}
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                background:
-                  "radial-gradient(ellipse 90% 95% at 50% 45%, transparent 0%, transparent 65%, rgba(10,15,28,0.35) 88%, rgba(10,15,28,0.75) 100%)",
-              }}
-            />
-            {/* Gentle bottom gradient just for the name plate. */}
-            <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0A0F1C] via-[#0A0F1C]/60 to-transparent pointer-events-none" />
-            {/* Very light top fade to blend the card frame. */}
-            <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-[#0A0F1C]/50 to-transparent pointer-events-none" />
-            {/* Subtle inner shadow to soften only the very edges of the card frame */}
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{ boxShadow: "inset 0 0 40px 8px rgba(10,15,28,0.55)" }}
-            />
-            {/* subtle gold corner accent */}
-            <div className="absolute top-4 left-4 w-14 h-14 border-t border-l border-nex-gold/60" />
-            <div className="absolute bottom-28 right-4 w-14 h-14 border-b border-r border-nex-gold/60" />
-            <div className="absolute bottom-0 left-0 right-0 p-6">
-              <div className="mono-label mb-2">// Founder & President</div>
-              <div className="serif-head text-3xl text-nex-silver">William O. Smith</div>
-              <div className="mono-body text-[11px] mt-1">
-                LIFE LLC · Life Foundation
-              </div>
-            </div>
+            {/* Subtle gold corner accents on the frame itself (kept, since the
+                portrait already carries the NEX branding and doesn't need any
+                darkening overlay). */}
+            <div className="absolute top-4 left-4 w-14 h-14 border-t border-l border-nex-gold/60 pointer-events-none" />
+            <div className="absolute bottom-4 right-4 w-14 h-14 border-b border-r border-nex-gold/60 pointer-events-none" />
+          </div>
+          <div className="mt-4 mono-body text-[11px] text-nex-chrome text-center tracking-wider">
+            LIFE LLC · Life Foundation · Founder & President
           </div>
         </motion.div>
 
