@@ -43,7 +43,7 @@ const Hero = () => {
         variants={item}
         initial="initial"
         animate="animate"
-        className="max-w-[1800px] mx-auto px-6 lg:px-12 xl:px-16 flex items-center justify-center gap-4 mb-10"
+        className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 flex items-center justify-center gap-4 mb-10"
       >
         <div className="h-px w-16 bg-nex-gold" />
         <span className="mono-label text-nex-gold">A LIFE LLC Initiative // Est. 2023</span>
@@ -54,7 +54,7 @@ const Hero = () => {
       <motion.h1
         initial={{ opacity: 0, y: 24 }}
         animate={{ opacity: 1, y: 0, transition: { duration: 0.8, ease: [0.19, 1, 0.22, 1] } }}
-        className="serif-head hero-glow text-center max-w-[1800px] mx-auto px-6 lg:px-12 xl:px-16 mb-16 text-[clamp(1.75rem,7.5vw,5rem)] lg:whitespace-nowrap py-2 leading-[1.05]"
+        className="serif-head hero-glow text-center w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 mb-16 text-[clamp(1.75rem,7.5vw,7rem)] lg:whitespace-nowrap py-2 leading-[1.05]"
         style={{ lineHeight: 1.15 }}
         data-testid="hero-headline"
       >
@@ -65,7 +65,7 @@ const Hero = () => {
       </motion.h1>
 
       {/* 3-column card layout: description | video | status */}
-      <div className="max-w-[1800px] mx-auto px-6 lg:px-12 xl:px-16 grid lg:grid-cols-3 gap-8 lg:gap-12 items-start pb-20">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 grid lg:grid-cols-3 gap-8 lg:gap-12 items-start pb-20">
         {/* Left column — description, CTAs, stats */}
         <motion.div
           variants={stagger}
@@ -167,7 +167,7 @@ const Hero = () => {
         data-testid="hero-attribution-band"
         className="relative w-full bg-[#0f1524] border-y border-nex-gold/40 py-6"
       >
-        <div className="max-w-[1800px] mx-auto px-6 lg:px-12 xl:px-16">
+        <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32">
           <p className="mono-body text-sm md:text-base text-nex-chrome text-center leading-relaxed">
             &gt; <span className="text-nex-gold">Nexus Enterprise X-Engine</span> is the digital infrastructure arm of <span className="text-nex-silver">Learning Institute For Empowerment LLC</span>.
           </p>

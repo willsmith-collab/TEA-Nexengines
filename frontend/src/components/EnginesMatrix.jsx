@@ -67,7 +67,7 @@ const EnginesMatrix = () => {
 
   return (
     <section id="engines" data-testid="engines-section" className="relative py-28 lg:py-36">
-      <div className="max-w-[1800px] mx-auto px-6 lg:px-12 xl:px-16">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32">
         <div className="grid lg:grid-cols-12 gap-8 mb-16">
           <div className="lg:col-span-7">
             <div className="flex items-center gap-4 mb-6">

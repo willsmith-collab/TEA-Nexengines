@@ -32,7 +32,7 @@ const PHASES = [
 const EmpowermentTimeline = () => {
   return (
     <section id="program" data-testid="program-section" className="relative py-28 lg:py-36 bg-[#0A0F1C]">
-      <div className="max-w-[1800px] mx-auto px-6 lg:px-12 xl:px-16">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32">
         <div className="max-w-3xl mb-16">
           <div className="flex items-center gap-4 mb-6">
             <div className="h-px w-8 bg-nex-gold" />

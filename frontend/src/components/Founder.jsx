@@ -6,7 +6,7 @@ import { Award, Hammer, GraduationCap, Recycle } from "lucide-react";
 const Founder = () => {
   return (
     <section id="founder" data-testid="founder-section" className="relative py-28 lg:py-36 bg-[#0A0F1C]">
-      <div className="max-w-[1800px] mx-auto px-6 lg:px-12 xl:px-16 grid lg:grid-cols-12 gap-10 items-start">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 grid lg:grid-cols-12 gap-10 items-start">
         {/* Image column */}
         <motion.div
           initial={{ opacity: 0, y: 30 }}
