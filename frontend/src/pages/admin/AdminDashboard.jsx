@@ -211,7 +211,7 @@ const AdminDashboard = () => {
   return (
     <div className="min-h-screen bg-[#0B0F19]">
       <div className="border-b border-white/10 bg-[#0A0E17] sticky top-0 z-40 backdrop-blur-xl">
-        <div className="max-w-[1500px] mx-auto px-6 lg:px-10 h-16 flex items-center justify-between">
+        <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 h-16 flex items-center justify-between">
           <Link to="/admin" className="flex items-center gap-4">
             <img src={LIFE_LOGO} alt="" className="h-9 w-9 object-contain" />
             <div className="w-px h-8 bg-nex-border" />
@@ -220,22 +220,22 @@ const AdminDashboard = () => {
               <span className="mono-body text-[10px] tracking-[0.25em] uppercase text-nex-gold">// Owner Console</span>
             </div>
           </Link>
-          <div className="flex items-center gap-4">
-            <Link to="/admin/previews" data-testid="nav-previews" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Layers size={12} className="inline mr-1" /> Previews</Link>
-            <Link to="/admin/users" data-testid="nav-staff" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Users size={12} className="inline mr-1" /> Staff</Link>
-            <Link to="/admin/contacts" data-testid="nav-contacts" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><UserSquare size={12} className="inline mr-1" /> CRM</Link>
-            <ReportsMenu />
-            <Link to="/admin/sms" data-testid="nav-sms" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><MessageSquare size={12} className="inline mr-1" /> SMS</Link>
-            <Link to="/admin/settings" data-testid="nav-settings" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><KeyRound size={12} className="inline mr-1" /> Settings</Link>
-            <Link to="/admin/layout" data-testid="nav-layout" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Layers size={12} className="inline mr-1" /> Layout</Link>
-            <Link to="/admin/labels" data-testid="nav-labels" className="mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Type size={12} className="inline mr-1" /> Labels</Link>
-            <span className="mono-body text-[11px] text-nex-chrome hidden md:inline">{user?.email}</span>
-            <button onClick={doLogout} data-testid="logout-btn" className="tick-btn-secondary text-xs !py-2 !px-3"><LogOut size={13} /> Sign Out</button>
+          <div className="flex items-center gap-3 md:gap-4">
+            <Link to="/admin/previews" data-testid="nav-previews" className="hidden md:inline-flex items-center mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Layers size={12} className="inline mr-1" /> Previews</Link>
+            <Link to="/admin/users" data-testid="nav-staff" className="hidden md:inline-flex items-center mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Users size={12} className="inline mr-1" /> Staff</Link>
+            <Link to="/admin/contacts" data-testid="nav-contacts" className="hidden md:inline-flex items-center mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><UserSquare size={12} className="inline mr-1" /> CRM</Link>
+            <div className="hidden md:block"><ReportsMenu /></div>
+            <Link to="/admin/sms" data-testid="nav-sms" className="hidden lg:inline-flex items-center mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><MessageSquare size={12} className="inline mr-1" /> SMS</Link>
+            <Link to="/admin/settings" data-testid="nav-settings" className="hidden lg:inline-flex items-center mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><KeyRound size={12} className="inline mr-1" /> Settings</Link>
+            <Link to="/admin/layout" data-testid="nav-layout" className="hidden lg:inline-flex items-center mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Layers size={12} className="inline mr-1" /> Layout</Link>
+            <Link to="/admin/labels" data-testid="nav-labels" className="hidden lg:inline-flex items-center mono-body text-[11px] uppercase tracking-[0.2em] text-nex-chrome hover:text-nex-gold"><Type size={12} className="inline mr-1" /> Labels</Link>
+            <span className="mono-body text-[11px] text-nex-chrome hidden xl:inline">{user?.email}</span>
+            <button onClick={doLogout} data-testid="logout-btn" className="tick-btn-secondary text-xs !py-2 !px-3"><LogOut size={13} /> <span className="hidden sm:inline">Sign Out</span></button>
           </div>
         </div>
       </div>
 
-      <div className="max-w-[1500px] mx-auto px-6 lg:px-10 py-10">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 py-10">
         <Section scope="admin_dashboard" id="kpi_strip">
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
             <div>
@@ -296,7 +296,8 @@ const AdminDashboard = () => {
         ) : filtered.length === 0 ? (
           <div className="py-20 text-center"><Inbox size={32} className="mx-auto text-nex-muted mb-3" /><div className="mono-body text-[12px] text-nex-chrome">No briefs match — the pipeline is quiet.</div></div>
         ) : (
-          <div className="card-industrial">
+          <div className="card-industrial overflow-x-auto">
+            <div className="min-w-[900px]">
             <div className="grid grid-cols-[36px_2.5fr_2fr_1.5fr_1.5fr_1fr_2fr] mono-body text-[10px] uppercase tracking-widest px-4 py-3 bg-[#0B0F19] border-b border-white/10 text-nex-muted gap-3 items-center">
               <div>
                 <input type="checkbox" data-testid="select-all" checked={selected.size === filtered.length && filtered.length > 0} onChange={toggleSelectAll} className="accent-nex-gold" />
@@ -351,6 +352,7 @@ const AdminDashboard = () => {
                 </div>
               );
             })}
+            </div>
           </div>
         )}
         </Section>

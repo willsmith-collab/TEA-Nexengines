@@ -36,7 +36,7 @@ const Header = () => {
         scrolled || location.pathname !== "/" ? "bg-[#0B0F19]/90 border-b border-white/10 backdrop-blur-xl" : "bg-transparent border-b border-transparent"
       }`}
     >
-      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 h-20 flex items-center justify-between gap-6">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 h-20 flex items-center justify-between gap-6">
         <Link to="/" data-testid="header-lockup" className="flex items-center gap-4 shrink-0">
           <img src={LIFE_LOGO} alt="Learning Institute For Empowerment" className="h-11 w-11 object-contain" />
           <div className="hidden sm:flex items-center gap-4">

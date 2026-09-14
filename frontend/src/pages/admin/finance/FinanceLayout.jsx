@@ -28,7 +28,7 @@ const FinanceLayout = ({ children }) => {
   return (
     <div className="min-h-screen bg-[#0B0F19]">
       <div className="border-b border-nex-border bg-black/40 backdrop-blur">
-        <div className="max-w-[1500px] mx-auto px-6 lg:px-10 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <Link to="/admin" className="flex items-center gap-3">
             <ArrowLeft size={14} className="text-nex-chrome" />
             <NexWordmark size="text-xl" />
@@ -62,7 +62,7 @@ const FinanceLayout = ({ children }) => {
           </div>
         </div>
       </div>
-      <div className="max-w-[1500px] mx-auto px-6 lg:px-10 py-8">{children}</div>
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 py-8">{children}</div>
     </div>
   );
 };

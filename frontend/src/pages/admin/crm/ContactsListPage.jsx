@@ -128,7 +128,7 @@ const ContactsListPage = () => {
   return (
     <div className="min-h-screen bg-[#0B0F19]">
       <div className="border-b border-nex-border bg-black/40 backdrop-blur">
-        <div className="max-w-[1500px] mx-auto px-6 lg:px-10 py-4 flex items-center gap-6">
+        <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 py-4 flex items-center gap-6">
           <Link to="/admin" className="flex items-center gap-3">
             <ArrowLeft size={14} className="text-nex-chrome" />
             <NexWordmark size="text-xl" />
@@ -137,7 +137,7 @@ const ContactsListPage = () => {
         </div>
       </div>
 
-      <div className="max-w-[1500px] mx-auto px-6 lg:px-10 py-8">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 py-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
           <div>
             <div className="mono-label mb-2">// PIPELINE</div>

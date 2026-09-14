@@ -277,7 +277,7 @@ const ContactDetailPage = () => {
   return (
     <div className="min-h-screen bg-[#0B0F19]">
       <div className="border-b border-nex-border bg-black/40 backdrop-blur">
-        <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-4 flex items-center gap-4">
+        <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 py-4 flex items-center gap-4">
           <Link to="/admin/contacts" className="flex items-center gap-2 text-nex-chrome hover:text-nex-gold">
             <ArrowLeft size={14} /> <span className="mono-body text-[11px] uppercase tracking-[0.2em]">Contacts</span>
           </Link>
@@ -286,7 +286,7 @@ const ContactDetailPage = () => {
         </div>
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-8 grid lg:grid-cols-[360px_1fr] gap-6" data-testid="contact-detail">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 py-8 grid lg:grid-cols-[360px_1fr] gap-6" data-testid="contact-detail">
         {/* LEFT — Contact card + tags + notes + stage */}
         <aside className="space-y-6">
           <Section scope="contact_detail" id="contact_card">

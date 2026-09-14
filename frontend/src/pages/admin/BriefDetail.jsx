@@ -125,7 +125,7 @@ const BriefDetail = () => {
     <div className="min-h-screen bg-[#0B0F19]">
       {/* Top bar */}
       <div className="border-b border-white/10 bg-[#0A0E17] sticky top-0 z-40 backdrop-blur-xl">
-        <div className="max-w-[1400px] mx-auto px-6 lg:px-10 h-16 flex items-center justify-between">
+        <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 h-16 flex items-center justify-between">
           <Link to="/admin" className="flex items-center gap-4">
             <img src={LIFE_LOGO} alt="" className="h-9 w-9 object-contain" />
             <div className="w-px h-8 bg-nex-border" />
@@ -137,7 +137,7 @@ const BriefDetail = () => {
         </div>
       </div>
 
-      <div className="max-w-[1400px] mx-auto px-6 lg:px-10 py-10 space-y-6">
+      <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32 py-10 space-y-6">
         {/* Header */}
         <div className="flex flex-col md:flex-row justify-between items-start gap-4">
           <div>
