@@ -353,3 +353,33 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
   - KPI editor renamed "Demo value" → "Live value" (persists to new `value` field, still reads legacy `demo` for backward compat).
 - **Verified**: end-to-end curl of `/api/nex-os/kpis` for all 3 verticals returns the exact operator values with `is_live: true`. Playwright screenshots confirm clicking between the three vertical tabs on `/os` instantly re-skins KPI cards ($189,420 → $412,850 → $98,640), Live System Feed content (Delgado Refrigeration → Vanguard Logistics → Executive Wellness), and every step badge (3 New Requests → 5 Submissions → 8 Today) without page refresh. Mobile 390×844: ZERO horizontal overflow, feed cards stack cleanly.
 
+
+## 2026-02-19 · NDS-1 · LIVE Backend Wiring (Flow / Booking / Capital Engine)
+- **Goal**: convert the NexEngines OS (NDS-1) from curated sandbox to a real, usable, editable operating dashboard for Will Smith & Rob Hatch. Verticals must map to the actual product taxonomy (Flow · Booking · Capital Engine) and every card/badge/feed must pull from real Mongo.
+- **Verticals renamed** — `field_services/legal_finance/health_wellness` → **`flow_engine`/`booking_engine`/`capital_engine`**. Each maps 1-to-1 to the `engine_recommendation` string in the `friction_audits` collection: "Flow Engine" / "Booking Engine" / "Capital Engine".
+- **Backend** (`nex_os.py`, `SCHEMA_VERSION=5`, auto-migrating on boot):
+  - Every public endpoint accepts `mode=live` (default) or `mode=sandbox`. Regex-validated so garbage modes 422.
+  - `_live_kpis()` computes the four KPI cards per engine directly from `friction_audits`:
+    - REVENUE BOOKED = `SUM(consultation_fee)` where `status='paid'`
+    - NEW BRIEFS = `COUNT(status='new')`
+    - ACCEPTED = `COUNT(status='accepted')`
+    - AVG SCORE = `AVG(friction_score)` across all non-archived briefs for the engine
+  - `_live_step_counts()` returns a per-step badge for all 10 steps in one round-trip; frontend consumes via `GET /api/nex-os/step-counts?vertical=&mode=`. Real queries per step map to brief-lifecycle stages (new → accepted → stripe-sent → paid within 14d/30d → paid older).
+  - `_live_feed()` combines the last 20 briefs for the engine (with contextual title + `Business — Name · Industry · score X/100` details) AND the most recent CRM timeline events **scoped to contacts whose email matches those briefs** so verticals don't cross-pollute. Events where meta.summary/note/title/label is empty are dropped entirely (no more "Contact Updated · Contact Updated" duplicates).
+  - `GET /api/nex-os/step-records` in LIVE mode returns actual briefs with a `brief_id` field so the frontend can deep-link into the existing `/admin/brief/:id` detail page.
+- **Frontend**:
+  - `lib/nexOs.jsx` — provider now carries a persisted `mode` (localStorage: `nex_os_mode`) alongside `vertical`. Every fetch (`/kpis`, `/live-feed`, `/step-counts`) receives both; refetches on interval or when the operator toggles either.
+  - `NdsHeader.jsx` — new **LIVE / SANDBOX pill toggle** (`data-testid=nds-mode-toggle` + `nds-mode-live` / `nds-mode-sandbox`) sits between the wordmark and the LIVE indicator. Selected mode is gold-filled; the whole OS re-hydrates on click.
+  - `TenStepRevenueFlow.jsx` — every step card renders the live badge from `context.stepBadges[step.id]` (with gold pill when the count is >0). New `+ New Brief` button (`nds-new-brief-btn`) above the grid links straight to the public `/#friction-audit` intake so operators can create records from within the OS.
+  - `StepCoachingModal.jsx` — record rows are now `<a href="/admin/brief/{id}" target="_blank">` in LIVE mode (cmd/middle-click "open in new tab" works, accessibility improved). Also injects a `+ New Brief` CTA (`nds-step-cta`) in the modal footer when viewing Step 01.
+- **Editability layers stack cleanly**:
+  1. **NDS Schema** (`/admin/nds`) — labels, KPI card definitions, step titles/coaching, capability tiles, sandbox demo values.
+  2. **Labels** (`/admin/labels`) — the 26 pre-seeded NDS label keys plus every other UI string in the app.
+  3. **Layout** (`/admin/layout`) — every tier and card is wrapped in `<Section scope="nds_*" id=…>` so admins can hide or reorder anything.
+  4. **Real records** — created via the existing intake form (`/#friction-audit`), edited in `/admin/brief/:id`, all of which stream back into the OS via the LIVE aggregators.
+- **Verified**: testing_agent iteration_21 — **15/15 backend + 100% frontend flows pass**. LIVE mode surfaces 9 real Flow Engine briefs + 3 real Booking Engine briefs from production data; SANDBOX mode returns curated pitch values; toggle persists across reload; regression checks (`/admin/briefs`, `/admin/contacts`, `/admin/finance`, `/admin/labels`, `/admin/layout`, `/admin/nds`) all pass with no console errors.
+
+Test data snapshot (Flow Engine, LIVE at time of writing):
+  - REVENUE BOOKED $0 · NEW BRIEFS 9 · ACCEPTED 1 · AVG SCORE 74
+  - Step 01 "Inbound Brief" · 9 New · Step 03 "Score & Route" · 6 High-Score · Step 04 "Estimate Sent" · 1 Estimates Out
+

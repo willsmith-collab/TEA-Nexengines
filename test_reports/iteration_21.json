@@ -1,0 +1,31 @@
+{
+  "summary": "Verified LIVE/SANDBOX v5 wiring for NexEngines OS (NDS-1). Backend: 15/15 pytest cases pass on /app/backend/tests/test_nex_os_v5.py — schema_version=5, three verticals flow_engine/booking_engine/capital_engine, LIVE KPIs (revenue=0, volume=9, capacity=1, unit_econ=74 for flow_engine) computed from friction_audits, SANDBOX returns curated values, step-counts/badges compute (e.g. '9 New' step 01, '6 High-Score' step 03), live-feed returns Brief Submitted events with 'Business — Name · Industry · score X/100' details, step-records has brief_id populated, admin GET/PUT/POST reset all work with partner token. Frontend /os: all three verticals render, header LIVE/SANDBOX toggle (data-testid=nds-mode-toggle) works, clicking sandbox flips badges from LIVE ('9 NEW','9 IN REVIEW','6 HIGH-SCORE'…) to sandbox ('1 New','1 Pending','1 High-Score','Ready','Awaiting','—'…), + New Brief button href=/#friction-audit, step 01 modal opens with 9 real records (data-testid=nds-step-record-<id>) and CTA (data-testid=nds-step-cta) linking to /#friction-audit. localStorage keys 'nex_os_mode' + 'nex_os_vertical' persist across reload. Booking Engine LIVE badges show 3 new briefs. Feed rows show event+details without duplicates. All regression admin routes (/admin/briefs,/admin/contacts,/admin/finance,/admin/labels,/admin/layout,/admin/nds) load without console errors. /#friction-audit intake form present.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/os step modal", "issues": ["Records are rendered as <button> with window.open on click rather than real <a href=/admin/brief/{id} target=_blank>. Middle-click / cmd-click / right-click 'open in new tab' will not work and the URL is not visible on hover. Consider wrapping with an <a> for accessibility + previewability."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_nex_os_v5.py",
+    "/app/test_reports/pytest/iteration_21.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "nex_os.py:_live_step_counts — step '02' uses identical query to step '01' (both count status=new). Step 02 was described as 'In Review' but nothing distinguishes it from Inbound. Consider a distinct filter (e.g., status='new' AND owner assigned/reviewed timestamp) so the two badges aren't always identical.",
+    "nex_os.py:_live_feed — broad `except Exception: pass` around CRM timeline lookup swallows real DB failures. Log the exception at least at warning level for observability.",
+    "StepCoachingModal.jsx:openRecord — uses window.open on <button> click instead of a real <a href target=_blank>. Users lose native new-tab affordances (cmd-click / middle-click / hover URL preview / bookmarking). Recommend rendering an anchor when brief_id is present.",
+    "nex_os.py:public_schema still exposes the full schema (including internal capability tone/status) with no auth. Same finding as iteration_20 — acceptable for pitch mode but worth gating if this ever leaves preview.",
+    "nex_os.py:admin_replace_schema still accepts any dict with a 'verticals' key — no shape validation. A payload with e.g. 3 KPIs or 8 steps will silently persist and could break the frontend which expects strict counts. Add Pydantic validation of inner shape."
+  ],
+  "updated_files": ["/app/backend/tests/test_nex_os_v5.py"],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "100% of tested flows"},
+  "test_credentials": "william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg (partner)",
+  "seed_data_creation": "Round-trip test PUT/RESET on nex_os_schema (TEST_V5_LABEL) — schema restored to factory defaults via /api/admin/nex-os/schema/reset.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "v5 LIVE/SANDBOX wiring verified end-to-end. Backend regression tests are at /app/backend/tests/test_nex_os_v5.py (older test_nex_os.py references v1 IDs field_services/legal_finance/health_wellness and will fail — consider deleting or updating). LIVE-mode expected data at time of test: flow_engine → 9 new briefs, avg score 74, 1 accepted; booking_engine → 3 new briefs; capital_engine → 0. localStorage keys: nex_os_mode ('live'|'sandbox'), nex_os_vertical (id). Auth token in localStorage under 'nex_token'.",
+  "rca of the issue": "N/A — no bugs found. Only one design nit (records use button+window.open instead of anchor tag)."
+}

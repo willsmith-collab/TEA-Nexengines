@@ -35,12 +35,6 @@ export default function StepCoachingModal({ step, verticalId, onClose }) {
     };
   }, [onClose]);
 
-  const openRecord = (r) => {
-    if (mode === "live" && r.brief_id) {
-      window.open(`/admin/brief/${r.brief_id}`, "_blank");
-    }
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center p-4 bg-black/60 backdrop-blur-sm"
@@ -114,21 +108,27 @@ export default function StepCoachingModal({ step, verticalId, onClose }) {
             </div>
           ) : (
             <div className="pb-4">
-              {(data?.records || []).map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  onClick={() => openRecord(r)}
-                  className={`w-full text-left flex items-center justify-between px-6 py-3 border-b border-nex-navy/6 hover:bg-nex-navy/[0.02] ${r.brief_id ? "cursor-pointer" : "cursor-default"}`}
-                  data-testid={`nds-step-record-${r.id}`}
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium text-nex-navy truncate">{r.label}</div>
-                    <div className="text-xs text-nex-navy/50 truncate">{r.sub}</div>
-                  </div>
-                  {r.brief_id && <ArrowUpRight className="w-4 h-4 text-nex-navy/40 shrink-0" />}
-                </button>
-              ))}
+              {(data?.records || []).map((r) => {
+                const linkable = mode === "live" && r.brief_id;
+                const Tag = linkable ? "a" : "div";
+                const props = linkable
+                  ? { href: `/admin/brief/${r.brief_id}`, target: "_blank", rel: "noopener noreferrer" }
+                  : {};
+                return (
+                  <Tag
+                    key={r.id}
+                    {...props}
+                    className={`w-full text-left flex items-center justify-between px-6 py-3 border-b border-nex-navy/6 hover:bg-nex-navy/[0.02] no-underline text-nex-navy ${linkable ? "cursor-pointer" : "cursor-default"}`}
+                    data-testid={`nds-step-record-${r.id}`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-medium text-nex-navy truncate">{r.label}</div>
+                      <div className="text-xs text-nex-navy/50 truncate">{r.sub}</div>
+                    </div>
+                    {linkable && <ArrowUpRight className="w-4 h-4 text-nex-navy/40 shrink-0" />}
+                  </Tag>
+                );
+              })}
               {(!data?.records || data.records.length === 0) && (
                 <div className="px-6 py-8 font-mono text-sm text-nex-navy/60" data-testid="nds-step-records-empty">
                   No records at this step yet.
