@@ -298,3 +298,36 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
   - `GET /api/admin/labels` list is auth-only (not partner-only) — reads are non-sensitive.
   - LabelsEditorPage polls registry every 1.5s; fine for <50 labels, revisit if we grow to hundreds.
   - Intentionally-blank overrides fall back to code default (documented in the module comment).
+
+## 2026-02-19 · NDS-1 · NexEngines Design System (Universal 4-Tier Template)
+- **Goal**: lock in a permanent, trademarked structural model for every current + future business vertical (Field Services · Legal & Finance · Health & Wellness). One `NexEnginesCoreLayout` component that every new module must fit inside.
+- **Trademark 4-Tier Structure**:
+  - **Tier 0** — Global header (brand + 🟢 LIVE + ENV badge + admin links) & Master Vertical Selector (3 pill tabs; switching re-skins data context without remount).
+  - **Tier 1** — Real-Time KPI Pulse Bar (4 uniform metric cards with icon badges) + right-rail Live System Feed (streams timeline events every 30s).
+  - **Tier 2** — 10-Step Revenue Flow (2×5 grid of numbered cards; each opens a coaching modal with score + CTA + live records list).
+  - **Tier 3** — 20-Capability Full Platform Roadmap (3-column grid × ~7 rows of capability tiles with tone-colored status pills).
+- **Backend** (new `nex_os.py`):
+  - Collection `nex_os_schema` — single doc keyed by `version=1` storing `brand`, `verticals[]` (each with `kpis[4]`, `steps[10]`, `capabilities[20]`, `demo_feed[]`). Seeded idempotently on startup via `ensure_nex_os_schema()`.
+  - `GET /api/nex-os/schema` — public boot endpoint returning the full schema.
+  - `GET /api/nex-os/kpis?vertical=<id>` — computes live values (Field Services wired to `finance_transactions` / `crm_contacts` / `users` aggregates; other verticals fall back to schema `demo` values; every KPI carries `is_live` flag).
+  - `GET /api/nex-os/live-feed?vertical=<id>` — Field Services pulls most-recent 20 `crm_timeline_events`; other verticals return the schema `demo_feed`.
+  - `GET /api/nex-os/step-records?vertical=&step=` — modal payload; Field Services + step 01 returns real CRM contacts; other combinations return schema-driven demo records.
+  - `GET/PUT/POST /api/admin/nex-os/schema[/reset]` — partner-only writes; PUT saves the full schema, POST /reset restores factory defaults.
+- **Frontend theme** — `.nds-scope` block added to `index.css` (deep-navy #050B17→#07101F backdrop, gold/violet accents, white cards, hairline borders, glass right-rail feed, purple bar on step cards, status-pill tones). Extended `tailwind.config.js` `nex.*` palette with `deep`, `deep2`, `card`, `ink`, `hairline`, `violet`, `green`. All NDS styles are scoped so they never leak into marketing pages.
+- **Frontend runtime**:
+  - `lib/nexOs.jsx` — `NexOsProvider` context (schema + vertical selection + live KPIs + feed + `reloadLive()` on 30s interval); persists selected vertical to `localStorage`.
+  - `layouts/NexEnginesCoreLayout.jsx` — locked composition of the 4 tiers, every tier wrapped in `<Section scope="nds_root">` so admins can hide/reorder tiers globally from `/admin/layout`.
+  - `components/nds/*` — 7 small components (`NdsHeader`, `VerticalSelector`, `KpiPulseBar`, `LiveSystemFeed`, `TenStepRevenueFlow`, `StepCoachingModal`, `CapabilityRoadmap`). Every card/tile inside is individually `<Section>` wrapped (scopes: `nds_kpi`, `nds_step`, `nds_capability`) and every visible string uses `useLabel()` — so admins can hide any single KPI, step, or capability, and rename any label from `/admin/labels`.
+- **New pages**:
+  - `/os` (protected) — mounts `NexEnginesCoreLayout`.
+  - `/admin` (protected) — **now also mounts `NexEnginesCoreLayout`** (this is the admin default, per the user's spec).
+  - `/admin/briefs` — the old briefs inbox (was `/admin`) — still fully functional and linked from the OS header.
+  - `/admin/nds` (protected) — schema editor: per-vertical tabs, editable basics + 4 KPI rows + 10 step rows + 20 capability rows + demo-feed list with add/remove, Save + Reset buttons.
+- **Editability**: fully layered — every KPI/step/capability *definition* is edited at `/admin/nds`; every visible *string* is edited at `/admin/labels` (26 new NDS keys pre-seeded in `labelKeys.js`); every section (tier, KPI card, step card, capability tile) can be reordered/hidden at `/admin/layout` via its `<Section scope=... id=...>` wrapper.
+- **Verified**: testing_agent iteration_20 — **12/12 backend pytest cases pass · 100% of frontend flows pass**. Vertical switching re-skins without remount, step modal opens with coaching + records + ESC-to-close, 20 capability tiles verified via unique testid enumeration, mobile 390×844 has ZERO horizontal overflow, all existing admin routes (`/admin/contacts`, `/admin/finance`, `/admin/labels`, `/admin/layout`, `/admin/briefs`) still work without regression.
+- **Advisory notes from code review** (deferred, non-blocking):
+  - `unit_econ` currently divides revenue by transaction count — really "average transaction size". If a job has deposit + final we under-report AVG TICKET. Revisit when we introduce a `jobs` collection.
+  - Public `/api/nex-os/schema` is un-auth'd; fine for the pitch view but tighten if the OS is ever exposed publicly.
+  - `admin_replace_schema` accepts arbitrary dict shape (only checks `verticals` key). Could add stricter Pydantic validation of exact `kpis[4] / steps[10] / capabilities[20]` counts.
+  - Broad `except Exception` in `_compute_live_feed` masks DB errors silently; add `logger.exception` for observability.
+
