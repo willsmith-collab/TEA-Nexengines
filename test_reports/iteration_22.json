@@ -1,0 +1,33 @@
+{
+  "summary": "v6 ALL ENGINES + Ops KPI verification. Backend: 13/13 pytest cases pass on /app/backend/tests/test_nex_os_v6.py — schema_version=6, verticals ordered [all_engines, flow_engine, booking_engine, capital_engine], all 20 capability tiles carry an `href` key (Inventory Catalog/Automated Rebooking/Retention Loops correctly null; Engine Briefs→/admin/briefs, CRM Contacts→/admin/contacts, Stripe Payments→/admin/finance verified). ALL ENGINES aggregation confirmed: KPI volume for all_engines >= flow_engine; step-count '01' badge for all_engines >= flow_engine; live-feed events include engine name in details (`· Flow Engine ·`); step-records step=01 sub field embeds engine tag when vertical=all_engines and omits it when vertical=flow_engine. NEW /api/nex-os/ops-kpis returns 4 cards (cash_on_hand=$14750.5, total_contacts=5, active_previews=4, recent_documents=0) each with label/icon/format/value/href pointing to /admin/finance, /admin/contacts, /admin/previews, /admin/documents. Regression: single-engine kpis/step-counts/live-feed/step-records all still work with the new _engine_filter refactor; sandbox mode still returns curated values; admin schema reset still works with partner token. Frontend /os: 4 tabs (nds-vertical-tab-all_engines/flow_engine/booking_engine/capital_engine) render in correct order, Ops KPI row (nds-ops-bar) sits between engine KPIs and 10-step flow with 4 clickable anchor cards (verified tag=A + correct href for all four), 20 capability tiles: cap_01/cap_03/cap_14 render as <A href=…> with correct destinations, cap_11/cap_19 (Inventory/Rebooking) render as <DIV> (non-clickable) as designed. Clicking Engine Briefs tile successfully navigates to /admin/briefs. Switching from ALL ENGINES→FLOW ENGINE re-hydrates KPIs (volume changes) and Ops KPI row stays present. Mode toggle live/sandbox works; localStorage nex_os_mode + nex_os_vertical persist.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "NexEnginesCoreLayout default vertical", "issue": "When localStorage.nex_os_vertical is absent, the OS defaults to FLOW ENGINE, not ALL ENGINES. Request explicitly specified 'ALL ENGINES is first and is the default when no localStorage vertical is set'. Cleared localStorage.nex_os_vertical, reloaded /os → FLOW ENGINE tab is marked nds-tab--active, tagline reads 'Trades · Construction · HVAC · Logistics'.", "selector": "[data-testid=\"nds-vertical-tab-flow_engine\"]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/os mobile 390×844", "issues": ["8px horizontal overflow (documentElement.scrollWidth=398, clientWidth=390). Offender is the top-right header group `flex items-center gap-2 flex-wrap justify-end shrink-0` — the LIVE/SANDBOX toggle + ENV·PRODUCTION badge pair extends past the viewport. Request specified 'zero horizontal overflow'. Consider allowing the badge group to wrap or reduce the ENV badge padding on <sm."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_nex_os_v6.py", "/app/test_reports/pytest/iteration_22.xml"],
+  "action_items": [
+    "Fix /os default vertical: NexEnginesCoreLayout / lib/nexOs.jsx should fall back to 'all_engines' (not 'flow_engine') when localStorage.nex_os_vertical is unset. Currently new visitors land on FLOW ENGINE.",
+    "Fix 8px mobile horizontal overflow on /os header at 390px width (LIVE/SANDBOX + ENV·PRODUCTION cluster)."
+  ],
+  "critical_code_review_comments": [
+    "nex_os.py:_live_feed — the CRM timeline branch has `if not engine_filter and not brief_emails: tl_query = {}` which for ALL ENGINES with zero briefs pulls the entire crm_timeline_events collection unbounded before the .limit(20). Safe today but if that collection grows large the initial cursor scan could get expensive; consider always requiring contact_id scoping or add a date filter.",
+    "nex_os.py:_live_step_counts — step '02' still uses identical query to step '01' (unchanged from v5). Both badges will always show the same number in LIVE mode. Same nit as iteration_21.",
+    "nex_os.py:_ops_kpis — recent_documents uses string comparison on `created_at` ({\"$gte\": since_7.isoformat()}). Works only if all documents store created_at as ISO strings. If any document has a datetime BSON value, it will be silently excluded. Consider matching both types or standardizing storage.",
+    "nex_os.py:capabilities_template — 'Timeline Audit Trail' (cap_15) and 'CRM Contacts & Notes' (cap_14) share the same href /admin/contacts. Intentional? Timeline probably deserves its own module link or a #timeline fragment.",
+    "nex_os.py:admin_replace_schema still accepts any dict with a 'verticals' key with no shape validation (unchanged from iteration_21). A partner PUT with wrong-count kpis/steps/verticals will silently break the frontend."
+  ],
+  "updated_files": ["/app/backend/tests/test_nex_os_v6.py"],
+  "success_rate": {"backend": "100% (13/13)", "frontend": "~90% (2 misses: default vertical + mobile overflow)"},
+  "test_credentials": "william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg (partner)",
+  "seed_data_creation": "None — pytest test_admin_schema_reset_works round-trips /api/admin/nex-os/schema/reset back to defaults which restores schema_version=6 baseline.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "v6 = ALL ENGINES virtual vertical + Ops KPIs. Backend regression at /app/backend/tests/test_nex_os_v6.py (13 tests). Ops seed observed live: bank_accounts total $14,750.50 → renders as $14,751 (rounded). CRM contacts=5, previews=4 active, docs in last 7d=0. Two frontend bugs found: (1) default vertical is flow_engine not all_engines when localStorage is cleared, (2) 8px mobile overflow at 390px on the header LIVE/SANDBOX+ENV badge row. Backend all_engines aggregation and ops-kpis endpoint are healthy — only frontend layout/init logic needs adjustment.",
+  "rca of the issue": "Default vertical bug — expected root cause in /app/frontend/src/lib/nexOs.jsx: the initial useState for verticalId likely reads `localStorage.getItem('nex_os_vertical') || 'flow_engine'` or similar hardcoded fallback. Should be `|| 'all_engines'`. Mobile overflow — /app/frontend/src/layouts/NexEnginesCoreLayout.jsx header row: the right-side badge cluster is `justify-end shrink-0` which prevents shrinking; adding `min-w-0 flex-wrap` (already has flex-wrap but not min-w-0) or hiding the ENV·PRODUCTION badge on <sm should resolve."
+}

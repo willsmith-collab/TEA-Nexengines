@@ -383,3 +383,27 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
   - REVENUE BOOKED $0 · NEW BRIEFS 9 · ACCEPTED 1 · AVG SCORE 74
   - Step 01 "Inbound Brief" · 9 New · Step 03 "Score & Route" · 6 High-Score · Step 04 "Estimate Sent" · 1 Estimates Out
 
+
+## 2026-02-19 · NDS-1 · Populate the LIVE Board (ALL ENGINES + Ops Row + Deep-Link Nav Hub)
+- **Goal**: convert `/os` from a per-engine dashboard into Will & Rob's daily operating surface. Every module, every metric, every real record reachable in one glance.
+- **New: ALL ENGINES virtual vertical** — position 0, `id=all_engines`, tagline "Full Business View · Flow + Booking + Capital". Backend `_engine_filter()` returns `{}` (no Mongo filter) so KPIs, step-counts, live feed, and step-records aggregate across every engine. Feed events include the engine tag inline (`Business — Name · Flow Engine · Industry · score X/100`) so operators know which pipeline each event belongs to.
+- **New: Platform Ops KPI Row** (`GET /api/nex-os/ops-kpis`) — 4 cross-engine cards that never change on vertical switch:
+  - **CASH ON HAND** — sum of `bank_accounts.balance` → `/admin/finance` ($14,750.50 live)
+  - **TOTAL CONTACTS** — `crm_contacts` count → `/admin/contacts` (5)
+  - **ACTIVE MICRO-LANDINGS** — `previews` where status ≠ archived → `/admin/previews` (4)
+  - **DOCS · 7 DAYS** — `documents` created in last 7 days → `/admin/documents` (0)
+- **20-Capability Roadmap → Nav Hub** — every tile now carries an `href` field in the schema:
+  - Engine Briefs → /admin/briefs · Dynamic Intake → /#friction-audit · Stripe Payments → /admin/finance · Client Micro-Landings → /admin/previews · Automated Invoicing → /admin/finance/bills · Real-Time Analytics → /admin/finance/reports · Workflow Logic → /admin/layout · Natural-Language UI Mods → /admin/nds · Role-Based Access → /admin/users · Custom Schema → /admin/nds · SMS Dispatch → /admin/sms · Document Center → /admin/documents · CRM Contacts & Notes → /admin/contacts · Timeline Audit Trail → /admin/contacts · Finance Ledger → /admin/finance/transactions · Owner Distributions → /admin/finance/distributions · Forecast Engine → /admin/finance/forecast
+  - Not-yet-built (Inventory Catalog · Automated Rebooking · Retention Loops) stay non-clickable with `href=null`
+  - Clickable tiles render as `<Link>` (or `<a>` for hash routes) with an arrow indicator; hover flips border to gold
+- **Backend refactor**: `_live_kpis()` / `_live_step_counts()` / `_live_feed()` now accept an `engine_filter: dict` instead of a fixed `engine_name`, so `all_engines` (empty filter) reuses the exact same code path as single engines. `SCHEMA_VERSION` bumped to 6; schema auto-migrated on boot.
+- **Frontend**: `NexOsProvider` gains `opsKpis` state + `reloadOps()` (fetched on mount, refreshed every 30s alongside vertical data). `OpsKpiBar.jsx` — new component rendered between engine KPIs and 10-step flow, each card is a `<Link>`. `CapabilityRoadmap.jsx` — tiles conditionally render as `<Link>` / `<a>` / `<div>` based on `href`. Default vertical constant flipped from `flow_engine` → `all_engines` so new visitors land on the cross-engine view first.
+- **Verified**: testing_agent iteration_22 — **13/13 backend + ~90% frontend pass on first run** with only 2 minor UX bugs, both fixed in the same session:
+  - Fixed: default vertical was falling to Flow Engine instead of All Engines (const bump in `nexOs.jsx`)
+  - Fixed: 8px mobile overflow from the LIVE/SANDBOX + ENV pill cluster (hid ENV badge on `<sm` and tightened toggle padding). Re-verified: mobile 390px scrollWidth=390, ZERO overflow.
+- **Live snapshot (ALL ENGINES, LIVE mode)** at time of writing:
+  - Engine KPIs: $0 · 15 NEW BRIEFS · 1 ACCEPTED · 74 AVG SCORE
+  - Step badges: 15 New · 12 High-Score · 1 Estimates Out · 1 Awaiting Payment
+  - Ops KPIs: $14,751 cash · 5 contacts · 4 previews · 0 recent docs
+  - Feed: Brief submissions from all three engines with engine tags
+

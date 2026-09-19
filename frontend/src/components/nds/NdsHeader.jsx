@@ -56,8 +56,8 @@ export default function NdsHeader() {
                   onClick={() => setMode(m)}
                   className={
                     active
-                      ? "px-3 py-1 font-mono text-[0.65rem] tracking-[0.24em] uppercase bg-nex-gold text-nex-navy"
-                      : "px-3 py-1 font-mono text-[0.65rem] tracking-[0.24em] uppercase text-nex-chrome hover:text-nex-silver"
+                      ? "px-2 md:px-3 py-1 font-mono text-[0.6rem] md:text-[0.65rem] tracking-[0.14em] md:tracking-[0.24em] uppercase bg-nex-gold text-nex-navy"
+                      : "px-2 md:px-3 py-1 font-mono text-[0.6rem] md:text-[0.65rem] tracking-[0.14em] md:tracking-[0.24em] uppercase text-nex-chrome hover:text-nex-silver"
                   }
                 >
                   {m}
@@ -67,16 +67,16 @@ export default function NdsHeader() {
           </div>
 
           <div
-            className="flex items-center gap-2 px-2.5 py-1.5 border border-emerald-500/30 bg-emerald-500/5"
+            className="flex items-center gap-1.5 px-2 md:px-2.5 py-1.5 border border-emerald-500/30 bg-emerald-500/5"
             data-testid="nds-live-indicator"
           >
             <span className="nds-live-dot" />
-            <span className="font-mono text-[0.65rem] md:text-[0.7rem] tracking-[0.18em] md:tracking-[0.24em] text-emerald-400 uppercase">
+            <span className="font-mono text-[0.6rem] md:text-[0.7rem] tracking-[0.14em] md:tracking-[0.24em] text-emerald-400 uppercase">
               {statusLabel}
             </span>
           </div>
           <div
-            className="px-2.5 py-1.5 border border-white/10 bg-white/[0.02] font-mono text-[0.65rem] md:text-[0.7rem] tracking-[0.14em] md:tracking-[0.24em] text-nex-chrome uppercase"
+            className="hidden sm:inline-flex px-2.5 py-1.5 border border-white/10 bg-white/[0.02] font-mono text-[0.65rem] md:text-[0.7rem] tracking-[0.14em] md:tracking-[0.24em] text-nex-chrome uppercase"
             data-testid="nds-env-badge"
           >
             ENV · {envLabel}

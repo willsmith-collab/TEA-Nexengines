@@ -9,7 +9,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import axios from "axios";
 import { API } from "@/lib/auth";
 
-const DEFAULT_VERTICAL = "flow_engine";
+const DEFAULT_VERTICAL = "all_engines";
 const DEFAULT_MODE = "live";
 const VALID_MODES = ["live", "sandbox"];
 
