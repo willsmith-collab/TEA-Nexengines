@@ -5,10 +5,10 @@ import { useNexOs } from "@/lib/nexOs";
 
 /**
  * Tier 0 — Global Header.
- * Brand anchor · LIVE indicator · sandbox badge · admin links.
+ * Brand anchor · LIVE indicator · LIVE/SANDBOX mode toggle · admin links.
  */
 export default function NdsHeader() {
-  const { schema } = useNexOs();
+  const { schema, mode, setMode } = useNexOs();
   const brand = schema?.brand || {};
   const wordmark = useLabel("nds.header.wordmark", brand.wordmark || "NEX//");
   const nameLabel = useLabel("nds.header.name", brand.name || "NexEngines");
@@ -40,6 +40,32 @@ export default function NdsHeader() {
 
         {/* Right rail */}
         <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
+          {/* LIVE / SANDBOX toggle */}
+          <div
+            className="inline-flex items-center gap-1 p-1 border border-white/10 bg-white/[0.02]"
+            data-testid="nds-mode-toggle"
+          >
+            {["live", "sandbox"].map((m) => {
+              const active = m === mode;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  data-testid={`nds-mode-${m}`}
+                  data-active={active}
+                  onClick={() => setMode(m)}
+                  className={
+                    active
+                      ? "px-3 py-1 font-mono text-[0.65rem] tracking-[0.24em] uppercase bg-nex-gold text-nex-navy"
+                      : "px-3 py-1 font-mono text-[0.65rem] tracking-[0.24em] uppercase text-nex-chrome hover:text-nex-silver"
+                  }
+                >
+                  {m}
+                </button>
+              );
+            })}
+          </div>
+
           <div
             className="flex items-center gap-2 px-2.5 py-1.5 border border-emerald-500/30 bg-emerald-500/5"
             data-testid="nds-live-indicator"
@@ -50,7 +76,7 @@ export default function NdsHeader() {
             </span>
           </div>
           <div
-            className="px-2.5 py-1.5 border border-white/10 bg-white/[0.02] font-mono text-[0.65rem] md:text-[0.7rem] tracking-[0.18em] md:tracking-[0.24em] text-nex-chrome uppercase whitespace-nowrap"
+            className="px-2.5 py-1.5 border border-white/10 bg-white/[0.02] font-mono text-[0.65rem] md:text-[0.7rem] tracking-[0.14em] md:tracking-[0.24em] text-nex-chrome uppercase"
             data-testid="nds-env-badge"
           >
             ENV · {envLabel}
