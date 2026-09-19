@@ -42,6 +42,8 @@ import BriefDetail from "@/pages/admin/BriefDetail";
 import PreviewManager from "@/pages/admin/PreviewManager";
 import LayoutEditorPage from "@/pages/admin/LayoutEditorPage";
 import LabelsEditorPage from "@/pages/admin/LabelsEditorPage";
+import NdsSchemaEditorPage from "@/pages/admin/NdsSchemaEditorPage";
+import OsPage from "@/pages/OsPage";
 import PreviewPublic from "@/pages/PreviewPublic";
 import CheckoutSuccess from "@/pages/CheckoutSuccess";
 import CheckoutCancel from "@/pages/CheckoutCancel";
@@ -69,6 +71,7 @@ const AppRoutes = () => {
     pathname.startsWith("/c/") ||
     pathname.startsWith("/r/") ||
     pathname.startsWith("/sandbox") ||
+    pathname.startsWith("/os") ||
     pathname === "/privacy";
 
   return (
@@ -100,12 +103,15 @@ const AppRoutes = () => {
           <Route path="/sandbox/:sessionId" element={<SandboxPage />} />
           <Route path="/c/:token" element={<MicroLandingPage />} />
           <Route path="/r/:token" element={<ResponsePage />} />
-          <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
+          <Route path="/admin" element={<ProtectedRoute><OsPage /></ProtectedRoute>} />
+          <Route path="/admin/briefs" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/brief/:id" element={<ProtectedRoute><BriefDetail /></ProtectedRoute>} />
           <Route path="/admin/previews" element={<ProtectedRoute><PreviewManager /></ProtectedRoute>} />
           <Route path="/admin/layout" element={<ProtectedRoute><LayoutEditorPage /></ProtectedRoute>} />
           <Route path="/admin/labels" element={<ProtectedRoute><LabelsEditorPage /></ProtectedRoute>} />
-          {/* Client preview */}
+          <Route path="/admin/nds" element={<ProtectedRoute><NdsSchemaEditorPage /></ProtectedRoute>} />
+          {/* NexEngines OS — universal core layout */}
+          <Route path="/os" element={<ProtectedRoute><OsPage /></ProtectedRoute>} />          {/* Client preview */}
           <Route path="/preview/:slug" element={<PreviewPublic />} />
           {/* Checkout */}
           <Route path="/checkout/success" element={<CheckoutSuccess />} />

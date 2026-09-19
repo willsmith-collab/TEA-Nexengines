@@ -2025,9 +2025,22 @@ _de_public, _de_admin = build_dynamic_engine_router(
 api.include_router(_de_public)   # /api/labels
 api.include_router(_de_admin)    # /api/admin/layout/* + /api/admin/labels
 
+# Mount NexEngines OS (NDS-1 — schema-driven 4-tier universal layout)
+from nex_os import build_nex_os_router, ensure_nex_os_schema
+_os_public, _os_admin = build_nex_os_router(
+    db=db, get_current_user=get_current_user, require_partner=require_partner,
+)
+api.include_router(_os_public)   # /api/nex-os/*
+api.include_router(_os_admin)    # /api/admin/nex-os/*
+
 @app.on_event("startup")
 async def _sandbox_startup():
     await ensure_sandbox_ttl_index(db)
+
+
+@app.on_event("startup")
+async def _nex_os_seed():
+    await ensure_nex_os_schema(db)
 
 
 @app.on_event("startup")

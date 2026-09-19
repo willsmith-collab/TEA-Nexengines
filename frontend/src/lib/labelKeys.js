@@ -25,6 +25,23 @@ const KEYS = [
   ["contact_detail.links.heading",       "// MICRO-LANDING PAGES"],
   ["contact_detail.files.heading",       "// FILES"],
   ["contact_detail.timeline.heading",    "// UNIFIED TIMELINE"],
+
+  // NDS-1 · NexEngines OS
+  ["nds.header.wordmark",     "NEX//"],
+  ["nds.header.name",         "NexEngines"],
+  ["nds.header.status",       "LIVE"],
+  ["nds.header.env",          "SANDBOX"],
+  ["nds.header.ops",          "OPERATING SYSTEM · NDS-1"],
+  ["nds.selector.kicker",     "// SELECT INDUSTRY VERTICAL"],
+  ["nds.kpi.kicker",          "// REAL-TIME KPI PULSE"],
+  ["nds.kpi.live_tag",        "LIVE"],
+  ["nds.kpi.demo_tag",        "DEMO"],
+  ["nds.feed.heading",        "LIVE SYSTEM FEED"],
+  ["nds.feed.kicker",         "streaming · every 30s"],
+  ["nds.steps.kicker",        "// 10-STEP REVENUE FLOW · UNIVERSAL LIFECYCLE"],
+  ["nds.steps.heading",       "Every dollar. Every step. Every vertical."],
+  ["nds.caps.kicker",         "// 20-CAPABILITY PLATFORM ROADMAP"],
+  ["nds.caps.heading",        "Modular capabilities. One universal grid."],
 ];
 
 KEYS.forEach(([k, v]) => seedLabelDefault(k, v));

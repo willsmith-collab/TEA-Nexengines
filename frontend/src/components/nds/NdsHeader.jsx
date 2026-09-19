@@ -1,0 +1,76 @@
+import React from "react";
+import { Link } from "react-router-dom";
+import { useLabel } from "@/lib/dynamicEngine";
+import { useNexOs } from "@/lib/nexOs";
+
+/**
+ * Tier 0 — Global Header.
+ * Brand anchor · LIVE indicator · sandbox badge · admin links.
+ */
+export default function NdsHeader() {
+  const { schema } = useNexOs();
+  const brand = schema?.brand || {};
+  const wordmark = useLabel("nds.header.wordmark", brand.wordmark || "NEX//");
+  const nameLabel = useLabel("nds.header.name", brand.name || "NexEngines");
+  const statusLabel = useLabel("nds.header.status", "LIVE");
+  const envLabel = useLabel("nds.header.env", (brand.environment || "sandbox").toUpperCase());
+  const opsLabel = useLabel("nds.header.ops", "OPERATING SYSTEM · NDS-1");
+
+  return (
+    <header
+      data-testid="nds-header"
+      className="w-full border-b border-white/8"
+    >
+      <div className="w-full max-w-[1920px] mx-auto flex items-center justify-between gap-4 px-4 md:px-6 lg:px-10 py-5 flex-wrap">
+        {/* Brand */}
+        <Link to="/os" data-testid="nds-brand-link" className="flex items-center gap-3 group min-w-0">
+          <div
+            className="w-9 h-9 grid place-items-center bg-nex-gold text-nex-navy font-mono font-black text-sm"
+            style={{ letterSpacing: "-0.02em" }}
+          >
+            X
+          </div>
+          <div className="flex flex-col leading-tight">
+            <span className="nex-wordmark text-nex-silver text-lg tracking-tight">
+              {wordmark}<span className="text-nex-gold">{nameLabel.replace("NexEngines", "engines")}</span>
+            </span>
+            <span className="nds-label-dim mt-0.5">{opsLabel}</span>
+          </div>
+        </Link>
+
+        {/* Right rail */}
+        <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
+          <div
+            className="flex items-center gap-2 px-2.5 py-1.5 border border-emerald-500/30 bg-emerald-500/5"
+            data-testid="nds-live-indicator"
+          >
+            <span className="nds-live-dot" />
+            <span className="font-mono text-[0.65rem] md:text-[0.7rem] tracking-[0.18em] md:tracking-[0.24em] text-emerald-400 uppercase">
+              {statusLabel}
+            </span>
+          </div>
+          <div
+            className="px-2.5 py-1.5 border border-white/10 bg-white/[0.02] font-mono text-[0.65rem] md:text-[0.7rem] tracking-[0.18em] md:tracking-[0.24em] text-nex-chrome uppercase whitespace-nowrap"
+            data-testid="nds-env-badge"
+          >
+            ENV · {envLabel}
+          </div>
+          <Link
+            to="/admin/nds"
+            data-testid="nds-schema-editor-link"
+            className="hidden md:inline-flex px-3 py-1.5 border border-nex-gold/40 text-nex-gold font-mono text-[0.7rem] tracking-[0.24em] uppercase hover:bg-nex-gold/10 transition-colors"
+          >
+            Edit Schema
+          </Link>
+          <Link
+            to="/admin/briefs"
+            data-testid="nds-briefs-link"
+            className="hidden md:inline-flex px-3 py-1.5 border border-white/10 text-nex-silver font-mono text-[0.7rem] tracking-[0.24em] uppercase hover:border-white/30 transition-colors"
+          >
+            Briefs Inbox
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
