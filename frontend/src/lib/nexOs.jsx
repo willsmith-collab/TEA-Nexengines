@@ -43,19 +43,26 @@ export const NexOsProvider = ({ children }) => {
   const [kpis, setKpis] = useState([]);
   const [feed, setFeed] = useState([]);
   const [stepBadges, setStepBadges] = useState({});
+  const [opsKpis, setOpsKpis] = useState({});
   const [loading, setLoading] = useState(false);
 
   const reloadSchema = useCallback(async () => {
     try {
       const { data } = await axios.get(`${API}/nex-os/schema`);
       setSchema(data.schema);
-      // If stored vertical no longer exists in schema (e.g. after a rename), fall back.
       const ids = (data.schema?.verticals || []).map((v) => v.id);
       if (ids.length && !ids.includes(vertical)) {
         setVertical(ids[0]);
       }
     } catch { /* silent */ }
   }, [vertical]);
+
+  const reloadOps = useCallback(async () => {
+    try {
+      const { data } = await axios.get(`${API}/nex-os/ops-kpis`);
+      setOpsKpis(data.kpis || {});
+    } catch { /* silent */ }
+  }, []);
 
   const reloadLive = useCallback(async (v, m) => {
     const targetV = v || vertical;
@@ -75,14 +82,17 @@ export const NexOsProvider = ({ children }) => {
     finally { setLoading(false); }
   }, [vertical, mode]);
 
-  useEffect(() => { reloadSchema(); }, [reloadSchema]);
+  useEffect(() => { reloadSchema(); reloadOps(); }, [reloadSchema, reloadOps]);
 
   useEffect(() => {
     if (!schema) return;
     reloadLive(vertical, mode);
-    const t = setInterval(() => reloadLive(vertical, mode), 30000);
+    const t = setInterval(() => {
+      reloadLive(vertical, mode);
+      reloadOps();
+    }, 30000);
     return () => clearInterval(t);
-  }, [schema, vertical, mode, reloadLive]);
+  }, [schema, vertical, mode, reloadLive, reloadOps]);
 
   useEffect(() => { try { localStorage.setItem("nex_os_vertical", vertical); } catch {} }, [vertical]);
   useEffect(() => { try { localStorage.setItem("nex_os_mode", mode); } catch {} }, [mode]);
@@ -94,8 +104,8 @@ export const NexOsProvider = ({ children }) => {
 
   const value = useMemo(() => ({
     schema, vertical, setVertical, mode, setMode, currentVertical,
-    kpis, feed, stepBadges, loading, reloadSchema, reloadLive,
-  }), [schema, vertical, mode, currentVertical, kpis, feed, stepBadges, loading, reloadSchema, reloadLive]);
+    kpis, feed, stepBadges, opsKpis, loading, reloadSchema, reloadLive, reloadOps,
+  }), [schema, vertical, mode, currentVertical, kpis, feed, stepBadges, opsKpis, loading, reloadSchema, reloadLive, reloadOps]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

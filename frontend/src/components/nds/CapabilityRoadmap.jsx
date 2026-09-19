@@ -1,4 +1,6 @@
 import React from "react";
+import { Link } from "react-router-dom";
+import { ArrowUpRight } from "lucide-react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 
@@ -11,7 +13,8 @@ const TONE_CLASS = {
 
 /**
  * Tier 3 — 20-Capability Full Platform Roadmap (3-column grid).
- * Every tile is wrapped in <Section> for individual toggle/reorder from admin.
+ * When a tile carries an `href`, it becomes a Link that deep-links to the
+ * matching admin module — turning /os into the platform's nav hub.
  */
 export default function CapabilityRoadmap() {
   const { currentVertical } = useNexOs();
@@ -28,30 +31,44 @@ export default function CapabilityRoadmap() {
         </h2>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {caps.map((cap, i) => (
-          <Section scope="nds_capability" id={cap.id} key={cap.id}>
-            <div
-              className="nds-card-dark p-4 flex items-center justify-between gap-3 hover:border-white/25 transition-colors"
-              data-testid={`nds-cap-${cap.id}`}
-            >
-              <div className="min-w-0 flex items-center gap-3">
-                <div className="font-mono text-[0.7rem] tracking-[0.18em] text-nex-muted uppercase w-10 shrink-0">
-                  {String(i + 1).padStart(2, "0")}
-                </div>
-                <div className="min-w-0">
-                  <div className="text-nex-silver font-medium truncate">{cap.label}</div>
-                </div>
-              </div>
-              <span
-                className={`nds-pill ${TONE_CLASS[cap.tone] || "nds-pill--dim"}`}
-                style={{ padding: "4px 10px", fontSize: "0.6rem" }}
-                data-testid={`nds-cap-status-${cap.id}`}
+        {caps.map((cap, i) => {
+          const clickable = !!cap.href;
+          // In-app routes use <Link>, external anchors (like /#friction-audit)
+          // fall back to <a> so the hash resolves via the router.
+          const isExternalHash = cap.href && cap.href.startsWith("/#");
+          const Tag = clickable ? (isExternalHash ? "a" : Link) : "div";
+          const props = clickable
+            ? (isExternalHash ? { href: cap.href } : { to: cap.href })
+            : {};
+          return (
+            <Section scope="nds_capability" id={cap.id} key={cap.id}>
+              <Tag
+                {...props}
+                className={`nds-card-dark p-4 flex items-center justify-between gap-3 transition-all no-underline text-nex-silver ${clickable ? "hover:border-nex-gold/50 hover:bg-white/[0.05] cursor-pointer" : "hover:border-white/25"}`}
+                data-testid={`nds-cap-${cap.id}`}
               >
-                {cap.status}
-              </span>
-            </div>
-          </Section>
-        ))}
+                <div className="min-w-0 flex items-center gap-3">
+                  <div className="font-mono text-[0.7rem] tracking-[0.18em] text-nex-muted uppercase w-10 shrink-0">
+                    {String(i + 1).padStart(2, "0")}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-nex-silver font-medium truncate">{cap.label}</div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span
+                    className={`nds-pill ${TONE_CLASS[cap.tone] || "nds-pill--dim"}`}
+                    style={{ padding: "4px 10px", fontSize: "0.6rem" }}
+                    data-testid={`nds-cap-status-${cap.id}`}
+                  >
+                    {cap.status}
+                  </span>
+                  {clickable && <ArrowUpRight className="w-3.5 h-3.5 text-nex-muted" />}
+                </div>
+              </Tag>
+            </Section>
+          );
+        })}
         {caps.length === 0 && (
           <div className="col-span-3 nds-card p-8 text-center font-mono text-sm text-nex-navy" data-testid="nds-caps-empty">
             Loading capabilities…

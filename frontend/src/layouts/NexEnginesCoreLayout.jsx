@@ -3,6 +3,7 @@ import { NexOsProvider } from "@/lib/nexOs";
 import NdsHeader from "@/components/nds/NdsHeader";
 import VerticalSelector from "@/components/nds/VerticalSelector";
 import KpiPulseBar from "@/components/nds/KpiPulseBar";
+import OpsKpiBar from "@/components/nds/OpsKpiBar";
 import LiveSystemFeed from "@/components/nds/LiveSystemFeed";
 import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
 import CapabilityRoadmap from "@/components/nds/CapabilityRoadmap";
@@ -37,6 +38,11 @@ export default function NexEnginesCoreLayout({ children }) {
               <KpiPulseBar />
               <LiveSystemFeed />
             </div>
+          </Section>
+
+          {/* Tier 1.5 — Platform Ops KPI Row (cross-engine navigation hub) */}
+          <Section scope="nds_root" id="tier_1_5_ops">
+            <OpsKpiBar />
           </Section>
 
           {/* Tier 2 — 10-Step Revenue Flow */}

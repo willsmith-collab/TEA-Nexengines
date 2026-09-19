@@ -44,7 +44,7 @@ from pydantic import BaseModel, Field
 
 
 # Bump on any shape change to _default_schema() to force a reseed.
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 def _now_iso() -> str:
@@ -52,11 +52,30 @@ def _now_iso() -> str:
 
 
 # Map internal vertical id → real `engine_recommendation` string in Mongo.
+# `all_engines` is a virtual vertical that aggregates across every engine
+# (no Mongo filter on `engine_recommendation`). Not present in this dict.
 ENGINE_NAME = {
     "flow_engine":    "Flow Engine",
     "booking_engine": "Booking Engine",
     "capital_engine": "Capital Engine",
 }
+
+ALL_ENGINES_ID = "all_engines"
+
+
+def _engine_filter(vertical_id: str) -> Optional[Dict[str, Any]]:
+    """Return the Mongo filter for a vertical, or None if unknown.
+
+    all_engines → {} (no filter, aggregate across every engine)
+    known id    → {engine_recommendation: "Flow Engine"}
+    unknown     → None
+    """
+    if vertical_id == ALL_ENGINES_ID:
+        return {}
+    name = ENGINE_NAME.get(vertical_id)
+    if name is None:
+        return None
+    return {"engine_recommendation": name}
 
 
 # ============================================================
@@ -86,6 +105,26 @@ def _default_schema() -> Dict[str, Any]:
         {"id": "09", "title": "14-Day Deploy",       "coaching": "Engine goes live. Team trained. Micro-landing goes public. Everything logged in the timeline for audit.",                                "score": 10},
         {"id": "10", "title": "Retention & Rebook",  "coaching": "Automated CSAT + upsell sequences. Recurring engine revenue captured for months post-deploy.",                                            "score": 10},
     ]
+
+    # ── All Engines (virtual — aggregates across all three engines) ──
+    all_engines = {
+        "id": "all_engines",
+        "label": "ALL ENGINES",
+        "tagline": "Full Business View · Flow + Booking + Capital",
+        "accent": "gold",
+        "kpis": [
+            {**kpi_labels[0], "value": 0},
+            {**kpi_labels[1], "value": 0},
+            {**kpi_labels[2], "value": 0},
+            {**kpi_labels[3], "value": 0},
+        ],
+        "steps": [
+            {**s, "status_badge": "—"} for s in step_defs
+        ],
+        "live_feed_events": [
+            {"time": "—", "event": "All engine activity", "details": "Every brief, payment, and event across all three engines will stream here.", "status": "info"},
+        ],
+    }
 
     # ── Flow Engine ─────────────────────────────────────────
     flow_engine = {
@@ -161,7 +200,7 @@ def _default_schema() -> Dict[str, Any]:
             "environment": "production",
             "wordmark": "NEX//",
         },
-        "verticals": [flow_engine, booking_engine, capital_engine],
+        "verticals": [all_engines, flow_engine, booking_engine, capital_engine],
         "capabilities_template": _capabilities_template(),
         "updated_at": _now_iso(),
         "updated_by": "system",
@@ -169,31 +208,35 @@ def _default_schema() -> Dict[str, Any]:
 
 
 def _capabilities_template() -> List[Dict[str, Any]]:
-    pairs = [
-        ("Engine Briefs",              "LIVE",              "live"),
-        ("Dynamic Intake",             "FORM → CRM IN OS",  "live"),
-        ("Stripe Payments",            "LIVE IN SESSION",   "live"),
-        ("Client Micro-Landings",      "LIVE",              "live"),
-        ("Automated Invoicing",        "LIVE",              "live"),
-        ("Real-Time Analytics",        "STREAMING",         "live"),
-        ("Workflow Logic",             "SCHEMA-DRIVEN",     "live"),
-        ("Natural-Language UI Mods",   "WIP",               "wip"),
-        ("Role-Based Access",          "PARTNER / STAFF",   "live"),
-        ("Custom Schema (NDS-1)",      "EDITABLE",          "live"),
-        ("Inventory Catalog",          "QUEUED",            "queued"),
-        ("SMS Dispatch",               "LIVE IN SESSION",   "live"),
-        ("Document Center",            "LIVE",              "live"),
-        ("CRM Contacts & Notes",       "LIVE",              "live"),
-        ("Timeline Audit Trail",       "LIVE",              "live"),
-        ("Finance Ledger (Plaid)",     "SANDBOX",           "wip"),
-        ("Owner Distributions",        "LIVE",              "live"),
-        ("Forecast Engine",            "QUEUED",            "queued"),
-        ("Automated Rebooking",        "QUEUED",            "queued"),
-        ("Retention Loops",            "WIP",               "wip"),
+    """Each tile carries an optional `href` — when present, the frontend
+    renders the tile as a deep link into the corresponding admin module,
+    turning /os into the platform's navigation hub."""
+    triples = [
+        # (label,                     status,             tone,   href)
+        ("Engine Briefs",             "LIVE",             "live", "/admin/briefs"),
+        ("Dynamic Intake",            "FORM → CRM IN OS", "live", "/#friction-audit"),
+        ("Stripe Payments",           "LIVE IN SESSION",  "live", "/admin/finance"),
+        ("Client Micro-Landings",     "LIVE",             "live", "/admin/previews"),
+        ("Automated Invoicing",       "LIVE",             "live", "/admin/finance/bills"),
+        ("Real-Time Analytics",       "STREAMING",        "live", "/admin/finance/reports"),
+        ("Workflow Logic",            "SCHEMA-DRIVEN",    "live", "/admin/layout"),
+        ("Natural-Language UI Mods",  "WIP",              "wip",  "/admin/nds"),
+        ("Role-Based Access",         "PARTNER / STAFF",  "live", "/admin/users"),
+        ("Custom Schema (NDS-1)",     "EDITABLE",         "live", "/admin/nds"),
+        ("Inventory Catalog",         "QUEUED",           "queued", None),
+        ("SMS Dispatch",              "LIVE IN SESSION",  "live", "/admin/sms"),
+        ("Document Center",           "LIVE",             "live", "/admin/documents"),
+        ("CRM Contacts & Notes",      "LIVE",             "live", "/admin/contacts"),
+        ("Timeline Audit Trail",      "LIVE",             "live", "/admin/contacts"),
+        ("Finance Ledger (Plaid)",    "SANDBOX",          "wip",  "/admin/finance/transactions"),
+        ("Owner Distributions",       "LIVE",             "live", "/admin/finance/distributions"),
+        ("Forecast Engine",           "QUEUED",           "queued", "/admin/finance/forecast"),
+        ("Automated Rebooking",       "QUEUED",           "queued", None),
+        ("Retention Loops",           "WIP",              "wip",  None),
     ]
     return [
-        {"id": f"cap_{i+1:02d}", "label": lbl, "status": st, "tone": t}
-        for i, (lbl, st, t) in enumerate(pairs)
+        {"id": f"cap_{i+1:02d}", "label": lbl, "status": st, "tone": t, "href": hf}
+        for i, (lbl, st, t, hf) in enumerate(triples)
     ]
 
 
@@ -214,16 +257,19 @@ class SchemaIn(BaseModel):
 # ============================================================
 # LIVE-MODE AGGREGATORS
 # ============================================================
-async def _live_kpis(db, engine_name: str, template_kpis: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Compute the 4 KPI values for an engine directly from `friction_audits`.
+async def _live_kpis(db, engine_filter: Dict[str, Any], template_kpis: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Compute the 4 KPI values from `friction_audits`.
+
+    `engine_filter` is either {"engine_recommendation": "Flow Engine"} for a
+    specific engine, or {} to aggregate across every engine (ALL ENGINES).
 
     KPI slots (positional, matches schema template):
-      revenue  = sum(consultation_fee) where status="paid" & engine matches
-      volume   = count(status="new"      & !archived & engine matches)
-      capacity = count(status="accepted" & !archived & engine matches)
-      unit_econ= avg(friction_score) for all non-archived briefs for engine
+      revenue  = sum(consultation_fee) where status="paid" & !archived
+      volume   = count(status="new"      & !archived)
+      capacity = count(status="accepted" & !archived)
+      unit_econ= avg(friction_score) for all non-archived briefs
     """
-    base = {"engine_recommendation": engine_name, "archived": {"$ne": True}}
+    base = {**engine_filter, "archived": {"$ne": True}}
 
     revenue_pipeline = [
         {"$match": {**base, "status": "paid"}},
@@ -263,9 +309,10 @@ async def _live_kpis(db, engine_name: str, template_kpis: List[Dict[str, Any]]) 
     return out
 
 
-async def _live_step_counts(db, engine_name: str) -> Dict[str, int]:
-    """Real per-step counts for the 10-step lifecycle."""
-    base = {"engine_recommendation": engine_name, "archived": {"$ne": True}}
+async def _live_step_counts(db, engine_filter: Dict[str, Any]) -> Dict[str, int]:
+    """Real per-step counts for the 10-step lifecycle. `engine_filter` empty
+    dict = aggregate across all engines."""
+    base = {**engine_filter, "archived": {"$ne": True}}
     now = datetime.now(timezone.utc)
     since_14 = (now - timedelta(days=14)).isoformat()
     since_30 = (now - timedelta(days=30)).isoformat()
@@ -280,7 +327,7 @@ async def _live_step_counts(db, engine_name: str) -> Dict[str, int]:
         "07": await db.friction_audits.count_documents({**base, "status": "paid", "submitted_at": {"$gte": since_30}}),
         "08": await db.friction_audits.count_documents({**base, "status": "paid", "submitted_at": {"$lt": since_14}}),
         "09": await db.friction_audits.count_documents({**base, "status": "paid", "submitted_at": {"$lt": since_30}}),
-        "10": 0,  # retention loop — TODO wire when rebook events land
+        "10": 0,
     }
 
 
@@ -296,18 +343,18 @@ def _format_step_badge(step_id: str, count: int) -> str:
     return f"{count} {label}"
 
 
-async def _live_feed(db, engine_name: str, limit: int = 20) -> List[Dict[str, Any]]:
-    """Live System Feed for an engine — combines the most-recent briefs for
-    that engine with any CRM timeline events on their linked contacts.
-    Returns time+event+details+status shape for the frontend feed component."""
+async def _live_feed(db, engine_filter: Dict[str, Any], limit: int = 20) -> List[Dict[str, Any]]:
+    """Live System Feed — most-recent briefs matching `engine_filter` plus
+    any CRM timeline events on their linked contacts. Empty filter = all
+    engines (used by the ALL ENGINES vertical)."""
     events: List[Dict[str, Any]] = []
 
     # Recent briefs → structured events
     cursor = db.friction_audits.find(
-        {"engine_recommendation": engine_name, "archived": {"$ne": True}},
+        {**engine_filter, "archived": {"$ne": True}},
         {"_id": 0, "id": 1, "business_name": 1, "full_name": 1, "status": 1,
          "friction_score": 1, "industry": 1, "submitted_at": 1, "consultation_fee": 1,
-         "payment_status": 1, "email": 1},
+         "payment_status": 1, "email": 1, "engine_recommendation": 1},
     ).sort("submitted_at", -1).limit(limit)
     brief_emails: List[str] = []
     async for row in cursor:
@@ -321,7 +368,15 @@ async def _live_feed(db, engine_name: str, limit: int = 20) -> List[Dict[str, An
         biz = row.get("business_name") or "Untitled"
         who = row.get("full_name") or ""
         score = row.get("friction_score")
-        details = f"{biz} — {who} · {row.get('industry','')}".strip(" ·")
+        industry = row.get("industry", "")
+        # For ALL ENGINES view, prepend engine name so operators know context.
+        engine_tag = row.get("engine_recommendation", "") if not engine_filter else ""
+        detail_parts = [f"{biz} — {who}"] if who else [biz]
+        if engine_tag:
+            detail_parts.append(engine_tag)
+        if industry:
+            detail_parts.append(industry)
+        details = " · ".join(detail_parts)
         if score is not None:
             details += f" · score {score}/100"
         if row.get("status") == "paid" and row.get("consultation_fee"):
@@ -337,56 +392,107 @@ async def _live_feed(db, engine_name: str, limit: int = 20) -> List[Dict[str, An
         if row.get("email"):
             brief_emails.append(row["email"])
 
-    # Only include CRM timeline events tied to contacts whose email matches
-    # one of this engine's briefs — keeps feeds vertical-scoped.
+    # CRM timeline events scoped to linked contacts (or all for ALL ENGINES).
     tl_kind_labels = {
-        "brief_submitted":   ("New Brief in CRM",  "info"),
-        "note_added":        ("Note Added",        "info"),
-        "contact_updated":   ("Contact Updated",   "info"),
+        "brief_submitted":   ("New Brief in CRM",     "info"),
+        "note_added":        ("Note Added",           "info"),
+        "contact_updated":   ("Contact Updated",      "info"),
         "link_opened":       ("Micro-Landing Viewed", "success"),
-        "contact_created":   ("Contact Created",   "info"),
+        "contact_created":   ("Contact Created",      "info"),
     }
     try:
+        tl_query: Dict[str, Any] = {}
         if brief_emails:
-            # Fetch matching contacts first, then their timeline events
             contact_ids: List[str] = []
             async for c in db.crm_contacts.find(
-                {"email": {"$in": brief_emails}}, {"_id": 0, "id": 1, "name": 1},
+                {"email": {"$in": brief_emails}}, {"_id": 0, "id": 1},
             ):
                 contact_ids.append(c.get("id"))
             if contact_ids:
-                tl_cursor = db.crm_timeline_events.find(
-                    {"contact_id": {"$in": contact_ids}},
-                    {"_id": 0, "id": 1, "kind": 1, "at": 1, "meta": 1, "contact_id": 1},
-                ).sort("at", -1).limit(limit)
-                async for row in tl_cursor:
-                    kind = row.get("kind") or "event"
-                    title, tone = tl_kind_labels.get(kind, (kind.replace("_", " ").title(), "info"))
-                    meta = row.get("meta") or {}
-                    details = (
-                        meta.get("summary")
-                        or meta.get("note")
-                        or meta.get("title")
-                        or meta.get("label")
-                        or ""
-                    )
-                    # Prefer a real summary; otherwise skip the event entirely so we
-                    # never render title+details duplicates.
-                    if not details:
-                        continue
-                    events.append({
-                        "id":      f"tl_{row.get('id')}",
-                        "ts":      row.get("at"),
-                        "time":    _relative_time(row.get("at")),
-                        "event":   title,
-                        "details": details,
-                        "status":  tone,
-                    })
+                tl_query = {"contact_id": {"$in": contact_ids}}
+            else:
+                tl_query = None  # sentinel: skip
+        # For ALL ENGINES with no filter, still pull the platform-wide stream.
+        if not engine_filter and not brief_emails:
+            tl_query = {}
+
+        if tl_query is not None:
+            tl_cursor = db.crm_timeline_events.find(
+                tl_query,
+                {"_id": 0, "id": 1, "kind": 1, "at": 1, "meta": 1, "contact_id": 1},
+            ).sort("at", -1).limit(limit)
+            async for row in tl_cursor:
+                kind = row.get("kind") or "event"
+                title, tone = tl_kind_labels.get(kind, (kind.replace("_", " ").title(), "info"))
+                meta = row.get("meta") or {}
+                details = (
+                    meta.get("summary")
+                    or meta.get("note")
+                    or meta.get("title")
+                    or meta.get("label")
+                    or ""
+                )
+                if not details:
+                    continue
+                events.append({
+                    "id":      f"tl_{row.get('id')}",
+                    "ts":      row.get("at"),
+                    "time":    _relative_time(row.get("at")),
+                    "event":   title,
+                    "details": details,
+                    "status":  tone,
+                })
     except Exception:
         pass
 
     events.sort(key=lambda e: e.get("ts") or "", reverse=True)
     return events[:limit]
+
+
+async def _ops_kpis(db) -> Dict[str, Any]:
+    """Platform-wide operational KPIs (never scoped to a vertical). Powers
+    the Ops KPI row that sits between the engine KPIs and the 10-step flow.
+    """
+    # Cash on hand = sum of Plaid-linked account balances.
+    cash_pipeline = [
+        {"$match": {"archived": {"$ne": True}}},
+        {"$group": {"_id": None, "total": {"$sum": {"$ifNull": ["$balance", 0]}}}},
+    ]
+    cash = 0.0
+    try:
+        docs = await db.bank_accounts.aggregate(cash_pipeline).to_list(1)
+        cash = float(docs[0]["total"]) if docs else 0.0
+    except Exception:
+        pass
+
+    # Total contacts across CRM.
+    total_contacts = 0
+    try:
+        total_contacts = await db.crm_contacts.count_documents({})
+    except Exception:
+        pass
+
+    # Active client micro-landings (status != archived).
+    active_previews = 0
+    try:
+        active_previews = await db.previews.count_documents({"status": {"$ne": "archived"}})
+    except Exception:
+        pass
+
+    # Documents uploaded in the last 7 days.
+    since_7 = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    recent_documents = 0
+    try:
+        recent_documents = await db.documents.count_documents({"created_at": {"$gte": since_7}})
+    except Exception:
+        pass
+
+    return {
+        "cash_on_hand":     {"label": "CASH ON HAND",       "icon": "dollar",    "format": "currency", "value": cash,             "href": "/admin/finance"},
+        "total_contacts":   {"label": "TOTAL CONTACTS",     "icon": "users",     "format": "int",      "value": total_contacts,   "href": "/admin/contacts"},
+        "active_previews":  {"label": "ACTIVE MICRO-LANDINGS", "icon": "link",   "format": "int",      "value": active_previews,  "href": "/admin/previews"},
+        "recent_documents": {"label": "DOCS · 7 DAYS",      "icon": "file",      "format": "int",      "value": recent_documents, "href": "/admin/documents"},
+    }
 
 
 def _relative_time(iso: Optional[str]) -> str:
@@ -461,6 +567,11 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         return {"success": True, "schema": fresh}
 
     # ─── LIVE / SANDBOX data endpoints ────────────────────────
+    @public.get("/ops-kpis")
+    async def public_ops_kpis():
+        """Platform-wide ops metrics — never scoped to a vertical."""
+        return {"kpis": await _ops_kpis(db)}
+
     @public.get("/kpis")
     async def public_kpis(
         vertical: str = Query(...),
@@ -476,10 +587,10 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             } for k in v.get("kpis", [])]
             return {"vertical": vertical, "mode": "sandbox", "kpis": kpis}
 
-        engine = ENGINE_NAME.get(vertical)
-        if not engine:
+        ef = _engine_filter(vertical)
+        if ef is None:
             return {"vertical": vertical, "mode": "live", "kpis": []}
-        kpis = await _live_kpis(db, engine, v.get("kpis", []))
+        kpis = await _live_kpis(db, ef, v.get("kpis", []))
         return {"vertical": vertical, "mode": "live", "kpis": kpis}
 
     @public.get("/live-feed")
@@ -491,16 +602,16 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         if mode == "sandbox":
             return {"vertical": vertical, "mode": "sandbox", "events": v.get("live_feed_events", [])}
 
-        engine = ENGINE_NAME.get(vertical)
-        if not engine:
+        ef = _engine_filter(vertical)
+        if ef is None:
             return {"vertical": vertical, "mode": "live", "events": []}
-        events = await _live_feed(db, engine)
+        events = await _live_feed(db, ef)
         if not events:
             events = [{
                 "id": f"empty_{vertical}",
                 "time": "—",
                 "event": "No activity yet",
-                "details": f"{v.get('label', vertical)} leads will stream here as they arrive.",
+                "details": f"{v.get('label', vertical)} activity will stream here as it lands.",
                 "status": "info",
             }]
         return {"vertical": vertical, "mode": "live", "events": events}
@@ -510,17 +621,16 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         vertical: str = Query(...),
         mode: str = Query("live", pattern="^(live|sandbox)$"),
     ):
-        """Returns the badge for every step at once — cheaper than 10 round-trips."""
         v, _ = await _load_vertical(vertical)
         if mode == "sandbox":
             return {
                 "vertical": vertical, "mode": "sandbox",
                 "badges": {s["id"]: s.get("status_badge") or "—" for s in v.get("steps", [])},
             }
-        engine = ENGINE_NAME.get(vertical)
-        if not engine:
+        ef = _engine_filter(vertical)
+        if ef is None:
             return {"vertical": vertical, "mode": "live", "badges": {s["id"]: "—" for s in v.get("steps", [])}}
-        counts = await _live_step_counts(db, engine)
+        counts = await _live_step_counts(db, ef)
         return {
             "vertical": vertical, "mode": "live",
             "badges": {sid: _format_step_badge(sid, c) for sid, c in counts.items()},
@@ -538,11 +648,10 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             raise HTTPException(status_code=404, detail=f"Step '{step}' not found")
 
         records: List[Dict[str, Any]] = []
-        engine = ENGINE_NAME.get(vertical)
+        ef = _engine_filter(vertical)
 
-        if mode == "live" and engine:
-            # Map each step to the query that yields its records.
-            base = {"engine_recommendation": engine, "archived": {"$ne": True}}
+        if mode == "live" and ef is not None:
+            base = {**ef, "archived": {"$ne": True}}
             queries = {
                 "01": {**base, "status": "new"},
                 "02": {**base, "status": "new"},
@@ -560,13 +669,17 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
                 cursor = db.friction_audits.find(q, {
                     "_id": 0, "id": 1, "business_name": 1, "full_name": 1,
                     "email": 1, "industry": 1, "friction_score": 1, "status": 1,
-                    "submitted_at": 1,
+                    "submitted_at": 1, "engine_recommendation": 1,
                 }).sort("submitted_at", -1).limit(12)
                 async for row in cursor:
+                    engine_note = ""
+                    # In ALL ENGINES view, show which engine each record belongs to.
+                    if not ef and row.get("engine_recommendation"):
+                        engine_note = f" · {row['engine_recommendation']}"
                     records.append({
                         "id":    row.get("id"),
                         "label": row.get("business_name") or row.get("full_name") or "Untitled",
-                        "sub":   f"{row.get('full_name','')} · {row.get('industry','')} · score {row.get('friction_score','?')}/100",
+                        "sub":   f"{row.get('full_name','')} · {row.get('industry','')} · score {row.get('friction_score','?')}/100{engine_note}",
                         "at":    row.get("submitted_at"),
                         "brief_id": row.get("id"),
                         "status": row.get("status"),
