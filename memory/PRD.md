@@ -331,3 +331,25 @@ Build a premium marketing/landing page for **NEX (Nexus Enterprise X-Engine)** �
   - `admin_replace_schema` accepts arbitrary dict shape (only checks `verticals` key). Could add stricter Pydantic validation of exact `kpis[4] / steps[10] / capabilities[20]` counts.
   - Broad `except Exception` in `_compute_live_feed` masks DB errors silently; add `logger.exception` for observability.
 
+
+## 2026-02-19 · NDS-1 · Live Data Wiring (all 3 verticals switched to LIVE)
+- **Goal**: bind operator's curated master JSON as the authoritative sandbox source; flip Legal & Health from DEMO to LIVE alongside Field Services; render structured live-feed events + dynamic step badges.
+- **Backend** (`nex_os.py`):
+  - Introduced `SCHEMA_VERSION` constant (bumped to 3). `ensure_nex_os_schema()` compares stored `schema_version` and force-reseeds on mismatch — every deploy that updates the seed automatically migrates the DB with no manual reset.
+  - Replaced per-KPI `demo` field with unified `value` field (backward-compatible read).
+  - Replaced per-vertical `demo_feed: [string]` with `live_feed_events: [{time,event,details,status}]`.
+  - Per-step: added `status_badge` field (e.g., "3 New Requests", "12 Active Cases", "Signed", "In-Progress").
+  - Moved the 20-capability grid to a schema-root `capabilities_template` so it's authored once and applied per-vertical at read time (kept per-vertical override option).
+  - `GET /api/nex-os/kpis` now returns `is_live: true` for every KPI on every vertical (sandbox JSON IS the live source).
+  - `GET /api/nex-os/live-feed` returns the structured event list as-is.
+  - Curated seed values match the operator's master JSON:
+    - Field Services · $189,420 · 14 · 8 · $1,850 · "3 New Requests", "8 Crews Live"…
+    - Legal & Finance · $412,850 · 28 · 12 · $4,500 · "5 Submissions", "12 Active Cases"…
+    - Health & Wellness · $98,640 · 42 · 6 · $350 · "8 Today", "6 Active Rooms"…
+- **Frontend**:
+  - `LiveSystemFeed.jsx` rewritten to render structured events — bold event title + relative time on the right + details subline, with status-colored dots (success=emerald, info=sky, warning=amber, danger=red).
+  - `TenStepRevenueFlow.jsx` — step pill now shows `status_badge` (fallback to "Open · Score X"). Added `data-testid="nds-step-badge-{id}"` for automated verification.
+  - `NdsSchemaEditorPage.jsx` — step editor grew a "Status badge" column; live-feed editor swapped to a 5-column grid (Time · Event · Details · Status · Remove) so all four fields per event are individually editable and status dropdown covers success/info/warning/danger.
+  - KPI editor renamed "Demo value" → "Live value" (persists to new `value` field, still reads legacy `demo` for backward compat).
+- **Verified**: end-to-end curl of `/api/nex-os/kpis` for all 3 verticals returns the exact operator values with `is_live: true`. Playwright screenshots confirm clicking between the three vertical tabs on `/os` instantly re-skins KPI cards ($189,420 → $412,850 → $98,640), Live System Feed content (Delgado Refrigeration → Vanguard Logistics → Executive Wellness), and every step badge (3 New Requests → 5 Submissions → 8 Today) without page refresh. Mobile 390×844: ZERO horizontal overflow, feed cards stack cleanly.
+

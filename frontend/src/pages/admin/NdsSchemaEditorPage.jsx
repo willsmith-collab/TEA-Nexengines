@@ -74,11 +74,14 @@ export default function NdsSchemaEditorPage() {
   const updateCap = (idx, patch) => {
     updateVertical({ capabilities: currentV.capabilities.map((k, i) => i === idx ? { ...k, ...patch } : k) });
   };
-  const updateFeed = (idx, val) => {
-    updateVertical({ demo_feed: currentV.demo_feed.map((k, i) => i === idx ? val : k) });
+  const updateFeed = (idx, patch) => {
+    updateVertical({ live_feed_events: (currentV.live_feed_events || []).map((k, i) => i === idx ? { ...k, ...patch } : k) });
   };
-  const addFeed = () => updateVertical({ demo_feed: [...(currentV.demo_feed || []), "New live-feed event…"] });
-  const removeFeed = (idx) => updateVertical({ demo_feed: currentV.demo_feed.filter((_, i) => i !== idx) });
+  const addFeed = () => updateVertical({ live_feed_events: [...(currentV.live_feed_events || []), { time: "JUST NOW", event: "New Event", details: "", status: "info" }] });
+  const removeFeed = (idx) => updateVertical({ live_feed_events: (currentV.live_feed_events || []).filter((_, i) => i !== idx) });
+
+  // Update KPI value/format handles both new (`value`) and legacy (`demo`) fields.
+  const updateKpiValue = (idx, val) => updateKpi(idx, { value: Number(val) || 0 });
 
   if (loading || !schema) {
     return (
@@ -167,7 +170,7 @@ export default function NdsSchemaEditorPage() {
                 <LabeledInput label="Label" value={k.label} onChange={(v) => updateKpi(i, { label: v })} compact />
                 <SelectField label="Icon" value={k.icon} options={ICONS} onChange={(v) => updateKpi(i, { icon: v })} compact />
                 <SelectField label="Format" value={k.format} options={FORMATS} onChange={(v) => updateKpi(i, { format: v })} compact />
-                <LabeledInput label="Demo value" value={String(k.demo ?? "")} onChange={(v) => updateKpi(i, { demo: Number(v) || 0 })} compact />
+                <LabeledInput label="Live value" value={String(k.value ?? k.demo ?? "")} onChange={(v) => updateKpiValue(i, v)} compact testId={`nds-editor-kpi-value-${k.id}`} />
               </div>
             ))}
           </div>
@@ -178,9 +181,10 @@ export default function NdsSchemaEditorPage() {
           <div className="mono-label">// TIER 2 · 10-STEP REVENUE FLOW</div>
           <div className="space-y-2">
             {currentV.steps.map((s, i) => (
-              <div key={s.id} className="grid grid-cols-1 md:grid-cols-[70px_minmax(0,2fr)_minmax(0,3fr)_100px] gap-2 items-start" data-testid={`nds-editor-step-${s.id}`}>
+              <div key={s.id} className="grid grid-cols-1 md:grid-cols-[70px_minmax(0,2fr)_minmax(0,2fr)_minmax(0,3fr)_90px] gap-2 items-start" data-testid={`nds-editor-step-${s.id}`}>
                 <div className="font-mono text-[0.7rem] text-nex-muted uppercase pt-3">STEP {s.id}</div>
                 <LabeledInput label="Title" value={s.title} onChange={(v) => updateStep(i, { title: v })} compact />
+                <LabeledInput label="Status badge" value={s.status_badge || ""} onChange={(v) => updateStep(i, { status_badge: v })} compact testId={`nds-editor-step-badge-${s.id}`} />
                 <LabeledInput label="Coaching" value={s.coaching || ""} onChange={(v) => updateStep(i, { coaching: v })} compact />
                 <LabeledInput label="Score" value={String(s.score ?? 10)} onChange={(v) => updateStep(i, { score: Number(v) || 10 })} compact />
               </div>
@@ -203,10 +207,10 @@ export default function NdsSchemaEditorPage() {
           </div>
         </section>
 
-        {/* Demo feed */}
+        {/* Live feed events */}
         <section className="card-industrial p-5 space-y-3" data-testid="nds-editor-feed">
           <div className="flex items-center justify-between">
-            <div className="mono-label">// LIVE FEED DEMO EVENTS (fallback when no real events)</div>
+            <div className="mono-label">// LIVE SYSTEM FEED · STRUCTURED EVENTS</div>
             <button
               type="button"
               data-testid="nds-editor-feed-add"
@@ -217,13 +221,12 @@ export default function NdsSchemaEditorPage() {
             </button>
           </div>
           <div className="space-y-2">
-            {(currentV.demo_feed || []).map((line, i) => (
-              <div key={i} className="flex items-center gap-2" data-testid={`nds-editor-feed-row-${i}`}>
-                <input
-                  className="input-industrial flex-1"
-                  value={line}
-                  onChange={(e) => updateFeed(i, e.target.value)}
-                />
+            {(currentV.live_feed_events || []).map((row, i) => (
+              <div key={i} className="grid grid-cols-1 md:grid-cols-[110px_minmax(0,1fr)_minmax(0,2fr)_120px_44px] gap-2 items-end" data-testid={`nds-editor-feed-row-${i}`}>
+                <LabeledInput label="Time" value={row.time || ""} onChange={(v) => updateFeed(i, { time: v })} compact />
+                <LabeledInput label="Event" value={row.event || ""} onChange={(v) => updateFeed(i, { event: v })} compact />
+                <LabeledInput label="Details" value={row.details || ""} onChange={(v) => updateFeed(i, { details: v })} compact />
+                <SelectField label="Status" value={row.status || "info"} options={["success", "info", "warning", "danger"]} onChange={(v) => updateFeed(i, { status: v })} compact />
                 <button
                   type="button"
                   onClick={() => removeFeed(i)}

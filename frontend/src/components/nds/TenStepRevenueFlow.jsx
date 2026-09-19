@@ -43,8 +43,8 @@ export default function TenStepRevenueFlow() {
                 {step.title}
               </div>
               <div className="mt-5 flex items-center gap-2 text-nex-navy/70">
-                <span className="nds-pill nds-pill--live" style={{ padding: "3px 8px", fontSize: "0.6rem" }}>
-                  Open · Score {step.score || 10}
+                <span className="nds-pill nds-pill--live" style={{ padding: "3px 8px", fontSize: "0.6rem" }} data-testid={`nds-step-badge-${step.id}`}>
+                  {step.status_badge || `Open · Score ${step.score || 10}`}
                 </span>
                 <ChevronRight className="w-4 h-4 ml-auto text-nex-navy/40 group-hover:text-nex-navy" />
               </div>
