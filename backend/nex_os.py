@@ -257,7 +257,12 @@ def _capabilities_template() -> List[Dict[str, Any]]:
 
 
 def _caps_for(vertical: Dict[str, Any], template: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    return vertical.get("capabilities") or template or []
+    """The 20-capability grid is a single universal roadmap — always derived
+    from `capabilities_template`. Per-vertical `capabilities` arrays were once
+    stored (as a mirror) but became a source of drift when the template was
+    edited but the mirrors weren't refreshed. Ignoring stored mirrors makes
+    label edits appear instantly across every vertical."""
+    return template or vertical.get("capabilities") or []
 
 
 # ============================================================
@@ -571,6 +576,12 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         incoming["schema_version"] = SCHEMA_VERSION
         incoming["updated_at"] = _now_iso()
         incoming["updated_by"] = current["email"]
+        # The 20-capability grid is a single universal template; per-vertical
+        # `capabilities` arrays served on GET are derived, not stored. Strip
+        # any mirror that the frontend echoed back so we don't cache stale
+        # copies that would shadow future template edits.
+        for v in incoming.get("verticals", []) or []:
+            v.pop("capabilities", None)
         await db.nex_os_schema.update_one({"version": 1}, {"$set": incoming}, upsert=True)
         saved = await db.nex_os_schema.find_one({"version": 1}, {"_id": 0})
         return {"success": True, "schema": saved}
