@@ -281,6 +281,50 @@ body {
     border: 1px solid rgba(10,25,47,0.10);
     box-shadow: 0 1px 0 rgba(255,255,255,0.02) inset, 0 12px 30px rgba(2,6,20,0.35);
 }
+
+/* ---- Capability tile (Tier 3) ------------------------------------ *
+ * White card with a category-tinted top stripe, a mouse-follow radial
+ * spotlight (via ::before) and an ambient category glow (via ::after)
+ * that fades in on hover. Live tiles keep a subtle glow at rest.
+ * ------------------------------------------------------------------ */
+.nds-scope .nds-cap-tile {
+    position: relative;
+    overflow: hidden;
+    background: #FFFFFF;
+    color: #0A192F;
+    border: 1px solid rgba(10,25,47,0.10);
+    isolation: isolate;
+    /* Live tiles get a soft ambient glow at rest. */
+    box-shadow: 0 12px 30px rgba(2,6,20,0.35);
+    transition: box-shadow 300ms ease, transform 300ms ease, border-color 300ms ease;
+}
+.nds-scope .nds-cap-tile[data-live="true"] {
+    box-shadow: 0 12px 30px rgba(2,6,20,0.35),
+                0 0 0 1px var(--glow-color),
+                0 14px 40px -10px var(--glow-color);
+}
+.nds-scope .nds-cap-tile::before {
+    /* Cursor spotlight — follows --spot-x / --spot-y set in JS. */
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(320px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+                                var(--spot-color, rgba(124,92,255,0.18)),
+                                transparent 60%);
+    opacity: 0;
+    transition: opacity 260ms ease;
+    pointer-events: none;
+    z-index: 0;
+}
+.nds-scope .nds-cap-tile:hover {
+    border-color: rgba(10,25,47,0.20);
+    box-shadow: 0 18px 44px rgba(2,6,20,0.45),
+                0 0 0 1px var(--glow-color),
+                0 22px 60px -12px var(--glow-color);
+}
+.nds-scope .nds-cap-tile:hover::before {
+    opacity: 1;
+}
 .nds-scope .nds-card-dark {
     background: rgba(255,255,255,0.03);
     color: #E2E8F0;

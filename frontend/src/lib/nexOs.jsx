@@ -44,6 +44,7 @@ export const NexOsProvider = ({ children }) => {
   const [feed, setFeed] = useState([]);
   const [stepBadges, setStepBadges] = useState({});
   const [opsKpis, setOpsKpis] = useState({});
+  const [capMetrics, setCapMetrics] = useState({});
   const [loading, setLoading] = useState(false);
 
   const reloadSchema = useCallback(async () => {
@@ -59,8 +60,12 @@ export const NexOsProvider = ({ children }) => {
 
   const reloadOps = useCallback(async () => {
     try {
-      const { data } = await axios.get(`${API}/nex-os/ops-kpis`);
-      setOpsKpis(data.kpis || {});
+      const [{ data: kpiData }, { data: metricData }] = await Promise.all([
+        axios.get(`${API}/nex-os/ops-kpis`),
+        axios.get(`${API}/nex-os/capability-metrics`),
+      ]);
+      setOpsKpis(kpiData.kpis || {});
+      setCapMetrics(metricData.metrics || {});
     } catch { /* silent */ }
   }, []);
 
@@ -104,8 +109,8 @@ export const NexOsProvider = ({ children }) => {
 
   const value = useMemo(() => ({
     schema, vertical, setVertical, mode, setMode, currentVertical,
-    kpis, feed, stepBadges, opsKpis, loading, reloadSchema, reloadLive, reloadOps,
-  }), [schema, vertical, mode, currentVertical, kpis, feed, stepBadges, opsKpis, loading, reloadSchema, reloadLive, reloadOps]);
+    kpis, feed, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps,
+  }), [schema, vertical, mode, currentVertical, kpis, feed, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

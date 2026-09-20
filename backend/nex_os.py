@@ -621,6 +621,64 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         """Platform-wide ops metrics — never scoped to a vertical."""
         return {"kpis": await _ops_kpis(db)}
 
+    @public.get("/capability-metrics")
+    async def public_capability_metrics():
+        """Real per-tile counts + a rolled-up `is_live` flag so the OS can
+        render ACTIVE / STANDBY badges with actual numbers instead of static
+        schema labels. Every count is a best-effort DB query — a missing
+        collection or aggregation error yields 0 without failing the whole
+        response."""
+        async def safe_count(coll, q=None):
+            try:
+                return await coll.count_documents(q or {})
+            except Exception:
+                return 0
+
+        # ---- Parallel counts ------------------------------------------------
+        briefs_new     = await safe_count(db.friction_audits, {"status": "new", "archived": {"$ne": True}})
+        briefs_all     = await safe_count(db.friction_audits, {"archived": {"$ne": True}})
+        contacts       = await safe_count(db.crm_contacts)
+        previews       = await safe_count(db.previews, {"status": {"$ne": "archived"}})
+        documents      = await safe_count(db.documents)
+        users_count    = await safe_count(db.users)
+        sms_msgs       = await safe_count(db.sms_message_logs)
+        timeline_evts  = await safe_count(db.crm_timeline_events)
+        bank_accts     = await safe_count(db.bank_accounts, {"archived": {"$ne": True}})
+        distributions  = await safe_count(db.distributions)
+        bills_open     = await safe_count(db.bills, {"status": {"$ne": "paid"}})
+        paid_briefs    = await safe_count(db.friction_audits, {"status": "paid"})
+
+        def pill(n, singular, plural=None):
+            plural = plural or f"{singular}s"
+            return f"{n} {singular if n == 1 else plural}".upper()
+
+        # Each entry: { metric: str, is_live: bool }
+        # is_live is TRUE when a real count > 0 OR when the module is a
+        # first-class integration (Stripe, Analytics, etc). Everything else
+        # falls back to STANDBY.
+        return {"metrics": {
+            "cap_01": {"metric": pill(briefs_new, "new brief"),     "is_live": briefs_new > 0},
+            "cap_02": {"metric": "FORM → CRM · READY",              "is_live": True},
+            "cap_03": {"metric": pill(contacts, "contact"),          "is_live": contacts > 0},
+            "cap_04": {"metric": pill(paid_briefs, "payment"),       "is_live": True},
+            "cap_05": {"metric": pill(bills_open, "open invoice"),   "is_live": bills_open > 0},
+            "cap_06": {"metric": pill(previews, "live landing"),     "is_live": previews > 0},
+            "cap_07": {"metric": "STREAMING · LIVE",                 "is_live": True},
+            "cap_08": {"metric": "SCHEMA-DRIVEN",                    "is_live": True},
+            "cap_09": {"metric": "WIP · Q2",                         "is_live": False},
+            "cap_10": {"metric": pill(users_count, "seat"),          "is_live": users_count > 0},
+            "cap_11": {"metric": "EDITABLE · LIVE",                  "is_live": True},
+            "cap_12": {"metric": "QUEUED · Q2",                      "is_live": False},
+            "cap_13": {"metric": pill(sms_msgs, "message"),          "is_live": True},
+            "cap_14": {"metric": pill(documents, "document"),        "is_live": documents > 0},
+            "cap_15": {"metric": pill(contacts, "record"),           "is_live": contacts > 0},
+            "cap_16": {"metric": pill(timeline_evts, "event"),       "is_live": timeline_evts > 0},
+            "cap_17": {"metric": pill(bank_accts, "account"),        "is_live": bank_accts > 0},
+            "cap_18": {"metric": pill(distributions, "distribution"),"is_live": distributions > 0},
+            "cap_19": {"metric": "QUEUED · Q3",                      "is_live": False},
+            "cap_20": {"metric": "WIP · Q3",                         "is_live": False},
+        }}
+
     @public.get("/kpis")
     async def public_kpis(
         vertical: str = Query(...),
