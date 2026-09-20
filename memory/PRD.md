@@ -433,3 +433,26 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
   4. `PUT /api/admin/nex-os/schema` → reload schema + refetch live data so KPI/step/feed re-hydrate.
 - **Verified**: Playwright scripted flow passes end-to-end — single-click KPI opens modal, drag repositions modal (mouse-down/move/up), Save Changes persists + toast confirms + modal closes, ESC closes, capability dblclick opens Workbench with left/right/notes, Workbench Save persists, toggling Edit Mode off restores navigation (Cap tiles deep-link again).
 
+
+## 2026-02-19 · NDS-1 · Functional Capability Tiles (Do-the-Work Popups + Proprietary Card Layout)
+- **Reframing**: user made clear the tile popups should DO THE JOB (submit a brief, create a contact, send an SMS) — not edit the tile's own label. Label editing stays in Edit Mode; default click now fires a task-specific action.
+- **Proprietary card layout** — 3-column white cards replacing the plain 1-through-20 list. Each tile now shows:
+  - Purple→gold gradient accent bar along the top (`bg-gradient-to-r from-nex-violet via-nex-violet to-nex-gold`)
+  - Icon glyph in a bordered box, top-left (lucide-react, per-tile via schema `icon` field)
+  - Status pill top-right (tone-colored: live / wip / queued / dim)
+  - Serif title
+  - Description paragraph (per-tile via schema `description` field)
+  - "OPEN LIVE DEMO ›↗" link at the bottom above a hairline divider
+- **Backend** (`nex_os.py`, SCHEMA_VERSION=7, auto-migrating) — every capability now carries `icon`, `description`, `modal_kind`, `href`. `modal_kind` maps to the action popup fired on click:
+  - `brief_intake` — Engine Briefs, Dynamic Intake
+  - `new_contact` — CRM · Customers, CRM Contacts & Notes
+  - `send_sms`    — SMS Dispatch
+  - `open_module` — everything else (Stripe, Invoicing, Micro-Landings, Analytics, Workflow, NLP UI, RBAC, Custom Schema, Inventory, Document Vault, Timeline, Ledger, Distributions, Forecast, Retention)
+- **Action modal registry** (`/app/frontend/src/components/nds/actions/ActionModalRegistry.jsx`) — dispatched by `openAction` on `NdsEditorProvider`. Four real modals:
+  1. **BriefIntakeModal** — full friction-audit form (name / email / phone / business / industry / team size / bottleneck) → POST `/api/friction-audit`; on success KPI/step counts + Live Feed re-hydrate automatically. Verified: adding "OS Test Co" bumped NEW BRIEFS 14 → 15.
+  2. **NewContactModal** — CRM contact form (name / email / phone / business / industry / stage) → POST `/api/crm/contacts`.
+  3. **SendSmsModal** — phone / recipient name / message → POST `/api/admin/sms/test`.
+  4. **OpenModuleModal** — generic fallback showing the tile description + a big "Open Live Module ↗" button that navigates to the tile's `href` (or "Coming Soon" pill when `href` is null, e.g. Inventory Catalog).
+- **Frontend** — `CapabilityRoadmap.jsx` rewritten to render the proprietary layout and route clicks through `fireAction()` (schema NOT touched). Edit Mode still gets first crack — when on, single-click opens QuickEdit and double-click opens Workbench exactly as before. Icon resolution converts kebab-case schema names (`clipboard-list`, `users-round`, `file-signature`, `credit-card`, `send`, `folder`, `history`, `landmark`, `wallet`, `layers`, `package`, `sparkles`, `workflow`, `link`, `line-chart`, `trending-up`, `repeat`, `notebook-pen`, `shield-check`, `form-input`) into lucide PascalCase; unknown names fall back to `Grid3x3`.
+- **Verified**: JS console clean, all 20 tiles render new visual, Engine Briefs click opens BriefIntake modal with fields, real POST creates a brief in Mongo, KPI/counts update within the auto-refresh cycle, SMS Dispatch click opens SendSms modal, Stripe click opens OpenModule modal, Edit Mode ON click still opens QuickEdit.
+

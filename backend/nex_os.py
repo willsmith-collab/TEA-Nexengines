@@ -44,7 +44,7 @@ from pydantic import BaseModel, Field
 
 
 # Bump on any shape change to _default_schema() to force a reseed.
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 def _now_iso() -> str:
@@ -208,35 +208,51 @@ def _default_schema() -> Dict[str, Any]:
 
 
 def _capabilities_template() -> List[Dict[str, Any]]:
-    """Each tile carries an optional `href` — when present, the frontend
-    renders the tile as a deep link into the corresponding admin module,
-    turning /os into the platform's navigation hub."""
-    triples = [
-        # (label,                     status,             tone,   href)
-        ("Engine Briefs",             "LIVE",             "live", "/admin/briefs"),
-        ("Dynamic Intake",            "FORM → CRM IN OS", "live", "/#friction-audit"),
-        ("Stripe Payments",           "LIVE IN SESSION",  "live", "/admin/finance"),
-        ("Client Micro-Landings",     "LIVE",             "live", "/admin/previews"),
-        ("Automated Invoicing",       "LIVE",             "live", "/admin/finance/bills"),
-        ("Real-Time Analytics",       "STREAMING",        "live", "/admin/finance/reports"),
-        ("Workflow Logic",            "SCHEMA-DRIVEN",    "live", "/admin/layout"),
-        ("Natural-Language UI Mods",  "WIP",              "wip",  "/admin/nds"),
-        ("Role-Based Access",         "PARTNER / STAFF",  "live", "/admin/users"),
-        ("Custom Schema (NDS-1)",     "EDITABLE",         "live", "/admin/nds"),
-        ("Inventory Catalog",         "QUEUED",           "queued", None),
-        ("SMS Dispatch",              "LIVE IN SESSION",  "live", "/admin/sms"),
-        ("Document Center",           "LIVE",             "live", "/admin/documents"),
-        ("CRM Contacts & Notes",      "LIVE",             "live", "/admin/contacts"),
-        ("Timeline Audit Trail",      "LIVE",             "live", "/admin/contacts"),
-        ("Finance Ledger (Plaid)",    "SANDBOX",          "wip",  "/admin/finance/transactions"),
-        ("Owner Distributions",       "LIVE",             "live", "/admin/finance/distributions"),
-        ("Forecast Engine",           "QUEUED",           "queued", "/admin/finance/forecast"),
-        ("Automated Rebooking",       "QUEUED",           "queued", None),
-        ("Retention Loops",           "WIP",              "wip",  None),
+    """Every tile carries:
+      • icon        — lucide-react name for the top-left glyph
+      • status      — pill text (dynamic values are re-computed on GET)
+      • tone        — pill color scheme (live/wip/queued/dim)
+      • description — 1-2 line explanation shown in the tile body
+      • modal_kind  — which action popup fires on click (real work, not a
+                      label editor). See ActionModalRegistry on the frontend.
+      • href        — deep-link to the full admin module (used as fallback
+                      and inside the DeepLinkAction modal).
+    """
+    rows = [
+        # (label,                  status,          tone,     icon,        description,                                                                       modal_kind,   href)
+        ("Engine Briefs",          "3 LIVE",        "live",   "clipboard-list", "Every friction audit brief. Submit a new one right from here.",             "brief_intake", "/admin/briefs"),
+        ("Dynamic Intake",         "FORM → CRM IN OS", "live","form-input",     "Any structured intake — brief, callback, quote request — into the CRM.",    "brief_intake", "/#friction-audit"),
+        ("CRM · Customers",        "LIVE",          "live",   "users-round",    "Add a customer or lead, tag them, and drop notes straight into their timeline.", "new_contact", "/admin/contacts"),
+        ("Stripe Payments",        "LIVE IN SESSION","live",  "credit-card",    "Capture a payment against any customer or brief — routed through your Stripe account.", "open_module", "/admin/finance"),
+        ("Automated Invoicing",    "QUOTE → PAID LINK","live","file-signature", "Draft an invoice from a job — line items, tax, due date, one-tap send.",   "open_module", "/admin/finance/bills"),
+        ("Client Micro-Landings",  "LIVE",          "live",   "link",           "Spin up a branded prospect preview page and share the link.",                "open_module", "/admin/previews"),
+        ("Real-Time Analytics",    "STREAMING",     "live",   "line-chart",     "Live revenue, pipeline velocity, capacity — every number always current.",   "open_module", "/admin/finance/reports"),
+        ("Workflow Logic",         "SCHEMA-DRIVEN", "live",   "workflow",       "Define when-then rules that fire between tiles (webhook, SMS, status flip).","open_module", "/admin/layout"),
+        ("Natural-Language UI Mods","WIP",          "wip",    "sparkles",       "Chat with the console to reshape it: 'add a column here', 'rename this tile'.","open_module", "/admin/nds"),
+        ("Role-Based Access",      "PARTNER / STAFF","live",  "shield-check",   "Invite Rob, Will, or staff seats. Assign roles + tile-level visibility.",    "open_module", "/admin/users"),
+        ("Custom Schema (NDS-1)",  "EDITABLE",      "live",   "layers",         "Rename fields, add options, toggle visibility — the whole layout is JSON.",  "open_module", "/admin/nds"),
+        ("Inventory Catalog",      "QUEUED",        "queued", "package",        "SKU + serial tracking with reorder thresholds. Comes online in Q2.",         "open_module", None),
+        ("SMS Dispatch",           "LIVE IN SESSION","live",  "send",           "Send a text to any customer — pulled from twilio/SMSGate, logged to timeline.","send_sms", "/admin/sms"),
+        ("Document Vault",         "LIVE",          "live",   "folder",         "Upload contracts, photos, invoices. Attached to any customer or brief.",     "open_module", "/admin/documents"),
+        ("CRM Contacts & Notes",   "LIVE",          "live",   "notebook-pen",   "Every customer record + private + client-visible notes.",                     "new_contact", "/admin/contacts"),
+        ("Timeline Audit Trail",   "LIVE",          "live",   "history",        "Full audit stream — every note, edit, payment, and click across the platform.","open_module", "/admin/contacts"),
+        ("Finance Ledger (Plaid)", "SANDBOX",       "wip",    "landmark",       "Bank balances + transactions live from Plaid, categorized and reconciled.",  "open_module", "/admin/finance/transactions"),
+        ("Owner Distributions",    "LIVE",          "live",   "wallet",         "Draw money to partners with an audit trail. Percentage or fixed split.",     "open_module", "/admin/finance/distributions"),
+        ("Forecast Engine",        "QUEUED",        "queued", "trending-up",    "Forward-looking revenue + capacity model based on your live pipeline.",      "open_module", "/admin/finance/forecast"),
+        ("Retention Loops",        "WIP",           "wip",    "repeat",         "Auto-fired sequences — 6-month recall, upsell nudges, NPS surveys.",         "open_module", None),
     ]
     return [
-        {"id": f"cap_{i+1:02d}", "label": lbl, "status": st, "tone": t, "href": hf}
-        for i, (lbl, st, t, hf) in enumerate(triples)
+        {
+            "id":          f"cap_{i+1:02d}",
+            "label":       lbl,
+            "status":      st,
+            "tone":        tone,
+            "icon":        icon,
+            "description": desc,
+            "modal_kind":  mk,
+            "href":        hf,
+        }
+        for i, (lbl, st, tone, icon, desc, mk, hf) in enumerate(rows)
     ]
 
 

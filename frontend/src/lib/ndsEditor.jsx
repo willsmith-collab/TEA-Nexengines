@@ -119,6 +119,7 @@ export const NdsEditorProvider = ({ children }) => {
   const [editMode, setEditModeRaw] = useState(() => read(STORAGE.editMode) === "true");
   const [openQuick, setOpenQuick] = useState(null);       // {kind, verticalId, itemId}
   const [openWorkbench, setOpenWorkbench] = useState(null);
+  const [openAction, setOpenAction] = useState(null);     // {kind, title, description, href, item}
   const [saving, setSaving] = useState(false);
   const meRef = useRef(null);
 
@@ -146,9 +147,19 @@ export const NdsEditorProvider = ({ children }) => {
     setOpenWorkbench(target);
   }, []);
 
+  const fireAction = useCallback((cfg) => {
+    // cfg = { kind, title, description?, href? }
+    if (!cfg?.kind) return;
+    setOpenQuick(null);
+    setOpenWorkbench(null);
+    setOpenAction(cfg);
+  }, []);
+  const closeAction = useCallback(() => setOpenAction(null), []);
+
   const closeAll = useCallback(() => {
     setOpenQuick(null);
     setOpenWorkbench(null);
+    setOpenAction(null);
   }, []);
 
   /**
@@ -189,7 +200,8 @@ export const NdsEditorProvider = ({ children }) => {
     openQuick, openWorkbench, openItem,
     openQuickEdit, openInWorkbench, closeAll,
     saveItemPatch, saving,
-  }), [editMode, openQuick, openWorkbench, openItem, openQuickEdit, openInWorkbench, closeAll, saveItemPatch, saving, setEditMode]);
+    openAction, fireAction, closeAction,
+  }), [editMode, openQuick, openWorkbench, openItem, openQuickEdit, openInWorkbench, closeAll, saveItemPatch, saving, setEditMode, openAction, fireAction, closeAction]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

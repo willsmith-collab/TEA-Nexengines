@@ -1,6 +1,6 @@
 import React from "react";
-import { Link } from "react-router-dom";
-import { ArrowUpRight } from "lucide-react";
+import * as LucideIcons from "lucide-react";
+import { ArrowUpRight, Grid3x3 } from "lucide-react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 import { useNdsEditor, useSingleOrDoubleClick } from "@/lib/ndsEditor";
@@ -13,16 +13,47 @@ const TONE_CLASS = {
 };
 
 /**
- * Tier 3 — 20-Capability Full Platform Roadmap (3-column grid).
- * When a tile carries an `href`, it becomes a Link that deep-links to the
- * matching admin module — turning /os into the platform's nav hub.
+ * Convert lucide kebab-case names to React components.
+ * "clipboard-list" → ClipboardList.
+ */
+const iconFor = (name) => {
+  if (!name) return LucideIcons.Grid3x3;
+  const pascal = name.split("-").map((s) => s[0]?.toUpperCase() + s.slice(1)).join("");
+  return LucideIcons[pascal] || LucideIcons.Grid3x3;
+};
+
+/**
+ * Tier 3 — 20-Capability Roadmap.
+ *
+ * Proprietary visual: 3-column white-card grid. Each tile:
+ *   • Purple accent bar along the top
+ *   • Icon in a bordered box (top-left)
+ *   • Status pill (top-right)
+ *   • Title in serif
+ *   • Short description
+ *   • "Open live demo ›" CTA at the bottom that fires the tile's `modal_kind`
+ *     action (real work: friction audit intake, new contact, etc.) — NOT a
+ *     label editor. Label edits happen through Edit Mode.
  */
 export default function CapabilityRoadmap() {
   const { currentVertical } = useNexOs();
-  const { editMode, openQuickEdit, openInWorkbench } = useNdsEditor();
-  const kicker = useLabel("nds.caps.kicker", "// 20-CAPABILITY PLATFORM ROADMAP");
+  const { editMode, openQuickEdit, openInWorkbench, fireAction } = useNdsEditor();
+  const kicker = useLabel("nds.caps.kicker", "// FULL PLATFORM ROADMAP · 20 CAPABILITIES");
   const heading = useLabel("nds.caps.heading", "Modular capabilities. One universal grid.");
+  const subheading = useLabel(
+    "nds.caps.subheading",
+    "The 10 steps above are the sequence — these 20 are every operational surface we deploy for your business.",
+  );
   const caps = currentVertical?.capabilities || [];
+
+  const doAction = (cap) => {
+    fireAction({
+      kind:        cap.modal_kind || "open_module",
+      title:       cap.label,
+      description: cap.description,
+      href:        cap.href,
+    });
+  };
 
   return (
     <section data-testid="nds-capabilities" className="flex flex-col gap-5">
@@ -31,35 +62,21 @@ export default function CapabilityRoadmap() {
         <h2 className="text-nex-silver text-2xl md:text-3xl font-serif tracking-tight">
           {heading}
         </h2>
+        <p className="text-nex-chrome text-sm max-w-3xl">{subheading}</p>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {caps.map((cap, i) => {
-          const editTarget = currentVertical ? { kind: "capability", verticalId: currentVertical.id, itemId: cap.id } : null;
-          // In edit mode, ALWAYS render as a div with click handlers, so we
-          // never accidentally navigate away from /os while editing.
-          if (editMode && editTarget) {
-            return (
-              <Section scope="nds_capability" id={cap.id} key={cap.id}>
-                <EditableCapTile cap={cap} i={i} editTarget={editTarget} />
-              </Section>
-            );
-          }
-
-          const clickable = !!cap.href;
-          const isExternalHash = cap.href && cap.href.startsWith("/#");
-          const Tag = clickable ? (isExternalHash ? "a" : Link) : "div";
-          const props = clickable
-            ? (isExternalHash ? { href: cap.href } : { to: cap.href })
-            : {};
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {caps.map((cap) => {
+          const target = currentVertical ? { kind: "capability", verticalId: currentVertical.id, itemId: cap.id } : null;
           return (
             <Section scope="nds_capability" id={cap.id} key={cap.id}>
-              <Tag
-                {...props}
-                className={`nds-card-dark p-4 flex items-center justify-between gap-3 transition-all duration-200 no-underline text-nex-silver ${clickable ? "hover:border-nex-gold/50 hover:bg-white/[0.05] cursor-pointer" : "hover:border-white/25"}`}
-                data-testid={`nds-cap-${cap.id}`}
-              >
-                {renderCapContents(cap, i, clickable)}
-              </Tag>
+              <CapabilityTile
+                cap={cap}
+                target={target}
+                editMode={editMode}
+                openQuickEdit={openQuickEdit}
+                openInWorkbench={openInWorkbench}
+                onAction={doAction}
+              />
             </Section>
           );
         })}
@@ -73,46 +90,60 @@ export default function CapabilityRoadmap() {
   );
 }
 
-function renderCapContents(cap, i, showArrow) {
+function CapabilityTile({ cap, target, editMode, openQuickEdit, openInWorkbench, onAction }) {
+  const Icon = iconFor(cap.icon);
+  const editHandlers = useSingleOrDoubleClick({
+    onSingle: () => target && openQuickEdit(target),
+    onDouble: () => target && openInWorkbench(target),
+    enabled: editMode && !!target,
+  });
+
+  const handleClick = editMode ? undefined : () => onAction(cap);
+
   return (
-    <>
-      <div className="min-w-0 flex items-center gap-3">
-        <div className="font-mono text-[0.7rem] tracking-[0.18em] text-nex-muted uppercase w-10 shrink-0">
-          {String(i + 1).padStart(2, "0")}
+    <div
+      {...(editMode ? editHandlers : { onClick: handleClick })}
+      data-testid={`nds-cap-${cap.id}`}
+      data-editable={editMode ? "true" : "false"}
+      className={`nds-card relative pt-5 pb-4 px-5 flex flex-col gap-3 cursor-pointer transition-all duration-200 ${editMode ? "hover:ring-2 hover:ring-nex-gold/50" : "hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(124,92,255,0.20)] hover:border-nex-violet/40"}`}
+    >
+      {/* Purple accent bar top */}
+      <span className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-nex-violet via-nex-violet to-nex-gold" />
+
+      {/* Row: icon + status pill */}
+      <div className="flex items-start justify-between">
+        <div className="w-10 h-10 grid place-items-center border border-nex-navy/15 bg-nex-navy/[0.03] text-nex-navy">
+          <Icon className="w-4 h-4" strokeWidth={1.8} />
         </div>
-        <div className="min-w-0">
-          <div className="text-nex-silver font-medium truncate">{cap.label}</div>
-        </div>
-      </div>
-      <div className="flex items-center gap-2 shrink-0">
         <span
-          className={`nds-pill ${TONE_CLASS[cap.tone] || "nds-pill--dim"}`}
+          className={`nds-pill ${TONE_CLASS[cap.tone] || "nds-pill--dim"} whitespace-nowrap`}
           style={{ padding: "4px 10px", fontSize: "0.6rem" }}
           data-testid={`nds-cap-status-${cap.id}`}
         >
           {cap.status}
         </span>
-        {showArrow && <ArrowUpRight className="w-3.5 h-3.5 text-nex-muted" />}
       </div>
-    </>
-  );
-}
 
-function EditableCapTile({ cap, i, editTarget }) {
-  const { openQuickEdit, openInWorkbench } = useNdsEditor();
-  const clickHandlers = useSingleOrDoubleClick({
-    onSingle: () => openQuickEdit(editTarget),
-    onDouble: () => openInWorkbench(editTarget),
-    enabled: true,
-  });
-  return (
-    <div
-      {...clickHandlers}
-      data-testid={`nds-cap-${cap.id}`}
-      data-editable="true"
-      className="nds-card-dark p-4 flex items-center justify-between gap-3 cursor-pointer hover:ring-2 hover:ring-nex-gold/50 hover:bg-white/[0.05] transition-all duration-200"
-    >
-      {renderCapContents(cap, i, true)}
+      {/* Title */}
+      <div className="font-serif text-[1.05rem] font-bold text-nex-navy leading-tight">
+        {cap.label}
+      </div>
+
+      {/* Description */}
+      {cap.description && (
+        <p className="text-sm text-nex-navy/70 leading-snug min-h-[2.6rem]">{cap.description}</p>
+      )}
+
+      {/* CTA */}
+      <div className="mt-auto pt-2 border-t border-nex-navy/8">
+        <span
+          className="inline-flex items-center gap-1.5 text-nex-violet font-mono text-[0.7rem] tracking-[0.14em] uppercase"
+          data-testid={`nds-cap-cta-${cap.id}`}
+        >
+          {editMode ? "Edit tile ›" : "Open live demo ›"}
+          <ArrowUpRight className="w-3.5 h-3.5" />
+        </span>
+      </div>
     </div>
   );
 }

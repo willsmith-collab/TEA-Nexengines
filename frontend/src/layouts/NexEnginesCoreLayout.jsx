@@ -10,6 +10,7 @@ import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
 import CapabilityRoadmap from "@/components/nds/CapabilityRoadmap";
 import QuickEditModal from "@/components/nds/edit/QuickEditModal";
 import WorkbenchOverlay from "@/components/nds/edit/WorkbenchOverlay";
+import ActionModalRegistry from "@/components/nds/actions/ActionModalRegistry";
 import { Section } from "@/lib/dynamicEngine";
 
 /**
@@ -76,6 +77,7 @@ export default function NexEnginesCoreLayout({ children }) {
               conditionally by the NdsEditorProvider. */}
           <QuickEditModal />
           <WorkbenchOverlay />
+          <ActionModalRegistry />
         </div>
       </NdsEditorProvider>
     </NexOsProvider>
