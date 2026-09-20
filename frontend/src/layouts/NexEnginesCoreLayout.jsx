@@ -1,5 +1,6 @@
 import React from "react";
 import { NexOsProvider } from "@/lib/nexOs";
+import { NdsEditorProvider } from "@/lib/ndsEditor";
 import NdsHeader from "@/components/nds/NdsHeader";
 import VerticalSelector from "@/components/nds/VerticalSelector";
 import KpiPulseBar from "@/components/nds/KpiPulseBar";
@@ -7,6 +8,8 @@ import OpsKpiBar from "@/components/nds/OpsKpiBar";
 import LiveSystemFeed from "@/components/nds/LiveSystemFeed";
 import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
 import CapabilityRoadmap from "@/components/nds/CapabilityRoadmap";
+import QuickEditModal from "@/components/nds/edit/QuickEditModal";
+import WorkbenchOverlay from "@/components/nds/edit/WorkbenchOverlay";
 import { Section } from "@/lib/dynamicEngine";
 
 /**
@@ -27,47 +30,54 @@ import { Section } from "@/lib/dynamicEngine";
 export default function NexEnginesCoreLayout({ children }) {
   return (
     <NexOsProvider>
-      <div className="nds-scope w-full" data-testid="nex-engines-core-layout">
-        <NdsHeader />
-        <VerticalSelector />
+      <NdsEditorProvider>
+        <div className="nds-scope w-full" data-testid="nex-engines-core-layout">
+          <NdsHeader />
+          <VerticalSelector />
 
-        <main className="w-full max-w-[1920px] mx-auto px-6 lg:px-10 py-8 flex flex-col gap-10">
-          {/* Tier 1 — KPI Pulse + Live Feed */}
-          <Section scope="nds_root" id="tier_1_kpi_feed">
-            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
-              <KpiPulseBar />
-              <LiveSystemFeed />
-            </div>
-          </Section>
-
-          {/* Tier 1.5 — Platform Ops KPI Row (cross-engine navigation hub) */}
-          <Section scope="nds_root" id="tier_1_5_ops">
-            <OpsKpiBar />
-          </Section>
-
-          {/* Tier 2 — 10-Step Revenue Flow */}
-          <Section scope="nds_root" id="tier_2_ten_step">
-            <TenStepRevenueFlow />
-          </Section>
-
-          {/* Optional child injection (e.g. legacy dashboard block) */}
-          {children && (
-            <Section scope="nds_root" id="tier_2_5_children">
-              <div>{children}</div>
+          <main className="w-full max-w-[1920px] mx-auto px-6 lg:px-10 py-8 flex flex-col gap-10">
+            {/* Tier 1 — KPI Pulse + Live Feed */}
+            <Section scope="nds_root" id="tier_1_kpi_feed">
+              <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
+                <KpiPulseBar />
+                <LiveSystemFeed />
+              </div>
             </Section>
-          )}
 
-          {/* Tier 3 — 20-Capability Roadmap */}
-          <Section scope="nds_root" id="tier_3_capabilities">
-            <CapabilityRoadmap />
-          </Section>
+            {/* Tier 1.5 — Platform Ops KPI Row (cross-engine navigation hub) */}
+            <Section scope="nds_root" id="tier_1_5_ops">
+              <OpsKpiBar />
+            </Section>
 
-          <footer className="border-t border-white/8 pt-6 mt-4 flex items-center justify-between text-[0.7rem] font-mono tracking-[0.2em] text-nex-muted uppercase">
-            <span>NexEngines · NDS-1 · Universal Template · v1</span>
-            <span>© {new Date().getFullYear()} NexEngines</span>
-          </footer>
-        </main>
-      </div>
+            {/* Tier 2 — 10-Step Revenue Flow */}
+            <Section scope="nds_root" id="tier_2_ten_step">
+              <TenStepRevenueFlow />
+            </Section>
+
+            {/* Optional child injection (e.g. legacy dashboard block) */}
+            {children && (
+              <Section scope="nds_root" id="tier_2_5_children">
+                <div>{children}</div>
+              </Section>
+            )}
+
+            {/* Tier 3 — 20-Capability Roadmap */}
+            <Section scope="nds_root" id="tier_3_capabilities">
+              <CapabilityRoadmap />
+            </Section>
+
+            <footer className="border-t border-white/8 pt-6 mt-4 flex items-center justify-between text-[0.7rem] font-mono tracking-[0.2em] text-nex-muted uppercase">
+              <span>NexEngines · NDS-1 · Universal Template · v1</span>
+              <span>© {new Date().getFullYear()} NexEngines</span>
+            </footer>
+          </main>
+
+          {/* Two-Tier editing surfaces — mounted at layout root, rendered
+              conditionally by the NdsEditorProvider. */}
+          <QuickEditModal />
+          <WorkbenchOverlay />
+        </div>
+      </NdsEditorProvider>
     </NexOsProvider>
   );
 }

@@ -407,3 +407,29 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
   - Ops KPIs: $14,751 cash · 5 contacts · 4 previews · 0 recent docs
   - Feed: Brief submissions from all three engines with engine tags
 
+
+## 2026-02-19 · NDS-1 · Two-Tier Editing Architecture (Draggable Modal + Workbench)
+- **Goal**: every KPI card, revenue step, and capability tile becomes inline-editable inside `/os` — a locked design system that Will & Rob can tune without leaving the operating board.
+- **Layer 1 · Quick-Edit Modal** (`/app/frontend/src/components/nds/edit/QuickEditModal.jsx`):
+  - Dark-mode `backdrop-blur-md` scrim; modal itself has hairline border, glassy background, shadow layered.
+  - Header bar is the draggable handle — `⋮⋮` grip icon + `cursor-grab` / `cursor-grabbing` classes, custom mouse + touch handlers, viewport-clamped so the modal can never be dragged off-screen. Double-click the header (or the Reset icon) recenters. Position persisted per session in `localStorage` (`nex_os_modal_pos`).
+  - Inline fields per item kind (`FIELD_SCHEMAS` in `ndsEditor.jsx`): KPI edits label / value / format / icon / notes; Step edits title / status_badge / score / coaching / notes; Capability edits label / status / tone / href / notes.
+  - Footer: **Cancel** · **Save Changes** (gold) · **Expand to Workbench** — save writes an audit entry (`ts`, `who`, `changes[]`) into the item's `audit` array before PUTting the schema.
+  - ESC key closes; scrim click closes; both animate via `transition-all duration-200 ease-in-out`.
+- **Layer 2 · Workbench Overlay** (`/app/frontend/src/components/nds/edit/WorkbenchOverlay.jsx`):
+  - Full-screen `z-60` overlay with a 40 / 60 grid split (stacks on `<lg`).
+  - **Left 40%** — structural config: same inline fields + a **Visible on Dashboard** toggle switch + optional **Show Raw JSON** peek at the working item.
+  - **Right 60%** — full-height notes textarea (WYSIWYG upgrade slot) and timestamped audit-log list (last 50 changes).
+  - Top bar: **Return to Dashboard** left, kind + item title center, **Save Changes** gold right.
+  - Escalates from the Quick-Edit modal's "Expand to Workbench" button OR from a direct double-click on any editable card. Scroll-locked while open. ESC returns to dashboard.
+- **Edit Mode toggle** (`EditModeToggle.jsx` mounted in `NdsHeader`):
+  - Off (default) — cards behave normally: KPIs read-only, Step cards open the lifecycle records modal, Capability tiles deep-link to admin routes. Ops KPI cards still deep-link (values are computed from live Mongo).
+  - On — cards get a gold hover ring; single-click opens QuickEdit; double-click opens Workbench. Toggle state persists in `localStorage` (`nex_os_edit_mode`).
+- **Click resolution** — new `useSingleOrDoubleClick` hook in `ndsEditor.jsx` bridges the browser's native fire-order (`click`, `click`, `dblclick`). Single-click waits 220ms; a dblclick inside that window cancels the pending single and opens the Workbench directly. Every editable card + tile uses the same hook so behavior is uniform.
+- **Persistence** — `NdsEditorProvider.saveItemPatch({kind, verticalId, itemId, patch})`:
+  1. Locates the item inside a schema deep-clone (`_default_schema` respects KPI positions, capability tiles patch the shared `capabilities_template` and mirror to every vertical's expanded `capabilities` array for instant UI sync).
+  2. Appends an audit entry (max 50 kept per item).
+  3. Writes an optimistic snapshot to `localStorage` (`nex_os_schema_cache`) so a network blip never loses the edit.
+  4. `PUT /api/admin/nex-os/schema` → reload schema + refetch live data so KPI/step/feed re-hydrate.
+- **Verified**: Playwright scripted flow passes end-to-end — single-click KPI opens modal, drag repositions modal (mouse-down/move/up), Save Changes persists + toast confirms + modal closes, ESC closes, capability dblclick opens Workbench with left/right/notes, Workbench Save persists, toggling Edit Mode off restores navigation (Cap tiles deep-link again).
+

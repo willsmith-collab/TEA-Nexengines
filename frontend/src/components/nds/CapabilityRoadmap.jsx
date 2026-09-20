@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
+import { useNdsEditor, useSingleOrDoubleClick } from "@/lib/ndsEditor";
 
 const TONE_CLASS = {
   live:   "nds-pill--live",
@@ -18,6 +19,7 @@ const TONE_CLASS = {
  */
 export default function CapabilityRoadmap() {
   const { currentVertical } = useNexOs();
+  const { editMode, openQuickEdit, openInWorkbench } = useNdsEditor();
   const kicker = useLabel("nds.caps.kicker", "// 20-CAPABILITY PLATFORM ROADMAP");
   const heading = useLabel("nds.caps.heading", "Modular capabilities. One universal grid.");
   const caps = currentVertical?.capabilities || [];
@@ -32,9 +34,18 @@ export default function CapabilityRoadmap() {
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {caps.map((cap, i) => {
+          const editTarget = currentVertical ? { kind: "capability", verticalId: currentVertical.id, itemId: cap.id } : null;
+          // In edit mode, ALWAYS render as a div with click handlers, so we
+          // never accidentally navigate away from /os while editing.
+          if (editMode && editTarget) {
+            return (
+              <Section scope="nds_capability" id={cap.id} key={cap.id}>
+                <EditableCapTile cap={cap} i={i} editTarget={editTarget} />
+              </Section>
+            );
+          }
+
           const clickable = !!cap.href;
-          // In-app routes use <Link>, external anchors (like /#friction-audit)
-          // fall back to <a> so the hash resolves via the router.
           const isExternalHash = cap.href && cap.href.startsWith("/#");
           const Tag = clickable ? (isExternalHash ? "a" : Link) : "div";
           const props = clickable
@@ -44,27 +55,10 @@ export default function CapabilityRoadmap() {
             <Section scope="nds_capability" id={cap.id} key={cap.id}>
               <Tag
                 {...props}
-                className={`nds-card-dark p-4 flex items-center justify-between gap-3 transition-all no-underline text-nex-silver ${clickable ? "hover:border-nex-gold/50 hover:bg-white/[0.05] cursor-pointer" : "hover:border-white/25"}`}
+                className={`nds-card-dark p-4 flex items-center justify-between gap-3 transition-all duration-200 no-underline text-nex-silver ${clickable ? "hover:border-nex-gold/50 hover:bg-white/[0.05] cursor-pointer" : "hover:border-white/25"}`}
                 data-testid={`nds-cap-${cap.id}`}
               >
-                <div className="min-w-0 flex items-center gap-3">
-                  <div className="font-mono text-[0.7rem] tracking-[0.18em] text-nex-muted uppercase w-10 shrink-0">
-                    {String(i + 1).padStart(2, "0")}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-nex-silver font-medium truncate">{cap.label}</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`nds-pill ${TONE_CLASS[cap.tone] || "nds-pill--dim"}`}
-                    style={{ padding: "4px 10px", fontSize: "0.6rem" }}
-                    data-testid={`nds-cap-status-${cap.id}`}
-                  >
-                    {cap.status}
-                  </span>
-                  {clickable && <ArrowUpRight className="w-3.5 h-3.5 text-nex-muted" />}
-                </div>
+                {renderCapContents(cap, i, clickable)}
               </Tag>
             </Section>
           );
@@ -76,5 +70,49 @@ export default function CapabilityRoadmap() {
         )}
       </div>
     </section>
+  );
+}
+
+function renderCapContents(cap, i, showArrow) {
+  return (
+    <>
+      <div className="min-w-0 flex items-center gap-3">
+        <div className="font-mono text-[0.7rem] tracking-[0.18em] text-nex-muted uppercase w-10 shrink-0">
+          {String(i + 1).padStart(2, "0")}
+        </div>
+        <div className="min-w-0">
+          <div className="text-nex-silver font-medium truncate">{cap.label}</div>
+        </div>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <span
+          className={`nds-pill ${TONE_CLASS[cap.tone] || "nds-pill--dim"}`}
+          style={{ padding: "4px 10px", fontSize: "0.6rem" }}
+          data-testid={`nds-cap-status-${cap.id}`}
+        >
+          {cap.status}
+        </span>
+        {showArrow && <ArrowUpRight className="w-3.5 h-3.5 text-nex-muted" />}
+      </div>
+    </>
+  );
+}
+
+function EditableCapTile({ cap, i, editTarget }) {
+  const { openQuickEdit, openInWorkbench } = useNdsEditor();
+  const clickHandlers = useSingleOrDoubleClick({
+    onSingle: () => openQuickEdit(editTarget),
+    onDouble: () => openInWorkbench(editTarget),
+    enabled: true,
+  });
+  return (
+    <div
+      {...clickHandlers}
+      data-testid={`nds-cap-${cap.id}`}
+      data-editable="true"
+      className="nds-card-dark p-4 flex items-center justify-between gap-3 cursor-pointer hover:ring-2 hover:ring-nex-gold/50 hover:bg-white/[0.05] transition-all duration-200"
+    >
+      {renderCapContents(cap, i, true)}
+    </div>
   );
 }

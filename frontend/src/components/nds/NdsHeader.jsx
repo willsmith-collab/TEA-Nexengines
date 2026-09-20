@@ -2,6 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { useLabel } from "@/lib/dynamicEngine";
 import { useNexOs } from "@/lib/nexOs";
+import EditModeToggle from "@/components/nds/edit/EditModeToggle";
 
 /**
  * Tier 0 — Global Header.
@@ -40,6 +41,7 @@ export default function NdsHeader() {
 
         {/* Right rail */}
         <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
+          <EditModeToggle />
           {/* LIVE / SANDBOX toggle */}
           <div
             className="inline-flex items-center gap-1 p-1 border border-white/10 bg-white/[0.02]"
