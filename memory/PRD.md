@@ -456,3 +456,22 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - **Frontend** — `CapabilityRoadmap.jsx` rewritten to render the proprietary layout and route clicks through `fireAction()` (schema NOT touched). Edit Mode still gets first crack — when on, single-click opens QuickEdit and double-click opens Workbench exactly as before. Icon resolution converts kebab-case schema names (`clipboard-list`, `users-round`, `file-signature`, `credit-card`, `send`, `folder`, `history`, `landmark`, `wallet`, `layers`, `package`, `sparkles`, `workflow`, `link`, `line-chart`, `trending-up`, `repeat`, `notebook-pen`, `shield-check`, `form-input`) into lucide PascalCase; unknown names fall back to `Grid3x3`.
 - **Verified**: JS console clean, all 20 tiles render new visual, Engine Briefs click opens BriefIntake modal with fields, real POST creates a brief in Mongo, KPI/counts update within the auto-refresh cycle, SMS Dispatch click opens SendSms modal, Stripe click opens OpenModule modal, Edit Mode ON click still opens QuickEdit.
 
+
+## 2026-02-19 · NDS-1 · Floating Multi-Window Operations Console (Non-Blocking Popups)
+- **User reframe**: previous modals were blocking overlays that blurred the main board and only allowed ONE popup at a time. User: *"I need to be able to operate from the popup and I need the capability to open several boxes which means you can blurr out the main board it needs to stay active"* + *"the cards are to large for the 1 thru 20 I need to have 4 to a row"*.
+- **Rebuilt the popup layer as a floating multi-window manager** — every popup (schema editor + every operational action) now behaves like an OS desktop window: no backdrop, no blur, main dashboard stays fully sharp and interactive, unlimited concurrent windows, drag anywhere, minimize into a bottom dock, close independently. z-index bumps on focus so any window can be brought to front.
+- **Files added**:
+  - `/app/frontend/src/lib/floatingWindows.jsx` — `FloatingWindowsProvider` context. `openWindow(kind, payload)` returns id, positions cascade at (55vw+32·n, 120+32·n), z-index auto-increments.
+  - `/app/frontend/src/components/nds/windows/FloatingWindow.jsx` — base draggable shell (drag by header, viewport-clamped, minimize + close buttons, ESC to close, focus on mouse-down).
+  - `/app/frontend/src/components/nds/windows/WindowLayer.jsx` — mounts every open window inside a `pointer-events-none` root so the underlying board stays fully clickable; renders minimized dock at bottom center.
+  - `/app/frontend/src/components/nds/windows/QuickEditContent.jsx` — schema editor body (label / status / tone / href / notes), ported from the old blocking QuickEditModal.
+  - `/app/frontend/src/components/nds/windows/ActionContent.jsx` — Brief Intake / New Contact / Send SMS / Open Module forms as content components (all keep POST /api/friction-audit, /api/crm/contacts, /api/admin/sms/test wiring).
+- **Files deleted**: `edit/QuickEditModal.jsx`, `edit/WorkbenchOverlay.jsx`, `edit/EditModeToggle.jsx`, `actions/ActionModalRegistry.jsx` (all replaced).
+- **`ndsEditor.jsx` refactor** — dropped the global `editMode` toggle + all modal state. Provider now exposes only `saveItemPatch`, `openTileEditor(target)`, `fireTileAction(cfg)`. `useTileHandlers({ target, onEdit })` returns `{ onContextMenu, onTouchStart/End/Move/Cancel }` — every editable tile spreads it to bind right-click AND ~550ms long-press (mobile) to open Quick Edit. Left-click stays free for the tile's operational action.
+- **Interaction model**:
+  - **Left-click** any Capability tile → opens its functional Action window (Brief Intake, New Contact, SMS, Open Module).
+  - **Right-click / long-press** any KPI, Step or Capability tile → opens the Quick Edit floating window for that item.
+  - The old "Edit Mode" toggle is DELETED. Replaced by a compact `Right-click to edit` hint chip in the header.
+- **Grid**: Capability Roadmap now `xl:grid-cols-4` (was `lg:grid-cols-3`) — 20 tiles fit in 5 rows of 4 with tighter padding (`pt-4 pb-3 px-4`, `gap-3`, smaller icon+font sizes) so cards no longer feel oversized.
+- **Verified**: opened 4 windows simultaneously (BriefIntake + 2× OpenModule + QuickEdit) — z-indices 51/52/53/54, positions cascaded 1056/1088/1120/1152 × 120/152/184/216, main board tiles remained fully sharp and readable behind them, `pointer-events-none` on the window layer root confirmed. Drag verified. Minimize → dock chip appeared. Grid computed as `451px 451px 451px 451px` (4 columns).
+

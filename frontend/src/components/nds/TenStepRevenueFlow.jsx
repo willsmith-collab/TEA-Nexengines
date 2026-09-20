@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
-import { useNdsEditor, useSingleOrDoubleClick } from "@/lib/ndsEditor";
+import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
 import StepCoachingModal from "./StepCoachingModal";
 
 /**
@@ -15,7 +15,6 @@ import StepCoachingModal from "./StepCoachingModal";
  */
 export default function TenStepRevenueFlow() {
   const { currentVertical, stepBadges, mode } = useNexOs();
-  const { editMode, openQuickEdit, openInWorkbench } = useNdsEditor();
   const kicker = useLabel("nds.steps.kicker", "// 10-STEP REVENUE FLOW · UNIVERSAL LIFECYCLE");
   const heading = useLabel("nds.steps.heading", "Every dollar. Every step. Every vertical.");
   const [openStep, setOpenStep] = useState(null);
@@ -80,20 +79,16 @@ export default function TenStepRevenueFlow() {
 }
 
 function StepCard({ step, badgeText, hasLiveCount, editTarget, onOpenCoaching }) {
-  const { editMode, openQuickEdit, openInWorkbench } = useNdsEditor();
-  const clickHandlers = useSingleOrDoubleClick({
-    onSingle: () => editTarget && openQuickEdit(editTarget),
-    onDouble: () => editTarget && openInWorkbench(editTarget),
-    enabled: editMode && !!editTarget,
-  });
-  const rest = editMode ? clickHandlers : { onClick: onOpenCoaching };
+  const { openTileEditor } = useNdsEditor();
+  const tileHandlers = useTileHandlers({ target: editTarget, onEdit: openTileEditor });
   return (
     <button
       type="button"
-      className={`nds-step w-full text-left transition-all duration-200 ${editMode ? "hover:ring-2 hover:ring-nex-gold/50" : ""}`}
+      className="nds-step w-full text-left transition-all duration-200"
       data-testid={`nds-step-${step.id}`}
-      data-editable={editMode ? "true" : "false"}
-      {...rest}
+      onClick={onOpenCoaching}
+      {...tileHandlers}
+      title="Click to open coaching · Right-click to edit"
     >
       <span className="nds-step__bar" />
       <span className="nds-step__num">STEP {step.id}</span>

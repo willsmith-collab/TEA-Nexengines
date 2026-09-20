@@ -1,42 +1,24 @@
 /**
- * NdsEditorProvider — Two-Tier Editing Architecture for the NDS-1 sandbox.
+ * NdsEditorProvider — schema persistence only (post-floating-windows refactor).
  *
- * Layer 1: Quick-Edit Modal (draggable) — click a KPI / Step / Capability while
- *          Edit Mode is on. Inline fields for the primary attributes; Save
- *          persists straight back into the master schema doc.
- * Layer 2: Workbench Overlay — full-screen 40/60 split for structural config
- *          on the left and a rich note + audit log on the right.
+ * Popup/window management has moved to `useFloatingWindows`. This provider
+ * now only exposes:
+ *   • saveItemPatch({kind, verticalId, itemId, patch})  → PUT master schema
+ *   • openTileEditor(target) / fireTileAction(cfg) helpers that dispatch
+ *     into the floating windows manager (kept here so tile components have
+ *     one import).
  *
- * Persistence:
- *   - Master schema lives in Mongo (`nex_os_schema`) and is edited via
- *     PUT /api/admin/nex-os/schema.
- *   - Every save also writes an audit entry (who/when/what) into the item's
- *     `audit` array so operators can see the change history in the Workbench.
- *   - A local snapshot is cached to localStorage (`nex_os_schema_cache`) for
- *     resilience across page reloads — the provider always trusts the server
- *     response first and falls back to the cache only on network failure.
+ * The old `editMode` toggle is DELETED. Editing is always available via
+ * right-click / long-press on any tile.
  */
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 import { useNexOs } from "@/lib/nexOs";
+import { useFloatingWindows } from "@/lib/floatingWindows";
 
 const Ctx = createContext(null);
 
-const STORAGE = {
-  editMode:      "nex_os_edit_mode",
-  modalPos:      "nex_os_modal_pos",
-  schemaCache:   "nex_os_schema_cache",
-};
-
-const read = (k, fallback = null) => {
-  try { return localStorage.getItem(k); } catch { return fallback; }
-};
-const write = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-
-// ────────────────────────────────────────────────────────────
-// Schema mutation helpers — locate & patch an item by (kind, id)
-// ────────────────────────────────────────────────────────────
 const cloneSchema = (s) => JSON.parse(JSON.stringify(s));
 
 const findVerticalIdx = (schema, verticalId) =>
@@ -70,11 +52,6 @@ const applyPatch = (schema, kind, verticalId, itemId, patch, actorEmail) => {
     Object.assign(arr[idx], patch);
     audit(arr[idx]);
   } else if (kind === "capability") {
-    // Capability edits are TEMPLATE edits — the 20-tile grid is a single
-    // universal roadmap. Patch the schema-root template; then mirror to any
-    // per-vertical `capabilities` arrays (populated by the backend at read
-    // time) so the on-screen state updates instantly without waiting for
-    // the next reload.
     const tpl = next.capabilities_template || [];
     const idx = tpl.findIndex((c) => c.id === itemId);
     if (idx < 0) return null;
@@ -92,80 +69,37 @@ const applyPatch = (schema, kind, verticalId, itemId, patch, actorEmail) => {
   return next;
 };
 
-const locateItem = (schema, kind, verticalId, itemId) => {
-  if (!schema) return null;
-  const v = (schema.verticals || []).find((x) => x.id === verticalId);
-  if (!v) return null;
-  if (kind === "kpi") return (v.kpis || []).find((k) => k.id === itemId);
-  if (kind === "step") return (v.steps || []).find((s) => s.id === itemId);
-  if (kind === "capability") {
-    const tpl = (schema.capabilities_template || []).find((c) => c.id === itemId);
-    if (tpl) return tpl;
-    const perV = v.capabilities;
-    if (Array.isArray(perV) && perV.length) {
-      const hit = perV.find((c) => c.id === itemId);
-      if (hit) return hit;
-    }
-    return null;
-  }
-  return null;
-};
-
-// ────────────────────────────────────────────────────────────
-// Provider
-// ────────────────────────────────────────────────────────────
 export const NdsEditorProvider = ({ children }) => {
   const { schema, reloadSchema, reloadLive, vertical, mode } = useNexOs();
-  const [editMode, setEditModeRaw] = useState(() => read(STORAGE.editMode) === "true");
-  const [openQuick, setOpenQuick] = useState(null);       // {kind, verticalId, itemId}
-  const [openWorkbench, setOpenWorkbench] = useState(null);
-  const [openAction, setOpenAction] = useState(null);     // {kind, title, description, href, item}
-  const [saving, setSaving] = useState(false);
+  const { openWindow } = useFloatingWindows();
   const meRef = useRef(null);
+  const [saving, setSaving] = React.useState(false);
 
   useEffect(() => {
-    // Best-effort read of the logged-in user's email for audit trails.
     try {
       const u = JSON.parse(localStorage.getItem("nex_user") || "null");
       if (u?.email) meRef.current = u.email;
     } catch {}
   }, []);
 
-  const setEditMode = useCallback((v) => {
-    setEditModeRaw(v);
-    write(STORAGE.editMode, v ? "true" : "false");
-    if (!v) { setOpenQuick(null); setOpenWorkbench(null); }
-  }, []);
-
-  const openQuickEdit = useCallback((target) => {
+  /**
+   * Open the Quick-Edit floating window for a tile.
+   *   target = { kind: "kpi"|"step"|"capability", verticalId, itemId }
+   */
+  const openTileEditor = useCallback((target) => {
     if (!target) return;
-    setOpenQuick(target);
-  }, []);
-
-  const openInWorkbench = useCallback((target) => {
-    setOpenQuick(null);
-    setOpenWorkbench(target);
-  }, []);
-
-  const fireAction = useCallback((cfg) => {
-    // cfg = { kind, title, description?, href? }
-    if (!cfg?.kind) return;
-    setOpenQuick(null);
-    setOpenWorkbench(null);
-    setOpenAction(cfg);
-  }, []);
-  const closeAction = useCallback(() => setOpenAction(null), []);
-
-  const closeAll = useCallback(() => {
-    setOpenQuick(null);
-    setOpenWorkbench(null);
-    setOpenAction(null);
-  }, []);
+    openWindow("quickEdit", target);
+  }, [openWindow]);
 
   /**
-   * Save an item patch into the master schema. Optimistic — mutates the
-   * in-memory clone, PUTs the whole schema, then reloads to sync context.
+   * Open a functional action window (Brief Intake, New Contact, Send SMS, etc.)
+   *   cfg = { kind, title?, description?, href? }
    */
+  const fireTileAction = useCallback((cfg) => {
+    if (!cfg?.kind) return;
+    openWindow(cfg.kind, cfg);
+  }, [openWindow]);
+
   const saveItemPatch = useCallback(async ({ kind, verticalId, itemId, patch }) => {
     if (!schema) return false;
     const next = applyPatch(schema, kind, verticalId, itemId, patch, meRef.current);
@@ -175,11 +109,9 @@ export const NdsEditorProvider = ({ children }) => {
     }
     setSaving(true);
     try {
-      write(STORAGE.schemaCache, JSON.stringify(next));
       await apiClient.put("/admin/nex-os/schema", { schema: next });
       await reloadSchema();
       await reloadLive(vertical, mode);
-      toast.success("Saved");
       return true;
     } catch (e) {
       toast.error(e?.response?.data?.detail || "Save failed");
@@ -187,21 +119,10 @@ export const NdsEditorProvider = ({ children }) => {
     } finally { setSaving(false); }
   }, [schema, reloadSchema, reloadLive, vertical, mode]);
 
-  /** Look up the current live copy of the item currently being edited. */
-  const openItem = useMemo(() => {
-    const target = openQuick || openWorkbench;
-    if (!target || !schema) return null;
-    const item = locateItem(schema, target.kind, target.verticalId, target.itemId);
-    return item ? { ...target, item } : null;
-  }, [openQuick, openWorkbench, schema]);
-
   const value = useMemo(() => ({
-    editMode, setEditMode,
-    openQuick, openWorkbench, openItem,
-    openQuickEdit, openInWorkbench, closeAll,
+    openTileEditor, fireTileAction,
     saveItemPatch, saving,
-    openAction, fireAction, closeAction,
-  }), [editMode, openQuick, openWorkbench, openItem, openQuickEdit, openInWorkbench, closeAll, saveItemPatch, saving, setEditMode, openAction, fireAction, closeAction]);
+  }), [openTileEditor, fireTileAction, saveItemPatch, saving]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };
@@ -212,7 +133,7 @@ export const useNdsEditor = () => {
   return v;
 };
 
-/** Field schema per item kind — drives which inputs render in the modal. */
+/** Field schema per item kind — drives which inputs render in Quick Edit. */
 export const FIELD_SCHEMAS = {
   kpi: [
     { key: "label",  label: "Label",          type: "text" },
@@ -238,37 +159,34 @@ export const FIELD_SCHEMAS = {
 };
 
 /**
- * useSingleOrDoubleClick — resolves single-vs-double click on any editable
- * tile. Single-click waits ~220ms to make sure a dblclick isn't coming;
- * dblclick cancels the pending single-click.
+ * useTileHandlers — one hook every editable tile uses to bind:
+ *   • right-click (contextmenu) / long-press → open Quick-Edit window
+ *   • left click behaviour is up to the caller (usually: open action window)
  *
- * Returns { onClick, onDoubleClick } to spread onto the element.
+ * Returns spread-props { onContextMenu, onTouchStart, onTouchEnd, onTouchMove }.
  */
-export const useSingleOrDoubleClick = ({ onSingle, onDouble, enabled = true, delay = 220 }) => {
-  const timerRef = React.useRef(null);
-  const clear = () => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  };
-  React.useEffect(() => clear, []);
-  if (!enabled) return {};
+export const useTileHandlers = ({ target, onEdit }) => {
+  const timer = useRef(null);
+  const moved = useRef(false);
+
+  const clearTimer = () => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } };
+
   return {
-    onClick: (e) => {
-      e.preventDefault?.();
-      e.stopPropagation?.();
-      if (timerRef.current) return;
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        onSingle?.(e);
-      }, delay);
+    onContextMenu: (e) => {
+      if (!target) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onEdit?.(target);
     },
-    onDoubleClick: (e) => {
-      e.preventDefault?.();
-      e.stopPropagation?.();
-      clear();
-      onDouble?.(e);
+    onTouchStart: (e) => {
+      moved.current = false;
+      clearTimer();
+      timer.current = setTimeout(() => {
+        if (!moved.current && target) onEdit?.(target);
+      }, 550);
     },
+    onTouchMove: () => { moved.current = true; clearTimer(); },
+    onTouchEnd:  () => { clearTimer(); },
+    onTouchCancel: () => { clearTimer(); },
   };
 };

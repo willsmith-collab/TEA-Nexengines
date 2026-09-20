@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { useLabel } from "@/lib/dynamicEngine";
 import { useNexOs } from "@/lib/nexOs";
-import EditModeToggle from "@/components/nds/edit/EditModeToggle";
+import { MousePointerClick } from "lucide-react";
 
 /**
  * Tier 0 — Global Header.
@@ -41,7 +41,13 @@ export default function NdsHeader() {
 
         {/* Right rail */}
         <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
-          <EditModeToggle />
+          <div
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-white/10 bg-white/[0.02] text-nex-muted font-mono text-[0.6rem] tracking-[0.14em] uppercase"
+            data-testid="nds-edit-hint"
+            title="Right-click any tile to edit its schema"
+          >
+            <MousePointerClick className="w-3 h-3" /> Right-click to edit
+          </div>
           {/* LIVE / SANDBOX toggle */}
           <div
             className="inline-flex items-center gap-1 p-1 border border-white/10 bg-white/[0.02]"

@@ -2,7 +2,7 @@ import React from "react";
 import { DollarSign, Briefcase, Users, Receipt, Activity } from "lucide-react";
 import { useNexOs, formatKpi } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
-import { useNdsEditor, useSingleOrDoubleClick } from "@/lib/ndsEditor";
+import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
 
 const ICONS = {
   dollar: DollarSign,
@@ -56,18 +56,14 @@ export default function KpiPulseBar() {
 }
 
 function KpiCard({ k, Icon, target, liveTag, demoTag }) {
-  const { editMode, openQuickEdit, openInWorkbench } = useNdsEditor();
-  const clickHandlers = useSingleOrDoubleClick({
-    onSingle: () => target && openQuickEdit(target),
-    onDouble: () => target && openInWorkbench(target),
-    enabled: editMode && !!target,
-  });
+  const { openTileEditor } = useNdsEditor();
+  const tileHandlers = useTileHandlers({ target, onEdit: openTileEditor });
   return (
     <div
-      {...clickHandlers}
-      className={`nds-card p-5 relative transition-all duration-200 ${editMode ? "cursor-pointer hover:ring-2 hover:ring-nex-gold/50 hover:-translate-y-0.5" : ""}`}
+      {...tileHandlers}
+      className="nds-card p-5 relative transition-all duration-200"
       data-testid={`nds-kpi-card-${k.id}`}
-      data-editable={editMode ? "true" : "false"}
+      title="Right-click to edit"
     >
       <div className="flex items-start justify-between">
         <div className="nds-label">{k.label}</div>
