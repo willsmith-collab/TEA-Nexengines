@@ -20,7 +20,7 @@ const Ctx = createContext(null);
 const DEFAULT_SIZE = {
   quickEdit:     { w: 440, h: 560 },
   workbench:     { w: 900, h: 620 },
-  brief_intake:  { w: 500, h: 620 },
+  brief_intake:  { w: 780, h: 720 },
   new_contact:   { w: 500, h: 560 },
   send_sms:      { w: 500, h: 460 },
   open_module:   { w: 480, h: 320 },

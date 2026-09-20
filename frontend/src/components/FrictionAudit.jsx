@@ -157,7 +157,7 @@ const StackRow = ({ label, options, value, onToggle, testKey }) => (
 );
 
 // ============ MAIN ============
-const FrictionAudit = () => {
+const FrictionAudit = ({ embedded = false, onDone } = {}) => {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(initial);
   const [submitting, setSubmitting] = useState(false);
@@ -207,9 +207,14 @@ const FrictionAudit = () => {
 
   // ============ RESULT SCREEN ============
   if (result) {
+    const ResultOuter = embedded ? "div" : "section";
     return (
-      <section id="friction-audit" data-testid="friction-audit-section" className="relative py-28 lg:py-36 bg-[#0A0F1C]">
-        <div className="max-w-3xl mx-auto px-6">
+      <ResultOuter
+        id={embedded ? undefined : "friction-audit"}
+        data-testid="friction-audit-section"
+        className={embedded ? "" : "relative py-28 lg:py-36 bg-[#0A0F1C]"}
+      >
+        <div className={embedded ? "px-5 py-6" : "max-w-3xl mx-auto px-6"}>
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
@@ -250,19 +255,25 @@ const FrictionAudit = () => {
               <p className="mono-body text-[11px] mb-8">✓ Owner alert dispatched from will.s@nexengines.com</p>
             )}
 
-            <button onClick={restart} data-testid="restart-audit-btn" className="tick-btn-secondary mx-auto">
-              Submit another brief
+            <button onClick={embedded && onDone ? onDone : restart} data-testid="restart-audit-btn" className="tick-btn-secondary mx-auto">
+              {embedded && onDone ? "Close" : "Submit another brief"}
             </button>
           </motion.div>
         </div>
-      </section>
+      </ResultOuter>
     );
   }
 
   // ============ MULTI-STEP FORM ============
+  const FormOuter = embedded ? "div" : "section";
   return (
-    <section id="friction-audit" data-testid="friction-audit-section" className="relative py-28 lg:py-36 bg-[#0A0F1C]">
-      <div className="max-w-5xl mx-auto px-6">
+    <FormOuter
+      id={embedded ? undefined : "friction-audit"}
+      data-testid="friction-audit-section"
+      className={embedded ? "" : "relative py-28 lg:py-36 bg-[#0A0F1C]"}
+    >
+      <div className={embedded ? "px-5 py-5" : "max-w-5xl mx-auto px-6"}>
+        {!embedded && (
         <div className="text-center max-w-2xl mx-auto mb-14">
           <div className="flex items-center justify-center gap-4 mb-6">
             <div className="h-px w-8 bg-nex-gold" />
@@ -276,6 +287,7 @@ const FrictionAudit = () => {
             Five short steps. ~5 minutes. We capture everything we need to match you to an engine and start your prototype the moment we&apos;re aligned.
           </p>
         </div>
+        )}
 
         {/* Step indicator + progress */}
         <div className="mb-8">
@@ -711,7 +723,7 @@ const FrictionAudit = () => {
           </div>
         </div>
       </div>
-    </section>
+    </FormOuter>
   );
 };
 

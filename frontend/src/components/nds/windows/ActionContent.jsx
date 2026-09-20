@@ -3,12 +3,12 @@
  * Ported from the old ActionModalRegistry, minus the blocking scrim shell.
  */
 import React, { useState } from "react";
-import axios from "axios";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Send, ArrowUpRight } from "lucide-react";
-import { API, apiClient } from "@/lib/auth";
+import { apiClient } from "@/lib/auth";
 import { useFloatingWindows } from "@/lib/floatingWindows";
+import FrictionAudit from "@/components/FrictionAudit";
 
 const inputCls = "bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none px-3 py-2 text-nex-silver font-mono text-sm transition-all duration-200";
 const submitCls = "w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-nex-gold text-nex-navy font-mono text-[0.7rem] tracking-[0.22em] uppercase hover:bg-nex-goldbright disabled:opacity-60 transition-all duration-200";
@@ -23,69 +23,10 @@ const Field = ({ label, children, testId }) => (
 /* ── 1. Brief Intake ─────────────────────────────────────────────── */
 export function BriefIntakeContent({ win }) {
   const { closeWindow } = useFloatingWindows();
-  const [saving, setSaving] = useState(false);
-  const [f, setF] = useState({
-    full_name: "", email: "", phone: "", business_name: "", industry: "",
-    team_size: "1-5", bottleneck: "",
-  });
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
-
-  const submit = async (ev) => {
-    ev?.preventDefault();
-    if (!f.full_name || !f.email || !f.business_name) {
-      toast.error("Name, email and business name are required");
-      return;
-    }
-    setSaving(true);
-    try {
-      const payload = {
-        full_name: f.full_name, email: f.email, phone: f.phone || "",
-        business_name: f.business_name, industry: f.industry || "Other",
-        team_size: f.team_size, years_in_business: "",
-        website: "", service_area: "",
-        comms_tools: [], scheduling_tools: [], invoicing_tools: [],
-        crm_tools: [], inventory_tools: [], reporting_tools: [],
-        tech_frustrations: "",
-        bottleneck: f.bottleneck || "General workflow friction",
-        secondary_bottleneck: "",
-      };
-      await axios.post(`${API}/friction-audit`, payload);
-      toast.success(`Brief submitted for ${f.business_name}`);
-      closeWindow(win.id);
-    } catch (e) {
-      toast.error(e?.response?.data?.detail || "Submission failed");
-    } finally { setSaving(false); }
-  };
-
   return (
-    <form onSubmit={submit} className="p-5 space-y-3" data-testid="nds-action-brief-intake">
-      <Field label="Full Name *" testId="nds-brief-name">
-        <input className={inputCls} value={f.full_name} onChange={set("full_name")} placeholder="Rob Hatch" autoFocus />
-      </Field>
-      <Field label="Email *" testId="nds-brief-email">
-        <input type="email" className={inputCls} value={f.email} onChange={set("email")} placeholder="rob@company.com" />
-      </Field>
-      <Field label="Phone" testId="nds-brief-phone">
-        <input className={inputCls} value={f.phone} onChange={set("phone")} placeholder="214-555-0134" />
-      </Field>
-      <Field label="Business Name *" testId="nds-brief-business">
-        <input className={inputCls} value={f.business_name} onChange={set("business_name")} placeholder="Delgado Refrigeration" />
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Industry"><input className={inputCls} value={f.industry} onChange={set("industry")} placeholder="HVAC" /></Field>
-        <Field label="Team Size">
-          <select className={inputCls} value={f.team_size} onChange={set("team_size")}>
-            <option>1-5</option><option>6-20</option><option>21-50</option><option>50+</option>
-          </select>
-        </Field>
-      </div>
-      <Field label="Primary Bottleneck">
-        <textarea className={inputCls} rows={3} value={f.bottleneck} onChange={set("bottleneck")} />
-      </Field>
-      <button type="submit" disabled={saving} data-testid="nds-brief-submit" className={submitCls}>
-        <Send className="w-4 h-4" /> {saving ? "Submitting…" : "Submit Brief"}
-      </button>
-    </form>
+    <div data-testid="nds-action-brief-intake" className="bg-[#0A0F1C]">
+      <FrictionAudit embedded onDone={() => closeWindow(win.id)} />
+    </div>
   );
 }
 
