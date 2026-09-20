@@ -71,8 +71,25 @@ export default function NdsSchemaEditorPage() {
   const updateStep = (idx, patch) => {
     updateVertical({ steps: currentV.steps.map((k, i) => i === idx ? { ...k, ...patch } : k) });
   };
+  /**
+   * Capability edits are TEMPLATE edits — the 20-tile grid is one universal
+   * roadmap. Patch `schema.capabilities_template` (the persisted source of
+   * truth) and mirror to every vertical's derived `capabilities` array so
+   * the editor UI reflects the change immediately. The backend derives
+   * capabilities from the template on read and strips the mirror on save,
+   * so this stays consistent across every vertical tab.
+   */
   const updateCap = (idx, patch) => {
-    updateVertical({ capabilities: currentV.capabilities.map((k, i) => i === idx ? { ...k, ...patch } : k) });
+    setSchema((s) => {
+      const nextTpl = (s.capabilities_template || []).map((k, i) => i === idx ? { ...k, ...patch } : k);
+      const nextVerticals = (s.verticals || []).map((v) => ({
+        ...v,
+        capabilities: Array.isArray(v.capabilities)
+          ? v.capabilities.map((k, i) => i === idx ? { ...k, ...patch } : k)
+          : v.capabilities,
+      }));
+      return { ...s, capabilities_template: nextTpl, verticals: nextVerticals };
+    });
   };
   const updateFeed = (idx, patch) => {
     updateVertical({ live_feed_events: (currentV.live_feed_events || []).map((k, i) => i === idx ? { ...k, ...patch } : k) });
