@@ -41,6 +41,23 @@ const subtitleFor = (win) => {
   return win.payload?.description || null;
 };
 
+/**
+ * popoutHrefFor — maps a window to its dedicated full-page URL so the user
+ * can "pop out" a popup into its own browser tab. Returns null when there
+ * is no matching standalone page (button then hides).
+ */
+const popoutHrefFor = (win) => {
+  switch (win.kind) {
+    case "brief_intake":  return "/new-brief";                      // full-page Friction Audit
+    case "new_contact":   return "/admin/contacts";                 // CRM contacts list — new form inline
+    case "send_sms":      return "/admin/sms";                      // SMS console
+    case "open_module":   return win.payload?.href || null;
+    case "quickEdit":     return "/admin/nds";                      // full JSON schema editor
+    case "step_coaching": return `/admin/briefs?step=${encodeURIComponent(win.payload?.step?.id || "")}`;
+    default:              return null;
+  }
+};
+
 export default function WindowLayer() {
   const { windows, restoreWindow, closeWindow } = useFloatingWindows();
   const open = windows.filter((w) => !w.minimized);
@@ -62,6 +79,7 @@ export default function WindowLayer() {
               kicker={entry.kicker}
               title={titleFor(win)}
               subtitle={subtitleFor(win)}
+              popoutHref={popoutHrefFor(win)}
             >
               <Content win={win} />
             </FloatingWindow>

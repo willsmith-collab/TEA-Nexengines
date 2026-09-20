@@ -44,6 +44,7 @@ import LayoutEditorPage from "@/pages/admin/LayoutEditorPage";
 import LabelsEditorPage from "@/pages/admin/LabelsEditorPage";
 import NdsSchemaEditorPage from "@/pages/admin/NdsSchemaEditorPage";
 import OsPage from "@/pages/OsPage";
+import NewBriefPage from "@/pages/NewBriefPage";
 import PreviewPublic from "@/pages/PreviewPublic";
 import CheckoutSuccess from "@/pages/CheckoutSuccess";
 import CheckoutCancel from "@/pages/CheckoutCancel";
@@ -72,6 +73,7 @@ const AppRoutes = () => {
     pathname.startsWith("/r/") ||
     pathname.startsWith("/sandbox") ||
     pathname.startsWith("/os") ||
+    pathname.startsWith("/new-brief") ||
     pathname === "/privacy";
 
   return (
@@ -112,6 +114,7 @@ const AppRoutes = () => {
           <Route path="/admin/nds" element={<ProtectedRoute><NdsSchemaEditorPage /></ProtectedRoute>} />
           {/* NexEngines OS — universal core layout */}
           <Route path="/os" element={<ProtectedRoute><OsPage /></ProtectedRoute>} />          {/* Client preview */}
+          <Route path="/new-brief" element={<NewBriefPage />} />
           <Route path="/preview/:slug" element={<PreviewPublic />} />
           {/* Checkout */}
           <Route path="/checkout/success" element={<CheckoutSuccess />} />

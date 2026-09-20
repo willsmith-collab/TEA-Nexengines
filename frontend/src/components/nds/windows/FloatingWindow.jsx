@@ -9,7 +9,7 @@
  *   • Close removes the window from the manager.
  */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { GripVertical, Minus, X } from "lucide-react";
+import { GripVertical, Minus, X, ExternalLink } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 
 const clamp = (win) => {
@@ -22,7 +22,7 @@ const clamp = (win) => {
   };
 };
 
-export default function FloatingWindow({ win, kicker, title, subtitle, children }) {
+export default function FloatingWindow({ win, kicker, title, subtitle, popoutHref, children }) {
   const { focusWindow, updateWindow, minimizeWindow, closeWindow } = useFloatingWindows();
   const [dragging, setDragging] = useState(false);
   const dragOffset = useRef({ dx: 0, dy: 0 });
@@ -138,6 +138,20 @@ export default function FloatingWindow({ win, kicker, title, subtitle, children 
           </div>
         </div>
         <div className="flex items-center gap-0.5">
+          {popoutHref && (
+            <a
+              href={popoutHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-window-btn
+              data-testid={`nds-floating-window-popout-${win.kind}`}
+              className="w-7 h-7 grid place-items-center hover:bg-white/5 text-nex-chrome"
+              aria-label="Open in new tab"
+              title="Open in new tab"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
           <button
             type="button"
             data-window-btn
