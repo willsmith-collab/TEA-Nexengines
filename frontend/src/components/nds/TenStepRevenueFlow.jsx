@@ -1,9 +1,8 @@
-import React, { useState } from "react";
+import React from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
-import StepCoachingModal from "./StepCoachingModal";
 
 /**
  * Tier 2 — 10-Step Revenue Flow (2×5 grid on desktop).
@@ -15,11 +14,17 @@ import StepCoachingModal from "./StepCoachingModal";
  */
 export default function TenStepRevenueFlow() {
   const { currentVertical, stepBadges, mode } = useNexOs();
+  const { fireTileAction } = useNdsEditor();
   const kicker = useLabel("nds.steps.kicker", "// 10-STEP REVENUE FLOW · UNIVERSAL LIFECYCLE");
   const heading = useLabel("nds.steps.heading", "Every dollar. Every step. Every vertical.");
-  const [openStep, setOpenStep] = useState(null);
 
   const steps = currentVertical?.steps || [];
+
+  const openCoaching = (step) => fireTileAction({
+    kind: "step_coaching",
+    step,
+    verticalId: currentVertical?.id,
+  });
 
   return (
     <section data-testid="nds-ten-step" className="flex flex-col gap-5">
@@ -30,14 +35,16 @@ export default function TenStepRevenueFlow() {
             {heading}
           </h2>
         </div>
-        {/* + New Brief · always jumps to the public intake so real briefs flow through the same pipeline */}
-        <a
-          href="/#friction-audit"
+        {/* + New Brief · opens the friction-audit intake as a floating popup
+            (in-console flow, no redirect to the marketing page). */}
+        <button
+          type="button"
+          onClick={() => fireTileAction({ kind: "brief_intake", title: "New Friction Audit Brief" })}
           data-testid="nds-new-brief-btn"
           className="inline-flex items-center gap-2 px-4 py-2 border border-nex-gold/50 text-nex-gold font-mono text-[0.7rem] tracking-[0.22em] uppercase hover:bg-nex-gold hover:text-nex-navy transition-colors self-start md:self-auto"
         >
           <Plus className="w-4 h-4" /> New Brief
-        </a>
+        </button>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -55,7 +62,7 @@ export default function TenStepRevenueFlow() {
                 badgeText={badgeText}
                 hasLiveCount={hasLiveCount}
                 editTarget={editTarget}
-                onOpenCoaching={() => setOpenStep(step)}
+                onOpenCoaching={() => openCoaching(step)}
               />
             </Section>
           );
@@ -66,14 +73,6 @@ export default function TenStepRevenueFlow() {
           </div>
         )}
       </div>
-
-      {openStep && (
-        <StepCoachingModal
-          step={openStep}
-          verticalId={currentVertical?.id}
-          onClose={() => setOpenStep(null)}
-        />
-      )}
     </section>
   );
 }

@@ -18,12 +18,13 @@ import React, { createContext, useCallback, useContext, useMemo, useRef, useStat
 const Ctx = createContext(null);
 
 const DEFAULT_SIZE = {
-  quickEdit:    { w: 440, h: 560 },
-  workbench:    { w: 900, h: 620 },
-  brief_intake: { w: 500, h: 620 },
-  new_contact:  { w: 500, h: 560 },
-  send_sms:     { w: 500, h: 460 },
-  open_module:  { w: 480, h: 320 },
+  quickEdit:     { w: 440, h: 560 },
+  workbench:     { w: 900, h: 620 },
+  brief_intake:  { w: 500, h: 620 },
+  new_contact:   { w: 500, h: 560 },
+  send_sms:      { w: 500, h: 460 },
+  open_module:   { w: 480, h: 320 },
+  step_coaching: { w: 560, h: 620 },
 };
 
 const cascadeStep = 32;

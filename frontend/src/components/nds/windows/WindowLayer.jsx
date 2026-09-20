@@ -8,6 +8,7 @@ import { Maximize2, X } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import FloatingWindow from "@/components/nds/windows/FloatingWindow";
 import QuickEditContent from "@/components/nds/windows/QuickEditContent";
+import StepCoachingContent from "@/components/nds/windows/StepCoachingContent";
 import {
   BriefIntakeContent,
   NewContactContent,
@@ -16,17 +17,21 @@ import {
 } from "@/components/nds/windows/ActionContent";
 
 const KIND_MAP = {
-  quickEdit:    { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
-  brief_intake: { Content: BriefIntakeContent,   kicker: "// NEW FRICTION AUDIT BRIEF" },
-  new_contact:  { Content: NewContactContent,    kicker: "// NEW CRM CONTACT" },
-  send_sms:     { Content: SendSmsContent,       kicker: "// SEND SMS" },
-  open_module:  { Content: OpenModuleContent,    kicker: "// OPEN MODULE" },
+  quickEdit:     { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
+  brief_intake:  { Content: BriefIntakeContent,   kicker: "// NEW FRICTION AUDIT BRIEF" },
+  new_contact:   { Content: NewContactContent,    kicker: "// NEW CRM CONTACT" },
+  send_sms:      { Content: SendSmsContent,       kicker: "// SEND SMS" },
+  open_module:   { Content: OpenModuleContent,    kicker: "// OPEN MODULE" },
+  step_coaching: { Content: StepCoachingContent,  kicker: "// STEP COACHING" },
 };
 
 const titleFor = (win) => {
   if (win.kind === "quickEdit") {
     const kindLabel = { kpi: "KPI Card", step: "Revenue Step", capability: "Capability Tile" }[win.payload?.kind] || win.payload?.kind;
     return `Edit · ${kindLabel}`;
+  }
+  if (win.kind === "step_coaching") {
+    return `Step ${win.payload?.step?.id || ""} · ${win.payload?.step?.title || ""}`;
   }
   return win.payload?.title || KIND_MAP[win.kind]?.kicker || "Window";
 };
