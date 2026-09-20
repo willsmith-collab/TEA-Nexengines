@@ -508,8 +508,30 @@ async def _ops_kpis(db) -> Dict[str, Any]:
     except Exception:
         pass
 
+    # Credit balance (purchased − used) from the billing ledger. Uses the same
+    # markup formula as the /admin/billing summary so the two views always
+    # reconcile. Best-effort — a missing collection yields 0.
+    credits_balance = 0.0
+    try:
+        pipeline = [{"$group": {
+            "_id": "$type",
+            "actual_credits": {"$sum": "$actual_credits"},
+        }}]
+        topup_raw = 0.0
+        usage_raw = 0.0
+        async for row in db.billing_ledger.aggregate(pipeline):
+            if row["_id"] == "topup":
+                topup_raw = float(row.get("actual_credits", 0))
+            elif row["_id"] == "usage":
+                usage_raw = float(row.get("actual_credits", 0))
+        # Match the summary endpoint: usage counted at 1.25× (marked-up display).
+        credits_balance = topup_raw - (usage_raw * 1.25)
+    except Exception:
+        pass
+
     return {
         "cash_on_hand":     {"label": "CASH ON HAND",       "icon": "dollar",    "format": "currency", "value": cash,             "href": "/admin/finance"},
+        "credits_balance":  {"label": "CREDITS BALANCE",    "icon": "gauge",     "format": "int",      "value": credits_balance,  "href": "/admin/billing"},
         "total_contacts":   {"label": "TOTAL CONTACTS",     "icon": "users",     "format": "int",      "value": total_contacts,   "href": "/admin/contacts"},
         "active_previews":  {"label": "ACTIVE MICRO-LANDINGS", "icon": "link",   "format": "int",      "value": active_previews,  "href": "/admin/previews"},
         "recent_documents": {"label": "DOCS · 7 DAYS",      "icon": "file",      "format": "int",      "value": recent_documents, "href": "/admin/documents"},

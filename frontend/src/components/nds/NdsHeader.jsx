@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useLabel } from "@/lib/dynamicEngine";
 import { useNexOs } from "@/lib/nexOs";
 import { MousePointerClick } from "lucide-react";
+import SystemConsoleMenu from "@/components/nds/SystemConsoleMenu";
 
 /**
  * Tier 0 — Global Header.
@@ -89,20 +90,7 @@ export default function NdsHeader() {
           >
             ENV · {envLabel}
           </div>
-          <Link
-            to="/admin/nds"
-            data-testid="nds-schema-editor-link"
-            className="hidden md:inline-flex px-3 py-1.5 border border-nex-gold/40 text-nex-gold font-mono text-[0.7rem] tracking-[0.24em] uppercase hover:bg-nex-gold/10 transition-colors"
-          >
-            Edit Schema
-          </Link>
-          <Link
-            to="/admin/briefs"
-            data-testid="nds-briefs-link"
-            className="hidden md:inline-flex px-3 py-1.5 border border-white/10 text-nex-silver font-mono text-[0.7rem] tracking-[0.24em] uppercase hover:border-white/30 transition-colors"
-          >
-            Briefs Inbox
-          </Link>
+          <SystemConsoleMenu />
         </div>
       </div>
     </header>

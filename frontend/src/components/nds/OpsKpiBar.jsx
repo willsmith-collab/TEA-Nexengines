@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { DollarSign, Users, Link as LinkIcon, FileText, Activity, ArrowUpRight } from "lucide-react";
+import { DollarSign, Users, Link as LinkIcon, FileText, Activity, Gauge, ArrowUpRight } from "lucide-react";
 import { useNexOs, formatKpi } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 
@@ -9,10 +9,11 @@ const ICONS = {
   users: Users,
   link: LinkIcon,
   file: FileText,
+  gauge: Gauge,
   default: Activity,
 };
 
-const ORDER = ["cash_on_hand", "total_contacts", "active_previews", "recent_documents"];
+const ORDER = ["cash_on_hand", "credits_balance", "total_contacts", "active_previews", "recent_documents"];
 
 /**
  * Second-row Ops KPI Pulse — platform-wide (not per-vertical). Sits between
@@ -35,7 +36,7 @@ export default function OpsKpiBar() {
           Every module · one glance
         </div>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
         {cards.map((c) => {
           const Icon = ICONS[c.icon] || ICONS.default;
           const Tag = c.href ? Link : "div";
@@ -77,7 +78,7 @@ export default function OpsKpiBar() {
           );
         })}
         {cards.length === 0 && (
-          <div className="col-span-4 nds-card p-8 text-center font-mono text-sm text-nex-chrome" data-testid="nds-ops-empty">
+          <div className="col-span-5 nds-card p-8 text-center font-mono text-sm text-nex-chrome" data-testid="nds-ops-empty">
             Loading ops metrics…
           </div>
         )}
