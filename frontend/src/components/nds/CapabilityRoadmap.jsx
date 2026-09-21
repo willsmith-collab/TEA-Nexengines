@@ -206,7 +206,7 @@ function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdi
           <Icon className="w-3.5 h-3.5" strokeWidth={1.8} />
         </div>
         <div className="flex items-center gap-1.5">
-          <TierBadge tier={cap.build_tier} credits={cap.est_credits} />
+          <TierBadge tier={cap.build_tier} credits={demoMode ? null : cap.est_credits} />
           <StatusPill isLive={isLive} tone={cap.tone} />
         </div>
       </div>
