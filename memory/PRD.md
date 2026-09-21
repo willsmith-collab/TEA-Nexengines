@@ -475,3 +475,15 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - **Grid**: Capability Roadmap now `xl:grid-cols-4` (was `lg:grid-cols-3`) — 20 tiles fit in 5 rows of 4 with tighter padding (`pt-4 pb-3 px-4`, `gap-3`, smaller icon+font sizes) so cards no longer feel oversized.
 - **Verified**: opened 4 windows simultaneously (BriefIntake + 2× OpenModule + QuickEdit) — z-indices 51/52/53/54, positions cascaded 1056/1088/1120/1152 × 120/152/184/216, main board tiles remained fully sharp and readable behind them, `pointer-events-none` on the window layer root confirmed. Drag verified. Minimize → dock chip appeared. Grid computed as `451px 451px 451px 451px` (4 columns).
 
+
+
+## 2026-02-21 · Tier Price Chips + T6 Custom Row
+- **User ask**: "add a small chip on the left that give the dollar amount per tier so the customer can see what each card will cost them — T1 & T2 $500, T3 & T4 $750, T5 $1,000. Add a T6 row of 4 Cards call them Custom and T6 is $1,500".
+- **Backend** (`nex_os.py`) — appended 4 rows to `_capabilities_template()`: cap_21..cap_24 "Custom Build A/B/C/D", tier 6, 1500cr, tone `queued`, icon `puzzle`, status `OPEN SLOT`. `ensure_nex_os_schema` merge logic already handles new caps (persisted_order != fresh triggers write), so bumping SCHEMA_VERSION was unnecessary. Verified: `/api/nex-os/schema` returns 24 caps across all 4 verticals.
+- **Frontend** (`CapabilityRoadmap.jsx`) — regrouped rendering by `build_tier` and introduced `TierRow` + `TierPriceChip`:
+  - `TIER_PRICE = {1:500, 2:500, 3:750, 4:750, 5:1000, 6:1500}` — dollar amount per tier.
+  - `TIER_CHIP` — accent gradient tokens per tier (emerald / sky / amber / orange / red / violet-gold).
+  - Chip is a vertical pill (`sm:w-14`) on the left with `$AMOUNT` stacked over `Tier #` and cap count; on mobile it collapses to a horizontal bar above the row (`flex-col sm:flex-row`).
+  - Extended `CAP_CATEGORY` with `cap_21..24 → "custom"` and added a `custom` accent (violet→fuchsia). `TierBadge` now includes a T6 style (violet border/bg/text).
+  - data-testids: `nds-cap-tier-row-{tier}`, `nds-tier-chip-{tier}`.
+- **Verified**: desktop 1920 shows 6 tier rows with left chips ($500/$500/$750/$750/$1,000/$1,500), each row's cards in a 4-col grid. T6 row shows all 4 Custom Build cards with violet-fuchsia accent. Mobile 390 stacks chip-over-cards, zero horizontal overflow.

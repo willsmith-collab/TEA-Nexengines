@@ -28,6 +28,7 @@ const CATEGORIES = {
   people:    { bar: "from-rose-500    to-pink-300",     icon: "text-rose-600",     spot: "rgba(244,63,94,0.20)",   glow: "rgba(244,63,94,0.35)" },
   content:   { bar: "from-sky-500     to-indigo-300",   icon: "text-sky-600",      spot: "rgba(56,189,248,0.20)",  glow: "rgba(56,189,248,0.35)" },
   system:    { bar: "from-nex-violet  to-nex-gold",     icon: "text-nex-navy",     spot: "rgba(124,92,255,0.18)",  glow: "rgba(212,175,55,0.30)" },
+  custom:    { bar: "from-nex-violet  to-fuchsia-500",  icon: "text-nex-violet",   spot: "rgba(124,92,255,0.22)",  glow: "rgba(124,92,255,0.40)" },
 };
 
 const CAP_CATEGORY = {
@@ -36,6 +37,22 @@ const CAP_CATEGORY = {
   cap_09: "system",   cap_10: "people",    cap_11: "data",     cap_12: "system",
   cap_13: "comms",    cap_14: "content",   cap_15: "people",   cap_16: "data",
   cap_17: "financial",cap_18: "financial", cap_19: "financial",cap_20: "system",
+  cap_21: "custom",   cap_22: "custom",    cap_23: "custom",   cap_24: "custom",
+};
+
+/** Flat dollar price per tier. The row chip surfaces this so the client
+ *  reads pricing at a glance without hunting each per-tile credit badge. */
+const TIER_PRICE = { 1: 500, 2: 500, 3: 750, 4: 750, 5: 1000, 6: 1500 };
+
+/** Left-chip color tokens. Mirrors the per-tile TierBadge palette and adds
+ *  a violet stop for T6 Custom. Uses gradient for the vertical rail. */
+const TIER_CHIP = {
+  1: { from: "from-emerald-500", to: "to-emerald-300", text: "text-emerald-950",  ring: "ring-emerald-500/40" },
+  2: { from: "from-sky-500",     to: "to-sky-300",     text: "text-sky-950",      ring: "ring-sky-500/40"     },
+  3: { from: "from-amber-500",   to: "to-amber-300",   text: "text-amber-950",    ring: "ring-amber-500/40"   },
+  4: { from: "from-orange-500",  to: "to-orange-300",  text: "text-orange-950",   ring: "ring-orange-500/40"  },
+  5: { from: "from-red-500",     to: "to-red-300",     text: "text-red-50",       ring: "ring-red-500/40"     },
+  6: { from: "from-nex-violet",  to: "to-nex-gold",    text: "text-white",        ring: "ring-nex-violet/50"  },
 };
 
 /**
@@ -62,6 +79,17 @@ export default function CapabilityRoadmap() {
   );
   const caps = currentVertical?.capabilities || [];
 
+  // Group caps by build_tier so we can render a labeled row per tier with
+  // a sticky left price chip. Preserve schema order inside each tier so the
+  // operator's chosen ordering still holds.
+  const byTier = new Map();
+  for (const cap of caps) {
+    const tier = cap.build_tier || 3;
+    if (!byTier.has(tier)) byTier.set(tier, []);
+    byTier.get(tier).push(cap);
+  }
+  const tierRows = [...byTier.entries()].sort((a, b) => a[0] - b[0]);
+
   return (
     <section data-testid="nds-capabilities" className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
@@ -71,7 +99,29 @@ export default function CapabilityRoadmap() {
         </h2>
         <p className="text-nex-chrome text-sm max-w-3xl">{subheading}</p>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+      <div className="flex flex-col gap-4">
+        {tierRows.map(([tier, tierCaps]) => (
+          <TierRow key={`tier-${tier}`} tier={tier} caps={tierCaps} currentVertical={currentVertical} capMetrics={capMetrics} fireTileAction={fireTileAction} openTileEditor={openTileEditor} />
+        ))}
+        {caps.length === 0 && (
+          <div className="nds-card p-8 text-center font-mono text-sm text-nex-navy" data-testid="nds-caps-empty">
+            Loading capabilities…
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** One tier row = vertical price chip on the left + a grid of cards on the
+ *  right. On mobile the chip stacks above the grid. */
+function TierRow({ tier, caps, currentVertical, capMetrics, fireTileAction, openTileEditor }) {
+  const chip = TIER_CHIP[tier] || TIER_CHIP[3];
+  const price = TIER_PRICE[tier];
+  return (
+    <div className="flex flex-col sm:flex-row gap-3" data-testid={`nds-cap-tier-row-${tier}`}>
+      <TierPriceChip tier={tier} price={price} chip={chip} count={caps.length} />
+      <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
         {caps.map((cap) => {
           const target = currentVertical ? { kind: "capability", verticalId: currentVertical.id, itemId: cap.id } : null;
           const category = CATEGORIES[CAP_CATEGORY[cap.id] || "system"];
@@ -96,13 +146,31 @@ export default function CapabilityRoadmap() {
             </Section>
           );
         })}
-        {caps.length === 0 && (
-          <div className="col-span-4 nds-card p-8 text-center font-mono text-sm text-nex-navy" data-testid="nds-caps-empty">
-            Loading capabilities…
-          </div>
-        )}
       </div>
-    </section>
+    </div>
+  );
+}
+
+/** Vertical pill on the left of each tier row: dollar amount stacked on top,
+ *  T# on the bottom, gradient bar matches the tier accent. Sticky within the
+ *  row so the chip stays anchored while scrolling long grids on mobile. */
+function TierPriceChip({ tier, price, chip, count }) {
+  return (
+    <div
+      className={`shrink-0 w-full sm:w-14 rounded-md ring-1 ${chip.ring} bg-gradient-to-b ${chip.from} ${chip.to} ${chip.text} shadow-md flex sm:flex-col items-center justify-center sm:justify-between gap-2 sm:gap-1 sm:py-3 py-2 px-3 sm:px-1`}
+      data-testid={`nds-tier-chip-${tier}`}
+      title={`Tier ${tier} — $${price?.toLocaleString?.() || price} per capability`}
+    >
+      <div className="font-mono font-bold text-[0.95rem] sm:text-base tracking-tight leading-none">
+        ${price?.toLocaleString?.() || price}
+      </div>
+      <div className="font-mono text-[0.6rem] tracking-[0.16em] uppercase opacity-80 leading-none">
+        Tier {tier}
+      </div>
+      <div className="hidden sm:block font-mono text-[0.55rem] tracking-[0.14em] uppercase opacity-70 leading-none">
+        {count} {count === 1 ? "cap" : "caps"}
+      </div>
+    </div>
   );
 }
 
@@ -203,6 +271,7 @@ function TierBadge({ tier, credits }) {
     3: "border-amber-500/50  bg-amber-500/10  text-amber-700",
     4: "border-orange-500/50 bg-orange-500/10 text-orange-700",
     5: "border-red-500/50    bg-red-500/10    text-red-700",
+    6: "border-nex-violet/60 bg-nex-violet/10 text-nex-violet",
   };
   return (
     <span

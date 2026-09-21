@@ -263,6 +263,13 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_17", "Finance Ledger (Plaid)", "SANDBOX",          "wip",    "landmark",        "Bank balances + transactions live from Plaid, categorized and reconciled.",      "open_module", "/admin/finance/transactions",  5, 950),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "open_module", "/admin/finance/forecast",      5, 1100),
         ("cap_09", "Natural-Language UI Mods","WIP",             "wip",    "sparkles",        "Chat with the console to reshape it: 'add a column here', 'rename this tile'.", "open_module", "/admin/nds",                   5, 1200),
+        # T6 — Custom Builds. Bespoke slots the client can scope to any
+        # workflow that doesn't map to the 20-cap universal grid. Priced
+        # flat at $1,500 each with a matching credit budget.
+        ("cap_21", "Custom Build A",           "OPEN SLOT",       "queued", "puzzle",          "A bespoke build defined during scoping — priced flat at T6.",                    "open_module", None,                           6, 1500),
+        ("cap_22", "Custom Build B",           "OPEN SLOT",       "queued", "puzzle",          "A bespoke build defined during scoping — priced flat at T6.",                    "open_module", None,                           6, 1500),
+        ("cap_23", "Custom Build C",           "OPEN SLOT",       "queued", "puzzle",          "A bespoke build defined during scoping — priced flat at T6.",                    "open_module", None,                           6, 1500),
+        ("cap_24", "Custom Build D",           "OPEN SLOT",       "queued", "puzzle",          "A bespoke build defined during scoping — priced flat at T6.",                    "open_module", None,                           6, 1500),
     ]
     return [
         {
