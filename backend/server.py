@@ -1165,6 +1165,10 @@ class BillingUsageIn(BaseModel):
     note: Optional[str] = None
     source_ref: Optional[str] = None
     occurred_at: Optional[str] = None
+    project_id: Optional[str] = None  # roi_projects.id — links a usage row to
+                                      # a client project so it feeds the ROI
+                                      # cost board. Leave blank for internal/
+                                      # shared usage (e.g. platform ops).
 
 
 def _billing_row_out(doc: dict) -> dict:
@@ -1179,6 +1183,8 @@ def _billing_row_out(doc: dict) -> dict:
         "occurred_at": doc.get("occurred_at"),
         "created_at": doc.get("created_at"),
         "created_by": doc.get("created_by"),
+        "project_id": doc.get("project_id"),
+        "project_name": doc.get("project_name") or "",
     }
 
 
@@ -1210,12 +1216,26 @@ async def billing_topup(payload: BillingTopupIn, current=Depends(get_current_use
 async def billing_usage(payload: BillingUsageIn, current=Depends(get_current_user)):
     if payload.actual_credits <= 0:
         raise HTTPException(status_code=400, detail="Actual credits must be greater than zero.")
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_dt  = datetime.now(timezone.utc)
+    now_iso = now_dt.isoformat()
     raw = float(payload.actual_credits)
     # Usage: display = raw × 1.25 (marked-up), cost = display × $0.1667
     display = raw * BILLING_MARKUP
+
+    # If the operator tagged a project, resolve its name so the ledger row
+    # is self-describing and we can mirror the burn into `roi_burn_entries`
+    # (the collection the /admin/roi cost board already aggregates from).
+    project_id   = (payload.project_id or "").strip() or None
+    project_name = None
+    if project_id:
+        proj = await db.roi_projects.find_one({"id": project_id})
+        if not proj:
+            raise HTTPException(status_code=404, detail="Project not found")
+        project_name = proj.get("name") or ""
+
+    entry_id = str(uuid.uuid4())
     doc = {
-        "id": str(uuid.uuid4()),
+        "id": entry_id,
         "type": "usage",
         "actual_credits": raw,
         "display_credits": display,
@@ -1225,9 +1245,78 @@ async def billing_usage(payload: BillingUsageIn, current=Depends(get_current_use
         "occurred_at": payload.occurred_at or now_iso,
         "created_at": now_iso,
         "created_by": current["email"],
+        "project_id": project_id,
+        "project_name": project_name,
     }
     await db.billing_ledger.insert_one(doc)
+
+    # Mirror to roi_burn_entries so the Super-Admin cost board picks it up
+    # without a second manual entry. `billing_entry_id` is the join key so
+    # a later delete/edit on the ledger can cascade cleanly.
+    if project_id:
+        try:
+            occurred_dt = datetime.fromisoformat(doc["occurred_at"].replace("Z", "+00:00"))
+        except Exception:
+            occurred_dt = now_dt
+        await db.roi_burn_entries.insert_one({
+            "id":                str(uuid.uuid4()),
+            "project_id":        project_id,
+            "date":              occurred_dt.strftime("%Y-%m-%d"),
+            "raw_credits":       raw,
+            "source":            "billing",
+            "notes":             payload.note or "",
+            "billing_entry_id":  entry_id,
+            "created_at":        now_iso,
+        })
+
     return {"success": True, "entry": _billing_row_out(doc)}
+
+
+# ── Projects dropdown for the Log Usage form ───────────────────────────
+# Thin re-exposure of the roi_projects collection scoped for any partner
+# so they can tag credit usage against a project without needing the
+# super-admin ROI dashboard.
+@api.get("/admin/billing/projects")
+async def billing_list_projects(current=Depends(get_current_user)):
+    rows = await db.roi_projects.find(
+        {"archived": {"$ne": True}}, {"_id": 0}
+    ).sort("created_at", -1).to_list(500)
+    return {"projects": [
+        {"id": r["id"], "name": r.get("name") or "", "job_id": r.get("job_id") or ""}
+        for r in rows
+    ]}
+
+
+class BillingProjectIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=200)
+    monthly_fee: Optional[float] = Field(0.0, ge=0)
+
+
+@api.post("/admin/billing/projects")
+async def billing_create_project(payload: BillingProjectIn, current=Depends(get_current_user)):
+    """Inline project create so an operator can add a new engagement
+    while logging usage (no context switch to the ROI dashboard)."""
+    name = payload.name.strip()
+    # Auto-generate a job_id from the name so the operator only has to
+    # type "Acme Bakery" — never a machine key. Uniqueness enforced with
+    # a short suffix.
+    import re
+    slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:32] or "proj"
+    job_id = f"{slug}-{uuid.uuid4().hex[:6]}"
+    now_iso = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "id":                    str(uuid.uuid4()),
+        "job_id":                job_id,
+        "name":                  name,
+        "monthly_fee":           float(payload.monthly_fee or 0.0),
+        "threshold_24h":         0.0,
+        "credit_price_override": None,
+        "archived":              False,
+        "created_at":            now_iso,
+        "updated_at":            now_iso,
+    }
+    await db.roi_projects.insert_one(dict(doc))
+    return {"project": {"id": doc["id"], "name": doc["name"], "job_id": doc["job_id"]}}
 
 
 @api.get("/admin/billing/summary")
@@ -1270,6 +1359,15 @@ async def billing_summary(current=Depends(get_current_user)):
 async def billing_entries(limit: int = 100, current=Depends(get_current_user)):
     limit = max(1, min(limit, 500))  # clamp between 1 and 500
     docs = await db.billing_ledger.find({}, {"_id": 0}).sort("occurred_at", -1).to_list(length=limit)
+
+    # Resolve project names once (single roundtrip) so we can attach a
+    # human-readable label to every row that carries a project_id.
+    proj_ids = {d.get("project_id") for d in docs if d.get("project_id")}
+    proj_map: dict[str, str] = {}
+    if proj_ids:
+        async for p in db.roi_projects.find({"id": {"$in": list(proj_ids)}}, {"_id": 0, "id": 1, "name": 1}):
+            proj_map[p["id"]] = p.get("name") or ""
+
     # Recompute display_credits + cost_usd on read so old rows always match
     # the current formula (topup: display=raw, usage: display=raw×1.25).
     normalized = []
@@ -1283,6 +1381,8 @@ async def billing_entries(limit: int = 100, current=Depends(get_current_user)):
             d["display_credits"] = raw
             if not d.get("cost_usd"):
                 d["cost_usd"] = raw * BILLING_UNIT_COST
+        if d.get("project_id") and not d.get("project_name"):
+            d["project_name"] = proj_map.get(d["project_id"], "")
         normalized.append(d)
     return {"entries": [_billing_row_out(d) for d in normalized]}
 
@@ -1324,6 +1424,9 @@ async def billing_delete_entry(entry_id: str, current=Depends(get_current_user))
     res = await db.billing_ledger.delete_one({"id": entry_id})
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Entry not found")
+    # Cascade — nuke any roi_burn_entries mirror row created when this
+    # ledger entry was logged. Safe to call even if none exists.
+    await db.roi_burn_entries.delete_many({"billing_entry_id": entry_id})
     return {"success": True}
 
 

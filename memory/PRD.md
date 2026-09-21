@@ -506,3 +506,20 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - **Routing** — `/demo` moved from `PublicShell` (marketing header/footer) to the `bareRoute` block in `App.js` so the OS layout gets full-width chrome. Public — no `ProtectedRoute` wrapper.
 - **Files added**: `/app/frontend/src/lib/demoMode.jsx`. **Files rewritten**: `/app/frontend/src/pages/DemoPage.jsx` (now 22 lines). **Files touched**: `App.js`, `NexEnginesCoreLayout.jsx`, `NdsHeader.jsx`, `ndsEditor.jsx`, `CapabilityRoadmap.jsx`, `windows/ActionContent.jsx`, `FrictionAudit.jsx`. **Files kept for future reuse**: `LiveDemo.jsx`, `BookingDemo.jsx`, `CapitalDemo.jsx`, `DemoYouTubeHero.jsx` (per user — will be re-embedded from a future admin page).
 - **Verified** (Playwright + browser): (a) `/demo` loads without auth, (b) header shows sandbox pill + Book CTA, no System dropdown, ENV = DEMO, (c) all 6 tier chips present ($500/$500/$750/$750/$1,000/$1,500) and 4 cards per row, (d) clicking `CRM Contacts & Notes` opens the New Contact floating window, (e) submitting the form shows `Demo · Contact "Demo Prospect" would sync to your CRM` toast without hitting `/api/crm/contacts`, (f) mobile 390: zero horizontal overflow.
+
+## 2026-02-21 · Billing Ledger → ROI Cost Board Funnel
+- **User ask**: on the credit ledger, add a dropdown to select each project when logging usage. Then all logged usage funnels into the main ledger which feeds the admin cost board. Support adding new business projects on the fly.
+- **Design**: `roi_projects` is already the canonical "project" collection. Instead of building a new one, `/admin/billing` now taps into it. Every usage log carries an optional `project_id`; when set, the backend mirror-writes to `roi_burn_entries` so the Super-Admin ROI dashboard aggregates the same numbers without a second entry.
+- **Backend** (`server.py`):
+  - `BillingUsageIn.project_id: Optional[str]`; `_billing_row_out` returns `project_id` + `project_name`.
+  - `POST /admin/billing/usage` — resolves project name, persists on ledger row, and mirror-writes to `roi_burn_entries` with `{source:"billing", billing_entry_id}` so ROI aggregation stays intact.
+  - `GET /admin/billing/entries` — batch-resolves project names for any row missing a cached name.
+  - `DELETE /admin/billing/entries/{id}` — cascades to `db.roi_burn_entries.delete_many({billing_entry_id: id})`.
+  - **New** `GET /admin/billing/projects` — partner-gated list of active `roi_projects` (id, name, job_id).
+  - **New** `POST /admin/billing/projects` — inline create: takes `{name, monthly_fee?}`, auto-generates a slugified `job_id` (`acme-bakery-8a3b91`), inserts into `roi_projects`.
+- **Frontend** (`BillingPage.jsx`):
+  - Log Usage form gains a `<select>` dropdown listing all projects, `-- No project --` default, and a `+ Add new project…` option that opens an inline gold-bordered mini-form (name + optional monthly fee → `Save Project`).
+  - Newly-created project auto-selects; toast reads `Project "…" ready · feeds cost board`.
+  - Ledger table gains a `PROJECT` column with an amber pill for tagged rows, `—` for shared/platform rows.
+  - `load()` now fetches `/admin/billing/projects` alongside summary/entries/daily.
+- **Verified**: created "QA Test Project" inline, logged 12 credits with it selected, saw the ledger row show the amber `QA Test Project` pill, confirmed via Mongo that the mirror `roi_burn_entries` row was created with `source:"billing"` + `billing_entry_id`, and confirmed cascade delete removed the mirror when the ledger row was deleted.

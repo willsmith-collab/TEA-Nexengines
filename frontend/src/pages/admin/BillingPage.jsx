@@ -38,19 +38,27 @@ const BillingPage = () => {
   // Usage form
   const [usageCredits, setUsageCredits] = useState("");
   const [usageNote, setUsageNote] = useState("");
+  // Project picker for Usage — feeds the /admin/roi cost board
+  const [projects, setProjects] = useState([]);
+  const [usageProjectId, setUsageProjectId] = useState("");   // "" = no project, "__new__" = inline create
+  const [newProjName, setNewProjName] = useState("");
+  const [newProjFee, setNewProjFee] = useState("");
+  const [creatingProject, setCreatingProject] = useState(false);
   // Retroactive sweep
   const [recalcBusy, setRecalcBusy] = useState(false);
 
   const load = async () => {
     try {
-      const [s, e, d] = await Promise.all([
+      const [s, e, d, p] = await Promise.all([
         apiClient.get("/admin/billing/summary"),
         apiClient.get("/admin/billing/entries?limit=200"),
         apiClient.get("/admin/billing/daily?days=30"),
+        apiClient.get("/admin/billing/projects"),
       ]);
       setSummary(s.data);
       setEntries(e.data.entries || []);
       setDaily(d.data.series || []);
+      setProjects(p.data.projects || []);
     } catch (err) {
       toast.error(formatApiError(err));
     } finally {
@@ -80,17 +88,38 @@ const BillingPage = () => {
   const addUsage = async (e) => {
     e.preventDefault();
     if (!usageCredits || Number(usageCredits) <= 0) return toast.error("Enter a positive usage amount");
+    if (usageProjectId === "__new__") return toast.error("Save the new project first");
     setBusy(true);
     try {
       await apiClient.post("/admin/billing/usage", {
         actual_credits: Number(usageCredits),
         note: usageNote,
+        project_id: usageProjectId || null,
       });
-      toast.success(`Logged ${usageCredits} credits`);
+      const projLabel = projects.find((p) => p.id === usageProjectId)?.name;
+      toast.success(projLabel ? `Logged ${usageCredits} credits · ${projLabel}` : `Logged ${usageCredits} credits`);
       setUsageCredits(""); setUsageNote("");
       await load();
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setBusy(false); }
+  };
+
+  const createProject = async () => {
+    const name = newProjName.trim();
+    if (!name) return toast.error("Project name required");
+    setCreatingProject(true);
+    try {
+      const { data } = await apiClient.post("/admin/billing/projects", {
+        name,
+        monthly_fee: newProjFee ? Number(newProjFee) : 0,
+      });
+      const created = data.project;
+      setProjects((p) => [{ id: created.id, name: created.name, job_id: created.job_id }, ...p]);
+      setUsageProjectId(created.id);
+      setNewProjName(""); setNewProjFee("");
+      toast.success(`Project "${created.name}" ready · feeds cost board`);
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setCreatingProject(false); }
   };
 
   const removeEntry = async (id) => {
@@ -306,8 +335,70 @@ const BillingPage = () => {
                   <Zap className="text-nex-gold" size={16} />
                   <div className="mono-label">// LOG USAGE</div>
                 </div>
-                <h3 className="serif-head text-lg mb-4">Record credits consumed</h3>
+                <h3 className="serif-head text-lg mb-1">Record credits consumed</h3>
+                <p className="mono-body text-[10px] text-nex-muted mb-4">Tag a project to feed the <span className="text-nex-gold">/admin/roi</span> cost board.</p>
                 <div className="space-y-4">
+                  <div>
+                    <label className="mono-label block mb-1.5">Project</label>
+                    <select
+                      data-testid="usage-project"
+                      value={usageProjectId}
+                      onChange={(e) => setUsageProjectId(e.target.value)}
+                      className="input-industrial w-full"
+                    >
+                      <option value="">-- No project (shared / platform) --</option>
+                      {projects.map((p) => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                      ))}
+                      <option value="__new__">+ Add new project…</option>
+                    </select>
+                  </div>
+                  {usageProjectId === "__new__" && (
+                    <div className="border border-nex-gold/30 bg-nex-gold/5 p-3 space-y-3" data-testid="new-project-inline">
+                      <div className="mono-label text-nex-gold">// NEW PROJECT</div>
+                      <div>
+                        <label className="mono-label block mb-1.5">Project name</label>
+                        <input
+                          data-testid="new-project-name"
+                          value={newProjName}
+                          onChange={(ev) => setNewProjName(ev.target.value)}
+                          className="input-industrial"
+                          placeholder="e.g. Acme Bakery Retainer"
+                          autoFocus
+                        />
+                      </div>
+                      <div>
+                        <label className="mono-label block mb-1.5">Monthly fee (USD, optional)</label>
+                        <input
+                          data-testid="new-project-fee"
+                          type="number" step="0.01" min="0"
+                          value={newProjFee}
+                          onChange={(ev) => setNewProjFee(ev.target.value)}
+                          className="input-industrial"
+                          placeholder="For ROI margin math"
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={createProject}
+                          disabled={creatingProject}
+                          data-testid="new-project-save"
+                          className="tick-btn-primary flex-1 justify-center disabled:opacity-50"
+                        >
+                          {creatingProject ? <Loader2 size={14} className="animate-spin" /> : <><Plus size={14} /> Save Project</>}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setUsageProjectId(""); setNewProjName(""); setNewProjFee(""); }}
+                          data-testid="new-project-cancel"
+                          className="px-3 py-2 border border-white/10 text-nex-chrome hover:text-nex-silver"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <div>
                     <label className="mono-label block mb-1.5">Actual credits consumed</label>
                     <input data-testid="usage-credits" type="number" step="0.01" min="0" value={usageCredits} onChange={(e) => setUsageCredits(e.target.value)} className="input-industrial" placeholder="raw credits from Emergent pool" required />
@@ -341,6 +432,7 @@ const BillingPage = () => {
                       <tr className="text-left border-b border-white/10">
                         <th className="mono-label pb-3 pr-4">When</th>
                         <th className="mono-label pb-3 pr-4">Type</th>
+                        <th className="mono-label pb-3 pr-4">Project</th>
                         <th className="mono-label pb-3 pr-4 text-right">Credits</th>
                         <th className="mono-label pb-3 pr-4 text-right">USD</th>
                         <th className="mono-label pb-3 pr-4">Note</th>
@@ -358,6 +450,13 @@ const BillingPage = () => {
                             <span className={`mono-label px-2 py-1 text-[10px] ${e.type === "topup" ? "bg-nex-gold/15 text-nex-gold" : "bg-white/5 text-nex-silver"}`}>
                               {e.type === "topup" ? "TOP-UP" : "USAGE"}
                             </span>
+                          </td>
+                          <td className="py-3 pr-4 mono-body text-[11px]">
+                            {e.project_name ? (
+                              <span className="px-2 py-0.5 border border-nex-gold/25 bg-nex-gold/5 text-nex-gold whitespace-nowrap">{e.project_name}</span>
+                            ) : (
+                              <span className="text-nex-muted">—</span>
+                            )}
                           </td>
                           <td className="py-3 pr-4 text-right text-nex-silver">{fmtCredits(e.display_credits)}</td>
                           <td className={`py-3 pr-4 text-right ${e.type === "topup" ? "text-nex-silver" : "text-nex-gold"}`}>
