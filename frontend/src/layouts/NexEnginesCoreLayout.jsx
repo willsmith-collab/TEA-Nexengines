@@ -9,6 +9,7 @@ import OpsKpiBar from "@/components/nds/OpsKpiBar";
 import LiveSystemFeed from "@/components/nds/LiveSystemFeed";
 import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
 import CapabilityRoadmap from "@/components/nds/CapabilityRoadmap";
+import AccordionSection from "@/components/nds/AccordionSection";
 import WindowLayer from "@/components/nds/windows/WindowLayer";
 import { Section } from "@/lib/dynamicEngine";
 
@@ -36,26 +37,28 @@ export default function NexEnginesCoreLayout({ children }) {
             <NdsHeader />
             <VerticalSelector />
 
-            <main className="w-full max-w-[1920px] mx-auto px-6 lg:px-10 py-8 flex flex-col gap-10">
-              {/* Tier 1 — KPI Pulse + Live Feed */}
+            <main className="w-full max-w-[1920px] mx-auto px-6 lg:px-10 py-6 flex flex-col gap-4">
+              {/* Tier 1 — KPI stack (real-time pulse + platform ops) inside one accordion */}
               <Section scope="nds_root" id="tier_1_kpi_feed">
-                <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
-                  <KpiPulseBar />
-                  <LiveSystemFeed />
-                </div>
-              </Section>
-
-              {/* Tier 1.5 — Platform Ops KPI Row (cross-engine navigation hub) */}
-              <Section scope="nds_root" id="tier_1_5_ops">
-                <OpsKpiBar />
+                <AccordionSection id="kpi" kicker="// TIER 1" title="Live KPIs · Real-time pulse + Platform ops">
+                  <div className="flex flex-col gap-6">
+                    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
+                      <KpiPulseBar />
+                      <LiveSystemFeed />
+                    </div>
+                    <OpsKpiBar />
+                  </div>
+                </AccordionSection>
               </Section>
 
               {/* Tier 2 — 10-Step Revenue Flow */}
               <Section scope="nds_root" id="tier_2_ten_step">
-                <TenStepRevenueFlow />
+                <AccordionSection id="flow" kicker="// TIER 2" title="10-Step Revenue Flow · Universal lifecycle">
+                  <TenStepRevenueFlow />
+                </AccordionSection>
               </Section>
 
-              {/* Optional child injection (e.g. legacy dashboard block) */}
+              {/* Optional child injection (legacy dashboard blocks) */}
               {children && (
                 <Section scope="nds_root" id="tier_2_5_children">
                   <div>{children}</div>
@@ -64,7 +67,9 @@ export default function NexEnginesCoreLayout({ children }) {
 
               {/* Tier 3 — 20-Capability Roadmap */}
               <Section scope="nds_root" id="tier_3_capabilities">
-                <CapabilityRoadmap />
+                <AccordionSection id="caps" kicker="// TIER 3" title="Modular Capabilities · 20-card roadmap">
+                  <CapabilityRoadmap />
+                </AccordionSection>
               </Section>
 
               <footer className="border-t border-white/8 pt-6 mt-4 flex items-center justify-between text-[0.7rem] font-mono tracking-[0.2em] text-nex-muted uppercase">

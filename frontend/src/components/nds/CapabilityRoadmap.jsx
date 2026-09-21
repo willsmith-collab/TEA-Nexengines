@@ -139,12 +139,15 @@ function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdi
       {/* Category accent bar */}
       <span className={`absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r ${category.bar}`} />
 
-      {/* Row: icon + status pill */}
-      <div className="flex items-start justify-between relative z-[1]">
+      {/* Row: icon + tier badge + status pill */}
+      <div className="flex items-start justify-between gap-2 relative z-[1]">
         <div className={`w-8 h-8 grid place-items-center border border-nex-navy/15 bg-white/60 ${category.icon}`}>
           <Icon className="w-3.5 h-3.5" strokeWidth={1.8} />
         </div>
-        <StatusPill isLive={isLive} tone={cap.tone} />
+        <div className="flex items-center gap-1.5">
+          <TierBadge tier={cap.build_tier} credits={cap.est_credits} />
+          <StatusPill isLive={isLive} tone={cap.tone} />
+        </div>
       </div>
 
       {/* Title + pencil edit icon */}
@@ -186,6 +189,31 @@ function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdi
         </span>
       </div>
     </div>
+  );
+}
+
+/** Small pastel pill showing build tier T1-T5 + estimated credit cost.
+ *  Colors go emerald (cheap) → red (expensive) so operators can pattern-match
+ *  pricing at a glance without reading the number. */
+function TierBadge({ tier, credits }) {
+  if (!tier) return null;
+  const styles = {
+    1: "border-emerald-500/50 bg-emerald-500/10 text-emerald-700",
+    2: "border-sky-500/50    bg-sky-500/10    text-sky-700",
+    3: "border-amber-500/50  bg-amber-500/10  text-amber-700",
+    4: "border-orange-500/50 bg-orange-500/10 text-orange-700",
+    5: "border-red-500/50    bg-red-500/10    text-red-700",
+  };
+  return (
+    <span
+      className={`inline-flex items-center gap-1 px-1.5 py-[3px] border font-mono ${styles[tier] || styles[3]}`}
+      style={{ fontSize: "0.55rem" }}
+      data-testid={`nds-cap-tier`}
+      title={`Build tier ${tier} · est. ${credits} credits`}
+    >
+      <span className="font-bold tracking-[0.14em] uppercase">T{tier}</span>
+      {credits != null && <span className="tracking-[0.14em]">{credits}cr</span>}
+    </span>
   );
 }
 

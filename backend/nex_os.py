@@ -237,31 +237,36 @@ def _capabilities_template() -> List[Dict[str, Any]]:
                       and inside the DeepLinkAction modal).
     """
     rows = [
-        # (label,                  status,          tone,     icon,        description,                                                                       modal_kind,   href)
-        ("Engine Briefs",          "3 LIVE",        "live",   "clipboard-list", "Every friction audit brief. Submit a new one right from here.",             "brief_intake", "/admin/briefs"),
-        ("Dynamic Intake",         "FORM → CRM IN OS", "live","form-input",     "Any structured intake — brief, callback, quote request — into the CRM.",    "brief_intake", "/#friction-audit"),
-        ("CRM · Customers",        "LIVE",          "live",   "users-round",    "Add a customer or lead, tag them, and drop notes straight into their timeline.", "new_contact", "/admin/contacts"),
-        ("Stripe Payments",        "LIVE IN SESSION","live",  "credit-card",    "Capture a payment against any customer or brief — routed through your Stripe account.", "open_module", "/admin/finance"),
-        ("Automated Invoicing",    "QUOTE → PAID LINK","live","file-signature", "Draft an invoice from a job — line items, tax, due date, one-tap send.",   "open_module", "/admin/finance/bills"),
-        ("Client Micro-Landings",  "LIVE",          "live",   "link",           "Spin up a branded prospect preview page and share the link.",                "open_module", "/admin/previews"),
-        ("Real-Time Analytics",    "STREAMING",     "live",   "line-chart",     "Live revenue, pipeline velocity, capacity — every number always current.",   "open_module", "/admin/finance/reports"),
-        ("Workflow Logic",         "SCHEMA-DRIVEN", "live",   "workflow",       "Define when-then rules that fire between tiles (webhook, SMS, status flip).","open_module", "/admin/layout"),
-        ("Natural-Language UI Mods","WIP",          "wip",    "sparkles",       "Chat with the console to reshape it: 'add a column here', 'rename this tile'.","open_module", "/admin/nds"),
-        ("Role-Based Access",      "PARTNER / STAFF","live",  "shield-check",   "Invite Rob, Will, or staff seats. Assign roles + tile-level visibility.",    "open_module", "/admin/users"),
-        ("Custom Schema (NDS-1)",  "EDITABLE",      "live",   "layers",         "Rename fields, add options, toggle visibility — the whole layout is JSON.",  "open_module", "/admin/nds"),
-        ("Inventory Catalog",      "QUEUED",        "queued", "package",        "SKU + serial tracking with reorder thresholds. Comes online in Q2.",         "open_module", None),
-        ("SMS Dispatch",           "LIVE IN SESSION","live",  "send",           "Send a text to any customer — pulled from twilio/SMSGate, logged to timeline.","send_sms", "/admin/sms"),
-        ("Document Vault",         "LIVE",          "live",   "folder",         "Upload contracts, photos, invoices. Attached to any customer or brief.",     "open_module", "/admin/documents"),
-        ("CRM Contacts & Notes",   "LIVE",          "live",   "notebook-pen",   "Every customer record + private + client-visible notes.",                     "new_contact", "/admin/contacts"),
-        ("Timeline Audit Trail",   "LIVE",          "live",   "history",        "Full audit stream — every note, edit, payment, and click across the platform.","open_module", "/admin/contacts"),
-        ("Finance Ledger (Plaid)", "SANDBOX",       "wip",    "landmark",       "Bank balances + transactions live from Plaid, categorized and reconciled.",  "open_module", "/admin/finance/transactions"),
-        ("Owner Distributions",    "LIVE",          "live",   "wallet",         "Draw money to partners with an audit trail. Percentage or fixed split.",     "open_module", "/admin/finance/distributions"),
-        ("Forecast Engine",        "QUEUED",        "queued", "trending-up",    "Forward-looking revenue + capacity model based on your live pipeline.",      "open_module", "/admin/finance/forecast"),
-        ("Retention Loops",        "WIP",           "wip",    "repeat",         "Auto-fired sequences — 6-month recall, upsell nudges, NPS surveys.",         "open_module", None),
+        # (cap_id_keep, label, status, tone, icon, description, modal_kind, href, build_tier, est_credits)
+        #
+        # Cards are ORDERED easiest → hardest by build cost so pricing reads
+        # left-to-right, top-to-bottom. `cap_id_keep` preserves the original
+        # cap_XX id (used everywhere: capability-metrics, category, per-tile
+        # deep links) so we can reorder without breaking existing references.
+        ("cap_16", "Timeline Audit Trail",   "LIVE",             "live",   "history",         "Full audit stream — every note, edit, payment, and click across the platform.", "open_module", "/admin/contacts",              1,  60),
+        ("cap_01", "Engine Briefs",          "3 LIVE",           "live",   "clipboard-list",  "Every friction audit brief. Submit a new one right from here.",                 "brief_intake","/admin/briefs",                1,  80),
+        ("cap_15", "CRM Contacts & Notes",   "LIVE",             "live",   "notebook-pen",    "Every customer record + private + client-visible notes.",                       "new_contact", "/admin/contacts",              1, 100),
+        ("cap_02", "Dynamic Intake",         "FORM → CRM IN OS", "live",   "form-input",      "Any structured intake — brief, callback, quote request — into the CRM.",        "brief_intake","/#friction-audit",             2, 150),
+        ("cap_11", "Custom Schema (NDS-1)",  "EDITABLE",         "live",   "layers",          "Rename fields, add options, toggle visibility — the whole layout is JSON.",      "open_module", "/admin/nds",                   2, 180),
+        ("cap_10", "Role-Based Access",      "PARTNER / STAFF",  "live",   "shield-check",    "Invite Rob, Will, or staff seats. Assign roles + tile-level visibility.",        "open_module", "/admin/users",                 2, 200),
+        ("cap_14", "Document Vault",         "LIVE",             "live",   "folder",          "Upload contracts, photos, invoices. Attached to any customer or brief.",        "open_module", "/admin/documents",             2, 220),
+        ("cap_03", "CRM · Customers",        "LIVE",             "live",   "users-round",     "Add a customer or lead, tag them, and drop notes straight into their timeline.","new_contact", "/admin/contacts",              3, 280),
+        ("cap_13", "SMS Dispatch",           "LIVE IN SESSION",  "live",   "send",            "Send a text to any customer — pulled from twilio/SMSGate, logged to timeline.", "send_sms",    "/admin/sms",                   3, 320),
+        ("cap_07", "Real-Time Analytics",    "STREAMING",        "live",   "line-chart",      "Live revenue, pipeline velocity, capacity — every number always current.",       "open_module", "/admin/finance/reports",       3, 360),
+        ("cap_18", "Owner Distributions",    "LIVE",             "live",   "wallet",          "Draw money to partners with an audit trail. Percentage or fixed split.",         "open_module", "/admin/finance/distributions", 3, 400),
+        ("cap_08", "Workflow Logic",         "SCHEMA-DRIVEN",    "live",   "workflow",        "Define when-then rules that fire between tiles (webhook, SMS, status flip).",    "open_module", "/admin/layout",                4, 480),
+        ("cap_12", "Inventory Catalog",      "QUEUED",           "queued", "package",         "SKU + serial tracking with reorder thresholds. Comes online in Q2.",             "open_module", None,                           4, 520),
+        ("cap_06", "Client Micro-Landings",  "LIVE",             "live",   "link",            "Spin up a branded prospect preview page and share the link.",                    "open_module", "/admin/previews",              4, 580),
+        ("cap_20", "Retention Loops",        "WIP",              "wip",    "repeat",          "Auto-fired sequences — 6-month recall, upsell nudges, NPS surveys.",             "open_module", None,                           4, 640),
+        ("cap_05", "Automated Invoicing",    "QUOTE → PAID LINK","live",   "file-signature",  "Draft an invoice from a job — line items, tax, due date, one-tap send.",         "open_module", "/admin/finance/bills",         5, 750),
+        ("cap_04", "Stripe Payments",        "LIVE IN SESSION",  "live",   "credit-card",     "Capture a payment against any customer or brief — routed through your Stripe account.", "open_module", "/admin/finance",           5, 850),
+        ("cap_17", "Finance Ledger (Plaid)", "SANDBOX",          "wip",    "landmark",        "Bank balances + transactions live from Plaid, categorized and reconciled.",      "open_module", "/admin/finance/transactions",  5, 950),
+        ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "open_module", "/admin/finance/forecast",      5, 1100),
+        ("cap_09", "Natural-Language UI Mods","WIP",             "wip",    "sparkles",        "Chat with the console to reshape it: 'add a column here', 'rename this tile'.", "open_module", "/admin/nds",                   5, 1200),
     ]
     return [
         {
-            "id":          f"cap_{i+1:02d}",
+            "id":          cap_id,
             "label":       lbl,
             "status":      st,
             "tone":        tone,
@@ -269,8 +274,10 @@ def _capabilities_template() -> List[Dict[str, Any]]:
             "description": desc,
             "modal_kind":  mk,
             "href":        hf,
+            "build_tier":  tier,
+            "est_credits": credits,
         }
-        for i, (lbl, st, tone, icon, desc, mk, hf) in enumerate(rows)
+        for (cap_id, lbl, st, tone, icon, desc, mk, hf, tier, credits) in rows
     ]
 
 
@@ -1031,3 +1038,40 @@ async def ensure_nex_os_schema(db) -> None:
     existing = await db.nex_os_schema.find_one({"version": 1}, {"_id": 0})
     if not existing or existing.get("schema_version") != SCHEMA_VERSION:
         await db.nex_os_schema.replace_one({"version": 1}, _default_schema(), upsert=True)
+        return
+
+    # Non-destructive migration: merge new fields onto the persisted template
+    # so we can add build_tier / est_credits and reorder without wiping the
+    # user's label edits, notes, or audit trail. Runs every boot; noop when
+    # the template is already up to date.
+    fresh_tpl = _capabilities_template()
+    fresh_ids_in_order = [c["id"] for c in fresh_tpl]
+    fresh_by_id = {c["id"]: c for c in fresh_tpl}
+    persisted_tpl = existing.get("capabilities_template") or []
+    persisted_by_id = {c.get("id"): c for c in persisted_tpl if c.get("id")}
+
+    need_write = False
+    merged: List[Dict[str, Any]] = []
+    for cap_id in fresh_ids_in_order:
+        fresh = fresh_by_id[cap_id]
+        current = persisted_by_id.get(cap_id) or {}
+        # Merge policy: keep every field the operator has ever edited (label,
+        # status, tone, description, modal_kind, href, notes, audit); pull
+        # build_tier / est_credits from the fresh template as source of truth.
+        merged_entry = {**fresh, **current}
+        merged_entry["build_tier"]  = fresh["build_tier"]
+        merged_entry["est_credits"] = fresh["est_credits"]
+        merged.append(merged_entry)
+        if (current.get("build_tier") != fresh["build_tier"]
+                or current.get("est_credits") != fresh["est_credits"]):
+            need_write = True
+
+    persisted_order = [c.get("id") for c in persisted_tpl]
+    if persisted_order != fresh_ids_in_order:
+        need_write = True
+
+    if need_write:
+        await db.nex_os_schema.update_one(
+            {"version": 1},
+            {"$set": {"capabilities_template": merged, "updated_at": _now_iso()}},
+        )
