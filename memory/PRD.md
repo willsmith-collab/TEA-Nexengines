@@ -487,3 +487,7 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
   - Extended `CAP_CATEGORY` with `cap_21..24 → "custom"` and added a `custom` accent (violet→fuchsia). `TierBadge` now includes a T6 style (violet border/bg/text).
   - data-testids: `nds-cap-tier-row-{tier}`, `nds-tier-chip-{tier}`.
 - **Verified**: desktop 1920 shows 6 tier rows with left chips ($500/$500/$750/$750/$1,000/$1,500), each row's cards in a 4-col grid. T6 row shows all 4 Custom Build cards with violet-fuchsia accent. Mobile 390 stacks chip-over-cards, zero horizontal overflow.
+
+### 2026-02-21 · Follow-up refinements
+- **Strict 4 caps/row** — moved `cap_09 Natural-Language UI Mods` from T5 → T1 (retagged 120cr) so each of the 6 tiers holds exactly 4 caps.
+- **Chip simplified** — replaced the tall vertical rail with a small horizontal price-only pill sitting above each tier row. Retains the tier-accent gradient. Removed the "Tier N · N caps" secondary text per user feedback.

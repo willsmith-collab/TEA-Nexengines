@@ -113,15 +113,14 @@ export default function CapabilityRoadmap() {
   );
 }
 
-/** One tier row = vertical price chip on the left + a grid of cards on the
- *  right. On mobile the chip stacks above the grid. */
+/** One tier row = small price pill header + a 4-col grid of cards below. */
 function TierRow({ tier, caps, currentVertical, capMetrics, fireTileAction, openTileEditor }) {
   const chip = TIER_CHIP[tier] || TIER_CHIP[3];
   const price = TIER_PRICE[tier];
   return (
-    <div className="flex flex-col sm:flex-row gap-3" data-testid={`nds-cap-tier-row-${tier}`}>
-      <TierPriceChip tier={tier} price={price} chip={chip} count={caps.length} />
-      <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+    <div className="flex flex-col gap-2" data-testid={`nds-cap-tier-row-${tier}`}>
+      <TierPriceChip tier={tier} price={price} chip={chip} />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
         {caps.map((cap) => {
           const target = currentVertical ? { kind: "capability", verticalId: currentVertical.id, itemId: cap.id } : null;
           const category = CATEGORIES[CAP_CATEGORY[cap.id] || "system"];
@@ -151,25 +150,17 @@ function TierRow({ tier, caps, currentVertical, capMetrics, fireTileAction, open
   );
 }
 
-/** Vertical pill on the left of each tier row: dollar amount stacked on top,
- *  T# on the bottom, gradient bar matches the tier accent. Sticky within the
- *  row so the chip stays anchored while scrolling long grids on mobile. */
-function TierPriceChip({ tier, price, chip, count }) {
+/** Small price-only pill anchored to the left of each tier row. Gradient
+ *  matches the tier accent so it reads as the row header without stealing
+ *  focus from the cards themselves. */
+function TierPriceChip({ tier, price, chip }) {
   return (
     <div
-      className={`shrink-0 w-full sm:w-14 rounded-md ring-1 ${chip.ring} bg-gradient-to-b ${chip.from} ${chip.to} ${chip.text} shadow-md flex sm:flex-col items-center justify-center sm:justify-between gap-2 sm:gap-1 sm:py-3 py-2 px-3 sm:px-1`}
+      className={`shrink-0 self-start rounded-full ring-1 ${chip.ring} bg-gradient-to-r ${chip.from} ${chip.to} ${chip.text} shadow-sm px-3 py-1 font-mono text-[0.75rem] font-bold tracking-tight leading-none whitespace-nowrap`}
       data-testid={`nds-tier-chip-${tier}`}
       title={`Tier ${tier} — $${price?.toLocaleString?.() || price} per capability`}
     >
-      <div className="font-mono font-bold text-[0.95rem] sm:text-base tracking-tight leading-none">
-        ${price?.toLocaleString?.() || price}
-      </div>
-      <div className="font-mono text-[0.6rem] tracking-[0.16em] uppercase opacity-80 leading-none">
-        Tier {tier}
-      </div>
-      <div className="hidden sm:block font-mono text-[0.55rem] tracking-[0.14em] uppercase opacity-70 leading-none">
-        {count} {count === 1 ? "cap" : "caps"}
-      </div>
+      ${price?.toLocaleString?.() || price}
     </div>
   );
 }

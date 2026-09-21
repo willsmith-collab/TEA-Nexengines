@@ -246,6 +246,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_16", "Timeline Audit Trail",   "LIVE",             "live",   "history",         "Full audit stream — every note, edit, payment, and click across the platform.", "open_module", "/admin/contacts",              1,  60),
         ("cap_01", "Engine Briefs",          "3 LIVE",           "live",   "clipboard-list",  "Every friction audit brief. Submit a new one right from here.",                 "brief_intake","/admin/briefs",                1,  80),
         ("cap_15", "CRM Contacts & Notes",   "LIVE",             "live",   "notebook-pen",    "Every customer record + private + client-visible notes.",                       "new_contact", "/admin/contacts",              1, 100),
+        ("cap_09", "Natural-Language UI Mods","WIP",             "wip",    "sparkles",        "Chat with the console to reshape it: 'add a column here', 'rename this tile'.", "open_module", "/admin/nds",                   1, 120),
         ("cap_02", "Dynamic Intake",         "FORM → CRM IN OS", "live",   "form-input",      "Any structured intake — brief, callback, quote request — into the CRM.",        "brief_intake","/#friction-audit",             2, 150),
         ("cap_11", "Custom Schema (NDS-1)",  "EDITABLE",         "live",   "layers",          "Rename fields, add options, toggle visibility — the whole layout is JSON.",      "open_module", "/admin/nds",                   2, 180),
         ("cap_10", "Role-Based Access",      "PARTNER / STAFF",  "live",   "shield-check",    "Invite Rob, Will, or staff seats. Assign roles + tile-level visibility.",        "open_module", "/admin/users",                 2, 200),
@@ -262,7 +263,6 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_04", "Stripe Payments",        "LIVE IN SESSION",  "live",   "credit-card",     "Capture a payment against any customer or brief — routed through your Stripe account.", "open_module", "/admin/finance",           5, 850),
         ("cap_17", "Finance Ledger (Plaid)", "SANDBOX",          "wip",    "landmark",        "Bank balances + transactions live from Plaid, categorized and reconciled.",      "open_module", "/admin/finance/transactions",  5, 950),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "open_module", "/admin/finance/forecast",      5, 1100),
-        ("cap_09", "Natural-Language UI Mods","WIP",             "wip",    "sparkles",        "Chat with the console to reshape it: 'add a column here', 'rename this tile'.", "open_module", "/admin/nds",                   5, 1200),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced
         # flat at $1,500 each with a matching credit budget.
