@@ -4,6 +4,7 @@ import { ArrowUpRight, Circle, Pencil } from "lucide-react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
+import { useDemoMode } from "@/lib/demoMode";
 
 /** "clipboard-list" → ClipboardList. Fallback to Grid3x3. */
 const iconFor = (name) => {
@@ -167,6 +168,7 @@ function TierPriceChip({ tier, price, chip }) {
 
 function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdit }) {
   const Icon = iconFor(cap.icon);
+  const demoMode = useDemoMode();
   const tileHandlers = useTileHandlers({ target, onEdit });
   const ref = useRef(null);
 
@@ -219,7 +221,7 @@ function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdi
           onClick={(e) => { e.stopPropagation(); onEdit?.(target); }}
           data-testid={`nds-cap-pencil-${cap.id}`}
           title="Edit label"
-          className="opacity-0 group-hover:opacity-100 w-6 h-6 grid place-items-center border border-nex-navy/15 bg-white text-nex-navy/70 hover:text-nex-violet hover:border-nex-violet/60 transition-all shrink-0"
+          className={`${demoMode ? "hidden" : "opacity-0 group-hover:opacity-100"} w-6 h-6 grid place-items-center border border-nex-navy/15 bg-white text-nex-navy/70 hover:text-nex-violet hover:border-nex-violet/60 transition-all shrink-0`}
         >
           <Pencil className="w-3 h-3" strokeWidth={2} />
         </button>

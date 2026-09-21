@@ -74,6 +74,7 @@ const AppRoutes = () => {
     pathname.startsWith("/r/") ||
     pathname.startsWith("/sandbox") ||
     pathname.startsWith("/os") ||
+    pathname.startsWith("/demo") ||
     pathname.startsWith("/new-brief") ||
     pathname === "/privacy";
 
@@ -115,7 +116,10 @@ const AppRoutes = () => {
           <Route path="/admin/nds" element={<ProtectedRoute><NdsSchemaEditorPage /></ProtectedRoute>} />
           <Route path="/admin/roi" element={<ProtectedRoute><RoiDashboardPage /></ProtectedRoute>} />
           {/* NexEngines OS — universal core layout */}
-          <Route path="/os" element={<ProtectedRoute><OsPage /></ProtectedRoute>} />          {/* Client preview */}
+          <Route path="/os" element={<ProtectedRoute><OsPage /></ProtectedRoute>} />
+          {/* Public NDS-1 prospect demo — same layout as /os, sandboxed writes */}
+          <Route path="/demo" element={<DemoPage />} />
+          {/* Client preview */}
           <Route path="/new-brief" element={<NewBriefPage />} />
           <Route path="/preview/:slug" element={<PreviewPublic />} />
           {/* Checkout */}
@@ -128,7 +132,6 @@ const AppRoutes = () => {
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/engines" element={<EnginesPage />} />
-            <Route path="/demo" element={<DemoPage />} />
             <Route path="/case-study" element={<CaseStudyPage />} />
             <Route path="/program" element={<ProgramPage />} />
             <Route path="/pricing" element={<PricingPage />} />

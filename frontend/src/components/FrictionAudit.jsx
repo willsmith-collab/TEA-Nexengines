@@ -157,7 +157,7 @@ const StackRow = ({ label, options, value, onToggle, testKey }) => (
 );
 
 // ============ MAIN ============
-const FrictionAudit = ({ embedded = false, onDone } = {}) => {
+const FrictionAudit = ({ embedded = false, onDone, demoMode = false } = {}) => {
   const [step, setStep] = useState(0);
   const [form, setForm] = useState(initial);
   const [submitting, setSubmitting] = useState(false);
@@ -184,6 +184,20 @@ const FrictionAudit = ({ embedded = false, onDone } = {}) => {
 
   const submit = async () => {
     setSubmitting(true);
+    // Demo mode: fake the round-trip so a public prospect can walk the full
+    // 5-step wizard and see the result screen without spamming your admin.
+    if (demoMode) {
+      await new Promise((r) => setTimeout(r, 900));
+      setResult({
+        friction_score: 82,
+        recommended_engine: "flow",
+        deploy_estimate_days: 14,
+        preview: true,
+      });
+      toast.success("Demo · Your brief is preview-only. Book a real audit below.");
+      setSubmitting(false);
+      return;
+    }
     try {
       const { data } = await axios.post(`${API}/friction-audit`, form);
       setResult(data);

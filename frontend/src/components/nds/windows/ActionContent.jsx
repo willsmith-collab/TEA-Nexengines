@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { Send, ArrowUpRight } from "lucide-react";
 import { apiClient } from "@/lib/auth";
 import { useFloatingWindows } from "@/lib/floatingWindows";
+import { useDemoMode } from "@/lib/demoMode";
 import FrictionAudit from "@/components/FrictionAudit";
 
 const inputCls = "bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none px-3 py-2 text-nex-silver font-mono text-sm transition-all duration-200";
@@ -23,9 +24,10 @@ const Field = ({ label, children, testId }) => (
 /* ── 1. Brief Intake ─────────────────────────────────────────────── */
 export function BriefIntakeContent({ win }) {
   const { closeWindow } = useFloatingWindows();
+  const demoMode = useDemoMode();
   return (
     <div data-testid="nds-action-brief-intake" className="bg-[#0A0F1C]">
-      <FrictionAudit embedded onDone={() => closeWindow(win.id)} />
+      <FrictionAudit embedded demoMode={demoMode} onDone={() => closeWindow(win.id)} />
     </div>
   );
 }
@@ -33,6 +35,7 @@ export function BriefIntakeContent({ win }) {
 /* ── 2. New Contact ──────────────────────────────────────────────── */
 export function NewContactContent({ win }) {
   const { closeWindow } = useFloatingWindows();
+  const demoMode = useDemoMode();
   const [saving, setSaving] = useState(false);
   const [f, setF] = useState({ full_name: "", email: "", phone: "", business_name: "", industry: "", stage: "new" });
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -41,6 +44,15 @@ export function NewContactContent({ win }) {
     ev?.preventDefault();
     if (!f.full_name || !f.email) { toast.error("Name and email required"); return; }
     setSaving(true);
+    // Demo mode: never touch the real CRM. Fake the round-trip so the visitor
+    // sees the exact same UX (spinner → toast → close) but no record is created.
+    if (demoMode) {
+      await new Promise((r) => setTimeout(r, 600));
+      toast.success(`Demo · Contact "${f.full_name}" would sync to your CRM`);
+      setSaving(false);
+      closeWindow(win.id);
+      return;
+    }
     try {
       await apiClient.post("/crm/contacts", { ...f, source: "os" });
       toast.success(`Contact created · ${f.full_name}`);
@@ -81,6 +93,7 @@ export function NewContactContent({ win }) {
 /* ── 3. Send SMS ─────────────────────────────────────────────────── */
 export function SendSmsContent({ win }) {
   const { closeWindow } = useFloatingWindows();
+  const demoMode = useDemoMode();
   const [saving, setSaving] = useState(false);
   const [f, setF] = useState({ phone: "", message: "", recipient_name: "" });
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -89,6 +102,13 @@ export function SendSmsContent({ win }) {
     ev?.preventDefault();
     if (!f.phone || !f.message) { toast.error("Phone and message required"); return; }
     setSaving(true);
+    if (demoMode) {
+      await new Promise((r) => setTimeout(r, 600));
+      toast.success("Demo · SMS would send via your SMSGate account");
+      setSaving(false);
+      closeWindow(win.id);
+      return;
+    }
     try {
       await apiClient.post("/admin/sms/test", { ...f, recipient_kind: "contact" });
       toast.success("SMS sent");
@@ -119,11 +139,20 @@ export function SendSmsContent({ win }) {
 /* ── 4. Deep-link fallback ───────────────────────────────────────── */
 export function OpenModuleContent({ win }) {
   const { closeWindow } = useFloatingWindows();
-  const { description, href } = win.payload || {};
+  const demoMode = useDemoMode();
+  const { description, href, title } = win.payload || {};
+  // In demo mode, block navigation to real /admin routes and instead nudge
+  // the prospect toward the Friction Audit CTA.
+  const showLink = href && !demoMode;
   return (
     <div className="p-5 space-y-4" data-testid="nds-action-open-module">
       {description && <p className="text-nex-silver/85 leading-relaxed text-sm">{description}</p>}
-      {href ? (
+      {demoMode && (
+        <div className="rounded-md border border-nex-gold/25 bg-nex-gold/5 px-3 py-2 font-mono text-[0.65rem] tracking-[0.14em] uppercase text-nex-gold/90">
+          Demo · {title || "This module"} ships live in your engine
+        </div>
+      )}
+      {showLink ? (
         <Link
           to={href}
           onClick={() => closeWindow(win.id)}
@@ -131,6 +160,15 @@ export function OpenModuleContent({ win }) {
           className={submitCls + " no-underline"}
         >
           Open Live Module <ArrowUpRight className="w-4 h-4" />
+        </Link>
+      ) : demoMode ? (
+        <Link
+          to="/#friction-audit"
+          onClick={() => closeWindow(win.id)}
+          data-testid="nds-open-module-demo-cta"
+          className={submitCls + " no-underline"}
+        >
+          Book Your Engine <ArrowUpRight className="w-4 h-4" />
         </Link>
       ) : (
         <div className="w-full px-4 py-3 border border-white/10 bg-white/[0.02] text-center font-mono text-[0.7rem] tracking-[0.22em] uppercase text-nex-muted">

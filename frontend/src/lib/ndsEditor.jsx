@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 import { useNexOs } from "@/lib/nexOs";
 import { useFloatingWindows } from "@/lib/floatingWindows";
+import { useDemoMode } from "@/lib/demoMode";
 
 const Ctx = createContext(null);
 
@@ -72,6 +73,7 @@ const applyPatch = (schema, kind, verticalId, itemId, patch, actorEmail) => {
 export const NdsEditorProvider = ({ children }) => {
   const { schema, reloadSchema, reloadLive, vertical, mode } = useNexOs();
   const { openWindow } = useFloatingWindows();
+  const demoMode = useDemoMode();
   const meRef = useRef(null);
   const [saving, setSaving] = React.useState(false);
 
@@ -88,8 +90,11 @@ export const NdsEditorProvider = ({ children }) => {
    */
   const openTileEditor = useCallback((target) => {
     if (!target) return;
+    // Public demo: schema editing is disabled — swallow silently so a
+    // right-click doesn't feel broken but also doesn't leak the editor UI.
+    if (demoMode) return;
     openWindow("quickEdit", target);
-  }, [openWindow]);
+  }, [openWindow, demoMode]);
 
   /**
    * Open a functional action window (Brief Intake, New Contact, Send SMS, etc.)

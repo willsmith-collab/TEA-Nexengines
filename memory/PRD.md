@@ -491,3 +491,18 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 ### 2026-02-21 · Follow-up refinements
 - **Strict 4 caps/row** — moved `cap_09 Natural-Language UI Mods` from T5 → T1 (retagged 120cr) so each of the 6 tiers holds exactly 4 caps.
 - **Chip simplified** — replaced the tall vertical rail with a small horizontal price-only pill sitting above each tier row. Retains the tier-accent gradient. Removed the "Tier N · N caps" secondary text per user feedback.
+
+## 2026-02-21 · Public /demo — Full NDS-1 Console (Sandboxed)
+- **User ask**: rebuild `/demo` to look like the operator console (`/os`), remove the sidebar/tab structure, use the same floating popup structure, keep it publicly accessible.
+- **Choices** (via ask_human): (1) Full sandbox — popups open, forms submit, all writes dropped. (2) Drop YouTube hero, go straight into OS layout. (3) Keep old demo components (LiveDemo/BookingDemo/CapitalDemo/DemoYouTubeHero) for future admin-embedded demos. (4) Show all_engines by default.
+- **Approach** — added a `DemoMode` React context and a `demoMode` prop threaded through:
+  - `NexEnginesCoreLayout({ demoMode })` — wraps children in `DemoModeProvider`. `/os` renders it plain; `/demo` renders `<NexEnginesCoreLayout demoMode />`.
+  - `NdsHeader` — swaps "Right-click to edit" for a gold "LIVE SANDBOX · CLICK ANY CARD" pill, hides LIVE/SANDBOX mode toggle (locked), replaces `SystemConsoleMenu` with a `Book Your Engine` CTA that deep-links to `/#friction-audit`, forces ENV badge to `DEMO`, and shows `NDS-1 · PROSPECT DEMO` in the sub-line.
+  - `NdsEditorProvider.openTileEditor` — becomes a no-op in demo mode (right-click / long-press no longer opens the schema editor window).
+  - `CapabilityRoadmap.CapabilityTile` — pencil button is `hidden` in demo mode so hover doesn't advertise a dead affordance.
+  - `ActionContent.NewContactContent` / `SendSmsContent` — intercept `submit()` when demoMode, fake an 600ms round-trip, show "Demo · … would sync/send …" toast, close window.
+  - `ActionContent.OpenModuleContent` — swaps the "Open Live Module" deep-link (which would 302 to `/admin/*`) for a "Book Your Engine" CTA plus a "Demo · This module ships live" callout.
+  - `FrictionAudit` — accepts a `demoMode` prop; when true, `submit()` short-circuits with a fake `{friction_score:82, recommended_engine:"flow", deploy_estimate_days:14, preview:true}` result screen instead of POST /api/friction-audit.
+- **Routing** — `/demo` moved from `PublicShell` (marketing header/footer) to the `bareRoute` block in `App.js` so the OS layout gets full-width chrome. Public — no `ProtectedRoute` wrapper.
+- **Files added**: `/app/frontend/src/lib/demoMode.jsx`. **Files rewritten**: `/app/frontend/src/pages/DemoPage.jsx` (now 22 lines). **Files touched**: `App.js`, `NexEnginesCoreLayout.jsx`, `NdsHeader.jsx`, `ndsEditor.jsx`, `CapabilityRoadmap.jsx`, `windows/ActionContent.jsx`, `FrictionAudit.jsx`. **Files kept for future reuse**: `LiveDemo.jsx`, `BookingDemo.jsx`, `CapitalDemo.jsx`, `DemoYouTubeHero.jsx` (per user — will be re-embedded from a future admin page).
+- **Verified** (Playwright + browser): (a) `/demo` loads without auth, (b) header shows sandbox pill + Book CTA, no System dropdown, ENV = DEMO, (c) all 6 tier chips present ($500/$500/$750/$750/$1,000/$1,500) and 4 cards per row, (d) clicking `CRM Contacts & Notes` opens the New Contact floating window, (e) submitting the form shows `Demo · Contact "Demo Prospect" would sync to your CRM` toast without hitting `/api/crm/contacts`, (f) mobile 390: zero horizontal overflow.
