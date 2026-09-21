@@ -43,6 +43,7 @@ import PreviewManager from "@/pages/admin/PreviewManager";
 import LayoutEditorPage from "@/pages/admin/LayoutEditorPage";
 import LabelsEditorPage from "@/pages/admin/LabelsEditorPage";
 import NdsSchemaEditorPage from "@/pages/admin/NdsSchemaEditorPage";
+import RoiDashboardPage from "@/pages/admin/RoiDashboardPage";
 import OsPage from "@/pages/OsPage";
 import NewBriefPage from "@/pages/NewBriefPage";
 import PreviewPublic from "@/pages/PreviewPublic";
@@ -112,6 +113,7 @@ const AppRoutes = () => {
           <Route path="/admin/layout" element={<ProtectedRoute><LayoutEditorPage /></ProtectedRoute>} />
           <Route path="/admin/labels" element={<ProtectedRoute><LabelsEditorPage /></ProtectedRoute>} />
           <Route path="/admin/nds" element={<ProtectedRoute><NdsSchemaEditorPage /></ProtectedRoute>} />
+          <Route path="/admin/roi" element={<ProtectedRoute><RoiDashboardPage /></ProtectedRoute>} />
           {/* NexEngines OS — universal core layout */}
           <Route path="/os" element={<ProtectedRoute><OsPage /></ProtectedRoute>} />          {/* Client preview */}
           <Route path="/new-brief" element={<NewBriefPage />} />

@@ -9,15 +9,23 @@
  *   • Escape / click-outside closes it.
  *   • Non-blocking — floats over the header, no scrim.
  */
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Settings2, Receipt, GraduationCap, Tag, PlayCircle,
   KeyRound, Users, Layers, PencilRuler, Inbox, Link as LinkIcon,
-  Workflow, ChevronDown,
+  Workflow, ChevronDown, LineChart,
 } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+
+/** Case-insensitive super-admin allowlist. Must mirror `SUPER_ADMIN_EMAILS`
+ *  in backend/roi.py — the API enforces the same gate server-side, so a
+ *  regular partner who guesses `/admin/roi` still hits a 403. This is a
+ *  UX hint, not the security boundary. */
+const SUPER_ADMIN_EMAILS = new Set(["will.s@nexengines.com"]);
 
 const ITEMS = [
+  { to: "/admin/roi",       Icon: LineChart,     label: "Credit ROI Dashboard", desc: "Super Admin · ECU burn + profit tracker", superAdminOnly: true },
   { to: "/admin/billing",   Icon: Receipt,       label: "Credits & Billing",    desc: "Burn rate · topup ledger · daily usage" },
   { to: "/admin/briefs",    Icon: Inbox,         label: "Briefs Inbox",         desc: "Every friction audit brief · triage" },
   { to: "/admin/users",     Icon: Users,         label: "Users & Roles",        desc: "Invite staff · assign permissions" },
@@ -33,6 +41,16 @@ const ITEMS = [
 export default function SystemConsoleMenu() {
   const [open, setOpen] = useState(false);
   const boxRef = useRef(null);
+
+  // Read the current user's email from AuthContext so we can hide
+  // Super-Admin-only items from other partners.
+  const { user } = useAuth();
+  const email = (user?.email || "").trim().toLowerCase();
+  const isSuperAdmin = SUPER_ADMIN_EMAILS.has(email);
+  const items = useMemo(
+    () => ITEMS.filter((it) => !it.superAdminOnly || isSuperAdmin),
+    [isSuperAdmin],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -70,7 +88,7 @@ export default function SystemConsoleMenu() {
             <div className="text-nex-silver font-semibold text-sm mt-0.5">All internal ops surfaces</div>
           </div>
           <ul className="max-h-[70vh] overflow-y-auto py-1">
-            {ITEMS.map(({ to, Icon, label, desc }) => (
+            {items.map(({ to, Icon, label, desc, superAdminOnly }) => (
               <li key={to}>
                 <Link
                   to={to}
@@ -78,11 +96,14 @@ export default function SystemConsoleMenu() {
                   data-testid={`nds-system-item-${to.replace(/\W+/g, "-")}`}
                   className="flex items-start gap-3 px-4 py-2.5 hover:bg-white/5 no-underline text-nex-silver transition-colors"
                 >
-                  <div className="w-8 h-8 grid place-items-center border border-white/10 bg-white/[0.03] text-nex-gold shrink-0">
+                  <div className={`w-8 h-8 grid place-items-center border shrink-0 ${superAdminOnly ? "border-red-500/30 bg-red-500/[0.05] text-red-400" : "border-white/10 bg-white/[0.03] text-nex-gold"}`}>
                     <Icon className="w-3.5 h-3.5" strokeWidth={1.8} />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-nex-silver font-medium text-sm leading-tight">{label}</div>
+                    <div className="text-nex-silver font-medium text-sm leading-tight flex items-center gap-1.5">
+                      {label}
+                      {superAdminOnly && <span className="font-mono text-[0.5rem] tracking-[0.16em] uppercase text-red-400/80">Super</span>}
+                    </div>
                     <div className="text-[0.7rem] text-nex-muted leading-tight mt-0.5 truncate">{desc}</div>
                   </div>
                 </Link>
