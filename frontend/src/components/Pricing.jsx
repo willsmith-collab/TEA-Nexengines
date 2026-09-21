@@ -140,10 +140,6 @@ const Pricing = () => {
             </motion.div>
           ))}
         </div>
-
-        <p className="mono-body text-center mt-12 text-[12px]">
-          &gt; If ten businesses run the retainer, that's <span className="text-nex-gold">$5K–$15K/mo</span> in pure recurring revenue — before we build a single new engine.
-        </p>
       </div>
     </section>
   );
