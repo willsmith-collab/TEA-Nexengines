@@ -22,6 +22,7 @@ import {
   Upload, ChevronDown, Save, Settings2, DollarSign,
 } from "lucide-react";
 import { apiClient } from "@/lib/auth";
+import BurnChart from "@/components/roi/BurnChart";
 
 const money = (n) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(n || 0);
@@ -41,6 +42,8 @@ export default function RoiDashboardPage() {
   const [showAdd, setShowAdd]   = useState(false);
   const [showCfg, setShowCfg]   = useState(false);
   const [expanded, setExpanded] = useState(null);
+  // Bumped every time we mutate burn/project data so BurnChart refetches.
+  const [reloadKey, setReloadKey] = useState(0);
 
   const reload = async () => {
     setLoading(true);
@@ -50,6 +53,7 @@ export default function RoiDashboardPage() {
       setTotals(data.totals || {});
       setConfig(data.config || {});
       setAlertCnt(data.alerts_count || 0);
+      setReloadKey((k) => k + 1);
     } catch (e) {
       const status = e?.response?.status;
       if (status === 403) toast.error("Super Admin only — access denied");
@@ -104,6 +108,8 @@ export default function RoiDashboardPage() {
         <SummaryStrip totals={totals} config={config} alertCnt={alertCnt} projectCount={rows.length} />
         {showCfg && <ConfigPanel config={config} onSaved={reload} />}
         {showAdd && <AddClientForm onCreated={() => { setShowAdd(false); reload(); }} />}
+
+        <BurnChart reloadKey={reloadKey} />
 
         <div className="border border-white/10 overflow-hidden">
           <div className="px-4 py-2.5 border-b border-white/10 bg-white/[0.03] flex items-center justify-between">

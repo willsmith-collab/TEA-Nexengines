@@ -224,6 +224,53 @@ def build_roi_router(*, db, get_current_user):
         return {"inserted": inserted, "skipped": skipped}
 
     # ─── Summary — the money view ─────────────────────────────────────
+    @r.get("/daily")
+    async def daily_burn(days: int = 30):
+        """Daily burn per project + a rolled-up total, for the last N days.
+        Returns a dense series (zero-filled) so Recharts can render a clean
+        30-bar timeline without gaps."""
+        days = max(1, min(int(days), 180))
+        now = datetime.now(timezone.utc)
+        start_date = now - timedelta(days=days - 1)
+        # Dense date scaffold (YYYY-MM-DD, oldest → newest).
+        dates = [(start_date + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(days)]
+        date_set = set(dates)
+
+        projects = await db.roi_projects.find({"archived": {"$ne": True}}).to_list(500)
+        for p in projects: p.pop("_id", None)
+        project_map = {p["id"]: p for p in projects}
+        pids = list(project_map.keys())
+
+        # Fetch every burn row inside the window in a single pass.
+        rows = await db.roi_burn_entries.find({
+            "project_id": {"$in": pids},
+            "date": {"$gte": dates[0], "$lte": dates[-1]},
+        }).to_list(20000) if pids else []
+
+        # Bucket → { date: { pid: sum, __total__: sum } }
+        buckets: Dict[str, Dict[str, float]] = {d: {"__total__": 0.0} for d in dates}
+        for row in rows:
+            d = row.get("date")
+            if d not in date_set: continue
+            pid = row.get("project_id")
+            credits = float(row.get("raw_credits", 0) or 0)
+            buckets[d].setdefault(pid, 0.0)
+            buckets[d][pid] += credits
+            buckets[d]["__total__"] += credits
+
+        series = []
+        for d in dates:
+            entry: Dict[str, Any] = {"date": d, "total": buckets[d]["__total__"]}
+            for pid in pids:
+                entry[pid] = buckets[d].get(pid, 0.0)
+            series.append(entry)
+
+        return {
+            "series":     series,
+            "projects":   [{"id": p["id"], "name": p["name"], "job_id": p["job_id"]} for p in projects],
+            "days":       days,
+        }
+
     @r.get("/summary")
     async def summary():
         cfg = await _get_config()
