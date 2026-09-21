@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 import * as LucideIcons from "lucide-react";
-import { ArrowUpRight, Circle } from "lucide-react";
+import { ArrowUpRight, Circle, Pencil } from "lucide-react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
@@ -147,9 +147,20 @@ function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdi
         <StatusPill isLive={isLive} tone={cap.tone} />
       </div>
 
-      {/* Title */}
-      <div className="font-serif text-[0.95rem] font-bold text-nex-navy leading-tight relative z-[1]">
-        {cap.label}
+      {/* Title + pencil edit icon */}
+      <div className="flex items-start justify-between gap-2 relative z-[1]">
+        <div className="font-serif text-[0.95rem] font-bold text-nex-navy leading-tight flex-1">
+          {cap.label}
+        </div>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onEdit?.(target); }}
+          data-testid={`nds-cap-pencil-${cap.id}`}
+          title="Edit label"
+          className="opacity-0 group-hover:opacity-100 w-6 h-6 grid place-items-center border border-nex-navy/15 bg-white text-nex-navy/70 hover:text-nex-violet hover:border-nex-violet/60 transition-all shrink-0"
+        >
+          <Pencil className="w-3 h-3" strokeWidth={2} />
+        </button>
       </div>
 
       {/* Description */}

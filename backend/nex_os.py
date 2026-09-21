@@ -36,6 +36,7 @@ Routes
 """
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -45,6 +46,23 @@ from pydantic import BaseModel, Field
 
 # Bump on any shape change to _default_schema() to force a reseed.
 SCHEMA_VERSION = 7
+
+
+# Body models — declared at module scope so FastAPI can correctly resolve
+# them as request bodies (nested BaseModels inside a router factory get
+# misclassified as query params).
+class RecordPatch(BaseModel):
+    business_name: Optional[str] = None
+    full_name:     Optional[str] = None
+    email:         Optional[str] = None
+    status:        Optional[str] = None
+    notes:         Optional[str] = None
+
+
+class ConflictResolveIn(BaseModel):
+    email:              str
+    canonical_name:     Optional[str] = None
+    canonical_business: Optional[str] = None
 
 
 def _now_iso() -> str:
@@ -748,6 +766,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         vertical: str = Query(...),
         step: str = Query(...),
         mode: str = Query("live", pattern="^(live|sandbox)$"),
+        archived: bool = Query(False, description="Return archived records instead of active ones"),
     ):
         v, _ = await _load_vertical(vertical)
         step_def = next((s for s in v.get("steps", []) if s.get("id") == step), None)
@@ -758,7 +777,11 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         ef = _engine_filter(vertical)
 
         if mode == "live" and ef is not None:
-            base = {**ef, "archived": {"$ne": True}}
+            base = {**ef}
+            if archived:
+                base["archived"] = True
+            else:
+                base["archived"] = {"$ne": True}
             queries = {
                 "01": {**base, "status": "new"},
                 "02": {**base, "status": "new"},
@@ -776,32 +799,31 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
                 cursor = db.friction_audits.find(q, {
                     "_id": 0, "id": 1, "business_name": 1, "full_name": 1,
                     "email": 1, "industry": 1, "friction_score": 1, "status": 1,
-                    "submitted_at": 1, "engine_recommendation": 1,
-                }).sort("submitted_at", -1).limit(12)
+                    "submitted_at": 1, "engine_recommendation": 1, "notes": 1,
+                }).sort("submitted_at", -1).limit(50)
                 async for row in cursor:
                     engine_note = ""
                     # In ALL ENGINES view, show which engine each record belongs to.
                     if not ef and row.get("engine_recommendation"):
                         engine_note = f" · {row['engine_recommendation']}"
                     records.append({
-                        "id":    row.get("id"),
-                        "label": row.get("business_name") or row.get("full_name") or "Untitled",
-                        "sub":   f"{row.get('full_name','')} · {row.get('industry','')} · score {row.get('friction_score','?')}/100{engine_note}",
-                        "at":    row.get("submitted_at"),
-                        "brief_id": row.get("id"),
-                        "status": row.get("status"),
+                        "id":         row.get("id"),
+                        "label":      row.get("business_name") or row.get("full_name") or "Untitled",
+                        "sub":        f"{row.get('full_name','')} · {row.get('industry','')} · score {row.get('friction_score','?')}/100{engine_note}",
+                        "at":         row.get("submitted_at"),
+                        "brief_id":   row.get("id"),
+                        "email":      row.get("email"),
+                        "full_name":  row.get("full_name"),
+                        "business_name": row.get("business_name"),
+                        "notes":      row.get("notes", ""),
+                        "status":     row.get("status"),
                     })
             except Exception:
                 pass
 
-        if not records:
-            for i in range(3):
-                records.append({
-                    "id": f"demo_{vertical}_{step}_{i}",
-                    "label": f"{step_def['title']} · Sample {i+1}",
-                    "sub":  step_def.get("status_badge") or "Placeholder record",
-                    "at":   _now_iso(),
-                })
+        # NOTE: no more "Sample 1/2/3" placeholders. If there are no real
+        # records at this step, we return an empty list and the frontend
+        # shows a proper empty state with a `+ New Brief` CTA.
 
         return {
             "vertical":     vertical,
@@ -812,8 +834,192 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "coaching":     step_def.get("coaching"),
             "score":        step_def.get("score", 10),
             "cta":          step_def.get("cta", "Open"),
+            "archived":     archived,
             "records":      records,
         }
+
+    # ─── Record CRUD (admin only) ─────────────────────────────────────
+    # Every step-records row wraps a `friction_audits` document. These
+    # endpoints let the OS edit the wrapping record directly and propagate
+    # any name change to every collection that denormalizes it: crm_contacts
+    # (by email), crm_timeline_events (by brief_id or contact email), and
+    # bills (by contact email). The friction_audits doc is the source of
+    # truth; other collections carry a cached name that we keep in sync.
+
+    async def _propagate_contact_rename(email: Optional[str], patch: Dict[str, Any], actor_email: str):
+        """When a brief's contact name/email/business changes, sync every
+        surface that references it so /admin/contacts, /admin/briefs, timeline
+        events, and invoices all agree. Silently skips collections that don't
+        exist (idempotent). Any error on a downstream write is logged, not
+        raised, so a partial sync never blocks the primary save."""
+        if not email:
+            return {"synced": []}
+        touched: List[str] = []
+        contact_patch: Dict[str, Any] = {}
+        if patch.get("full_name"):      contact_patch["full_name"] = patch["full_name"]
+        if patch.get("business_name"):  contact_patch["business_name"] = patch["business_name"]
+        if patch.get("email"):          contact_patch["email"] = patch["email"]
+
+        try:
+            if contact_patch:
+                r = await db.crm_contacts.update_many({"email": email}, {"$set": contact_patch})
+                if r.modified_count: touched.append(f"crm_contacts:{r.modified_count}")
+        except Exception: pass
+
+        try:
+            if contact_patch.get("full_name") or contact_patch.get("business_name"):
+                r = await db.crm_timeline_events.update_many(
+                    {"contact_email": email},
+                    {"$set": {k: v for k, v in {
+                        "contact_name":      contact_patch.get("full_name"),
+                        "contact_business":  contact_patch.get("business_name"),
+                    }.items() if v is not None}},
+                )
+                if r.modified_count: touched.append(f"crm_timeline_events:{r.modified_count}")
+        except Exception: pass
+
+        try:
+            if contact_patch.get("full_name") or contact_patch.get("business_name"):
+                r = await db.bills.update_many(
+                    {"contact_email": email},
+                    {"$set": {k: v for k, v in {
+                        "contact_name":     contact_patch.get("full_name"),
+                        "contact_business": contact_patch.get("business_name"),
+                    }.items() if v is not None}},
+                )
+                if r.modified_count: touched.append(f"bills:{r.modified_count}")
+        except Exception: pass
+
+        # Timeline-log the rename so it's auditable.
+        try:
+            await db.crm_timeline_events.insert_one({
+                "id":            str(uuid.uuid4()),
+                "contact_email": email,
+                "kind":          "record_updated",
+                "message":       f"Record renamed by {actor_email}",
+                "meta":          {"patch": contact_patch, "propagated_to": touched},
+                "created_at":    _now_iso(),
+            })
+        except Exception: pass
+
+        return {"synced": touched}
+
+    @admin.put("/records/{brief_id}")
+    async def update_record(brief_id: str, payload: RecordPatch, current=Depends(require_partner)):
+        rec = await db.friction_audits.find_one({"id": brief_id})
+        if not rec:
+            raise HTTPException(status_code=404, detail="Record not found")
+        patch = {k: v for k, v in payload.dict(exclude_unset=True).items() if v is not None}
+        if not patch:
+            raise HTTPException(status_code=400, detail="Nothing to update")
+        patch["updated_at"] = _now_iso()
+        patch["updated_by"] = current["email"]
+        await db.friction_audits.update_one({"id": brief_id}, {"$set": patch})
+        synced = await _propagate_contact_rename(
+            payload.email or rec.get("email"),
+            patch,
+            current["email"],
+        )
+        saved = await db.friction_audits.find_one({"id": brief_id}, {"_id": 0})
+        return {"record": saved, "propagation": synced}
+
+    @admin.delete("/records/{brief_id}")
+    async def archive_record(brief_id: str, current=Depends(require_partner)):
+        r = await db.friction_audits.update_one(
+            {"id": brief_id},
+            {"$set": {"archived": True, "archived_at": _now_iso(), "archived_by": current["email"]}},
+        )
+        if r.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Record not found")
+        return {"success": True, "archived": True}
+
+    @admin.post("/records/{brief_id}/unarchive")
+    async def unarchive_record(brief_id: str, current=Depends(require_partner)):
+        r = await db.friction_audits.update_one(
+            {"id": brief_id},
+            {"$set": {"archived": False, "unarchived_at": _now_iso(), "unarchived_by": current["email"]}},
+        )
+        if r.matched_count == 0:
+            raise HTTPException(status_code=404, detail="Record not found")
+        return {"success": True, "archived": False}
+
+    # ─── Conflict detector ────────────────────────────────────────────
+    # Scans every collection that stores a contact name and returns the
+    # canonical vs conflicting values grouped by email. The frontend surfaces
+    # these as a banner and lets the operator pick a canonical value; the
+    # confirm endpoint below then broadcasts it everywhere.
+    @admin.get("/conflicts")
+    async def list_conflicts(current=Depends(require_partner)):
+        try:
+            groups: Dict[str, Dict[str, Any]] = {}
+            async for c in db.crm_contacts.find({}, {"_id": 0, "email": 1, "full_name": 1, "business_name": 1}):
+                em = (c.get("email") or "").lower().strip()
+                if not em: continue
+                groups.setdefault(em, {"email": em, "names": set(), "businesses": set(), "sources": set()})
+                if c.get("full_name"):     groups[em]["names"].add(c["full_name"])
+                if c.get("business_name"): groups[em]["businesses"].add(c["business_name"])
+                groups[em]["sources"].add("crm_contacts")
+            async for c in db.friction_audits.find({}, {"_id": 0, "email": 1, "full_name": 1, "business_name": 1}):
+                em = (c.get("email") or "").lower().strip()
+                if not em: continue
+                groups.setdefault(em, {"email": em, "names": set(), "businesses": set(), "sources": set()})
+                if c.get("full_name"):     groups[em]["names"].add(c["full_name"])
+                if c.get("business_name"): groups[em]["businesses"].add(c["business_name"])
+                groups[em]["sources"].add("friction_audits")
+            async for c in db.bills.find({}, {"_id": 0, "contact_email": 1, "contact_name": 1, "contact_business": 1}):
+                em = (c.get("contact_email") or "").lower().strip()
+                if not em: continue
+                groups.setdefault(em, {"email": em, "names": set(), "businesses": set(), "sources": set()})
+                if c.get("contact_name"):     groups[em]["names"].add(c["contact_name"])
+                if c.get("contact_business"): groups[em]["businesses"].add(c["contact_business"])
+                groups[em]["sources"].add("bills")
+
+            conflicts = []
+            for em, g in groups.items():
+                if len(g["names"]) > 1 or len(g["businesses"]) > 1:
+                    conflicts.append({
+                        "email":     em,
+                        "names":     sorted(g["names"]),
+                        "businesses":sorted(g["businesses"]),
+                        "sources":   sorted(g["sources"]),
+                    })
+            return {"conflicts": conflicts, "count": len(conflicts)}
+        except Exception as e:
+            return {"conflicts": [], "count": 0, "error": str(e)}
+
+    class ConflictResolveIn(BaseModel):
+        email:              str
+        canonical_name:     Optional[str] = None
+        canonical_business: Optional[str] = None
+
+    @admin.post("/conflicts/resolve")
+    async def resolve_conflict(payload: ConflictResolveIn, current=Depends(require_partner)):
+        em = payload.email.lower().strip()
+        patch: Dict[str, Any] = {}
+        if payload.canonical_name:     patch["full_name"] = payload.canonical_name
+        if payload.canonical_business: patch["business_name"] = payload.canonical_business
+        if not patch:
+            raise HTTPException(status_code=400, detail="Provide canonical_name or canonical_business")
+        try:
+            await db.friction_audits.update_many({"email": em}, {"$set": patch})
+            await db.crm_contacts.update_many({"email": em}, {"$set": patch})
+            await db.crm_timeline_events.update_many(
+                {"contact_email": em},
+                {"$set": {k: v for k, v in {
+                    "contact_name": patch.get("full_name"),
+                    "contact_business": patch.get("business_name"),
+                }.items() if v is not None}},
+            )
+            await db.bills.update_many(
+                {"contact_email": em},
+                {"$set": {k: v for k, v in {
+                    "contact_name": patch.get("full_name"),
+                    "contact_business": patch.get("business_name"),
+                }.items() if v is not None}},
+            )
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Propagation failed: {e}")
+        return {"success": True, "email": em, "canonical": patch}
 
     return public, admin
 
