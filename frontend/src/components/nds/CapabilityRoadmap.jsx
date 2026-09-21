@@ -118,9 +118,10 @@ export default function CapabilityRoadmap() {
 function TierRow({ tier, caps, currentVertical, capMetrics, fireTileAction, openTileEditor }) {
   const chip = TIER_CHIP[tier] || TIER_CHIP[3];
   const price = TIER_PRICE[tier];
+  const demoMode = useDemoMode();
   return (
     <div className="flex flex-col gap-2" data-testid={`nds-cap-tier-row-${tier}`}>
-      <TierPriceChip tier={tier} price={price} chip={chip} />
+      {!demoMode && <TierPriceChip tier={tier} price={price} chip={chip} />}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
         {caps.map((cap) => {
           const target = currentVertical ? { kind: "capability", verticalId: currentVertical.id, itemId: cap.id } : null;
