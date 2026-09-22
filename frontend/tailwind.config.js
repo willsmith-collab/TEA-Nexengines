@@ -34,6 +34,25 @@ module.exports = {
           green: '#22C55E',
           muted: '#64748B',
         },
+        // Palette lifted from the /demo v2 HTML export.  Kept as its own
+        // namespace so it never conflicts with the `nex` operator-console
+        // tokens above.
+        navy: {
+          950: '#070b14',
+          900: '#0c1322',
+          850: '#111a2e',
+          800: '#17233b',
+          700: '#233352',
+        },
+        brand: {
+          cyan:    '#06b6d4',
+          emerald: '#10b981',
+          amber:   '#f59e0b',
+          rose:    '#f43f5e',
+          purple:  '#a855f7',
+          blue:    '#3b82f6',
+          indigo:  '#6366f1',
+        },
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',

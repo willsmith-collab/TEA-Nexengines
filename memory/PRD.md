@@ -523,3 +523,15 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
   - Ledger table gains a `PROJECT` column with an amber pill for tagged rows, `—` for shared/platform rows.
   - `load()` now fetches `/admin/billing/projects` alongside summary/entries/daily.
 - **Verified**: created "QA Test Project" inline, logged 12 credits with it selected, saw the ledger row show the amber `QA Test Project` pill, confirmed via Mongo that the mirror `roi_burn_entries` row was created with `source:"billing"` + `billing_entry_id`, and confirmed cascade delete removed the mirror when the ledger row was deleted.
+
+## 2026-02-22 · /demo v2 — 1:1 HTML Port
+- **User ask**: paste a new HTML demo layout and reproduce it verbatim on `/demo`, replacing the previous NDS-1 sandbox. Full sandbox writes.
+- **Source**: `Nexengines Unified Enterprise Platform demo (1).html` (1,378 lines) — a Tailwind-based dashboard listing 20 enterprise categories with per-user monthly cost, a hybrid-vs-unified mode switch, and a seat-slider ROI calculator.
+- **Approach — 1:1 port** (per user preference): kept the source palette (`navy-950/900/850/800/700` + `brand-cyan/emerald/amber/rose/purple/blue/indigo`) as a new Tailwind namespace so it never collides with the existing `nex.*` operator-console tokens. Ported all 20 rows of `categoriesData` verbatim (id, title, tag, tagColor, legacy vendor, category, cost/user, integration + replacement copy). Rebuilt the glass-morphism + custom scrollbar CSS as a scoped `<style>` block behind a `.nex-demo-scope` selector so it never leaks into the rest of the app.
+- **Files**:
+  - `frontend/tailwind.config.js` — added `navy` (5 shades) and `brand` (7 accents) color scales.
+  - `frontend/src/pages/DemoPage.jsx` — rewrote from the previous `<NexEnginesCoreLayout demoMode />` re-export into a self-contained ~460-line component. Uses `lucide-react` for every icon (mapped from the source's `data-lucide` name strings). All state via `useState`: mode, filter, search, seats, selectedModule, calcOpen.
+  - Route already lives inside the `bareRoute` block in `App.js` (from the previous fork) so the marketing header/footer stay out of the way.
+- **Sandbox**: the only mutating action in the port ("Launch Live Demo" on the detail modal) fires a `toast.success` with a "book a real audit to go live" nudge and closes the modal — no HTTP call. Export Audit still writes a plain-text `.txt` file locally (client-side only). The seat slider and ROI math are pure client-side.
+- **Verified** (Playwright, desktop 1920 + mobile 390): all 20 cards render, mode switch flips between "OPEN" and "-$Nyr" per card, filters + search narrow the grid, detail modal opens on any card, calc modal seat slider recalculates the KPI, sandbox toast confirmed on Launch Live Demo.
+- **Kept for future reuse**: the previous NDS-1 sandbox layout is still available via `<NexEnginesCoreLayout demoMode />` — just import it into any future admin-embedded demo. All `demoMode`-gated hooks + components (`ndsEditor`, `ActionContent`, `FrictionAudit`) are still in place.
