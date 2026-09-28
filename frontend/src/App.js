@@ -67,6 +67,7 @@ const PublicShell = ({ children }) => (
 const AppRoutes = () => {
   const { pathname } = useLocation();
   const bareRoute =
+    pathname === "/" ||   // TEMP: root serves the admin OS layout (no PublicShell chrome). Revert alongside the "/" route below.
     pathname.startsWith("/admin") ||
     pathname.startsWith("/preview/") ||
     pathname.startsWith("/checkout") ||
@@ -117,6 +118,12 @@ const AppRoutes = () => {
           <Route path="/admin/roi" element={<ProtectedRoute><RoiDashboardPage /></ProtectedRoute>} />
           {/* NexEngines OS — universal core layout */}
           <Route path="/os" element={<ProtectedRoute><OsPage /></ProtectedRoute>} />
+          {/* TEMP: root URL renders the admin OS layout directly (no
+              ProtectedRoute) so the layout can be tested without login.
+              Read endpoints are already public; mutations still require auth.
+              Revert both this route AND the bareRoute + PublicShell edits
+              when the marketing HomePage should return. */}
+          <Route path="/" element={<OsPage />} />
           {/* Public NDS-1 prospect demo — same layout as /os, sandboxed writes */}
           <Route path="/demo" element={<DemoPage />} />
           {/* Client preview */}
@@ -130,9 +137,6 @@ const AppRoutes = () => {
       ) : (
         <PublicShell>
           <Routes>
-            {/* TEMP: root URL redirects to /os for layout testing. Revert to
-                <HomePage /> when you want the marketing landing page back. */}
-            <Route path="/" element={<Navigate to="/os" replace />} />
             <Route path="/engines" element={<EnginesPage />} />
             <Route path="/case-study" element={<CaseStudyPage />} />
             <Route path="/program" element={<ProgramPage />} />
