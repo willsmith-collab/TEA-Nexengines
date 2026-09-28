@@ -263,53 +263,72 @@ body {
 }
 
 /* ============================================================
-   NDS-1 · NexEngines Design System (locked universal template)
+   NDS-1 · NexEngines Design System (v2 — demo-aligned)
    All styles below are namespaced under .nds-scope so they only
    affect the NexEnginesCoreLayout and never leak into marketing.
+
+   v2 (2026-02-22): reskinned to match the /demo v2 aesthetic —
+   deep-navy background, glass-morphism dark cards, brand-cyan /
+   brand-emerald accents, blue-cyan gradient wordmark.  All the
+   original .nds-* class names are preserved so no React file has
+   to change to pick up the new look.
    ============================================================ */
 .nds-scope {
     background:
-      radial-gradient(1200px 600px at 20% -10%, rgba(124,92,255,0.14), transparent 60%),
-      radial-gradient(900px 500px at 90% 0%, rgba(212,175,55,0.10), transparent 55%),
-      linear-gradient(180deg, #050B17 0%, #07101F 100%);
-    color: #E2E8F0;
+      radial-gradient(1200px 600px at 20% -10%, rgba(59,130,246,0.14), transparent 60%),
+      radial-gradient(900px 500px at 90% 0%, rgba(6,182,212,0.10), transparent 55%),
+      linear-gradient(180deg, #070b14 0%, #0c1322 100%);
+    color: #F1F5F9;
     min-height: 100vh;
 }
+.nds-scope ::-webkit-scrollbar { width: 6px; height: 6px; }
+.nds-scope ::-webkit-scrollbar-track { background: #0c1322; }
+.nds-scope ::-webkit-scrollbar-thumb { background: #233352; border-radius: 3px; }
+.nds-scope ::-webkit-scrollbar-thumb:hover { background: #3b82f6; }
+
+/* Generic glass card — used by KPI stacks, feed shell, accordion wrappers. */
 .nds-scope .nds-card {
-    background: #FFFFFF;
-    color: #0A192F;
-    border: 1px solid rgba(10,25,47,0.10);
-    box-shadow: 0 1px 0 rgba(255,255,255,0.02) inset, 0 12px 30px rgba(2,6,20,0.35);
+    background: rgba(17, 26, 46, 0.75);
+    color: #F1F5F9;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+    transition: border-color 260ms ease, box-shadow 260ms ease;
+}
+.nds-scope .nds-card:hover {
+    border-color: rgba(59, 130, 246, 0.35);
+    box-shadow: 0 12px 40px 0 rgba(6, 182, 212, 0.15);
 }
 
 /* ---- Capability tile (Tier 3) ------------------------------------ *
- * White card with a category-tinted top stripe, a mouse-follow radial
- * spotlight (via ::before) and an ambient category glow (via ::after)
- * that fades in on hover. Live tiles keep a subtle glow at rest.
+ * Dark glass card with a category-tinted stripe, mouse-follow radial
+ * spotlight, and ambient category glow on hover.  Live tiles keep a
+ * subtle glow at rest.
  * ------------------------------------------------------------------ */
 .nds-scope .nds-cap-tile {
     position: relative;
     overflow: hidden;
-    background: #FFFFFF;
-    color: #0A192F;
-    border: 1px solid rgba(10,25,47,0.10);
+    background: rgba(17, 26, 46, 0.75);
+    color: #F1F5F9;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     isolation: isolate;
-    /* Live tiles get a soft ambient glow at rest. */
-    box-shadow: 0 12px 30px rgba(2,6,20,0.35);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
     transition: box-shadow 300ms ease, transform 300ms ease, border-color 300ms ease;
 }
 .nds-scope .nds-cap-tile[data-live="true"] {
-    box-shadow: 0 12px 30px rgba(2,6,20,0.35),
-                0 0 0 1px var(--glow-color),
-                0 14px 40px -10px var(--glow-color);
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37),
+                0 0 0 1px var(--glow-color, rgba(6,182,212,0.20)),
+                0 14px 40px -10px var(--glow-color, rgba(6,182,212,0.35));
 }
 .nds-scope .nds-cap-tile::before {
-    /* Cursor spotlight — follows --spot-x / --spot-y set in JS. */
     content: "";
     position: absolute;
     inset: 0;
     background: radial-gradient(320px circle at var(--spot-x, 50%) var(--spot-y, 50%),
-                                var(--spot-color, rgba(124,92,255,0.18)),
+                                var(--spot-color, rgba(6,182,212,0.18)),
                                 transparent 60%);
     opacity: 0;
     transition: opacity 260ms ease;
@@ -317,32 +336,34 @@ body {
     z-index: 0;
 }
 .nds-scope .nds-cap-tile:hover {
-    border-color: rgba(10,25,47,0.20);
-    box-shadow: 0 18px 44px rgba(2,6,20,0.45),
-                0 0 0 1px var(--glow-color),
-                0 22px 60px -12px var(--glow-color);
+    transform: translateY(-4px);
+    border-color: rgba(59, 130, 246, 0.4);
+    box-shadow: 0 12px 40px 0 rgba(6, 182, 212, 0.20),
+                0 0 0 1px var(--glow-color, rgba(6,182,212,0.30)),
+                0 22px 60px -12px var(--glow-color, rgba(6,182,212,0.35));
 }
 .nds-scope .nds-cap-tile:hover::before {
     opacity: 1;
 }
 .nds-scope .nds-card-dark {
-    background: rgba(255,255,255,0.03);
-    color: #E2E8F0;
+    background: rgba(12, 19, 34, 0.6);
+    color: #F1F5F9;
     border: 1px solid rgba(255,255,255,0.08);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
 }
 .nds-scope .nds-hairline {
     height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.14) 20%, rgba(255,255,255,0.28) 50%, rgba(255,255,255,0.14) 80%, transparent);
+    background: linear-gradient(90deg, transparent, rgba(6,182,212,0.14) 20%, rgba(6,182,212,0.28) 50%, rgba(6,182,212,0.14) 80%, transparent);
 }
+/* Kickers / eyebrow labels — switched from gold to brand-cyan for the v2 palette. */
 .nds-scope .nds-label {
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.6875rem;
     font-weight: 600;
     letter-spacing: 0.26em;
     text-transform: uppercase;
-    color: #D4AF37;
+    color: #06b6d4;
 }
 .nds-scope .nds-label-dim {
     font-family: 'JetBrains Mono', monospace;
@@ -350,13 +371,14 @@ body {
     font-weight: 500;
     letter-spacing: 0.24em;
     text-transform: uppercase;
-    color: rgba(226,232,240,0.55);
+    color: rgba(148, 163, 184, 0.75);
 }
+/* Numbers inside cards — was navy on white, now slate on glass. */
 .nds-scope .nds-num {
     font-family: 'JetBrains Mono', monospace;
     font-weight: 700;
     letter-spacing: -0.02em;
-    color: #0A192F;
+    color: #F1F5F9;
 }
 .nds-scope .nds-pill {
     display: inline-flex;
@@ -371,11 +393,11 @@ body {
     border-radius: 999px;
     white-space: nowrap;
 }
-.nds-scope .nds-pill--live      { color: #22C55E; border-color: rgba(34,197,94,0.35); background: rgba(34,197,94,0.08); }
-.nds-scope .nds-pill--wip       { color: #F4CE5C; border-color: rgba(244,206,92,0.35); background: rgba(244,206,92,0.08); }
+.nds-scope .nds-pill--live      { color: #34d399; border-color: rgba(52,211,153,0.35); background: rgba(16,185,129,0.10); }
+.nds-scope .nds-pill--wip       { color: #fbbf24; border-color: rgba(251,191,36,0.35); background: rgba(245,158,11,0.10); }
 .nds-scope .nds-pill--queued    { color: #94A3B8; border-color: rgba(148,163,184,0.35); background: rgba(148,163,184,0.06); }
 .nds-scope .nds-pill--dim       { color: #64748B; border-color: rgba(100,116,139,0.30); background: rgba(100,116,139,0.05); }
-.nds-scope .nds-pill--gold      { color: #0A192F; border-color: #D4AF37; background: #D4AF37; }
+.nds-scope .nds-pill--gold      { color: #F1F5F9; border-color: rgba(6,182,212,0.60); background: linear-gradient(90deg, #3b82f6, #06b6d4); }
 .nds-scope .nds-tab {
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.75rem;
@@ -383,34 +405,38 @@ body {
     text-transform: uppercase;
     padding: 10px 22px;
     border-radius: 999px;
-    color: rgba(226,232,240,0.65);
+    color: rgba(203, 213, 225, 0.75);
     border: 1px solid rgba(255,255,255,0.10);
-    background: rgba(255,255,255,0.02);
+    background: rgba(12, 19, 34, 0.60);
     transition: all 220ms ease;
     cursor: pointer;
     white-space: nowrap;
 }
-.nds-scope .nds-tab:hover { color: #F8FAFC; border-color: rgba(255,255,255,0.25); }
+.nds-scope .nds-tab:hover { color: #F8FAFC; border-color: rgba(59,130,246,0.5); }
 .nds-scope .nds-tab--active {
-    color: #0A192F;
-    background: linear-gradient(180deg, #F4CE5C 0%, #D4AF37 100%);
-    border-color: #F4CE5C;
-    box-shadow: 0 8px 24px rgba(212,175,55,0.35);
+    color: #FFFFFF;
+    background: linear-gradient(90deg, #3b82f6 0%, #06b6d4 100%);
+    border-color: rgba(6,182,212,0.80);
+    box-shadow: 0 8px 24px rgba(6,182,212,0.30);
 }
+/* Revenue-flow steps — was white cards, now dark glass with cyan hover. */
 .nds-scope .nds-step {
     position: relative;
-    background: #FFFFFF;
-    color: #0A192F;
-    border: 1px solid rgba(10,25,47,0.10);
+    background: rgba(17, 26, 46, 0.75);
+    color: #F1F5F9;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     padding: 20px 20px 18px;
     transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
     cursor: pointer;
     overflow: hidden;
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
 }
 .nds-scope .nds-step:hover {
     transform: translateY(-3px);
-    border-color: #7C5CFF;
-    box-shadow: 0 18px 40px rgba(124,92,255,0.20);
+    border-color: rgba(59, 130, 246, 0.5);
+    box-shadow: 0 18px 40px rgba(6, 182, 212, 0.20);
 }
 .nds-scope .nds-step__num {
     position: absolute;
@@ -418,7 +444,7 @@ body {
     right: 16px;
     font-family: 'JetBrains Mono', monospace;
     font-size: 0.7rem;
-    color: rgba(10,25,47,0.35);
+    color: rgba(148, 163, 184, 0.55);
     letter-spacing: 0.1em;
 }
 .nds-scope .nds-step__bar {
@@ -427,7 +453,7 @@ body {
     top: 0;
     bottom: 0;
     width: 3px;
-    background: linear-gradient(180deg, #7C5CFF, #D4AF37);
+    background: linear-gradient(180deg, #3b82f6, #06b6d4 50%, #10b981);
 }
 .nds-scope .nds-feed-row {
     display: flex;
@@ -445,21 +471,21 @@ body {
     height: 8px;
     margin-top: 6px;
     border-radius: 999px;
-    background: #22C55E;
-    box-shadow: 0 0 0 4px rgba(34,197,94,0.12);
+    background: #10b981;
+    box-shadow: 0 0 0 4px rgba(16,185,129,0.15);
 }
-.nds-scope .nds-feed-dot--gold { background: #D4AF37; box-shadow: 0 0 0 4px rgba(212,175,55,0.15); }
+.nds-scope .nds-feed-dot--gold { background: #06b6d4; box-shadow: 0 0 0 4px rgba(6,182,212,0.15); }
 .nds-scope .nds-feed-dot--dim  { background: #64748B; box-shadow: 0 0 0 4px rgba(100,116,139,0.12); }
 .nds-scope .nds-live-dot {
     display: inline-block;
     width: 8px;
     height: 8px;
     border-radius: 999px;
-    background: #22C55E;
-    box-shadow: 0 0 0 4px rgba(34,197,94,0.18);
+    background: #10b981;
+    box-shadow: 0 0 0 4px rgba(16,185,129,0.22);
     animation: nds-live-pulse 2.6s ease-in-out infinite;
 }
 @keyframes nds-live-pulse {
-    0%,100% { box-shadow: 0 0 0 4px rgba(34,197,94,0.18); }
-    50%     { box-shadow: 0 0 0 8px rgba(34,197,94,0.04); }
+    0%,100% { box-shadow: 0 0 0 4px rgba(16,185,129,0.22); }
+    50%     { box-shadow: 0 0 0 8px rgba(16,185,129,0.04); }
 }

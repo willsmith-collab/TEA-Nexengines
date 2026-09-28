@@ -1,6 +1,6 @@
-import React, { useRef } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import * as LucideIcons from "lucide-react";
-import { ArrowUpRight, Circle, Pencil } from "lucide-react";
+import { ArrowUpRight, Circle, Pencil, Search } from "lucide-react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
@@ -22,14 +22,14 @@ const iconFor = (name) => {
  * change through the schema editor.
  */
 const CATEGORIES = {
-  financial: { bar: "from-emerald-500 to-emerald-300",  icon: "text-emerald-600",  spot: "rgba(16,185,129,0.20)",  glow: "rgba(16,185,129,0.35)" },
-  ops:       { bar: "from-cyan-500    to-cyan-300",     icon: "text-cyan-600",     spot: "rgba(34,211,238,0.20)",  glow: "rgba(34,211,238,0.35)" },
-  data:      { bar: "from-violet-500  to-fuchsia-400",  icon: "text-violet-600",   spot: "rgba(139,92,246,0.22)",  glow: "rgba(139,92,246,0.40)" },
-  comms:     { bar: "from-amber-500   to-yellow-300",   icon: "text-amber-600",    spot: "rgba(245,158,11,0.20)",  glow: "rgba(245,158,11,0.35)" },
-  people:    { bar: "from-rose-500    to-pink-300",     icon: "text-rose-600",     spot: "rgba(244,63,94,0.20)",   glow: "rgba(244,63,94,0.35)" },
-  content:   { bar: "from-sky-500     to-indigo-300",   icon: "text-sky-600",      spot: "rgba(56,189,248,0.20)",  glow: "rgba(56,189,248,0.35)" },
-  system:    { bar: "from-nex-violet  to-nex-gold",     icon: "text-nex-navy",     spot: "rgba(124,92,255,0.18)",  glow: "rgba(212,175,55,0.30)" },
-  custom:    { bar: "from-nex-violet  to-fuchsia-500",  icon: "text-nex-violet",   spot: "rgba(124,92,255,0.22)",  glow: "rgba(124,92,255,0.40)" },
+  financial: { bar: "from-emerald-500 to-emerald-300",  icon: "text-emerald-400",  spot: "rgba(16,185,129,0.20)",  glow: "rgba(16,185,129,0.35)" },
+  ops:       { bar: "from-cyan-500    to-cyan-300",     icon: "text-cyan-400",     spot: "rgba(34,211,238,0.20)",  glow: "rgba(34,211,238,0.35)" },
+  data:      { bar: "from-violet-500  to-fuchsia-400",  icon: "text-violet-400",   spot: "rgba(139,92,246,0.22)",  glow: "rgba(139,92,246,0.40)" },
+  comms:     { bar: "from-amber-500   to-yellow-300",   icon: "text-amber-400",    spot: "rgba(245,158,11,0.20)",  glow: "rgba(245,158,11,0.35)" },
+  people:    { bar: "from-rose-500    to-pink-300",     icon: "text-rose-400",     spot: "rgba(244,63,94,0.20)",   glow: "rgba(244,63,94,0.35)" },
+  content:   { bar: "from-sky-500     to-indigo-300",   icon: "text-sky-400",      spot: "rgba(56,189,248,0.20)",  glow: "rgba(56,189,248,0.35)" },
+  system:    { bar: "from-brand-blue  to-brand-cyan",   icon: "text-brand-cyan",   spot: "rgba(6,182,212,0.20)",   glow: "rgba(6,182,212,0.35)" },
+  custom:    { bar: "from-brand-purple to-fuchsia-500", icon: "text-brand-purple", spot: "rgba(168,85,247,0.22)",  glow: "rgba(168,85,247,0.40)" },
 };
 
 const CAP_CATEGORY = {
@@ -80,37 +80,133 @@ export default function CapabilityRoadmap() {
   );
   const caps = currentVertical?.capabilities || [];
 
+  // Search + category filter. Groupings map the granular CAP_CATEGORY buckets
+  // into the same five human-friendly filters the /demo prospect surface uses.
+  const [search, setSearch] = useState("");
+  const [group, setGroup]   = useState("all");
+  const GROUPS = useMemo(() => ({
+    all:       null,
+    financial: new Set(["financial"]),
+    ops:       new Set(["ops", "people"]),
+    content:   new Set(["content", "data", "comms"]),
+    system:    new Set(["system"]),
+    custom:    new Set(["custom"]),
+  }), []);
+
+  const filteredCaps = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const bucket = GROUPS[group];
+    return caps.filter((c) => {
+      const okGroup = !bucket || bucket.has(CAP_CATEGORY[c.id] || "system");
+      if (!okGroup) return false;
+      if (!q) return true;
+      return (c.label || "").toLowerCase().includes(q)
+          || (c.description || "").toLowerCase().includes(q)
+          || (c.status || "").toLowerCase().includes(q);
+    });
+  }, [caps, search, group, GROUPS]);
+
   // Group caps by build_tier so we can render a labeled row per tier with
   // a sticky left price chip. Preserve schema order inside each tier so the
   // operator's chosen ordering still holds.
   const byTier = new Map();
-  for (const cap of caps) {
+  for (const cap of filteredCaps) {
     const tier = cap.build_tier || 3;
     if (!byTier.has(tier)) byTier.set(tier, []);
     byTier.get(tier).push(cap);
   }
   const tierRows = [...byTier.entries()].sort((a, b) => a[0] - b[0]);
 
+  const groupCounts = useMemo(() => {
+    const counts = { all: caps.length };
+    for (const [k, set] of Object.entries(GROUPS)) {
+      if (k === "all") continue;
+      counts[k] = caps.filter((c) => set.has(CAP_CATEGORY[c.id] || "system")).length;
+    }
+    return counts;
+  }, [caps, GROUPS]);
+
   return (
     <section data-testid="nds-capabilities" className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <div className="nds-label-dim">{kicker}</div>
-        <h2 className="text-nex-silver text-2xl md:text-3xl font-serif tracking-tight">
+        <h2 className="text-slate-100 text-2xl md:text-3xl font-serif tracking-tight">
           {heading}
         </h2>
-        <p className="text-nex-chrome text-sm max-w-3xl">{subheading}</p>
+        <p className="text-slate-400 text-sm max-w-3xl">{subheading}</p>
       </div>
+
+      {/* Search + category filter — same pattern as the /demo prospect view. */}
+      <CapFilterBar
+        search={search} setSearch={setSearch}
+        group={group}   setGroup={setGroup}
+        counts={groupCounts}
+      />
+
       <div className="flex flex-col gap-4">
         {tierRows.map(([tier, tierCaps]) => (
           <TierRow key={`tier-${tier}`} tier={tier} caps={tierCaps} currentVertical={currentVertical} capMetrics={capMetrics} fireTileAction={fireTileAction} openTileEditor={openTileEditor} />
         ))}
         {caps.length === 0 && (
-          <div className="nds-card p-8 text-center font-mono text-sm text-nex-navy" data-testid="nds-caps-empty">
+          <div className="nds-card p-8 text-center font-mono text-sm text-slate-300" data-testid="nds-caps-empty">
             Loading capabilities…
+          </div>
+        )}
+        {caps.length > 0 && filteredCaps.length === 0 && (
+          <div className="nds-card p-8 text-center font-mono text-sm text-slate-400" data-testid="nds-caps-noresult">
+            No capabilities match this filter.
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+/** Sticky search + category filter row. Mirrors the /demo prospect UI so
+ *  the operator sees the same controls prospects do. */
+function CapFilterBar({ search, setSearch, group, setGroup, counts }) {
+  const groups = [
+    { key: "all",       label: `All (${counts.all ?? 0})` },
+    { key: "financial", label: `Financial (${counts.financial ?? 0})` },
+    { key: "ops",       label: `Ops & People (${counts.ops ?? 0})` },
+    { key: "content",   label: `Content · Data · Comms (${counts.content ?? 0})` },
+    { key: "system",    label: `System (${counts.system ?? 0})` },
+    { key: "custom",    label: `Custom (${counts.custom ?? 0})` },
+  ];
+  return (
+    <div
+      className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-navy-900/60 p-3 rounded-xl border border-slate-800"
+      data-testid="nds-cap-filterbar"
+    >
+      <div className="relative w-full md:w-72 shrink-0">
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+        <input
+          data-testid="nds-cap-search"
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search capabilities…"
+          className="w-full bg-navy-950 border border-slate-700/80 rounded-lg pl-9 pr-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-brand-blue transition"
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2 flex-1 md:justify-end">
+        {groups.map((g) => (
+          <button
+            key={g.key}
+            type="button"
+            data-testid={`nds-cap-filter-${g.key}`}
+            onClick={() => setGroup(g.key)}
+            className={
+              group === g.key
+                ? "text-xs px-3 py-1.5 rounded-lg border border-brand-blue bg-brand-blue/20 text-brand-cyan font-medium transition"
+                : "text-xs px-3 py-1.5 rounded-lg border border-slate-800 bg-navy-950 text-slate-400 hover:text-slate-200 transition"
+            }
+          >
+            {g.label}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -203,7 +299,7 @@ function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdi
 
       {/* Row: icon + tier badge + status pill */}
       <div className="flex items-start justify-between gap-2 relative z-[1]">
-        <div className={`w-8 h-8 grid place-items-center border border-nex-navy/15 bg-white/60 ${category.icon}`}>
+        <div className={`w-8 h-8 grid place-items-center rounded-lg border border-slate-800 bg-navy-950 ${category.icon}`}>
           <Icon className="w-3.5 h-3.5" strokeWidth={1.8} />
         </div>
         <div className="flex items-center gap-1.5">
@@ -214,7 +310,7 @@ function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdi
 
       {/* Title + pencil edit icon */}
       <div className="flex items-start justify-between gap-2 relative z-[1]">
-        <div className="font-serif text-[0.95rem] font-bold text-nex-navy leading-tight flex-1">
+        <div className="font-serif text-[0.95rem] font-bold text-slate-100 leading-tight flex-1 group-hover:text-brand-cyan transition-colors">
           {cap.label}
         </div>
         <button
@@ -222,7 +318,7 @@ function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdi
           onClick={(e) => { e.stopPropagation(); onEdit?.(target); }}
           data-testid={`nds-cap-pencil-${cap.id}`}
           title="Edit label"
-          className={`${demoMode ? "hidden" : "opacity-0 group-hover:opacity-100"} w-6 h-6 grid place-items-center border border-nex-navy/15 bg-white text-nex-navy/70 hover:text-nex-violet hover:border-nex-violet/60 transition-all shrink-0`}
+          className={`${demoMode ? "hidden" : "opacity-0 group-hover:opacity-100"} w-6 h-6 grid place-items-center rounded-md border border-slate-700 bg-navy-850 text-slate-400 hover:text-brand-cyan hover:border-brand-cyan/60 transition-all shrink-0`}
         >
           <Pencil className="w-3 h-3" strokeWidth={2} />
         </button>
@@ -230,21 +326,21 @@ function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdi
 
       {/* Description */}
       {cap.description && (
-        <p className="text-[0.75rem] text-nex-navy/70 leading-snug min-h-[2.4rem] relative z-[1]">
+        <p className="text-[0.75rem] text-slate-400 leading-snug min-h-[2.4rem] relative z-[1]">
           {cap.description}
         </p>
       )}
 
       {/* Live metric */}
-      <div className="pt-1.5 border-t border-nex-navy/8 flex items-center justify-between relative z-[1]">
+      <div className="pt-1.5 border-t border-slate-800/80 flex items-center justify-between relative z-[1]">
         <span
-          className="font-mono text-[0.6rem] tracking-[0.14em] uppercase text-nex-navy/60 truncate"
+          className="font-mono text-[0.6rem] tracking-[0.14em] uppercase text-slate-500 truncate"
           data-testid={`nds-cap-metric-${cap.id}`}
         >
           {metric?.metric || cap.status || "READY"}
         </span>
         <span
-          className="inline-flex items-center gap-1 text-nex-violet font-mono text-[0.6rem] tracking-[0.14em] uppercase group-hover:text-nex-navy transition-colors"
+          className="inline-flex items-center gap-1 text-brand-cyan font-mono text-[0.6rem] tracking-[0.14em] uppercase group-hover:translate-x-0.5 transition-transform"
           data-testid={`nds-cap-cta-${cap.id}`}
         >
           Open <ArrowUpRight className="w-3 h-3" />
@@ -260,12 +356,12 @@ function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdi
 function TierBadge({ tier, credits }) {
   if (!tier) return null;
   const styles = {
-    1: "border-emerald-500/50 bg-emerald-500/10 text-emerald-700",
-    2: "border-sky-500/50    bg-sky-500/10    text-sky-700",
-    3: "border-amber-500/50  bg-amber-500/10  text-amber-700",
-    4: "border-orange-500/50 bg-orange-500/10 text-orange-700",
-    5: "border-red-500/50    bg-red-500/10    text-red-700",
-    6: "border-nex-violet/60 bg-nex-violet/10 text-nex-violet",
+    1: "border-emerald-500/40 bg-emerald-500/10 text-emerald-400",
+    2: "border-sky-500/40    bg-sky-500/10    text-sky-400",
+    3: "border-amber-500/40  bg-amber-500/10  text-amber-400",
+    4: "border-orange-500/40 bg-orange-500/10 text-orange-400",
+    5: "border-red-500/40    bg-red-500/10    text-red-400",
+    6: "border-brand-purple/40 bg-brand-purple/10 text-brand-purple",
   };
   return (
     <span
