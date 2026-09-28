@@ -1,6 +1,6 @@
 import React from "react";
 import "@/App.css";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 
 import Header from "@/components/Header";
@@ -130,7 +130,9 @@ const AppRoutes = () => {
       ) : (
         <PublicShell>
           <Routes>
-            <Route path="/" element={<HomePage />} />
+            {/* TEMP: root URL redirects to /os for layout testing. Revert to
+                <HomePage /> when you want the marketing landing page back. */}
+            <Route path="/" element={<Navigate to="/os" replace />} />
             <Route path="/engines" element={<EnginesPage />} />
             <Route path="/case-study" element={<CaseStudyPage />} />
             <Route path="/program" element={<ProgramPage />} />
