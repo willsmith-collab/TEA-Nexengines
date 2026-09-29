@@ -549,15 +549,17 @@ function CapabilityTile({ cap, target, category, metric, isLive, pinned, onToggl
           <PanelTopOpen className="w-3 h-3" /> Pop
         </button>
         {cap.href ? (
-          <Link
-            to={cap.href}
+          <a
+            href={cap.href}
+            target="_blank"
+            rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             data-testid={`nds-cap-full-${cap.id}`}
             className="inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md border border-brand-emerald/40 bg-brand-emerald/10 hover:bg-brand-emerald/20 text-emerald-400 font-mono text-[0.6rem] tracking-[0.14em] uppercase transition no-underline"
-            title="Open full module page"
+            title="Open full module page in a new tab"
           >
             <SquareArrowOutUpRight className="w-3 h-3" /> Full
-          </Link>
+          </a>
         ) : (
           <span
             data-testid={`nds-cap-full-disabled-${cap.id}`}
