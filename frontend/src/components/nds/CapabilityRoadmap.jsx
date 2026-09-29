@@ -1,11 +1,15 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import * as LucideIcons from "lucide-react";
-import { ArrowUpRight, Circle, Pencil, Search, SquareArrowOutUpRight, PanelTopOpen } from "lucide-react";
+import { ArrowUpRight, Circle, Pencil, Search, SquareArrowOutUpRight, PanelTopOpen, Star, Settings2, X, Check } from "lucide-react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
 import { useDemoMode } from "@/lib/demoMode";
+
+/** localStorage key for the operator's hand-picked "Custom" filter set. */
+const CUSTOM_PICKS_KEY = "nex_os_custom_picks_v1";
+const DEFAULT_CUSTOM_PICKS = ["cap_21", "cap_22", "cap_23", "cap_24"];  // seed = the 4 T6 slots
 
 /** "clipboard-list" → ClipboardList. Fallback to Grid3x3. */
 const iconFor = (name) => {
@@ -81,51 +85,65 @@ export default function CapabilityRoadmap() {
   );
   const caps = currentVertical?.capabilities || [];
 
-  // Search + category filter. Groupings map the granular CAP_CATEGORY buckets
-  // into the same five human-friendly filters the /demo prospect surface uses.
+  // Search + category filter. Groupings mirror the /demo prospect surface;
+  // `custom` here is a user-curated pin list persisted in localStorage rather
+  // than the T6 tier bucket (T6 cards now live inside `all` alongside the rest).
   const [search, setSearch] = useState("");
   const [group, setGroup]   = useState("all");
+  const [customPicks, setCustomPicks] = useState(() => {
+    try {
+      const raw = localStorage.getItem(CUSTOM_PICKS_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr;
+      }
+    } catch { /* first-run / SSR — fall back to defaults */ }
+    return DEFAULT_CUSTOM_PICKS;
+  });
+  const [pickerOpen, setPickerOpen] = useState(false);
+  useEffect(() => {
+    try { localStorage.setItem(CUSTOM_PICKS_KEY, JSON.stringify(customPicks)); } catch { /* quota / private mode */ }
+  }, [customPicks]);
+
+  const customSet = useMemo(() => new Set(customPicks), [customPicks]);
   const GROUPS = useMemo(() => ({
     all:       null,
     financial: new Set(["financial"]),
     ops:       new Set(["ops", "people"]),
     content:   new Set(["content", "data", "comms"]),
     system:    new Set(["system"]),
-    custom:    new Set(["custom"]),
+    // `custom` is intentionally left null — it's handled by cap-id membership below.
+    custom:    null,
   }), []);
 
   const filteredCaps = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const bucket = GROUPS[group];
     return caps.filter((c) => {
-      const okGroup = !bucket || bucket.has(CAP_CATEGORY[c.id] || "system");
+      let okGroup;
+      if (group === "all") {
+        okGroup = true;
+      } else if (group === "custom") {
+        okGroup = customSet.has(c.id);
+      } else {
+        const bucket = GROUPS[group];
+        okGroup = bucket ? bucket.has(CAP_CATEGORY[c.id] || "system") : true;
+      }
       if (!okGroup) return false;
       if (!q) return true;
       return (c.label || "").toLowerCase().includes(q)
           || (c.description || "").toLowerCase().includes(q)
           || (c.status || "").toLowerCase().includes(q);
     });
-  }, [caps, search, group, GROUPS]);
-
-  // Group caps by build_tier so we can render a labeled row per tier with
-  // a sticky left price chip. Preserve schema order inside each tier so the
-  // operator's chosen ordering still holds.
-  const byTier = new Map();
-  for (const cap of filteredCaps) {
-    const tier = cap.build_tier || 3;
-    if (!byTier.has(tier)) byTier.set(tier, []);
-    byTier.get(tier).push(cap);
-  }
-  const tierRows = [...byTier.entries()].sort((a, b) => a[0] - b[0]);
+  }, [caps, search, group, GROUPS, customSet]);
 
   const groupCounts = useMemo(() => {
-    const counts = { all: caps.length };
+    const counts = { all: caps.length, custom: caps.filter((c) => customSet.has(c.id)).length };
     for (const [k, set] of Object.entries(GROUPS)) {
-      if (k === "all") continue;
+      if (k === "all" || k === "custom") continue;
       counts[k] = caps.filter((c) => set.has(CAP_CATEGORY[c.id] || "system")).length;
     }
     return counts;
-  }, [caps, GROUPS]);
+  }, [caps, GROUPS, customSet]);
 
   return (
     <section data-testid="nds-capabilities" className="flex flex-col gap-5">
@@ -142,30 +160,176 @@ export default function CapabilityRoadmap() {
         search={search} setSearch={setSearch}
         group={group}   setGroup={setGroup}
         counts={groupCounts}
+        onManageCustom={() => setPickerOpen(true)}
       />
 
-      <div className="flex flex-col gap-4">
-        {tierRows.map(([tier, tierCaps]) => (
-          <TierRow key={`tier-${tier}`} tier={tier} caps={tierCaps} currentVertical={currentVertical} capMetrics={capMetrics} fireTileAction={fireTileAction} openTileEditor={openTileEditor} />
-        ))}
+      {/* Tier pricing legend — a single compact row so operators still see
+          the T1-T6 pricing hierarchy after we flattened the tier rows. */}
+      <TierPriceLegend />
+
+      {/* Flat 4-across grid regardless of filter. On mobile it steps down to
+          1/2/3 cols, but every tab lands at 4 across on desktop as requested. */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3" data-testid="nds-cap-grid">
+        {filteredCaps.map((cap) => {
+          const target = currentVertical ? { kind: "capability", verticalId: currentVertical.id, itemId: cap.id } : null;
+          const category = CATEGORIES[CAP_CATEGORY[cap.id] || "system"];
+          const metric = capMetrics?.[cap.id];
+          const isLive = metric?.is_live !== undefined ? metric.is_live : cap.tone === "live";
+          const pinned = customSet.has(cap.id);
+          return (
+            <Section scope="nds_capability" id={cap.id} key={cap.id}>
+              <CapabilityTile
+                cap={cap}
+                target={target}
+                category={category}
+                metric={metric}
+                isLive={isLive}
+                pinned={pinned}
+                onTogglePin={() => setCustomPicks((prev) => prev.includes(cap.id) ? prev.filter((x) => x !== cap.id) : [...prev, cap.id])}
+                onAction={() => fireTileAction({
+                  kind:        cap.modal_kind || "open_module",
+                  title:       cap.label,
+                  description: cap.description,
+                  href:        cap.href,
+                })}
+                onEdit={openTileEditor}
+              />
+            </Section>
+          );
+        })}
         {caps.length === 0 && (
-          <div className="nds-card p-8 text-center font-mono text-sm text-slate-300" data-testid="nds-caps-empty">
+          <div className="col-span-full nds-card p-8 text-center font-mono text-sm text-slate-300" data-testid="nds-caps-empty">
             Loading capabilities…
           </div>
         )}
         {caps.length > 0 && filteredCaps.length === 0 && (
-          <div className="nds-card p-8 text-center font-mono text-sm text-slate-400" data-testid="nds-caps-noresult">
-            No capabilities match this filter.
+          <div className="col-span-full nds-card p-8 text-center font-mono text-sm text-slate-400" data-testid="nds-caps-noresult">
+            {group === "custom"
+              ? "No cards pinned yet — click Manage Picks above to build your Custom set."
+              : "No capabilities match this filter."}
           </div>
         )}
       </div>
+
+      {pickerOpen && (
+        <CustomPicksModal
+          caps={caps}
+          picks={customPicks}
+          onSave={(ids) => { setCustomPicks(ids); setPickerOpen(false); }}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
     </section>
+  );
+}
+
+/** Compact single-row legend so operators still see tier pricing after the
+ *  per-tier row chips were removed. */
+function TierPriceLegend() {
+  const stops = [
+    { tiers: "T1 · T2", price: "$500",   from: "from-emerald-500", to: "to-sky-500" },
+    { tiers: "T3 · T4", price: "$750",   from: "from-amber-500",   to: "to-orange-500" },
+    { tiers: "T5",      price: "$1,000", from: "from-red-500",     to: "to-red-400" },
+    { tiers: "T6",      price: "$1,500", from: "from-brand-purple",to: "to-fuchsia-500" },
+  ];
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg bg-navy-900/60 border border-slate-800 font-mono text-[0.65rem] tracking-[0.14em] uppercase"
+      data-testid="nds-tier-legend"
+    >
+      <span className="text-slate-500 pr-1">Tier pricing</span>
+      {stops.map((s) => (
+        <span key={s.tiers} className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-gradient-to-r ${s.from} ${s.to} text-white/95 shadow-sm`}>
+          <span className="font-bold">{s.price}</span>
+          <span className="opacity-80">{s.tiers}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Modal for hand-picking which caps land in the "Custom" tab. Persists to
+ *  localStorage on save — no backend round-trip required. */
+function CustomPicksModal({ caps, picks, onSave, onClose }) {
+  const [draft, setDraft] = useState(new Set(picks));
+  const toggle = (id) => {
+    setDraft((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/80 backdrop-blur-md"
+      onClick={onClose}
+      data-testid="nds-custom-picker"
+    >
+      <div
+        className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border border-slate-700 bg-navy-900/95 backdrop-blur-lg shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
+          <div>
+            <div className="text-[10px] font-mono tracking-[0.18em] uppercase text-brand-cyan">// custom tab</div>
+            <h3 className="text-lg font-bold text-white">Pick which cards live in Custom</h3>
+            <p className="text-xs text-slate-400 mt-0.5">{draft.size} of {caps.length} selected · saved to this browser</p>
+          </div>
+          <button onClick={onClose} data-testid="nds-custom-picker-close" className="w-8 h-8 rounded-lg bg-navy-850 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
+          {caps.map((c) => {
+            const on = draft.has(c.id);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => toggle(c.id)}
+                data-testid={`nds-custom-pick-${c.id}`}
+                className={`text-left flex items-start gap-3 px-3 py-2.5 rounded-lg border transition ${on ? "border-brand-cyan/60 bg-brand-cyan/10" : "border-slate-800 bg-navy-950 hover:border-slate-700"}`}
+              >
+                <span className={`mt-0.5 w-4 h-4 shrink-0 rounded border flex items-center justify-center ${on ? "border-brand-cyan bg-brand-cyan text-navy-950" : "border-slate-600"}`}>
+                  {on && <Check className="w-3 h-3" strokeWidth={3} />}
+                </span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm text-slate-100 font-semibold truncate">{c.label}</span>
+                  <span className="block text-[10px] font-mono tracking-[0.14em] uppercase text-slate-500 mt-0.5">
+                    T{c.build_tier || 3} · {(c.status || "").slice(0, 32)}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center justify-end gap-2 px-5 py-4 border-t border-slate-800 bg-navy-950">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-lg bg-navy-850 hover:bg-navy-800 text-slate-300 border border-slate-700 text-xs font-medium transition"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => onSave([...draft])}
+            data-testid="nds-custom-picks-save"
+            className="px-4 py-2 rounded-lg bg-gradient-to-r from-brand-blue to-brand-cyan text-white text-xs font-semibold shadow-lg shadow-cyan-500/20 transition"
+          >
+            Save {draft.size} pick{draft.size === 1 ? "" : "s"}
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 
 /** Sticky search + category filter row. Mirrors the /demo prospect UI so
  *  the operator sees the same controls prospects do. */
-function CapFilterBar({ search, setSearch, group, setGroup, counts }) {
+function CapFilterBar({ search, setSearch, group, setGroup, counts, onManageCustom }) {
   const groups = [
     { key: "all",       label: `All (${counts.all ?? 0})` },
     { key: "financial", label: `Financial (${counts.financial ?? 0})` },
@@ -206,6 +370,16 @@ function CapFilterBar({ search, setSearch, group, setGroup, counts }) {
             {g.label}
           </button>
         ))}
+        {group === "custom" && (
+          <button
+            type="button"
+            onClick={onManageCustom}
+            data-testid="nds-cap-manage-picks"
+            className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-brand-cyan/40 bg-brand-cyan/10 text-brand-cyan hover:bg-brand-cyan/20 font-medium transition"
+          >
+            <Settings2 className="w-3.5 h-3.5" /> Manage Picks
+          </button>
+        )}
       </div>
     </div>
   );
@@ -264,7 +438,7 @@ function TierPriceChip({ tier, price, chip }) {
   );
 }
 
-function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdit }) {
+function CapabilityTile({ cap, target, category, metric, isLive, pinned, onTogglePin, onAction, onEdit }) {
   const Icon = iconFor(cap.icon);
   const demoMode = useDemoMode();
   const tileHandlers = useTileHandlers({ target, onEdit });
@@ -308,20 +482,37 @@ function CapabilityTile({ cap, target, category, metric, isLive, onAction, onEdi
         </div>
       </div>
 
-      {/* Title + pencil edit icon */}
+      {/* Title + pin star + pencil edit icon */}
       <div className="flex items-start justify-between gap-2 relative z-[1]">
         <div className="font-serif text-[0.95rem] font-bold text-slate-100 leading-tight flex-1 group-hover:text-brand-cyan transition-colors">
           {cap.label}
         </div>
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); onEdit?.(target); }}
-          data-testid={`nds-cap-pencil-${cap.id}`}
-          title="Edit label"
-          className={`${demoMode ? "hidden" : "opacity-0 group-hover:opacity-100"} w-6 h-6 grid place-items-center rounded-md border border-slate-700 bg-navy-850 text-slate-400 hover:text-brand-cyan hover:border-brand-cyan/60 transition-all shrink-0`}
-        >
-          <Pencil className="w-3 h-3" strokeWidth={2} />
-        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          {!demoMode && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onTogglePin?.(); }}
+              data-testid={`nds-cap-pin-${cap.id}`}
+              title={pinned ? "Remove from Custom tab" : "Pin to Custom tab"}
+              className={`w-6 h-6 grid place-items-center rounded-md border transition-all ${
+                pinned
+                  ? "border-brand-cyan/60 bg-brand-cyan/10 text-brand-cyan opacity-100"
+                  : "border-slate-700 bg-navy-850 text-slate-400 opacity-0 group-hover:opacity-100 hover:text-brand-cyan hover:border-brand-cyan/60"
+              }`}
+            >
+              <Star className="w-3 h-3" strokeWidth={2} fill={pinned ? "currentColor" : "none"} />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onEdit?.(target); }}
+            data-testid={`nds-cap-pencil-${cap.id}`}
+            title="Edit label"
+            className={`${demoMode ? "hidden" : "opacity-0 group-hover:opacity-100"} w-6 h-6 grid place-items-center rounded-md border border-slate-700 bg-navy-850 text-slate-400 hover:text-brand-cyan hover:border-brand-cyan/60 transition-all shrink-0`}
+          >
+            <Pencil className="w-3 h-3" strokeWidth={2} />
+          </button>
+        </div>
       </div>
 
       {/* Description */}
