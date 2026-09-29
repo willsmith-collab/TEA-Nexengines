@@ -44,15 +44,25 @@ const BillingPage = () => {
   const [newProjName, setNewProjName] = useState("");
   const [newProjFee, setNewProjFee] = useState("");
   const [creatingProject, setCreatingProject] = useState(false);
+  // Ledger project scope — remembers last-viewed project across reloads
+  const [scopeProjectId, setScopeProjectId] = useState(() => {
+    try { return localStorage.getItem("nex_billing_scope_v1") || ""; } catch { return ""; }
+  });
+  // Inline "+ Add project" flow from the scope selector
+  const [scopeAddOpen, setScopeAddOpen] = useState(false);
+  const [scopeNewName,  setScopeNewName]  = useState("");
+  const [scopeNewFee,   setScopeNewFee]   = useState("");
+  const [scopeAddBusy,  setScopeAddBusy]  = useState(false);
   // Retroactive sweep
   const [recalcBusy, setRecalcBusy] = useState(false);
 
-  const load = async () => {
+  const load = async (projectId = scopeProjectId) => {
+    const q = projectId ? `&project_id=${encodeURIComponent(projectId)}` : "";
     try {
       const [s, e, d, p] = await Promise.all([
-        apiClient.get("/admin/billing/summary"),
-        apiClient.get("/admin/billing/entries?limit=200"),
-        apiClient.get("/admin/billing/daily?days=30"),
+        apiClient.get(`/admin/billing/summary?_=1${q}`),
+        apiClient.get(`/admin/billing/entries?limit=200${q}`),
+        apiClient.get(`/admin/billing/daily?days=30${q}`),
         apiClient.get("/admin/billing/projects"),
       ]);
       setSummary(s.data);
@@ -66,7 +76,30 @@ const BillingPage = () => {
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(scopeProjectId); }, [scopeProjectId]);
+  useEffect(() => {
+    try { localStorage.setItem("nex_billing_scope_v1", scopeProjectId || ""); } catch { /* quota */ }
+  }, [scopeProjectId]);
+
+  // Inline "+ Add new project" from the scope selector — same shape as
+  // the Log Usage flow but auto-selects the created project as the scope.
+  const createScopeProject = async () => {
+    const name = scopeNewName.trim();
+    if (!name) return toast.error("Project name required");
+    setScopeAddBusy(true);
+    try {
+      const { data } = await apiClient.post("/admin/billing/projects", {
+        name,
+        monthly_fee: scopeNewFee ? Number(scopeNewFee) : 0,
+      });
+      const created = data.project;
+      setProjects((p) => [{ id: created.id, name: created.name, job_id: created.job_id }, ...p]);
+      setScopeProjectId(created.id);
+      setScopeNewName(""); setScopeNewFee(""); setScopeAddOpen(false);
+      toast.success(`Project "${created.name}" ready · scoped view active`);
+    } catch (err) { toast.error(formatApiError(err)); }
+    finally { setScopeAddBusy(false); }
+  };
 
   const addTopup = async (e) => {
     e.preventDefault();
@@ -190,26 +223,132 @@ const BillingPage = () => {
           <ArrowLeft size={14} /> Back to Console
         </Link>
 
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <div className="mono-label mb-2">// BILLING &amp; USAGE</div>
-            <h1 className="serif-head text-3xl md:text-4xl">Credits Ledger</h1>
-            <p className="text-nex-chrome mt-2 text-sm">
-              Rate <span className="text-nex-gold">${BILLING_UNIT_COST.toFixed(4)}</span> per credit
-              · pool of 3,000 credits per <span className="text-nex-gold">$500</span> top-up
-            </p>
+        <div className="flex flex-col gap-4 mb-8">
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div>
+              <div className="mono-label mb-2">// BILLING &amp; USAGE</div>
+              <h1 className="serif-head text-3xl md:text-4xl">
+                Credits Ledger
+                {scopeProjectId && (
+                  <span className="ml-3 text-lg text-nex-gold align-middle">
+                    · {projects.find((p) => p.id === scopeProjectId)?.name || "Project"}
+                  </span>
+                )}
+              </h1>
+              <p className="text-nex-chrome mt-2 text-sm">
+                Rate <span className="text-nex-gold">${BILLING_UNIT_COST.toFixed(4)}</span> per credit
+                · pool of 3,000 credits per <span className="text-nex-gold">$500</span> top-up
+                {scopeProjectId && (
+                  <span className="ml-2 text-nex-muted">· usage scoped to this project · balance reflects the shared pool</span>
+                )}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={recalculateHistory}
+                disabled={recalcBusy}
+                data-testid="billing-recalculate-btn"
+                className="tick-btn-secondary text-xs !py-2 !px-3 disabled:opacity-50"
+                title="One-time sweep: recompute credits + cost_usd on every past ledger row using the current formula."
+              >
+                {recalcBusy
+                  ? <><Loader2 size={13} className="animate-spin" /> Recalculating</>
+                  : <><RefreshCw size={13} /> Recalculate History</>}
+              </button>
+            </div>
           </div>
-          <button
-            onClick={recalculateHistory}
-            disabled={recalcBusy}
-            data-testid="billing-recalculate-btn"
-            className="tick-btn-secondary text-xs !py-2 !px-3 disabled:opacity-50"
-            title="One-time sweep: recompute credits + cost_usd on every past ledger row using the current formula."
+
+          {/* Project scope selector — funnels every KPI, chart, and entry
+              row to the selected project. Choose "All Projects" for the
+              platform-wide view. Add new projects inline as we grow. */}
+          <div
+            className="card-industrial corner-tick p-3 flex flex-col md:flex-row md:items-center gap-3 md:gap-4"
+            data-testid="billing-scope-bar"
           >
-            {recalcBusy
-              ? <><Loader2 size={13} className="animate-spin" /> Recalculating</>
-              : <><RefreshCw size={13} /> Recalculate History</>}
-          </button>
+            <div className="mono-label text-nex-gold whitespace-nowrap">// VIEW</div>
+            <div className="flex flex-wrap items-center gap-2 flex-1">
+              <button
+                type="button"
+                onClick={() => setScopeProjectId("")}
+                data-testid="billing-scope-all"
+                className={
+                  scopeProjectId === ""
+                    ? "text-xs px-3 py-1.5 border border-nex-gold/60 bg-nex-gold/10 text-nex-gold font-mono uppercase tracking-[0.14em]"
+                    : "text-xs px-3 py-1.5 border border-white/10 bg-white/[0.02] text-nex-chrome hover:text-nex-silver font-mono uppercase tracking-[0.14em] transition"
+                }
+              >
+                All Projects
+              </button>
+              {projects.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setScopeProjectId(p.id)}
+                  data-testid={`billing-scope-${p.id}`}
+                  className={
+                    scopeProjectId === p.id
+                      ? "text-xs px-3 py-1.5 border border-nex-gold/60 bg-nex-gold/10 text-nex-gold font-mono uppercase tracking-[0.14em] whitespace-nowrap"
+                      : "text-xs px-3 py-1.5 border border-white/10 bg-white/[0.02] text-nex-chrome hover:text-nex-silver font-mono uppercase tracking-[0.14em] transition whitespace-nowrap"
+                  }
+                >
+                  {p.name}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setScopeAddOpen((x) => !x)}
+                data-testid="billing-scope-add-toggle"
+                className="text-xs px-3 py-1.5 border border-dashed border-nex-gold/40 bg-transparent text-nex-gold/80 hover:text-nex-gold hover:bg-nex-gold/5 font-mono uppercase tracking-[0.14em] inline-flex items-center gap-1 transition"
+              >
+                <Plus size={12} /> Add project
+              </button>
+            </div>
+          </div>
+
+          {scopeAddOpen && (
+            <div className="card-industrial corner-tick p-4 flex flex-col sm:flex-row gap-3" data-testid="billing-scope-add-form">
+              <div className="flex-1">
+                <label className="mono-label block mb-1.5">Project name</label>
+                <input
+                  data-testid="billing-scope-new-name"
+                  value={scopeNewName}
+                  onChange={(e) => setScopeNewName(e.target.value)}
+                  className="input-industrial"
+                  placeholder="e.g. Nexengines, De'Fontain'e"
+                  autoFocus
+                />
+              </div>
+              <div className="sm:w-48">
+                <label className="mono-label block mb-1.5">Monthly fee (optional)</label>
+                <input
+                  data-testid="billing-scope-new-fee"
+                  type="number" step="0.01" min="0"
+                  value={scopeNewFee}
+                  onChange={(e) => setScopeNewFee(e.target.value)}
+                  className="input-industrial"
+                  placeholder="For ROI margin"
+                />
+              </div>
+              <div className="flex items-end gap-2">
+                <button
+                  type="button"
+                  onClick={createScopeProject}
+                  disabled={scopeAddBusy}
+                  data-testid="billing-scope-new-save"
+                  className="tick-btn-primary disabled:opacity-50"
+                >
+                  {scopeAddBusy ? <Loader2 size={13} className="animate-spin" /> : <><Plus size={13} /> Save</>}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setScopeAddOpen(false); setScopeNewName(""); setScopeNewFee(""); }}
+                  className="px-3 py-2 border border-white/10 text-nex-chrome hover:text-nex-silver text-xs"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {loading ? (

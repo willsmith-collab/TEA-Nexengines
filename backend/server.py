@@ -1320,45 +1320,70 @@ async def billing_create_project(payload: BillingProjectIn, current=Depends(get_
 
 
 @api.get("/admin/billing/summary")
-async def billing_summary(current=Depends(get_current_user)):
-    pipeline = [{"$group": {
-        "_id": "$type",
-        "actual_credits": {"$sum": "$actual_credits"},
-        "display_credits": {"$sum": "$display_credits"},
-        "cost_usd": {"$sum": "$cost_usd"},
-    }}]
-    totals = {"topup": {"actual_credits": 0, "display_credits": 0, "cost_usd": 0},
-              "usage": {"actual_credits": 0, "display_credits": 0, "cost_usd": 0}}
-    async for row in db.billing_ledger.aggregate(pipeline):
-        if row["_id"] in totals:
-            totals[row["_id"]] = {
-                "actual_credits": row.get("actual_credits", 0),
-                "display_credits": row.get("display_credits", 0),
-                "cost_usd": row.get("cost_usd", 0),
+async def billing_summary(
+    project_id: Optional[str] = None,
+    current=Depends(get_current_user),
+):
+    """Ledger totals. When `project_id` is supplied, USAGE totals are scoped
+    to that project only.  Top-ups + purchased pool remain platform-wide
+    (credits are a shared pool — no such thing as a per-project top-up)."""
+    async def _sum(match: dict) -> dict:
+        pipeline = [{"$match": match}, {"$group": {
+            "_id": None,
+            "actual_credits":  {"$sum": "$actual_credits"},
+            "display_credits": {"$sum": "$display_credits"},
+            "cost_usd":        {"$sum": "$cost_usd"},
+        }}]
+        async for row in db.billing_ledger.aggregate(pipeline):
+            return {
+                "actual_credits":  row.get("actual_credits",  0) or 0,
+                "display_credits": row.get("display_credits", 0) or 0,
+                "cost_usd":        row.get("cost_usd",        0) or 0,
             }
-    # Recompute on read using the current formula so historical rows (written
-    # under an older formula) always settle to the correct display + $.
-    total_purchased = totals["topup"]["actual_credits"]                       # top-up display == raw
-    total_used_raw = totals["usage"]["actual_credits"]
-    total_used_display = total_used_raw * BILLING_MARKUP                      # marked-up
-    total_burn = total_used_display * BILLING_UNIT_COST                       # display × $0.1667
-    total_paid = totals["topup"]["actual_credits"] * BILLING_UNIT_COST        # raw × $0.1667
-    current_balance = total_purchased - total_used_display
+        return {"actual_credits": 0, "display_credits": 0, "cost_usd": 0}
+
+    topup_totals = await _sum({"type": "topup"})                                  # pool-wide
+    usage_match  = {"type": "usage", **({"project_id": project_id} if project_id else {})}
+    usage_totals = await _sum(usage_match)                                        # optionally project-scoped
+
+    total_purchased    = topup_totals["actual_credits"]
+    total_used_raw     = usage_totals["actual_credits"]
+    total_used_display = total_used_raw * BILLING_MARKUP
+    total_burn         = total_used_display * BILLING_UNIT_COST
+    total_paid         = topup_totals["actual_credits"] * BILLING_UNIT_COST
+
+    # For project-scoped views, "balance" still reflects the shared pool so
+    # operators know real remaining capacity — not a per-project figure.
+    if project_id:
+        pool_usage = await _sum({"type": "usage"})
+        current_balance = total_purchased - (pool_usage["actual_credits"] * BILLING_MARKUP)
+    else:
+        current_balance = total_purchased - total_used_display
+
     return {
         "total_purchased_credits": total_purchased,
-        "total_used_credits": total_used_display,
+        "total_used_credits":      total_used_display,
         "current_balance_credits": current_balance,
-        "total_burn_usd": total_burn,
-        "total_paid_usd": total_paid,
-        "actual_credits_used": total_used_raw,
-        "cost_per_credit_usd": BILLING_UNIT_COST,
+        "total_burn_usd":          total_burn,
+        "total_paid_usd":          total_paid,
+        "actual_credits_used":     total_used_raw,
+        "cost_per_credit_usd":     BILLING_UNIT_COST,
+        "project_id":              project_id,
     }
 
 
 @api.get("/admin/billing/entries")
-async def billing_entries(limit: int = 100, current=Depends(get_current_user)):
+async def billing_entries(
+    limit: int = 100,
+    project_id: Optional[str] = None,
+    current=Depends(get_current_user),
+):
     limit = max(1, min(limit, 500))  # clamp between 1 and 500
-    docs = await db.billing_ledger.find({}, {"_id": 0}).sort("occurred_at", -1).to_list(length=limit)
+    # When scoping to a project we return only USAGE rows for that project.
+    # Top-ups are pool-wide (no project_id) and would visually pollute a
+    # per-project ledger view.
+    q = {"project_id": project_id, "type": "usage"} if project_id else {}
+    docs = await db.billing_ledger.find(q, {"_id": 0}).sort("occurred_at", -1).to_list(length=limit)
 
     # Resolve project names once (single roundtrip) so we can attach a
     # human-readable label to every row that carries a project_id.
@@ -1460,10 +1485,17 @@ async def billing_update_entry(entry_id: str, payload: BillingEntryUpdate, curre
 
 
 @api.get("/admin/billing/daily")
-async def billing_daily(days: int = 30, current=Depends(get_current_user)):
+async def billing_daily(
+    days: int = 30,
+    project_id: Optional[str] = None,
+    current=Depends(get_current_user),
+):
     since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    match = {"type": "usage", "occurred_at": {"$gte": since}}
+    if project_id:
+        match["project_id"] = project_id
     pipeline = [
-        {"$match": {"type": "usage", "occurred_at": {"$gte": since}}},
+        {"$match": match},
         {"$addFields": {"date": {"$substr": ["$occurred_at", 0, 10]}}},
         {"$group": {
             "_id": "$date",
