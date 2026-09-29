@@ -1,14 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import * as LucideIcons from "lucide-react";
-import { ArrowUpRight, Circle, Pencil, Search, SquareArrowOutUpRight, PanelTopOpen, Star, Settings2, X, Check } from "lucide-react";
+import { ArrowUpRight, Circle, Pencil, Search, SquareArrowOutUpRight, PanelTopOpen, Star, Settings2, X, Check, GripVertical } from "lucide-react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
 import { useDemoMode } from "@/lib/demoMode";
 
-/** localStorage key for the operator's hand-picked "Custom" filter set. */
+/** localStorage keys for operator preferences persisted per-browser. */
 const CUSTOM_PICKS_KEY = "nex_os_custom_picks_v1";
+const CUSTOM_ORDER_KEY = "nex_os_custom_order_v1";     // full cap-id order (24 items)
+const CAP_FILTER_KEY   = "nex_os_cap_filter_v1";       // last selected filter tab
 const DEFAULT_CUSTOM_PICKS = ["cap_21", "cap_22", "cap_23", "cap_24"];  // seed = the 4 T6 slots
 
 /** "clipboard-list" → ClipboardList. Fallback to Grid3x3. */
@@ -89,7 +91,13 @@ export default function CapabilityRoadmap() {
   // `custom` here is a user-curated pin list persisted in localStorage rather
   // than the T6 tier bucket (T6 cards now live inside `all` alongside the rest).
   const [search, setSearch] = useState("");
-  const [group, setGroup]   = useState("all");
+  const [group, setGroup]   = useState(() => {
+    try {
+      const raw = localStorage.getItem(CAP_FILTER_KEY);
+      if (raw && ["all", "financial", "ops", "content", "system", "custom"].includes(raw)) return raw;
+    } catch { /* first-run / SSR */ }
+    return "all";
+  });
   const [customPicks, setCustomPicks] = useState(() => {
     try {
       const raw = localStorage.getItem(CUSTOM_PICKS_KEY);
@@ -100,10 +108,29 @@ export default function CapabilityRoadmap() {
     } catch { /* first-run / SSR — fall back to defaults */ }
     return DEFAULT_CUSTOM_PICKS;
   });
+  const [customOrder, setCustomOrder] = useState(() => {
+    try {
+      const raw = localStorage.getItem(CUSTOM_ORDER_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr;
+      }
+    } catch { /* first-run — will inherit schema order */ }
+    return null;
+  });
   const [pickerOpen, setPickerOpen] = useState(false);
+
   useEffect(() => {
     try { localStorage.setItem(CUSTOM_PICKS_KEY, JSON.stringify(customPicks)); } catch { /* quota / private mode */ }
   }, [customPicks]);
+  useEffect(() => {
+    try {
+      if (customOrder && customOrder.length) localStorage.setItem(CUSTOM_ORDER_KEY, JSON.stringify(customOrder));
+    } catch { /* quota / private mode */ }
+  }, [customOrder]);
+  useEffect(() => {
+    try { localStorage.setItem(CAP_FILTER_KEY, group); } catch { /* quota */ }
+  }, [group]);
 
   const customSet = useMemo(() => new Set(customPicks), [customPicks]);
   const GROUPS = useMemo(() => ({
@@ -118,7 +145,8 @@ export default function CapabilityRoadmap() {
 
   const filteredCaps = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return caps.filter((c) => {
+    // First filter down to the tab's set + search hits...
+    const passing = caps.filter((c) => {
       let okGroup;
       if (group === "all") {
         okGroup = true;
@@ -134,7 +162,17 @@ export default function CapabilityRoadmap() {
           || (c.description || "").toLowerCase().includes(q)
           || (c.status || "").toLowerCase().includes(q);
     });
-  }, [caps, search, group, GROUPS, customSet]);
+    // ...then, if the operator has drag-reordered the picker list, respect
+    // that order. Ids missing from the saved order (e.g. new caps added by
+    // an admin after the reorder) fall to the bottom in schema order.
+    if (!customOrder || !customOrder.length) return passing;
+    const rank = new Map(customOrder.map((id, i) => [id, i]));
+    return [...passing].sort((a, b) => {
+      const ra = rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER;
+      const rb = rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER;
+      return ra - rb;
+    });
+  }, [caps, search, group, GROUPS, customSet, customOrder]);
 
   const groupCounts = useMemo(() => {
     const counts = { all: caps.length, custom: caps.filter((c) => customSet.has(c.id)).length };
@@ -215,7 +253,8 @@ export default function CapabilityRoadmap() {
         <CustomPicksModal
           caps={caps}
           picks={customPicks}
-          onSave={(ids) => { setCustomPicks(ids); setPickerOpen(false); }}
+          order={customOrder}
+          onSave={(ids, orderedIds) => { setCustomPicks(ids); setCustomOrder(orderedIds); setPickerOpen(false); }}
           onClose={() => setPickerOpen(false)}
         />
       )}
@@ -248,17 +287,46 @@ function TierPriceLegend() {
   );
 }
 
-/** Modal for hand-picking which caps land in the "Custom" tab. Persists to
- *  localStorage on save — no backend round-trip required. */
-function CustomPicksModal({ caps, picks, onSave, onClose }) {
-  const [draft, setDraft] = useState(new Set(picks));
+/** Modal for hand-picking + reordering which caps land in the "Custom" tab.
+ *  Native HTML5 drag-and-drop — no external DnD library. Persists to
+ *  localStorage on save (no backend round-trip). */
+function CustomPicksModal({ caps, picks, order, onSave, onClose }) {
+  const [draftPicks, setDraftPicks] = useState(() => new Set(picks));
+  // Draft order = saved order (if any), then any caps missing from it in
+  // schema order. Guarantees every cap appears exactly once even after
+  // the platform adds a new capability.
+  const [draftOrder, setDraftOrder] = useState(() => {
+    const saved = Array.isArray(order) ? order : [];
+    const seen  = new Set(saved.filter((id) => caps.some((c) => c.id === id)));
+    const tail  = caps.filter((c) => !seen.has(c.id)).map((c) => c.id);
+    return [...saved.filter((id) => caps.some((c) => c.id === id)), ...tail];
+  });
+  const [dragId, setDragId]   = useState(null);
+  const [overId, setOverId]   = useState(null);
+
+  const byId = useMemo(() => new Map(caps.map((c) => [c.id, c])), [caps]);
+
   const toggle = (id) => {
-    setDraft((prev) => {
+    setDraftPicks((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id); else next.add(id);
       return next;
     });
   };
+
+  const move = (fromId, toId) => {
+    if (!fromId || !toId || fromId === toId) return;
+    setDraftOrder((prev) => {
+      const next = [...prev];
+      const from = next.indexOf(fromId);
+      const to   = next.indexOf(toId);
+      if (from < 0 || to < 0) return prev;
+      next.splice(from, 1);
+      next.splice(to, 0, fromId);
+      return next;
+    });
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/80 backdrop-blur-md"
@@ -272,35 +340,61 @@ function CustomPicksModal({ caps, picks, onSave, onClose }) {
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800">
           <div>
             <div className="text-[10px] font-mono tracking-[0.18em] uppercase text-brand-cyan">// custom tab</div>
-            <h3 className="text-lg font-bold text-white">Pick which cards live in Custom</h3>
-            <p className="text-xs text-slate-400 mt-0.5">{draft.size} of {caps.length} selected · saved to this browser</p>
+            <h3 className="text-lg font-bold text-white">Pick + drag-reorder your Custom set</h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              {draftPicks.size} of {caps.length} pinned · drag any row to reorder · saved to this browser
+            </p>
           </div>
           <button onClick={onClose} data-testid="nds-custom-picker-close" className="w-8 h-8 rounded-lg bg-navy-850 border border-slate-700 text-slate-400 hover:text-white flex items-center justify-center transition">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="overflow-y-auto p-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {caps.map((c) => {
-            const on = draft.has(c.id);
+        <div className="overflow-y-auto p-4 flex flex-col gap-1.5" data-testid="nds-custom-pick-list">
+          {draftOrder.map((id) => {
+            const c = byId.get(id);
+            if (!c) return null;
+            const on   = draftPicks.has(id);
+            const over = overId === id && dragId && dragId !== id;
             return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => toggle(c.id)}
-                data-testid={`nds-custom-pick-${c.id}`}
-                className={`text-left flex items-start gap-3 px-3 py-2.5 rounded-lg border transition ${on ? "border-brand-cyan/60 bg-brand-cyan/10" : "border-slate-800 bg-navy-950 hover:border-slate-700"}`}
+              <div
+                key={id}
+                data-testid={`nds-custom-pick-${id}`}
+                draggable
+                onDragStart={() => setDragId(id)}
+                onDragOver={(e) => { e.preventDefault(); setOverId(id); }}
+                onDragLeave={() => { if (overId === id) setOverId(null); }}
+                onDrop={(e) => { e.preventDefault(); move(dragId, id); setDragId(null); setOverId(null); }}
+                onDragEnd={() => { setDragId(null); setOverId(null); }}
+                className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border transition select-none cursor-grab active:cursor-grabbing ${
+                  on ? "border-brand-cyan/60 bg-brand-cyan/10" : "border-slate-800 bg-navy-950 hover:border-slate-700"
+                } ${over ? "ring-2 ring-brand-cyan/60 -translate-y-0.5" : ""} ${dragId === id ? "opacity-40" : ""}`}
               >
-                <span className={`mt-0.5 w-4 h-4 shrink-0 rounded border flex items-center justify-center ${on ? "border-brand-cyan bg-brand-cyan text-navy-950" : "border-slate-600"}`}>
-                  {on && <Check className="w-3 h-3" strokeWidth={3} />}
+                <span
+                  className="w-4 h-6 grid place-items-center text-slate-500 hover:text-slate-300 shrink-0"
+                  title="Drag to reorder"
+                  aria-hidden="true"
+                >
+                  <GripVertical className="w-4 h-4" />
                 </span>
-                <span className="flex-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => toggle(id)}
+                  data-testid={`nds-custom-pick-toggle-${id}`}
+                  className={`w-4 h-4 shrink-0 rounded border flex items-center justify-center transition ${
+                    on ? "border-brand-cyan bg-brand-cyan text-navy-950" : "border-slate-600 hover:border-slate-400"
+                  }`}
+                  aria-label={on ? "Unpin" : "Pin"}
+                >
+                  {on && <Check className="w-3 h-3" strokeWidth={3} />}
+                </button>
+                <span className="flex-1 min-w-0 pl-1" onClick={() => toggle(id)}>
                   <span className="block text-sm text-slate-100 font-semibold truncate">{c.label}</span>
                   <span className="block text-[10px] font-mono tracking-[0.14em] uppercase text-slate-500 mt-0.5">
                     T{c.build_tier || 3} · {(c.status || "").slice(0, 32)}
                   </span>
                 </span>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -315,11 +409,11 @@ function CustomPicksModal({ caps, picks, onSave, onClose }) {
           </button>
           <button
             type="button"
-            onClick={() => onSave([...draft])}
+            onClick={() => onSave([...draftPicks], [...draftOrder])}
             data-testid="nds-custom-picks-save"
             className="px-4 py-2 rounded-lg bg-gradient-to-r from-brand-blue to-brand-cyan text-white text-xs font-semibold shadow-lg shadow-cyan-500/20 transition"
           >
-            Save {draft.size} pick{draft.size === 1 ? "" : "s"}
+            Save {draftPicks.size} pick{draftPicks.size === 1 ? "" : "s"}
           </button>
         </div>
       </div>
