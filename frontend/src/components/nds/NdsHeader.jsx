@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useLabel } from "@/lib/dynamicEngine";
 import { useNexOs } from "@/lib/nexOs";
 import { useDemoMode } from "@/lib/demoMode";
-import { MousePointerClick, PlayCircle, Cpu, Download } from "lucide-react";
+import { MousePointerClick, PlayCircle, Cpu, Download, Globe } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 import SystemConsoleMenu from "@/components/nds/SystemConsoleMenu";
@@ -162,7 +162,19 @@ export default function NdsHeader() {
               Book Your Engine
             </Link>
           ) : (
-            <SystemConsoleMenu />
+            <>
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="nds-website-link"
+                title="Open the public marketing site in a new tab"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:border-emerald-400/60 text-[0.65rem] md:text-xs font-mono font-medium tracking-[0.14em] uppercase transition"
+              >
+                <Globe className="w-3.5 h-3.5" /> Website
+              </a>
+              <SystemConsoleMenu />
+            </>
           )}
         </div>
       </div>
