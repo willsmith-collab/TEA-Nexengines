@@ -582,27 +582,25 @@ function CapabilityTile({ cap, target, category, metric, isLive, pinned, onToggl
           {cap.label}
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          {!demoMode && (
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); onTogglePin?.(); }}
-              data-testid={`nds-cap-pin-${cap.id}`}
-              title={pinned ? "Remove from Custom tab" : "Pin to Custom tab"}
-              className={`w-6 h-6 grid place-items-center rounded-md border transition-all ${
-                pinned
-                  ? "border-brand-cyan/60 bg-brand-cyan/10 text-brand-cyan opacity-100"
-                  : "border-slate-700 bg-navy-850 text-slate-400 opacity-0 group-hover:opacity-100 hover:text-brand-cyan hover:border-brand-cyan/60"
-              }`}
-            >
-              <Star className="w-3 h-3" strokeWidth={2} fill={pinned ? "currentColor" : "none"} />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onTogglePin?.(); }}
+            data-testid={`nds-cap-pin-${cap.id}`}
+            title={pinned ? "Remove from Custom tab" : "Pin to Custom tab"}
+            className={`w-6 h-6 grid place-items-center rounded-md border transition-all ${
+              pinned
+                ? "border-brand-cyan/60 bg-brand-cyan/10 text-brand-cyan opacity-100"
+                : "border-slate-700 bg-navy-850 text-slate-400 opacity-0 group-hover:opacity-100 hover:text-brand-cyan hover:border-brand-cyan/60"
+            }`}
+          >
+            <Star className="w-3 h-3" strokeWidth={2} fill={pinned ? "currentColor" : "none"} />
+          </button>
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onEdit?.(target); }}
             data-testid={`nds-cap-pencil-${cap.id}`}
             title="Edit label"
-            className={`${demoMode ? "hidden" : "opacity-0 group-hover:opacity-100"} w-6 h-6 grid place-items-center rounded-md border border-slate-700 bg-navy-850 text-slate-400 hover:text-brand-cyan hover:border-brand-cyan/60 transition-all shrink-0`}
+            className="opacity-0 group-hover:opacity-100 w-6 h-6 grid place-items-center rounded-md border border-slate-700 bg-navy-850 text-slate-400 hover:text-brand-cyan hover:border-brand-cyan/60 transition-all shrink-0"
           >
             <Pencil className="w-3 h-3" strokeWidth={2} />
           </button>

@@ -90,11 +90,11 @@ export const NdsEditorProvider = ({ children }) => {
    */
   const openTileEditor = useCallback((target) => {
     if (!target) return;
-    // Public demo: schema editing is disabled — swallow silently so a
-    // right-click doesn't feel broken but also doesn't leak the editor UI.
-    if (demoMode) return;
+    // In demoMode we now DO open the editor so prospects can preview the
+    // right-click/pencil workflow. `saveItemPatch` short-circuits the PUT
+    // below so nothing persists — the toast says as much.
     openWindow("quickEdit", target);
-  }, [openWindow, demoMode]);
+  }, [openWindow]);
 
   /**
    * Open a functional action window (Brief Intake, New Contact, Send SMS, etc.)
@@ -112,6 +112,13 @@ export const NdsEditorProvider = ({ children }) => {
       toast.error("Could not locate item to update");
       return false;
     }
+    // Demo mode: fake a successful save so prospects can rename tiles and
+    // see the "Saved" toast without hitting the schema PUT (which requires
+    // admin auth anyway).  Nothing persists on the server.
+    if (demoMode) {
+      toast.success("Demo · Rename would persist in your live console");
+      return true;
+    }
     setSaving(true);
     try {
       await apiClient.put("/admin/nex-os/schema", { schema: next });
@@ -122,7 +129,7 @@ export const NdsEditorProvider = ({ children }) => {
       toast.error(e?.response?.data?.detail || "Save failed");
       return false;
     } finally { setSaving(false); }
-  }, [schema, reloadSchema, reloadLive, vertical, mode]);
+  }, [schema, reloadSchema, reloadLive, vertical, mode, demoMode]);
 
   const value = useMemo(() => ({
     openTileEditor, fireTileAction,

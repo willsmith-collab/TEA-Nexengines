@@ -20,6 +20,7 @@ import KpiPulseBar from "@/components/nds/KpiPulseBar";
 import LiveSystemFeed from "@/components/nds/LiveSystemFeed";
 import OpsKpiBar from "@/components/nds/OpsKpiBar";
 import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
+import CapabilityRoadmap from "@/components/nds/CapabilityRoadmap";
 import WindowLayer from "@/components/nds/windows/WindowLayer";
 
 /* ── Full 20-module dataset — verbatim from the source HTML export ── */
@@ -576,6 +577,17 @@ function NdsLiveEmbeds() {
               <div className="flex flex-col gap-2">
                 <div className="text-[10px] font-mono tracking-[0.18em] uppercase text-brand-cyan">// 10-STEP REVENUE FLOW · UNIVERSAL LIFECYCLE</div>
                 <TenStepRevenueFlow />
+              </div>
+
+              {/* Tier 3 — full 24-capability roadmap with search, category
+                  filters, tier chips, pin-to-Custom stars, and inline
+                  rename via the pencil icon. Renames don't persist in
+                  demoMode (saveItemPatch short-circuits the PUT) but the
+                  UX is identical to /os so prospects feel the full
+                  operator toolkit. */}
+              <div className="flex flex-col gap-2">
+                <div className="text-[10px] font-mono tracking-[0.18em] uppercase text-brand-cyan">// FULL PLATFORM ROADMAP · 24 CAPABILITIES</div>
+                <CapabilityRoadmap />
               </div>
 
               {/* Floating-window layer — non-blocking, only fires if the
