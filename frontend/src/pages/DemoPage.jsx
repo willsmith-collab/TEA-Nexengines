@@ -8,6 +8,19 @@ import {
   Landmark, LineChart, CheckSquare, RefreshCw, MessageSquare,
   ShieldAlert, ArrowUpRight, X, CheckCircle2, TrendingDown, Box,
 } from "lucide-react";
+// Live operator surfaces embedded into the prospect demo — see
+// <NdsLiveEmbeds /> at the bottom.  They read the same public
+// /api/nex-os/* endpoints the /os console uses, and every mutation is
+// short-circuited via <DemoModeProvider value>.
+import { NexOsProvider } from "@/lib/nexOs";
+import { FloatingWindowsProvider } from "@/lib/floatingWindows";
+import { NdsEditorProvider } from "@/lib/ndsEditor";
+import { DemoModeProvider } from "@/lib/demoMode";
+import KpiPulseBar from "@/components/nds/KpiPulseBar";
+import LiveSystemFeed from "@/components/nds/LiveSystemFeed";
+import OpsKpiBar from "@/components/nds/OpsKpiBar";
+import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
+import WindowLayer from "@/components/nds/windows/WindowLayer";
 
 /* ── Full 20-module dataset — verbatim from the source HTML export ── */
 const CATEGORIES = [
@@ -238,6 +251,14 @@ export default function DemoPage() {
             </Kpi>
           </div>
         </div>
+      </section>
+
+      {/* ── LIVE OPERATOR TELEMETRY — real /api/nex-os data, sandboxed writes ── *
+       * KPI pulse + live feed + platform-ops KPIs + 10-step revenue flow.
+       * Rendered inside `.nds-scope` so the NDS-1 CSS tokens apply and the
+       * embedded components look native to the demo aesthetic. */}
+      <section className="max-w-7xl mx-auto px-4 lg:px-8 mt-6" data-testid="demo-live-embeds">
+        <NdsLiveEmbeds />
       </section>
 
       {/* ── Filter & Search Bar ── */}
@@ -525,5 +546,45 @@ function CalcModal({ seats, setSeats, legacyAnnual, nexAnnual, netSavings, onClo
         </button>
       </div>
     </div>
+  );
+}
+
+
+/** Live operator telemetry stack — mirrors the top two tiers of /os.
+ *  Wraps the NDS components in the same provider stack the operator
+ *  console uses, with `demoMode` on so mutations are short-circuited. */
+function NdsLiveEmbeds() {
+  return (
+    <DemoModeProvider value>
+      <NexOsProvider>
+        <FloatingWindowsProvider>
+          <NdsEditorProvider>
+            <div className="nds-scope flex flex-col gap-6" data-testid="demo-nds-scope">
+              {/* Tier 1 — KPI pulse + live feed side by side, then platform-ops KPIs */}
+              <div className="flex flex-col gap-2">
+                <div className="text-[10px] font-mono tracking-[0.18em] uppercase text-brand-cyan">// LIVE KPIs · REAL-TIME PULSE + PLATFORM OPS</div>
+                <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
+                  <KpiPulseBar />
+                  <LiveSystemFeed />
+                </div>
+                <div className="mt-4">
+                  <OpsKpiBar />
+                </div>
+              </div>
+
+              {/* Tier 2 — the 10-Step Revenue Flow */}
+              <div className="flex flex-col gap-2">
+                <div className="text-[10px] font-mono tracking-[0.18em] uppercase text-brand-cyan">// 10-STEP REVENUE FLOW · UNIVERSAL LIFECYCLE</div>
+                <TenStepRevenueFlow />
+              </div>
+
+              {/* Floating-window layer — non-blocking, only fires if the
+                  operator clicks into a step tile. Actions are sandboxed. */}
+              <WindowLayer />
+            </div>
+          </NdsEditorProvider>
+        </FloatingWindowsProvider>
+      </NexOsProvider>
+    </DemoModeProvider>
   );
 }
