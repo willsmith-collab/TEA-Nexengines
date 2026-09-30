@@ -2171,6 +2171,8 @@ api.include_router(_os_admin)    # /api/admin/nex-os/*
 # Mount ROI dashboard — Super-Admin-only credit analytics + P/L tracker
 from roi import build_roi_router
 api.include_router(build_roi_router(db=db, get_current_user=get_current_user))  # /api/admin/roi/*
+from db_manager import build_db_router
+api.include_router(build_db_router(db=db, get_current_user=get_current_user))   # /api/admin/db/*
 
 @app.on_event("startup")
 async def _sandbox_startup():

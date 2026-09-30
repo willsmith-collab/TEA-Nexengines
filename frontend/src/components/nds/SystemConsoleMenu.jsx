@@ -14,7 +14,7 @@ import { Link } from "react-router-dom";
 import {
   Settings2, Receipt, GraduationCap, Tag, PlayCircle,
   KeyRound, Users, Layers, PencilRuler, Inbox, Link as LinkIcon,
-  Workflow, ChevronDown, LineChart,
+  Workflow, ChevronDown, LineChart, Database,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
@@ -22,10 +22,11 @@ import { useAuth } from "@/lib/auth";
  *  in backend/roi.py — the API enforces the same gate server-side, so a
  *  regular partner who guesses `/admin/roi` still hits a 403. This is a
  *  UX hint, not the security boundary. */
-const SUPER_ADMIN_EMAILS = new Set(["will.s@nexengines.com"]);
+const SUPER_ADMIN_EMAILS = new Set(["will.s@nexengines.com", "william@nexengines.com"]);
 
 const ITEMS = [
   { to: "/admin/roi",       Icon: LineChart,     label: "Credit ROI Dashboard", desc: "Super Admin · ECU burn + profit tracker", superAdminOnly: true },
+  { to: "/admin/db",        Icon: Database,      label: "Database Manager",     desc: "Archive + hard delete rows across every collection", superAdminOnly: true },
   { to: "/admin/billing",   Icon: Receipt,       label: "Credits & Billing",    desc: "Burn rate · topup ledger · daily usage" },
   { to: "/admin/briefs",    Icon: Inbox,         label: "Briefs Inbox",         desc: "Every friction audit brief · triage" },
   { to: "/admin/users",     Icon: Users,         label: "Users & Roles",        desc: "Invite staff · assign permissions" },
