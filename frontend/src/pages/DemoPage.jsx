@@ -557,7 +557,7 @@ function CalcModal({ seats, setSeats, legacyAnnual, nexAnnual, netSavings, onClo
 function NdsLiveEmbeds() {
   return (
     <DemoModeProvider value>
-      <NexOsProvider>
+      <NexOsProvider demoMock>
         <FloatingWindowsProvider>
           <NdsEditorProvider>
             <div className="nds-scope flex flex-col gap-6" data-testid="demo-nds-scope">

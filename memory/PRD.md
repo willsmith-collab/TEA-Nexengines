@@ -555,3 +555,15 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
   - `frontend/src/App.js` — removed `pathname === "/"` from the `bareRoute` predicate, deleted the `<Route path="/" element={<OsPage />} />` line from the bare block, and added `<Route path="/" element={<HomePage />} />` inside `<PublicShell>` so `/` again renders the marketing header/footer + `HomePage`. `/os` and `/admin` remain gated by `<ProtectedRoute>`.
   - `frontend/src/components/nds/NdsHeader.jsx` — added a **Website** button (data-testid `nds-website-link`) in the right rail, right before the `SystemConsoleMenu`. Emerald pill styling to match the LIVE indicator: `bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30`. Uses `<a href="/" target="_blank" rel="noopener noreferrer">` so it always opens the public marketing site in a new tab from any operator surface. Only rendered when `!demoMode` (the demo header keeps its "Book Your Engine" CTA).
 - **Verified** (Playwright, desktop 1920): `/` returns the marketing HomePage ("Custom Business Engines. Deployed in 14 days.") — public Header/Footer intact, no NDS header on the page. `/os` after login shows the Website button in the top-right header at x≈1749 next to the System dropdown; `href="/"`, `target="_blank"`, visible and styled correctly.
+
+
+## 2026-09-30 · /demo Fully Mocked — No Real Operator Data Leaks
+- **User ask**: "live demo should not be real data it should be a mock up."
+- **Root cause**: `/demo` already short-circuited WRITES via `DemoModeProvider`, but the embedded `<NdsLiveEmbeds />` section still pulled real GETs through `NexOsProvider` — leaking real customer brief submissions ("William O. Smith · Flow Engine · Trades"), real cash on hand ($14,750.50), real contact counts, and real step counts to any anonymous visitor.
+- **Changes**:
+  - `frontend/src/lib/nexOs.jsx` — added a `demoMock` prop to `NexOsProvider`. When set, every metric/feed/KPI fetch is short-circuited and state is seeded with hardcoded demo payloads (`DEMO_KPIS`, `DEMO_FEED`, `DEMO_STEP_BADGES`, `DEMO_OPS_KPIS`, `DEMO_CAP_METRICS`) whose shape matches the real backend responses so downstream components (KpiPulseBar, LiveSystemFeed, OpsKpiBar, TenStepRevenueFlow, CapabilityRoadmap) render exactly the same chrome. The schema fetch (brand + verticals + capability roster) is kept because that's public marketing content with no PII.
+  - `frontend/src/pages/DemoPage.jsx` — `<NdsLiveEmbeds />` now wraps with `<NexOsProvider demoMock>`.
+- **Mock values**: `$148,250` revenue booked, 23 new briefs, 11 accepted, avg score 87, 6 anonymised feed entries ("Prospect · Flow Engine · Trades · score 92/100"), $86,420 cash on hand, 2,450 credits, 148 contacts, 12 micro-landings, 34 docs/7d, and realistic capability metrics for all 24 cards.
+- **Verified** (Playwright, desktop 1920):
+  - `/demo` → `has_williamsmith: false`, `has_verify_check: false`, `has_mock_revenue: true (148,250)` → **real customer data is gone**.
+  - `/os` → `has_real_name: true` → real operator data is still intact for authenticated admins.
