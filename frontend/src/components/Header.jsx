@@ -7,7 +7,7 @@ import { Menu, X } from "lucide-react";
 
 const NAV = [
   { label: "Engines", to: "/engines" },
-  { label: "Live Demo", to: "/demo" },
+  { label: "Live Demo", to: "/demos" },
   { label: "Case Study", to: "/case-study" },
   { label: "Program", to: "/program" },
   { label: "Pricing", to: "/pricing" },

@@ -567,3 +567,22 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - **Verified** (Playwright, desktop 1920):
   - `/demo` → `has_williamsmith: false`, `has_verify_check: false`, `has_mock_revenue: true (148,250)` → **real customer data is gone**.
   - `/os` → `has_real_name: true` → real operator data is still intact for authenticated admins.
+
+
+## 2026-10-07 · Client Demo Directory Flow (Live)
+- **User ask**: Add a public demo directory on the marketing site. Visitors click a business name, enter a 5-digit code the operator reads aloud, and land on a per-client demo page. Admin manages (add/edit/remove) business entries + codes.
+- **Backend** (`backend/server.py`):
+  - New collection `db.demo_directory` ( `{id, slug, business_name, access_code (5-digit str), notes, archived, created_at, updated_at}` ).
+  - Public routes: `GET /api/demo-directory` (business_name + slug only, never codes), `POST /api/demo-directory/verify` `{slug, code}` → `{ok, slug|reason}`.
+  - Admin routes (bearer): `GET/POST/PATCH/DELETE /api/admin/demo-directory[/{id}]` — server-side 5-digit validation on create/update.
+- **Frontend**:
+  - `pages/DemoDirectoryPage.jsx` → `/demos` — public tile grid, click → `/demos/:slug/unlock`.
+  - `pages/DemoUnlockPage.jsx` → `/demos/:slug/unlock` — 5-digit input (paste-aware, backspace nav, enter-to-submit); wrong code shows "Wrong code — try again."; right code sets `sessionStorage.demo_unlock_<slug>=1` + redirects.
+  - `pages/ClientDemoPage.jsx` → `/demos/:slug` — blank-canvas placeholder gated by the sessionStorage flag; deep-linking without unlocking bounces to the unlock screen.
+  - `pages/admin/DemoDirectoryManagerPage.jsx` → `/admin/demos` — add-row + list with inline edit/delete, copy-URL, and open-in-new-tab.
+  - `components/Hero.jsx` — new "Live Demo" CTA button → `/demos` (alongside existing "See Live Engine").
+  - `components/Header.jsx` — "Live Demo" nav link now points to `/demos`.
+  - `components/nds/SystemConsoleMenu.jsx` — new "Demo Directory" entry → `/admin/demos`.
+- **Seeded**: one placeholder — business "Nexengines Internal Demo", slug `nexengines-internal`, code `12345`.
+- **Verified** (Playwright, desktop 1920): hero button present → directory lists placeholder with no code leak → wrong code shows error → right code lands on client demo → deep-link to `/demos/:slug` without session flag redirects to unlock. Admin manager renders the row with code pill, edit, delete, copy URL, open-in-new-tab.
+- **Next step (per user)**: build out the actual `nexengines-internal` client demo canvas with the agreed intro animation.

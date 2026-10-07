@@ -259,6 +259,24 @@ class CheckoutIn(BaseModel):
     origin_url: str
 
 
+class DemoDirectoryCreate(BaseModel):
+    business_name: str
+    access_code: str
+    slug: Optional[str] = None
+    notes: Optional[str] = ""
+
+
+class DemoDirectoryUpdate(BaseModel):
+    business_name: Optional[str] = None
+    access_code: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class DemoDirectoryVerify(BaseModel):
+    slug: str
+    code: str
+
+
 # ============================================================
 # BUSINESS LOGIC
 # ============================================================
@@ -1934,6 +1952,96 @@ async def get_preview_public(slug: str, code: Optional[str] = None):
         if not code or code != doc["access_code"]:
             return {"slug": slug, "requires_code": True, "business_name": doc.get("business_name", "")}
     return {**doc, "requires_code": False}
+
+
+# ============================================================
+# DEMO DIRECTORY ROUTES — curated client-facing demos gated by a
+# 5-digit code the operator reads out loud to the client in person.
+# Public list returns business_name + slug only (never the code).
+# ============================================================
+def _demo_slug(name: str) -> str:
+    s = re.sub(r"[^a-zA-Z0-9]+", "-", name.strip().lower()).strip("-")
+    return (s or "demo") + "-" + secrets.token_urlsafe(3).lower().replace("_", "").replace("-", "")[:4]
+
+
+@api.get("/demo-directory")
+async def list_demo_directory_public():
+    """Public endpoint — returns business_name + slug only, NO codes."""
+    cursor = db.demo_directory.find(
+        {"archived": {"$ne": True}},
+        {"_id": 0, "business_name": 1, "slug": 1},
+    ).sort("business_name", 1)
+    items = await cursor.to_list(500)
+    return {"count": len(items), "items": items}
+
+
+@api.post("/demo-directory/verify")
+async def verify_demo_directory_code(payload: DemoDirectoryVerify):
+    """Public endpoint — checks a 5-digit code against a slug."""
+    doc = await db.demo_directory.find_one(
+        {"slug": payload.slug, "archived": {"$ne": True}},
+        {"_id": 0, "access_code": 1, "slug": 1},
+    )
+    if not doc:
+        return {"ok": False, "reason": "not_found"}
+    if (payload.code or "").strip() != (doc.get("access_code") or "").strip():
+        return {"ok": False, "reason": "invalid_code"}
+    return {"ok": True, "slug": doc["slug"]}
+
+
+@api.get("/admin/demo-directory")
+async def list_demo_directory_admin(_=Depends(get_current_user)):
+    docs = await db.demo_directory.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return {"count": len(docs), "items": docs}
+
+
+@api.post("/admin/demo-directory")
+async def create_demo_directory(payload: DemoDirectoryCreate, _=Depends(get_current_user)):
+    code = (payload.access_code or "").strip()
+    if not code.isdigit() or len(code) != 5:
+        raise HTTPException(status_code=400, detail="Access code must be exactly 5 digits")
+    slug = (payload.slug or "").strip() or _demo_slug(payload.business_name)
+    if await db.demo_directory.find_one({"slug": slug}):
+        slug = slug + "-" + secrets.token_urlsafe(2).lower().replace("_", "").replace("-", "")[:3]
+    now = datetime.now(timezone.utc).isoformat()
+    doc = {
+        "id": str(uuid.uuid4()),
+        "slug": slug,
+        "business_name": payload.business_name.strip(),
+        "access_code": code,
+        "notes": payload.notes or "",
+        "archived": False,
+        "created_at": now,
+        "updated_at": now,
+    }
+    await db.demo_directory.insert_one({**doc})
+    return doc
+
+
+@api.patch("/admin/demo-directory/{demo_id}")
+async def update_demo_directory(demo_id: str, upd: DemoDirectoryUpdate, _=Depends(get_current_user)):
+    patch = {k: v for k, v in upd.model_dump().items() if v is not None}
+    if "access_code" in patch:
+        code = (patch["access_code"] or "").strip()
+        if not code.isdigit() or len(code) != 5:
+            raise HTTPException(status_code=400, detail="Access code must be exactly 5 digits")
+        patch["access_code"] = code
+    if "business_name" in patch:
+        patch["business_name"] = patch["business_name"].strip()
+    patch["updated_at"] = datetime.now(timezone.utc).isoformat()
+    r = await db.demo_directory.update_one({"id": demo_id}, {"$set": patch})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Demo not found")
+    doc = await db.demo_directory.find_one({"id": demo_id}, {"_id": 0})
+    return doc
+
+
+@api.delete("/admin/demo-directory/{demo_id}")
+async def delete_demo_directory(demo_id: str, _=Depends(get_current_user)):
+    r = await db.demo_directory.delete_one({"id": demo_id})
+    if r.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Demo not found")
+    return {"success": True}
 
 
 # ============================================================

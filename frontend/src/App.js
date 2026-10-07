@@ -51,6 +51,10 @@ import PreviewPublic from "@/pages/PreviewPublic";
 import CheckoutSuccess from "@/pages/CheckoutSuccess";
 import CheckoutCancel from "@/pages/CheckoutCancel";
 import PrivacyPage from "@/pages/PrivacyPage";
+import DemoDirectoryPage from "@/pages/DemoDirectoryPage";
+import DemoUnlockPage from "@/pages/DemoUnlockPage";
+import ClientDemoPage from "@/pages/ClientDemoPage";
+import DemoDirectoryManagerPage from "@/pages/admin/DemoDirectoryManagerPage";
 
 import { AuthProvider, ProtectedRoute } from "@/lib/auth";
 import { DynamicEngineProvider } from "@/lib/dynamicEngine";
@@ -76,6 +80,7 @@ const AppRoutes = () => {
     pathname.startsWith("/sandbox") ||
     pathname.startsWith("/os") ||
     pathname.startsWith("/demo") ||
+    pathname.startsWith("/demos") ||
     pathname.startsWith("/new-brief") ||
     pathname === "/privacy";
 
@@ -117,10 +122,15 @@ const AppRoutes = () => {
           <Route path="/admin/nds" element={<ProtectedRoute><NdsSchemaEditorPage /></ProtectedRoute>} />
           <Route path="/admin/roi" element={<ProtectedRoute><RoiDashboardPage /></ProtectedRoute>} />
           <Route path="/admin/db" element={<ProtectedRoute><DatabaseManagerPage /></ProtectedRoute>} />
+          <Route path="/admin/demos" element={<ProtectedRoute><DemoDirectoryManagerPage /></ProtectedRoute>} />
           {/* NexEngines OS — universal core layout */}
           <Route path="/os" element={<ProtectedRoute><OsPage /></ProtectedRoute>} />
           {/* Public NDS-1 prospect demo — same layout as /os, sandboxed writes */}
           <Route path="/demo" element={<DemoPage />} />
+          {/* Client Demo Directory — public list → unlock → client page */}
+          <Route path="/demos" element={<DemoDirectoryPage />} />
+          <Route path="/demos/:slug/unlock" element={<DemoUnlockPage />} />
+          <Route path="/demos/:slug" element={<ClientDemoPage />} />
           {/* Client preview */}
           <Route path="/new-brief" element={<NewBriefPage />} />
           <Route path="/preview/:slug" element={<PreviewPublic />} />

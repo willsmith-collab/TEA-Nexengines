@@ -1,6 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, PlayCircle } from "lucide-react";
+import { ArrowRight, PlayCircle, KeyRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import NexWordmark from "@/components/NexWordmark";
 import HeroVideoCard from "@/components/HeroVideoCard";
@@ -84,6 +84,13 @@ const Hero = () => {
             >
               Start Friction Audit <ArrowRight size={18} />
             </button>
+            <Link
+              to="/demos"
+              data-testid="hero-cta-live-demo"
+              className="tick-btn-secondary"
+            >
+              <KeyRound size={16} /> Live Demo
+            </Link>
             <Link
               to="/demo"
               data-testid="hero-cta-secondary"

@@ -14,7 +14,7 @@ import { Link } from "react-router-dom";
 import {
   Settings2, Receipt, GraduationCap, Tag, PlayCircle,
   KeyRound, Users, Layers, PencilRuler, Inbox, Link as LinkIcon,
-  Workflow, ChevronDown, LineChart, Database,
+  Workflow, ChevronDown, LineChart, Database, Building2,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 
@@ -31,6 +31,7 @@ const ITEMS = [
   { to: "/admin/briefs",    Icon: Inbox,         label: "Briefs Inbox",         desc: "Every friction audit brief · triage" },
   { to: "/admin/users",     Icon: Users,         label: "Users & Roles",        desc: "Invite staff · assign permissions" },
   { to: "/admin/previews",  Icon: LinkIcon,      label: "Client Micro-Landings",desc: "Preview slots + access codes" },
+  { to: "/admin/demos",     Icon: Building2,     label: "Demo Directory",       desc: "Business demos & 5-digit access codes" },
   { to: "/admin/tutorials", Icon: GraduationCap, label: "Tutorials Manager",    desc: "Onboarding walk-throughs" },
   { to: "/admin/sandbox",   Icon: PlayCircle,    label: "Presenter Sandbox",    desc: "Demo mode for pitches" },
   { to: "/admin/nds",       Icon: Layers,        label: "Schema Editor",        desc: "Full NDS-1 JSON editor" },
