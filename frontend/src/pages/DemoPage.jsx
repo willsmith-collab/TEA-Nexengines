@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
   Cpu, Workflow, Layers, Calculator, Download, BadgeDollarSign,
@@ -6,7 +7,7 @@ import {
   Users, TrendingUp, Package, FileText, CreditCard, UserCheck,
   BarChart3, Kanban, Headphones, FileSignature, Shield, Megaphone,
   Landmark, LineChart, CheckSquare, RefreshCw, MessageSquare,
-  ShieldAlert, ArrowUpRight, X, CheckCircle2, TrendingDown, Box,
+  ShieldAlert, ArrowUpRight, X, CheckCircle2, TrendingDown, Box, Home,
 } from "lucide-react";
 // Live operator surfaces embedded into the prospect demo — see
 // <NdsLiveEmbeds /> at the bottom.  They read the same public
@@ -57,7 +58,7 @@ const ICONS = {
   shield:Shield, megaphone:Megaphone, landmark:Landmark, "line-chart":LineChart,
   "check-square":CheckSquare, "refresh-cw":RefreshCw, "message-square":MessageSquare,
   "shield-alert":ShieldAlert, "arrow-up-right":ArrowUpRight, x:X,
-  "check-circle-2":CheckCircle2, "trending-down":TrendingDown, box:Box,
+  "check-circle-2":CheckCircle2, "trending-down":TrendingDown, box:Box, home:Home,
 };
 const Ico = ({ name, className, ...rest }) => {
   const I = ICONS[name] || Package;
@@ -212,6 +213,15 @@ export default function DemoPage() {
           </div>
 
           <div className="hidden lg:flex items-center space-x-3">
+            <Link
+              to="/"
+              data-testid="demo-home-btn"
+              title="Back to Nexengines home"
+              className="flex items-center space-x-2 px-3.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white border border-white/10 hover:border-white/30 text-xs font-medium transition"
+            >
+              <Ico name="home" className="w-4 h-4" />
+              <span>Home</span>
+            </Link>
             <button
               data-testid="demo-open-calc"
               onClick={() => setCalcOpen(true)}

@@ -12,6 +12,7 @@ import { useNavigate, useParams, Link } from "react-router-dom";
 import axios from "axios";
 import { API } from "@/lib/auth";
 import { KeyRound, ArrowLeft, Loader2 } from "lucide-react";
+import DemoTopBar from "@/components/DemoTopBar";
 
 const DIGITS = 5;
 
@@ -80,8 +81,10 @@ export default function DemoUnlockPage() {
   return (
     <section
       data-testid="demo-unlock-page"
-      className="min-h-screen bg-[#0A192F] text-slate-100 flex items-center justify-center px-6"
+      className="min-h-screen bg-[#0A192F] text-slate-100 flex flex-col"
     >
+      <DemoTopBar />
+      <div className="flex-1 flex items-center justify-center px-6 py-10">
       <div className="w-full max-w-md">
         <Link
           to="/demos"
@@ -144,6 +147,7 @@ export default function DemoUnlockPage() {
             {submitting ? <><Loader2 className="w-4 h-4 animate-spin" /> Verifying…</> : "Unlock Demo"}
           </button>
         </div>
+      </div>
       </div>
     </section>
   );

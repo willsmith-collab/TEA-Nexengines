@@ -11,6 +11,7 @@ import { Navigate, useParams, Link } from "react-router-dom";
 import axios from "axios";
 import { API } from "@/lib/auth";
 import { ArrowLeft, Cpu } from "lucide-react";
+import DemoTopBar from "@/components/DemoTopBar";
 
 export default function ClientDemoPage() {
   const { slug } = useParams();
@@ -41,8 +42,10 @@ export default function ClientDemoPage() {
     <section
       data-testid="client-demo-page"
       data-demo-slug={slug}
-      className="min-h-screen bg-[#0A192F] text-slate-100 py-16 px-6 md:px-10"
+      className="min-h-screen bg-[#0A192F] text-slate-100"
     >
+      <DemoTopBar />
+      <div className="py-16 px-6 md:px-10">
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center justify-between gap-4 mb-10">
           <Link
@@ -87,6 +90,7 @@ export default function ClientDemoPage() {
             </p>
           </div>
         </div>
+      </div>
       </div>
     </section>
   );

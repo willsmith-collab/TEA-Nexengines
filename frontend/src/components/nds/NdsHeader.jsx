@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useLabel } from "@/lib/dynamicEngine";
 import { useNexOs } from "@/lib/nexOs";
 import { useDemoMode } from "@/lib/demoMode";
-import { MousePointerClick, PlayCircle, Cpu, Download, Globe } from "lucide-react";
+import { MousePointerClick, PlayCircle, Cpu, Download, Globe, Home } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 import SystemConsoleMenu from "@/components/nds/SystemConsoleMenu";
@@ -154,13 +154,23 @@ export default function NdsHeader() {
             </button>
           )}
           {demoMode ? (
-            <Link
-              to="/#friction-audit"
-              data-testid="nds-demo-cta"
-              className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gradient-to-r from-brand-blue to-brand-cyan text-white font-mono text-[0.6rem] md:text-[0.7rem] tracking-[0.14em] md:tracking-[0.24em] uppercase shadow-lg shadow-cyan-500/20 transition"
-            >
-              Book Your Engine
-            </Link>
+            <>
+              <Link
+                to="/"
+                data-testid="nds-demo-home-link"
+                title="Back to Nexengines home"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white border border-white/10 hover:border-white/30 text-[0.65rem] md:text-xs font-mono font-medium tracking-[0.14em] uppercase transition"
+              >
+                <Home className="w-3.5 h-3.5" /> Home
+              </Link>
+              <Link
+                to="/#friction-audit"
+                data-testid="nds-demo-cta"
+                className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gradient-to-r from-brand-blue to-brand-cyan text-white font-mono text-[0.6rem] md:text-[0.7rem] tracking-[0.14em] md:tracking-[0.24em] uppercase shadow-lg shadow-cyan-500/20 transition"
+              >
+                Book Your Engine
+              </Link>
+            </>
           ) : (
             <>
               <a

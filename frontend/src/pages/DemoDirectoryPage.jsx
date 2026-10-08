@@ -16,6 +16,7 @@ import { Link } from "react-router-dom";
 import axios from "axios";
 import { API } from "@/lib/auth";
 import { Building2, KeyRound, ArrowRight, PlayCircle, Cpu } from "lucide-react";
+import DemoTopBar from "@/components/DemoTopBar";
 
 export default function DemoDirectoryPage() {
   const [items, setItems] = useState([]);
@@ -40,8 +41,10 @@ export default function DemoDirectoryPage() {
   return (
     <section
       data-testid="demo-directory-page"
-      className="min-h-screen bg-[#0A192F] text-slate-100 py-16 px-6 md:px-10"
+      className="min-h-screen bg-[#0A192F] text-slate-100"
     >
+      <DemoTopBar />
+      <div className="py-16 px-6 md:px-10">
       <div className="max-w-5xl mx-auto">
         <div className="flex items-center gap-2 text-brand-cyan font-mono text-[11px] tracking-[0.24em] uppercase mb-3">
           <KeyRound className="w-3.5 h-3.5" /> // LIVE DEMO DIRECTORY
@@ -138,6 +141,7 @@ export default function DemoDirectoryPage() {
             </ul>
           )}
         </div>
+      </div>
       </div>
     </section>
   );
