@@ -266,96 +266,94 @@ export default function DemoPage() {
       </section>
 
       {/* ── LIVE OPERATOR TELEMETRY — real /api/nex-os data, sandboxed writes ── *
-       * KPI pulse + live feed + platform-ops KPIs + 10-step revenue flow.
-       * Rendered inside `.nds-scope` so the NDS-1 CSS tokens apply and the
-       * embedded components look native to the demo aesthetic. */}
+       * KPI pulse + live feed + platform-ops KPIs + 10-step revenue flow +
+       * 24-capability roadmap + 20-module SaaS consolidation grid.  All
+       * four tiers are wrapped in `<AccordionSection>` so the demo mirrors
+       * the real `/os` operator surface. */}
       <section className="max-w-7xl mx-auto px-4 lg:px-8 mt-6" data-testid="demo-live-embeds">
-        <NdsLiveEmbeds />
-      </section>
-
-      {/* ── Filter & Search Bar ── */}
-      <section className="max-w-7xl mx-auto px-4 lg:px-8 mt-6">
-        <div className="flex flex-col md:flex-row gap-4 items-center justify-between bg-navy-900/60 p-4 rounded-xl border border-slate-800">
-          <div className="relative w-full md:w-80">
-            <Ico name="search" className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              data-testid="demo-search"
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search CRM, Billing, Zapier, etc..."
-              className="w-full bg-navy-950 border border-slate-700/80 rounded-lg pl-10 pr-4 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-brand-blue transition"
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-            {FILTERS.map((f) => (
-              <button
-                key={f.key}
-                data-testid={`demo-filter-${f.key}`}
-                onClick={() => setFilter(f.key)}
-                className={
-                  filter === f.key
-                    ? "text-xs px-3 py-1.5 rounded-lg border border-brand-blue bg-brand-blue/20 text-brand-cyan font-medium transition"
-                    : "text-xs px-3 py-1.5 rounded-lg border border-slate-800 bg-navy-950 text-slate-400 hover:text-slate-200 transition"
-                }
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-          <div className="hidden xl:flex items-center space-x-1 text-xs text-brand-cyan font-mono bg-brand-blue/10 px-3 py-1.5 rounded-lg border border-brand-blue/20">
-            <Ico name="mouse-pointer-click" className="w-3.5 h-3.5 animate-bounce" />
-            <span>Click any module for deep audit</span>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Enterprise Grid ── */}
-      <main className="max-w-7xl mx-auto px-4 lg:px-8 mt-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4" data-testid="demo-grid">
-          {visible.map((item) => {
-            const monthlyLegacy = item.costPerUser * seats;
-            const yearlySavings = monthlyLegacy * 12;
-            return (
-              <button
-                type="button"
-                key={item.id}
-                data-testid={`demo-card-${item.id}`}
-                onClick={() => setSelected(item)}
-                className="text-left glass-card rounded-xl p-4 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 cursor-pointer group relative overflow-hidden"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <div className="p-1.5 rounded-lg bg-navy-950 border border-slate-800 text-slate-300 group-hover:border-brand-blue/50 group-hover:text-brand-cyan transition">
-                      <Ico name={item.icon} className="w-4 h-4" />
-                    </div>
-                    <span className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded ${item.tagColor} border uppercase tracking-wider`}>
-                      {item.tag}
-                    </span>
-                  </div>
-                  <h3 className="font-bold text-slate-100 text-sm group-hover:text-brand-cyan transition line-clamp-1">{item.title}</h3>
-                  <p className="text-slate-400 text-xs mt-1.5 leading-relaxed line-clamp-2">{item.desc}</p>
-                </div>
-                <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-mono">
-                  <span className="text-slate-500 truncate max-w-[120px]">{item.legacy}</span>
-                  <span className="text-brand-cyan flex items-center group-hover:translate-x-0.5 transition-transform">
-                    {mode === "unified" ? (
-                      <span className="text-emerald-400 font-bold">-{fmt(yearlySavings)}/yr</span>
-                    ) : (
-                      <>OPEN <Ico name="arrow-up-right" className="w-3 h-3 ml-0.5 inline" /></>
-                    )}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-          {visible.length === 0 && (
-            <div className="col-span-full text-center py-16 text-slate-400 text-sm font-mono" data-testid="demo-empty">
-              No modules match your search.
+        <NdsLiveEmbeds
+          filterBar={
+            <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
+              <div className="relative w-full md:w-80">
+                <Ico name="search" className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  data-testid="demo-search"
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search CRM, Billing, Zapier, etc..."
+                  className="w-full bg-navy-950 border border-slate-700/80 rounded-lg pl-10 pr-4 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-brand-blue transition"
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+                {FILTERS.map((f) => (
+                  <button
+                    key={f.key}
+                    data-testid={`demo-filter-${f.key}`}
+                    onClick={() => setFilter(f.key)}
+                    className={
+                      filter === f.key
+                        ? "text-xs px-3 py-1.5 rounded-lg border border-brand-blue bg-brand-blue/20 text-brand-cyan font-medium transition"
+                        : "text-xs px-3 py-1.5 rounded-lg border border-slate-800 bg-navy-950 text-slate-400 hover:text-slate-200 transition"
+                    }
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <div className="hidden xl:flex items-center space-x-1 text-xs text-brand-cyan font-mono bg-brand-blue/10 px-3 py-1.5 rounded-lg border border-brand-blue/20">
+                <Ico name="mouse-pointer-click" className="w-3.5 h-3.5 animate-bounce" />
+                <span>Click any module for deep audit</span>
+              </div>
             </div>
-          )}
-        </div>
-      </main>
+          }
+          grid={
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4" data-testid="demo-grid">
+              {visible.map((item) => {
+                const monthlyLegacy = item.costPerUser * seats;
+                const yearlySavings = monthlyLegacy * 12;
+                return (
+                  <button
+                    type="button"
+                    key={item.id}
+                    data-testid={`demo-card-${item.id}`}
+                    onClick={() => setSelected(item)}
+                    className="text-left glass-card rounded-xl p-4 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 cursor-pointer group relative overflow-hidden"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <div className="p-1.5 rounded-lg bg-navy-950 border border-slate-800 text-slate-300 group-hover:border-brand-blue/50 group-hover:text-brand-cyan transition">
+                          <Ico name={item.icon} className="w-4 h-4" />
+                        </div>
+                        <span className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded ${item.tagColor} border uppercase tracking-wider`}>
+                          {item.tag}
+                        </span>
+                      </div>
+                      <h3 className="font-bold text-slate-100 text-sm group-hover:text-brand-cyan transition line-clamp-1">{item.title}</h3>
+                      <p className="text-slate-400 text-xs mt-1.5 leading-relaxed line-clamp-2">{item.desc}</p>
+                    </div>
+                    <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-mono">
+                      <span className="text-slate-500 truncate max-w-[120px]">{item.legacy}</span>
+                      <span className="text-brand-cyan flex items-center group-hover:translate-x-0.5 transition-transform">
+                        {mode === "unified" ? (
+                          <span className="text-emerald-400 font-bold">-{fmt(yearlySavings)}/yr</span>
+                        ) : (
+                          <>OPEN <Ico name="arrow-up-right" className="w-3 h-3 ml-0.5 inline" /></>
+                        )}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+              {visible.length === 0 && (
+                <div className="col-span-full text-center py-16 text-slate-400 text-sm font-mono" data-testid="demo-empty">
+                  No modules match your search.
+                </div>
+              )}
+            </div>
+          }
+        />
+      </section>
 
       {/* ── Detail Modal ── */}
       {selected && <DetailModal item={selected} seats={seats} onClose={() => setSelected(null)} onLaunch={launchDemo} />}
@@ -565,7 +563,7 @@ function CalcModal({ seats, setSeats, legacyAnnual, nexAnnual, netSavings, onClo
 /** Live operator telemetry stack — mirrors the top two tiers of /os.
  *  Wraps the NDS components in the same provider stack the operator
  *  console uses, with `demoMode` on so mutations are short-circuited. */
-function NdsLiveEmbeds() {
+function NdsLiveEmbeds({ filterBar, grid }) {
   return (
     <DemoModeProvider value>
       <NexOsProvider demoMock>
@@ -609,6 +607,22 @@ function NdsLiveEmbeds() {
               >
                 <CapabilityRoadmap />
               </AccordionSection>
+
+              {/* Tier 4 — 20-module SaaS consolidation grid.  Each tile
+                  swaps for a native Nexengines capability — this is the
+                  core "replace your stack" pitch for prospects. */}
+              {(filterBar || grid) && (
+                <AccordionSection
+                  id="saas_demo"
+                  kicker="// TIER 4"
+                  title="SaaS Consolidation Map · 20 modules replaced"
+                >
+                  <div className="flex flex-col gap-4">
+                    {filterBar}
+                    {grid}
+                  </div>
+                </AccordionSection>
+              )}
 
               {/* Floating-window layer — non-blocking, only fires if the
                   operator clicks into a step tile. Actions are sandboxed. */}
