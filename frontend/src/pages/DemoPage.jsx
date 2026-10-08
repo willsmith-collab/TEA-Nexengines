@@ -17,6 +17,8 @@ import { NexOsProvider } from "@/lib/nexOs";
 import { FloatingWindowsProvider } from "@/lib/floatingWindows";
 import { NdsEditorProvider } from "@/lib/ndsEditor";
 import { DemoModeProvider } from "@/lib/demoMode";
+import { LIFE_LOGO } from "@/lib/assets";
+import NexWordmark from "@/components/NexWordmark";
 import KpiPulseBar from "@/components/nds/KpiPulseBar";
 import LiveSystemFeed from "@/components/nds/LiveSystemFeed";
 import OpsKpiBar from "@/components/nds/OpsKpiBar";
@@ -173,18 +175,25 @@ export default function DemoPage() {
       {/* ── Header ── */}
       <header className="sticky top-0 z-40 bg-navy-900/90 backdrop-blur-md border-b border-slate-800/80 px-4 lg:px-8 py-3.5">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-blue via-brand-cyan to-brand-emerald flex items-center justify-center shadow-lg shadow-cyan-500/20">
-              <Ico name="cpu" className="w-6 h-6 text-navy-950 font-bold" />
+          <Link
+            to="/"
+            data-testid="demo-brand-lockup"
+            title="Back to Nexengines home"
+            className="flex items-center gap-3 shrink-0"
+          >
+            <img
+              src={LIFE_LOGO}
+              alt="Learning Institute For Empowerment"
+              className="h-10 w-10 object-contain"
+            />
+            <div className="hidden sm:flex items-center gap-3">
+              <div className="w-px h-8 bg-nex-border" />
+              <NexWordmark size="text-xl" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-extrabold tracking-tight text-white">NEXENGINES</span>
-                <span className="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-brand-blue/10 text-brand-cyan border border-brand-blue/30">v4.8 enterprise</span>
-              </div>
-              <p className="text-xs text-slate-400">Unified Control Center &amp; Enterprise Architecture Consolidation</p>
-            </div>
-          </div>
+            <span className="hidden md:inline-block text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-brand-blue/10 text-brand-cyan border border-brand-blue/30 tracking-[0.14em] uppercase">
+              v4.8 · live demo
+            </span>
+          </Link>
 
           <div className="flex items-center bg-navy-950 p-1 rounded-xl border border-slate-800">
             <button
