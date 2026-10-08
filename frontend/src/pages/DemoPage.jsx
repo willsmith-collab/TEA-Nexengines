@@ -23,6 +23,7 @@ import OpsKpiBar from "@/components/nds/OpsKpiBar";
 import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
 import CapabilityRoadmap from "@/components/nds/CapabilityRoadmap";
 import WindowLayer from "@/components/nds/windows/WindowLayer";
+import AccordionSection from "@/components/nds/AccordionSection";
 
 /* ── Full 20-module dataset — verbatim from the source HTML export ── */
 const CATEGORIES = [
@@ -572,22 +573,28 @@ function NdsLiveEmbeds() {
           <NdsEditorProvider>
             <div className="nds-scope flex flex-col gap-6" data-testid="demo-nds-scope">
               {/* Tier 1 — KPI pulse + live feed side by side, then platform-ops KPIs */}
-              <div className="flex flex-col gap-2">
-                <div className="text-[10px] font-mono tracking-[0.18em] uppercase text-brand-cyan">// LIVE KPIs · REAL-TIME PULSE + PLATFORM OPS</div>
-                <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
-                  <KpiPulseBar />
-                  <LiveSystemFeed />
-                </div>
-                <div className="mt-4">
+              <AccordionSection
+                id="kpi_demo"
+                kicker="// TIER 1"
+                title="Live KPIs · Real-time pulse + Platform ops"
+              >
+                <div className="flex flex-col gap-6">
+                  <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
+                    <KpiPulseBar />
+                    <LiveSystemFeed />
+                  </div>
                   <OpsKpiBar />
                 </div>
-              </div>
+              </AccordionSection>
 
               {/* Tier 2 — the 10-Step Revenue Flow */}
-              <div className="flex flex-col gap-2">
-                <div className="text-[10px] font-mono tracking-[0.18em] uppercase text-brand-cyan">// 10-STEP REVENUE FLOW · UNIVERSAL LIFECYCLE</div>
+              <AccordionSection
+                id="flow_demo"
+                kicker="// TIER 2"
+                title="10-Step Revenue Flow · Universal lifecycle"
+              >
                 <TenStepRevenueFlow />
-              </div>
+              </AccordionSection>
 
               {/* Tier 3 — full 24-capability roadmap with search, category
                   filters, tier chips, pin-to-Custom stars, and inline
@@ -595,10 +602,13 @@ function NdsLiveEmbeds() {
                   demoMode (saveItemPatch short-circuits the PUT) but the
                   UX is identical to /os so prospects feel the full
                   operator toolkit. */}
-              <div className="flex flex-col gap-2">
-                <div className="text-[10px] font-mono tracking-[0.18em] uppercase text-brand-cyan">// FULL PLATFORM ROADMAP · 24 CAPABILITIES</div>
+              <AccordionSection
+                id="caps_demo"
+                kicker="// TIER 3"
+                title="Modular Capabilities · 24-card roadmap"
+              >
                 <CapabilityRoadmap />
-              </div>
+              </AccordionSection>
 
               {/* Floating-window layer — non-blocking, only fires if the
                   operator clicks into a step tile. Actions are sandboxed. */}
