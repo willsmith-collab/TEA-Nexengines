@@ -6,12 +6,12 @@
  */
 import React from "react";
 import { useGuidedTour } from "@/lib/guidedTour";
-import { PlayCircle, Hand, Square, Mic } from "lucide-react";
+import { PlayCircle, Hand, Square, Mic, Clapperboard } from "lucide-react";
 
 import RerecordAllButton from "./RerecordAllButton";
 import VoicePickerButton from "./VoicePickerButton";
 
-export default function TourControlStrip({ isAdmin = false, onRerecorded }) {
+export default function TourControlStrip({ isAdmin = false, onRerecorded, onReplayIntro }) {
   const { isActive, start, stop, mode, step, script } = useGuidedTour();
 
   return (
@@ -34,6 +34,14 @@ export default function TourControlStrip({ isAdmin = false, onRerecorded }) {
 
         {!isActive ? (
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onReplayIntro}
+              data-testid="veroogle-intro-replay"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-emerald-500/10 text-slate-300 hover:text-emerald-300 border border-white/10 hover:border-emerald-500/40 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition-colors"
+            >
+              <Clapperboard className="w-3.5 h-3.5" /> Replay intro
+            </button>
             {isAdmin && <VoicePickerButton onRerecorded={onRerecorded} />}
             {isAdmin && <RerecordAllButton onDone={onRerecorded} />}
             <button

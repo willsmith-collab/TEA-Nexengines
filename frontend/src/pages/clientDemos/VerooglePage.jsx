@@ -10,7 +10,7 @@
  * writes to the DB. Native card IDs (T1010cr → T6200cr) are preserved
  * exactly as spec'd in AGENT DIRECTIVE: CLIENT DEMO SCOPE.
  */
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { Plus } from "lucide-react";
 import AccordionSection from "@/components/nds/AccordionSection";
@@ -29,6 +29,8 @@ import { VEROOGLE_TOUR_SCRIPT, tourAudioUrl } from "@/components/clientDemo/tour
 import { scoreLead, tierOf } from "@/components/clientDemo/scoring";
 import { resolveIcon } from "@/components/clientDemo/verooglIcons";
 import CardEditModal from "@/components/clientDemo/CardEditModal";
+import CinematicIntro from "@/components/clientDemo/intro/CinematicIntro";
+import IntroEditorDialog from "@/components/clientDemo/intro/IntroEditorDialog";
 
 const PHASE_META = [
   { id: "phase1_veroogle", kicker: "// PHASE 1 · ACTIVE",      title: "Lead Intelligence & Acquisition" },
@@ -60,6 +62,14 @@ export default function VerooglePage() {
       ? prev
       : [...prev, { ...lead, id: lead.id || nextId(), stage: "scraped" }]);
   };
+
+  const [intro, setIntro] = useState(null);
+  const [showIntro, setShowIntro] = useState(true);
+  const [introEditor, setIntroEditor] = useState(false);
+  useEffect(() => {
+    axios.get(`${API}/demos/veroogle/intro`).then(({ data }) => setIntro(data)).catch(() => setShowIntro(false));
+  }, []);
+  const endIntro = useCallback(() => setShowIntro(false), []);
 
   const [nexSavings, setNexSavings] = useState(null);
   useEffect(() => {
@@ -115,7 +125,7 @@ export default function VerooglePage() {
   return (
     <DemoModeProvider value>
       <GuidedTourProvider script={tourScript}>
-        <TourControlStrip isAdmin={isAdmin} onRerecorded={loadTourLines} />
+        <TourControlStrip isAdmin={isAdmin} onRerecorded={loadTourLines} onReplayIntro={() => setShowIntro(true)} />
         <div className="veroogle-scope flex flex-col gap-6" data-testid="veroogle-canvas">
         {/* Scoped CSS matching the Nexengines Platform Demo chrome — same
             glass-card, same hover glow, same gradient-emerald highlight,
@@ -213,6 +223,26 @@ export default function VerooglePage() {
         })}
       </div>
         <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} />
+        {showIntro && intro && Object.keys(tourLines).length > 0 && (
+          <CinematicIntro
+            intro={intro}
+            audioUrl={tourLines.IN ? tourAudioUrl("IN", tourLines.IN.version) : null}
+            isAdmin={isAdmin}
+            onEdit={() => { setShowIntro(false); setIntroEditor(true); }}
+            onDone={endIntro}
+          />
+        )}
+        {isAdmin && intro && (
+          <IntroEditorDialog
+            open={introEditor}
+            onOpenChange={setIntroEditor}
+            slug="veroogle"
+            intro={intro}
+            narration={tourLines.IN}
+            onSaved={setIntro}
+            onLineSaved={onLineSaved}
+          />
+        )}
       </GuidedTourProvider>
 
       {(editing || addingPhase !== null) && (

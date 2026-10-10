@@ -3,7 +3,7 @@ import { Headphones, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 
-export default function TourLineEditor({ step, text, edited, onCancel, onSaved }) {
+export default function TourLineEditor({ step, text, edited, onCancel, onSaved, autoFocus = true }) {
   const [draft, setDraft] = useState(text);
   const [busy, setBusy] = useState(null); // "save" | "reset" | "preview" | null
   const [previewedText, setPreviewedText] = useState(null);
@@ -51,7 +51,7 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved }
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         rows={5}
-        autoFocus
+        autoFocus={autoFocus}
         maxLength={1500}
         disabled={!!busy}
         data-testid="veroogle-tour-line-textarea"

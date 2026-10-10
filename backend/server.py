@@ -2125,6 +2125,111 @@ async def demo_nex_savings(slug: str):
             "breakdown": base, "labor_rate": NEX_LABOR_RATE}
 
 
+# ---- Cinematic intro (per client demo) ----
+class IntroStat(BaseModel):
+    prefix: str = Field(default="", max_length=4)
+    value: int = Field(ge=0, le=1_000_000_000)
+    suffix: str = Field(default="", max_length=6)
+    label: str = Field(min_length=1, max_length=40)
+
+
+class DemoIntroUpdate(BaseModel):
+    headline: str = Field(min_length=1, max_length=40)
+    tagline: str = Field(min_length=1, max_length=80)
+    stats: List[IntroStat] = Field(min_length=1, max_length=3)
+
+
+async def _intro_doc(slug: str) -> dict:
+    demo = await db.demo_directory.find_one({"slug": slug}, {"_id": 0})
+    if not demo:
+        raise HTTPException(status_code=404, detail="Demo not found")
+    return demo, (await db.demo_intros.find_one({"slug": slug}, {"_id": 0}) or {})
+
+
+@api.get("/demos/{slug}/intro")
+async def get_demo_intro(slug: str):
+    demo, intro = await _intro_doc(slug)
+    stats = intro.get("stats")
+    if not stats:
+        sav = await demo_nex_savings(slug)
+        b = sav.get("breakdown") or {}
+        stats = [
+            {"prefix": "$", "value": int(sav.get("annual") or 0), "suffix": "", "label": "saved every year"},
+            {"prefix": "", "value": int(b.get("hours_per_year") or 0), "suffix": "", "label": "hours back"},
+            {"prefix": "", "value": len(b.get("tools_replaced") or []), "suffix": "", "label": "tools replaced"},
+        ]
+    logo_url = f"/api/demos/{slug}/intro/logo?v={intro['logo_version']}" if intro.get("logo_path") else None
+    return {
+        "slug": slug,
+        "headline": intro.get("headline") or demo["business_name"],
+        "tagline": intro.get("tagline") or "Your Custom Business Engine",
+        "stats": stats,
+        "stats_custom": bool(intro.get("stats")),
+        "logo_url": logo_url,
+    }
+
+
+@api.put("/admin/demos/{slug}/intro")
+async def update_demo_intro(slug: str, payload: DemoIntroUpdate, _=Depends(get_current_user)):
+    await _intro_doc(slug)
+    await db.demo_intros.update_one(
+        {"slug": slug},
+        {"$set": {"headline": payload.headline.strip(), "tagline": payload.tagline.strip(),
+                  "stats": [x.model_dump() for x in payload.stats],
+                  "updated_at": datetime.now(timezone.utc).isoformat()}},
+        upsert=True,
+    )
+    return await get_demo_intro(slug)
+
+
+@api.delete("/admin/demos/{slug}/intro/stats")
+async def reset_demo_intro_stats(slug: str, _=Depends(get_current_user)):
+    await db.demo_intros.update_one({"slug": slug}, {"$unset": {"stats": ""}})
+    return await get_demo_intro(slug)
+
+
+_LOGO_TYPES = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/svg+xml": "svg"}
+
+
+@api.post("/admin/demos/{slug}/intro/logo")
+async def upload_demo_intro_logo(slug: str, file: UploadFile = File(...), _=Depends(get_current_user)):
+    await _intro_doc(slug)
+    ext = _LOGO_TYPES.get(file.content_type or "")
+    if not ext:
+        raise HTTPException(status_code=415, detail="Logo must be PNG, JPG, WEBP or SVG")
+    content = await file.read()
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Logo exceeds 5 MB")
+    from documents import put_object as _put_object
+    path = f"demo-intros/{slug}/logo-{uuid.uuid4().hex[:8]}.{ext}"
+    result = await asyncio.to_thread(_put_object, path, content, file.content_type)
+    await db.demo_intros.update_one(
+        {"slug": slug},
+        {"$set": {"logo_path": result.get("path", path), "logo_type": file.content_type,
+                  "logo_version": int(datetime.now(timezone.utc).timestamp())}},
+        upsert=True,
+    )
+    return await get_demo_intro(slug)
+
+
+@api.delete("/admin/demos/{slug}/intro/logo")
+async def delete_demo_intro_logo(slug: str, _=Depends(get_current_user)):
+    await db.demo_intros.update_one({"slug": slug}, {"$unset": {"logo_path": "", "logo_type": "", "logo_version": ""}})
+    return await get_demo_intro(slug)
+
+
+@api.get("/demos/{slug}/intro/logo")
+async def get_demo_intro_logo(slug: str):
+    from documents import get_object as _get_object
+    from fastapi.responses import Response
+    intro = await db.demo_intros.find_one({"slug": slug}, {"_id": 0})
+    if not intro or not intro.get("logo_path"):
+        raise HTTPException(status_code=404, detail="No logo")
+    content, ctype = await asyncio.to_thread(_get_object, intro["logo_path"])
+    return Response(content=content, media_type=intro.get("logo_type") or ctype,
+                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
 @api.delete("/admin/demo-directory/{demo_id}")
 async def delete_demo_directory(demo_id: str, _=Depends(get_current_user)):
     r = await db.demo_directory.delete_one({"id": demo_id})
@@ -2143,6 +2248,7 @@ async def delete_demo_directory(demo_id: str, _=Depends(get_current_user)):
 
 # Keep in sync with /app/frontend/src/components/clientDemo/tour/verooglTourScript.js
 _VEROOGLE_TOUR_LINES = [
+    ("IN", "VEROOGLE. Powered by Nexengines. Let's show you what's possible."),
     ("01", "This number right here is what Nexengines saves VEROOGLE every year. It's built from your friction audit: the hours your team loses to manual work, plus the tools we replace. And it keeps climbing as we work leads live."),
     ("02", "This tile counts every prospect pulled from Google Places and local permit filings. One click runs a geo-filtered sweep across your target vertical."),
     ("03", "Hot leads are the ones scoring seventy or higher — ready to call today. The number updates the moment you tune the weights to match your appetite."),
