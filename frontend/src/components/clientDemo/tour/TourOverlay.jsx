@@ -63,10 +63,14 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
     const onResize = () => { raf = requestAnimationFrame(measure); };
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize);
+    const targetEl = document.querySelector(`[data-testid="${current.target}"]`);
+    const ro = targetEl && typeof ResizeObserver !== "undefined" ? new ResizeObserver(onResize) : null;
+    if (ro) ro.observe(targetEl);
 
     return () => {
       clearTimeout(t);
       cancelAnimationFrame(raf);
+      ro?.disconnect();
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
     };

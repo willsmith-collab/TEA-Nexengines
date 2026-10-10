@@ -79,12 +79,57 @@ export const VEROOGLE_TOUR_SCRIPT = [
   {
     id: "phase1",
     target: "nds-accordion-phase1_veroogle",
+    action: "open-phase1",
     kicker: "// 05 · PHASE 1 — LEAD INTELLIGENCE",
     title: "Where the money gets made",
     caption:
       "Phase 1 is where the money gets made. Scraping, scoring, outreach, and a merchant statement analyzer that shows the client their savings in under a minute. All four tools are live right now.",
     step: "05",
     audio: _url("05"),
+  },
+  {
+    id: "tool-scrape",
+    target: "veroogle-card-t1010cr",
+    kicker: "// PHASE 1 · TOOL 1 · T1010CR",
+    title: "Lead Scraping & Discovery",
+    caption:
+      "First, Lead Scraping and Discovery. Pick a vertical and a city, and VEROOGLE pulls every matching merchant in seconds: address, estimated card volume, permits and a direct phone number. Watch. We just found a fresh batch of restaurants in Columbus and pushed the best ones straight into scoring.",
+    action: "scrape",
+    step: "P1",
+    audio: _url("P1"),
+  },
+  {
+    id: "tool-score",
+    target: "veroogle-card-t1020cr",
+    kicker: "// PHASE 1 · TOOL 2 · T1020CR",
+    title: "Lead Scoring & Intake Matrix",
+    caption:
+      "Next, the Lead Scoring and Intake Matrix. Every merchant is scored against your appetite: volume, vertical risk, and how long they've been in business. Hot leads float to the top, so your reps only call the ones worth calling. We'll send the top prospects into the pipeline.",
+    action: "score",
+    step: "P2",
+    audio: _url("P2"),
+  },
+  {
+    id: "tool-pipeline",
+    target: "veroogle-card-t1030cr",
+    kicker: "// PHASE 1 · TOOL 3 · T1030CR",
+    title: "Lead Pipeline & Automatic Outreach",
+    caption:
+      "Here's the Lead Pipeline with Automatic Outreach. Each merchant moves from scraped, to contacted, to statement in hand, all the way to won. And every stage fires its own text, email and voice touch automatically. Watch this lead advance, and the next outreach goes out on its own.",
+    action: "pipeline",
+    step: "P3",
+    audio: _url("P3"),
+  },
+  {
+    id: "tool-statement",
+    target: "veroogle-card-t1040cr",
+    kicker: "// PHASE 1 · TOOL 4 · T1040CR",
+    title: "Statement Review & Rate Analysis",
+    caption:
+      "Finally, Statement Review and Rate Analysis. Drop in a merchant's processing statement and VEROOGLE breaks down every line, spots the hidden markups, and shows exactly how much they'd save switching to you. That's the number that closes the deal.",
+    action: "statement",
+    step: "P4",
+    audio: _url("P4"),
   },
   {
     id: "recap-phase1",

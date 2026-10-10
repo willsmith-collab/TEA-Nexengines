@@ -126,6 +126,7 @@ export default function LeadScoringCard({ scoringPool, onPushToPipeline, onWeigh
                     <td className="px-4 py-2.5 text-right">
                       <button
                         onClick={() => { onPushToPipeline?.(lead); toast.success(`${lead.name} pushed to pipeline`); }}
+                        data-testid={`veroogle-t1020-push-${i}`}
                         className="inline-flex items-center gap-1 text-brand-emerald hover:text-emerald-300 font-mono text-[10px] tracking-[0.14em] uppercase transition"
                       >
                         Pipeline <ArrowRight className="w-3 h-3" />

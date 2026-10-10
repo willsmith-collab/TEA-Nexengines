@@ -25,6 +25,7 @@ import PhaseStubCard from "@/components/clientDemo/PhaseStubCard";
 import VerooglMetricsBar from "@/components/clientDemo/VerooglMetricsBar";
 import TourControlStrip from "@/components/clientDemo/tour/TourControlStrip";
 import TourOverlay from "@/components/clientDemo/tour/TourOverlay";
+import TourActionRunner from "@/components/clientDemo/tour/TourActionRunner";
 import { VEROOGLE_TOUR_SCRIPT, tourAudioUrl } from "@/components/clientDemo/tour/verooglTourScript";
 import { scoreLead, tierOf } from "@/components/clientDemo/scoring";
 import { resolveIcon } from "@/components/clientDemo/verooglIcons";
@@ -62,6 +63,13 @@ export default function VerooglePage() {
       ? prev
       : [...prev, { ...lead, id: lead.id || nextId(), stage: "scraped" }]);
   };
+
+  const [phase1Key, setPhase1Key] = useState(0);
+  const resetPhase1 = useCallback(() => {
+    setScoringPool([]);
+    setPipeline([]);
+    setPhase1Key((k) => k + 1);
+  }, []);
 
   const [intro, setIntro] = useState(null);
   const [showIntro, setShowIntro] = useState(true);
@@ -125,6 +133,7 @@ export default function VerooglePage() {
   return (
     <DemoModeProvider value>
       <GuidedTourProvider script={tourScript}>
+        <TourActionRunner onReset={resetPhase1} />
         <TourControlStrip isAdmin={isAdmin} onRerecorded={loadTourLines} onReplayIntro={() => setShowIntro(true)} />
         <div className="veroogle-scope flex flex-col gap-6" data-testid="veroogle-canvas">
         {/* Scoped CSS matching the Nexengines Platform Demo chrome — same
@@ -166,7 +175,7 @@ export default function VerooglePage() {
           kicker={PHASE_META[0].kicker}
           title={PHASE_META[0].title}
         >
-          <div className="flex flex-col gap-5">
+          <div className="flex flex-col gap-5" key={phase1Key}>
             <LeadScrapingCard onPushToScoring={pushToScoring} />
             <LeadScoringCard
               scoringPool={scoringPool}
