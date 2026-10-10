@@ -27,6 +27,8 @@ import TourControlStrip from "@/components/clientDemo/tour/TourControlStrip";
 import TourOverlay from "@/components/clientDemo/tour/TourOverlay";
 import TourActionRunner from "@/components/clientDemo/tour/TourActionRunner";
 import { VEROOGLE_TOUR_SCRIPT, tourAudioUrl } from "@/components/clientDemo/tour/verooglTourScript";
+import CinematicOutro from "@/components/clientDemo/outro/CinematicOutro";
+import { DemoBrandProvider, brandText } from "@/lib/demoBrand";
 import { scoreLead, tierOf } from "@/components/clientDemo/scoring";
 import { resolveIcon } from "@/components/clientDemo/verooglIcons";
 import CardEditModal from "@/components/clientDemo/CardEditModal";
@@ -56,6 +58,7 @@ const RISK_WIN_VALUE = { "cb-20418": 1240, "fraud-7719": 500, "recon-186": 186, 
 const STAGE_RANK = { scraped: 0, contacted: 1, qualified: 2, statement: 3, won: 4 };
 const DEFAULT_MERCHANT = { name: "Lakeside Oyster House", volume: 231500, addr: "2200 Olentangy, Columbus, OH", phone: "(614) 555-0135" };
 
+const INTRO_PHASES = ["Lead Intelligence", "Onboarding", "Portfolio Risk", "Accounting", "Automation & AI"];
 const PHASE_META = [
   { id: "phase1_veroogle", kicker: "// PHASE 1 · ACTIVE",      title: "Lead Intelligence & Acquisition" },
   { id: "phase2_veroogle", kicker: "// PHASE 2 · LISTENING",   title: "Onboarding & Merchant Verification",            phase: 2 },
@@ -67,7 +70,16 @@ const PHASE_META = [
 let _idSeed = 0;
 const nextId = () => `l${Date.now()}_${++_idSeed}`;
 
-export default function VerooglePage() {
+export default function VerooglePage({ slug = "veroogle", businessName }) {
+  const [config, setConfig] = useState(null);
+  useEffect(() => {
+    axios.get(`${API}/demos/${slug}/config`).then(({ data }) => setConfig(data)).catch(() => {});
+  }, [slug]);
+  const name = config?.business_name || businessName || "VEROOGLE";
+  const accent = config?.accent_color || "#06b6d4";
+  const phaseMeta = useMemo(() => PHASE_META.map((p, i) => ({ ...p, title: config?.phase_titles?.[i] || p.title })), [config]);
+  const introPhases = INTRO_PHASES.map((p, i) => config?.phase_titles?.[i] || p);
+
   // Cross-card state: Card 1 pushes to Card 2's scoring pool, which
   // then feeds Card 3's pipeline. All lives in-memory for the demo.
   const [scoringPool, setScoringPool] = useState([]);
@@ -90,9 +102,9 @@ export default function VerooglePage() {
   const [phase1Key, setPhase1Key] = useState(0);
   const [approved, setApproved] = useState([]);
   const [riskWins, setRiskWins] = useState([]);
-  const [musicOn, setMusicOn] = useState(() => { try { return localStorage.getItem("veroogle_tour_music") !== "off"; } catch { return true; } });
+  const [musicOn, setMusicOn] = useState(() => { try { return localStorage.getItem("demo_tour_music") !== "off"; } catch { return true; } });
   const toggleMusic = () => setMusicOn((m) => !m);
-  useEffect(() => { try { localStorage.setItem("veroogle_tour_music", musicOn ? "on" : "off"); } catch {} }, [musicOn]);
+  useEffect(() => { try { localStorage.setItem("demo_tour_music", musicOn ? "on" : "off"); } catch {} }, [musicOn]);
   const onRiskWin = useCallback((id) => setRiskWins((w) => (w.includes(id) ? w : [...w, id])), []);
   const riskBonus = riskWins.reduce((a, id) => a + (RISK_WIN_VALUE[id] || 0), 0);
   const resetPhase1 = useCallback(() => {
@@ -112,16 +124,18 @@ export default function VerooglePage() {
   const [showIntro, setShowIntro] = useState(true);
   const [introEditor, setIntroEditor] = useState(false);
   useEffect(() => {
-    axios.get(`${API}/demos/veroogle/intro`).then(({ data }) => setIntro(data)).catch(() => setShowIntro(false));
-  }, []);
+    axios.get(`${API}/demos/${slug}/intro`).then(({ data }) => setIntro(data)).catch(() => setShowIntro(false));
+  }, [slug]);
   const [showHype, setShowHype] = useState(false);
   const endIntro = useCallback(() => { setShowIntro(false); setShowHype(true); }, []);
   const closeHype = useCallback(() => setShowHype(false), []);
+  const [showOutro, setShowOutro] = useState(false);
+  const playOutro = useCallback(() => { setShowHype(false); setShowOutro(true); }, []);
 
   const [nexSavings, setNexSavings] = useState(null);
   useEffect(() => {
-    axios.get(`${API}/demos/veroogle/nex-savings`).then(({ data }) => setNexSavings(data)).catch(() => {});
-  }, []);
+    axios.get(`${API}/demos/${slug}/nex-savings`).then(({ data }) => setNexSavings(data)).catch(() => {});
+  }, [slug]);
 
   const hotCount = useMemo(
     () => scoringPool.filter((l) => tierOf(scoreLead(l, weights)) === "hot").length,
@@ -142,26 +156,36 @@ export default function VerooglePage() {
 
   const loadCards = async () => {
     try {
-      const { data } = await axios.get(`${API}/demos/veroogle/cards`);
+      const { data } = await axios.get(`${API}/demos/${slug}/cards`);
       setCards(data.items || []);
     } catch { /* silent */ }
     finally { setCardsLoading(false); }
   };
 
-  useEffect(() => { loadCards(); }, []);
+  useEffect(() => { loadCards(); }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [tourLines, setTourLines] = useState({});
-  const loadTourLines = () => axios.get(`${API}/demos/veroogle/tour-lines`)
+  const loadTourLines = () => axios.get(`${API}/demos/${slug}/tour-lines`)
     .then(({ data }) => setTourLines(Object.fromEntries((data.items || []).map((l) => [l.step, l]))))
     .catch(() => {});
-  useEffect(() => { loadTourLines(); }, []);
+  useEffect(() => { loadTourLines(); }, [slug]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lineAudio = (step) => (tourLines[step]?.rendered ? tourAudioUrl(slug, step, tourLines[step].version) : null);
   const onLineSaved = (line) => setTourLines((m) => ({ ...m, [line.step]: line }));
 
   const tourScript = useMemo(() => VEROOGLE_TOUR_SCRIPT.map((s) => {
     const l = tourLines[s.step];
-    if (!l) return s;
-    return { ...s, caption: l.text, edited: l.edited, audio: tourAudioUrl(s.step, l.version) };
-  }), [tourLines]);
+    const branded = { ...s, kicker: brandText(s.kicker, name), title: brandText(s.title, name), bullets: s.bullets?.map((b) => brandText(b, name)) };
+    return {
+      ...branded,
+      caption: l ? l.text : brandText(s.caption, name),
+      edited: l?.edited,
+      audio: l?.rendered ? tourAudioUrl(slug, s.step, l.version) : null,
+    };
+  }), [tourLines, name, slug]);
+  const cardCopy = useMemo(() => Object.fromEntries(cards.map((c) => [c.card_id, c])), [cards]);
+  const brand = useMemo(() => ({ slug, name, accent, cardCopy, isAdmin, onEditCard: setEditing }), [slug, name, accent, cardCopy, isAdmin]);
+  const session = useMemo(() => ({ leads: scoringPool.length, pipeline: pipeline.length, approved: approved.length, recovered: riskBonus }),
+    [scoringPool.length, pipeline.length, approved.length, riskBonus]);
 
   const cardsByPhase = useMemo(() => {
     const by = { 2: [], 3: [], 4: [], 5: [] };
@@ -170,12 +194,13 @@ export default function VerooglePage() {
   }, [cards]);
 
   return (
+    <DemoBrandProvider value={brand}>
     <DemoModeProvider value>
-      <GuidedTourProvider script={tourScript}>
+      <GuidedTourProvider script={tourScript} onComplete={playOutro}>
         <TourActionRunner onReset={resetPhase1} />
         <TourMusicBed url={intro?.bed_url ? `${process.env.REACT_APP_BACKEND_URL}${intro.bed_url}` : null} enabled={musicOn} />
-        <TourControlStrip isAdmin={isAdmin} onRerecorded={loadTourLines} onReplayIntro={() => { setShowHype(false); setShowIntro(true); }} pulseStart={showHype} musicOn={musicOn} onToggleMusic={toggleMusic} />
-        <div className="veroogle-scope flex flex-col gap-6" data-testid="veroogle-canvas">
+        <TourControlStrip isAdmin={isAdmin} onRerecorded={loadTourLines} onReplayIntro={() => { setShowHype(false); setShowOutro(false); setShowIntro(true); }} onPlayFinale={playOutro} pulseStart={showHype} musicOn={musicOn} onToggleMusic={toggleMusic} />
+        <div className="veroogle-scope flex flex-col gap-6" data-testid="veroogle-canvas" style={{ "--demo-accent": accent }}>
         {/* Scoped CSS matching the Nexengines Platform Demo chrome — same
             glass-card, same hover glow, same gradient-emerald highlight,
             same custom scrollbar. */}
@@ -187,8 +212,8 @@ export default function VerooglePage() {
             box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
           }
           .veroogle-scope .glass-card:hover {
-            border-color: rgba(59, 130, 246, 0.4);
-            box-shadow: 0 12px 40px 0 rgba(6, 182, 212, 0.15);
+            border-color: ${accent}66;
+            box-shadow: 0 12px 40px 0 ${accent}26;
           }
           .veroogle-scope .gradient-emerald {
             background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
@@ -198,7 +223,7 @@ export default function VerooglePage() {
           .veroogle-scope ::-webkit-scrollbar { width: 6px; height: 6px; }
           .veroogle-scope ::-webkit-scrollbar-track { background: #0c1322; }
           .veroogle-scope ::-webkit-scrollbar-thumb { background: #233352; border-radius: 3px; }
-          .veroogle-scope ::-webkit-scrollbar-thumb:hover { background: #3b82f6; }
+          .veroogle-scope ::-webkit-scrollbar-thumb:hover { background: ${accent}; }
         `}</style>
 
         {/* Metric Savings Bar — reactive to Phase 1 activity */}
@@ -213,9 +238,9 @@ export default function VerooglePage() {
 
         {/* Phase 1 — the active build target */}
         <AccordionSection
-          id={PHASE_META[0].id}
-          kicker={PHASE_META[0].kicker}
-          title={PHASE_META[0].title}
+          id={phaseMeta[0].id}
+          kicker={phaseMeta[0].kicker}
+          title={phaseMeta[0].title}
         >
           <div className="flex flex-col gap-5" key={phase1Key}>
             <LeadScrapingCard onPushToScoring={pushToScoring} />
@@ -230,7 +255,7 @@ export default function VerooglePage() {
         </AccordionSection>
 
         {/* Phases 2-5 — editable "listening" stubs */}
-        {PHASE_META.slice(1).map((p) => {
+        {phaseMeta.slice(1).map((p) => {
           const stubs = (cardsByPhase[p.phase] || []).filter((c) => !(INTERACTIVE_IDS[p.phase] || []).includes(c.card_id));
           return (
             <AccordionSection
@@ -300,8 +325,8 @@ export default function VerooglePage() {
         {showIntro && intro && Object.keys(tourLines).length > 0 && (
           <CinematicIntro
             intro={intro}
-            audioUrl={tourLines.IN ? tourAudioUrl("IN", tourLines.IN.version) : null}
-            phases={["Lead Intelligence", "Onboarding", "Portfolio Risk", "Accounting", "Automation & AI"]}
+            audioUrl={lineAudio("IN")}
+            phases={introPhases}
             musicUrl={intro.music_url ? `${process.env.REACT_APP_BACKEND_URL}${intro.music_url}` : null}
             isAdmin={isAdmin}
             onEdit={() => { setShowIntro(false); setIntroEditor(true); }}
@@ -312,7 +337,7 @@ export default function VerooglePage() {
           <HypeCard
             key={tourLines.HY.version}
             line={tourLines.HY}
-            audioUrl={tourAudioUrl("HY", tourLines.HY.version)}
+            audioUrl={lineAudio("HY")}
             bedUrl={intro?.bed_url ? `${process.env.REACT_APP_BACKEND_URL}${intro.bed_url}` : null}
             isAdmin={isAdmin}
             onLineSaved={onLineSaved}
@@ -323,11 +348,28 @@ export default function VerooglePage() {
           <IntroEditorDialog
             open={introEditor}
             onOpenChange={setIntroEditor}
-            slug="veroogle"
+            slug={slug}
             intro={intro}
             narration={tourLines.IN}
             onSaved={setIntro}
             onLineSaved={onLineSaved}
+          />
+        )}
+        {showOutro && (
+          <CinematicOutro
+            name={name}
+            logoUrl={intro?.logo_url}
+            accent={accent}
+            phases={phaseMeta.map((p) => p.title)}
+            session={session}
+            savings={{ annual: nexSavings?.annual || 0 }}
+            audioUrl={lineAudio("OUT")}
+            musicUrl={intro?.outro_music_url ? `${process.env.REACT_APP_BACKEND_URL}${intro.outro_music_url}` : null}
+            line={tourLines.OUT}
+            isAdmin={isAdmin}
+            onLineSaved={onLineSaved}
+            onReplayTour={() => { setShowOutro(false); resetPhase1(); }}
+            onClose={() => setShowOutro(false)}
           />
         )}
       </GuidedTourProvider>
@@ -342,5 +384,6 @@ export default function VerooglePage() {
         />
       )}
     </DemoModeProvider>
+    </DemoBrandProvider>
   );
 }

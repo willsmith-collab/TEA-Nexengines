@@ -9,6 +9,7 @@
 import React, { useState } from "react";
 import { toast } from "sonner";
 import ActiveCardShell from "./ActiveCardShell";
+import { useDemoBrand, brandText } from "@/lib/demoBrand";
 import { Workflow, MessageSquare, Mail, Phone, ArrowRight, Send } from "lucide-react";
 
 const STAGES = [
@@ -31,6 +32,7 @@ const DEFAULT_SEQ = [
 ];
 
 export default function LeadPipelineCard({ pipeline, setPipeline }) {
+  const { name } = useDemoBrand();
   const [activeSeq, setActiveSeq] = useState("sms");
 
   const advance = (leadId) => {
@@ -106,7 +108,7 @@ export default function LeadPipelineCard({ pipeline, setPipeline }) {
           </div>
           <textarea
             data-testid="veroogle-t1030-seq-body"
-            value={seq?.body || ""}
+            value={brandText(seq?.body || "", name)}
             onChange={() => { /* sandboxed: edits allowed but ephemeral */ }}
             rows={6}
             className="w-full rounded-lg bg-navy-950 border border-white/10 focus:border-brand-cyan focus:outline-none px-3 py-2 text-sm text-slate-200 font-mono resize-none"

@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { CalendarClock, CheckCircle2, ExternalLink, Loader2 } from "lucide-react";
 import axios from "axios";
 import { API } from "@/lib/auth";
+import { useDemoBrand } from "@/lib/demoBrand";
 
 const FRICTION_AUDIT_URL = "https://nexengines.com/#friction-audit";
 const FIELDS = [
@@ -13,6 +14,7 @@ const FIELDS = [
 ];
 
 export default function BookCallForm({ onOpen }) {
+  const { slug } = useDemoBrand();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ full_name: "", email: "", phone: "", business_name: "", preferred_time: "" });
   const [busy, setBusy] = useState(false);
@@ -23,7 +25,7 @@ export default function BookCallForm({ onOpen }) {
     e.preventDefault();
     setBusy(true); setError("");
     try {
-      await axios.post(`${API}/demos/veroogle/book-call`, form);
+      await axios.post(`${API}/demos/${slug}/book-call`, form);
       setDone(true);
     } catch (err) {
       const d = err?.response?.data?.detail;

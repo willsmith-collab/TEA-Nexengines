@@ -6,7 +6,7 @@
  */
 import React from "react";
 import { useGuidedTour } from "@/lib/guidedTour";
-import { PlayCircle, Hand, Square, Mic, Clapperboard, Music2, VolumeX } from "lucide-react";
+import { PlayCircle, Hand, Square, Mic, Clapperboard, Music2, VolumeX, Sparkles } from "lucide-react";
 
 import RerecordAllButton from "./RerecordAllButton";
 import VoicePickerButton from "./VoicePickerButton";
@@ -16,7 +16,7 @@ const JUMPS = [
   ["phase4", "Phase 4"], ["phase5", "Phase 5"], ["recap-final", "Wrap-up"],
 ];
 
-export default function TourControlStrip({ isAdmin = false, onRerecorded, onReplayIntro, pulseStart = false, musicOn = true, onToggleMusic }) {
+export default function TourControlStrip({ isAdmin = false, onRerecorded, onReplayIntro, onPlayFinale, pulseStart = false, musicOn = true, onToggleMusic }) {
   const pulse = pulseStart ? " ring-2 ring-emerald-400/80 ring-offset-2 ring-offset-[#0A192F] animate-pulse" : "";
   const { isActive, start, stop, mode, step, script } = useGuidedTour();
   const jump = (id) => {
@@ -52,6 +52,12 @@ export default function TourControlStrip({ isAdmin = false, onRerecorded, onRepl
               {label}
             </button>
           ))}
+          {onPlayFinale && (
+            <button type="button" onClick={() => { if (isActive) stop(); onPlayFinale(); }} data-testid="veroogle-tour-jump-finale"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/10 font-mono text-[10px] tracking-[0.12em] uppercase transition-colors">
+              <Sparkles className="w-3 h-3" /> Finale
+            </button>
+          )}
           <button type="button" onClick={onToggleMusic} data-testid="veroogle-tour-music-toggle" aria-label="Toggle tour music"
             className={`ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-mono text-[10px] tracking-[0.12em] uppercase transition-colors ${musicOn ? "border-emerald-400/40 text-emerald-300" : "border-white/10 text-slate-500"}`}>
             <MusicIcon className="w-3 h-3" /> Music {musicOn ? "on" : "off"}

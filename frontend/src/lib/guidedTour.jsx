@@ -14,13 +14,16 @@ const WORDS_PER_SECOND = 2.5;
 const MIN_STEP_MS = 4000;
 const EXTRA_PAD_MS = 1000; // breathing room after audio ends before auto-advance
 
-export function GuidedTourProvider({ script, children }) {
+export function GuidedTourProvider({ script, onComplete, children }) {
   const [mode, setMode]  = useState("idle"); // idle | auto | manual | paused
   const [step, setStep]  = useState(0);
   const [speaking, setSpeaking] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
   const autoTimerRef = useRef(null);
   const audioRef = useRef(null);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const finish = useCallback(() => { setTimeout(() => onCompleteRef.current?.(), 0); }, []);
 
   const clearTimer = () => {
     if (autoTimerRef.current) {
@@ -97,14 +100,14 @@ export function GuidedTourProvider({ script, children }) {
   const next = useCallback(() => {
     clearTimer();
     stopSpeech();
-    setStep((s) => {
-      if (s + 1 >= script.length) {
-        setMode("idle");
-        return 0;
-      }
-      return s + 1;
-    });
-  }, [script.length, stopSpeech]);
+    if (step + 1 >= script.length) {
+      setMode("idle");
+      setStep(0);
+      finish();
+      return;
+    }
+    setStep(step + 1);
+  }, [script.length, stopSpeech, step, finish]);
 
   const prev = useCallback(() => {
     clearTimer();
@@ -150,13 +153,13 @@ export function GuidedTourProvider({ script, children }) {
 
     const advance = () => {
       if (mode !== "auto") return;
-      setStep((s) => {
-        if (s + 1 >= script.length) {
-          setMode("idle");
-          return 0;
-        }
-        return s + 1;
-      });
+      if (step + 1 >= script.length) {
+        setMode("idle");
+        setStep(0);
+        finish();
+        return;
+      }
+      setStep(step + 1);
     };
 
     const fallbackMs = playStep(current, {
@@ -177,7 +180,7 @@ export function GuidedTourProvider({ script, children }) {
     }
 
     return clearTimer;
-  }, [step, mode, script, playStep, replayNonce]);
+  }, [step, mode, script, playStep, replayNonce, finish]);
 
   // Cancel any in-flight speech if the component unmounts.
   useEffect(() => () => stopSpeech(), [stopSpeech]);

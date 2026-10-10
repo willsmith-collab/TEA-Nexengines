@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { CalendarCheck, Coins, Loader2, Split } from "lucide-react";
 import ActiveCardShell from "../ActiveCardShell";
+import { useDemoBrand } from "@/lib/demoBrand";
 import { sleep, RunButton, useAlive } from "../phase2/shared";
 
 const TOTAL = 8412;
@@ -12,6 +13,7 @@ const TIERS = [
 const money = (n) => "$" + Math.round(n).toLocaleString();
 
 export default function ResidualCard() {
+  const { name } = useDemoBrand();
   const [p, setP] = useState(0);
   const [scheduled, setScheduled] = useState(false);
   const [running, setRunning] = useState(false);
@@ -34,7 +36,7 @@ export default function ResidualCard() {
         <span className="font-mono text-xl text-white" data-testid="veroogle-t4100-total">{money(TOTAL * p)}</span>
       </div>
       <div className="space-y-2.5">
-        {TIERS.map(([label, share, grad], i) => (
+        {TIERS.map(([rawLabel, share, grad], i) => { const label = rawLabel.replace("VEROOGLE", name); return (
           <div key={label} data-testid={`veroogle-t4100-tier-${i}`}>
             <div className="flex justify-between text-xs mb-1">
               <span className="text-slate-300">{label} <span className="text-slate-500">· {share * 100}%</span></span>
@@ -44,7 +46,7 @@ export default function ResidualCard() {
               <div className={`h-full bg-gradient-to-r ${grad} transition-[width] duration-100`} style={{ width: `${share * p * 100 / 0.5}%` }} />
             </div>
           </div>
-        ))}
+        ); })}
       </div>
       {scheduled && (
         <div data-testid="veroogle-t4100-scheduled" className="mt-4 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/10 text-emerald-200 text-xs animate-in fade-in">

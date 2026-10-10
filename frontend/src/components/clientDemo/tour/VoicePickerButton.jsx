@@ -8,10 +8,12 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { rerecordAllBeats } from "./RerecordAllButton";
+import { useDemoBrand } from "@/lib/demoBrand";
 
 const errMsg = (e, fb) => e?.response?.data?.detail || fb;
 
 export default function VoicePickerButton({ onRerecorded }) {
+  const { slug } = useDemoBrand();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState({ active: null, voices: [] });
   const [loading, setLoading] = useState(false);
@@ -32,7 +34,7 @@ export default function VoicePickerButton({ onRerecorded }) {
     stopSample();
     setSampleBusy(voiceId);
     try {
-      const { data: r } = await apiClient.post(`/admin/demos/veroogle/voices/${voiceId}/sample`);
+      const { data: r } = await apiClient.post(`/admin/demos/${slug}/voices/${voiceId}/sample`);
       const base = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
       const a = new Audio(`${base}${r.url}`);
       audioRef.current = a;
@@ -45,7 +47,7 @@ export default function VoicePickerButton({ onRerecorded }) {
 
   const load = async () => {
     setLoading(true);
-    try { setData((await apiClient.get(`/admin/demos/veroogle/voices`)).data); }
+    try { setData((await apiClient.get(`/admin/demos/${slug}/voices`)).data); }
     catch (e) { toast.error(errMsg(e, "Could not load voices")); }
     finally { setLoading(false); }
   };
@@ -56,7 +58,7 @@ export default function VoicePickerButton({ onRerecorded }) {
     if (voiceId === data.active) return;
     setBusyId(voiceId);
     try {
-      await apiClient.put(`/admin/demos/veroogle/voices/active`, { voice_id: voiceId });
+      await apiClient.put(`/admin/demos/${slug}/voices/active`, { voice_id: voiceId });
       setData((d) => ({ ...d, active: voiceId }));
       stopSample();
       setOpen(false);
@@ -68,7 +70,7 @@ export default function VoicePickerButton({ onRerecorded }) {
   const add = async () => {
     setBusyId("__add");
     try {
-      const { data: v } = await apiClient.post(`/admin/demos/veroogle/voices`, { voice_id: newId, name: newName });
+      const { data: v } = await apiClient.post(`/admin/demos/${slug}/voices`, { voice_id: newId, name: newName });
       setData((d) => ({ ...d, voices: [...d.voices, v] }));
       setNewId(""); setNewName("");
       toast.success(`Added ${v.name}`);
@@ -79,7 +81,7 @@ export default function VoicePickerButton({ onRerecorded }) {
   const remove = async (voiceId) => {
     setBusyId(voiceId);
     try {
-      await apiClient.delete(`/admin/demos/veroogle/voices/${voiceId}`);
+      await apiClient.delete(`/admin/demos/${slug}/voices/${voiceId}`);
       setData((d) => ({ ...d, voices: d.voices.filter((v) => v.voice_id !== voiceId) }));
     } catch (e) { toast.error(errMsg(e, "Could not remove voice")); }
     finally { setBusyId(null); }
@@ -89,8 +91,8 @@ export default function VoicePickerButton({ onRerecorded }) {
     setAskRerecord(false);
     setRecording(true);
     try {
-      const r = await rerecordAllBeats();
-      toast.success(`Re-recorded ${r.count} beats in the new voice`);
+      const r = await rerecordAllBeats(slug);
+      toast.success(`Re-recorded ${r.done} beats in the new voice`);
       await onRerecorded?.();
     } catch (e) { toast.error(errMsg(e, "Re-record failed")); }
     finally { setRecording(false); }

@@ -14,10 +14,10 @@
 // it to the FastAPI backend (not the React dev server).  Audio URLs are
 // built from REACT_APP_BACKEND_URL to work in dev + preview + prod.
 const _BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
-const _url  = (step) => `${_BASE}/api/static/audio/veroogle-step-${step}.mp3`;
+const _url  = (step, slug = "veroogle") => `${_BASE}/api/static/audio/${slug}-step-${step}.mp3`;
 
-export const tourAudioUrl = (step, version) =>
-  version ? `${_url(step)}?v=${encodeURIComponent(version)}` : _url(step);
+export const tourAudioUrl = (slug, step, version) =>
+  version ? `${_url(step, slug)}?v=${encodeURIComponent(version)}` : _url(step, slug);
 
 export const VEROOGLE_TOUR_SCRIPT = [
   {

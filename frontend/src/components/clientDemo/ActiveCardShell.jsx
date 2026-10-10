@@ -5,9 +5,13 @@
  * boilerplate across the four files.
  */
 import React from "react";
-import { Zap } from "lucide-react";
+import { Pencil, Zap } from "lucide-react";
+import { useDemoBrand } from "@/lib/demoBrand";
 
-export default function ActiveCardShell({ id, title, kicker, Icon, children, actions }) {
+export default function ActiveCardShell({ id, title: defaultTitle, kicker, Icon, children, actions }) {
+  const { cardCopy, isAdmin, onEditCard } = useDemoBrand();
+  const copy = cardCopy[id];
+  const title = copy?.title || defaultTitle;
   return (
     <section
       data-testid={`veroogle-card-${id.toLowerCase()}`}
@@ -23,8 +27,16 @@ export default function ActiveCardShell({ id, title, kicker, Icon, children, act
               <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-brand-cyan">{id}</span>
               <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-slate-500">· {kicker}</span>
             </div>
-            <h3 className="font-semibold text-white text-base md:text-lg leading-tight truncate">{title}</h3>
+            <h3 className="font-semibold text-white text-base md:text-lg leading-tight truncate" data-testid={`veroogle-card-title-${id.toLowerCase()}`}>{title}</h3>
+            {copy?.hint && <p className="text-slate-400 text-xs mt-0.5 truncate" data-testid={`veroogle-card-hint-${id.toLowerCase()}`}>{copy.hint}</p>}
           </div>
+          {isAdmin && copy && onEditCard && (
+            <button type="button" onClick={() => onEditCard(copy)} aria-label="Edit card copy"
+              data-testid={`veroogle-card-edit-${id.toLowerCase()}`}
+              className="p-1.5 rounded-md text-slate-500 hover:text-brand-cyan hover:bg-white/5 transition-colors shrink-0">
+              <Pencil className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
         <div className="hidden md:flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />

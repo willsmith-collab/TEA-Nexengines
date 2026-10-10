@@ -2,15 +2,17 @@ import React, { useEffect, useRef, useState } from "react";
 import { Headphones, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
+import { useDemoBrand } from "@/lib/demoBrand";
 
-const veroogleEndpoints = (step) => ({
-  save: `/admin/demos/veroogle/tour-lines/${step}`,
-  reset: `/admin/demos/veroogle/tour-lines/${step}/reset`,
-  preview: `/admin/demos/veroogle/tour-lines/${step}/preview`,
+const lineEndpoints = (slug, step) => ({
+  save: `/admin/demos/${slug}/tour-lines/${step}`,
+  reset: `/admin/demos/${slug}/tour-lines/${step}/reset`,
+  preview: `/admin/demos/${slug}/tour-lines/${step}/preview`,
 });
 
 export default function TourLineEditor({ step, text, edited, onCancel, onSaved, autoFocus = true, endpoints, maxLength = 1500, maxSeconds }) {
-  const ep = endpoints || veroogleEndpoints(step);
+  const { slug } = useDemoBrand();
+  const ep = endpoints || lineEndpoints(slug, step);
   const [draft, setDraft] = useState(text);
   const [busy, setBusy] = useState(null); // "save" | "reset" | "preview" | null
   const [previewedText, setPreviewedText] = useState(null);

@@ -9,6 +9,7 @@
 import React, { useState } from "react";
 import { toast } from "sonner";
 import ActiveCardShell from "./ActiveCardShell";
+import { useDemoBrand } from "@/lib/demoBrand";
 import { Receipt, UploadCloud, FileCheck2, TrendingDown } from "lucide-react";
 
 const SAMPLE = {
@@ -31,6 +32,7 @@ const SAMPLE = {
 };
 
 export default function StatementAnalyzerCard() {
+  const { name } = useDemoBrand();
   const [parsed, setParsed] = useState(null);
   const [parsing, setParsing] = useState(false);
 
@@ -134,7 +136,7 @@ export default function StatementAnalyzerCard() {
 
           {/* Savings panel */}
           <aside className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 flex flex-col gap-3" data-testid="veroogle-t1040-savings">
-            <div className="font-mono text-[10px] tracking-[0.18em] uppercase text-emerald-300">// Veroogle buy-rate · {SAMPLE.proposed_bps} bps markup</div>
+            <div className="font-mono text-[10px] tracking-[0.18em] uppercase text-emerald-300">// {name} buy-rate · {SAMPLE.proposed_bps} bps markup</div>
             <div>
               <div className="font-mono text-[10px] tracking-[0.14em] uppercase text-slate-400">Current effective</div>
               <div className="font-mono text-2xl text-rose-300">{currentEff.toFixed(2)}%</div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 
-function CountUp({ to, duration = 1100 }) {
+export function CountUp({ to, duration = 1100 }) {
   const [n, setN] = useState(0);
   useEffect(() => {
     let raf;

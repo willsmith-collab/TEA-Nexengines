@@ -6,10 +6,12 @@
 import React, { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
+import { useDemoBrand } from "@/lib/demoBrand";
 import { X, Save, Trash2 } from "lucide-react";
 import { ICON_KEYS, resolveIcon } from "@/components/clientDemo/verooglIcons";
 
 const PHASES = [
+  { id: 1, label: "Phase 1 · Lead Intelligence & Acquisition" },
   { id: 2, label: "Phase 2 · Onboarding & Verification" },
   { id: 3, label: "Phase 3 · Portfolio Risk & Dispute Ops" },
   { id: 4, label: "Phase 4 · Accounting & Terminal Logistics" },
@@ -17,6 +19,7 @@ const PHASES = [
 ];
 
 export default function CardEditModal({ card, defaultPhase = 2, onClose, onSaved, onDeleted }) {
+  const { slug } = useDemoBrand();
   const isEdit = !!card;
   const [draft, setDraft] = useState(() => ({
     phase:    card?.phase ?? defaultPhase,
@@ -39,10 +42,10 @@ export default function CardEditModal({ card, defaultPhase = 2, onClose, onSaved
     try {
       let saved;
       if (isEdit) {
-        const r = await apiClient.patch(`/admin/demos/veroogle/cards/${card.id}`, draft);
+        const r = await apiClient.patch(`/admin/demos/${slug}/cards/${card.id}`, draft);
         saved = r.data;
       } else {
-        const r = await apiClient.post(`/admin/demos/veroogle/cards`, draft);
+        const r = await apiClient.post(`/admin/demos/${slug}/cards`, draft);
         saved = r.data;
       }
       toast.success(isEdit ? "Card updated" : "Card added");
@@ -60,7 +63,7 @@ export default function CardEditModal({ card, defaultPhase = 2, onClose, onSaved
     if (!window.confirm(`Delete "${card.title}"? This cannot be undone.`)) return;
     setSaving(true);
     try {
-      await apiClient.delete(`/admin/demos/veroogle/cards/${card.id}`);
+      await apiClient.delete(`/admin/demos/${slug}/cards/${card.id}`);
       toast.success("Card deleted");
       onDeleted?.(card.id);
       onClose();

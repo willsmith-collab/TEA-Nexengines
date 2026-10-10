@@ -15,11 +15,8 @@ import DemoTopBar from "@/components/DemoTopBar";
 import VerooglePage from "@/pages/clientDemos/VerooglePage";
 import DemoIntroLayer from "@/components/clientDemo/intro/DemoIntroLayer";
 
-/* Registry of built-out client demos.  Add a new slug here when its
- * dedicated page component ships. */
-const CLIENT_DEMO_REGISTRY = {
-  veroogle: VerooglePage,
-};
+// Demos built from the VEROOGLE template all render the same engine page.
+const TEMPLATE_PAGES = { veroogle: VerooglePage };
 
 export default function ClientDemoPage() {
   const { slug } = useParams();
@@ -28,6 +25,10 @@ export default function ClientDemoPage() {
   });
   const [businessName, setBusinessName] = useState("");
   const [logoUrl, setLogoUrl] = useState(null);
+  const [templated, setTemplated] = useState(null);
+  useEffect(() => {
+    axios.get(`${API}/demos/${slug}/config`).then(() => setTemplated(true)).catch(() => setTemplated(false));
+  }, [slug]);
   useEffect(() => {
     axios.get(`${API}/demos/${slug}/intro`).then(({ data }) => setLogoUrl(data.logo_url)).catch(() => {});
   }, [slug]);
@@ -50,7 +51,10 @@ export default function ClientDemoPage() {
     return <Navigate to={`/demos/${slug}/unlock`} replace />;
   }
 
-  const ClientCanvas = CLIENT_DEMO_REGISTRY[slug];
+  if (templated === null) {
+    return <section data-testid="client-demo-page" className="min-h-screen bg-[#0A192F]" />;
+  }
+  const ClientCanvas = templated ? TEMPLATE_PAGES.veroogle : null;
 
   return (
     <section

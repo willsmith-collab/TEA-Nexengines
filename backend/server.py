@@ -265,6 +265,9 @@ class DemoDirectoryCreate(BaseModel):
     access_code: str
     slug: Optional[str] = None
     notes: Optional[str] = ""
+    template: Optional[str] = None
+    accent_color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    brief_id: Optional[str] = None
 
 
 class DemoDirectoryUpdate(BaseModel):
@@ -273,6 +276,8 @@ class DemoDirectoryUpdate(BaseModel):
     notes: Optional[str] = None
     brief_id: Optional[str] = None
     savings_override: Optional[int] = Field(default=None, ge=0, le=100_000_000)
+    accent_color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+    phase_titles: Optional[List[str]] = Field(default=None, max_length=5)
 
 
 class DemoDirectoryVerify(BaseModel):
@@ -281,7 +286,7 @@ class DemoDirectoryVerify(BaseModel):
 
 
 class VerooglCardCreate(BaseModel):
-    phase: int   # 2 | 3 | 4 | 5
+    phase: int   # 1-5
     card_id: str # e.g. "T2500cr"
     title: str
     hint: Optional[str] = ""
@@ -2010,8 +2015,10 @@ async def seed_client_demos():
     demo = data.get("demo_directory")
     if demo and not await db.demo_directory.find_one({"slug": demo["slug"]}):
         await db.demo_directory.insert_one({**demo})
+    await _migrate_template_collections()
     for line in data.get("tour_lines") or []:
-        await db.veroogle_tour_lines.update_one({"step": line["step"]}, {"$setOnInsert": line}, upsert=True)
+        await db.demo_tour_lines.update_one({"slug": TEMPLATE_KEY, "step": line["step"]},
+                                            {"$setOnInsert": {**line, "slug": TEMPLATE_KEY}}, upsert=True)
     settings = data.get("tour_settings")
     if settings and not await db.veroogle_tour_settings.find_one({"key": "voice"}):
         await db.veroogle_tour_settings.insert_one({**settings})
@@ -2074,6 +2081,11 @@ async def create_demo_directory(payload: DemoDirectoryCreate, _=Depends(get_curr
         "created_at": now,
         "updated_at": now,
     }
+    if payload.template:
+        if payload.template != TEMPLATE_KEY:
+            raise HTTPException(status_code=400, detail="Unknown template")
+        doc.update({"template": TEMPLATE_KEY, "accent_color": payload.accent_color or DEFAULT_ACCENT,
+                    "brief_id": payload.brief_id or None, "phase_titles": []})
     await db.demo_directory.insert_one({**doc})
     return doc
 
@@ -2088,6 +2100,8 @@ async def update_demo_directory(demo_id: str, upd: DemoDirectoryUpdate, _=Depend
         patch["access_code"] = code
     if "business_name" in patch:
         patch["business_name"] = patch["business_name"].strip()
+    if "phase_titles" in patch:
+        patch["phase_titles"] = [t.strip()[:60] for t in patch["phase_titles"]]
     patch["updated_at"] = datetime.now(timezone.utc).isoformat()
     r = await db.demo_directory.update_one({"id": demo_id}, {"$set": patch})
     if r.matched_count == 0:
@@ -2257,7 +2271,7 @@ async def get_demo_intro(slug: str):
             {"prefix": "", "value": len(b.get("tools_replaced") or []), "suffix": "", "label": "tools replaced"},
         ]
     default_tagline = "Your Custom Business Engine"
-    if slug != "veroogle" and demo.get("brief_id"):
+    if slug != TEMPLATE_KEY and demo.get("brief_id"):
         audit = await db.friction_audits.find_one({"id": demo["brief_id"]}, {"_id": 0, "engine_recommendation": 1})
         eng = (audit or {}).get("engine_recommendation")
         if eng:
@@ -2268,7 +2282,7 @@ async def get_demo_intro(slug: str):
                  if intro.get("music_version") and _swell_file(slug).exists()
                  else ("/api/static/audio/intro-swell-default.mp3" if _swell_file(None).exists() else None))
     narration = None
-    if slug != "veroogle":
+    if not _is_templated(demo):
         default_text = _default_narration(demo["business_name"])
         text = intro.get("narration_text") or default_text
         url = None
@@ -2287,6 +2301,7 @@ async def get_demo_intro(slug: str):
         "music_url": music_url,
         "music_prompt": intro.get("music_prompt") or DEFAULT_SWELL_PROMPT,
         "bed_url": "/api/static/audio/intro-bed-default.mp3" if (_audio_dir() / "intro-bed-default.mp3").exists() else None,
+        "outro_music_url": "/api/static/audio/outro-swell-default.mp3" if (_audio_dir() / "outro-swell-default.mp3").exists() else None,
         "narration": narration,
     }
 
@@ -2428,19 +2443,23 @@ async def get_demo_intro_logo(slug: str):
 
 @api.delete("/admin/demo-directory/{demo_id}")
 async def delete_demo_directory(demo_id: str, _=Depends(get_current_user)):
-    r = await db.demo_directory.delete_one({"id": demo_id})
-    if r.deleted_count == 0:
+    demo = await db.demo_directory.find_one({"id": demo_id}, {"_id": 0, "slug": 1})
+    if not demo:
         raise HTTPException(status_code=404, detail="Demo not found")
+    await db.demo_directory.delete_one({"id": demo_id})
+    await db.demo_tour_lines.delete_many({"slug": demo["slug"]})
+    await db.demo_tour_cards.delete_many({"slug": demo["slug"]})
     return {"success": True}
 
 
 # ============================================================
-# TOUR AUDIO RENDER — one-shot pre-render of the VEROOGLE guided
-# tour narration into MP3 files using the operator's ElevenLabs
-# voice.  Called once by the super admin; files land in
-# backend/static/audio/veroogle-step-NN.mp3 and are served under
-# /static/audio/… for the <audio> element in the frontend overlay.
+# CLIENT DEMO TEMPLATE — VEROOGLE is the master template.  Every
+# templated demo (demo_directory.template == "veroogle") gets its own
+# narration lines, voice, cards and call booking, scoped by slug.
+# Audio lands in backend/static/audio/{slug}-step-NN.mp3.
 # ============================================================
+TEMPLATE_KEY = "veroogle"
+DEFAULT_ACCENT = "#06b6d4"
 
 # Keep in sync with /app/frontend/src/components/clientDemo/tour/verooglTourScript.js
 _VEROOGLE_TOUR_LINES = [
@@ -2482,10 +2501,34 @@ _VEROOGLE_TOUR_LINES = [
     ("S2", "So, Phase 1 in a nutshell. We find the merchants, score them, work them through the pipeline, and prove their savings straight from their own statement. That's your front door. Next, let's see what happens once a merchant says yes."),
     ("S3", "And that's VEROOGLE end to end. Phase 1 finds and wins the merchant. Phase 2 onboards and verifies them. Phase 3 protects your book. Phase 4 keeps the money and the hardware moving. And Phase 5 automates all of it, so you scale without adding headcount. Let's talk about getting you live."),
     ("09", "Phase 5 is the force multiplier — a developer API, when-then workflow logic, churn warnings, and AI-powered support. This is where VEROOGLE scales without adding headcount."),
+    ("OUT", "That's VEROOGLE, fully engineered. Five phases, one engine, and every hour your team has been losing, handed back. Built by Nexengines. Now let's get you live."),
 ]
 
 
-async def _active_voice_id() -> str:
+def _is_templated(demo: dict) -> bool:
+    return demo.get("slug") == TEMPLATE_KEY or demo.get("template") == TEMPLATE_KEY
+
+
+async def _template_demo(slug: str) -> dict:
+    demo = await db.demo_directory.find_one({"slug": slug}, {"_id": 0})
+    if not demo or not _is_templated(demo):
+        raise HTTPException(status_code=404, detail="Demo not found")
+    return demo
+
+
+_TOUR_STEPS = [s for s, _ in _VEROOGLE_TOUR_LINES]
+
+
+def _tour_defaults(name: str) -> dict:
+    poss = name + ("'" if name.lower().endswith("s") else "'s")
+    return {s: t.replace("VEROOGLE's", poss).replace("VEROOGLE", name) for s, t in _VEROOGLE_TOUR_LINES}
+
+
+async def _active_voice_id(slug: Optional[str] = None) -> str:
+    if slug:
+        demo = await db.demo_directory.find_one({"slug": slug}, {"_id": 0, "voice_id": 1})
+        if demo and demo.get("voice_id"):
+            return demo["voice_id"]
     doc = await db.veroogle_tour_settings.find_one({"key": "voice"}, {"_id": 0})
     return (doc or {}).get("active") or os.environ.get("ELEVENLABS_VEROOGLE_VOICE_ID")
 
@@ -2507,17 +2550,19 @@ def _synth_tour_audio_sync(text: str, voice_id: str) -> bytes:
     return b"".join(chunk for chunk in audio_iter)
 
 
-def _preview_path(step_id: str, text: str, voice_id: str):
+def _step_file(slug: str, step_id: str):
+    return _audio_dir() / f"{slug}-step-{step_id}.mp3"
+
+
+def _preview_path(step_id: str, text: str, voice_id: str, slug: str = TEMPLATE_KEY):
     import hashlib
     key = hashlib.sha1(f"{voice_id}|{text}".encode()).hexdigest()[:16]
-    return _STATIC_DIR / "audio" / "previews" / f"veroogle-preview-{step_id}-{key}.mp3"
+    return _STATIC_DIR / "audio" / "previews" / f"{slug}-preview-{step_id}-{key}.mp3"
 
 
-def _render_tour_step_sync(step_id: str, text: str, voice_id: str) -> int:
-    out_dir = _STATIC_DIR / "audio"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / f"veroogle-step-{step_id}.mp3"
-    preview = _preview_path(step_id, text, voice_id)
+def _render_tour_step_sync(slug: str, step_id: str, text: str, voice_id: str) -> int:
+    target = _step_file(slug, step_id)
+    preview = _preview_path(step_id, text, voice_id, slug)
     if preview.exists():
         preview.replace(target)
         return target.stat().st_size
@@ -2526,40 +2571,103 @@ def _render_tour_step_sync(step_id: str, text: str, voice_id: str) -> int:
     return len(audio_bytes)
 
 
-def _render_tour_preview_sync(step_id: str, text: str, voice_id: str) -> str:
-    path = _preview_path(step_id, text, voice_id)
+def _render_tour_preview_sync(step_id: str, text: str, voice_id: str, slug: str = TEMPLATE_KEY) -> str:
+    path = _preview_path(step_id, text, voice_id, slug)
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        for old in path.parent.glob(f"veroogle-preview-{step_id}-*.mp3"):
+        for old in path.parent.glob(f"{slug}-preview-{step_id}-*.mp3"):
             old.unlink(missing_ok=True)
         path.write_bytes(_synth_tour_audio_sync(text, voice_id))
     return f"/api/static/audio/previews/{path.name}"
 
 
-async def _render_tour_step(step_id: str, text: str) -> int:
+async def _render_tour_step(slug: str, step_id: str, text: str, voice: Optional[str] = None) -> int:
     try:
-        return await asyncio.to_thread(_render_tour_step_sync, step_id, text, await _active_voice_id())
+        return await asyncio.to_thread(_render_tour_step_sync, slug, step_id, text, voice or await _active_voice_id(slug))
     except HTTPException:
         raise
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Step {step_id} failed: {e}")
 
 
-@api.post("/admin/tour/render-veroogle")
-async def render_veroogle_tour(_=Depends(get_current_user)):
-    """Re-render every narration line (using any admin-edited wording)."""
-    overrides = {d["step"]: d["text"] for d in await db.veroogle_tour_lines.find({}, {"_id": 0}).to_list(50)}
-    rendered = []
-    for step_id, default_text in _VEROOGLE_TOUR_LINES:
-        text = overrides.get(step_id, default_text)
-        size = await _render_tour_step(step_id, text)
-        await db.veroogle_tour_lines.update_one(
-            {"step": step_id},
-            {"$set": {"text": text, "version": datetime.now(timezone.utc).isoformat()}},
-            upsert=True,
-        )
-        rendered.append({"step": step_id, "url": f"/api/static/audio/veroogle-step-{step_id}.mp3", "bytes": size})
-    return {"count": len(rendered), "voice_id": await _active_voice_id(), "files": rendered}
+async def _line_docs(slug: str) -> dict:
+    return {d["step"]: d for d in await db.demo_tour_lines.find({"slug": slug}, {"_id": 0}).to_list(200)}
+
+
+async def _list_tour_lines(slug: str) -> list:
+    demo = await _template_demo(slug)
+    defaults = _tour_defaults(demo["business_name"])
+    docs = await _line_docs(slug)
+    items = []
+    for step_id in _TOUR_STEPS:
+        d = docs.get(step_id, {})
+        text = d.get("text") or defaults[step_id]
+        items.append({"step": step_id, "text": text, "default_text": defaults[step_id],
+                      "edited": text != defaults[step_id], "version": d.get("version"),
+                      "rendered": _step_file(slug, step_id).exists()})
+    return items
+
+
+async def _store_line(slug: str, step_id: str, text: str, default_text: str) -> str:
+    version = datetime.now(timezone.utc).isoformat()
+    upd = {"$set": {"version": version}}
+    if text == default_text:
+        upd["$unset"] = {"text": ""}
+    else:
+        upd["$set"]["text"] = text
+    await db.demo_tour_lines.update_one({"slug": slug, "step": step_id}, upd, upsert=True)
+    return version
+
+
+_render_jobs: dict = {}
+
+
+async def _render_all_job(slug: str, demo: dict):
+    job = _render_jobs[slug]
+    voice = await _active_voice_id(slug)
+    sem = asyncio.Semaphore(4)
+    lines = await _list_tour_lines(slug)
+
+    async def one(line):
+        async with sem:
+            await _render_tour_step(slug, line["step"], line["text"], voice)
+        await _store_line(slug, line["step"], line["text"], line["default_text"])
+        job["done"] += 1
+
+    try:
+        await asyncio.gather(*(one(line) for line in lines))
+        job["state"] = "done"
+    except Exception as e:
+        job["state"] = "error"
+        job["error"] = getattr(e, "detail", None) or str(e)
+        logger.warning(f"tour render failed for {slug}: {job['error']}")
+
+
+@api.post("/admin/demos/{slug}/tour/render")
+async def render_demo_tour(slug: str, _=Depends(get_current_user)):
+    """Kick off a background render of every narration beat in the demo's voice."""
+    demo = await _template_demo(slug)
+    job = _render_jobs.get(slug)
+    if not job or job["state"] != "running":
+        job = {"state": "running", "done": 0, "total": len(_TOUR_STEPS), "error": None}
+        _render_jobs[slug] = job
+        asyncio.create_task(_render_all_job(slug, demo))
+    return dict(job)
+
+
+@api.get("/admin/demos/{slug}/tour/render")
+async def render_demo_tour_status(slug: str, _=Depends(get_current_user)):
+    lines = await _list_tour_lines(slug)
+    job = _render_jobs.get(slug) or {"state": "idle", "done": 0, "total": len(_TOUR_STEPS), "error": None}
+    return {**job, "rendered": sum(1 for line in lines if line["rendered"])}
+
+
+@api.get("/demos/{slug}/config")
+async def demo_template_config(slug: str):
+    demo = await _template_demo(slug)
+    return {"slug": slug, "business_name": demo["business_name"],
+            "accent_color": demo.get("accent_color") or DEFAULT_ACCENT,
+            "phase_titles": demo.get("phase_titles") or []}
 
 
 class TourVoiceAdd(BaseModel):
@@ -2599,14 +2707,16 @@ def _lookup_voice_name(voice_id: str) -> Optional[str]:
         return None
 
 
-@api.get("/admin/demos/veroogle/voices")
-async def list_tour_voices(_=Depends(get_current_user)):
+@api.get("/admin/demos/{slug}/voices")
+async def list_tour_voices(slug: str, _=Depends(get_current_user)):
+    await _template_demo(slug)
     doc = await _voice_settings_doc()
-    return {"active": doc["active"], "voices": doc["voices"]}
+    return {"active": await _active_voice_id(slug), "voices": doc["voices"]}
 
 
-@api.post("/admin/demos/veroogle/voices")
-async def add_tour_voice(payload: TourVoiceAdd, _=Depends(get_current_user)):
+@api.post("/admin/demos/{slug}/voices")
+async def add_tour_voice(slug: str, payload: TourVoiceAdd, _=Depends(get_current_user)):
+    await _template_demo(slug)
     vid = payload.voice_id.strip()
     if not vid or len(vid) > 64:
         raise HTTPException(status_code=400, detail="Invalid voice ID")
@@ -2621,11 +2731,13 @@ async def add_tour_voice(payload: TourVoiceAdd, _=Depends(get_current_user)):
     return voice
 
 
-@api.delete("/admin/demos/veroogle/voices/{voice_id}")
-async def remove_tour_voice(voice_id: str, _=Depends(get_current_user)):
+@api.delete("/admin/demos/{slug}/voices/{voice_id}")
+async def remove_tour_voice(slug: str, voice_id: str, _=Depends(get_current_user)):
+    await _template_demo(slug)
     doc = await _voice_settings_doc()
-    if doc["active"] == voice_id:
-        raise HTTPException(status_code=400, detail="Can't remove the active voice")
+    in_use = voice_id in (doc["active"], await _active_voice_id(slug)) or await db.demo_directory.find_one({"voice_id": voice_id})
+    if in_use:
+        raise HTTPException(status_code=400, detail="Can't remove a voice that a demo is using")
     await db.veroogle_tour_settings.update_one({"key": "voice"}, {"$pull": {"voices": {"voice_id": voice_id}}})
     return {"success": True}
 
@@ -2641,8 +2753,8 @@ def _render_voice_sample_sync(voice_id: str) -> str:
     return f"/api/static/audio/samples/{out.name}"
 
 
-@api.post("/admin/demos/veroogle/voices/{voice_id}/sample")
-async def sample_tour_voice(voice_id: str, _=Depends(get_current_user)):
+@api.post("/admin/demos/{slug}/voices/{voice_id}/sample")
+async def sample_tour_voice(slug: str, voice_id: str, _=Depends(get_current_user)):
     doc = await _voice_settings_doc()
     if not any(v["voice_id"] == voice_id for v in doc["voices"]):
         raise HTTPException(status_code=404, detail="Voice not in the list")
@@ -2655,6 +2767,16 @@ async def sample_tour_voice(voice_id: str, _=Depends(get_current_user)):
     return {"voice_id": voice_id, "url": url}
 
 
+@api.put("/admin/demos/{slug}/voices/active")
+async def set_active_tour_voice(slug: str, payload: TourVoiceActive, _=Depends(get_current_user)):
+    await _template_demo(slug)
+    doc = await _voice_settings_doc()
+    if not any(v["voice_id"] == payload.voice_id for v in doc["voices"]):
+        raise HTTPException(status_code=404, detail="Voice not in the list")
+    await db.demo_directory.update_one({"slug": slug}, {"$set": {"voice_id": payload.voice_id}})
+    return {"active": payload.voice_id}
+
+
 class DemoCallRequest(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
     email: EmailStr
@@ -2663,12 +2785,13 @@ class DemoCallRequest(BaseModel):
     business_name: Optional[str] = Field(default="", max_length=160)
 
 
-@api.post("/demos/veroogle/book-call")
-async def book_veroogle_call(payload: DemoCallRequest):
+@api.post("/demos/{slug}/book-call")
+async def book_demo_call(slug: str, payload: DemoCallRequest):
     from crm import log_timeline_event
+    demo = await _template_demo(slug)
     now = datetime.now(timezone.utc).isoformat()
     email = payload.email.strip().lower()
-    tags = ["veroogle-demo", "call-request"]
+    tags = [f"{slug}-demo", "call-request"]
     existing = await db.crm_contacts.find_one({"email": email}, {"_id": 0})
     if existing:
         contact_id = existing["id"]
@@ -2684,77 +2807,55 @@ async def book_veroogle_call(payload: DemoCallRequest):
             "id": contact_id, "email": email, "full_name": payload.full_name.strip(),
             "business_name": (payload.business_name or "").strip(), "phone": payload.phone.strip(),
             "industry": "", "tags": tags, "stage": "new", "lead_score": 0,
-            "source": "veroogle_demo", "created_at": now, "last_activity_at": now,
+            "source": f"{slug}_demo", "created_at": now, "last_activity_at": now,
         })
-        await log_timeline_event(db, contact_id, kind="contact_created", payload={"source": "veroogle_demo"})
+        await log_timeline_event(db, contact_id, kind="contact_created", payload={"source": f"{slug}_demo"})
     await log_timeline_event(db, contact_id, kind="note_added", payload={
-        "body": f"Requested a call from the VEROOGLE demo. Preferred time: {payload.preferred_time.strip()}. Phone: {payload.phone.strip()}",
+        "body": f"Requested a call from the {demo['business_name']} demo. Preferred time: {payload.preferred_time.strip()}. Phone: {payload.phone.strip()}",
     })
     await db.demo_call_requests.insert_one({
-        "id": str(uuid.uuid4()), "demo": "veroogle", "contact_id": contact_id,
+        "id": str(uuid.uuid4()), "demo": slug, "contact_id": contact_id,
         **payload.model_dump(), "email": email, "created_at": now,
     })
     return {"success": True}
-
-
-@api.put("/admin/demos/veroogle/voices/active")
-async def set_active_tour_voice(payload: TourVoiceActive, _=Depends(get_current_user)):
-    doc = await _voice_settings_doc()
-    if not any(v["voice_id"] == payload.voice_id for v in doc["voices"]):
-        raise HTTPException(status_code=404, detail="Voice not in the list")
-    await db.veroogle_tour_settings.update_one({"key": "voice"}, {"$set": {"active": payload.voice_id}})
-    return {"active": payload.voice_id}
 
 
 class TourLineUpdate(BaseModel):
     text: str
 
 
-_TOUR_DEFAULTS = dict(_VEROOGLE_TOUR_LINES)
-
-
-@api.get("/demos/veroogle/tour-lines")
-async def list_veroogle_tour_lines():
-    docs = {d["step"]: d for d in await db.veroogle_tour_lines.find({}, {"_id": 0}).to_list(50)}
-    items = []
-    for step_id, default_text in _VEROOGLE_TOUR_LINES:
-        d = docs.get(step_id, {})
-        text = d.get("text", default_text)
-        items.append({
-            "step": step_id,
-            "text": text,
-            "default_text": default_text,
-            "edited": text != default_text,
-            "version": d.get("version"),
-        })
-    return {"items": items}
-
-
-async def _save_tour_line(step_id: str, text: str):
-    if step_id not in _TOUR_DEFAULTS:
-        raise HTTPException(status_code=404, detail="Unknown tour step")
+def _check_line(text: str) -> str:
     text = text.strip()
     if not text or len(text) > 1500:
         raise HTTPException(status_code=400, detail="Text must be 1-1500 characters")
-    await _render_tour_step(step_id, text)
-    version = datetime.now(timezone.utc).isoformat()
-    await db.veroogle_tour_lines.update_one(
-        {"step": step_id}, {"$set": {"text": text, "version": version}}, upsert=True,
-    )
-    default_text = _TOUR_DEFAULTS[step_id]
-    return {"step": step_id, "text": text, "default_text": default_text,
-            "edited": text != default_text, "version": version}
+    return text
 
 
-@api.post("/admin/demos/veroogle/tour-lines/{step_id}/preview")
-async def preview_veroogle_tour_line(step_id: str, payload: TourLineUpdate, _=Depends(get_current_user)):
-    if step_id not in _TOUR_DEFAULTS:
+@api.get("/demos/{slug}/tour-lines")
+async def list_demo_tour_lines(slug: str):
+    return {"items": await _list_tour_lines(slug)}
+
+
+async def _save_tour_line(slug: str, step_id: str, text: Optional[str] = None):
+    demo = await _template_demo(slug)
+    defaults = _tour_defaults(demo["business_name"])
+    if step_id not in defaults:
         raise HTTPException(status_code=404, detail="Unknown tour step")
-    text = payload.text.strip()
-    if not text or len(text) > 1500:
-        raise HTTPException(status_code=400, detail="Text must be 1-1500 characters")
+    text = _check_line(defaults[step_id] if text is None else text)
+    await _render_tour_step(slug, step_id, text)
+    version = await _store_line(slug, step_id, text, defaults[step_id])
+    return {"step": step_id, "text": text, "default_text": defaults[step_id],
+            "edited": text != defaults[step_id], "version": version, "rendered": True}
+
+
+@api.post("/admin/demos/{slug}/tour-lines/{step_id}/preview")
+async def preview_demo_tour_line(slug: str, step_id: str, payload: TourLineUpdate, _=Depends(get_current_user)):
+    await _template_demo(slug)
+    if step_id not in _TOUR_STEPS:
+        raise HTTPException(status_code=404, detail="Unknown tour step")
+    text = _check_line(payload.text)
     try:
-        url = await asyncio.to_thread(_render_tour_preview_sync, step_id, text, await _active_voice_id())
+        url = await asyncio.to_thread(_render_tour_preview_sync, step_id, text, await _active_voice_id(slug), slug)
     except HTTPException:
         raise
     except Exception as e:
@@ -2762,24 +2863,22 @@ async def preview_veroogle_tour_line(step_id: str, payload: TourLineUpdate, _=De
     return {"step": step_id, "url": url}
 
 
-@api.put("/admin/demos/veroogle/tour-lines/{step_id}")
-async def update_veroogle_tour_line(step_id: str, payload: TourLineUpdate, _=Depends(get_current_user)):
-    return await _save_tour_line(step_id, payload.text)
+@api.put("/admin/demos/{slug}/tour-lines/{step_id}")
+async def update_demo_tour_line(slug: str, step_id: str, payload: TourLineUpdate, _=Depends(get_current_user)):
+    return await _save_tour_line(slug, step_id, payload.text)
 
 
-@api.post("/admin/demos/veroogle/tour-lines/{step_id}/reset")
-async def reset_veroogle_tour_line(step_id: str, _=Depends(get_current_user)):
-    if step_id not in _TOUR_DEFAULTS:
-        raise HTTPException(status_code=404, detail="Unknown tour step")
-    return await _save_tour_line(step_id, _TOUR_DEFAULTS[step_id])
+@api.post("/admin/demos/{slug}/tour-lines/{step_id}/reset")
+async def reset_demo_tour_line(slug: str, step_id: str, _=Depends(get_current_user)):
+    return await _save_tour_line(slug, step_id)
 
 
-# ============================================================
-# VEROOGLE EDITABLE DEMO CARDS — the Phase 2-5 stub tiles are editable
-# in-place on the demo board (add / edit / delete).  Phase 1's four
-# interactive cards (T1010cr-T1040cr) stay hand-coded.
-# ============================================================
+# ---- Editable demo cards (title / hint / icon per card, per demo) ----
 _VEROOGLE_DEFAULT_CARDS = [
+    (1, "T1010cr", "Lead Scraping & Discovery",             "Google Places + permit filings, geo-filtered",         "search"),
+    (1, "T1020cr", "Lead Scoring & Intent Matrix",          "Weighted scoring against your appetite",               "target"),
+    (1, "T1030cr", "Lead Pipeline & Automated Outreach",    "Stage-based SMS, email and voice touches",             "workflow"),
+    (1, "T1040cr", "Statement Review & Rate Analyzer",      "Line-by-line savings from a real statement",           "file-text"),
     (2, "T2500cr", "Dynamic Intake",                        "Custom merchant application & owner profile capture",  "file-text"),
     (2, "T2220cr", "Document Vault",                        "Encrypted doc repository + Google Drive mirror",       "shield-check"),
     (2, "T2300cr", "Automated KYB / KYC Verification",      "Background, TIN, OFAC, SOS",                           "file-signature"),
@@ -2799,50 +2898,58 @@ _VEROOGLE_DEFAULT_CARDS = [
 ]
 
 
-async def _ensure_veroogle_cards_seeded():
-    existing = await db.veroogle_tour_cards.count_documents({})
-    if existing > 0:
-        return
+def _default_card_docs(slug: str, phases=(1, 2, 3, 4, 5)) -> list:
     now = datetime.now(timezone.utc).isoformat()
-    docs = []
-    for i, (phase, cid, title, hint, icon) in enumerate(_VEROOGLE_DEFAULT_CARDS):
-        docs.append({
-            "id": str(uuid.uuid4()),
-            "phase": phase,
-            "card_id": cid,
-            "title": title,
-            "hint": hint,
-            "icon_key": icon,
-            "position": i,
-            "archived": False,
-            "created_at": now,
-            "updated_at": now,
-        })
-    if docs:
-        await db.veroogle_tour_cards.insert_many(docs)
+    return [{"id": str(uuid.uuid4()), "slug": slug, "phase": phase, "card_id": cid, "title": title,
+             "hint": hint, "icon_key": icon, "position": i, "archived": False,
+             "created_at": now, "updated_at": now}
+            for i, (phase, cid, title, hint, icon) in enumerate(_VEROOGLE_DEFAULT_CARDS) if phase in phases]
 
 
-@api.get("/demos/veroogle/cards")
-async def list_veroogle_cards_public():
-    await _ensure_veroogle_cards_seeded()
-    docs = await db.veroogle_tour_cards.find(
-        {"archived": {"$ne": True}},
+async def _ensure_cards_seeded(slug: str):
+    if not await db.demo_tour_cards.find_one({"slug": slug}):
+        await db.demo_tour_cards.insert_many(_default_card_docs(slug))
+
+
+async def _migrate_template_collections():
+    """One-time move of the legacy veroogle_* collections into slug-scoped ones."""
+    if not await db.demo_tour_lines.find_one({"slug": TEMPLATE_KEY}):
+        for d in await db.veroogle_tour_lines.find({}, {"_id": 0}).to_list(200):
+            await db.demo_tour_lines.update_one({"slug": TEMPLATE_KEY, "step": d["step"]},
+                                                {"$setOnInsert": {**d, "slug": TEMPLATE_KEY}}, upsert=True)
+    if not await db.demo_tour_cards.find_one({"slug": TEMPLATE_KEY}):
+        old = await db.veroogle_tour_cards.find({}, {"_id": 0}).to_list(500)
+        if old:
+            await db.demo_tour_cards.insert_many([{**c, "slug": TEMPLATE_KEY} for c in old])
+    if (await db.demo_tour_cards.find_one({"slug": TEMPLATE_KEY})
+            and not await db.demo_tour_cards.find_one({"slug": TEMPLATE_KEY, "phase": 1})):
+        await db.demo_tour_cards.insert_many(_default_card_docs(TEMPLATE_KEY, phases=(1,)))
+
+
+@api.get("/demos/{slug}/cards")
+async def list_demo_cards_public(slug: str):
+    await _template_demo(slug)
+    await _ensure_cards_seeded(slug)
+    docs = await db.demo_tour_cards.find(
+        {"slug": slug, "archived": {"$ne": True}},
         {"_id": 0},
     ).sort([("phase", 1), ("position", 1), ("created_at", 1)]).to_list(500)
     return {"count": len(docs), "items": docs}
 
 
-@api.post("/admin/demos/veroogle/cards")
-async def create_veroogle_card(payload: VerooglCardCreate, _=Depends(get_current_user)):
-    if payload.phase not in (2, 3, 4, 5):
-        raise HTTPException(status_code=400, detail="phase must be 2, 3, 4 or 5")
+@api.post("/admin/demos/{slug}/cards")
+async def create_demo_card(slug: str, payload: VerooglCardCreate, _=Depends(get_current_user)):
+    await _template_demo(slug)
+    if payload.phase not in (1, 2, 3, 4, 5):
+        raise HTTPException(status_code=400, detail="phase must be 1-5")
     now = datetime.now(timezone.utc).isoformat()
     pos = payload.position
     if pos is None:
-        last = await db.veroogle_tour_cards.find({"phase": payload.phase, "archived": {"$ne": True}}).sort("position", -1).limit(1).to_list(1)
+        last = await db.demo_tour_cards.find({"slug": slug, "phase": payload.phase, "archived": {"$ne": True}}).sort("position", -1).limit(1).to_list(1)
         pos = (last[0]["position"] + 1) if last else 0
     doc = {
         "id": str(uuid.uuid4()),
+        "slug": slug,
         "phase": payload.phase,
         "card_id": (payload.card_id or "").strip() or f"TCUST-{secrets.token_hex(2).upper()}",
         "title": payload.title.strip(),
@@ -2853,30 +2960,29 @@ async def create_veroogle_card(payload: VerooglCardCreate, _=Depends(get_current
         "created_at": now,
         "updated_at": now,
     }
-    await db.veroogle_tour_cards.insert_one({**doc})
+    await db.demo_tour_cards.insert_one({**doc})
     return doc
 
 
-@api.patch("/admin/demos/veroogle/cards/{card_id}")
-async def update_veroogle_card(card_id: str, upd: VerooglCardUpdate, _=Depends(get_current_user)):
+@api.patch("/admin/demos/{slug}/cards/{card_id}")
+async def update_demo_card(slug: str, card_id: str, upd: VerooglCardUpdate, _=Depends(get_current_user)):
     patch = {k: v for k, v in upd.model_dump().items() if v is not None}
-    if "phase" in patch and patch["phase"] not in (2, 3, 4, 5):
-        raise HTTPException(status_code=400, detail="phase must be 2, 3, 4 or 5")
+    if "phase" in patch and patch["phase"] not in (1, 2, 3, 4, 5):
+        raise HTTPException(status_code=400, detail="phase must be 1-5")
     if "title" in patch:
         patch["title"] = patch["title"].strip()
     if "hint" in patch:
         patch["hint"] = patch["hint"].strip()
     patch["updated_at"] = datetime.now(timezone.utc).isoformat()
-    r = await db.veroogle_tour_cards.update_one({"id": card_id}, {"$set": patch})
+    r = await db.demo_tour_cards.update_one({"id": card_id, "slug": slug}, {"$set": patch})
     if r.matched_count == 0:
         raise HTTPException(status_code=404, detail="Card not found")
-    doc = await db.veroogle_tour_cards.find_one({"id": card_id}, {"_id": 0})
-    return doc
+    return await db.demo_tour_cards.find_one({"id": card_id}, {"_id": 0})
 
 
-@api.delete("/admin/demos/veroogle/cards/{card_id}")
-async def delete_veroogle_card(card_id: str, _=Depends(get_current_user)):
-    r = await db.veroogle_tour_cards.delete_one({"id": card_id})
+@api.delete("/admin/demos/{slug}/cards/{card_id}")
+async def delete_demo_card(slug: str, card_id: str, _=Depends(get_current_user)):
+    r = await db.demo_tour_cards.delete_one({"id": card_id, "slug": slug})
     if r.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Card not found")
     return {"success": True}
