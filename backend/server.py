@@ -2530,12 +2530,13 @@ _EXCHANGE_TOUR_LINES = [
     ("IN", "Serving the last, the least, and the lost. His mission. His mandate. This is The Exchange Alliance. Get ready to see how an entire community rises together."),
     ("01", "The Exchange Alliance is a full-spectrum platform built to move people from crisis to self-sufficiency. What you are about to see is how government agencies, faith organizations, employers, service providers, and residents all connect through one unified system and one digital identity — the UCMS Life Pass."),
     ("02", "For government and municipalities, the platform delivers real-time cost avoidance tracking, HIPAA-compliant inter-agency data sharing, live bed capacity across every regional facility, and automated HUD-compatible grant compliance reporting."),
-] + [(f"0{i}", f"Beat {i} is coming soon.") for i in range(3, 7)]
+    ("03", "Every journey starts at intake. Applications land in the Intake Queue, where urgent cases are flagged and triaged first. Each resident gets a full profile, from their referring agency to their exact house, room, and bed. The C2C Vision Baseline captures where they are today and where they want to be. And their UCMS Life Pass goes live, launching Sprint Phase 1 and alerting their care team instantly."),
+] + [(f"0{i}", f"Beat {i} is coming soon.") for i in range(4, 7)]
 
 # key -> narration lines, placeholder steps (never recorded), name token swapped for the demo name
 TEMPLATES = {
     TEMPLATE_KEY: {"lines": _VEROOGLE_TOUR_LINES, "placeholders": set(), "token": "VEROOGLE"},
-    EXCHANGE_KEY: {"lines": _EXCHANGE_TOUR_LINES, "placeholders": {"03", "04", "05", "06"}, "token": None},
+    EXCHANGE_KEY: {"lines": _EXCHANGE_TOUR_LINES, "placeholders": {"04", "05", "06"}, "token": None},
 }
 
 

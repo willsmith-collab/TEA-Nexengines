@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Church, Factory, Landmark } from "lucide-react";
+import { Church, Factory, HandHeart, Landmark, Users } from "lucide-react";
 import { useGuidedTour } from "@/lib/guidedTour";
 import { useNarrationCue } from "@/components/clientDemo/tour/TourCuePointer";
 
@@ -8,9 +8,11 @@ const ORGS = [
   { phrase: "government agencies", label: "Government", Icon: Landmark },
   { phrase: "faith organizations", label: "Faith Organizations", Icon: Church },
   { phrase: "employers", label: "Employers & Business", Icon: Factory },
+  { phrase: "service providers", label: "Service Providers", Icon: HandHeart },
+  { phrase: "residents", label: "Residents & Families", Icon: Users },
 ];
 const PHRASES = ORGS.map((o) => o.phrase);
-const HOLD_MS = 2600;
+const HOLD_MS = 2000;
 
 // Steps through the orgs once narration reaches the first one, holding each long enough to read.
 function useOrgSequence(active) {

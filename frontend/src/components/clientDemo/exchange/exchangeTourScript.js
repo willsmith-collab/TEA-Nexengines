@@ -1,5 +1,7 @@
 // The Exchange Alliance guided tour — independent of VEROOGLE.
 // Beat 01 is live; beats 02-06 are placeholders until their content ships.
+import { INTAKE_CUES } from "./ExchangeIntakeSection";
+
 const _BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
 
 export const exchangeAudioUrl = (slug, step, version) => {
@@ -33,7 +35,18 @@ export const EXCHANGE_TOUR_SCRIPT = [
     title: "Government & Municipalities",
     caption: "",
   },
-  ...[3, 4, 5, 6].map((n) => ({
+  {
+    id: "beat03",
+    chip: "03 · Intake",
+    step: "03",
+    target: "exchange-intake-section",
+    dock: "exchange-intake-dock",
+    kicker: "// 03 · INTAKE PROCESS",
+    title: "Intake Process",
+    caption: "",
+    cues: INTAKE_CUES,
+  },
+  ...[4, 5, 6].map((n) => ({
     id: `beat0${n}`,
     chip: `0${n} · Soon`,
     step: `0${n}`,

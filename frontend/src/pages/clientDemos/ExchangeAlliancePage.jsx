@@ -10,6 +10,7 @@ import { EXCHANGE_TOUR_SCRIPT, exchangeAudioUrl } from "@/components/clientDemo/
 import ExchangeHero from "@/components/clientDemo/exchange/ExchangeHero";
 import ExchangeIntro from "@/components/clientDemo/exchange/ExchangeIntro";
 import ExchangeGovSection from "@/components/clientDemo/exchange/ExchangeGovSection";
+import ExchangeIntakeSection from "@/components/clientDemo/exchange/ExchangeIntakeSection";
 import HypeCard from "@/components/clientDemo/intro/HypeCard";
 import TourCuePointer from "@/components/clientDemo/tour/TourCuePointer";
 import ExchangeOrgVisuals from "@/components/clientDemo/exchange/ExchangeOrgVisuals";
@@ -61,6 +62,7 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
           <TourControlStrip jumps={jumps} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => { setShowHype(false); setShowIntro(true); }} pulseStart={showHype} />
           <ExchangeHero key={heroKey} name={name} accent={accent} beats={script} logoUrl={intro?.logo_url ? `${BASE}${intro.logo_url}` : null} />
           <ExchangeGovSection />
+          <ExchangeIntakeSection />
           {showHype && !showIntro && lines.HY && (
             <HypeCard
               key={lines.HY.version}
