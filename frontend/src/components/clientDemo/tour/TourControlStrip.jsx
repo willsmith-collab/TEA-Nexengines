@@ -46,9 +46,9 @@ export default function TourControlStrip({ jumps = JUMPS, isAdmin = false, onRer
 
         {jumps.length > 0 && <div className={`order-last w-full flex-wrap items-center gap-1.5 ${isActive ? "hidden sm:flex" : "flex"}`} data-testid="veroogle-tour-jumps">
           <span className="font-mono text-[9px] tracking-[0.2em] uppercase text-slate-500 mr-1">Jump to</span>
-          {jumps.map(([id, label]) => (
-            <button key={id} type="button" onClick={() => jump(id)} data-testid={`veroogle-tour-jump-${id}`}
-              className={`px-2.5 py-1 rounded-full border font-mono text-[10px] tracking-[0.12em] uppercase transition-colors ${currentId === id ? "border-brand-cyan text-brand-cyan bg-brand-cyan/10" : "border-white/10 text-slate-400 hover:text-white hover:border-white/30"}`}>
+          {jumps.map(([id, label, disabled]) => (
+            <button key={id} type="button" onClick={() => jump(id)} disabled={disabled} data-testid={`veroogle-tour-jump-${id}`}
+              className={`px-2.5 py-1 rounded-full border font-mono text-[10px] tracking-[0.12em] uppercase transition-colors disabled:opacity-35 disabled:pointer-events-none ${currentId === id ? "border-brand-cyan text-brand-cyan bg-brand-cyan/10" : "border-white/10 text-slate-400 hover:text-white hover:border-white/30"}`}>
               {label}
             </button>
           ))}
@@ -58,10 +58,10 @@ export default function TourControlStrip({ jumps = JUMPS, isAdmin = false, onRer
               <Sparkles className="w-3 h-3" /> Finale
             </button>
           )}
-          <button type="button" onClick={onToggleMusic} data-testid="veroogle-tour-music-toggle" aria-label="Toggle tour music"
+          {onToggleMusic && <button type="button" onClick={onToggleMusic} data-testid="veroogle-tour-music-toggle" aria-label="Toggle tour music"
             className={`ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-mono text-[10px] tracking-[0.12em] uppercase transition-colors ${musicOn ? "border-emerald-400/40 text-emerald-300" : "border-white/10 text-slate-500"}`}>
             <MusicIcon className="w-3 h-3" /> Music {musicOn ? "on" : "off"}
-          </button>
+          </button>}
         </div>}
         {!isActive ? (
           <div className="flex flex-wrap items-center gap-2">

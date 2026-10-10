@@ -10,6 +10,7 @@ export const exchangeAudioUrl = (slug, step, version) => {
 export const EXCHANGE_TOUR_SCRIPT = [
   {
     id: "beat01",
+    chip: "01 · Welcome",
     step: "01",
     target: "exchange-beat01-hero",
     kicker: "// 01 · THE EXCHANGE ALLIANCE",
@@ -18,6 +19,7 @@ export const EXCHANGE_TOUR_SCRIPT = [
   },
   {
     id: "beat02",
+    chip: "02 · Government",
     step: "02",
     target: "exchange-gov-section",
     dock: "exchange-gov-dock",
@@ -27,6 +29,7 @@ export const EXCHANGE_TOUR_SCRIPT = [
   },
   ...[3, 4, 5, 6].map((n) => ({
     id: `beat0${n}`,
+    chip: `0${n} · Soon`,
     step: `0${n}`,
     target: `exchange-beat-tile-0${n}`,
     kicker: `// 0${n} · COMING SOON`,

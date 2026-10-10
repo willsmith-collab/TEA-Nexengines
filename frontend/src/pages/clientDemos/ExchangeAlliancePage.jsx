@@ -50,12 +50,13 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
   }), [lines, slug]);
   const brand = useMemo(() => ({ slug, name, accent, isAdmin, tourColors: TEA_TOUR_COLORS }), [slug, name, accent, isAdmin]);
   const inLine = lines.IN;
+  const jumps = useMemo(() => script.map((b) => [b.id, b.chip, b.silent]), [script]);
 
   return (
     <DemoBrandProvider value={brand}>
       <DemoModeProvider value>
         <GuidedTourProvider script={script}>
-          <TourControlStrip jumps={[]} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => { setShowHype(false); setShowIntro(true); }} pulseStart={showHype} />
+          <TourControlStrip jumps={jumps} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => { setShowHype(false); setShowIntro(true); }} pulseStart={showHype} />
           <ExchangeHero key={heroKey} name={name} accent={accent} beats={script} logoUrl={intro?.logo_url ? `${BASE}${intro.logo_url}` : null} />
           <ExchangeGovSection />
           {showHype && !showIntro && lines.HY && (
