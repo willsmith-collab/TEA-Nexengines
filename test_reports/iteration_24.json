@@ -1,0 +1,27 @@
+{
+  "summary": "Verified VEROOGLE tour 'Voice Samples' + 'Book a call' feature end-to-end. Backend: 8/8 pytest cases pass (sample auth 401, sample 404 unknown, sample 200 w/ cached mp3 served, book-call public 200 + CRM contact created with correct tags/source/fields, duplicate email reuses contact, invalid email 422, missing fields 422, DELETE /api/crm/contacts/{id} cleanup 200). Frontend (admin): voice picker lists 8 voices, each row has veroogle-voice-sample-<id>, click triggers POST .../voices/<id>/sample with 200 (cached), click-again stops, Escape closes dialog. Manual tour: iterating veroogle-tour-next reveals summary cards at tour steps 5, 7 and the final step 12; veroogle-book-call-open + veroogle-friction-audit-link (href=https://nexengines.com/#friction-audit, target=_blank) are present ONLY on the step-12 card. Form opens with the 5 expected testids; typing text/space/arrow keys does NOT advance or close tour; submit shows veroogle-book-call-success. Non-admin (no nex_token): voice picker hidden as expected; Auto-mode tour reached book step after 12 Next clicks (step 12 of 12), opening the form paused auto (verified 6s wait with form still open and Play icon shown), submit succeeded via public endpoint. All test contacts cleaned up via DELETE /api/crm/contacts/{id}. No ElevenLabs synthesis was triggered (samples cached, no save/preview/reset/rerecord/add-voice/switch-voice).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_veroogle_book_call.py",
+    "/app/test_reports/pytest/veroogle_book_call.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "backend/server.py book_veroogle_call: upsert-by-email logic correct; adds tags via $addToSet so repeat calls don't duplicate tags. Each submission also inserts an audit doc in demo_call_requests and a timeline note, which is good for CRM visibility.",
+    "VoicePickerButton.playSample: uses REACT_APP_BACKEND_URL base for the audio src — correct for the /api/static/... URL returned by the backend; stops previous audio before starting a new one and on dialog close via useEffect.",
+    "BookCallForm pauseForEdit() is called on open — confirmed by auto-mode test (tour did not advance for 6s with form open).",
+    "Minor: BookCallForm error state only sets a generic message for array-detail (422) responses; browser-native email validation prevents the 422 path from reaching the server in most cases. Acceptable."
+  ],
+  "updated_files": ["/app/backend/tests/test_veroogle_book_call.py"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100%"},
+  "test_credentials": "william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Created 3 test CRM contacts (qa+bookcall1, qa+bookcall2, qa+uiflow, qa+nonadmin @example.com) during tests and ALL were deleted via DELETE /api/crm/contacts/{id}. Also looked for and would have cleaned test.prospect@example.com but it did not exist at test time.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "New regression file at /app/backend/tests/test_veroogle_book_call.py (needs env var REACT_APP_BACKEND_URL and `pytest -p xdist`). Previous regression at /app/backend/tests/test_veroogle_tour.py still passes. Testids used/verified: veroogle-voice-sample-<voiceId>, veroogle-voice-picker-open, veroogle-voice-picker-dialog, veroogle-tour-start-manual, veroogle-tour-start-auto, veroogle-tour-next, veroogle-tour-summary-card, veroogle-tour-caption, veroogle-book-call-open, veroogle-friction-audit-link, veroogle-book-call-form, veroogle-book-call-full-name, -email, -phone, -business-name, -preferred-time, veroogle-book-call-submit, veroogle-book-call-cancel, veroogle-book-call-success, veroogle-book-call-error. There is no veroogle-tour-step-indicator testid; infer step via summary-card + book-call-open presence. Unlock remains session-cookie based (POST /api/demos/veroogle/unlock with 00001). To avoid ElevenLabs cost: never trigger line save/preview/reset, add-voice, rerecord-now, switch-active-voice; samples for the 8 configured voices are cached on disk."
+}
