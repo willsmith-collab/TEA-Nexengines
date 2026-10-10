@@ -1,9 +1,11 @@
 // The Exchange Alliance guided tour — independent of VEROOGLE.
 // Beat 01 is live; beats 02-06 are placeholders until their content ships.
 import { INTAKE_CUES } from "./ExchangeIntakeSection";
+import { PILLAR_CUES } from "./ExchangePillarsSection";
 import { SANCTUARY_CUES } from "./ExchangeSanctuarySection";
 import { CAREER_CUES } from "./ExchangeCareerSection";
 import { CLEARING_CUES } from "./ExchangeClearingSection";
+import { JOURNEY_CUES } from "./ExchangeJourneySection";
 
 const _BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
 
@@ -21,6 +23,17 @@ export const EXCHANGE_TOUR_SCRIPT = [
     kicker: "// 01 · THE EXCHANGE ALLIANCE",
     title: "The Exchange Alliance",
     caption: "",
+  },
+  {
+    id: "pillars",
+    chip: "★ Four Pillars",
+    step: "PL",
+    target: "exchange-pillars-section",
+    dock: "exchange-pillars-dock",
+    kicker: "// THE FOUR PILLARS · COMMITMENT TO CAREER",
+    title: "The Four Pillars",
+    caption: "",
+    cues: PILLAR_CUES,
   },
   {
     id: "beat02",
@@ -81,5 +94,16 @@ export const EXCHANGE_TOUR_SCRIPT = [
     title: "Clearinghouse & Financial Freedom",
     caption: "",
     cues: CLEARING_CUES,
+  },
+  {
+    id: "beat07",
+    chip: "07 · Journey",
+    step: "07",
+    target: "exchange-journey-section",
+    dock: "exchange-journey-dock",
+    kicker: "// 07 · A RESIDENT'S JOURNEY",
+    title: "Streets to Graduation",
+    caption: "",
+    cues: JOURNEY_CUES,
   },
 ];

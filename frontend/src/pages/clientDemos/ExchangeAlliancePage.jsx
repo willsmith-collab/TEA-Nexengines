@@ -10,10 +10,12 @@ import { EXCHANGE_TOUR_SCRIPT, exchangeAudioUrl } from "@/components/clientDemo/
 import ExchangeHero from "@/components/clientDemo/exchange/ExchangeHero";
 import ExchangeIntro from "@/components/clientDemo/exchange/ExchangeIntro";
 import ExchangeGovSection from "@/components/clientDemo/exchange/ExchangeGovSection";
+import ExchangePillarsSection from "@/components/clientDemo/exchange/ExchangePillarsSection";
 import ExchangeIntakeSection from "@/components/clientDemo/exchange/ExchangeIntakeSection";
 import ExchangeSanctuarySection from "@/components/clientDemo/exchange/ExchangeSanctuarySection";
 import ExchangeCareerSection from "@/components/clientDemo/exchange/ExchangeCareerSection";
 import ExchangeClearingSection from "@/components/clientDemo/exchange/ExchangeClearingSection";
+import ExchangeJourneySection from "@/components/clientDemo/exchange/ExchangeJourneySection";
 import HypeCard from "@/components/clientDemo/intro/HypeCard";
 import TourCuePointer from "@/components/clientDemo/tour/TourCuePointer";
 import ExchangeOrgVisuals from "@/components/clientDemo/exchange/ExchangeOrgVisuals";
@@ -64,11 +66,13 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
         <GuidedTourProvider script={script}>
           <TourControlStrip jumps={jumps} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => { setShowHype(false); setShowIntro(true); }} pulseStart={showHype} />
           <ExchangeHero key={heroKey} name={name} accent={accent} beats={script} logoUrl={intro?.logo_url ? `${BASE}${intro.logo_url}` : null} />
+          <ExchangePillarsSection />
           <ExchangeGovSection />
           <ExchangeIntakeSection />
           <ExchangeSanctuarySection />
           <ExchangeCareerSection />
           <ExchangeClearingSection />
+          <ExchangeJourneySection />
           {showHype && !showIntro && lines.HY && (
             <HypeCard
               key={lines.HY.version}

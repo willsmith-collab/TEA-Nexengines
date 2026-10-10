@@ -43,12 +43,20 @@ export default function TourCuePointer({ color = "#D4AF37" }) {
     const starts = cueStarts(current.caption || "", cues);
     const t0 = performance.now();
     const est = Math.max(4000, ((current.caption || "").split(/\s+/).length / 2.5) * 1000);
+    let lastIdx = -1;
     const tick = () => {
       const p = getAudioProgress() ?? Math.min(1, (performance.now() - t0) / est);
       let idx = -1;
       starts.forEach((s, i) => { if (p >= s) idx = i; });
       const el = idx >= 0 ? document.querySelector(`[data-testid="${cues[idx].target}"]`) : null;
       const r = el?.getBoundingClientRect();
+      if (el && idx !== lastIdx) {
+        lastIdx = idx;
+        const strip = document.querySelector('[data-testid="veroogle-tour-strip"]')?.getBoundingClientRect().bottom || 0;
+        if (r.top < strip + 50 || r.bottom > window.innerHeight - 10) {
+          window.scrollBy({ top: r.top - strip - 60, behavior: "smooth" });
+        }
+      }
       setRect(r ? { top: r.top, left: r.left, width: r.width, height: r.height, key: idx } : null);
     };
     tick();

@@ -45,7 +45,7 @@ export default function ExchangeHero({ name, accent, beats, logoUrl }) {
               <div key={b.id} data-testid={i === 0 ? "exchange-beat-tile-01" : `exchange-beat-tile-${b.step}`}
                 className="px-3 py-1.5 rounded-full border font-mono text-[10px] tracking-[0.16em] uppercase transition-colors duration-300"
                 style={on ? { borderColor: accent, color: "#fff", background: `${accent}26` } : { borderColor: "rgba(255,255,255,0.1)", color: b.silent ? "#64748b" : "#cbd5e1" }}>
-                {b.step} · {b.silent ? "Soon" : "Live"}
+                {b.step === "PL" ? "★ Pillars" : `${b.step} · ${b.silent ? "Soon" : "Live"}`}
               </div>
             );
           })}
