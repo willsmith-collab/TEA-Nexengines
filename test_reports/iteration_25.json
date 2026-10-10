@@ -1,0 +1,24 @@
+{
+  "summary": "Validated the new 'Nexengines · Est. Annual Savings' tile end-to-end. Backend: 5/5 pytest pass (public GET /api/demos/veroogle/nex-savings returns linked=true, annual=98240, labor_rate=35, breakdown {labor_annual:94640, tools_annual:3600, tools_replaced×6, hours_per_year:2704, computed_annual:98240}; 404 for unknown slug; endpoint is public/no-auth; admin PATCH savings_override=150000 then clear restores to 98240; nexengines-internal link/unlink round-trip restores original brief). Frontend (public /demos/veroogle after 00001 unlock): first tile label 'Nexengines · Est. Annual Savings' with value testid=veroogle-metric-savings=$98,240 / yr and testid=veroogle-metric-savings-breakdown='2,704 hrs/yr saved · 6 tools replaced'; Climb test: Run Scrape → Push first lead to scoring → Push to pipeline moves tile to $99,490 / yr (= 98,240 + 1,250). Admin /admin/demos: VEROOGLE row has panel demo-savings-veroogle with preselected sample audit (brief id 7ad8dd67-...), total $98,240 / yr, formula '52 hrs/wk × $35/hr × 52 = $94,640 labour + 6 tools × $600 = $3,600 → $98,240'. Set override 150000 → total shows $150,000 / yr, formula shows '· overridden to $150,000', demo tile reflects $150,000 / yr with 'Nexengines estimate · custom figure'. Cleared override and saved → back to $98,240 / yr (RESTORED). Internal demo panel verified unlinked at end. Tour script beat 1 verified in frontend source: kicker '// 01 · NEXENGINES ANNUAL SAVINGS', body 'This number right here is what Nexengines saves VEROOGLE every year...'; S1 recap bullet 'What Nexengines saves you every year' present. Mobile 390px: no horizontal overflow on either the veroogle metrics bar or the admin savings panel (document.scrollWidth==clientWidth==390). No ElevenLabs synthesis triggered.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_veroogle_nex_savings.py",
+    "/app/test_reports/pytest/nex_savings.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "backend compute_nex_savings is deterministic and matches the frontend savingsSub() breakdown display; math reconciles exactly: team Medium(6-20)=13 × Daily(4)=52 hrs/wk × $35 × 52 = $94,640 labour + 6 non-free tools × $600 = $3,600 = $98,240.",
+    "DemoDirectoryUpdate.savings_override is Optional[int] with ge=0; frontend sends 0 to clear, and the GET uses `demo.get('savings_override') or None` which correctly treats 0 as 'no override'. Works but a dedicated unset flag would be cleaner.",
+    "_ensure_veroogle_audit_linked() runs on every GET /api/demos/veroogle/nex-savings when brief_id is None — a tiny extra round-trip; cheap and self-healing, acceptable.",
+    "VerooglMetricsBar: estAnnualSavings = (nexSavings.annual || 0) + pipeline.length * 1250; this means override ALSO climbs with pipeline (operator-intended behavior per spec 'figure starts at the audit value and climbs +$1,250 per merchant added')."
+  ],
+  "updated_files": ["/app/backend/tests/test_veroogle_nex_savings.py"],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "100%"},
+  "test_credentials": "william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg (admin). Veroogle unlock code 00001.",
+  "seed_data_creation": "None persisted. Veroogle override was set to 150000 during test, then CLEARED back to no-override. nexengines-internal was briefly linked to a test brief then UNLINKED (brief_id='') back to original. Final public GET confirms annual=98240, override=null. VEROOGLE sample audit (brief_id 7ad8dd67-...) remains linked.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "New regression file /app/backend/tests/test_veroogle_nex_savings.py (requires REACT_APP_BACKEND_URL env). Testids: veroogle-metric-savings, veroogle-metric-savings-breakdown, veroogle-t1010-scrape, veroogle-t1010-row-N (push button is first <button> matching 'Push' in row), veroogle-t1020-row-N (Pipeline button is 'Pipeline' button in row). Admin: demo-savings-<slug>, demo-savings-brief-<slug>, demo-savings-override-<slug>, demo-savings-save-<slug>, demo-savings-total-<slug>, demo-savings-breakdown-<slug>. To avoid flakiness, poll demo-savings-total/veroogle-metric-savings for '$98,240' after render — initial value is '—' or '$0' until the /nex-savings fetch completes. To get a token in Playwright, use page.context.request.post (urllib raw request gets 403 from edge proxy).",
+  "rca of the issue": "N/A — feature works as specified."
+}

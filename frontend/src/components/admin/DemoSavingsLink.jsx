@@ -49,7 +49,7 @@ export default function DemoSavingsLink({ demo, briefs, onSaved }) {
           <option value="">No friction audit linked</option>
           {briefs.map((x) => (
             <option key={x.id} value={x.id}>
-              {`${x.business_name} — ${x.full_name || x.email}${x.is_sample ? " (sample)" : ""} · ${(x.submitted_at || "").slice(0, 10)}`}
+              {`${x.business_name} — ${x.full_name || x.email} · ${(x.submitted_at || "").slice(0, 10)}`}
             </option>
           ))}
         </select>
