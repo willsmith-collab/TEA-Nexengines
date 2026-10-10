@@ -22,18 +22,20 @@ export default function CinematicIntro({ intro, audioUrl, musicUrl, phases = [],
       setTimeout(() => setBeat(4), T.exit),
       setTimeout(() => onDone(), T.done),
     ];
-    if (musicUrl) {
-      const m = new Audio(musicUrl);
+    const m = musicUrl ? new Audio(musicUrl) : null;
+    const a = audioUrl ? new Audio(audioUrl) : null;
+    musicRef.current = m;
+    audioRef.current = a;
+    if (m) {
       m.volume = 0.35;
-      musicRef.current = m;
       m.play().catch(() => {});
     }
-    if (audioUrl) {
-      const a = new Audio(audioUrl);
-      audioRef.current = a;
-      setTimeout(() => a.play().catch(() => {}), 350);
-    }
-    return () => timers.forEach(clearTimeout);
+    if (a) timers.push(setTimeout(() => a.play().catch(() => {}), 350));
+    // Stop this run's audio on cleanup so re-runs (StrictMode, prop changes) never overlap.
+    return () => {
+      timers.forEach(clearTimeout);
+      [m, a].forEach((el) => { if (el) { el.pause(); el.src = ""; } });
+    };
   }, [audioUrl, musicUrl, onDone]);
 
   const halt = () => { try { audioRef.current?.pause(); musicRef.current?.pause(); } catch {} };
