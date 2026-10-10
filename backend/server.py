@@ -2080,13 +2080,20 @@ _VEROOGLE_TOUR_LINES = [
     ("06", "Phase 2 takes qualified leads straight into dynamic intake, document vault, KYB and KYC, and automated underwriting. Phase 1 hands off the moment a merchant says yes."),
     ("07", "Phase 3 is the risk engine — MID monitoring, fraud scoring, chargeback automation, and your multi-ISO residual splits. It keeps your book healthy once the deal is closed."),
     ("08", "Phase 4 is the cash side — processor reconciliation, agent payouts, terminal management, and gateway routing. Everything you need to run clean books and ship hardware."),
+    ("S1", "Quick recap. Those four numbers up top tell the whole story: the savings we create for your merchants, how many prospects we've pulled, which ones are hot enough to call today, and the card volume already moving through your pipeline. Now let's look at the tools that drive them."),
+    ("S2", "So, Phase 1 in a nutshell. We find the merchants, score them, work them through the pipeline, and prove their savings straight from their own statement. That's your front door. Next, let's see what happens once a merchant says yes."),
+    ("S3", "And that's VEROOGLE end to end. Phase 1 finds and wins the merchant. Phase 2 onboards and verifies them. Phase 3 protects your book. Phase 4 keeps the money and the hardware moving. And Phase 5 automates all of it, so you scale without adding headcount. Let's talk about getting you live."),
     ("09", "Phase 5 is the force multiplier — a developer API, when-then workflow logic, churn warnings, and AI-powered support. This is where VEROOGLE scales without adding headcount."),
 ]
 
 
-def _synth_tour_audio_sync(text: str) -> bytes:
-    api_key  = os.environ.get("ELEVENLABS_API_KEY")
-    voice_id = os.environ.get("ELEVENLABS_VEROOGLE_VOICE_ID")
+async def _active_voice_id() -> str:
+    doc = await db.veroogle_tour_settings.find_one({"key": "voice"}, {"_id": 0})
+    return (doc or {}).get("active") or os.environ.get("ELEVENLABS_VEROOGLE_VOICE_ID")
+
+
+def _synth_tour_audio_sync(text: str, voice_id: str) -> bytes:
+    api_key = os.environ.get("ELEVENLABS_API_KEY")
     if not api_key or not voice_id:
         raise HTTPException(status_code=500, detail="ElevenLabs credentials not configured")
     from elevenlabs import ElevenLabs, VoiceSettings
@@ -2102,38 +2109,38 @@ def _synth_tour_audio_sync(text: str) -> bytes:
     return b"".join(chunk for chunk in audio_iter)
 
 
-def _preview_path(step_id: str, text: str):
+def _preview_path(step_id: str, text: str, voice_id: str):
     import hashlib
-    key = hashlib.sha1(f"{os.environ.get('ELEVENLABS_VEROOGLE_VOICE_ID')}|{text}".encode()).hexdigest()[:16]
+    key = hashlib.sha1(f"{voice_id}|{text}".encode()).hexdigest()[:16]
     return _STATIC_DIR / "audio" / "previews" / f"veroogle-preview-{step_id}-{key}.mp3"
 
 
-def _render_tour_step_sync(step_id: str, text: str) -> int:
+def _render_tour_step_sync(step_id: str, text: str, voice_id: str) -> int:
     out_dir = _STATIC_DIR / "audio"
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / f"veroogle-step-{step_id}.mp3"
-    preview = _preview_path(step_id, text)
+    preview = _preview_path(step_id, text, voice_id)
     if preview.exists():
         preview.replace(target)
         return target.stat().st_size
-    audio_bytes = _synth_tour_audio_sync(text)
+    audio_bytes = _synth_tour_audio_sync(text, voice_id)
     target.write_bytes(audio_bytes)
     return len(audio_bytes)
 
 
-def _render_tour_preview_sync(step_id: str, text: str) -> str:
-    path = _preview_path(step_id, text)
+def _render_tour_preview_sync(step_id: str, text: str, voice_id: str) -> str:
+    path = _preview_path(step_id, text, voice_id)
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         for old in path.parent.glob(f"veroogle-preview-{step_id}-*.mp3"):
             old.unlink(missing_ok=True)
-        path.write_bytes(_synth_tour_audio_sync(text))
+        path.write_bytes(_synth_tour_audio_sync(text, voice_id))
     return f"/api/static/audio/previews/{path.name}"
 
 
 async def _render_tour_step(step_id: str, text: str) -> int:
     try:
-        return await asyncio.to_thread(_render_tour_step_sync, step_id, text)
+        return await asyncio.to_thread(_render_tour_step_sync, step_id, text, await _active_voice_id())
     except HTTPException:
         raise
     except Exception as e:
@@ -2154,7 +2161,79 @@ async def render_veroogle_tour(_=Depends(get_current_user)):
             upsert=True,
         )
         rendered.append({"step": step_id, "url": f"/api/static/audio/veroogle-step-{step_id}.mp3", "bytes": size})
-    return {"count": len(rendered), "voice_id": os.environ.get("ELEVENLABS_VEROOGLE_VOICE_ID"), "files": rendered}
+    return {"count": len(rendered), "voice_id": await _active_voice_id(), "files": rendered}
+
+
+class TourVoiceAdd(BaseModel):
+    voice_id: str
+    name: Optional[str] = None
+
+
+class TourVoiceActive(BaseModel):
+    voice_id: str
+
+
+async def _voice_settings_doc() -> dict:
+    doc = await db.veroogle_tour_settings.find_one({"key": "voice"}, {"_id": 0})
+    if doc:
+        return doc
+    env_voice = os.environ.get("ELEVENLABS_VEROOGLE_VOICE_ID")
+    voices = []
+    for vid in dict.fromkeys([env_voice, "jFQ4PlVU9MHGkgX18eAV"]):
+        name = await asyncio.to_thread(_lookup_voice_name, vid)
+        if name or vid == env_voice:
+            voices.append({"voice_id": vid, "name": name or "Default voice"})
+    doc = {"key": "voice", "active": env_voice, "voices": voices}
+    await db.veroogle_tour_settings.insert_one({**doc})
+    return doc
+
+
+def _lookup_voice_name(voice_id: str) -> Optional[str]:
+    try:
+        from elevenlabs import ElevenLabs
+        return ElevenLabs(api_key=os.environ.get("ELEVENLABS_API_KEY")).voices.get(voice_id).name
+    except Exception:
+        return None
+
+
+@api.get("/admin/demos/veroogle/voices")
+async def list_tour_voices(_=Depends(get_current_user)):
+    doc = await _voice_settings_doc()
+    return {"active": doc["active"], "voices": doc["voices"]}
+
+
+@api.post("/admin/demos/veroogle/voices")
+async def add_tour_voice(payload: TourVoiceAdd, _=Depends(get_current_user)):
+    vid = payload.voice_id.strip()
+    if not vid or len(vid) > 64:
+        raise HTTPException(status_code=400, detail="Invalid voice ID")
+    doc = await _voice_settings_doc()
+    if any(v["voice_id"] == vid for v in doc["voices"]):
+        raise HTTPException(status_code=400, detail="Voice already in the list")
+    found = await asyncio.to_thread(_lookup_voice_name, vid)
+    if not found:
+        raise HTTPException(status_code=400, detail="ElevenLabs couldn't find that voice ID on your account")
+    voice = {"voice_id": vid, "name": (payload.name or "").strip() or found}
+    await db.veroogle_tour_settings.update_one({"key": "voice"}, {"$push": {"voices": voice}})
+    return voice
+
+
+@api.delete("/admin/demos/veroogle/voices/{voice_id}")
+async def remove_tour_voice(voice_id: str, _=Depends(get_current_user)):
+    doc = await _voice_settings_doc()
+    if doc["active"] == voice_id:
+        raise HTTPException(status_code=400, detail="Can't remove the active voice")
+    await db.veroogle_tour_settings.update_one({"key": "voice"}, {"$pull": {"voices": {"voice_id": voice_id}}})
+    return {"success": True}
+
+
+@api.put("/admin/demos/veroogle/voices/active")
+async def set_active_tour_voice(payload: TourVoiceActive, _=Depends(get_current_user)):
+    doc = await _voice_settings_doc()
+    if not any(v["voice_id"] == payload.voice_id for v in doc["voices"]):
+        raise HTTPException(status_code=404, detail="Voice not in the list")
+    await db.veroogle_tour_settings.update_one({"key": "voice"}, {"$set": {"active": payload.voice_id}})
+    return {"active": payload.voice_id}
 
 
 class TourLineUpdate(BaseModel):
@@ -2205,7 +2284,7 @@ async def preview_veroogle_tour_line(step_id: str, payload: TourLineUpdate, _=De
     if not text or len(text) > 1500:
         raise HTTPException(status_code=400, detail="Text must be 1-1500 characters")
     try:
-        url = await asyncio.to_thread(_render_tour_preview_sync, step_id, text)
+        url = await asyncio.to_thread(_render_tour_preview_sync, step_id, text, await _active_voice_id())
     except HTTPException:
         raise
     except Exception as e:

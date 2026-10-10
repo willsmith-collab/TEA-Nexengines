@@ -61,6 +61,22 @@ export const VEROOGLE_TOUR_SCRIPT = [
     audio: _url("04"),
   },
   {
+    id: "recap-metrics",
+    type: "summary",
+    kicker: "// RECAP · THE FOUR NUMBERS",
+    title: "What you just saw",
+    bullets: [
+      "Annual savings we create for your merchants",
+      "Prospects scraped in one click",
+      "Hot leads ready to call today",
+      "Card volume moving through the pipeline",
+    ],
+    caption:
+      "Quick recap. Those four numbers up top tell the whole story: the savings we create for your merchants, how many prospects we've pulled, which ones are hot enough to call today, and the card volume already moving through your pipeline. Now let's look at the tools that drive them.",
+    step: "S1",
+    audio: _url("S1"),
+  },
+  {
     id: "phase1",
     target: "nds-accordion-phase1_veroogle",
     kicker: "// 05 · PHASE 1 — LEAD INTELLIGENCE",
@@ -69,6 +85,22 @@ export const VEROOGLE_TOUR_SCRIPT = [
       "Phase 1 is where the money gets made. Scraping, scoring, outreach, and a merchant statement analyzer that shows the client their savings in under a minute. All four tools are live right now.",
     step: "05",
     audio: _url("05"),
+  },
+  {
+    id: "recap-phase1",
+    type: "summary",
+    kicker: "// RECAP · PHASE 1",
+    title: "Your front door, in a nutshell",
+    bullets: [
+      "Find merchants by vertical and geography",
+      "Score every lead against your appetite",
+      "Work them through the pipeline",
+      "Prove savings from their own statement",
+    ],
+    caption:
+      "So, Phase 1 in a nutshell. We find the merchants, score them, work them through the pipeline, and prove their savings straight from their own statement. That's your front door. Next, let's see what happens once a merchant says yes.",
+    step: "S2",
+    audio: _url("S2"),
   },
   {
     id: "phase2",
@@ -109,5 +141,22 @@ export const VEROOGLE_TOUR_SCRIPT = [
       "Phase 5 is the force multiplier — a developer API, when-then workflow logic, churn warnings, and AI-powered support. This is where VEROOGLE scales without adding headcount.",
     step: "09",
     audio: _url("09"),
+  },
+  {
+    id: "recap-final",
+    type: "summary",
+    kicker: "// WRAP-UP · VEROOGLE END TO END",
+    title: "One platform, five phases",
+    bullets: [
+      "Phase 1 — find and win the merchant",
+      "Phase 2 — onboard and verify",
+      "Phase 3 — protect your book",
+      "Phase 4 — move the money and hardware",
+      "Phase 5 — automate and scale",
+    ],
+    caption:
+      "And that's VEROOGLE end to end. Phase 1 finds and wins the merchant. Phase 2 onboards and verifies them. Phase 3 protects your book. Phase 4 keeps the money and the hardware moving. And Phase 5 automates all of it, so you scale without adding headcount. Let's talk about getting you live.",
+    step: "S3",
+    audio: _url("S3"),
   },
 ];

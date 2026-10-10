@@ -9,7 +9,7 @@
  */
 import React, { useEffect, useRef, useState } from "react";
 import { useGuidedTour } from "@/lib/guidedTour";
-import { ChevronLeft, ChevronRight, Pause, Play, X, Volume2, Pencil } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, X, Volume2, Pencil, CheckCircle2 } from "lucide-react";
 import TourLineEditor from "./TourLineEditor";
 
 const SPOTLIGHT_PAD = 14;
@@ -73,6 +73,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
 
   if (!isActive || !current) return null;
 
+  const isSummary = current.type === "summary";
   const isLg = rect ? rect.width > 560 : false;
   const pad = isLg ? SPOTLIGHT_PAD_LG : SPOTLIGHT_PAD;
 
@@ -160,10 +161,10 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
       `}</style>
 
       {/* Caption bubble + arrow */}
-      {rect && (
+      {(rect || isSummary) && (
         <>
           {/* Arrow */}
-          <div
+          {rect && !isSummary && <div
             className="absolute pointer-events-none"
             style={{
               top: arrowDir === "up"
@@ -180,14 +181,16 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
                 <path d="M12 14 L24 0 L0 0 Z" fill="#06b6d4" />
               )}
             </svg>
-          </div>
+          </div>}
 
           {/* Caption bubble */}
           <div
             ref={captionRef}
-            data-testid="veroogle-tour-caption"
-            className="absolute w-[420px] max-w-[calc(100vw-32px)] rounded-2xl border border-brand-cyan/40 bg-[rgba(12,19,34,0.96)] backdrop-blur-xl shadow-[0_20px_60px_rgba(0,0,0,0.55)] p-5 text-slate-100 z-[2]"
-            style={{ top: bubbleTop, left: bubbleLeft, pointerEvents: "auto" }}
+            data-testid={isSummary ? "veroogle-tour-summary-card" : "veroogle-tour-caption"}
+            className={isSummary
+              ? "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-32px)] overflow-y-auto rounded-3xl border border-emerald-400/40 bg-[rgba(12,19,34,0.97)] backdrop-blur-xl shadow-[0_0_60px_rgba(16,185,129,0.18),0_20px_60px_rgba(0,0,0,0.55)] p-7 text-slate-100 z-[2] animate-in fade-in zoom-in-95 duration-300"
+              : "absolute w-[420px] max-w-[calc(100vw-32px)] rounded-2xl border border-brand-cyan/40 bg-[rgba(12,19,34,0.96)] backdrop-blur-xl shadow-[0_20px_60px_rgba(0,0,0,0.55)] p-5 text-slate-100 z-[2]"}
+            style={isSummary ? { pointerEvents: "auto" } : { top: bubbleTop, left: bubbleLeft, pointerEvents: "auto" }}
           >
             <div className="flex items-center gap-2 text-brand-cyan font-mono text-[10px] tracking-[0.18em] uppercase mb-2">
               <Volume2 className="w-3.5 h-3.5" /> {current.kicker}
@@ -203,7 +206,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
                 </button>
               )}
             </div>
-            <div className="font-semibold text-white text-lg leading-tight mb-2">
+            <div className={`font-semibold text-white leading-tight ${isSummary ? "text-2xl mb-4" : "text-lg mb-2"}`}>
               {current.title}
             </div>
             {editing ? (
@@ -214,6 +217,18 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
                 onCancel={() => setEditing(false)}
                 onSaved={(line) => { onLineSaved?.(line); setEditing(false); replay(); }}
               />
+            ) : isSummary ? (
+              <ul className="space-y-2.5" data-testid="veroogle-tour-summary-bullets">
+                {current.bullets.map((b, i) => (
+                  <li
+                    key={b}
+                    className="flex items-start gap-3 text-slate-200 text-[15px] leading-snug animate-in fade-in slide-in-from-left-2 fill-mode-both"
+                    style={{ animationDelay: `${150 + i * 120}ms`, animationDuration: "400ms" }}
+                  >
+                    <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0 text-emerald-400" /> {b}
+                  </li>
+                ))}
+              </ul>
             ) : (
               <p className="text-slate-300 text-sm leading-relaxed" data-testid="veroogle-tour-caption-text">{current.caption}</p>
             )}

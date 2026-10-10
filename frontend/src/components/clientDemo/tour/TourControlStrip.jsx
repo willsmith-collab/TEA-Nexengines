@@ -9,6 +9,7 @@ import { useGuidedTour } from "@/lib/guidedTour";
 import { PlayCircle, Hand, Square, Mic } from "lucide-react";
 
 import RerecordAllButton from "./RerecordAllButton";
+import VoicePickerButton from "./VoicePickerButton";
 
 export default function TourControlStrip({ isAdmin = false, onRerecorded }) {
   const { isActive, start, stop, mode, step, script } = useGuidedTour();
@@ -33,6 +34,7 @@ export default function TourControlStrip({ isAdmin = false, onRerecorded }) {
 
         {!isActive ? (
           <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && <VoicePickerButton onRerecorded={onRerecorded} />}
             {isAdmin && <RerecordAllButton onDone={onRerecorded} />}
             <button
               type="button"
