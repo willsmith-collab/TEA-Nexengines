@@ -32,6 +32,7 @@ import { resolveIcon } from "@/components/clientDemo/verooglIcons";
 import CardEditModal from "@/components/clientDemo/CardEditModal";
 import CinematicIntro from "@/components/clientDemo/intro/CinematicIntro";
 import IntroEditorDialog from "@/components/clientDemo/intro/IntroEditorDialog";
+import HypeCard from "@/components/clientDemo/intro/HypeCard";
 
 const PHASE_META = [
   { id: "phase1_veroogle", kicker: "// PHASE 1 · ACTIVE",      title: "Lead Intelligence & Acquisition" },
@@ -77,7 +78,9 @@ export default function VerooglePage() {
   useEffect(() => {
     axios.get(`${API}/demos/veroogle/intro`).then(({ data }) => setIntro(data)).catch(() => setShowIntro(false));
   }, []);
-  const endIntro = useCallback(() => setShowIntro(false), []);
+  const [showHype, setShowHype] = useState(false);
+  const endIntro = useCallback(() => { setShowIntro(false); setShowHype(true); }, []);
+  const closeHype = useCallback(() => setShowHype(false), []);
 
   const [nexSavings, setNexSavings] = useState(null);
   useEffect(() => {
@@ -134,7 +137,7 @@ export default function VerooglePage() {
     <DemoModeProvider value>
       <GuidedTourProvider script={tourScript}>
         <TourActionRunner onReset={resetPhase1} />
-        <TourControlStrip isAdmin={isAdmin} onRerecorded={loadTourLines} onReplayIntro={() => setShowIntro(true)} />
+        <TourControlStrip isAdmin={isAdmin} onRerecorded={loadTourLines} onReplayIntro={() => { setShowHype(false); setShowIntro(true); }} pulseStart={showHype} />
         <div className="veroogle-scope flex flex-col gap-6" data-testid="veroogle-canvas">
         {/* Scoped CSS matching the Nexengines Platform Demo chrome — same
             glass-card, same hover glow, same gradient-emerald highlight,
@@ -241,6 +244,17 @@ export default function VerooglePage() {
             isAdmin={isAdmin}
             onEdit={() => { setShowIntro(false); setIntroEditor(true); }}
             onDone={endIntro}
+          />
+        )}
+        {showHype && !showIntro && tourLines.HY && (
+          <HypeCard
+            key={tourLines.HY.version}
+            line={tourLines.HY}
+            audioUrl={tourAudioUrl("HY", tourLines.HY.version)}
+            bedUrl={intro?.bed_url ? `${process.env.REACT_APP_BACKEND_URL}${intro.bed_url}` : null}
+            isAdmin={isAdmin}
+            onLineSaved={onLineSaved}
+            onClose={closeHype}
           />
         )}
         {isAdmin && intro && (

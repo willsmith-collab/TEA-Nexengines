@@ -2252,6 +2252,7 @@ async def get_demo_intro(slug: str):
         "logo_url": logo_url,
         "music_url": music_url,
         "music_prompt": intro.get("music_prompt") or DEFAULT_SWELL_PROMPT,
+        "bed_url": "/api/static/audio/intro-bed-default.mp3" if (_audio_dir() / "intro-bed-default.mp3").exists() else None,
         "narration": narration,
     }
 
@@ -2405,6 +2406,7 @@ async def delete_demo_directory(demo_id: str, _=Depends(get_current_user)):
 
 # Keep in sync with /app/frontend/src/components/clientDemo/tour/verooglTourScript.js
 _VEROOGLE_TOUR_LINES = [
+    ("HY", "Welcome to VEROOGLE's custom engine, built by Nexengines. When your Nexengines pro hits Demo, you'll watch it work live: merchants found in seconds, scored, worked through an outreach pipeline that runs itself, and savings proven from a real statement. Sit back."),
     ("IN", "VEROOGLE. Powered by Nexengines. Let's show you what's possible."),
     ("01", "This number right here is what Nexengines saves VEROOGLE every year. It's built from your friction audit: the hours your team loses to manual work, plus the tools we replace. And it keeps climbing as we work leads live."),
     ("02", "This tile counts every prospect pulled from Google Places and local permit filings. One click runs a geo-filtered sweep across your target vertical."),

@@ -11,7 +11,8 @@ import { PlayCircle, Hand, Square, Mic, Clapperboard } from "lucide-react";
 import RerecordAllButton from "./RerecordAllButton";
 import VoicePickerButton from "./VoicePickerButton";
 
-export default function TourControlStrip({ isAdmin = false, onRerecorded, onReplayIntro }) {
+export default function TourControlStrip({ isAdmin = false, onRerecorded, onReplayIntro, pulseStart = false }) {
+  const pulse = pulseStart ? " ring-2 ring-emerald-400/80 ring-offset-2 ring-offset-[#0A192F] animate-pulse" : "";
   const { isActive, start, stop, mode, step, script } = useGuidedTour();
 
   return (
@@ -48,7 +49,7 @@ export default function TourControlStrip({ isAdmin = false, onRerecorded, onRepl
               type="button"
               onClick={() => start("auto")}
               data-testid="veroogle-tour-start-auto"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-brand-blue to-brand-cyan hover:brightness-110 text-navy-950 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition shadow-lg shadow-cyan-500/20"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-brand-blue to-brand-cyan hover:brightness-110 text-navy-950 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition shadow-lg shadow-cyan-500/20${pulse}`}
             >
               <PlayCircle className="w-3.5 h-3.5" /> Auto Demo
             </button>
@@ -56,7 +57,7 @@ export default function TourControlStrip({ isAdmin = false, onRerecorded, onRepl
               type="button"
               onClick={() => start("manual")}
               data-testid="veroogle-tour-start-manual"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-brand-cyan/10 text-slate-200 hover:text-brand-cyan border border-white/10 hover:border-brand-cyan/50 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-brand-cyan/10 text-slate-200 hover:text-brand-cyan border border-white/10 hover:border-brand-cyan/50 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition${pulse}`}
             >
               <Hand className="w-3.5 h-3.5" /> Manual Demo
             </button>

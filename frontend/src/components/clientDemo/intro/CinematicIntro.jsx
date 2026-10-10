@@ -40,7 +40,7 @@ export default function CinematicIntro({ intro, audioUrl, musicUrl, phases = [],
     musicRef.current = m;
     audioRef.current = a;
     if (m) {
-      m.volume = 0.35;
+      m.volume = 0.55;
       m.play().catch(() => {});
     }
     if (a) {
