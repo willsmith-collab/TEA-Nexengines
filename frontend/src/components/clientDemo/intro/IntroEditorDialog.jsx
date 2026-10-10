@@ -4,29 +4,37 @@ import { ImageUp, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { apiClient } from "@/lib/auth";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import TourLineEditor from "../tour/TourLineEditor";
+import IntroMusicEditor from "./IntroMusicEditor";
 
 const inputCls = "rounded-lg bg-navy-950/70 border border-white/10 focus:border-brand-cyan/60 outline-none px-3 py-2 text-sm text-slate-100";
 const err = (e, fb) => (typeof e?.response?.data?.detail === "string" ? e.response.data.detail : fb);
 
-export default function IntroEditorDialog({ open, onOpenChange, slug, intro, narration, onSaved, onLineSaved }) {
-  const [draft, setDraft] = useState(intro);
+const BLANK_STATS = [
+  { prefix: "$", value: 0, suffix: "", label: "saved every year" },
+  { prefix: "", value: 0, suffix: "", label: "hours back" },
+  { prefix: "", value: 0, suffix: "", label: "tools replaced" },
+];
+const withStats = (i) => (i && !i.stats?.length ? { ...i, stats: BLANK_STATS } : i);
+
+export default function IntroEditorDialog({ open, onOpenChange, slug, intro, narration, narrationStep = "IN", narrationEndpoints, onSaved, onLineSaved }) {
+  const [draft, setDraft] = useState(withStats(intro));
   const [busy, setBusy] = useState(null);
   const [lineKey, setLineKey] = useState(0);
   const fileRef = useRef(null);
-  useEffect(() => { if (open) setDraft(intro); }, [open, intro]);
+  useEffect(() => { if (open) setDraft(withStats(intro)); }, [open, intro]);
 
   const setStat = (i, k, v) => setDraft((d) => ({ ...d, stats: d.stats.map((s, j) => (j === i ? { ...s, [k]: v } : s)) }));
 
   const call = async (kind, fn, ok) => {
     setBusy(kind);
-    try { const { data } = await fn(); onSaved(data); setDraft(data); toast.success(ok); }
+    try { const { data } = await fn(); onSaved(data); setDraft(withStats(data)); toast.success(ok); }
     catch (e) { toast.error(err(e, "Something went wrong")); }
     finally { setBusy(null); }
   };
 
   const save = () => call("save", () => apiClient.put(`/admin/demos/${slug}/intro`, {
     headline: draft.headline, tagline: draft.tagline,
-    stats: draft.stats.map((s) => ({ ...s, value: parseInt(s.value, 10) || 0 })),
+    stats: draft.stats.filter((s) => s.label.trim()).map((s) => ({ ...s, value: parseInt(s.value, 10) || 0 })),
   }), "Intro saved");
   const resetStats = () => call("reset", () => apiClient.delete(`/admin/demos/${slug}/intro/stats`), "Figures synced to the demo");
   const removeLogo = () => call("logo", () => apiClient.delete(`/admin/demos/${slug}/intro/logo`), "Logo removed");
@@ -104,12 +112,16 @@ export default function IntroEditorDialog({ open, onOpenChange, slug, intro, nar
           </button>
         </div>
 
+        <IntroMusicEditor key={intro.music_url || "none"} slug={slug} intro={intro} onSaved={(d) => { onSaved(d); setDraft(withStats(d)); }} />
+
         {narration && (
           <div className="pt-4 border-t border-white/10">
             <div className="font-mono text-[10px] tracking-[0.16em] uppercase text-slate-500 mb-2">Spoken line</div>
             <TourLineEditor
               key={lineKey}
-              step="IN"
+              step={narrationStep}
+              endpoints={narrationEndpoints}
+              maxLength={narrationEndpoints ? 600 : 1500}
               autoFocus={false}
               text={narration.text}
               edited={narration.edited}

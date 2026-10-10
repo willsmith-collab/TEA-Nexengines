@@ -227,6 +227,8 @@ export default function VerooglePage() {
           <CinematicIntro
             intro={intro}
             audioUrl={tourLines.IN ? tourAudioUrl("IN", tourLines.IN.version) : null}
+            phases={["Lead Intelligence", "Onboarding", "Portfolio Risk", "Accounting", "Automation & AI"]}
+            musicUrl={intro.music_url ? `${process.env.REACT_APP_BACKEND_URL}${intro.music_url}` : null}
             isAdmin={isAdmin}
             onEdit={() => { setShowIntro(false); setIntroEditor(true); }}
             onDone={endIntro}

@@ -13,6 +13,7 @@ import { API } from "@/lib/auth";
 import { ArrowLeft, Cpu } from "lucide-react";
 import DemoTopBar from "@/components/DemoTopBar";
 import VerooglePage from "@/pages/clientDemos/VerooglePage";
+import DemoIntroLayer from "@/components/clientDemo/intro/DemoIntroLayer";
 
 /* Registry of built-out client demos.  Add a new slug here when its
  * dedicated page component ships. */
@@ -64,8 +65,11 @@ export default function ClientDemoPage() {
           >
             <ArrowLeft className="w-3.5 h-3.5" /> Back to directory
           </Link>
-          <div className="font-mono text-[10px] tracking-[0.24em] uppercase text-brand-cyan">
-            // UNLOCKED
+          <div className="flex items-center gap-3">
+            {!ClientCanvas && <DemoIntroLayer slug={slug} />}
+            <div className="font-mono text-[10px] tracking-[0.24em] uppercase text-brand-cyan">
+              // UNLOCKED
+            </div>
           </div>
         </div>
 

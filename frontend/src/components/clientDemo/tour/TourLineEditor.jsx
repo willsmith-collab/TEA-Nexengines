@@ -3,7 +3,14 @@ import { Headphones, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 
-export default function TourLineEditor({ step, text, edited, onCancel, onSaved, autoFocus = true }) {
+const veroogleEndpoints = (step) => ({
+  save: `/admin/demos/veroogle/tour-lines/${step}`,
+  reset: `/admin/demos/veroogle/tour-lines/${step}/reset`,
+  preview: `/admin/demos/veroogle/tour-lines/${step}/preview`,
+});
+
+export default function TourLineEditor({ step, text, edited, onCancel, onSaved, autoFocus = true, endpoints, maxLength = 1500 }) {
+  const ep = endpoints || veroogleEndpoints(step);
   const [draft, setDraft] = useState(text);
   const [busy, setBusy] = useState(null); // "save" | "reset" | "preview" | null
   const [previewedText, setPreviewedText] = useState(null);
@@ -15,7 +22,7 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved, 
     stopPreview();
     setBusy("preview");
     try {
-      const { data } = await apiClient.post(`/admin/demos/veroogle/tour-lines/${step}/preview`, { text: draft });
+      const { data } = await apiClient.post(ep.preview, { text: draft });
       const base = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
       audioRef.current = new Audio(`${base}${data.url}`);
       audioRef.current.play().catch(() => {});
@@ -32,8 +39,8 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved, 
     setBusy(kind);
     try {
       const { data } = kind === "save"
-        ? await apiClient.put(`/admin/demos/veroogle/tour-lines/${step}`, { text: draft })
-        : await apiClient.post(`/admin/demos/veroogle/tour-lines/${step}/reset`);
+        ? await apiClient.put(ep.save, { text: draft })
+        : await apiClient.post(ep.reset);
       toast.success(kind === "save" ? "Narration re-recorded" : "Original wording restored");
       onSaved(data);
     } catch (e) {
@@ -52,13 +59,13 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved, 
         onChange={(e) => setDraft(e.target.value)}
         rows={5}
         autoFocus={autoFocus}
-        maxLength={1500}
+        maxLength={maxLength}
         disabled={!!busy}
         data-testid="veroogle-tour-line-textarea"
         className="w-full rounded-lg bg-navy-950/70 border border-white/10 focus:border-brand-cyan/60 outline-none p-3 text-sm text-slate-100 leading-relaxed resize-y"
       />
       <div className="mt-1 flex justify-between text-[10px] font-mono text-slate-500">
-        <span>{draft.length}/1500</span>
+        <span>{draft.length}/{maxLength}</span>
         {previewedText !== null && previewedText === draft.trim() && (
           <span className="text-emerald-400" data-testid="veroogle-tour-line-preview-ready">Preview ready · save reuses it</span>
         )}

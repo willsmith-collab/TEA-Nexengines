@@ -2146,27 +2146,178 @@ async def _intro_doc(slug: str) -> dict:
     return demo, (await db.demo_intros.find_one({"slug": slug}, {"_id": 0}) or {})
 
 
+DEFAULT_SWELL_PROMPT = ("Cinematic 5 second trailer intro: rising synth riser building tension, deep sub-bass boom "
+                        "impact hit, then a bright shimmering tail fading out. Modern tech brand logo reveal.")
+
+
+def _audio_dir():
+    d = _STATIC_DIR / "audio"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _swell_file(slug: Optional[str]):
+    return _audio_dir() / (f"intro-swell-{slug}.mp3" if slug else "intro-swell-default.mp3")
+
+
+def _gen_swell_sync(prompt: str, target):
+    from elevenlabs import ElevenLabs
+    client = ElevenLabs(api_key=os.environ.get("ELEVENLABS_API_KEY"))
+    audio = b"".join(client.text_to_sound_effects.convert(
+        text=prompt, duration_seconds=5.5, prompt_influence=0.6, output_format="mp3_44100_128"))
+    target.write_bytes(audio)
+
+
+def _default_narration(name: str) -> str:
+    return f"{name}. Powered by Nexengines. Let's show you what's possible."
+
+
+_intro_rendering: set = set()
+
+
+async def _render_intro_narration(slug: str, text: str):
+    voice = await _active_voice_id()
+    target = _audio_dir() / f"intro-{slug}.mp3"
+    preview = _preview_path(f"intro-{slug}", text, voice)
+    if preview.exists():
+        preview.replace(target)
+    else:
+        target.write_bytes(await asyncio.to_thread(_synth_tour_audio_sync, text, voice))
+    await db.demo_intros.update_one(
+        {"slug": slug},
+        {"$set": {"narration_text": text, "narration_version": int(datetime.now(timezone.utc).timestamp())}},
+        upsert=True,
+    )
+
+
+async def _bg_first_narration(slug: str, text: str):
+    if slug in _intro_rendering:
+        return
+    _intro_rendering.add(slug)
+    try:
+        await _render_intro_narration(slug, text)
+    except Exception as e:
+        logger.warning(f"intro narration render failed for {slug}: {e}")
+    finally:
+        _intro_rendering.discard(slug)
+
+
 @api.get("/demos/{slug}/intro")
 async def get_demo_intro(slug: str):
     demo, intro = await _intro_doc(slug)
+    sav = await demo_nex_savings(slug)
     stats = intro.get("stats")
-    if not stats:
-        sav = await demo_nex_savings(slug)
+    if not stats and not sav.get("annual"):
+        stats = []
+    elif not stats:
         b = sav.get("breakdown") or {}
         stats = [
             {"prefix": "$", "value": int(sav.get("annual") or 0), "suffix": "", "label": "saved every year"},
             {"prefix": "", "value": int(b.get("hours_per_year") or 0), "suffix": "", "label": "hours back"},
             {"prefix": "", "value": len(b.get("tools_replaced") or []), "suffix": "", "label": "tools replaced"},
         ]
+    default_tagline = "Your Custom Business Engine"
+    if slug != "veroogle" and demo.get("brief_id"):
+        audit = await db.friction_audits.find_one({"id": demo["brief_id"]}, {"_id": 0, "engine_recommendation": 1})
+        eng = (audit or {}).get("engine_recommendation")
+        if eng:
+            default_tagline = f"Your Custom {eng}"
+    headline = intro.get("headline") or demo["business_name"]
     logo_url = f"/api/demos/{slug}/intro/logo?v={intro['logo_version']}" if intro.get("logo_path") else None
+    music_url = (f"/api/static/audio/intro-swell-{slug}.mp3?v={intro.get('music_version')}"
+                 if intro.get("music_version") and _swell_file(slug).exists()
+                 else ("/api/static/audio/intro-swell-default.mp3" if _swell_file(None).exists() else None))
+    narration = None
+    if slug != "veroogle":
+        default_text = _default_narration(demo["business_name"])
+        text = intro.get("narration_text") or default_text
+        url = None
+        if intro.get("narration_version") and (_audio_dir() / f"intro-{slug}.mp3").exists():
+            url = f"/api/static/audio/intro-{slug}.mp3?v={intro['narration_version']}"
+        else:
+            asyncio.create_task(_bg_first_narration(slug, text))
+        narration = {"text": text, "default_text": default_text, "edited": text != default_text, "url": url}
     return {
         "slug": slug,
-        "headline": intro.get("headline") or demo["business_name"],
-        "tagline": intro.get("tagline") or "Your Custom Business Engine",
+        "headline": headline,
+        "tagline": intro.get("tagline") or default_tagline,
         "stats": stats,
         "stats_custom": bool(intro.get("stats")),
         "logo_url": logo_url,
+        "music_url": music_url,
+        "music_prompt": intro.get("music_prompt") or DEFAULT_SWELL_PROMPT,
+        "narration": narration,
     }
+
+
+class IntroTextReq(BaseModel):
+    text: str
+
+
+class IntroMusicReq(BaseModel):
+    prompt: str = Field(min_length=5, max_length=450)
+
+
+@api.post("/admin/demos/{slug}/intro/music")
+async def regen_intro_music(slug: str, payload: IntroMusicReq, _=Depends(get_current_user)):
+    await _intro_doc(slug)
+    try:
+        await asyncio.to_thread(_gen_swell_sync, payload.prompt.strip(), _swell_file(slug))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Music generation failed: {e}")
+    await db.demo_intros.update_one(
+        {"slug": slug},
+        {"$set": {"music_prompt": payload.prompt.strip(), "music_version": int(datetime.now(timezone.utc).timestamp())}},
+        upsert=True,
+    )
+    return await get_demo_intro(slug)
+
+
+@api.delete("/admin/demos/{slug}/intro/music")
+async def reset_intro_music(slug: str, _=Depends(get_current_user)):
+    await db.demo_intros.update_one({"slug": slug}, {"$unset": {"music_prompt": "", "music_version": ""}})
+    _swell_file(slug).unlink(missing_ok=True)
+    return await get_demo_intro(slug)
+
+
+def _check_narration_text(text: str) -> str:
+    text = text.strip()
+    if not text or len(text) > 600:
+        raise HTTPException(status_code=400, detail="Text must be 1-600 characters")
+    return text
+
+
+@api.put("/admin/demos/{slug}/intro/narration")
+async def save_intro_narration(slug: str, payload: IntroTextReq, _=Depends(get_current_user)):
+    await _intro_doc(slug)
+    try:
+        await _render_intro_narration(slug, _check_narration_text(payload.text))
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Recording failed: {e}")
+    return (await get_demo_intro(slug))["narration"]
+
+
+@api.post("/admin/demos/{slug}/intro/narration/reset")
+async def reset_intro_narration(slug: str, _=Depends(get_current_user)):
+    demo, _intro = await _intro_doc(slug)
+    try:
+        await _render_intro_narration(slug, _default_narration(demo["business_name"]))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Recording failed: {e}")
+    return (await get_demo_intro(slug))["narration"]
+
+
+@api.post("/admin/demos/{slug}/intro/narration/preview")
+async def preview_intro_narration(slug: str, payload: IntroTextReq, _=Depends(get_current_user)):
+    await _intro_doc(slug)
+    text = _check_narration_text(payload.text)
+    try:
+        url = await asyncio.to_thread(_render_tour_preview_sync, f"intro-{slug}", text, await _active_voice_id())
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Preview failed: {e}")
+    return {"url": url}
 
 
 @api.put("/admin/demos/{slug}/intro")

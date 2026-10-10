@@ -6,13 +6,13 @@ import IntroLogo from "./IntroLogo";
 import IntroStats from "./IntroStats";
 import { IntroParticles, IntroSweep, IntroGrid } from "./IntroFx";
 
-const PHASES = ["Lead Intelligence", "Onboarding", "Portfolio Risk", "Accounting", "Automation & AI"];
 // beat timings in ms: title, stats, powered-by, exit, done
 const T = { title: 900, stats: 2300, powered: 3900, exit: 4800, done: 5400 };
 
-export default function CinematicIntro({ intro, audioUrl, isAdmin, onEdit, onDone }) {
+export default function CinematicIntro({ intro, audioUrl, musicUrl, phases = [], isAdmin, onEdit, onDone }) {
   const [beat, setBeat] = useState(0);
   const audioRef = useRef(null);
+  const musicRef = useRef(null);
 
   useEffect(() => {
     const timers = [
@@ -22,15 +22,21 @@ export default function CinematicIntro({ intro, audioUrl, isAdmin, onEdit, onDon
       setTimeout(() => setBeat(4), T.exit),
       setTimeout(() => onDone(), T.done),
     ];
+    if (musicUrl) {
+      const m = new Audio(musicUrl);
+      m.volume = 0.35;
+      musicRef.current = m;
+      m.play().catch(() => {});
+    }
     if (audioUrl) {
       const a = new Audio(audioUrl);
       audioRef.current = a;
       setTimeout(() => a.play().catch(() => {}), 350);
     }
     return () => timers.forEach(clearTimeout);
-  }, [audioUrl, onDone]);
+  }, [audioUrl, musicUrl, onDone]);
 
-  const halt = () => { try { audioRef.current?.pause(); } catch {} };
+  const halt = () => { try { audioRef.current?.pause(); musicRef.current?.pause(); } catch {} };
   const skip = () => { halt(); onDone(); };
   const edit = () => { halt(); onEdit(); };
 
@@ -75,9 +81,9 @@ export default function CinematicIntro({ intro, audioUrl, isAdmin, onEdit, onDon
         <AnimatePresence>{beat >= 2 && <IntroStats stats={intro.stats} />}</AnimatePresence>
 
         <AnimatePresence>
-          {beat >= 2 && (
+          {beat >= 2 && phases.length > 0 && (
             <motion.div className="mt-8 flex flex-wrap justify-center gap-2" data-testid="veroogle-intro-phases">
-              {PHASES.map((p, i) => (
+              {phases.map((p, i) => (
                 <motion.span
                   key={p}
                   initial={{ opacity: 0, y: 10, borderColor: "rgba(255,255,255,0.08)" }}
@@ -127,7 +133,7 @@ export default function CinematicIntro({ intro, audioUrl, isAdmin, onEdit, onDon
 
 function IntroHeadline({ text, show }) {
   return (
-    <div className="relative mt-6 h-[1.1em] text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight" data-testid="veroogle-intro-headline">
+    <div className="relative mt-6 pb-2 leading-[1.15] text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight" data-testid="veroogle-intro-headline">
       {show && (
         <>
           <motion.span aria-hidden className="absolute inset-0 text-cyan-400/70 mix-blend-screen"
@@ -138,7 +144,7 @@ function IntroHeadline({ text, show }) {
             transition={{ delay: 0.35, duration: 0.5 }}>{text}</motion.span>
         </>
       )}
-      <span className="relative flex">
+      <span className="relative flex flex-wrap justify-center">
         {text.split("").map((ch, i) => (
           <motion.span
             key={`${ch}-${i}`}
