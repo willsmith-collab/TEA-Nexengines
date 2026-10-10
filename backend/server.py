@@ -2526,7 +2526,7 @@ _VEROOGLE_TOUR_LINES = [
 # The Exchange Alliance — fully independent template (UCMS Life Pass).
 EXCHANGE_KEY = "exchange"
 _EXCHANGE_TOUR_LINES = [
-    ("IN", "Serving the last, the least, and the lost. His mission. His mandate. This is The Exchange Alliance: one path, one proven result. Get ready to see how an entire community rises together."),
+    ("IN", "Serving the last, the least, and the lost. His mission. His mandate. This is The Exchange Alliance. Get ready to see how an entire community rises together."),
     ("01", "The Exchange Alliance is a full-spectrum platform built to move people from crisis to self-sufficiency. What you are about to see is how government agencies, faith organizations, employers, service providers, and residents all connect through one unified system and one digital identity — the UCMS Life Pass."),
 ] + [(f"0{i}", f"Beat {i} is coming soon.") for i in range(2, 7)]
 

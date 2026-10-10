@@ -18,6 +18,7 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
   const [lines, setLines] = useState({});
   const [intro, setIntro] = useState(null);
   const [showIntro, setShowIntro] = useState(true);
+  const [heroKey, setHeroKey] = useState(0);
   useEffect(() => {
     axios.get(`${API}/demos/${slug}/intro`).then(({ data }) => setIntro(data)).catch(() => setShowIntro(false));
   }, [slug]);
@@ -51,13 +52,13 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
       <DemoModeProvider value>
         <GuidedTourProvider script={script}>
           <TourControlStrip jumps={[]} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => setShowIntro(true)} />
-          <ExchangeHero name={name} accent={accent} beats={script} logoUrl={intro?.logo_url ? `${BASE}${intro.logo_url}` : null} />
+          <ExchangeHero key={heroKey} name={name} accent={accent} beats={script} logoUrl={intro?.logo_url ? `${BASE}${intro.logo_url}` : null} />
           {showIntro && intro && Object.keys(lines).length > 0 && (
             <ExchangeIntro
               logoUrl={intro.logo_url ? `${BASE}${intro.logo_url}` : null}
               musicUrl={`${BASE}/api/static/audio/${slug}-intro-swell.mp3`}
               narrationUrl={inLine?.rendered ? exchangeAudioUrl(slug, "IN", inLine.version) : null}
-              onClose={() => setShowIntro(false)}
+              onClose={() => { setShowIntro(false); setHeroKey((k) => k + 1); }}
             />
           )}
           <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} />

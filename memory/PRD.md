@@ -638,3 +638,4 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - `.tea-theme` CSS overrides (index.css) + DemoBrand `tourColors` make tour ring/arrow/caption/dots gold on Exchange only; VEROOGLE stays cyan.
 - `ExchangeIntro.jsx`: gold ring draw, medallion reveal, doorway light sweep, typed title, subtitle, tagline "Serving the Last, the Least and the Lost" + "His Mission · His Mandate", gold particles; ElevenLabs swell `exchange-alliance-intro-swell.mp3` + narration line `IN` (editable/recordable like other lines).
 - TourOverlay places caption to the right of the target when there's no room above/below.
+- 2026-10: Exchange intro narration no longer says "one path, one proven result"; intro keeps animating (rising gold motes, rotating dotted ring, repeating doorway sweeps, breathing medallion, shimmering tagline) until narration ends, then a gold sunburst + flash from the medallion transitions into the demo (hero re-animates).
