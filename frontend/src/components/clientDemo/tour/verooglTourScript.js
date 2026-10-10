@@ -1,0 +1,95 @@
+/**
+ * verooglTourScript — the 9-beat narration script for the VEROOGLE
+ * client-selling demo tour.  Each step points at a target element via
+ * its `data-testid` so the overlay can draw a spotlight + arrow around
+ * the right spot.
+ *
+ * Phase A ships this script running on browser speechSynthesis.
+ * Phase B swaps the `audio` field in each step for a pre-rendered
+ * ElevenLabs MP3 URL once the user approves the copy and ships their
+ * voice ID + API key.
+ */
+
+export const VEROOGLE_TOUR_SCRIPT = [
+  {
+    id: "savings",
+    target: "veroogle-metric-savings",
+    kicker: "// 01 · ESTIMATED ANNUAL SAVINGS",
+    title: "The money we save your merchants",
+    caption:
+      "This number right here is the money VEROOGLE saves your merchants every year. Every prospect that lands in the pipeline is scored against our 25 bps buy-rate — watch it climb live as we work.",
+    audio: null,
+  },
+  {
+    id: "scraped",
+    target: "veroogle-metric-scraped",
+    kicker: "// 02 · LEADS SCRAPED",
+    title: "One click. Full prospect list.",
+    caption:
+      "This tile counts every prospect pulled from Google Places and local permit filings. One click runs a geo-filtered sweep across your target vertical.",
+    audio: null,
+  },
+  {
+    id: "hot",
+    target: "veroogle-metric-hot",
+    kicker: "// 03 · HOT LEADS",
+    title: "Ready to call today",
+    caption:
+      "Hot leads are the ones scoring seventy or higher — ready to call today. The number updates the moment you tune the weights to match your appetite.",
+    audio: null,
+  },
+  {
+    id: "pipeline",
+    target: "veroogle-metric-pipeline",
+    kicker: "// 04 · PIPELINE VOLUME",
+    title: "The revenue in motion",
+    caption:
+      "Pipeline volume rolls up the monthly card volume of every merchant you've moved into VEROOGLE's acquisition flow. That's the revenue in motion.",
+    audio: null,
+  },
+  {
+    id: "phase1",
+    target: "nds-accordion-phase1_veroogle",
+    kicker: "// 05 · PHASE 1 — LEAD INTELLIGENCE",
+    title: "Where the money gets made",
+    caption:
+      "Phase 1 is where the money gets made. Scraping, scoring, outreach, and a merchant statement analyzer that shows the client their savings in under a minute. All four tools are live right now.",
+    audio: null,
+  },
+  {
+    id: "phase2",
+    target: "nds-accordion-phase2_veroogle",
+    kicker: "// 06 · PHASE 2 — ONBOARDING & VERIFICATION",
+    title: "Qualified lead to onboarded merchant",
+    caption:
+      "Phase 2 takes qualified leads straight into dynamic intake, document vault, KYB and KYC, and automated underwriting. Phase 1 hands off the moment a merchant says yes.",
+    audio: null,
+  },
+  {
+    id: "phase3",
+    target: "nds-accordion-phase3_veroogle",
+    kicker: "// 07 · PHASE 3 — PORTFOLIO RISK & DISPUTE OPS",
+    title: "Keep your book healthy",
+    caption:
+      "Phase 3 is the risk engine — MID monitoring, fraud scoring, chargeback automation, and your multi-ISO residual splits. It keeps your book healthy once the deal is closed.",
+    audio: null,
+  },
+  {
+    id: "phase4",
+    target: "nds-accordion-phase4_veroogle",
+    kicker: "// 08 · PHASE 4 — ACCOUNTING & TERMINAL LOGISTICS",
+    title: "Run clean books. Ship hardware.",
+    caption:
+      "Phase 4 is the cash side — processor reconciliation, agent payouts, terminal management, and gateway routing. Everything you need to run clean books and ship hardware.",
+    audio: null,
+  },
+  {
+    id: "phase5",
+    target: "nds-accordion-phase5_veroogle",
+    kicker: "// 09 · PHASE 5 — AUTOMATION, ANALYTICS & AI",
+    title: "Scale without adding headcount",
+    caption:
+      "Phase 5 is the force multiplier — a developer API, when-then workflow logic, churn warnings, and AI-powered support. This is where VEROOGLE scales without adding headcount.",
+    audio: null,
+  },
+];

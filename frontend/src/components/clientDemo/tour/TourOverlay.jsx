@@ -1,0 +1,249 @@
+/**
+ * TourOverlay — the full-screen demo-tour cockpit.  Finds the active
+ * step's target element by `data-testid`, draws a glowing spotlight
+ * ring around it, scrolls it into view, and parks a caption bubble +
+ * animated arrow + progress dots + playback controls below.
+ *
+ * Mounted inside the GuidedTourProvider.  Does nothing when the tour
+ * is idle.
+ */
+import React, { useEffect, useRef, useState } from "react";
+import { useGuidedTour } from "@/lib/guidedTour";
+import { ChevronLeft, ChevronRight, Pause, Play, X, Volume2 } from "lucide-react";
+
+const SPOTLIGHT_PAD = 14;
+const SPOTLIGHT_PAD_LG = 22;
+
+export default function TourOverlay() {
+  const { isActive, isPaused, current, step, script, next, prev, stop, togglePause, isAuto } = useGuidedTour();
+  const [rect, setRect] = useState(null);
+  const captionRef = useRef(null);
+
+  // Measure the active target element and keep the bbox in sync on
+  // scroll + resize.  If the target isn't on screen yet we scroll it
+  // into view.
+  useEffect(() => {
+    if (!isActive || !current) { setRect(null); return; }
+
+    let raf = 0;
+    const measure = () => {
+      const el = document.querySelector(`[data-testid="${current.target}"]`);
+      if (!el) { setRect(null); return; }
+      const r = el.getBoundingClientRect();
+      setRect({
+        top: r.top, left: r.left, width: r.width, height: r.height,
+        bottom: r.bottom, right: r.right,
+      });
+    };
+
+    const scrollTarget = () => {
+      const el = document.querySelector(`[data-testid="${current.target}"]`);
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const viewportMid = window.innerHeight / 2;
+      // Scroll if target not comfortably in view.
+      if (r.top < 120 || r.bottom > window.innerHeight - 120) {
+        window.scrollTo({
+          top: window.scrollY + r.top - viewportMid + r.height / 2,
+          behavior: "smooth",
+        });
+      }
+    };
+
+    scrollTarget();
+    const t = setTimeout(() => {
+      raf = requestAnimationFrame(measure);
+    }, 420); // allow scroll to settle
+
+    const onScroll = () => { raf = requestAnimationFrame(measure); };
+    const onResize = () => { raf = requestAnimationFrame(measure); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize);
+
+    return () => {
+      clearTimeout(t);
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [isActive, current, step]);
+
+  if (!isActive || !current) return null;
+
+  const isLg = rect ? rect.width > 560 : false;
+  const pad = isLg ? SPOTLIGHT_PAD_LG : SPOTLIGHT_PAD;
+
+  // Caption bubble sits below the target if there's room, else above.
+  // 320px bubble, 14px gap.
+  const BUBBLE_W  = 420;
+  const BUBBLE_H  = captionRef.current?.offsetHeight || 220;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 900;
+  const vw = typeof window !== "undefined" ? window.innerWidth  : 1600;
+  let bubbleTop, bubbleLeft, arrowDir;
+  if (rect) {
+    const spaceBelow = vh - rect.bottom;
+    if (spaceBelow > BUBBLE_H + 60) {
+      bubbleTop  = rect.bottom + pad + 16;
+      arrowDir   = "up";
+    } else {
+      bubbleTop  = rect.top - pad - 16 - BUBBLE_H;
+      arrowDir   = "down";
+    }
+    // Clamp vertically so the controls are always reachable, even
+    // when the spotlight target spans the full viewport.
+    bubbleTop  = Math.max(16, Math.min(vh - BUBBLE_H - 16, bubbleTop));
+    bubbleLeft = Math.max(16, Math.min(vw - BUBBLE_W - 16, rect.left + rect.width / 2 - BUBBLE_W / 2));
+  }
+
+  return (
+    <div className="fixed inset-0 z-[90]" data-testid="veroogle-tour-overlay">
+      {/* Capture clicks outside the bubble so the client can't fiddle
+          with the page mid-narration.  Placed first so later siblings
+          (caption + arrow) paint on top and receive their own clicks. */}
+      <div
+        className="absolute inset-0"
+        style={{ pointerEvents: "auto" }}
+        onClick={(e) => {
+          if (captionRef.current && captionRef.current.contains(e.target)) return;
+          e.stopPropagation();
+        }}
+      />
+
+      {/* Dim backdrop with a cutout for the target.  box-shadow spread
+          fills everything OUTSIDE the spotlight. */}
+      {rect ? (
+        <div
+          className="absolute pointer-events-none transition-all duration-300"
+          style={{
+            top: rect.top - pad,
+            left: rect.left - pad,
+            width: rect.width + pad * 2,
+            height: rect.height + pad * 2,
+            borderRadius: 18,
+            boxShadow: "0 0 0 9999px rgba(5, 10, 25, 0.78)",
+          }}
+        />
+      ) : (
+        <div className="absolute inset-0 bg-[rgba(5,10,25,0.78)]" />
+      )}
+
+      {/* Glowing ring around the spotlight */}
+      {rect && (
+        <div
+          className="absolute pointer-events-none"
+          style={{
+            top: rect.top - pad,
+            left: rect.left - pad,
+            width: rect.width + pad * 2,
+            height: rect.height + pad * 2,
+            borderRadius: 18,
+            boxShadow:
+              "0 0 0 2px rgba(6, 182, 212, 0.9), 0 0 32px 6px rgba(6, 182, 212, 0.35), inset 0 0 0 1px rgba(255,255,255,0.08)",
+            animation: "veroogleTourPulse 2.4s ease-in-out infinite",
+          }}
+        />
+      )}
+
+      {/* Pulse keyframes */}
+      <style>{`
+        @keyframes veroogleTourPulse {
+          0%, 100% { box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.9), 0 0 32px 6px rgba(6, 182, 212, 0.35), inset 0 0 0 1px rgba(255,255,255,0.08); }
+          50%      { box-shadow: 0 0 0 2px rgba(16, 185, 129, 1.0), 0 0 44px 10px rgba(16, 185, 129, 0.42), inset 0 0 0 1px rgba(255,255,255,0.12); }
+        }
+        @keyframes veroogleArrowBob {
+          0%, 100% { transform: translateY(0); }
+          50%      { transform: translateY(-6px); }
+        }
+      `}</style>
+
+      {/* Caption bubble + arrow */}
+      {rect && (
+        <>
+          {/* Arrow */}
+          <div
+            className="absolute pointer-events-none"
+            style={{
+              top: arrowDir === "up"
+                ? rect.bottom + pad + 2
+                : rect.top - pad - 14,
+              left: Math.max(16, Math.min(vw - 24, rect.left + rect.width / 2 - 12)),
+              animation: "veroogleArrowBob 1.4s ease-in-out infinite",
+            }}
+          >
+            <svg width="24" height="14" viewBox="0 0 24 14" fill="none">
+              {arrowDir === "up" ? (
+                <path d="M12 0 L24 14 L0 14 Z" fill="#06b6d4" />
+              ) : (
+                <path d="M12 14 L24 0 L0 0 Z" fill="#06b6d4" />
+              )}
+            </svg>
+          </div>
+
+          {/* Caption bubble */}
+          <div
+            ref={captionRef}
+            data-testid="veroogle-tour-caption"
+            className="absolute w-[420px] max-w-[calc(100vw-32px)] rounded-2xl border border-brand-cyan/40 bg-[rgba(12,19,34,0.96)] backdrop-blur-xl shadow-[0_20px_60px_rgba(0,0,0,0.55)] p-5 text-slate-100 z-[2]"
+            style={{ top: bubbleTop, left: bubbleLeft, pointerEvents: "auto" }}
+          >
+            <div className="flex items-center gap-2 text-brand-cyan font-mono text-[10px] tracking-[0.18em] uppercase mb-2">
+              <Volume2 className="w-3.5 h-3.5" /> {current.kicker}
+            </div>
+            <div className="font-semibold text-white text-lg leading-tight mb-2">
+              {current.title}
+            </div>
+            <p className="text-slate-300 text-sm leading-relaxed">{current.caption}</p>
+
+            {/* Controls */}
+            <div className="mt-4 pt-4 border-t border-white/10 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5" data-testid="veroogle-tour-dots">
+                {script.map((_, i) => (
+                  <span
+                    key={i}
+                    className={`w-1.5 h-1.5 rounded-full transition ${i === step ? "bg-brand-cyan w-5" : i < step ? "bg-slate-500" : "bg-slate-700"}`}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={prev}
+                  disabled={step === 0}
+                  data-testid="veroogle-tour-prev"
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed transition"
+                  aria-label="Previous"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                {isAuto && (
+                  <button
+                    onClick={togglePause}
+                    data-testid="veroogle-tour-pause"
+                    className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 transition"
+                    aria-label={isPaused ? "Resume" : "Pause"}
+                  >
+                    {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                  </button>
+                )}
+                <button
+                  onClick={next}
+                  data-testid="veroogle-tour-next"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand-cyan/90 hover:bg-brand-cyan text-navy-950 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase transition"
+                >
+                  Next <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  onClick={stop}
+                  data-testid="veroogle-tour-exit"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition ml-1"
+                  aria-label="Exit tour"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

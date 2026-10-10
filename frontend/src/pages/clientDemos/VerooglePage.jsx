@@ -13,12 +13,16 @@
 import React, { useMemo, useState } from "react";
 import AccordionSection from "@/components/nds/AccordionSection";
 import { DemoModeProvider } from "@/lib/demoMode";
+import { GuidedTourProvider } from "@/lib/guidedTour";
 import LeadScrapingCard from "@/components/clientDemo/LeadScrapingCard";
 import LeadScoringCard from "@/components/clientDemo/LeadScoringCard";
 import LeadPipelineCard from "@/components/clientDemo/LeadPipelineCard";
 import StatementAnalyzerCard from "@/components/clientDemo/StatementAnalyzerCard";
 import PhaseStubCard from "@/components/clientDemo/PhaseStubCard";
 import VerooglMetricsBar from "@/components/clientDemo/VerooglMetricsBar";
+import TourControlStrip from "@/components/clientDemo/tour/TourControlStrip";
+import TourOverlay from "@/components/clientDemo/tour/TourOverlay";
+import { VEROOGLE_TOUR_SCRIPT } from "@/components/clientDemo/tour/verooglTourScript";
 import { scoreLead, tierOf } from "@/components/clientDemo/scoring";
 import {
   FileText, ShieldCheck, FileSignature, Scale,
@@ -92,7 +96,9 @@ export default function VerooglePage() {
 
   return (
     <DemoModeProvider value>
-      <div className="veroogle-scope flex flex-col gap-6" data-testid="veroogle-canvas">
+      <GuidedTourProvider script={VEROOGLE_TOUR_SCRIPT}>
+        <TourControlStrip />
+        <div className="veroogle-scope flex flex-col gap-6" data-testid="veroogle-canvas">
         {/* Scoped CSS matching the Nexengines Platform Demo chrome — same
             glass-card, same hover glow, same gradient-emerald highlight,
             same custom scrollbar. */}
@@ -161,6 +167,8 @@ export default function VerooglePage() {
           );
         })}
       </div>
+        <TourOverlay />
+      </GuidedTourProvider>
     </DemoModeProvider>
   );
 }
