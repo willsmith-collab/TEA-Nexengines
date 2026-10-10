@@ -2,11 +2,11 @@ import React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BedDouble, Check, Inbox, Mail, MessageSquare, QrCode, Target, UserRound } from "lucide-react";
 
-const fadeUp = (d = 0) => ({ initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, transition: { delay: d, duration: 0.45 } });
+export const fadeUp = (d = 0) => ({ initial: { opacity: 0, y: 10 }, animate: { opacity: 1, y: 0 }, transition: { delay: d, duration: 0.45 } });
 
-export function CardFrame({ id, n, title, Icon, active, children }) {
+export function CardFrame({ id, n, title, Icon, active, children, prefix = "exchange-intake-card" }) {
   return (
-    <article data-testid={`exchange-intake-card-${id}`}
+    <article data-testid={`${prefix}-${id}`}
       className={`rounded-2xl border bg-[#120C1C]/80 backdrop-blur-md p-5 transition-[border-color,box-shadow] duration-300 ${active ? "border-[#D4AF37]/70 shadow-[0_0_28px_rgba(212,175,55,0.18)]" : "border-[#D4AF37]/20"}`}>
       <div className="flex items-start gap-3 mb-4">
         <div className="w-10 h-10 shrink-0 rounded-xl bg-[#D4AF37]/12 border border-[#D4AF37]/30 flex items-center justify-center">

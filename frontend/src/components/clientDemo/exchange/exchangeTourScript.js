@@ -1,6 +1,7 @@
 // The Exchange Alliance guided tour — independent of VEROOGLE.
 // Beat 01 is live; beats 02-06 are placeholders until their content ships.
 import { INTAKE_CUES } from "./ExchangeIntakeSection";
+import { SANCTUARY_CUES } from "./ExchangeSanctuarySection";
 
 const _BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
 
@@ -46,7 +47,18 @@ export const EXCHANGE_TOUR_SCRIPT = [
     caption: "",
     cues: INTAKE_CUES,
   },
-  ...[4, 5, 6].map((n) => ({
+  {
+    id: "beat04",
+    chip: "04 · Sanctuary",
+    step: "04",
+    target: "exchange-sanctuary-section",
+    dock: "exchange-sanctuary-dock",
+    kicker: "// 04 · SANCTUARY & CAMPUS OPERATIONS",
+    title: "Sanctuary & Campus Operations",
+    caption: "",
+    cues: SANCTUARY_CUES,
+  },
+  ...[5, 6].map((n) => ({
     id: `beat0${n}`,
     chip: `0${n} · Soon`,
     step: `0${n}`,
