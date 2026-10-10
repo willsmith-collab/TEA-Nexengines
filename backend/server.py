@@ -2029,6 +2029,14 @@ async def seed_client_demos():
     intro = data.get("demo_intro")
     if intro and not await db.demo_intros.find_one({"slug": intro["slug"]}):
         await db.demo_intros.insert_one({**intro})
+    if not await db.demo_directory.find_one({"slug": "exchange-alliance"}):
+        now = datetime.now(timezone.utc).isoformat()
+        await db.demo_directory.insert_one({
+            "id": str(uuid.uuid4()), "slug": "exchange-alliance", "business_name": "The Exchange Alliance",
+            "access_code": "00002", "notes": "UCMS Life Pass Platform", "archived": False,
+            "template": EXCHANGE_KEY, "accent_color": "#10b981", "brief_id": None, "phase_titles": [],
+            "created_at": now, "updated_at": now,
+        })
 
 
 @api.get("/demo-directory")
@@ -2086,9 +2094,9 @@ async def create_demo_directory(payload: DemoDirectoryCreate, _=Depends(get_curr
         "updated_at": now,
     }
     if payload.template:
-        if payload.template != TEMPLATE_KEY:
+        if payload.template not in TEMPLATES:
             raise HTTPException(status_code=400, detail="Unknown template")
-        doc.update({"template": TEMPLATE_KEY, "accent_color": payload.accent_color or DEFAULT_ACCENT,
+        doc.update({"template": payload.template, "accent_color": payload.accent_color or DEFAULT_ACCENT,
                     "brief_id": payload.brief_id or None, "phase_titles": []})
     await db.demo_directory.insert_one({**doc})
     return doc
@@ -2515,8 +2523,27 @@ _VEROOGLE_TOUR_LINES = [
 ]
 
 
+# The Exchange Alliance — fully independent template (UCMS Life Pass).
+EXCHANGE_KEY = "exchange"
+_EXCHANGE_TOUR_LINES = [
+    ("01", "The Exchange Alliance is a full-spectrum platform built to move people from crisis to self-sufficiency. What you are about to see is how government agencies, faith organizations, employers, service providers, and residents all connect through one unified system and one digital identity — the UCMS Life Pass."),
+] + [(f"0{i}", f"Beat {i} is coming soon.") for i in range(2, 7)]
+
+# key -> narration lines, placeholder steps (never recorded), name token swapped for the demo name
+TEMPLATES = {
+    TEMPLATE_KEY: {"lines": _VEROOGLE_TOUR_LINES, "placeholders": set(), "token": "VEROOGLE"},
+    EXCHANGE_KEY: {"lines": _EXCHANGE_TOUR_LINES, "placeholders": {"02", "03", "04", "05", "06"}, "token": None},
+}
+
+
+def _template_key(demo: dict) -> Optional[str]:
+    if demo.get("template") in TEMPLATES:
+        return demo["template"]
+    return TEMPLATE_KEY if demo.get("slug") == TEMPLATE_KEY else None
+
+
 def _is_templated(demo: dict) -> bool:
-    return demo.get("slug") == TEMPLATE_KEY or demo.get("template") == TEMPLATE_KEY
+    return _template_key(demo) is not None
 
 
 async def _template_demo(slug: str) -> dict:
@@ -2526,12 +2553,17 @@ async def _template_demo(slug: str) -> dict:
     return demo
 
 
-_TOUR_STEPS = [s for s, _ in _VEROOGLE_TOUR_LINES]
+def _tour_steps(demo: dict) -> list:
+    return [s for s, _ in TEMPLATES[_template_key(demo)]["lines"]]
 
 
-def _tour_defaults(name: str) -> dict:
+def _tour_defaults(demo: dict) -> dict:
+    tpl = TEMPLATES[_template_key(demo)]
+    token, name = tpl["token"], demo["business_name"]
+    if not token:
+        return dict(tpl["lines"])
     poss = name + ("'" if name.lower().endswith("s") else "'s")
-    return {s: t.replace("VEROOGLE's", poss).replace("VEROOGLE", name) for s, t in _VEROOGLE_TOUR_LINES}
+    return {s: t.replace(f"{token}'s", poss).replace(token, name) for s, t in tpl["lines"]}
 
 
 async def _active_voice_id(slug: Optional[str] = None) -> str:
@@ -2606,14 +2638,16 @@ async def _line_docs(slug: str) -> dict:
 
 async def _list_tour_lines(slug: str) -> list:
     demo = await _template_demo(slug)
-    defaults = _tour_defaults(demo["business_name"])
+    defaults = _tour_defaults(demo)
+    placeholders = TEMPLATES[_template_key(demo)]["placeholders"]
     docs = await _line_docs(slug)
     items = []
-    for step_id in _TOUR_STEPS:
+    for step_id in _tour_steps(demo):
         d = docs.get(step_id, {})
         text = d.get("text") or defaults[step_id]
         items.append({"step": step_id, "text": text, "default_text": defaults[step_id],
                       "edited": text != defaults[step_id], "version": d.get("version"),
+                      "placeholder": step_id in placeholders and text == defaults[step_id],
                       "rendered": _step_file(slug, step_id).exists()})
     return items
 
@@ -2636,7 +2670,8 @@ async def _render_all_job(slug: str, demo: dict):
     job = _render_jobs[slug]
     voice = await _active_voice_id(slug)
     sem = asyncio.Semaphore(4)
-    lines = await _list_tour_lines(slug)
+    lines = [line for line in await _list_tour_lines(slug) if not line["placeholder"]]
+    job["total"] = len(lines)
 
     async def one(line):
         async with sem:
@@ -2659,7 +2694,7 @@ async def render_demo_tour(slug: str, _=Depends(get_current_user)):
     demo = await _template_demo(slug)
     job = _render_jobs.get(slug)
     if not job or job["state"] != "running":
-        job = {"state": "running", "done": 0, "total": len(_TOUR_STEPS), "error": None}
+        job = {"state": "running", "done": 0, "total": len(_tour_steps(demo)), "error": None}
         _render_jobs[slug] = job
         asyncio.create_task(_render_all_job(slug, demo))
     return dict(job)
@@ -2667,15 +2702,15 @@ async def render_demo_tour(slug: str, _=Depends(get_current_user)):
 
 @api.get("/admin/demos/{slug}/tour/render")
 async def render_demo_tour_status(slug: str, _=Depends(get_current_user)):
-    lines = await _list_tour_lines(slug)
-    job = _render_jobs.get(slug) or {"state": "idle", "done": 0, "total": len(_TOUR_STEPS), "error": None}
+    lines = [line for line in await _list_tour_lines(slug) if not line["placeholder"]]
+    job = _render_jobs.get(slug) or {"state": "idle", "done": 0, "total": len(lines), "error": None}
     return {**job, "rendered": sum(1 for line in lines if line["rendered"])}
 
 
 @api.get("/demos/{slug}/config")
 async def demo_template_config(slug: str):
     demo = await _template_demo(slug)
-    return {"slug": slug, "business_name": demo["business_name"],
+    return {"slug": slug, "business_name": demo["business_name"], "template": _template_key(demo),
             "accent_color": demo.get("accent_color") or DEFAULT_ACCENT,
             "phase_titles": demo.get("phase_titles") or []}
 
@@ -2848,7 +2883,7 @@ async def list_demo_tour_lines(slug: str):
 
 async def _save_tour_line(slug: str, step_id: str, text: Optional[str] = None):
     demo = await _template_demo(slug)
-    defaults = _tour_defaults(demo["business_name"])
+    defaults = _tour_defaults(demo)
     if step_id not in defaults:
         raise HTTPException(status_code=404, detail="Unknown tour step")
     text = _check_line(defaults[step_id] if text is None else text)
@@ -2860,8 +2895,7 @@ async def _save_tour_line(slug: str, step_id: str, text: Optional[str] = None):
 
 @api.post("/admin/demos/{slug}/tour-lines/{step_id}/preview")
 async def preview_demo_tour_line(slug: str, step_id: str, payload: TourLineUpdate, _=Depends(get_current_user)):
-    await _template_demo(slug)
-    if step_id not in _TOUR_STEPS:
+    if step_id not in _tour_steps(await _template_demo(slug)):
         raise HTTPException(status_code=404, detail="Unknown tour step")
     text = _check_line(payload.text)
     try:
@@ -2920,7 +2954,9 @@ def _default_card_docs(slug: str, phases=(1, 2, 3, 4, 5, 6)) -> list:
             for i, (phase, cid, title, hint, icon) in enumerate(_VEROOGLE_DEFAULT_CARDS) if phase in phases]
 
 
-async def _ensure_cards_seeded(slug: str):
+async def _ensure_cards_seeded(slug: str, demo: dict):
+    if _template_key(demo) != TEMPLATE_KEY:
+        return
     if not await db.demo_tour_cards.find_one({"slug": slug}):
         await db.demo_tour_cards.insert_many(_default_card_docs(slug))
     elif not await db.demo_tour_cards.find_one({"slug": slug, "phase": 6}):
@@ -2944,8 +2980,7 @@ async def _migrate_template_collections():
 
 @api.get("/demos/{slug}/cards")
 async def list_demo_cards_public(slug: str):
-    await _template_demo(slug)
-    await _ensure_cards_seeded(slug)
+    await _ensure_cards_seeded(slug, await _template_demo(slug))
     docs = await db.demo_tour_cards.find(
         {"slug": slug, "archived": {"$ne": True}},
         {"_id": 0},

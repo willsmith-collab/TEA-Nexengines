@@ -1,0 +1,27 @@
+// The Exchange Alliance guided tour — independent of VEROOGLE.
+// Beat 01 is live; beats 02-06 are placeholders until their content ships.
+const _BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
+
+export const exchangeAudioUrl = (slug, step, version) => {
+  const url = `${_BASE}/api/static/audio/${slug}-step-${step}.mp3`;
+  return version ? `${url}?v=${encodeURIComponent(version)}` : url;
+};
+
+export const EXCHANGE_TOUR_SCRIPT = [
+  {
+    id: "beat01",
+    step: "01",
+    target: "exchange-beat01-hero",
+    kicker: "// 01 · THE EXCHANGE ALLIANCE",
+    title: "The Exchange Alliance",
+    caption: "",
+  },
+  ...[2, 3, 4, 5, 6].map((n) => ({
+    id: `beat0${n}`,
+    step: `0${n}`,
+    target: `exchange-beat-tile-0${n}`,
+    kicker: `// 0${n} · COMING SOON`,
+    title: `Beat 0${n}`,
+    caption: "",
+  })),
+];

@@ -101,7 +101,8 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
     }
     // Clamp vertically so the controls are always reachable, even
     // when the spotlight target spans the full viewport.
-    bubbleTop  = Math.max(STRIP_CLEARANCE, Math.min(vh - BUBBLE_H - 16, bubbleTop));
+    const stripBottom = document.querySelector('[data-testid="veroogle-tour-strip"]')?.getBoundingClientRect().bottom || 0;
+    bubbleTop  = Math.max(STRIP_CLEARANCE, stripBottom + 8, Math.min(vh - BUBBLE_H - 16, bubbleTop));
     bubbleLeft = Math.max(16, Math.min(vw - BUBBLE_W - 16, rect.left + rect.width / 2 - BUBBLE_W / 2));
   }
 

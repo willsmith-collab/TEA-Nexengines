@@ -199,7 +199,7 @@ export default function DemoDirectoryManagerPage() {
                         <div className="min-w-0 flex-1">
                           <div className="font-semibold text-white flex items-center gap-2">
                             {it.business_name}
-                            {isTemplated(it) && <span className="px-2 py-0.5 rounded-full border border-emerald-400/40 text-emerald-300 font-mono text-[9px] tracking-[0.16em] uppercase" data-testid={`demo-mgr-template-badge-${it.slug}`}>{it.slug === "veroogle" ? "Master template" : "Template engine"}</span>}
+                            {isTemplated(it) && <span className="px-2 py-0.5 rounded-full border border-emerald-400/40 text-emerald-300 font-mono text-[9px] tracking-[0.16em] uppercase" data-testid={`demo-mgr-template-badge-${it.slug}`}>{it.slug === "veroogle" ? "Master template" : it.template === "exchange" ? "Exchange engine" : "Template engine"}</span>}
                           </div>
                           <div className="font-mono text-[10px] tracking-[0.18em] uppercase text-slate-500 mt-1 flex items-center gap-3">
                             <span>slug: {it.slug}</span>

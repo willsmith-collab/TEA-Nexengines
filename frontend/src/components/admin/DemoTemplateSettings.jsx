@@ -10,7 +10,7 @@ const DEFAULT_TITLES = [
 ];
 const inputCls = "rounded-lg bg-navy-950 border border-white/10 focus:border-brand-cyan focus:outline-none px-3 py-2 text-white text-sm";
 
-export const isTemplated = (d) => d.slug === "veroogle" || d.template === "veroogle";
+export const isTemplated = (d) => d.slug === "veroogle" || ["veroogle", "exchange"].includes(d.template);
 
 export default function DemoTemplateSettings({ demo, onSaved }) {
   const [open, setOpen] = useState(false);
@@ -63,7 +63,7 @@ export default function DemoTemplateSettings({ demo, onSaved }) {
       {open && (
         <div className="mt-3 grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-4 animate-in fade-in slide-in-from-top-1 duration-200">
           <div className="space-y-2">
-            {DEFAULT_TITLES.map((d, i) => (
+            {demo.template !== "exchange" && DEFAULT_TITLES.map((d, i) => (
               <input key={d} value={titles[i]} placeholder={`Phase ${i + 1} · ${d}`} data-testid={`demo-template-phase-${s}-${i + 1}`}
                 onChange={(e) => setTitles((t) => t.map((x, j) => (j === i ? e.target.value : x)))} className={`${inputCls} w-full`} />
             ))}

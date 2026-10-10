@@ -53,6 +53,7 @@ export function GuidedTourProvider({ script, onComplete, children }) {
   const playStep = useCallback((current, { onEnded } = {}) => {
     stopSpeech();
     if (!current) return 0;
+    if (current.silent) return MIN_STEP_MS;
 
     if (current.audio) {
       // Real ElevenLabs clip.

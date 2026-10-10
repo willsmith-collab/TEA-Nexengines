@@ -13,10 +13,11 @@ import { API } from "@/lib/auth";
 import { ArrowLeft, Cpu } from "lucide-react";
 import DemoTopBar from "@/components/DemoTopBar";
 import VerooglePage from "@/pages/clientDemos/VerooglePage";
+import ExchangeAlliancePage from "@/pages/clientDemos/ExchangeAlliancePage";
 import DemoIntroLayer from "@/components/clientDemo/intro/DemoIntroLayer";
 
-// Demos built from the VEROOGLE template all render the same engine page.
-const TEMPLATE_PAGES = { veroogle: VerooglePage };
+// Each template key renders its own engine page.
+const TEMPLATE_PAGES = { veroogle: VerooglePage, exchange: ExchangeAlliancePage };
 
 export default function ClientDemoPage() {
   const { slug } = useParams();
@@ -27,7 +28,7 @@ export default function ClientDemoPage() {
   const [logoUrl, setLogoUrl] = useState(null);
   const [templated, setTemplated] = useState(null);
   useEffect(() => {
-    axios.get(`${API}/demos/${slug}/config`).then(() => setTemplated(true)).catch(() => setTemplated(false));
+    axios.get(`${API}/demos/${slug}/config`).then(({ data }) => setTemplated(data.template || "veroogle")).catch(() => setTemplated(false));
   }, [slug]);
   useEffect(() => {
     axios.get(`${API}/demos/${slug}/intro`).then(({ data }) => setLogoUrl(data.logo_url)).catch(() => {});
@@ -54,7 +55,7 @@ export default function ClientDemoPage() {
   if (templated === null) {
     return <section data-testid="client-demo-page" className="min-h-screen bg-[#0A192F]" />;
   }
-  const ClientCanvas = templated ? TEMPLATE_PAGES.veroogle : null;
+  const ClientCanvas = templated ? TEMPLATE_PAGES[templated] : null;
 
   return (
     <section
