@@ -3,6 +3,7 @@
 import { INTAKE_CUES } from "./ExchangeIntakeSection";
 import { SANCTUARY_CUES } from "./ExchangeSanctuarySection";
 import { CAREER_CUES } from "./ExchangeCareerSection";
+import { CLEARING_CUES } from "./ExchangeClearingSection";
 
 const _BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
 
@@ -70,13 +71,15 @@ export const EXCHANGE_TOUR_SCRIPT = [
     caption: "",
     cues: CAREER_CUES,
   },
-  ...[6].map((n) => ({
-    id: `beat0${n}`,
-    chip: `0${n} · Soon`,
-    step: `0${n}`,
-    target: `exchange-beat-tile-0${n}`,
-    kicker: `// 0${n} · COMING SOON`,
-    title: `Beat 0${n}`,
+  {
+    id: "beat06",
+    chip: "06 · Clearinghouse",
+    step: "06",
+    target: "exchange-clearing-section",
+    dock: "exchange-clearing-dock",
+    kicker: "// 06 · CLEARINGHOUSE & FINANCIAL FREEDOM",
+    title: "Clearinghouse & Financial Freedom",
     caption: "",
-  })),
+    cues: CLEARING_CUES,
+  },
 ];

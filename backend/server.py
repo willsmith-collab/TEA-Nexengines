@@ -2533,13 +2533,13 @@ _EXCHANGE_TOUR_LINES = [
     ("03", "Every journey starts at intake. Applications land in the Intake Queue, where urgent cases are flagged and triaged first. Each resident gets a full profile, from their referring agency to their exact house, room, and bed. The C2C Vision Baseline captures where they are today and where they want to be. And their UCMS Life Pass goes live, launching Sprint Phase 1 and alerting their care team instantly."),
     ("04", "Inside the Sanctuary, every campus runs from one dashboard. Incidents are filed in seconds, and leadership is alerted by text before the report is even closed. The Work-Ready board shows every resident's pillar progress at a glance. The campus calendar keeps shifts and appointments in one place. And the campus pulse gives directors a live view of every house, every bed, and every resident."),
     ("05", "Then comes the sprint to career. Every resident is pre-certified before an employer ever meets them. Career destinations in hospitality, logistics, skilled trades, and healthcare match them to real jobs with real wages. Employers get one live roster, with hours, compliance, and pay periods reported in real time. And every resident watches their own earnings, rent, and savings grow, shift by shift."),
-    ("06", "Beat 6 is coming soon."),
+    ("06", "And finally, financial freedom. Every paycheck flows through the Clearinghouse and splits automatically into rent, savings, and cash in hand. Rent is recouped across every property, and landlords are paid on time. Residents watch their savings bucket grow and their loans disappear, until their funds are released for a home of their own. And every dollar is accounted for, from the first grant to the final surplus. From crisis to self-sufficiency. That is The Exchange Alliance."),
 ]
 
 # key -> narration lines, placeholder steps (never recorded), name token swapped for the demo name
 TEMPLATES = {
     TEMPLATE_KEY: {"lines": _VEROOGLE_TOUR_LINES, "placeholders": set(), "token": "VEROOGLE"},
-    EXCHANGE_KEY: {"lines": _EXCHANGE_TOUR_LINES, "placeholders": {"06"}, "token": None},
+    EXCHANGE_KEY: {"lines": _EXCHANGE_TOUR_LINES, "placeholders": set(), "token": None},
 }
 
 
