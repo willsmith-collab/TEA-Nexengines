@@ -8,6 +8,29 @@ const cueStarts = (caption, cues) => cues.map((c) => {
   return i < 0 ? 0 : i / Math.max(1, caption.length);
 });
 
+// Index of the phrase the narration is currently on (-1 before the first), for the active step.
+export function useNarrationCue(phrases, active) {
+  const { current, getAudioProgress, step } = useGuidedTour();
+  const [idx, setIdx] = useState(-1);
+  const key = phrases.join("|");
+  useEffect(() => {
+    setIdx(-1);
+    if (!active) return undefined;
+    const caption = current?.caption || "";
+    const starts = cueStarts(caption, phrases.map((phrase) => ({ phrase })));
+    const t0 = performance.now();
+    const est = Math.max(4000, (caption.split(/\s+/).length / 2.5) * 1000);
+    const id = setInterval(() => {
+      const p = getAudioProgress() ?? Math.min(1, (performance.now() - t0) / est);
+      let i = -1;
+      starts.forEach((s, j) => { if (p >= s) i = j; });
+      setIdx(i);
+    }, 150);
+    return () => clearInterval(id);
+  }, [active, key, current, step, getAudioProgress]); // eslint-disable-line react-hooks/exhaustive-deps
+  return idx;
+}
+
 // Moves a highlight + bouncing arrow onto whatever the narration is talking about right now.
 export default function TourCuePointer({ color = "#D4AF37" }) {
   const { current, getAudioProgress, step } = useGuidedTour();

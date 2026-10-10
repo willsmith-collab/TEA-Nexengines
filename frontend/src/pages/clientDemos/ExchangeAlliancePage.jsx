@@ -12,6 +12,7 @@ import ExchangeIntro from "@/components/clientDemo/exchange/ExchangeIntro";
 import ExchangeGovSection from "@/components/clientDemo/exchange/ExchangeGovSection";
 import HypeCard from "@/components/clientDemo/intro/HypeCard";
 import TourCuePointer from "@/components/clientDemo/tour/TourCuePointer";
+import ExchangeOrgVisuals from "@/components/clientDemo/exchange/ExchangeOrgVisuals";
 
 const BASE = process.env.REACT_APP_BACKEND_URL;
 const TEA_TOUR_COLORS = { ring: "212, 175, 55", ring2: "244, 216, 138", arrow: "#D4AF37" };
@@ -81,6 +82,7 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
           )}
           <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} />
           <TourCuePointer />
+          <ExchangeOrgVisuals />
         </GuidedTourProvider>
       </DemoModeProvider>
     </DemoBrandProvider>
