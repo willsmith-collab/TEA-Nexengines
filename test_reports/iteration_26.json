@@ -1,0 +1,31 @@
+{
+  "summary": "Validated the new Veroogle cinematic intro end-to-end. Backend: 8/8 pytest pass (public GET /api/demos/veroogle/intro returns slug/headline/tagline/stats[1..3]/stats_custom; 404 for unknown slug; PUT /api/admin/demos/veroogle/intro requires auth (401), rejects empty headline (422) and 4-item stats array (422); POST .../intro/logo with text/plain -> 415; edit-then-sync-to-demo round-trip restores stats_custom=false and tagline default; PNG logo upload returns logo_url and public logo endpoint returns 200 image/png; delete logo clears logo_url). Frontend non-admin: unlock 00001 at /demos/veroogle/unlock -> veroogle-intro appears with veroogle-intro-monogram 'V', headline 'VEROOGLE', tagline 'Your Custom Business Engine', 3 stats ($98,240 saved every year / 2,704 hours back / 6 tools replaced counting up), veroogle-intro-phases has 5 chips, veroogle-intro-powered present, veroogle-intro-skip closes immediately, veroogle-intro-replay in tour strip reopens it; non-admin has NO veroogle-intro-edit pencil. Mobile 390px: scrollWidth==clientWidth==390 (no overflow), skip reachable. Frontend admin (nex_token): pencil veroogle-intro-edit visible, opens veroogle-intro-editor; set tagline 'QA Tagline' + stat 0 value 123456 -> Save Intro toast 'Intro saved', replay shows '$123,456' / 'QA TAGLINE'. 'Sync to demo' veroogle-intro-stats-reset visible when custom, clears custom stats back to 98240/2704/6. Logo flow: PNG upload via veroogle-intro-logo-input -> toast 'Logo uploaded', green preview, veroogle-intro-logo-img renders on intro, GET logo_url returns 200 image/png. Remove via veroogle-intro-logo-remove -> toast 'Logo removed', monogram returns. FINAL STATE: GET /api/demos/veroogle/intro -> {logo_url:null, stats_custom:false, tagline:'Your Custom Business Engine', stats[0].value:98240}. No ElevenLabs synthesis triggered (did not touch tour-line Save/Preview/Reset).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "CinematicIntro", "issues": ["framer-motion emits ~60 'Invalid keyframe value for property filter: blur(-X.XXpx)' console warnings during intro animations - negative blur values clamped by browser, non-blocking but noisy; likely IntroFx.jsx keyframes computing negative blur. Cosmetic."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_veroogle_intro.py",
+    "/app/test_reports/pytest/intro.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Backend DemoIntroUpdate uses Pydantic v2 min_length/max_length for strings and List constraints -> correctly yields 422 for empty headline and 4-item stats.",
+    "GET /intro synthesizes default stats from compute_nex_savings when intro.stats absent, keeping stats_custom in sync with Mongo field presence (clean, deterministic).",
+    "Logo upload accepts PNG/JPEG/WEBP/SVG and rejects text/plain with 415; 5MB cap enforced. Content-type properly echoed back on GET with immutable cache headers.",
+    "PUT /intro always persists stats so re-saving after 'Sync to demo' re-sets stats_custom=true even when the values equal the computed defaults. Minor UX wrinkle: 'Save Intro' from the editor turns a synced row back into a custom one even if the operator didn't touch stat inputs. Consider: only persist stats on PUT when the editor's stats_custom flag is true, or let the server detect equality with computed defaults and omit the stats field.",
+    "framer-motion emits negative blur() values during intro animation (console warnings). Clamp with Math.max(0, …) or use spring on scale/opacity instead of filter blur for the exit beat."
+  ],
+  "updated_files": ["/app/backend/tests/test_veroogle_intro.py"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100%"},
+  "test_credentials": "william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg (admin). Veroogle unlock code 00001.",
+  "seed_data_creation": "None persisted. During test the intro was mutated (tagline='QA Tagline', stat0=123456) then synced + restored. A PNG logo was uploaded then removed. Final public GET confirms logo_url=null, stats_custom=false, tagline='Your Custom Business Engine', stat0=98240.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Regression file /app/backend/tests/test_veroogle_intro.py (needs REACT_APP_BACKEND_URL env; run with -o addopts='' to bypass the backend pytest.ini xdist default). Playwright testids: veroogle-intro, -skip, -edit (admin only), -replay (in tour strip), -monogram, -logo-img, -headline, -tagline, -stats, -stat-0..2, -phases, -powered, -editor, -headline-input, -tagline-input, -stat-prefix-/value-/suffix-/label-<i>, -save, -logo-upload, -logo-input, -logo-remove, -stats-reset. The intro replays on every mount of /demos/veroogle; use Skip to dismiss. Do NOT click the spoken-line Save/Preview/Save & Re-record buttons in the editor (triggers ElevenLabs). Playwright ctx.request.delete seemed to not persist in one run; curl via urllib gets 403 from the edge proxy — use playwright ctx.request.* for API verification. The 'Save Intro' button always marks stats_custom=true; use the explicit DELETE /api/admin/demos/{slug}/intro/stats to force stats_custom=false.",
+  "rca of the issue": "N/A — feature works as specified. One minor UX wrinkle noted: saving the editor always flips stats_custom to true even without stat edits, requiring 'Sync to demo' as a separate step. Reported as code-review comment."
+}

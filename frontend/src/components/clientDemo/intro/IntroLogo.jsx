@@ -13,7 +13,7 @@ export default function IntroLogo({ name, logoUrl }) {
       className="relative w-28 h-28 sm:w-32 sm:h-32"
       initial={{ scale: 0.3, opacity: 0, rotate: -20, filter: "blur(16px)" }}
       animate={{ scale: 1, opacity: 1, rotate: 0, filter: "blur(0px)" }}
-      transition={{ delay: 0.25, type: "spring", stiffness: 180, damping: 14 }}
+      transition={{ delay: 0.25, type: "spring", stiffness: 180, damping: 14, filter: { delay: 0.25, duration: 0.5, ease: "easeOut" }, opacity: { delay: 0.25, duration: 0.3 } }}
     >
       <motion.div
         className="absolute -inset-6 rounded-full bg-gradient-to-tr from-cyan-500/40 via-emerald-400/30 to-blue-600/40 blur-2xl"
