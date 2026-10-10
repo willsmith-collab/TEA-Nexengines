@@ -9,6 +9,7 @@ import re
 import uuid
 import logging
 import asyncio
+import json
 import secrets
 from datetime import datetime, timezone, timedelta
 from typing import List, Optional
@@ -1984,6 +1985,41 @@ def _demo_slug(name: str) -> str:
     return (s or "demo") + "-" + secrets.token_urlsafe(3).lower().replace("_", "").replace("-", "")[:4]
 
 
+def _bundled_logo(slug: str):
+    f = _STATIC_DIR / "logos" / f"{slug}.png"
+    return f if f.exists() else None
+
+
+def _logo_url(slug: str, intro: dict) -> Optional[str]:
+    if intro.get("logo_path"):
+        return f"/api/demos/{slug}/intro/logo?v={intro.get('logo_version')}"
+    if _bundled_logo(slug):
+        return f"/api/demos/{slug}/intro/logo?v=bundled"
+    return None
+
+
+async def seed_client_demos():
+    """Idempotently seed bundled client-demo data (VEROOGLE) into a fresh DB, e.g. production."""
+    path = ROOT_DIR / "seed" / "veroogle_seed.json"
+    if not path.exists():
+        return
+    data = json.loads(path.read_text())
+    audit = data.get("friction_audit")
+    if audit and not await db.friction_audits.find_one({"id": audit["id"]}):
+        await db.friction_audits.insert_one({**audit})
+    demo = data.get("demo_directory")
+    if demo and not await db.demo_directory.find_one({"slug": demo["slug"]}):
+        await db.demo_directory.insert_one({**demo})
+    for line in data.get("tour_lines") or []:
+        await db.veroogle_tour_lines.update_one({"step": line["step"]}, {"$setOnInsert": line}, upsert=True)
+    settings = data.get("tour_settings")
+    if settings and not await db.veroogle_tour_settings.find_one({"key": "voice"}):
+        await db.veroogle_tour_settings.insert_one({**settings})
+    intro = data.get("demo_intro")
+    if intro and not await db.demo_intros.find_one({"slug": intro["slug"]}):
+        await db.demo_intros.insert_one({**intro})
+
+
 @api.get("/demo-directory")
 async def list_demo_directory_public():
     """Public endpoint — returns business_name + slug only, NO codes."""
@@ -1993,11 +2029,9 @@ async def list_demo_directory_public():
     ).sort("business_name", 1)
     items = await cursor.to_list(500)
     intros = {d["slug"]: d async for d in db.demo_intros.find(
-        {"slug": {"$in": [i["slug"] for i in items]}, "logo_path": {"$exists": True}},
-        {"_id": 0, "slug": 1, "logo_version": 1})}
+        {"slug": {"$in": [i["slug"] for i in items]}}, {"_id": 0, "slug": 1, "logo_path": 1, "logo_version": 1})}
     for i in items:
-        d = intros.get(i["slug"])
-        i["logo_url"] = f"/api/demos/{i['slug']}/intro/logo?v={d['logo_version']}" if d else None
+        i["logo_url"] = _logo_url(i["slug"], intros.get(i["slug"]) or {})
     return {"count": len(items), "items": items}
 
 
@@ -2229,7 +2263,7 @@ async def get_demo_intro(slug: str):
         if eng:
             default_tagline = f"Your Custom {eng}"
     headline = intro.get("headline") or demo["business_name"]
-    logo_url = f"/api/demos/{slug}/intro/logo?v={intro['logo_version']}" if intro.get("logo_path") else None
+    logo_url = _logo_url(slug, intro)
     music_url = (f"/api/static/audio/intro-swell-{slug}.mp3?v={intro.get('music_version')}"
                  if intro.get("music_version") and _swell_file(slug).exists()
                  else ("/api/static/audio/intro-swell-default.mp3" if _swell_file(None).exists() else None))
@@ -2382,7 +2416,11 @@ async def get_demo_intro_logo(slug: str):
     from fastapi.responses import Response
     intro = await db.demo_intros.find_one({"slug": slug}, {"_id": 0})
     if not intro or not intro.get("logo_path"):
-        raise HTTPException(status_code=404, detail="No logo")
+        bundled = _bundled_logo(slug)
+        if not bundled:
+            raise HTTPException(status_code=404, detail="No logo")
+        return Response(content=bundled.read_bytes(), media_type="image/png",
+                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
     content, ctype = await asyncio.to_thread(_get_object, intro["logo_path"])
     return Response(content=content, media_type=intro.get("logo_type") or ctype,
                     headers={"Cache-Control": "public, max-age=31536000, immutable"})
@@ -3065,6 +3103,10 @@ api.include_router(build_db_router(db=db, get_current_user=get_current_user))   
 @app.on_event("startup")
 async def _sandbox_startup():
     await ensure_sandbox_ttl_index(db)
+    try:
+        await seed_client_demos()
+    except Exception as e:
+        logger.warning(f"client demo seed failed: {e}")
 
 
 @app.on_event("startup")

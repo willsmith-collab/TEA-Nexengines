@@ -1,0 +1,210 @@
+{
+ "demo_directory": {
+  "id": "0782477b-ac05-42a1-9eee-239bc366387d",
+  "slug": "veroogle",
+  "business_name": "VEROOGLE",
+  "access_code": "00001",
+  "notes": "Phase 1 Client Selling Demo \u2014 merchant services (ISO/MSP) vertical",
+  "archived": false,
+  "created_at": "2026-10-10T12:56:06.366376+00:00",
+  "updated_at": "2026-10-10T16:11:47.625608+00:00",
+  "brief_id": "7ad8dd67-4cf0-4b0e-957c-ab227906fd2c",
+  "savings_override": 0
+ },
+ "friction_audit": {
+  "business_name": "VEROOGLE",
+  "industry": "Other",
+  "team_size": "Medium (6-20)",
+  "years_in_business": "3-7 years",
+  "website": "",
+  "service_area": "United States",
+  "comms_tools": [
+   "Email",
+   "Slack"
+  ],
+  "scheduling_tools": [
+   "Google Calendar",
+   "Calendly"
+  ],
+  "invoicing_tools": [
+   "QuickBooks"
+  ],
+  "crm_tools": [
+   "Salesforce",
+   "Spreadsheet"
+  ],
+  "inventory_tools": [
+   "Spreadsheet"
+  ],
+  "reporting_tools": [
+   "Dashboard tool (Metabase, Looker...)",
+   "Spreadsheet exports"
+  ],
+  "tech_frustrations": "Lead lists, underwriting docs and residual reports all live in different tools.",
+  "bottleneck": "Reps spend hours every day pulling merchant leads, re-keying statements and chasing onboarding documents by hand.",
+  "secondary_bottleneck": "Residual splits across multiple ISOs are reconciled manually in spreadsheets.",
+  "data_leakage": "Merchant docs emailed back and forth with no single source of truth.",
+  "bottleneck_frequency": "Daily",
+  "revenue_impact": "Slow onboarding costs deals to faster competitors.",
+  "success_90_days": "Leads scored and routed automatically; statement analysis in under a minute.",
+  "key_kpis": [],
+  "growth_goals_12mo": "Double merchant portfolio without adding headcount.",
+  "required_integrations": "Processor reporting, Google Drive",
+  "timeline": "1-3 months",
+  "budget_tier": "",
+  "preferred_engagement": "",
+  "best_call_time": "Weekday mornings",
+  "full_name": "VEROOGLE (sample audit)",
+  "email": "sample-audit@veroogle.example",
+  "phone": "",
+  "current_tools": "",
+  "id": "7ad8dd67-4cf0-4b0e-957c-ab227906fd2c",
+  "engine_recommendation": "Flow Engine",
+  "friction_score": 82,
+  "status": "new",
+  "is_sample": true,
+  "consultation_fee": 499,
+  "payment_status": "waived",
+  "submitted_at": "2026-10-10T16:04:07.191573+00:00"
+ },
+ "tour_lines": [
+  {
+   "step": "09",
+   "text": "Phase 5 is the force multiplier \u2014 a developer API, when, then workflow logic, churn warnings, and AI-powered support. This is where VE'ROOGLE scales without adding headcount.",
+   "version": "2026-10-10T17:40:41.864107+00:00"
+  },
+  {
+   "step": "03",
+   "text": "Hot leads are the ones scoring seventy or higher \u2014 These are ready to call today. The number updates the moment you tune the weights to match your appetite.",
+   "version": "2026-10-10T17:40:20.273146+00:00"
+  },
+  {
+   "step": "01",
+   "text": "This number right here is what Nex'engines saves VE'ROOGLE every year. It's built from your friction audit: the hours your team loses to manual work, plus the tools we replace. And it keeps climbing while Nex'engines continues to work while you sleep.",
+   "version": "2026-10-10T17:40:16.671468+00:00"
+  },
+  {
+   "step": "02",
+   "text": "This tile counts every prospect pulled from Google Scrape, along with local permit filings. One click runs a geo-filtered sweep across your target vertical.",
+   "version": "2026-10-10T17:40:18.484530+00:00"
+  },
+  {
+   "step": "04",
+   "text": "Pipeline volume rolls up the monthly card volume of every merchant you've moved into VE'ROOGLE's acquisition flow. That's your revenue in motion.",
+   "version": "2026-10-10T17:40:21.954441+00:00"
+  },
+  {
+   "step": "05",
+   "text": "Phase 1 is where the money gets made. Scraping, scoring, outreach, and a merchant statement analyzer that shows the client their savings in under a minute. All four tools are live right now.",
+   "version": "2026-10-10T17:40:24.046229+00:00"
+  },
+  {
+   "step": "06",
+   "text": "Phase 2 takes qualified leads straight into dynamic intake, document vault, KYB and KYC, and automated underwriting. Phase 1 hands off the moment a merchant says yes.",
+   "version": "2026-10-10T17:40:26.148892+00:00"
+  },
+  {
+   "step": "07",
+   "text": "Phase 3 is the risk engine \u2014 M I D monitoring, fraud scoring, chargeback automation, and your multi-I S O residual splits. It keeps your book healthy once the deal is closed.",
+   "version": "2026-10-10T17:40:28.292136+00:00"
+  },
+  {
+   "step": "08",
+   "text": "Phase 4 is the cash side \u2014 processor reconciliation, agent payouts, terminal management, and gateway routing. Everything you need to run clean books and ship hardware.",
+   "version": "2026-10-10T17:40:30.292059+00:00"
+  },
+  {
+   "step": "S1",
+   "text": "Quick recap. Those four numbers up top tell the whole story: what Nexengines saves you every year, how many prospects we've pulled, which ones are hot enough to call today, and the card volume already moving through your pipeline. Now let's look at the tools that drive them.",
+   "version": "2026-10-10T17:40:33.269030+00:00"
+  },
+  {
+   "step": "S2",
+   "text": "So, Phase 1 in a nutshell. We find the merchants, score them, work them through the pipeline, and prove their savings straight from their own statement. That's your front door. Next, let's see what happens once a merchant says yes.",
+   "version": "2026-10-10T17:40:35.956951+00:00"
+  },
+  {
+   "step": "S3",
+   "text": "And that's VEROOGLE end to end. Phase 1 finds and wins the merchant. Phase 2 onboards and verifies them. Phase 3 protects your book. Phase 4 keeps the money and the hardware moving. And Phase 5 automates all of it, so you scale without adding headcount. Let's talk about getting you live.",
+   "version": "2026-10-10T17:40:39.594770+00:00"
+  },
+  {
+   "step": "IN",
+   "text": "VEROOGLE. Powered by Nexengines. Let's show you what's possible.",
+   "version": "2026-10-10T17:40:13.858576+00:00"
+  },
+  {
+   "step": "P1",
+   "text": "First, Lead Scraping and Discovery. Pick a vertical and a city, and VEROOGLE pulls every matching merchant in seconds: address, estimated card volume, permits and a direct phone number. Watch. We just found a fresh batch of restaurants in Columbus and pushed the best ones straight into scoring.",
+   "version": "2026-10-10T17:46:47.571957+00:00"
+  },
+  {
+   "step": "P2",
+   "text": "Next, the Lead Scoring and Intake Matrix. Every merchant is scored against your appetite: volume, vertical risk, and how long they've been in business. Hot leads float to the top, so your reps only call the ones worth calling. We'll send the top prospects into the pipeline.",
+   "version": "2026-10-10T17:46:50.781497+00:00"
+  },
+  {
+   "step": "P3",
+   "text": "Here's the Lead Pipeline with Automatic Outreach. Each merchant moves from scraped, to contacted, to statement in hand, all the way to won. And every stage fires its own text, email and voice touch automatically. Watch this lead advance, and the next outreach goes out on its own.",
+   "version": "2026-10-10T17:46:54.177595+00:00"
+  },
+  {
+   "step": "P4",
+   "text": "Finally, Statement Review and Rate Analysis. Drop in a merchant's processing statement and VEROOGLE breaks down every line, spots the hidden markups, and shows exactly how much they'd save switching to you. That's the number that closes the deal.",
+   "version": "2026-10-10T17:46:57.276940+00:00"
+  },
+  {
+   "step": "HY",
+   "text": "Welcome to VEROOGLE's custom engine, built by Nexengines. When your Nexengines pro hits Demo, you'll watch it work live: merchants found in seconds, scored, worked through an outreach pipeline that runs itself, and savings proven from a real statement. Sit back.",
+   "version": "2026-10-10T18:08:18.644771+00:00"
+  }
+ ],
+ "tour_settings": {
+  "key": "voice",
+  "active": "dSByRdUbTGloB7TFA1qD",
+  "voices": [
+   {
+    "voice_id": "QAmlwgbPtjxpk7u98Qs9",
+    "name": "Adam - Compelling"
+   },
+   {
+    "voice_id": "jFQ4PlVU9MHGkgX18eAV",
+    "name": "Will Smith Persuasive 01"
+   },
+   {
+    "voice_id": "ZoiZ8fuDWInAcwPXaVeq",
+    "name": "Josh - Conversational Agent"
+   },
+   {
+    "voice_id": "yj30vwTGJxSHezdAGsv9",
+    "name": "Jessa - Easygoing and Effortless"
+   },
+   {
+    "voice_id": "DtQLDxHbTiQTpVVanTy1",
+    "name": "Justin Case - Trustworthy Ad Narrator"
+   },
+   {
+    "voice_id": "D11AWvkESE7DJwqIVi7L",
+    "name": "Brian - Clean, Professional and Balanced"
+   },
+   {
+    "voice_id": "wAGzRVkxKEs8La0lmdrE",
+    "name": "Sully - Mature, Deep and Intriguing"
+   },
+   {
+    "voice_id": "dSByRdUbTGloB7TFA1qD",
+    "name": "Jon - Catalyst"
+   },
+   {
+    "voice_id": "k9KXsQFJqzAoomTCOrJB",
+    "name": "Clara - Loud, Pushy and Energetic"
+   }
+  ]
+ },
+ "demo_intro": {
+  "slug": "veroogle",
+  "headline": "VEROOGLE",
+  "tagline": "Your Custom Business Engine",
+  "updated_at": "2026-10-10T16:30:13.097513+00:00"
+ }
+}
