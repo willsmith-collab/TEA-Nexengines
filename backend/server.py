@@ -277,6 +277,24 @@ class DemoDirectoryVerify(BaseModel):
     code: str
 
 
+class VerooglCardCreate(BaseModel):
+    phase: int   # 2 | 3 | 4 | 5
+    card_id: str # e.g. "T2500cr"
+    title: str
+    hint: Optional[str] = ""
+    icon_key: Optional[str] = "radio"
+    position: Optional[int] = None
+
+
+class VerooglCardUpdate(BaseModel):
+    phase: Optional[int] = None
+    card_id: Optional[str] = None
+    title: Optional[str] = None
+    hint: Optional[str] = None
+    icon_key: Optional[str] = None
+    position: Optional[int] = None
+
+
 # ============================================================
 # BUSINESS LOGIC
 # ============================================================
@@ -2106,6 +2124,114 @@ async def render_veroogle_tour(_=Depends(get_current_user)):
             raise HTTPException(status_code=502, detail=f"Step {step_id} failed: {e}")
 
     return {"count": len(rendered), "voice_id": voice_id, "files": rendered}
+
+
+# ============================================================
+# VEROOGLE EDITABLE DEMO CARDS — the Phase 2-5 stub tiles are editable
+# in-place on the demo board (add / edit / delete).  Phase 1's four
+# interactive cards (T1010cr-T1040cr) stay hand-coded.
+# ============================================================
+_VEROOGLE_DEFAULT_CARDS = [
+    (2, "T2500cr", "Dynamic Intake",                        "Custom merchant application & owner profile capture",  "file-text"),
+    (2, "T2220cr", "Document Vault",                        "Encrypted doc repository + Google Drive mirror",       "shield-check"),
+    (2, "T2300cr", "Automated KYB / KYC Verification",      "Background, TIN, OFAC, SOS",                           "file-signature"),
+    (2, "T2400cr", "Automated Underwriting & Risk Scoring", "Custom underwriting rules + limit setting",            "scale"),
+    (3, "T3100cr", "MID Monitoring & Volume Tracking",      "Volume caps + velocity limits",                        "bar-chart-3"),
+    (3, "T3200cr", "Fraud Scoring & Anomaly Alerts",        "Early alert triggers + anomaly detection",             "siren"),
+    (3, "T3300cr", "Chargeback & Dispute Hub",              "Ethoca / RDR alerts + auto representment",             "alert-triangle"),
+    (3, "T4100cr", "Multi-Tier Residual Engine",            "Multi-ISO agent splits + payout logic",                "layers"),
+    (4, "T4200cr", "Processor Reconciliation & Auditing",   "Buy-rate vs clearing report reconciliation",           "landmark"),
+    (4, "T4300cr", "Automated Payouts & Commission Reports","ACH staging + agent statement views",                  "wallet"),
+    (4, "T5100cr", "Terminal Management & Deployment",      "POS hardware inventory + shipping",                    "package-search"),
+    (4, "T5200cr", "Gateway & MID-Routing Integration",     "Multi-MID load balancing + routing",                   "globe"),
+    (5, "T5300cr", "Developer API & Webhooks",              "API keys + custom event triggers",                     "code-2"),
+    (5, "T4480cr", "Workflow Logic",                        "Event-driven when-then automation engine",             "zap"),
+    (5, "T6100cr", "Merchant Success & Churn Warning",      "Volume drop detection + retention triggers",           "life-buoy"),
+    (5, "T6200cr", "Operations Support & AI Ticketing",     "Support dashboard + AI troubleshooting",               "heart-handshake"),
+]
+
+
+async def _ensure_veroogle_cards_seeded():
+    existing = await db.veroogle_tour_cards.count_documents({})
+    if existing > 0:
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    docs = []
+    for i, (phase, cid, title, hint, icon) in enumerate(_VEROOGLE_DEFAULT_CARDS):
+        docs.append({
+            "id": str(uuid.uuid4()),
+            "phase": phase,
+            "card_id": cid,
+            "title": title,
+            "hint": hint,
+            "icon_key": icon,
+            "position": i,
+            "archived": False,
+            "created_at": now,
+            "updated_at": now,
+        })
+    if docs:
+        await db.veroogle_tour_cards.insert_many(docs)
+
+
+@api.get("/demos/veroogle/cards")
+async def list_veroogle_cards_public():
+    await _ensure_veroogle_cards_seeded()
+    docs = await db.veroogle_tour_cards.find(
+        {"archived": {"$ne": True}},
+        {"_id": 0},
+    ).sort([("phase", 1), ("position", 1), ("created_at", 1)]).to_list(500)
+    return {"count": len(docs), "items": docs}
+
+
+@api.post("/admin/demos/veroogle/cards")
+async def create_veroogle_card(payload: VerooglCardCreate, _=Depends(get_current_user)):
+    if payload.phase not in (2, 3, 4, 5):
+        raise HTTPException(status_code=400, detail="phase must be 2, 3, 4 or 5")
+    now = datetime.now(timezone.utc).isoformat()
+    pos = payload.position
+    if pos is None:
+        last = await db.veroogle_tour_cards.find({"phase": payload.phase, "archived": {"$ne": True}}).sort("position", -1).limit(1).to_list(1)
+        pos = (last[0]["position"] + 1) if last else 0
+    doc = {
+        "id": str(uuid.uuid4()),
+        "phase": payload.phase,
+        "card_id": (payload.card_id or "").strip() or f"TCUST-{secrets.token_hex(2).upper()}",
+        "title": payload.title.strip(),
+        "hint": (payload.hint or "").strip(),
+        "icon_key": payload.icon_key or "radio",
+        "position": pos,
+        "archived": False,
+        "created_at": now,
+        "updated_at": now,
+    }
+    await db.veroogle_tour_cards.insert_one({**doc})
+    return doc
+
+
+@api.patch("/admin/demos/veroogle/cards/{card_id}")
+async def update_veroogle_card(card_id: str, upd: VerooglCardUpdate, _=Depends(get_current_user)):
+    patch = {k: v for k, v in upd.model_dump().items() if v is not None}
+    if "phase" in patch and patch["phase"] not in (2, 3, 4, 5):
+        raise HTTPException(status_code=400, detail="phase must be 2, 3, 4 or 5")
+    if "title" in patch:
+        patch["title"] = patch["title"].strip()
+    if "hint" in patch:
+        patch["hint"] = patch["hint"].strip()
+    patch["updated_at"] = datetime.now(timezone.utc).isoformat()
+    r = await db.veroogle_tour_cards.update_one({"id": card_id}, {"$set": patch})
+    if r.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Card not found")
+    doc = await db.veroogle_tour_cards.find_one({"id": card_id}, {"_id": 0})
+    return doc
+
+
+@api.delete("/admin/demos/veroogle/cards/{card_id}")
+async def delete_veroogle_card(card_id: str, _=Depends(get_current_user)):
+    r = await db.veroogle_tour_cards.delete_one({"id": card_id})
+    if r.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Card not found")
+    return {"success": True}
 
 
 # ============================================================

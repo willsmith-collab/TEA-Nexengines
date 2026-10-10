@@ -5,14 +5,25 @@
  * built. Uses the same glass-morphism chrome as the real NDS cards.
  */
 import React from "react";
-import { Radio } from "lucide-react";
+import { Radio, Pencil } from "lucide-react";
 
-export default function PhaseStubCard({ id, title, hint, Icon }) {
+export default function PhaseStubCard({ id, title, hint, Icon, editable, onEdit }) {
   return (
     <div
       data-testid={`veroogle-stub-${id.toLowerCase()}`}
-      className="glass-card rounded-xl px-4 py-4 flex flex-col gap-3 overflow-hidden group transition-all duration-300 hover:-translate-y-1 cursor-pointer"
+      className="glass-card rounded-xl px-4 py-4 flex flex-col gap-3 overflow-hidden group transition-all duration-300 hover:-translate-y-1 relative"
     >
+      {editable && (
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); onEdit?.(); }}
+          data-testid={`veroogle-stub-edit-${id.toLowerCase()}`}
+          title="Edit card"
+          className="absolute top-2 right-2 p-1.5 rounded-md bg-navy-950/80 border border-white/10 text-slate-400 hover:text-brand-cyan hover:border-brand-cyan/60 transition opacity-0 group-hover:opacity-100"
+        >
+          <Pencil className="w-3 h-3" />
+        </button>
+      )}
       <div className="flex items-start justify-between gap-3">
         <div className="p-1.5 rounded-lg bg-navy-950 border border-slate-800 text-slate-300 group-hover:border-brand-blue/50 group-hover:text-brand-cyan transition shrink-0">
           {Icon ? <Icon className="w-4 h-4" /> : <Radio className="w-4 h-4" />}

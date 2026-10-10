@@ -10,10 +10,13 @@
  * writes to the DB. Native card IDs (T1010cr → T6200cr) are preserved
  * exactly as spec'd in AGENT DIRECTIVE: CLIENT DEMO SCOPE.
  */
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import axios from "axios";
+import { Plus } from "lucide-react";
 import AccordionSection from "@/components/nds/AccordionSection";
 import { DemoModeProvider } from "@/lib/demoMode";
 import { GuidedTourProvider } from "@/lib/guidedTour";
+import { API } from "@/lib/auth";
 import LeadScrapingCard from "@/components/clientDemo/LeadScrapingCard";
 import LeadScoringCard from "@/components/clientDemo/LeadScoringCard";
 import LeadPipelineCard from "@/components/clientDemo/LeadPipelineCard";
@@ -24,46 +27,15 @@ import TourControlStrip from "@/components/clientDemo/tour/TourControlStrip";
 import TourOverlay from "@/components/clientDemo/tour/TourOverlay";
 import { VEROOGLE_TOUR_SCRIPT } from "@/components/clientDemo/tour/verooglTourScript";
 import { scoreLead, tierOf } from "@/components/clientDemo/scoring";
-import {
-  FileText, ShieldCheck, FileSignature, Scale,
-  BarChart3, Siren, AlertTriangle, Layers,
-  Landmark, Wallet, PackageSearch, Globe,
-  Code2, Zap, LifeBuoy, HeartHandshake,
-} from "lucide-react";
-
-const PHASE_STUBS = {
-  phase2: [
-    { id: "T2500cr", title: "Dynamic Intake",                        hint: "Custom merchant application & owner profile capture", Icon: FileText },
-    { id: "T2220cr", title: "Document Vault",                        hint: "Encrypted doc repository + Google Drive mirror",      Icon: ShieldCheck },
-    { id: "T2300cr", title: "Automated KYB / KYC Verification",      hint: "Background, TIN, OFAC, SOS",                          Icon: FileSignature },
-    { id: "T2400cr", title: "Automated Underwriting & Risk Scoring", hint: "Custom underwriting rules + limit setting",           Icon: Scale },
-  ],
-  phase3: [
-    { id: "T3100cr", title: "MID Monitoring & Volume Tracking",      hint: "Volume caps + velocity limits",                       Icon: BarChart3 },
-    { id: "T3200cr", title: "Fraud Scoring & Anomaly Alerts",        hint: "Early alert triggers + anomaly detection",            Icon: Siren },
-    { id: "T3300cr", title: "Chargeback & Dispute Hub",              hint: "Ethoca / RDR alerts + auto representment",            Icon: AlertTriangle },
-    { id: "T4100cr", title: "Multi-Tier Residual Engine",            hint: "Multi-ISO agent splits + payout logic",               Icon: Layers },
-  ],
-  phase4: [
-    { id: "T4200cr", title: "Processor Reconciliation & Auditing",   hint: "Buy-rate vs clearing report reconciliation",          Icon: Landmark },
-    { id: "T4300cr", title: "Automated Payouts & Commission Reports",hint: "ACH staging + agent statement views",                 Icon: Wallet },
-    { id: "T5100cr", title: "Terminal Management & Deployment",      hint: "POS hardware inventory + shipping",                   Icon: PackageSearch },
-    { id: "T5200cr", title: "Gateway & MID-Routing Integration",     hint: "Multi-MID load balancing + routing",                  Icon: Globe },
-  ],
-  phase5: [
-    { id: "T5300cr", title: "Developer API & Webhooks",              hint: "API keys + custom event triggers",                    Icon: Code2 },
-    { id: "T4480cr", title: "Workflow Logic",                        hint: "Event-driven when-then automation engine",            Icon: Zap },
-    { id: "T6100cr", title: "Merchant Success & Churn Warning",      hint: "Volume drop detection + retention triggers",          Icon: LifeBuoy },
-    { id: "T6200cr", title: "Operations Support & AI Ticketing",     hint: "Support dashboard + AI troubleshooting",              Icon: HeartHandshake },
-  ],
-};
+import { resolveIcon } from "@/components/clientDemo/verooglIcons";
+import CardEditModal from "@/components/clientDemo/CardEditModal";
 
 const PHASE_META = [
   { id: "phase1_veroogle", kicker: "// PHASE 1 · ACTIVE",      title: "Lead Intelligence & Acquisition" },
-  { id: "phase2_veroogle", kicker: "// PHASE 2 · LISTENING",   title: "Onboarding & Merchant Verification" },
-  { id: "phase3_veroogle", kicker: "// PHASE 3 · LISTENING",   title: "Portfolio Risk & Dispute Operations" },
-  { id: "phase4_veroogle", kicker: "// PHASE 4 · LISTENING",   title: "Financial Accounting & Terminal Logistics" },
-  { id: "phase5_veroogle", kicker: "// PHASE 5 · LISTENING",   title: "Automation, Analytics & AI Support" },
+  { id: "phase2_veroogle", kicker: "// PHASE 2 · LISTENING",   title: "Onboarding & Merchant Verification",            phase: 2 },
+  { id: "phase3_veroogle", kicker: "// PHASE 3 · LISTENING",   title: "Portfolio Risk & Dispute Operations",           phase: 3 },
+  { id: "phase4_veroogle", kicker: "// PHASE 4 · LISTENING",   title: "Financial Accounting & Terminal Logistics",     phase: 4 },
+  { id: "phase5_veroogle", kicker: "// PHASE 5 · LISTENING",   title: "Automation, Analytics & AI Support",            phase: 5 },
 ];
 
 let _idSeed = 0;
@@ -93,6 +65,34 @@ export default function VerooglePage() {
     () => scoringPool.filter((l) => tierOf(scoreLead(l, weights)) === "hot").length,
     [scoringPool, weights]
   );
+
+  // Editable Phase 2-5 cards.  Fetched from the backend, which seeds
+  // the 16 defaults on first access.  Admin controls (edit pencil +
+  // "Add card" button) only render when a bearer token is present
+  // in localStorage.
+  const [cards, setCards]       = useState([]);
+  const [cardsLoading, setCardsLoading] = useState(true);
+  const [editing, setEditing]   = useState(null); // card obj or null
+  const [addingPhase, setAddingPhase] = useState(null); // 2|3|4|5|null
+  const [isAdmin] = useState(() => {
+    try { return !!localStorage.getItem("nex_token"); } catch { return false; }
+  });
+
+  const loadCards = async () => {
+    try {
+      const { data } = await axios.get(`${API}/demos/veroogle/cards`);
+      setCards(data.items || []);
+    } catch { /* silent */ }
+    finally { setCardsLoading(false); }
+  };
+
+  useEffect(() => { loadCards(); }, []);
+
+  const cardsByPhase = useMemo(() => {
+    const by = { 2: [], 3: [], 4: [], 5: [] };
+    cards.forEach((c) => { if (by[c.phase]) by[c.phase].push(c); });
+    return by;
+  }, [cards]);
 
   return (
     <DemoModeProvider value>
@@ -149,9 +149,9 @@ export default function VerooglePage() {
           </div>
         </AccordionSection>
 
-        {/* Phases 2-5 — compact "listening" stubs */}
-        {PHASE_META.slice(1).map((p, i) => {
-          const stubs = PHASE_STUBS[`phase${i + 2}`];
+        {/* Phases 2-5 — editable "listening" stubs */}
+        {PHASE_META.slice(1).map((p) => {
+          const stubs = cardsByPhase[p.phase] || [];
           return (
             <AccordionSection
               key={p.id}
@@ -160,8 +160,34 @@ export default function VerooglePage() {
               title={p.title}
               defaultOpen={false}
             >
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                {stubs.map((s) => <PhaseStubCard key={s.id} {...s} />)}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" data-testid={`veroogle-grid-phase${p.phase}`}>
+                {stubs.map((s) => (
+                  <PhaseStubCard
+                    key={s.id}
+                    id={s.card_id}
+                    title={s.title}
+                    hint={s.hint}
+                    Icon={resolveIcon(s.icon_key)}
+                    editable={isAdmin}
+                    onEdit={() => setEditing(s)}
+                  />
+                ))}
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => setAddingPhase(p.phase)}
+                    data-testid={`veroogle-add-card-phase${p.phase}`}
+                    className="glass-card rounded-xl px-4 py-4 flex flex-col items-center justify-center gap-2 text-slate-400 hover:text-brand-cyan border-dashed transition-all duration-300 hover:-translate-y-1 min-h-[128px] border-2 border-white/10 hover:border-brand-cyan/60"
+                  >
+                    <Plus className="w-5 h-5" />
+                    <span className="font-mono text-[10px] tracking-[0.18em] uppercase">Add card</span>
+                  </button>
+                )}
+                {!isAdmin && stubs.length === 0 && !cardsLoading && (
+                  <div className="col-span-full text-slate-500 font-mono text-[10px] tracking-[0.18em] uppercase text-center py-6">
+                    No cards in this phase.
+                  </div>
+                )}
               </div>
             </AccordionSection>
           );
@@ -169,6 +195,16 @@ export default function VerooglePage() {
       </div>
         <TourOverlay />
       </GuidedTourProvider>
+
+      {(editing || addingPhase !== null) && (
+        <CardEditModal
+          card={editing}
+          defaultPhase={addingPhase ?? editing?.phase ?? 2}
+          onClose={() => { setEditing(null); setAddingPhase(null); }}
+          onSaved={() => loadCards()}
+          onDeleted={() => loadCards()}
+        />
+      )}
     </DemoModeProvider>
   );
 }
