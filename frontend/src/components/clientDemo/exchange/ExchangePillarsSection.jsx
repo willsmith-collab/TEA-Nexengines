@@ -55,7 +55,7 @@ export default function ExchangePillarsSection() {
   return (
     <section data-testid="exchange-pillars-section" className="mt-8 rounded-3xl border border-[#D4AF37]/30 bg-gradient-to-b from-[#120C1C] to-[#0A0612] p-6 md:p-8">
       <div className="mb-6">
-        <div className="font-mono text-[10px] tracking-[0.28em] uppercase text-[#C9A227]">// Commitment to Career · Streets to Stability</div>
+        <div className="font-mono text-[10px] tracking-[0.28em] uppercase text-[#C9A227]">// 03 · Commitment to Career · Streets to Stability</div>
         <h2 className="mt-1 text-3xl md:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white to-[#F4D88A] bg-clip-text text-transparent">The Four Pillars</h2>
         <p className="mt-1 text-sm text-slate-400">A 24-month, whole-person transformation built on an unbreakable foundation.</p>
       </div>

@@ -92,7 +92,7 @@ export default function ExchangeJourneySection() {
   return (
     <section data-testid="exchange-journey-section" className="mt-8 rounded-3xl border border-[#D4AF37]/20 bg-[#0A0612] p-6 md:p-8">
       <div className="mb-6">
-        <div className="font-mono text-[10px] tracking-[0.28em] uppercase text-[#C9A227]">// 07 · Streets to Graduation</div>
+        <div className="font-mono text-[10px] tracking-[0.28em] uppercase text-[#C9A227]">// 08 · Streets to Graduation</div>
         <h2 className="mt-1 text-2xl md:text-3xl font-extrabold tracking-tight text-white">A Resident&apos;s Journey</h2>
       </div>
       <div className="flex gap-6">

@@ -66,8 +66,8 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
         <GuidedTourProvider script={script}>
           <TourControlStrip jumps={jumps} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => { setShowHype(false); setShowIntro(true); }} pulseStart={showHype} />
           <ExchangeHero key={heroKey} name={name} accent={accent} beats={script} logoUrl={intro?.logo_url ? `${BASE}${intro.logo_url}` : null} />
-          <ExchangePillarsSection />
           <ExchangeGovSection />
+          <ExchangePillarsSection />
           <ExchangeIntakeSection />
           <ExchangeSanctuarySection />
           <ExchangeCareerSection />
