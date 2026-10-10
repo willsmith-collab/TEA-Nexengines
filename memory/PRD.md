@@ -632,3 +632,9 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - Demo directory entry `exchange-alliance` (The Exchange Alliance, code 00002, accent #10b981) auto-seeded on startup (prod too). Fully independent: own page `ExchangeAlliancePage.jsx`, own script `exchange/exchangeTourScript.js`, no VEROOGLE content/cards.
 - Tour shell reused (Auto/Manual, spotlight, arrows, caption, dots, ElevenLabs MP3). Beat 01 recorded (`exchange-alliance-step-01.mp3`); beats 02-06 placeholders (silent, never rendered).
 - Next: user will supply Exchange Alliance phase info -> draft phase plan (phases + 4 cards each) for approval, then build one phase at a time with intro, finale, Book a call.
+
+## 2026-10 — Exchange Alliance branding + cinematic intro (DONE, tested iteration_34)
+- Brand pulled from hoh2life.com: bg #0A0612, gold #D4AF37/#F4D88A/#C9A227, forest #1B4332, teal #0F766E. TEA medallion logo bundled at backend/static/logos/exchange-alliance.png (transparent).
+- `.tea-theme` CSS overrides (index.css) + DemoBrand `tourColors` make tour ring/arrow/caption/dots gold on Exchange only; VEROOGLE stays cyan.
+- `ExchangeIntro.jsx`: gold ring draw, medallion reveal, doorway light sweep, typed title, subtitle, tagline "Serving the Last, the Least and the Lost" + "His Mission · His Mandate", gold particles; ElevenLabs swell `exchange-alliance-intro-swell.mp3` + narration line `IN` (editable/recordable like other lines).
+- TourOverlay places caption to the right of the target when there's no room above/below.
