@@ -12,6 +12,13 @@ import axios from "axios";
 import { API } from "@/lib/auth";
 import { ArrowLeft, Cpu } from "lucide-react";
 import DemoTopBar from "@/components/DemoTopBar";
+import VerooglePage from "@/pages/clientDemos/VerooglePage";
+
+/* Registry of built-out client demos.  Add a new slug here when its
+ * dedicated page component ships. */
+const CLIENT_DEMO_REGISTRY = {
+  veroogle: VerooglePage,
+};
 
 export default function ClientDemoPage() {
   const { slug } = useParams();
@@ -38,6 +45,8 @@ export default function ClientDemoPage() {
     return <Navigate to={`/demos/${slug}/unlock`} replace />;
   }
 
+  const ClientCanvas = CLIENT_DEMO_REGISTRY[slug];
+
   return (
     <section
       data-testid="client-demo-page"
@@ -45,9 +54,9 @@ export default function ClientDemoPage() {
       className="min-h-screen bg-[#0A192F] text-slate-100"
     >
       <DemoTopBar />
-      <div className="py-16 px-6 md:px-10">
-      <div className="max-w-5xl mx-auto">
-        <div className="flex items-center justify-between gap-4 mb-10">
+      <div className="py-10 px-6 md:px-10">
+      <div className="max-w-7xl mx-auto">
+        <div className="flex items-center justify-between gap-4 mb-8">
           <Link
             to="/demos"
             data-testid="client-demo-back"
@@ -60,7 +69,7 @@ export default function ClientDemoPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 mb-4">
+        <div className="flex items-center gap-3 mb-8">
           <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-brand-blue via-brand-cyan to-brand-emerald flex items-center justify-center">
             <Cpu className="w-6 h-6 text-navy-950" />
           </div>
@@ -72,24 +81,28 @@ export default function ClientDemoPage() {
           </div>
         </div>
 
-        <div
-          data-testid="client-demo-canvas"
-          className="mt-10 rounded-2xl border border-white/10 bg-navy-900/60 backdrop-blur-md p-10 min-h-[400px] flex items-center justify-center text-center"
-        >
-          <div>
-            <div className="font-mono text-[10px] tracking-[0.24em] uppercase text-brand-cyan mb-3">
-              // BLANK CANVAS
+        {ClientCanvas ? (
+          <ClientCanvas businessName={businessName || slug} slug={slug} />
+        ) : (
+          <div
+            data-testid="client-demo-canvas"
+            className="mt-6 rounded-2xl border border-white/10 bg-navy-900/60 backdrop-blur-md p-10 min-h-[400px] flex items-center justify-center text-center"
+          >
+            <div>
+              <div className="font-mono text-[10px] tracking-[0.24em] uppercase text-brand-cyan mb-3">
+                // BLANK CANVAS
+              </div>
+              <p className="text-slate-300 text-lg max-w-xl">
+                This demo canvas will be built out for{" "}
+                <span className="text-white font-semibold">{businessName || slug}</span>{" "}
+                in the next prompt.
+              </p>
+              <p className="text-slate-500 text-sm mt-3">
+                The directory → unlock → demo flow is wired and ready.
+              </p>
             </div>
-            <p className="text-slate-300 text-lg max-w-xl">
-              This demo canvas will be built out for{" "}
-              <span className="text-white font-semibold">{businessName || slug}</span>{" "}
-              in the next prompt.
-            </p>
-            <p className="text-slate-500 text-sm mt-3">
-              The directory → unlock → demo flow is wired and ready.
-            </p>
           </div>
-        </div>
+        )}
       </div>
       </div>
     </section>
