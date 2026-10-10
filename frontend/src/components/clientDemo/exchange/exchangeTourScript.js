@@ -23,6 +23,12 @@ export const EXCHANGE_TOUR_SCRIPT = [
     step: "02",
     target: "exchange-gov-section",
     dock: "exchange-gov-dock",
+    cues: [
+      { phrase: "cost avoidance", target: "exchange-gov-card-cost-roi" },
+      { phrase: "inter-agency", target: "exchange-gov-card-data-sharing" },
+      { phrase: "bed capacity", target: "exchange-gov-card-bed-capacity" },
+      { phrase: "grant compliance", target: "exchange-gov-card-grant-ledger" },
+    ],
     kicker: "// 02 · GOVERNMENT & MUNICIPALITIES",
     title: "Government & Municipalities",
     caption: "",

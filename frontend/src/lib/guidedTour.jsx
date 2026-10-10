@@ -38,6 +38,7 @@ export function GuidedTourProvider({ script, onComplete, children }) {
         const old = audioRef.current;
         old.onended = null;
         old.onerror = null;
+        old.onloadedmetadata = null;
         old.pause();
         old.currentTime = 0;
         audioRef.current = null;
@@ -50,7 +51,7 @@ export function GuidedTourProvider({ script, onComplete, children }) {
   // Play the step audio.  Returns a Promise that resolves with the
   // approximate step duration in ms (so Auto mode can schedule the
   // next advance even if `ended` doesn't fire — e.g. autoplay policy).
-  const playStep = useCallback((current, { onEnded } = {}) => {
+  const playStep = useCallback((current, { onEnded, onDuration } = {}) => {
     stopSpeech();
     if (!current) return 0;
     if (current.silent) return MIN_STEP_MS;
@@ -61,6 +62,7 @@ export function GuidedTourProvider({ script, onComplete, children }) {
       audioRef.current = a;
       a.onended = () => { setSpeaking(false); onEnded?.(); };
       a.onerror = () => { setSpeaking(false); onEnded?.(); };
+      a.onloadedmetadata = () => { if (audioRef.current === a && Number.isFinite(a.duration)) onDuration?.(a.duration * 1000); };
       setSpeaking(true);
       a.play().catch(() => { if (audioRef.current !== a) return; setSpeaking(false); onEnded?.(); });
       // Rough fallback duration — audio reports real duration via
@@ -170,6 +172,13 @@ export function GuidedTourProvider({ script, onComplete, children }) {
           autoTimerRef.current = setTimeout(advance, EXTRA_PAD_MS);
         }
       },
+      // Real clip length known: push the safety net past the end of the audio.
+      onDuration: (ms) => {
+        if (mode === "auto") {
+          clearTimer();
+          autoTimerRef.current = setTimeout(advance, ms + EXTRA_PAD_MS + 2000);
+        }
+      },
     });
 
     // Safety net — even if `ended` doesn't fire (browser autoplay
@@ -201,8 +210,15 @@ export function GuidedTourProvider({ script, onComplete, children }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [mode, stop, next, prev, togglePause]);
 
+  // 0..1 progress through the current clip (null when no audio is loaded).
+  const getAudioProgress = useCallback(() => {
+    const a = audioRef.current;
+    return a && Number.isFinite(a.duration) && a.duration > 0 ? a.currentTime / a.duration : null;
+  }, []);
+
   const value = useMemo(() => ({
     script,
+    getAudioProgress,
     step,
     mode,
     speaking,
@@ -211,7 +227,7 @@ export function GuidedTourProvider({ script, onComplete, children }) {
     isPaused: mode === "paused",
     isAuto: mode === "auto" || mode === "paused",
     start, stop, next, prev, togglePause, pauseForEdit, replay,
-  }), [script, step, mode, speaking, start, stop, next, prev, togglePause, pauseForEdit, replay]);
+  }), [script, step, mode, speaking, start, stop, next, prev, togglePause, pauseForEdit, replay, getAudioProgress]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
