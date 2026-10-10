@@ -1,13 +1,12 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { Fingerprint } from "lucide-react";
 import { useGuidedTour } from "@/lib/guidedTour";
 
 // Beat 01 canvas — centered headline + subtitle, with the 6-beat rail beneath.
-export default function ExchangeHero({ name, accent, beats }) {
+export default function ExchangeHero({ name, accent, beats, logoUrl }) {
   const { isActive, step } = useGuidedTour();
   return (
-    <div data-testid="exchange-canvas" className="relative mt-6 rounded-3xl border border-white/10 bg-[#070D1A] overflow-hidden">
+    <div data-testid="exchange-canvas" className="relative mt-6 rounded-3xl border border-[#D4AF37]/20 bg-[#0A0612] overflow-hidden">
       <div aria-hidden className="absolute inset-0 opacity-[0.07]"
         style={{ backgroundImage: "linear-gradient(rgba(255,255,255,.6) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.6) 1px, transparent 1px)", backgroundSize: "44px 44px" }} />
       <div aria-hidden className="absolute left-1/2 top-1/3 -translate-x-1/2 -translate-y-1/2 w-[min(620px,100%)] aspect-square rounded-full blur-3xl opacity-30"
@@ -21,14 +20,12 @@ export default function ExchangeHero({ name, accent, beats }) {
           transition={{ duration: 0.9, ease: "easeOut" }}
           className="flex flex-col items-center px-6 py-6"
         >
-          <motion.div
-            initial={{ scale: 0, rotate: -30 }} animate={{ scale: 1, rotate: 0 }} transition={{ delay: 0.3, type: "spring", stiffness: 160, damping: 14 }}
-            className="mb-7 w-14 h-14 rounded-2xl flex items-center justify-center border"
-            style={{ borderColor: `${accent}66`, background: `${accent}1a`, boxShadow: `0 0 40px ${accent}40` }}
-          >
-            <Fingerprint className="w-7 h-7" style={{ color: accent }} />
-          </motion.div>
-          <h1 data-testid="exchange-headline" className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-[1.05]">
+          {logoUrl && (
+            <motion.img src={logoUrl} alt="" data-testid="exchange-hero-medallion"
+              initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.2, type: "spring", stiffness: 140, damping: 16 }}
+              className="mb-7 w-24 h-24 sm:w-28 sm:h-28 object-contain" style={{ filter: `drop-shadow(0 0 28px ${accent}55)` }} />
+          )}
+          <h1 data-testid="exchange-headline" className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.05] bg-gradient-to-b from-white via-[#FAFAF7] to-[#F4D88A] bg-clip-text text-transparent">
             {name}
           </h1>
           <motion.p

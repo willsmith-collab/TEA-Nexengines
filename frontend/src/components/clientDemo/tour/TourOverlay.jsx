@@ -12,6 +12,9 @@ import { useGuidedTour } from "@/lib/guidedTour";
 import { ChevronLeft, ChevronRight, Pause, Play, X, Volume2, Pencil, CheckCircle2 } from "lucide-react";
 import TourLineEditor from "./TourLineEditor";
 import BookCallForm from "./BookCallForm";
+import { useDemoBrand } from "@/lib/demoBrand";
+
+const DEFAULT_TOUR_COLORS = { ring: "6, 182, 212", ring2: "16, 185, 129", arrow: "#06b6d4" };
 
 const SPOTLIGHT_PAD = 14;
 const STRIP_CLEARANCE = 96; // keep bubbles below the sticky tour bar
@@ -19,6 +22,8 @@ const SPOTLIGHT_PAD_LG = 22;
 
 export default function TourOverlay({ isAdmin = false, onLineSaved }) {
   const { isActive, isPaused, current, step, script, next, prev, stop, togglePause, isAuto, pauseForEdit, replay } = useGuidedTour();
+  const { tourColors } = useDemoBrand();
+  const tc = tourColors || DEFAULT_TOUR_COLORS;
   const [rect, setRect] = useState(null);
   const [editing, setEditing] = useState(false);
   useEffect(() => { setEditing(false); }, [step, isActive]);
@@ -92,9 +97,14 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
   let bubbleTop, bubbleLeft, arrowDir;
   if (rect) {
     const spaceBelow = vh - rect.bottom;
+    const spaceAbove = rect.top - (document.querySelector('[data-testid="veroogle-tour-strip"]')?.getBoundingClientRect().bottom || STRIP_CLEARANCE);
+    const spaceRight = vw - rect.right;
     if (spaceBelow > BUBBLE_H + 60) {
       bubbleTop  = rect.bottom + pad + 16;
       arrowDir   = "up";
+    } else if (spaceAbove < BUBBLE_H + 40 && spaceRight > BUBBLE_W + pad + 40) {
+      bubbleTop  = rect.top + rect.height / 2 - BUBBLE_H / 2;
+      arrowDir   = "side";
     } else {
       bubbleTop  = rect.top - pad - 16 - BUBBLE_H;
       arrowDir   = "down";
@@ -103,7 +113,9 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
     // when the spotlight target spans the full viewport.
     const stripBottom = document.querySelector('[data-testid="veroogle-tour-strip"]')?.getBoundingClientRect().bottom || 0;
     bubbleTop  = Math.max(STRIP_CLEARANCE, stripBottom + 8, Math.min(vh - BUBBLE_H - 16, bubbleTop));
-    bubbleLeft = Math.max(16, Math.min(vw - BUBBLE_W - 16, rect.left + rect.width / 2 - BUBBLE_W / 2));
+    bubbleLeft = arrowDir === "side"
+      ? rect.right + pad + 24
+      : Math.max(16, Math.min(vw - BUBBLE_W - 16, rect.left + rect.width / 2 - BUBBLE_W / 2));
   }
 
   return (
@@ -149,7 +161,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
             height: rect.height + pad * 2,
             borderRadius: 18,
             boxShadow:
-              "0 0 0 2px rgba(6, 182, 212, 0.9), 0 0 32px 6px rgba(6, 182, 212, 0.35), inset 0 0 0 1px rgba(255,255,255,0.08)",
+              `0 0 0 2px rgba(${tc.ring}, 0.9), 0 0 32px 6px rgba(${tc.ring}, 0.35), inset 0 0 0 1px rgba(255,255,255,0.08)`,
             animation: "veroogleTourPulse 2.4s ease-in-out infinite",
           }}
         />
@@ -158,8 +170,8 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
       {/* Pulse keyframes */}
       <style>{`
         @keyframes veroogleTourPulse {
-          0%, 100% { box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.9), 0 0 32px 6px rgba(6, 182, 212, 0.35), inset 0 0 0 1px rgba(255,255,255,0.08); }
-          50%      { box-shadow: 0 0 0 2px rgba(16, 185, 129, 1.0), 0 0 44px 10px rgba(16, 185, 129, 0.42), inset 0 0 0 1px rgba(255,255,255,0.12); }
+          0%, 100% { box-shadow: 0 0 0 2px rgba(${tc.ring}, 0.9), 0 0 32px 6px rgba(${tc.ring}, 0.35), inset 0 0 0 1px rgba(255,255,255,0.08); }
+          50%      { box-shadow: 0 0 0 2px rgba(${tc.ring2}, 1.0), 0 0 44px 10px rgba(${tc.ring2}, 0.42), inset 0 0 0 1px rgba(255,255,255,0.12); }
         }
         @keyframes veroogleArrowBob {
           0%, 100% { transform: translateY(0); }
@@ -171,7 +183,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
       {(rect || isSummary) && (
         <>
           {/* Arrow */}
-          {rect && !isSummary && <div
+          {rect && !isSummary && arrowDir !== "side" && <div
             className="absolute pointer-events-none"
             style={{
               top: arrowDir === "up"
@@ -183,9 +195,9 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
           >
             <svg width="24" height="14" viewBox="0 0 24 14" fill="none">
               {arrowDir === "up" ? (
-                <path d="M12 0 L24 14 L0 14 Z" fill="#06b6d4" />
+                <path d="M12 0 L24 14 L0 14 Z" fill={tc.arrow} />
               ) : (
-                <path d="M12 14 L24 0 L0 0 Z" fill="#06b6d4" />
+                <path d="M12 14 L24 0 L0 0 Z" fill={tc.arrow} />
               )}
             </svg>
           </div>}

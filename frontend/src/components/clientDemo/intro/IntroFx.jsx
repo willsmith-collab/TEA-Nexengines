@@ -50,14 +50,15 @@ export function IntroSweep() {
   );
 }
 
-export function IntroParticles({ count = 36 }) {
+const DEFAULT_PARTICLE_COLORS = ["#10b981", "#06b6d4", "#60a5fa"];
+export function IntroParticles({ count = 36, colors = DEFAULT_PARTICLE_COLORS }) {
   const parts = useMemo(
     () => Array.from({ length: count }, (_, i) => {
       const a = (i / count) * Math.PI * 2 + Math.random() * 0.3;
       const d = 260 + Math.random() * 520;
-      return { x: Math.cos(a) * d, y: Math.sin(a) * d, s: 2 + Math.random() * 4, c: i % 3 === 0 ? "#10b981" : i % 3 === 1 ? "#06b6d4" : "#60a5fa", delay: 0.3 + Math.random() * 0.25 };
+      return { x: Math.cos(a) * d, y: Math.sin(a) * d, s: 2 + Math.random() * 4, c: colors[i % colors.length], delay: 0.3 + Math.random() * 0.25 };
     }),
-    [count]
+    [count, colors]
   );
   return (
     <div aria-hidden className="absolute top-1/2 left-1/2">

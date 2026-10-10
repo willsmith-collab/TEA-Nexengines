@@ -1,6 +1,6 @@
 import React, { createContext, useContext } from "react";
 
-const DEFAULT = { slug: "veroogle", name: "VEROOGLE", accent: "#06b6d4", cardCopy: {}, isAdmin: false, onEditCard: null };
+const DEFAULT = { slug: "veroogle", name: "VEROOGLE", accent: "#06b6d4", cardCopy: {}, isAdmin: false, onEditCard: null, tourColors: null };
 const Ctx = createContext(DEFAULT);
 
 export function DemoBrandProvider({ value, children }) {

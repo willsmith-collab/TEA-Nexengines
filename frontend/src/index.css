@@ -489,3 +489,15 @@ body {
     0%,100% { box-shadow: 0 0 0 4px rgba(16,185,129,0.22); }
     50%     { box-shadow: 0 0 0 8px rgba(16,185,129,0.04); }
 }
+
+/* The Exchange Alliance brand — gold accents replace the NEX cyan inside .tea-theme */
+.tea-theme .text-brand-cyan, .tea-theme .hover\:text-brand-cyan:hover { color: #F4D88A; }
+.tea-theme .bg-brand-cyan, .tea-theme .bg-brand-cyan\/90 { background-color: #D4AF37; }
+.tea-theme .hover\:bg-brand-cyan:hover { background-color: #F4D88A; }
+.tea-theme .bg-brand-cyan\/10, .tea-theme .hover\:bg-brand-cyan\/10:hover { background-color: rgba(212, 175, 55, 0.12); }
+.tea-theme .border-brand-cyan, .tea-theme .hover\:border-brand-cyan\/50:hover { border-color: #D4AF37; }
+.tea-theme .border-brand-cyan\/40 { border-color: rgba(212, 175, 55, 0.45); }
+.tea-theme .from-brand-blue { --tw-gradient-from: #C9A227 var(--tw-gradient-from-position); --tw-gradient-to: rgba(201, 162, 39, 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.tea-theme .to-brand-cyan { --tw-gradient-to: #F4D88A var(--tw-gradient-to-position); }
+.tea-theme .shadow-cyan-500\/20 { --tw-shadow-color: rgba(212, 175, 55, 0.25); }
+.tea-theme .ring-emerald-400\/80 { --tw-ring-color: rgba(244, 216, 138, 0.8); }

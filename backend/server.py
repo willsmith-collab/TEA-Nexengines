@@ -2034,7 +2034,7 @@ async def seed_client_demos():
         await db.demo_directory.insert_one({
             "id": str(uuid.uuid4()), "slug": "exchange-alliance", "business_name": "The Exchange Alliance",
             "access_code": "00002", "notes": "UCMS Life Pass Platform", "archived": False,
-            "template": EXCHANGE_KEY, "accent_color": "#10b981", "brief_id": None, "phase_titles": [],
+            "template": EXCHANGE_KEY, "accent_color": "#D4AF37", "brief_id": None, "phase_titles": [],
             "created_at": now, "updated_at": now,
         })
 
@@ -2526,6 +2526,7 @@ _VEROOGLE_TOUR_LINES = [
 # The Exchange Alliance — fully independent template (UCMS Life Pass).
 EXCHANGE_KEY = "exchange"
 _EXCHANGE_TOUR_LINES = [
+    ("IN", "Serving the last, the least, and the lost. His mission. His mandate. This is The Exchange Alliance: one path, one proven result. Get ready to see how an entire community rises together."),
     ("01", "The Exchange Alliance is a full-spectrum platform built to move people from crisis to self-sufficiency. What you are about to see is how government agencies, faith organizations, employers, service providers, and residents all connect through one unified system and one digital identity — the UCMS Life Pass."),
 ] + [(f"0{i}", f"Beat {i} is coming soon.") for i in range(2, 7)]
 

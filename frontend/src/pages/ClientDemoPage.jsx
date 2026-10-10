@@ -61,7 +61,7 @@ export default function ClientDemoPage() {
     <section
       data-testid="client-demo-page"
       data-demo-slug={slug}
-      className="min-h-screen bg-[#0A192F] text-slate-100"
+      className={`min-h-screen text-slate-100 ${templated === "exchange" ? "tea-theme bg-[#0A0612]" : "bg-[#0A192F]"}`}
     >
       <DemoTopBar />
       <div className="py-10 px-6 md:px-10">
