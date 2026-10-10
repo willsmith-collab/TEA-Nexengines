@@ -626,3 +626,9 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - Tour now 45 lines: new beats 10, V1-V4, S8 (ghost cursor runs each card); wrap-up S3 + finale OUT updated to "six phases". VEROOGLE beats recorded via ElevenLabs.
 - Phase 6 jump chip, phase-6 default cards auto-added per slug, 6 phase titles in admin, finale track shows 6 phases.
 - Seed is version-aware now: newer seeded VEROOGLE lines overwrite older prod docs on startup; newer prod edits preserved.
+
+## 2026-10 — Second business: The Exchange Alliance (Beat 01 DONE, tested iteration_33)
+- Multi-template backend: `TEMPLATES = {veroogle, exchange}` with per-template lines/placeholders/name token; `_template_key(demo)`; `/demos/{slug}/config` returns `template`; ClientDemoPage routes by template (`TEMPLATE_PAGES`).
+- Demo directory entry `exchange-alliance` (The Exchange Alliance, code 00002, accent #10b981) auto-seeded on startup (prod too). Fully independent: own page `ExchangeAlliancePage.jsx`, own script `exchange/exchangeTourScript.js`, no VEROOGLE content/cards.
+- Tour shell reused (Auto/Manual, spotlight, arrows, caption, dots, ElevenLabs MP3). Beat 01 recorded (`exchange-alliance-step-01.mp3`); beats 02-06 placeholders (silent, never rendered).
+- Next: user will supply Exchange Alliance phase info -> draft phase plan (phases + 4 cards each) for approval, then build one phase at a time with intro, finale, Book a call.
