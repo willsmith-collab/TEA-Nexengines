@@ -11,7 +11,7 @@ export default function ActiveCardShell({ id, title, kicker, Icon, children, act
   return (
     <section
       data-testid={`veroogle-card-${id.toLowerCase()}`}
-      className="rounded-2xl border border-brand-cyan/25 bg-navy-900/60 backdrop-blur-md overflow-hidden"
+      className="glass-card rounded-2xl overflow-hidden transition-all duration-300 hover:-translate-y-0.5"
     >
       <header className="flex items-center justify-between gap-3 px-5 py-4 border-b border-white/8 bg-gradient-to-r from-brand-cyan/5 via-transparent to-brand-emerald/5">
         <div className="flex items-center gap-3 min-w-0">

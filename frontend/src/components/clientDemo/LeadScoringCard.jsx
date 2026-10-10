@@ -9,32 +9,8 @@
 import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
 import ActiveCardShell from "./ActiveCardShell";
+import { scoreLead, tierOf } from "./scoring";
 import { Gauge, Flame, Snowflake, Wind, ArrowRight } from "lucide-react";
-
-// Pretend "today" so recency math is deterministic in the demo.
-const TODAY = new Date("2026-02-15");
-
-const scoreOf = (lead, w) => {
-  // Volume axis — 0..100 at $250k ceiling.
-  const vAx = Math.min(100, (lead.volume / 250000) * 100);
-  // Risk axis — inverted MCC proxy; demo uses volume variance.  All
-  // leads get a baseline 70 minus 10 points if volume > 200k (higher
-  // volume = more processor scrutiny), floor 30.
-  const rAx = Math.max(30, 70 - (lead.volume > 200000 ? 10 : 0));
-  // Recency axis — permits newer than 90d score higher.
-  let recDays = 365;
-  if (lead.permit && lead.permit !== "N/A") {
-    const d = new Date(lead.permit);
-    recDays = Math.max(0, Math.round((TODAY - d) / 86400000));
-  }
-  const recAx = Math.max(0, 100 - recDays / 3);
-  const total =
-    (w.volume * vAx + w.risk * rAx + w.recency * recAx) /
-    Math.max(1, w.volume + w.risk + w.recency);
-  return Math.round(total);
-};
-
-const tierOf = (score) => (score >= 70 ? "hot" : score >= 50 ? "warm" : "cold");
 
 const TIER_META = {
   hot:  { label: "Hot",  Icon: Flame,     cls: "bg-rose-500/15 text-rose-300 border-rose-500/40" },
@@ -42,12 +18,20 @@ const TIER_META = {
   cold: { label: "Cold", Icon: Snowflake, cls: "bg-sky-500/15 text-sky-300 border-sky-500/40" },
 };
 
-export default function LeadScoringCard({ scoringPool, onPushToPipeline }) {
+export default function LeadScoringCard({ scoringPool, onPushToPipeline, onWeightsChange }) {
   const [w, setW] = useState({ volume: 50, risk: 20, recency: 30 });
+
+  // Keep the parent in sync so the MetricsBar's "Hot" tile reflects
+  // the operator's weight tweaks live.
+  const updateW = (patch) => {
+    const next = { ...w, ...patch };
+    setW(next);
+    onWeightsChange?.(next);
+  };
 
   const scored = useMemo(
     () => scoringPool.map((l) => {
-      const score = scoreOf(l, w);
+      const score = scoreLead(l, w);
       return { ...l, score, tier: tierOf(score) };
     }).sort((a, b) => b.score - a.score),
     [scoringPool, w]
@@ -84,7 +68,7 @@ export default function LeadScoringCard({ scoringPool, onPushToPipeline }) {
               min={0}
               max={100}
               value={w[k]}
-              onChange={(e) => setW({ ...w, [k]: Number(e.target.value) })}
+              onChange={(e) => updateW({ [k]: Number(e.target.value) })}
               className="w-full accent-brand-cyan"
             />
           </label>
