@@ -2,6 +2,7 @@
 // Beat 01 is live; beats 02-06 are placeholders until their content ships.
 import { INTAKE_CUES } from "./ExchangeIntakeSection";
 import { SANCTUARY_CUES } from "./ExchangeSanctuarySection";
+import { CAREER_CUES } from "./ExchangeCareerSection";
 
 const _BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
 
@@ -58,7 +59,18 @@ export const EXCHANGE_TOUR_SCRIPT = [
     caption: "",
     cues: SANCTUARY_CUES,
   },
-  ...[5, 6].map((n) => ({
+  {
+    id: "beat05",
+    chip: "05 · Career",
+    step: "05",
+    target: "exchange-career-section",
+    dock: "exchange-career-dock",
+    kicker: "// 05 · EMPLOYMENT & SPRINT TO CAREER",
+    title: "Employment & Sprint to Career",
+    caption: "",
+    cues: CAREER_CUES,
+  },
+  ...[6].map((n) => ({
     id: `beat0${n}`,
     chip: `0${n} · Soon`,
     step: `0${n}`,
