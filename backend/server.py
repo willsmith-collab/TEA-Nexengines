@@ -2189,9 +2189,14 @@ async def _voice_settings_doc() -> dict:
 
 
 def _lookup_voice_name(voice_id: str) -> Optional[str]:
+    import httpx
+    headers = {"xi-api-key": os.environ.get("ELEVENLABS_API_KEY")}
     try:
-        from elevenlabs import ElevenLabs
-        return ElevenLabs(api_key=os.environ.get("ELEVENLABS_API_KEY")).voices.get(voice_id).name
+        r = httpx.get(f"https://api.elevenlabs.io/v1/voices/{voice_id}", headers=headers, timeout=15)
+        if r.status_code == 200:
+            return r.json().get("name")
+        r = httpx.get("https://api.elevenlabs.io/v1/shared-voices", params={"search": voice_id, "page_size": 5}, headers=headers, timeout=15)
+        return next((v["name"] for v in r.json().get("voices", []) if v.get("voice_id") == voice_id), None)
     except Exception:
         return None
 
@@ -2212,7 +2217,7 @@ async def add_tour_voice(payload: TourVoiceAdd, _=Depends(get_current_user)):
         raise HTTPException(status_code=400, detail="Voice already in the list")
     found = await asyncio.to_thread(_lookup_voice_name, vid)
     if not found:
-        raise HTTPException(status_code=400, detail="ElevenLabs couldn't find that voice ID on your account")
+        raise HTTPException(status_code=400, detail="ElevenLabs couldn't find that voice ID")
     voice = {"voice_id": vid, "name": (payload.name or "").strip() or found}
     await db.veroogle_tour_settings.update_one({"key": "voice"}, {"$push": {"voices": voice}})
     return voice
