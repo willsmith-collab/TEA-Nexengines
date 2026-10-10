@@ -2099,7 +2099,7 @@ async def render_veroogle_tour(_=Depends(get_current_user)):
             fpath.write_bytes(audio_bytes)
             rendered.append({
                 "step": step_id,
-                "url":  f"/static/audio/{fname}",
+                "url":  f"/api/static/audio/{fname}",
                 "bytes": len(audio_bytes),
             })
         except Exception as e:
@@ -2375,7 +2375,7 @@ import pathlib as _pl
 _STATIC_DIR = _pl.Path(__file__).parent / "static"
 _STATIC_DIR.mkdir(parents=True, exist_ok=True)
 (_STATIC_DIR / "audio").mkdir(parents=True, exist_ok=True)
-app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
+app.mount("/api/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
 
 app.add_middleware(
     CORSMiddleware,

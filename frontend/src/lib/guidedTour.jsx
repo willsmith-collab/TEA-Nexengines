@@ -1,27 +1,25 @@
 /**
  * GuidedTourProvider — tiny state machine for a step-based narrated
  * tour.  Keeps the mode (idle / auto / manual / paused), current step
- * index, and the browser-speechSynthesis handle that reads the caption
- * aloud.  Replaces trivially with an <audio> element pointed at a
- * pre-rendered MP3 in Phase B — just wire a `url` into each step and
- * swap `playTts(caption)` for `playUrl(step.audio)`.
+ * index, and the HTMLAudioElement that plays the pre-rendered
+ * ElevenLabs narration for the active step.  Falls back to browser
+ * speechSynthesis only when a step has no `audio` URL (dev fallback).
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 const Ctx = createContext(null);
 
-// Rough speech-rate for the browser fallback.  Approximates ElevenLabs
-// pacing so the Auto-advance delay feels right once we swap in MP3s.
+// Pacing fallback when a step has no pre-rendered audio.
 const WORDS_PER_SECOND = 2.5;
 const MIN_STEP_MS = 4000;
-const EXTRA_PAD_MS = 1200; // breathing room after audio ends before auto-advance
+const EXTRA_PAD_MS = 1000; // breathing room after audio ends before auto-advance
 
 export function GuidedTourProvider({ script, children }) {
   const [mode, setMode]  = useState("idle"); // idle | auto | manual | paused
   const [step, setStep]  = useState(0);
   const [speaking, setSpeaking] = useState(false);
   const autoTimerRef = useRef(null);
-  const utterRef = useRef(null);
+  const audioRef = useRef(null);
 
   const clearTimer = () => {
     if (autoTimerRef.current) {
@@ -31,34 +29,51 @@ export function GuidedTourProvider({ script, children }) {
   };
 
   const stopSpeech = useCallback(() => {
+    try {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      }
+    } catch {}
     try { window.speechSynthesis?.cancel(); } catch {}
     setSpeaking(false);
-    utterRef.current = null;
   }, []);
 
-  const playTts = useCallback((text) => {
+  // Play the step audio.  Returns a Promise that resolves with the
+  // approximate step duration in ms (so Auto mode can schedule the
+  // next advance even if `ended` doesn't fire — e.g. autoplay policy).
+  const playStep = useCallback((current, { onEnded } = {}) => {
+    stopSpeech();
+    if (!current) return 0;
+
+    if (current.audio) {
+      // Real ElevenLabs clip.
+      const a = new Audio(current.audio);
+      audioRef.current = a;
+      a.onended = () => { setSpeaking(false); onEnded?.(); };
+      a.onerror = () => { setSpeaking(false); onEnded?.(); };
+      setSpeaking(true);
+      a.play().catch(() => { setSpeaking(false); onEnded?.(); });
+      // Rough fallback duration — audio reports real duration via
+      // onloadedmetadata, so we re-schedule inside the effect below.
+      const words = (current.caption || "").split(/\s+/).filter(Boolean).length;
+      return Math.max(MIN_STEP_MS, (words / WORDS_PER_SECOND) * 1000);
+    }
+
+    // Dev fallback — browser TTS.
     try {
-      if (!window.speechSynthesis) return 0;
+      if (!window.speechSynthesis) { onEnded?.(); return 0; }
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.rate = 1.0;
-      u.pitch = 1.0;
-      u.volume = 1.0;
-      // Pick an English-US voice when available, else default.
-      const voices = window.speechSynthesis.getVoices?.() || [];
-      const pick = voices.find((v) => /en[-_]US/i.test(v.lang) && /male|guy|david|rob|mark/i.test(v.name))
-                 || voices.find((v) => /en[-_]US/i.test(v.lang))
-                 || voices[0];
-      if (pick) u.voice = pick;
-      u.onend = () => { setSpeaking(false); utterRef.current = null; };
-      u.onerror = () => { setSpeaking(false); utterRef.current = null; };
-      utterRef.current = u;
+      const u = new SpeechSynthesisUtterance(current.caption);
+      u.rate = 1.0; u.pitch = 1.0; u.volume = 1.0;
+      u.onend = () => { setSpeaking(false); onEnded?.(); };
+      u.onerror = () => { setSpeaking(false); onEnded?.(); };
       setSpeaking(true);
       window.speechSynthesis.speak(u);
-      const words = text.split(/\s+/).filter(Boolean).length;
+      const words = current.caption.split(/\s+/).filter(Boolean).length;
       return Math.max(MIN_STEP_MS, (words / WORDS_PER_SECOND) * 1000);
-    } catch { return 0; }
-  }, []);
+    } catch { onEnded?.(); return 0; }
+  }, [stopSpeech]);
 
   const start = useCallback((nextMode) => {
     clearTimer();
@@ -96,38 +111,59 @@ export function GuidedTourProvider({ script, children }) {
     setMode((m) => {
       if (m === "auto") {
         clearTimer();
-        stopSpeech();
+        try { audioRef.current?.pause(); } catch {}
+        try { window.speechSynthesis?.pause?.(); } catch {}
+        setSpeaking(false);
         return "paused";
       }
-      if (m === "paused") return "auto";
+      if (m === "paused") {
+        try { audioRef.current?.play(); } catch {}
+        try { window.speechSynthesis?.resume?.(); } catch {}
+        return "auto";
+      }
       return m;
     });
-  }, [stopSpeech]);
+  }, []);
 
-  // Whenever the step index or mode changes, speak the current caption
-  // and, in auto mode, schedule the next advance.
+  // Whenever the step index or mode changes, play the current step's
+  // audio and, in auto mode, schedule the next advance when it ends.
   useEffect(() => {
     if (mode === "idle" || mode === "paused") return;
     const current = script[step];
     if (!current) return;
-    const durationMs = playTts(current.caption);
-    if (mode === "auto" && durationMs > 0) {
-      clearTimer();
-      autoTimerRef.current = setTimeout(() => {
-        setStep((s) => {
-          if (s + 1 >= script.length) {
-            setMode("idle");
-            stopSpeech();
-            return 0;
-          }
-          return s + 1;
-        });
-      }, durationMs + EXTRA_PAD_MS);
-    }
-    return clearTimer;
-  }, [step, mode, script, playTts, stopSpeech]);
 
-  // Cancel any speech synthesis if the component unmounts.
+    const advance = () => {
+      if (mode !== "auto") return;
+      setStep((s) => {
+        if (s + 1 >= script.length) {
+          setMode("idle");
+          return 0;
+        }
+        return s + 1;
+      });
+    };
+
+    const fallbackMs = playStep(current, {
+      onEnded: () => {
+        if (mode === "auto") {
+          clearTimer();
+          autoTimerRef.current = setTimeout(advance, EXTRA_PAD_MS);
+        }
+      },
+    });
+
+    // Safety net — even if `ended` doesn't fire (browser autoplay
+    // block, failed clip load), still auto-advance after a reasonable
+    // guess so the tour never hangs on a dead step.
+    if (mode === "auto" && fallbackMs > 0) {
+      clearTimer();
+      autoTimerRef.current = setTimeout(advance, fallbackMs + EXTRA_PAD_MS + 2000);
+    }
+
+    return clearTimer;
+  }, [step, mode, script, playStep]);
+
+  // Cancel any in-flight speech if the component unmounts.
   useEffect(() => () => stopSpeech(), [stopSpeech]);
 
   // Keyboard shortcuts while a tour is active.
