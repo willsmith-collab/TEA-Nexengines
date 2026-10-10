@@ -2084,7 +2084,7 @@ _VEROOGLE_TOUR_LINES = [
 ]
 
 
-def _render_tour_step_sync(step_id: str, text: str) -> int:
+def _synth_tour_audio_sync(text: str) -> bytes:
     api_key  = os.environ.get("ELEVENLABS_API_KEY")
     voice_id = os.environ.get("ELEVENLABS_VEROOGLE_VOICE_ID")
     if not api_key or not voice_id:
@@ -2099,11 +2099,36 @@ def _render_tour_step_sync(step_id: str, text: str) -> int:
         voice_settings=settings,
         output_format="mp3_44100_128",
     )
-    audio_bytes = b"".join(chunk for chunk in audio_iter)
+    return b"".join(chunk for chunk in audio_iter)
+
+
+def _preview_path(step_id: str, text: str):
+    import hashlib
+    key = hashlib.sha1(f"{os.environ.get('ELEVENLABS_VEROOGLE_VOICE_ID')}|{text}".encode()).hexdigest()[:16]
+    return _STATIC_DIR / "audio" / "previews" / f"veroogle-preview-{step_id}-{key}.mp3"
+
+
+def _render_tour_step_sync(step_id: str, text: str) -> int:
     out_dir = _STATIC_DIR / "audio"
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / f"veroogle-step-{step_id}.mp3").write_bytes(audio_bytes)
+    target = out_dir / f"veroogle-step-{step_id}.mp3"
+    preview = _preview_path(step_id, text)
+    if preview.exists():
+        preview.replace(target)
+        return target.stat().st_size
+    audio_bytes = _synth_tour_audio_sync(text)
+    target.write_bytes(audio_bytes)
     return len(audio_bytes)
+
+
+def _render_tour_preview_sync(step_id: str, text: str) -> str:
+    path = _preview_path(step_id, text)
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        for old in path.parent.glob(f"veroogle-preview-{step_id}-*.mp3"):
+            old.unlink(missing_ok=True)
+        path.write_bytes(_synth_tour_audio_sync(text))
+    return f"/api/static/audio/previews/{path.name}"
 
 
 async def _render_tour_step(step_id: str, text: str) -> int:
@@ -2170,6 +2195,22 @@ async def _save_tour_line(step_id: str, text: str):
     default_text = _TOUR_DEFAULTS[step_id]
     return {"step": step_id, "text": text, "default_text": default_text,
             "edited": text != default_text, "version": version}
+
+
+@api.post("/admin/demos/veroogle/tour-lines/{step_id}/preview")
+async def preview_veroogle_tour_line(step_id: str, payload: TourLineUpdate, _=Depends(get_current_user)):
+    if step_id not in _TOUR_DEFAULTS:
+        raise HTTPException(status_code=404, detail="Unknown tour step")
+    text = payload.text.strip()
+    if not text or len(text) > 1500:
+        raise HTTPException(status_code=400, detail="Text must be 1-1500 characters")
+    try:
+        url = await asyncio.to_thread(_render_tour_preview_sync, step_id, text)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Preview failed: {e}")
+    return {"step": step_id, "url": url}
 
 
 @api.put("/admin/demos/veroogle/tour-lines/{step_id}")

@@ -8,7 +8,9 @@ import React from "react";
 import { useGuidedTour } from "@/lib/guidedTour";
 import { PlayCircle, Hand, Square, Mic } from "lucide-react";
 
-export default function TourControlStrip() {
+import RerecordAllButton from "./RerecordAllButton";
+
+export default function TourControlStrip({ isAdmin = false, onRerecorded }) {
   const { isActive, start, stop, mode, step, script } = useGuidedTour();
 
   return (
@@ -16,7 +18,7 @@ export default function TourControlStrip() {
       data-testid="veroogle-tour-strip"
       className="w-full border-b border-white/8 bg-[#0B0F19]/80 backdrop-blur-md"
     >
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-4 px-6 md:px-10 py-2.5">
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 md:px-10 py-2.5">
         <div className="flex items-center gap-2 text-slate-300">
           <Mic className="w-3.5 h-3.5 text-brand-cyan" />
           <span className="font-mono text-[10px] tracking-[0.18em] uppercase text-slate-400">
@@ -30,12 +32,13 @@ export default function TourControlStrip() {
         </div>
 
         {!isActive ? (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && <RerecordAllButton onDone={onRerecorded} />}
             <button
               type="button"
               onClick={() => start("auto")}
               data-testid="veroogle-tour-start-auto"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-brand-blue to-brand-cyan hover:brightness-110 text-navy-950 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase transition shadow-lg shadow-cyan-500/20"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-brand-blue to-brand-cyan hover:brightness-110 text-navy-950 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition shadow-lg shadow-cyan-500/20"
             >
               <PlayCircle className="w-3.5 h-3.5" /> Auto Demo
             </button>
@@ -43,7 +46,7 @@ export default function TourControlStrip() {
               type="button"
               onClick={() => start("manual")}
               data-testid="veroogle-tour-start-manual"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-brand-cyan/10 text-slate-200 hover:text-brand-cyan border border-white/10 hover:border-brand-cyan/50 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-brand-cyan/10 text-slate-200 hover:text-brand-cyan border border-white/10 hover:border-brand-cyan/50 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition"
             >
               <Hand className="w-3.5 h-3.5" /> Manual Demo
             </button>
@@ -53,7 +56,7 @@ export default function TourControlStrip() {
             type="button"
             onClick={stop}
             data-testid="veroogle-tour-strip-stop"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition"
           >
             <Square className="w-3.5 h-3.5" /> End Tour
           </button>

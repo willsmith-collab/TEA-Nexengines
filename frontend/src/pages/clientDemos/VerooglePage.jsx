@@ -89,11 +89,10 @@ export default function VerooglePage() {
   useEffect(() => { loadCards(); }, []);
 
   const [tourLines, setTourLines] = useState({});
-  useEffect(() => {
-    axios.get(`${API}/demos/veroogle/tour-lines`)
-      .then(({ data }) => setTourLines(Object.fromEntries((data.items || []).map((l) => [l.step, l]))))
-      .catch(() => {});
-  }, []);
+  const loadTourLines = () => axios.get(`${API}/demos/veroogle/tour-lines`)
+    .then(({ data }) => setTourLines(Object.fromEntries((data.items || []).map((l) => [l.step, l]))))
+    .catch(() => {});
+  useEffect(() => { loadTourLines(); }, []);
   const onLineSaved = (line) => setTourLines((m) => ({ ...m, [line.step]: line }));
 
   const tourScript = useMemo(() => VEROOGLE_TOUR_SCRIPT.map((s) => {
@@ -111,7 +110,7 @@ export default function VerooglePage() {
   return (
     <DemoModeProvider value>
       <GuidedTourProvider script={tourScript}>
-        <TourControlStrip />
+        <TourControlStrip isAdmin={isAdmin} onRerecorded={loadTourLines} />
         <div className="veroogle-scope flex flex-col gap-6" data-testid="veroogle-canvas">
         {/* Scoped CSS matching the Nexengines Platform Demo chrome — same
             glass-card, same hover glow, same gradient-emerald highlight,
