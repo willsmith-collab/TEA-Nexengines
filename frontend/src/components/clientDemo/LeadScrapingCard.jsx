@@ -117,7 +117,7 @@ export default function LeadScrapingCard({ onPushToScoring }) {
             onChange={(e) => setVertical(e.target.value)}
             className="rounded-lg bg-navy-950 border border-white/10 focus:border-brand-cyan focus:outline-none px-3 py-2 text-sm text-white"
           >
-            {VERTICALS.map((v) => <option key={v.id} value={v.id}>{v.label} · MCC {v.mcc}</option>)}
+            {VERTICALS.map((v) => <option key={v.id} value={v.id}>{`${v.label} · MCC ${v.mcc}`}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1">
