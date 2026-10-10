@@ -1,0 +1,34 @@
+{
+  "summary": "Phase 6 (Custom Specialty Engines) end-to-end validated for the VEROOGLE template engine. Backend: 7/7 pytest green in /app/backend/tests/test_phase6_veroogle.py — GET /api/demos/veroogle/tour-lines returns exactly 45 items wrapped as {items:[...]} and includes all 6 new phase-6 beats (10, V1, V2, V3, V4, S8) with rendered=true; acme-payments tour-lines also 45 items with step '10' fully rebranded from VEROOGLE to 'Acme Payments' (no 'Acme Payments's' double-possessive artifact); GET /api/demos/{slug}/cards returns the 4 phase-6 cards T7100cr/T7200cr/T7300cr/T7400cr on BOTH veroogle and acme-payments; POST /api/admin/demos/veroogle/cards accepts {phase:6} (persisted, verified via GET, then cleanup via DELETE by uuid id) and rejects {phase:7} with 400; PATCH /api/admin/demo-directory/{id} accepts phase_titles with 6 entries and rejects 7 entries (422 via Field max_length=6); /config exposes phase_titles. Frontend on /demos/veroogle (unlock 00001): accordion toggle nds-accordion-toggle-phase6_veroogle, container veroogle-phase6-interactive and all 4 cards (veroogle-card-t7100cr..t7400cr) render visible after expanding. T7100: clicking blocks 0-3 adds 4 nodes to canvas; 'Test run' lights outcome. T7200: clicking all 4 fields adds 4 rows and shows outcome. T7300: selecting system-1 updates source to 'County permit portal'; run produces 3 stages, counter reaches '1,284 / 1,284', outcome visible. T7400: metric/type toggles work, run renders chart and outcome. veroogle-tour-jump-phase6 and veroogle-tour-jump-finale chips both present in tour strip. On /demos/acme-payments (unlock 54321) the same testids are reused with the 'veroogle-' prefix (shared components) and the Custom Integration Connector target column clearly renders 'Acme Payments' as the sync destination (visual confirmation in screenshot). Admin /admin/demos: expanding Template-engine panels for both demos exposes 6 phase inputs each (demo-template-phase-{slug}-1 .. -6) plus accent/logo/save/render; VEROOGLE voice tour counter shows '45/45 beats recorded' (matches 45 backend tour lines, phase 6 narration fully pre-rendered). All regressions from iteration 31 still green (template badge, master template badge, 5-phase legacy intake still works, finale finale chip still works). NO ElevenLabs-charging endpoints invoked (no render/preview/PUT line/voice sample).",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_phase6_veroogle.py",
+    "/app/test_reports/pytest/phase6.xml"
+  ],
+  "action_items": [
+    "Minor spec note (not a bug): the review-request references testid 'demo-template-toggle-flow-enterprise-1' and 'demo-template-phase-flow-enterprise-1-6' but the actual testids are slug-scoped: 'demo-template-toggle-veroogle', 'demo-template-toggle-acme-payments', 'demo-template-phase-veroogle-6', 'demo-template-phase-acme-payments-6'. Behaviour is correct; only the naming convention in the spec is stale. If a single-template-settings-per-demo-slug naming is intentional, keep as-is; otherwise align the spec/doc.",
+    "Minor spec note: the review-request references a testid 'veroogle-t7300-target' for the integration connector target column. There is no such explicit testid — the demo company name (Acme Payments / VEROOGLE) is rendered as text inside the diagram and is visible/correct, but adding a 'veroogle-t7300-target' testid would make the automated check cleaner."
+  ],
+  "critical_code_review_comments": [
+    "backend/server.py:290 — VerooglCardCreate.card_id is still Optional in the model while the handler at line 2970 has a working fallback `f'TCUST-{secrets.token_hex(2).upper()}'`. This matches iteration-31's note; the fallback IS reachable now (because card_id is Optional) and is correctly exercised by phase-6 behaviour. Previous iteration flagged this as dead code — it is in fact live. Clearing that note.",
+    "Phase-6 narration lines (steps 10/V1-V4/S8) are inserted mid-list in _VEROOGLE_TOUR_LINES (around line 2506-2511) BEFORE S3/09/OUT. Order is preserved by storage and the frontend tour script picks beats by step name, but the ordering convention has drifted — steps are no longer sorted. Not a bug (tour beats are keyed), just a maintainability note."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_phase6_veroogle.py (new)"
+  ],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "100% (all phase-6 testids/behaviours and admin phase-6 inputs verified)"},
+  "test_credentials": "Admin william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg; unlock codes: veroogle=00001, acme-payments=54321.",
+  "seed_data_creation": "One ephemeral card (card_id=TEST_P6cr, phase=6, slug=veroogle) was POSTed and then DELETEd within the same test. No residual data.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Phase 6 is complete and stable. Backend regression suite is at /app/backend/tests/test_phase6_veroogle.py (safe to re-run; no ElevenLabs cost). Tour-lines API returns {items:[...]} wrapper (not a bare list). Cards delete endpoint matches by uuid 'id', NOT by 'card_id'. Template settings toggles in /admin/demos are slug-scoped: demo-template-toggle-veroogle and demo-template-toggle-acme-payments. Phase 6 cards reuse the 'veroogle-' testid prefix even on acme-payments (shared components); the target company name is rendered as plain text in T7300's diagram, no 'veroogle-t7300-target' testid exists.",
+  "rca of the issue": "N/A — no bugs found."
+}

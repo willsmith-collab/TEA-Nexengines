@@ -620,3 +620,9 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - P1: AI-rewrite of narration from Friction Audit; per-demo sample data (lead names, merchants, amounts); toggle phases/cards per demo.
 - P1: Wire SOON capability cards; sync Custom Picks to backend.
 - P2: Credibility pack, Marketing CMS, Plaid prod, real ACH. P3: video transcoding (recurring MP4 buffering issue still open).
+
+## 2026-10 — Phase 6 "Custom Specialty Engines" (DONE, tested iteration_32)
+- 4 interactive cards (`components/clientDemo/phase6/`): T7100cr Custom Workflow Builder, T7200cr Custom Data Fields, T7300cr Custom Integration Connector, T7400cr Custom Report Builder. Placed after Phase 5, before wrap-up; on every templated demo.
+- Tour now 45 lines: new beats 10, V1-V4, S8 (ghost cursor runs each card); wrap-up S3 + finale OUT updated to "six phases". VEROOGLE beats recorded via ElevenLabs.
+- Phase 6 jump chip, phase-6 default cards auto-added per slug, 6 phase titles in admin, finale track shows 6 phases.
+- Seed is version-aware now: newer seeded VEROOGLE lines overwrite older prod docs on startup; newer prod edits preserved.
