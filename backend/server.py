@@ -2045,6 +2045,70 @@ async def delete_demo_directory(demo_id: str, _=Depends(get_current_user)):
 
 
 # ============================================================
+# TOUR AUDIO RENDER — one-shot pre-render of the VEROOGLE guided
+# tour narration into MP3 files using the operator's ElevenLabs
+# voice.  Called once by the super admin; files land in
+# backend/static/audio/veroogle-step-NN.mp3 and are served under
+# /static/audio/… for the <audio> element in the frontend overlay.
+# ============================================================
+
+# Keep in sync with /app/frontend/src/components/clientDemo/tour/verooglTourScript.js
+_VEROOGLE_TOUR_LINES = [
+    ("01", "This number right here is the money VEROOGLE saves your merchants every year. Every prospect that lands in the pipeline is scored against our 25 bps buy-rate — watch it climb live as we work."),
+    ("02", "This tile counts every prospect pulled from Google Places and local permit filings. One click runs a geo-filtered sweep across your target vertical."),
+    ("03", "Hot leads are the ones scoring seventy or higher — ready to call today. The number updates the moment you tune the weights to match your appetite."),
+    ("04", "Pipeline volume rolls up the monthly card volume of every merchant you've moved into VEROOGLE's acquisition flow. That's the revenue in motion."),
+    ("05", "Phase 1 is where the money gets made. Scraping, scoring, outreach, and a merchant statement analyzer that shows the client their savings in under a minute. All four tools are live right now."),
+    ("06", "Phase 2 takes qualified leads straight into dynamic intake, document vault, KYB and KYC, and automated underwriting. Phase 1 hands off the moment a merchant says yes."),
+    ("07", "Phase 3 is the risk engine — MID monitoring, fraud scoring, chargeback automation, and your multi-ISO residual splits. It keeps your book healthy once the deal is closed."),
+    ("08", "Phase 4 is the cash side — processor reconciliation, agent payouts, terminal management, and gateway routing. Everything you need to run clean books and ship hardware."),
+    ("09", "Phase 5 is the force multiplier — a developer API, when-then workflow logic, churn warnings, and AI-powered support. This is where VEROOGLE scales without adding headcount."),
+]
+
+
+@api.post("/admin/tour/render-veroogle")
+async def render_veroogle_tour(_=Depends(get_current_user)):
+    """One-shot: render all 9 VEROOGLE narration lines through the
+    operator's ElevenLabs voice and write them to disk.  Returns the
+    list of public URLs so the frontend can wire them into the tour."""
+    api_key  = os.environ.get("ELEVENLABS_API_KEY")
+    voice_id = os.environ.get("ELEVENLABS_VEROOGLE_VOICE_ID")
+    if not api_key or not voice_id:
+        raise HTTPException(status_code=500, detail="ElevenLabs credentials not configured")
+
+    from elevenlabs import ElevenLabs, VoiceSettings
+    client = ElevenLabs(api_key=api_key)
+    settings = VoiceSettings(stability=0.5, similarity_boost=0.75, style=0.0, use_speaker_boost=True)
+
+    out_dir = _STATIC_DIR / "audio"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rendered = []
+
+    for step_id, text in _VEROOGLE_TOUR_LINES:
+        try:
+            audio_iter = client.text_to_speech.convert(
+                text=text,
+                voice_id=voice_id,
+                model_id="eleven_multilingual_v2",
+                voice_settings=settings,
+                output_format="mp3_44100_128",
+            )
+            audio_bytes = b"".join(chunk for chunk in audio_iter)
+            fname = f"veroogle-step-{step_id}.mp3"
+            fpath = out_dir / fname
+            fpath.write_bytes(audio_bytes)
+            rendered.append({
+                "step": step_id,
+                "url":  f"/static/audio/{fname}",
+                "bytes": len(audio_bytes),
+            })
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"Step {step_id} failed: {e}")
+
+    return {"count": len(rendered), "voice_id": voice_id, "files": rendered}
+
+
+# ============================================================
 # PAYMENT ROUTES
 # ============================================================
 @api.get("/payments/status/{session_id}")
@@ -2302,6 +2366,16 @@ async def _global_category_mapping_migration():
         logger.info(f"[migration] Expense category mapping: {result['migrated']} row(s) folded into 3 canonical buckets")
 
 app.include_router(api)
+
+# ─── Static assets: pre-rendered ElevenLabs narration MP3s + any other
+# built-ahead-of-time demo audio.  Served under /static so the frontend
+# can pull them with a plain <audio src="…"> tag.
+from fastapi.staticfiles import StaticFiles
+import pathlib as _pl
+_STATIC_DIR = _pl.Path(__file__).parent / "static"
+_STATIC_DIR.mkdir(parents=True, exist_ok=True)
+(_STATIC_DIR / "audio").mkdir(parents=True, exist_ok=True)
+app.mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
 
 app.add_middleware(
     CORSMiddleware,
