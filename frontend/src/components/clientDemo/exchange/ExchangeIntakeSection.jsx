@@ -24,7 +24,7 @@ export default function ExchangeIntakeSection() {
   return (
     <section data-testid="exchange-intake-section" className="mt-8 rounded-3xl border border-[#D4AF37]/20 bg-[#0A0612] p-6 md:p-8">
       <div className="mb-6">
-        <div className="font-mono text-[10px] tracking-[0.28em] uppercase text-[#C9A227]">// 04 · Process</div>
+        <div className="font-mono text-[10px] tracking-[0.28em] uppercase text-[#C9A227]">// 06 · Process</div>
         <h2 className="mt-1 text-2xl md:text-3xl font-extrabold tracking-tight text-white">Intake Process</h2>
       </div>
       <div className="flex gap-6">
