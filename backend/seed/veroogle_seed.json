@@ -155,8 +155,33 @@
   },
   {
    "step": "HY",
-   "text": "Welcome to VEROOGLE's custom engine, built by Nexengines. When your Nexengines pro hits Demo, you'll watch it work live: merchants found in seconds, scored, worked through an outreach pipeline that runs itself, and savings proven from a real statement. Sit back.",
-   "version": "2026-10-10T18:08:18.644771+00:00"
+   "text": "Welcome to VE'ROOGLE's custom engine, built by Nex'engines. When your Nex'engines pro hits Demo, you'll watch it work live: merchants found in seconds, their scored, then worked through an outreach pipeline that runs itself, and savings proven from a real statement. Sit back, relax and watch your business power into the future .",
+   "version": "2026-10-10T18:21:43.426754+00:00"
+  },
+  {
+   "step": "Q1",
+   "text": "Phase 2 starts the moment a merchant says yes. Dynamic Intake builds their application for them, pulling everything we already know from Phase 1: business details, owner profile and processing volume. No retyping, no back and forth. Watch it fill itself in.",
+   "version": "2026-10-10T18:28:19.988732+00:00"
+  },
+  {
+   "step": "Q2",
+   "text": "Next, the Document Vault. Licence, voided cheque, bank statements and incorporation papers land in one encrypted place, and every file is mirrored to your Google Drive automatically. No more chasing attachments over email.",
+   "version": "2026-10-10T18:28:22.836252+00:00"
+  },
+  {
+   "step": "Q3",
+   "text": "Now verification runs on its own. Identity, TIN match, OFAC sanctions, Secretary of State and background checks, one after another, in seconds instead of days. Every check is logged for compliance, and the merchant is stamped verified.",
+   "version": "2026-10-10T18:28:25.941126+00:00"
+  },
+  {
+   "step": "Q4",
+   "text": "Finally, underwriting. Your own rules score the merchant's risk, check their volume and chargeback history, and set an approved processing limit. Here's the decision: approved. That merchant is now live, and onboarded count ticks up.",
+   "version": "2026-10-10T18:28:28.970580+00:00"
+  },
+  {
+   "step": "S4",
+   "text": "That's Phase 2. The application fills itself, documents are locked down and synced, verification runs in seconds, and underwriting approves with your rules. What used to take weeks now takes minutes. Next, let's see how VEROOGLE protects the book.",
+   "version": "2026-10-10T18:28:31.466740+00:00"
   }
  ],
  "tour_settings": {

@@ -1,0 +1,29 @@
+{
+  "summary": "Phase 2 (Onboarding & Merchant Verification) frontend-only verification on /demos/veroogle. All interactive card requirements PASS: veroogle-phase2-interactive container present inside the phase2_veroogle accordion with all 4 new cards (veroogle-card-t2500cr/t2220cr/t2300cr/t2400cr); no duplicate stubs for those IDs in veroogle-grid-phase2 (DUPLICATES_IN_GRID: []). Manual run buttons all work: veroogle-t2500-run drives veroogle-t2500-progress to '100%'; veroogle-t2220-run yields veroogle-t2220-synced-0..3 all visible (Drive tick + Encrypted badge); veroogle-t2300-run shows veroogle-t2300-verified 'Verified · Lakeside'; veroogle-t2400-run shows veroogle-t2400-decision 'Approved · Lakeside Oyster House', veroogle-t2400-limit '$250,000 / mo', veroogle-metric-onboarded transitions '0 live' -> '1 live' and veroogle-metric-savings bumps by exactly +$2,500 ($98,240 -> $100,740 / yr). Running underwriting a SECOND time does NOT double-count (onboarded still '1 live', savings still $100,740 /yr) — onApproved dedupes by merchant.name. Default merchant with no pipeline is 'Lakeside Oyster House' as spec'd (DEFAULT_MERCHANT in VerooglePage.jsx + onboardMerchant useMemo picks highest-stage lead via STAGE_RANK). TOUR RESET works: after running T2500+T2400 manually (progress 100%, onboarded '1 live', decision rendered), clicking veroogle-tour-start-manual immediately reset Phase 2 state (progress '0%', veroogle-t2400-decision removed, onboarded '0 live') — resetPhase1 fires on isActive false->true and the p2-${phase1Key} key remount wipes IntakeCard/DocVaultCard/KycCard/UnderwritingCard internal state. Mobile 390px: zero non-decorative overflow inside veroogle-phase2-interactive (phase2_bad: 0, bodyScrollW == docW == 390); all 5 metric tiles render without horizontal overflow (veroogle-metric-savings, -scraped, -hot, -pipeline, -onboarded). No JS console errors, no pageerror events. Admin add-card button correctly hidden for non-admin (not re-tested with admin login per 'do not add/delete real stubs' guard).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "CLARIFY: Spec says tour has 'total 22 steps' but verooglTourScript.js only exports 21 beats (counted: 4 metric spotlights + S1 recap + phase1 + P1-P4 + S2 + phase2 + Q1-Q4 + S4 + phase3 + phase4 + phase5 + S5 final = 21) and the strip counter reads '1 / 21' at tour start. Either the spec is off-by-one or an intended beat was dropped. Beat composition itself matches the narrative exactly (phase2 beat opens accordion via action 'open-phase2', Q1-Q4 kickers are '// PHASE 2 · TOOL 1..4 · T2500CR/T2220CR/T2300CR/T2400CR' with actions run-t2500/-t2220/-t2300/-t2400, recap-phase2 title 'Yes to live, without the paperwork' rendered via veroogle-tour-summary-card, then phase3/4/5 then recap-final with cta 'book-call'). Not a functional defect; just confirm whether the headline count should be 21.",
+    "MINOR: recap-final uses step: 'S3' (duplicate of Phase 1 recap-metrics S1 is 'S1' and recap-phase1 is 'S2' and recap-phase2 is 'S4' — the wrap-up should probably be 'S5' for consistent audio-key naming). Does not break anything today because tourAudioUrl keys off `step`, but if an S3 audio variant is ever added it will collide. Low priority."
+  ],
+  "critical_code_review_comments": [
+    "VerooglePage.onboardMerchant correctly spreads DEFAULT_MERCHANT first then the sorted pipeline head — this means lead fields (name/volume) override defaults when a lead exists, but fallback addr/phone are preserved. Good.",
+    "UnderwritingCard.run calls onApproved?.(merchant) only after successful completion and VerooglePage.onApproved dedupes by name — this is why the double-run guard works. Clean.",
+    "TourActionRunner onReset currently only calls resetPhase1; Phase 2 state is wiped indirectly via the p2-${phase1Key} React key. Works, but the naming is misleading — rename to resetDemo or add explicit resetPhase2 for future-proofing when phase 2 gets its own non-key-remount state.",
+    "IntakeCard/DocVaultCard/KycCard/UnderwritingCard do not expose data-testid=veroogle-card-t{N}cr themselves — the testid comes from ActiveCardShell. Verified it exists via DOM query. Confirm this remains in ActiveCardShell to avoid tour targets breaking.",
+    "No cleanup for ongoing async run() loops in IntakeCard/DocVaultCard/KycCard if the card unmounts mid-run (only UnderwritingCard has the `alive` ref guard). On tour reset mid-animation the setState calls on unmounted cards would warn — not seen in this run because run() finished quickly, but worth adding alive refs symmetrically."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped", "frontend": "100%"},
+  "test_credentials": "unlock 00001 at /demos/veroogle/unlock. Admin not needed for current scope (and spec said do not add/delete real stubs).",
+  "seed_data_creation": "None.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Phase 2 is 4 interactive cards (IntakeCard/DocVaultCard/KycCard/UnderwritingCard) rendered above the admin stub grid inside phase2_veroogle accordion, keyed by p2-${phase1Key} so they remount+reset whenever Phase 1 resets (which happens on every tour start). onApproved dedupes by merchant.name so repeated underwriting runs do not pump the Merchants Onboarded tile or the $2,500 savings bump. Tour has 21 total beats (strip reads x/21), not 22 as the review request header mentioned — call out this discrepancy to the human. DO NOT trigger ElevenLabs synthesis (voice/music/tour-line Save) when testing. Mobile 390 renders cleanly.",
+  "rca of the issue": "N/A — no bugs. Only item for main agent to confirm: review-request headline of '22 steps' vs actual 21 beats in verooglTourScript.js."
+}
