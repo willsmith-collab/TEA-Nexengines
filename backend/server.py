@@ -1992,6 +1992,12 @@ async def list_demo_directory_public():
         {"_id": 0, "business_name": 1, "slug": 1},
     ).sort("business_name", 1)
     items = await cursor.to_list(500)
+    intros = {d["slug"]: d async for d in db.demo_intros.find(
+        {"slug": {"$in": [i["slug"] for i in items]}, "logo_path": {"$exists": True}},
+        {"_id": 0, "slug": 1, "logo_version": 1})}
+    for i in items:
+        d = intros.get(i["slug"])
+        i["logo_url"] = f"/api/demos/{i['slug']}/intro/logo?v={d['logo_version']}" if d else None
     return {"count": len(items), "items": items}
 
 
