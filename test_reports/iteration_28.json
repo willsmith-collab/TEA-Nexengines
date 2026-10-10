@@ -1,0 +1,25 @@
+{
+  "summary": "Iteration 28 verified the new 16-beat Phase 1 walkthrough on /demos/veroogle (frontend only, backend skipped per request). MANUAL mode (veroogle-tour-start-manual) after collapsing the Phase 1 accordion (aria-expanded=false): at beat 6 the accordion auto-opened to aria-expanded=true (open-phase1 action fired). Beat 7 (P1 / veroogle-card-t1010cr) auto-ran scrape -> veroogle-t1010-results populated with 5 rows and veroogle-metric-scraped read '5 merchants'. Beat 8 (P2 / t1020cr) auto-pushed 3 leads -> veroogle-metric-pipeline climbed from $0 to $571,500 /mo (then to $142,000 after advancing in P3; shows pipeline > $0 as spec'd). Beat 9 (P3 / t1030cr) auto-advanced one lead into veroogle-t1030-col-qualified (count 1 = Lakeside Oyster House $231,500/mo). Beat 10 (P4 / t1040cr) auto-loaded sample statement -> veroogle-t1040-savings visible, veroogle-metric-savings climbed to $101,990 / yr (spec said ~$101,990 ✓). Beat 11 displayed // RECAP · PHASE 1 'Your front door, in a nutshell' with 4 bullets (recap-phase1 summary card). Step counter showed 11/16 at that beat; total beat count = 16 which matches 01,02,03,04,S1,05,P1,P2,P3,P4,S2,06,07,08,09,S3. Spotlight correctly resized around the T1010CR card after results rendered (ResizeObserver working). RESET VERIFIED: after advancing manual tour through P4 (scraped=5 merchants, pipeline=$142,000 /mo), clicked veroogle-tour-strip-stop then veroogle-tour-start-auto -> metrics reset to '0 merchants' / '$0 / mo' at tour start (resetPhase1 fired on isActive transition in TourActionRunner). AUTO MODE: narration audio failed in headless (as expected) and fell back to timer; beats progressed automatically; by t~78s reached beat 7 and scrape action fired populating 5 rows (actions run once per run). No JS console errors, no pageerror events, no unhandled rejections throughout. Regression: intro skip (veroogle-intro-skip) works, strip/stop closes overlay cleanly, Phase 2-5 accordions and summary beats still render.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "TourActionRunner.ran set is keyed on current.id which is unique per beat — good, prevents re-runs during Prev/Next. onReset is called only on isActive false->true transition, exactly matching the 'reset once per tour run' spec.",
+    "ACTIONS.pipeline relies on querying [data-testid^='veroogle-t1030-advance-'] without re-querying between the two advances; if the first advance removes/re-renders the row the stored tid may still work due to React reconciliation but is fragile. Consider re-querying each iteration for robustness.",
+    "Narration-end auto-advance falls back to a timer when audio fails. In headless the fallback timer is somewhat long (~11s between short beats), which is fine but may feel slow for admins previewing without audio. Non-blocking.",
+    "No data-testid on the per-beat kicker/caption inside the overlay card itself; current detection relied on aggregating text with '//'. Not critical but a 'veroogle-tour-kicker' testid would help future tour regression tests."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped", "frontend": "100%"},
+  "test_credentials": "unlock 00001 at /demos/veroogle/unlock; admin william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg (not needed this iteration).",
+  "seed_data_creation": "None. Tour actions are UI-only; no backend persistence.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Phase 1 walkthrough is 16 beats total (not 17 as the request's header line suggested — the beat list enumerated 16 and the strip step counter shows x/16, which matches verooglTourScript.js). All P1-P4 actions fire reliably in both manual and auto modes; reset-on-start works. If testing tour again, start with a clean reload because the previous tour's Phase1 state persists until the next tour.start triggers resetPhase1. DO NOT trigger ElevenLabs synthesis (no re-record / voice switch / intro music generate / tour-line Preview+Save).",
+  "rca of the issue": "N/A — all specified behaviors verified working."
+}
