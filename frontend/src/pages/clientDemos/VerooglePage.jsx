@@ -43,8 +43,16 @@ import FraudCard from "@/components/clientDemo/phase3/FraudCard";
 import DisputeCard from "@/components/clientDemo/phase3/DisputeCard";
 import ResidualCard from "@/components/clientDemo/phase3/ResidualCard";
 
-const INTERACTIVE_IDS = { 2: ["T2500cr", "T2220cr", "T2300cr", "T2400cr"], 3: ["T3100cr", "T3200cr", "T3300cr", "T4100cr"] };
-const RISK_WIN_VALUE = { "cb-20418": 1240, "fraud-7719": 500 };
+import { Phase4Cards, Phase5Cards } from "@/components/clientDemo/phase45/Phase45Cards";
+import TourMusicBed from "@/components/clientDemo/tour/TourMusicBed";
+
+const INTERACTIVE_IDS = {
+  2: ["T2500cr", "T2220cr", "T2300cr", "T2400cr"],
+  3: ["T3100cr", "T3200cr", "T3300cr", "T4100cr"],
+  4: ["T4200cr", "T4300cr", "T5100cr", "T5200cr"],
+  5: ["T5300cr", "T4480cr", "T6100cr", "T6200cr"],
+};
+const RISK_WIN_VALUE = { "cb-20418": 1240, "fraud-7719": 500, "recon-186": 186, retained: 3000 };
 const STAGE_RANK = { scraped: 0, contacted: 1, qualified: 2, statement: 3, won: 4 };
 const DEFAULT_MERCHANT = { name: "Lakeside Oyster House", volume: 231500, addr: "2200 Olentangy, Columbus, OH", phone: "(614) 555-0135" };
 
@@ -82,6 +90,8 @@ export default function VerooglePage() {
   const [phase1Key, setPhase1Key] = useState(0);
   const [approved, setApproved] = useState([]);
   const [riskWins, setRiskWins] = useState([]);
+  const [musicOn, setMusicOn] = useState(() => { try { return localStorage.getItem("veroogle_tour_music") !== "off"; } catch { return true; } });
+  const toggleMusic = () => setMusicOn((m) => { try { localStorage.setItem("veroogle_tour_music", m ? "off" : "on"); } catch {} return !m; });
   const onRiskWin = useCallback((id) => setRiskWins((w) => (w.includes(id) ? w : [...w, id])), []);
   const riskBonus = riskWins.reduce((a, id) => a + (RISK_WIN_VALUE[id] || 0), 0);
   const resetPhase1 = useCallback(() => {
@@ -162,7 +172,8 @@ export default function VerooglePage() {
     <DemoModeProvider value>
       <GuidedTourProvider script={tourScript}>
         <TourActionRunner onReset={resetPhase1} />
-        <TourControlStrip isAdmin={isAdmin} onRerecorded={loadTourLines} onReplayIntro={() => { setShowHype(false); setShowIntro(true); }} pulseStart={showHype} />
+        <TourMusicBed url={intro?.bed_url ? `${process.env.REACT_APP_BACKEND_URL}${intro.bed_url}` : null} enabled={musicOn} />
+        <TourControlStrip isAdmin={isAdmin} onRerecorded={loadTourLines} onReplayIntro={() => { setShowHype(false); setShowIntro(true); }} pulseStart={showHype} musicOn={musicOn} onToggleMusic={toggleMusic} />
         <div className="veroogle-scope flex flex-col gap-6" data-testid="veroogle-canvas">
         {/* Scoped CSS matching the Nexengines Platform Demo chrome — same
             glass-card, same hover glow, same gradient-emerald highlight,
@@ -242,6 +253,13 @@ export default function VerooglePage() {
                   <FraudCard merchant={onboardMerchant} onCatch={onRiskWin} />
                   <DisputeCard onRecovered={onRiskWin} />
                   <ResidualCard />
+                </div>
+              )}
+              {(p.phase === 4 || p.phase === 5) && (
+                <div className="flex flex-col gap-5 mb-5" key={`p${p.phase}-${phase1Key}`} data-testid={`veroogle-phase${p.phase}-interactive`}>
+                  {p.phase === 4
+                    ? <Phase4Cards merchant={onboardMerchant} onWin={onRiskWin} />
+                    : <Phase5Cards merchant={onboardMerchant} onWin={onRiskWin} />}
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" data-testid={`veroogle-grid-phase${p.phase}`}>

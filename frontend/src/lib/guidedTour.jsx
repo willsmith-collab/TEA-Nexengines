@@ -76,10 +76,10 @@ export function GuidedTourProvider({ script, children }) {
     } catch { onEnded?.(); return 0; }
   }, [stopSpeech]);
 
-  const start = useCallback((nextMode) => {
+  const start = useCallback((nextMode, startIndex = 0) => {
     clearTimer();
     stopSpeech();
-    setStep(0);
+    setStep(startIndex);
     setMode(nextMode);
   }, [stopSpeech]);
 

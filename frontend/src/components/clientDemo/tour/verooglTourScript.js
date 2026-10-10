@@ -292,6 +292,7 @@ export const VEROOGLE_TOUR_SCRIPT = [
   {
     id: "phase4",
     target: "nds-accordion-phase4_veroogle",
+    action: "open-phase4",
     kicker: "// 08 · PHASE 4 — ACCOUNTING & TERMINAL LOGISTICS",
     title: "Run clean books. Ship hardware.",
     caption:
@@ -300,14 +301,135 @@ export const VEROOGLE_TOUR_SCRIPT = [
     audio: _url("08"),
   },
   {
+    id: "tool-recon",
+    target: "veroogle-card-t4200cr",
+    kicker: "// PHASE 4 · TOOL 1 · T4200CR",
+    title: "Processor Reconciliation & Auditing",
+    caption:
+      "Phase 4 is where the money gets counted, correctly. Reconciliation matches your buy-rate against the processor's clearing report, line by line. Here, it finds a hundred eighty-six dollar over-billing and files the correction automatically.",
+    action: "run:veroogle-t4200-run",
+    step: "T1",
+    audio: _url("T1"),
+  },
+  {
+    id: "tool-payouts",
+    target: "veroogle-card-t4300cr",
+    kicker: "// PHASE 4 · TOOL 2 · T4300CR",
+    title: "Automated Payouts & Commission Reports",
+    caption:
+      "Next, payouts. The ACH batch stages itself, every agent gets a clean commission statement, you approve with one tap, and the batch is released. Payday without the spreadsheet marathon.",
+    action: "run:veroogle-t4300-run",
+    step: "T2",
+    audio: _url("T2"),
+  },
+  {
+    id: "tool-terminals",
+    target: "veroogle-card-t5100cr",
+    kicker: "// PHASE 4 · TOOL 3 · T5100CR",
+    title: "Terminal Management & Deployment",
+    caption:
+      "Terminal Management handles the hardware. A Clover is picked from inventory, shipped with tracking, delivered, and activated on the merchant's MID, all tracked in one place.",
+    action: "run:veroogle-t5100-run",
+    step: "T3",
+    audio: _url("T3"),
+  },
+  {
+    id: "tool-routing",
+    target: "veroogle-card-t5200cr",
+    kicker: "// PHASE 4 · TOOL 4 · T5200CR",
+    title: "Gateway & MID-Routing Integration",
+    caption:
+      "And Gateway Routing balances traffic across your MIDs. When one gets close to its cap, transactions are rerouted automatically, so the merchant never sees a decline.",
+    action: "run:veroogle-t5200-run",
+    step: "T4",
+    audio: _url("T4"),
+  },
+  {
+    id: "recap-phase4",
+    type: "summary",
+    kicker: "// RECAP · PHASE 4",
+    title: "Every dollar and device accounted for",
+    bullets: [
+      "Clearing reports reconciled automatically",
+      "Payouts and commissions in one tap",
+      "Terminals shipped and activated",
+      "Traffic routed to avoid declines",
+    ],
+    caption:
+      "That's Phase 4. Every dollar reconciled, every agent paid, every terminal tracked, and every transaction routed to the right MID. The back office runs itself.",
+    step: "S6",
+    audio: _url("S6"),
+  },
+  {
     id: "phase5",
     target: "nds-accordion-phase5_veroogle",
+    action: "open-phase5",
     kicker: "// 09 · PHASE 5 — AUTOMATION, ANALYTICS & AI",
     title: "Scale without adding headcount",
     caption:
       "Phase 5 is the force multiplier — a developer API, when-then workflow logic, churn warnings, and AI-powered support. This is where VEROOGLE scales without adding headcount.",
     step: "09",
     audio: _url("09"),
+  },
+  {
+    id: "tool-api",
+    target: "veroogle-card-t5300cr",
+    kicker: "// PHASE 5 · TOOL 1 · T5300CR",
+    title: "Developer API & Webhooks",
+    caption:
+      "Phase 5 is the force multiplier. The Developer API gives your team keys and webhooks, so every event in VEROOGLE can trigger anything else you run. Watch a live webhook fire and land.",
+    action: "run:veroogle-t5300-run",
+    step: "U1",
+    audio: _url("U1"),
+  },
+  {
+    id: "tool-workflow",
+    target: "veroogle-card-t4480cr",
+    kicker: "// PHASE 5 · TOOL 2 · T4480CR",
+    title: "Workflow Logic",
+    caption:
+      "Workflow Logic lets you build when-then rules in plain language. When volume drops thirty percent, text the agent and open a retention task. And there it goes, triggered automatically.",
+    action: "run:veroogle-t4480-run",
+    step: "U2",
+    audio: _url("U2"),
+  },
+  {
+    id: "tool-churn",
+    target: "veroogle-card-t6100cr",
+    kicker: "// PHASE 5 · TOOL 3 · T6100CR",
+    title: "Merchant Success & Churn Warning",
+    caption:
+      "Churn Warning spots merchants slipping before they leave. This coffee shop is down twenty-eight percent, VEROOGLE scores the risk, sends a retention offer, and the merchant stays.",
+    action: "run:veroogle-t6100-run",
+    step: "U3",
+    audio: _url("U3"),
+  },
+  {
+    id: "tool-ai",
+    target: "veroogle-card-t6200cr",
+    kicker: "// PHASE 5 · TOOL 4 · T6200CR",
+    title: "Operations Support & AI Ticketing",
+    caption:
+      "And finally, AI Ticketing. A merchant's terminal won't connect. The AI diagnoses it, sends the fix, and closes the ticket in under a minute, no hold music required.",
+    action: "run:veroogle-t6200-run",
+    step: "U4",
+    audio: _url("U4"),
+  },
+  {
+    id: "recap-phase5",
+    type: "summary",
+    kicker: "// RECAP · PHASE 5",
+    title: "Automation that scales you",
+    bullets: [
+      "API and webhooks connect everything",
+      "When-then rules automate the busywork",
+      "Churn caught before merchants leave",
+      "AI resolves support in seconds",
+    ],
+    caption:
+      "That's Phase 5. Your systems talk to each other, the busywork automates itself, churn is caught early, and support runs on AI. That's how VEROOGLE scales without adding headcount.",
+    step: "S7",
+    audio: _url("S7"),
   },
   {
     id: "recap-final",

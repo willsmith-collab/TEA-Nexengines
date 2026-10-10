@@ -6,14 +6,25 @@
  */
 import React from "react";
 import { useGuidedTour } from "@/lib/guidedTour";
-import { PlayCircle, Hand, Square, Mic, Clapperboard } from "lucide-react";
+import { PlayCircle, Hand, Square, Mic, Clapperboard, Music2, VolumeX } from "lucide-react";
 
 import RerecordAllButton from "./RerecordAllButton";
 import VoicePickerButton from "./VoicePickerButton";
 
-export default function TourControlStrip({ isAdmin = false, onRerecorded, onReplayIntro, pulseStart = false }) {
+const JUMPS = [
+  ["savings", "Overview"], ["phase1", "Phase 1"], ["phase2", "Phase 2"], ["phase3", "Phase 3"],
+  ["phase4", "Phase 4"], ["phase5", "Phase 5"], ["recap-final", "Wrap-up"],
+];
+
+export default function TourControlStrip({ isAdmin = false, onRerecorded, onReplayIntro, pulseStart = false, musicOn = true, onToggleMusic }) {
   const pulse = pulseStart ? " ring-2 ring-emerald-400/80 ring-offset-2 ring-offset-[#0A192F] animate-pulse" : "";
   const { isActive, start, stop, mode, step, script } = useGuidedTour();
+  const jump = (id) => {
+    const idx = script.findIndex((b) => b.id === id);
+    if (idx >= 0) start(isActive && mode !== "paused" ? mode : "auto", idx);
+  };
+  const currentId = isActive ? script[step]?.id : null;
+  const MusicIcon = musicOn ? Music2 : VolumeX;
 
   return (
     <div
@@ -33,6 +44,19 @@ export default function TourControlStrip({ isAdmin = false, onRerecorded, onRepl
           )}
         </div>
 
+        <div className="order-last w-full flex flex-wrap items-center gap-1.5" data-testid="veroogle-tour-jumps">
+          <span className="font-mono text-[9px] tracking-[0.2em] uppercase text-slate-500 mr-1">Jump to</span>
+          {JUMPS.map(([id, label]) => (
+            <button key={id} type="button" onClick={() => jump(id)} data-testid={`veroogle-tour-jump-${id}`}
+              className={`px-2.5 py-1 rounded-full border font-mono text-[10px] tracking-[0.12em] uppercase transition-colors ${currentId === id ? "border-brand-cyan text-brand-cyan bg-brand-cyan/10" : "border-white/10 text-slate-400 hover:text-white hover:border-white/30"}`}>
+              {label}
+            </button>
+          ))}
+          <button type="button" onClick={onToggleMusic} data-testid="veroogle-tour-music-toggle" aria-label="Toggle tour music"
+            className={`ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-mono text-[10px] tracking-[0.12em] uppercase transition-colors ${musicOn ? "border-emerald-400/40 text-emerald-300" : "border-white/10 text-slate-500"}`}>
+            <MusicIcon className="w-3 h-3" /> Music {musicOn ? "on" : "off"}
+          </button>
+        </div>
         {!isActive ? (
           <div className="flex flex-wrap items-center gap-2">
             <button
