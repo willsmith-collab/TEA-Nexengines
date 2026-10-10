@@ -657,3 +657,7 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - New order: 01 Welcome → 02 Government → 03 Pillars → 04 Intake → 05 Sanctuary → 06 Career → 07 Clearinghouse → 08 Journey (display labels renumbered; internal step ids/audio files unchanged: 01,02,PL,03..07).
 - Welcome narration ends with segue into Government; Government ends with bridge into Four Pillars. Both re-recorded.
 - Exchange Alliance unlock code is 00002.
+
+## 2026-06 — Sector beats added
+- Added 03 Churches & Nonprofits (step CH) and 04 Commerce, Corporate & Small Business (step CM), 4 metric cards each via shared SectorSection (ExchangeGovSection.jsx). Order: 01 Welcome, 02 Gov, 03 Churches, 04 Commerce, 05 Pillars, 06 Intake, 07 Sanctuary, 08 Career, 09 Clearinghouse, 10 Journey. Narration segues chained Gov→Church→Commerce→Pillars. Card numbers are sample placeholders. Tested iteration_38 (100%).
+- Backlog: real numbers for sector + Journey cards; fix "And finally" wording in Clearinghouse narration.
