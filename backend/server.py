@@ -2084,46 +2084,104 @@ _VEROOGLE_TOUR_LINES = [
 ]
 
 
-@api.post("/admin/tour/render-veroogle")
-async def render_veroogle_tour(_=Depends(get_current_user)):
-    """One-shot: render all 9 VEROOGLE narration lines through the
-    operator's ElevenLabs voice and write them to disk.  Returns the
-    list of public URLs so the frontend can wire them into the tour."""
+def _render_tour_step_sync(step_id: str, text: str) -> int:
     api_key  = os.environ.get("ELEVENLABS_API_KEY")
     voice_id = os.environ.get("ELEVENLABS_VEROOGLE_VOICE_ID")
     if not api_key or not voice_id:
         raise HTTPException(status_code=500, detail="ElevenLabs credentials not configured")
-
     from elevenlabs import ElevenLabs, VoiceSettings
     client = ElevenLabs(api_key=api_key)
     settings = VoiceSettings(stability=0.5, similarity_boost=0.75, style=0.0, use_speaker_boost=True)
-
+    audio_iter = client.text_to_speech.convert(
+        text=text,
+        voice_id=voice_id,
+        model_id="eleven_multilingual_v2",
+        voice_settings=settings,
+        output_format="mp3_44100_128",
+    )
+    audio_bytes = b"".join(chunk for chunk in audio_iter)
     out_dir = _STATIC_DIR / "audio"
     out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / f"veroogle-step-{step_id}.mp3").write_bytes(audio_bytes)
+    return len(audio_bytes)
+
+
+async def _render_tour_step(step_id: str, text: str) -> int:
+    try:
+        return await asyncio.to_thread(_render_tour_step_sync, step_id, text)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Step {step_id} failed: {e}")
+
+
+@api.post("/admin/tour/render-veroogle")
+async def render_veroogle_tour(_=Depends(get_current_user)):
+    """Re-render every narration line (using any admin-edited wording)."""
+    overrides = {d["step"]: d["text"] for d in await db.veroogle_tour_lines.find({}, {"_id": 0}).to_list(50)}
     rendered = []
+    for step_id, default_text in _VEROOGLE_TOUR_LINES:
+        text = overrides.get(step_id, default_text)
+        size = await _render_tour_step(step_id, text)
+        await db.veroogle_tour_lines.update_one(
+            {"step": step_id},
+            {"$set": {"text": text, "version": datetime.now(timezone.utc).isoformat()}},
+            upsert=True,
+        )
+        rendered.append({"step": step_id, "url": f"/api/static/audio/veroogle-step-{step_id}.mp3", "bytes": size})
+    return {"count": len(rendered), "voice_id": os.environ.get("ELEVENLABS_VEROOGLE_VOICE_ID"), "files": rendered}
 
-    for step_id, text in _VEROOGLE_TOUR_LINES:
-        try:
-            audio_iter = client.text_to_speech.convert(
-                text=text,
-                voice_id=voice_id,
-                model_id="eleven_multilingual_v2",
-                voice_settings=settings,
-                output_format="mp3_44100_128",
-            )
-            audio_bytes = b"".join(chunk for chunk in audio_iter)
-            fname = f"veroogle-step-{step_id}.mp3"
-            fpath = out_dir / fname
-            fpath.write_bytes(audio_bytes)
-            rendered.append({
-                "step": step_id,
-                "url":  f"/api/static/audio/{fname}",
-                "bytes": len(audio_bytes),
-            })
-        except Exception as e:
-            raise HTTPException(status_code=502, detail=f"Step {step_id} failed: {e}")
 
-    return {"count": len(rendered), "voice_id": voice_id, "files": rendered}
+class TourLineUpdate(BaseModel):
+    text: str
+
+
+_TOUR_DEFAULTS = dict(_VEROOGLE_TOUR_LINES)
+
+
+@api.get("/demos/veroogle/tour-lines")
+async def list_veroogle_tour_lines():
+    docs = {d["step"]: d for d in await db.veroogle_tour_lines.find({}, {"_id": 0}).to_list(50)}
+    items = []
+    for step_id, default_text in _VEROOGLE_TOUR_LINES:
+        d = docs.get(step_id, {})
+        text = d.get("text", default_text)
+        items.append({
+            "step": step_id,
+            "text": text,
+            "default_text": default_text,
+            "edited": text != default_text,
+            "version": d.get("version"),
+        })
+    return {"items": items}
+
+
+async def _save_tour_line(step_id: str, text: str):
+    if step_id not in _TOUR_DEFAULTS:
+        raise HTTPException(status_code=404, detail="Unknown tour step")
+    text = text.strip()
+    if not text or len(text) > 1500:
+        raise HTTPException(status_code=400, detail="Text must be 1-1500 characters")
+    await _render_tour_step(step_id, text)
+    version = datetime.now(timezone.utc).isoformat()
+    await db.veroogle_tour_lines.update_one(
+        {"step": step_id}, {"$set": {"text": text, "version": version}}, upsert=True,
+    )
+    default_text = _TOUR_DEFAULTS[step_id]
+    return {"step": step_id, "text": text, "default_text": default_text,
+            "edited": text != default_text, "version": version}
+
+
+@api.put("/admin/demos/veroogle/tour-lines/{step_id}")
+async def update_veroogle_tour_line(step_id: str, payload: TourLineUpdate, _=Depends(get_current_user)):
+    return await _save_tour_line(step_id, payload.text)
+
+
+@api.post("/admin/demos/veroogle/tour-lines/{step_id}/reset")
+async def reset_veroogle_tour_line(step_id: str, _=Depends(get_current_user)):
+    if step_id not in _TOUR_DEFAULTS:
+        raise HTTPException(status_code=404, detail="Unknown tour step")
+    return await _save_tour_line(step_id, _TOUR_DEFAULTS[step_id])
 
 
 # ============================================================

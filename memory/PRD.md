@@ -586,3 +586,8 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - **Seeded**: one placeholder — business "Nexengines Internal Demo", slug `nexengines-internal`, code `12345`.
 - **Verified** (Playwright, desktop 1920): hero button present → directory lists placeholder with no code leak → wrong code shows error → right code lands on client demo → deep-link to `/demos/:slug` without session flag redirects to unlock. Admin manager renders the row with code pill, edit, delete, copy URL, open-in-new-tab.
 - **Next step (per user)**: build out the actual `nexengines-internal` client demo canvas with the agreed intro animation.
+
+## 2026-06 — Editable Tour Narration
+- ElevenLabs voice ID switched to `QAmlwgbPtjxpk7u98Qs9` (backend/.env). Untouched beats keep old audio until edited (user choice).
+- Admin pencil on tour caption bubble → edit spoken words → `PUT /api/admin/demos/veroogle/tour-lines/{step}` re-records that beat instantly; `POST .../{step}/reset` restores original wording (re-recorded in new voice). `GET /api/demos/veroogle/tour-lines` public. Collection `veroogle_tour_lines {step, text, version}`; audio cache-busted via `?v=version`.
+- Files: server.py (tour lines section), TourLineEditor.jsx, TourOverlay.jsx, guidedTour.jsx (pauseForEdit/replay, shortcuts ignored in textarea), VerooglePage.jsx.

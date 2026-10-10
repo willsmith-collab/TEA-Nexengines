@@ -25,7 +25,7 @@ import PhaseStubCard from "@/components/clientDemo/PhaseStubCard";
 import VerooglMetricsBar from "@/components/clientDemo/VerooglMetricsBar";
 import TourControlStrip from "@/components/clientDemo/tour/TourControlStrip";
 import TourOverlay from "@/components/clientDemo/tour/TourOverlay";
-import { VEROOGLE_TOUR_SCRIPT } from "@/components/clientDemo/tour/verooglTourScript";
+import { VEROOGLE_TOUR_SCRIPT, tourAudioUrl } from "@/components/clientDemo/tour/verooglTourScript";
 import { scoreLead, tierOf } from "@/components/clientDemo/scoring";
 import { resolveIcon } from "@/components/clientDemo/verooglIcons";
 import CardEditModal from "@/components/clientDemo/CardEditModal";
@@ -88,6 +88,20 @@ export default function VerooglePage() {
 
   useEffect(() => { loadCards(); }, []);
 
+  const [tourLines, setTourLines] = useState({});
+  useEffect(() => {
+    axios.get(`${API}/demos/veroogle/tour-lines`)
+      .then(({ data }) => setTourLines(Object.fromEntries((data.items || []).map((l) => [l.step, l]))))
+      .catch(() => {});
+  }, []);
+  const onLineSaved = (line) => setTourLines((m) => ({ ...m, [line.step]: line }));
+
+  const tourScript = useMemo(() => VEROOGLE_TOUR_SCRIPT.map((s) => {
+    const l = tourLines[s.step];
+    if (!l) return s;
+    return { ...s, caption: l.text, edited: l.edited, audio: tourAudioUrl(s.step, l.version) };
+  }), [tourLines]);
+
   const cardsByPhase = useMemo(() => {
     const by = { 2: [], 3: [], 4: [], 5: [] };
     cards.forEach((c) => { if (by[c.phase]) by[c.phase].push(c); });
@@ -96,7 +110,7 @@ export default function VerooglePage() {
 
   return (
     <DemoModeProvider value>
-      <GuidedTourProvider script={VEROOGLE_TOUR_SCRIPT}>
+      <GuidedTourProvider script={tourScript}>
         <TourControlStrip />
         <div className="veroogle-scope flex flex-col gap-6" data-testid="veroogle-canvas">
         {/* Scoped CSS matching the Nexengines Platform Demo chrome — same
@@ -193,7 +207,7 @@ export default function VerooglePage() {
           );
         })}
       </div>
-        <TourOverlay />
+        <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} />
       </GuidedTourProvider>
 
       {(editing || addingPhase !== null) && (

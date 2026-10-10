@@ -18,6 +18,7 @@ export function GuidedTourProvider({ script, children }) {
   const [mode, setMode]  = useState("idle"); // idle | auto | manual | paused
   const [step, setStep]  = useState(0);
   const [speaking, setSpeaking] = useState(false);
+  const [replayNonce, setReplayNonce] = useState(0);
   const autoTimerRef = useRef(null);
   const audioRef = useRef(null);
 
@@ -125,6 +126,17 @@ export function GuidedTourProvider({ script, children }) {
     });
   }, []);
 
+  const pauseForEdit = useCallback(() => {
+    clearTimer();
+    stopSpeech();
+    setMode((m) => (m === "auto" ? "paused" : m));
+  }, [stopSpeech]);
+
+  const replay = useCallback(() => {
+    setMode((m) => (m === "paused" ? "auto" : m));
+    setReplayNonce((n) => n + 1);
+  }, []);
+
   // Whenever the step index or mode changes, play the current step's
   // audio and, in auto mode, schedule the next advance when it ends.
   useEffect(() => {
@@ -161,7 +173,7 @@ export function GuidedTourProvider({ script, children }) {
     }
 
     return clearTimer;
-  }, [step, mode, script, playStep]);
+  }, [step, mode, script, playStep, replayNonce]);
 
   // Cancel any in-flight speech if the component unmounts.
   useEffect(() => () => stopSpeech(), [stopSpeech]);
@@ -170,6 +182,8 @@ export function GuidedTourProvider({ script, children }) {
   useEffect(() => {
     if (mode === "idle") return;
     const onKey = (e) => {
+      const tag = e.target?.tagName;
+      if (tag === "TEXTAREA" || tag === "INPUT") return;
       if (e.key === "Escape") stop();
       else if (e.key === "ArrowRight" || e.key === " " || e.key === "Enter") { e.preventDefault(); next(); }
       else if (e.key === "ArrowLeft") prev();
@@ -188,8 +202,8 @@ export function GuidedTourProvider({ script, children }) {
     isActive: mode !== "idle",
     isPaused: mode === "paused",
     isAuto: mode === "auto" || mode === "paused",
-    start, stop, next, prev, togglePause,
-  }), [script, step, mode, speaking, start, stop, next, prev, togglePause]);
+    start, stop, next, prev, togglePause, pauseForEdit, replay,
+  }), [script, step, mode, speaking, start, stop, next, prev, togglePause, pauseForEdit, replay]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

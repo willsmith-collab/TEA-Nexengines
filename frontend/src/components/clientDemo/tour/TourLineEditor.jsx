@@ -1,0 +1,73 @@
+import React, { useState } from "react";
+import { Loader2, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
+import { apiClient } from "@/lib/auth";
+
+export default function TourLineEditor({ step, text, edited, onCancel, onSaved }) {
+  const [draft, setDraft] = useState(text);
+  const [busy, setBusy] = useState(null); // "save" | "reset" | null
+
+  const run = async (kind) => {
+    setBusy(kind);
+    try {
+      const { data } = kind === "save"
+        ? await apiClient.put(`/admin/demos/veroogle/tour-lines/${step}`, { text: draft })
+        : await apiClient.post(`/admin/demos/veroogle/tour-lines/${step}/reset`);
+      toast.success(kind === "save" ? "Narration re-recorded" : "Original wording restored");
+      onSaved(data);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || "Could not re-record narration");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const unchanged = draft.trim() === text.trim() || !draft.trim();
+
+  return (
+    <div data-testid="veroogle-tour-line-editor">
+      <textarea
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        rows={5}
+        autoFocus
+        maxLength={1500}
+        disabled={!!busy}
+        data-testid="veroogle-tour-line-textarea"
+        className="w-full rounded-lg bg-navy-950/70 border border-white/10 focus:border-brand-cyan/60 outline-none p-3 text-sm text-slate-100 leading-relaxed resize-y"
+      />
+      <div className="mt-1 text-[10px] font-mono text-slate-500">{draft.length}/1500</div>
+      <div className="mt-3 flex items-center gap-2">
+        {edited && (
+          <button
+            onClick={() => run("reset")}
+            disabled={!!busy}
+            data-testid="veroogle-tour-line-reset"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-amber-500/10 font-mono text-[10px] tracking-[0.12em] uppercase transition-colors disabled:opacity-40"
+          >
+            {busy === "reset" ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />} Reset
+          </button>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            onClick={onCancel}
+            disabled={!!busy}
+            data-testid="veroogle-tour-line-cancel"
+            className="px-2.5 py-1.5 rounded-lg text-slate-300 hover:bg-white/5 font-mono text-[10px] tracking-[0.12em] uppercase transition-colors disabled:opacity-40"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={() => run("save")}
+            disabled={!!busy || unchanged}
+            data-testid="veroogle-tour-line-save"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand-cyan/90 hover:bg-brand-cyan text-navy-950 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors disabled:opacity-40"
+          >
+            {busy === "save" && <Loader2 className="w-3 h-3 animate-spin" />}
+            {busy === "save" ? "Recording…" : "Save & re-record"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

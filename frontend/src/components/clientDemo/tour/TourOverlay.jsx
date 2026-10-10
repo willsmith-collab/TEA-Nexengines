@@ -9,14 +9,17 @@
  */
 import React, { useEffect, useRef, useState } from "react";
 import { useGuidedTour } from "@/lib/guidedTour";
-import { ChevronLeft, ChevronRight, Pause, Play, X, Volume2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, X, Volume2, Pencil } from "lucide-react";
+import TourLineEditor from "./TourLineEditor";
 
 const SPOTLIGHT_PAD = 14;
 const SPOTLIGHT_PAD_LG = 22;
 
-export default function TourOverlay() {
-  const { isActive, isPaused, current, step, script, next, prev, stop, togglePause, isAuto } = useGuidedTour();
+export default function TourOverlay({ isAdmin = false, onLineSaved }) {
+  const { isActive, isPaused, current, step, script, next, prev, stop, togglePause, isAuto, pauseForEdit, replay } = useGuidedTour();
   const [rect, setRect] = useState(null);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => { setEditing(false); }, [step, isActive]);
   const captionRef = useRef(null);
 
   // Measure the active target element and keep the bbox in sync on
@@ -188,11 +191,32 @@ export default function TourOverlay() {
           >
             <div className="flex items-center gap-2 text-brand-cyan font-mono text-[10px] tracking-[0.18em] uppercase mb-2">
               <Volume2 className="w-3.5 h-3.5" /> {current.kicker}
+              {isAdmin && !editing && (
+                <button
+                  onClick={() => { pauseForEdit(); setEditing(true); }}
+                  data-testid="veroogle-tour-edit-line"
+                  className="ml-auto p-1 rounded-md text-slate-400 hover:text-brand-cyan hover:bg-white/5 transition-colors"
+                  aria-label="Edit narration"
+                  title="Edit spoken wording"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
             <div className="font-semibold text-white text-lg leading-tight mb-2">
               {current.title}
             </div>
-            <p className="text-slate-300 text-sm leading-relaxed">{current.caption}</p>
+            {editing ? (
+              <TourLineEditor
+                step={current.step}
+                text={current.caption}
+                edited={current.edited}
+                onCancel={() => setEditing(false)}
+                onSaved={(line) => { onLineSaved?.(line); setEditing(false); replay(); }}
+              />
+            ) : (
+              <p className="text-slate-300 text-sm leading-relaxed" data-testid="veroogle-tour-caption-text">{current.caption}</p>
+            )}
 
             {/* Controls */}
             <div className="mt-4 pt-4 border-t border-white/10 flex items-center justify-between gap-2">

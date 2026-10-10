@@ -16,6 +16,9 @@
 const _BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
 const _url  = (step) => `${_BASE}/api/static/audio/veroogle-step-${step}.mp3`;
 
+export const tourAudioUrl = (step, version) =>
+  version ? `${_url(step)}?v=${encodeURIComponent(version)}` : _url(step);
+
 export const VEROOGLE_TOUR_SCRIPT = [
   {
     id: "savings",
@@ -24,6 +27,7 @@ export const VEROOGLE_TOUR_SCRIPT = [
     title: "The money we save your merchants",
     caption:
       "This number right here is the money VEROOGLE saves your merchants every year. Every prospect that lands in the pipeline is scored against our 25 bps buy-rate — watch it climb live as we work.",
+    step: "01",
     audio: _url("01"),
   },
   {
@@ -33,6 +37,7 @@ export const VEROOGLE_TOUR_SCRIPT = [
     title: "One click. Full prospect list.",
     caption:
       "This tile counts every prospect pulled from Google Places and local permit filings. One click runs a geo-filtered sweep across your target vertical.",
+    step: "02",
     audio: _url("02"),
   },
   {
@@ -42,6 +47,7 @@ export const VEROOGLE_TOUR_SCRIPT = [
     title: "Ready to call today",
     caption:
       "Hot leads are the ones scoring seventy or higher — ready to call today. The number updates the moment you tune the weights to match your appetite.",
+    step: "03",
     audio: _url("03"),
   },
   {
@@ -51,6 +57,7 @@ export const VEROOGLE_TOUR_SCRIPT = [
     title: "The revenue in motion",
     caption:
       "Pipeline volume rolls up the monthly card volume of every merchant you've moved into VEROOGLE's acquisition flow. That's the revenue in motion.",
+    step: "04",
     audio: _url("04"),
   },
   {
@@ -60,6 +67,7 @@ export const VEROOGLE_TOUR_SCRIPT = [
     title: "Where the money gets made",
     caption:
       "Phase 1 is where the money gets made. Scraping, scoring, outreach, and a merchant statement analyzer that shows the client their savings in under a minute. All four tools are live right now.",
+    step: "05",
     audio: _url("05"),
   },
   {
@@ -69,6 +77,7 @@ export const VEROOGLE_TOUR_SCRIPT = [
     title: "Qualified lead to onboarded merchant",
     caption:
       "Phase 2 takes qualified leads straight into dynamic intake, document vault, KYB and KYC, and automated underwriting. Phase 1 hands off the moment a merchant says yes.",
+    step: "06",
     audio: _url("06"),
   },
   {
@@ -78,6 +87,7 @@ export const VEROOGLE_TOUR_SCRIPT = [
     title: "Keep your book healthy",
     caption:
       "Phase 3 is the risk engine — MID monitoring, fraud scoring, chargeback automation, and your multi-ISO residual splits. It keeps your book healthy once the deal is closed.",
+    step: "07",
     audio: _url("07"),
   },
   {
@@ -87,6 +97,7 @@ export const VEROOGLE_TOUR_SCRIPT = [
     title: "Run clean books. Ship hardware.",
     caption:
       "Phase 4 is the cash side — processor reconciliation, agent payouts, terminal management, and gateway routing. Everything you need to run clean books and ship hardware.",
+    step: "08",
     audio: _url("08"),
   },
   {
@@ -96,6 +107,7 @@ export const VEROOGLE_TOUR_SCRIPT = [
     title: "Scale without adding headcount",
     caption:
       "Phase 5 is the force multiplier — a developer API, when-then workflow logic, churn warnings, and AI-powered support. This is where VEROOGLE scales without adding headcount.",
+    step: "09",
     audio: _url("09"),
   },
 ];
