@@ -37,7 +37,7 @@ export function PhaseTrackScene({ phases, accent }) {
           animate={{ scaleX: 1 }}
           transition={{ delay: 0.3, duration: 1.7, ease: "easeInOut" }}
         />
-        <div className="relative grid grid-cols-1 sm:grid-cols-5 gap-4 sm:gap-2">
+        <div className="relative grid grid-cols-1 sm:grid-cols-6 gap-4 sm:gap-2">
           {phases.map((p, i) => (
             <motion.div
               key={p}

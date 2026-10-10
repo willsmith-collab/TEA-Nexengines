@@ -277,7 +277,7 @@ class DemoDirectoryUpdate(BaseModel):
     brief_id: Optional[str] = None
     savings_override: Optional[int] = Field(default=None, ge=0, le=100_000_000)
     accent_color: Optional[str] = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
-    phase_titles: Optional[List[str]] = Field(default=None, max_length=5)
+    phase_titles: Optional[List[str]] = Field(default=None, max_length=6)
 
 
 class DemoDirectoryVerify(BaseModel):
@@ -2016,9 +2016,13 @@ async def seed_client_demos():
     if demo and not await db.demo_directory.find_one({"slug": demo["slug"]}):
         await db.demo_directory.insert_one({**demo})
     await _migrate_template_collections()
+    # Newer seeded lines (by version) win; later admin edits in prod are preserved.
     for line in data.get("tour_lines") or []:
-        await db.demo_tour_lines.update_one({"slug": TEMPLATE_KEY, "step": line["step"]},
-                                            {"$setOnInsert": {**line, "slug": TEMPLATE_KEY}}, upsert=True)
+        line = {**line, "slug": TEMPLATE_KEY}
+        q = {"slug": TEMPLATE_KEY, "step": line["step"]}
+        cur = await db.demo_tour_lines.find_one(q, {"_id": 0, "version": 1})
+        if not cur or (line.get("version") or "") > (cur.get("version") or ""):
+            await db.demo_tour_lines.replace_one(q, line, upsert=True)
     settings = data.get("tour_settings")
     if settings and not await db.veroogle_tour_settings.find_one({"key": "voice"}):
         await db.veroogle_tour_settings.insert_one({**settings})
@@ -2499,9 +2503,15 @@ _VEROOGLE_TOUR_LINES = [
     ("S6", "That's Phase 4. Every dollar reconciled, every agent paid, every terminal tracked, and every transaction routed to the right MID. The back office runs itself."),
     ("S7", "That's Phase 5. Your systems talk to each other, the busywork automates itself, churn is caught early, and support runs on AI. That's how VEROOGLE scales without adding headcount."),
     ("S2", "So, Phase 1 in a nutshell. We find the merchants, score them, work them through the pipeline, and prove their savings straight from their own statement. That's your front door. Next, let's see what happens once a merchant says yes."),
-    ("S3", "And that's VEROOGLE end to end. Phase 1 finds and wins the merchant. Phase 2 onboards and verifies them. Phase 3 protects your book. Phase 4 keeps the money and the hardware moving. And Phase 5 automates all of it, so you scale without adding headcount. Let's talk about getting you live."),
+    ("10", "Phase 6 is where VEROOGLE becomes truly yours. Every company has special needs, so this is where we build them: custom workflows, custom data, custom integrations, and custom reports, all made to fit exactly how you work."),
+    ("V1", "First, the Custom Workflow Builder. Snap a trigger and a few actions together, and a brand new process is live. Merchant approved, send the welcome kit, alert the agent, schedule the thirty day review. Built and tested in seconds."),
+    ("V2", "Custom Data Fields. If your business tracks something nobody else does, we add it. Liquor license numbers, seasonal volume, franchise groups. Each field drops right into the merchant record. No code, no waiting."),
+    ("V3", "The Custom Integration Connector. That niche system you've been stuck with for years? We connect it. Authenticate, map the fields, and watch over a thousand records sync straight into VEROOGLE."),
+    ("V4", "And the Custom Report Builder. Pick the metrics that matter to you, choose how you want to see them, and the report builds itself, then lands in your inbox every Monday morning."),
+    ("S8", "That's Phase 6. Whatever makes VEROOGLE different, the workflow, the data, the systems, the reports, gets built right into your engine. That's what custom really means."),
+    ("S3", "And that's VEROOGLE end to end. Phase 1 finds and wins the merchant. Phase 2 onboards and verifies them. Phase 3 protects your book. Phase 4 keeps the money and the hardware moving. Phase 5 automates all of it. And Phase 6 builds in everything that makes you different, so you scale without adding headcount. Let's talk about getting you live."),
     ("09", "Phase 5 is the force multiplier — a developer API, when-then workflow logic, churn warnings, and AI-powered support. This is where VEROOGLE scales without adding headcount."),
-    ("OUT", "That's VEROOGLE, fully engineered. Five phases, one engine, and every hour your team has been losing, handed back. Built by Nexengines. Now let's get you live."),
+    ("OUT", "That's VEROOGLE, fully engineered. Six phases, one engine, and every hour your team has been losing, handed back. Built by Nexengines. Now let's get you live."),
 ]
 
 
@@ -2895,10 +2905,14 @@ _VEROOGLE_DEFAULT_CARDS = [
     (5, "T4480cr", "Workflow Logic",                        "Event-driven when-then automation engine",             "zap"),
     (5, "T6100cr", "Merchant Success & Churn Warning",      "Volume drop detection + retention triggers",           "life-buoy"),
     (5, "T6200cr", "Operations Support & AI Ticketing",     "Support dashboard + AI troubleshooting",               "heart-handshake"),
+    (6, "T7100cr", "Custom Workflow Builder",               "Snap triggers + actions into your own process",        "workflow"),
+    (6, "T7200cr", "Custom Data Fields",                    "Track exactly what your business tracks",              "layers"),
+    (6, "T7300cr", "Custom Integration Connector",          "Plug in the niche systems you already run",            "globe"),
+    (6, "T7400cr", "Custom Report Builder",                 "Your metrics, your charts, on your schedule",          "bar-chart-3"),
 ]
 
 
-def _default_card_docs(slug: str, phases=(1, 2, 3, 4, 5)) -> list:
+def _default_card_docs(slug: str, phases=(1, 2, 3, 4, 5, 6)) -> list:
     now = datetime.now(timezone.utc).isoformat()
     return [{"id": str(uuid.uuid4()), "slug": slug, "phase": phase, "card_id": cid, "title": title,
              "hint": hint, "icon_key": icon, "position": i, "archived": False,
@@ -2909,6 +2923,8 @@ def _default_card_docs(slug: str, phases=(1, 2, 3, 4, 5)) -> list:
 async def _ensure_cards_seeded(slug: str):
     if not await db.demo_tour_cards.find_one({"slug": slug}):
         await db.demo_tour_cards.insert_many(_default_card_docs(slug))
+    elif not await db.demo_tour_cards.find_one({"slug": slug, "phase": 6}):
+        await db.demo_tour_cards.insert_many(_default_card_docs(slug, phases=(6,)))
 
 
 async def _migrate_template_collections():
@@ -2940,8 +2956,8 @@ async def list_demo_cards_public(slug: str):
 @api.post("/admin/demos/{slug}/cards")
 async def create_demo_card(slug: str, payload: VerooglCardCreate, _=Depends(get_current_user)):
     await _template_demo(slug)
-    if payload.phase not in (1, 2, 3, 4, 5):
-        raise HTTPException(status_code=400, detail="phase must be 1-5")
+    if payload.phase not in (1, 2, 3, 4, 5, 6):
+        raise HTTPException(status_code=400, detail="phase must be 1-6")
     now = datetime.now(timezone.utc).isoformat()
     pos = payload.position
     if pos is None:
@@ -2967,8 +2983,8 @@ async def create_demo_card(slug: str, payload: VerooglCardCreate, _=Depends(get_
 @api.patch("/admin/demos/{slug}/cards/{card_id}")
 async def update_demo_card(slug: str, card_id: str, upd: VerooglCardUpdate, _=Depends(get_current_user)):
     patch = {k: v for k, v in upd.model_dump().items() if v is not None}
-    if "phase" in patch and patch["phase"] not in (1, 2, 3, 4, 5):
-        raise HTTPException(status_code=400, detail="phase must be 1-5")
+    if "phase" in patch and patch["phase"] not in (1, 2, 3, 4, 5, 6):
+        raise HTTPException(status_code=400, detail="phase must be 1-6")
     if "title" in patch:
         patch["title"] = patch["title"].strip()
     if "hint" in patch:

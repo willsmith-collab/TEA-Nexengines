@@ -69,16 +69,6 @@
  },
  "tour_lines": [
   {
-   "step": "09",
-   "text": "Phase 5 is the force multiplier \u2014 a developer API, when, then workflow logic, churn warnings, and AI-powered support. This is where VE'ROOGLE scales without adding headcount.",
-   "version": "2026-10-10T17:40:41.864107+00:00"
-  },
-  {
-   "step": "03",
-   "text": "Hot leads are the ones scoring seventy or higher \u2014 These are ready to call today. The number updates the moment you tune the weights to match your appetite.",
-   "version": "2026-10-10T17:40:20.273146+00:00"
-  },
-  {
    "step": "01",
    "text": "This number right here is what Nex'engines saves VE'ROOGLE every year. It's built from your friction audit: the hours your team loses to manual work, plus the tools we replace. And it keeps climbing while Nex'engines continues to work while you sleep.",
    "version": "2026-10-10T17:40:16.671468+00:00"
@@ -87,6 +77,11 @@
    "step": "02",
    "text": "This tile counts every prospect pulled from Google Scrape, along with local permit filings. One click runs a geo-filtered sweep across your target vertical.",
    "version": "2026-10-10T17:40:18.484530+00:00"
+  },
+  {
+   "step": "03",
+   "text": "Hot leads are the ones scoring seventy or higher \u2014 These are ready to call today. The number updates the moment you tune the weights to match your appetite.",
+   "version": "2026-10-10T17:40:20.273146+00:00"
   },
   {
    "step": "04",
@@ -114,24 +109,27 @@
    "version": "2026-10-10T17:40:30.292059+00:00"
   },
   {
-   "step": "S1",
-   "text": "Quick recap. Those four numbers up top tell the whole story: what Nexengines saves you every year, how many prospects we've pulled, which ones are hot enough to call today, and the card volume already moving through your pipeline. Now let's look at the tools that drive them.",
-   "version": "2026-10-10T17:40:33.269030+00:00"
+   "step": "09",
+   "text": "Phase 5 is the force multiplier \u2014 a developer API, when, then workflow logic, churn warnings, and AI-powered support. This is where VE'ROOGLE scales without adding headcount.",
+   "version": "2026-10-10T17:40:41.864107+00:00"
   },
   {
-   "step": "S2",
-   "text": "So, Phase 1 in a nutshell. We find the merchants, score them, work them through the pipeline, and prove their savings straight from their own statement. That's your front door. Next, let's see what happens once a merchant says yes.",
-   "version": "2026-10-10T17:40:35.956951+00:00"
+   "step": "10",
+   "version": "2026-10-10T20:48:27.862024+00:00"
   },
   {
-   "step": "S3",
-   "text": "And that's VEROOGLE end to end. Phase 1 finds and wins the merchant. Phase 2 onboards and verifies them. Phase 3 protects your book. Phase 4 keeps the money and the hardware moving. And Phase 5 automates all of it, so you scale without adding headcount. Let's talk about getting you live.",
-   "version": "2026-10-10T17:40:39.594770+00:00"
+   "step": "HY",
+   "text": "Welcome to VE'ROOGLE's custom engine, built by Nex'engines. When your Nex'engines pro hits Demo, you'll watch it work live: merchants found in seconds. Their scored, and worked through an outreach pipeline that runs itself. Your savings are proven from real statements. So sit back, relax and watch your business get powered into the future!",
+   "version": "2026-10-10T19:35:22.653203+00:00"
   },
   {
    "step": "IN",
    "text": "VEROOGLE. Powered by Nexengines. Let's show you what's possible.",
    "version": "2026-10-10T17:40:13.858576+00:00"
+  },
+  {
+   "step": "OUT",
+   "version": "2026-10-10T20:48:26.998782+00:00"
   },
   {
    "step": "P1",
@@ -154,11 +152,6 @@
    "version": "2026-10-10T17:46:57.276940+00:00"
   },
   {
-   "step": "HY",
-   "text": "Welcome to VE'ROOGLE's custom engine, built by Nex'engines. When your Nex'engines pro hits Demo, you'll watch it work live: merchants found in seconds, their scored, then worked through an outreach pipeline that runs itself, and savings proven from a real statement. Sit back, relax and watch your business power into the future .",
-   "version": "2026-10-10T18:21:43.426754+00:00"
-  },
-  {
    "step": "Q1",
    "text": "Phase 2 starts the moment a merchant says yes. Dynamic Intake builds their application for them, pulling everything we already know from Phase 1: business details, owner profile and processing volume. No retyping, no back and forth. Watch it fill itself in.",
    "version": "2026-10-10T18:28:19.988732+00:00"
@@ -177,11 +170,6 @@
    "step": "Q4",
    "text": "Finally, underwriting. Your own rules score the merchant's risk, check their volume and chargeback history, and set an approved processing limit. Here's the decision: approved. That merchant is now live, and onboarded count ticks up.",
    "version": "2026-10-10T18:28:28.970580+00:00"
-  },
-  {
-   "step": "S4",
-   "text": "That's Phase 2. The application fills itself, documents are locked down and synced, verification runs in seconds, and underwriting approves with your rules. What used to take weeks now takes minutes. Next, let's see how VEROOGLE protects the book.",
-   "version": "2026-10-10T18:28:31.466740+00:00"
   },
   {
    "step": "R1",
@@ -204,9 +192,42 @@
    "version": "2026-10-10T19:03:06.201955+00:00"
   },
   {
+   "step": "S1",
+   "text": "Quick recap. Those four numbers up top tell the whole story: what Nexengines saves you every year, how many prospects we've pulled, which ones are hot enough to call today, and the card volume already moving through your pipeline. Now let's look at the tools that drive them.",
+   "version": "2026-10-10T17:40:33.269030+00:00"
+  },
+  {
+   "step": "S2",
+   "text": "So, Phase 1 in a nutshell. We find the merchants, score them, work them through the pipeline, and prove their savings straight from their own statement. That's your front door. Next, let's see what happens once a merchant says yes.",
+   "version": "2026-10-10T17:40:35.956951+00:00"
+  },
+  {
+   "step": "S3",
+   "version": "2026-10-10T20:48:29.262938+00:00"
+  },
+  {
+   "step": "S4",
+   "text": "That's Phase 2. The application fills itself, documents are locked down and synced, verification runs in seconds, and underwriting approves with your rules. What used to take weeks now takes minutes. Next, let's see how VEROOGLE protects the book.",
+   "version": "2026-10-10T18:28:31.466740+00:00"
+  },
+  {
    "step": "S5",
    "text": "That's Phase 3. Volume is watched around the clock, fraud is caught as it happens, chargebacks are fought and won for you, and every tier gets paid correctly. Your book stays healthy while your team focuses on growth.",
    "version": "2026-10-10T19:03:08.808603+00:00"
+  },
+  {
+   "step": "S6",
+   "text": "That's Phase 4. Every dollar reconciled, every agent paid, every terminal tracked, and every transaction routed to the right MID. The back office runs itself.",
+   "version": "2026-10-10T19:22:04.655759+00:00"
+  },
+  {
+   "step": "S7",
+   "text": "That's Phase 5. Your systems talk to each other, the busywork automates itself, churn is caught early, and support runs on AI. That's how VEROOGLE scales without adding headcount.",
+   "version": "2026-10-10T19:22:07.167451+00:00"
+  },
+  {
+   "step": "S8",
+   "version": "2026-10-10T20:48:36.669032+00:00"
   },
   {
    "step": "T1",
@@ -249,14 +270,20 @@
    "version": "2026-10-10T19:22:02.354327+00:00"
   },
   {
-   "step": "S6",
-   "text": "That's Phase 4. Every dollar reconciled, every agent paid, every terminal tracked, and every transaction routed to the right MID. The back office runs itself.",
-   "version": "2026-10-10T19:22:04.655759+00:00"
+   "step": "V1",
+   "version": "2026-10-10T20:48:37.456664+00:00"
   },
   {
-   "step": "S7",
-   "text": "That's Phase 5. Your systems talk to each other, the busywork automates itself, churn is caught early, and support runs on AI. That's how VEROOGLE scales without adding headcount.",
-   "version": "2026-10-10T19:22:07.167451+00:00"
+   "step": "V2",
+   "version": "2026-10-10T20:48:36.941700+00:00"
+  },
+  {
+   "step": "V3",
+   "version": "2026-10-10T20:48:27.268970+00:00"
+  },
+  {
+   "step": "V4",
+   "version": "2026-10-10T20:48:26.968175+00:00"
   }
  ],
  "tour_settings": {

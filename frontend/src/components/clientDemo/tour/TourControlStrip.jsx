@@ -13,7 +13,7 @@ import VoicePickerButton from "./VoicePickerButton";
 
 const JUMPS = [
   ["savings", "Overview"], ["phase1", "Phase 1"], ["phase2", "Phase 2"], ["phase3", "Phase 3"],
-  ["phase4", "Phase 4"], ["phase5", "Phase 5"], ["recap-final", "Wrap-up"],
+  ["phase4", "Phase 4"], ["phase5", "Phase 5"], ["phase6", "Phase 6"], ["recap-final", "Wrap-up"],
 ];
 
 export default function TourControlStrip({ isAdmin = false, onRerecorded, onReplayIntro, onPlayFinale, pulseStart = false, musicOn = true, onToggleMusic }) {

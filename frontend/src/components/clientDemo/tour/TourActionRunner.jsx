@@ -65,6 +65,7 @@ const ACTIONS = {
   "open-phase3": openPhase(3),
   "open-phase4": openPhase(4),
   "open-phase5": openPhase(5),
+  "open-phase6": openPhase(6),
   scrape: async () => {
     await wait(900);
     await click("veroogle-t1010-scrape");

@@ -6,7 +6,7 @@ import { rerecordAllBeats } from "@/components/clientDemo/tour/RerecordAllButton
 
 const DEFAULT_TITLES = [
   "Lead Intelligence & Acquisition", "Onboarding & Merchant Verification", "Portfolio Risk & Dispute Operations",
-  "Financial Accounting & Terminal Logistics", "Automation, Analytics & AI Support",
+  "Financial Accounting & Terminal Logistics", "Automation, Analytics & AI Support", "Custom Specialty Engines",
 ];
 const inputCls = "rounded-lg bg-navy-950 border border-white/10 focus:border-brand-cyan focus:outline-none px-3 py-2 text-white text-sm";
 

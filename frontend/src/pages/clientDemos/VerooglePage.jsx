@@ -47,24 +47,27 @@ import ResidualCard from "@/components/clientDemo/phase3/ResidualCard";
 
 import { Phase4Cards, Phase5Cards } from "@/components/clientDemo/phase45/Phase45Cards";
 import TourMusicBed from "@/components/clientDemo/tour/TourMusicBed";
+import Phase6Cards from "@/components/clientDemo/phase6/Phase6Cards";
 
 const INTERACTIVE_IDS = {
   2: ["T2500cr", "T2220cr", "T2300cr", "T2400cr"],
   3: ["T3100cr", "T3200cr", "T3300cr", "T4100cr"],
   4: ["T4200cr", "T4300cr", "T5100cr", "T5200cr"],
   5: ["T5300cr", "T4480cr", "T6100cr", "T6200cr"],
+  6: ["T7100cr", "T7200cr", "T7300cr", "T7400cr"],
 };
 const RISK_WIN_VALUE = { "cb-20418": 1240, "fraud-7719": 500, "recon-186": 186, retained: 3000 };
 const STAGE_RANK = { scraped: 0, contacted: 1, qualified: 2, statement: 3, won: 4 };
 const DEFAULT_MERCHANT = { name: "Lakeside Oyster House", volume: 231500, addr: "2200 Olentangy, Columbus, OH", phone: "(614) 555-0135" };
 
-const INTRO_PHASES = ["Lead Intelligence", "Onboarding", "Portfolio Risk", "Accounting", "Automation & AI"];
+const INTRO_PHASES = ["Lead Intelligence", "Onboarding", "Portfolio Risk", "Accounting", "Automation & AI", "Custom Builds"];
 const PHASE_META = [
   { id: "phase1_veroogle", kicker: "// PHASE 1 · ACTIVE",      title: "Lead Intelligence & Acquisition" },
   { id: "phase2_veroogle", kicker: "// PHASE 2 · LISTENING",   title: "Onboarding & Merchant Verification",            phase: 2 },
   { id: "phase3_veroogle", kicker: "// PHASE 3 · LISTENING",   title: "Portfolio Risk & Dispute Operations",           phase: 3 },
   { id: "phase4_veroogle", kicker: "// PHASE 4 · LISTENING",   title: "Financial Accounting & Terminal Logistics",     phase: 4 },
   { id: "phase5_veroogle", kicker: "// PHASE 5 · LISTENING",   title: "Automation, Analytics & AI Support",            phase: 5 },
+  { id: "phase6_veroogle", kicker: "// PHASE 6 · CUSTOM",      title: "Custom Specialty Engines",                      phase: 6 },
 ];
 
 let _idSeed = 0;
@@ -254,7 +257,7 @@ export default function VerooglePage({ slug = "veroogle", businessName }) {
           </div>
         </AccordionSection>
 
-        {/* Phases 2-5 — editable "listening" stubs */}
+        {/* Phases 2-6 — interactive cards + editable "listening" stubs */}
         {phaseMeta.slice(1).map((p) => {
           const stubs = (cardsByPhase[p.phase] || []).filter((c) => !(INTERACTIVE_IDS[p.phase] || []).includes(c.card_id));
           return (
@@ -286,6 +289,11 @@ export default function VerooglePage({ slug = "veroogle", businessName }) {
                   {p.phase === 4
                     ? <Phase4Cards merchant={onboardMerchant} onWin={onRiskWin} />
                     : <Phase5Cards merchant={onboardMerchant} onWin={onRiskWin} />}
+                </div>
+              )}
+              {p.phase === 6 && (
+                <div className="flex flex-col gap-5 mb-5" key={`p6-${phase1Key}`} data-testid="veroogle-phase6-interactive">
+                  <Phase6Cards merchant={onboardMerchant} />
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" data-testid={`veroogle-grid-phase${p.phase}`}>

@@ -16,6 +16,7 @@ const PHASES = [
   { id: 3, label: "Phase 3 · Portfolio Risk & Dispute Ops" },
   { id: 4, label: "Phase 4 · Accounting & Terminal Logistics" },
   { id: 5, label: "Phase 5 · Automation, Analytics & AI" },
+  { id: 6, label: "Phase 6 · Custom Specialty Engines" },
 ];
 
 export default function CardEditModal({ card, defaultPhase = 2, onClose, onSaved, onDeleted }) {
