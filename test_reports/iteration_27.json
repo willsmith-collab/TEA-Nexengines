@@ -1,0 +1,32 @@
+{
+  "summary": "Iteration 27 covered the new per-demo cinematic intro + music editor + audit-linked tagline/stats. BACKEND (11/11 pytest pass in /app/backend/tests/test_intro_v27.py): GET /api/demos/veroogle/intro returns 3 stats + music_url=/api/static/audio/intro-swell-default.mp3 (200 audio/mpeg). GET /api/demos/nexengines-internal/intro returns narration {text, edited, url}; narration mp3 is lazily rendered on first fetch (ElevenLabs) and returns 200 audio/mpeg (we polled with retries, no additional cost since it was already cached from a prior render). POST /intro/music, PUT /intro/narration and DELETE /intro/music all require auth (401 without Bearer). POST /intro/music with prompt<5 chars -> 422. PUT /intro/narration with text>600 chars -> 400. PUT /intro with stats=[] -> 422. DELETE /intro/music (free, no ElevenLabs) returns intro with music_url pointing back at intro-swell-default.mp3. FRONTEND: Non-admin unlock 00001 /demos/veroogle shows veroogle-intro with wide logo image veroogle-intro-logo-img (no dark rect behind it), 3 stats, 5 phase chips; mobile 390 => no horizontal overflow (scrollWidth==clientWidth==390). Non-admin unlock 12345 /demos/nexengines-internal shows veroogle-intro with monogram 'NI', headline 'Nexengines Internal Demo' (fully visible, no descender clipping), tagline 'Your Custom Business Engine', NO stats block, NO phase chips, NO veroogle-intro-edit pencil; client-demo-intro-replay button in header replays the intro; mobile 390 no overflow. ADMIN flow on nex-internal: pencil veroogle-intro-edit opens veroogle-intro-editor containing intro-music-editor + intro-music-play + intro-music-prompt + intro-music-generate + intro-music-reset + veroogle-tour-line-textarea, with 3 blank stat label rows. Clicking intro-music-reset (free) produces toast 'Default swell restored'. AUDIT-LINK: linking the sample Veroogle friction audit to nex-internal via PATCH /api/admin/demo-directory/{id} switched intro tagline to 'Your Custom Flow Engine' and stats to [98240, 2704, 6]. Fully restored by unlinking (brief_id=''): tagline back to 'Your Custom Business Engine', stats=[]. No ElevenLabs synthesis triggered (did not click intro-music-generate nor spoken-line Save/Preview/Re-record). VEROOGLE logo untouched.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "CinematicIntro", "issues": ["(carried from iter 26) framer-motion still emits negative-blur keyframe warnings in console during intro animation — cosmetic, non-blocking."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_intro_v27.py",
+    "/app/test_reports/pytest/intro_v27.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "DemoIntroUpdate correctly validates min_length=1/max_length=40 headline, min=1 stats list → 422 as expected.",
+    "IntroMusicReq.prompt min_length=5 enforced; narration _check_narration_text raises 400 when len(text)>600 ✓.",
+    "GET /intro computes music_url by preferring per-slug intro-swell-{slug}.mp3 if present, else default intro-swell-default.mp3 — DELETE /intro/music correctly $unsets music_version and the response falls back to default. Clean.",
+    "Narration mp3 is lazily rendered on first GET /intro call (triggers _schedule_narration_render). First-time clients will see url present but 404 for ~1-10 seconds while ElevenLabs renders. Frontend should handle 404/pending gracefully (retry) — current CinematicIntro loads the audio element and will silently fail if 404. Minor UX wrinkle for first-ever open of a new demo. Non-blocking since subsequent opens are cached.",
+    "backend/server.py has grown very large (>2600 lines around intro endpoints). Consider splitting the intro + narration + music endpoints into backend/routers/demos_intro.py for maintainability.",
+    "Admin brief dropdown PATCH endpoint /api/admin/demo-directory/{id} accepts brief_id but the briefs list endpoint returns {count, items} while DemoSavingsLink.jsx iterates `briefs.map` — if that component is passed the raw envelope rather than `.items`, the dropdown would be empty. Verify callers pass briefs.items. (We used PATCH directly; the component itself was not exercised through its UI dropdown in this run.)"
+  ],
+  "updated_files": ["/app/backend/tests/test_intro_v27.py"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100%"},
+  "test_credentials": "william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg (admin). Unlock codes: veroogle=00001, nexengines-internal=12345.",
+  "seed_data_creation": "No persistent changes. Audit-link was applied to nexengines-internal (brief_id=Veroogle sample audit) and immediately reverted to '' (no friction audit linked). Final GET /api/demos/nexengines-internal/intro -> {tagline:'Your Custom Business Engine', stats:[], stats_custom:false}. VEROOGLE intro final state unchanged (iter 26 restored state preserved).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Regression file /app/backend/tests/test_intro_v27.py runs with REACT_APP_BACKEND_URL env var and -o addopts='' to bypass xdist default. The intro narration mp3 is lazily rendered on first GET; expect transient 404s on brand-new demo slugs. DO NOT click intro-music-generate, spoken-line Save/Preview/Save&Re-record — those cost ElevenLabs credits. intro-music-reset and 'Sync to demo' (veroogle-intro-stats-reset) are free. Admin PATCH brief_id='' to unlink audit; linking the VEROOGLE sample brief (business_name 'VEROOGLE', is_sample=true) to nex-internal yields tagline 'Your Custom Flow Engine' + stats [98240,2704,6].",
+  "rca of the issue": "N/A — all requested features behave as specified. One minor UX note: first-ever /intro call for a demo kicks off narration synthesis asynchronously; the returned url may 404 for a few seconds. Consider frontend retry or a 'rendering' flag."
+}

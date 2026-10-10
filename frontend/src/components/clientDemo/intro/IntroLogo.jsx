@@ -14,7 +14,7 @@ export default function IntroLogo({ name, logoUrl }) {
       className="relative w-28 h-28 sm:w-32 sm:h-32"
       initial={{ scale: 0.3, opacity: 0, rotate: -20, filter: "blur(16px)" }}
       animate={{ scale: 1, opacity: 1, rotate: 0, filter: "blur(0px)" }}
-      transition={{ delay: 0.25, type: "spring", stiffness: 180, damping: 14, filter: { delay: 0.25, duration: 0.5, ease: "easeOut" }, opacity: { delay: 0.25, duration: 0.3 } }}
+      transition={{ delay: 0.25, type: "spring", stiffness: 180, damping: 14, filter: { type: "tween", delay: 0.25, duration: 0.5, ease: "easeOut" }, opacity: { delay: 0.25, duration: 0.3 } }}
     >
       <motion.div
         className="absolute -inset-6 rounded-full bg-gradient-to-tr from-cyan-500/40 via-emerald-400/30 to-blue-600/40 blur-2xl"
@@ -55,7 +55,7 @@ function WideLogo({ name, src }) {
       className="relative px-6 py-4"
       initial={{ scale: 0.5, opacity: 0, filter: "blur(18px)" }}
       animate={{ scale: 1, opacity: 1, filter: "blur(0px)" }}
-      transition={{ delay: 0.25, type: "spring", stiffness: 160, damping: 15, filter: { delay: 0.25, duration: 0.55, ease: "easeOut" }, opacity: { delay: 0.25, duration: 0.3 } }}
+      transition={{ delay: 0.25, type: "spring", stiffness: 160, damping: 15, filter: { type: "tween", delay: 0.25, duration: 0.55, ease: "easeOut" }, opacity: { delay: 0.25, duration: 0.3 } }}
     >
       <motion.div
         className="absolute inset-0 rounded-full bg-gradient-to-r from-cyan-500/30 via-emerald-400/25 to-orange-500/25 blur-3xl"

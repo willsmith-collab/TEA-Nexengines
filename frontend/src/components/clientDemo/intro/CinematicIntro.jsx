@@ -54,7 +54,7 @@ export default function CinematicIntro({ intro, audioUrl, musicUrl, phases = [],
       <motion.div
         className="relative z-10 h-full w-full flex flex-col items-center justify-center px-6"
         animate={beat === 4 ? { scale: 6, filter: "blur(12px)" } : { scale: 1, filter: "blur(0px)" }}
-        transition={{ duration: 0.6, ease: [0.7, 0, 0.84, 0] }}
+        transition={{ type: "tween", duration: 0.6, ease: [0.7, 0, 0.84, 0] }}
       >
         <motion.div
           className="flex flex-col items-center"
@@ -150,7 +150,7 @@ function IntroHeadline({ text, show }) {
             key={`${ch}-${i}`}
             initial={{ opacity: 0, y: 28, filter: "blur(10px)" }}
             animate={show ? { opacity: 1, y: 0, filter: "blur(0px)" } : {}}
-            transition={{ delay: i * 0.05, duration: 0.45, ease: [0.2, 0.8, 0.2, 1] }}
+            transition={{ type: "tween", delay: i * 0.05, duration: 0.45, ease: "easeOut" }}
             className="bg-gradient-to-b from-white via-white to-cyan-200 bg-clip-text text-transparent"
           >
             {ch === " " ? "\u00A0" : ch}
