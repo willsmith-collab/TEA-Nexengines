@@ -38,7 +38,13 @@ import DocVaultCard from "@/components/clientDemo/phase2/DocVaultCard";
 import KycCard from "@/components/clientDemo/phase2/KycCard";
 import UnderwritingCard from "@/components/clientDemo/phase2/UnderwritingCard";
 
-const PHASE2_INTERACTIVE = ["T2500cr", "T2220cr", "T2300cr", "T2400cr"];
+import MidMonitorCard from "@/components/clientDemo/phase3/MidMonitorCard";
+import FraudCard from "@/components/clientDemo/phase3/FraudCard";
+import DisputeCard from "@/components/clientDemo/phase3/DisputeCard";
+import ResidualCard from "@/components/clientDemo/phase3/ResidualCard";
+
+const INTERACTIVE_IDS = { 2: ["T2500cr", "T2220cr", "T2300cr", "T2400cr"], 3: ["T3100cr", "T3200cr", "T3300cr", "T4100cr"] };
+const RISK_WIN_VALUE = { "cb-20418": 1240, "fraud-7719": 500 };
 const STAGE_RANK = { scraped: 0, contacted: 1, qualified: 2, statement: 3, won: 4 };
 const DEFAULT_MERCHANT = { name: "Lakeside Oyster House", volume: 231500, addr: "2200 Olentangy, Columbus, OH", phone: "(614) 555-0135" };
 
@@ -75,10 +81,14 @@ export default function VerooglePage() {
 
   const [phase1Key, setPhase1Key] = useState(0);
   const [approved, setApproved] = useState([]);
+  const [riskWins, setRiskWins] = useState([]);
+  const onRiskWin = useCallback((id) => setRiskWins((w) => (w.includes(id) ? w : [...w, id])), []);
+  const riskBonus = riskWins.reduce((a, id) => a + (RISK_WIN_VALUE[id] || 0), 0);
   const resetPhase1 = useCallback(() => {
     setScoringPool([]);
     setPipeline([]);
     setApproved([]);
+    setRiskWins([]);
     setPhase1Key((k) => k + 1);
   }, []);
   const onApproved = useCallback((m) => setApproved((a) => (a.includes(m.name) ? a : [...a, m.name])), []);
@@ -186,6 +196,7 @@ export default function VerooglePage() {
           pipeline={pipeline}
           hotCount={hotCount}
           approvedCount={approved.length}
+          riskBonus={riskBonus}
         />
 
         {/* Phase 1 — the active build target */}
@@ -208,7 +219,7 @@ export default function VerooglePage() {
 
         {/* Phases 2-5 — editable "listening" stubs */}
         {PHASE_META.slice(1).map((p) => {
-          const stubs = (cardsByPhase[p.phase] || []).filter((c) => p.phase !== 2 || !PHASE2_INTERACTIVE.includes(c.card_id));
+          const stubs = (cardsByPhase[p.phase] || []).filter((c) => !(INTERACTIVE_IDS[p.phase] || []).includes(c.card_id));
           return (
             <AccordionSection
               key={p.id}
@@ -223,6 +234,14 @@ export default function VerooglePage() {
                   <DocVaultCard merchant={onboardMerchant} />
                   <KycCard merchant={onboardMerchant} />
                   <UnderwritingCard merchant={onboardMerchant} onApproved={onApproved} />
+                </div>
+              )}
+              {p.phase === 3 && (
+                <div className="flex flex-col gap-5 mb-5" key={`p3-${phase1Key}`} data-testid="veroogle-phase3-interactive">
+                  <MidMonitorCard merchant={onboardMerchant} />
+                  <FraudCard merchant={onboardMerchant} onCatch={onRiskWin} />
+                  <DisputeCard onRecovered={onRiskWin} />
+                  <ResidualCard />
                 </div>
               )}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" data-testid={`veroogle-grid-phase${p.phase}`}>
@@ -248,7 +267,7 @@ export default function VerooglePage() {
                     <span className="font-mono text-[10px] tracking-[0.18em] uppercase">Add card</span>
                   </button>
                 )}
-                {!isAdmin && stubs.length === 0 && !cardsLoading && p.phase !== 2 && (
+                {!isAdmin && stubs.length === 0 && !cardsLoading && !INTERACTIVE_IDS[p.phase] && (
                   <div className="col-span-full text-slate-500 font-mono text-[10px] tracking-[0.18em] uppercase text-center py-6">
                     No cards in this phase.
                   </div>

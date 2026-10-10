@@ -41,13 +41,13 @@ const savingsSub = (nex) => {
   return `${b.hours_per_year.toLocaleString()} hrs/yr saved · ${tools} tool${tools === 1 ? "" : "s"} replaced`;
 };
 
-export default function VerooglMetricsBar({ scoringPool, pipeline, hotCount, nexSavings, approvedCount = 0 }) {
+export default function VerooglMetricsBar({ scoringPool, pipeline, hotCount, nexSavings, approvedCount = 0, riskBonus = 0 }) {
   const scraped = scoringPool.length;
   const pipelineValue = useMemo(
     () => pipeline.reduce((a, b) => a + (b.volume || 0), 0),
     [pipeline]
   );
-  const estAnnualSavings = (nexSavings?.annual || 0) + pipeline.length * PER_PIPELINE_MERCHANT_BUMP + approvedCount * PER_APPROVED_MERCHANT_BUMP;
+  const estAnnualSavings = (nexSavings?.annual || 0) + pipeline.length * PER_PIPELINE_MERCHANT_BUMP + approvedCount * PER_APPROVED_MERCHANT_BUMP + riskBonus;
 
   return (
     <div

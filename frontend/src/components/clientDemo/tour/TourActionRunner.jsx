@@ -24,6 +24,14 @@ const ACTIONS = {
     const t = q("nds-accordion-toggle-phase2_veroogle");
     if (t && t.getAttribute("aria-expanded") === "false") t.click();
   },
+  "open-phase3": async () => {
+    const t = q("nds-accordion-toggle-phase3_veroogle");
+    if (t && t.getAttribute("aria-expanded") === "false") t.click();
+  },
+  "run-t3100": async () => { await wait(2000); click("veroogle-t3100-run"); },
+  "run-t3200": async () => { await wait(1800); click("veroogle-t3200-run"); },
+  "run-t3300": async () => { await wait(1800); click("veroogle-t3300-run"); },
+  "run-t4100": async () => { await wait(1800); click("veroogle-t4100-run"); },
   "run-t2500": async () => { await wait(2200); click("veroogle-t2500-run"); },
   "run-t2220": async () => { await wait(1800); click("veroogle-t2220-run"); },
   "run-t2300": async () => { await wait(1800); click("veroogle-t2300-run"); },

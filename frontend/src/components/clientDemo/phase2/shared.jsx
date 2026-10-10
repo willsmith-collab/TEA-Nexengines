@@ -1,6 +1,13 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// StrictMode-safe "still mounted" flag for async card sequences.
+export const useAlive = () => {
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  return alive;
+};
 
 export function RunButton({ tid, running, onClick, Icon, label }) {
   return (

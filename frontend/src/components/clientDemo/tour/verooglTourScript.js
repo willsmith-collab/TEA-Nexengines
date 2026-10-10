@@ -221,12 +221,73 @@ export const VEROOGLE_TOUR_SCRIPT = [
   {
     id: "phase3",
     target: "nds-accordion-phase3_veroogle",
+    action: "open-phase3",
     kicker: "// 07 · PHASE 3 — PORTFOLIO RISK & DISPUTE OPS",
     title: "Keep your book healthy",
     caption:
       "Phase 3 is the risk engine — MID monitoring, fraud scoring, chargeback automation, and your multi-ISO residual splits. It keeps your book healthy once the deal is closed.",
     step: "07",
     audio: _url("07"),
+  },
+  {
+    id: "tool-mid",
+    target: "veroogle-card-t3100cr",
+    kicker: "// PHASE 3 · TOOL 1 · T3100CR",
+    title: "MID Monitoring & Volume Tracking",
+    caption:
+      "Phase 3 protects the book you just built. MID Monitoring watches every merchant's volume against their cap in real time. See that spike on day eleven? VEROOGLE catches it, fires a cap warning, and adjusts the limit before it ever becomes a problem.",
+    action: "run-t3100",
+    step: "R1",
+    audio: _url("R1"),
+  },
+  {
+    id: "tool-fraud",
+    target: "veroogle-card-t3200cr",
+    kicker: "// PHASE 3 · TOOL 2 · T3200CR",
+    title: "Fraud Scoring & Anomaly Alerts",
+    caption:
+      "Next, Fraud Scoring. Every transaction gets a live risk score. Normal tickets flow through, but this one, a twenty-four hundred dollar card-not-present sale from another state, gets held for review and the owner is alerted by text, instantly.",
+    action: "run-t3200",
+    step: "R2",
+    audio: _url("R2"),
+  },
+  {
+    id: "tool-dispute",
+    target: "veroogle-card-t3300cr",
+    kicker: "// PHASE 3 · TOOL 3 · T3300CR",
+    title: "Chargeback & Dispute Hub",
+    caption:
+      "When a chargeback does land, the Dispute Hub takes over. The alert comes in, the order is matched, the evidence pack builds itself, and representment is filed automatically. Result: won, and twelve hundred forty dollars recovered.",
+    action: "run-t3300",
+    step: "R3",
+    audio: _url("R3"),
+  },
+  {
+    id: "tool-residual",
+    target: "veroogle-card-t4100cr",
+    kicker: "// PHASE 3 · TOOL 4 · T4100CR",
+    title: "Multi-Tier Residual Engine",
+    caption:
+      "And finally, the Residual Engine. This month's residuals split automatically across every tier: the ISO, the agent and the sub-agent, each with their own percentage. No spreadsheets, no disputes, just payouts scheduled.",
+    action: "run-t4100",
+    step: "R4",
+    audio: _url("R4"),
+  },
+  {
+    id: "recap-phase3",
+    type: "summary",
+    kicker: "// RECAP · PHASE 3",
+    title: "Your book, protected around the clock",
+    bullets: [
+      "Volume caps watched and adjusted in real time",
+      "Fraud scored on every transaction",
+      "Chargebacks fought and won automatically",
+      "Residuals split across every tier",
+    ],
+    caption:
+      "That's Phase 3. Volume is watched around the clock, fraud is caught as it happens, chargebacks are fought and won for you, and every tier gets paid correctly. Your book stays healthy while your team focuses on growth.",
+    step: "S5",
+    audio: _url("S5"),
   },
   {
     id: "phase4",

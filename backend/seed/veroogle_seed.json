@@ -182,6 +182,31 @@
    "step": "S4",
    "text": "That's Phase 2. The application fills itself, documents are locked down and synced, verification runs in seconds, and underwriting approves with your rules. What used to take weeks now takes minutes. Next, let's see how VEROOGLE protects the book.",
    "version": "2026-10-10T18:28:31.466740+00:00"
+  },
+  {
+   "step": "R1",
+   "text": "Phase 3 protects the book you just built. MID Monitoring watches every merchant's volume against their cap in real time. See that spike on day eleven? VEROOGLE catches it, fires a cap warning, and adjusts the limit before it ever becomes a problem.",
+   "version": "2026-10-10T19:02:57.402936+00:00"
+  },
+  {
+   "step": "R2",
+   "text": "Next, Fraud Scoring. Every transaction gets a live risk score. Normal tickets flow through, but this one, a twenty-four hundred dollar card-not-present sale from another state, gets held for review and the owner is alerted by text, instantly.",
+   "version": "2026-10-10T19:03:00.387822+00:00"
+  },
+  {
+   "step": "R3",
+   "text": "When a chargeback does land, the Dispute Hub takes over. The alert comes in, the order is matched, the evidence pack builds itself, and representment is filed automatically. Result: won, and twelve hundred forty dollars recovered.",
+   "version": "2026-10-10T19:03:03.358489+00:00"
+  },
+  {
+   "step": "R4",
+   "text": "And finally, the Residual Engine. This month's residuals split automatically across every tier: the ISO, the agent and the sub-agent, each with their own percentage. No spreadsheets, no disputes, just payouts scheduled.",
+   "version": "2026-10-10T19:03:06.201955+00:00"
+  },
+  {
+   "step": "S5",
+   "text": "That's Phase 3. Volume is watched around the clock, fraud is caught as it happens, chargebacks are fought and won for you, and every tier gets paid correctly. Your book stays healthy while your team focuses on growth.",
+   "version": "2026-10-10T19:03:08.808603+00:00"
   }
  ],
  "tour_settings": {
