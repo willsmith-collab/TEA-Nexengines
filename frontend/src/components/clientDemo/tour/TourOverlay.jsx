@@ -11,6 +11,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useGuidedTour } from "@/lib/guidedTour";
 import { ChevronLeft, ChevronRight, Pause, Play, X, Volume2, Pencil, CheckCircle2 } from "lucide-react";
 import TourLineEditor from "./TourLineEditor";
+import BookCallForm from "./BookCallForm";
 
 const SPOTLIGHT_PAD = 14;
 const SPOTLIGHT_PAD_LG = 22;
@@ -232,6 +233,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
             ) : (
               <p className="text-slate-300 text-sm leading-relaxed" data-testid="veroogle-tour-caption-text">{current.caption}</p>
             )}
+            {current.cta === "book-call" && !editing && <BookCallForm key={current.id} onOpen={pauseForEdit} />}
 
             {/* Controls */}
             <div className="mt-4 pt-4 border-t border-white/10 flex items-center justify-between gap-2">

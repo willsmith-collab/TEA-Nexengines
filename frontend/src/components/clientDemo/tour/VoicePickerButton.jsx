@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { AudioLines, Check, Loader2, Plus, Trash2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { AudioLines, Check, Loader2, Play, Plus, Square, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -21,6 +21,28 @@ export default function VoicePickerButton({ onRerecorded }) {
   const [askRerecord, setAskRerecord] = useState(false);
   const [recording, setRecording] = useState(false);
 
+  const [sampleBusy, setSampleBusy] = useState(null);
+  const [playing, setPlaying] = useState(null);
+  const audioRef = useRef(null);
+  const stopSample = () => { try { audioRef.current?.pause(); } catch {} setPlaying(null); };
+  useEffect(() => { if (!open) stopSample(); }, [open]);
+
+  const playSample = async (voiceId) => {
+    if (playing === voiceId) { stopSample(); return; }
+    stopSample();
+    setSampleBusy(voiceId);
+    try {
+      const { data: r } = await apiClient.post(`/admin/demos/veroogle/voices/${voiceId}/sample`);
+      const base = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
+      const a = new Audio(`${base}${r.url}`);
+      audioRef.current = a;
+      a.onended = () => setPlaying(null);
+      setPlaying(voiceId);
+      a.play().catch(() => setPlaying(null));
+    } catch (e) { toast.error(errMsg(e, "Could not load sample")); }
+    finally { setSampleBusy(null); }
+  };
+
   const load = async () => {
     setLoading(true);
     try { setData((await apiClient.get(`/admin/demos/veroogle/voices`)).data); }
@@ -36,6 +58,7 @@ export default function VoicePickerButton({ onRerecorded }) {
     try {
       await apiClient.put(`/admin/demos/veroogle/voices/active`, { voice_id: voiceId });
       setData((d) => ({ ...d, active: voiceId }));
+      stopSample();
       setOpen(false);
       setAskRerecord(true);
     } catch (e) { toast.error(errMsg(e, "Could not switch voice")); }
@@ -100,7 +123,7 @@ export default function VoicePickerButton({ onRerecorded }) {
           {loading ? (
             <div className="py-6 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-brand-cyan" /></div>
           ) : (
-            <ul className="space-y-2" data-testid="veroogle-voice-list">
+            <ul className="space-y-2 max-h-[45vh] overflow-y-auto pr-1" data-testid="veroogle-voice-list">
               {data.voices.map((v) => {
                 const active = v.voice_id === data.active;
                 return (
@@ -123,6 +146,17 @@ export default function VoicePickerButton({ onRerecorded }) {
                         <span className="block font-mono text-[10px] text-slate-500">{v.voice_id}</span>
                       </span>
                       {busyId === v.voice_id && <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-cyan ml-auto" />}
+                    </button>
+                    <button
+                      onClick={() => playSample(v.voice_id)}
+                      disabled={sampleBusy === v.voice_id}
+                      data-testid={`veroogle-voice-sample-${v.voice_id}`}
+                      className={`p-1.5 rounded-md transition-colors ${playing === v.voice_id ? "text-emerald-300 bg-emerald-500/10" : "text-slate-400 hover:text-brand-cyan hover:bg-white/5"}`}
+                      aria-label={playing === v.voice_id ? "Stop sample" : "Play sample"}
+                      title="Hear a sample"
+                    >
+                      {sampleBusy === v.voice_id ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        : playing === v.voice_id ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                     </button>
                     {!active && (
                       <button

@@ -156,6 +156,7 @@ export const VEROOGLE_TOUR_SCRIPT = [
     ],
     caption:
       "And that's VEROOGLE end to end. Phase 1 finds and wins the merchant. Phase 2 onboards and verifies them. Phase 3 protects your book. Phase 4 keeps the money and the hardware moving. And Phase 5 automates all of it, so you scale without adding headcount. Let's talk about getting you live.",
+    cta: "book-call",
     step: "S3",
     audio: _url("S3"),
   },

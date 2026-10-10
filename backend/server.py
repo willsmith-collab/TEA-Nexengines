@@ -2232,6 +2232,73 @@ async def remove_tour_voice(voice_id: str, _=Depends(get_current_user)):
     return {"success": True}
 
 
+_VOICE_SAMPLE_LINE = "This number right here is the money VEROOGLE saves your merchants every year. Watch it climb live as we work."
+
+
+def _render_voice_sample_sync(voice_id: str) -> str:
+    out = _STATIC_DIR / "audio" / "samples" / f"voice-sample-{voice_id}.mp3"
+    if not out.exists():
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(_synth_tour_audio_sync(_VOICE_SAMPLE_LINE, voice_id))
+    return f"/api/static/audio/samples/{out.name}"
+
+
+@api.post("/admin/demos/veroogle/voices/{voice_id}/sample")
+async def sample_tour_voice(voice_id: str, _=Depends(get_current_user)):
+    doc = await _voice_settings_doc()
+    if not any(v["voice_id"] == voice_id for v in doc["voices"]):
+        raise HTTPException(status_code=404, detail="Voice not in the list")
+    try:
+        url = await asyncio.to_thread(_render_voice_sample_sync, voice_id)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Sample failed: {e}")
+    return {"voice_id": voice_id, "url": url}
+
+
+class DemoCallRequest(BaseModel):
+    full_name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    phone: str = Field(min_length=7, max_length=30)
+    preferred_time: str = Field(min_length=1, max_length=120)
+    business_name: Optional[str] = Field(default="", max_length=160)
+
+
+@api.post("/demos/veroogle/book-call")
+async def book_veroogle_call(payload: DemoCallRequest):
+    from crm import log_timeline_event
+    now = datetime.now(timezone.utc).isoformat()
+    email = payload.email.strip().lower()
+    tags = ["veroogle-demo", "call-request"]
+    existing = await db.crm_contacts.find_one({"email": email}, {"_id": 0})
+    if existing:
+        contact_id = existing["id"]
+        updates = {"last_activity_at": now}
+        if not existing.get("phone"):
+            updates["phone"] = payload.phone.strip()
+        if payload.business_name and not existing.get("business_name"):
+            updates["business_name"] = payload.business_name.strip()
+        await db.crm_contacts.update_one({"id": contact_id}, {"$set": updates, "$addToSet": {"tags": {"$each": tags}}})
+    else:
+        contact_id = str(uuid.uuid4())
+        await db.crm_contacts.insert_one({
+            "id": contact_id, "email": email, "full_name": payload.full_name.strip(),
+            "business_name": (payload.business_name or "").strip(), "phone": payload.phone.strip(),
+            "industry": "", "tags": tags, "stage": "new", "lead_score": 0,
+            "source": "veroogle_demo", "created_at": now, "last_activity_at": now,
+        })
+        await log_timeline_event(db, contact_id, kind="contact_created", payload={"source": "veroogle_demo"})
+    await log_timeline_event(db, contact_id, kind="note_added", payload={
+        "body": f"Requested a call from the VEROOGLE demo. Preferred time: {payload.preferred_time.strip()}. Phone: {payload.phone.strip()}",
+    })
+    await db.demo_call_requests.insert_one({
+        "id": str(uuid.uuid4()), "demo": "veroogle", "contact_id": contact_id,
+        **payload.model_dump(), "email": email, "created_at": now,
+    })
+    return {"success": True}
+
+
 @api.put("/admin/demos/veroogle/voices/active")
 async def set_active_tour_voice(payload: TourVoiceActive, _=Depends(get_current_user)):
     doc = await _voice_settings_doc()
