@@ -270,6 +270,8 @@ class DemoDirectoryUpdate(BaseModel):
     business_name: Optional[str] = None
     access_code: Optional[str] = None
     notes: Optional[str] = None
+    brief_id: Optional[str] = None
+    savings_override: Optional[int] = Field(default=None, ge=0, le=100_000_000)
 
 
 class DemoDirectoryVerify(BaseModel):
@@ -2054,6 +2056,75 @@ async def update_demo_directory(demo_id: str, upd: DemoDirectoryUpdate, _=Depend
     return doc
 
 
+# ---- NEXENGINES savings estimate (derived from the linked friction audit) ----
+NEX_LABOR_RATE = 35
+NEX_TOOL_COST_YR = 600
+_TEAM_HEADCOUNT = {"Solo (1)": 1, "Small (2-5)": 4, "Medium (6-20)": 13, "Growing (21-50)": 35, "Established (50+)": 60}
+_FREQ_HOURS_PER_PERSON = {"Daily": 4, "Multiple times per week": 2.5, "Weekly": 1.5, "Monthly": 0.5, "Occasional but painful": 1}
+_FREE_TOOLS = {"None", "Other", "Paper calendar", "Paper invoices", "Paper", "Paper / notebook", "None (memory)",
+               "None / by feel", "Spreadsheet", "Spreadsheet exports", "Email", "Group text / SMS",
+               "Phone calls only", "Accounting software reports"}
+_TOOL_FIELDS = ("comms_tools", "scheduling_tools", "invoicing_tools", "crm_tools", "inventory_tools", "reporting_tools")
+
+
+def compute_nex_savings(audit: dict) -> dict:
+    headcount = _TEAM_HEADCOUNT.get(audit.get("team_size"), 4)
+    hours_week = round(headcount * _FREQ_HOURS_PER_PERSON.get(audit.get("bottleneck_frequency"), 1.5), 1)
+    tools = sorted({t for f in _TOOL_FIELDS for t in (audit.get(f) or []) if t not in _FREE_TOOLS})
+    labor = round(hours_week * NEX_LABOR_RATE * 52)
+    tools_yr = len(tools) * NEX_TOOL_COST_YR
+    return {"hours_per_week": hours_week, "hours_per_year": round(hours_week * 52),
+            "labor_annual": labor, "tools_replaced": tools, "tools_annual": tools_yr,
+            "computed_annual": labor + tools_yr}
+
+
+_VEROOGLE_SAMPLE_AUDIT = {
+    "business_name": "VEROOGLE", "industry": "Other", "team_size": "Medium (6-20)",
+    "years_in_business": "3-7 years", "website": "", "service_area": "United States",
+    "comms_tools": ["Email", "Slack"], "scheduling_tools": ["Google Calendar", "Calendly"],
+    "invoicing_tools": ["QuickBooks"], "crm_tools": ["Salesforce", "Spreadsheet"],
+    "inventory_tools": ["Spreadsheet"], "reporting_tools": ["Dashboard tool (Metabase, Looker...)", "Spreadsheet exports"],
+    "tech_frustrations": "Lead lists, underwriting docs and residual reports all live in different tools.",
+    "bottleneck": "Reps spend hours every day pulling merchant leads, re-keying statements and chasing onboarding documents by hand.",
+    "secondary_bottleneck": "Residual splits across multiple ISOs are reconciled manually in spreadsheets.",
+    "data_leakage": "Merchant docs emailed back and forth with no single source of truth.",
+    "bottleneck_frequency": "Daily", "revenue_impact": "Slow onboarding costs deals to faster competitors.",
+    "success_90_days": "Leads scored and routed automatically; statement analysis in under a minute.",
+    "key_kpis": [], "growth_goals_12mo": "Double merchant portfolio without adding headcount.",
+    "required_integrations": "Processor reporting, Google Drive", "timeline": "1-3 months",
+    "budget_tier": "", "preferred_engagement": "", "best_call_time": "Weekday mornings",
+    "full_name": "VEROOGLE (sample audit)", "email": "sample-audit@veroogle.example", "phone": "", "current_tools": "",
+}
+
+
+async def _ensure_veroogle_audit_linked():
+    demo = await db.demo_directory.find_one({"slug": "veroogle"}, {"_id": 0})
+    if not demo or demo.get("brief_id") is not None:
+        return
+    now = datetime.now(timezone.utc).isoformat()
+    rec = {**_VEROOGLE_SAMPLE_AUDIT, "id": str(uuid.uuid4()), "engine_recommendation": "Flow Engine",
+           "friction_score": compute_friction_score(FrictionAuditCreate(**_VEROOGLE_SAMPLE_AUDIT)),
+           "status": "new", "is_sample": True, "consultation_fee": CONSULTATION_FEE_DEFAULT,
+           "payment_status": "waived", "submitted_at": now}
+    await db.friction_audits.insert_one({**rec})
+    await db.demo_directory.update_one({"slug": "veroogle"}, {"$set": {"brief_id": rec["id"]}})
+
+
+@api.get("/demos/{slug}/nex-savings")
+async def demo_nex_savings(slug: str):
+    if slug == "veroogle":
+        await _ensure_veroogle_audit_linked()
+    demo = await db.demo_directory.find_one({"slug": slug}, {"_id": 0})
+    if not demo:
+        raise HTTPException(status_code=404, detail="Demo not found")
+    audit = await db.friction_audits.find_one({"id": demo.get("brief_id")}, {"_id": 0}) if demo.get("brief_id") else None
+    base = compute_nex_savings(audit) if audit else None
+    override = demo.get("savings_override") or None
+    annual = override or (base["computed_annual"] if base else 0)
+    return {"linked": bool(audit), "annual": annual, "override": override,
+            "breakdown": base, "labor_rate": NEX_LABOR_RATE}
+
+
 @api.delete("/admin/demo-directory/{demo_id}")
 async def delete_demo_directory(demo_id: str, _=Depends(get_current_user)):
     r = await db.demo_directory.delete_one({"id": demo_id})
@@ -2072,7 +2143,7 @@ async def delete_demo_directory(demo_id: str, _=Depends(get_current_user)):
 
 # Keep in sync with /app/frontend/src/components/clientDemo/tour/verooglTourScript.js
 _VEROOGLE_TOUR_LINES = [
-    ("01", "This number right here is the money VEROOGLE saves your merchants every year. Every prospect that lands in the pipeline is scored against our 25 bps buy-rate — watch it climb live as we work."),
+    ("01", "This number right here is what Nexengines saves VEROOGLE every year. It's built from your friction audit: the hours your team loses to manual work, plus the tools we replace. And it keeps climbing as we work leads live."),
     ("02", "This tile counts every prospect pulled from Google Places and local permit filings. One click runs a geo-filtered sweep across your target vertical."),
     ("03", "Hot leads are the ones scoring seventy or higher — ready to call today. The number updates the moment you tune the weights to match your appetite."),
     ("04", "Pipeline volume rolls up the monthly card volume of every merchant you've moved into VEROOGLE's acquisition flow. That's the revenue in motion."),
@@ -2080,7 +2151,7 @@ _VEROOGLE_TOUR_LINES = [
     ("06", "Phase 2 takes qualified leads straight into dynamic intake, document vault, KYB and KYC, and automated underwriting. Phase 1 hands off the moment a merchant says yes."),
     ("07", "Phase 3 is the risk engine — MID monitoring, fraud scoring, chargeback automation, and your multi-ISO residual splits. It keeps your book healthy once the deal is closed."),
     ("08", "Phase 4 is the cash side — processor reconciliation, agent payouts, terminal management, and gateway routing. Everything you need to run clean books and ship hardware."),
-    ("S1", "Quick recap. Those four numbers up top tell the whole story: the savings we create for your merchants, how many prospects we've pulled, which ones are hot enough to call today, and the card volume already moving through your pipeline. Now let's look at the tools that drive them."),
+    ("S1", "Quick recap. Those four numbers up top tell the whole story: what Nexengines saves you every year, how many prospects we've pulled, which ones are hot enough to call today, and the card volume already moving through your pipeline. Now let's look at the tools that drive them."),
     ("S2", "So, Phase 1 in a nutshell. We find the merchants, score them, work them through the pipeline, and prove their savings straight from their own statement. That's your front door. Next, let's see what happens once a merchant says yes."),
     ("S3", "And that's VEROOGLE end to end. Phase 1 finds and wins the merchant. Phase 2 onboards and verifies them. Phase 3 protects your book. Phase 4 keeps the money and the hardware moving. And Phase 5 automates all of it, so you scale without adding headcount. Let's talk about getting you live."),
     ("09", "Phase 5 is the force multiplier — a developer API, when-then workflow logic, churn warnings, and AI-powered support. This is where VEROOGLE scales without adding headcount."),

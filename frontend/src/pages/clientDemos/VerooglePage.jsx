@@ -61,6 +61,11 @@ export default function VerooglePage() {
       : [...prev, { ...lead, id: lead.id || nextId(), stage: "scraped" }]);
   };
 
+  const [nexSavings, setNexSavings] = useState(null);
+  useEffect(() => {
+    axios.get(`${API}/demos/veroogle/nex-savings`).then(({ data }) => setNexSavings(data)).catch(() => {});
+  }, []);
+
   const hotCount = useMemo(
     () => scoringPool.filter((l) => tierOf(scoreLead(l, weights)) === "hot").length,
     [scoringPool, weights]
@@ -139,6 +144,7 @@ export default function VerooglePage() {
 
         {/* Metric Savings Bar — reactive to Phase 1 activity */}
         <VerooglMetricsBar
+          nexSavings={nexSavings}
           scoringPool={scoringPool}
           pipeline={pipeline}
           hotCount={hotCount}

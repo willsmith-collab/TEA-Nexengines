@@ -9,6 +9,7 @@ import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
+import DemoSavingsLink from "@/components/admin/DemoSavingsLink";
 import { Building2, Plus, Save, Trash2, X, ArrowLeft, KeyRound, Copy, ExternalLink } from "lucide-react";
 
 const emptyDraft = { business_name: "", access_code: "", notes: "" };
@@ -32,7 +33,11 @@ export default function DemoDirectoryManagerPage() {
     }
   };
 
-  useEffect(() => { reload(); }, []);
+  const [briefs, setBriefs] = useState([]);
+  useEffect(() => {
+    reload();
+    apiClient.get("/admin/briefs").then(({ data }) => setBriefs(data?.items || [])).catch(() => {});
+  }, []);
 
   const sanitizeCode = (v) => v.replace(/\D/g, "").slice(0, 5);
 
@@ -266,6 +271,7 @@ export default function DemoDirectoryManagerPage() {
                         </button>
                       </div>
                     )}
+                    <DemoSavingsLink demo={it} briefs={briefs} onSaved={reload} />
                   </li>
                 );
               })}

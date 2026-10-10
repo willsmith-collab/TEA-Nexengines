@@ -23,10 +23,10 @@ export const VEROOGLE_TOUR_SCRIPT = [
   {
     id: "savings",
     target: "veroogle-metric-savings",
-    kicker: "// 01 · ESTIMATED ANNUAL SAVINGS",
-    title: "The money we save your merchants",
+    kicker: "// 01 · NEXENGINES ANNUAL SAVINGS",
+    title: "What Nexengines saves you",
     caption:
-      "This number right here is the money VEROOGLE saves your merchants every year. Every prospect that lands in the pipeline is scored against our 25 bps buy-rate — watch it climb live as we work.",
+      "This number right here is what Nexengines saves VEROOGLE every year. It's built from your friction audit: the hours your team loses to manual work, plus the tools we replace. And it keeps climbing as we work leads live.",
     step: "01",
     audio: _url("01"),
   },
@@ -66,13 +66,13 @@ export const VEROOGLE_TOUR_SCRIPT = [
     kicker: "// RECAP · THE FOUR NUMBERS",
     title: "What you just saw",
     bullets: [
-      "Annual savings we create for your merchants",
+      "What Nexengines saves you every year",
       "Prospects scraped in one click",
       "Hot leads ready to call today",
       "Card volume moving through the pipeline",
     ],
     caption:
-      "Quick recap. Those four numbers up top tell the whole story: the savings we create for your merchants, how many prospects we've pulled, which ones are hot enough to call today, and the card volume already moving through your pipeline. Now let's look at the tools that drive them.",
+      "Quick recap. Those four numbers up top tell the whole story: what Nexengines saves you every year, how many prospects we've pulled, which ones are hot enough to call today, and the card volume already moving through your pipeline. Now let's look at the tools that drive them.",
     step: "S1",
     audio: _url("S1"),
   },
