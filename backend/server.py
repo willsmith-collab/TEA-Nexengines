@@ -287,7 +287,7 @@ class DemoDirectoryVerify(BaseModel):
 
 class VerooglCardCreate(BaseModel):
     phase: int   # 1-5
-    card_id: str # e.g. "T2500cr"
+    card_id: Optional[str] = None  # e.g. "T2500cr"
     title: str
     hint: Optional[str] = ""
     icon_key: Optional[str] = "radio"

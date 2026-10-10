@@ -1,0 +1,37 @@
+{
+  "summary": "Verified the client-demo TEMPLATE engine refactor end-to-end. Backend: 17/17 pytest green in /app/backend/tests/test_demo_template_engine.py — /demos/{slug}/config returns business_name/accent_color/phase_titles for veroogle + acme-payments and 404s for unknown slugs; /tour-lines returns exactly 39 steps including the new 'OUT' CinematicOutro beat with all required fields; veroogle lines all rendered=true; acme-payments has 'VEROOGLE' fully replaced by 'Acme Payments' with the correct possessive form \"Acme Payments'\" (never \"Acme Payments's\"); POST /admin/demo-directory with template='veroogle' + valid #hex accent creates a templated demo (seeds 20 default cards, _tour_defaults with the new name, render-status endpoint returns {state,done,total=39,rendered}), invalid accent → 422, unknown template → 400; PATCH /admin/demo-directory/{id} persists accent_color and phase_titles (reflected in /config); DELETE cascades slug-scoped demo_tour_lines + demo_tour_cards (both /config and /cards 404 after delete); admin PATCH on a card from the wrong slug correctly fails (cross-slug protection); full CRUD on acme-payments cards works; PUT /admin/demos/acme-payments/voices/active flips acme's active voice without touching veroogle's active voice (per-demo scoping ok); POST /demos/{slug}/book-call creates CRM contact tagged correctly. Frontend: /admin/demos renders TemplateDemoCreator (all 9 testids present), creates a 'TEST QA Demo' templated demo via UI which shows up with 'Template engine' badge, veroogle row shows 'Master template' badge, both acme-payments and veroogle rows have working expansion toggles exposing 5 phase inputs + accent + save + render-count + render button (render button NOT clicked to save ElevenLabs credits). /demos/acme-payments (sessionStorage unlock) renders full engine page with 'Acme Payments' branding + custom phase titles '01 DEAL FLOW … 05 AUTOMATION & AI SUPPORT' in intro chip row and accordion headers. /demos/veroogle regression: tour strip + jump chips (incl. veroogle-tour-jump-finale) all intact; admin pencil veroogle-card-edit-t2500cr opens CardEditModal (requires nex_token in localStorage — correctly gated). CinematicOutro finale works: finale chip opens veroogle-outro, phases scene renders, session scene omitted when no activity, skip advances scene-by-scene (phases→savings→final in 2 clicks), final scene has headline/replay/book-call/edit/savings testids, close dismisses outro; auto-open after reaching recap-final + pressing Next also works correctly. Cleanup: throwaway templated demo deleted. NO ElevenLabs-charging endpoints invoked (no POST tour/render, no PUT tour-lines, no reset/preview, no voice sample).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/demos/{slug}/cards", "issue": "VerooglCardCreate.card_id is marked REQUIRED in the Pydantic model (server.py:290), yet the handler at server.py:2954 has a fallback `(payload.card_id or '').strip() or f'TCUST-{secrets.token_hex(2).upper()}'` for auto-generating an ID. The fallback is unreachable because Pydantic rejects the request with 422 before the handler runs. Either make card_id Optional in the model (so the auto-generated TCUST id code becomes live), or remove the dead fallback. Not blocking any flow because the admin UI always supplies card_id."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin/demos TemplateDemoCreator <select>", "issues": ["React hydration warning in console: '<span> cannot be a child of <option>' coming from TemplateDemoCreator.jsx line 59 (an auto-injected highlight <span> around the dynamic brief option label). Not a functional bug but produces noisy console errors and would be flagged in strict mode / SSR. Likely originates from a dev-tools instrumentation; worth guarding the <option> children to be plain strings."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_demo_template_engine.py",
+    "/app/test_reports/pytest/demo_template.xml"
+  ],
+  "action_items": [
+    "Make VerooglCardCreate.card_id Optional (or drop the dead TCUST auto-id fallback) — pick one so API shape and handler agree.",
+    "Clean up TemplateDemoCreator <select><option> children so dev-mode doesn't emit '<span> cannot be a child of <option>' hydration warnings.",
+    "Optional UX polish: 'veroogle-outro-skip' currently advances one scene per click (phases→savings→final). The brief says 'Skip jumps to final'. Decide: either rename the control to 'Next scene' or make it actually jump to the final scene in one click. Minor."
+  ],
+  "critical_code_review_comments": [
+    "server.py:2938 _ensure_cards_seeded only guards on the first slug-matching card existing — safe but means that if a demo is created and then its cards are all archived/deleted, re-seeding will NOT happen. Low risk because admins can create their own.",
+    "server.py:2914 _migrate_template_collections is idempotent only for lines/cards collections but still runs on every startup. Fine for the one-time migration, but once the legacy veroogle_tour_lines/veroogle_tour_cards collections are gone it should be removed to keep startup fast.",
+    "DemoDirectoryUpdate.phase_titles max_length=5 but no min; passing an empty list clears phase_titles — probably intended, confirmed via /config returning []."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (17/17)", "frontend": "~98% (all critical testids and flows work; one minor dev-mode console warning + a UX ambiguity on outro skip)"},
+  "test_credentials": "Admin william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg; sessionStorage demo_unlock_veroogle=1 and demo_unlock_acme-payments=1.",
+  "seed_data_creation": "Created and deleted a throwaway templated demo via POST then DELETE (via the UI create flow + API delete to clean up). Also book-call test leaves one CRM contact with 'TEST_bookcall_<ts>@example.com' tagged 'acme-payments-demo' — harmless.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Template engine is fully wired. Backend tests live at /app/backend/tests/test_demo_template_engine.py (safe to re-run anytime; avoids all ElevenLabs-charging routes). Known deliberately-unexercised endpoints: POST /api/admin/demos/{slug}/tour/render, PUT /api/admin/demos/{slug}/tour-lines/{step}, /reset, /preview, /voices/{voice_id}/sample. On the frontend, the admin pencil veroogle-card-edit-* only renders when a valid nex_token is present in localStorage — remember to seed it. veroogle-outro-skip walks scenes one at a time; the 'session' scene is skipped when there's no demo activity (expected). Auto-open of finale on tour completion verified."
+}

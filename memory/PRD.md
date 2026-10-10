@@ -606,3 +606,17 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - 2026-06: Phase 2 interactive (components/clientDemo/phase2: IntakeCard T2500, DocVaultCard T2220, KycCard T2300, UnderwritingCard T2400) replace those stubs; merchant = furthest pipeline lead; 5th metric 'Merchants Onboarded' + $2,500 savings bump per approval. Tour: phase2 beat opens accordion, Q1-Q4 auto-run cards, S4 Phase 2 recap. Seed JSON re-exported (23 tour lines). Tested iteration_29 (100%).
 - 2026-06: Phase 3 interactive (components/clientDemo/phase3: MidMonitorCard T3100, FraudCard T3200, DisputeCard T3300, ResidualCard T4100); savings +$1,240 recovered +$500 fraud catch (riskBonus); tour phase3 beat opens accordion, R1-R4 auto-run, S5 recap. useAlive hook in phase2/shared. Seed re-exported (28 lines). Self-tested via Playwright.
 - 2026-06: Phase 4 & 5 interactive via generic SequenceCard (phase45/); tour T1-T4,U1-U4 + recaps S6,S7 (36 steps). Ghost cursor + ripple on tour clicks (TourActionRunner). TourMusicBed: looping bed under tour, ducks while speaking, toggle (localStorage veroogle_tour_music). Jump-to chips (Overview, Phase1-5, Wrap-up) via start(mode, index); strip sticky z-95 while touring (jumps hidden on mobile during tour); bubbles clear strip (96px). guidedTour stopSpeech nulls stale audio handlers. Savings bumps recon $186, retained $3,000. Seed re-exported (38 lines). Tested iteration_30 + fixes self-verified.
+
+## 2026-10 — Company Template + Cinematic Finale (DONE, tested iteration_31)
+- VEROOGLE is now the master template. Any demo with `demo_directory.template == "veroogle"` renders the full 5-phase engine page (`VerooglePage` with slug prop).
+- Slug-scoped collections: `demo_tour_lines {slug, step, text?, version}` (text stored only when edited; defaults = VEROOGLE script with name swapped, possessive-aware), `demo_tour_cards {slug, phase 1-5, card_id, title, hint, icon_key}`. Legacy `veroogle_tour_lines/cards` auto-migrated on startup (`_migrate_template_collections`).
+- Per-demo: name, logo, accent color, phase titles, card copy (pencil on every interactive card), narration, voice (`demo_directory.voice_id`, falls back to global library active), savings (Friction Audit link).
+- Generic routes: `/api/demos/{slug}/config|tour-lines|cards|book-call`, `/api/admin/demos/{slug}/voices*|tour-lines/*|cards*|tour/render` (render = background job + polling GET).
+- Admin `/admin/demos`: "New demo from template" panel + per-row branding/voice panel with "Render voice tour" (manual; unrendered beats fall back to browser TTS).
+- CinematicOutro finale (`components/clientDemo/outro/`): phase track -> live session stats -> giant savings -> logo lockup + Book a call. Auto-opens when the tour finishes; "Finale" chip on the tour strip. Closing narration beat `OUT` (editable) + `outro-swell-default.mp3` ElevenLabs SFX.
+- Test demo in preview DB: `acme-payments` (code 54321).
+
+### Backlog
+- P1: AI-rewrite of narration from Friction Audit; per-demo sample data (lead names, merchants, amounts); toggle phases/cards per demo.
+- P1: Wire SOON capability cards; sync Custom Picks to backend.
+- P2: Credibility pack, Marketing CMS, Plaid prod, real ACH. P3: video transcoding (recurring MP4 buffering issue still open).

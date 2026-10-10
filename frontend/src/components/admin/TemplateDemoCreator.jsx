@@ -56,7 +56,7 @@ export default function TemplateDemoCreator({ briefs, onCreated }) {
       <div className="mt-3 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto_auto] gap-3">
         <select value={draft.brief_id} onChange={set("brief_id")} data-testid="template-input-audit" className={inputCls}>
           <option value="">No Friction Audit (savings shown as $0)</option>
-          {briefs.map((b) => <option key={b.id} value={b.id}>{b.business_name || b.full_name} · audit</option>)}
+          {briefs.map((b) => <option key={b.id} value={b.id}>{`${b.business_name || b.full_name} · audit`}</option>)}
         </select>
         <input value={draft.notes} onChange={set("notes")} placeholder="Internal notes (optional)" data-testid="template-input-notes" className={`${inputCls} text-slate-300`} />
         <label data-testid="template-input-logo-label" className="inline-flex items-center justify-center gap-2 rounded-lg border border-dashed border-white/20 hover:border-brand-cyan/60 px-3 py-2 text-slate-300 font-mono text-xs cursor-pointer transition-colors max-w-[220px] truncate">
