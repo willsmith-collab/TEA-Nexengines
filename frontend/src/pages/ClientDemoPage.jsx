@@ -27,6 +27,10 @@ export default function ClientDemoPage() {
     try { return sessionStorage.getItem(`demo_unlock_${slug}`) === "1"; } catch { return false; }
   });
   const [businessName, setBusinessName] = useState("");
+  const [logoUrl, setLogoUrl] = useState(null);
+  useEffect(() => {
+    axios.get(`${API}/demos/${slug}/intro`).then(({ data }) => setLogoUrl(data.logo_url)).catch(() => {});
+  }, [slug]);
 
   // Grab the display name from the public directory so the page title
   // isn't a raw slug. Falls back silently if the fetch fails.
@@ -73,10 +77,19 @@ export default function ClientDemoPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 mb-8">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-brand-blue via-brand-cyan to-brand-emerald flex items-center justify-center">
-            <Cpu className="w-6 h-6 text-navy-950" />
-          </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 mb-8">
+          {logoUrl ? (
+            <img
+              src={`${process.env.REACT_APP_BACKEND_URL}${logoUrl}`}
+              alt={businessName || slug}
+              data-testid="client-demo-brand-logo"
+              className="h-10 sm:h-12 w-auto max-w-[80vw] object-contain drop-shadow-[0_0_14px_rgba(6,182,212,0.25)] animate-in fade-in duration-500"
+            />
+          ) : (
+            <div data-testid="client-demo-brand-chip" className="w-11 h-11 rounded-xl bg-gradient-to-tr from-brand-blue via-brand-cyan to-brand-emerald flex items-center justify-center">
+              <Cpu className="w-6 h-6 text-navy-950" />
+            </div>
+          )}
           <div>
             <div className="font-mono text-[10px] tracking-[0.24em] uppercase text-slate-500">Client Engine</div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-white">

@@ -9,7 +9,7 @@ const veroogleEndpoints = (step) => ({
   preview: `/admin/demos/veroogle/tour-lines/${step}/preview`,
 });
 
-export default function TourLineEditor({ step, text, edited, onCancel, onSaved, autoFocus = true, endpoints, maxLength = 1500 }) {
+export default function TourLineEditor({ step, text, edited, onCancel, onSaved, autoFocus = true, endpoints, maxLength = 1500, maxSeconds }) {
   const ep = endpoints || veroogleEndpoints(step);
   const [draft, setDraft] = useState(text);
   const [busy, setBusy] = useState(null); // "save" | "reset" | "preview" | null
@@ -50,6 +50,8 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved, 
     }
   };
 
+  const estSeconds = draft.trim().split(/\s+/).filter(Boolean).length / 2.5;
+  const tooLong = maxSeconds && estSeconds > maxSeconds;
   const unchanged = draft.trim() === text.trim() || !draft.trim();
 
   return (
@@ -65,11 +67,19 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved, 
         className="w-full rounded-lg bg-navy-950/70 border border-white/10 focus:border-brand-cyan/60 outline-none p-3 text-sm text-slate-100 leading-relaxed resize-y"
       />
       <div className="mt-1 flex justify-between text-[10px] font-mono text-slate-500">
-        <span>{draft.length}/{maxLength}</span>
+        <span>
+          {draft.length}/{maxLength}
+          {maxSeconds && <span className={tooLong ? "text-amber-300" : ""} data-testid="tour-line-duration-estimate"> · ~{estSeconds.toFixed(1)}s spoken</span>}
+        </span>
         {previewedText !== null && previewedText === draft.trim() && (
           <span className="text-emerald-400" data-testid="veroogle-tour-line-preview-ready">Preview ready · save reuses it</span>
         )}
       </div>
+      {tooLong && (
+        <div data-testid="tour-line-too-long-warning" className="mt-1 text-[11px] text-amber-300">
+          This line runs longer than the intro can stretch (12s max), so the end will be cut off. Try trimming it.
+        </div>
+      )}
       <div className="mt-3 flex items-center gap-2">
         {edited && (
           <button

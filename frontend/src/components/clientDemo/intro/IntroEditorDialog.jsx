@@ -123,6 +123,7 @@ export default function IntroEditorDialog({ open, onOpenChange, slug, intro, nar
               endpoints={narrationEndpoints}
               maxLength={narrationEndpoints ? 600 : 1500}
               autoFocus={false}
+              maxSeconds={11}
               text={narration.text}
               edited={narration.edited}
               onCancel={() => setLineKey((k) => k + 1)}

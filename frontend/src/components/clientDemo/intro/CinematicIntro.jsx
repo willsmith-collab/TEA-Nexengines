@@ -8,6 +8,8 @@ import { IntroParticles, IntroSweep, IntroGrid } from "./IntroFx";
 
 // beat timings in ms: title, stats, powered-by, exit, done
 const T = { title: 900, stats: 2300, powered: 3900, exit: 4800, done: 5400 };
+const NARRATION_DELAY = 350;
+const MAX_MS = 12000;
 
 export default function CinematicIntro({ intro, audioUrl, musicUrl, phases = [], isAdmin, onEdit, onDone }) {
   const [beat, setBeat] = useState(0);
@@ -18,10 +20,21 @@ export default function CinematicIntro({ intro, audioUrl, musicUrl, phases = [],
     const timers = [
       setTimeout(() => setBeat(1), T.title),
       setTimeout(() => setBeat(2), T.stats),
-      setTimeout(() => setBeat(3), T.powered),
-      setTimeout(() => setBeat(4), T.exit),
-      setTimeout(() => onDone(), T.done),
     ];
+    let scheduled = false;
+    let cancelled = false;
+    // Stretch the back half of the intro so the narration never gets cut off (max 12s).
+    const scheduleEnd = (voiceSec) => {
+      if (scheduled || cancelled) return;
+      scheduled = true;
+      const total = Math.min(MAX_MS, Math.max(T.done, NARRATION_DELAY + voiceSec * 1000 + 700));
+      const shift = total - T.done;
+      timers.push(
+        setTimeout(() => setBeat(3), T.powered + shift),
+        setTimeout(() => setBeat(4), T.exit + shift),
+        setTimeout(() => onDone(), total),
+      );
+    };
     const m = musicUrl ? new Audio(musicUrl) : null;
     const a = audioUrl ? new Audio(audioUrl) : null;
     musicRef.current = m;
@@ -30,9 +43,18 @@ export default function CinematicIntro({ intro, audioUrl, musicUrl, phases = [],
       m.volume = 0.35;
       m.play().catch(() => {});
     }
-    if (a) timers.push(setTimeout(() => a.play().catch(() => {}), 350));
+    if (a) {
+      a.preload = "auto";
+      a.addEventListener("loadedmetadata", () => scheduleEnd(Number.isFinite(a.duration) ? a.duration : 0));
+      a.addEventListener("error", () => scheduleEnd(0));
+      timers.push(setTimeout(() => a.play().catch(() => {}), NARRATION_DELAY));
+      timers.push(setTimeout(() => scheduleEnd(0), 3500));
+    } else {
+      scheduleEnd(0);
+    }
     // Stop this run's audio on cleanup so re-runs (StrictMode, prop changes) never overlap.
     return () => {
+      cancelled = true;
       timers.forEach(clearTimeout);
       [m, a].forEach((el) => { if (el) { el.pause(); el.src = ""; } });
     };
