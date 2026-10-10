@@ -6,7 +6,7 @@
  * glass-card chrome, ambient blur dots, gradient-emerald headline.
  */
 import React, { useMemo } from "react";
-import { BadgeDollarSign, BoxSelect, Zap, Flame } from "lucide-react";
+import { BadgeDollarSign, BoxSelect, Zap, Flame, BadgeCheck } from "lucide-react";
 
 const TINT = {
   emerald: "text-emerald-400 bg-emerald-500/10 border-emerald-500/30",
@@ -31,6 +31,7 @@ const Kpi = ({ Icon, tint, label, sub, children, divider }) => (
 );
 
 const PER_PIPELINE_MERCHANT_BUMP = 1250;
+const PER_APPROVED_MERCHANT_BUMP = 2500;
 
 const savingsSub = (nex) => {
   const b = nex?.breakdown;
@@ -40,13 +41,13 @@ const savingsSub = (nex) => {
   return `${b.hours_per_year.toLocaleString()} hrs/yr saved · ${tools} tool${tools === 1 ? "" : "s"} replaced`;
 };
 
-export default function VerooglMetricsBar({ scoringPool, pipeline, hotCount, nexSavings }) {
+export default function VerooglMetricsBar({ scoringPool, pipeline, hotCount, nexSavings, approvedCount = 0 }) {
   const scraped = scoringPool.length;
   const pipelineValue = useMemo(
     () => pipeline.reduce((a, b) => a + (b.volume || 0), 0),
     [pipeline]
   );
-  const estAnnualSavings = (nexSavings?.annual || 0) + pipeline.length * PER_PIPELINE_MERCHANT_BUMP;
+  const estAnnualSavings = (nexSavings?.annual || 0) + pipeline.length * PER_PIPELINE_MERCHANT_BUMP + approvedCount * PER_APPROVED_MERCHANT_BUMP;
 
   return (
     <div
@@ -55,7 +56,7 @@ export default function VerooglMetricsBar({ scoringPool, pipeline, hotCount, nex
     >
       <div className="absolute -right-20 -top-20 w-80 h-80 bg-brand-blue/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -left-20 -bottom-20 w-80 h-80 bg-brand-emerald/10 rounded-full blur-3xl pointer-events-none" />
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 relative z-10">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-6 relative z-10">
         <Kpi Icon={BadgeDollarSign} tint="emerald" label="Nexengines · Est. Annual Savings" sub={<span data-testid="veroogle-metric-savings-breakdown">{savingsSub(nexSavings)}</span>} divider>
           <span className="gradient-emerald" data-testid="veroogle-metric-savings">
             {fmt(estAnnualSavings)} / yr
@@ -71,9 +72,14 @@ export default function VerooglMetricsBar({ scoringPool, pipeline, hotCount, nex
             {hotCount} hot
           </span>
         </Kpi>
-        <Kpi Icon={Zap} tint="purple" label="Pipeline Volume" sub={`${pipeline.length} merchants in motion`}>
+        <Kpi Icon={Zap} tint="purple" label="Pipeline Volume" sub={`${pipeline.length} merchants in motion`} divider>
           <span className="text-slate-100" data-testid="veroogle-metric-pipeline">
             {fmt(pipelineValue)} / mo
+          </span>
+        </Kpi>
+        <Kpi Icon={BadgeCheck} tint="emerald" label="Merchants Onboarded" sub="Verified & underwritten">
+          <span className="text-slate-100" data-testid="veroogle-metric-onboarded">
+            {approvedCount} live
           </span>
         </Kpi>
       </div>

@@ -150,12 +150,73 @@ export const VEROOGLE_TOUR_SCRIPT = [
   {
     id: "phase2",
     target: "nds-accordion-phase2_veroogle",
+    action: "open-phase2",
     kicker: "// 06 · PHASE 2 — ONBOARDING & VERIFICATION",
     title: "Qualified lead to onboarded merchant",
     caption:
       "Phase 2 takes qualified leads straight into dynamic intake, document vault, KYB and KYC, and automated underwriting. Phase 1 hands off the moment a merchant says yes.",
     step: "06",
     audio: _url("06"),
+  },
+  {
+    id: "tool-intake",
+    target: "veroogle-card-t2500cr",
+    kicker: "// PHASE 2 · TOOL 1 · T2500CR",
+    title: "Dynamic Intake",
+    caption:
+      "Phase 2 starts the moment a merchant says yes. Dynamic Intake builds their application for them, pulling everything we already know from Phase 1: business details, owner profile and processing volume. No retyping, no back and forth. Watch it fill itself in.",
+    action: "run-t2500",
+    step: "Q1",
+    audio: _url("Q1"),
+  },
+  {
+    id: "tool-vault",
+    target: "veroogle-card-t2220cr",
+    kicker: "// PHASE 2 · TOOL 2 · T2220CR",
+    title: "Document Vault",
+    caption:
+      "Next, the Document Vault. Licence, voided cheque, bank statements and incorporation papers land in one encrypted place, and every file is mirrored to your Google Drive automatically. No more chasing attachments over email.",
+    action: "run-t2220",
+    step: "Q2",
+    audio: _url("Q2"),
+  },
+  {
+    id: "tool-kyc",
+    target: "veroogle-card-t2300cr",
+    kicker: "// PHASE 2 · TOOL 3 · T2300CR",
+    title: "Automated KYB / KYC Verification",
+    caption:
+      "Now verification runs on its own. Identity, TIN match, OFAC sanctions, Secretary of State and background checks, one after another, in seconds instead of days. Every check is logged for compliance, and the merchant is stamped verified.",
+    action: "run-t2300",
+    step: "Q3",
+    audio: _url("Q3"),
+  },
+  {
+    id: "tool-underwriting",
+    target: "veroogle-card-t2400cr",
+    kicker: "// PHASE 2 · TOOL 4 · T2400CR",
+    title: "Automated Underwriting & Risk Scoring",
+    caption:
+      "Finally, underwriting. Your own rules score the merchant's risk, check their volume and chargeback history, and set an approved processing limit. Here's the decision: approved. That merchant is now live, and onboarded count ticks up.",
+    action: "run-t2400",
+    step: "Q4",
+    audio: _url("Q4"),
+  },
+  {
+    id: "recap-phase2",
+    type: "summary",
+    kicker: "// RECAP · PHASE 2",
+    title: "Yes to live, without the paperwork",
+    bullets: [
+      "Application auto-filled from Phase 1 data",
+      "Documents encrypted and mirrored to Drive",
+      "KYB / KYC checks run in seconds",
+      "Underwriting approves with your own rules",
+    ],
+    caption:
+      "That's Phase 2. The application fills itself, documents are locked down and synced, verification runs in seconds, and underwriting approves with your rules. What used to take weeks now takes minutes. Next, let's see how VEROOGLE protects the book.",
+    step: "S4",
+    audio: _url("S4"),
   },
   {
     id: "phase3",

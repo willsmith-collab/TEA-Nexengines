@@ -33,6 +33,14 @@ import CardEditModal from "@/components/clientDemo/CardEditModal";
 import CinematicIntro from "@/components/clientDemo/intro/CinematicIntro";
 import IntroEditorDialog from "@/components/clientDemo/intro/IntroEditorDialog";
 import HypeCard from "@/components/clientDemo/intro/HypeCard";
+import IntakeCard from "@/components/clientDemo/phase2/IntakeCard";
+import DocVaultCard from "@/components/clientDemo/phase2/DocVaultCard";
+import KycCard from "@/components/clientDemo/phase2/KycCard";
+import UnderwritingCard from "@/components/clientDemo/phase2/UnderwritingCard";
+
+const PHASE2_INTERACTIVE = ["T2500cr", "T2220cr", "T2300cr", "T2400cr"];
+const STAGE_RANK = { scraped: 0, contacted: 1, qualified: 2, statement: 3, won: 4 };
+const DEFAULT_MERCHANT = { name: "Lakeside Oyster House", volume: 231500, addr: "2200 Olentangy, Columbus, OH", phone: "(614) 555-0135" };
 
 const PHASE_META = [
   { id: "phase1_veroogle", kicker: "// PHASE 1 · ACTIVE",      title: "Lead Intelligence & Acquisition" },
@@ -66,11 +74,18 @@ export default function VerooglePage() {
   };
 
   const [phase1Key, setPhase1Key] = useState(0);
+  const [approved, setApproved] = useState([]);
   const resetPhase1 = useCallback(() => {
     setScoringPool([]);
     setPipeline([]);
+    setApproved([]);
     setPhase1Key((k) => k + 1);
   }, []);
+  const onApproved = useCallback((m) => setApproved((a) => (a.includes(m.name) ? a : [...a, m.name])), []);
+  const onboardMerchant = useMemo(() => {
+    const lead = [...pipeline].sort((a, b) => (STAGE_RANK[b.stage] || 0) - (STAGE_RANK[a.stage] || 0))[0];
+    return { ...DEFAULT_MERCHANT, ...(lead || {}), owner: "Jordan Reyes" };
+  }, [pipeline]);
 
   const [intro, setIntro] = useState(null);
   const [showIntro, setShowIntro] = useState(true);
@@ -170,6 +185,7 @@ export default function VerooglePage() {
           scoringPool={scoringPool}
           pipeline={pipeline}
           hotCount={hotCount}
+          approvedCount={approved.length}
         />
 
         {/* Phase 1 — the active build target */}
@@ -192,7 +208,7 @@ export default function VerooglePage() {
 
         {/* Phases 2-5 — editable "listening" stubs */}
         {PHASE_META.slice(1).map((p) => {
-          const stubs = cardsByPhase[p.phase] || [];
+          const stubs = (cardsByPhase[p.phase] || []).filter((c) => p.phase !== 2 || !PHASE2_INTERACTIVE.includes(c.card_id));
           return (
             <AccordionSection
               key={p.id}
@@ -201,6 +217,14 @@ export default function VerooglePage() {
               title={p.title}
               defaultOpen={false}
             >
+              {p.phase === 2 && (
+                <div className="flex flex-col gap-5 mb-5" key={`p2-${phase1Key}`} data-testid="veroogle-phase2-interactive">
+                  <IntakeCard merchant={onboardMerchant} />
+                  <DocVaultCard merchant={onboardMerchant} />
+                  <KycCard merchant={onboardMerchant} />
+                  <UnderwritingCard merchant={onboardMerchant} onApproved={onApproved} />
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" data-testid={`veroogle-grid-phase${p.phase}`}>
                 {stubs.map((s) => (
                   <PhaseStubCard
@@ -224,7 +248,7 @@ export default function VerooglePage() {
                     <span className="font-mono text-[10px] tracking-[0.18em] uppercase">Add card</span>
                   </button>
                 )}
-                {!isAdmin && stubs.length === 0 && !cardsLoading && (
+                {!isAdmin && stubs.length === 0 && !cardsLoading && p.phase !== 2 && (
                   <div className="col-span-full text-slate-500 font-mono text-[10px] tracking-[0.18em] uppercase text-center py-6">
                     No cards in this phase.
                   </div>
