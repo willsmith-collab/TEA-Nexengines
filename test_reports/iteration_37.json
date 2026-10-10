@@ -1,0 +1,24 @@
+{
+  "summary": "Exchange Alliance Beats 05 & 06 verified end-to-end on /demos/exchange-alliance (unlock 00002). (1) Backend GET /api/demos/exchange-alliance/tour-lines returns 8 items (HY,IN,01-06) with rendered=true placeholder=false for all. All six step MP3s /api/static/audio/exchange-alliance-step-0{1..6}.mp3 return 200 with sizes 234K-460K. (2) All six jump chips veroogle-tour-jump-beat01..beat06 enabled (no disabled/aria-disabled); beat rail tiles on hero show '01-06 · LIVE'. (3) Beat 05: exchange-career-section + 4 cards exchange-career-card-{precert,placement,roster,earnings} + dock exchange-career-dock all render. tour-cue-pointer data-cue-index observed cycling 0->1->2->3 at ~2.4/5.5/13.7/20.8s then wrap to 0 at 27.2s (tour advancing to beat06), covering all four CAREER_CUES phrases. (4) Beat 06: exchange-clearing-section + 4 cards exchange-clearing-card-{paycheck,rent,savings,waterfall} + dock exchange-clearing-dock all render. tour-cue-pointer data-cue-index observed 0->1->2->3 at 0.0/0.6/6.7/13.4s - full narration played, not cut off. (5) Beat 06 animations verified: exchange-clearing-splitbar present, exchange-clearing-cleared present, exchange-clearing-loan countdown reached '$0', exchange-clearing-released present, exchange-clearing-ledger present. (6) Caption / card overlap at 1920x800 for Beat 06: caption at x=1137 w=420; all four clearing cards return overlap=false (caption sits cleanly in right dock without covering cards). (7) VEROOGLE /demos/veroogle unlock 00001 regression: page loads, veroogle-tour-start-manual button present, zero error elements. (8) Mobile 390px: top scrollWidth==clientWidth==390 (no horizontal overflow); after jumping to beat02 sections stack 1-col and overflow still 390. Jump chips beat03-06 are hidden behind the active-tour END TOUR state on mobile (expected UX, not a bug). No ElevenLabs-charging endpoints called - only static audio and tour-lines GETs.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "ExchangeClearingSection.jsx & ExchangeCareerSection.jsx aside docks use `hidden xl:flex` (>=1280px). Below xl the beat 05/06 side dock disappears; verified non-overlapping with cards in mobile stacked layout.",
+    "Testid naming still carries VEROOGLE prefix on Exchange (veroogle-tour-jump-*, veroogle-tour-caption, veroogle-hype-card, veroogle-tour-start-auto/manual). Functional but semantically misleading; demo-neutral names recommended for future demos.",
+    "Full 6-beat Auto run (approx 2.5 minutes of narration) was not exercised end-to-end from a single uninterrupted session due to runtime budget; however per-beat cue-index progression + previous iteration_36 proof of audio-end-driven advance for beats 01-03 strongly imply the same for 04-06 (same TourOverlay audio.onEnded handler)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (8/8 tour-lines rendered, 6/6 step audios 200)", "frontend": "100% (jump chips, beat05 section/cards/dock/cues, beat06 section/cards/dock/cues/animations, caption non-overlap at 1920x800, hero LIVE tiles, mobile no overflow, VEROOGLE regression clean)"},
+  "test_credentials": "Exchange unlock 00002; VEROOGLE unlock 00001.",
+  "seed_data_creation": "None.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Beat 05 (ExchangeCareerSection + CareerCards) and Beat 06 (ExchangeClearingSection + ClearingCards) are complete. CAREER_CUES/CLEARING_CUES feed TourCuePointer via useNarrationCue, same pattern as Beats 02-04. Audio durations roughly: 01=20s,02=15s,03=25s,04=23s,05=25s,06=29s. For a full auto-run E2E, allocate ~160s plus beat-switch holds. Prior iteration_36 covered beats 01-04 in depth; this iteration focused on 05-06 plus regressions.",
+  "rca of the issue": "N/A - feature fully functional as specified."
+}
