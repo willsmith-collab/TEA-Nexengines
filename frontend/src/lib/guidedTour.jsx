@@ -32,8 +32,12 @@ export function GuidedTourProvider({ script, children }) {
   const stopSpeech = useCallback(() => {
     try {
       if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
+        const old = audioRef.current;
+        old.onended = null;
+        old.onerror = null;
+        old.pause();
+        old.currentTime = 0;
+        audioRef.current = null;
       }
     } catch {}
     try { window.speechSynthesis?.cancel(); } catch {}
@@ -54,7 +58,7 @@ export function GuidedTourProvider({ script, children }) {
       a.onended = () => { setSpeaking(false); onEnded?.(); };
       a.onerror = () => { setSpeaking(false); onEnded?.(); };
       setSpeaking(true);
-      a.play().catch(() => { setSpeaking(false); onEnded?.(); });
+      a.play().catch(() => { if (audioRef.current !== a) return; setSpeaking(false); onEnded?.(); });
       // Rough fallback duration — audio reports real duration via
       // onloadedmetadata, so we re-schedule inside the effect below.
       const words = (current.caption || "").split(/\s+/).filter(Boolean).length;

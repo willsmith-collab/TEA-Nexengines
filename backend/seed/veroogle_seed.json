@@ -207,6 +207,56 @@
    "step": "S5",
    "text": "That's Phase 3. Volume is watched around the clock, fraud is caught as it happens, chargebacks are fought and won for you, and every tier gets paid correctly. Your book stays healthy while your team focuses on growth.",
    "version": "2026-10-10T19:03:08.808603+00:00"
+  },
+  {
+   "step": "T1",
+   "text": "Phase 4 is where the money gets counted, correctly. Reconciliation matches your buy-rate against the processor's clearing report, line by line. Here, it finds a hundred eighty-six dollar over-billing and files the correction automatically.",
+   "version": "2026-10-10T19:21:47.351227+00:00"
+  },
+  {
+   "step": "T2",
+   "text": "Next, payouts. The ACH batch stages itself, every agent gets a clean commission statement, you approve with one tap, and the batch is released. Payday without the spreadsheet marathon.",
+   "version": "2026-10-10T19:21:49.101036+00:00"
+  },
+  {
+   "step": "T3",
+   "text": "Terminal Management handles the hardware. A Clover is picked from inventory, shipped with tracking, delivered, and activated on the merchant's MID, all tracked in one place.",
+   "version": "2026-10-10T19:21:51.317812+00:00"
+  },
+  {
+   "step": "T4",
+   "text": "And Gateway Routing balances traffic across your MIDs. When one gets close to its cap, transactions are rerouted automatically, so the merchant never sees a decline.",
+   "version": "2026-10-10T19:21:53.348142+00:00"
+  },
+  {
+   "step": "U1",
+   "text": "Phase 5 is the force multiplier. The Developer API gives your team keys and webhooks, so every event in VEROOGLE can trigger anything else you run. Watch a live webhook fire and land.",
+   "version": "2026-10-10T19:21:55.604351+00:00"
+  },
+  {
+   "step": "U2",
+   "text": "Workflow Logic lets you build when-then rules in plain language. When volume drops thirty percent, text the agent and open a retention task. And there it goes, triggered automatically.",
+   "version": "2026-10-10T19:21:58.047167+00:00"
+  },
+  {
+   "step": "U3",
+   "text": "Churn Warning spots merchants slipping before they leave. This coffee shop is down twenty-eight percent, VEROOGLE scores the risk, sends a retention offer, and the merchant stays.",
+   "version": "2026-10-10T19:22:00.251235+00:00"
+  },
+  {
+   "step": "U4",
+   "text": "And finally, AI Ticketing. A merchant's terminal won't connect. The AI diagnoses it, sends the fix, and closes the ticket in under a minute, no hold music required.",
+   "version": "2026-10-10T19:22:02.354327+00:00"
+  },
+  {
+   "step": "S6",
+   "text": "That's Phase 4. Every dollar reconciled, every agent paid, every terminal tracked, and every transaction routed to the right MID. The back office runs itself.",
+   "version": "2026-10-10T19:22:04.655759+00:00"
+  },
+  {
+   "step": "S7",
+   "text": "That's Phase 5. Your systems talk to each other, the busywork automates itself, churn is caught early, and support runs on AI. That's how VEROOGLE scales without adding headcount.",
+   "version": "2026-10-10T19:22:07.167451+00:00"
   }
  ],
  "tour_settings": {

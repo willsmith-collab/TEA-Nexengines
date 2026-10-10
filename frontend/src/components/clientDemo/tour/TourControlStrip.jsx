@@ -29,7 +29,7 @@ export default function TourControlStrip({ isAdmin = false, onRerecorded, onRepl
   return (
     <div
       data-testid="veroogle-tour-strip"
-      className="w-full border-b border-white/8 bg-[#0B0F19]/80 backdrop-blur-md"
+      className={`w-full border-b border-white/8 backdrop-blur-md ${isActive ? "sticky top-0 z-[95] bg-[#0B0F19]/95" : "bg-[#0B0F19]/80"}`}
     >
       <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 md:px-10 py-2.5">
         <div className="flex items-center gap-2 text-slate-300">
@@ -44,7 +44,7 @@ export default function TourControlStrip({ isAdmin = false, onRerecorded, onRepl
           )}
         </div>
 
-        <div className="order-last w-full flex flex-wrap items-center gap-1.5" data-testid="veroogle-tour-jumps">
+        <div className={`order-last w-full flex-wrap items-center gap-1.5 ${isActive ? "hidden sm:flex" : "flex"}`} data-testid="veroogle-tour-jumps">
           <span className="font-mono text-[9px] tracking-[0.2em] uppercase text-slate-500 mr-1">Jump to</span>
           {JUMPS.map(([id, label]) => (
             <button key={id} type="button" onClick={() => jump(id)} data-testid={`veroogle-tour-jump-${id}`}

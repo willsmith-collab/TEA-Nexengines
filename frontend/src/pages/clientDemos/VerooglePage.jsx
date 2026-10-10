@@ -91,7 +91,8 @@ export default function VerooglePage() {
   const [approved, setApproved] = useState([]);
   const [riskWins, setRiskWins] = useState([]);
   const [musicOn, setMusicOn] = useState(() => { try { return localStorage.getItem("veroogle_tour_music") !== "off"; } catch { return true; } });
-  const toggleMusic = () => setMusicOn((m) => { try { localStorage.setItem("veroogle_tour_music", m ? "off" : "on"); } catch {} return !m; });
+  const toggleMusic = () => setMusicOn((m) => !m);
+  useEffect(() => { try { localStorage.setItem("veroogle_tour_music", musicOn ? "on" : "off"); } catch {} }, [musicOn]);
   const onRiskWin = useCallback((id) => setRiskWins((w) => (w.includes(id) ? w : [...w, id])), []);
   const riskBonus = riskWins.reduce((a, id) => a + (RISK_WIN_VALUE[id] || 0), 0);
   const resetPhase1 = useCallback(() => {
