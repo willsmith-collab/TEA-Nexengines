@@ -116,6 +116,13 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
     bubbleLeft = arrowDir === "side"
       ? rect.right + pad + 24
       : Math.max(16, Math.min(vw - BUBBLE_W - 16, rect.left + rect.width / 2 - BUBBLE_W / 2));
+    // Optional dock: a beat can reserve a visible slot inside its target for the caption.
+    const dock = current.dock && document.querySelector(`[data-testid="${current.dock}"]`)?.getBoundingClientRect();
+    if (dock && dock.width >= BUBBLE_W - 20) {
+      arrowDir = "side";
+      bubbleLeft = dock.left + (dock.width - BUBBLE_W) / 2;
+      bubbleTop = Math.max(stripBottom + 8, Math.min(vh - BUBBLE_H - 16, dock.top + (dock.height - BUBBLE_H) / 2));
+    }
   }
 
   return (

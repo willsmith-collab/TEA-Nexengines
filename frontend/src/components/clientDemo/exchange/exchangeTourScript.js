@@ -16,7 +16,16 @@ export const EXCHANGE_TOUR_SCRIPT = [
     title: "The Exchange Alliance",
     caption: "",
   },
-  ...[2, 3, 4, 5, 6].map((n) => ({
+  {
+    id: "beat02",
+    step: "02",
+    target: "exchange-gov-section",
+    dock: "exchange-gov-dock",
+    kicker: "// 02 · GOVERNMENT & MUNICIPALITIES",
+    title: "Government & Municipalities",
+    caption: "",
+  },
+  ...[3, 4, 5, 6].map((n) => ({
     id: `beat0${n}`,
     step: `0${n}`,
     target: `exchange-beat-tile-0${n}`,

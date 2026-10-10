@@ -9,6 +9,7 @@ import TourOverlay from "@/components/clientDemo/tour/TourOverlay";
 import { EXCHANGE_TOUR_SCRIPT, exchangeAudioUrl } from "@/components/clientDemo/exchange/exchangeTourScript";
 import ExchangeHero from "@/components/clientDemo/exchange/ExchangeHero";
 import ExchangeIntro from "@/components/clientDemo/exchange/ExchangeIntro";
+import ExchangeGovSection from "@/components/clientDemo/exchange/ExchangeGovSection";
 
 const BASE = process.env.REACT_APP_BACKEND_URL;
 const TEA_TOUR_COLORS = { ring: "212, 175, 55", ring2: "244, 216, 138", arrow: "#D4AF37" };
@@ -53,6 +54,7 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
         <GuidedTourProvider script={script}>
           <TourControlStrip jumps={[]} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => setShowIntro(true)} />
           <ExchangeHero key={heroKey} name={name} accent={accent} beats={script} logoUrl={intro?.logo_url ? `${BASE}${intro.logo_url}` : null} />
+          <ExchangeGovSection />
           {showIntro && intro && Object.keys(lines).length > 0 && (
             <ExchangeIntro
               logoUrl={intro.logo_url ? `${BASE}${intro.logo_url}` : null}
