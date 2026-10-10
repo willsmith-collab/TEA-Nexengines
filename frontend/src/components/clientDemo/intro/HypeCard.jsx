@@ -19,7 +19,7 @@ const fade = (el, to, ms, done) => {
 };
 
 // "Coming up" narrated hype that plays right after the intro, before the presenter hits Demo.
-export default function HypeCard({ line, audioUrl, bedUrl, isAdmin, onLineSaved, onClose }) {
+export default function HypeCard({ line, audioUrl, bedUrl, isAdmin, onLineSaved, onClose, persist = false }) {
   const { isActive } = useGuidedTour();
   const [editing, setEditing] = useState(false);
   const voiceRef = useRef(null);
@@ -42,7 +42,7 @@ export default function HypeCard({ line, audioUrl, bedUrl, isAdmin, onLineSaved,
     if (v) {
       v.onended = () => {
         fade(b, 0, 1800);
-        closeTimer = setTimeout(onClose, 2200);
+        if (!persist) closeTimer = setTimeout(onClose, 2200);
       };
     }
     return () => {
@@ -50,7 +50,7 @@ export default function HypeCard({ line, audioUrl, bedUrl, isAdmin, onLineSaved,
       clearTimeout(closeTimer);
       [v, b].forEach((el) => { if (el) { el.onended = null; el.pause(); el.src = ""; } });
     };
-  }, [audioUrl, bedUrl, onClose]);
+  }, [audioUrl, bedUrl, onClose, persist]);
 
   const startEdit = () => {
     voiceRef.current?.pause();

@@ -10,6 +10,7 @@ import { EXCHANGE_TOUR_SCRIPT, exchangeAudioUrl } from "@/components/clientDemo/
 import ExchangeHero from "@/components/clientDemo/exchange/ExchangeHero";
 import ExchangeIntro from "@/components/clientDemo/exchange/ExchangeIntro";
 import ExchangeGovSection from "@/components/clientDemo/exchange/ExchangeGovSection";
+import HypeCard from "@/components/clientDemo/intro/HypeCard";
 
 const BASE = process.env.REACT_APP_BACKEND_URL;
 const TEA_TOUR_COLORS = { ring: "212, 175, 55", ring2: "244, 216, 138", arrow: "#D4AF37" };
@@ -20,6 +21,8 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
   const [intro, setIntro] = useState(null);
   const [showIntro, setShowIntro] = useState(true);
   const [heroKey, setHeroKey] = useState(0);
+  const [showHype, setShowHype] = useState(false);
+  const closeHype = useCallback(() => setShowHype(false), []);
   useEffect(() => {
     axios.get(`${API}/demos/${slug}/intro`).then(({ data }) => setIntro(data)).catch(() => setShowIntro(false));
   }, [slug]);
@@ -52,15 +55,26 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
     <DemoBrandProvider value={brand}>
       <DemoModeProvider value>
         <GuidedTourProvider script={script}>
-          <TourControlStrip jumps={[]} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => setShowIntro(true)} />
+          <TourControlStrip jumps={[]} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => { setShowHype(false); setShowIntro(true); }} pulseStart={showHype} />
           <ExchangeHero key={heroKey} name={name} accent={accent} beats={script} logoUrl={intro?.logo_url ? `${BASE}${intro.logo_url}` : null} />
           <ExchangeGovSection />
+          {showHype && !showIntro && lines.HY && (
+            <HypeCard
+              key={lines.HY.version}
+              line={lines.HY}
+              audioUrl={lines.HY.rendered ? exchangeAudioUrl(slug, "HY", lines.HY.version) : null}
+              isAdmin={isAdmin}
+              onLineSaved={onLineSaved}
+              onClose={closeHype}
+              persist
+            />
+          )}
           {showIntro && intro && Object.keys(lines).length > 0 && (
             <ExchangeIntro
               logoUrl={intro.logo_url ? `${BASE}${intro.logo_url}` : null}
               musicUrl={`${BASE}/api/static/audio/${slug}-intro-swell.mp3`}
               narrationUrl={inLine?.rendered ? exchangeAudioUrl(slug, "IN", inLine.version) : null}
-              onClose={() => { setShowIntro(false); setHeroKey((k) => k + 1); }}
+              onClose={() => { setShowIntro(false); setHeroKey((k) => k + 1); setShowHype(true); }}
             />
           )}
           <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} />

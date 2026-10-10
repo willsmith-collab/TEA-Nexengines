@@ -2526,6 +2526,7 @@ _VEROOGLE_TOUR_LINES = [
 # The Exchange Alliance — fully independent template (UCMS Life Pass).
 EXCHANGE_KEY = "exchange"
 _EXCHANGE_TOUR_LINES = [
+    ("HY", "Welcome to The Exchange Alliance, powered by the UCMS Life Pass. Once a PMC Project Management Director clicks Demo, you'll watch the whole network come alive: government agencies tracking real cost avoidance, partners sharing data securely, bed capacity updating live across every facility, and every grant dollar accounted for. Sit back and watch it work."),
     ("IN", "Serving the last, the least, and the lost. His mission. His mandate. This is The Exchange Alliance. Get ready to see how an entire community rises together."),
     ("01", "The Exchange Alliance is a full-spectrum platform built to move people from crisis to self-sufficiency. What you are about to see is how government agencies, faith organizations, employers, service providers, and residents all connect through one unified system and one digital identity — the UCMS Life Pass."),
     ("02", "For government and municipalities, the platform delivers real-time cost avoidance tracking, HIPAA-compliant inter-agency data sharing, live bed capacity across every regional facility, and automated HUD-compatible grant compliance reporting."),
