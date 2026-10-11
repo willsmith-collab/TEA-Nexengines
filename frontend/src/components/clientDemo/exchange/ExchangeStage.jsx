@@ -1,6 +1,5 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { mixUrl, takeChannel } from "@/lib/audioPool";
-import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useGuidedTour } from "@/lib/guidedTour";
 
@@ -61,18 +60,23 @@ export default function ExchangeStage({ script, view, setView, renderBeat, swoos
   };
 
   const beat = script[view];
+  // Timer-driven swap (AnimatePresence "wait" could stall mid-exit and leave the stage black).
+  const [shownId, setShownId] = useState(beat?.id);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (beat?.id === shownId) { const t = setTimeout(() => setVisible(true), 30); return () => clearTimeout(t); }
+    setVisible(false);
+    const t = setTimeout(() => { setShownId(beat?.id); toTop(); }, FADE_S * 1000);
+    return () => clearTimeout(t);
+  }, [beat?.id, shownId]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={stageRef} data-testid="exchange-stage" data-beat={beat?.id}
       className="relative mt-10 min-h-[calc(100vh-96px)] rounded-3xl bg-[#050308] pb-10">
       <div aria-hidden className="pointer-events-none absolute inset-0 rounded-3xl bg-[radial-gradient(ellipse_at_center,rgba(212,175,55,0.10),transparent_65%)]" />
-      <AnimatePresence mode="wait" onExitComplete={toTop}>
-        <motion.div key={beat?.id} data-testid={`exchange-stage-beat-${beat?.id}`} className="relative"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1, transition: { duration: FADE_S, delay: PAUSE_S, ease: "easeOut" } }}
-          exit={{ opacity: 0, transition: { duration: FADE_S, ease: "easeIn" } }}>
-          {renderBeat(beat?.id)}
-        </motion.div>
-      </AnimatePresence>
+      <div key={shownId} data-testid={`exchange-stage-beat-${shownId}`} className="relative"
+        style={{ opacity: visible ? 1 : 0, transition: visible ? `opacity ${FADE_S}s ease-out ${PAUSE_S}s` : `opacity ${FADE_S}s ease-in` }}>
+        {renderBeat(shownId)}
+      </div>
       {!isActive && <StageNav view={view} total={script.length} setView={setView} />}
     </div>
   );

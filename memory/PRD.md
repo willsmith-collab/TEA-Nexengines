@@ -701,3 +701,7 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - Vault folders (documents.folder, doc_folders; GET/POST /api/documents/folders; ?folder= / ?ids= filters; PATCH folder). Panel builtin:documents attachable to any card (folder or hand-picked; download; upload into folder) — DocLibrary.jsx / DocLibraryConfig.jsx.
 - Message Center builtin:messages (backend/messaging.py /api/admin/messages/*): recipients from crm_contacts + users + pilot_requests, SMS/Email/Both, {first_name}/{name}/{organization}, SMS paced 3s in background job (nex_message_jobs), activity logged. Pre-attached to cap_13 "SMS & Email".
 - BLOCKER: RESEND_API_KEY in backend/.env is invalid ("API key is invalid") — emails fail until user supplies a valid key. Tested iteration_47.
+
+## 2026-06 Fixes
+- Exchange demo black screen at beat 07 (Sanctuary) during auto-play: framer AnimatePresence mode="wait" stalled mid-exit; replaced with timer-driven CSS fade in ExchangeStage.jsx. Verified desktop+mobile auto-advance through all beats.
+- Doc Library picked mode verified working (prior empty result was from deleted test doc); clearer empty-state copy added.

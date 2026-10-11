@@ -78,7 +78,7 @@ export default function DocLibrary({ docs }) {
           </li>
         ))}
       </ul>
-      {!items.length && <div data-testid="ops-doc-empty" className="p-6 text-center text-sm text-slate-500 rounded-md border border-dashed border-slate-800">No documents here yet.</div>}
+      {!items.length && <div data-testid="ops-doc-empty" className="p-6 text-center text-sm text-slate-500 rounded-md border border-dashed border-slate-800">{canUpload ? "No documents here yet." : "No hand-picked files available — pick files in Configure → Quick forms."}</div>}
     </div>
   );
 }
