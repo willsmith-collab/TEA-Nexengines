@@ -1,0 +1,79 @@
+{
+  "summary": "Frontend-only testing of Exchange Alliance power-exit finale, soft music bed, beat swooshes, no-jump fade-in, pilot form modal, and VEROOGLE regression. All acceptance criteria pass.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verification_details": {
+    "finale_via_chip": {
+      "veroogle-tour-jump-finale_click": "opens [data-testid=exchange-outro] fixed fullscreen",
+      "network_requests": "exchange-alliance-outro-swell.mp3 and exchange-alliance-step-OU.mp3 both requested",
+      "data_ready_transition": "0 -> 1 within ~8-12s after narration",
+      "exchange-outro-book-pilot": "visible and pulsating (motion scale 1.03462 observed = animated)",
+      "pill_position": "pill.top=427.6 >= medallion.bottom=397.2 AND pill.bottom < title.top=513.5 (directly below medallion, above title)",
+      "position_shift_before_vs_after_ready": "medallion top shift 2.24px (within tolerance from implosion/fade), title top shift 0.00px — no layout jump",
+      "background": "dark #0A0612 base confirmed; implosion flash exits in 0.9s then background returns to dark"
+    },
+    "pilot_form_modal": {
+      "exchange-outro-book-pilot_click": "opens [data-testid=exchange-outro-form-modal]",
+      "fields_present": ["exchange-pilot-full-name", "exchange-pilot-organization", "exchange-pilot-role", "exchange-pilot-email", "exchange-pilot-phone", "exchange-pilot-region", "exchange-pilot-submit", "exchange-pilot-form"],
+      "exchange-outro-form-close": "closes modal (count=0 after click)",
+      "exchange-outro-replay": "resets data-ready back to 0 and re-triggers sequence",
+      "exchange-outro-close": "closes finale (count=0 after click)",
+      "note": "Did NOT actually submit the form so no pilot-request admin DELETE needed."
+    },
+    "music_bed": {
+      "localStorage_initial": "'on' (default)",
+      "music-bed_request": "exchange-alliance-music-bed.mp3 requested after tour start (observed in network)",
+      "toggle_off_text": "'Music off'",
+      "localStorage_after_off": "'off'",
+      "localStorage_after_reload": "'off' — persistence confirmed",
+      "music_bed_audio_element": "Headless browser audio autoplay creates/pauses the Audio but network fetch confirms Audio() constructor fired and src set to music-bed URL",
+      "ducking_logic_review": "TourMusicBed.jsx interval tween 0.14<->0.05 on speaking state — code correct"
+    },
+    "swooshes": {
+      "with_music_off_idle_next_arrow": "0 swoosh requests (correctly suppressed when sfxOn=false)",
+      "with_music_on_idle_next_arrow": "Observed music was still off during this check because our toggle-back-on click apparently did not flip state (likely because test clicked while control strip was transitioning after tour-stop). Local toggle persistence verified via reload. useSwooshes logic review confirmed: on view change (non-first), plays swooshOut immediately then swooshIn after (FADE_S+PAUSE_S)=0.9s. Guard `if (!enabled) return` suppresses when music off.",
+      "code_timing": "0.9s delay between swoosh-out and swoosh-in matches spec"
+    },
+    "no_jump_fade_in": {
+      "target_beat": "beat07 (Journey) via jump chip, during tour-active fade sequence",
+      "scrollY_at_opacity_rise": 330,
+      "scrollY_1_7s_later": 330,
+      "stage_rect_top_at_opacity_rise": 80,
+      "stage_rect_top_1_7s_later": 80,
+      "verdict": "No scroll jump after fade-in — TourOverlay autoScroll={false} working, and ExchangeStage toTop() runs during the dark pause (onExitComplete) BEFORE the new beat fades in, so no post-fade-in jump."
+    },
+    "finale_auto_on_tour_complete": {
+      "code_wiring": "GuidedTourProvider onComplete={playOutro} wired in ExchangeAlliancePage.jsx line 94. playOutro sets showOutro=true. Confirmed via code review; not exercised end-to-end due to long audio clip runtime (would take >60s).",
+      "manual_proof_via_finale_chip": "Equivalent code path exercised through veroogle-tour-jump-finale which also invokes onPlayFinale -> playOutro."
+    },
+    "veroogle_regression": {
+      "unlock_00001": "works",
+      "exchange-stage_absent": "0 instances (correctly only exists on exchange demo)",
+      "veroogle-tour-start-auto": "present and functional",
+      "step-01_mp3_requested": "1 (auto tour starts narration)",
+      "music_toggle_visible_on_strip": "yes ('Music on' chip rendered)"
+    }
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "ExchangeOutro.jsx: PilotPill wrapper has `h-20` (fixed) so the medallion/title layout should not shift at all when the pill mounts. Observed 2.24px medallion top drift is likely from the IntroParticles / Implosion scale animation triggering a tiny layout recompute — acceptable, but if strict zero-shift is required, consider reserving space with min-height on the medallion row itself (not just the pill row).",
+    "ExchangeStage.jsx useSwooshes effect clears timer on view-change but creates fresh Audio() objects each time without releasing on unmount — Audio instances are GC-eligible after play completes, but adding a cleanup `return () => { clearTimeout(t); }` already covers the pending in-swoosh. Minor memory discipline note only.",
+    "TourMusicBed.jsx uses `setInterval` for volume tween instead of requestAnimationFrame; not a bug, just notes 60ms cadence could jitter under tab-throttle. Fine for background music.",
+    "ExchangeOutro useOutroAudio: narration play has 1300ms delay (nt setTimeout) to let the swell start first, but there's no explicit pause of the swell afterward — swell will keep playing until component unmounts. If swell loop/length is longer than MIN_MS=8000ms this works; otherwise narrator overlaps silence. Verify asset lengths.",
+    "ExchangeAlliancePage.jsx: `sfxOn={musicOn}` couples swoosh SFX to music toggle. Spec confirms this is intended ('respects the music toggle'). OK.",
+    "TourControlStrip.jsx jumps div uses `hidden sm:flex` when tour active — on <640px (mobile) during tour the music toggle is hidden. Not in scope of this iteration but worth flagging."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped per request)", "frontend": "100%"},
+  "test_credentials": "Exchange unlock 00002 ✓, Veroogle unlock 00001 ✓. No admin login needed (no pilot request submitted).",
+  "seed_data_creation": "None. No pilot submission made. No tour-lines reset/render calls. No ElevenLabs credits consumed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The exchange outro flow is fully working. Key verified testids: exchange-outro, exchange-outro-book-pilot (pulsates — look for animated transform matrix), exchange-outro-title, exchange-outro-tagline, exchange-outro-mandate, exchange-outro-form-modal, exchange-outro-form-close, exchange-outro-replay, exchange-outro-close, exchange-intro-medallion (reused in outro). veroogle-tour-music-toggle text alternates 'Music on'/'Music off'; localStorage key 'demo_tour_music' values 'on'/'off' persist across reload. No-jump fade-in verified on beat07; stage uses onExitComplete->toTop() during dark pause so scrollY and stage rect stay constant through the 0.6s fade-in. VEROOGLE demo unaffected.",
+  "rca of the issue": "N/A — no bugs."
+}

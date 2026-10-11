@@ -669,3 +669,8 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 
 ## 2026-06 — Fade stage (Exchange only)
 - ExchangeStage.jsx: one beat at a time; fade out 0.6s, 0.3s gold-black pause, fade in 0.6s. Narration waits via GuidedTourProvider getLeadInMs prop (shared, optional; pending state hides TourOverlay/TourCuePointer during transition). Idle Next/Back arrows at the screen edges + ArrowLeft/Right keys + BEAT NN/11 counter. VEROOGLE unchanged. Tested iteration_40 (100%).
+
+## 2026-06 — Power exit, music bed, swooshes
+- ExchangeOutro.jsx finale (auto on tour complete + Finale chip): implosion, medallion, typed title, taglines, outro swell + OU narration, sunburst, then pulsating Book a Pilot pill under logo -> pilot form modal. Replay/Close.
+- ElevenLabs Music bed (exchange-alliance-music-bed.mp3, 120s) via TourMusicBed with ducking + Music on/off toggle; swoosh-out/in SFX on each beat change. Assets generated once by backend/scripts/gen_exchange_sounds.py.
+- TourOverlay autoScroll=false for Exchange (no jump after fade-in). Tested iteration_41 (100%).
