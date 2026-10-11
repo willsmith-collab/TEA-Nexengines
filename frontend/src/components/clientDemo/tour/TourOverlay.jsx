@@ -20,7 +20,7 @@ const SPOTLIGHT_PAD = 14;
 const STRIP_CLEARANCE = 96; // keep bubbles below the sticky tour bar
 const SPOTLIGHT_PAD_LG = 22;
 
-export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll = true }) {
+export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll = true, bottomBarBelow = 0 }) {
   const { isActive, isPaused, current, step, pending, script, next, prev, stop, togglePause, isAuto, pauseForEdit, replay } = useGuidedTour();
   const { tourColors } = useDemoBrand();
   const tc = tourColors || DEFAULT_TOUR_COLORS;
@@ -124,6 +124,9 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
       bubbleTop = Math.max(stripBottom + 8, Math.min(vh - BUBBLE_H - 16, dock.top + (dock.height - BUBBLE_H) / 2));
     }
   }
+  // Narrower than desktop: dock the caption as a full-width bar along the bottom so it never covers the visuals.
+  const bottomBar = !isSummary && vw < bottomBarBelow;
+  if (bottomBar) arrowDir = "side";
 
   return (
     <div className="fixed inset-0 z-[90] animate-in fade-in duration-300" data-testid="veroogle-tour-overlay">
@@ -216,7 +219,10 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
             className={isSummary
               ? "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-32px)] overflow-y-auto rounded-3xl border border-emerald-400/40 bg-[rgba(12,19,34,0.97)] backdrop-blur-xl shadow-[0_0_60px_rgba(16,185,129,0.18),0_20px_60px_rgba(0,0,0,0.55)] p-7 text-slate-100 z-[2] animate-in fade-in zoom-in-95 duration-300"
               : "absolute w-[420px] max-w-[calc(100vw-32px)] rounded-2xl border border-brand-cyan/40 bg-[rgba(12,19,34,0.96)] backdrop-blur-xl shadow-[0_20px_60px_rgba(0,0,0,0.55)] p-5 text-slate-100 z-[2]"}
-            style={isSummary ? { pointerEvents: "auto" } : { top: bubbleTop, left: bubbleLeft, pointerEvents: "auto" }}
+            data-placement={bottomBar ? "bottom-bar" : "float"}
+            style={isSummary ? { pointerEvents: "auto" } : bottomBar
+              ? { left: 12, right: 12, bottom: 12, width: "auto", maxWidth: "none", maxHeight: "40vh", overflowY: "auto", pointerEvents: "auto" }
+              : { top: bubbleTop, left: bubbleLeft, pointerEvents: "auto" }}
           >
             <div className="flex items-center gap-2 text-brand-cyan font-mono text-[10px] tracking-[0.18em] uppercase mb-2">
               <Volume2 className="w-3.5 h-3.5" /> {current.kicker}

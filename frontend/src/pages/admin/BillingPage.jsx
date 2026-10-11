@@ -6,6 +6,7 @@ import {
   Loader2, Zap, Activity, PiggyBank, AlertCircle, RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
+import DeleteProjectDialog from "@/components/admin/DeleteProjectDialog";
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid,
 } from "recharts";
@@ -53,6 +54,7 @@ const BillingPage = () => {
   const [scopeNewName,  setScopeNewName]  = useState("");
   const [scopeNewFee,   setScopeNewFee]   = useState("");
   const [scopeAddBusy,  setScopeAddBusy]  = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   // Retroactive sweep
   const [recalcBusy, setRecalcBusy] = useState(false);
 
@@ -302,8 +304,27 @@ const BillingPage = () => {
               >
                 <Plus size={12} /> Add project
               </button>
+              {scopeProjectId && projects.some((p) => p.id === scopeProjectId) && (
+                <button
+                  type="button"
+                  onClick={() => setDeleteOpen(true)}
+                  data-testid="billing-scope-delete-toggle"
+                  className="text-xs px-3 py-1.5 border border-dashed border-red-400/40 bg-transparent text-red-300/80 hover:text-red-200 hover:bg-red-500/10 font-mono uppercase tracking-[0.14em] inline-flex items-center gap-1 transition"
+                >
+                  <Trash2 size={12} /> Delete project
+                </button>
+              )}
             </div>
           </div>
+
+          {deleteOpen && (
+            <DeleteProjectDialog
+              project={projects.find((p) => p.id === scopeProjectId)}
+              projects={projects}
+              onClose={() => setDeleteOpen(false)}
+              onDeleted={() => { setDeleteOpen(false); setScopeProjectId(""); load(""); }}
+            />
+          )}
 
           {scopeAddOpen && (
             <div className="card-industrial corner-tick p-4 flex flex-col sm:flex-row gap-3" data-testid="billing-scope-add-form">

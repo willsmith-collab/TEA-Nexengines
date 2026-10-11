@@ -1325,10 +1325,43 @@ async def billing_list_projects(current=Depends(get_current_user)):
     rows = await db.roi_projects.find(
         {"archived": {"$ne": True}}, {"_id": 0}
     ).sort("created_at", -1).to_list(500)
+    counts = {c["_id"]: c["n"] async for c in db.billing_ledger.aggregate([
+        {"$match": {"type": "usage", "project_id": {"$in": [r["id"] for r in rows]}}},
+        {"$group": {"_id": "$project_id", "n": {"$sum": 1}}},
+    ])}
     return {"projects": [
-        {"id": r["id"], "name": r.get("name") or "", "job_id": r.get("job_id") or ""}
+        {"id": r["id"], "name": r.get("name") or "", "job_id": r.get("job_id") or "", "usage_count": counts.get(r["id"], 0)}
         for r in rows
     ]}
+
+
+@api.delete("/admin/billing/projects/{pid}")
+async def billing_delete_project(pid: str, usage: Optional[str] = None, target_id: Optional[str] = None,
+                                 current=Depends(get_current_user)):
+    """Remove a project added by accident or as a duplicate. Logged usage is either
+    moved into `target_id` (usage=move) or deleted with it (usage=delete)."""
+    proj = await db.roi_projects.find_one({"id": pid}, {"_id": 0})
+    if not proj:
+        raise HTTPException(status_code=404, detail="Project not found")
+    n = await db.billing_ledger.count_documents({"project_id": pid})
+    moved = deleted = 0
+    if n:
+        if usage == "move":
+            target = await db.roi_projects.find_one({"id": target_id, "archived": {"$ne": True}}, {"_id": 0}) if target_id and target_id != pid else None
+            if not target:
+                raise HTTPException(status_code=400, detail="Choose another project to move the usage into")
+            moved = (await db.billing_ledger.update_many(
+                {"project_id": pid}, {"$set": {"project_id": target["id"], "project_name": target.get("name") or ""}})).modified_count
+            await db.roi_burn_entries.update_many({"project_id": pid}, {"$set": {"project_id": target["id"]}})
+        elif usage == "delete":
+            deleted = (await db.billing_ledger.delete_many({"project_id": pid})).deleted_count
+            await db.roi_burn_entries.delete_many({"project_id": pid})
+        else:
+            raise HTTPException(status_code=409, detail=f"Project has {n} logged usage entries — move or delete them")
+    else:
+        await db.roi_burn_entries.delete_many({"project_id": pid})
+    await db.roi_projects.delete_one({"id": pid})
+    return {"success": True, "moved": moved, "deleted": deleted}
 
 
 class BillingProjectIn(BaseModel):

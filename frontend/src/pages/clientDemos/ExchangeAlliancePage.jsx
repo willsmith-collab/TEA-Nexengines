@@ -44,7 +44,7 @@ function AutoStarter({ go, onStarted }) {
   return null;
 }
 
-export default function ExchangeAlliancePage({ slug = "exchange-alliance", businessName }) {
+export default function ExchangeAlliancePage({ slug = "exchange-alliance", businessName, embed = false, autoStart = false }) {
   const [config, setConfig] = useState(null);
   const [lines, setLines] = useState({});
   const [intro, setIntro] = useState(null);
@@ -52,7 +52,7 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
   const [heroKey, setHeroKey] = useState(0);
   const [showHype, setShowHype] = useState(false);
   const [showOutro, setShowOutro] = useState(false);
-  const autoRef = useRef(new URLSearchParams(window.location.search).get("auto") === "1");
+  const autoRef = useRef(autoStart || new URLSearchParams(window.location.search).get("auto") === "1");
   const [autoGo, setAutoGo] = useState(false);
   const shareToken = useMemo(() => { try { return JSON.parse(sessionStorage.getItem(`demo_share_${slug}`) || "null")?.token; } catch { return null; } }, [slug]);
   const playOutro = useCallback(() => { setShowHype(false); setShowOutro(true); }, []);
@@ -67,7 +67,7 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
   useEffect(() => {
     axios.get(`${API}/demos/${slug}/intro`).then(({ data }) => setIntro(data)).catch(() => setShowIntro(false));
   }, [slug]);
-  const [isAdmin] = useState(() => { try { return !!localStorage.getItem("nex_token"); } catch { return false; } });
+  const [isAdmin] = useState(() => { if (embed) return false; try { return !!localStorage.getItem("nex_token"); } catch { return false; } });
 
   useEffect(() => {
     axios.get(`${API}/demos/${slug}/config`).then(({ data }) => setConfig(data)).catch(() => {});
@@ -130,7 +130,7 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
               onClose={() => { setShowIntro(false); setHeroKey((k) => k + 1); if (autoRef.current) { autoRef.current = false; setAutoGo(true); } else setShowHype(true); }}
             />
           )}
-          <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} autoScroll={false} />
+          <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} autoScroll={false} bottomBarBelow={1280} />
           <SoundGate color="#D4AF37" />
           <AnimatePresence>
             {showOutro && (
