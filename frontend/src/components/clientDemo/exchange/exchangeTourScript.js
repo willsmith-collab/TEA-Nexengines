@@ -6,6 +6,7 @@ import { CAREER_CUES } from "./ExchangeCareerSection";
 import { CLEARING_CUES } from "./ExchangeClearingSection";
 import { CHURCH_CUES } from "./ExchangeChurchSection";
 import { COMMERCE_CUES } from "./ExchangeCommerceSection";
+import { PILOT_CUES } from "./ExchangePilotSection";
 import { JOURNEY_CUES } from "./ExchangeJourneySection";
 
 const _BASE = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/+$/, "");
@@ -128,5 +129,16 @@ export const EXCHANGE_TOUR_SCRIPT = [
     title: "Streets to Graduation",
     caption: "",
     cues: JOURNEY_CUES,
+  },
+  {
+    id: "pilot",
+    chip: "11 · Pilot",
+    step: "PI",
+    target: "exchange-pilot-section",
+    dock: "exchange-pilot-dock",
+    kicker: "// 11 · YOUR 90-DAY PILOT",
+    title: "Book a Pilot",
+    caption: "",
+    cues: PILOT_CUES,
   },
 ];

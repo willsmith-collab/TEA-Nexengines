@@ -12,7 +12,7 @@ import { apiClient } from "@/lib/auth";
 import DemoSavingsLink from "@/components/admin/DemoSavingsLink";
 import TemplateDemoCreator from "@/components/admin/TemplateDemoCreator";
 import DemoTemplateSettings, { isTemplated } from "@/components/admin/DemoTemplateSettings";
-import { Building2, Plus, Save, Trash2, X, ArrowLeft, KeyRound, Copy, ExternalLink } from "lucide-react";
+import { Building2, Plus, Save, Trash2, X, ArrowLeft, KeyRound, Copy, ExternalLink, Rocket } from "lucide-react";
 
 const emptyDraft = { business_name: "", access_code: "", notes: "" };
 
@@ -110,6 +110,10 @@ export default function DemoDirectoryManagerPage() {
           data-testid="demo-mgr-back"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to OS
+        </Link>
+        <Link to="/admin/pilot-requests" data-testid="demo-mgr-pilot-requests"
+          className="float-right inline-flex items-center gap-1.5 rounded-full border border-[#D4AF37]/40 px-4 py-1.5 text-[#F4D88A] hover:bg-[#D4AF37]/10 font-mono text-[11px] tracking-[0.18em] uppercase transition-colors">
+          <Rocket className="w-3.5 h-3.5" /> Pilot Requests
         </Link>
 
         <div className="flex items-center gap-2 text-brand-cyan font-mono text-[11px] tracking-[0.24em] uppercase mb-2">

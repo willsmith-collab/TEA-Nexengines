@@ -2536,8 +2536,9 @@ _EXCHANGE_TOUR_LINES = [
     ("03", "Every journey starts at intake. Applications land in the Intake Queue, where urgent cases are flagged and triaged first. Each resident gets a full profile, from their referring agency to their exact house, room, and bed. The C2C Vision Baseline captures where they are today and where they want to be. And their UCMS Life Pass goes live, launching Sprint Phase 1 and alerting their care team instantly."),
     ("04", "Inside the Sanctuary, every campus runs from one dashboard. Incidents are filed in seconds, and leadership is alerted by text before the report is even closed. The Work-Ready board shows every resident's pillar progress at a glance. The campus calendar keeps shifts and appointments in one place. And the campus pulse gives directors a live view of every house, every bed, and every resident."),
     ("05", "Then comes the sprint to career. Every resident is pre-certified before an employer ever meets them. Career destinations in hospitality, logistics, skilled trades, and healthcare match them to real jobs with real wages. Employers get one live roster, with hours, compliance, and pay periods reported in real time. And every resident watches their own earnings, rent, and savings grow, shift by shift."),
-    ("06", "And finally, financial freedom. Every paycheck flows through the Clearinghouse and splits automatically into rent, savings, and cash in hand. Rent is recouped across every property, and landlords are paid on time. Residents watch their savings bucket grow and their loans disappear, until their funds are released for a home of their own. And every dollar is accounted for, from the first grant to the final surplus. From crisis to self-sufficiency. That is The Exchange Alliance."),
+    ("06", "Then comes financial freedom. Every paycheck flows through the Clearinghouse and splits automatically into rent, savings, and cash in hand. Rent is recouped across every property, and landlords are paid on time. Residents watch their savings bucket grow and their loans disappear, until their funds are released for a home of their own. And every dollar is accounted for, from the first grant to the final surplus. But the real proof isn't in the ledger. It's in a single life."),
     ("07", "Now follow one life all the way through. Every day has structure: up at seven for personal space and care, devotion at eight, then work on self, employment, life skills, and certifications. At ninety days, Marcus opens his first bank account and begins financial literacy. At one hundred eighty days, he is managing himself with proficiency. At twelve months, he moves out of shared space and into his own room. At eighteen months, he moves into his own apartment, paying his own bills, governed by the Alliance with very little oversight. And at twenty-four months, he is fully on his own, everything in his control, with a family that keeps supporting him whenever he needs it. But not every path looks the same. When a resident needs more than we can give, like Dana, she is handed off to a higher level of care, with her records and her dignity intact. Every outcome is tracked. Every life is accounted for."),
+    ("PI", "From crisis to self-sufficiency. That is The Exchange Alliance — every partner, every resident, one Life Pass. Now let's prove it in your community. Book a ninety-day pilot, and watch it work."),
 ]
 
 # key -> narration lines, placeholder steps (never recorded), name token swapped for the demo name
@@ -2873,6 +2874,39 @@ async def book_demo_call(slug: str, payload: DemoCallRequest):
         "id": str(uuid.uuid4()), "demo": slug, "contact_id": contact_id,
         **payload.model_dump(), "email": email, "created_at": now,
     })
+    return {"success": True}
+
+
+class PilotRequest(BaseModel):
+    full_name: str = Field(min_length=1, max_length=120)
+    organization: str = Field(min_length=1, max_length=160)
+    role: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    phone: str = Field(min_length=7, max_length=30)
+    region: str = Field(min_length=1, max_length=160)
+
+
+@api.post("/demos/{slug}/pilot-request")
+async def create_pilot_request(slug: str, payload: PilotRequest):
+    demo = await _template_demo(slug)
+    doc = {k: v.strip() for k, v in payload.model_dump().items()}
+    doc.update({"id": str(uuid.uuid4()), "demo": slug, "demo_name": demo["business_name"],
+                "email": doc["email"].lower(), "created_at": datetime.now(timezone.utc).isoformat()})
+    await db.pilot_requests.insert_one(doc)
+    return {"success": True, "id": doc["id"]}
+
+
+@api.get("/admin/pilot-requests")
+async def list_pilot_requests(_=Depends(get_current_user)):
+    items = await db.pilot_requests.find({}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return {"items": items}
+
+
+@api.delete("/admin/pilot-requests/{request_id}")
+async def delete_pilot_request(request_id: str, _=Depends(get_current_user)):
+    res = await db.pilot_requests.delete_one({"id": request_id})
+    if not res.deleted_count:
+        raise HTTPException(status_code=404, detail="Pilot request not found")
     return {"success": True}
 
 

@@ -18,6 +18,7 @@ import ExchangeSanctuarySection from "@/components/clientDemo/exchange/ExchangeS
 import ExchangeCareerSection from "@/components/clientDemo/exchange/ExchangeCareerSection";
 import ExchangeClearingSection from "@/components/clientDemo/exchange/ExchangeClearingSection";
 import ExchangeJourneySection from "@/components/clientDemo/exchange/ExchangeJourneySection";
+import ExchangePilotSection from "@/components/clientDemo/exchange/ExchangePilotSection";
 import HypeCard from "@/components/clientDemo/intro/HypeCard";
 import TourCuePointer from "@/components/clientDemo/tour/TourCuePointer";
 import ExchangeOrgVisuals from "@/components/clientDemo/exchange/ExchangeOrgVisuals";
@@ -77,6 +78,7 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
           <ExchangeCareerSection />
           <ExchangeClearingSection />
           <ExchangeJourneySection />
+          <ExchangePilotSection />
           {showHype && !showIntro && lines.HY && (
             <HypeCard
               key={lines.HY.version}
