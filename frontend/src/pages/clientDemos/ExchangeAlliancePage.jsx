@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { API } from "@/lib/auth";
 import { DemoModeProvider } from "@/lib/demoMode";
@@ -22,9 +22,16 @@ import ExchangePilotSection from "@/components/clientDemo/exchange/ExchangePilot
 import HypeCard from "@/components/clientDemo/intro/HypeCard";
 import TourCuePointer from "@/components/clientDemo/tour/TourCuePointer";
 import ExchangeOrgVisuals from "@/components/clientDemo/exchange/ExchangeOrgVisuals";
+import ExchangeStage, { TRANSITION_MS } from "@/components/clientDemo/exchange/ExchangeStage";
 
 const BASE = process.env.REACT_APP_BACKEND_URL;
 const TEA_TOUR_COLORS = { ring: "212, 175, 55", ring2: "244, 216, 138", arrow: "#D4AF37" };
+const SECTIONS = {
+  beat02: ExchangeGovSection, church: ExchangeChurchSection, commerce: ExchangeCommerceSection,
+  pillars: ExchangePillarsSection, beat03: ExchangeIntakeSection, beat04: ExchangeSanctuarySection,
+  beat05: ExchangeCareerSection, beat06: ExchangeClearingSection, beat07: ExchangeJourneySection,
+  pilot: ExchangePilotSection,
+};
 
 export default function ExchangeAlliancePage({ slug = "exchange-alliance", businessName }) {
   const [config, setConfig] = useState(null);
@@ -62,23 +69,23 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
   const brand = useMemo(() => ({ slug, name, accent, isAdmin, tourColors: TEA_TOUR_COLORS }), [slug, name, accent, isAdmin]);
   const inLine = lines.IN;
   const jumps = useMemo(() => script.map((b) => [b.id, b.chip, b.silent]), [script]);
+  const [view, setView] = useState(0);
+  const viewRef = useRef(0);
+  viewRef.current = view;
+  const getLeadInMs = useCallback((s) => (s === viewRef.current ? 0 : TRANSITION_MS), []);
+  const logoUrl = intro?.logo_url ? `${BASE}${intro.logo_url}` : null;
+  const renderBeat = (id) => {
+    if (id === "beat01") return <ExchangeHero key={heroKey} name={name} accent={accent} beats={script} logoUrl={logoUrl} />;
+    const Section = SECTIONS[id];
+    return Section ? <Section /> : null;
+  };
 
   return (
     <DemoBrandProvider value={brand}>
       <DemoModeProvider value>
-        <GuidedTourProvider script={script}>
+        <GuidedTourProvider script={script} getLeadInMs={getLeadInMs}>
           <TourControlStrip jumps={jumps} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => { setShowHype(false); setShowIntro(true); }} pulseStart={showHype} />
-          <ExchangeHero key={heroKey} name={name} accent={accent} beats={script} logoUrl={intro?.logo_url ? `${BASE}${intro.logo_url}` : null} />
-          <ExchangeGovSection />
-          <ExchangeChurchSection />
-          <ExchangeCommerceSection />
-          <ExchangePillarsSection />
-          <ExchangeIntakeSection />
-          <ExchangeSanctuarySection />
-          <ExchangeCareerSection />
-          <ExchangeClearingSection />
-          <ExchangeJourneySection />
-          <ExchangePilotSection />
+          <ExchangeStage script={script} view={view} setView={setView} renderBeat={renderBeat} />
           {showHype && !showIntro && lines.HY && (
             <HypeCard
               key={lines.HY.version}

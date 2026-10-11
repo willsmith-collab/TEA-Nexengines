@@ -10,12 +10,12 @@ const cueStarts = (caption, cues) => cues.map((c) => {
 
 // Index of the phrase the narration is currently on (-1 before the first), for the active step.
 export function useNarrationCue(phrases, active) {
-  const { current, getAudioProgress, step } = useGuidedTour();
+  const { current, getAudioProgress, step, pending } = useGuidedTour();
   const [idx, setIdx] = useState(-1);
   const key = phrases.join("|");
   useEffect(() => {
     setIdx(-1);
-    if (!active) return undefined;
+    if (!active || pending) return undefined;
     const caption = current?.caption || "";
     const starts = cueStarts(caption, phrases.map((phrase) => ({ phrase })));
     const t0 = performance.now();
@@ -27,19 +27,19 @@ export function useNarrationCue(phrases, active) {
       setIdx(i);
     }, 150);
     return () => clearInterval(id);
-  }, [active, key, current, step, getAudioProgress]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, key, current, step, getAudioProgress, pending]); // eslint-disable-line react-hooks/exhaustive-deps
   return idx;
 }
 
 // Moves a highlight + bouncing arrow onto whatever the narration is talking about right now.
 export default function TourCuePointer({ color = "#D4AF37" }) {
-  const { current, getAudioProgress, step } = useGuidedTour();
+  const { current, getAudioProgress, step, pending } = useGuidedTour();
   const cues = current?.cues;
   const [rect, setRect] = useState(null);
 
   useEffect(() => {
     setRect(null);
-    if (!cues?.length) return undefined;
+    if (!cues?.length || pending) return undefined;
     const starts = cueStarts(current.caption || "", cues);
     const t0 = performance.now();
     const est = Math.max(4000, ((current.caption || "").split(/\s+/).length / 2.5) * 1000);
@@ -63,7 +63,7 @@ export default function TourCuePointer({ color = "#D4AF37" }) {
     const id = setInterval(tick, 150);
     window.addEventListener("scroll", tick, true);
     return () => { clearInterval(id); window.removeEventListener("scroll", tick, true); };
-  }, [cues, current, getAudioProgress, step]);
+  }, [cues, current, getAudioProgress, step, pending]);
 
   if (!rect) return null;
   return (

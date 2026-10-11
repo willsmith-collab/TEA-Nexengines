@@ -21,7 +21,7 @@ const STRIP_CLEARANCE = 96; // keep bubbles below the sticky tour bar
 const SPOTLIGHT_PAD_LG = 22;
 
 export default function TourOverlay({ isAdmin = false, onLineSaved }) {
-  const { isActive, isPaused, current, step, script, next, prev, stop, togglePause, isAuto, pauseForEdit, replay } = useGuidedTour();
+  const { isActive, isPaused, current, step, pending, script, next, prev, stop, togglePause, isAuto, pauseForEdit, replay } = useGuidedTour();
   const { tourColors } = useDemoBrand();
   const tc = tourColors || DEFAULT_TOUR_COLORS;
   const [rect, setRect] = useState(null);
@@ -33,7 +33,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
   // scroll + resize.  If the target isn't on screen yet we scroll it
   // into view.
   useEffect(() => {
-    if (!isActive || !current) { setRect(null); return; }
+    if (!isActive || !current || pending) { setRect(null); return; }
 
     let raf = 0;
     const measure = () => {
@@ -80,9 +80,9 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
     };
-  }, [isActive, current, step]);
+  }, [isActive, current, step, pending]);
 
-  if (!isActive || !current) return null;
+  if (!isActive || !current || pending) return null;
 
   const isSummary = current.type === "summary";
   const isLg = rect ? rect.width > 560 : false;
@@ -126,7 +126,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[90]" data-testid="veroogle-tour-overlay">
+    <div className="fixed inset-0 z-[90] animate-in fade-in duration-300" data-testid="veroogle-tour-overlay">
       {/* Capture clicks outside the bubble so the client can't fiddle
           with the page mid-narration.  Placed first so later siblings
           (caption + arrow) paint on top and receive their own clicks. */}

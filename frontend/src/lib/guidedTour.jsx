@@ -14,9 +14,14 @@ const WORDS_PER_SECOND = 2.5;
 const MIN_STEP_MS = 4000;
 const EXTRA_PAD_MS = 1000; // breathing room after audio ends before auto-advance
 
-export function GuidedTourProvider({ script, onComplete, children }) {
+export function GuidedTourProvider({ script, onComplete, getLeadInMs, children }) {
   const [mode, setMode]  = useState("idle"); // idle | auto | manual | paused
   const [step, setStep]  = useState(0);
+  // Optional per-step delay before narration starts (e.g. while a beat fades in).
+  const [pending, setPending] = useState(false);
+  const pendingRef = useRef(false);
+  const leadInRef = useRef(getLeadInMs);
+  leadInRef.current = getLeadInMs;
   const [speaking, setSpeaking] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
   const autoTimerRef = useRef(null);
@@ -95,6 +100,7 @@ export function GuidedTourProvider({ script, onComplete, children }) {
 
   const stop = useCallback(() => {
     clearTimer();
+    setPending(false);
     stopSpeech();
     setStep(0);
     setMode("idle");
@@ -165,6 +171,9 @@ export function GuidedTourProvider({ script, onComplete, children }) {
       setStep(step + 1);
     };
 
+    const run = () => {
+    pendingRef.current = false;
+    setPending(false);
     const fallbackMs = playStep(current, {
       onEnded: () => {
         if (mode === "auto") {
@@ -188,9 +197,24 @@ export function GuidedTourProvider({ script, onComplete, children }) {
       clearTimer();
       autoTimerRef.current = setTimeout(advance, fallbackMs + EXTRA_PAD_MS + 2000);
     }
+    };
 
-    return clearTimer;
-  }, [step, mode, script, playStep, replayNonce, finish]);
+    const leadMs = leadInRef.current?.(step) || 0;
+    let leadTimer = null;
+    if (leadMs > 0) {
+      stopSpeech();
+      pendingRef.current = true;
+      setPending(true);
+      leadTimer = setTimeout(run, leadMs);
+    } else run();
+
+    return () => {
+      clearTimeout(leadTimer);
+      pendingRef.current = false;
+      setPending(false);
+      clearTimer();
+    };
+  }, [step, mode, script, playStep, replayNonce, finish, stopSpeech]);
 
   // Cancel any in-flight speech if the component unmounts.
   useEffect(() => () => stopSpeech(), [stopSpeech]);
@@ -212,6 +236,7 @@ export function GuidedTourProvider({ script, onComplete, children }) {
 
   // 0..1 progress through the current clip (null when no audio is loaded).
   const getAudioProgress = useCallback(() => {
+    if (pendingRef.current) return 0;
     const a = audioRef.current;
     return a && Number.isFinite(a.duration) && a.duration > 0 ? a.currentTime / a.duration : null;
   }, []);
@@ -222,12 +247,13 @@ export function GuidedTourProvider({ script, onComplete, children }) {
     step,
     mode,
     speaking,
+    pending,
     current: script[step],
     isActive: mode !== "idle",
     isPaused: mode === "paused",
     isAuto: mode === "auto" || mode === "paused",
     start, stop, next, prev, togglePause, pauseForEdit, replay,
-  }), [script, step, mode, speaking, start, stop, next, prev, togglePause, pauseForEdit, replay, getAudioProgress]);
+  }), [script, step, mode, speaking, pending, start, stop, next, prev, togglePause, pauseForEdit, replay, getAudioProgress]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
