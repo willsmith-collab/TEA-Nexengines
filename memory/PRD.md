@@ -674,3 +674,9 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - ExchangeOutro.jsx finale (auto on tour complete + Finale chip): implosion, medallion, typed title, taglines, outro swell + OU narration, sunburst, then pulsating Book a Pilot pill under logo -> pilot form modal. Replay/Close.
 - ElevenLabs Music bed (exchange-alliance-music-bed.mp3, 120s) via TourMusicBed with ducking + Music on/off toggle; swoosh-out/in SFX on each beat change. Assets generated once by backend/scripts/gen_exchange_sounds.py.
 - TourOverlay autoScroll=false for Exchange (no jump after fade-in). Tested iteration_41 (100%).
+
+## 2026-06 — Cross-platform sound
+- lib/audioPool.js: 5 reusable audio channels (voice/music/bed/fx1/fx2) unlocked by first tap (capture listener), audioSession=playback (iPhone silent switch). All demo players (guidedTour, TourMusicBed, HypeCard, CinematicIntro/Outro, ExchangeIntro/Outro, ExchangeStage swooshes) use takeChannel.
+- Backend /api/audio-mix/{pct}/{file}.mp3 bakes volume into files (imageio-ffmpeg), cached in static/audio/mix, pre-warmed on startup (iOS ignores audio.volume).
+- Blocked play -> tour pauses + SoundGate "Tap for sound" (resumes same beat); iPhone one-time silent-switch hint. Share links (/d/{token}) shipped too (iteration_42). Tested iteration_43 + manual blocked-play check.
+- Known: ingress strips Cache-Control on /api/*; tablet caption bubble overlaps stage art (dock is xl-only).

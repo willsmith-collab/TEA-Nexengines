@@ -1,0 +1,39 @@
+{
+  "summary": "Verified audio-mix pre-attenuation + cross-platform demo audio. Backend /api/audio-mix/{pct}/{file}.mp3 passes 14/15 tests (bounds, 404, traversal, caching). Desktop Exchange happy-path: intro-swell@55, music-bed@14, swooshes@45, outro-swell@60, step audio (IN/HY/01/OU) all requested correctly; 9 unique audio URLs covering all 4 mix levels used by audioPool.mixUrl callers. Mobile 390x844 + Tablet 768x1024: no horizontal overflow at any beat; caption bubble + inline Next/Prev readable; outro + 'Serving the Last, the Least and the Lost' tagline rendered. VEROOGLE (/demos/acme-payments, code 54321) loads, intro + Auto Demo controls present. Audio pool uses in-memory HTMLAudio (not attached to DOM), so document.querySelectorAll('audio')==0 is expected — unique channel reuse confirmed by no additional network duplicates for same URL across beats.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/audio-mix/{pct}/{file}.mp3", "issue": "Server sets 'Cache-Control: public, max-age=31536000' but ingress/CDN rewrites to 'no-store, no-cache, must-revalidate' before reaching client — long-cache intent is defeated for /api/* routes. Not functional; just means every mix is re-fetched instead of browser-cached. Consider mounting the pre-rendered /audio/mix files under /api/static/audio/mix (StaticFiles) so ingress long-cache rules apply, OR add explicit Expires header the ingress respects."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ExchangeStage during tour (tablet 768 & mobile 390)", "issues": ["Caption bubble overlaps the center of the stage art (e.g. covers 'The Exchange Alliance' title at beat 01 on tablet). Not clipping or breaking anything; readable and intentional-looking, but worth a design review on tablet widths."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_audio_mix.py",
+    "/app/test_reports/pytest/audio_mix.xml"
+  ],
+  "action_items": [
+    "(Optional) Address Cache-Control strip-through on /api/audio-mix/* — see minor issue above.",
+    "(Not blocking) The blocked-autoplay SoundGate safety net could not be verified via playwright simulation. The code path looks correct: audioPool.takeChannel().play() catches NotAllowedError and dispatches nex-audio-blocked; SoundGate listens and shows the button; guidedTour sets mode=paused and resumes on nex-audio-unlocked. Suggest a lightweight real-device check on iOS Safari."
+  ],
+  "critical_code_review_comments": [
+    "audioPool.unlockAudio() silently swallows play() rejections during the initial sweep (line 36 `.catch(() => {})`) — this is correct for the warm-up pass, but it means we DO NOT fire nex-audio-blocked from the sweep itself; only subsequent takeChannel().play() calls can show the SoundGate. That ordering depends on the sweep running before the tour's play. Works because the capture-phase gesture handler fires first; worth a comment in the file.",
+    "server.py `_warm_audio_mixes` schedules the warm as asyncio.create_task(run()) but never awaits — mixes are warmed in background. Observed cold-boot latency on first miss was ~500ms (fine). Consider logging start/end for ops visibility.",
+    "ExchangeStage.jsx line 76 `{!isActive && <StageNav .../>}` — the fixed left/right arrows (data-testid exchange-stage-prev/next) are intentionally hidden while the guided tour is active. The test request assumed they're always visible — flagging so main agent can confirm this is the intended UX.",
+    "mixUrl() in audioPool.js line 56 `Math.max(1, Math.round(level * 100))` — a level of 0 would still produce pct=1 (not silence). Minor; no caller passes 0."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_audio_mix.py"
+  ],
+  "success_rate": {"backend": "93% (14/15 — only cache-control stripped by ingress)", "frontend": "100% of desktop happy-path + mobile/tablet layout checks"},
+  "test_credentials": "Exchange unlock 00002, Acme/VEROOGLE unlock 54321 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Audio-mix backend tests live at /app/backend/tests/test_audio_mix.py (run with `python -m pytest backend/tests/test_audio_mix.py -o addopts=''`). All mix endpoints verified (intro-swell@55, outro-swell@50&60, music-bed@14&18, swoosh@45, veroogle intro-bed@14&18). The test_caching_headers assertion will keep failing in preview env until ingress-level cache rules are added — convert to xfail or drop if desired. SoundGate blocked-autoplay path was NOT verified via playwright (patching HTMLMediaElement.prototype.play collided with the capture-phase unlock dispatch); real-device/iOS test recommended. Exchange tour fixed arrows (exchange-stage-prev/next) only render when `!isActive` by design."
+}
