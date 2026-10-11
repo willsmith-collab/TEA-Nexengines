@@ -666,3 +666,6 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - Clearinghouse (06) narration now "Then comes financial freedom..." ending with bridge into Journey.
 - New beat 11 · Pilot (step PI): ExchangePilotSection + ExchangePilotForm; POST /api/demos/{slug}/pilot-request (public) -> db.pilot_requests; admin GET/DELETE /api/admin/pilot-requests; page /admin/pilot-requests (linked from /admin/demos). Tested iteration_39 (100%).
 - Backlog: email/SMS alert to William on new pilot request; real numbers on cards.
+
+## 2026-06 — Fade stage (Exchange only)
+- ExchangeStage.jsx: one beat at a time; fade out 0.6s, 0.3s gold-black pause, fade in 0.6s. Narration waits via GuidedTourProvider getLeadInMs prop (shared, optional; pending state hides TourOverlay/TourCuePointer during transition). Idle Next/Back arrows at the screen edges + ArrowLeft/Right keys + BEAT NN/11 counter. VEROOGLE unchanged. Tested iteration_40 (100%).

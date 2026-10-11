@@ -1,0 +1,20 @@
+{
+  "summary": "Frontend-only testing of The Exchange Alliance fade-in/fade-out single-beat stage. All acceptance criteria verified. Unlock with 00002 works; intro skipped. [data-testid=exchange-stage] renders ONE beat at a time (data-beat attr): initial beat01 (exchange-beat01-hero present, no exchange-gov/church/commerce/pillars/pilot sections in DOM). Idle nav: exchange-stage-prev disabled on beat01, exchange-stage-next disabled on beat11 (pilot); exchange-stage-counter shows 'BEAT NN / 11'. Keyboard ArrowRight/ArrowLeft also navigates while idle. Mid-transition (~0.7s) old beat is gone and new motion child has opacity 0, after ~1.6s new beat is fully visible. Auto Demo: starts on beat01 with narration immediately (step-01.mp3 requested 0.024s after click — no lead-in since view===step). Jump chip beat02 while tour active: at 0.5s the veroogle-tour-overlay and tour-cue-pointer are hidden (pending state), at 2.5s both re-appear; exchange-alliance-step-02.mp3 requested 1.517s after chip click (>= 1.3s requirement). Pillars jump (idle): data-beat flips to 'pillars' within 0.5s, step-PL.mp3 requested 1.525s after chip click, exchange-pillars-section present after fade. Pause/resume via P key does not re-trigger fade (data-beat remains stable before/mid/after). Stop (Esc) leaves stage on current beat (verified beat02) and brings arrows back. Pilot (beat 11): jump chip pilot shows exchange-pilot-cta. Mobile 390px: documentElement.scrollWidth === window.innerWidth === 390 on ALL 11 beats (no horizontal overflow). VEROOGLE regression (/demos/veroogle code 00001): no exchange-stage element, long-page scroll with 12 sections visible simultaneously, Auto Demo plays veroogle-step-01.mp3 only 0.111s after click (no lead-in), overlay visible. Shared guidedTour.jsx getLeadInMs/pending plumbing is working for both demos without regression.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "guidedTour.jsx:217 useEffect dependency list omits `playStep`-captured `mode` closure for setTimeout callbacks — `onEnded`/`onDuration` capture `mode` from the render where playStep was called; if mode changes between playStep() and the audio ending the scheduler still checks the stale `mode === 'auto'`. In practice fine because effect re-runs on mode change and clears the timer, but a quick code read is misleading.",
+    "ExchangeStage.jsx toTop() runs on every AnimatePresence exit (onExitComplete) including during auto tour — may fight with user scroll on long beats. Consider gating with !isActive or current scroll position.",
+    "In auto mode the lead-in is TRANSITION_MS = 1500ms, but the fade sequence is actually 0.6s out + 0.3s pause + 0.6s in = 1500ms total. Narration begins immediately after lead ends which coincides with new-beat fade-in completion — timing matches requirement. However there is no safety: if an audio clip's file 404s, playStep still sets speaking=true and onerror->onEnded schedules advance, but the pending flag is already cleared by then — ok, just noting."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped per request)", "frontend": "100%"},
+  "test_credentials": "Exchange unlock 00002, Veroogle unlock 00001",
+  "seed_data_creation": "None — no pilot submission this iteration; no tour-lines reset/render calls (ElevenLabs credits preserved).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Exchange Alliance one-beat-at-a-time stage is working. data-beat attribute on [data-testid=exchange-stage] is the stable signal for which beat is live. Jump-chip timing (click → mp3 request) is the reliable way to confirm the 1.5s lead-in because audio autoplay in headless is permitted here (user gesture via click). The step-01 auto-advance was NOT observed in <25s because step-01 audio is long; use chip jumps for timing assertions instead.",
+  "rca of the issue": "N/A — no bugs encountered."
+}
