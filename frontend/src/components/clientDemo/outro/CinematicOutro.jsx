@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { mixUrl, takeChannel } from "@/lib/audioPool";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, RotateCcw, SkipForward, X } from "lucide-react";
 import NexWordmark from "@/components/NexWordmark";
@@ -30,14 +31,14 @@ export default function CinematicOutro({ name, logoUrl, accent, phases, session,
     const timers = [];
     let t = 0;
     scenes.slice(0, -1).forEach((s, i) => { t += SCENE_MS[s]; timers.push(setTimeout(() => setIdx(i + 1), t)); });
-    const m = musicUrl ? new Audio(musicUrl) : null;
-    const a = audioUrl ? new Audio(audioUrl) : null;
-    audioRef.current = [m, a];
-    if (m) { m.volume = 0.5; m.play().catch(() => {}); }
-    if (a) timers.push(setTimeout(() => a.play().catch(() => {}), NARRATION_DELAY));
+    const mh = musicUrl ? takeChannel("music", mixUrl(musicUrl, 0.5)) : null;
+    const ah = audioUrl ? takeChannel("voice", audioUrl) : null;
+    audioRef.current = [mh?.el, ah?.el];
+    mh?.play().catch(() => {});
+    if (ah) timers.push(setTimeout(() => ah.play().catch(() => {}), NARRATION_DELAY));
     return () => {
       timers.forEach(clearTimeout);
-      [m, a].forEach((el) => { if (el) { el.pause(); el.src = ""; } });
+      [mh, ah].forEach((h) => h?.release());
     };
   }, [scenes, audioUrl, musicUrl]);
 

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import SoundGate from "@/components/clientDemo/tour/SoundGate";
 import axios from "axios";
 import { API } from "@/lib/auth";
 import { DemoModeProvider } from "@/lib/demoMode";
@@ -130,6 +131,7 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
             />
           )}
           <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} autoScroll={false} />
+          <SoundGate color="#D4AF37" />
           <AnimatePresence>
             {showOutro && (
               <ExchangeOutro

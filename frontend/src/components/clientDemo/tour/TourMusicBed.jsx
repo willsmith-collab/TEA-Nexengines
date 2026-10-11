@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { mixUrl, takeChannel } from "@/lib/audioPool";
 import { useGuidedTour } from "@/lib/guidedTour";
 
 const LOUD = 0.14;
@@ -12,18 +13,17 @@ export default function TourMusicBed({ url, enabled }) {
 
   useEffect(() => {
     if (!on) return undefined;
-    const a = new Audio(url);
-    a.loop = true;
-    a.volume = DUCKED;
-    ref.current = a;
-    a.play().catch(() => {});
-    return () => { a.pause(); a.src = ""; ref.current = null; };
+    // Level is baked into the file (iOS ignores volume); element volume only ducks relative to it.
+    const h = takeChannel("bed", mixUrl(url, LOUD), { loop: true, volume: DUCKED / LOUD });
+    ref.current = h.el;
+    h.play().catch(() => {});
+    return () => { h.release(); ref.current = null; };
   }, [on, url]);
 
   useEffect(() => {
     const a = ref.current;
     if (!a) return undefined;
-    const target = speaking ? DUCKED : LOUD;
+    const target = speaking ? DUCKED / LOUD : 1;
     const id = setInterval(() => {
       const d = target - a.volume;
       if (Math.abs(d) < 0.01) { a.volume = target; clearInterval(id); } else a.volume += d * 0.25;

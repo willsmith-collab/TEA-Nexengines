@@ -3360,6 +3360,59 @@ app.include_router(api)
 # built-ahead-of-time demo audio.  Served under /static so the frontend
 # can pull them with a plain <audio src="…"> tag.
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse as _FileResponse
+
+
+# Pre-attenuated copies of music/fx files — iOS ignores audio.volume, so the mix level is baked into the file.
+@app.get("/api/audio-mix/{pct}/{filename}")
+async def audio_mix(pct: int, filename: str):
+    if not 1 <= pct <= 100 or "/" in filename or ".." in filename or not filename.endswith(".mp3"):
+        raise HTTPException(status_code=400, detail="Bad mix request")
+    src = _STATIC_DIR / "audio" / filename
+    if not src.exists():
+        raise HTTPException(status_code=404, detail="Audio not found")
+    out = await _ensure_mix(pct, src)
+    if not out:
+        raise HTTPException(status_code=500, detail="Mix failed")
+    return _FileResponse(out, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=31536000"})
+
+
+async def _ensure_mix(pct: int, src):
+    import subprocess
+    import imageio_ffmpeg
+    filename = src.name
+    out_dir = _STATIC_DIR / "audio" / "mix"
+    out_dir.mkdir(exist_ok=True)
+    out = out_dir / f"{pct}-{int(src.stat().st_mtime)}-{filename}"
+    if not out.exists():
+        tmp = out.with_suffix(".tmp.mp3")
+        cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-i", str(src),
+               "-filter:a", f"volume={pct / 100:.2f}", "-codec:a", "libmp3lame", "-b:a", "128k", str(tmp)]
+        proc = await asyncio.to_thread(subprocess.run, cmd, capture_output=True)
+        if proc.returncode != 0:
+            return None
+        tmp.replace(out)
+    return out
+
+
+# Mix levels used by the demo players (see frontend lib/audioPool mixUrl callers).
+_MIX_LEVELS = {"intro-swell": (55,), "outro-swell": (50, 60), "bed": (14, 18), "swoosh": (45,)}
+
+
+@app.on_event("startup")
+async def _warm_audio_mixes():
+    async def run():
+        for src in sorted((_STATIC_DIR / "audio").glob("*.mp3")):
+            for key, levels in _MIX_LEVELS.items():
+                if key in src.name:
+                    for pct in levels:
+                        try:
+                            await _ensure_mix(pct, src)
+                        except Exception as e:  # noqa: BLE001
+                            logger.warning(f"[audio-mix] warm {src.name}@{pct} failed: {e}")
+    asyncio.create_task(run())
+
+
 import pathlib as _pl
 _STATIC_DIR = _pl.Path(__file__).parent / "static"
 _STATIC_DIR.mkdir(parents=True, exist_ok=True)

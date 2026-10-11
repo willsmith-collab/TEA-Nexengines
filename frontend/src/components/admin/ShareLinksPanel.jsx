@@ -13,7 +13,7 @@ function Status({ on, label }) {
 function LinkRow({ l, onToggle, onDelete }) {
   const url = `${window.location.origin}/d/${l.token}`;
   const [copied, setCopied] = useState(false);
-  const copy = () => { navigator.clipboard?.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); };
+  const copy = () => { try { navigator.clipboard?.writeText(url)?.catch?.(() => {}); } catch {} setCopied(true); setTimeout(() => setCopied(false), 1500); };
   return (
     <li data-testid={`share-link-row-${l.id}`} className={`rounded-xl border p-4 flex flex-wrap items-center gap-4 ${l.active ? "border-white/10 bg-white/[0.03]" : "border-white/5 bg-white/[0.01] opacity-60"}`}>
       <div className="min-w-0 flex-1">
@@ -60,7 +60,7 @@ export default function ShareLinksPanel({ demos }) {
     setBusy(true);
     try {
       const { data } = await apiClient.post("/admin/share-links", { slug, ...form });
-      navigator.clipboard?.writeText(`${window.location.origin}/d/${data.token}`);
+      navigator.clipboard?.writeText(`${window.location.origin}/d/${data.token}`)?.catch?.(() => {});
       toast.success("Link created and copied");
       setForm({ director_name: "", organization: "" });
       reload();

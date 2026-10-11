@@ -11,6 +11,7 @@
  * exactly as spec'd in AGENT DIRECTIVE: CLIENT DEMO SCOPE.
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import SoundGate from "@/components/clientDemo/tour/SoundGate";
 import axios from "axios";
 import { Plus } from "lucide-react";
 import AccordionSection from "@/components/nds/AccordionSection";
@@ -330,6 +331,7 @@ export default function VerooglePage({ slug = "veroogle", businessName }) {
         })}
       </div>
         <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} />
+        <SoundGate color="#10B981" />
         {showIntro && intro && Object.keys(tourLines).length > 0 && (
           <CinematicIntro
             intro={intro}

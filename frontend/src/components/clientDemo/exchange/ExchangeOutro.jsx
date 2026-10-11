@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { mixUrl, takeChannel } from "@/lib/audioPool";
 import { AnimatePresence, motion } from "framer-motion";
 import { RotateCcw, Sparkles, X } from "lucide-react";
 import { IntroParticles } from "@/components/clientDemo/intro/IntroFx";
@@ -73,19 +74,20 @@ function useOutroAudio(musicUrl, narrationUrl, onDone) {
     const started = Date.now();
     let fired = false;
     const finish = () => { if (!fired) { fired = true; setTimeout(() => doneRef.current(), Math.max(0, MIN_MS - (Date.now() - started))); } };
-    const m = musicUrl ? new Audio(musicUrl) : null;
-    const n = narrationUrl ? new Audio(narrationUrl) : null;
-    if (m) { m.volume = 0.6; m.play().catch(() => {}); }
+    const mh = musicUrl ? takeChannel("music", mixUrl(musicUrl, 0.6)) : null;
+    const nh = narrationUrl ? takeChannel("voice", narrationUrl) : null;
+    const n = nh?.el || null;
+    mh?.play().catch(() => {});
     let nt;
     if (n) {
       n.onended = () => setTimeout(finish, 500);
       n.onerror = finish;
-      nt = setTimeout(() => n.play().catch(finish), 1300);
+      nt = setTimeout(() => nh.play().catch(finish), 1300);
     } else finish();
     const cap = setTimeout(finish, MAX_MS);
     return () => {
       clearTimeout(nt); clearTimeout(cap);
-      [m, n].forEach((el) => { if (el) { el.onended = null; el.onerror = null; el.pause(); el.src = ""; } });
+      [mh, nh].forEach((h) => h?.release());
     };
   }, [musicUrl, narrationUrl]);
 }

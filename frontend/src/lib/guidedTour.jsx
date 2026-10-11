@@ -5,6 +5,7 @@
  * ElevenLabs narration for the active step.  Falls back to browser
  * speechSynthesis only when a step has no `audio` URL (dev fallback).
  */
+import { takeChannel } from "@/lib/audioPool";
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 const Ctx = createContext(null);
@@ -26,6 +27,21 @@ export function GuidedTourProvider({ script, onComplete, getLeadInMs, children }
   const [replayNonce, setReplayNonce] = useState(0);
   const autoTimerRef = useRef(null);
   const audioRef = useRef(null);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  const blockedRef = useRef(null);
+  // First tap after a blocked play: resume where we stopped.
+  useEffect(() => {
+    const onUnlock = () => {
+      if (!blockedRef.current) return;
+      const m = blockedRef.current === "manual" ? "manual" : "auto";
+      blockedRef.current = null;
+      setMode(m);
+      setReplayNonce((n) => n + 1);
+    };
+    window.addEventListener("nex-audio-unlocked", onUnlock);
+    return () => window.removeEventListener("nex-audio-unlocked", onUnlock);
+  }, []);
   const onCompleteRef = useRef(onComplete);
   onCompleteRef.current = onComplete;
   const finish = useCallback(() => { setTimeout(() => onCompleteRef.current?.(), 0); }, []);
@@ -63,13 +79,20 @@ export function GuidedTourProvider({ script, onComplete, getLeadInMs, children }
 
     if (current.audio) {
       // Real ElevenLabs clip.
-      const a = new Audio(current.audio);
+      const h = takeChannel("voice", current.audio);
+      const a = h.el;
       audioRef.current = a;
       a.onended = () => { setSpeaking(false); onEnded?.(); };
       a.onerror = () => { setSpeaking(false); onEnded?.(); };
       a.onloadedmetadata = () => { if (audioRef.current === a && Number.isFinite(a.duration)) onDuration?.(a.duration * 1000); };
       setSpeaking(true);
-      a.play().catch(() => { if (audioRef.current !== a) return; setSpeaking(false); onEnded?.(); });
+      h.play().catch((e) => {
+        if (audioRef.current !== a) return;
+        setSpeaking(false);
+        // Blocked by the browser (no tap yet): pause instead of racing through every beat.
+        if (e?.name === "NotAllowedError") { blockedRef.current = modeRef.current; setMode("paused"); return; }
+        onEnded?.();
+      });
       // Rough fallback duration — audio reports real duration via
       // onloadedmetadata, so we re-schedule inside the effect below.
       const words = (current.caption || "").split(/\s+/).filter(Boolean).length;

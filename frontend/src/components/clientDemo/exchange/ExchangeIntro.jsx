@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { mixUrl, takeChannel } from "@/lib/audioPool";
 import { AnimatePresence, motion } from "framer-motion";
 import { SkipForward } from "lucide-react";
 import { IntroParticles } from "@/components/clientDemo/intro/IntroFx";
@@ -127,20 +128,21 @@ export default function ExchangeIntro({ logoUrl, musicUrl, narrationUrl, onClose
       setTimeout(() => closeRef.current(), BURST_MS + 500);
     };
     const tryLeave = () => { if (narrationDone) setTimeout(leave, Math.max(0, MIN_MS - (Date.now() - started))); };
-    const m = musicUrl ? new Audio(musicUrl) : null;
-    const n = narrationUrl ? new Audio(narrationUrl) : null;
-    media.current = [m, n];
-    if (m) { m.volume = 0.55; m.play().catch(() => {}); }
+    const mh = musicUrl ? takeChannel("music", mixUrl(musicUrl, 0.55)) : null;
+    const nh = narrationUrl ? takeChannel("voice", narrationUrl) : null;
+    const n = nh?.el || null;
+    media.current = [mh?.el, n];
+    mh?.play().catch(() => {});
     let nt;
     if (n) {
       n.onended = () => { narrationDone = true; setTimeout(tryLeave, 600); };
       n.onerror = () => { narrationDone = true; tryLeave(); };
-      nt = setTimeout(() => n.play().catch(() => { narrationDone = true; tryLeave(); }), 700);
+      nt = setTimeout(() => nh.play().catch(() => { narrationDone = true; tryLeave(); }), 700);
     } else tryLeave();
     const cap = setTimeout(leave, MAX_MS);
     return () => {
       clearTimeout(nt); clearTimeout(cap);
-      [m, n].forEach((el) => { if (el) { el.onended = null; el.onerror = null; el.pause(); el.src = ""; } });
+      [mh, nh].forEach((h) => h?.release());
     };
   }, [musicUrl, narrationUrl]);
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { mixUrl, takeChannel } from "@/lib/audioPool";
 import { AnimatePresence, motion } from "framer-motion";
 import { Pencil, SkipForward } from "lucide-react";
 import NexWordmark from "@/components/NexWordmark";
@@ -35,19 +36,18 @@ export default function CinematicIntro({ intro, audioUrl, musicUrl, phases = [],
         setTimeout(() => onDone(), total),
       );
     };
-    const m = musicUrl ? new Audio(musicUrl) : null;
-    const a = audioUrl ? new Audio(audioUrl) : null;
+    const mh = musicUrl ? takeChannel("music", mixUrl(musicUrl, 0.55)) : null;
+    const ah = audioUrl ? takeChannel("voice", audioUrl) : null;
+    const m = mh?.el || null;
+    const a = ah?.el || null;
     musicRef.current = m;
     audioRef.current = a;
-    if (m) {
-      m.volume = 0.55;
-      m.play().catch(() => {});
-    }
+    mh?.play().catch(() => {});
     if (a) {
       a.preload = "auto";
       a.addEventListener("loadedmetadata", () => scheduleEnd(Number.isFinite(a.duration) ? a.duration : 0));
       a.addEventListener("error", () => scheduleEnd(0));
-      timers.push(setTimeout(() => a.play().catch(() => {}), NARRATION_DELAY));
+      timers.push(setTimeout(() => ah.play().catch(() => {}), NARRATION_DELAY));
       timers.push(setTimeout(() => scheduleEnd(0), 3500));
     } else {
       scheduleEnd(0);
@@ -56,7 +56,7 @@ export default function CinematicIntro({ intro, audioUrl, musicUrl, phases = [],
     return () => {
       cancelled = true;
       timers.forEach(clearTimeout);
-      [m, a].forEach((el) => { if (el) { el.pause(); el.src = ""; } });
+      [mh, ah].forEach((h) => h?.release());
     };
   }, [audioUrl, musicUrl, onDone]);
 

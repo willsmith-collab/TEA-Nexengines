@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { mixUrl, takeChannel } from "@/lib/audioPool";
 import { motion } from "framer-motion";
 import { Pencil, Sparkles, X, ArrowUp } from "lucide-react";
 import { useGuidedTour } from "@/lib/guidedTour";
@@ -28,17 +29,17 @@ export default function HypeCard({ line, audioUrl, bedUrl, isAdmin, onLineSaved,
   useEffect(() => { if (isActive) onClose(); }, [isActive, onClose]);
 
   useEffect(() => {
-    const v = audioUrl ? new Audio(audioUrl) : null;
-    const b = bedUrl ? new Audio(bedUrl) : null;
+    const vh = audioUrl ? takeChannel("voice", audioUrl) : null;
+    const bh = bedUrl ? takeChannel("bed", mixUrl(bedUrl, BED_VOLUME), { loop: true, volume: 0 }) : null;
+    const v = vh?.el || null;
+    const b = bh?.el || null;
     voiceRef.current = v;
     bedRef.current = b;
     let closeTimer;
     if (b) {
-      b.loop = true;
-      b.volume = 0;
-      b.play().then(() => fade(b, BED_VOLUME, 1200)).catch(() => {});
+      bh.play().then(() => fade(b, 1, 1200)).catch(() => {});
     }
-    const t = setTimeout(() => v?.play().catch(() => {}), 400);
+    const t = setTimeout(() => vh?.play().catch(() => {}), 400);
     if (v) {
       v.onended = () => {
         fade(b, 0, 1800);
@@ -48,7 +49,7 @@ export default function HypeCard({ line, audioUrl, bedUrl, isAdmin, onLineSaved,
     return () => {
       clearTimeout(t);
       clearTimeout(closeTimer);
-      [v, b].forEach((el) => { if (el) { el.onended = null; el.pause(); el.src = ""; } });
+      [vh, bh].forEach((h) => h?.release());
     };
   }, [audioUrl, bedUrl, onClose, persist]);
 

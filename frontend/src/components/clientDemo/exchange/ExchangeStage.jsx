@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { mixUrl, takeChannel } from "@/lib/audioPool";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useGuidedTour } from "@/lib/guidedTour";
@@ -30,9 +31,9 @@ function useSwooshes(view, outUrl, inUrl, enabled) {
   useEffect(() => {
     if (first.current) { first.current = false; return undefined; }
     if (!enabled) return undefined;
-    const play = (url) => { const a = new Audio(url); a.volume = 0.45; a.play().catch(() => {}); };
-    play(outUrl);
-    const t = setTimeout(() => play(inUrl), (FADE_S + PAUSE_S) * 1000);
+    const play = (ch, url) => takeChannel(ch, mixUrl(url, 0.45)).play().catch(() => {});
+    play("fx1", outUrl);
+    const t = setTimeout(() => play("fx2", inUrl), (FADE_S + PAUSE_S) * 1000);
     return () => clearTimeout(t);
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
 }

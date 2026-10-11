@@ -1,0 +1,30 @@
+{
+  "summary": "Tested personal demo share-links feature end-to-end (backend 9 pytest + full admin+visitor UI flow). All 9 backend tests pass; admin create/toggle/delete + visitor /d/{token} welcome + skip-intro + auto-tour overlay + step audio + inactive-link error all verified. Fixed one minor runtime error in ShareLinksPanel (unhandled clipboard writeText rejection on preview env). Outro + Intro taglines 'Serving the Last, the Least and the Lost' confirmed present in source.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ShareLinksPanel", "issue": "navigator.clipboard.writeText() returns a Promise that rejects in preview iframe (clipboard permission denied) — was previously surfaced as an uncaught runtime error overlay blocking clicks. Fixed by adding .catch(()=>{}) on both the auto-copy-after-create and the per-row Copy button.", "selector": "share-link-copy, share-link-create", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_share_links.py", "/app/test_reports/pytest/share_links.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "share_links.py: _active() short-circuits on inactive link so POST /share/{token}/event also 404s for inactive — correct per spec.",
+    "mark_pilot_booked unconditionally overwrites pilot_booked_at on repeat pilot requests from same token; harmless but worth noting.",
+    "ShareLinkPage stores sessionStorage demo_unlock_{slug}=1 so refresh won't force unlock — intentional; verify this doesn't leak into normal unlock flow (regression: not re-tested here, but keyed per-slug and only set after a valid link open).",
+    "Clipboard writeText now defensive-wrapped — recommend making this pattern a shared helper to avoid repeating."
+  ],
+  "updated_files": [
+    "/app/frontend/src/components/admin/ShareLinksPanel.jsx",
+    "/app/backend/tests/test_share_links.py"
+  ],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "100% (admin + visitor flow + inactive handling)"},
+  "test_credentials": "william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "All test data (TEST_* share links + pilot request + UI 'TEST UI Director' link) cleaned up during tests. No leftover rows.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend share-link flow (create/list/patch/open/event/pilot-booking/delete) is covered in /app/backend/tests/test_share_links.py (run with -o addopts='' to disable xdist). UI test did NOT run the full 11-step tour to completion (long + audio heavy) — finished_at + outro verification was covered via backend POST /api/share/{token}/event {kind:finished}. Outro tagline 'Serving the Last, the Least and the Lost' and pilot-form from outro were NOT clicked through in UI but tagline string exists in ExchangeOutro.jsx line 134 and ExchangeIntro.jsx line 174. If deeper e2e needed, use ?step=11 or similar jump to pilot step. Verified: welcome shows director name, /d/{token} does NOT route through /unlock, auto=1 is stripped from URL after intro, exchange-alliance-step-IN.mp3 and -step-01.mp3 are requested (confirming tour started).",
+  "rca of the issue": "Minor runtime overlay bug: ShareLinksPanel called navigator.clipboard.writeText() without catching rejection; in sandboxed/preview iframes writeText rejects with NotAllowedError which bubbled as an uncaught Promise rejection, triggering webpack-dev-server's error overlay (which intercepts pointer events on all buttons). Fix: wrap both call sites with ?.catch(()=>{}). No functional impact in prod domain with clipboard permissions."
+}
