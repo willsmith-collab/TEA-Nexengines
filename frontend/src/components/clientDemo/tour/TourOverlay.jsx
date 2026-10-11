@@ -20,7 +20,7 @@ const SPOTLIGHT_PAD = 14;
 const STRIP_CLEARANCE = 96; // keep bubbles below the sticky tour bar
 const SPOTLIGHT_PAD_LG = 22;
 
-export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll = true, bottomBarBelow = 0 }) {
+export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll = true, bottomBarBelow = 0, hideTextBelow = 0 }) {
   const { isActive, isPaused, current, step, pending, script, next, prev, stop, togglePause, isAuto, pauseForEdit, replay } = useGuidedTour();
   const { tourColors } = useDemoBrand();
   const tc = tourColors || DEFAULT_TOUR_COLORS;
@@ -125,7 +125,9 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
     }
   }
   // Narrower than desktop: dock the caption as a full-width bar along the bottom so it never covers the visuals.
-  const bottomBar = !isSummary && vw < bottomBarBelow;
+  // Below `hideTextBelow` the narration text is dropped entirely — only a slim control bar remains.
+  const noText = !isSummary && vw < hideTextBelow;
+  const bottomBar = !isSummary && (noText || vw < bottomBarBelow);
   if (bottomBar) arrowDir = "side";
 
   return (
@@ -219,11 +221,12 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
             className={isSummary
               ? "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] max-w-[calc(100vw-32px)] max-h-[calc(100vh-32px)] overflow-y-auto rounded-3xl border border-emerald-400/40 bg-[rgba(12,19,34,0.97)] backdrop-blur-xl shadow-[0_0_60px_rgba(16,185,129,0.18),0_20px_60px_rgba(0,0,0,0.55)] p-7 text-slate-100 z-[2] animate-in fade-in zoom-in-95 duration-300"
               : "absolute w-[420px] max-w-[calc(100vw-32px)] rounded-2xl border border-brand-cyan/40 bg-[rgba(12,19,34,0.96)] backdrop-blur-xl shadow-[0_20px_60px_rgba(0,0,0,0.55)] p-5 text-slate-100 z-[2]"}
-            data-placement={bottomBar ? "bottom-bar" : "float"}
+            data-placement={noText ? "controls-only" : bottomBar ? "bottom-bar" : "float"}
             style={isSummary ? { pointerEvents: "auto" } : bottomBar
-              ? { left: 12, right: 12, bottom: 12, width: "auto", maxWidth: "none", maxHeight: "40vh", overflowY: "auto", pointerEvents: "auto" }
+              ? { left: 12, right: 12, bottom: 12, width: "auto", maxWidth: "none", maxHeight: "40vh", overflowY: "auto", pointerEvents: "auto", ...(noText && { padding: "10px 14px" }) }
               : { top: bubbleTop, left: bubbleLeft, pointerEvents: "auto" }}
           >
+            {!noText && <>
             <div className="flex items-center gap-2 text-brand-cyan font-mono text-[10px] tracking-[0.18em] uppercase mb-2">
               <Volume2 className="w-3.5 h-3.5" /> {current.kicker}
               {isAdmin && !editing && (
@@ -265,9 +268,10 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
               <p className="text-slate-300 text-sm leading-relaxed" data-testid="veroogle-tour-caption-text">{current.caption}</p>
             )}
             {current.cta === "book-call" && !editing && <BookCallForm key={current.id} onOpen={pauseForEdit} />}
+            </>}
 
             {/* Controls */}
-            <div className="mt-4 pt-4 border-t border-white/10 flex items-center justify-between gap-2">
+            <div data-testid="veroogle-tour-controls" className={`${noText ? "" : "mt-4 pt-4 border-t border-white/10 "}flex items-center justify-between gap-2`}>
               <div className="flex items-center gap-1.5" data-testid="veroogle-tour-dots">
                 {script.map((_, i) => (
                   <span

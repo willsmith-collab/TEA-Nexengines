@@ -2,6 +2,8 @@ import React from "react";
 import { NexOsProvider } from "@/lib/nexOs";
 import { FloatingWindowsProvider } from "@/lib/floatingWindows";
 import { NdsEditorProvider } from "@/lib/ndsEditor";
+import { OpsProvider } from "@/lib/opsCards";
+import RecentActivityPanel from "@/components/ops/RecentActivityPanel";
 import { DemoModeProvider } from "@/lib/demoMode";
 import NdsHeader from "@/components/nds/NdsHeader";
 import VerticalSelector from "@/components/nds/VerticalSelector";
@@ -35,6 +37,7 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
       <NexOsProvider>
         <FloatingWindowsProvider>
           <NdsEditorProvider>
+          <OpsProvider>
             <div className="nds-scope w-full" data-testid={demoMode ? "nex-engines-demo-layout" : "nex-engines-core-layout"}>
               <NdsHeader />
               <VerticalSelector />
@@ -67,6 +70,8 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                   </Section>
                 )}
 
+                {!demoMode && <RecentActivityPanel />}
+
                 {/* Tier 3 — 20-Capability Roadmap */}
                 <Section scope="nds_root" id="tier_3_capabilities">
                   <AccordionSection id="caps" kicker="// TIER 3" title="Modular Capabilities · 20-card roadmap">
@@ -83,6 +88,7 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
               {/* Floating multi-window layer — non-blocking. */}
               <WindowLayer />
             </div>
+          </OpsProvider>
           </NdsEditorProvider>
         </FloatingWindowsProvider>
       </NexOsProvider>

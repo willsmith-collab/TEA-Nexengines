@@ -8,6 +8,8 @@ import { Maximize2, X } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import FloatingWindow from "@/components/nds/windows/FloatingWindow";
 import QuickEditContent from "@/components/nds/windows/QuickEditContent";
+import QuickFormsContent from "@/components/ops/QuickFormsContent";
+import CardConfigContent from "@/components/ops/CardConfigContent";
 import StepCoachingContent from "@/components/nds/windows/StepCoachingContent";
 import {
   BriefIntakeContent,
@@ -23,6 +25,8 @@ const KIND_MAP = {
   send_sms:      { Content: SendSmsContent,       kicker: "// SEND SMS" },
   open_module:   { Content: OpenModuleContent,    kicker: "// OPEN MODULE" },
   step_coaching: { Content: StepCoachingContent,  kicker: "// STEP COACHING" },
+  quickForms:    { Content: QuickFormsContent,    kicker: "// QUICK ENTRY" },
+  cardConfig:    { Content: CardConfigContent,    kicker: "// CONFIGURE CARD" },
 };
 
 const titleFor = (win) => {
@@ -52,6 +56,8 @@ const popoutHrefFor = (win) => {
     case "new_contact":   return "/admin/contacts";                 // CRM contacts list — new form inline
     case "send_sms":      return "/admin/sms";                      // SMS console
     case "open_module":   return win.payload?.href || null;
+    case "quickForms":    return win.payload?.href || null;
+    case "cardConfig":    return "/admin/forms";
     case "quickEdit":     return "/admin/nds";                      // full JSON schema editor
     case "step_coaching": return `/admin/briefs?step=${encodeURIComponent(win.payload?.step?.id || "")}`;
     default:              return null;

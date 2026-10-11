@@ -56,6 +56,7 @@ import DemoUnlockPage from "@/pages/DemoUnlockPage";
 import ClientDemoPage from "@/pages/ClientDemoPage";
 import DemoDirectoryManagerPage from "@/pages/admin/DemoDirectoryManagerPage";
 import PilotRequestsPage from "@/pages/admin/PilotRequestsPage";
+import { FormsPage, RecordsPage } from "@/pages/admin/FormsPage";
 import ShareLinkPage from "@/pages/ShareLinkPage";
 import DemoPreviewPage from "@/pages/DemoPreviewPage";
 
@@ -129,6 +130,8 @@ const AppRoutes = () => {
           <Route path="/admin/db" element={<ProtectedRoute><DatabaseManagerPage /></ProtectedRoute>} />
           <Route path="/admin/demos" element={<ProtectedRoute><DemoDirectoryManagerPage /></ProtectedRoute>} />
           <Route path="/admin/pilot-requests" element={<ProtectedRoute><PilotRequestsPage /></ProtectedRoute>} />
+          <Route path="/admin/forms" element={<ProtectedRoute><FormsPage /></ProtectedRoute>} />
+          <Route path="/admin/records/:formId" element={<ProtectedRoute><RecordsPage /></ProtectedRoute>} />
           {/* NexEngines OS — universal core layout */}
           <Route path="/os" element={<ProtectedRoute><OsPage /></ProtectedRoute>} />
           {/* Public NDS-1 prospect demo — same layout as /os, sandboxed writes */}

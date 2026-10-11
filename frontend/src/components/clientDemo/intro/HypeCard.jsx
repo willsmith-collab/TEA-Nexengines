@@ -20,7 +20,7 @@ const fade = (el, to, ms, done) => {
 };
 
 // "Coming up" narrated hype that plays right after the intro, before the presenter hits Demo.
-export default function HypeCard({ line, audioUrl, bedUrl, isAdmin, onLineSaved, onClose, persist = false }) {
+export default function HypeCard({ line, audioUrl, bedUrl, isAdmin, onLineSaved, onClose, persist = false, desktopOnly = false }) {
   const { isActive } = useGuidedTour();
   const [editing, setEditing] = useState(false);
   const voiceRef = useRef(null);
@@ -65,7 +65,7 @@ export default function HypeCard({ line, audioUrl, bedUrl, isAdmin, onLineSaved,
       initial={{ opacity: 0, y: 24, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 180, damping: 20 }}
-      className="fixed z-[90] bottom-6 right-6 w-[400px] max-w-[calc(100vw-32px)] rounded-2xl border border-emerald-400/40 bg-[rgba(12,19,34,0.96)] backdrop-blur-xl shadow-[0_0_50px_rgba(16,185,129,0.15),0_20px_60px_rgba(0,0,0,0.55)] p-5 text-slate-100"
+      className={`${desktopOnly ? "hidden lg:block " : ""}fixed z-[90] bottom-6 right-6 w-[400px] max-w-[calc(100vw-32px)] rounded-2xl border border-emerald-400/40 bg-[rgba(12,19,34,0.96)] backdrop-blur-xl shadow-[0_0_50px_rgba(16,185,129,0.15),0_20px_60px_rgba(0,0,0,0.55)] p-5 text-slate-100`
     >
       <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.2em] uppercase text-emerald-300 mb-2">
         <Sparkles className="w-3.5 h-3.5" /> Coming up

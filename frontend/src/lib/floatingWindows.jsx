@@ -25,6 +25,8 @@ const DEFAULT_SIZE = {
   send_sms:      { w: 500, h: 460 },
   open_module:   { w: 480, h: 320 },
   step_coaching: { w: 560, h: 620 },
+  quickForms:    { w: 460, h: 600 },
+  cardConfig:    { w: 520, h: 640 },
 };
 
 const cascadeStep = 32;

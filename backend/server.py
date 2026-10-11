@@ -3326,6 +3326,8 @@ api.include_router(_resp_admin)     # /api/crm/response-links + /api/crm/quick-r
 api.include_router(_resp_public)    # /api/public/r/*
 
 from share_links import build_share_router
+from ops_forms import build_ops_router
+api.include_router(build_ops_router(db=db, get_current_user=get_current_user))  # /api/admin/ops/*
 api.include_router(build_share_router(db=db, get_current_user=get_current_user))  # /api/admin/share-links + /api/share/*
 
 # Mount Documents router (file upload + object storage) — init storage once on load

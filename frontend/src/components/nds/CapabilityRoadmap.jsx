@@ -5,6 +5,7 @@ import { ArrowUpRight, Circle, Pencil, Search, SquareArrowOutUpRight, PanelTopOp
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
+import { useOps } from "@/lib/opsCards";
 import { useDemoMode } from "@/lib/demoMode";
 
 /** localStorage keys for operator preferences persisted per-browser. */
@@ -46,6 +47,7 @@ const CAP_CATEGORY = {
   cap_13: "comms",    cap_14: "content",   cap_15: "people",   cap_16: "data",
   cap_17: "financial",cap_18: "financial", cap_19: "financial",cap_20: "system",
   cap_21: "custom",   cap_22: "custom",    cap_23: "custom",   cap_24: "custom",
+  cap_25: "financial",
 };
 
 /** Flat dollar price per tier. The row chip surfaces this so the client
@@ -76,9 +78,21 @@ const TIER_CHIP = {
  * Interaction: left-click fires the functional action popup; right-click
  * (or long-press) opens the Quick-Edit schema window. Unchanged.
  */
+// Owner card config (label/description/status/link) layered over the template tile.
+const effCap = (cap, cfg) => (cfg ? {
+  ...cap, label: cfg.label || cap.label, description: cfg.description || cap.description,
+  status: cfg.status || cap.status, href: cfg.link_href || cap.href,
+} : cap);
+const counterText = (cfg, ops) => {
+  if (cfg?.counter === "credit_balance" && ops.balance != null) return `${Math.round(ops.balance).toLocaleString()} credits left`;
+  if (cfg?.counter === "entries_week" && cfg.counter_form) return `${ops.counters[cfg.counter_form] || 0} entries this week`;
+  return null;
+};
+
 export default function CapabilityRoadmap() {
   const { currentVertical, capMetrics } = useNexOs();
   const { fireTileAction, openTileEditor } = useNdsEditor();
+  const ops = useOps();
   const kicker = useLabel("nds.caps.kicker", "// FULL PLATFORM ROADMAP · 20 CAPABILITIES");
   const heading = useLabel("nds.caps.heading", "Modular capabilities. One universal grid.");
   const subheading = useLabel(
@@ -217,19 +231,23 @@ export default function CapabilityRoadmap() {
           return (
             <Section scope="nds_capability" id={cap.id} key={cap.id}>
               <CapabilityTile
-                cap={cap}
+                cap={effCap(cap, ops.cards[cap.id])}
+                linkTarget={ops.cards[cap.id]?.link_target}
+                counterText={counterText(ops.cards[cap.id], ops)}
+                onConfigure={ops.isOwner ? () => fireTileAction({ kind: "cardConfig", title: `Configure · ${effCap(cap, ops.cards[cap.id]).label}`, cap }) : null}
                 target={target}
                 category={category}
                 metric={metric}
                 isLive={isLive}
                 pinned={pinned}
                 onTogglePin={() => setCustomPicks((prev) => prev.includes(cap.id) ? prev.filter((x) => x !== cap.id) : [...prev, cap.id])}
-                onAction={() => fireTileAction({
-                  kind:        cap.modal_kind || "open_module",
-                  title:       cap.label,
-                  description: cap.description,
-                  href:        cap.href,
-                })}
+                onAction={() => {
+                  const cfg = ops.cards[cap.id];
+                  const c = effCap(cap, cfg);
+                  fireTileAction(cfg?.forms?.length
+                    ? { kind: "quickForms", title: c.label, description: c.description, href: c.href, forms: cfg.forms }
+                    : { kind: cap.modal_kind || "open_module", title: c.label, description: c.description, href: c.href });
+                }}
                 onEdit={openTileEditor}
               />
             </Section>
@@ -532,7 +550,7 @@ function TierPriceChip({ tier, price, chip }) {
   );
 }
 
-function CapabilityTile({ cap, target, category, metric, isLive, pinned, onTogglePin, onAction, onEdit }) {
+function CapabilityTile({ cap, target, category, metric, isLive, pinned, onTogglePin, onAction, onEdit, onConfigure, counterText, linkTarget }) {
   const Icon = iconFor(cap.icon);
   const demoMode = useDemoMode();
   const tileHandlers = useTileHandlers({ target, onEdit });
@@ -595,6 +613,17 @@ function CapabilityTile({ cap, target, category, metric, isLive, pinned, onToggl
           >
             <Star className="w-3 h-3" strokeWidth={2} fill={pinned ? "currentColor" : "none"} />
           </button>
+          {onConfigure && (
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); onConfigure(); }}
+              data-testid={`nds-cap-configure-${cap.id}`}
+              title="Configure card — link, quick forms, counter"
+              className="opacity-0 group-hover:opacity-100 w-6 h-6 grid place-items-center rounded-md border border-slate-700 bg-navy-850 text-slate-400 hover:text-brand-cyan hover:border-brand-cyan/60 transition-all shrink-0"
+            >
+              <Settings2 className="w-3 h-3" strokeWidth={2} />
+            </button>
+          )}
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onEdit?.(target); }}
@@ -623,6 +652,11 @@ function CapabilityTile({ cap, target, category, metric, isLive, pinned, onToggl
         >
           {metric?.metric || cap.status || "READY"}
         </span>
+        {counterText && (
+          <span data-testid={`nds-cap-counter-${cap.id}`} className="mt-1 block font-mono text-[0.62rem] tracking-[0.12em] uppercase text-brand-cyan truncate">
+            {counterText}
+          </span>
+        )}
       </div>
 
       {/* Side-by-side action row.
@@ -643,7 +677,7 @@ function CapabilityTile({ cap, target, category, metric, isLive, pinned, onToggl
         {cap.href ? (
           <a
             href={cap.href}
-            target="_blank"
+            target={linkTarget === "same" ? undefined : "_blank"}
             rel="noopener noreferrer"
             onClick={(e) => e.stopPropagation()}
             data-testid={`nds-cap-full-${cap.id}`}

@@ -262,6 +262,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_05", "Automated Invoicing",    "QUOTE → PAID LINK","live",   "file-signature",  "Draft an invoice from a job — line items, tax, due date, one-tap send.",         "open_module", "/admin/finance/bills",         5, 750),
         ("cap_04", "Stripe Payments",        "LIVE IN SESSION",  "live",   "credit-card",     "Capture a payment against any customer or brief — routed through your Stripe account.", "open_module", "/admin/finance",           5, 850),
         ("cap_17", "Finance Ledger (Plaid)", "SANDBOX",          "wip",    "landmark",        "Bank balances + transactions live from Plaid, categorized and reconciled.",      "open_module", "/admin/finance/transactions",  5, 950),
+        ("cap_25", "Credit Billing",         "LIVE",             "live",   "coins",           "Log credit usage or record a credit purchase without leaving the board.",        "open_module", "/admin/billing",               1, 40),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "open_module", "/admin/finance/forecast",      5, 1100),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced

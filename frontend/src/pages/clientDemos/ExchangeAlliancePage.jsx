@@ -120,6 +120,7 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
               onLineSaved={onLineSaved}
               onClose={closeHype}
               persist
+              desktopOnly
             />
           )}
           {showIntro && intro && Object.keys(lines).length > 0 && (
@@ -130,7 +131,7 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
               onClose={() => { setShowIntro(false); setHeroKey((k) => k + 1); if (autoRef.current) { autoRef.current = false; setAutoGo(true); } else setShowHype(true); }}
             />
           )}
-          <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} autoScroll={false} bottomBarBelow={1280} />
+          <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} autoScroll={false} bottomBarBelow={1280} hideTextBelow={1024} />
           <SoundGate color="#D4AF37" />
           <AnimatePresence>
             {showOutro && (
