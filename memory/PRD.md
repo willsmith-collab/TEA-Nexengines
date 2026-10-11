@@ -680,3 +680,8 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - Backend /api/audio-mix/{pct}/{file}.mp3 bakes volume into files (imageio-ffmpeg), cached in static/audio/mix, pre-warmed on startup (iOS ignores audio.volume).
 - Blocked play -> tour pauses + SoundGate "Tap for sound" (resumes same beat); iPhone one-time silent-switch hint. Share links (/d/{token}) shipped too (iteration_42). Tested iteration_43 + manual blocked-play check.
 - Known: ingress strips Cache-Control on /api/*; tablet caption bubble overlaps stage art (dock is xl-only).
+
+## 2026-06 — Embed preview, tablet captions, ledger delete
+- /demo/exchange-alliance/preview (DemoPreviewPage): no code, Tap-to-begin cover -> intro -> auto tour; embed-only check for hoh2life.com (+subdomains) via ancestorOrigins/referrer; hides back link/top bar/admin tools. /demos/:slug/unlock untouched.
+- TourOverlay bottomBarBelow prop: Exchange caption docks as bottom bar under 1280px.
+- Ledger: DELETE /api/admin/billing/projects/{id}?usage=move&target_id=|delete; projects list has usage_count; DeleteProjectDialog in BillingPage. Tested iteration_44 (100%).

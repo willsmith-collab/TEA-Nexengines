@@ -1,0 +1,31 @@
+{
+  "summary": "Verified iteration-44 features: (1) Exchange Alliance /demo/exchange-alliance/preview — cover + logo + begin, no /unlock redirect, no sessionStorage set, click begin -> demo-preview-page, exchange-intro plays, after skip auto-tour starts (veroogle-tour-overlay). client-demo-back, DemoTopBar/NEX header, and admin edit pencils are correctly absent. (2) Embed restriction — iframe from about:blank (non-hoh2life.com) correctly shows demo-preview-blocked 'This demo can only be embedded on hoh2life.com'. (3) /demo/veroogle/preview correctly shows demo-preview-blocked 'Preview not available'. (4) Regression — /demos/exchange-alliance redirects to /demos/exchange-alliance/unlock; code 00002 unlocks to the hype card (no auto-start) and Back-to-Directory link is present. (5) Caption bottom-bar — at 768x1024 and 390x844 veroogle-tour-caption has data-placement='bottom-bar', spans ~97% of width (12px side margins), docks at bottom (y+h within 12px of viewport bottom), height capped at 40vh. At 1920x1080 data-placement='float' as before. (6) Credit Ledger backend — 6/6 pytest cases pass: 404 unknown id, 409 with usage no params, 400 missing/same move target, move usage to another project with correct moved count, delete usage with roi_burn_entries removed, empty project deletes cleanly. (7) UI delete flow — add-toggle → new-name → save creates project; selecting its chip shows billing-scope-delete-toggle → opens billing-delete-project-dialog; empty project deleted after one confirm; dialog with usage correctly renders billing-delete-mode-move + billing-delete-target + billing-delete-mode-delete.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_billing_delete_project.py",
+    "/app/test_reports/pytest/billing_delete.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "DemoPreviewPage.embedAllowed: when inside an iframe with an opaque/empty document.referrer and no ancestorOrigins (older browsers), the function returns true (`if (!parent) return true`). This means a malicious embedder could strip the Referer header to bypass the hoh2life.com restriction. Low-risk since ancestorOrigins is supported in all modern Chromium/Safari, but worth noting — a stricter default would be to deny when parent cannot be determined inside an iframe.",
+    "DeleteProjectDialog hard-codes a `move` default even when `others.length === 0` is false — but when the only other project is archived/filtered, users can still select a target that may be invalid. Backend already validates target_id, so this is defense-in-depth (not a bug).",
+    "billing_delete_project returns 200 with moved=0,deleted=0 when the project is empty — correct, but the frontend toast reads `Deleted {name}` without reflecting the empty state, which is fine. Just note: there is no soft-delete; the project record is hard-deleted along with roi_burn_entries. If the operator wants to recover, they must recreate manually (as I had to do during this test run — see RCA below).",
+    "TourOverlay.bottomBar vw threshold is `vw < bottomBarBelow` — exactly 1280 goes to float. Matches spec '>=1280 unchanged'. OK."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_billing_delete_project.py",
+    "/app/test_reports/iteration_44.json"
+  ],
+  "success_rate": {"backend": "100% (6/6 pytest)", "frontend": "100% of specified flows"},
+  "test_credentials": "admin william@nexengines.com (from /app/memory/test_credentials.md); Exchange unlock 00002",
+  "seed_data_creation": "During the UI test I accidentally deleted a real project 'NexEngines Platform' (my first playwright chip selector matched the wrapper <div data-testid='billing-scope-bar'> whose text contained my newly-added TEST project's name — because a prior auto-selected chip was still in state, the delete-toggle operated on 'NexEngines Platform'). The project had 0 usage entries (moved=0, deleted=0 returned by the API), so no ledger data was lost. I immediately recreated it via POST /api/admin/billing/projects name='NexEngines Platform' (new id d9d6837a-f251-415f-bf6c-e5a4e47bb2e2) and removed my TEST_ui_del_proj. Final /api/admin/billing/projects state matches pre-test (one project 'NexEngines Platform', zero usage). No other test projects left behind.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend pytest for delete-project at /app/backend/tests/test_billing_delete_project.py — run with `python -m pytest backend/tests/test_billing_delete_project.py -v -o addopts=''`. All 6 pass. When writing playwright tests against Billing scope chips, DO NOT iterate `[data-testid^='billing-scope-']` and filter by text — the wrapper `billing-scope-bar` matches too. Use the specific id selector `[data-testid='billing-scope-{id}']` where id is captured from the POST /api/admin/billing/projects response. Also note that newly-created projects may auto-select, making billing-scope-delete-toggle visible before the test explicitly selects a chip — always re-query the toggle target. Caption bottom-bar implementation docks with 12px side+bottom margin which is correct per spec (nearly full width). Preview iframe test must use page.set_content on about:blank with iframe src=preview-url — ancestorOrigins reports about:blank which is not hoh2life.com, triggering the block. Account state: single project 'NexEngines Platform' (id d9d6837a-f251-415f-bf6c-e5a4e47bb2e2) with 0 usage; one pre-existing orphan billing_ledger entry references deleted project id 963da03e-41f1-4c62-89e1-0d3aa61c678f 'QA Test Project' — not created by this iteration.",
+  "rca of the issue": "Testing script side-effect only — no product bug. The playwright chip-selection loop used `querySelectorAll('[data-testid^=\"billing-scope-\"]')` which includes the wrapper `billing-scope-bar`. First match had the test project text (because the whole bar contains it), was clicked (no-op), but a previously auto-selected chip left billing-scope-delete-toggle enabled, which deleted the wrong project. Mitigation: recreated the deleted empty project; test now reports the correct selector pattern for future agents."
+}
