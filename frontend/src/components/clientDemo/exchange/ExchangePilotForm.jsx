@@ -25,7 +25,9 @@ export default function ExchangePilotForm() {
     e.preventDefault();
     setBusy(true); setError("");
     try {
-      await axios.post(`${API}/demos/${slug}/pilot-request`, form);
+      let share_token = null;
+      try { share_token = JSON.parse(sessionStorage.getItem(`demo_share_${slug}`) || "null")?.token || null; } catch {}
+      await axios.post(`${API}/demos/${slug}/pilot-request`, { ...form, share_token });
       setDone(true);
     } catch (err) {
       const d = err?.response?.data?.detail;

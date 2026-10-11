@@ -6,8 +6,8 @@ import { Medallion, Motes, SunBurst, TypedTitle } from "./ExchangeIntro";
 import ExchangePilotForm from "./ExchangePilotForm";
 
 const GOLD = ["#F4D88A", "#D4AF37", "#C9A227", "#FFF4CC"];
-const BEATS = { medallion: 900, title: 2200, tagline: 3600, path: 4800, mandate: 5900 };
-const MIN_MS = 8000;
+const BEATS = { medallion: 900, title: 2200, tagline: 3600, serving: 4700, path: 6000, mandate: 7000 };
+const MIN_MS = 9500;
 const MAX_MS = 25000;
 const BURST_MS = 1500;
 
@@ -122,6 +122,17 @@ export default function ExchangeOutro({ logoUrl, musicUrl, narrationUrl, onClose
             <motion.p data-testid="exchange-outro-tagline" className="text-lg sm:text-2xl lg:text-3xl font-light italic text-[#FAFAF7]"
               initial={{ opacity: 0, filter: "blur(6px)" }} animate={{ opacity: 1, filter: "blur(0px)" }} transition={{ duration: 0.8 }}>
               From crisis to self-sufficiency.
+            </motion.p>
+          )}
+        </div>
+        <div className="mt-3 min-h-[2.25rem]">
+          {at("serving") && (
+            <motion.p data-testid="exchange-outro-serving" className="text-base sm:text-xl lg:text-2xl font-light italic"
+              initial={{ opacity: 0, y: 10, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.8 }}>
+              <motion.span className="bg-gradient-to-r from-[#FAFAF7] via-[#F4D88A] to-[#FAFAF7] bg-clip-text text-transparent bg-[length:200%_100%]"
+                animate={{ backgroundPosition: ["0% 0%", "200% 0%"] }} transition={{ duration: 4, repeat: Infinity, ease: "linear" }}>
+                Serving the Last, the Least and the Lost
+              </motion.span>
             </motion.p>
           )}
         </div>

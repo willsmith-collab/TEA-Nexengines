@@ -2539,7 +2539,7 @@ _EXCHANGE_TOUR_LINES = [
     ("06", "Then comes financial freedom. Every paycheck flows through the Clearinghouse and splits automatically into rent, savings, and cash in hand. Rent is recouped across every property, and landlords are paid on time. Residents watch their savings bucket grow and their loans disappear, until their funds are released for a home of their own. And every dollar is accounted for, from the first grant to the final surplus. But the real proof isn't in the ledger. It's in a single life."),
     ("07", "Now follow one life all the way through. Every day has structure: up at seven for personal space and care, devotion at eight, then work on self, employment, life skills, and certifications. At ninety days, Marcus opens his first bank account and begins financial literacy. At one hundred eighty days, he is managing himself with proficiency. At twelve months, he moves out of shared space and into his own room. At eighteen months, he moves into his own apartment, paying his own bills, governed by the Alliance with very little oversight. And at twenty-four months, he is fully on his own, everything in his control, with a family that keeps supporting him whenever he needs it. But not every path looks the same. When a resident needs more than we can give, like Dana, she is handed off to a higher level of care, with her records and her dignity intact. Every outcome is tracked. Every life is accounted for."),
     ("PI", "From crisis to self-sufficiency. That is The Exchange Alliance — every partner, every resident, one Life Pass. Now let's prove it in your community. Book a ninety-day pilot, and watch it work."),
-    ("OU", "The Exchange Alliance. One path. One proven result. His mission. His mandate."),
+    ("OU", "The Exchange Alliance. Serving the last, the least, and the lost. One path. One proven result. His mission. His mandate."),
 ]
 
 # key -> narration lines, placeholder steps (never recorded), name token swapped for the demo name
@@ -2885,12 +2885,17 @@ class PilotRequest(BaseModel):
     email: EmailStr
     phone: str = Field(min_length=7, max_length=30)
     region: str = Field(min_length=1, max_length=160)
+    share_token: Optional[str] = Field(default=None, max_length=40)
 
 
 @api.post("/demos/{slug}/pilot-request")
 async def create_pilot_request(slug: str, payload: PilotRequest):
     demo = await _template_demo(slug)
-    doc = {k: v.strip() for k, v in payload.model_dump().items()}
+    from share_links import mark_pilot_booked
+    doc = {k: v.strip() for k, v in payload.model_dump(exclude={"share_token"}).items()}
+    link = await mark_pilot_booked(db, payload.share_token)
+    if link:
+        doc["share_link"] = {"token": link["token"], "director_name": link["director_name"], "organization": link["organization"]}
     doc.update({"id": str(uuid.uuid4()), "demo": slug, "demo_name": demo["business_name"],
                 "email": doc["email"].lower(), "created_at": datetime.now(timezone.utc).isoformat()})
     await db.pilot_requests.insert_one(doc)
@@ -3286,6 +3291,9 @@ api.include_router(_crm_admin)      # /api/crm/*
 api.include_router(_crm_public)     # /api/public/c/*
 api.include_router(_resp_admin)     # /api/crm/response-links + /api/crm/quick-responses
 api.include_router(_resp_public)    # /api/public/r/*
+
+from share_links import build_share_router
+api.include_router(build_share_router(db=db, get_current_user=get_current_user))  # /api/admin/share-links + /api/share/*
 
 # Mount Documents router (file upload + object storage) — init storage once on load
 from documents import build_documents_router, init_storage as _init_storage

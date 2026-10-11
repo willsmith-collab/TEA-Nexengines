@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 import DemoSavingsLink from "@/components/admin/DemoSavingsLink";
 import TemplateDemoCreator from "@/components/admin/TemplateDemoCreator";
+import ShareLinksPanel from "@/components/admin/ShareLinksPanel";
 import DemoTemplateSettings, { isTemplated } from "@/components/admin/DemoTemplateSettings";
 import { Building2, Plus, Save, Trash2, X, ArrowLeft, KeyRound, Copy, ExternalLink, Rocket } from "lucide-react";
 
@@ -128,6 +129,7 @@ export default function DemoDirectoryManagerPage() {
         </p>
 
         <TemplateDemoCreator briefs={briefs} onCreated={reload} />
+        <ShareLinksPanel demos={items} />
 
         {/* Add row */}
         <div

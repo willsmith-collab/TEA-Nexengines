@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import axios from "axios";
 import { API } from "@/lib/auth";
 import { DemoModeProvider } from "@/lib/demoMode";
-import { GuidedTourProvider } from "@/lib/guidedTour";
+import { GuidedTourProvider, useGuidedTour } from "@/lib/guidedTour";
 import { DemoBrandProvider } from "@/lib/demoBrand";
 import TourControlStrip from "@/components/clientDemo/tour/TourControlStrip";
 import TourOverlay from "@/components/clientDemo/tour/TourOverlay";
@@ -36,6 +36,13 @@ const SECTIONS = {
   pilot: ExchangePilotSection,
 };
 
+// Personal-link visitors: start the auto tour the moment the intro ends.
+function AutoStarter({ go, onStarted }) {
+  const { start } = useGuidedTour();
+  useEffect(() => { if (go) { start("auto", 0); onStarted(); } }, [go]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
 export default function ExchangeAlliancePage({ slug = "exchange-alliance", businessName }) {
   const [config, setConfig] = useState(null);
   const [lines, setLines] = useState({});
@@ -44,7 +51,14 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
   const [heroKey, setHeroKey] = useState(0);
   const [showHype, setShowHype] = useState(false);
   const [showOutro, setShowOutro] = useState(false);
+  const autoRef = useRef(new URLSearchParams(window.location.search).get("auto") === "1");
+  const [autoGo, setAutoGo] = useState(false);
+  const shareToken = useMemo(() => { try { return JSON.parse(sessionStorage.getItem(`demo_share_${slug}`) || "null")?.token; } catch { return null; } }, [slug]);
   const playOutro = useCallback(() => { setShowHype(false); setShowOutro(true); }, []);
+  const onTourComplete = useCallback(() => {
+    playOutro();
+    if (shareToken) axios.post(`${API}/share/${shareToken}/event`, { kind: "finished" }).catch(() => {});
+  }, [playOutro, shareToken]);
   const [musicOn, setMusicOn] = useState(() => { try { return localStorage.getItem("demo_tour_music") !== "off"; } catch { return true; } });
   useEffect(() => { try { localStorage.setItem("demo_tour_music", musicOn ? "on" : "off"); } catch {} }, [musicOn]);
   const sfx = (name) => `${BASE}/api/static/audio/${slug}-${name}.mp3`;
@@ -91,7 +105,8 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
   return (
     <DemoBrandProvider value={brand}>
       <DemoModeProvider value>
-        <GuidedTourProvider script={script} getLeadInMs={getLeadInMs} onComplete={playOutro}>
+        <GuidedTourProvider script={script} getLeadInMs={getLeadInMs} onComplete={onTourComplete}>
+          <AutoStarter go={autoGo} onStarted={() => { setAutoGo(false); window.history.replaceState(null, "", window.location.pathname); }} />
           <TourMusicBed url={showOutro ? null : sfx("music-bed")} enabled={musicOn} />
           <TourControlStrip jumps={jumps} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => { setShowHype(false); setShowOutro(false); setShowIntro(true); }} onPlayFinale={playOutro} pulseStart={showHype} musicOn={musicOn} onToggleMusic={() => setMusicOn((m) => !m)} />
           <ExchangeStage script={script} view={view} setView={setView} renderBeat={renderBeat} swooshOut={sfx("swoosh-out")} swooshIn={sfx("swoosh-in")} sfxOn={musicOn} />
@@ -111,7 +126,7 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
               logoUrl={intro.logo_url ? `${BASE}${intro.logo_url}` : null}
               musicUrl={`${BASE}/api/static/audio/${slug}-intro-swell.mp3`}
               narrationUrl={inLine?.rendered ? exchangeAudioUrl(slug, "IN", inLine.version) : null}
-              onClose={() => { setShowIntro(false); setHeroKey((k) => k + 1); setShowHype(true); }}
+              onClose={() => { setShowIntro(false); setHeroKey((k) => k + 1); if (autoRef.current) { autoRef.current = false; setAutoGo(true); } else setShowHype(true); }}
             />
           )}
           <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} autoScroll={false} />

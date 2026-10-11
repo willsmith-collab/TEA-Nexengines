@@ -10,6 +10,7 @@ function RequestRow({ r, onDelete }) {
       <div className="min-w-0 flex-1">
         <div className="font-semibold text-white">{r.full_name} <span className="text-slate-400 font-normal">· {r.role}</span></div>
         <div className="text-sm text-[#F4D88A]">{r.organization}</div>
+        {r.share_link && <div data-testid={`pilot-request-via-link-${r.id}`} className="mt-1 inline-block rounded-full border border-brand-cyan/40 px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.14em] text-brand-cyan">via personal link · {r.share_link.director_name}</div>}
         <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-400">
           <a href={`mailto:${r.email}`} className="inline-flex items-center gap-1 hover:text-white"><Mail className="w-3 h-3" />{r.email}</a>
           <a href={`tel:${r.phone}`} className="inline-flex items-center gap-1 hover:text-white"><Phone className="w-3 h-3" />{r.phone}</a>

@@ -56,6 +56,7 @@ import DemoUnlockPage from "@/pages/DemoUnlockPage";
 import ClientDemoPage from "@/pages/ClientDemoPage";
 import DemoDirectoryManagerPage from "@/pages/admin/DemoDirectoryManagerPage";
 import PilotRequestsPage from "@/pages/admin/PilotRequestsPage";
+import ShareLinkPage from "@/pages/ShareLinkPage";
 
 import { AuthProvider, ProtectedRoute } from "@/lib/auth";
 import { DynamicEngineProvider } from "@/lib/dynamicEngine";
@@ -82,6 +83,7 @@ const AppRoutes = () => {
     pathname.startsWith("/os") ||
     pathname.startsWith("/demo") ||
     pathname.startsWith("/demos") ||
+    pathname.startsWith("/d/") ||
     pathname.startsWith("/new-brief") ||
     pathname === "/privacy";
 
@@ -133,6 +135,7 @@ const AppRoutes = () => {
           <Route path="/demos" element={<DemoDirectoryPage />} />
           <Route path="/demos/:slug/unlock" element={<DemoUnlockPage />} />
           <Route path="/demos/:slug" element={<ClientDemoPage />} />
+          <Route path="/d/:token" element={<ShareLinkPage />} />
           {/* Client preview */}
           <Route path="/new-brief" element={<NewBriefPage />} />
           <Route path="/preview/:slug" element={<PreviewPublic />} />
