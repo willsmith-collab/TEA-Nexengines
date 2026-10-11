@@ -37,7 +37,7 @@ export default function DocLibraryConfig({ docs, onChange }) {
           <label className="block"><span className={lbl}>Folder</span>
             <select value={d.folder} onChange={(e) => onChange({ ...d, folder: e.target.value })} data-testid="doc-library-folder" className={inputCls}>
               <option value="">All documents (uploads go unfiled)</option>
-              {folders.map((f) => <option key={f.name} value={f.name}>{f.name} ({f.count})</option>)}
+              {folders.map((f) => <option key={f.name} value={f.name}>{`${f.name} (${f.count})`}</option>)}
             </select>
           </label>
           <div className="flex gap-2">

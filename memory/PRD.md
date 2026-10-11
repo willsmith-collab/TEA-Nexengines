@@ -696,3 +696,8 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 
 ## 2026-06 — Arrange cards
 - Capability grid "Arrange cards" mode (dnd-kit, components/nds/ArrangeGrid.jsx): drag to reorder (snap grid, mouse/touch/keyboard), X removes card, Removed chips restore, Done saves per user (GET/PUT /api/admin/ops/layout, nex_user_layouts). Master order applies to all filter tabs. Tested iteration_46 (100%).
+
+## 2026-06 — Document Library + Message Center panels
+- Vault folders (documents.folder, doc_folders; GET/POST /api/documents/folders; ?folder= / ?ids= filters; PATCH folder). Panel builtin:documents attachable to any card (folder or hand-picked; download; upload into folder) — DocLibrary.jsx / DocLibraryConfig.jsx.
+- Message Center builtin:messages (backend/messaging.py /api/admin/messages/*): recipients from crm_contacts + users + pilot_requests, SMS/Email/Both, {first_name}/{name}/{organization}, SMS paced 3s in background job (nex_message_jobs), activity logged. Pre-attached to cap_13 "SMS & Email".
+- BLOCKER: RESEND_API_KEY in backend/.env is invalid ("API key is invalid") — emails fail until user supplies a valid key. Tested iteration_47.

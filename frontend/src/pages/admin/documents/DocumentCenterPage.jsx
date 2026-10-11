@@ -241,7 +241,7 @@ const DocumentCenterPage = () => {
           </div>
           <select value={folder} onChange={e => setFolder(e.target.value)} className="input-industrial" data-testid="folder-filter">
             <option value="">All folders</option>
-            {folders.map(f => <option key={f.name} value={f.name}>{f.name} ({f.count})</option>)}
+            {folders.map(f => <option key={f.name} value={f.name}>{`${f.name} (${f.count})`}</option>)}
           </select>
           <select value={kind} onChange={e => setKind(e.target.value)} className="input-industrial" data-testid="kind-filter">
             <option value="">All file types</option>
