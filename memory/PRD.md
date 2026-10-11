@@ -690,3 +690,6 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - backend/ops_forms.py (/api/admin/ops/*): card configs (nex_card_configs: link, target, forms, label/desc/status, counter), forms (builtins in code + overrides; custom in nex_forms), records (nex_form_records), activity (nex_activity), counters. Partner-only config.
 - Frontend: OpsProvider (lib/opsCards.jsx), builtinForms.js, components/ops/* (FormRenderer, QuickFormsContent, CardConfigContent, FormBuilder, RecordsTable, RecentActivityPanel), pages /admin/forms, /admin/records/:formId. Tiles: gear Configure, Pop opens quick forms, counter chip. New card cap_25 Credit Billing pre-configured (usage + topup + balance counter).
 - Exchange: TourOverlay hideTextBelow=1024 -> controls-only bar on tablet/phone; HypeCard desktopOnly. Tested iteration_45 (100%).
+
+## 2026-06 — Mobile black-screen fix (Exchange)
+- Root cause (likely): TourOverlay spotlight = 9999px box-shadow + animated pulse ring around 1100-1500px-tall beat sections on phones/tablets -> mobile GPU blackout while audio continues. Fix: in text-free mode (<1024px, hideTextBelow) no dim/ring/arrow; desktop unchanged. Verified in Chromium 390px; not verifiable on real iOS here.

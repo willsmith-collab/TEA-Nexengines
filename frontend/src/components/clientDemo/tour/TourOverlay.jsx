@@ -146,7 +146,8 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
 
       {/* Dim backdrop with a cutout for the target.  box-shadow spread
           fills everything OUTSIDE the spotlight. */}
-      {rect ? (
+      {/* Phones/tablets in text-free mode: no dim, ring or arrow — huge animated box-shadows black out mobile GPUs. */}
+      {noText ? null : rect ? (
         <div
           className="absolute pointer-events-none transition-all duration-300"
           style={{
@@ -163,7 +164,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
       )}
 
       {/* Glowing ring around the spotlight */}
-      {rect && (
+      {rect && !noText && (
         <div
           className="absolute pointer-events-none"
           style={{
@@ -192,10 +193,10 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
       `}</style>
 
       {/* Caption bubble + arrow */}
-      {(rect || isSummary) && (
+      {(rect || isSummary || noText) && (
         <>
           {/* Arrow */}
-          {rect && !isSummary && arrowDir !== "side" && <div
+          {rect && !isSummary && !noText && arrowDir !== "side" && <div
             className="absolute pointer-events-none"
             style={{
               top: arrowDir === "up"
