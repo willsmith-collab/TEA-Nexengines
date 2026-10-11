@@ -6,6 +6,8 @@ import { useOps } from "@/lib/opsCards";
 import { BUILTIN_ACTIONS } from "@/lib/builtinForms";
 import FormRenderer, { initialValues } from "./FormRenderer";
 import RecordsTable from "./RecordsTable";
+import DocLibrary from "./DocLibrary";
+import MessageCenter from "./MessageCenter";
 
 function Recent({ form, refreshKey, onChanged }) {
   const { activity } = useOps();
@@ -111,7 +113,9 @@ export default function QuickFormsContent({ win }) {
           ))}
         </div>
       )}
-      {view === "records" && active.kind === "custom"
+      {active.action === "documents" ? <DocLibrary docs={win.payload?.docs} />
+        : active.action === "messages" ? <MessageCenter />
+        : view === "records" && active.kind === "custom"
         ? <RecordsTable formId={active.id} compact />
         : <QuickForm key={active.id} form={active} />}
     </div>

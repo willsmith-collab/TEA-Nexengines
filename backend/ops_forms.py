@@ -38,6 +38,8 @@ BUILTINS: Dict[str, Dict[str, Any]] = {
         {"key": "recipient_name", "label": "Recipient name", "type": "text", "required": False},
         {"key": "message", "label": "Message", "type": "textarea", "required": True},
     ]},
+    "documents": {"name": "Document Library", "fields": []},
+    "messages": {"name": "Message Center", "fields": []},
     "pilot_request": {"name": "Log Pilot Request", "fields": [
         {"key": "full_name", "label": "Full name", "type": "text", "required": True},
         {"key": "organization", "label": "Organization", "type": "text", "required": True},
@@ -76,6 +78,7 @@ class CardConfigIn(BaseModel):
     status: Optional[str] = Field(default=None, max_length=40)
     counter: Literal["none", "credit_balance", "entries_week"] = "none"
     counter_form: Optional[str] = None
+    docs: Optional[Dict[str, Any]] = None  # {"mode": "folder"|"picked", "folder": str, "ids": [str]}
 
 
 class LayoutIn(BaseModel):

@@ -5,6 +5,7 @@ import { apiClient, formatApiError } from "@/lib/auth";
 import { SYSTEM_PAGES, useOps } from "@/lib/opsCards";
 import { inputCls } from "./FormRenderer";
 import FormBuilder from "./FormBuilder";
+import DocLibraryConfig from "./DocLibraryConfig";
 
 const TABS = ["link", "forms", "display"];
 const lbl = "block font-mono text-[0.6rem] tracking-[0.16em] uppercase text-slate-400 mb-1";
@@ -52,6 +53,7 @@ function FormsTab({ cfg, set }) {
         ))}
         {!attached.length && <li className="text-sm text-slate-500">No forms attached — “Pop” keeps its default action.</li>}
       </ul>
+      {cfg.forms.includes("builtin:documents") && <DocLibraryConfig docs={cfg.docs} onChange={(docs) => set({ docs })} />}
       <div className="flex gap-2">
         <select value="" onChange={(e) => e.target.value && set({ forms: [...cfg.forms, e.target.value] })} data-testid="card-config-attach-select" className={`${inputCls} flex-1`}>
           <option value="">+ Attach a form…</option>

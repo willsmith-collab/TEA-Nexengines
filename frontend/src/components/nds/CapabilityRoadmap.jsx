@@ -243,7 +243,7 @@ export default function CapabilityRoadmap() {
                   const cfg = ops.cards[cap.id];
                   const c = effCap(cap, cfg);
                   fireTileAction(cfg?.forms?.length
-                    ? { kind: "quickForms", title: c.label, description: c.description, href: c.href, forms: cfg.forms }
+                    ? { kind: "quickForms", title: c.label, description: c.description, href: c.href, forms: cfg.forms, docs: cfg.docs }
                     : { kind: cap.modal_kind || "open_module", title: c.label, description: c.description, href: c.href });
                 }}
                 onEdit={openTileEditor}

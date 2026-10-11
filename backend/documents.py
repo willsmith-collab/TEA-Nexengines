@@ -144,6 +144,7 @@ def build_documents_router(*, db, get_current_user, log_timeline_event=None):
         file: UploadFile = File(...),
         contact_id: Optional[str] = Form(None),
         note: Optional[str] = Form(""),
+        folder: Optional[str] = Form(""),
         current=Depends(get_current_user),
     ):
         content = await file.read()
@@ -182,6 +183,7 @@ def build_documents_router(*, db, get_current_user, log_timeline_event=None):
             "size": result.get("size") or len(content),
             "contact_id": contact_id,
             "note": (note or "").strip(),
+            "folder": (folder or "").strip()[:80],
             "invoice_status": "none",          # partners tag PDFs/Word/Excel later
             "uploaded_by": current["email"],
             "is_deleted": False,
@@ -209,10 +211,14 @@ def build_documents_router(*, db, get_current_user, log_timeline_event=None):
         date_from: Optional[str] = None,           # YYYY-MM-DD (inclusive)
         date_to: Optional[str] = None,             # YYYY-MM-DD (inclusive)
         invoice_status: Optional[str] = None,      # "pending"|"paid"|"disputed"|"none"
+        folder: Optional[str] = None,
+        ids: Optional[str] = None,                 # comma-separated hand-picked ids
         limit: int = Query(200, ge=1, le=500),
         _=Depends(get_current_user),
     ):
         q: dict = {"is_deleted": False}
+        if folder is not None and folder != "": q["folder"] = folder
+        if ids is not None: q["id"] = {"$in": [i for i in ids.split(",") if i]}
         if contact_id: q["contact_id"] = contact_id
         if kind:       q["kind"] = kind
         if invoice_status and invoice_status in INVOICE_STATUSES:
@@ -248,6 +254,25 @@ def build_documents_router(*, db, get_current_user, log_timeline_event=None):
                 d["contact"] = {"id": cc["id"], "full_name": cc.get("full_name"), "business_name": cc.get("business_name")}
 
         return {"count": len(docs), "items": docs, "kinds": {k: v["label"] for k, v in FILE_KINDS.items()}}
+
+    # ── Folders (simple labels; empty folders kept in doc_folders) ──
+    @router.get("/folders")
+    async def list_folders(_=Depends(get_current_user)):
+        counts = {r["_id"]: r["n"] async for r in db.documents.aggregate([
+            {"$match": {"is_deleted": False, "folder": {"$nin": [None, ""]}}},
+            {"$group": {"_id": "$folder", "n": {"$sum": 1}}}])}
+        names = set(counts) | {f["name"] async for f in db.doc_folders.find({}, {"_id": 0, "name": 1})}
+        return {"folders": [{"name": n, "count": counts.get(n, 0)} for n in sorted(names, key=str.lower)]}
+
+    @router.post("/folders")
+    async def create_folder(body: dict, current=Depends(get_current_user)):
+        if current.get("role") != "partner":
+            raise HTTPException(status_code=403, detail="Only the owner can create folders.")
+        name = (body.get("name") or "").strip()[:80]
+        if not name:
+            raise HTTPException(status_code=400, detail="Folder name is required.")
+        await db.doc_folders.update_one({"name": name}, {"$setOnInsert": {"name": name, "created_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+        return {"name": name}
 
     @router.get("/{doc_id}")
     async def get_metadata(doc_id: str, _=Depends(get_current_user)):
@@ -328,6 +353,8 @@ def build_documents_router(*, db, get_current_user, log_timeline_event=None):
             updates["original_filename"] = new_name
         if "note" in body:
             updates["note"] = (body.get("note") or "").strip()
+        if "folder" in body:
+            updates["folder"] = (body.get("folder") or "").strip()[:80]
         if not updates:
             raise HTTPException(status_code=400, detail="Nothing to update.")
         updates["updated_at"] = datetime.now(timezone.utc).isoformat()

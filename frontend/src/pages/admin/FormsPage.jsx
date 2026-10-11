@@ -60,7 +60,7 @@ function FormsList() {
           <ul className="space-y-2 mb-8">{forms.filter((f) => f.kind === "custom").map(row)}</ul>
           {!forms.some((f) => f.kind === "custom") && <p data-testid="forms-custom-empty" className="text-sm text-slate-500 -mt-6 mb-8">No custom forms yet.</p>}
           <h2 className="font-mono text-[0.6rem] tracking-[0.22em] uppercase text-slate-500 mb-2">Built-in actions</h2>
-          <ul className="space-y-2">{forms.filter((f) => f.kind === "builtin").map(row)}</ul>
+          <ul className="space-y-2">{forms.filter((f) => f.kind === "builtin" && !["documents", "messages"].includes(f.action)).map(row)}</ul>
         </>
       )}
     </>

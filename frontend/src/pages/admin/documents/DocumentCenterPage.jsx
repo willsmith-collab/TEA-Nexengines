@@ -23,6 +23,14 @@ const DocumentCenterPage = () => {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [folder, setFolder] = useState("");
+  const [folders, setFolders] = useState([]);
+  const loadFolders = useCallback(() => apiClient.get("/documents/folders").then(({ data }) => setFolders(data.folders || [])).catch(() => {}), []);
+  useEffect(() => { loadFolders(); }, [loadFolders]);
+  const moveToFolder = async (id, name) => {
+    try { await apiClient.patch(`/documents/${id}`, { folder: name }); toast.success(name ? `Moved to ${name}` : "Removed from folder"); load(); loadFolders(); }
+    catch (e) { toast.error(formatApiError(e)); }
+  };
   // Rename modal (partner)
   const [renaming, setRenaming] = useState(null);
   const [r_filename, setRFilename] = useState("");
@@ -40,6 +48,7 @@ const DocumentCenterPage = () => {
     try {
       const params = new URLSearchParams();
       if (kind) params.set("kind", kind);
+      if (folder) params.set("folder", folder);
       if (search.trim()) params.set("search", search.trim());
       if (dateFrom) params.set("date_from", dateFrom);
       if (dateTo) params.set("date_to", dateTo);
@@ -48,7 +57,7 @@ const DocumentCenterPage = () => {
       setItems(data.items);
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setLoading(false); }
-  }, [kind, search, dateFrom, dateTo, statusFilter]);
+  }, [kind, folder, search, dateFrom, dateTo, statusFilter]);
 
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
 
@@ -225,11 +234,15 @@ const DocumentCenterPage = () => {
         </div>
 
         {/* FILTERS */}
-        <div className="grid md:grid-cols-[1fr_180px_180px_180px] gap-3 mb-3" data-testid="doc-filters">
+        <div className="grid md:grid-cols-[1fr_170px_170px_170px_170px] gap-3 mb-3" data-testid="doc-filters">
           <div className="relative">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-nex-muted" />
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search filename or note" className="input-industrial !pl-9" data-testid="doc-search" />
           </div>
+          <select value={folder} onChange={e => setFolder(e.target.value)} className="input-industrial" data-testid="folder-filter">
+            <option value="">All folders</option>
+            {folders.map(f => <option key={f.name} value={f.name}>{f.name} ({f.count})</option>)}
+          </select>
           <select value={kind} onChange={e => setKind(e.target.value)} className="input-industrial" data-testid="kind-filter">
             <option value="">All file types</option>
             {Object.entries(KIND_META).map(([k, m]) => <option key={k} value={k}>{m.label}</option>)}
@@ -297,6 +310,12 @@ const DocumentCenterPage = () => {
                       <span>{new Date(d.created_at).toLocaleDateString()}</span>
                       <span>·</span>
                       <span>{d.uploaded_by}</span>
+                      <span>·</span>
+                      <select value={d.folder || ""} onChange={e => moveToFolder(d.id, e.target.value)} data-testid={`doc-folder-${d.id}`}
+                        className="bg-transparent border border-nex-border/60 text-[10px] text-nex-chrome px-1 py-0.5 hover:border-nex-gold/50">
+                        <option value="">No folder</option>
+                        {folders.map(f => <option key={f.name} value={f.name}>{f.name}</option>)}
+                      </select>
                       {d.contact && (
                         <>
                           <span>·</span>
