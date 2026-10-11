@@ -23,6 +23,9 @@ import HypeCard from "@/components/clientDemo/intro/HypeCard";
 import TourCuePointer from "@/components/clientDemo/tour/TourCuePointer";
 import ExchangeOrgVisuals from "@/components/clientDemo/exchange/ExchangeOrgVisuals";
 import ExchangeStage, { TRANSITION_MS } from "@/components/clientDemo/exchange/ExchangeStage";
+import ExchangeOutro from "@/components/clientDemo/exchange/ExchangeOutro";
+import TourMusicBed from "@/components/clientDemo/tour/TourMusicBed";
+import { AnimatePresence } from "framer-motion";
 
 const BASE = process.env.REACT_APP_BACKEND_URL;
 const TEA_TOUR_COLORS = { ring: "212, 175, 55", ring2: "244, 216, 138", arrow: "#D4AF37" };
@@ -40,6 +43,11 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
   const [showIntro, setShowIntro] = useState(true);
   const [heroKey, setHeroKey] = useState(0);
   const [showHype, setShowHype] = useState(false);
+  const [showOutro, setShowOutro] = useState(false);
+  const playOutro = useCallback(() => { setShowHype(false); setShowOutro(true); }, []);
+  const [musicOn, setMusicOn] = useState(() => { try { return localStorage.getItem("demo_tour_music") !== "off"; } catch { return true; } });
+  useEffect(() => { try { localStorage.setItem("demo_tour_music", musicOn ? "on" : "off"); } catch {} }, [musicOn]);
+  const sfx = (name) => `${BASE}/api/static/audio/${slug}-${name}.mp3`;
   const closeHype = useCallback(() => setShowHype(false), []);
   useEffect(() => {
     axios.get(`${API}/demos/${slug}/intro`).then(({ data }) => setIntro(data)).catch(() => setShowIntro(false));
@@ -83,9 +91,10 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
   return (
     <DemoBrandProvider value={brand}>
       <DemoModeProvider value>
-        <GuidedTourProvider script={script} getLeadInMs={getLeadInMs}>
-          <TourControlStrip jumps={jumps} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => { setShowHype(false); setShowIntro(true); }} pulseStart={showHype} />
-          <ExchangeStage script={script} view={view} setView={setView} renderBeat={renderBeat} />
+        <GuidedTourProvider script={script} getLeadInMs={getLeadInMs} onComplete={playOutro}>
+          <TourMusicBed url={showOutro ? null : sfx("music-bed")} enabled={musicOn} />
+          <TourControlStrip jumps={jumps} isAdmin={isAdmin} onRerecorded={loadLines} onReplayIntro={() => { setShowHype(false); setShowOutro(false); setShowIntro(true); }} onPlayFinale={playOutro} pulseStart={showHype} musicOn={musicOn} onToggleMusic={() => setMusicOn((m) => !m)} />
+          <ExchangeStage script={script} view={view} setView={setView} renderBeat={renderBeat} swooshOut={sfx("swoosh-out")} swooshIn={sfx("swoosh-in")} sfxOn={musicOn} />
           {showHype && !showIntro && lines.HY && (
             <HypeCard
               key={lines.HY.version}
@@ -105,7 +114,18 @@ export default function ExchangeAlliancePage({ slug = "exchange-alliance", busin
               onClose={() => { setShowIntro(false); setHeroKey((k) => k + 1); setShowHype(true); }}
             />
           )}
-          <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} />
+          <TourOverlay isAdmin={isAdmin} onLineSaved={onLineSaved} autoScroll={false} />
+          <AnimatePresence>
+            {showOutro && (
+              <ExchangeOutro
+                logoUrl={logoUrl}
+                musicUrl={sfx("outro-swell")}
+                narrationUrl={lines.OU?.rendered ? exchangeAudioUrl(slug, "OU", lines.OU.version) : null}
+                onClose={() => setShowOutro(false)}
+                onReplay={() => { setShowOutro(false); setTimeout(() => setShowOutro(true), 700); }}
+              />
+            )}
+          </AnimatePresence>
           <TourCuePointer />
           <ExchangeOrgVisuals />
         </GuidedTourProvider>

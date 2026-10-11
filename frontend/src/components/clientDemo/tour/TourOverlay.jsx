@@ -20,7 +20,7 @@ const SPOTLIGHT_PAD = 14;
 const STRIP_CLEARANCE = 96; // keep bubbles below the sticky tour bar
 const SPOTLIGHT_PAD_LG = 22;
 
-export default function TourOverlay({ isAdmin = false, onLineSaved }) {
+export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll = true }) {
   const { isActive, isPaused, current, step, pending, script, next, prev, stop, togglePause, isAuto, pauseForEdit, replay } = useGuidedTour();
   const { tourColors } = useDemoBrand();
   const tc = tourColors || DEFAULT_TOUR_COLORS;
@@ -60,7 +60,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
       }
     };
 
-    scrollTarget();
+    if (autoScroll) scrollTarget();
     const t = setTimeout(() => {
       raf = requestAnimationFrame(measure);
     }, 420); // allow scroll to settle
@@ -80,7 +80,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved }) {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
     };
-  }, [isActive, current, step, pending]);
+  }, [isActive, current, step, pending, autoScroll]);
 
   if (!isActive || !current || pending) return null;
 

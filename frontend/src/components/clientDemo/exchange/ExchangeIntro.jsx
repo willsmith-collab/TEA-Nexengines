@@ -20,16 +20,16 @@ function useBeat() {
   return (key) => t >= BEATS[key];
 }
 
-function TypedTitle() {
+export function TypedTitle({ text = TITLE, testId = "exchange-intro-title" }) {
   const [n, setN] = useState(0);
   useEffect(() => {
-    const id = setInterval(() => setN((x) => (x >= TITLE.length ? x : x + 1)), 48);
+    const id = setInterval(() => setN((x) => (x >= text.length ? x : x + 1)), 48);
     return () => clearInterval(id);
-  }, []);
+  }, [text]);
   return (
-    <h1 data-testid="exchange-intro-title" className="font-extrabold tracking-[0.08em] text-3xl sm:text-5xl lg:text-6xl bg-gradient-to-b from-[#FFF4CC] via-[#F4D88A] to-[#C9A227] bg-clip-text text-transparent">
-      {TITLE.slice(0, n)}
-      <span className="inline-block w-[3px] h-[0.9em] align-[-0.1em] ml-1 bg-[#F4D88A] animate-pulse" style={{ opacity: n >= TITLE.length ? 0 : 1 }} />
+    <h1 data-testid={testId} className="font-extrabold tracking-[0.08em] text-3xl sm:text-5xl lg:text-6xl bg-gradient-to-b from-[#FFF4CC] via-[#F4D88A] to-[#C9A227] bg-clip-text text-transparent">
+      {text.slice(0, n)}
+      <span className="inline-block w-[3px] h-[0.9em] align-[-0.1em] ml-1 bg-[#F4D88A] animate-pulse" style={{ opacity: n >= text.length ? 0 : 1 }} />
     </h1>
   );
 }
@@ -44,7 +44,7 @@ function useSweepTick(on) {
   return tick;
 }
 
-function Motes() {
+export function Motes() {
   const motes = useRef(Array.from({ length: 26 }, () => ({
     x: Math.random() * 100, s: 1.5 + Math.random() * 3, d: 6 + Math.random() * 7, delay: Math.random() * 6, c: GOLD[Math.floor(Math.random() * GOLD.length)],
   }))).current;
@@ -60,7 +60,7 @@ function Motes() {
   );
 }
 
-function Medallion({ logoUrl, sweep, innerRef }) {
+export function Medallion({ logoUrl, sweep, innerRef, delay = BEATS.medallion }) {
   const tick = useSweepTick(sweep);
   return (
     <motion.div ref={innerRef} className="relative w-44 h-44 sm:w-56 sm:h-56"
@@ -79,7 +79,7 @@ function Medallion({ logoUrl, sweep, innerRef }) {
         initial={{ opacity: 0 }} animate={{ opacity: [0, 1, 0.7] }} transition={{ duration: 2.2 }} />
       <motion.div className="relative w-full h-full rounded-full overflow-hidden"
         initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-        transition={{ delay: BEATS.medallion / 1000, duration: 1, ease: [0.2, 0.8, 0.2, 1] }}>
+        transition={{ delay: delay / 1000, duration: 1, ease: [0.2, 0.8, 0.2, 1] }}>
         {logoUrl && <img src={logoUrl} alt="The Exchange Alliance" data-testid="exchange-intro-medallion" className="w-full h-full object-contain" />}
         {sweep && (
           <motion.div key={tick} aria-hidden data-testid="exchange-intro-sweep" className="absolute inset-y-0 w-1/3 -skew-x-12"
@@ -91,7 +91,7 @@ function Medallion({ logoUrl, sweep, innerRef }) {
   );
 }
 
-function SunBurst({ origin }) {
+export function SunBurst({ origin }) {
   return (
     <div aria-hidden data-testid="exchange-intro-sunburst" className="absolute z-30 w-0 h-0 flex items-center justify-center pointer-events-none"
       style={{ left: origin.x, top: origin.y }}>

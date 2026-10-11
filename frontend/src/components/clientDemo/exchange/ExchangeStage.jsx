@@ -25,9 +25,22 @@ function StageNav({ view, total, setView }) {
 }
 
 // One beat on screen at a time: fade out → gold-black pause → fade in. Narration waits for the fade (see getLeadInMs).
-export default function ExchangeStage({ script, view, setView, renderBeat }) {
+function useSwooshes(view, outUrl, inUrl, enabled) {
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return undefined; }
+    if (!enabled) return undefined;
+    const play = (url) => { const a = new Audio(url); a.volume = 0.45; a.play().catch(() => {}); };
+    play(outUrl);
+    const t = setTimeout(() => play(inUrl), (FADE_S + PAUSE_S) * 1000);
+    return () => clearTimeout(t);
+  }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+export default function ExchangeStage({ script, view, setView, renderBeat, swooshOut, swooshIn, sfxOn }) {
   const { isActive, step } = useGuidedTour();
   const stageRef = useRef(null);
+  useSwooshes(view, swooshOut, swooshIn, sfxOn);
   useEffect(() => { if (isActive) setView(step); }, [isActive, step, setView]);
 
   useEffect(() => {
