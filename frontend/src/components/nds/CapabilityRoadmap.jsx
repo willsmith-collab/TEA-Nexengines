@@ -6,6 +6,8 @@ import { useNexOs } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
 import { useOps } from "@/lib/opsCards";
+import ArrangeGrid from "@/components/nds/ArrangeGrid";
+import { toast } from "sonner";
 import { useDemoMode } from "@/lib/demoMode";
 
 /** localStorage keys for operator preferences persisted per-browser. */
@@ -93,6 +95,7 @@ export default function CapabilityRoadmap() {
   const { currentVertical, capMetrics } = useNexOs();
   const { fireTileAction, openTileEditor } = useNdsEditor();
   const ops = useOps();
+  const demoMode = useDemoMode();
   const kicker = useLabel("nds.caps.kicker", "// FULL PLATFORM ROADMAP · 20 CAPABILITIES");
   const heading = useLabel("nds.caps.heading", "Modular capabilities. One universal grid.");
   const subheading = useLabel(
@@ -157,10 +160,29 @@ export default function CapabilityRoadmap() {
     custom:    null,
   }), []);
 
+  // Arrange mode draft: { order, hidden } — saved per user on Done.
+  const [arr, setArr] = useState(null);
+  const hiddenSet = useMemo(() => new Set(arr?.hidden || ops.layout.hidden || []), [arr, ops.layout]);
+  const masterOrder = () => {
+    const src = ops.layout.order.length ? ops.layout.order : (customOrder || []);
+    const rank = new Map(src.map((id, i) => [id, i]));
+    return caps.map((c) => c.id).sort((a, b) => (rank.has(a) ? rank.get(a) : 1e9) - (rank.has(b) ? rank.get(b) : 1e9));
+  };
+  const startArrange = () => setArr({ order: masterOrder(), hidden: [...(ops.layout.hidden || [])] });
+  const moveCard = (from, to) => setArr((d) => {
+    const o = [...d.order]; const i = o.indexOf(from); const j = o.indexOf(to);
+    o.splice(i, 1); o.splice(j, 0, from); return { ...d, order: o };
+  });
+  const finishArrange = async () => {
+    try { await ops.saveLayout(arr); toast.success("Board layout saved"); setArr(null); }
+    catch { toast.error("Could not save layout"); }
+  };
+
   const filteredCaps = useMemo(() => {
     const q = search.trim().toLowerCase();
     // First filter down to the tab's set + search hits...
     const passing = caps.filter((c) => {
+      if (hiddenSet.has(c.id)) return false;
       let okGroup;
       if (group === "all") {
         okGroup = true;
@@ -179,14 +201,15 @@ export default function CapabilityRoadmap() {
     // ...then, if the operator has drag-reordered the picker list, respect
     // that order. Ids missing from the saved order (e.g. new caps added by
     // an admin after the reorder) fall to the bottom in schema order.
-    if (!customOrder || !customOrder.length) return passing;
-    const rank = new Map(customOrder.map((id, i) => [id, i]));
+    const orderSrc = arr?.order || (ops.layout.order.length ? ops.layout.order : customOrder);
+    if (!orderSrc || !orderSrc.length) return passing;
+    const rank = new Map(orderSrc.map((id, i) => [id, i]));
     return [...passing].sort((a, b) => {
       const ra = rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER;
       const rb = rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER;
       return ra - rb;
     });
-  }, [caps, search, group, GROUPS, customSet, customOrder]);
+  }, [caps, search, group, GROUPS, customSet, customOrder, arr, ops.layout, hiddenSet]);
 
   const groupCounts = useMemo(() => {
     const counts = { all: caps.length, custom: caps.filter((c) => customSet.has(c.id)).length };
@@ -197,32 +220,7 @@ export default function CapabilityRoadmap() {
     return counts;
   }, [caps, GROUPS, customSet]);
 
-  return (
-    <section data-testid="nds-capabilities" className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <div className="nds-label-dim">{kicker}</div>
-        <h2 className="text-slate-100 text-2xl md:text-3xl font-serif tracking-tight">
-          {heading}
-        </h2>
-        <p className="text-slate-400 text-sm max-w-3xl">{subheading}</p>
-      </div>
-
-      {/* Search + category filter — same pattern as the /demo prospect view. */}
-      <CapFilterBar
-        search={search} setSearch={setSearch}
-        group={group}   setGroup={setGroup}
-        counts={groupCounts}
-        onManageCustom={() => setPickerOpen(true)}
-      />
-
-      {/* Tier pricing legend — a single compact row so operators still see
-          the T1-T6 pricing hierarchy after we flattened the tier rows. */}
-      <TierPriceLegend />
-
-      {/* Flat 4-across grid regardless of filter. On mobile it steps down to
-          1/2/3 cols, but every tab lands at 4 across on desktop as requested. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3" data-testid="nds-cap-grid">
-        {filteredCaps.map((cap) => {
+  const renderTile = (cap) => {
           const target = currentVertical ? { kind: "capability", verticalId: currentVertical.id, itemId: cap.id } : null;
           const category = CATEGORIES[CAP_CATEGORY[cap.id] || "system"];
           const metric = capMetrics?.[cap.id];
@@ -252,7 +250,71 @@ export default function CapabilityRoadmap() {
               />
             </Section>
           );
-        })}
+  };
+  const capById = Object.fromEntries(caps.map((c) => [c.id, c]));
+  const removed = arr ? arr.hidden.map((id) => capById[id]).filter(Boolean) : [];
+
+  return (
+    <section data-testid="nds-capabilities" className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <div className="nds-label-dim">{kicker}</div>
+        <h2 className="text-slate-100 text-2xl md:text-3xl font-serif tracking-tight">
+          {heading}
+        </h2>
+        <p className="text-slate-400 text-sm max-w-3xl">{subheading}</p>
+      </div>
+
+      {/* Search + category filter — same pattern as the /demo prospect view. */}
+      <CapFilterBar
+        search={search} setSearch={setSearch}
+        group={group}   setGroup={setGroup}
+        counts={groupCounts}
+        onManageCustom={() => setPickerOpen(true)}
+      />
+
+      {/* Tier pricing legend — a single compact row so operators still see
+          the T1-T6 pricing hierarchy after we flattened the tier rows. */}
+      <TierPriceLegend />
+
+      {!demoMode && ops.ready && (
+        <div data-testid="nds-arrange-bar" className="flex flex-wrap items-center gap-2">
+          {!arr ? (
+            <button type="button" onClick={startArrange} data-testid="nds-arrange-toggle"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-700 text-slate-300 hover:text-brand-cyan hover:border-brand-cyan/60 font-mono text-[0.6rem] tracking-[0.16em] uppercase transition-colors">
+              <LucideIcons.LayoutGrid className="w-3.5 h-3.5" /> Arrange cards
+            </button>
+          ) : (
+            <>
+              <span className="font-mono text-[0.6rem] tracking-[0.16em] uppercase text-brand-cyan mr-1">Drag cards to move · ✕ removes</span>
+              <button type="button" onClick={finishArrange} data-testid="nds-arrange-done"
+                className="px-3 py-1.5 rounded-md bg-gradient-to-r from-brand-blue to-brand-cyan text-navy-950 font-mono text-[0.6rem] font-bold tracking-[0.16em] uppercase hover:brightness-110">Done</button>
+              <button type="button" onClick={() => setArr(null)} data-testid="nds-arrange-cancel"
+                className="px-3 py-1.5 rounded-md border border-slate-700 text-slate-300 hover:text-white font-mono text-[0.6rem] tracking-[0.16em] uppercase">Cancel</button>
+              <button type="button" onClick={() => setArr((d) => ({ ...d, order: caps.map((c) => c.id) }))} data-testid="nds-arrange-reset"
+                className="px-3 py-1.5 rounded-md border border-slate-700 text-slate-400 hover:text-white font-mono text-[0.6rem] tracking-[0.16em] uppercase">Reset order</button>
+              {removed.length > 0 && (
+                <div data-testid="nds-arrange-removed" className="flex flex-wrap items-center gap-1.5 ml-2">
+                  <span className="font-mono text-[0.6rem] tracking-[0.16em] uppercase text-slate-500">Removed:</span>
+                  {removed.map((c) => (
+                    <button key={c.id} type="button" onClick={() => setArr((d) => ({ ...d, hidden: d.hidden.filter((x) => x !== c.id) }))}
+                      data-testid={`nds-arrange-restore-${c.id}`} title="Put back on the board"
+                      className="px-2 py-1 rounded-full border border-slate-700 text-[0.65rem] text-slate-300 hover:text-brand-cyan hover:border-brand-cyan/60">+ {c.label}</button>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Flat 4-across grid regardless of filter. On mobile it steps down to
+          1/2/3 cols, but every tab lands at 4 across on desktop as requested. */}
+      {arr && (
+        <ArrangeGrid ids={filteredCaps.map((c) => c.id)} renderTile={(id) => renderTile(capById[id])}
+          onMove={moveCard} onRemove={(id) => setArr((d) => ({ ...d, hidden: [...d.hidden, id] }))} />
+      )}
+      <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 ${arr ? "hidden" : ""}`} data-testid="nds-cap-grid">
+        {!arr && filteredCaps.map((cap) => renderTile(cap))}
         {caps.length === 0 && (
           <div className="col-span-full nds-card p-8 text-center font-mono text-sm text-slate-300" data-testid="nds-caps-empty">
             Loading capabilities…

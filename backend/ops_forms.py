@@ -78,6 +78,11 @@ class CardConfigIn(BaseModel):
     counter_form: Optional[str] = None
 
 
+class LayoutIn(BaseModel):
+    order: List[str] = Field(default_factory=list, max_length=500)
+    hidden: List[str] = Field(default_factory=list, max_length=500)
+
+
 class RecordIn(BaseModel):
     values: Dict[str, Any]
 
@@ -275,6 +280,18 @@ def build_ops_router(*, db, get_current_user):
         rows = db.nex_form_records.aggregate([{"$match": {"created_at": {"$gte": since}}},
                                               {"$group": {"_id": "$form_id", "n": {"$sum": 1}}}])
         return {"entries_week": {x["_id"]: x["n"] async for x in rows}}
+
+    # ── Per-user board layout (card order + removed cards) ─
+    @r.get("/layout")
+    async def get_layout(cur=Depends(get_current_user)):
+        doc = await db.nex_user_layouts.find_one({"user_id": cur["id"]}, {"_id": 0}) or {}
+        return {"order": doc.get("order", []), "hidden": doc.get("hidden", [])}
+
+    @r.put("/layout")
+    async def save_layout(payload: LayoutIn, cur=Depends(get_current_user)):
+        doc = {"user_id": cur["id"], "order": payload.order, "hidden": payload.hidden, "updated_at": _now()}
+        await db.nex_user_layouts.update_one({"user_id": cur["id"]}, {"$set": doc}, upsert=True)
+        return {"order": payload.order, "hidden": payload.hidden}
 
     # ── Card configs ───────────────────────────────────────
     @r.get("/cards")
