@@ -693,3 +693,6 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 
 ## 2026-06 — Mobile black-screen fix (Exchange)
 - Root cause (likely): TourOverlay spotlight = 9999px box-shadow + animated pulse ring around 1100-1500px-tall beat sections on phones/tablets -> mobile GPU blackout while audio continues. Fix: in text-free mode (<1024px, hideTextBelow) no dim/ring/arrow; desktop unchanged. Verified in Chromium 390px; not verifiable on real iOS here.
+
+## 2026-06 — Arrange cards
+- Capability grid "Arrange cards" mode (dnd-kit, components/nds/ArrangeGrid.jsx): drag to reorder (snap grid, mouse/touch/keyboard), X removes card, Removed chips restore, Done saves per user (GET/PUT /api/admin/ops/layout, nex_user_layouts). Master order applies to all filter tabs. Tested iteration_46 (100%).

@@ -1,0 +1,31 @@
+{
+  "summary": "Iteration-46 tested the new 'Arrange cards' snap-to-grid reorder/remove feature on /admin capability grid. Backend: created /app/backend/tests/test_ops_layout.py — 6/6 pytest cases pass (401 without auth on both GET and PUT, GET returns {order, hidden}, PUT persists and round-trips, update overwrites, cleanup reset to defaults). Frontend (1920x1080 desktop, admin william@nexengines.com): all scenarios passed. (1) nds-arrange-toggle enters arrange mode -> nds-cap-grid-arrange rendered, normal nds-cap-grid gets `hidden` class. (2) 25 nds-arrange-item-* rendered. (3) Mouse-drag first card (cap_16) over 3rd card's handle in 25 small steps — order changed to [cap_01, cap_15, cap_16, cap_09, ...]. (4) X-button on new first (cap_01) -> card removed, nds-arrange-restore-cap_01 chip rendered. (5) nds-arrange-done click -> 'Board layout saved' toast appeared, removed card gone from grid, normal grid shown. (6) Full page reload -> order AND hidden persisted (grid first 6: [cap_15, cap_16, cap_09, cap_02, cap_11, cap_10]; cap_01 count=0). (7) Financial filter tiles [cap_18, cap_05, cap_04, cap_17, cap_25, cap_19] follow the master order. (8) In normal mode, nds-cap-pop-cap_25 opens ops-quick-forms (Credit Billing). (9) In arrange mode, clicking the pop button is intercepted by the drag handle overlay -> ops-quick-forms count=0 (no popup). (10) Restore chip -> Reset order -> Done saves default. (11) Cancel discards: removed a card then clicked nds-arrange-cancel -> card still visible. (12) Cleanup PUT /api/admin/ops/layout {order:[], hidden:[]} via browser fetch returned 200. Note: the Modular Capabilities accordion defaults closed on first auth or when a prior session saved `nds_acc_open_caps=0` in localStorage — Playwright had to seed that key then reload to open it reliably (clicking nds-accordion-toggle-caps worked after the seed; without the seed the first click didn't register because the button scrolled during animation). Not a product bug.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_ops_layout.py",
+    "/app/test_reports/pytest/ops_layout.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "CapabilityRoadmap.jsx renderTile closure captures `pinned` and `onTogglePin` from the outer `customPicks` state while ArrangeGrid wraps the tile in a pointer-events:none container with a drag-handle overlay — so inside arrange mode the Star pin / pencil / configure buttons are unclickable. Spec says clicks shouldn't open popups, which is satisfied, but this also disables the pin/edit affordances — probably acceptable, confirm with product. (verified in UI: the entire card is overlaid by the handle while arranging)",
+    "ops_forms.save_layout accepts arbitrary strings in `order` and `hidden` lists (max_length=500 each item) with no cap_id validation. A malicious or buggy client could save 500 bogus ids. Low priority — only hits the owner's own layout — but a server-side check against the capability schema would be nicer.",
+    "Backend layout endpoint is per-user (uses cur['id']) which is correct, but there is no index on nex_user_layouts.user_id. For now there are a handful of admins so fine; add a unique index on `user_id` to prevent duplicate docs if upsert ever races.",
+    "ArrangeGrid uses `<ring-dashed ...>` Tailwind utility `ring-1 ring-dashed` which isn't a standard Tailwind class — likely a typo (should be `ring-1 border-dashed` or similar). The ring is still rendered because `ring-1` is valid, but `ring-dashed` is ignored. Visual: solid ring instead of dashed. Minor polish issue."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_ops_layout.py",
+    "/app/test_reports/iteration_46.json"
+  ],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "100% of specified scenarios"},
+  "test_credentials": "admin william@nexengines.com (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "No persistent seed data. Layout was mutated during the test and restored to defaults ({order:[], hidden:[]}) at the end via browser fetch (200).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend regression at /app/backend/tests/test_ops_layout.py — run with `REACT_APP_BACKEND_URL=<url> python -m pytest backend/tests/test_ops_layout.py -v -o addopts=''`. To open the Modular Capabilities accordion reliably in Playwright, run `page.evaluate(\"() => localStorage.setItem('nds_acc_open_caps', '1')\")` then reload; the toggle button `[data-testid=nds-accordion-toggle-caps]` also works but is sensitive to scroll animation timing. The arrange handle (`nds-arrange-handle-*`) is a full-card overlay — mouse drag works with page.mouse.down/move/up in ~25 small steps (activationConstraint distance=6px). Touch mode uses delay:150ms + tolerance:6px. Pointer-events on the inner card are disabled while arranging so Pop/Full/pin/pencil/configure can't be invoked. cap_25 'Credit Billing' is confirmed Pop-wired to ops-quick-forms. Credit balance in the preview env is -15 (pre-existing). Layout is per-user: stored in collection `nex_user_layouts` keyed by `user_id`. GET /api/admin/ops/layout returns `{order: [], hidden: []}` when nothing is saved. The Reset order button sets order to all capability ids in schema order (NOT empty) — the 'default' from the backend is empty, which the frontend interprets as 'use schema order'; the two end up equivalent for display.",
+  "rca of the issue": "N/A — feature works end-to-end."
+}
