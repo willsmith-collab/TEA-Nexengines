@@ -661,3 +661,8 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 ## 2026-06 — Sector beats added
 - Added 03 Churches & Nonprofits (step CH) and 04 Commerce, Corporate & Small Business (step CM), 4 metric cards each via shared SectorSection (ExchangeGovSection.jsx). Order: 01 Welcome, 02 Gov, 03 Churches, 04 Commerce, 05 Pillars, 06 Intake, 07 Sanctuary, 08 Career, 09 Clearinghouse, 10 Journey. Narration segues chained Gov→Church→Commerce→Pillars. Card numbers are sample placeholders. Tested iteration_38 (100%).
 - Backlog: real numbers for sector + Journey cards; fix "And finally" wording in Clearinghouse narration.
+
+## 2026-06 — Pilot CTA + Clearinghouse wording
+- Clearinghouse (06) narration now "Then comes financial freedom..." ending with bridge into Journey.
+- New beat 11 · Pilot (step PI): ExchangePilotSection + ExchangePilotForm; POST /api/demos/{slug}/pilot-request (public) -> db.pilot_requests; admin GET/DELETE /api/admin/pilot-requests; page /admin/pilot-requests (linked from /admin/demos). Tested iteration_39 (100%).
+- Backlog: email/SMS alert to William on new pilot request; real numbers on cards.

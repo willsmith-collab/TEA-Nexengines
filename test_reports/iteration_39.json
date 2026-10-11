@@ -1,0 +1,24 @@
+{
+  "summary": "Exchange Alliance Pilot (beat 11) end-to-end testing. Backend pytest 8/8 passed (POST /api/demos/exchange-alliance/pilot-request validation 422s, 200 on valid; GET /admin/pilot-requests auth-gated and newest-first; DELETE 404 for unknown, 200 on success). Frontend verified: unlock with 00002, exchange-pilot-section rendered last after exchange-journey-section with step-launch/-dashboards/-report and -dock; chip '11 · Pilot' plays /api/static/audio/exchange-alliance-step-PI.mp3 (200) and section spotlights; chip '09 · Clearinghouse' caption now starts 'Then comes financial freedom.' and ends 'It\\'s in a single life.' with no 'And finally' / 'That is The Exchange Alliance' text. Outside tour: exchange-pilot-cta opens exchange-pilot-form; invalid email blocked by native HTML validation (email.validity.valid=false, no success); valid submit shows exchange-pilot-success. Admin: login works, /admin/demos exposes demo-mgr-pilot-requests button that navigates to /admin/pilot-requests (pilot-requests-page), test row listed with name/org/email/phone/region, delete button fires confirm dialog, row removed, pilot-requests-empty appears. Mobile 390px: document.scrollWidth == window.innerWidth (no horizontal page overflow). VEROOGLE and Exchange unlock pages return 200.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_pilot_requests.py",
+    "/app/test_reports/pytest/pilot_requests.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "ExchangePilotSection inner content (xl:w-440px dock + flex-1 column) measures ~497px at 390px viewport but is contained by section's overflow-hidden so no page-level horizontal scroll leaks. Acceptable, but worth confirming no visual clipping of important text on narrow phones.",
+    "ExchangePilotForm error path only shows exchange-pilot-error on server 422. Native 'required' + type=email catches most bad inputs before submit — fine, but note that any future automation that disables HTML validation (novalidate) would bypass the only client-side gate."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_pilot_requests.py"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "Admin william@nexengines.com / qz4CDXZirHsKDuMM9mHoLg; Exchange unlock code 00002",
+  "seed_data_creation": "Created transient TEST_ pilot requests via API and one 'TEST PW User' via UI; all deleted at end of run (verified pilot-requests-empty).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "All beat 11 Pilot flows (backend + frontend + admin + mobile overflow) pass. Audio for steps 06 and PI was NOT regenerated (ElevenLabs cost). test_pilot_requests.py is a reusable regression suite.",
+  "rca of the issue": "N/A — no bugs encountered."
+}
