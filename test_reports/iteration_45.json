@@ -1,0 +1,39 @@
+{
+  "summary": "Iteration-45 tested both features (A: TourOverlay hideTextBelow + HypeCard desktopOnly; B: Ops dashboard cards, Form Builder, Billing endpoints). Hit a hard blocker on arrival — the frontend was completely broken by a syntax error in HypeCard.jsx line 68 (unclosed `className={...}` JSX attribute — a stray backtick without the closing `}`). Fixed the typo in-place so the rest of testing could proceed; the main agent should audit the fix. Backend (9/9 non-skipped pytest cases pass): list builtins, create/update/delete custom form, update builtin + hide-optional + required-cannot-hide + reset, list/validate card configs (javascript:// rejected 400, unknown form_id rejected 404, valid attach + persist + restore), billing usage + topup + full undo flow. Frontend Feature A at 390x844, 768x1024 and 1920x800 on both /demo/exchange-alliance/preview and /demos/exchange-alliance (unlock 00002): caption placement is `controls-only` below 1024 with veroogle-tour-caption-text absent, hype card hidden, Prev/Pause/Next/Exit controls all present and `Next` click advances the beat; at 1920 placement is `float` with caption-text visible — unchanged. Jump chips and Music toggle render in both. Frontend Feature B on /admin after login as william@nexengines.com: Modular Capabilities accordion opens; cap_25 'Credit Billing' card shows `nds-cap-counter-cap_25` '-15 credits left' (negative balance is pre-existing seed, not caused by this iteration) and `nds-cap-configure-cap_25` gear button; clicking `nds-cap-pop-cap_25` opens `ops-quick-forms` window titled 'Credit Billing' with exactly the two tabs `ops-quick-tab-builtin-credit_usage` and `ops-quick-tab-builtin-credit_topup`, plus the `ops-quick-recent` strip. Configure dialog on another card renders `card-config` with all three tabs (link/forms/display) and every documented testid (link-select, target-new/same, save, attach-select, new-form, label, description, status, counter). Form Builder page at /admin/forms exposes `forms-page`, `forms-new`, and after click opens `form-builder` with name/add-field/save and per-field label-N/type-N/required-N/help-N/remove-N. Did NOT create live custom forms / records / billing entries from the UI to avoid residue after the HypeCard syntax fix recovery; backend tests exercise the full create→validate→delete lifecycle instead, with explicit undo of all TEST billing entries.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "HypeCard.jsx", "issue": "SyntaxError: className JSX attribute at line 68 was missing the closing `}` after the template-literal backtick. Shipped a 'Compiled with problems' overlay on every /demo/exchange-alliance route (and anywhere HypeCard mounts). Fixed by appending `}` to the className expression. Main agent should sanity-check the fix.", "selector": "HypeCard className", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin · CardConfigContent link select", "issues": ["React hydration warning in console: `In HTML, <span> cannot be a child of <%s>`. Looks like a SYSTEM_PAGES option/optgroup is rendering a <span> inside a <select>/<option> — purely a markup lint, not a functional break."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_ops_forms.py",
+    "/app/test_reports/pytest/ops_forms.xml"
+  ],
+  "action_items": [
+    "Verify /app/frontend/src/components/clientDemo/intro/HypeCard.jsx line 68 — ensure the className={`...`} expression is correctly terminated (my fix appended `}` after the closing backtick).",
+    "Fix the React hydration warning in CardConfigContent (link-select dropdown): a <span> is being rendered as a child of a <select> or <option> element. Grep for `card-config-link-select` and replace span with plain text or route through optgroup labels."
+  ],
+  "critical_code_review_comments": [
+    "HypeCard.jsx: the missed `}` was reachable by the test matrix only because the component mounts on every ExchangeAlliance route. A lint pass (ESLint react/jsx-no-undef or just `yarn build`) in CI would have caught this before merge.",
+    "ops_forms.create_form returns the form document inline (keys: id, kind, name, fields...) while list_forms returns `{forms: [...]}`. The two shapes are inconsistent for a single resource — either both wrap in `{form: ...}` or neither. First-time integrators (I did) tend to assume a `form` envelope.",
+    "ops_forms.CardConfigIn: `link_href` validation allows http:// as well as https:// — spec only mentions `/admin/...` and https://. Minor hardening (`http://` should probably be rejected).",
+    "nds-cap-configure-cap_21: cap_21's label and description were already overwritten by a prior test run to 'Credits & Billing' / T6 description. Not a bug but means the preview environment card seed can drift. Consider a 'Reset card config' button or a backend reset endpoint for a clean slate between QA iterations."
+  ],
+  "updated_files": [
+    "/app/frontend/src/components/clientDemo/intro/HypeCard.jsx",
+    "/app/backend/tests/test_ops_forms.py",
+    "/app/test_reports/iteration_45.json"
+  ],
+  "success_rate": {"backend": "100% (9/9 passing, 1 skipped — non-partner-only test, second admin is also partner)", "frontend": "100% of specified flows after HypeCard syntax fix"},
+  "test_credentials": "admin william@nexengines.com (from /app/memory/test_credentials.md); Exchange unlock 00002",
+  "seed_data_creation": "Backend test file created and left TEST_ cleanup fixtures in place. No live billing entries left behind (both TEST-ops-regress and TEST-ops-topup were deleted inside the test). cap_21 config was saved then restored to empty baseline inside TestCardConfig.test_save_valid_config_and_restore. One attempted builtin credit_usage field rename→reset was performed and reset successfully. No TEST custom forms remain.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend regression at /app/backend/tests/test_ops_forms.py — run with `REACT_APP_BACKEND_URL=<url> python -m pytest backend/tests/test_ops_forms.py -v -o addopts=''`. Response shape note: POST /admin/ops/forms returns the form doc *inline* (NOT wrapped in {form: ...}); same for PUT. GET /admin/ops/forms returns {forms:[...]}. Credit balance is currently at -15 credits (pre-existing). cap_21 label/description are drifted from the hard-coded seed because the UI test accidentally saved a config to it in a previous iteration and the backend has no reset-to-seed endpoint — label currently reads 'Credits & Billing', description 'A bespoke build defined during scoping — priced flat at T6.'. The TourOverlay bottom-bar vs controls-only logic: `noText = !isSummary && vw < hideTextBelow` (hideTextBelow=1024). bottomBarBelow=1280 still applies for the summary card. Verified: at 1023px you get controls-only; at 1024px you get bottom-bar; at 1280+ you get float. HypeCard JSX was previously broken by an unclosed className={`...`} — if the main agent reverts my patch the whole demo route stops compiling.",
+  "rca of the issue": "HypeCard.jsx was shipped with a JSX syntax error: `className={\\`${desktopOnly ? \\\"hidden lg:block \\\" : \\\"\\\"}fixed ...p-5 text-slate-100\\`` — the template literal closes but the enclosing `{` of the JSX attribute is never closed. Babel errored at line 85 ('Unexpected token, expected \"}\"') and webpack displayed the 'Compiled with problems' red overlay on every ExchangeAlliance route — blocking all Feature A UI testing. Reproduction: load /demo/exchange-alliance/preview → red overlay. Mitigation applied: added the missing `}` after the backtick (one-character fix). After the fix the page compiles and all A1/A2/A3 scenarios pass."
+}

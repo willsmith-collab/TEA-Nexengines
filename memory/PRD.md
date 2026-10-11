@@ -685,3 +685,8 @@ Test data snapshot (Flow Engine, LIVE at time of writing):
 - /demo/exchange-alliance/preview (DemoPreviewPage): no code, Tap-to-begin cover -> intro -> auto tour; embed-only check for hoh2life.com (+subdomains) via ancestorOrigins/referrer; hides back link/top bar/admin tools. /demos/:slug/unlock untouched.
 - TourOverlay bottomBarBelow prop: Exchange caption docks as bottom bar under 1280px.
 - Ledger: DELETE /api/admin/billing/projects/{id}?usage=move&target_id=|delete; projects list has usage_count; DeleteProjectDialog in BillingPage. Tested iteration_44 (100%).
+
+## 2026-06 — Ops cards + Form Builder; Exchange mobile captions
+- backend/ops_forms.py (/api/admin/ops/*): card configs (nex_card_configs: link, target, forms, label/desc/status, counter), forms (builtins in code + overrides; custom in nex_forms), records (nex_form_records), activity (nex_activity), counters. Partner-only config.
+- Frontend: OpsProvider (lib/opsCards.jsx), builtinForms.js, components/ops/* (FormRenderer, QuickFormsContent, CardConfigContent, FormBuilder, RecordsTable, RecentActivityPanel), pages /admin/forms, /admin/records/:formId. Tiles: gear Configure, Pop opens quick forms, counter chip. New card cap_25 Credit Billing pre-configured (usage + topup + balance counter).
+- Exchange: TourOverlay hideTextBelow=1024 -> controls-only bar on tablet/phone; HypeCard desktopOnly. Tested iteration_45 (100%).
