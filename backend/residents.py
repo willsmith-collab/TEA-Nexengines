@@ -11,6 +11,7 @@ Strict contract:
 Only consumer: the Campus Resident capability card popup.
 """
 import os
+import socket
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -23,6 +24,20 @@ _HOH2_COLL = os.environ.get("HOH2_RESIDENTS_COLLECTION", "residents").strip() or
 
 _hoh2_client: Optional[AsyncIOMotorClient] = None
 _hoh2_db = None
+
+
+def _egress_ip() -> str:
+    """Best-effort local egress IP for the allowlist hint. Falls back to a
+    helpful literal when network discovery itself fails."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(1)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:  # noqa: BLE001
+        return "(see your pod's egress IP)"
 
 
 def _resolve_db(client):
@@ -99,11 +114,12 @@ def build_residents_router(get_current_user):
         try:
             db, coll = await _hoh2_source()
         except ConnectionError as e:
-            hint = ("hoh2life cluster is unreachable — most likely the MongoDB Atlas IP allowlist is "
-                    "blocking this preview pod. Open MongoDB Atlas → Network Access and whitelist this pod's "
-                    "egress IP 35.184.53.215 (or temporarily add 0.0.0.0/0 for a quick read-only test). "
+            ip = _egress_ip()
+            hint = (f"hoh2life cluster is unreachable — most likely the MongoDB Atlas IP allowlist is "
+                    f"blocking this preview pod. Open MongoDB Atlas → Network Access and whitelist this pod's "
+                    f"egress IP {ip} (or temporarily add 0.0.0.0/0 for a quick read-only test). "
                     f"Underlying error: {str(e)[:400]}")
-            raise HTTPException(status_code=502, detail=hint) from e
+            raise HTTPException(status_code=424, detail=hint) from e
         if db is None:
             return {
                 "source": "awaiting_connection",
@@ -121,12 +137,13 @@ def build_residents_router(get_current_user):
         except Exception as e:  # noqa: BLE001
             msg = str(e)
             if "ServerSelectionTimeoutError" in type(e).__name__ or "No replica set" in msg or "SSL" in msg or "ssl" in msg:
-                hint = ("hoh2life cluster is unreachable — most likely the Atlas IP allowlist is blocking "
-                        "this pod. Open MongoDB Atlas → Network Access and allow this preview pod's egress IP "
-                        "(or temporarily set 0.0.0.0/0 for read-only testing). "
+                ip = _egress_ip()
+                hint = (f"hoh2life cluster is unreachable — most likely the Atlas IP allowlist is blocking "
+                        f"this pod. Open MongoDB Atlas → Network Access and allow this preview pod's egress IP "
+                        f"{ip} (or temporarily set 0.0.0.0/0 for read-only testing). "
                         f"Underlying error: {msg[:400]}")
-                raise HTTPException(status_code=502, detail=hint) from e
-            raise HTTPException(status_code=502, detail=f"hoh2life source unreachable: {msg[:400]}") from e
+                raise HTTPException(status_code=424, detail=hint) from e
+            raise HTTPException(status_code=424, detail=f"hoh2life source unreachable: {msg[:400]}") from e
         return {
             "source": "hoh2life",
             "count": len(docs),

@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the Campus Resident Atlas-blocked flow end-to-end. Direct backend (localhost:8001) correctly returns HTTP 502 with a crisp allowlist hint containing 'Atlas IP allowlist', 'egress IP 35.184.53.215', and '0.0.0.0/0', plus a truncated pymongo underlying error (<=400 chars). Handler no longer leaks 500. Through the public preview URL (REACT_APP_BACKEND_URL -> Cloudflare ingress), the 502 reaches the browser but Cloudflare intercepts the upstream 5xx and REPLACES the FastAPI JSON body with its own generic HTML error page ('The origin web server returned an invalid or incomplete response to Cloudflare...'). As a result the Campus Resident popup opens cleanly, does NOT crash, and shows a red error state — but the user sees Cloudflare's generic text, NOT the actionable Atlas-allowlist hint. Backend contract: PASS. Frontend contract: PARTIAL FAIL (hint not surfaced through CF edge).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/admin/residents", "issue": "Returns 502 with correct JSON body on direct hit, but Cloudflare preview ingress strips any 5xx body and substitutes an HTML error page, so the actionable allowlist hint never reaches the browser. Consider switching to a 4xx status like 424 Failed Dependency / 409 Conflict / 422 (CF/edge passes 4xx bodies through unchanged), or return 200 with an explicit error envelope. Spec forbids 200, so 424 is the recommended compromise."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Campus Resident tile -> popup", "issue": "Popup renders Cloudflare's generic 502 HTML text instead of the backend's Atlas allowlist hint. User does not learn they need to whitelist egress IP 35.184.53.215 in MongoDB Atlas.", "affected_selectors": ["[data-testid=\"campus-residents-content\"]"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_56.json"],
+  "action_items": [
+    "Change the HTTPException status in /app/backend/residents.py (both ConnectionError and ServerSelectionTimeoutError branches) from 502 to 424 (Failed Dependency) so the JSON `detail` body passes through the Cloudflare preview ingress intact. 424 still satisfies 'not 200' and 'not 500'.",
+    "After switching to 424, re-run the frontend popup check — the red error line in CampusResidentContent.jsx should now show the exact 'Atlas IP allowlist ... egress IP 35.184.53.215 ... 0.0.0.0/0' sentence from the backend.",
+    "The real-world unblocker remains the user action: add 35.184.53.215 (or 0.0.0.0/0) to MongoDB Atlas Network Access for the customer-apps cluster. Direct TCP connect to customer-apps-shard-00-00.zxojs3.mongodb.net:27017 from this pod times out, confirming the Atlas allowlist is the blocker (not DNS, TLS, or credentials)."
+  ],
+  "critical_code_review_comments": [
+    "Good: residents.py is strictly read-only (only .find().limit().to_list), no writes, no seeding.",
+    "Good: handler catches ConnectionError and ServerSelectionTimeoutError separately and never raises a bare 500.",
+    "Risk: hardcoding 'egress IP 35.184.53.215' in the hint will go stale if the preview pod is rescheduled to a different node. Consider resolving it dynamically (e.g., `requests.get('https://api.ipify.org')` cached, or reading from an env var).",
+    "Risk: status 502 is swallowed by the Cloudflare preview edge — pick a 4xx (424) to let the body through."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (direct)", "frontend": "50% (popup renders, hint not surfaced via public ingress)"},
+  "test_credentials": "william@theexchangealliance.org / 6847Wdcaj! (super admin, verified login works)",
+  "seed_data_creation": "none — strict read-only mode, no seed data introduced",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "After the main agent switches the status code (502 -> 424), re-hit the public URL /api/admin/residents with SA bearer, confirm status 424 AND the detail JSON contains 'Atlas IP allowlist' / 'egress IP 35.184.53.215' / '0.0.0.0/0'. Then re-open the Campus Resident popup and verify the red error line now shows the full hint sentence (not the Cloudflare generic text). Pod egress IP today = 35.184.53.215 — direct TCP to customer-apps-shard-00-00.zxojs3.mongodb.net:27017 times out, confirming Atlas allowlist is the only remaining real blocker.",
+  "rca of the issue": "BACKEND: correct. On localhost:8001 the endpoint returns {status:502, detail:'...Atlas IP allowlist...egress IP 35.184.53.215...0.0.0.0/0...Underlying error: customer-apps-shard-00-00.zxojs3.mongodb.net:27017: timed out...'}. All required substrings present, underlying error truncated at 400 chars, not 500, not 200. INGRESS: Cloudflare in front of the preview URL intercepts upstream 5xx and returns its own HTML (`The origin web server returned an invalid or incomplete response to Cloudflare...`). FRONTEND: CampusResidentContent.jsx renders whatever is in error.response.data.detail — but detail is now the Cloudflare string (CF seems to proxy as JSON when Accept: application/json, or axios extracts the readable text). The actionable allowlist hint is lost. Mitigation: switch to a 4xx status (424 Failed Dependency recommended). Root cause of the Atlas timeout itself is unchanged — pod egress IP 35.184.53.215 is not whitelisted on the customer-apps Atlas cluster; user must add it in Atlas Network Access."
+}
