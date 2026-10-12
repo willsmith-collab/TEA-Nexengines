@@ -1,55 +1,70 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
-import { Truck, CalendarCheck2, LineChart, ArrowUpRight } from "lucide-react";
+import { HeartHandshake, Columns3, LineChart, Handshake, ArrowUpRight } from "lucide-react";
 import { IMAGES } from "@/lib/assets";
 import { useSmartScroll } from "@/lib/useSmartScroll";
 
 const ENGINES = [
   {
-    id: "flow",
+    id: "resident",
     kicker: "ENGINE.01",
-    name: "Flow Engine",
-    industries: "Trades · Logistics · Construction · HVAC",
-    icon: Truck,
+    name: "Resident Engine",
+    industries: "Triage · Sanctuary · Case Management",
+    icon: HeartHandshake,
     image: IMAGES.flow,
     bullets: [
-      "Inventory + parts tracking across field & shop",
-      "Foreman-to-supplier direct price checks",
-      "Truck-to-warehouse communication ledger",
-      "Job-costing tied to real-time material draw",
+      "Vibe Check intake + behavioral baseline",
+      "Big Four ID recovery and benefit routing",
+      "Daily check-ins + curfew compliance ladder",
+      "Residential bed roster with step-down pathway",
     ],
-    footnote: "Built for Wired SC — replaces text-chain chaos with a single operational surface.",
+    footnote: "Where the Lost are found — the engine that opens the door to Phase 01.",
   },
   {
-    id: "booking",
+    id: "pillar",
     kicker: "ENGINE.02",
-    name: "Booking Engine",
-    industries: "Service · Hospitality · Clinics · Wellness",
-    icon: CalendarCheck2,
+    name: "Pillar Engine",
+    industries: "4 Pillars · Life Skills · Christ-Centered Growth",
+    icon: Columns3,
     image: IMAGES.booking,
     bullets: [
-      "Client-matching + dynamic scheduling",
-      "Auto route optimization for mobile teams",
-      "Automated SMS / email follow-up sequences",
-      "No-show recovery + rebooking workflows",
+      "Case Management, Life Skills, Counseling, Daily Check-In",
+      "24-month roadmap with 8 progression checkpoints",
+      "Pillar-aligned curriculum delivery + attendance",
+      "Resident growth scoring tied to graduation gates",
     ],
-    footnote: "For businesses whose revenue lives and dies on the calendar.",
+    footnote: "The transformation framework residents stand on — Phase 02 made measurable.",
   },
   {
-    id: "capital",
+    id: "finance",
     kicker: "ENGINE.03",
-    name: "Capital Engine",
-    industries: "Retail · B2B · Wholesale · Prof. Services",
+    name: "Finance Engine",
+    industries: "Grants · Donors · Payroll · Compliance",
     icon: LineChart,
     image: IMAGES.capital,
     bullets: [
-      "Custom invoicing + contract signing",
-      "Branded client portal with document vault",
-      "Dynamic pricing calculators + quote builder",
-      "Renewal + upsell automation ledger",
+      "Donor + grant ledger with restricted-fund tracking",
+      "UCMS payroll + employer billable-hour reconciliation",
+      "Compliance dashboard: expiries, certs, drug-test cadence",
+      "Dual-signature expense approval + audit trail",
     ],
-    footnote: "Where money moves — and margin is defended.",
+    footnote: "The money engine — every dollar in, every dollar out, every dollar accounted for.",
+  },
+  {
+    id: "partner",
+    kicker: "ENGINE.04",
+    name: "Partner Engine",
+    industries: "Employers · Municipalities · Non-Profits · Certifiers",
+    icon: Handshake,
+    image: IMAGES.partner,
+    bullets: [
+      "Employer roster with pre-cert, placement + payout flow",
+      "Municipal MOU + funding partner reporting",
+      "Non-profit alliance intake and referral exchange",
+      "Certifying-body credential registry (NCCER, state agencies)",
+    ],
+    footnote: "The alliance layer — the engine that turns 250+ partners into one coordinated workforce pipeline.",
   },
 ];
 
@@ -75,17 +90,17 @@ const EnginesMatrix = () => {
               <span className="mono-label">// The Engine Suite</span>
             </div>
             <h2 className="serif-head text-4xl md:text-6xl mb-6">
-              Three engines. <span className="italic text-nex-gold">Ninety percent</span> of every small business problem.
+              Four engines. <span className="italic text-nex-gold">One alliance</span>, from the streets to a steady paycheck.
             </h2>
           </div>
           <div className="lg:col-span-5 lg:pt-6">
             <p className="text-nex-chrome text-lg leading-relaxed">
-              Traditional software companies build everything for everyone. NEX builds three <span className="text-nex-silver">core templates</span>, then re-skins and tunes them to your exact workflow. Modular scalability is why we deploy in weeks — not quarters.
+              The Exchange Alliance runs on <span className="text-nex-silver">four purpose-built engines</span>, each owning a slice of the Commitment-to-Career journey. Snap them together and the Last, the Least and the Lost move through one continuous system instead of starting over at every door.
             </p>
           </div>
         </div>
 
-        <div className="grid md:grid-cols-3 gap-6 lg:gap-8">
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8">
           {ENGINES.map((e, i) => {
             const Icon = e.icon;
             return (
@@ -125,23 +140,13 @@ const EnginesMatrix = () => {
                 <div className="metal-divider mb-4" />
                 <p className="mono-body text-[11px] italic mb-4">{e.footnote}</p>
 
-                {e.id === "flow" ? (
-                  <Link
-                    to="/demo?engine=flow"
-                    data-testid={`engine-cta-${e.id}`}
-                    className="inline-flex items-center gap-2 text-nex-gold hover:text-nex-goldbright text-sm font-semibold transition-colors"
-                  >
-                    See Live Demo <ArrowUpRight size={14} />
-                  </Link>
-                ) : (
-                  <Link
-                    to={`/demo?engine=${e.id}`}
-                    data-testid={`engine-cta-${e.id}`}
-                    className="inline-flex items-center gap-2 text-nex-gold hover:text-nex-goldbright text-sm font-semibold transition-colors"
-                  >
-                    See Live Demo <ArrowUpRight size={14} />
-                  </Link>
-                )}
+                <Link
+                  to={`/demo?engine=${e.id}`}
+                  data-testid={`engine-cta-${e.id}`}
+                  className="inline-flex items-center gap-2 text-nex-gold hover:text-nex-goldbright text-sm font-semibold transition-colors"
+                >
+                  See Live Demo <ArrowUpRight size={14} />
+                </Link>
               </motion.article>
             );
           })}
