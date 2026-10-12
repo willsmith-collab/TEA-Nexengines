@@ -62,6 +62,7 @@ import DemoPreviewPage from "@/pages/DemoPreviewPage";
 
 import { AuthProvider, ProtectedRoute } from "@/lib/auth";
 import { DynamicEngineProvider } from "@/lib/dynamicEngine";
+import { ContentProvider } from "@/lib/editable";
 import "@/lib/labelKeys";   // seeds label registry at boot
 
 // Public pages get header + footer; admin/preview/checkout pages don't (they have their own chrome)
@@ -171,7 +172,8 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <DynamicEngineProvider>
+        <ContentProvider>
+          <DynamicEngineProvider>
           <ScrollToTop />
           <AppRoutes />
           <Toaster
@@ -188,7 +190,8 @@ function App() {
               },
             }}
           />
-        </DynamicEngineProvider>
+          </DynamicEngineProvider>
+        </ContentProvider>
       </AuthProvider>
     </BrowserRouter>
   );

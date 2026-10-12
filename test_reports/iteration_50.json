@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only verification of TEA vertical pill rework on /admin. All 6 testable requirements PASSED: the admin OS surface now shows exactly 5 pills (ALL ENGINES, RESIDENT ENGINE, PILLAR ENGINE, FINANCE ENGINE, PARTNER ENGINE) with correct order, data-testids, and data-active flipping. ALL ENGINES is default-active. Every tab click updates data-testid='nds-vertical-tagline' to the exact strings specified. The duplicate engine-tab-* row on /admin/briefs is gone (0 occurrences). Public /engines still renders Flow/Booking/Capital with the 'Three engines… Ninety percent…' headline and no TEA engine labels leak. Backend GET /api/nex-os/schema confirms the 5 verticals in correct order. Legacy brand/text stragglers were detected in Live System Feed brief records (data content, not UI chrome): the strings 'FLOW ENGINE', 'VEROOGLE', 'Nexengines' show up because historic seeded briefs contain those terms in their titles/descriptions. These are seed-data stragglers, not label leakage — flagging for the main agent.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin Live System Feed", "issues": ["Historic brief records still contain legacy strings 'VEROOGLE', 'Flow Engine', 'Nexengines' in their titles/descriptions (visible in the right-rail feed). Not a tab/label leak — these are stale seeded brief records. Consider re-seeding or renaming legacy briefs to use TEA engine names."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "(Optional) Re-seed or rename legacy brief records whose titles mention 'VEROOGLE', 'Flow Engine', 'Nexengines' so the Live System Feed on /admin fully reflects the TEA rebrand."
+  ],
+  "critical_code_review_comments": [
+    "Pill rebrand correctly centralized through backend nex_os schema — single source of truth achieved.",
+    "AdminDashboard.jsx duplicate engineTab block successfully removed."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "william@theexchangealliance.org / 6847Wdcaj! (admin)",
+  "seed_data_creation": "",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "The TEA 5-pill rework is live and functional on /admin. If the user wants the Live System Feed to be fully rebranded, main agent needs to clean/update the historic brief records in the DB (titles still contain 'VEROOGLE' and 'Flow Engine').",
+  "rca of the issue": "N/A — all requested behaviors verified passing."
+}

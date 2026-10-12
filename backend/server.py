@@ -136,16 +136,24 @@ async def get_current_user(authorization: Optional[str] = Header(None)) -> dict:
         raise HTTPException(status_code=401, detail="Invalid token")
 
 
-async def require_partner(current=Depends(get_current_user)) -> dict:
-    """Partner-only endpoints (dual approval, distributions). William + Robert
-    are seeded as role='partner'; every other admin is role='staff' and cannot
-    approve expenses or record distributions."""
-    if current.get("role") != "partner":
+def require_partner(current=Depends(get_current_user)) -> dict:
+    """Partner-only endpoints (dual approval, distributions). William is
+    seeded as role='super_admin' which is treated as partner-plus."""
+    if current.get("role") not in ("partner", "super_admin"):
         raise HTTPException(
             status_code=403,
             detail="Partner access required. Only Partners can approve expenses or record distributions.",
         )
     return current
+
+
+def require_role(role: str):
+    """Factory: returns a FastAPI dependency that gates an endpoint behind a role."""
+    async def _dep(current=Depends(get_current_user)) -> dict:
+        if current.get("role") != role:
+            raise HTTPException(status_code=403, detail=f"{role.replace('_',' ').title()} access required.")
+        return current
+    return _dep
 
 
 # ============================================================
@@ -660,7 +668,8 @@ async def login(payload: LoginIn):
             "email": user["email"],
             "name": user.get("name", "Owner"),
             "role": user.get("role", "staff"),
-            "is_partner": user.get("role") == "partner",
+            "is_partner": user.get("role") in ("partner", "super_admin"),
+            "is_super_admin": user.get("role") == "super_admin",
             "has_pin": bool(user.get("pin_hash")),
         },
     }
@@ -795,7 +804,8 @@ async def pin_login(payload: PinLoginIn):
             "email": user["email"],
             "name": user.get("name", "Owner"),
             "role": user.get("role", "staff"),
-            "is_partner": user.get("role") == "partner",
+            "is_partner": user.get("role") in ("partner", "super_admin"),
+            "is_super_admin": user.get("role") == "super_admin",
             "has_pin": True,
         },
     }
@@ -858,7 +868,8 @@ async def google_exchange(x_session_id: Optional[str] = Header(None, alias="X-Se
             "email": user["email"],
             "name": user.get("name", email),
             "role": user.get("role", "staff"),
-            "is_partner": user.get("role") == "partner",
+            "is_partner": user.get("role") in ("partner", "super_admin"),
+            "is_super_admin": user.get("role") == "super_admin",
             "has_pin": bool(user.get("pin_hash")),
             "picture": user.get("picture"),
         },
@@ -1044,7 +1055,8 @@ def _user_public(u: dict) -> dict:
         "email": u.get("email"),
         "name": u.get("name"),
         "role": u.get("role", "staff"),
-        "is_partner": u.get("role") == "partner",
+        "is_partner": u.get("role") in ("partner", "super_admin"),
+        "is_super_admin": u.get("role") == "super_admin",
         "has_pin": bool(u.get("pin_hash")),
         "mobile_phone_number": u.get("mobile_phone_number", ""),
         "sms_alerts_enabled": bool(u.get("sms_alerts_enabled", False)),
@@ -3101,8 +3113,9 @@ async def startup():
             await db.users.update_one({"email": email}, {"$set": updates})
             logger.info(f"Admin refreshed: {email} (role={role}, changes={list(updates.keys())})")
 
-    # Primary admin (partner)
-    await seed_admin(ADMIN_EMAIL, ADMIN_PASSWORD, os.environ.get("ADMIN_NAME", "William O. Smith"), role="partner")
+    # Primary admin (partner) — upgraded to super_admin so the owner can edit
+    # inline UI copy anywhere on the platform.
+    await seed_admin(ADMIN_EMAIL, ADMIN_PASSWORD, os.environ.get("ADMIN_NAME", "William O. Smith"), role="super_admin")
 
     # Additional admins (slots 2..5)
     for i in range(2, 6):
@@ -3187,6 +3200,10 @@ from roi import build_roi_router
 api.include_router(build_roi_router(db=db, get_current_user=get_current_user))  # /api/admin/roi/*
 from db_manager import build_db_router
 api.include_router(build_db_router(db=db, get_current_user=get_current_user))   # /api/admin/db/*
+
+# Super-Admin inline content editing (public reads · SA writes)
+from content_labels import build_content_router
+api.include_router(build_content_router(db=db, require_role=require_role))  # /api/content/labels/*
 
 @app.on_event("startup")
 async def _sandbox_startup():

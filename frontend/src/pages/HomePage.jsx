@@ -5,6 +5,7 @@
  */
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import { Editable } from "@/lib/editable";
 import {
   HeartHandshake, ArrowRight, Play, Heart, Users, Briefcase, Columns3, Home,
   ArrowUpRight, Building2, HandCoins, Receipt, ClipboardList, ShieldCheck,
