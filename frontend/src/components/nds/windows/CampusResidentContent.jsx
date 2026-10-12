@@ -17,6 +17,55 @@ const authHeader = () => {
   }
 };
 
+const byName = (a, b) => (a.name || "").localeCompare(b.name || "");
+const byIntake = (a, b) => String(a.intake_date || "").localeCompare(String(b.intake_date || ""));
+const SORTS = {
+  name_asc: { label: "Name A–Z", fn: byName },
+  name_desc: { label: "Name Z–A", fn: (a, b) => byName(b, a) },
+  intake_new: { label: "Newest intake", fn: (a, b) => byIntake(b, a) },
+  intake_old: { label: "Oldest intake", fn: byIntake },
+  status: { label: "Status", fn: (a, b) => String(a.status || "").localeCompare(String(b.status || "")) || byName(a, b) },
+};
+const VIEWS = [["active", "Active"], ["inactive", "Inactive"], ["all", "All"]];
+
+function usePersisted(key, initial) {
+  const [val, setVal] = useState(() => {
+    try { return localStorage.getItem(key) || initial; } catch { return initial; }
+  });
+  const set = (v) => { setVal(v); try { localStorage.setItem(key, v); } catch { /* storage unavailable */ } };
+  return [val, set];
+}
+
+function RosterControls({ view, setView, sort, setSort, counts }) {
+  return (
+    <div data-testid="campus-residents-controls" className="px-5 py-2.5 border-b border-white/10 flex flex-wrap items-center gap-2">
+      {VIEWS.map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => setView(id)}
+          data-testid={`campus-residents-filter-${id}`}
+          aria-pressed={view === id}
+          className={`px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.18em] uppercase transition-colors ${
+            view === id ? "border-nex-gold bg-nex-gold/15 text-nex-gold" : "border-white/10 text-nex-muted hover:text-nex-silver hover:border-white/30"
+          }`}
+        >
+          {label} · {counts[id]}
+        </button>
+      ))}
+      <select
+        value={sort}
+        onChange={(e) => setSort(e.target.value)}
+        data-testid="campus-residents-sort"
+        aria-label="Sort residents"
+        className="ml-auto bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver font-mono text-[11px] px-2 py-1 rounded-sm"
+      >
+        {Object.entries(SORTS).map(([id, s]) => <option key={id} value={id}>{s.label}</option>)}
+      </select>
+    </div>
+  );
+}
+
 export default function CampusResidentContent() {
   const [state, setState] = useState({ loading: true, rows: [], source: "", error: null });
   const [query, setQuery] = useState("");
@@ -41,13 +90,21 @@ export default function CampusResidentContent() {
     return () => { alive = false; };
   }, [attempt]);
 
+  const [view, setView] = usePersisted("tea_residents_view", "active");
+  const [sort, setSort] = usePersisted("tea_residents_sort", "name_asc");
+  const isActive = (r) => String(r.status || "").toLowerCase() === "active";
+  const counts = { active: state.rows.filter(isActive).length, all: state.rows.length };
+  counts.inactive = counts.all - counts.active;
+
   const filtered = state.rows.filter((r) => {
+    if (view === "active" && !isActive(r)) return false;
+    if (view === "inactive" && isActive(r)) return false;
     if (!query) return true;
     const q = query.toLowerCase();
     return (r.name || "").toLowerCase().includes(q)
         || (r.resident_id || "").toLowerCase().includes(q)
         || (r.status || "").toLowerCase().includes(q);
-  });
+  }).sort(SORTS[sort]?.fn || SORTS.name_asc.fn);
 
   if (selected) {
     return <ResidentDetail resident={selected} onBack={() => setSelected(null)} />;
@@ -73,8 +130,11 @@ export default function CampusResidentContent() {
             {state.source === "hoh2life" ? "hoh2life · live" : state.source === "offline" ? "hoh2life · offline" : "not connected"}
           </span>
         </div>
-        <span className="font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold">{filtered.length}</span>
+        <span data-testid="campus-residents-count" className="font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold">{filtered.length}</span>
       </div>
+      {state.source === "hoh2life" && (
+        <RosterControls view={view} setView={setView} sort={sort} setSort={setSort} counts={counts} />
+      )}
 
       {state.loading ? (
         <div className="flex-1 flex items-center justify-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading residents...</div>
