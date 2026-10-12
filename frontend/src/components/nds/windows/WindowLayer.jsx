@@ -18,6 +18,7 @@ import {
   OpenModuleContent,
 } from "@/components/nds/windows/ActionContent";
 import CampusResidentContent from "@/components/nds/windows/CampusResidentContent";
+import ResidentIntakeContent from "@/components/nds/windows/ResidentIntakeContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -29,6 +30,7 @@ const KIND_MAP = {
   quickForms:        { Content: QuickFormsContent,    kicker: "// QUICK ENTRY" },
   cardConfig:        { Content: CardConfigContent,    kicker: "// CONFIGURE CARD" },
   campus_residents:  { Content: CampusResidentContent, kicker: "// CAMPUS · RESIDENT ROSTER" },
+  resident_intake:   { Content: ResidentIntakeContent, kicker: "// HOH2LIFE · RESIDENT INTAKE" },
 };
 
 const titleFor = (win) => {

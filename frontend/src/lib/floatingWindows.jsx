@@ -27,6 +27,7 @@ const DEFAULT_SIZE = {
   step_coaching: { w: 560, h: 620 },
   quickForms:    { w: 460, h: 600 },
   cardConfig:    { w: 520, h: 640 },
+  resident_intake: { w: 640, h: 720 },
 };
 
 const cascadeStep = 32;

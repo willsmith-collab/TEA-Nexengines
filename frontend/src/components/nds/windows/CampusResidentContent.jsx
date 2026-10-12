@@ -228,7 +228,7 @@ function ResidentDetail({ resident, onBack }) {
   );
 }
 
-function OfflineNotice({ error, onRetry }) {
+export function OfflineNotice({ error, onRetry }) {
   return (
     <div data-testid="campus-residents-error" className="flex-1 flex items-center justify-center p-8">
       <div className="max-w-sm text-center">

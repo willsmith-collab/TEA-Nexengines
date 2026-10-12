@@ -260,7 +260,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     rows = [
         # (cap_id_keep, label, status, tone, icon, description, modal_kind, href, build_tier, est_credits)
         ("cap_00", "Campus Resident",       "LIVE",             "live",   "users",           "Browse the hoh2life resident roster — tap any resident for the full dossier.",  "campus_residents", "/admin",                   1,  0),
-        ("cap_16", "Timeline Audit Trail",   "LIVE",             "live",   "history",         "Full audit stream — every note, edit, payment, and click across the platform.", "open_module", "/admin/contacts",              1,  60),
+        ("cap_16", "Resident Intake",        "HOH2LIFE FORM",    "live",   "clipboard-check", "Complete the hoh2life resident intake — finished intakes land in Campus Resident.", "resident_intake", "/admin",                1,  60),
         ("cap_01", "Engine Briefs",          "3 LIVE",           "live",   "clipboard-list",  "Every friction audit brief. Submit a new one right from here.",                 "brief_intake","/admin/briefs",                1,  80),
         ("cap_15", "CRM Contacts & Notes",   "LIVE",             "live",   "notebook-pen",    "Every customer record + private + client-visible notes.",                       "new_contact", "/admin/contacts",              1, 100),
         ("cap_09", "Natural-Language UI Mods","WIP",             "wip",    "sparkles",        "Chat with the console to reshape it: 'add a column here', 'rename this tile'.", "open_module", "/admin/nds",                   1, 120),
@@ -722,7 +722,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_13": {"metric": pill(sms_msgs, "message"),          "is_live": True},
             "cap_14": {"metric": pill(documents, "document"),        "is_live": documents > 0},
             "cap_15": {"metric": pill(contacts, "record"),           "is_live": contacts > 0},
-            "cap_16": {"metric": pill(timeline_evts, "event"),       "is_live": timeline_evts > 0},
+            "cap_16": {"metric": "HOH2LIFE · INTAKE",                "is_live": True},
             "cap_17": {"metric": pill(bank_accts, "account"),        "is_live": bank_accts > 0},
             "cap_18": {"metric": pill(distributions, "distribution"),"is_live": distributions > 0},
             "cap_19": {"metric": "QUEUED · Q3",                      "is_live": False},
@@ -1084,6 +1084,12 @@ async def ensure_nex_os_schema(db) -> None:
         # status, tone, description, modal_kind, href, notes, audit); pull
         # build_tier / est_credits from the fresh template as source of truth.
         merged_entry = {**fresh, **current}
+        if cap_id == "cap_02" and current.get("modal_kind") == "resident_intake":
+            merged_entry.update({k: fresh[k] for k in ("label", "status", "description", "modal_kind", "href")})
+            need_write = True
+        if cap_id == "cap_16" and current.get("modal_kind") == "open_module":
+            merged_entry.update({k: fresh[k] for k in ("status", "icon", "description", "modal_kind", "href")})
+            need_write = True
         merged_entry["build_tier"]  = fresh["build_tier"]
         merged_entry["est_credits"] = fresh["est_credits"]
         merged.append(merged_entry)

@@ -18,6 +18,11 @@ from typing import Optional
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel
+
+
+class IntakeIn(BaseModel):
+    answers: dict
 
 
 _HOH2_URI = os.environ.get("HOH2_MONGO_URL", "").strip()
@@ -26,6 +31,7 @@ _HOH2_COLL = os.environ.get("HOH2_RESIDENTS_COLLECTION", "residents").strip() or
 
 _HOH2_API_URL = os.environ.get("HOH2_API_URL", "").strip().rstrip("/")
 _HOH2_API_TOKEN = os.environ.get("HOH2_API_TOKEN", "").strip()
+_HOH2_INTAKE_TOKEN = os.environ.get("HOH2_INTAKE_TOKEN", "").strip()
 
 _hoh2_client: Optional[AsyncIOMotorClient] = None
 _hoh2_db = None
@@ -164,6 +170,30 @@ async def _fetch_via_api(limit: int) -> dict:
     }
 
 
+async def _hoh2_call(method: str, path: str, token: str, **kw) -> dict:
+    url = f"{_HOH2_API_URL}{path}"
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            r = await client.request(method, url, headers={"X-Export-Token": token}, **kw)
+    except httpx.HTTPError as e:
+        raise HTTPException(status_code=424, detail={
+            "code": "hoh2_api_unreachable", "message": "Could not reach hoh2life.",
+            "technical": f"{url}: {str(e)[:250]}"}) from e
+    is_json = "application/json" in r.headers.get("content-type", "")
+    if r.status_code in (200, 201) and is_json:
+        return r.json()
+    if r.status_code == 422 and is_json:
+        raise HTTPException(status_code=422, detail=r.json().get("detail") or "hoh2life rejected the intake")
+    msg = {401: "hoh2life rejected the access token.",
+           404: "hoh2life hasn't published this endpoint yet. Add it to hoh2life and redeploy."
+           }.get(r.status_code, "hoh2life returned an unexpected response.")
+    if r.status_code == 200:
+        msg = "hoh2life hasn't published this endpoint yet. Add it to hoh2life and redeploy."
+    raise HTTPException(status_code=424, detail={
+        "code": "hoh2_api_error", "message": msg,
+        "technical": f"HTTP {r.status_code} from {url}: {r.text[:200]}"})
+
+
 def build_residents_router(get_current_user):
     router = APIRouter(prefix="/admin/residents", tags=["residents"])
 
@@ -203,5 +233,16 @@ def build_residents_router(get_current_user):
                 "collection": coll,
             },
         }
+
+    @router.get("/intake-form")
+    async def intake_form(user=Depends(get_current_user)):  # noqa: ARG001
+        return await _hoh2_call("GET", "/api/export/intake-form", _HOH2_API_TOKEN)
+
+    @router.post("/intake")
+    async def submit_intake(body: IntakeIn, user=Depends(get_current_user)):
+        if not _HOH2_INTAKE_TOKEN:
+            raise HTTPException(status_code=503, detail="HOH2_INTAKE_TOKEN is not configured")
+        payload = {"answers": body.answers, "source": "tea", "submitted_by": user.get("email")}
+        return await _hoh2_call("POST", "/api/intake/residents", _HOH2_INTAKE_TOKEN, json=payload)
 
     return router

@@ -62,7 +62,7 @@ const DEMO_CAP_METRICS = {
   cap_09:{metric:"WIP · Q2",is_live:false},      cap_10:{metric:"3 SEATS",is_live:true},
   cap_11:{metric:"RBAC · ENFORCED",is_live:true},cap_12:{metric:"34 DOCS · 7D",is_live:true},
   cap_13:{metric:"2 PROJECTS",is_live:true},     cap_14:{metric:"8 TASKS OPEN",is_live:true},
-  cap_15:{metric:"KANBAN · ACTIVE",is_live:true},cap_16:{metric:"AUDIT · LIVE",is_live:true},
+  cap_15:{metric:"KANBAN · ACTIVE",is_live:true},cap_16:{metric:"HOH2LIFE · INTAKE",is_live:true},
   cap_17:{metric:"SMTP · HEALTHY",is_live:true}, cap_18:{metric:"SMS · DORMANT",is_live:false},
   cap_19:{metric:"WIP · Q3",is_live:false},      cap_20:{metric:"WIP · Q3",is_live:false},
   cap_21:{metric:"WIP · Q4",is_live:false},      cap_22:{metric:"WIP · Q4",is_live:false},
