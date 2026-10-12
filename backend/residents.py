@@ -15,6 +15,7 @@ import socket
 import urllib.request
 from typing import Optional
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from motor.motor_asyncio import AsyncIOMotorClient
 
@@ -22,6 +23,9 @@ from motor.motor_asyncio import AsyncIOMotorClient
 _HOH2_URI = os.environ.get("HOH2_MONGO_URL", "").strip()
 _HOH2_DB = os.environ.get("HOH2_DB_NAME", "").strip()
 _HOH2_COLL = os.environ.get("HOH2_RESIDENTS_COLLECTION", "residents").strip() or "residents"
+
+_HOH2_API_URL = os.environ.get("HOH2_API_URL", "").strip().rstrip("/")
+_HOH2_API_TOKEN = os.environ.get("HOH2_API_TOKEN", "").strip()
 
 _hoh2_client: Optional[AsyncIOMotorClient] = None
 _hoh2_db = None
@@ -126,6 +130,36 @@ def _unreachable(e: Exception) -> dict:
     }
 
 
+async def _fetch_via_api(limit: int) -> dict:
+    url = f"{_HOH2_API_URL}/api/export/residents"
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            r = await client.get(url, params={"limit": limit}, headers={"X-Export-Token": _HOH2_API_TOKEN})
+    except httpx.HTTPError as e:
+        raise HTTPException(status_code=424, detail={
+            "code": "hoh2_api_unreachable",
+            "message": "Could not reach the hoh2life export API.",
+            "technical": f"{url}: {str(e)[:250]}",
+        }) from e
+    if r.status_code != 200 or "application/json" not in r.headers.get("content-type", ""):
+        msg = {401: "hoh2life rejected the export token. Make sure EXPORT_TOKEN matches on both apps.",
+               404: "hoh2life export endpoint not found. Add the export snippet to hoh2life and redeploy."
+               }.get(r.status_code, "hoh2life export API returned an unexpected response.")
+        if r.status_code == 200:
+            msg = "hoh2life export endpoint not found. Add the export snippet to hoh2life and redeploy."
+        raise HTTPException(status_code=424, detail={
+            "code": "hoh2_api_error", "message": msg,
+            "technical": f"HTTP {r.status_code} from {url}: {r.text[:200]}",
+        })
+    docs = r.json().get("residents", [])
+    return {
+        "source": "hoh2life",
+        "count": len(docs),
+        "residents": [_project(d) for d in docs],
+        "connection": {"env_set": True, "via": "export_api", "collection": _HOH2_COLL},
+    }
+
+
 def build_residents_router(get_current_user):
     router = APIRouter(prefix="/admin/residents", tags=["residents"])
 
@@ -133,6 +167,8 @@ def build_residents_router(get_current_user):
     async def list_residents(limit: int = 200, user=Depends(get_current_user)):  # noqa: ARG001
         if limit < 1 or limit > 1000:
             raise HTTPException(status_code=400, detail="limit must be 1-1000")
+        if _HOH2_API_URL and _HOH2_API_TOKEN:
+            return await _fetch_via_api(limit)
         try:
             db, coll = await _hoh2_source()
         except ConnectionError as e:
