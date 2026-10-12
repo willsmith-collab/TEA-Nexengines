@@ -1,0 +1,42 @@
+{
+  "summary": "Re-tested iteration_51 action items on hero inline editing. Public visitor sees 3 data-content-key elements (subline/scripture/mission) with NO pencils. SA login works, hover reveals amber pencil, popover opens with prefilled text, PATCH /api/content/labels/home.hero.subline returned 200, DOM updated instantly, incognito public visitor saw new text immediately, /admin regression (5 engine pills) still passes. Cleanup DELETE 200 restored default. ALL 6 end-to-end scenarios PASS for the three wrapped keys. HOWEVER, two real issues surfaced during testing + one scope gap vs. the review request.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Editable (lib/editable.jsx line 90)",
+        "issue": "Root Tag className hard-codes 'relative group inline' which overrides the consumer's 'block' class. As a result, on the home hero, the scripture line (MATTHEW 25:40 · LUKE 19:10) and the long mission paragraph now flow INLINE with the subline instead of appearing on their own lines. Visible layout regression confirmed via screenshot. Fix: drop 'inline' or make it conditional (e.g., default to inline for span, keep block for p/div, or remove and let consumer control display).",
+        "selector": "[data-content-key='home.hero.scripture'], [data-content-key='home.hero.mission']",
+        "priority": "HIGH"
+      },
+      {
+        "component": "Editable popover",
+        "issue": "React hydration warning: '<div> cannot be a descendant of <p>'. Occurs because Editable renders Tag=p (for subline/mission) with a nested <span> popover that contains <div> children (the Edit header + button row). Console error observed every render. Fix: switch inner wrapper and header elements to <span> with display:block, or use the Tag only for the text and render pencil/popover as siblings via Portal.",
+        "selector": "[data-testid='editable-popover-home.hero.subline']",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      { "screen": "HomePage hero", "issues": ["Scripture + mission currently run inline into the subline paragraph due to Editable forcing 'inline' class — breaks the intended vertical rhythm of the hero."] }
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix /app/frontend/src/lib/editable.jsx line 90: remove the hard-coded 'inline' from the Tag className (or make it only apply when as==='span'). This is a visible layout regression on the home hero caused by the recent wrap work.",
+    "Fix the React hydration warning: avoid rendering <div> inside <p>. Easiest: change the popover inner header/row wrappers from <div> to <span className='block'>, or render the popover via a Portal so it is not a descendant of the <p> tag.",
+    "Confirm the intent for home.hero.eyebrow: the review request stated it was wrapped around line 142 but the code at /app/frontend/src/pages/HomePage.jsx lines 139-142 still shows a plain div with data-testid='hero-eyebrow' and no <Editable> wrapper. Either wrap it or update the request."
+  ],
+  "critical_code_review_comments": [
+    "editable.jsx hard-codes 'inline' on the root Tag which fights with consumer-provided display classes — a general bug, not just hero-specific.",
+    "Nesting block-level elements inside Editable-as-'p' produces invalid HTML (hydration errors). Consider using Portal for the popover so DOM structure stays valid regardless of Tag."
+  ],
+  "updated_files": [],
+  "success_rate": { "backend": "n/a (not re-tested per request)", "frontend": "100% for the 6 explicit test cases on wrapped keys; eyebrow test N/A (code not wrapped)" },
+  "test_credentials": "Super Admin: william@theexchangealliance.org / 6847Wdcaj!",
+  "seed_data_creation": "Created and then deleted a temporary override for home.hero.subline via SA PATCH/DELETE; final state restored to default 'Serving the Last, the Least and the Lost: HIS Mission, HIS Mandate'.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The 3 wrapped keys (subline/scripture/mission) work end-to-end. The eyebrow is NOT wrapped despite the review request wording. The main visual issue is editable.jsx forcing 'inline' on the Tag which causes the scripture + mission to collapse inline into the subline paragraph on the home hero — see screenshot and test output. Also console hydration warning (<div> inside <p>) needs fixing. Cleanup is already done; home page is at default.",
+  "rca of the issue": "editable.jsx line 90: `className={`relative group inline ${className}`}`. The hard-coded 'inline' Tailwind utility sets `display: inline` on the <p> element. Tailwind's 'block' class the consumer passes last in the className string does not win because Tailwind utilities are globally defined in CSS — the one declared later in the compiled stylesheet wins, not the one later in the class attribute. So 'inline' overrides 'block', making subsequent sibling text flow next to the subline instead of below it. Additionally the popover's inner <div> elements inside the <p> Tag violate HTML nesting rules, producing hydration warnings."
+}

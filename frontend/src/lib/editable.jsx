@@ -16,6 +16,7 @@
  *   updates the context, and the new text appears instantly for everyone.
  */
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import ReactDOM from "react-dom";
 import { Pencil, Check, X, Loader2 } from "lucide-react";
 import axios from "axios";
 import { useAuth } from "@/lib/auth";
@@ -86,23 +87,35 @@ export function Editable({ keyId, as = "span", children, className = "", style, 
     return <Tag className={className} style={style} data-content-key={keyId}>{current || placeholder}</Tag>;
   }
 
+  const [anchor, setAnchor] = useState(null);
+  const [coords, setCoords] = useState({ left: 0, top: 0 });
+  const openPopover = () => {
+    if (anchor) {
+      const r = anchor.getBoundingClientRect();
+      setCoords({ left: r.left + window.scrollX, top: r.bottom + window.scrollY + 6 });
+    }
+    start();
+  };
+
   return (
-    <Tag className={`relative group inline ${className}`} style={style} data-content-key={keyId}>
-      {current || <span className="opacity-50 italic">{placeholder || `[${keyId}]`}</span>}
-      <button
-        type="button"
-        onClick={start}
-        aria-label={`Edit ${keyId}`}
-        data-testid={`editable-pencil-${keyId}`}
-        className="ml-1 align-middle opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center justify-center h-5 w-5 rounded-sm bg-amber-300/90 hover:bg-amber-200 text-slate-900 shadow-sm"
-      >
-        <Pencil className="h-3 w-3" />
-      </button>
-      {open && (
-        <span
+    <>
+      <Tag ref={setAnchor} className={`relative group ${className}`} style={style} data-content-key={keyId}>
+        {current || <span className="opacity-50 italic">{placeholder || `[${keyId}]`}</span>}
+        <button
+          type="button"
+          onClick={openPopover}
+          aria-label={`Edit ${keyId}`}
+          data-testid={`editable-pencil-${keyId}`}
+          className="ml-1 align-middle opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center justify-center h-5 w-5 rounded-sm bg-amber-300/90 hover:bg-amber-200 text-slate-900 shadow-sm"
+        >
+          <Pencil className="h-3 w-3" />
+        </button>
+      </Tag>
+      {open && ReactDOM.createPortal(
+        <div
           data-testid={`editable-popover-${keyId}`}
-          className="absolute left-0 top-full z-[9999] mt-2 w-[320px] rounded-md bg-slate-900 text-slate-100 border border-amber-400/60 shadow-2xl p-3"
-          style={{ fontFamily: "Inter, sans-serif", fontSize: "13px", lineHeight: 1.4, color: "#f1f5f9" }}
+          className="fixed z-[9999] w-[320px] rounded-md bg-slate-900 text-slate-100 border border-amber-400/60 shadow-2xl p-3"
+          style={{ left: coords.left, top: coords.top, fontFamily: "Inter, sans-serif", fontSize: "13px", lineHeight: 1.4, color: "#f1f5f9" }}
           onClick={(e) => e.stopPropagation()}
         >
           <div className="text-[10px] font-mono tracking-widest uppercase text-amber-300 mb-1">Edit · {keyId}</div>
@@ -128,8 +141,9 @@ export function Editable({ keyId, as = "span", children, className = "", style, 
               </button>
             </div>
           </div>
-        </span>
+        </div>,
+        document.body,
       )}
-    </Tag>
+    </>
   );
 }

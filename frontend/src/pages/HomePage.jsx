@@ -138,7 +138,7 @@ const Hero = () => (
       <div className="max-w-3xl py-20 lg:py-24">
         <div data-testid="hero-eyebrow" className="inline-flex items-center gap-2.5 mb-8 px-4 py-1.5 bg-white/10 backdrop-blur-md rounded-full border border-white/20">
           <span className="h-1.5 w-1.5 rounded-full" style={{ background: C.gold }} />
-          <span className="tea-mono text-[10px] tracking-[0.25em] uppercase text-white/90">Commitment to Career · Three Phases</span>
+          <Editable keyId="home.hero.eyebrow" as="span" className="tea-mono text-[10px] tracking-[0.25em] uppercase text-white/90">Commitment to Career · Three Phases</Editable>
         </div>
 
         <h1 data-testid="hero-headline" className="tea-wordmark text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-[1] uppercase whitespace-nowrap">
