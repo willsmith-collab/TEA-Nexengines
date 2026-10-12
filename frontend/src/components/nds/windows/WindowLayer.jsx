@@ -17,16 +17,18 @@ import {
   SendSmsContent,
   OpenModuleContent,
 } from "@/components/nds/windows/ActionContent";
+import CampusResidentContent from "@/components/nds/windows/CampusResidentContent";
 
 const KIND_MAP = {
-  quickEdit:     { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
-  brief_intake:  { Content: BriefIntakeContent,   kicker: "// NEW FRICTION AUDIT BRIEF" },
-  new_contact:   { Content: NewContactContent,    kicker: "// NEW CRM CONTACT" },
-  send_sms:      { Content: SendSmsContent,       kicker: "// SEND SMS" },
-  open_module:   { Content: OpenModuleContent,    kicker: "// OPEN MODULE" },
-  step_coaching: { Content: StepCoachingContent,  kicker: "// STEP COACHING" },
-  quickForms:    { Content: QuickFormsContent,    kicker: "// QUICK ENTRY" },
-  cardConfig:    { Content: CardConfigContent,    kicker: "// CONFIGURE CARD" },
+  quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
+  brief_intake:      { Content: BriefIntakeContent,   kicker: "// NEW FRICTION AUDIT BRIEF" },
+  new_contact:       { Content: NewContactContent,    kicker: "// NEW CRM CONTACT" },
+  send_sms:          { Content: SendSmsContent,       kicker: "// SEND SMS" },
+  open_module:       { Content: OpenModuleContent,    kicker: "// OPEN MODULE" },
+  step_coaching:     { Content: StepCoachingContent,  kicker: "// STEP COACHING" },
+  quickForms:        { Content: QuickFormsContent,    kicker: "// QUICK ENTRY" },
+  cardConfig:        { Content: CardConfigContent,    kicker: "// CONFIGURE CARD" },
+  campus_residents:  { Content: CampusResidentContent, kicker: "// CAMPUS · RESIDENT ROSTER" },
 };
 
 const titleFor = (win) => {

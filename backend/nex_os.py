@@ -259,11 +259,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     """
     rows = [
         # (cap_id_keep, label, status, tone, icon, description, modal_kind, href, build_tier, est_credits)
-        #
-        # Cards are ORDERED easiest → hardest by build cost so pricing reads
-        # left-to-right, top-to-bottom. `cap_id_keep` preserves the original
-        # cap_XX id (used everywhere: capability-metrics, category, per-tile
-        # deep links) so we can reorder without breaking existing references.
+        ("cap_00", "Campus Resident",       "LIVE",             "live",   "users",           "Browse the hoh2life resident roster — tap any resident for the full dossier.",  "campus_residents", "/admin",                   1,  0),
         ("cap_16", "Timeline Audit Trail",   "LIVE",             "live",   "history",         "Full audit stream — every note, edit, payment, and click across the platform.", "open_module", "/admin/contacts",              1,  60),
         ("cap_01", "Engine Briefs",          "3 LIVE",           "live",   "clipboard-list",  "Every friction audit brief. Submit a new one right from here.",                 "brief_intake","/admin/briefs",                1,  80),
         ("cap_15", "CRM Contacts & Notes",   "LIVE",             "live",   "notebook-pen",    "Every customer record + private + client-visible notes.",                       "new_contact", "/admin/contacts",              1, 100),
