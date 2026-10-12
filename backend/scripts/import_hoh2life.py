@@ -30,9 +30,11 @@ def json_docs(path: Path):
     raw = (gzip.open(path, "rt") if path.suffix == ".gz" else open(path)).read().strip()
     if not raw:
         return []
-    if raw[0] == "[":
-        return json_util.loads(raw)
-    return [json_util.loads(line) for line in raw.splitlines() if line.strip()]
+    try:
+        data = json_util.loads(raw)
+        return data if isinstance(data, list) else [data]
+    except ValueError:
+        return [json_util.loads(line) for line in raw.splitlines() if line.strip()]
 
 
 def coll_name(path: Path) -> str:
@@ -48,7 +50,8 @@ def main(src: str, target: str) -> None:
         z.extractall(work / "x")
     files = [p for p in (work / "x").rglob("*") if p.is_file() and "__MACOSX" not in p.parts]
     bson_files = [p for p in files if p.name.endswith((".bson", ".bson.gz"))]
-    json_files = [p for p in files if p.name.endswith((".json", ".json.gz")) and ".metadata." not in p.name]
+    json_files = [p for p in files if p.name.endswith((".json", ".json.gz"))
+                  and ".metadata." not in p.name and p.name != "MANIFEST.json"]
     db = MongoClient(MONGO_URL)[target]
 
     if bson_files:
