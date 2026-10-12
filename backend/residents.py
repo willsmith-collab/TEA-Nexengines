@@ -114,8 +114,12 @@ def _project(doc: dict) -> dict:
            or str(doc.get("_id") or "")[-8:])
     status = (doc.get("status") or doc.get("current_status") or doc.get("phase")
               or doc.get("stage") or "—")
-    phase = doc.get("phase") or doc.get("stage")
-    bed = doc.get("bed") or doc.get("bed_assignment") or doc.get("room")
+    if doc.get("preferred_name") and doc.get("last_name"):
+        name = f"{doc['preferred_name']} {doc['last_name']}"
+    phase = doc.get("current_phase") or doc.get("phase") or doc.get("stage")
+    housing = doc.get("housing") or {}
+    bed = (" · ".join(str(housing[k]) for k in ("property", "room", "bed") if housing.get(k))
+           or doc.get("bed") or doc.get("bed_assignment") or doc.get("room"))
     intake = doc.get("intake_date") or doc.get("admitted_at") or doc.get("created_at")
     return {"name": name, "resident_id": str(rid), "status": status,
             "phase": phase, "bed": bed, "intake_date": intake}
