@@ -1,0 +1,50 @@
+{
+  "summary": "Backend SA content_labels router 100% passing (5/5 pytest). PATCH persists, public GET reflects overrides immediately, unauth PATCH returns 401, SA login returns is_super_admin=true and is_partner=true. CRITICAL frontend miss: HomePage.jsx imports <Editable> on line 8 but never actually wraps the hero eyebrow / subline / scripture / mission anywhere — grep for 'Editable' in HomePage.jsx returns only the import line, and the live DOM has 0 elements with data-content-key under both public and SA sessions. Therefore no pencils ever render for the SA (verified via Playwright with real SA token in localStorage). The ContentProvider + <Editable> library itself is correct — only the integration on HomePage.jsx is missing.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "HomePage.jsx Hero",
+        "issue": "Hero section (eyebrow / subline / scripture / mission) is NOT wrapped with <Editable keyId=...>. Import exists at line 8 but zero usages in the 786-line file. Result: 0 data-content-key elements in DOM, 0 pencils for SA, feature is non-functional on the only page it was supposed to demonstrate on.",
+        "selector": "[data-testid=\"editable-pencil-home.hero.subline\"] (missing)",
+        "priority": "CRITICAL"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "SA inline-edit end-to-end",
+        "issue": "Cannot verify pencil → popover → save flow because no <Editable> instances render. ContentProvider is mounted and fetches /api/content/labels correctly; <Editable> component code (pencil button, popover, PATCH call, context update) is correct — but no component on the home page actually uses it.",
+        "affected_selectors": [
+          "[data-testid^=\"editable-pencil-\"]",
+          "[data-testid=\"editable-popover-home.hero.subline\"]",
+          "[data-testid=\"editable-save-home.hero.subline\"]"
+        ]
+      }
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_content_labels.py",
+    "/app/test_reports/pytest/content_labels.xml"
+  ],
+  "action_items": [
+    "In /app/frontend/src/pages/HomePage.jsx, actually wrap the four hero texts with <Editable>. Example: replace hero-eyebrow <span> inner, hero-subline <p> inner, hero-scripture <div> inner, and hero-mission <p> inner with <Editable keyId='home.hero.eyebrow' as='span'>…</Editable>, keyId='home.hero.subline', keyId='home.hero.scripture', keyId='home.hero.mission'. Hero is a const arrow component — Editable works inside it as-is.",
+    "After wrapping, re-run Playwright: verify data-testid=\"editable-pencil-home.hero.subline\" appears for SA session and click → popover → save flow works end-to-end."
+  ],
+  "critical_code_review_comments": [
+    "HomePage.jsx: unused import `Editable` on line 8 — the whole feature point of this iteration is missing from the page.",
+    "editable.jsx: Tag={as} with 'inline' + 'relative' classes forces inline display even when as='p' or 'div' is passed — may cause layout surprises when wrapping block-level hero texts. Document that <Editable> is intended for inline/span usage only, or respect block-level tags.",
+    "editable.jsx: uses window.alert() on PATCH failure (line 79) — fine for now but should become a toast.",
+    "content_labels.py: PATCH endpoint does not validate key format (any arbitrary string accepted). Low priority but a regex guard (e.g. ^[a-z0-9_.-]+$) would prevent namespace pollution."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_content_labels.py (new)"
+  ],
+  "success_rate": { "backend": "100%", "frontend": "0% (feature not wired into HomePage)" },
+  "test_credentials": "william@theexchangealliance.org / 6847Wdcaj! (super_admin — login response confirmed is_super_admin=true, is_partner=true, role='super_admin')",
+  "seed_data_creation": "Backend test PATCHed home.hero.subline='Edited by SA test' then DELETEd it in teardown — content_labels collection is clean after run.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend fully verified via /app/backend/tests/test_content_labels.py (5/5 pass). If main agent wraps hero texts with <Editable>, next agent only needs: (1) POST /api/auth/login with william creds, (2) in Playwright set localStorage.nex_token=<token> and localStorage.nex_user=<JSON user>, (3) goto '/', (4) assert data-testid='editable-pencil-home.hero.subline' exists, (5) click pencil, assert editable-popover-home.hero.subline opens with editable-input-... textarea + editable-save-... button, (6) type new text, click Save, assert PATCH 200 and subline updates in-place without reload. Also smoke /admin vertical pills (ALL/RESIDENT/PILLAR/FINANCE/PARTNER) per request.",
+  "rca of the issue": "Root cause: HomePage.jsx was never edited to use the imported <Editable> component. The Hero const (lines ~124-200) still has raw text ('Commitment to Career · Three Phases', 'Serving the Last, the Least and the Lost…', 'Matthew 25:40 · Luke 19:10', mission paragraph) hard-coded. Reproduction: `grep -n 'Editable' /app/frontend/src/pages/HomePage.jsx` → single hit on line 8 (import only). Playwright on '/' as SA (token in localStorage, is_super_admin=true confirmed in login) → querySelectorAll('[data-content-key]').length === 0 and querySelectorAll('[data-testid^=\"editable-pencil-\"]').length === 0. Mitigation: wrap hero-eyebrow text span, hero-subline <p> content, hero-scripture <div> content, and hero-mission <p> content with <Editable keyId='home.hero.{slot}' as='span'>…fallback…</Editable>."
+}

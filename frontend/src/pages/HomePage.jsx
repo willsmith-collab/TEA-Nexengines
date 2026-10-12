@@ -147,15 +147,17 @@ const Hero = () => (
           <span className="tea-metal tea-metal-gold">Alliance</span>
         </h1>
 
-        <p data-testid="hero-subline" className="mt-5 tea-display text-xl md:text-2xl lg:text-3xl font-bold tracking-tight leading-snug text-white/95">
-          Serving the Last, the Least and the Lost: <span className="whitespace-nowrap" style={{ color: C.goldLight }}>HIS Mission, HIS Mandate</span>
-        </p>
+        <Editable keyId="home.hero.subline" as="p" className="mt-5 tea-display text-xl md:text-2xl lg:text-3xl font-bold tracking-tight leading-snug text-white/95 block">
+          Serving the Last, the Least and the Lost: HIS Mission, HIS Mandate
+        </Editable>
 
-        <div data-testid="hero-scripture" className="mt-3 tea-mono text-[10px] tracking-[0.25em] uppercase text-white/60">Matthew 25:40 · Luke 19:10</div>
+        <Editable keyId="home.hero.scripture" as="div" className="mt-3 tea-mono text-[10px] tracking-[0.25em] uppercase text-white/60 block">
+          Matthew 25:40 · Luke 19:10
+        </Editable>
 
-        <p data-testid="hero-mission" className="mt-8 text-base md:text-lg text-white/75 leading-relaxed max-w-xl">
-          Our Commitment to Career is how we live out that mandate: three phases — <span className="text-white font-medium">Triage</span>, <span className="text-white font-medium">Sanctuary</span>, and <span className="text-white font-medium">Career</span> — that we establish and hold the standard for, administered alongside credentialed partner agencies, so the people the world steps over are seen, housed, trained, and sent back out standing on their own feet.
-        </p>
+        <Editable keyId="home.hero.mission" as="p" className="mt-8 text-base md:text-lg text-white/75 leading-relaxed max-w-xl block">
+          Our Commitment to Career is how we live out that mandate: three phases — Triage, Sanctuary, and Career — that we establish and hold the standard for, administered alongside credentialed partner agencies, so the people the world steps over are seen, housed, trained, and sent back out standing on their own feet.
+        </Editable>
 
         <div data-testid="hero-ctas" className="mt-10 flex flex-wrap items-center gap-4">
           <a href="#assist" data-testid="hero-primary-cta"
