@@ -98,7 +98,7 @@ const ContactsListPage = () => {
     return bcastMsg
       .replace("{first_name}", (first.full_name || "").split(" ")[0] || "there")
       .replace("{business}", first.business_name || "")
-      .replace("{link}", bcastGenLink ? "nexengines.com/c/abc123" : "");
+      .replace("{link}", bcastGenLink ? "theexchangealliance.org/c/abc123" : "");
   })();
 
   const sendBroadcast = async () => {
@@ -299,7 +299,7 @@ const ContactsListPage = () => {
                 <div>
                   <div className="text-nex-silver text-sm">Generate a personalized ActionLink per contact</div>
                   <div className="mono-body text-[10px] text-nex-muted mt-1">
-                    Each contact gets a unique <code>nexengines.com/c/&lt;token&gt;</code> — inject via <code>{"{link}"}</code>. Opens & taps auto-log to their timeline.
+                    Each contact gets a unique <code>theexchangealliance.org/c/&lt;token&gt;</code> — inject via <code>{"{link}"}</code>. Opens & taps auto-log to their timeline.
                   </div>
                 </div>
               </label>

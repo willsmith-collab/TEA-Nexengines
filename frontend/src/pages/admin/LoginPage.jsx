@@ -88,7 +88,7 @@ const LoginPage = () => {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="input-industrial"
-              placeholder="you@nexengines.com"
+              placeholder="you@theexchangealliance.org"
               required
               autoComplete="username"
             />
@@ -172,7 +172,7 @@ const LoginPage = () => {
             Sign in with Google
           </button>
           <div className="mono-body text-[10px] text-center text-nex-muted -mt-3">
-            Restricted to pre-approved <span className="text-nex-gold">@nexengines.com</span> workspace accounts
+            Restricted to pre-approved <span className="text-nex-gold">@theexchangealliance.org</span> workspace accounts
           </div>
 
           <div className="mono-body text-[10px] uppercase tracking-[0.25em] text-nex-muted text-center pt-2">
@@ -181,7 +181,7 @@ const LoginPage = () => {
         </form>
 
         <Link to="/" className="block text-center mt-6 mono-body text-[11px] text-nex-chrome hover:text-nex-gold">
-          ← Back to nexengines.com
+          ← Back to theexchangealliance.org
         </Link>
       </div>
     </div>

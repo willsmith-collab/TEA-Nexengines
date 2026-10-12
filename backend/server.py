@@ -27,15 +27,15 @@ from pydantic import BaseModel, Field, EmailStr, ConfigDict
 # CONFIG
 # ============================================================
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()
-SENDER_EMAIL = os.environ.get("SENDER_EMAIL", "hello@nexengines.com")
-OWNER_EMAIL = os.environ.get("OWNER_EMAIL", "william@nexengines.com")
+SENDER_EMAIL = os.environ.get("SENDER_EMAIL", "hello@theexchangealliance.org")
+OWNER_EMAIL = os.environ.get("OWNER_EMAIL", "william@theexchangealliance.org")
 
 # Comma-separated list of admin emails that receive ALL system alerts
 # (new leads, incidents, financial notifications). Both partners see everything.
 ADMIN_ALERT_EMAILS = [
     e.strip().lower() for e in os.environ.get(
         "ADMIN_ALERT_EMAILS",
-        "william@nexengines.com,r.hatch@nexengines.com",
+        "william@theexchangealliance.org,r.hatch@theexchangealliance.org",
     ).split(",") if e.strip()
 ]
 
@@ -91,7 +91,7 @@ logger = logging.getLogger(__name__)
 # ============================================================
 # APP
 # ============================================================
-app = FastAPI(title="NEX API")
+app = FastAPI(title="The Exchange Alliance API")
 api = APIRouter(prefix="/api")
 
 # ============================================================
@@ -419,7 +419,7 @@ def build_owner_email_html(r: dict) -> str:
       <tr><td>
         <table width="640" cellpadding="0" cellspacing="0" align="center" style="background:#0F172A;border:1px solid #334155;">
           <tr><td style="padding:28px;border-bottom:1px solid #334155;">
-            <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:#D4AF37;text-transform:uppercase;">NEX // ENGINE BRIEF · NEW LEAD</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:#D4AF37;text-transform:uppercase;">THE EXCHANGE ALLIANCE // ENGINE BRIEF · NEW LEAD</div>
             <h2 style="color:#F8FAFC;margin:10px 0 0;font-size:24px;">{r['business_name']}</h2>
             <div style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#94A3B8;margin-top:8px;">
               Friction Score: <span style="color:#D4AF37;font-weight:700;">{r['friction_score']}/100</span> ·
@@ -480,7 +480,7 @@ def build_confirmation_email_html(r: dict) -> str:
       <tr><td>
         <table width="600" cellpadding="0" cellspacing="0" align="center" style="background:#0F172A;border:1px solid #334155;">
           <tr><td style="padding:32px 24px;border-bottom:1px solid #334155;">
-            <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:#D4AF37;text-transform:uppercase;">NEX // BRIEF RECEIVED</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:#D4AF37;text-transform:uppercase;">THE EXCHANGE ALLIANCE // BRIEF RECEIVED</div>
             <h1 style="color:#F8FAFC;margin:12px 0 0;font-size:28px;font-family:Georgia,serif;">Your Engine Brief is in.</h1>
           </td></tr>
           <tr><td style="padding:24px;color:#E2E8F0;font-size:15px;line-height:1.7;">
@@ -488,7 +488,7 @@ def build_confirmation_email_html(r: dict) -> str:
             <p>We received your Engine Brief for <strong>{r['business_name']}</strong>. Based on your inputs, our engine matcher recommends the <strong style="color:#D4AF37;">{r['engine_recommendation']}</strong>.</p>
             <p><strong>Preliminary friction score:</strong> <span style="color:#D4AF37;font-family:'JetBrains Mono',monospace;font-weight:700;">{r['friction_score']}/100</span></p>
             <p>William O. Smith reviews every brief personally. If it's a fit, you'll receive an acceptance link with the consultation fee within one business day — then we begin your prototype.</p>
-            <p style="margin-top:24px;color:#94A3B8;font-size:13px;">— The NEX Team<br/>Learning Institute For Empowerment LLC</p>
+            <p style="margin-top:24px;color:#94A3B8;font-size:13px;">— The Exchange Alliance Team<br/>Learning Institute For Empowerment LLC</p>
           </td></tr>
         </table>
       </td></tr>
@@ -511,7 +511,7 @@ def build_acceptance_email_html(r: dict, checkout_url: str, fee: int) -> str:
       <tr><td>
         <table width="600" cellpadding="0" cellspacing="0" align="center" style="background:#0F172A;border:1px solid #334155;">
           <tr><td style="padding:32px 24px;border-bottom:1px solid #334155;">
-            <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:#D4AF37;text-transform:uppercase;">NEX // BRIEF ACCEPTED</div>
+            <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:#D4AF37;text-transform:uppercase;">THE EXCHANGE ALLIANCE // BRIEF ACCEPTED</div>
             <h1 style="color:#F8FAFC;margin:12px 0 0;font-size:28px;font-family:Georgia,serif;">You&apos;re in, {first}.</h1>
           </td></tr>
           <tr><td style="padding:24px;color:#E2E8F0;font-size:15px;line-height:1.75;">
@@ -527,7 +527,7 @@ def build_acceptance_email_html(r: dict, checkout_url: str, fee: int) -> str:
             </div>
             {cal_block}
             <p style="color:#94A3B8;font-size:13px;">This link is unique to you. Secure payment via Stripe.</p>
-            <p style="margin-top:20px;color:#94A3B8;font-size:13px;">— William O. Smith<br/>NEX · Learning Institute For Empowerment LLC</p>
+            <p style="margin-top:20px;color:#94A3B8;font-size:13px;">— William O. Smith<br/>The Exchange Alliance · Learning Institute For Empowerment LLC</p>
           </td></tr>
         </table>
       </td></tr>
@@ -540,7 +540,7 @@ def build_acceptance_email_html(r: dict, checkout_url: str, fee: int) -> str:
 # ============================================================
 @api.get("/")
 async def root():
-    return {"service": "NEX", "status": "engine online"}
+    return {"service": "The Exchange Alliance", "status": "engine online"}
 
 
 @api.post("/friction-audit")
@@ -572,12 +572,12 @@ async def submit_friction_audit(payload: FrictionAuditCreate):
     # Dual-partner visibility: send new-lead alert to both admin emails in a single To: header
     owner_id = await send_email_safe(
         ADMIN_ALERT_EMAILS or [OWNER_EMAIL],
-        f"[NEX] Engine Brief — {rec['business_name']} ({score}/100)",
+        f"[The Exchange Alliance] Engine Brief — {rec['business_name']} ({score}/100)",
         build_owner_email_html(rec),
     )
     confirm_id = await send_email_safe(
         rec["email"],
-        "Your NEX Engine Brief — Received",
+        "Your Exchange Alliance Engine Brief — Received",
         build_confirmation_email_html(rec),
     )
 
@@ -696,24 +696,24 @@ async def forgot_password(payload: ForgotPasswordIn, request: Request):
             "used_at": None,
         })
 
-        # Build reset URL from request Origin (falls back to nexengines.com)
-        origin = request.headers.get("Origin") or request.headers.get("Referer") or "https://nexengines.com"
+        # Build reset URL from request Origin (falls back to theexchangealliance.org)
+        origin = request.headers.get("Origin") or request.headers.get("Referer") or "https://theexchangealliance.org"
         if origin.endswith("/"):
             origin = origin[:-1]
         reset_url = f"{origin}/admin/reset-password?token={token}"
 
         html = f"""
         <div style="font-family:Georgia,serif;background:#0B0F19;color:#E2E8F0;padding:40px;max-width:560px;margin:0 auto">
-          <h1 style="color:#D4AF37;font-size:22px;margin:0 0 24px">NEX Engines · Password Reset</h1>
+          <h1 style="color:#D4AF37;font-size:22px;margin:0 0 24px">The Exchange Alliance · Password Reset</h1>
           <p style="line-height:1.6;font-size:15px">Hi {user.get('name', 'Admin')},</p>
-          <p style="line-height:1.6;font-size:15px">We received a request to reset your NEX Owner Console password. Click below to set a new password. This link expires in 30 minutes.</p>
+          <p style="line-height:1.6;font-size:15px">We received a request to reset your Exchange Alliance Owner Console password. Click below to set a new password. This link expires in 30 minutes.</p>
           <p style="margin:32px 0"><a href="{reset_url}" style="background:#D4AF37;color:#0B0F19;padding:14px 28px;text-decoration:none;font-weight:bold;border-radius:2px;letter-spacing:0.05em">RESET PASSWORD</a></p>
           <p style="line-height:1.5;font-size:12px;color:#94A3B8">If the button doesn't work, paste this URL:<br><a href="{reset_url}" style="color:#D4AF37;word-break:break-all">{reset_url}</a></p>
           <p style="line-height:1.5;font-size:12px;color:#94A3B8;margin-top:32px">If you did not request this reset, ignore this email. Your password will remain unchanged.</p>
-          <div style="border-top:1px solid #1E293B;margin-top:32px;padding-top:16px;font-size:11px;color:#64748B">NEX Engines · A LIFE LLC Initiative</div>
+          <div style="border-top:1px solid #1E293B;margin-top:32px;padding-top:16px;font-size:11px;color:#64748B">The Exchange Alliance · A LIFE LLC Initiative</div>
         </div>
         """
-        await send_email_safe(email, "NEX Owner Console · Password reset link", html)
+        await send_email_safe(email, "The Exchange Alliance Owner Console · Password reset link", html)
         logger.info(f"Password reset requested for {email}")
 
     return {"success": True, "message": "If that email is registered, a reset link has been sent."}
@@ -979,7 +979,7 @@ async def accept_brief(brief_id: str, body: AcceptIn, _=Depends(get_current_user
                         "currency": "usd",
                         "unit_amount": int(fee) * 100,
                         "product_data": {
-                            "name": f"NEX Consultation — {brief['business_name']}",
+                            "name": f"The Exchange Alliance Consultation — {brief['business_name']}",
                             "description": f"Engine Brief consultation fee — {brief.get('engine_recommendation', 'Custom Engine')}",
                         },
                     },
@@ -1020,7 +1020,7 @@ async def accept_brief(brief_id: str, body: AcceptIn, _=Depends(get_current_user
     # Email prospect
     email_id = await send_email_safe(
         brief["email"],
-        f"NEX — Your Engine Brief is Accepted · {brief['business_name']}",
+        f"The Exchange Alliance — Your Engine Brief is Accepted · {brief['business_name']}",
         build_acceptance_email_html(brief, session.url, fee),
     )
 
@@ -1703,8 +1703,8 @@ class SandboxShareIn(BaseModel):
     channel: str                              # "email" | "sms"
     to: str                                   # email address or phone
     to_name: Optional[str] = ""
-    public_url: str                           # e.g. https://nexengines.com/sandbox
-    from_name: Optional[str] = "NEX Engines"
+    public_url: str                           # e.g. https://theexchangealliance.org/sandbox
+    from_name: Optional[str] = "The Exchange Alliance"
 
 
 @api.post("/admin/sandbox/share")
@@ -1719,7 +1719,7 @@ async def sandbox_share(payload: SandboxShareIn, current=Depends(get_current_use
         raise HTTPException(400, "'to' is required")
     name = (payload.to_name or "").strip() or "there"
     url  = payload.public_url.strip()
-    sender = (payload.from_name or "NEX Engines").strip()
+    sender = (payload.from_name or "The Exchange Alliance").strip()
 
     if channel == "email":
         html = f"""
@@ -2037,31 +2037,7 @@ def _logo_url(slug: str, intro: dict) -> Optional[str]:
 
 
 async def seed_client_demos():
-    """Idempotently seed bundled client-demo data (VEROOGLE) into a fresh DB, e.g. production."""
-    path = ROOT_DIR / "seed" / "veroogle_seed.json"
-    if not path.exists():
-        return
-    data = json.loads(path.read_text())
-    audit = data.get("friction_audit")
-    if audit and not await db.friction_audits.find_one({"id": audit["id"]}):
-        await db.friction_audits.insert_one({**audit})
-    demo = data.get("demo_directory")
-    if demo and not await db.demo_directory.find_one({"slug": demo["slug"]}):
-        await db.demo_directory.insert_one({**demo})
-    await _migrate_template_collections()
-    # Newer seeded lines (by version) win; later admin edits in prod are preserved.
-    for line in data.get("tour_lines") or []:
-        line = {**line, "slug": TEMPLATE_KEY}
-        q = {"slug": TEMPLATE_KEY, "step": line["step"]}
-        cur = await db.demo_tour_lines.find_one(q, {"_id": 0, "version": 1})
-        if not cur or (line.get("version") or "") > (cur.get("version") or ""):
-            await db.demo_tour_lines.replace_one(q, line, upsert=True)
-    settings = data.get("tour_settings")
-    if settings and not await db.veroogle_tour_settings.find_one({"key": "voice"}):
-        await db.veroogle_tour_settings.insert_one({**settings})
-    intro = data.get("demo_intro")
-    if intro and not await db.demo_intros.find_one({"slug": intro["slug"]}):
-        await db.demo_intros.insert_one({**intro})
+    """Idempotently seed bundled client-demo data (Exchange Alliance) into a fresh DB."""
     if not await db.demo_directory.find_one({"slug": "exchange-alliance"}):
         now = datetime.now(timezone.utc).isoformat()
         await db.demo_directory.insert_one({
@@ -2177,42 +2153,11 @@ def compute_nex_savings(audit: dict) -> dict:
             "computed_annual": labor + tools_yr}
 
 
-_VEROOGLE_SAMPLE_AUDIT = {
-    "business_name": "VEROOGLE", "industry": "Other", "team_size": "Medium (6-20)",
-    "years_in_business": "3-7 years", "website": "", "service_area": "United States",
-    "comms_tools": ["Email", "Slack"], "scheduling_tools": ["Google Calendar", "Calendly"],
-    "invoicing_tools": ["QuickBooks"], "crm_tools": ["Salesforce", "Spreadsheet"],
-    "inventory_tools": ["Spreadsheet"], "reporting_tools": ["Dashboard tool (Metabase, Looker...)", "Spreadsheet exports"],
-    "tech_frustrations": "Lead lists, underwriting docs and residual reports all live in different tools.",
-    "bottleneck": "Reps spend hours every day pulling merchant leads, re-keying statements and chasing onboarding documents by hand.",
-    "secondary_bottleneck": "Residual splits across multiple ISOs are reconciled manually in spreadsheets.",
-    "data_leakage": "Merchant docs emailed back and forth with no single source of truth.",
-    "bottleneck_frequency": "Daily", "revenue_impact": "Slow onboarding costs deals to faster competitors.",
-    "success_90_days": "Leads scored and routed automatically; statement analysis in under a minute.",
-    "key_kpis": [], "growth_goals_12mo": "Double merchant portfolio without adding headcount.",
-    "required_integrations": "Processor reporting, Google Drive", "timeline": "1-3 months",
-    "budget_tier": "", "preferred_engagement": "", "best_call_time": "Weekday mornings",
-    "full_name": "VEROOGLE (sample audit)", "email": "sample-audit@veroogle.example", "phone": "", "current_tools": "",
-}
-
-
-async def _ensure_veroogle_audit_linked():
-    demo = await db.demo_directory.find_one({"slug": "veroogle"}, {"_id": 0})
-    if not demo or demo.get("brief_id") is not None:
-        return
-    now = datetime.now(timezone.utc).isoformat()
-    rec = {**_VEROOGLE_SAMPLE_AUDIT, "id": str(uuid.uuid4()), "engine_recommendation": "Flow Engine",
-           "friction_score": compute_friction_score(FrictionAuditCreate(**_VEROOGLE_SAMPLE_AUDIT)),
-           "status": "new", "is_sample": True, "consultation_fee": CONSULTATION_FEE_DEFAULT,
-           "payment_status": "waived", "submitted_at": now}
-    await db.friction_audits.insert_one({**rec})
-    await db.demo_directory.update_one({"slug": "veroogle"}, {"$set": {"brief_id": rec["id"]}})
+_VEROOGLE_SAMPLE_AUDIT_REMOVED = True
 
 
 @api.get("/demos/{slug}/nex-savings")
 async def demo_nex_savings(slug: str):
-    if slug == "veroogle":
-        await _ensure_veroogle_audit_linked()
     demo = await db.demo_directory.find_one({"slug": slug}, {"_id": 0})
     if not demo:
         raise HTTPException(status_code=404, detail="Demo not found")
@@ -2268,7 +2213,7 @@ def _gen_swell_sync(prompt: str, target):
 
 
 def _default_narration(name: str) -> str:
-    return f"{name}. Powered by Nexengines. Let's show you what's possible."
+    return f"{name}. Powered by The Exchange Alliance. Let's show you what's possible."
 
 
 _intro_rendering: set = set()
@@ -2316,7 +2261,7 @@ async def get_demo_intro(slug: str):
             {"prefix": "", "value": len(b.get("tools_replaced") or []), "suffix": "", "label": "tools replaced"},
         ]
     default_tagline = "Your Custom Business Engine"
-    if slug != TEMPLATE_KEY and demo.get("brief_id"):
+    if demo.get("brief_id"):
         audit = await db.friction_audits.find_one({"id": demo["brief_id"]}, {"_id": 0, "engine_recommendation": 1})
         eng = (audit or {}).get("engine_recommendation")
         if eng:
@@ -2498,62 +2443,12 @@ async def delete_demo_directory(demo_id: str, _=Depends(get_current_user)):
 
 
 # ============================================================
-# CLIENT DEMO TEMPLATE — VEROOGLE is the master template.  Every
-# templated demo (demo_directory.template == "veroogle") gets its own
+# CLIENT DEMO TEMPLATE — The Exchange Alliance is the master template.
+# Every templated demo (demo_directory.template == "exchange") gets its own
 # narration lines, voice, cards and call booking, scoped by slug.
 # Audio lands in backend/static/audio/{slug}-step-NN.mp3.
 # ============================================================
-TEMPLATE_KEY = "veroogle"
-DEFAULT_ACCENT = "#06b6d4"
-
-# Keep in sync with /app/frontend/src/components/clientDemo/tour/verooglTourScript.js
-_VEROOGLE_TOUR_LINES = [
-    ("HY", "Welcome to VEROOGLE's custom engine, built by Nexengines. When your Nexengines pro hits Demo, you'll watch it work live: merchants found in seconds, scored, worked through an outreach pipeline that runs itself, and savings proven from a real statement. Sit back."),
-    ("IN", "VEROOGLE. Powered by Nexengines. Let's show you what's possible."),
-    ("01", "This number right here is what Nexengines saves VEROOGLE every year. It's built from your friction audit: the hours your team loses to manual work, plus the tools we replace. And it keeps climbing as we work leads live."),
-    ("02", "This tile counts every prospect pulled from Google Places and local permit filings. One click runs a geo-filtered sweep across your target vertical."),
-    ("03", "Hot leads are the ones scoring seventy or higher — ready to call today. The number updates the moment you tune the weights to match your appetite."),
-    ("04", "Pipeline volume rolls up the monthly card volume of every merchant you've moved into VEROOGLE's acquisition flow. That's the revenue in motion."),
-    ("05", "Phase 1 is where the money gets made. Scraping, scoring, outreach, and a merchant statement analyzer that shows the client their savings in under a minute. All four tools are live right now."),
-    ("06", "Phase 2 takes qualified leads straight into dynamic intake, document vault, KYB and KYC, and automated underwriting. Phase 1 hands off the moment a merchant says yes."),
-    ("07", "Phase 3 is the risk engine — MID monitoring, fraud scoring, chargeback automation, and your multi-ISO residual splits. It keeps your book healthy once the deal is closed."),
-    ("08", "Phase 4 is the cash side — processor reconciliation, agent payouts, terminal management, and gateway routing. Everything you need to run clean books and ship hardware."),
-    ("S1", "Quick recap. Those four numbers up top tell the whole story: what Nexengines saves you every year, how many prospects we've pulled, which ones are hot enough to call today, and the card volume already moving through your pipeline. Now let's look at the tools that drive them."),
-    ("P1", "First, Lead Scraping and Discovery. Pick a vertical and a city, and VEROOGLE pulls every matching merchant in seconds: address, estimated card volume, permits and a direct phone number. Watch. We just found a fresh batch of restaurants in Columbus and pushed the best ones straight into scoring."),
-    ("P2", "Next, the Lead Scoring and Intake Matrix. Every merchant is scored against your appetite: volume, vertical risk, and how long they've been in business. Hot leads float to the top, so your reps only call the ones worth calling. We'll send the top prospects into the pipeline."),
-    ("P3", "Here's the Lead Pipeline with Automatic Outreach. Each merchant moves from scraped, to contacted, to statement in hand, all the way to won. And every stage fires its own text, email and voice touch automatically. Watch this lead advance, and the next outreach goes out on its own."),
-    ("P4", "Finally, Statement Review and Rate Analysis. Drop in a merchant's processing statement and VEROOGLE breaks down every line, spots the hidden markups, and shows exactly how much they'd save switching to you. That's the number that closes the deal."),
-    ("Q1", "Phase 2 starts the moment a merchant says yes. Dynamic Intake builds their application for them, pulling everything we already know from Phase 1: business details, owner profile and processing volume. No retyping, no back and forth. Watch it fill itself in."),
-    ("Q2", "Next, the Document Vault. Licence, voided cheque, bank statements and incorporation papers land in one encrypted place, and every file is mirrored to your Google Drive automatically. No more chasing attachments over email."),
-    ("Q3", "Now verification runs on its own. Identity, TIN match, OFAC sanctions, Secretary of State and background checks, one after another, in seconds instead of days. Every check is logged for compliance, and the merchant is stamped verified."),
-    ("Q4", "Finally, underwriting. Your own rules score the merchant's risk, check their volume and chargeback history, and set an approved processing limit. Here's the decision: approved. That merchant is now live, and onboarded count ticks up."),
-    ("S4", "That's Phase 2. The application fills itself, documents are locked down and synced, verification runs in seconds, and underwriting approves with your rules. What used to take weeks now takes minutes. Next, let's see how VEROOGLE protects the book."),
-    ("R1", "Phase 3 protects the book you just built. MID Monitoring watches every merchant's volume against their cap in real time. See that spike on day eleven? VEROOGLE catches it, fires a cap warning, and adjusts the limit before it ever becomes a problem."),
-    ("R2", "Next, Fraud Scoring. Every transaction gets a live risk score. Normal tickets flow through, but this one, a twenty-four hundred dollar card-not-present sale from another state, gets held for review and the owner is alerted by text, instantly."),
-    ("R3", "When a chargeback does land, the Dispute Hub takes over. The alert comes in, the order is matched, the evidence pack builds itself, and representment is filed automatically. Result: won, and twelve hundred forty dollars recovered."),
-    ("R4", "And finally, the Residual Engine. This month's residuals split automatically across every tier: the ISO, the agent and the sub-agent, each with their own percentage. No spreadsheets, no disputes, just payouts scheduled."),
-    ("S5", "That's Phase 3. Volume is watched around the clock, fraud is caught as it happens, chargebacks are fought and won for you, and every tier gets paid correctly. Your book stays healthy while your team focuses on growth."),
-    ("T1", "Phase 4 is where the money gets counted, correctly. Reconciliation matches your buy-rate against the processor's clearing report, line by line. Here, it finds a hundred eighty-six dollar over-billing and files the correction automatically."),
-    ("T2", "Next, payouts. The ACH batch stages itself, every agent gets a clean commission statement, you approve with one tap, and the batch is released. Payday without the spreadsheet marathon."),
-    ("T3", "Terminal Management handles the hardware. A Clover is picked from inventory, shipped with tracking, delivered, and activated on the merchant's MID, all tracked in one place."),
-    ("T4", "And Gateway Routing balances traffic across your MIDs. When one gets close to its cap, transactions are rerouted automatically, so the merchant never sees a decline."),
-    ("U1", "Phase 5 is the force multiplier. The Developer API gives your team keys and webhooks, so every event in VEROOGLE can trigger anything else you run. Watch a live webhook fire and land."),
-    ("U2", "Workflow Logic lets you build when-then rules in plain language. When volume drops thirty percent, text the agent and open a retention task. And there it goes, triggered automatically."),
-    ("U3", "Churn Warning spots merchants slipping before they leave. This coffee shop is down twenty-eight percent, VEROOGLE scores the risk, sends a retention offer, and the merchant stays."),
-    ("U4", "And finally, AI Ticketing. A merchant's terminal won't connect. The AI diagnoses it, sends the fix, and closes the ticket in under a minute, no hold music required."),
-    ("S6", "That's Phase 4. Every dollar reconciled, every agent paid, every terminal tracked, and every transaction routed to the right MID. The back office runs itself."),
-    ("S7", "That's Phase 5. Your systems talk to each other, the busywork automates itself, churn is caught early, and support runs on AI. That's how VEROOGLE scales without adding headcount."),
-    ("S2", "So, Phase 1 in a nutshell. We find the merchants, score them, work them through the pipeline, and prove their savings straight from their own statement. That's your front door. Next, let's see what happens once a merchant says yes."),
-    ("10", "Phase 6 is where VEROOGLE becomes truly yours. Every company has special needs, so this is where we build them: custom workflows, custom data, custom integrations, and custom reports, all made to fit exactly how you work."),
-    ("V1", "First, the Custom Workflow Builder. Snap a trigger and a few actions together, and a brand new process is live. Merchant approved, send the welcome kit, alert the agent, schedule the thirty day review. Built and tested in seconds."),
-    ("V2", "Custom Data Fields. If your business tracks something nobody else does, we add it. Liquor license numbers, seasonal volume, franchise groups. Each field drops right into the merchant record. No code, no waiting."),
-    ("V3", "The Custom Integration Connector. That niche system you've been stuck with for years? We connect it. Authenticate, map the fields, and watch over a thousand records sync straight into VEROOGLE."),
-    ("V4", "And the Custom Report Builder. Pick the metrics that matter to you, choose how you want to see them, and the report builds itself, then lands in your inbox every Monday morning."),
-    ("S8", "That's Phase 6. Whatever makes VEROOGLE different, the workflow, the data, the systems, the reports, gets built right into your engine. That's what custom really means."),
-    ("S3", "And that's VEROOGLE end to end. Phase 1 finds and wins the merchant. Phase 2 onboards and verifies them. Phase 3 protects your book. Phase 4 keeps the money and the hardware moving. Phase 5 automates all of it. And Phase 6 builds in everything that makes you different, so you scale without adding headcount. Let's talk about getting you live."),
-    ("09", "Phase 5 is the force multiplier — a developer API, when-then workflow logic, churn warnings, and AI-powered support. This is where VEROOGLE scales without adding headcount."),
-    ("OUT", "That's VEROOGLE, fully engineered. Six phases, one engine, and every hour your team has been losing, handed back. Built by Nexengines. Now let's get you live."),
-]
+DEFAULT_ACCENT = "#D4AF37"
 
 
 # The Exchange Alliance — fully independent template (UCMS Life Pass).
@@ -2577,7 +2472,6 @@ _EXCHANGE_TOUR_LINES = [
 
 # key -> narration lines, placeholder steps (never recorded), name token swapped for the demo name
 TEMPLATES = {
-    TEMPLATE_KEY: {"lines": _VEROOGLE_TOUR_LINES, "placeholders": set(), "token": "VEROOGLE"},
     EXCHANGE_KEY: {"lines": _EXCHANGE_TOUR_LINES, "placeholders": set(), "token": None},
 }
 
@@ -2585,7 +2479,7 @@ TEMPLATES = {
 def _template_key(demo: dict) -> Optional[str]:
     if demo.get("template") in TEMPLATES:
         return demo["template"]
-    return TEMPLATE_KEY if demo.get("slug") == TEMPLATE_KEY else None
+    return None
 
 
 def _is_templated(demo: dict) -> bool:
@@ -2617,8 +2511,8 @@ async def _active_voice_id(slug: Optional[str] = None) -> str:
         demo = await db.demo_directory.find_one({"slug": slug}, {"_id": 0, "voice_id": 1})
         if demo and demo.get("voice_id"):
             return demo["voice_id"]
-    doc = await db.veroogle_tour_settings.find_one({"key": "voice"}, {"_id": 0})
-    return (doc or {}).get("active") or os.environ.get("ELEVENLABS_VEROOGLE_VOICE_ID")
+    doc = await db.demo_tour_settings.find_one({"key": "voice"}, {"_id": 0})
+    return (doc or {}).get("active") or os.environ.get("ELEVENLABS_VOICE_ID")
 
 
 def _synth_tour_audio_sync(text: str, voice_id: str) -> bytes:
@@ -2642,7 +2536,7 @@ def _step_file(slug: str, step_id: str):
     return _audio_dir() / f"{slug}-step-{step_id}.mp3"
 
 
-def _preview_path(step_id: str, text: str, voice_id: str, slug: str = TEMPLATE_KEY):
+def _preview_path(step_id: str, text: str, voice_id: str, slug: str = EXCHANGE_KEY):
     import hashlib
     key = hashlib.sha1(f"{voice_id}|{text}".encode()).hexdigest()[:16]
     return _STATIC_DIR / "audio" / "previews" / f"{slug}-preview-{step_id}-{key}.mp3"
@@ -2659,7 +2553,7 @@ def _render_tour_step_sync(slug: str, step_id: str, text: str, voice_id: str) ->
     return len(audio_bytes)
 
 
-def _render_tour_preview_sync(step_id: str, text: str, voice_id: str, slug: str = TEMPLATE_KEY) -> str:
+def _render_tour_preview_sync(step_id: str, text: str, voice_id: str, slug: str = EXCHANGE_KEY) -> str:
     path = _preview_path(step_id, text, voice_id, slug)
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -2771,17 +2665,17 @@ class TourVoiceActive(BaseModel):
 
 
 async def _voice_settings_doc() -> dict:
-    doc = await db.veroogle_tour_settings.find_one({"key": "voice"}, {"_id": 0})
+    doc = await db.demo_tour_settings.find_one({"key": "voice"}, {"_id": 0})
     if doc:
         return doc
-    env_voice = os.environ.get("ELEVENLABS_VEROOGLE_VOICE_ID")
+    env_voice = os.environ.get("ELEVENLABS_VOICE_ID")
     voices = []
     for vid in dict.fromkeys([env_voice, "jFQ4PlVU9MHGkgX18eAV"]):
         name = await asyncio.to_thread(_lookup_voice_name, vid)
         if name or vid == env_voice:
             voices.append({"voice_id": vid, "name": name or "Default voice"})
     doc = {"key": "voice", "active": env_voice, "voices": voices}
-    await db.veroogle_tour_settings.insert_one({**doc})
+    await db.demo_tour_settings.insert_one({**doc})
     return doc
 
 
@@ -2818,7 +2712,7 @@ async def add_tour_voice(slug: str, payload: TourVoiceAdd, _=Depends(get_current
     if not found:
         raise HTTPException(status_code=400, detail="ElevenLabs couldn't find that voice ID")
     voice = {"voice_id": vid, "name": (payload.name or "").strip() or found}
-    await db.veroogle_tour_settings.update_one({"key": "voice"}, {"$push": {"voices": voice}})
+    await db.demo_tour_settings.update_one({"key": "voice"}, {"$push": {"voices": voice}})
     return voice
 
 
@@ -2829,11 +2723,11 @@ async def remove_tour_voice(slug: str, voice_id: str, _=Depends(get_current_user
     in_use = voice_id in (doc["active"], await _active_voice_id(slug)) or await db.demo_directory.find_one({"voice_id": voice_id})
     if in_use:
         raise HTTPException(status_code=400, detail="Can't remove a voice that a demo is using")
-    await db.veroogle_tour_settings.update_one({"key": "voice"}, {"$pull": {"voices": {"voice_id": voice_id}}})
+    await db.demo_tour_settings.update_one({"key": "voice"}, {"$pull": {"voices": {"voice_id": voice_id}}})
     return {"success": True}
 
 
-_VOICE_SAMPLE_LINE = "This number right here is the money VEROOGLE saves your merchants every year. Watch it climb live as we work."
+_VOICE_SAMPLE_LINE = "This is a quick voice sample for The Exchange Alliance tour narration. Watch it in action."
 
 
 def _render_voice_sample_sync(voice_id: str) -> str:
@@ -3002,64 +2896,11 @@ async def reset_demo_tour_line(slug: str, step_id: str, _=Depends(get_current_us
 
 
 # ---- Editable demo cards (title / hint / icon per card, per demo) ----
-_VEROOGLE_DEFAULT_CARDS = [
-    (1, "T1010cr", "Lead Scraping & Discovery",             "Google Places + permit filings, geo-filtered",         "search"),
-    (1, "T1020cr", "Lead Scoring & Intent Matrix",          "Weighted scoring against your appetite",               "target"),
-    (1, "T1030cr", "Lead Pipeline & Automated Outreach",    "Stage-based SMS, email and voice touches",             "workflow"),
-    (1, "T1040cr", "Statement Review & Rate Analyzer",      "Line-by-line savings from a real statement",           "file-text"),
-    (2, "T2500cr", "Dynamic Intake",                        "Custom merchant application & owner profile capture",  "file-text"),
-    (2, "T2220cr", "Document Vault",                        "Encrypted doc repository + Google Drive mirror",       "shield-check"),
-    (2, "T2300cr", "Automated KYB / KYC Verification",      "Background, TIN, OFAC, SOS",                           "file-signature"),
-    (2, "T2400cr", "Automated Underwriting & Risk Scoring", "Custom underwriting rules + limit setting",            "scale"),
-    (3, "T3100cr", "MID Monitoring & Volume Tracking",      "Volume caps + velocity limits",                        "bar-chart-3"),
-    (3, "T3200cr", "Fraud Scoring & Anomaly Alerts",        "Early alert triggers + anomaly detection",             "siren"),
-    (3, "T3300cr", "Chargeback & Dispute Hub",              "Ethoca / RDR alerts + auto representment",             "alert-triangle"),
-    (3, "T4100cr", "Multi-Tier Residual Engine",            "Multi-ISO agent splits + payout logic",                "layers"),
-    (4, "T4200cr", "Processor Reconciliation & Auditing",   "Buy-rate vs clearing report reconciliation",           "landmark"),
-    (4, "T4300cr", "Automated Payouts & Commission Reports","ACH staging + agent statement views",                  "wallet"),
-    (4, "T5100cr", "Terminal Management & Deployment",      "POS hardware inventory + shipping",                    "package-search"),
-    (4, "T5200cr", "Gateway & MID-Routing Integration",     "Multi-MID load balancing + routing",                   "globe"),
-    (5, "T5300cr", "Developer API & Webhooks",              "API keys + custom event triggers",                     "code-2"),
-    (5, "T4480cr", "Workflow Logic",                        "Event-driven when-then automation engine",             "zap"),
-    (5, "T6100cr", "Merchant Success & Churn Warning",      "Volume drop detection + retention triggers",           "life-buoy"),
-    (5, "T6200cr", "Operations Support & AI Ticketing",     "Support dashboard + AI troubleshooting",               "heart-handshake"),
-    (6, "T7100cr", "Custom Workflow Builder",               "Snap triggers + actions into your own process",        "workflow"),
-    (6, "T7200cr", "Custom Data Fields",                    "Track exactly what your business tracks",              "layers"),
-    (6, "T7300cr", "Custom Integration Connector",          "Plug in the niche systems you already run",            "globe"),
-    (6, "T7400cr", "Custom Report Builder",                 "Your metrics, your charts, on your schedule",          "bar-chart-3"),
-]
-
-
-def _default_card_docs(slug: str, phases=(1, 2, 3, 4, 5, 6)) -> list:
-    now = datetime.now(timezone.utc).isoformat()
-    return [{"id": str(uuid.uuid4()), "slug": slug, "phase": phase, "card_id": cid, "title": title,
-             "hint": hint, "icon_key": icon, "position": i, "archived": False,
-             "created_at": now, "updated_at": now}
-            for i, (phase, cid, title, hint, icon) in enumerate(_VEROOGLE_DEFAULT_CARDS) if phase in phases]
-
-
 async def _ensure_cards_seeded(slug: str, demo: dict):
-    if _template_key(demo) != TEMPLATE_KEY:
-        return
-    if not await db.demo_tour_cards.find_one({"slug": slug}):
-        await db.demo_tour_cards.insert_many(_default_card_docs(slug))
-    elif not await db.demo_tour_cards.find_one({"slug": slug, "phase": 6}):
-        await db.demo_tour_cards.insert_many(_default_card_docs(slug, phases=(6,)))
-
-
-async def _migrate_template_collections():
-    """One-time move of the legacy veroogle_* collections into slug-scoped ones."""
-    if not await db.demo_tour_lines.find_one({"slug": TEMPLATE_KEY}):
-        for d in await db.veroogle_tour_lines.find({}, {"_id": 0}).to_list(200):
-            await db.demo_tour_lines.update_one({"slug": TEMPLATE_KEY, "step": d["step"]},
-                                                {"$setOnInsert": {**d, "slug": TEMPLATE_KEY}}, upsert=True)
-    if not await db.demo_tour_cards.find_one({"slug": TEMPLATE_KEY}):
-        old = await db.veroogle_tour_cards.find({}, {"_id": 0}).to_list(500)
-        if old:
-            await db.demo_tour_cards.insert_many([{**c, "slug": TEMPLATE_KEY} for c in old])
-    if (await db.demo_tour_cards.find_one({"slug": TEMPLATE_KEY})
-            and not await db.demo_tour_cards.find_one({"slug": TEMPLATE_KEY, "phase": 1})):
-        await db.demo_tour_cards.insert_many(_default_card_docs(TEMPLATE_KEY, phases=(1,)))
+    """Legacy veroogle default-card seeding removed. Exchange template manages its own
+    cards via explicit admin create. Kept as a no-op so the generic /demos/{slug}/cards
+    endpoint keeps working for every template."""
+    return
 
 
 @api.get("/demos/{slug}/cards")
@@ -3262,15 +3103,14 @@ async def startup():
 
     # Primary admin (partner)
     await seed_admin(ADMIN_EMAIL, ADMIN_PASSWORD, os.environ.get("ADMIN_NAME", "William O. Smith"), role="partner")
-    # Partner admin — Robert Hatch uses his workspace email (Google SSO). Legacy yahoo
-    # duplicate is retired here; the migration below deletes any stale row on next boot.
-    await seed_admin("r.hatch@nexengines.com", "Nexengines2024!", "Robert Hatch", role="partner")
+    # Partner admin — Robert Hatch uses his workspace email (Google SSO).
+    await seed_admin("r.hatch@theexchangealliance.org", "TeaAlliance2026!", "Robert Hatch", role="partner")
 
     # One-time migration: remove the legacy rfh75@yahoo.com Robert duplicate so the
     # Team Members list shows exactly one Partner row per person.
     try:
         legacy = await db.users.find_one({"email": "rfh75@yahoo.com"})
-        canonical = await db.users.find_one({"email": "r.hatch@nexengines.com"})
+        canonical = await db.users.find_one({"email": "r.hatch@theexchangealliance.org"})
         if legacy and canonical and legacy["id"] != canonical["id"]:
             # Preserve any opt-in fields the legacy row had, then delete it.
             keep_phone = legacy.get("mobile_phone_number") or canonical.get("mobile_phone_number") or ""
@@ -3354,7 +3194,7 @@ _de_public, _de_admin = build_dynamic_engine_router(
 api.include_router(_de_public)   # /api/labels
 api.include_router(_de_admin)    # /api/admin/layout/* + /api/admin/labels
 
-# Mount NexEngines OS (NDS-1 — schema-driven 4-tier universal layout)
+# Mount The Exchange Alliance OS (NDS-1 — schema-driven 4-tier universal layout)
 from nex_os import build_nex_os_router, ensure_nex_os_schema
 _os_public, _os_admin = build_nex_os_router(
     db=db, get_current_user=get_current_user, require_partner=require_partner,

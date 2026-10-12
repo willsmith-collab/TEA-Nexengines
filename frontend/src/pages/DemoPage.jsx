@@ -79,7 +79,7 @@ const FILTERS = [
 const fmt = (n) => `$${Math.round(n).toLocaleString()}`;
 
 /**
- * /demo — verbatim port of the "Nexengines Unified Enterprise Platform"
+ * /demo — verbatim port of the "The Exchange Alliance Unified Enterprise Platform"
  * dashboard HTML export. 1:1 palette, copy, and interactivity:
  *  • Mode switcher (Hybrid / Unified) — Unified shows per-card annual savings
  *  • Category filters + free-text search
@@ -120,7 +120,7 @@ export default function DemoPage() {
 
   const exportReport = () => {
     const text =
-      `NEXENGINES CONSOLIDATION & AUDIT REPORT\n` +
+      `THE EXCHANGE ALLIANCE CONSOLIDATION & AUDIT REPORT\n` +
       `==========================================\n` +
       `Target User Seats: ${seats}\n` +
       `Categories Consolidated: ${CATEGORIES.length}\n` +
@@ -129,7 +129,7 @@ export default function DemoPage() {
     const blob = new Blob([text], { type: "text/plain" });
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement("a");
-    a.href = url; a.download = "Nexengines_Consolidation_Report.txt";
+    a.href = url; a.download = "TheExchangeAlliance_Consolidation_Report.txt";
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
@@ -178,7 +178,7 @@ export default function DemoPage() {
           <Link
             to="/"
             data-testid="demo-brand-lockup"
-            title="Back to Nexengines home"
+            title="Back to The Exchange Alliance home"
             className="flex items-center gap-3 shrink-0"
           >
             <img
@@ -226,7 +226,7 @@ export default function DemoPage() {
             <Link
               to="/"
               data-testid="demo-home-btn"
-              title="Back to Nexengines home"
+              title="Back to The Exchange Alliance home"
               className="flex items-center space-x-2 px-3.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white border border-white/10 hover:border-white/30 text-xs font-medium transition"
             >
               <Ico name="home" className="w-4 h-4" />
@@ -480,7 +480,7 @@ function DetailModal({ item, seats, onClose, onLaunch }) {
                 <div className="text-sm font-bold font-mono text-rose-400">{fmt(monthlyLegacy)} / mo</div>
               </div>
               <div className="p-2 bg-navy-950/60 rounded-lg">
-                <div className="text-[10px] text-slate-400 font-mono">Nexengines Native</div>
+                <div className="text-[10px] text-slate-400 font-mono">The Exchange Alliance Native</div>
                 <div className="text-sm font-bold font-mono text-emerald-400">Included</div>
               </div>
               <div className="p-2 bg-navy-950/60 rounded-lg col-span-2 md:col-span-1">
@@ -550,7 +550,7 @@ function CalcModal({ seats, setSeats, legacyAnnual, nexAnnual, netSavings, onClo
               <span className="text-rose-400 font-bold">{fmt(legacyAnnual)} / yr</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-400">Nexengines Unified Subscription:</span>
+              <span className="text-slate-400">The Exchange Alliance Unified Subscription:</span>
               <span className="text-emerald-400 font-bold">{fmt(nexAnnual)} / yr</span>
             </div>
             <div className="border-t border-slate-800 pt-2 flex justify-between text-sm">
@@ -618,7 +618,7 @@ function NdsLiveEmbeds({ filterBar, grid }) {
               </AccordionSection>
 
               {/* Tier 4 — 20-module SaaS consolidation grid.  Each tile
-                  swaps for a native Nexengines capability — this is the
+                  swaps for a native The Exchange Alliance capability — this is the
                   core "replace your stack" pitch for prospects. */}
               {(filterBar || grid) && (
                 <AccordionSection

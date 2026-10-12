@@ -18,14 +18,14 @@ export default function TemplateDemoCreator({ briefs, onCreated }) {
     setBusy(true);
     try {
       const { data } = await apiClient.post("/admin/demo-directory", {
-        ...draft, template: "veroogle", slug: draft.slug.trim() || null, brief_id: draft.brief_id || null,
+        ...draft, template: "exchange", slug: draft.slug.trim() || null, brief_id: draft.brief_id || null,
       });
       if (logo) {
         const fd = new FormData();
         fd.append("file", logo);
         await apiClient.post(`/admin/demos/${data.slug}/intro/logo`, fd).catch(() => toast.error("Demo created, but the logo upload failed"));
       }
-      toast.success(`${data.business_name} demo created from the VEROOGLE template`);
+      toast.success(`${data.business_name} demo created from the Exchange Alliance template`);
       setDraft(empty);
       setLogo(null);
       onCreated?.(data);
@@ -42,7 +42,7 @@ export default function TemplateDemoCreator({ briefs, onCreated }) {
         <Sparkles className="w-3.5 h-3.5" /> New demo from template
       </div>
       <p className="text-slate-400 text-sm mb-4">
-        Clones the full VEROOGLE engine (5 phases, guided tour, intro and finale) with the new company name swapped in.
+        Clones the full Exchange Alliance engine (stage-based cinematic tour, intro and finale) with the new company name swapped in.
         Edit the wording on the demo page, then record the voice tour when you're ready.
       </p>
       <div className="grid grid-cols-1 md:grid-cols-[1fr_160px_130px_56px] gap-3">

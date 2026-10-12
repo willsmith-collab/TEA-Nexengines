@@ -10,7 +10,7 @@ const DEFAULT_TITLES = [
 ];
 const inputCls = "rounded-lg bg-navy-950 border border-white/10 focus:border-brand-cyan focus:outline-none px-3 py-2 text-white text-sm";
 
-export const isTemplated = (d) => d.slug === "veroogle" || ["veroogle", "exchange"].includes(d.template);
+export const isTemplated = (d) => d.template === "exchange";
 
 export default function DemoTemplateSettings({ demo, onSaved }) {
   const [open, setOpen] = useState(false);

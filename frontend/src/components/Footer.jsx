@@ -50,7 +50,7 @@ const Footer = () => {
           <div className="lg:col-span-2">
             <div className="mono-label mb-5">// Contact</div>
             <ul className="space-y-3 text-sm text-nex-silver">
-              <li className="flex items-start gap-2"><Mail size={13} className="text-nex-gold mt-1" /> will.s@nexengines.com</li>
+              <li className="flex items-start gap-2"><Mail size={13} className="text-nex-gold mt-1" /> hello@theexchangealliance.org</li>
               <li className="flex items-start gap-2"><Phone size={13} className="text-nex-gold mt-1" /> by appointment</li>
               <li className="flex items-start gap-2"><MapPin size={13} className="text-nex-gold mt-1" /> LIFE LLC · United States</li>
             </ul>
@@ -59,7 +59,7 @@ const Footer = () => {
 
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 pt-8">
           <p className="mono-body text-[11px]">
-            © {new Date().getFullYear()} Learning Institute For Empowerment LLC · NEX™ is a proprietary framework of LIFE LLC.
+            © {new Date().getFullYear()} Learning Institute For Empowerment LLC · The Exchange Alliance™ is a proprietary framework of LIFE LLC.
           </p>
           <div className="flex items-center gap-4">
             <Link to="/privacy" data-testid="footer-privacy" className="mono-body text-[10px] uppercase tracking-[0.25em] text-nex-chrome hover:text-nex-gold transition-colors">

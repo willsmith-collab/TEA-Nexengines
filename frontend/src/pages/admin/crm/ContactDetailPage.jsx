@@ -235,7 +235,7 @@ const ContactDetailPage = () => {
         body_md: lBody,
         steps: lSteps.map(s => ({ ...s })),
       });
-      toast.success(`Link created · nexengines.com/c/${res.link.token}`);
+      toast.success(`Link created · theexchangealliance.org/c/${res.link.token}`);
       setShowLink(false);
       await load();
     } catch (err) { toast.error(formatApiError(err)); }
@@ -517,7 +517,7 @@ const ContactDetailPage = () => {
                       <div className="min-w-0 flex-1">
                         <div className="text-nex-silver">{l.title}</div>
                         <div className="mono-body text-[10px] text-nex-muted mt-1">
-                          nexengines.com/c/{l.token} · {l.click_count} view{l.click_count === 1 ? "" : "s"}
+                          theexchangealliance.org/c/{l.token} · {l.click_count} view{l.click_count === 1 ? "" : "s"}
                           {l.last_seen_at && ` · last opened ${new Date(l.last_seen_at).toLocaleString()}`}
                         </div>
                       </div>

@@ -34,7 +34,7 @@ export default function DemoSavingsLink({ demo, briefs, onSaved }) {
   return (
     <div data-testid={`demo-savings-${demo.slug}`} className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-3">
       <div className="flex items-center gap-2 font-mono text-[10px] tracking-[0.16em] uppercase text-emerald-300 mb-2">
-        <Calculator className="w-3.5 h-3.5" /> Nexengines savings tile
+        <Calculator className="w-3.5 h-3.5" /> The Exchange Alliance savings tile
         <span className="ml-auto text-emerald-200 text-xs tracking-normal" data-testid={`demo-savings-total-${demo.slug}`}>
           {preview ? `${money(preview.annual)} / yr` : "—"}
         </span>

@@ -10,7 +10,7 @@ export default function IntroLogo({ name, logoUrl }) {
   if (logoUrl) return <WideLogo name={name} src={`${BASE}${logoUrl}`} />;
   return (
     <motion.div
-      data-testid="veroogle-intro-logo"
+      data-testid="demo-intro-logo"
       className="relative w-28 h-28 sm:w-32 sm:h-32"
       initial={{ scale: 0.3, opacity: 0, rotate: -20, filter: "blur(16px)" }}
       animate={{ scale: 1, opacity: 1, rotate: 0, filter: "blur(0px)" }}
@@ -28,7 +28,7 @@ export default function IntroLogo({ name, logoUrl }) {
         transition={{ duration: 3, ease: "linear", repeat: Infinity }}
       />
       <div className="relative w-full h-full rounded-[26px] bg-[#070C1A] flex items-center justify-center overflow-hidden">
-        <span className="text-4xl sm:text-5xl font-black bg-gradient-to-br from-cyan-300 via-white to-emerald-300 bg-clip-text text-transparent" data-testid="veroogle-intro-monogram">
+        <span className="text-4xl sm:text-5xl font-black bg-gradient-to-br from-cyan-300 via-white to-emerald-300 bg-clip-text text-transparent" data-testid="demo-intro-monogram">
           {monogram(name)}
         </span>
         <Shine />
@@ -51,7 +51,7 @@ function Shine() {
 function WideLogo({ name, src }) {
   return (
     <motion.div
-      data-testid="veroogle-intro-logo"
+      data-testid="demo-intro-logo"
       className="relative px-6 py-4"
       initial={{ scale: 0.5, opacity: 0, filter: "blur(18px)" }}
       animate={{ scale: 1, opacity: 1, filter: "blur(0px)" }}
@@ -63,7 +63,7 @@ function WideLogo({ name, src }) {
         transition={{ delay: 0.3, duration: 1.4 }}
       />
       <div className="relative">
-        <img src={src} alt={name} data-testid="veroogle-intro-logo-img"
+        <img src={src} alt={name} data-testid="demo-intro-logo-img"
           className="relative h-16 sm:h-24 w-auto max-w-[82vw] object-contain drop-shadow-[0_0_24px_rgba(6,182,212,0.35)]" />
         <div
           aria-hidden

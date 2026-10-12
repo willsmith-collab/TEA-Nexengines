@@ -69,7 +69,7 @@ const ForgotPasswordPage = () => {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="input-industrial"
-                placeholder="you@nexengines.com"
+                placeholder="you@theexchangealliance.org"
                 required
                 autoFocus
               />

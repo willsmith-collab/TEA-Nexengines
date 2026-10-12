@@ -84,7 +84,7 @@ const FOUNDERS = {
     key: "rob",
     image: IMAGES.founderRob,
     alt: "Rob Hatch — NEX · Partner & Strategic Growth Leader",
-    caption: "Nexengines · Partner & Strategic Growth Leader",
+    caption: "The Exchange Alliance · Partner & Strategic Growth Leader",
     kicker: "// The Strategist",
     headline: (
       <>
@@ -94,7 +94,7 @@ const FOUNDERS = {
     paragraphs: [
       "Rob Hatch brings extensive expertise in sales development, client relationship management, and high-performance team leadership. Built on a foundation of strategic rigor, his approach ensures that market expansion is driven by clarity, execution, and long-term sustainability.",
       <>
-        As Partner and Strategic Growth Leader at Nexengines, <span className="text-nex-silver font-semibold">Rob specializes in identifying high-value growth opportunities</span> and pairing customer-focused strategies with innovative platform solutions. His leadership consistently bridges complex technology with market execution to drive sustained revenue growth.
+        As Partner and Strategic Growth Leader at The Exchange Alliance, <span className="text-nex-silver font-semibold">Rob specializes in identifying high-value growth opportunities</span> and pairing customer-focused strategies with innovative platform solutions. His leadership consistently bridges complex technology with market execution to drive sustained revenue growth.
       </>,
       <>
         Today, Rob drives the <span className="text-nex-silver">strategic acquisition and partnership framework</span> across the NEX ecosystem. He works alongside executive leadership to expand enterprise reach, build high-impact client alliances, and ensure NEX serves as the definitive growth engine for business transformation.

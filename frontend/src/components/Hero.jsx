@@ -73,7 +73,7 @@ const Hero = () => {
           animate="animate"
         >
           <motion.p variants={item} className="text-lg text-nex-chrome leading-relaxed mb-10">
-            We are not web developers. We are <span className="text-nex-silver font-semibold">Operational Architects</span>. NEX is a proprietary software framework that replaces paper, spreadsheets, and duct-taped SaaS with a single custom engine — tuned to your industry, deployed on your terms, in a fraction of the time.
+            We are not web developers. We are <span className="text-nex-silver font-semibold">Operational Architects</span>. The Exchange Alliance is a proprietary software framework that replaces paper, spreadsheets, and duct-taped SaaS with a single custom engine — tuned to your industry, deployed on your terms, in a fraction of the time.
           </motion.p>
 
           <motion.div variants={item} className="flex flex-wrap items-center gap-4 mb-12">
@@ -132,7 +132,7 @@ const Hero = () => {
         >
           <div data-testid="hero-status-card" className="card-industrial corner-tick p-6 relative overflow-hidden scanline">
             <div className="flex items-center justify-between mb-5">
-              <span className="mono-label">// NEX_CORE_STATUS</span>
+              <span className="mono-label">// TEA_CORE_STATUS</span>
               <span className="flex items-center gap-2 mono-body text-[11px]">
                 <span className="w-1.5 h-1.5 rounded-full bg-nex-gold animate-pulse-gold" />
                 ONLINE
@@ -160,7 +160,7 @@ const Hero = () => {
         </motion.div>
       </div>
 
-      {/* Full-width contrast band — Nexus Enterprise X-Engine attribution */}
+      {/* Full-width contrast band — TEA Enterprise X-Engine attribution */}
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1, transition: { duration: 0.8, delay: 0.4 } }}
@@ -169,7 +169,7 @@ const Hero = () => {
       >
         <div className="w-full mx-auto px-6 md:px-10 lg:px-16 xl:px-24 2xl:px-32">
           <p className="mono-body text-sm md:text-base text-nex-chrome text-center leading-relaxed">
-            &gt; <span className="text-nex-gold">Nexus Enterprise X-Engine</span> is the digital infrastructure arm of <span className="text-nex-silver">Learning Institute For Empowerment LLC</span>.
+            &gt; <span className="text-nex-gold">TEA Enterprise X-Engine</span> is the digital infrastructure arm of <span className="text-nex-silver">Learning Institute For Empowerment LLC</span>.
           </p>
         </div>
       </motion.div>

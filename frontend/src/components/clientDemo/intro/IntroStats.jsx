@@ -20,7 +20,7 @@ export function CountUp({ to, duration = 1100 }) {
 export default function IntroStats({ stats }) {
   return (
     <motion.div
-      data-testid="veroogle-intro-stats"
+      data-testid="demo-intro-stats"
       className="mt-10 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-10"
       initial="hidden"
       animate="show"
@@ -29,7 +29,7 @@ export default function IntroStats({ stats }) {
       {stats.map((s, i) => (
         <motion.div
           key={i}
-          data-testid={`veroogle-intro-stat-${i}`}
+          data-testid={`demo-intro-stat-${i}`}
           variants={{ hidden: { opacity: 0, y: 24, scale: 0.9 }, show: { opacity: 1, y: 0, scale: 1 } }}
           transition={{ type: "spring", stiffness: 160, damping: 16 }}
           className="text-center"

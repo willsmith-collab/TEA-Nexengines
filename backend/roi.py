@@ -38,7 +38,7 @@ BILLING_UNIT_COST  = 500.0 / 3000.0                # $ per displayed credit
 COST_PER_RAW       = BILLING_MARKUP * BILLING_UNIT_COST   # $ per raw credit
 
 # ── Super-admin allowlist. Case-insensitive. ───────────────────────────
-SUPER_ADMIN_EMAILS = {"will.s@nexengines.com"}
+SUPER_ADMIN_EMAILS = {"hello@theexchangealliance.org"}
 
 
 def _now_iso() -> str:

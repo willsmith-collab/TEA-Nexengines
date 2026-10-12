@@ -178,7 +178,7 @@ class BroadcastSmsIn(BaseModel):
     """Fan-out SMS to N selected contacts. Supports simple mail-merge placeholders:
       {first_name}  — first token of contact.full_name
       {business}    — contact.business_name (or "" if unset)
-      {link}        — nexengines.com/c/<token> (only when generate_link=True)
+      {link}        — theexchangealliance.org/c/<token> (only when generate_link=True)
     """
     contact_ids: List[str] = Field(..., min_length=1, max_length=500)
     message: str = Field(..., min_length=1, max_length=1500)
@@ -574,7 +574,7 @@ def build_crm_router(*, db, get_current_user, sms_engine=None, send_email_safe=N
                         "created_at": _now_iso(),
                         "created_by": current["email"],
                     })
-                    link_url = f"https://nexengines.com/c/{link_token}"
+                    link_url = f"https://theexchangealliance.org/c/{link_token}"
                     await log_timeline_event(db, c["id"], kind="link_created",
                                              payload={"token": link_token, "title": payload.link_title or "Your NEX update", "kind": "broadcast"},
                                              actor=current["email"])
@@ -885,7 +885,7 @@ def build_response_router(*, db, get_current_user, sms_engine=None, send_email_s
         await log_timeline_event(db, payload.contact_id, kind="link_created", payload={
             "token": token, "kind": "quick_response", "title": "One-tap response request",
         }, actor=current["email"])
-        return {"success": True, "link": _clean_out(doc), "url": f"https://nexengines.com/r/{token}"}
+        return {"success": True, "link": _clean_out(doc), "url": f"https://theexchangealliance.org/r/{token}"}
 
     @public.get("/{token}")
     async def resolve_response_link(token: str):
@@ -976,7 +976,7 @@ def build_response_router(*, db, get_current_user, sms_engine=None, send_email_s
                 {f'<div style="color:#94A3B8;margin-top:8px;white-space:pre-wrap">{custom_text}</div>' if custom_text else ''}
               </div>
               <p style="color:#64748B;font-size:11px">Business: {contact.get('business_name') or '—'} · Phone: {contact.get('phone') or '—'}</p>
-              <p><a href="https://nexengines.com/admin/contacts/{link['contact_id']}"
+              <p><a href="https://theexchangealliance.org/admin/contacts/{link['contact_id']}"
                  style="background:#D4AF37;color:#0B0F19;padding:12px 24px;text-decoration:none;font-weight:bold">OPEN CONTACT →</a></p>
             </div>
             """

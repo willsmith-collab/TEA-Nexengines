@@ -52,7 +52,7 @@ export default function TourCuePointer({ color = "#D4AF37" }) {
       const r = el?.getBoundingClientRect();
       if (el && idx !== lastIdx) {
         lastIdx = idx;
-        const strip = document.querySelector('[data-testid="veroogle-tour-strip"]')?.getBoundingClientRect().bottom || 0;
+        const strip = document.querySelector('[data-testid="demo-tour-strip"]')?.getBoundingClientRect().bottom || 0;
         if (r.top < strip + 50 || r.bottom > window.innerHeight - 10) {
           window.scrollBy({ top: r.top - strip - 60, behavior: "smooth" });
         }

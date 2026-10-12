@@ -80,8 +80,8 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                 </Section>
 
                 <footer className="border-t border-white/8 pt-6 mt-4 flex items-center justify-between text-[0.7rem] font-mono tracking-[0.2em] text-nex-muted uppercase">
-                  <span>NexEngines · NDS-1 · Universal Template · v1{demoMode ? " · Sandbox" : ""}</span>
-                  <span>© {new Date().getFullYear()} NexEngines</span>
+                  <span>The Exchange Alliance · NDS-1 · Universal Template · v1{demoMode ? " · Sandbox" : ""}</span>
+                  <span>© {new Date().getFullYear()} The Exchange Alliance</span>
                 </footer>
               </main>
 

@@ -679,7 +679,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             html = _build_expense_alert_html(doc)
             await send_email_safe(admin_alert_emails, subject, html)
             await send_admin_sms_alert(
-                f"NEX Governance: ${payload.amount:,.2f} expense for {payload.vendor} pending dual approval — sign off at nexengines.com/admin/finance/expenses",
+                f"TEA Governance: ${payload.amount:,.2f} expense for {payload.vendor} pending dual approval — sign off at theexchangealliance.org/admin/finance/expenses",
                 category="expense_approval",
             )
         return {"success": True, "expense": doc}
@@ -1562,7 +1562,7 @@ def _build_expense_alert_html(exp: dict) -> str:
         <tr><td style="color:#94A3B8">Submitted by</td><td>{exp['submitted_by']}</td></tr>
         <tr><td style="color:#94A3B8">Description</td><td>{exp.get('description','') or '—'}</td></tr>
       </table>
-      <p style="margin-top:24px"><a href="https://nexengines.com/admin/finance/expenses"
+      <p style="margin-top:24px"><a href="https://theexchangealliance.org/admin/finance/expenses"
         style="background:#D4AF37;color:#0B0F19;padding:14px 28px;text-decoration:none;font-weight:bold;letter-spacing:0.05em">
         REVIEW &amp; APPROVE →</a></p>
       <p style="color:#64748B;font-size:11px;margin-top:32px">

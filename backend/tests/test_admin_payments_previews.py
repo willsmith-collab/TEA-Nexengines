@@ -4,7 +4,7 @@ import uuid
 import pytest
 import requests
 
-BASE_URL = os.environ["REACT_APP_BACKEND_URL"].rstrip("/") if os.environ.get("REACT_APP_BACKEND_URL") else "https://flow-enterprise-1.preview.emergentagent.com"
+BASE_URL = os.environ["REACT_APP_BACKEND_URL"].rstrip("/") if os.environ.get("REACT_APP_BACKEND_URL") else "https://dynamic-engine-1.preview.emergentagent.com"
 ADMIN_EMAIL = "william@nexengines.com"
 ADMIN_PASSWORD = "qz4CDXZirHsKDuMM9mHoLg"
 

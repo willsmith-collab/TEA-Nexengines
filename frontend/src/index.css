@@ -501,7 +501,7 @@ body {
 .tea-theme .to-brand-cyan { --tw-gradient-to: #F4D88A var(--tw-gradient-to-position); }
 .tea-theme .shadow-cyan-500\/20 { --tw-shadow-color: rgba(212, 175, 55, 0.25); }
 .tea-theme .ring-emerald-400\/80 { --tw-ring-color: rgba(244, 216, 138, 0.8); }
-.tea-theme [data-testid="veroogle-hype-card"] { border-color: rgba(212, 175, 55, 0.45); background: rgba(18, 12, 28, 0.96); box-shadow: 0 0 50px rgba(212, 175, 55, 0.15), 0 20px 60px rgba(0, 0, 0, 0.55); }
-.tea-theme [data-testid="veroogle-hype-card"] .text-emerald-300 { color: #F4D88A; }
-.tea-theme [data-testid="veroogle-hype-card"] .bg-emerald-500\/15 { background-color: rgba(212, 175, 55, 0.15); }
-.tea-theme [data-testid="veroogle-hype-card"] .border-emerald-400\/40 { border-color: rgba(212, 175, 55, 0.45); }
+.tea-theme [data-testid="demo-hype-card"] { border-color: rgba(212, 175, 55, 0.45); background: rgba(18, 12, 28, 0.96); box-shadow: 0 0 50px rgba(212, 175, 55, 0.15), 0 20px 60px rgba(0, 0, 0, 0.55); }
+.tea-theme [data-testid="demo-hype-card"] .text-emerald-300 { color: #F4D88A; }
+.tea-theme [data-testid="demo-hype-card"] .bg-emerald-500\/15 { background-color: rgba(212, 175, 55, 0.15); }
+.tea-theme [data-testid="demo-hype-card"] .border-emerald-400\/40 { border-color: rgba(212, 175, 55, 0.45); }

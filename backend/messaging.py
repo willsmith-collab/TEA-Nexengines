@@ -43,7 +43,7 @@ def build_messaging_router(*, db, get_current_user, sms_engine, send_email, norm
         async for c in db.crm_contacts.find({"archived": {"$ne": True}}, {"_id": 0, "id": 1, "full_name": 1, "phone": 1, "email": 1, "business_name": 1}):
             add("contact", c["id"], c.get("full_name"), c.get("phone"), c.get("email"), c.get("business_name"))
         async for u in db.users.find({}, {"_id": 0, "id": 1, "name": 1, "mobile_phone_number": 1, "email": 1}):
-            add("staff", u["id"], u.get("name"), u.get("mobile_phone_number"), u.get("email"), "Nexengines")
+            add("staff", u["id"], u.get("name"), u.get("mobile_phone_number"), u.get("email"), "The Exchange Alliance")
         async for p in db.pilot_requests.find({}, {"_id": 0, "id": 1, "full_name": 1, "phone": 1, "email": 1, "organization": 1}):
             add("pilot", p["id"], p.get("full_name"), p.get("phone"), p.get("email"), p.get("organization"))
         return out
@@ -56,7 +56,7 @@ def build_messaging_router(*, db, get_current_user, sms_engine, send_email, norm
         if "email" in payload.channels:
             for t in [t for t in targets if t["email"]]:
                 body = html.escape(_fill(payload.message, t)).replace("\n", "<br>")
-                ok = await send_email(t["email"], _fill(payload.subject or "A message from Nexengines", t),
+                ok = await send_email(t["email"], _fill(payload.subject or "A message from The Exchange Alliance", t),
                                       f"<div style='font-family:Arial,sans-serif;font-size:15px;line-height:1.5'>{body}</div>")
                 await db.nex_message_jobs.update_one({"id": job_id}, {"$inc": {"email_sent" if ok else "email_failed": 1}})
         if "sms" in payload.channels:

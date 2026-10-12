@@ -22,7 +22,7 @@ import { useAuth } from "@/lib/auth";
  *  in backend/roi.py — the API enforces the same gate server-side, so a
  *  regular partner who guesses `/admin/roi` still hits a 403. This is a
  *  UX hint, not the security boundary. */
-const SUPER_ADMIN_EMAILS = new Set(["will.s@nexengines.com", "william@nexengines.com"]);
+const SUPER_ADMIN_EMAILS = new Set(["will.s@theexchangealliance.org", "william@theexchangealliance.org"]);
 
 const ITEMS = [
   { to: "/admin/roi",       Icon: LineChart,     label: "Credit ROI Dashboard", desc: "Super Admin · ECU burn + profit tracker", superAdminOnly: true },

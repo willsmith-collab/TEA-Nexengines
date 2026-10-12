@@ -335,7 +335,7 @@ const BillingPage = () => {
                   value={scopeNewName}
                   onChange={(e) => setScopeNewName(e.target.value)}
                   className="input-industrial"
-                  placeholder="e.g. Nexengines, De'Fontain'e"
+                  placeholder="e.g. The Exchange Alliance, De'Fontain'e"
                   autoFocus
                 />
               </div>

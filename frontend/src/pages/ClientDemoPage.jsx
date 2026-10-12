@@ -12,12 +12,10 @@ import axios from "axios";
 import { API } from "@/lib/auth";
 import { ArrowLeft, Cpu } from "lucide-react";
 import DemoTopBar from "@/components/DemoTopBar";
-import VerooglePage from "@/pages/clientDemos/VerooglePage";
 import ExchangeAlliancePage from "@/pages/clientDemos/ExchangeAlliancePage";
-import DemoIntroLayer from "@/components/clientDemo/intro/DemoIntroLayer";
 
 // Each template key renders its own engine page.
-const TEMPLATE_PAGES = { veroogle: VerooglePage, exchange: ExchangeAlliancePage };
+const TEMPLATE_PAGES = { exchange: ExchangeAlliancePage };
 
 export default function ClientDemoPage() {
   const { slug } = useParams();
@@ -28,7 +26,7 @@ export default function ClientDemoPage() {
   const [logoUrl, setLogoUrl] = useState(null);
   const [templated, setTemplated] = useState(null);
   useEffect(() => {
-    axios.get(`${API}/demos/${slug}/config`).then(({ data }) => setTemplated(data.template || "veroogle")).catch(() => setTemplated(false));
+    axios.get(`${API}/demos/${slug}/config`).then(({ data }) => setTemplated(data.template || "exchange")).catch(() => setTemplated(false));
   }, [slug]);
   useEffect(() => {
     axios.get(`${API}/demos/${slug}/intro`).then(({ data }) => setLogoUrl(data.logo_url)).catch(() => {});
@@ -75,7 +73,6 @@ export default function ClientDemoPage() {
             <ArrowLeft className="w-3.5 h-3.5" /> Back to directory
           </Link>
           <div className="flex items-center gap-3">
-            {!ClientCanvas && <DemoIntroLayer slug={slug} />}
             <div className="font-mono text-[10px] tracking-[0.24em] uppercase text-brand-cyan">
               // UNLOCKED
             </div>

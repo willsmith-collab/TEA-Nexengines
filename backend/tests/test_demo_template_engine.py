@@ -19,7 +19,7 @@ import time
 import pytest
 import requests
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://flow-enterprise-1.preview.emergentagent.com").rstrip("/")
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://dynamic-engine-1.preview.emergentagent.com").rstrip("/")
 ADMIN_EMAIL = "william@nexengines.com"
 ADMIN_PASSWORD = "qz4CDXZirHsKDuMM9mHoLg"
 

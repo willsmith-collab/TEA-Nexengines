@@ -106,7 +106,7 @@ export default function VoicePickerButton({ onRerecorded }) {
         type="button"
         onClick={openPicker}
         disabled={recording}
-        data-testid="veroogle-voice-picker-open"
+        data-testid="demo-voice-picker-open"
         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-brand-cyan/10 text-slate-300 hover:text-brand-cyan border border-white/10 hover:border-brand-cyan/40 font-mono text-[11px] font-semibold tracking-[0.14em] uppercase whitespace-nowrap transition-colors disabled:opacity-60"
       >
         {recording ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <AudioLines className="w-3.5 h-3.5" />}
@@ -114,7 +114,7 @@ export default function VoicePickerButton({ onRerecorded }) {
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent data-testid="veroogle-voice-picker-dialog" className="bg-[#0C1322] border-white/10 text-slate-100 max-w-md">
+        <DialogContent data-testid="demo-voice-picker-dialog" className="bg-[#0C1322] border-white/10 text-slate-100 max-w-md">
           <DialogHeader>
             <DialogTitle>Narration voice</DialogTitle>
             <DialogDescription className="text-slate-400">
@@ -125,19 +125,19 @@ export default function VoicePickerButton({ onRerecorded }) {
           {loading ? (
             <div className="py-6 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-brand-cyan" /></div>
           ) : (
-            <ul className="space-y-2 max-h-[45vh] overflow-y-auto pr-1" data-testid="veroogle-voice-list">
+            <ul className="space-y-2 max-h-[45vh] overflow-y-auto pr-1" data-testid="demo-voice-list">
               {data.voices.map((v) => {
                 const active = v.voice_id === data.active;
                 return (
                   <li
                     key={v.voice_id}
-                    data-testid={`veroogle-voice-${v.voice_id}`}
+                    data-testid={`demo-voice-${v.voice_id}`}
                     className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors ${active ? "border-brand-cyan/60 bg-brand-cyan/10" : "border-white/10 hover:border-white/20 bg-white/[0.02]"}`}
                   >
                     <button
                       onClick={() => select(v.voice_id)}
                       disabled={!!busyId}
-                      data-testid={`veroogle-voice-select-${v.voice_id}`}
+                      data-testid={`demo-voice-select-${v.voice_id}`}
                       className="flex-1 flex items-center gap-3 text-left"
                     >
                       <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${active ? "border-brand-cyan bg-brand-cyan" : "border-slate-500"}`}>
@@ -152,7 +152,7 @@ export default function VoicePickerButton({ onRerecorded }) {
                     <button
                       onClick={() => playSample(v.voice_id)}
                       disabled={sampleBusy === v.voice_id}
-                      data-testid={`veroogle-voice-sample-${v.voice_id}`}
+                      data-testid={`demo-voice-sample-${v.voice_id}`}
                       className={`p-1.5 rounded-md transition-colors ${playing === v.voice_id ? "text-emerald-300 bg-emerald-500/10" : "text-slate-400 hover:text-brand-cyan hover:bg-white/5"}`}
                       aria-label={playing === v.voice_id ? "Stop sample" : "Play sample"}
                       title="Hear a sample"
@@ -164,7 +164,7 @@ export default function VoicePickerButton({ onRerecorded }) {
                       <button
                         onClick={() => remove(v.voice_id)}
                         disabled={!!busyId}
-                        data-testid={`veroogle-voice-remove-${v.voice_id}`}
+                        data-testid={`demo-voice-remove-${v.voice_id}`}
                         className="p-1.5 rounded-md text-slate-500 hover:text-rose-300 hover:bg-rose-500/10 transition-colors"
                         aria-label="Remove voice"
                       >
@@ -183,7 +183,7 @@ export default function VoicePickerButton({ onRerecorded }) {
               value={newId}
               onChange={(e) => setNewId(e.target.value)}
               placeholder="ElevenLabs voice ID"
-              data-testid="veroogle-voice-add-id"
+              data-testid="demo-voice-add-id"
               className="w-full rounded-lg bg-navy-950/70 border border-white/10 focus:border-brand-cyan/60 outline-none px-3 py-2 text-sm font-mono"
             />
             <div className="flex gap-2">
@@ -191,13 +191,13 @@ export default function VoicePickerButton({ onRerecorded }) {
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Label (optional)"
-                data-testid="veroogle-voice-add-name"
+                data-testid="demo-voice-add-name"
                 className="flex-1 rounded-lg bg-navy-950/70 border border-white/10 focus:border-brand-cyan/60 outline-none px-3 py-2 text-sm"
               />
               <button
                 onClick={add}
                 disabled={!!busyId || !newId.trim()}
-                data-testid="veroogle-voice-add-submit"
+                data-testid="demo-voice-add-submit"
                 className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-brand-cyan/90 hover:bg-brand-cyan text-navy-950 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors disabled:opacity-40"
               >
                 {busyId === "__add" ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />} Add
@@ -208,7 +208,7 @@ export default function VoicePickerButton({ onRerecorded }) {
       </Dialog>
 
       <AlertDialog open={askRerecord} onOpenChange={setAskRerecord}>
-        <AlertDialogContent data-testid="veroogle-voice-rerecord-dialog" className="bg-[#0C1322] border-white/10 text-slate-100">
+        <AlertDialogContent data-testid="demo-voice-rerecord-dialog" className="bg-[#0C1322] border-white/10 text-slate-100">
           <AlertDialogHeader>
             <AlertDialogTitle>Re-record all beats now?</AlertDialogTitle>
             <AlertDialogDescription className="text-slate-400">
@@ -216,8 +216,8 @@ export default function VoicePickerButton({ onRerecorded }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel data-testid="veroogle-voice-rerecord-later">Later</AlertDialogCancel>
-            <AlertDialogAction data-testid="veroogle-voice-rerecord-now" onClick={rerecord}>Re-record now</AlertDialogAction>
+            <AlertDialogCancel data-testid="demo-voice-rerecord-later">Later</AlertDialogCancel>
+            <AlertDialogAction data-testid="demo-voice-rerecord-now" onClick={rerecord}>Re-record now</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

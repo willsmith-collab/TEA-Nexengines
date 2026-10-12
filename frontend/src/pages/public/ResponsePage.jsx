@@ -159,7 +159,7 @@ const ResponsePage = () => {
             </div>
 
             <div className="mono-body text-[10px] text-nex-muted text-center mt-6">
-              Personal link · secure · nexengines.com
+              Personal link · secure · theexchangealliance.org
             </div>
           </>
         )}

@@ -18,7 +18,7 @@ export default function NdsHeader() {
   const brand = schema?.brand || {};
   // Wordmark is hardcoded to the /demo-aligned brand so the operator console
   // matches the prospect surface without a schema-labels migration.
-  const wordmark = "NEXENGINES";
+  const wordmark = "THE EXCHANGE ALLIANCE";
   const statusLabel = useLabel("nds.header.status", "LIVE");
   const envLabel = useLabel("nds.header.env", (brand.environment || "production").toUpperCase());
   const opsLabel = useLabel("nds.header.ops", "OPERATING SYSTEM · NDS-1");
@@ -36,7 +36,7 @@ export default function NdsHeader() {
       const caps = sc?.schema?.capabilities_template || [];
       const now  = new Date().toISOString();
       const text =
-        `NEXENGINES · NDS-1 · Operator Audit Export\n` +
+        `THE EXCHANGE ALLIANCE · NDS-1 · Operator Audit Export\n` +
         `==========================================\n` +
         `Exported: ${now}\n` +
         `Vertical: ${vertical || "all_engines"}   Mode: ${mode}\n\n` +
@@ -47,7 +47,7 @@ export default function NdsHeader() {
       const blob = new Blob([text], { type: "text/plain" });
       const url  = URL.createObjectURL(blob);
       const a    = document.createElement("a");
-      a.href = url; a.download = `Nexengines_Operator_Audit_${new Date().toISOString().slice(0,10)}.txt`;
+      a.href = url; a.download = `TheExchangeAlliance_Operator_Audit_${new Date().toISOString().slice(0,10)}.txt`;
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       URL.revokeObjectURL(url);
       toast.success("Operator audit downloaded");
@@ -158,7 +158,7 @@ export default function NdsHeader() {
               <Link
                 to="/"
                 data-testid="nds-demo-home-link"
-                title="Back to Nexengines home"
+                title="Back to The Exchange Alliance home"
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 hover:text-white border border-white/10 hover:border-white/30 text-[0.65rem] md:text-xs font-mono font-medium tracking-[0.14em] uppercase transition"
               >
                 <Home className="w-3.5 h-3.5" /> Home

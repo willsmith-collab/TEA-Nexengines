@@ -57,7 +57,7 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved, 
   const unchanged = draft.trim() === text.trim() || !draft.trim();
 
   return (
-    <div data-testid="veroogle-tour-line-editor">
+    <div data-testid="demo-tour-line-editor">
       <textarea
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
@@ -65,7 +65,7 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved, 
         autoFocus={autoFocus}
         maxLength={maxLength}
         disabled={!!busy}
-        data-testid="veroogle-tour-line-textarea"
+        data-testid="demo-tour-line-textarea"
         className="w-full rounded-lg bg-navy-950/70 border border-white/10 focus:border-brand-cyan/60 outline-none p-3 text-sm text-slate-100 leading-relaxed resize-y"
       />
       <div className="mt-1 flex justify-between text-[10px] font-mono text-slate-500">
@@ -74,7 +74,7 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved, 
           {maxSeconds && <span className={tooLong ? "text-amber-300" : ""} data-testid="tour-line-duration-estimate"> · ~{estSeconds.toFixed(1)}s spoken</span>}
         </span>
         {previewedText !== null && previewedText === draft.trim() && (
-          <span className="text-emerald-400" data-testid="veroogle-tour-line-preview-ready">Preview ready · save reuses it</span>
+          <span className="text-emerald-400" data-testid="demo-tour-line-preview-ready">Preview ready · save reuses it</span>
         )}
       </div>
       {tooLong && (
@@ -87,7 +87,7 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved, 
           <button
             onClick={() => run("reset")}
             disabled={!!busy}
-            data-testid="veroogle-tour-line-reset"
+            data-testid="demo-tour-line-reset"
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-amber-500/10 font-mono text-[10px] tracking-[0.12em] uppercase transition-colors disabled:opacity-40"
           >
             {busy === "reset" ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />} Reset
@@ -97,7 +97,7 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved, 
           <button
             onClick={preview}
             disabled={!!busy || !draft.trim()}
-            data-testid="veroogle-tour-line-preview"
+            data-testid="demo-tour-line-preview"
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-brand-cyan border border-brand-cyan/40 hover:bg-brand-cyan/10 font-mono text-[10px] tracking-[0.12em] uppercase transition-colors disabled:opacity-40"
           >
             {busy === "preview" ? <Loader2 className="w-3 h-3 animate-spin" /> : <Headphones className="w-3 h-3" />} Preview
@@ -105,7 +105,7 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved, 
           <button
             onClick={onCancel}
             disabled={!!busy}
-            data-testid="veroogle-tour-line-cancel"
+            data-testid="demo-tour-line-cancel"
             className="px-2.5 py-1.5 rounded-lg text-slate-300 hover:bg-white/5 font-mono text-[10px] tracking-[0.12em] uppercase transition-colors disabled:opacity-40"
           >
             Cancel
@@ -113,7 +113,7 @@ export default function TourLineEditor({ step, text, edited, onCancel, onSaved, 
           <button
             onClick={() => run("save")}
             disabled={!!busy || unchanged}
-            data-testid="veroogle-tour-line-save"
+            data-testid="demo-tour-line-save"
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand-cyan/90 hover:bg-brand-cyan text-navy-950 font-mono text-[10px] font-semibold tracking-[0.12em] uppercase transition-colors disabled:opacity-40"
           >
             {busy === "save" && <Loader2 className="w-3 h-3 animate-spin" />}

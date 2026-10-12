@@ -26,9 +26,9 @@ const KEYS = [
   ["contact_detail.files.heading",       "// FILES"],
   ["contact_detail.timeline.heading",    "// UNIFIED TIMELINE"],
 
-  // NDS-1 · NexEngines OS
+  // NDS-1 · The Exchange Alliance OS
   ["nds.header.wordmark",     "NEX//"],
-  ["nds.header.name",         "NexEngines"],
+  ["nds.header.name",         "The Exchange Alliance"],
   ["nds.header.status",       "LIVE"],
   ["nds.header.env",          "SANDBOX"],
   ["nds.header.ops",          "OPERATING SYSTEM · NDS-1"],

@@ -7,7 +7,7 @@ import NexWordmark from "@/components/NexWordmark";
  * PrivacyPage
  * -----------
  * Public HTML rendering of the LIFE LLC Application Privacy Policy.
- * Served at https://nexengines.com/privacy — used as the privacy URL for
+ * Served at https://theexchangealliance.org/privacy — used as the privacy URL for
  * Plaid Production access, Stripe applications, and other third-party
  * integrations that require a hosted policy link.
  *
@@ -152,7 +152,7 @@ const PolicyBody = () => (
       <div className="text-nex-chrome text-sm">Phone: (843) 424-2655</div>
     </div>
     <P className="mono-body text-[11px] text-nex-muted">
-      Technical Infrastructure Partner: NEXENGINES (nexengines.com)
+      Technical Infrastructure Partner: NEXENGINES (theexchangealliance.org)
     </P>
   </>
 );

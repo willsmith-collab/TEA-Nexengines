@@ -1,8 +1,8 @@
 """
-NexEngines Operating System (NDS-1) — schema-driven core layout backend.
+The Exchange Alliance Operating System (NDS-1) — schema-driven core layout backend.
 
 Locks in the trademarked 4-tier structural model. The three verticals map
-1-to-1 to the real NexEngines product taxonomy:
+1-to-1 to the real The Exchange Alliance product taxonomy:
 
     Flow Engine     ↔ Trades, Construction, HVAC, Logistics
     Booking Engine  ↔ Service, Hospitality, Clinics, Wellness
@@ -213,7 +213,7 @@ def _default_schema() -> Dict[str, Any]:
         "version": 1,
         "schema_version": SCHEMA_VERSION,
         "brand": {
-            "name": "NexEngines",
+            "name": "The Exchange Alliance",
             "status": "LIVE",
             "environment": "production",
             "wordmark": "NEX//",

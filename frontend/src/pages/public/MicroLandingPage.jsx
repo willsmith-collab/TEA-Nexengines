@@ -65,7 +65,7 @@ const MicroLandingPage = () => {
         <NexWordmark size="text-2xl" />
         <div className="mono-label mt-4 mb-2 !text-red-300">// LINK ERROR</div>
         <p className="text-nex-chrome max-w-md">{error}</p>
-        <a href="https://nexengines.com" className="tick-btn-secondary text-xs mt-6">Back to nexengines.com</a>
+        <a href="https://theexchangealliance.org" className="tick-btn-secondary text-xs mt-6">Back to theexchangealliance.org</a>
       </div>
     );
   }
@@ -187,7 +187,7 @@ const MicroLandingPage = () => {
                         <>
                           <div className="text-nex-chrome text-sm mb-2">Click below to complete payment. We&apos;ll advance you automatically when the payment clears.</div>
                           <a
-                            href="https://cal.com/nexengines/kick-off"
+                            href="https://cal.com/theexchangealliance/kick-off"
                             target="_blank" rel="noopener noreferrer"
                             className="tick-btn-primary w-full justify-center mb-2"
                             data-testid={`step-${i}-checkout`}
@@ -225,7 +225,7 @@ const MicroLandingPage = () => {
         </div>
 
         <div className="mono-body text-[10px] text-nex-muted text-center mt-6">
-          Personal link · secure · nexengines.com
+          Personal link · secure · theexchangealliance.org
         </div>
       </div>
     </div>

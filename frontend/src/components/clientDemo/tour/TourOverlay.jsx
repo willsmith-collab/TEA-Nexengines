@@ -97,7 +97,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
   let bubbleTop, bubbleLeft, arrowDir;
   if (rect) {
     const spaceBelow = vh - rect.bottom;
-    const spaceAbove = rect.top - (document.querySelector('[data-testid="veroogle-tour-strip"]')?.getBoundingClientRect().bottom || STRIP_CLEARANCE);
+    const spaceAbove = rect.top - (document.querySelector('[data-testid="demo-tour-strip"]')?.getBoundingClientRect().bottom || STRIP_CLEARANCE);
     const spaceRight = vw - rect.right;
     if (spaceBelow > BUBBLE_H + 60) {
       bubbleTop  = rect.bottom + pad + 16;
@@ -111,7 +111,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
     }
     // Clamp vertically so the controls are always reachable, even
     // when the spotlight target spans the full viewport.
-    const stripBottom = document.querySelector('[data-testid="veroogle-tour-strip"]')?.getBoundingClientRect().bottom || 0;
+    const stripBottom = document.querySelector('[data-testid="demo-tour-strip"]')?.getBoundingClientRect().bottom || 0;
     bubbleTop  = Math.max(STRIP_CLEARANCE, stripBottom + 8, Math.min(vh - BUBBLE_H - 16, bubbleTop));
     bubbleLeft = arrowDir === "side"
       ? rect.right + pad + 24
@@ -131,7 +131,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
   if (bottomBar) arrowDir = "side";
 
   return (
-    <div className="fixed inset-0 z-[90] animate-in fade-in duration-300" data-testid="veroogle-tour-overlay">
+    <div className="fixed inset-0 z-[90] animate-in fade-in duration-300" data-testid="demo-tour-overlay">
       {/* Capture clicks outside the bubble so the client can't fiddle
           with the page mid-narration.  Placed first so later siblings
           (caption + arrow) paint on top and receive their own clicks. */}
@@ -175,18 +175,18 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
             borderRadius: 18,
             boxShadow:
               `0 0 0 2px rgba(${tc.ring}, 0.9), 0 0 32px 6px rgba(${tc.ring}, 0.35), inset 0 0 0 1px rgba(255,255,255,0.08)`,
-            animation: "veroogleTourPulse 2.4s ease-in-out infinite",
+            animation: "demoTourPulse 2.4s ease-in-out infinite",
           }}
         />
       )}
 
       {/* Pulse keyframes */}
       <style>{`
-        @keyframes veroogleTourPulse {
+        @keyframes demoTourPulse {
           0%, 100% { box-shadow: 0 0 0 2px rgba(${tc.ring}, 0.9), 0 0 32px 6px rgba(${tc.ring}, 0.35), inset 0 0 0 1px rgba(255,255,255,0.08); }
           50%      { box-shadow: 0 0 0 2px rgba(${tc.ring2}, 1.0), 0 0 44px 10px rgba(${tc.ring2}, 0.42), inset 0 0 0 1px rgba(255,255,255,0.12); }
         }
-        @keyframes veroogleArrowBob {
+        @keyframes demoArrowBob {
           0%, 100% { transform: translateY(0); }
           50%      { transform: translateY(-6px); }
         }
@@ -203,7 +203,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
                 ? rect.bottom + pad + 2
                 : rect.top - pad - 14,
               left: Math.max(16, Math.min(vw - 24, rect.left + rect.width / 2 - 12)),
-              animation: "veroogleArrowBob 1.4s ease-in-out infinite",
+              animation: "demoArrowBob 1.4s ease-in-out infinite",
             }}
           >
             <svg width="24" height="14" viewBox="0 0 24 14" fill="none">
@@ -233,7 +233,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
               {isAdmin && !editing && (
                 <button
                   onClick={() => { pauseForEdit(); setEditing(true); }}
-                  data-testid="veroogle-tour-edit-line"
+                  data-testid="demo-tour-edit-line"
                   className="ml-auto p-1 rounded-md text-slate-400 hover:text-brand-cyan hover:bg-white/5 transition-colors"
                   aria-label="Edit narration"
                   title="Edit spoken wording"
@@ -254,7 +254,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
                 onSaved={(line) => { onLineSaved?.(line); setEditing(false); replay(); }}
               />
             ) : isSummary ? (
-              <ul className="space-y-2.5" data-testid="veroogle-tour-summary-bullets">
+              <ul className="space-y-2.5" data-testid="demo-tour-summary-bullets">
                 {current.bullets.map((b, i) => (
                   <li
                     key={b}
@@ -266,14 +266,14 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
                 ))}
               </ul>
             ) : (
-              <p className="text-slate-300 text-sm leading-relaxed" data-testid="veroogle-tour-caption-text">{current.caption}</p>
+              <p className="text-slate-300 text-sm leading-relaxed" data-testid="demo-tour-caption-text">{current.caption}</p>
             )}
             {current.cta === "book-call" && !editing && <BookCallForm key={current.id} onOpen={pauseForEdit} />}
             </>}
 
             {/* Controls */}
-            <div data-testid="veroogle-tour-controls" className={`${noText ? "" : "mt-4 pt-4 border-t border-white/10 "}flex items-center justify-between gap-2`}>
-              <div className="flex items-center gap-1.5" data-testid="veroogle-tour-dots">
+            <div data-testid="demo-tour-controls" className={`${noText ? "" : "mt-4 pt-4 border-t border-white/10 "}flex items-center justify-between gap-2`}>
+              <div className="flex items-center gap-1.5" data-testid="demo-tour-dots">
                 {script.map((_, i) => (
                   <span
                     key={i}
@@ -285,7 +285,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
                 <button
                   onClick={prev}
                   disabled={step === 0}
-                  data-testid="veroogle-tour-prev"
+                  data-testid="demo-tour-prev"
                   className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 disabled:opacity-30 disabled:cursor-not-allowed transition"
                   aria-label="Previous"
                 >
@@ -294,7 +294,7 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
                 {isAuto && (
                   <button
                     onClick={togglePause}
-                    data-testid="veroogle-tour-pause"
+                    data-testid="demo-tour-pause"
                     className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/5 transition"
                     aria-label={isPaused ? "Resume" : "Pause"}
                   >
@@ -303,14 +303,14 @@ export default function TourOverlay({ isAdmin = false, onLineSaved, autoScroll =
                 )}
                 <button
                   onClick={next}
-                  data-testid="veroogle-tour-next"
+                  data-testid="demo-tour-next"
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-brand-cyan/90 hover:bg-brand-cyan text-navy-950 font-mono text-[10px] font-semibold tracking-[0.14em] uppercase transition"
                 >
                   Next <ChevronRight className="w-3.5 h-3.5" />
                 </button>
                 <button
                   onClick={stop}
-                  data-testid="veroogle-tour-exit"
+                  data-testid="demo-tour-exit"
                   className="p-1.5 rounded-lg text-slate-400 hover:text-rose-300 hover:bg-rose-500/10 transition ml-1"
                   aria-label="Exit tour"
                 >

@@ -2,7 +2,7 @@
  * DemoDirectoryPage (`/demos`)
  *
  * Two-section public directory:
- *   1. Open Demo  — the Nexengines platform demo at `/demo`, no code
+ *   1. Open Demo  — the The Exchange Alliance platform demo at `/demo`, no code
  *      required. Anyone can click through.
  *   2. Client Demos — bespoke per-business demos managed by admin via
  *      `/admin/demos`. Each one is gated by a 5-digit code the operator
@@ -54,7 +54,7 @@ export default function DemoDirectoryPage() {
           <span className="text-brand-cyan">Public or client-specific.</span>
         </h1>
         <p className="text-slate-400 mt-4 max-w-2xl text-base md:text-lg">
-          The open demo below runs the full Nexengines platform — no code needed.
+          The open demo below runs the full The Exchange Alliance platform — no code needed.
           Client demos are bespoke engines unlocked with a 5-digit code your operator reads to you.
         </p>
 
@@ -75,7 +75,7 @@ export default function DemoDirectoryPage() {
                 <Cpu className="w-5 h-5 text-navy-950" />
               </div>
               <div className="min-w-0">
-                <div className="font-semibold text-white truncate">Nexengines Platform Demo</div>
+                <div className="font-semibold text-white truncate">The Exchange Alliance Platform Demo</div>
                 <div className="font-mono text-[10px] tracking-[0.18em] uppercase text-emerald-400 mt-1 flex items-center gap-1.5">
                   <PlayCircle className="w-3 h-3" /> Open · click to launch
                 </div>

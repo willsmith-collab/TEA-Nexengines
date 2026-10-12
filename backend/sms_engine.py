@@ -357,5 +357,5 @@ def template_new_lead_alert(*, business_name: str, friction_score: int, engine: 
     return (
         f"NEX Alert: New Engine Brief from {business_name} "
         f"({contact_name}). Friction {friction_score}/100 · Recommended: {engine}. "
-        f"Review at nexengines.com/admin"
+        f"Review at theexchangealliance.org/admin"
     )

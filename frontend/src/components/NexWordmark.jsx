@@ -1,11 +1,8 @@
 import React from "react";
 
 /**
- * NEX wordmark — renders the compact NEX letters from the official
- * NEXENGINES lockup. Used at every on-page placement (header, hero,
- * footer, admin, checkout, etc). The full lockup with tagline
- * ("NEXENGINES" + "CUSTOM BUSINESS ENGINES • LIFE EMPOWERMENT INITIATIVE")
- * is reserved for OG social share previews and the favicon.
+ * The Exchange Alliance wordmark — renders the compact TEA letters.
+ * Used at every on-page placement (header, hero, footer, admin, checkout, etc).
  *
  * The `size` prop maps a Tailwind text-* class to an approximate pixel
  * height so existing call sites (text-xl, text-2xl, text-6xl, etc.)
@@ -32,9 +29,9 @@ const NexWordmark = ({ className = "", size = "text-4xl" }) => {
 
   return (
     <img
-      data-testid="nex-wordmark"
-      src="/nex-mark.png"
-      alt="NEX Engines"
+      data-testid="tea-wordmark"
+      src="/tea-mark.png"
+      alt="The Exchange Alliance"
       className={`nex-wordmark inline-block ${className}`}
       style={{
         height: height ? `${height}px` : undefined,

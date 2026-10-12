@@ -33,7 +33,7 @@ Since Emergent Auth `session_id` is real-only, direct backend test is not possib
 ```javascript
 // After Google returns to /admin/auth/callback#session_id=xxx
 // Verify localStorage.nex_token is set and page redirects to /admin
-await page.goto("https://flow-enterprise-1.preview.emergentagent.com/admin/auth/callback#session_id=TEST");
+await page.goto("https://dynamic-engine-1.preview.emergentagent.com/admin/auth/callback#session_id=TEST");
 // Backend will 401 since TEST is invalid; check error toast
 ```
 

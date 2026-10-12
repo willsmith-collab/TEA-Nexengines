@@ -30,7 +30,7 @@ const HeroVideoCard = () => {
       className="card-industrial corner-tick p-4 relative overflow-hidden scanline"
     >
       <div className="flex items-center justify-between mb-4">
-        <span className="mono-label">// NEX_INTRO</span>
+        <span className="mono-label">// TEA_INTRO</span>
         <span className="flex items-center gap-2 mono-body text-[11px]">
           <span className="w-1.5 h-1.5 rounded-full bg-nex-gold animate-pulse-gold" />
           LIVE LOOP
@@ -70,7 +70,7 @@ const HeroVideoCard = () => {
 
       <div className="metal-divider my-4" />
       <p className="mono-body text-[11px] leading-relaxed text-nex-chrome">
-        &gt; <span className="text-nex-gold">Meet the engine</span> · a 30-second look at what NEX deploys for your business.
+        &gt; <span className="text-nex-gold">Meet the engine</span> · a 30-second look at what The Exchange Alliance deploys for your business.
       </p>
     </div>
   );

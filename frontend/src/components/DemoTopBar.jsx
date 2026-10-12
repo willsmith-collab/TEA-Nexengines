@@ -23,7 +23,7 @@ export default function DemoTopBar() {
           to="/"
           data-testid="demo-top-bar-home"
           className="flex items-center gap-4 shrink-0"
-          title="Back to Nexengines home"
+          title="Back to The Exchange Alliance home"
         >
           <img
             src={LIFE_LOGO}

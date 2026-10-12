@@ -61,7 +61,7 @@ export default function HypeCard({ line, audioUrl, bedUrl, isAdmin, onLineSaved,
 
   return (
     <motion.aside
-      data-testid="veroogle-hype-card"
+      data-testid="demo-hype-card"
       initial={{ opacity: 0, y: 24, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ type: "spring", stiffness: 180, damping: 20 }}
@@ -71,12 +71,12 @@ export default function HypeCard({ line, audioUrl, bedUrl, isAdmin, onLineSaved,
         <Sparkles className="w-3.5 h-3.5" /> Coming up
         <span className="ml-auto flex items-center gap-1">
           {isAdmin && !editing && (
-            <button onClick={startEdit} data-testid="veroogle-hype-edit" aria-label="Edit hype line"
+            <button onClick={startEdit} data-testid="demo-hype-edit" aria-label="Edit hype line"
               className="p-1 rounded-md text-slate-400 hover:text-brand-cyan hover:bg-white/5 transition-colors">
               <Pencil className="w-3.5 h-3.5" />
             </button>
           )}
-          <button onClick={onClose} data-testid="veroogle-hype-skip" aria-label="Skip"
+          <button onClick={onClose} data-testid="demo-hype-skip" aria-label="Skip"
             className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-400 hover:text-white hover:bg-white/5 transition-colors">
             Skip <X className="w-3 h-3" />
           </button>
@@ -92,10 +92,10 @@ export default function HypeCard({ line, audioUrl, bedUrl, isAdmin, onLineSaved,
           onSaved={(l) => { onLineSaved(l); setEditing(false); }}
         />
       ) : (
-        <p className="text-slate-200 text-sm leading-relaxed" data-testid="veroogle-hype-text">{line.text}</p>
+        <p className="text-slate-200 text-sm leading-relaxed" data-testid="demo-hype-text">{line.text}</p>
       )}
       {!editing && (
-        <div className="mt-4 flex items-center gap-2 text-xs text-slate-400" data-testid="veroogle-hype-hint">
+        <div className="mt-4 flex items-center gap-2 text-xs text-slate-400" data-testid="demo-hype-hint">
           <motion.span animate={{ y: [0, -4, 0] }} transition={{ repeat: Infinity, duration: 1.2 }}
             className="inline-flex w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-400/40 items-center justify-center text-emerald-300">
             <ArrowUp className="w-3.5 h-3.5" />
