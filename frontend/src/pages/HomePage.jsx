@@ -30,13 +30,34 @@ const C = {
 // Scoped CSS: the metallic wordmark gradients + font stack
 const PAGE_CSS = `
 .tea-root { font-family: "Inter", "Helvetica Neue", Arial, sans-serif; }
-.tea-display { font-family: "Playfair Display", "Georgia", "Times New Roman", serif; letter-spacing: -0.015em; }
+.tea-display { font-family: "Oswald", "Playfair Display", "Georgia", serif; letter-spacing: -0.01em; }
+.tea-wordmark { font-family: "Oswald", "Playfair Display", serif; font-weight: 700; letter-spacing: 0.005em; }
 .tea-mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
 .tea-metal { -webkit-background-clip: text; background-clip: text; color: transparent; display:inline-block; }
 .tea-metal-gold { background-image: linear-gradient(180deg,#F7E39B 0%,#E7C458 35%,#B8891F 68%,#8A5F10 100%); }
 .tea-metal-teal { background-image: linear-gradient(180deg,#BEE7E6 0%,#5CBFBE 35%,#1E6F70 70%,#0F3F40 100%); }
 .tea-ticker-dot { transition: all .4s ease; }
 `;
+
+// Simple circular monogram — original "TEA" lockup inside a gold ring with a dark navy core.
+const LogoMark = ({ size = 44 }) => (
+  <svg data-testid="tea-logo-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+    <defs>
+      <radialGradient id="teaCore" cx="50%" cy="38%" r="60%">
+        <stop offset="0%" stopColor="#1a1024" />
+        <stop offset="100%" stopColor="#0A0612" />
+      </radialGradient>
+      <linearGradient id="teaRing" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor="#F7E39B" />
+        <stop offset="55%" stopColor="#D4AF37" />
+        <stop offset="100%" stopColor="#8A5F10" />
+      </linearGradient>
+    </defs>
+    <circle cx="32" cy="32" r="30" fill="url(#teaCore)" stroke="url(#teaRing)" strokeWidth="2.5" />
+    <text x="32" y="40" textAnchor="middle" fontFamily="Oswald, serif" fontWeight="700" fontSize="22" fill="#D4AF37" letterSpacing="1">TEA</text>
+  </svg>
+);
+
 
 // ===================================================
 // HEADER
@@ -55,33 +76,26 @@ const Header = () => {
   const [open, setOpen] = useState(false);
   return (
     <header data-testid="tea-header" className="sticky top-0 z-40" style={{ background: C.teal }}>
-      <div className="mx-auto max-w-[1500px] px-5 lg:px-8 py-3 flex items-center gap-5">
+      <div className="mx-auto max-w-[1500px] px-5 lg:px-8 py-2.5 flex items-center gap-5">
         <a href="#top" className="flex items-center gap-3 shrink-0" data-testid="tea-header-brand">
-          <div className="h-11 w-11 rounded-full bg-white/10 ring-1 ring-[color:var(--gold,#D4AF37)]/60 grid place-items-center overflow-hidden" style={{"--gold":C.gold}}>
-            <img src="/tea-mark.png" alt="" className="h-9 w-9 object-contain opacity-90" />
-          </div>
+          <LogoMark size={44} />
           <div className="leading-tight">
-            <div className="tea-display font-black text-[15px] tracking-tight" style={{ color: C.goldLight }}>THE EXCHANGE ALLIANCE</div>
-            <div className="tea-mono text-[9px] tracking-[0.26em] uppercase text-white/70">The Last · The Least · The Lost</div>
+            <div className="tea-wordmark text-[17px] md:text-[18px] tracking-tight uppercase" style={{ color: "#F5EFD6" }}>
+              <span className="font-bold">THE EXCHANGE</span> <span className="font-bold" style={{ color: C.goldLight }}>ALLIANCE</span>
+            </div>
+            <div className="tea-mono text-[8.5px] tracking-[0.3em] uppercase text-white/70 mt-0.5">The Last · The Least · The Lost</div>
           </div>
         </a>
 
-        <nav className="hidden xl:flex items-center gap-6 ml-6 flex-1" aria-label="Primary">
+        <nav className="hidden xl:flex items-center gap-7 ml-8 flex-1" aria-label="Primary">
           {NAV.map((n) => (
             <a key={n.label} href={n.href}
               data-testid={`tea-nav-${n.label.replace(/\s+/g, "-").toLowerCase()}`}
-              className="tea-mono text-[10px] tracking-[0.22em] uppercase text-white/85 hover:text-white transition">
+              className="tea-mono text-[10px] tracking-[0.22em] uppercase text-white/85 hover:text-white transition whitespace-nowrap">
               {n.label}
             </a>
           ))}
         </nav>
-
-        <a href="#events" data-testid="tea-header-events"
-          className="hidden md:inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/15 ring-1 ring-[color:var(--gold,#D4AF37)]/50 tea-mono text-[9.5px] tracking-[0.22em] uppercase text-white"
-          style={{"--gold":C.gold}}>
-          <span className="h-1.5 w-1.5 rounded-full" style={{ background: C.gold }} />
-          Major Events <span className="text-white/60">· next oct 12</span> <ArrowRight className="h-3.5 w-3.5" />
-        </a>
 
         <Link to="/admin/login" data-testid="tea-header-portal"
           className="hidden md:inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-white tea-mono text-[10px] tracking-[0.22em] uppercase font-bold shadow-sm"
@@ -126,7 +140,7 @@ const Hero = () => (
           <span className="tea-mono text-[10px] tracking-[0.25em] uppercase text-white/90">Commitment to Career · Three Phases</span>
         </div>
 
-        <h1 data-testid="hero-headline" className="tea-display text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.02] uppercase">
+        <h1 data-testid="hero-headline" className="tea-wordmark text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-[1] uppercase whitespace-nowrap">
           <span className="tea-metal tea-metal-gold">The</span>{" "}
           <span className="tea-metal tea-metal-teal">Exchange</span>{" "}
           <span className="tea-metal tea-metal-gold">Alliance</span>
