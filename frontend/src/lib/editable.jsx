@@ -52,6 +52,8 @@ export function Editable({ keyId, as = "span", children, className = "", style, 
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
+  const [anchor, setAnchor] = useState(null);
+  const [coords, setCoords] = useState({ left: 0, top: 0 });
   const inputRef = useRef(null);
 
   const current = labels[keyId] ?? (typeof children === "string" ? children : "");
@@ -87,8 +89,6 @@ export function Editable({ keyId, as = "span", children, className = "", style, 
     return <Tag className={className} style={style} data-content-key={keyId}>{current || placeholder}</Tag>;
   }
 
-  const [anchor, setAnchor] = useState(null);
-  const [coords, setCoords] = useState({ left: 0, top: 0 });
   const openPopover = () => {
     if (anchor) {
       const r = anchor.getBoundingClientRect();

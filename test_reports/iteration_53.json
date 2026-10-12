@@ -1,0 +1,31 @@
+{
+  "summary": "Verified iteration_52 fixes end-to-end for Super Admin inline-edit on homepage hero. Found and fixed a critical Rules-of-Hooks violation introduced in /app/frontend/src/lib/editable.jsx (useState for anchor/coords placed AFTER the early `if (!canEdit) return`), which caused CRA to show a 'Compiled with problems' overlay and blocked the SA login page. After moving those two useState calls above the early return, all six acceptance criteria passed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "editable.jsx had a Rules-of-Hooks violation: useState for `anchor` and `coords` was declared AFTER the `if (!canEdit) return` early-exit, so the hook order differed between SA and public users. ESLint react-hooks/rules-of-hooks flagged it as a compile error, triggering the CRA red-overlay and blocking the entire /admin/login page. Fixed by hoisting both useState declarations above the early return."
+  ],
+  "updated_files": ["/app/frontend/src/lib/editable.jsx"],
+  "success_rate": {"backend": "n/a (not retested)", "frontend": "100%"},
+  "test_credentials": "william@theexchangealliance.org / 6847Wdcaj!",
+  "seed_data_creation": "Temporarily PATCHed home.hero.subline during the save test; deleted the override via DELETE /api/content/labels/home.hero.subline afterwards to restore the public fallback copy.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Public hero now renders eyebrow (SPAN), subline (P), scripture (DIV), mission (P) as four separate block-level lines. For SA, hovering reveals pencils (data-testid='editable-pencil-{keyId}'); clicking renders the popover via ReactDOM.createPortal into document.body (confirmed: popover.parentElement === BODY). No React DOM-nesting / hydration warnings in console. PATCH /api/content/labels/home.hero.subline returned 200, popover closed, in-place text updated, and an incognito session confirmed the override. /admin still shows the 5 engine pills (All/Resident/Pillar/Finance/Partner — visible in screenshot).",
+  "verification_matrix": {
+    "public_four_lines_no_inline_collapse": "PASS (block display, distinct y-positions)",
+    "public_no_pencils": "PASS (0 pencils in DOM)",
+    "sa_four_pencils_present": "PASS (eyebrow, subline, scripture, mission)",
+    "popover_portaled_to_body": "PASS (parentElement === BODY)",
+    "no_descendant_of_p_hydration_warning": "PASS (0 warnings captured)",
+    "patch_200_and_in_place_update": "PASS (PATCH 200, popover closed, text updated)",
+    "incognito_sees_new_subline": "PASS",
+    "admin_engine_pills_regression": "PASS (5 pills visible)"
+  }
+}
