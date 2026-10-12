@@ -73,9 +73,10 @@ def _now_iso() -> str:
 # `all_engines` is a virtual vertical that aggregates across every engine
 # (no Mongo filter on `engine_recommendation`). Not present in this dict.
 ENGINE_NAME = {
-    "flow_engine":    "Flow Engine",
-    "booking_engine": "Booking Engine",
-    "capital_engine": "Capital Engine",
+    "resident_engine": "Resident Engine",
+    "pillar_engine":   "Pillar Engine",
+    "finance_engine":  "Finance Engine",
+    "partner_engine":  "Partner Engine",
 }
 
 ALL_ENGINES_ID = "all_engines"
@@ -124,11 +125,11 @@ def _default_schema() -> Dict[str, Any]:
         {"id": "10", "title": "Retention & Rebook",  "coaching": "Automated CSAT + upsell sequences. Recurring engine revenue captured for months post-deploy.",                                            "score": 10},
     ]
 
-    # ── All Engines (virtual — aggregates across all three engines) ──
+    # ── All Engines (virtual — aggregates across all four engines) ──
     all_engines = {
         "id": "all_engines",
         "label": "ALL ENGINES",
-        "tagline": "Full Business View · Flow + Booking + Capital",
+        "tagline": "Full Alliance View · Resident + Pillar + Finance + Partner",
         "accent": "gold",
         "kpis": [
             {**kpi_labels[0], "value": 0},
@@ -140,37 +141,15 @@ def _default_schema() -> Dict[str, Any]:
             {**s, "status_badge": "—"} for s in step_defs
         ],
         "live_feed_events": [
-            {"time": "—", "event": "All engine activity", "details": "Every brief, payment, and event across all three engines will stream here.", "status": "info"},
+            {"time": "—", "event": "All engine activity", "details": "Every brief, payment, and event across all four engines will stream here.", "status": "info"},
         ],
     }
 
-    # ── Flow Engine ─────────────────────────────────────────
-    flow_engine = {
-        "id": "flow_engine",
-        "label": "FLOW ENGINE",
-        "tagline": "Trades · Construction · HVAC · Logistics",
-        "accent": "gold",
-        "kpis": [
-            {**kpi_labels[0], "value": 0},   # revenue booked (sandbox demo)
-            {**kpi_labels[1], "value": 1},
-            {**kpi_labels[2], "value": 0},
-            {**kpi_labels[3], "value": 98},
-        ],
-        "steps": [
-            {**s, "status_badge": bd} for s, bd in zip(step_defs, [
-                "1 New", "1 Pending", "1 High-Score", "Ready", "Awaiting", "—", "—", "—", "—", "—",
-            ])
-        ],
-        "live_feed_events": [
-            {"time": "JUST NOW", "event": "Brief Submitted", "details": "joes — Rob Hatch · Trades / HVAC · score 98/100",       "status": "success"},
-            {"time": "1H AGO",   "event": "Intake Viewed",     "details": "Owner opened the joes brief in the console",             "status": "info"},
-        ],
-    }
-    # ── Booking Engine ───────────────────────────────────────
-    booking_engine = {
-        "id": "booking_engine",
-        "label": "BOOKING ENGINE",
-        "tagline": "Service · Hospitality · Clinics · Wellness",
+    # ── Resident Engine ─────────────────────────────────────
+    resident_engine = {
+        "id": "resident_engine",
+        "label": "RESIDENT ENGINE",
+        "tagline": "Triage · Sanctuary · Case Management",
         "accent": "gold",
         "kpis": [
             {**kpi_labels[0], "value": 0},
@@ -180,18 +159,18 @@ def _default_schema() -> Dict[str, Any]:
         ],
         "steps": [
             {**s, "status_badge": bd} for s, bd in zip(step_defs, [
-                "0 New", "—", "—", "—", "—", "—", "—", "—", "—", "—",
+                "—", "—", "—", "—", "—", "—", "—", "—", "—", "—",
             ])
         ],
         "live_feed_events": [
-            {"time": "—", "event": "No activity yet", "details": "Booking Engine leads will stream here as they arrive.", "status": "info"},
+            {"time": "—", "event": "No activity yet", "details": "Resident intakes, bed assignments, and case notes will stream here.", "status": "info"},
         ],
     }
-    # ── Capital Engine ───────────────────────────────────────
-    capital_engine = {
-        "id": "capital_engine",
-        "label": "CAPITAL ENGINE",
-        "tagline": "Retail · B2B · Wholesale · Prop Services",
+    # ── Pillar Engine ───────────────────────────────────────
+    pillar_engine = {
+        "id": "pillar_engine",
+        "label": "PILLAR ENGINE",
+        "tagline": "4 Pillars · Life Skills · Christ-Centered Growth",
         "accent": "gold",
         "kpis": [
             {**kpi_labels[0], "value": 0},
@@ -201,11 +180,53 @@ def _default_schema() -> Dict[str, Any]:
         ],
         "steps": [
             {**s, "status_badge": bd} for s, bd in zip(step_defs, [
-                "0 New", "—", "—", "—", "—", "—", "—", "—", "—", "—",
+                "—", "—", "—", "—", "—", "—", "—", "—", "—", "—",
             ])
         ],
         "live_feed_events": [
-            {"time": "—", "event": "No activity yet", "details": "Capital Engine leads will stream here as they arrive.", "status": "info"},
+            {"time": "—", "event": "No activity yet", "details": "Pillar check-ins, graduation gates, and curriculum events will stream here.", "status": "info"},
+        ],
+    }
+    # ── Finance Engine ──────────────────────────────────────
+    finance_engine = {
+        "id": "finance_engine",
+        "label": "FINANCE ENGINE",
+        "tagline": "Grants · Donors · Payroll · Compliance",
+        "accent": "gold",
+        "kpis": [
+            {**kpi_labels[0], "value": 0},
+            {**kpi_labels[1], "value": 0},
+            {**kpi_labels[2], "value": 0},
+            {**kpi_labels[3], "value": 0},
+        ],
+        "steps": [
+            {**s, "status_badge": bd} for s, bd in zip(step_defs, [
+                "—", "—", "—", "—", "—", "—", "—", "—", "—", "—",
+            ])
+        ],
+        "live_feed_events": [
+            {"time": "—", "event": "No activity yet", "details": "Donor receipts, grant draws, payroll runs, and audit events will stream here.", "status": "info"},
+        ],
+    }
+    # ── Partner Engine ──────────────────────────────────────
+    partner_engine = {
+        "id": "partner_engine",
+        "label": "PARTNER ENGINE",
+        "tagline": "Employers · Municipalities · Non-Profits · Certifiers",
+        "accent": "gold",
+        "kpis": [
+            {**kpi_labels[0], "value": 0},
+            {**kpi_labels[1], "value": 0},
+            {**kpi_labels[2], "value": 0},
+            {**kpi_labels[3], "value": 0},
+        ],
+        "steps": [
+            {**s, "status_badge": bd} for s, bd in zip(step_defs, [
+                "—", "—", "—", "—", "—", "—", "—", "—", "—", "—",
+            ])
+        ],
+        "live_feed_events": [
+            {"time": "—", "event": "No activity yet", "details": "Employer placements, MOU filings, and referral exchanges will stream here.", "status": "info"},
         ],
     }
 
@@ -216,9 +237,9 @@ def _default_schema() -> Dict[str, Any]:
             "name": "The Exchange Alliance",
             "status": "LIVE",
             "environment": "production",
-            "wordmark": "NEX//",
+            "wordmark": "TEA//",
         },
-        "verticals": [all_engines, flow_engine, booking_engine, capital_engine],
+        "verticals": [all_engines, resident_engine, pillar_engine, finance_engine, partner_engine],
         "capabilities_template": _capabilities_template(),
         "updated_at": _now_iso(),
         "updated_by": "system",

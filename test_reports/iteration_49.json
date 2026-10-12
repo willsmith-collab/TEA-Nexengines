@@ -1,0 +1,48 @@
+{
+  "summary": "Verified public /engines reverted to Flow/Booking/Capital (3 cards, correct headline, correct testids, no Resident/Pillar/Finance/Partner leakage anywhere on public site). Verified engine-tab UI pills are present with correct order, default state, labels, aria-pressed toggle behavior, and visually sit above the status filters. However, the engine tabs render at /admin/briefs — NOT at /admin as the acceptance criteria specified. /admin routes to OsPage (a separate 'Operating System' dashboard) which has its own legacy ALL/FLOW/BOOKING/CAPITAL pill group and still shows the old labels.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "App.js route table",
+        "issue": "Route '/admin' is bound to <OsPage /> (ProtectedRoute). <AdminDashboard /> (the component carrying the new engine_tabs Section with testids engine-tab-all/resident/pillar/finance/partner) is only mounted at '/admin/briefs'. Acceptance criteria explicitly require the 5 tab pills to render on /admin — they do not. On /admin the user sees a different pill row labelled ALL ENGINES / FLOW ENGINE / BOOKING ENGINE / CAPITAL ENGINE (the old names) belonging to OsPage.",
+        "selector": "App.js:123 — Route path=\"/admin\" element={<ProtectedRoute><OsPage /></ProtectedRoute>}",
+        "priority": "HIGH"
+      },
+      {
+        "component": "OsPage (rendered at /admin)",
+        "issue": "OsPage still exposes a vertical-select pill row with the OLD engine names (ALL ENGINES, FLOW ENGINE, BOOKING ENGINE, CAPITAL ENGINE). If /admin is intended to be the primary admin landing, this group must be replaced with the new 5-tab set (All/Resident/Pillar/Finance/Partner) with the required data-testids. If /admin/briefs is the intended landing, update the login redirect and the request acceptance to point at /admin/briefs.",
+        "selector": "pill row visible at top of /admin OsPage view",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "/admin/briefs leads table",
+        "issues": [
+          "Seed/legacy data still contains 'VEROOGLE' business_name and emails under @nexengines.com (william@nexengines.com, sample-audit@veroogle.example). This is data, not shell branding, but surfaces legacy brand strings prominently in the admin. Recommend seed cleanup."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Mount <AdminDashboard /> at '/admin' (or add the engine_tabs Section to OsPage) so the 5 pill buttons appear on the /admin route as the acceptance criteria require.",
+    "If OsPage is intentionally kept at /admin, remove/relabel its legacy Flow/Booking/Capital pill group to avoid two conflicting engine selectors in the admin shell.",
+    "Scrub seed data: 'VEROOGLE' brief and @nexengines.com email addresses still appear in the leads table — rebrand to The Exchange Alliance / TEA to match the rest of the session's rebrand."
+  ],
+  "critical_code_review_comments": [
+    "AdminDashboard.jsx line 89 — engineTab state is declared but never read anywhere else in the file (no filtering of items by engineTab, no prop passed to children). The tabs are purely visual at the moment. That matches the stated acceptance ('do not test for data persistence on tab switch') but makes the tabs dead UI; worth noting for the follow-up iteration that will wire them to the leads filter.",
+    "AdminDashboard.jsx 'filtered' useMemo and the subsequent useEffect at line 116 reference `filtered` before it is declared (temporal dead-zone works at runtime because it is inside an effect callback, but it reads from stale closures) — low risk but brittle. Not caused by this change.",
+    "App.js:123-124 — '/admin' => OsPage and '/admin/briefs' => AdminDashboard is the root cause of the mismatch between the request and reality. This routing choice predates this iteration."
+  ],
+  "updated_files": [],
+  "success_rate": { "backend": "N/A", "frontend": "70%" },
+  "test_credentials": "william@theexchangealliance.org / 6847Wdcaj! (verified working on /admin/login)",
+  "seed_data_creation": "none",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Public /engines is confirmed clean (3 cards Flow/Booking/Capital, correct headline, correct testids, no Resident/Pillar/Finance/Partner anywhere on the public site). The new 5-tab block (engine-tab-all/resident/pillar/finance/partner) is implemented correctly in /app/frontend/src/pages/admin/AdminDashboard.jsx and renders at /admin/briefs with correct order, default aria-pressed='true' on All Engines, proper gold-highlight styling, correct toggle behavior on click, and sits above the status filters. The remaining defect is purely routing: /admin renders OsPage not AdminDashboard. Verify on /admin/briefs OR after the main agent remounts AdminDashboard at /admin.",
+  "rca of the issue": "Route /admin in /app/frontend/src/App.js:123 maps to <OsPage />, while AdminDashboard (where the new engine_tabs Section was added) is mounted at /admin/briefs. The implementation itself is correct — the engine tab Section renders perfectly at /admin/briefs — but the request's acceptance URL (/admin) targets a different component. Fix: either (a) move the engine_tabs Section into OsPage, or (b) remount AdminDashboard at /admin (and move OsPage elsewhere), or (c) update the login landing to send users to /admin/briefs if that is the real admin dashboard."
+}
