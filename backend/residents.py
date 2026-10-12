@@ -32,6 +32,15 @@ _HOH2_COLL = os.environ.get("HOH2_RESIDENTS_COLLECTION", "residents").strip() or
 _HOH2_API_URL = os.environ.get("HOH2_API_URL", "").strip().rstrip("/")
 _HOH2_API_TOKEN = os.environ.get("HOH2_API_TOKEN", "").strip()
 _HOH2_INTAKE_TOKEN = os.environ.get("HOH2_INTAKE_TOKEN", "").strip()
+_HOH2_LOCAL_DB = os.environ.get("HOH2_LOCAL_DB", "").strip()
+_local: Optional[AsyncIOMotorClient] = None
+
+
+def _local_client() -> AsyncIOMotorClient:
+    global _local
+    if _local is None:
+        _local = AsyncIOMotorClient(os.environ["MONGO_URL"])
+    return _local
 
 _hoh2_client: Optional[AsyncIOMotorClient] = None
 _hoh2_db = None
@@ -201,6 +210,10 @@ def build_residents_router(get_current_user):
     async def list_residents(limit: int = 200, user=Depends(get_current_user)):  # noqa: ARG001
         if limit < 1 or limit > 1000:
             raise HTTPException(status_code=400, detail="limit must be 1-1000")
+        if _HOH2_LOCAL_DB:
+            docs = await _local_client()[_HOH2_LOCAL_DB][_HOH2_COLL].find({}).limit(limit).to_list(limit)
+            return {"source": "hoh2life", "count": len(docs), "residents": [_project(d) for d in docs],
+                    "connection": {"env_set": True, "via": "local_snapshot", "db_name": _HOH2_LOCAL_DB, "collection": _HOH2_COLL}}
         if _HOH2_API_URL and _HOH2_API_TOKEN:
             return await _fetch_via_api(limit)
         try:
