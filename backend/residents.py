@@ -25,14 +25,50 @@ _hoh2_client: Optional[AsyncIOMotorClient] = None
 _hoh2_db = None
 
 
-def _hoh2_source():
-    """Return (db, collection_name) only when the external URI is configured."""
+def _resolve_db(client):
+    """Pick a database from the URI path, HOH2_DB_NAME env, or auto-detect
+    the first non-system DB that contains the residents collection."""
+    if _HOH2_DB:
+        return client[_HOH2_DB]
+    try:
+        return client.get_default_database()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+async def _hoh2_source():
+    """Return (db, collection_name) only when the external URI is configured.
+    Async so we can auto-discover the residents collection across databases
+    when the URI omits a default db and HOH2_DB_NAME isn't set.
+    Raises ConnectionError on Atlas/network failures so the caller can surface
+    a 502 with the IP-allowlist hint."""
     global _hoh2_client, _hoh2_db
     if not _HOH2_URI:
         return None, None
     if _hoh2_client is None:
-        _hoh2_client = AsyncIOMotorClient(_HOH2_URI)
-        _hoh2_db = _hoh2_client[_HOH2_DB] if _HOH2_DB else _hoh2_client.get_default_database()
+        _hoh2_client = AsyncIOMotorClient(_HOH2_URI, serverSelectionTimeoutMS=8000)
+    if _hoh2_db is None:
+        _hoh2_db = _resolve_db(_hoh2_client)
+        if _hoh2_db is None:
+            try:
+                names = await _hoh2_client.list_database_names()
+            except Exception as e:  # noqa: BLE001
+                raise ConnectionError(str(e)) from e
+            picked = None
+            for name in names:
+                if name in ("admin", "local", "config"):
+                    continue
+                try:
+                    db = _hoh2_client[name]
+                    colls = await db.list_collection_names()
+                except Exception:  # noqa: BLE001
+                    continue
+                if _HOH2_COLL in colls:
+                    _hoh2_db = db
+                    break
+                picked = name
+            if _hoh2_db is None and picked:
+                _hoh2_db = _hoh2_client[picked]
     return _hoh2_db, _HOH2_COLL
 
 
@@ -60,7 +96,14 @@ def build_residents_router(get_current_user):
     async def list_residents(limit: int = 200, user=Depends(get_current_user)):  # noqa: ARG001
         if limit < 1 or limit > 1000:
             raise HTTPException(status_code=400, detail="limit must be 1-1000")
-        db, coll = _hoh2_source()
+        try:
+            db, coll = await _hoh2_source()
+        except ConnectionError as e:
+            hint = ("hoh2life cluster is unreachable — most likely the MongoDB Atlas IP allowlist is "
+                    "blocking this preview pod. Open MongoDB Atlas → Network Access and whitelist this pod's "
+                    "egress IP 35.184.53.215 (or temporarily add 0.0.0.0/0 for a quick read-only test). "
+                    f"Underlying error: {str(e)[:400]}")
+            raise HTTPException(status_code=502, detail=hint) from e
         if db is None:
             return {
                 "source": "awaiting_connection",
@@ -76,7 +119,14 @@ def build_residents_router(get_current_user):
         try:
             docs = await db[coll].find({}).limit(limit).to_list(limit)
         except Exception as e:  # noqa: BLE001
-            raise HTTPException(status_code=502, detail=f"hoh2life source unreachable: {e}") from e
+            msg = str(e)
+            if "ServerSelectionTimeoutError" in type(e).__name__ or "No replica set" in msg or "SSL" in msg or "ssl" in msg:
+                hint = ("hoh2life cluster is unreachable — most likely the Atlas IP allowlist is blocking "
+                        "this pod. Open MongoDB Atlas → Network Access and allow this preview pod's egress IP "
+                        "(or temporarily set 0.0.0.0/0 for read-only testing). "
+                        f"Underlying error: {msg[:400]}")
+                raise HTTPException(status_code=502, detail=hint) from e
+            raise HTTPException(status_code=502, detail=f"hoh2life source unreachable: {msg[:400]}") from e
         return {
             "source": "hoh2life",
             "count": len(docs),
