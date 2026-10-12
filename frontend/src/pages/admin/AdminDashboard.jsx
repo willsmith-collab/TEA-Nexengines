@@ -86,6 +86,7 @@ const AdminDashboard = () => {
   const [selected, setSelected] = useState(new Set());
   const [editing, setEditing] = useState(null); // brief being edited
   const [busy, setBusy] = useState(false);
+  const [engineTab, setEngineTab] = useState("all"); // all | resident | pillar | finance | partner
 
   // Dynamic Engine — labels + layout
   const heroLabel = useLabel("admin_dashboard.hero.title", "Every lead, every stack, every friction.");
@@ -93,9 +94,10 @@ const AdminDashboard = () => {
   const searchPlaceholder = useLabel("admin_dashboard.search.placeholder", "Search by business, name, email, industry...");
   useLayout("admin_dashboard", [
     { id: "kpi_strip",    order: 0 },
-    { id: "filters_bar",  order: 1 },
-    { id: "bulk_actions", order: 2 },
-    { id: "leads_table",  order: 3 },
+    { id: "engine_tabs",  order: 1 },
+    { id: "filters_bar",  order: 2 },
+    { id: "bulk_actions", order: 3 },
+    { id: "leads_table",  order: 4 },
   ]);
 
   const load = async () => {
@@ -256,6 +258,34 @@ const AdminDashboard = () => {
                 </div>
               ))}
             </div>
+          </div>
+        </Section>
+
+        <Section scope="admin_dashboard" id="engine_tabs">
+          <div data-testid="engine-tabs" className="flex items-center gap-2 flex-wrap mb-6 border-b border-white/10 pb-4">
+            <span className="mono-body text-[10px] uppercase tracking-[0.25em] text-nex-muted mr-3 hidden md:inline">// Engines</span>
+            {[
+              { id: "all",      label: "All Engines" },
+              { id: "resident", label: "Resident Engine" },
+              { id: "pillar",   label: "Pillar Engine" },
+              { id: "finance",  label: "Finance Engine" },
+              { id: "partner",  label: "Partner Engine" },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                data-testid={`engine-tab-${t.id}`}
+                onClick={() => setEngineTab(t.id)}
+                aria-pressed={engineTab === t.id}
+                className={`px-4 py-2 mono-body text-[11px] uppercase tracking-[0.22em] border transition-colors ${
+                  engineTab === t.id
+                    ? "border-nex-gold text-nex-gold bg-nex-gold/10"
+                    : "border-white/10 text-nex-chrome hover:border-white/30 hover:text-nex-silver"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
         </Section>
 
