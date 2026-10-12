@@ -31,11 +31,11 @@ SENDER_EMAIL = os.environ.get("SENDER_EMAIL", "hello@theexchangealliance.org")
 OWNER_EMAIL = os.environ.get("OWNER_EMAIL", "william@theexchangealliance.org")
 
 # Comma-separated list of admin emails that receive ALL system alerts
-# (new leads, incidents, financial notifications). Both partners see everything.
+# (new leads, incidents, financial notifications).
 ADMIN_ALERT_EMAILS = [
     e.strip().lower() for e in os.environ.get(
         "ADMIN_ALERT_EMAILS",
-        "william@theexchangealliance.org,r.hatch@theexchangealliance.org",
+        "william@theexchangealliance.org",
     ).split(",") if e.strip()
 ]
 
@@ -3103,27 +3103,7 @@ async def startup():
 
     # Primary admin (partner)
     await seed_admin(ADMIN_EMAIL, ADMIN_PASSWORD, os.environ.get("ADMIN_NAME", "William O. Smith"), role="partner")
-    # Partner admin — Robert Hatch uses his workspace email (Google SSO).
-    await seed_admin("r.hatch@theexchangealliance.org", "TeaAlliance2026!", "Robert Hatch", role="partner")
 
-    # One-time migration: remove the legacy rfh75@yahoo.com Robert duplicate so the
-    # Team Members list shows exactly one Partner row per person.
-    try:
-        legacy = await db.users.find_one({"email": "rfh75@yahoo.com"})
-        canonical = await db.users.find_one({"email": "r.hatch@theexchangealliance.org"})
-        if legacy and canonical and legacy["id"] != canonical["id"]:
-            # Preserve any opt-in fields the legacy row had, then delete it.
-            keep_phone = legacy.get("mobile_phone_number") or canonical.get("mobile_phone_number") or ""
-            keep_sms = bool(legacy.get("sms_alerts_enabled") or canonical.get("sms_alerts_enabled", False))
-            await db.users.update_one({"id": canonical["id"]}, {"$set": {
-                "mobile_phone_number": keep_phone,
-                "sms_alerts_enabled": keep_sms,
-            }})
-            await db.users.delete_one({"id": legacy["id"]})
-            await db.login_attempts.delete_one({"email": "rfh75@yahoo.com"})
-            logger.info("Merged legacy Robert Hatch (yahoo) into workspace account.")
-    except Exception as _e:  # noqa: BLE001
-        logger.warning(f"Robert dedup migration skipped: {_e}")
     # Additional admins (slots 2..5)
     for i in range(2, 6):
         e = os.environ.get(f"ADMIN_EMAIL_{i}", "").strip()
