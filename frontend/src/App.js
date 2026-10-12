@@ -65,11 +65,12 @@ import { DynamicEngineProvider } from "@/lib/dynamicEngine";
 import "@/lib/labelKeys";   // seeds label registry at boot
 
 // Public pages get header + footer; admin/preview/checkout pages don't (they have their own chrome)
-const PublicShell = ({ children }) => (
+// Home ("/") provides its own custom header + footer so we skip the shell chrome there too.
+const PublicShell = ({ children, bare = false }) => (
   <>
-    <Header />
+    {!bare && <Header />}
     <main>{children}</main>
-    <Footer />
+    {!bare && <Footer />}
   </>
 );
 
@@ -151,7 +152,7 @@ const AppRoutes = () => {
           <Route path="/privacy" element={<PrivacyPage />} />
         </Routes>
       ) : (
-        <PublicShell>
+        <PublicShell bare={pathname === "/"}>
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/engines" element={<EnginesPage />} />
