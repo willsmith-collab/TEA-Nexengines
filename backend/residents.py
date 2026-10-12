@@ -12,6 +12,7 @@ Only consumer: the Campus Resident capability card popup.
 """
 import os
 import socket
+import urllib.request
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -24,11 +25,23 @@ _HOH2_COLL = os.environ.get("HOH2_RESIDENTS_COLLECTION", "residents").strip() or
 
 _hoh2_client: Optional[AsyncIOMotorClient] = None
 _hoh2_db = None
+_egress_cached: Optional[str] = None
 
 
 def _egress_ip() -> str:
-    """Best-effort local egress IP for the allowlist hint. Falls back to a
-    helpful literal when network discovery itself fails."""
+    """Best-effort PUBLIC egress IP for the Atlas allowlist hint.
+    Caches the first successful lookup; falls back gracefully."""
+    global _egress_cached
+    if _egress_cached:
+        return _egress_cached
+    try:
+        with urllib.request.urlopen("https://api.ipify.org", timeout=2) as r:
+            ip = r.read().decode("utf-8").strip()
+            if ip:
+                _egress_cached = ip
+                return ip
+    except Exception:  # noqa: BLE001
+        pass
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         s.settimeout(1)

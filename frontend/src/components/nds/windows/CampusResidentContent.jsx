@@ -74,7 +74,7 @@ export default function CampusResidentContent() {
       {state.loading ? (
         <div className="flex-1 flex items-center justify-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading residents...</div>
       ) : state.error ? (
-        <div className="flex-1 flex items-center justify-center text-red-300 text-sm">{state.error}</div>
+        <div data-testid="campus-residents-error" className="flex-1 flex items-center justify-center p-5 text-red-300 text-sm leading-relaxed">{state.error}</div>
       ) : state.source === "awaiting_connection" ? (
         <div data-testid="campus-residents-awaiting" className="flex-1 flex items-center justify-center p-8">
           <div className="max-w-md text-center">
