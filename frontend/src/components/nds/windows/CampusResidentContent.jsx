@@ -130,7 +130,7 @@ function ResidentDetail({ resident, onBack }) {
 
         <dl className="grid sm:grid-cols-2 gap-4">
           <Field icon={Hash}     label="Resident ID"  value={resident.resident_id} />
-          <Field icon={Flag}     label="Phase"        value={resident.phase} />
+          <Field icon={Flag}     label="Track"        value={resident.phase} />
           <Field icon={Bed}      label="Bed"          value={resident.bed} />
           <Field icon={Calendar} label="Intake Date"  value={resident.intake_date ? String(resident.intake_date).slice(0, 10) : null} />
         </dl>

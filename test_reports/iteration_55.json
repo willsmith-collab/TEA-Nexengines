@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only verification of Campus Resident capability (cap_00) end-to-end. SA login succeeded, TIER 3 roadmap renders with 'Campus Resident' as the FIRST tile (LIVE badge, users icon, 'T1 0cr · ACTIVE' chip). Clicking the tile's 'POP' button opens a floating window with kicker '// CAMPUS · RESIDENT ROSTER' and body [data-testid=campus-residents-content]. Search bar, source badge ('preview · sample'), and 12 resident rows all render. Typing 'Marcus' filters list to a single row (TEA-00142). Clicking the row swaps body to [data-testid=campus-resident-detail-TEA-00142] showing name 'Marcus Hale', ID TEA-00142, status pill 'Phase 02 · Sanctuary', four field cards (Resident ID, Phase, Bed B-14, Intake 2025-11-02) and the '// DOSSIER · PLACEHOLDER' block. 'Back to roster' button returns to the list (search query preserved — acceptable per spec). Regression: 5 engine pills (All/Resident/Pillar/Finance/Partner) render on /admin and switching to RESIDENT ENGINE shows the ResidentEnginePanel with the hoh2life roster table (12 residents). All backend calls (/api/auth/login, /api/nex-os/schema, /api/admin/residents implied via UI) returned 200.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Campus Resident detail dossier", "issues": ["The 'Phase' field card displays the track value ('Pillar') rather than the phase label ('Phase 02'). The status pill above it correctly shows 'Phase 02 · Sanctuary', so the two surfaces are inconsistent. The spec text verification still passes because 'Phase 02' is present in the status pill, but the Phase field card is arguably mislabeled/mapped to the wrong field. Low priority — cosmetic field-mapping issue in CampusResidentContent.jsx dossier view."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: In CampusResidentContent.jsx dossier view, map the 'Phase' field card to the resident's phase (e.g., 'Phase 02') instead of the track ('Pillar'), or rename the card label to 'Track' so it matches the value being rendered."
+  ],
+  "critical_code_review_comments": [
+    "Tile click behavior: clicking the tile title does not open the window — only the explicit 'POP'/'FULL' buttons do. This matches the existing CapabilityCard pattern (same as other tiles) so not a bug, but worth noting if product expects whole-tile click to open the popup."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend-only)", "frontend": "100%"},
+  "test_credentials": "william@theexchangealliance.org / 6847Wdcaj! (SA) — verified working",
+  "seed_data_creation": "None. /api/admin/residents returns 12 preview-sample residents (HOH2_MONGO_URL not configured, falling back to seed as expected).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Campus Resident popup flow is fully functional end-to-end. The capability roadmap caps accordion is open by default (TIER 3 'Modular Capabilities · 20-card roadmap' is expanded on load). To open the window programmatically, click the tile's child 'POP' button — the tile title itself is not a click target. Only minor finding is dossier Phase field card showing track value 'Pillar' instead of phase number."
+}
