@@ -3205,6 +3205,11 @@ api.include_router(build_db_router(db=db, get_current_user=get_current_user))   
 from content_labels import build_content_router
 api.include_router(build_content_router(db=db, require_role=require_role))  # /api/content/labels/*
 
+# Resident Engine — read-only pipeline (hoh2life DB when HOH2_MONGO_URL is set,
+# preview-local sample seed otherwise)
+from residents import build_residents_router, seed_sample_residents
+api.include_router(build_residents_router(local_db=db, get_current_user=get_current_user))  # /api/admin/residents
+
 @app.on_event("startup")
 async def _sandbox_startup():
     await ensure_sandbox_ttl_index(db)
@@ -3212,6 +3217,14 @@ async def _sandbox_startup():
         await seed_client_demos()
     except Exception as e:
         logger.warning(f"client demo seed failed: {e}")
+
+@app.on_event("startup")
+async def _residents_seed():
+    try:
+        await seed_sample_residents(db)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"residents seed failed: {e}")
+
 
 
 @app.on_event("startup")
