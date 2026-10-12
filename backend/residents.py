@@ -117,6 +117,15 @@ def _project(doc: dict) -> dict:
             "phase": phase, "bed": bed, "intake_date": intake}
 
 
+def _unreachable(e: Exception) -> dict:
+    return {
+        "code": "hoh2_unreachable",
+        "message": "Live hoh2life link unavailable. The resident database did not accept a connection from this server.",
+        "egress_ip": _egress_ip(),
+        "technical": str(e)[:300],
+    }
+
+
 def build_residents_router(get_current_user):
     router = APIRouter(prefix="/admin/residents", tags=["residents"])
 
@@ -127,12 +136,7 @@ def build_residents_router(get_current_user):
         try:
             db, coll = await _hoh2_source()
         except ConnectionError as e:
-            ip = _egress_ip()
-            hint = (f"hoh2life cluster is unreachable — most likely the MongoDB Atlas IP allowlist is "
-                    f"blocking this preview pod. Open MongoDB Atlas → Network Access and whitelist this pod's "
-                    f"egress IP {ip} (or temporarily add 0.0.0.0/0 for a quick read-only test). "
-                    f"Underlying error: {str(e)[:400]}")
-            raise HTTPException(status_code=424, detail=hint) from e
+            raise HTTPException(status_code=424, detail=_unreachable(e)) from e
         if db is None:
             return {
                 "source": "awaiting_connection",
@@ -148,15 +152,7 @@ def build_residents_router(get_current_user):
         try:
             docs = await db[coll].find({}).limit(limit).to_list(limit)
         except Exception as e:  # noqa: BLE001
-            msg = str(e)
-            if "ServerSelectionTimeoutError" in type(e).__name__ or "No replica set" in msg or "SSL" in msg or "ssl" in msg:
-                ip = _egress_ip()
-                hint = (f"hoh2life cluster is unreachable — most likely the Atlas IP allowlist is blocking "
-                        f"this pod. Open MongoDB Atlas → Network Access and allow this preview pod's egress IP "
-                        f"{ip} (or temporarily set 0.0.0.0/0 for read-only testing). "
-                        f"Underlying error: {msg[:400]}")
-                raise HTTPException(status_code=424, detail=hint) from e
-            raise HTTPException(status_code=424, detail=f"hoh2life source unreachable: {msg[:400]}") from e
+            raise HTTPException(status_code=424, detail=_unreachable(e)) from e
         return {
             "source": "hoh2life",
             "count": len(docs),

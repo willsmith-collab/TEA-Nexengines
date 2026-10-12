@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useState } from "react";
 import axios from "axios";
-import { Loader2, Search, ArrowLeft, User2, Bed, Calendar, Hash, Flag, Database } from "lucide-react";
+import { Loader2, Search, ArrowLeft, User2, Bed, Calendar, Hash, Flag, Database, WifiOff, RotateCw } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const authHeader = () => {
@@ -22,8 +22,11 @@ export default function CampusResidentContent() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
 
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
     let alive = true;
+    setState((s) => ({ ...s, loading: true }));
     axios.get(`${API}/admin/residents`, { headers: authHeader() })
       .then(({ data }) => {
         if (!alive) return;
@@ -31,10 +34,12 @@ export default function CampusResidentContent() {
       })
       .catch((e) => {
         if (!alive) return;
-        setState({ loading: false, rows: [], source: "", error: e.response?.data?.detail || "Failed to load residents" });
+        const d = e.response?.data?.detail;
+        const error = typeof d === "object" && d ? d : { message: d || "Failed to load residents" };
+        setState({ loading: false, rows: [], source: "offline", error });
       });
     return () => { alive = false; };
-  }, []);
+  }, [attempt]);
 
   const filtered = state.rows.filter((r) => {
     if (!query) return true;
@@ -65,7 +70,7 @@ export default function CampusResidentContent() {
         <div data-testid="campus-residents-source" className="flex items-center gap-1.5 px-2.5 py-1.5 border border-white/10 rounded-sm">
           <Database className="h-3 w-3 text-nex-gold" />
           <span className="font-mono text-[9px] tracking-[0.22em] uppercase text-nex-muted">
-            {state.source === "hoh2life" ? "hoh2life · live" : "preview · sample"}
+            {state.source === "hoh2life" ? "hoh2life · live" : state.source === "offline" ? "hoh2life · offline" : "not connected"}
           </span>
         </div>
         <span className="font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold">{filtered.length}</span>
@@ -74,7 +79,7 @@ export default function CampusResidentContent() {
       {state.loading ? (
         <div className="flex-1 flex items-center justify-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading residents...</div>
       ) : state.error ? (
-        <div data-testid="campus-residents-error" className="flex-1 flex items-center justify-center p-5 text-red-300 text-sm leading-relaxed">{state.error}</div>
+        <OfflineNotice error={state.error} onRetry={() => setAttempt((n) => n + 1)} />
       ) : state.source === "awaiting_connection" ? (
         <div data-testid="campus-residents-awaiting" className="flex-1 flex items-center justify-center p-8">
           <div className="max-w-md text-center">
@@ -158,6 +163,37 @@ function ResidentDetail({ resident, onBack }) {
             Set <code className="text-nex-gold">HOH2_MONGO_URL</code> in backend/.env to activate the live source.
           </p>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function OfflineNotice({ error, onRetry }) {
+  return (
+    <div data-testid="campus-residents-error" className="flex-1 flex items-center justify-center p-8">
+      <div className="max-w-sm text-center">
+        <div className="mx-auto h-12 w-12 rounded-full grid place-items-center bg-red-500/10 border border-red-400/40 mb-4">
+          <WifiOff className="h-5 w-5 text-red-300" />
+        </div>
+        <div className="font-mono text-[10px] tracking-[0.26em] uppercase text-red-300 mb-2">// Live link unavailable</div>
+        <p data-testid="campus-residents-error-message" className="text-nex-silver/80 text-sm leading-relaxed">{error.message}</p>
+        {error.egress_ip && (
+          <p className="mt-2 font-mono text-[10px] tracking-[0.18em] uppercase text-nex-muted">Server IP · {error.egress_ip}</p>
+        )}
+        <button
+          type="button"
+          onClick={onRetry}
+          data-testid="campus-residents-retry"
+          className="mt-5 inline-flex items-center gap-2 px-4 py-2 border border-nex-gold/50 hover:bg-nex-gold/10 text-nex-gold font-mono text-[10px] tracking-[0.22em] uppercase rounded-sm transition-colors"
+        >
+          <RotateCw className="h-3.5 w-3.5" /> Retry
+        </button>
+        {error.technical && (
+          <details className="mt-4 text-left">
+            <summary data-testid="campus-residents-error-details" className="cursor-pointer font-mono text-[9px] tracking-[0.22em] uppercase text-nex-muted">Technical details</summary>
+            <p className="mt-2 font-mono text-[10px] text-nex-muted break-words">{error.technical}</p>
+          </details>
+        )}
       </div>
     </div>
   );

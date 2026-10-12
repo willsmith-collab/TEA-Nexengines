@@ -9,7 +9,7 @@ import { Volume2, VolumeX } from "lucide-react";
  * cache headers on /api/tutorials no longer apply here — this is a static
  * asset URL served directly by S3 + CloudFront.
  */
-const FLOW_DEMO_VIDEO = "https://customer-assets-gfyr7b9c.emergentagent.net/job_flow-enterprise-1/artifacts/0ob629i7_90%20SEC%20flow%20engine%20Demo.mp4";
+const FLOW_DEMO_VIDEO = "/media/flow-demo.mp4";
 
 const DemoYouTubeHero = () => {
   const videoRef = useRef(null);
@@ -47,7 +47,7 @@ const DemoYouTubeHero = () => {
           muted
           loop
           playsInline
-          preload="auto"
+          preload="metadata"
           controls
           className="w-full h-full object-contain"
         />

@@ -36,3 +36,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Frontend compiles after Veroogle deletions.
 - Legacy Veroogle test files remain in `/app/backend/tests/` — not deleted this round because the user only listed five explicit test files; CI should prune the rest if desired.
 - Shared tour/intro files preserved for forward reuse; only Veroogle text + data-testid prefixes were removed.
+
+## 2026-06 Update (fork)
+- Campus Resident: 424 now returns structured detail {code,message,egress_ip,technical}; window shows clean "Live link unavailable" notice + Retry + collapsible technical details; badge shows "hoh2life · offline".
+- Atlas still blocks pod IP 35.184.53.215 after user added it. Host is Emergent-managed `customer-apps.zxojs3` cluster, so the user's own Atlas allowlist may not apply. Options: deploy TEA (prod network) or add a read-only token-protected export API to hoh2life.
+- Video buffering FIXED: intro (73MB) and flow demo (108MB) MP4s had moov atom at end. Transcoded to 720p H.264 +faststart → /frontend/public/media/tea-intro.mp4 (13.8MB), flow-demo.mp4 (9.3MB). Demo player preload=metadata.
