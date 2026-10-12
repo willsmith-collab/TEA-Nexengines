@@ -75,6 +75,22 @@ export default function CampusResidentContent() {
         <div className="flex-1 flex items-center justify-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading residents...</div>
       ) : state.error ? (
         <div className="flex-1 flex items-center justify-center text-red-300 text-sm">{state.error}</div>
+      ) : state.source === "awaiting_connection" ? (
+        <div data-testid="campus-residents-awaiting" className="flex-1 flex items-center justify-center p-8">
+          <div className="max-w-md text-center">
+            <div className="mx-auto h-12 w-12 rounded-full grid place-items-center bg-nex-gold/10 border border-nex-gold/40 mb-4">
+              <Database className="h-5 w-5 text-nex-gold" />
+            </div>
+            <div className="font-mono text-[10px] tracking-[0.26em] uppercase text-nex-gold mb-2">// Awaiting Hoh2Life Connection</div>
+            <h3 className="text-nex-silver text-lg font-semibold mb-2">No live source wired yet.</h3>
+            <p className="text-nex-muted text-sm leading-relaxed">
+              This card reads <strong className="text-nex-silver">read-only</strong> from the deployed hoh2life resident database.
+              Open <span className="font-mono text-nex-gold">Manage Publishes → Database</span> on this job, copy the production
+              Mongo URL, and set it as <code className="text-nex-gold">HOH2_MONGO_URL</code> in <code className="text-nex-gold">backend/.env</code>.
+              The roster will populate automatically on the next backend restart.
+            </p>
+          </div>
+        </div>
       ) : filtered.length === 0 ? (
         <div className="flex-1 flex items-center justify-center text-nex-muted text-sm">No residents match your search.</div>
       ) : (

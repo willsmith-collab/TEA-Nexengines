@@ -4,7 +4,6 @@ import { FloatingWindowsProvider } from "@/lib/floatingWindows";
 import { NdsEditorProvider } from "@/lib/ndsEditor";
 import { OpsProvider } from "@/lib/opsCards";
 import RecentActivityPanel from "@/components/ops/RecentActivityPanel";
-import ResidentEnginePanel from "@/components/admin/ResidentEnginePanel";
 import { DemoModeProvider } from "@/lib/demoMode";
 import NdsHeader from "@/components/nds/NdsHeader";
 import VerticalSelector from "@/components/nds/VerticalSelector";
@@ -44,8 +43,6 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
               <VerticalSelector />
 
               <main className="w-full max-w-[1920px] mx-auto px-6 lg:px-10 py-6 flex flex-col gap-4">
-                {/* Resident Engine data pipeline — only renders when its vertical is active */}
-                <ResidentEnginePanel />
                 {/* Tier 1 — KPI stack (real-time pulse + platform ops) inside one accordion */}
                 <Section scope="nds_root" id="tier_1_kpi_feed">
                   <AccordionSection id="kpi" kicker="// TIER 1" title="Live KPIs · Real-time pulse + Platform ops">
