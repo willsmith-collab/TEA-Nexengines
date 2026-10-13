@@ -148,6 +148,13 @@ export default function CapabilityRoadmap() {
   useEffect(() => {
     try { localStorage.setItem(CAP_FILTER_KEY, group); } catch { /* quota */ }
   }, [group]);
+  // Each engine tab has its own small card set — a remembered category filter must not blank it.
+  const verticalId = currentVertical?.id;
+  const firstVertical = useRef(true);
+  useEffect(() => {
+    if (firstVertical.current) { firstVertical.current = false; return; }
+    setGroup("all");
+  }, [verticalId]);
 
   const customSet = useMemo(() => new Set(customPicks), [customPicks]);
   const GROUPS = useMemo(() => ({
@@ -219,6 +226,10 @@ export default function CapabilityRoadmap() {
     }
     return counts;
   }, [caps, GROUPS, customSet]);
+  // Saved category filter that matches nothing in this tab → fall back to All.
+  useEffect(() => {
+    if (caps.length && group !== "all" && group !== "custom" && !groupCounts[group]) setGroup("all");
+  }, [caps.length, group, groupCounts]);
 
   const renderTile = (cap) => {
           const target = currentVertical ? { kind: "capability", verticalId: currentVertical.id, itemId: cap.id } : null;

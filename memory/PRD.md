@@ -117,3 +117,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - UI: cap_fin_04 → FinPenaltiesContent (roster chips: N open, plus $ owed = max(-penalty balance, 0), red when > 0) → finance/FinPenaltiesDetail with a penalties tab (issue form, Pay / Waive / Void with notes) and a history tab (penalty-bucket audit trail).
 - iteration_63: 23/23 backend tests passed plus the UI. Test data and the test staff user were purged.
 - NEXT: Round 4 — Landlord Invoicing.
+- 2026-06 BUGFIX: The "cards disappeared" report was caused by the category filter chip saved in localStorage (`nex_os_cap_filter_v1`, e.g. "system"). Once each engine tab had only its own cards, that saved filter left tabs blank. CapabilityRoadmap now resets the filter to All when you switch engine tabs, and falls back to All when the saved filter matches 0 cards. Confirmed fixed by the user.
