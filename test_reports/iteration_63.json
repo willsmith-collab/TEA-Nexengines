@@ -1,0 +1,34 @@
+{
+  "summary": "Finance Engine Round 3 — fin_penalties card. Backend 23/23 pytest in /app/backend/tests/test_finance_engine_r3.py: validation (penalty_type enum 422, amount>0 422, blank reason 422, unknown resident 404), list filters (bad enum 422), GET 404, create issues status=issued with ledger_txn_id and posts a type=penalty/bucket=penalty/direction=debit row with reference_type=fin_penalties & reference_id=penalty id; waive requires notes (422 blank), posts a type=correction/bucket=penalty/direction=credit row with void_of + original_txn_id = original ledger_txn_id, original row flips voided:true, status=waived; second action after waive -> 409 (waive/pay/void all); void (super_admin) requires notes (422 blank), sets status=voided, voided:true, reversing correction credit (same shape); pay posts type=payment/bucket=penalty/credit, status=paid, original row NOT voided; subsequent waive/void/pay -> 409. Role: staff user created via POST /api/admin/users (test_fin_r3_staff@example.com) correctly gets 403 on void and 403 on /summary; staff CAN issue + pay. balance_after chains correctly across the penalty bucket (verified by replaying credits/debits in chronological order). Summary endpoint returns by_type x status {count, amount} + totals, and totals equal column sums. Frontend (super_admin william): login via /admin/login -> /os -> nds-vertical-tab-finance_engine shows nds-cap-pop-cap_fin_01..04. cap_fin_04 opens fin-penalties-content with 36 roster rows; Adam's fin-penalties-owed chip renders '$25.00 owed' with the red tone class after the pay/waive sequence left $25 outstanding. Row click opens fin-penalties-detail with fin-penalties-tab-penalties / fin-penalties-tab-history. fin-penalty-new -> fin-penalty-form with form-type/amount/reason/submit; submit correctly disabled when empty, enabled once valid; issuing posts a record exposing fin-penalty-type/status/amount/pay/waive/void. Waive flow opens fin-penalty-notes + fin-penalty-confirm (disabled until notes entered) + fin-penalty-cancel. Cancel restores the action-row. Pay closes to status 'Paid'. History tab renders fin-penalty-history table + fin-penalty-history-owed outstanding-balance pill. Regression: cap_fin_01/02/03 still open fin-ledger-content / fin-paycheck-content / fin-savings-content.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_finance_engine_r3.py",
+    "/app/test_reports/pytest/iter63.xml"
+  ],
+  "action_items": [
+    "Purge TEST_FIN rows created during Round-3 testing: ~5 fin_penalties on Adam Watts (0e9e9d5b-91cc-4368-bbed-c13d31f062bf) across issued/paid/waived/voided (demerit $25 TEST_FIN late check-in, restitution $40 TEST_FIN restitution [waived], portal_breach $15 TEST_FIN breach [voided], forfeiture $60 TEST_FIN forfeit [paid], demerit $5 TEST_FIN staff-void-check [waived cleanup], demerit $3 TEST_FIN staff-issued [paid], demerit $11 TEST_FIN UI issue [paid via UI]) and their matching fin_transactions rows (type penalty/correction/payment with reference_type=fin_penalties). Also delete the staff user with email test_fin_r3_staff@example.com if it survived teardown (the fixture deletes it on class exit)."
+  ],
+  "critical_code_review_comments": [
+    "penalties.py _close() uses a compare-and-set update_one({id, status: 'issued'}, {$set:{status: new}}) and raises 409 on modified_count==0 — correct race guard, mirrors the paycheck verify pattern.",
+    "penalties.py _reverse() posts the correction credit AFTER flipping the status, and only then flips the original ledger row's voided:true. If post_row raises mid-call, the penalty is left status=waived|voided with NO reversing row and the original is still voided:false — not transactional (same minor non-atomicity flagged on savings.py in iter 62). Low risk because post_row is a single insert, but a comment or a session-based txn would harden it.",
+    "pay_penalty: pay does NOT void the original debit row — correct per spec (the credit is a payment, not a correction). Confirmed in test_pay_posts_payment_credit: orig row remains voided:false.",
+    "void_penalty: super_admin role check happens BEFORE _issued/_close, so a non-super-admin trying to void a non-issued penalty still gets 403 (not 409) — matches spec ordering.",
+    "Pay endpoint accepts optional ReviewIn body; _notes(body, False) is called but notes are discarded (not stored on the penalty). If the product wants a pay memo, add a payment_notes field. Not a bug, just a product gap.",
+    "Chip tone 'darkred' for forfeiture: confirm the Chip component in parts.jsx supports 'darkred' as a tone key — not inspected deeply this iteration but visually the chip renders.",
+    "Summary endpoint iterates PENALTY_TYPES/STATUSES tuples for seeding the zeroed grid — if the aggregate ever surfaces an unknown type/status it would KeyError. Defensive would be out[g[_id][t]].get(..., default). Low risk because the Pydantic enum + status constants gate inserts.",
+    "FinPenaltiesContent.jsx fetches /residents and /penalties?status=issued in parallel to compute per-resident open counts client-side — scales to O(N_penalties) on roster render. Fine for current scale; a /fin/penalties/counts endpoint would be cleaner at 10k+ penalties."
+  ],
+  "updated_files": ["/app/backend/tests/test_finance_engine_r3.py"],
+  "success_rate": {"backend": "100% (23/23)", "frontend": "100% (all data-testids resolved, waive/pay/history/regression flows green)"},
+  "test_credentials": "william@theexchangealliance.org / 6847Wdcaj! (super_admin). Staff user created+torn-down during the staff-restriction tests: test_fin_r3_staff@example.com / StaffPass123! (role=staff by default via POST /api/admin/users).",
+  "seed_data_creation": "On Adam Watts (0e9e9d5b-91cc-4368-bbed-c13d31f062bf): ~7 fin_penalties rows with TEST_FIN reasons across issued/paid/waived/voided (listed in action_items) + matching fin_transactions rows (penalty debits, correction credits with void_of, payment credits). All free-text is prefixed TEST_FIN per the agent-to-agent purge note. One ephemeral staff user was created and deleted by the pytest fixture teardown.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Finance Engine Cards 1/2/3/4 are all green. Round-3 spec invariants validated: compare-and-set 409 guard on waive/pay/void, pay does not void the original (unlike waive/void which do), super_admin-only guard on /void + /summary (403 for staff), balance_after chain is correct across penalty bucket, void of original + reversing-correction pattern is identical for waive and void (both via _reverse). Pytest config: use -n 0 (serial) because tests share DB state. Login route is /admin/login (NOT /login).",
+  "rca of the issue": "N/A — no bugs found this iteration."
+}

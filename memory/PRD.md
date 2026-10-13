@@ -107,3 +107,13 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Staff enter submissions on residents' behalf; resident portal submission comes later.
 - iteration_62: 24/24 backend tests passed plus the UI. All test data purged.
 - NEXT: Round 3 — Penalties.
+
+## 2026-06 — Finance Engine Round 3: Penalties
+- `finance_engine/penalties.py` handles fin_penalties.
+  - Issue posts penalty/penalty/debit.
+  - Waive (staff, notes required) and void (super_admin, notes required) post a correction credit with void_of = the original row; the original gets voided:true.
+  - Pay (staff) posts payment/penalty/credit.
+  - Only issued penalties can be acted on. /summary is super_admin only.
+- UI: cap_fin_04 → FinPenaltiesContent (roster chips: N open, plus $ owed = max(-penalty balance, 0), red when > 0) → finance/FinPenaltiesDetail with a penalties tab (issue form, Pay / Waive / Void with notes) and a history tab (penalty-bucket audit trail).
+- iteration_63: 23/23 backend tests passed plus the UI. Test data and the test staff user were purged.
+- NEXT: Round 4 — Landlord Invoicing.
