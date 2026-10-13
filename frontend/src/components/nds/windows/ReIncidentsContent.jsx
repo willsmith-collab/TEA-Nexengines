@@ -25,7 +25,7 @@ function IncidentForm({ onDone, onCancel }) {
   return (
     <form onSubmit={submit} data-testid="re-inc-form" className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">
       <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-        <select required value={f.property_id} onChange={set("property_id")} data-testid="re-inc-form-property_id" className={field}><option value="">Property…</option>{props.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+        <select required value={f.property_id} onChange={set("property_id")} data-testid="re-inc-form-property_id" className={field}><option value="">Property…</option>{props.map((p) => <option key={p.id} value={p.id}>{p.property_name || p.name}</option>)}</select>
         <select value={f.incident_type} onChange={set("incident_type")} data-testid="re-inc-form-incident_type" className={field}>{TYPES.map((t) => <option key={t} value={t}>{pretty(t)}</option>)}</select>
         <input type="date" required value={f.incident_date} onChange={set("incident_date")} data-testid="re-inc-form-incident_date" className={field} />
         <textarea required rows={2} placeholder="What happened" value={f.description} onChange={set("description")} data-testid="re-inc-form-description" className={`${field} md:col-span-2`} />

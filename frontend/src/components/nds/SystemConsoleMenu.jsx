@@ -11,13 +11,18 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  HeartPulse,
-  Settings2, Receipt, GraduationCap, Tag, PlayCircle,
-  KeyRound, Users, Layers, PencilRuler, Inbox, Link as LinkIcon,
-  Workflow, ChevronDown, LineChart, Database, Building2,
-} from "lucide-react";
+import * as LucideIcons from "lucide-react";
+import { ArrowRightLeft, ChevronDown, Settings2, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
+import { useNdsEditor } from "@/lib/ndsEditor";
+import { useOps } from "@/lib/opsCards";
+import { SYSTEM_CONSOLE_ID, capAction, deleteConsoleItem, isSuperAdminUser, usePlacedItems } from "@/lib/placement";
+import MoveToDialog from "@/components/nds/MoveToDialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 /** Case-insensitive super-admin allowlist. Must mirror `SUPER_ADMIN_EMAILS`
  *  in backend/roi.py — the API enforces the same gate server-side, so a
@@ -25,36 +30,36 @@ import { useAuth } from "@/lib/auth";
  *  UX hint, not the security boundary. */
 const SUPER_ADMIN_EMAILS = new Set(["will.s@theexchangealliance.org", "william@theexchangealliance.org"]);
 
-const ITEMS = [
-  { to: "/admin/roi",       Icon: LineChart,     label: "Credit ROI Dashboard", desc: "Super Admin · ECU burn + profit tracker", superAdminOnly: true },
-  { to: "/admin/pillar-health", Icon: HeartPulse, label: "Pillar Health", desc: "Super Admin · pillar pipeline + AI budget", superAdminOnly: true },
-  { to: "/admin/db",        Icon: Database,      label: "Database Manager",     desc: "Archive + hard delete rows across every collection", superAdminOnly: true },
-  { to: "/admin/billing",   Icon: Receipt,       label: "Credits & Billing",    desc: "Burn rate · topup ledger · daily usage" },
-  { to: "/admin/briefs",    Icon: Inbox,         label: "Briefs Inbox",         desc: "Every friction audit brief · triage" },
-  { to: "/admin/users",     Icon: Users,         label: "Users & Roles",        desc: "Invite staff · assign permissions" },
-  { to: "/admin/previews",  Icon: LinkIcon,      label: "Client Micro-Landings",desc: "Preview slots + access codes" },
-  { to: "/admin/demos",     Icon: Building2,     label: "Demo Directory",       desc: "Business demos & 5-digit access codes" },
-  { to: "/admin/tutorials", Icon: GraduationCap, label: "Tutorials Manager",    desc: "Onboarding walk-throughs" },
-  { to: "/admin/sandbox",   Icon: PlayCircle,    label: "Presenter Sandbox",    desc: "Demo mode for pitches" },
-  { to: "/admin/nds",       Icon: Layers,        label: "Schema Editor",        desc: "Full NDS-1 JSON editor" },
-  { to: "/admin/layout",    Icon: Workflow,      label: "Layout Rules",         desc: "Section visibility + workflow logic" },
-  { to: "/admin/labels",    Icon: Tag,           label: "Labels Editor",        desc: "Every UI string in one place" },
-  { to: "/admin/settings",  Icon: KeyRound,      label: "PIN & Security",       desc: "Set your admin PIN" },
-];
+const iconFor = (name) => LucideIcons[(name || "").split("-").map((x) => x[0]?.toUpperCase() + x.slice(1)).join("")] || LucideIcons.Grid3x3;
 
 export default function SystemConsoleMenu() {
   const [open, setOpen] = useState(false);
+  const [moving, setMoving] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const boxRef = useRef(null);
+  const { fireTileAction } = useNdsEditor();
+  const ops = useOps();
+  const placed = usePlacedItems();
 
   // Read the current user's email from AuthContext so we can hide
   // Super-Admin-only items from other partners.
   const { user } = useAuth();
   const email = (user?.email || "").trim().toLowerCase();
-  const isSuperAdmin = SUPER_ADMIN_EMAILS.has(email);
+  const isSA = isSuperAdminUser(user);
+  const isSuperAdmin = SUPER_ADMIN_EMAILS.has(email) || isSA;
   const items = useMemo(
-    () => ITEMS.filter((it) => !it.superAdminOnly || isSuperAdmin),
-    [isSuperAdmin],
+    () => placed.filter((it) => it.vertical_id === SYSTEM_CONSOLE_ID && (!it.superAdminOnly || isSuperAdmin)),
+    [placed, isSuperAdmin],
   );
+
+  const confirmDelete = async () => {
+    try {
+      await deleteConsoleItem(deleting.id);
+      await ops.reload();
+      toast.success(`${deleting.label} removed from the System Console`);
+    } catch (e) { toast.error(e?.response?.data?.detail || "Could not delete item"); }
+    setDeleting(null);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -92,30 +97,69 @@ export default function SystemConsoleMenu() {
             <div className="text-nex-silver font-semibold text-sm mt-0.5">All internal ops surfaces</div>
           </div>
           <ul className="max-h-[70vh] overflow-y-auto py-1">
-            {items.map(({ to, Icon, label, desc, superAdminOnly }) => (
-              <li key={to}>
-                <Link
-                  to={to}
-                  onClick={() => setOpen(false)}
-                  data-testid={`nds-system-item-${to.replace(/\W+/g, "-")}`}
-                  className="flex items-start gap-3 px-4 py-2.5 hover:bg-white/5 no-underline text-nex-silver transition-colors"
-                >
-                  <div className={`w-8 h-8 grid place-items-center border shrink-0 ${superAdminOnly ? "border-red-500/30 bg-red-500/[0.05] text-red-400" : "border-white/10 bg-white/[0.03] text-nex-gold"}`}>
-                    <Icon className="w-3.5 h-3.5" strokeWidth={1.8} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-nex-silver font-medium text-sm leading-tight flex items-center gap-1.5">
-                      {label}
-                      {superAdminOnly && <span className="font-mono text-[0.5rem] tracking-[0.16em] uppercase text-red-400/80">Super</span>}
-                    </div>
-                    <div className="text-[0.7rem] text-nex-muted leading-tight mt-0.5 truncate">{desc}</div>
-                  </div>
-                </Link>
-              </li>
+            {items.map((it) => (
+              <ConsoleRow key={it.id} it={it} isSA={isSA} onClose={() => setOpen(false)}
+                onOpenCard={() => { setOpen(false); fireTileAction(capAction(it, ops.cards[it.id])); }}
+                onMove={() => { setOpen(false); setMoving(it); }} onDelete={() => { setOpen(false); setDeleting(it); }} />
             ))}
+            {items.length === 0 && <li className="px-4 py-3 text-xs text-nex-muted" data-testid="nds-system-console-empty">Nothing in the System Console.</li>}
           </ul>
         </div>
       )}
+      {moving && <MoveToDialog item={moving} onClose={() => setMoving(null)} />}
+      <AlertDialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
+        <AlertDialogContent data-testid="console-delete-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete “{deleting?.label}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes “{deleting?.label}” permanently from the System Console. It will not appear in any engine or the console.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="console-delete-cancel">Cancel</AlertDialogCancel>
+            <AlertDialogAction data-testid="console-delete-confirm" onClick={confirmDelete} className="bg-red-600 hover:bg-red-500">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+  );
+}
+
+function ConsoleRow({ it, isSA, onClose, onOpenCard, onMove, onDelete }) {
+  const Icon = iconFor(it.icon);
+  const slug = it.sys ? it.href.replace(/\W+/g, "-") : it.id;
+  const body = (
+    <>
+      <div className={`w-8 h-8 grid place-items-center border shrink-0 ${it.superAdminOnly ? "border-red-500/30 bg-red-500/[0.05] text-red-400" : "border-white/10 bg-white/[0.03] text-nex-gold"}`}>
+        <Icon className="w-3.5 h-3.5" strokeWidth={1.8} />
+      </div>
+      <div className="min-w-0 text-left">
+        <div className="text-nex-silver font-medium text-sm leading-tight flex items-center gap-1.5">
+          {it.label}
+          {it.superAdminOnly && <span className="font-mono text-[0.5rem] tracking-[0.16em] uppercase text-red-400/80">Super</span>}
+        </div>
+        <div className="text-[0.7rem] text-nex-muted leading-tight mt-0.5 truncate">{it.description}</div>
+      </div>
+    </>
+  );
+  const cls = "flex-1 min-w-0 flex items-start gap-3 px-4 py-2.5 no-underline text-nex-silver";
+  return (
+    <li className="group flex items-center hover:bg-white/5 transition-colors" data-testid={`nds-system-row-${it.id}`}>
+      {it.sys
+        ? <Link to={it.href} onClick={onClose} data-testid={`nds-system-item-${slug}`} className={cls}>{body}</Link>
+        : <button type="button" onClick={onOpenCard} data-testid={`nds-system-item-${slug}`} className={cls}>{body}</button>}
+      {isSA && (
+        <div className="flex items-center gap-1 pr-3 shrink-0">
+          <button type="button" onClick={onMove} title="Move to engine" data-testid={`nds-system-move-${it.id}`}
+            className="w-7 h-7 grid place-items-center border border-white/10 text-nex-muted hover:text-nex-gold hover:border-nex-gold/50 transition-colors">
+            <ArrowRightLeft className="w-3.5 h-3.5" />
+          </button>
+          <button type="button" onClick={onDelete} title="Delete from System Console" data-testid={`nds-system-delete-${it.id}`}
+            className="w-7 h-7 grid place-items-center border border-white/10 text-nex-muted hover:text-red-400 hover:border-red-500/50 transition-colors">
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+    </li>
   );
 }

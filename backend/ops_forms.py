@@ -86,6 +86,13 @@ class LayoutIn(BaseModel):
     hidden: List[str] = Field(default_factory=list, max_length=500)
 
 
+class PlacementIn(BaseModel):
+    target: str = Field(min_length=1, max_length=60)
+
+
+SYSTEM_CONSOLE_ID = "system_console"
+
+
 class RecordIn(BaseModel):
     values: Dict[str, Any]
 
@@ -166,6 +173,10 @@ def build_ops_router(*, db, get_current_user):
     def require_partner(cur: dict):
         if cur.get("role") != "partner":
             raise HTTPException(status_code=403, detail="Only the owner can configure cards and forms")
+
+    def require_super_admin(cur: dict):
+        if cur.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Super Admin only")
 
     async def _form(form_id: str) -> dict:
         if form_id.startswith("builtin:"):
@@ -288,13 +299,37 @@ def build_ops_router(*, db, get_current_user):
     @r.get("/layout")
     async def get_layout(cur=Depends(get_current_user)):
         doc = await db.nex_user_layouts.find_one({"user_id": cur["id"]}, {"_id": 0}) or {}
-        return {"order": doc.get("order", []), "hidden": doc.get("hidden", [])}
+        return {"order": doc.get("order", []), "hidden": doc.get("hidden", []), "updated_at": doc.get("updated_at")}
 
     @r.put("/layout")
     async def save_layout(payload: LayoutIn, cur=Depends(get_current_user)):
         doc = {"user_id": cur["id"], "order": payload.order, "hidden": payload.hidden, "updated_at": _now()}
         await db.nex_user_layouts.update_one({"user_id": cur["id"]}, {"$set": doc}, upsert=True)
-        return {"order": payload.order, "hidden": payload.hidden}
+        return {"order": payload.order, "hidden": payload.hidden, "updated_at": doc["updated_at"]}
+
+    # ── Card placement (engine / System Console) — SA only ─
+    @r.put("/placement/{cap_id}")
+    async def move_card(cap_id: str, payload: PlacementIn, cur=Depends(get_current_user)):
+        require_super_admin(cur)
+        schema = await db.nex_os_schema.find_one({"version": 1}, {"_id": 0, "verticals.id": 1}) or {}
+        valid = {v["id"] for v in schema.get("verticals", [])} | {SYSTEM_CONSOLE_ID}
+        if payload.target not in valid:
+            raise HTTPException(status_code=400, detail="Unknown destination")
+        await db.nex_card_configs.update_one({"cap_id": cap_id}, {
+            "$set": {"cap_id": cap_id, "vertical_id": payload.target, "placed_at": _now(), "placed_by": _actor(cur)},
+            "$unset": {"deleted_at": "", "deleted_by": ""}}, upsert=True)
+        return {"cap_id": cap_id, "vertical_id": payload.target}
+
+    @r.delete("/placement/{cap_id}")
+    async def delete_console_item(cap_id: str, cur=Depends(get_current_user)):
+        require_super_admin(cur)
+        cfg = await db.nex_card_configs.find_one({"cap_id": cap_id}, {"_id": 0}) or {}
+        in_console = cfg.get("vertical_id") == SYSTEM_CONSOLE_ID or (cap_id.startswith("sys_") and not cfg.get("vertical_id"))
+        if not in_console:
+            raise HTTPException(status_code=400, detail="Only System Console items can be deleted")
+        await db.nex_card_configs.update_one({"cap_id": cap_id}, {
+            "$set": {"cap_id": cap_id, "deleted_at": _now(), "deleted_by": _actor(cur)}}, upsert=True)
+        return {"success": True}
 
     # ── Card configs ───────────────────────────────────────
     @r.get("/cards")

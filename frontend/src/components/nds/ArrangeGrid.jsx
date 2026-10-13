@@ -4,9 +4,9 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, X } from "lucide-react";
+import { ArrowRightLeft, GripVertical, X } from "lucide-react";
 
-function SortableTile({ id, onRemove, children }) {
+function SortableTile({ id, onRemove, onMoveTo, children }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
     <div ref={setNodeRef} data-testid={`nds-arrange-item-${id}`}
@@ -23,12 +23,19 @@ function SortableTile({ id, onRemove, children }) {
         className="absolute -top-2 -right-2 w-7 h-7 grid place-items-center rounded-full bg-rose-500 text-white shadow-lg hover:bg-rose-400 active:scale-90 transition-[background-color,transform]">
         <X className="w-4 h-4" strokeWidth={2.5} />
       </button>
+      {onMoveTo && (
+        <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onMoveTo(id)}
+          data-testid={`nds-arrange-move-to-${id}`} aria-label="Move card to another engine"
+          className="absolute bottom-2 right-2 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-navy-950/90 border border-brand-cyan/60 text-brand-cyan font-mono text-[0.55rem] tracking-[0.14em] uppercase hover:bg-brand-cyan/20 transition-colors">
+          <ArrowRightLeft className="w-3 h-3" /> Move to…
+        </button>
+      )}
     </div>
   );
 }
 
 // Snap-to-grid arrange mode for the capability board (drag to reorder, X to remove).
-export default function ArrangeGrid({ ids, renderTile, onMove, onRemove }) {
+export default function ArrangeGrid({ ids, renderTile, onMove, onRemove, onMoveTo }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } }),
@@ -39,7 +46,7 @@ export default function ArrangeGrid({ ids, renderTile, onMove, onRemove }) {
       onDragEnd={({ active, over }) => { if (over && active.id !== over.id) onMove(active.id, over.id); }}>
       <SortableContext items={ids} strategy={rectSortingStrategy}>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3" data-testid="nds-cap-grid-arrange">
-          {ids.map((id) => <SortableTile key={id} id={id} onRemove={onRemove}>{renderTile(id)}</SortableTile>)}
+          {ids.map((id) => <SortableTile key={id} id={id} onRemove={onRemove} onMoveTo={onMoveTo}>{renderTile(id)}</SortableTile>)}
         </div>
       </SortableContext>
       <style>{`

@@ -9,6 +9,8 @@ import { useOps } from "@/lib/opsCards";
 import ArrangeGrid from "@/components/nds/ArrangeGrid";
 import { toast } from "sonner";
 import { useDemoMode } from "@/lib/demoMode";
+import MoveToDialog from "@/components/nds/MoveToDialog";
+import { capAction, capsForVertical, useIsSuperAdmin, usePlacedItems } from "@/lib/placement";
 
 /** localStorage keys for operator preferences persisted per-browser. */
 const CUSTOM_PICKS_KEY = "nex_os_custom_picks_v1";
@@ -102,7 +104,14 @@ export default function CapabilityRoadmap() {
     "nds.caps.subheading",
     "The 10 steps above are the sequence — these 20 are every operational surface we deploy for your business.",
   );
-  const caps = currentVertical?.capabilities || [];
+  const placed = usePlacedItems();
+  const isSA = useIsSuperAdmin();
+  const [moving, setMoving] = useState(null);
+  const caps = useMemo(() => (demoMode || !ops.ready || !currentVertical
+    ? currentVertical?.capabilities || []
+    : capsForVertical(placed, currentVertical.id)), [demoMode, ops.ready, currentVertical, placed]);
+  // A card placed after the user's last saved arrangement drops to the bottom.
+  const freshPlaced = (c) => c.placed_at && (!ops.layout.updated_at || c.placed_at > ops.layout.updated_at);
 
   // Search + category filter. Groupings mirror the /demo prospect surface;
   // `custom` here is a user-curated pin list persisted in localStorage rather
@@ -173,6 +182,7 @@ export default function CapabilityRoadmap() {
   const masterOrder = () => {
     const src = ops.layout.order.length ? ops.layout.order : (customOrder || []);
     const rank = new Map(src.map((id, i) => [id, i]));
+    caps.filter(freshPlaced).forEach((c) => rank.delete(c.id));
     return caps.map((c) => c.id).sort((a, b) => (rank.has(a) ? rank.get(a) : 1e9) - (rank.has(b) ? rank.get(b) : 1e9));
   };
   const startArrange = () => setArr({ order: masterOrder(), hidden: [...(ops.layout.hidden || [])] });
@@ -211,6 +221,7 @@ export default function CapabilityRoadmap() {
     const orderSrc = arr?.order || (ops.layout.order.length ? ops.layout.order : customOrder);
     if (!orderSrc || !orderSrc.length) return passing;
     const rank = new Map(orderSrc.map((id, i) => [id, i]));
+    if (!arr) caps.filter(freshPlaced).forEach((c) => rank.delete(c.id));
     return [...passing].sort((a, b) => {
       const ra = rank.has(a.id) ? rank.get(a.id) : Number.MAX_SAFE_INTEGER;
       const rb = rank.has(b.id) ? rank.get(b.id) : Number.MAX_SAFE_INTEGER;
@@ -250,13 +261,7 @@ export default function CapabilityRoadmap() {
                 isLive={isLive}
                 pinned={pinned}
                 onTogglePin={() => setCustomPicks((prev) => prev.includes(cap.id) ? prev.filter((x) => x !== cap.id) : [...prev, cap.id])}
-                onAction={() => {
-                  const cfg = ops.cards[cap.id];
-                  const c = effCap(cap, cfg);
-                  fireTileAction(cfg?.forms?.length
-                    ? { kind: "quickForms", title: c.label, description: c.description, href: c.href, forms: cfg.forms, docs: cfg.docs }
-                    : { kind: cap.modal_kind || "open_module", title: c.label, description: c.description, href: c.href });
-                }}
+                onAction={() => fireTileAction(capAction(cap, ops.cards[cap.id]))}
                 onEdit={openTileEditor}
               />
             </Section>
@@ -322,8 +327,10 @@ export default function CapabilityRoadmap() {
           1/2/3 cols, but every tab lands at 4 across on desktop as requested. */}
       {arr && (
         <ArrangeGrid ids={filteredCaps.map((c) => c.id)} renderTile={(id) => renderTile(capById[id])}
-          onMove={moveCard} onRemove={(id) => setArr((d) => ({ ...d, hidden: [...d.hidden, id] }))} />
+          onMove={moveCard} onRemove={(id) => setArr((d) => ({ ...d, hidden: [...d.hidden, id] }))}
+          onMoveTo={isSA ? (id) => setMoving(capById[id]) : undefined} />
       )}
+      {moving && <MoveToDialog item={moving} onClose={() => setMoving(null)} />}
       <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 ${arr ? "hidden" : ""}`} data-testid="nds-cap-grid">
         {!arr && filteredCaps.map((cap) => renderTile(cap))}
         {caps.length === 0 && (

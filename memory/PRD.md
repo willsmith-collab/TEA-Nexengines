@@ -204,3 +204,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
   - lib/partnerApi (parApi uses the staff token; portalApi uses tea_partner_token; prefs under tea_partner_*).
 - Tests: backend/tests/test_partner_engine.py (21, self-cleaning) plus iteration_69 UI, all green. Test data purged. /app/auth_testing.md documents partner auth.
 - Backlog: send invite emails for real once Resend is fixed; partner password reset ("forgot password") flow; partner-visible case notes if needed.
+
+## 2026-06 — Card Placement (Move to Engine / System Console) — DONE
+- SA-only (`role == super_admin`) "Move to…" button on each card in Arrange mode → picker of all engine tabs + System Console.
+- System Console now lists built-in links (`sys_*` ids, defined in `frontend/src/lib/placement.jsx`) + any cards moved there; SA gets Move-to-Engine and Delete (AlertDialog confirm) per row.
+- Placement stored globally in `nex_card_configs` (`vertical_id`, `placed_at`, `placed_by`; soft delete `deleted_at`, `deleted_by`). Endpoints: `PUT/DELETE /api/admin/ops/placement/{cap_id}` (ops_forms.py).
+- Moved cards go to the bottom of the destination (placed_at newer than user's layout `updated_at`). All Engines = aggregate of every engine card (excludes console + deleted).
+- Verified by manual Playwright click-through of all 4 actions; test data restored afterwards.
