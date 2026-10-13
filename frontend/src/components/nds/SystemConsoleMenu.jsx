@@ -12,6 +12,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  HeartPulse,
   Settings2, Receipt, GraduationCap, Tag, PlayCircle,
   KeyRound, Users, Layers, PencilRuler, Inbox, Link as LinkIcon,
   Workflow, ChevronDown, LineChart, Database, Building2,
@@ -26,6 +27,7 @@ const SUPER_ADMIN_EMAILS = new Set(["will.s@theexchangealliance.org", "william@t
 
 const ITEMS = [
   { to: "/admin/roi",       Icon: LineChart,     label: "Credit ROI Dashboard", desc: "Super Admin · ECU burn + profit tracker", superAdminOnly: true },
+  { to: "/admin/pillar-health", Icon: HeartPulse, label: "Pillar Health", desc: "Super Admin · pillar pipeline + AI budget", superAdminOnly: true },
   { to: "/admin/db",        Icon: Database,      label: "Database Manager",     desc: "Archive + hard delete rows across every collection", superAdminOnly: true },
   { to: "/admin/billing",   Icon: Receipt,       label: "Credits & Billing",    desc: "Burn rate · topup ledger · daily usage" },
   { to: "/admin/briefs",    Icon: Inbox,         label: "Briefs Inbox",         desc: "Every friction audit brief · triage" },

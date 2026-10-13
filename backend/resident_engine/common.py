@@ -12,7 +12,10 @@ GOV_ID_STATUSES = {"missing", "in_progress", "recovered"}
 RESIDENT_STATUSES = {"active", "archived"}
 
 C = {name: f"re_{name}" for name in
-     ("residents", "intake", "case_notes", "check_ins", "phase_history", "documents", "properties")}
+     ("residents", "intake", "case_notes", "check_ins", "phase_history", "documents", "properties",
+      "pillars", "question_nodes", "prompt_templates", "llm_budget", "pillar_assignments", "homework_tasks",
+      "participant_state", "portal_tokens")}
+CORE = ("residents", "intake", "case_notes", "check_ins", "phase_history", "documents", "properties")
 
 
 def now() -> str:
@@ -82,3 +85,18 @@ async def ensure_indexes(db) -> None:
     for name in ("intake", "case_notes", "check_ins", "phase_history", "documents"):
         await db[C[name]].create_index("id", unique=True)
         await db[C[name]].create_index([("resident_id", 1), ("created_at", -1)])
+    await db[C["pillars"]].create_index("id", unique=True)
+    await db[C["prompt_templates"]].create_index("id", unique=True)
+    await db[C["question_nodes"]].create_index("cache_key")
+    await db[C["question_nodes"]].create_index("id", unique=True)
+    await db[C["llm_budget"]].create_index("month", unique=True)
+    for name in ("pillar_assignments", "homework_tasks"):
+        await db[C[name]].create_index("id", unique=True)
+        await db[C[name]].create_index([("resident_id", 1), ("pillar_id", 1), ("program_week", 1)])
+    await db[C["pillar_assignments"]].create_index("status")
+    await db[C["participant_state"]].create_index("resident_id", unique=True)
+    await db[C["portal_tokens"]].create_index("token_hash", unique=True)
+
+
+def is_super_admin(user: dict) -> bool:
+    return user.get("role") == "super_admin"

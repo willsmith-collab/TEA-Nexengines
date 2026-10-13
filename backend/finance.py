@@ -60,6 +60,37 @@ RESERVE_RATE = 0.10          # 10% Working Capital Reserve on inbound revenue
 COGS_RATE = 0.20             # 20% cost of goods sold (approximation for distribution math)
 DUAL_APPROVAL_THRESHOLD = 1000.00
 
+# Pillar Engine homework-verified payouts (mirrors hoh2life case_session_payouts)
+CASE_SESSION_AMOUNT = 75.00
+CASE_SESSION_RESIDENT_SHARE = 31.25
+CASE_SESSION_KICKBACK = 15.00
+CASE_SESSION_AGENCY_ID = "life_foundation"
+
+
+async def post_case_session_payout(db, *, resident_id: str, homework_task_id: str, pillar_id: str,
+                                   program_week: int, case_manager: dict) -> list:
+    """Post the $75 session payout (31.25 resident / 43.75 TEA) + $15 kickback for one verified homework."""
+    if await db.case_session_payouts.find_one({"sts_homework_task_id": homework_task_id, "deleted_at": None}):
+        return []
+    ts = datetime.now(timezone.utc)
+    iso = ts.isocalendar()
+    base = {
+        "sts_homework_task_id": homework_task_id, "sts_pillar_id": pillar_id, "sts_program_week": program_week,
+        "session_id": None, "resident_id": resident_id, "session_date": ts.isoformat(),
+        "week_key": f"{iso[0]}-W{iso[1]:02d}", "case_manager_id": case_manager.get("id"),
+        "case_manager_name": case_manager.get("name"), "case_manager_role": case_manager.get("role"),
+        "agency_id": CASE_SESSION_AGENCY_ID, "agency_fallback_applied": False, "status": "pending",
+        "created_at": ts.isoformat(), "updated_at": ts.isoformat(), "deleted_at": None, "is_backfill": False,
+    }
+    docs = [
+        {**base, "id": str(uuid.uuid4()), "source": "homework_verified", "amount": CASE_SESSION_AMOUNT,
+         "amount_resident": CASE_SESSION_RESIDENT_SHARE,
+         "amount_tea": round(CASE_SESSION_AMOUNT - CASE_SESSION_RESIDENT_SHARE, 2)},
+        {**base, "id": str(uuid.uuid4()), "source": "homework_verified_kickback", "amount": CASE_SESSION_KICKBACK},
+    ]
+    await db.case_session_payouts.insert_many([dict(d) for d in docs])
+    return docs
+
 INCOME_CATEGORIES = {
     "deployment_fee":    "Deployment Fee",
     "retainer":          "Infrastructure Retainer",
@@ -297,6 +328,13 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
     server.py (avoids circular import)."""
 
     router = APIRouter(prefix="/finance", tags=["finance"])
+
+    @router.get("/case-session-payouts")
+    async def list_case_session_payouts(resident_id: Optional[str] = None, limit: int = Query(200, le=1000),
+                                        _=Depends(get_current_user)):
+        flt = {"deleted_at": None, **({"resident_id": resident_id} if resident_id else {})}
+        rows = await db.case_session_payouts.find(flt, {"_id": 0}).sort("created_at", -1).to_list(limit)
+        return {"payouts": rows, "total": round(sum(r.get("amount") or 0 for r in rows), 2)}
 
     # ─────────────────────────────────────────────────────────
     # PLAID

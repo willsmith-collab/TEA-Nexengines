@@ -14,7 +14,7 @@ load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from motor.motor_asyncio import AsyncIOMotorClient  # noqa: E402
 
-from resident_engine.common import C, encrypt, ensure_indexes, new_id, now  # noqa: E402
+from resident_engine.common import C, CORE, encrypt, ensure_indexes, new_id, now  # noqa: E402
 from resident_engine.documents import store_file  # noqa: E402
 
 SSN_KEY = "social_security_c4e610"
@@ -117,7 +117,7 @@ async def _store_with_retry(resident_id: str, name: str, data: bytes) -> str:
 async def main() -> None:
     client = AsyncIOMotorClient(os.environ["MONGO_URL"])
     src, dst = client[os.environ.get("HOH2_LOCAL_DB") or "hoh2life"], client[os.environ["DB_NAME"]]
-    for coll in C.values():
+    for coll in (C[k] for k in CORE):
         await dst.drop_collection(coll)
     await ensure_indexes(dst)
 
@@ -159,7 +159,8 @@ async def main() -> None:
     if docs:
         await dst[C["documents"]].insert_many(docs)
 
-    for name, coll in C.items():
+    for name in CORE:
+        coll = C[name]
         print(f"{coll}\t{await dst[coll].count_documents({})}")
 
 

@@ -328,6 +328,23 @@ class SchemaIn(BaseModel):
 # ============================================================
 # LIVE-MODE AGGREGATORS
 # ============================================================
+async def _pillar_kpis(db) -> List[Dict[str, Any]]:
+    """Pillar Engine KPIs read live from re_pillar_assignments + re_participant_state."""
+    pa = db["re_pillar_assignments"]
+    month = datetime.now(timezone.utc).strftime("%Y-%m")
+    states = await db["re_participant_state"].find({}, {"completion_pct": 1}).to_list(5000)
+    avg = round(sum(s.get("completion_pct") or 0 for s in states) / len(states), 1) if states else 0
+    rows = [
+        ("open_tasks", "OPEN PILLAR TASKS", "briefcase", "int", await pa.count_documents({"status": "pending"})),
+        ("awaiting", "AWAITING STAFF", "users", "int", await pa.count_documents({"status": "resident_submitted"})),
+        ("assessed", "ASSESSED THIS MONTH", "receipt", "int",
+         await pa.count_documents({"status": "staff_assessed", "staff_response_at": {"$regex": f"^{month}"}})),
+        ("completion", "AVG COMPLETION %", "dollar", "int", avg),
+    ]
+    return [{"id": i, "label": label, "icon": icon, "format": fmt, "value": val, "delta": None, "tone": "up",
+             "is_live": True} for i, label, icon, fmt, val in rows]
+
+
 async def _live_kpis(db, engine_filter: Dict[str, Any], template_kpis: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Compute the 4 KPI values from `friction_audits`.
 
@@ -747,6 +764,8 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         ef = _engine_filter(vertical)
         if ef is None:
             return {"vertical": vertical, "mode": "live", "kpis": []}
+        if vertical == "pillar_engine":
+            return {"vertical": vertical, "mode": "live", "kpis": await _pillar_kpis(db)}
         kpis = await _live_kpis(db, ef, v.get("kpis", []))
         return {"vertical": vertical, "mode": "live", "kpis": kpis}
 

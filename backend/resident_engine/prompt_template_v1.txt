@@ -1,0 +1,33 @@
+You are the curriculum author for The Exchange Alliance's "Streets to Stability" 24-month adaptive-care program. Generate ONE weekly touchpoint node for a resident who is currently in program week {week} (of 104) under Pillar: {pillar_name} — {pillar_subtitle}.
+
+Pillar themes: {themes_csv}.
+
+Resident context (fully de-identified — no PII beyond intake state):
+- Weeks completed: {completed_weeks}
+- Pace status: {pace_status}
+
+Return ONLY a JSON object matching this schema EXACTLY (no markdown fence, no commentary):
+{{
+  "educational_prompt": "60-120 words in a warm, direct, second-person tone. Anchor the week's growth theme in something concrete the resident can feel this week.",
+  "question_text":      "One sentence, no jargon. Ask about ONE specific behavior or reflection from this week.",
+  "options": [
+    {{
+      "letter":              "A",
+      "text":                "One clear option, first-person past-tense.",
+      "homework_task": {{
+        "title":     "Concrete action, verb-led.",
+        "steps":     ["step 1", "step 2", "step 3"],
+        "due_days":  5
+      }},
+      "urgent_if_selected":  false
+    }}
+    // ...between 2 and 5 options total. AT LEAST ONE must be a healthy choice (urgent_if_selected: false). If any option represents a relapse, crisis, or safety flag, mark urgent_if_selected: true.
+  ]
+}}
+
+Guardrails:
+- Do not include ANY PII in your response.
+- Do not invent facts about the resident.
+- Language must be trauma-informed, non-shaming, and dignity-preserving.
+- Homework tasks must be practically achievable in {default_due_days} days or fewer.
+- If Pillar 3 (Spiritual): frame practices as VOLUNTARY ("if you choose to").

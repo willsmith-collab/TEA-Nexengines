@@ -45,6 +45,8 @@ import LabelsEditorPage from "@/pages/admin/LabelsEditorPage";
 import NdsSchemaEditorPage from "@/pages/admin/NdsSchemaEditorPage";
 import DatabaseManagerPage from "@/pages/admin/DatabaseManagerPage";
 import RoiDashboardPage from "@/pages/admin/RoiDashboardPage";
+import PillarHealthPage from "@/pages/admin/PillarHealthPage";
+import ResidentPortalPage from "@/pages/ResidentPortalPage";
 import OsPage from "@/pages/OsPage";
 import NewBriefPage from "@/pages/NewBriefPage";
 import PreviewPublic from "@/pages/PreviewPublic";
@@ -90,6 +92,7 @@ const AppRoutes = () => {
     pathname.startsWith("/d/") ||
     pathname.startsWith("/demo/") ||
     pathname.startsWith("/new-brief") ||
+    pathname.startsWith("/portal/") ||
     pathname === "/privacy";
 
   return (
@@ -129,6 +132,7 @@ const AppRoutes = () => {
           <Route path="/admin/labels" element={<ProtectedRoute><LabelsEditorPage /></ProtectedRoute>} />
           <Route path="/admin/nds" element={<ProtectedRoute><NdsSchemaEditorPage /></ProtectedRoute>} />
           <Route path="/admin/roi" element={<ProtectedRoute><RoiDashboardPage /></ProtectedRoute>} />
+          <Route path="/admin/pillar-health" element={<ProtectedRoute><PillarHealthPage /></ProtectedRoute>} />
           <Route path="/admin/db" element={<ProtectedRoute><DatabaseManagerPage /></ProtectedRoute>} />
           <Route path="/admin/demos" element={<ProtectedRoute><DemoDirectoryManagerPage /></ProtectedRoute>} />
           <Route path="/admin/pilot-requests" element={<ProtectedRoute><PilotRequestsPage /></ProtectedRoute>} />
@@ -147,6 +151,7 @@ const AppRoutes = () => {
           {/* Client preview */}
           <Route path="/new-brief" element={<NewBriefPage />} />
           <Route path="/preview/:slug" element={<PreviewPublic />} />
+          <Route path="/portal/resident" element={<ResidentPortalPage />} />
           {/* Checkout */}
           <Route path="/checkout/success" element={<CheckoutSuccess />} />
           <Route path="/checkout/cancel" element={<CheckoutCancel />} />
