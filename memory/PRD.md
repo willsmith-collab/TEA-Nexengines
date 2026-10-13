@@ -98,3 +98,12 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Plaid removed: PlaidGate, the /finance/plaid/* routes, plaid-python and react-plaid-link, the PLAID_* env keys, and the plaid_items collection (dropped by the startup migration). The Plaid buttons are gone from the finance Overview and Transactions pages. cap_17 is now "Bank Ledger" (fin_bank_ledger, finance_engine) as a tile only.
 - Smoke test backend/tests/test_fin_derive_balances.py passes and cleans up after itself.
 - NEXT: Round 2 — Paycheck Intake & Savings.
+
+## 2026-06 — Finance Engine Round 2: Paycheck Intake + Savings & Withdrawals
+- `finance_engine/paychecks.py` handles fin_paychecks. Verify posts one credit row per non-zero split: rent→escrow, case_management→program_fee, savings, checking. Type is paycheck_split, or outside_income for outside income. Tithe is recorded only and never posts a ledger row.
+- `finance_engine/savings.py` handles fin_savings_requests. Approve debits savings only down to $0.00; any shortfall posts as loan_taken (loan bucket, debit). A transfer also posts a checking credit (type transfer) for the full amount. Deny needs review notes. Void is super_admin only and works on pending requests only. Neither deny nor void posts anything.
+- common.post_row is the single insert path into fin_transactions (balance_after comes from derive_balances).
+- UI: cap_fin_02 → FinPaycheckContent (tabs paychecks / split / outside_income). cap_fin_03 → FinSavingsContent (tabs balance / requests). Shared pieces live in finance/parts.jsx (FinRoster, DetailShell, Chip, useLoad).
+- Staff enter submissions on residents' behalf; resident portal submission comes later.
+- iteration_62: 24/24 backend tests passed plus the UI. All test data purged.
+- NEXT: Round 3 — Penalties.
