@@ -161,3 +161,26 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - UI: FinClearinghouseContent + finance/ClearinghouseLines (line editor, Add from ledger, red/green variance), FinAgencyDistributionsContent. Summary chip tone can be a function; SUMMARY_TONE now has grey.
 - Tests: backend/tests/test_finance_engine_r7.py (17, self-cleaning) plus iteration_67 UI (30/30), all green. Test data purged.
 - NEXT: Finance Reports & Recap card.
+
+## 2026-06 — Finance Engine Round 8 (final): Reports, Recap, Manual Bank Ledger
+- reports.py (cap_fin_15, SA-only, no writes): GET /api/fin/reports/{name}?date_from&date_to[&resident_id] and /{name}/csv. All 9 reports return {columns, rows(_subtotal/_tone), totals}:
+  - period_summary
+  - resident_ledger: opening/closing balances plus a running bucket balance; resident_ref rows show as "org (ref)"
+  - staff_payroll: payroll runs overlapping the range plus session payouts by session_date, non-voided, subtotaled per staff
+  - penalties: issued shown as "open"
+  - invoice_aging: submitted/approved, as of today, >30 days in red
+  - rent_roll / program_fees: overlapping periods, balances derived from the ledger
+  - agency_distributions: non-voided, grouped by agency × direction
+  - clearinghouse: all periods, flagged rows in red
+- Ledger reports filter on created_at.
+- recap.py (cap_fin_16): GET /api/fin/recap returns:
+  - balances per bucket, org-level and all rows
+  - weekly 30-day trend (Mon-start weeks, clipped)
+  - 7 open items, each with a window kind for quick links
+  - the last 20 transactions
+- bank_ledger.py (cap_fin_17, fin_bank_ledger): built on the workflow router; never posts to fin_transactions. Flow: unreconciled → reconciled (read-only, doc upload locked), or voided (soft delete with a reason, unreconciled only). PATCH edits while unreconciled. The summary excludes voided entries.
+- workflow.py gained a doc_locked param. Legacy cap_17 "Bank Ledger" retired, along with its Plaid migration shim.
+- UI: FinReportsContent + finance/ReportTable (date range, 9 tabs, CSV download; prefs under tea_finance_reports_*), FinRecapContent (recharts bar chart; open items open their windows), FinBankLedgerContent (edit form). WorkflowContent has cfg.noLedger / cfg.docLocked.
+- Tests: backend/tests/test_finance_engine_r8.py (16, seeds 2031-dated rows, self-cleaning) plus iteration_68 UI, all green. Test data purged, including R4 residue.
+- Known: test_finance_engine_r4.py leaves invoices/vendors/lines behind (no cleanup; its class-based tests are split across xdist workers, so a module fixture races). r5 and r6 race on the first resident's program_fee balance when run in parallel; each passes on its own.
+- Finance Engine COMPLETE: 17 cards (cap_fin_01..17).

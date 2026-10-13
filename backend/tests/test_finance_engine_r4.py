@@ -421,3 +421,4 @@ class TestResidentBalanceRoundtrip:
         assert v.status_code == 200
         after_void = s.get(f"{BASE}/api/fin/residents/{rid}/balances").json()["balances"]["overhead"]
         assert round(after_void - base, 2) == 0.0
+
