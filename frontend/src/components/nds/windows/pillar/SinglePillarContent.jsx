@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Heart, GraduationCap, BookOpen, Home, ArrowRight, AlertTriangle, Loader2, RotateCw, UserPlus } from "lucide-react";
 import { pillarApi, pillarErr, label, pillarDot } from "@/lib/pillarApi";
 import PillarResidentDetail from "@/components/nds/windows/pillar/PillarResidentDetail";
+import PillarResidentDropdown from "@/components/nds/windows/pillar/PillarResidentDropdown";
 
 const ICONS = { Heart, GraduationCap, BookOpen, Home };
 const OPEN = (a) => a.status !== "staff_assessed";
@@ -94,11 +95,9 @@ export default function SinglePillarContent({ pillarId }) {
     .then(([p, a]) => setState({ loading: false, pillars: p.pillars, assignments: a.assignments, error: null }))
     .catch((e) => setState((s) => ({ ...s, loading: false, error: pillarErr(e) }))), []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { pillarApi.get("/residents", { status: "active" }).then((d) => setResidents(d.residents)).catch(() => {}); }, []);
 
-  const openAssign = (p) => {
-    setPicking(p);
-    if (!residents.length) pillarApi.get("/residents", { status: "active" }).then((d) => setResidents(d.residents)).catch(() => {});
-  };
+  const openAssign = (p) => setPicking(p);
 
   if (selected) {
     return <PillarResidentDetail {...selected} pillars={state.pillars} onChanged={load} onBack={() => { setSelected(null); load(); }} />;
@@ -128,6 +127,8 @@ export default function SinglePillarContent({ pillarId }) {
       </div>
       <PillarCard p={p} rows={rows} onAssign={openAssign}
         onOpen={(a, pillar) => setSelected({ residentId: a.resident_id, residentName: a.resident_name, pillar })} />
+      <PillarResidentDropdown pillarId={p.id} residents={residents} assignments={rows}
+        onOpen={(r, name) => setSelected({ residentId: r.id, residentName: name, pillar: p })} />
     </div>
   );
 }

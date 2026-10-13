@@ -76,3 +76,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - cap_26 (single Pillar Engine card) removed from all verticals. Live pillar KPIs restored for the pillar_engine vertical.
 - Frontend: Pillar{1..4}*Content.jsx wrap pillar/SinglePillarContent.jsx; registered in KIND_MAP + DEFAULT_SIZE (640x720).
 - No pillar logic, endpoints or collections were changed. Campus Resident is unchanged. Tested in iteration_60.
+- 2026-06: Each pillar window now has a collapsible "Residents" panel (pillar/PillarResidentDropdown.jsx). It lists active residents with a search box, status filter chips, and a chip showing their latest assignment for that pillar: Not Started (grey), Pending (yellow), Submitted (blue), Assessed (green). Clicking a row opens the resident detail. UI only; the join happens in the browser.
