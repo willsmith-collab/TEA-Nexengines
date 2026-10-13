@@ -23,7 +23,7 @@ export function WorkflowActions({ cfg, rec, onChanged }) {
   if (!avail.length) return null;
   if (mode) {
     const a = avail.find((x) => x.name === mode);
-    return <InlineAction id={id} mode={a.name} numeric={a.amount} placeholder={a.placeholder} confirmClass={TONE[a.tone]} busy={busy}
+    return <InlineAction id={id} mode={a.name} numeric={a.amount} placeholder={a.placeholder} optional={a.optionalNote} confirmClass={TONE[a.tone]} busy={busy}
       onConfirm={(v) => run(a, v)} onCancel={() => setMode(null)} />;
   }
   return (
@@ -44,7 +44,7 @@ export function WorkflowForm({ cfg, onDone, onCancel }) {
   const [opts, setOpts] = useState({ resident: [], staff: [], partner: [] });
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (cfg.form.some((x) => x.type === "resident")) finApi.get("/residents", { status: "active" }).then((d) => setOpts((o) => ({ ...o, resident: d.residents.map((r) => [r.id, `${r.first_name} ${r.last_name}`]) }))).catch(() => {});
+    if (cfg.form.some((x) => x.type === "resident")) (cfg.residentClient || finApi).get("/residents", { status: "active" }).then((d) => setOpts((o) => ({ ...o, resident: d.residents.map((r) => [r.id, `${r.first_name} ${r.last_name}`]) }))).catch(() => {});
     if (cfg.form.some((x) => x.type === "staff")) finApi.get("/session-payouts/staff").then((d) => setOpts((o) => ({ ...o, staff: d.staff.map((s) => [s.id, s.name || s.email]) }))).catch(() => {});
     const pf = cfg.form.find((x) => x.type === "partner");
     if (pf) cfg.client.get("/partners").then((d) => setOpts((o) => ({ ...o, partner: d.records.filter((p) => p.status !== "inactive" && (!pf.partnerTypes || pf.partnerTypes.includes(p.type))).map((p) => [p.id, `${p.first_name} ${p.last_name} · ${p.type.replace(/_/g, " ")}`]) }))).catch(() => {});

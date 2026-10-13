@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ArrowLeft, Loader2, User2 } from "lucide-react";
-import { reApi, errMsg } from "@/lib/residentApi";
+import { reApi, errMsg, INTAKE_LABEL, INTAKE_TONE } from "@/lib/residentApi";
 import { Pill } from "./ui";
 import ProfileTab from "./ProfileTab";
 import NotesTab from "./NotesTab";
@@ -21,7 +21,11 @@ export default function ResidentDetail({ residentId, onBack, onChanged }) {
   const [error, setError] = useState(null);
   const [tab, setTab] = useState("profile");
 
-  const load = () => reApi.get(`/residents/${residentId}`).then(setResident).catch((e) => setError(errMsg(e)));
+  const [docCount, setDocCount] = useState(null);
+  const load = () => {
+    reApi.get(`/documents`, { resident_id: residentId }).then((d) => setDocCount(d.active_count)).catch(() => setDocCount(null));
+    return reApi.get(`/residents/${residentId}`).then(setResident).catch((e) => setError(errMsg(e)));
+  };
   useEffect(() => { load(); }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = () => { load(); onChanged?.(); };
@@ -47,6 +51,8 @@ export default function ResidentDetail({ residentId, onBack, onChanged }) {
               <div className="flex gap-2 mt-1">
                 <Pill tone={resident.status === "active" ? "green" : "dim"} data-testid="resident-detail-status">{resident.status}</Pill>
                 <Pill data-testid="resident-detail-phase">Phase {resident.current_phase}</Pill>
+                <Pill tone={INTAKE_TONE[resident.intake_status || "not_started"]} data-testid="resident-detail-intake">Intake · {INTAKE_LABEL[resident.intake_status || "not_started"]}</Pill>
+                {docCount != null && <Pill tone="dim" data-testid="resident-detail-doc-count">{docCount} active doc{docCount === 1 ? "" : "s"}</Pill>}
               </div>
             </div>
           </div>

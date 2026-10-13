@@ -13,7 +13,7 @@ const SORTS = {
   intake_old: { label: "Oldest intake", fn: byIntake },
   phase: { label: "Phase", fn: (a, b) => String(a.current_phase).localeCompare(String(b.current_phase)) || byName(a, b) },
 };
-const VIEWS = [["active", "Active"], ["archived", "Archived"], ["all", "All"]];
+const VIEWS = [["active", "Active"], ["inactive", "Inactive"], ["all", "All"]];
 
 function usePersisted(key, initial) {
   const [val, setVal] = useState(() => {
@@ -98,7 +98,7 @@ export default function CampusResidentContent() {
   }
 
   const counts = { all: state.rows.length, active: state.rows.filter((r) => r.status === "active").length };
-  counts.archived = counts.all - counts.active;
+  counts.inactive = counts.all - counts.active;
   const q = query.toLowerCase();
   const rows = state.rows
     .filter((r) => view === "all" || r.status === view)

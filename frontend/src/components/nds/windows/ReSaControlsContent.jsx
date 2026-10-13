@@ -1,0 +1,59 @@
+import React, { useEffect, useState } from "react";
+import { reApi, errMsg, fmtDateTime, pretty, rePref, INTAKE_LABEL, INTAKE_TONE } from "@/lib/residentApi";
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { Pill, Empty, ErrorLine } from "@/components/nds/windows/resident/ui";
+import { AuditRow, ResidentControls, StaffAccess, STATUS_TONE } from "@/components/nds/windows/resident/SaParts";
+
+const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"]];
+
+export default function ReSaControlsContent() {
+  const isSuper = useIsSuper();
+  const [tab, setTabS] = useState(() => rePref.get("sa_tab", "residents"));
+  const [intake, setIntake] = useState(() => rePref.get("sa_intake", "all"));
+  const [data, setData] = useState(null);
+  const [staff, setStaff] = useState([]);
+  const [open, setOpen] = useState(null);
+  const [error, setError] = useState(null);
+  const load = () => reApi.get("/sa/residents").then(setData).catch((e) => setError(errMsg(e)));
+  useEffect(() => { if (isSuper) { load(); reApi.get("/sa/staff").then((d) => setStaff(d.staff)).catch(() => {}); } }, [isSuper]);
+  if (!isSuper) return <Empty testId="sa-forbidden">SA Controls are for Super Admins only.</Empty>;
+  const setTab = (v) => { rePref.set("sa_tab", v); setTabS(v); };
+  const setI = (v) => { rePref.set("sa_intake", v); setIntake(v); };
+  const rows = data?.residents || [];
+  return (
+    <div data-testid="sa-controls-content" className="flex flex-col h-full">
+      <div role="tablist" className="px-5 pt-3 flex gap-1 border-b border-white/10 overflow-x-auto">
+        {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`sa-tab-${k}`} className={`px-3 py-2 font-mono text-[10px] tracking-[0.18em] uppercase border-b-2 whitespace-nowrap transition-colors ${tab === k ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>{l}</button>)}
+      </div>
+      <div className="flex-1 overflow-y-auto p-5 space-y-3">
+        <ErrorLine testId="sa-error">{error}</ErrorLine>
+        {tab === "residents" && (
+          <ul data-testid="sa-residents" className="divide-y divide-white/5 border border-white/5 rounded-sm">
+            {rows.map((r) => (
+              <li key={r.id}>
+                <button type="button" onClick={() => setOpen(open === r.id ? null : r.id)} data-testid={`sa-res-${r.id}`} className="w-full px-3 py-2 flex items-center gap-3 text-left text-sm hover:bg-nex-gold/5 transition-colors">
+                  <span className="flex-1 text-nex-silver">{r.first_name} {r.last_name}</span>
+                  <Pill tone={STATUS_TONE[r.status] || "dim"} data-testid={`sa-res-status-${r.id}`}>{pretty(r.status)}</Pill>
+                  <Pill tone="dim" data-testid={`sa-res-phase-${r.id}`}>Phase {r.current_phase}</Pill>
+                  <span className="text-[11px] text-nex-muted hidden sm:inline">{r.case_manager?.name || "no case manager"}</span>
+                </button>
+                {open === r.id && <ResidentControls r={r} meta={data} staff={staff} onChanged={load} />}
+              </li>
+            ))}
+          </ul>
+        )}
+        {tab === "agreement" && (<>
+          <div data-testid="sa-agreement-unsigned" className="text-sm text-red-300">{data?.unsigned ?? 0} resident(s) have not signed the program agreement</div>
+          <ul className="divide-y divide-white/5 border border-white/5 rounded-sm">{[...rows].sort((a, b) => a.agreement_signed - b.agreement_signed).map((r) => (
+            <AuditRow key={r.id} r={r}>{r.agreement_signed ? <span className="text-xs text-emerald-300">Signed {fmtDateTime(r.program_agreement_signed_at)}</span> : <Pill tone="red" data-testid={`sa-unsigned-${r.id}`}>Unsigned</Pill>}</AuditRow>))}</ul>
+        </>)}
+        {tab === "intake" && (<>
+          <div className="flex gap-1.5">{["all", "not_started", "in_progress", "complete"].map((k) => <button key={k} type="button" onClick={() => setI(k)} data-testid={`sa-intake-filter-${k}`} aria-pressed={intake === k} className={`px-2.5 py-1 rounded-full border font-mono text-[9px] uppercase ${intake === k ? "border-nex-gold text-nex-gold" : "border-white/10 text-nex-muted"}`}>{k === "all" ? "All" : INTAKE_LABEL[k]}</button>)}</div>
+          <ul className="divide-y divide-white/5 border border-white/5 rounded-sm">{rows.filter((r) => intake === "all" || r.intake_status === intake).map((r) => (
+            <AuditRow key={r.id} r={r}><Pill tone={INTAKE_TONE[r.intake_status]} data-testid={`sa-intake-${r.id}`}>{INTAKE_LABEL[r.intake_status]}</Pill></AuditRow>))}</ul>
+        </>)}
+        {tab === "staff" && <StaffAccess />}
+      </div>
+    </div>
+  );
+}

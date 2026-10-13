@@ -70,13 +70,13 @@ export function RefLedger({ refType, refId, testid, deps = [] }) {
 }
 
 /** Inline note/amount input + confirm, used for pay / void / waive / edit actions. */
-export function InlineAction({ id, mode, numeric, placeholder, confirmClass, onConfirm, onCancel, busy }) {
+export function InlineAction({ id, mode, numeric, placeholder, confirmClass, onConfirm, onCancel, busy , optional }) {
   const [val, setVal] = useState("");
   return (
     <div className="flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
       <input autoFocus type={numeric ? "number" : "text"} min="0.01" step="0.01" value={val} onChange={(e) => setVal(e.target.value)} placeholder={placeholder}
         data-testid={`${id}-${mode}-input`} className={`[color-scheme:dark] bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver text-sm px-3 py-1.5 rounded-sm ${numeric ? "w-44" : "flex-1 min-w-[200px]"}`} />
-      <button type="button" disabled={busy || !String(val).trim()} onClick={() => onConfirm(val)} data-testid={`${id}-${mode}-confirm`} className={confirmClass}>Confirm {mode}</button>
+      <button type="button" disabled={busy || (!optional && !String(val).trim())} onClick={() => onConfirm(val)} data-testid={`${id}-${mode}-confirm`} className={confirmClass}>Confirm {mode}</button>
       <button type="button" onClick={onCancel} data-testid={`${id}-${mode}-cancel`} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
     </div>
   );

@@ -54,7 +54,7 @@ def test_list_residents_active(s):
 
 def test_list_all_and_archived(s):
     assert s.get(f"{BASE_URL}/api/re/residents?status=all").status_code == 200
-    assert s.get(f"{BASE_URL}/api/re/residents?status=archived").status_code == 200
+    assert s.get(f"{BASE_URL}/api/re/residents?status=inactive").status_code == 200
 
 
 def test_create_patch_archive_resident(s):
@@ -81,7 +81,7 @@ def test_create_patch_archive_resident(s):
     d = s.delete(f"{BASE_URL}/api/re/residents/{rid}")
     assert d.status_code == 200
     v = s.get(f"{BASE_URL}/api/re/residents/{rid}").json()
-    assert v["status"] == "archived"
+    assert v["status"] == "exited"
     assert v["housing"] is None
 
 
@@ -269,14 +269,14 @@ def test_documents(s, token):
     files = {"file": ("test.pdf", io.BytesIO(pdf), "application/pdf")}
     r = requests.post(f"{BASE_URL}/api/re/documents/upload",
                       headers={"Authorization": f"Bearer {token}"},
-                      data={"resident_id": rid, "kind": "other"}, files=files)
+                      data={"resident_id": rid, "document_type": "other"}, files=files)
     assert r.status_code == 201, r.text
     did = r.json()["id"]
     CREATED["documents"].append(did)
     # bad kind
     bad = requests.post(f"{BASE_URL}/api/re/documents/upload",
                        headers={"Authorization": f"Bearer {token}"},
-                       data={"resident_id": rid, "kind": "nope"},
+                       data={"resident_id": rid, "document_type": "nope"},
                        files={"file": ("x.pdf", io.BytesIO(pdf), "application/pdf")})
     assert bad.status_code == 422
     # list

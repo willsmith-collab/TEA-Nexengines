@@ -41,7 +41,7 @@ export function useLoad(fetcher, deps) {
   return [state, load];
 }
 
-const VIEWS = [["active", "Active"], ["archived", "Archived"], ["all", "All"]];
+const VIEWS = [["active", "Active"], ["inactive", "Inactive"], ["all", "All"]];
 
 /** Resident roster shared by finance cards: search + Active/Archived/All + right-side slot per row. */
 export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents, renderRight, onOpen, onRefresh }) {

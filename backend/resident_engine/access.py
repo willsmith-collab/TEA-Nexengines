@@ -1,0 +1,62 @@
+"""Staff permission layer for the Resident Engine (staff_permissions list on users; Super Admin has every key)."""
+from typing import Optional
+
+from fastapi import HTTPException
+
+from .common import C, actor, now
+
+STAFF_PERMS = {
+    "view_resident_phi": "View PHI (health & legal intake, PHI documents)",
+    "case_manager": "Case manager — works their assigned residents",
+    "house_manager": "House manager — sees their assigned properties",
+    "cao": "CAO — sees all properties, rooms and incidents; gets incident SMS",
+}
+
+
+def is_sa(user: dict) -> bool:
+    return user.get("role") == "super_admin"
+
+
+def has(user: dict, key: str) -> bool:
+    return is_sa(user) or key in (user.get("staff_permissions") or [])
+
+
+def can_phi(user: dict) -> bool:
+    return has(user, "view_resident_phi")
+
+
+def require_sa(user: dict, what: str = "do that") -> None:
+    if not is_sa(user):
+        raise HTTPException(status_code=403, detail=f"Only a Super Admin can {what}")
+
+
+def require_cm(user: dict) -> None:
+    if not has(user, "case_manager"):
+        raise HTTPException(status_code=403, detail="Case manager or Super Admin access required")
+
+
+def resident_scope(user: dict) -> dict:
+    """Mongo filter on re_residents: SA sees all; a case manager sees only residents assigned to them."""
+    return {} if is_sa(user) else {"case_manager_id": user.get("id")}
+
+
+async def resident_for(db, user: dict, rid: str) -> dict:
+    """Load a resident the caller may work on (SA, or the assigned case manager). 404 hides the rest."""
+    require_cm(user)
+    res = await db[C["residents"]].find_one({"id": rid, **resident_scope(user)}, {"_id": 0})
+    if not res:
+        raise HTTPException(status_code=404, detail="Resident not found")
+    return res
+
+
+async def scoped_ids(db, user: dict) -> Optional[list]:
+    return None if is_sa(user) else await db[C["residents"]].distinct("id", resident_scope(user))
+
+
+def history_entry(user: Optional[dict], kind: str, frm, to, reason: str = "") -> dict:
+    return {"at": now(), "actor": actor(user) if user else {"id": None, "name": "system", "email": None},
+            "type": kind, "from_status": frm, "to_status": to, "reason": reason}
+
+
+async def log_resident(db, rid: str, entry: dict, extra: Optional[dict] = None) -> None:
+    await db[C["residents"]].update_one({"id": rid}, {"$set": extra or {}, "$push": {"history": entry}})

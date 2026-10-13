@@ -1,11 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
-import { FileText, Upload, Trash2, Loader2, ExternalLink } from "lucide-react";
+import { Archive, ExternalLink, FileText, Loader2, RotateCcw, ShieldAlert, Upload } from "lucide-react";
 import { reApi, errMsg, fmtDateTime, pretty } from "@/lib/residentApi";
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { inputCls, GoldButton, GhostButton, Pill, Empty, ErrorLine } from "./ui";
 
 export default function DocumentsTab({ resident }) {
-  const [data, setData] = useState({ documents: null, kinds: [] });
-  const [kind, setKind] = useState("other");
+  const isSuper = useIsSuper();
+  const [data, setData] = useState({ documents: null, types: [], phi_types: [], can_view_phi: false, active_count: 0 });
+  const [type, setType] = useState("other");
+  const [label, setLabel] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const fileRef = useRef(null);
@@ -17,39 +21,44 @@ export default function DocumentsTab({ resident }) {
     if (!file) return;
     setBusy(true); setError(null);
     const form = new FormData();
-    form.append("resident_id", resident.id); form.append("kind", kind); form.append("file", file);
-    try { await reApi.upload(form); load(); } catch (e) { setError(errMsg(e)); }
+    form.append("resident_id", resident.id); form.append("document_type", type); form.append("label", label); form.append("file", file);
+    try { await reApi.upload(form); setLabel(""); load(); } catch (e) { setError(errMsg(e)); }
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
   };
-  const open = async (d) => {
-    const url = URL.createObjectURL(await reApi.fileBlob(d.id));
-    window.open(url, "_blank", "noopener");
-  };
-  const remove = async (id) => { await reApi.del(`/documents/${id}`); load(); };
+  const open = async (d) => window.open(URL.createObjectURL(await reApi.fileBlob(d.id)), "_blank", "noopener");
+  const move = async (d, action) => { try { await reApi.patch(`/documents/${d.id}/${action}`); load(); } catch (e) { setError(errMsg(e)); } };
+  const types = data.types.filter((t) => data.can_view_phi || !data.phi_types.includes(t));
+  const docs = (data.documents || []).filter((d) => showArchived || d.status !== "archived");
 
   return (
     <div data-testid="documents-tab" className="space-y-4">
       <div className="p-3 border border-white/10 rounded-sm flex flex-wrap items-center gap-2">
-        <select data-testid="document-input-kind" value={kind} onChange={(e) => setKind(e.target.value)} className={`${inputCls} !w-auto`}>
-          {data.kinds.map((k) => <option key={k} value={k}>{pretty(k)}</option>)}
+        <select data-testid="document-input-type" value={type} onChange={(e) => setType(e.target.value)} className={`${inputCls} !w-auto`}>
+          {types.map((k) => <option key={k} value={k}>{pretty(k)}{data.phi_types.includes(k) ? " (PHI)" : ""}</option>)}
         </select>
+        <input data-testid="document-input-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Label (optional)" className={`${inputCls} !w-48`} />
         <input ref={fileRef} data-testid="document-input-file" type="file" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
         <GoldButton data-testid="document-upload" onClick={() => fileRef.current?.click()} disabled={busy}>
           {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />} Upload file
         </GoldButton>
-        <span className="text-[11px] text-nex-muted">Max 25 MB</span>
+        <span data-testid="documents-active-count" className="text-[11px] text-nex-muted">{data.active_count} active · max 25 MB</span>
+        <label className="ml-auto text-[11px] text-nex-muted inline-flex items-center gap-1.5"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} data-testid="documents-show-archived" /> Show archived</label>
         <div className="w-full"><ErrorLine testId="document-error">{error}</ErrorLine></div>
       </div>
-      {data.documents && !data.documents.length ? <Empty testId="documents-empty">No documents yet.</Empty> : (
+      {data.documents && !docs.length ? <Empty testId="documents-empty">No documents yet.</Empty> : (
         <ul className="divide-y divide-white/5 border border-white/5 rounded-sm">
-          {(data.documents || []).map((d) => (
+          {docs.map((d) => (
             <li key={d.id} data-testid={`document-${d.id}`} className="px-3 py-2 flex items-center gap-3 text-sm">
               <FileText className="h-4 w-4 text-nex-gold shrink-0" />
-              <span className="truncate flex-1 text-nex-silver">{d.file_name}</span>
-              <Pill tone="dim">{pretty(d.kind)}</Pill>
+              <span className="truncate flex-1 text-nex-silver">{d.label || d.file_name}</span>
+              {d.is_phi && <Pill tone="red" data-testid={`document-phi-${d.id}`}><ShieldAlert className="h-3 w-3 mr-1" />PHI</Pill>}
+              <Pill tone="dim">{pretty(d.document_type)}</Pill>
+              <Pill tone={d.status === "archived" ? "dim" : "green"} data-testid={`document-status-${d.id}`}>{d.status}</Pill>
               <span className="text-[11px] text-nex-muted whitespace-nowrap hidden sm:inline">{fmtDateTime(d.uploaded_at)}</span>
               <GhostButton data-testid={`document-open-${d.id}`} onClick={() => open(d)} className="!px-1.5" aria-label="Open document"><ExternalLink className="h-3 w-3" /></GhostButton>
-              <GhostButton data-testid={`document-delete-${d.id}`} onClick={() => remove(d.id)} className="!px-1.5" aria-label="Delete document"><Trash2 className="h-3 w-3" /></GhostButton>
+              {isSuper && (d.status === "archived"
+                ? <GhostButton data-testid={`document-restore-${d.id}`} onClick={() => move(d, "restore")} className="!px-1.5" aria-label="Restore document"><RotateCcw className="h-3 w-3" /></GhostButton>
+                : <GhostButton data-testid={`document-archive-${d.id}`} onClick={() => move(d, "archive")} className="!px-1.5" aria-label="Archive document"><Archive className="h-3 w-3" /></GhostButton>)}
             </li>
           ))}
         </ul>

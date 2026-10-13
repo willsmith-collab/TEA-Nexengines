@@ -254,7 +254,10 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     rows = [
         # (cap_id_keep, label, status, tone, icon, description, modal_kind, href, build_tier, est_credits)
         ("cap_00", "Campus Resident",       "LIVE",             "live",   "users",           "Browse the hoh2life resident roster — tap any resident for the full dossier.",  "campus_residents", "/admin",                   1,  0),
-        ("cap_16", "Resident Intake",        "HOH2LIFE FORM",    "live",   "clipboard-check", "Complete the hoh2life resident intake — finished intakes land in Campus Resident.", "resident_intake", "/admin",                1,  60),
+        ("cap_re_intake", "Intake Form",      "LIVE",             "live",   "clipboard-check", "Structured intake: personal, housing, employment, PHI health & legal, program agreement", "re_intake_form", "/admin", 1, 0),
+        ("cap_re_checkin", "Weekly Check-In", "LIVE",             "live",   "calendar-check",  "One weekly check-in per resident — case managers submit, Super Admin reviews", "re_checkins", "/admin",            1, 0),
+        ("cap_re_docs",   "Documents",        "LIVE",             "live",   "folder-lock",     "Resident documents in object storage; PHI documents gated", "re_documents", "/admin",                             1, 0),
+        ("cap_re_sa",     "SA Controls",      "LIVE",             "live",   "shield-check",    "Status, phase override, magic links, agreement + intake audits, staff access", "re_sa_controls", "/admin",          1, 0),
         ("cap_01", "Engine Briefs",          "3 LIVE",           "live",   "clipboard-list",  "Every friction audit brief. Submit a new one right from here.",                 "brief_intake","/admin/briefs",                1,  80),
         ("cap_15", "CRM Contacts & Notes",   "LIVE",             "live",   "notebook-pen",    "Every customer record + private + client-visible notes.",                       "new_contact", "/admin/contacts",              1, 100),
         ("cap_09", "Natural-Language UI Mods","WIP",             "wip",    "sparkles",        "Chat with the console to reshape it: 'add a column here', 'rename this tile'.", "open_module", "/admin/nds",                   1, 120),
@@ -319,7 +322,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         for (cap_id, lbl, st, tone, icon, desc, mk, hf, tier, credits) in rows
     ]
     vertical_of = {
-        **dict.fromkeys(["cap_00", "cap_16"], "resident_engine"),
+        **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_docs", "cap_re_sa"], "resident_engine"),
         **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05"], "partner_engine"),
@@ -792,6 +795,9 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         fin_ch_flag    = await safe_count(db.fin_clearinghouse, {"status": "flagged"})
         from partner_engine.sponsorships import sponsorship_totals
         par_pending = await safe_count(db.par_partners, {"status": "pending"})
+        re_intake_open = await safe_count(db.re_residents, {"status": "active", "intake_status": {"$ne": "complete"}})
+        re_ck_sub = await safe_count(db.re_checkins, {"status": "submitted"})
+        re_docs = await safe_count(db.re_documents, {"status": "active"})
         par_asg     = await safe_count(db.par_assignments, {"status": "active"})
         par_ref     = await safe_count(db.par_referrals, {"status": {"$in": ["submitted", "reviewing"]}})
         par_sp      = await sponsorship_totals(db)
@@ -835,7 +841,10 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_13": {"metric": pill(sms_msgs, "message"),          "is_live": True},
             "cap_14": {"metric": pill(documents, "document"),        "is_live": documents > 0},
             "cap_15": {"metric": pill(contacts, "record"),           "is_live": contacts > 0},
-            "cap_16": {"metric": "HOH2LIFE · INTAKE",                "is_live": True},
+            "cap_re_intake": {"metric": f"{re_intake_open} INTAKES OPEN", "is_live": True},
+            "cap_re_checkin": {"metric": f"{re_ck_sub} TO REVIEW", "is_live": True},
+            "cap_re_docs": {"metric": f"{re_docs} ACTIVE DOCS", "is_live": True},
+            "cap_re_sa": {"metric": "SUPER ADMIN", "is_live": True},
             "cap_fin_01": {"metric": pill(fin_rows, "ledger row"),   "is_live": True},
             "cap_fin_02": {"metric": f"{fin_pc_pending} TO VERIFY",   "is_live": True},
             "cap_fin_03": {"metric": f"{fin_sv_pending} PENDING",     "is_live": True},

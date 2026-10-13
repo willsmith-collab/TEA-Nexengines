@@ -54,8 +54,7 @@ function ProfileForm({ form, setForm, props }) {
       <div className="grid sm:grid-cols-3 gap-3">
         {field("intake_date", "Intake date", "date")}
         <div><label className={labelCls}>Status</label>
-          <select data-testid="profile-input-status" value={form.status} onChange={(e) => set("status", e.target.value)} className={inputCls}>
-            <option value="active">Active</option><option value="archived">Archived</option></select></div>
+          <div data-testid="profile-status-readonly" className={`${inputCls} text-nex-muted`}>{pretty(form.status)} · change in SA Controls</div></div>
         <div><label className={labelCls}>New SSN (optional)</label>
           <input data-testid="profile-input-ssn" value={form.ssn} placeholder="9 digits" onChange={(e) => set("ssn", e.target.value)} className={inputCls} /></div>
       </div>

@@ -41,16 +41,16 @@ class TestResidentsList:
         d = r.json()
         assert "residents" in d and "counts" in d and "buckets" in d
         assert d["buckets"] == BUCKETS
-        assert set(d["counts"].keys()) == {"active", "archived", "all"}
+        assert set(d["counts"].keys()) == {"active", "inactive", "all"}
         assert len(d["residents"]) == d["counts"]["active"]
         if d["residents"]:
             row = d["residents"][0]
             assert set(row["balances"].keys()) == set(BUCKETS)
 
     def test_archived(self, h):
-        r = requests.get(f"{BASE_URL}/api/fin/residents?status=archived", headers=h, timeout=30)
+        r = requests.get(f"{BASE_URL}/api/fin/residents?status=inactive", headers=h, timeout=30)
         assert r.status_code == 200
-        assert len(r.json()["residents"]) == r.json()["counts"]["archived"]
+        assert len(r.json()["residents"]) == r.json()["counts"]["inactive"]
 
     def test_all(self, h):
         r = requests.get(f"{BASE_URL}/api/fin/residents?status=all", headers=h, timeout=30)

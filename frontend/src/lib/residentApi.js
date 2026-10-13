@@ -10,6 +10,7 @@ export const reApi = {
   get: (path, params) => axios.get(`${BASE}${path}`, { headers: headers(), params }).then((r) => r.data),
   post: (path, body) => axios.post(`${BASE}${path}`, body, { headers: headers() }).then((r) => r.data),
   patch: (path, body) => axios.patch(`${BASE}${path}`, body, { headers: headers() }).then((r) => r.data),
+  put: (path, body) => axios.put(`${BASE}${path}`, body, { headers: headers() }).then((r) => r.data),
   del: (path) => axios.delete(`${BASE}${path}`, { headers: headers() }).then((r) => r.data),
   upload: (form) => axios.post(`${BASE}/documents/upload`, form, { headers: headers() }).then((r) => r.data),
   fileBlob: (id) => axios.get(`${BASE}/documents/${id}/file`, { headers: headers(), responseType: "blob" }).then((r) => r.data),
@@ -29,3 +30,10 @@ export const fmtDateTime = (v) => {
   return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 };
 export const pretty = (s) => (s ? String(s).replace(/_/g, " ") : "—");
+
+/** Adapter so finance WorkflowContent can drive /api/re/* workflow-shaped routes (e.g. weekly check-ins). */
+export const reWorkflowClient = { get: reApi.get, post: reApi.post, patch: reApi.patch };
+const PREF = (k) => `tea_resident_${k}`;
+export const rePref = { get: (k, f) => localStorage.getItem(PREF(k)) || f, set: (k, v) => localStorage.setItem(PREF(k), v) };
+export const INTAKE_TONE = { not_started: "dim", in_progress: "yellow", complete: "green" };
+export const INTAKE_LABEL = { not_started: "Not started", in_progress: "In progress", complete: "Complete" };

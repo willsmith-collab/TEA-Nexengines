@@ -9,12 +9,12 @@ from fastapi import HTTPException
 PHASES = ["I", "II", "III"]
 GOV_ID_KEYS = ["ss_card", "birth_certificate", "state_id", "dd214"]
 GOV_ID_STATUSES = {"missing", "in_progress", "recovered"}
-RESIDENT_STATUSES = {"active", "archived"}
+RESIDENT_STATUSES = {"active", "on_leave", "graduated", "exited", "suspended"}
 
 C = {name: f"re_{name}" for name in
      ("residents", "intake", "case_notes", "check_ins", "phase_history", "documents", "properties",
       "pillars", "question_nodes", "prompt_templates", "llm_budget", "pillar_assignments", "homework_tasks",
-      "participant_state", "portal_tokens")}
+      "participant_state", "portal_tokens", "checkins")}
 CORE = ("residents", "intake", "case_notes", "check_ins", "phase_history", "documents", "properties")
 
 
@@ -96,6 +96,9 @@ async def ensure_indexes(db) -> None:
     await db[C["pillar_assignments"]].create_index("status")
     await db[C["participant_state"]].create_index("resident_id", unique=True)
     await db[C["portal_tokens"]].create_index("token_hash", unique=True)
+    await db[C["checkins"]].create_index("id", unique=True)
+    await db[C["checkins"]].create_index([("resident_id", 1), ("week_number", 1)], unique=True)
+    await db[C["residents"]].create_index("case_manager_id")
 
 
 def is_super_admin(user: dict) -> bool:

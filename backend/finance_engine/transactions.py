@@ -40,14 +40,15 @@ def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin", tags=["finance-engine"])
 
     @r.get("/residents")
-    async def residents_with_balances(status: str = Query("active", pattern="^(active|archived|all)$"),
+    async def residents_with_balances(status: str = Query("active", pattern="^(active|inactive|all)$"),
                                       user=Depends(get_user)):  # noqa: ARG001
-        flt = {} if status == "all" else {"status": status}
+        flt = {} if status == "all" else {"status": "active"} if status == "active" else {"status": {"$ne": "active"}}
         rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1}) \
             .sort([("first_name", 1), ("last_name", 1)]).to_list(5000)
         bals = await asyncio.gather(*(derive_balances(x["id"], db) for x in rows))
-        counts = {s: await db[RESIDENTS].count_documents({} if s == "all" else {"status": s})
-                  for s in ("active", "archived", "all")}
+        counts = {s: await db[RESIDENTS].count_documents({} if s == "all" else {"status": "active"} if s == "active"
+                                                         else {"status": {"$ne": "active"}})
+                  for s in ("active", "inactive", "all")}
         return {"residents": [{**x, "balances": b} for x, b in zip(rows, bals)],
                 "buckets": list(BUCKETS), "counts": counts}
 

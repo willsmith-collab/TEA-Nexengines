@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
+from .access import history_entry
 from .common import C, GOV_ID_KEYS, GOV_ID_STATUSES, PHASES, RESIDENT_STATUSES, actor, assert_bed_free, \
     encrypt, get_or_404, new_id, now, public_resident
 
@@ -76,7 +77,10 @@ async def create_resident(db, body: ResidentIn, user: dict) -> dict:
         "preferred_name": body.preferred_name, "status": body.status, "current_phase": body.current_phase,
         "intake_date": body.intake_date, "case_manager": body.case_manager.model_dump() if body.case_manager else None,
         "housing": housing, "government_ids": clean_gov_ids(body.government_ids),
-        "created_at": ts, "updated_at": ts, "created_by": actor(user),
+        "created_at": ts, "updated_at": ts, "created_by": actor(user), "intake_status": "not_started",
+        "case_manager_id": user.get("id") if user.get("role") != "super_admin"
+        and "case_manager" in (user.get("staff_permissions") or []) else None,
+        "history": [history_entry(user, "status", None, body.status, "Resident created")],
     }
     await db[C["residents"]].insert_one(dict(doc))
     await db[C["phase_history"]].insert_one({
@@ -90,7 +94,9 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("")
     async def list_residents(status: str = Query("all"), q: str = "", user=Depends(get_user)):  # noqa: ARG001
-        flt = {} if status == "all" else {"status": status}
+        flt = {} if status == "all" else {"status": {"$ne": "active"}} if status == "inactive" else {"status": status}
+        if user.get("role") != "super_admin" and "case_manager" in (user.get("staff_permissions") or []):
+            flt["case_manager_id"] = user.get("id")
         docs = await db[C["residents"]].find(flt, {"_id": 0}).sort("last_name", 1).to_list(2000)
         props = {p["id"]: p for p in await db[C["properties"]].find({}, {"_id": 0}).to_list(500)}
         out = []
@@ -118,7 +124,9 @@ def build(db, get_user) -> APIRouter:
     async def patch_resident(resident_id: str, body: ResidentPatch, user=Depends(get_user)):
         cur = await get_or_404(db, "residents", resident_id, "Resident")
         upd = body.model_dump(exclude_unset=True)
-        validate(upd.get("status"))
+        if "status" in upd and upd["status"] != cur.get("status"):
+            raise HTTPException(status_code=422, detail="Change resident status from SA Controls (a reason is required)")
+        upd.pop("status", None)
         if "housing" in upd:
             await assert_bed_free(db, upd["housing"], resident_id)
         if "government_ids" in upd:
@@ -132,9 +140,12 @@ def build(db, get_user) -> APIRouter:
 
     @r.delete("/{resident_id}")
     async def archive_resident(resident_id: str, user=Depends(get_user)):
-        await get_or_404(db, "residents", resident_id, "Resident")
+        cur = await get_or_404(db, "residents", resident_id, "Resident")
+        if cur["status"] == "exited":
+            return {"ok": True, "status": "exited"}
         await db[C["residents"]].update_one({"id": resident_id}, {"$set": {
-            "status": "archived", "housing": None, "updated_at": now(), "updated_by": actor(user)}})
-        return {"ok": True, "status": "archived"}
+            "status": "exited", "housing": None, "updated_at": now(), "updated_by": actor(user)},
+            "$push": {"history": history_entry(user, "status", cur["status"], "exited", "Archived from roster")}})
+        return {"ok": True, "status": "exited"}
 
     return r

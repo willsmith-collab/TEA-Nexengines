@@ -1,6 +1,8 @@
 from fastapi import APIRouter
 
-from . import case_notes, check_ins, documents, intake, phase_history, pillars, portal, properties, residents
+from . import (case_notes, check_ins, documents, intake, intake_v2, phase_history, pillars, portal, properties, residents,
+               sa_controls, weekly_checkins)
+from .access import history_entry
 from .common import ensure_indexes
 from .pillar_seed import seed_pillars, seed_templates
 
@@ -9,10 +11,22 @@ __all__ = ["build_resident_engine", "startup"]
 
 def build_resident_engine(db, get_current_user) -> list[APIRouter]:
     return [m.build(db, get_current_user) for m in
-            (residents, intake, case_notes, check_ins, phase_history, documents, properties, pillars, portal)]
+            (residents, intake, case_notes, check_ins, phase_history, documents, properties, pillars, portal,
+             intake_v2, weekly_checkins, sa_controls)]
 
 
 async def startup(db) -> None:
     await seed_pillars(db)
     await seed_templates(db)
     await ensure_indexes(db)
+    await migrate_round2(db)
+
+
+async def migrate_round2(db) -> None:
+    """Idempotent: archived → exited (logged), default intake_status, legacy document backfill."""
+    res = db.re_residents
+    async for x in res.find({"status": "archived"}, {"_id": 0, "id": 1}):
+        await res.update_one({"id": x["id"], "status": "archived"}, {"$set": {"status": "exited"}, "$push": {
+            "history": history_entry(None, "status", "archived", "exited", "Status migration (archived → exited)")}})
+    await res.update_many({"intake_status": {"$exists": False}}, {"$set": {"intake_status": "not_started"}})
+    await documents.backfill(db)

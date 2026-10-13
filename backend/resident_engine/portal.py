@@ -23,6 +23,16 @@ async def resident_for_token(db, token: str) -> dict:
     return res
 
 
+async def issue_token(db, rid: str, who: dict) -> dict:
+    """Mint a new rp_ resident portal token; every previous active token for the resident is revoked."""
+    await db[C["portal_tokens"]].update_many({"resident_id": rid, "revoked_at": None},
+                                             {"$set": {"revoked_at": now(), "revoked_by": who}})
+    token = f"rp_{secrets.token_urlsafe(32)}"
+    await db[C["portal_tokens"]].insert_one({"resident_id": rid, "token_hash": _hash(token), "created_by": who,
+                                             "created_at": now(), "revoked_at": None, "last_used_at": None})
+    return {"token": token, "path": f"/portal/resident?token={token}"}
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re", tags=["resident-portal"])
 
@@ -40,12 +50,7 @@ def build(db, get_user) -> APIRouter:
     @r.post("/residents/{rid}/portal-token", status_code=201)
     async def issue(rid: str, user=Depends(get_user)):
         await get_or_404(db, "residents", rid, "Resident")
-        who = actor(user)
-        await _revoke(rid, who)
-        token = secrets.token_urlsafe(32)
-        await db[C["portal_tokens"]].insert_one({"resident_id": rid, "token_hash": _hash(token), "created_by": who,
-                                                 "created_at": now(), "revoked_at": None, "last_used_at": None})
-        return {"token": token, "path": f"/portal/resident?token={token}"}
+        return await issue_token(db, rid, actor(user))
 
     @r.delete("/residents/{rid}/portal-token")
     async def revoke(rid: str, user=Depends(get_user)):

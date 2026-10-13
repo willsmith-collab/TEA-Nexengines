@@ -41,6 +41,10 @@ import FinReportsContent from "@/components/nds/windows/FinReportsContent";
 import FinRecapContent from "@/components/nds/windows/FinRecapContent";
 import FinBankLedgerContent from "@/components/nds/windows/FinBankLedgerContent";
 import ParDirectoryContent from "@/components/nds/windows/ParDirectoryContent";
+import ReIntakeFormContent from "@/components/nds/windows/ReIntakeFormContent";
+import ReCheckinsContent from "@/components/nds/windows/ReCheckinsContent";
+import ReDocumentsContent from "@/components/nds/windows/ReDocumentsContent";
+import ReSaControlsContent from "@/components/nds/windows/ReSaControlsContent";
 import ParAssignmentsContent from "@/components/nds/windows/ParAssignmentsContent";
 import ParReferralsContent from "@/components/nds/windows/ParReferralsContent";
 import ParSponsorshipsContent from "@/components/nds/windows/ParSponsorshipsContent";
@@ -79,6 +83,10 @@ const KIND_MAP = {
   fin_recap: { Content: FinRecapContent, kicker: "// FINANCE · RECAP" },
   fin_bank_ledger: { Content: FinBankLedgerContent, kicker: "// FINANCE · MANUAL BANK LEDGER" },
   par_directory: { Content: ParDirectoryContent, kicker: "// PARTNER · DIRECTORY" },
+  re_intake_form: { Content: ReIntakeFormContent, kicker: "// RESIDENT · INTAKE FORM" },
+  re_checkins: { Content: ReCheckinsContent, kicker: "// RESIDENT · WEEKLY CHECK-IN" },
+  re_documents: { Content: ReDocumentsContent, kicker: "// RESIDENT · DOCUMENTS" },
+  re_sa_controls: { Content: ReSaControlsContent, kicker: "// RESIDENT · SA CONTROLS" },
   par_assignments: { Content: ParAssignmentsContent, kicker: "// PARTNER · ASSIGNMENTS" },
   par_referrals: { Content: ParReferralsContent, kicker: "// PARTNER · REFERRALS" },
   par_sponsorships: { Content: ParSponsorshipsContent, kicker: "// PARTNER · SPONSORSHIPS" },

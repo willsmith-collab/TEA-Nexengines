@@ -1,0 +1,53 @@
+import React, { useState } from "react";
+import { toast } from "sonner";
+import { money } from "@/lib/financeApi";
+import { reApi, errMsg, rePref, reWorkflowClient, pretty } from "@/lib/residentApi";
+import WorkflowContent from "@/components/nds/windows/finance/WorkflowContent";
+import { btnGold, field } from "@/components/nds/windows/finance/parts";
+
+const EMP = [["employed_full_time", "Employed full-time"], ["employed_part_time", "Employed part-time"], ["seeking", "Seeking work"], ["unemployed", "Unemployed"], ["unable_to_work", "Unable to work"]];
+const SESSIONS = ["case_management", "life_skills", "financial_literacy", "employment_readiness", "group", "faith", "recovery", "other"];
+
+function DraftExtras({ rec, reload }) {
+  const [s, setS] = useState(() => ({ sessions: rec.attended_sessions, fee: rec.program_fee_paid, viol: rec.house_rule_violations, rule: "", desc: "" }));
+  if (rec.status !== "draft") return null;
+  const toggle = (k) => setS((x) => ({ ...x, sessions: x.sessions.includes(k) ? x.sessions.filter((y) => y !== k) : [...x.sessions, k] }));
+  const save = async () => {
+    try { await reApi.patch(`/checkins/${rec.id}`, { attended_sessions: s.sessions, program_fee_paid: s.fee, house_rule_violations: s.viol }); toast.success("Check-in updated"); reload(); }
+    catch (e) { toast.error(errMsg(e)); }
+  };
+  return (
+    <div data-testid="re-ck-extras" className="p-4 border border-white/10 rounded-sm space-y-3">
+      <div className="flex flex-wrap gap-1.5">{SESSIONS.map((k) => <button key={k} type="button" onClick={() => toggle(k)} data-testid={`re-ck-session-${k}`} aria-pressed={s.sessions.includes(k)} className={`px-2 py-1 rounded-full border text-[10px] uppercase font-mono ${s.sessions.includes(k) ? "border-nex-gold text-nex-gold" : "border-white/10 text-nex-muted"}`}>{pretty(k)}</button>)}</div>
+      <label className="flex items-center gap-2 text-sm text-nex-silver"><input type="checkbox" checked={s.fee} onChange={(e) => setS((x) => ({ ...x, fee: e.target.checked }))} data-testid="re-ck-fee-paid" /> Program fee paid this week</label>
+      <div className="space-y-1">{s.viol.map((v, i) => <div key={i} className="text-xs text-red-300">{v.rule} — {v.description} <button type="button" onClick={() => setS((x) => ({ ...x, viol: x.viol.filter((_, j) => j !== i) }))} className="ml-2 text-nex-muted">remove</button></div>)}
+        <div className="flex gap-2"><input value={s.rule} onChange={(e) => setS((x) => ({ ...x, rule: e.target.value }))} placeholder="House rule" data-testid="re-ck-viol-rule" className={`${field} !py-1 w-36`} />
+          <input value={s.desc} onChange={(e) => setS((x) => ({ ...x, desc: e.target.value }))} placeholder="What happened" data-testid="re-ck-viol-desc" className={`${field} !py-1 flex-1`} />
+          <button type="button" disabled={!s.rule.trim()} onClick={() => setS((x) => ({ ...x, viol: [...x.viol, { rule: x.rule.trim(), description: x.desc.trim() }], rule: "", desc: "" }))} data-testid="re-ck-viol-add" className={btnGold}>Add violation</button></div></div>
+      <div className="flex justify-end"><button type="button" onClick={save} data-testid="re-ck-extras-save" className={btnGold}>Save details</button></div>
+    </div>
+  );
+}
+
+const CFG = {
+  key: "checkins", api: "/checkins", client: reWorkflowClient, residentClient: reApi, pref: rePref, testid: "re-ck", label: "Check-in", plural: "check-ins", noLedger: true, noDocs: true,
+  summaryTone: "yellow", summaryText: (s) => `${s.count} awaiting review`,
+  chips: { draft: ["grey", "Draft"], submitted: ["yellow", "Submitted"], reviewed: ["green", "Reviewed"] },
+  form: [{ k: "resident_id", label: "Resident", type: "resident" }, { k: "checkin_date", label: "Check-in date", type: "date" },
+    { k: "employment_status", label: "Employment status", type: "select", options: EMP }, { k: "hours_worked", label: "Hours worked", type: "number", optional: true },
+    { k: "income_this_week", label: "Income this week", type: "number", optional: true }, { k: "savings_contribution", label: "Savings contribution", type: "number", optional: true },
+    { k: "mood_rating", label: "Mood (1–5)", type: "select", options: [1, 2, 3, 4, 5].map((n) => [String(n), String(n)]) }, { k: "general_notes", label: "Notes", type: "text", optional: true, wide: true }],
+  actions: [
+    { name: "submit", label: "Submit for review", from: ["draft"], tone: "green" },
+    { name: "review", label: "Mark reviewed", from: ["submitted"], sa: true, tone: "green", note: true, optionalNote: true, placeholder: "Review notes (optional)" },
+  ],
+  row: (r) => <><span className="text-nex-silver font-medium">{r.resident_name}</span><span className="font-mono text-[10px] text-nex-muted">Week {r.week_number} · {r.checkin_date}</span><span className="text-xs text-nex-muted">mood {r.mood_rating ?? "—"}</span></>,
+  amount: (r) => money(r.income_this_week || 0),
+  title: (r) => `${r.resident_name} · Week ${r.week_number}`,
+  fields: (r) => [["Week", r.week_number], ["Date", r.checkin_date], ["Completed by", r.completed_by?.name], ["Employment", pretty(r.employment_status)], ["Hours", r.hours_worked], ["Income", money(r.income_this_week || 0)],
+    ["Savings", money(r.savings_contribution || 0)], ["Fee paid", r.program_fee_paid ? "Yes" : "No"], ["Sessions", r.attended_sessions.map(pretty).join(", ")],
+    ["Violations", r.house_rule_violations.map((v) => `${v.rule}: ${v.description}`).join("; ")], ["Mood", r.mood_rating], ["Notes", r.general_notes],
+    ["Reviewed", r.reviewed_at && `${r.reviewed_by?.name} · ${r.reviewed_at.slice(0, 10)}`], ["Review notes", r.review_notes]],
+  Extra: ({ rec, reload }) => <DraftExtras key={`${rec.id}-${rec.history.length}`} rec={rec} reload={reload} />,
+};
+export default function ReCheckinsContent() { return <WorkflowContent cfg={CFG} />; }
