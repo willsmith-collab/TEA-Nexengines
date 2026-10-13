@@ -3206,7 +3206,11 @@ api.include_router(build_content_router(db=db, require_role=require_role))  # /a
 
 # Resident Engine — clean 7-collection architecture (re_* collections, /api/re/*)
 from resident_engine import build_resident_engine, startup as _re_startup
-for _re_router in build_resident_engine(db, get_current_user):
+async def _incident_sms(phone: str, body: str, uid: str) -> dict:
+    return await sms_engine.send(recipient_phone=phone, recipient_name=None, recipient_user_id=uid, recipient_kind="admin",
+                                 message_body=body, category="incident", sms_alerts_enabled=True)
+
+for _re_router in build_resident_engine(db, get_current_user, _incident_sms):
     api.include_router(_re_router)
 
 @app.on_event("startup")

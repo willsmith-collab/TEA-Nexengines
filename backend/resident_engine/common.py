@@ -14,7 +14,7 @@ RESIDENT_STATUSES = {"active", "on_leave", "graduated", "exited", "suspended"}
 C = {name: f"re_{name}" for name in
      ("residents", "intake", "case_notes", "check_ins", "phase_history", "documents", "properties",
       "pillars", "question_nodes", "prompt_templates", "llm_budget", "pillar_assignments", "homework_tasks",
-      "participant_state", "portal_tokens", "checkins")}
+      "participant_state", "portal_tokens", "checkins", "room_assignments", "incidents")}
 CORE = ("residents", "intake", "case_notes", "check_ins", "phase_history", "documents", "properties")
 
 
@@ -99,6 +99,10 @@ async def ensure_indexes(db) -> None:
     await db[C["checkins"]].create_index("id", unique=True)
     await db[C["checkins"]].create_index([("resident_id", 1), ("week_number", 1)], unique=True)
     await db[C["residents"]].create_index("case_manager_id")
+    await db[C["room_assignments"]].create_index("id", unique=True)
+    await db[C["room_assignments"]].create_index("resident_id", unique=True, name="one_active_room_per_resident",
+                                                 partialFilterExpression={"status": "active"})
+    await db[C["incidents"]].create_index("id", unique=True)
 
 
 def is_super_admin(user: dict) -> bool:

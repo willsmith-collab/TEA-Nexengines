@@ -46,6 +46,7 @@ export function WorkflowForm({ cfg, onDone, onCancel }) {
   useEffect(() => {
     if (cfg.form.some((x) => x.type === "resident")) (cfg.residentClient || finApi).get("/residents", { status: "active" }).then((d) => setOpts((o) => ({ ...o, resident: d.residents.map((r) => [r.id, `${r.first_name} ${r.last_name}`]) }))).catch(() => {});
     if (cfg.form.some((x) => x.type === "staff")) finApi.get("/session-payouts/staff").then((d) => setOpts((o) => ({ ...o, staff: d.staff.map((s) => [s.id, s.name || s.email]) }))).catch(() => {});
+    cfg.form.filter((x) => x.type === "remote").forEach((x) => cfg.client.get(x.path).then((d) => setOpts((o) => ({ ...o, [x.k]: d.records.map(x.map) }))).catch(() => {}));
     const pf = cfg.form.find((x) => x.type === "partner");
     if (pf) cfg.client.get("/partners").then((d) => setOpts((o) => ({ ...o, partner: d.records.filter((p) => p.status !== "inactive" && (!pf.partnerTypes || pf.partnerTypes.includes(p.type))).map((p) => [p.id, `${p.first_name} ${p.last_name} · ${p.type.replace(/_/g, " ")}`]) }))).catch(() => {});
   }, [cfg.form, cfg.client]);
@@ -62,7 +63,7 @@ export function WorkflowForm({ cfg, onDone, onCancel }) {
         {cfg.form.map((x) => {
           const set = (e) => setF((s) => ({ ...s, [x.k]: e.target.value }));
           const common = { value: f[x.k], onChange: set, "data-testid": `${cfg.testid}-form-${x.k}`, className: `${field} w-full`, required: !x.optional };
-          const list = x.type === "select" ? x.options : opts[x.type];
+          const list = x.type === "select" ? x.options : x.type === "remote" ? opts[x.k] || [] : opts[x.type];
           return (
             <label key={x.k} className={`space-y-1 block ${x.wide ? "md:col-span-2" : ""}`}><span className="nds-label-dim text-[9px]">{x.label}</span>
               {list ? (

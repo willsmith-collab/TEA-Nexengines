@@ -257,6 +257,9 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_re_intake", "Intake Form",      "LIVE",             "live",   "clipboard-check", "Structured intake: personal, housing, employment, PHI health & legal, program agreement", "re_intake_form", "/admin", 1, 0),
         ("cap_re_checkin", "Weekly Check-In", "LIVE",             "live",   "calendar-check",  "One weekly check-in per resident — case managers submit, Super Admin reviews", "re_checkins", "/admin",            1, 0),
         ("cap_re_docs",   "Documents",        "LIVE",             "live",   "folder-lock",     "Resident documents in object storage; PHI documents gated", "re_documents", "/admin",                             1, 0),
+        ("cap_re_properties", "Properties",   "LIVE",             "live",   "home",            "Sanctuary properties, bed counts, occupancy and house managers", "re_properties", "/admin",                      1, 0),
+        ("cap_re_room_assignments", "Room Assignments", "LIVE",   "live",   "bed-double",      "One active room per resident; move-ins, move-outs and history", "re_room_assignments", "/admin",                 1, 0),
+        ("cap_re_incidents", "Incident Reports", "LIVE",          "live",   "siren",           "File incidents with automatic SMS to Super Admins and CAOs", "re_incidents", "/admin",                          1, 0),
         ("cap_re_sa",     "SA Controls",      "LIVE",             "live",   "shield-check",    "Status, phase override, magic links, agreement + intake audits, staff access", "re_sa_controls", "/admin",          1, 0),
         ("cap_01", "Engine Briefs",          "3 LIVE",           "live",   "clipboard-list",  "Every friction audit brief. Submit a new one right from here.",                 "brief_intake","/admin/briefs",                1,  80),
         ("cap_15", "CRM Contacts & Notes",   "LIVE",             "live",   "notebook-pen",    "Every customer record + private + client-visible notes.",                       "new_contact", "/admin/contacts",              1, 100),
@@ -322,7 +325,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         for (cap_id, lbl, st, tone, icon, desc, mk, hf, tier, credits) in rows
     ]
     vertical_of = {
-        **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_docs", "cap_re_sa"], "resident_engine"),
+        **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_docs", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], "resident_engine"),
         **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05"], "partner_engine"),
@@ -798,6 +801,9 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         re_intake_open = await safe_count(db.re_residents, {"status": "active", "intake_status": {"$ne": "complete"}})
         re_ck_sub = await safe_count(db.re_checkins, {"status": "submitted"})
         re_docs = await safe_count(db.re_documents, {"status": "active"})
+        re_props = await safe_count(db.re_properties, {"status": {"$ne": "inactive"}})
+        re_rooms = await safe_count(db.re_room_assignments, {"status": "active"})
+        re_inc = await safe_count(db.re_incidents, {"status": {"$in": ["open", "escalated"]}})
         par_asg     = await safe_count(db.par_assignments, {"status": "active"})
         par_ref     = await safe_count(db.par_referrals, {"status": {"$in": ["submitted", "reviewing"]}})
         par_sp      = await sponsorship_totals(db)
@@ -845,6 +851,9 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_re_checkin": {"metric": f"{re_ck_sub} TO REVIEW", "is_live": True},
             "cap_re_docs": {"metric": f"{re_docs} ACTIVE DOCS", "is_live": True},
             "cap_re_sa": {"metric": "SUPER ADMIN", "is_live": True},
+            "cap_re_properties": {"metric": f"{re_props} ACTIVE PROPERTIES", "is_live": True},
+            "cap_re_room_assignments": {"metric": f"{re_rooms} HOUSED", "is_live": True},
+            "cap_re_incidents": {"metric": f"{re_inc} OPEN / ESCALATED", "is_live": True},
             "cap_fin_01": {"metric": pill(fin_rows, "ledger row"),   "is_live": True},
             "cap_fin_02": {"metric": f"{fin_pc_pending} TO VERIFY",   "is_live": True},
             "cap_fin_03": {"metric": f"{fin_sv_pending} PENDING",     "is_live": True},

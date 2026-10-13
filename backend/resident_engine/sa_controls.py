@@ -73,6 +73,10 @@ def build(db, get_user) -> APIRouter:
         extra = {"status": body.to, "updated_at": now(), "updated_by": actor(user)}
         if body.to in ("exited", "graduated"):
             extra["housing"] = None
+            await db[C["room_assignments"]].update_many({"resident_id": rid, "status": "active"}, {
+                "$set": {"status": "ended", "move_out_date": now()[:10], "move_out_reason": f"Resident {body.to}: {reason}"},
+                "$push": {"history": {"at": now(), "actor": actor(user), "from_status": "active", "to_status": "ended",
+                                      "note": f"Resident {body.to}"}}})
         await log_resident(db, rid, history_entry(user, "status", res["status"], body.to, reason), extra)
         return {k: v for k, v in (await _res(rid)).items() if k != "history"}
 

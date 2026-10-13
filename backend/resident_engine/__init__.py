@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from . import (case_notes, check_ins, documents, intake, intake_v2, phase_history, pillars, portal, properties, residents,
-               sa_controls, weekly_checkins)
+               sa_controls, sanctuary, weekly_checkins)
 from .access import history_entry
 from .common import ensure_indexes
 from .pillar_seed import seed_pillars, seed_templates
@@ -9,8 +9,8 @@ from .pillar_seed import seed_pillars, seed_templates
 __all__ = ["build_resident_engine", "startup"]
 
 
-def build_resident_engine(db, get_current_user) -> list[APIRouter]:
-    return [m.build(db, get_current_user) for m in
+def build_resident_engine(db, get_current_user, send_sms=None) -> list[APIRouter]:
+    return [sanctuary.build(db, get_current_user, send_sms)] + [m.build(db, get_current_user) for m in
             (residents, intake, case_notes, check_ins, phase_history, documents, properties, pillars, portal,
              intake_v2, weekly_checkins, sa_controls)]
 
@@ -30,3 +30,4 @@ async def migrate_round2(db) -> None:
             "history": history_entry(None, "status", "archived", "exited", "Status migration (archived → exited)")}})
     await res.update_many({"intake_status": {"$exists": False}}, {"$set": {"intake_status": "not_started"}})
     await documents.backfill(db)
+    await sanctuary.migrate(db)

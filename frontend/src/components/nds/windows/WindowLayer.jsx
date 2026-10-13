@@ -45,6 +45,9 @@ import ReIntakeFormContent from "@/components/nds/windows/ReIntakeFormContent";
 import ReCheckinsContent from "@/components/nds/windows/ReCheckinsContent";
 import ReDocumentsContent from "@/components/nds/windows/ReDocumentsContent";
 import ReSaControlsContent from "@/components/nds/windows/ReSaControlsContent";
+import RePropertiesContent from "@/components/nds/windows/RePropertiesContent";
+import ReRoomAssignmentsContent from "@/components/nds/windows/ReRoomAssignmentsContent";
+import ReIncidentsContent from "@/components/nds/windows/ReIncidentsContent";
 import ParAssignmentsContent from "@/components/nds/windows/ParAssignmentsContent";
 import ParReferralsContent from "@/components/nds/windows/ParReferralsContent";
 import ParSponsorshipsContent from "@/components/nds/windows/ParSponsorshipsContent";
@@ -87,6 +90,9 @@ const KIND_MAP = {
   re_checkins: { Content: ReCheckinsContent, kicker: "// RESIDENT · WEEKLY CHECK-IN" },
   re_documents: { Content: ReDocumentsContent, kicker: "// RESIDENT · DOCUMENTS" },
   re_sa_controls: { Content: ReSaControlsContent, kicker: "// RESIDENT · SA CONTROLS" },
+  re_properties: { Content: RePropertiesContent, kicker: "// RESIDENT · PROPERTIES" },
+  re_room_assignments: { Content: ReRoomAssignmentsContent, kicker: "// RESIDENT · ROOM ASSIGNMENTS" },
+  re_incidents: { Content: ReIncidentsContent, kicker: "// RESIDENT · INCIDENT REPORTS" },
   par_assignments: { Content: ParAssignmentsContent, kicker: "// PARTNER · ASSIGNMENTS" },
   par_referrals: { Content: ParReferralsContent, kicker: "// PARTNER · REFERRALS" },
   par_sponsorships: { Content: ParSponsorshipsContent, kicker: "// PARTNER · SPONSORSHIPS" },

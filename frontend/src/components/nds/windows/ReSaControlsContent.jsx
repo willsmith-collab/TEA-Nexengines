@@ -15,7 +15,8 @@ export default function ReSaControlsContent() {
   const [open, setOpen] = useState(null);
   const [error, setError] = useState(null);
   const load = () => reApi.get("/sa/residents").then(setData).catch((e) => setError(errMsg(e)));
-  useEffect(() => { if (isSuper) { load(); reApi.get("/sa/staff").then((d) => setStaff(d.staff)).catch(() => {}); } }, [isSuper]);
+  useEffect(() => { if (isSuper) load(); }, [isSuper]);
+  useEffect(() => { if (isSuper && tab === "residents") reApi.get("/sa/staff").then((d) => setStaff(d.staff)).catch(() => {}); }, [isSuper, tab]);
   if (!isSuper) return <Empty testId="sa-forbidden">SA Controls are for Super Admins only.</Empty>;
   const setTab = (v) => { rePref.set("sa_tab", v); setTabS(v); };
   const setI = (v) => { rePref.set("sa_intake", v); setIntake(v); };
