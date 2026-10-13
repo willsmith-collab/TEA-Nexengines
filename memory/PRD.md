@@ -184,3 +184,23 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Tests: backend/tests/test_finance_engine_r8.py (16, seeds 2031-dated rows, self-cleaning) plus iteration_68 UI, all green. Test data purged, including R4 residue.
 - Known: test_finance_engine_r4.py leaves invoices/vendors/lines behind (no cleanup; its class-based tests are split across xdist workers, so a module fixture races). r5 and r6 race on the first resident's program_fee balance when run in parallel; each passes on its own.
 - Finance Engine COMPLETE: 17 cards (cap_fin_01..17).
+
+## 2026-06 — Partner Engine (standalone vertical; cap_par_01..05)
+- The Partner Engine tab now holds only cap_par_01..05. The 7 legacy cards (cap_01, 02, 03, 06, 13, 15, 20) moved to All Engines.
+- backend/partner_engine:
+  - common: PERMISSIONS dict (extensible) + TYPE_DEFAULTS; effective_permissions (a par_permissions override beats the type default).
+  - auth: partner-only JWT type "partner_access" that staff endpoints reject. Login, invite check and set-password live at /api/par/auth/*. Invite tokens are sha256-hashed, single use, expire after 72h, and resending supersedes the old one. Lockout after 5 failures per email.
+  - partners: invite returns invite_url + email_sent.
+  - assignments: mentor/caseworker → a resident; ambassador → program-wide only.
+  - referrals: review/accept/decline/withdraw, plus convert → resident_engine.create_resident with contact {phone,email} and referral_id.
+  - sponsorships: complete/cancel; doc upload to object storage.
+  - stats: aggregate only.
+  - portal: /api/par/portal/*. Every route is permission-gated, and resident routes are scoped to active assignments unless access_all_residents.
+- finance_engine/workflow.py is now generic: collection, hidden, engine, tag; partner_id filter; create returns enriched names. docs.attach/download accept a collection override.
+- UI:
+  - Par{Directory,Assignments,Referrals,Sponsorships,ProgramStats}Content reuse WorkflowContent, which gained cfg.client, pref, extraTabs, tabLabels and noDocs, plus partner form fields.
+  - partner/PartnerTabs (InviteBox, Assignments tab, Permissions tab with Switch toggles + reset).
+  - Portal pages /partner/login, /partner/set-password, /partner (components/partner/*). App.js bareRoute includes /partner.
+  - lib/partnerApi (parApi uses the staff token; portalApi uses tea_partner_token; prefs under tea_partner_*).
+- Tests: backend/tests/test_partner_engine.py (21, self-cleaning) plus iteration_69 UI, all green. Test data purged. /app/auth_testing.md documents partner auth.
+- Backlog: send invite emails for real once Resend is fixed; partner password reset ("forgot password") flow; partner-visible case notes if needed.

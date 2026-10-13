@@ -1,7 +1,7 @@
 """Partner-only auth: own password hash in par_partners, own JWT type ('partner_access') that staff endpoints reject.
 
 Invite → one-time set-password token (sha256-hashed, 72h, single use) → partner sets password → active.
-Brute force: 5 failed logins per ip:email → 15 minute lockout.
+Brute force: 5 failed logins per account email → 15 minute lockout (ingress IPs vary, so email is the key).
 """
 import hashlib
 import os
@@ -11,7 +11,7 @@ from typing import Optional
 
 import bcrypt
 import jwt
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 
 from finance_engine.common import history_entry, new_id, now
@@ -104,11 +104,9 @@ def build(db, get_partner) -> APIRouter:
     r = APIRouter(prefix="/par/auth", tags=["partner-auth"])
 
     @r.post("/login")
-    async def login(body: LoginIn, request: Request):
+    async def login(body: LoginIn):
         email = body.email.strip().lower()
-        ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (
-            request.client.host if request.client else "-")
-        ident = f"{ip}:{email}"
+        ident = f"email:{email}"
         att = await db[C["login_attempts"]].find_one({"identifier": ident}, {"_id": 0}) or {}
         if att.get("locked_until") and att["locked_until"] > now():
             raise HTTPException(status_code=429, detail="Too many failed attempts — try again in 15 minutes")

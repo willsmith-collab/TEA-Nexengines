@@ -88,7 +88,7 @@ def build(db, get_user, send_email) -> APIRouter:
         rec = await r.load(rid, user)
         if rec["status"] == "inactive":
             raise HTTPException(status_code=409, detail="Activate the partner before sending an invite")
-        origin = request.headers.get("Origin") or request.headers.get("Referer") or "https://theexchangealliance.org"
+        origin = request.headers.get("Origin") or request.headers.get("Referer") or str(request.base_url)
         inv = await make_invite(db, rec, origin.split("/admin")[0])
         sent = await send_email(rec["email"], "Your Exchange Alliance partner invite", _invite_html(rec, inv["invite_url"]))
         await _log(rid, user, rec["status"], f"Invite sent{'' if sent else ' (email not delivered — link copied)'}",
