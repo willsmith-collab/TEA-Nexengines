@@ -40,6 +40,11 @@ import FinAgencyDistributionsContent from "@/components/nds/windows/FinAgencyDis
 import FinReportsContent from "@/components/nds/windows/FinReportsContent";
 import FinRecapContent from "@/components/nds/windows/FinRecapContent";
 import FinBankLedgerContent from "@/components/nds/windows/FinBankLedgerContent";
+import ParDirectoryContent from "@/components/nds/windows/ParDirectoryContent";
+import ParAssignmentsContent from "@/components/nds/windows/ParAssignmentsContent";
+import ParReferralsContent from "@/components/nds/windows/ParReferralsContent";
+import ParSponsorshipsContent from "@/components/nds/windows/ParSponsorshipsContent";
+import ParProgramStatsContent from "@/components/nds/windows/ParProgramStatsContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -73,6 +78,11 @@ const KIND_MAP = {
   fin_reports: { Content: FinReportsContent, kicker: "// FINANCE · REPORTS" },
   fin_recap: { Content: FinRecapContent, kicker: "// FINANCE · RECAP" },
   fin_bank_ledger: { Content: FinBankLedgerContent, kicker: "// FINANCE · MANUAL BANK LEDGER" },
+  par_directory: { Content: ParDirectoryContent, kicker: "// PARTNER · DIRECTORY" },
+  par_assignments: { Content: ParAssignmentsContent, kicker: "// PARTNER · ASSIGNMENTS" },
+  par_referrals: { Content: ParReferralsContent, kicker: "// PARTNER · REFERRALS" },
+  par_sponsorships: { Content: ParSponsorshipsContent, kicker: "// PARTNER · SPONSORSHIPS" },
+  par_program_stats: { Content: ParProgramStatsContent, kicker: "// PARTNER · PROGRAM STATS" },
 };
 
 const titleFor = (win) => {

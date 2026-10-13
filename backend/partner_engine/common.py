@@ -1,0 +1,65 @@
+"""Partner Engine shared constants + the permission resolver (type defaults, then per-partner SA overrides)."""
+from fastapi import HTTPException
+
+ENGINE = "Partner Engine"
+C = {n: f"par_{n}" for n in ("partners", "assignments", "referrals", "sponsorships", "permissions",
+                              "invite_tokens", "login_attempts")}
+TYPES = ("volunteer_mentor", "agency_caseworker", "org_ambassador")
+RESIDENT_TYPES = ("volunteer_mentor", "agency_caseworker")
+
+# Extensible: add a key here (with a label) and it becomes grantable/deniable everywhere — no schema change.
+PERMISSIONS = {
+    "view_resident_profile": "Resident profile (name, phase, assignment info)",
+    "view_resident_pillar": "Pillar and phase progress",
+    "view_resident_phi": "PHI: intake answers, medical, legal",
+    "view_resident_finance": "Resident financial records",
+    "view_agency_distributions": "Agency distributions for their agency",
+    "view_program_stats": "High-level aggregate program stats",
+    "submit_referrals": "Submit referrals",
+    "manage_sponsorships": "View their own sponsorships",
+    "access_all_residents": "Resident access beyond their assignments",
+}
+TYPE_DEFAULTS = {
+    "volunteer_mentor": {"view_resident_profile", "view_resident_pillar"},
+    "agency_caseworker": {"view_resident_profile", "view_resident_pillar", "view_resident_phi",
+                          "view_agency_distributions"},
+    "org_ambassador": {"view_program_stats", "submit_referrals", "manage_sponsorships"},
+}
+
+
+async def effective_permissions(db, partner: dict) -> dict:
+    """{key: {granted, source, default}} — an SA override (par_permissions row) beats the type default."""
+    defaults = TYPE_DEFAULTS.get(partner["type"], set())
+    overrides = {o["key"]: o async for o in db[C["permissions"]].find({"partner_id": partner["id"]}, {"_id": 0})}
+    out = {}
+    for key, label in PERMISSIONS.items():
+        o = overrides.get(key)
+        out[key] = {"label": label, "default": key in defaults,
+                    "granted": o["granted"] if o else key in defaults,
+                    "source": "override" if o else "type_default",
+                    "set_by": o.get("set_by") if o else None, "set_at": o.get("set_at") if o else None}
+    return out
+
+
+async def has_perm(db, partner: dict, key: str) -> bool:
+    return (await effective_permissions(db, partner))[key]["granted"]
+
+
+async def require_perm(db, partner: dict, key: str) -> None:
+    if not await has_perm(db, partner, key):
+        raise HTTPException(status_code=403, detail=f"Missing permission: {key}")
+
+
+def partner_name(p: dict) -> str:
+    return f"{p.get('first_name', '')} {p.get('last_name', '')}".strip()
+
+
+async def partner_names(db, rows: list) -> list:
+    ids = list({x.get("partner_id") or x.get("submitted_by") for x in rows} - {None})
+    names = {p["id"]: (partner_name(p), p["type"]) async for p in db[C["partners"]].find(
+        {"id": {"$in": ids}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "type": 1})}
+    out = []
+    for x in rows:
+        n, t = names.get(x.get("partner_id") or x.get("submitted_by"), ("—", None))
+        out.append({**x, "partner_name": n, "partner_type": t})
+    return out

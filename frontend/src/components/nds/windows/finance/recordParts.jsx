@@ -6,7 +6,7 @@ import { btnGold, Chip, Empty, ErrorBox, Loading, useLoad, when } from "@/compon
 import { TxTable } from "@/components/nds/windows/finance/OutsideIncomeTab";
 
 /** Supporting document: upload to object storage, open via authenticated link. */
-export function DocAttach({ prefix, rec, onChanged, testid, locked }) {
+export function DocAttach({ prefix, rec, onChanged, testid, locked, client = finApi }) {
   const ref = useRef(null);
   const [busy, setBusy] = useState(false);
   const upload = async (e) => {
@@ -14,14 +14,14 @@ export function DocAttach({ prefix, rec, onChanged, testid, locked }) {
     e.target.value = "";
     if (!file) return;
     setBusy(true);
-    try { await finApi.upload(`${prefix}/${rec.id}/document`, file); toast.success("Document attached"); onChanged(); }
+    try { await client.upload(`${prefix}/${rec.id}/document`, file); toast.success("Document attached"); onChanged(); }
     catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
   return (
     <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-white/5">
       <span className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">Document</span>
       {rec.document_url ? (
-        <button type="button" onClick={() => finApi.openFile(rec.document_url).catch((e) => toast.error(finErr(e)))} data-testid={`${testid}-doc-link`} className="inline-flex items-center gap-1.5 text-sm text-nex-gold hover:underline">
+        <button type="button" onClick={() => client.openFile(rec.document_url).catch((e) => toast.error(finErr(e)))} data-testid={`${testid}-doc-link`} className="inline-flex items-center gap-1.5 text-sm text-nex-gold hover:underline">
           {rec.document_name || "Open document"} <ExternalLink className="h-3 w-3" />
         </button>
       ) : <span data-testid={`${testid}-doc-none`} className="text-sm text-nex-muted">None attached</span>}

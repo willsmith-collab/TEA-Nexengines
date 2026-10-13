@@ -289,6 +289,11 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_fin_15", "Finance Reports",     "LIVE",             "live",   "file-bar-chart",  "Read-only period, resident, payroll, penalty, aging, rent, fee, agency and variance reports with CSV export", "fin_reports", "/admin", 1, 0),
         ("cap_fin_16", "Finance Recap",       "LIVE",             "live",   "layout-dashboard", "Live financial snapshot: balances, 30-day trend, open items and recent activity", "fin_recap", "/admin",               1, 0),
         ("cap_fin_17", "Manual Bank Ledger",  "LIVE",             "live",   "landmark",        "Standalone manual bank register for statement reconciliation (not posted to the ledger)", "fin_bank_ledger", "/admin",       1, 0),
+        ("cap_par_01", "Partner Directory",   "LIVE",             "live",   "contact",         "Mentors, caseworkers and ambassadors with invites and per-partner permissions", "par_directory", "/admin",          1, 0),
+        ("cap_par_02", "Assignments",         "LIVE",             "live",   "link-2",          "Assign partners to residents or program-wide; scopes what they can see",         "par_assignments", "/admin",        1, 0),
+        ("cap_par_03", "Referrals",           "LIVE",             "live",   "user-plus",       "Ambassador referrals for prospective residents with one-click convert",          "par_referrals", "/admin",          1, 0),
+        ("cap_par_04", "Sponsorships",        "LIVE",             "live",   "handshake",       "Monthly, one-time and in-kind sponsorship commitments",                           "par_sponsorships", "/admin",       1, 0),
+        ("cap_par_05", "Program Stats",       "LIVE",             "live",   "chart-pie",       "Aggregate-only program dashboard shared with ambassadors",                        "par_program_stats", "/admin",      1, 0),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced
@@ -317,7 +322,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         **dict.fromkeys(["cap_00", "cap_16"], "resident_engine"),
         **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
-        **dict.fromkeys(["cap_01", "cap_02", "cap_03", "cap_15", "cap_13", "cap_06", "cap_20"], "partner_engine"),
+        **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05"], "partner_engine"),
     }
     for c in caps:
         c["vertical_id"] = vertical_of.get(c["id"], ALL_ENGINES_ID)
@@ -785,6 +790,11 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             ("cap_fin_17", "UNRECONCILED", "bank_ledger", "unreconciled", "amount"))]
         fin_ch_open    = await safe_count(db.fin_clearinghouse, {"status": "open"})
         fin_ch_flag    = await safe_count(db.fin_clearinghouse, {"status": "flagged"})
+        from partner_engine.sponsorships import sponsorship_totals
+        par_pending = await safe_count(db.par_partners, {"status": "pending"})
+        par_asg     = await safe_count(db.par_assignments, {"status": "active"})
+        par_ref     = await safe_count(db.par_referrals, {"status": {"$in": ["submitted", "reviewing"]}})
+        par_sp      = await sponsorship_totals(db)
         sms_msgs       = await safe_count(db.sms_message_logs)
         distributions  = await safe_count(db.distributions)
         paid_briefs    = await safe_count(db.friction_audits, {"status": "paid"})
@@ -805,6 +815,11 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_fin_05": {"metric": f"{fin_inv_open} OPEN",          "is_live": True},
             "cap_fin_06": {"metric": f"{fin_po['approved_count']} TO PAY · ${fin_po['approved_total']:,.0f}", "is_live": True},
             "cap_fin_07": {"metric": f"{fin_rent['overdue_count']} OVERDUE · ${fin_rent['overdue_balance']:,.0f}", "is_live": True},
+            "cap_par_01": {"metric": f"{par_pending} PENDING INVITES", "is_live": True},
+            "cap_par_02": {"metric": f"{par_asg} ACTIVE", "is_live": True},
+            "cap_par_03": {"metric": f"{par_ref} TO REVIEW", "is_live": True},
+            "cap_par_04": {"metric": f"{par_sp['count']} ACTIVE · ${par_sp['monthly']:,.0f}/MO", "is_live": True},
+            "cap_par_05": {"metric": "AGGREGATE ONLY", "is_live": True},
             "cap_fin_15": {"metric": "9 REPORTS · CSV", "is_live": True},
             "cap_fin_16": {"metric": "LIVE SNAPSHOT", "is_live": True},
             "cap_fin_13": {"metric": f"{fin_ch_open} OPEN · {fin_ch_flag} FLAGGED", "is_live": True},

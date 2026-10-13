@@ -3218,6 +3218,15 @@ from finance_engine import build_finance_engine, startup as _fin_startup
 for _fin_router in build_finance_engine(db, get_current_user):
     api.include_router(_fin_router)
 
+# Partner Engine — par_* collections (/api/par/*), separate partner auth
+from partner_engine import build_partner_engine, startup as _par_startup
+for _par_router in build_partner_engine(db, get_current_user, send_email_safe):
+    api.include_router(_par_router)
+
+@app.on_event("startup")
+async def _partner_engine_startup():
+    await _par_startup(db)
+
 @app.on_event("startup")
 async def _finance_engine_startup():
     await _fin_startup(db)

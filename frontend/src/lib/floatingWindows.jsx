@@ -50,6 +50,11 @@ const DEFAULT_SIZE = {
   fin_reports: { w: 1040, h: 780 },
   fin_recap: { w: 1000, h: 780 },
   fin_bank_ledger: { w: 920, h: 740 },
+  par_directory: { w: 960, h: 760 },
+  par_assignments: { w: 900, h: 720 },
+  par_referrals: { w: 940, h: 760 },
+  par_sponsorships: { w: 900, h: 740 },
+  par_program_stats: { w: 900, h: 760 },
 };
 
 const cascadeStep = 32;

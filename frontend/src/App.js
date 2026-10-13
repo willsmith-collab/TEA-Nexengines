@@ -47,6 +47,9 @@ import DatabaseManagerPage from "@/pages/admin/DatabaseManagerPage";
 import RoiDashboardPage from "@/pages/admin/RoiDashboardPage";
 import PillarHealthPage from "@/pages/admin/PillarHealthPage";
 import ResidentPortalPage from "@/pages/ResidentPortalPage";
+import PartnerLoginPage from "@/pages/partner/PartnerLoginPage";
+import PartnerSetPasswordPage from "@/pages/partner/PartnerSetPasswordPage";
+import PartnerPortalPage from "@/pages/partner/PartnerPortalPage";
 import OsPage from "@/pages/OsPage";
 import NewBriefPage from "@/pages/NewBriefPage";
 import PreviewPublic from "@/pages/PreviewPublic";
@@ -152,6 +155,9 @@ const AppRoutes = () => {
           <Route path="/new-brief" element={<NewBriefPage />} />
           <Route path="/preview/:slug" element={<PreviewPublic />} />
           <Route path="/portal/resident" element={<ResidentPortalPage />} />
+          <Route path="/partner/login" element={<PartnerLoginPage />} />
+          <Route path="/partner/set-password" element={<PartnerSetPasswordPage />} />
+          <Route path="/partner" element={<PartnerPortalPage />} />
           {/* Checkout */}
           <Route path="/checkout/success" element={<CheckoutSuccess />} />
           <Route path="/checkout/cancel" element={<CheckoutCancel />} />

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
 
 from . import docs
-from .common import C, ENGINE, actor, get_or_404, history_entry, new_id, now, require_note, require_super, reverse_row
+from .common import C, ENGINE, actor, history_entry, new_id, now, require_note, require_super, reverse_row
 
 
 class TransitionIn(BaseModel):
@@ -25,9 +25,11 @@ def build_workflow_router(db, get_user, *, coll: str, prefix: str, label: str, r
                           on_create: Callable, initial: str, transitions: Dict[str, dict], summary: Callable,
                           statuses: tuple, owner_keys: tuple = (), sa_only: bool = False, url_field="document_url",
                           sort=("created_at", -1), enrich: Optional[Callable] = None,
-                          doc_locked: tuple = ()) -> APIRouter:
-    r = APIRouter(prefix=prefix, tags=["finance-engine"])
-    col = C[coll]
+                          doc_locked: tuple = (), collection: Optional[str] = None, hidden: tuple = (),
+                          engine: str = ENGINE, tag: str = "finance-engine") -> APIRouter:
+    r = APIRouter(prefix=prefix, tags=[tag])
+    col = collection or C[coll]
+    strip = {"document_path", *hidden}
 
     def _visible(rec: dict, user: dict) -> bool:
         if is_super(user) or not owner_keys:
@@ -41,11 +43,11 @@ def build_workflow_router(db, get_user, *, coll: str, prefix: str, label: str, r
         return {"$or": [{"created_by.id" if k == "created_by" else k: user.get("id")} for k in owner_keys]}
 
     def _view(rec: dict) -> dict:
-        return {k: v for k, v in rec.items() if k != "document_path"}
+        return {k: v for k, v in rec.items() if k not in strip}
 
     async def _load(rid: str, user: dict) -> dict:
-        rec = await get_or_404(db, coll, rid, label)
-        if not _visible(rec, user):
+        rec = await db[col].find_one({"id": rid}, {"_id": 0})
+        if not rec or not _visible(rec, user):
             raise HTTPException(status_code=404, detail=f"{label} not found")
         return rec
 
@@ -67,20 +69,20 @@ def build_workflow_router(db, get_user, *, coll: str, prefix: str, label: str, r
         fields = await on_create(db, body, user)
         doc = {"id": new_id(), **fields, "status": initial, "void_reason": None, url_field: None,
                "history": [history_entry(user, None, initial)], "created_by": actor(user),
-               "engine_recommendation": ENGINE, "created_at": now()}
+               "engine_recommendation": engine, "created_at": now()}
         await db[col].insert_one(dict(doc))
-        return _view(doc)
+        return (await _names([_view(doc)]))[0]
 
     @r.get("")
     async def list_records(status: Optional[str] = None, resident_id: Optional[str] = None,
-                           staff_id: Optional[str] = None, limit: int = Query(2000, ge=1, le=10000),
+                           staff_id: Optional[str] = None, partner_id: Optional[str] = None, limit: int = Query(2000, ge=1, le=10000),
                            user=Depends(get_user)):
         _gate(user, f"view {label.lower()}s")
         if status and status not in statuses:
             raise HTTPException(status_code=422, detail=f"status must be one of {list(statuses)}")
         flt = {**_scope(user), **{k: v for k, v in {"status": status, "resident_id": resident_id,
-                                                     "staff_id": staff_id}.items() if v}}
-        rows = await db[col].find(flt, {"_id": 0, "document_path": 0}).sort(*sort).to_list(limit)
+                                                     "staff_id": staff_id, "partner_id": partner_id}.items() if v}}
+        rows = await db[col].find(flt, {"_id": 0, **{k: 0 for k in strip}}).sort(*sort).to_list(limit)
         return {"records": await _names(rows)}
 
     async def _names(rows: list) -> list:
@@ -146,12 +148,12 @@ def build_workflow_router(db, get_user, *, coll: str, prefix: str, label: str, r
     async def upload(rid: str, file: UploadFile = File(...), user=Depends(get_user)):
         if (await _load(rid, user))["status"] in doc_locked:
             raise HTTPException(status_code=409, detail=f"{label} is read-only")
-        return await docs.attach(db, coll, rid, prefix, file, label, url_field)
+        return await docs.attach(db, coll, rid, prefix, file, label, url_field, collection=col)
 
     @r.get("/{rid}/document")
     async def download(rid: str, user=Depends(get_user)):
         await _load(rid, user)
-        return await docs.download(db, coll, rid, label)
+        return await docs.download(db, coll, rid, label, collection=col)
 
     return r
 

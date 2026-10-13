@@ -8,7 +8,8 @@ import { WorkflowActions, WorkflowForm } from "@/components/nds/windows/finance/
 
 function Detail({ cfg, id, onBack }) {
   const [tab, setTab] = useState("details");
-  const [state, load] = useLoad(() => finApi.get(`${cfg.api}/${id}`), [id]);
+  const api = cfg.client || finApi;
+  const [state, load] = useLoad(() => api.get(`${cfg.api}/${id}`), [id]);
   const back = <button type="button" onClick={onBack} data-testid={`${cfg.testid}-back`} className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold"><ArrowLeft className="h-3 w-3" /> All {cfg.plural}</button>;
   if (state.loading && !state.data) return <div className="p-5">{back}<Loading testid={`${cfg.testid}-detail-loading`} /></div>;
   if (state.error) return <div className="p-5">{back}<ErrorBox testid={`${cfg.testid}-detail-error`} error={state.error} onRetry={load} /></div>;
@@ -21,7 +22,7 @@ function Detail({ cfg, id, onBack }) {
         {back}
         <div className="flex items-center gap-3"><h3 className="text-lg text-nex-silver font-semibold">{cfg.title(rec)}</h3><Chip tone={tone} data-testid={`${cfg.testid}-detail-status`}>{l}</Chip></div>
         <div className="flex gap-4">
-          {[["details", "Details"], ["history", "History"], ...(cfg.noLedger ? [] : [["ledger", "Ledger"]])].map(([t, label]) => (
+          {[["details", cfg.tabLabels?.details || "Details"], ...(cfg.extraTabs || []), ["history", cfg.tabLabels?.history || "History"], ...(cfg.noLedger ? [] : [["ledger", "Ledger"]])].map(([t, label]) => (
             <button key={t} type="button" onClick={() => setTab(t)} data-testid={`${cfg.testid}-tab-${t}`} aria-pressed={tab === t}
               className={`pb-2 font-mono text-[10px] tracking-[0.2em] uppercase border-b-2 transition-colors ${tab === t ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>{label}</button>
           ))}
@@ -37,9 +38,10 @@ function Detail({ cfg, id, onBack }) {
               ))}
             </div>
             {Extra && <Extra rec={rec} reload={load} cfg={cfg} />}
-            <DocAttach prefix={cfg.api} rec={{ ...rec, document_url: rec[cfg.docField || "document_url"] }} onChanged={load} testid={cfg.testid} locked={cfg.docLocked?.includes(rec.status)} />
+            {!cfg.noDocs && <DocAttach client={api} prefix={cfg.api} rec={{ ...rec, document_url: rec[cfg.docField || "document_url"] }} onChanged={load} testid={cfg.testid} locked={cfg.docLocked?.includes(rec.status)} />}
           </div>
         )}
+        {(cfg.extraTabs || []).map(([k, , Comp]) => tab === k && <Comp key={k} rec={rec} reload={load} />)}
         {tab === "history" && <HistoryList history={rec.history} chips={cfg.chips} testid={`${cfg.testid}-history`} />}
         {tab === "ledger" && <RefLedger refType={cfg.refType} refId={rec.id} testid={`${cfg.testid}-ledger`} deps={[rec.status]} />}
       </div>
@@ -50,11 +52,13 @@ function Detail({ cfg, id, onBack }) {
 /** Shared card window for status-workflow finance collections. */
 export default function WorkflowContent({ cfg }) {
   const isSuper = useIsSuper();
-  const [status, setStatusState] = useState(() => finPref.get(`${cfg.key}_status`, "all"));
+  const pref = cfg.pref || finPref;
+  const [status, setStatusState] = useState(() => pref.get(`${cfg.key}_status`, "all"));
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState(null);
-  const setStatus = (v) => { finPref.set(`${cfg.key}_status`, v); setStatusState(v); };
-  const [state, load] = useLoad(() => Promise.all([finApi.get(cfg.api), finApi.get(`${cfg.api}/summary`)])
+  const setStatus = (v) => { pref.set(`${cfg.key}_status`, v); setStatusState(v); };
+  const api = cfg.client || finApi;
+  const [state, load] = useLoad(() => Promise.all([api.get(cfg.api), api.get(`${cfg.api}/summary`)])
     .then(([l, s]) => ({ records: l.records, summary: s })), [cfg.api]);
 
   if (cfg.saOnly && !isSuper) return <Empty testid={`${cfg.testid}-forbidden`}>Only a Super Admin can view {cfg.plural}.</Empty>;
