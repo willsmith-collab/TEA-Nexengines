@@ -141,3 +141,14 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - UI: FinSessionPayoutsContent and FinRentRollContent / FinProgramFeesContent (shared finance/ObligationContent, ObligationDetail, ObligationActions; recordParts has DocAttach, HistoryList, RefLedger, InlineAction). Summary chips are blue for payouts, red for rent overdue, orange for open fees.
 - Tests: backend/tests/test_finance_engine_r5.py (11, self-cleaning) plus iteration_65 UI, all green. Test data purged.
 - NEXT: Round 6 / Finance Reports & Recap card (after all posting cards).
+
+## 2026-06 — Finance Engine Round 6: Staff Expenses, Director Credits, Fund Requests, Payroll
+- `finance_engine/workflow.py` is a generic status-workflow router factory. It provides transitions with SA gates, required notes, extra fields, ledger posts, and a void that reverses all rows; history arrays; owner scoping; SA-only collections; document upload; and summaries. common.reverse_row now handles both directions.
+- Modules:
+  - staff_expenses.py: overhead disbursement with staff_id; receipt_url.
+  - director_credits.py: adjustment credit to the resident bucket; case_management → program_fee.
+  - fund_requests.py: org-level overhead disbursement with resident_ref; approve takes an optional amount.
+  - payroll.py: pay_date defaults from pay_friday; PATCH edits lines and pay date while in draft; pay posts one payroll debit per line.
+- UI: finance/WorkflowContent + WorkflowParts (config-driven form, actions, detail with details / history / ledger tabs), PayrollLines editor, and 4 thin Fin*Content configs. cap_fin_09..12.
+- Tests: backend/tests/test_finance_engine_r6.py (6, self-cleaning) plus iteration_66 UI, all green. All fin data and test users purged.
+- NEXT: Finance Reports & Recap card (now that all posting cards are built).
