@@ -486,7 +486,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
                 })
 
             for tx in removed:
-                await db.finance_transactions.update_one(
+                await db.fin_bank_transactions.update_one(
                     {"external_id": tx["transaction_id"]},
                     {"$set": {"removed": True, "updated_at": _now_iso()}},
                 )
@@ -523,7 +523,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
                 {"name": {"$regex": rx, "$options": "i"}},
                 {"notes": {"$regex": rx, "$options": "i"}},
             ]
-        docs = await db.finance_transactions.find(q, {"_id": 0}).sort("date", -1).to_list(length=limit)
+        docs = await db.fin_bank_transactions.find(q, {"_id": 0}).sort("date", -1).to_list(length=limit)
         return {"count": len(docs), "items": docs, "categories": ALL_CATEGORIES}
 
     @router.post("/transactions")
@@ -560,26 +560,26 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             raise HTTPException(status_code=400, detail="direction must be 'in' or 'out'")
         patch["updated_at"] = _now_iso()
         patch["updated_by"] = current["email"]
-        r = await db.finance_transactions.update_one({"id": tx_id}, {"$set": patch})
+        r = await db.fin_bank_transactions.update_one({"id": tx_id}, {"$set": patch})
         if r.matched_count == 0:
             raise HTTPException(status_code=404, detail="Transaction not found")
-        doc = await db.finance_transactions.find_one({"id": tx_id}, {"_id": 0})
+        doc = await db.fin_bank_transactions.find_one({"id": tx_id}, {"_id": 0})
         return doc
 
     @router.delete("/transactions/{tx_id}")
     async def delete_transaction(tx_id: str, _=Depends(get_current_user)):
-        r = await db.finance_transactions.update_one({"id": tx_id}, {"$set": {"removed": True, "updated_at": _now_iso()}})
+        r = await db.fin_bank_transactions.update_one({"id": tx_id}, {"$set": {"removed": True, "updated_at": _now_iso()}})
         if r.matched_count == 0:
             raise HTTPException(status_code=404, detail="Transaction not found")
         # Also void any reserve movement tied to it (audit-preserving, not hard delete)
-        await db.finance_reserve_movements.update_many(
+        await db.fin_reserve_movements.update_many(
             {"source_tx_id": tx_id}, {"$set": {"voided": True, "voided_at": _now_iso()}},
         )
         return {"success": True}
 
     @router.post("/transactions/{tx_id}/archive")
     async def archive_transaction(tx_id: str, current=Depends(require_partner)):
-        r = await db.finance_transactions.update_one(
+        r = await db.fin_bank_transactions.update_one(
             {"id": tx_id},
             {"$set": {"archived": True, "archived_at": _now_iso(), "archived_by": current["email"]}},
         )
@@ -589,7 +589,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
 
     @router.post("/transactions/{tx_id}/unarchive")
     async def unarchive_transaction(tx_id: str, _=Depends(require_partner)):
-        r = await db.finance_transactions.update_one(
+        r = await db.fin_bank_transactions.update_one(
             {"id": tx_id},
             {"$set": {"archived": False}, "$unset": {"archived_at": "", "archived_by": ""}},
         )
@@ -652,12 +652,12 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             }},
         ]
         totals = {"hold": {"total": 0, "count": 0}, "release": {"total": 0, "count": 0}}
-        async for row in db.finance_reserve_movements.aggregate(pipeline):
+        async for row in db.fin_reserve_movements.aggregate(pipeline):
             if row["_id"] in totals:
                 totals[row["_id"]] = {"total": row.get("total", 0), "count": row.get("count", 0)}
         held = totals["hold"]["total"]; released = totals["release"]["total"]
         balance = held - released
-        recent = await db.finance_reserve_movements.find(
+        recent = await db.fin_reserve_movements.find(
             {"voided": {"$ne": True}}, {"_id": 0}
         ).sort("at", -1).to_list(length=20)
         return {
@@ -682,8 +682,8 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             q["status"] = status
         if not include_archived:
             q["archived"] = {"$ne": True}
-        docs = await db.finance_expenses.find(q, {"_id": 0}).sort("created_at", -1).to_list(length=300)
-        pending_count = await db.finance_expenses.count_documents(
+        docs = await db.fin_expenses.find(q, {"_id": 0}).sort("created_at", -1).to_list(length=300)
+        pending_count = await db.fin_expenses.count_documents(
             {"status": "pending_dual_approval", "archived": {"$ne": True}}
         )
         return {
@@ -709,7 +709,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             "submitted_by": current["email"],
             "created_at": _now_iso(),
         }
-        await db.finance_expenses.insert_one({**doc})
+        await db.fin_expenses.insert_one({**doc})
 
         # Alert both partners when dual approval kicks in
         if needs_dual:
@@ -724,7 +724,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
 
     @router.post("/expenses/{expense_id}/approve")
     async def approve_expense(expense_id: str, current=Depends(require_partner)):
-        exp = await db.finance_expenses.find_one({"id": expense_id})
+        exp = await db.fin_expenses.find_one({"id": expense_id})
         if not exp:
             raise HTTPException(status_code=404, detail="Expense not found")
         if exp["status"] not in ("pending_dual_approval",):
@@ -738,7 +738,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         # Need TWO distinct partner sign-offs to finalize
         finalized = len({a["partner_email"] for a in approvals}) >= 2
         new_status = "approved" if finalized else "pending_dual_approval"
-        await db.finance_expenses.update_one(
+        await db.fin_expenses.update_one(
             {"id": expense_id},
             {"$set": {"approvals": approvals, "status": new_status, "updated_at": _now_iso()}},
         )
@@ -746,7 +746,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
 
     @router.post("/expenses/{expense_id}/reject")
     async def reject_expense(expense_id: str, current=Depends(require_partner)):
-        exp = await db.finance_expenses.find_one({"id": expense_id})
+        exp = await db.fin_expenses.find_one({"id": expense_id})
         if not exp:
             raise HTTPException(status_code=404, detail="Expense not found")
         # Only pending expenses can be rejected — never approved (dual-signed) or already rejected ones.
@@ -756,7 +756,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
                 status_code=400,
                 detail=f"Cannot reject a {exp['status']} expense. Only pending items can be rejected.",
             )
-        await db.finance_expenses.update_one(
+        await db.fin_expenses.update_one(
             {"id": expense_id},
             {"$set": {
                 "status": "rejected",
@@ -768,7 +768,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
 
     @router.delete("/expenses/{expense_id}")
     async def delete_expense(expense_id: str, current=Depends(get_current_user)):
-        exp = await db.finance_expenses.find_one({"id": expense_id})
+        exp = await db.fin_expenses.find_one({"id": expense_id})
         if not exp:
             raise HTTPException(status_code=404, detail="Expense not found")
         # Partners can delete any expense at any status (they own the audit trail).
@@ -783,7 +783,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
                     status_code=400,
                     detail="Cannot delete an expense that already carries a partner approval — reject it instead.",
                 )
-        await db.finance_expenses.delete_one({"id": expense_id})
+        await db.fin_expenses.delete_one({"id": expense_id})
         return {"success": True}
 
     @router.patch("/expenses/{expense_id}")
@@ -791,7 +791,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         """Partner-only edit of any expense field. Amount, vendor, description,
         category, incurred_at. Partners own the audit trail — this is how
         Will and Rob correct typos, re-categorize, or re-date bookings."""
-        exp = await db.finance_expenses.find_one({"id": expense_id})
+        exp = await db.fin_expenses.find_one({"id": expense_id})
         if not exp:
             raise HTTPException(status_code=404, detail="Expense not found")
         updates = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
@@ -799,14 +799,14 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             return {"success": True}
         updates["updated_at"] = _now_iso()
         updates["updated_by"] = current["email"]
-        await db.finance_expenses.update_one({"id": expense_id}, {"$set": updates})
+        await db.fin_expenses.update_one({"id": expense_id}, {"$set": updates})
         return {"success": True}
 
     @router.post("/expenses/{expense_id}/archive")
     async def archive_expense(expense_id: str, current=Depends(require_partner)):
         """Partner-only archive. Row is hidden from the default list but
         remains queryable via ?include_archived=true for reports/audit."""
-        r = await db.finance_expenses.update_one(
+        r = await db.fin_expenses.update_one(
             {"id": expense_id},
             {"$set": {"archived": True, "archived_at": _now_iso(), "archived_by": current["email"]}},
         )
@@ -816,7 +816,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
 
     @router.post("/expenses/{expense_id}/unarchive")
     async def unarchive_expense(expense_id: str, current=Depends(require_partner)):
-        r = await db.finance_expenses.update_one(
+        r = await db.fin_expenses.update_one(
             {"id": expense_id},
             {"$set": {"archived": False}, "$unset": {"archived_at": "", "archived_by": ""}},
         )
@@ -834,7 +834,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         end = f"{year}-12-31"
 
         # Revenue (income transactions this year)
-        rev_agg = db.finance_transactions.aggregate([
+        rev_agg = db.fin_bank_transactions.aggregate([
             {"$match": {"direction": "in", "removed": {"$ne": True}, "date": {"$gte": start, "$lte": end}}},
             {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
         ])
@@ -847,7 +847,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         # grouped by category so the dashboard is a mirror of what the
         # partners actually booked.
         buckets = {"cogs": 0.0, "reserve": 0.0, "operating": 0.0, "other": 0.0}
-        async for r in db.finance_expenses.aggregate([
+        async for r in db.fin_expenses.aggregate([
             {"$match": {"status": "approved", "incurred_at": {"$gte": start, "$lte": end}, "archived": {"$ne": True}}},
             {"$group": {"_id": "$category", "total": {"$sum": "$amount"}}},
         ]):
@@ -877,7 +877,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
 
         # Sum distributions already paid this year (across ALL emails for a partner)
         paid_by_email: dict = {}
-        paid_agg = db.finance_distributions.aggregate([
+        paid_agg = db.fin_distributions.aggregate([
             {"$match": {"paid_at": {"$gte": start, "$lte": end}}},
             {"$group": {"_id": "$partner_email", "paid": {"$sum": "$amount"}}},
         ])
@@ -929,7 +929,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             "recorded_by": current["email"],
             "created_at": _now_iso(),
         }
-        await db.finance_distributions.insert_one({**doc})
+        await db.fin_distributions.insert_one({**doc})
         return {"success": True, "distribution": doc}
 
     @router.get("/distributions")
@@ -943,7 +943,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             q["paid_at"] = {"$regex": f"^{year}-"}
         if not include_archived:
             q["archived"] = {"$ne": True}
-        docs = await db.finance_distributions.find(q, {"_id": 0}).sort("paid_at", -1).to_list(length=500)
+        docs = await db.fin_distributions.find(q, {"_id": 0}).sort("paid_at", -1).to_list(length=500)
         return {"items": docs}
 
     @router.patch("/distributions/{dist_id}")
@@ -953,21 +953,21 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             return {"success": True}
         updates["updated_at"] = _now_iso()
         updates["updated_by"] = current["email"]
-        r = await db.finance_distributions.update_one({"id": dist_id}, {"$set": updates})
+        r = await db.fin_distributions.update_one({"id": dist_id}, {"$set": updates})
         if not r.matched_count:
             raise HTTPException(status_code=404, detail="Distribution not found")
         return {"success": True}
 
     @router.delete("/distributions/{dist_id}")
     async def delete_distribution(dist_id: str, _=Depends(require_partner)):
-        r = await db.finance_distributions.delete_one({"id": dist_id})
+        r = await db.fin_distributions.delete_one({"id": dist_id})
         if not r.deleted_count:
             raise HTTPException(status_code=404, detail="Distribution not found")
         return {"success": True}
 
     @router.post("/distributions/{dist_id}/archive")
     async def archive_distribution(dist_id: str, current=Depends(require_partner)):
-        r = await db.finance_distributions.update_one(
+        r = await db.fin_distributions.update_one(
             {"id": dist_id},
             {"$set": {"archived": True, "archived_at": _now_iso(), "archived_by": current["email"]}},
         )
@@ -977,7 +977,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
 
     @router.post("/distributions/{dist_id}/unarchive")
     async def unarchive_distribution(dist_id: str, _=Depends(require_partner)):
-        r = await db.finance_distributions.update_one(
+        r = await db.fin_distributions.update_one(
             {"id": dist_id},
             {"$set": {"archived": False}, "$unset": {"archived_at": "", "archived_by": ""}},
         )
@@ -1039,11 +1039,11 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
     ):
         # Baseline = last 3 months average of retainer + deployment revenue
         since = (datetime.now(timezone.utc) - timedelta(days=90)).strftime("%Y-%m-%d")
-        retainer_agg = db.finance_transactions.aggregate([
+        retainer_agg = db.fin_bank_transactions.aggregate([
             {"$match": {"direction": "in", "category": "retainer", "removed": {"$ne": True}, "date": {"$gte": since}}},
             {"$group": {"_id": None, "sum": {"$sum": "$amount"}, "count": {"$sum": 1}}},
         ])
-        deployment_agg = db.finance_transactions.aggregate([
+        deployment_agg = db.fin_bank_transactions.aggregate([
             {"$match": {"direction": "in", "category": "deployment_fee", "removed": {"$ne": True}, "date": {"$gte": since}}},
             {"$group": {"_id": None, "sum": {"$sum": "$amount"}, "count": {"$sum": 1}}},
         ])
@@ -1331,7 +1331,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             )
         # If it was paid, void the corresponding ledger transaction (audit-preserving)
         if bill.get("transaction_id"):
-            await db.finance_transactions.update_one(
+            await db.fin_bank_transactions.update_one(
                 {"id": bill["transaction_id"]},
                 {"$set": {"removed": True, "voided_reason": f"bill {bill_id} deleted by {current['email']}"}},
             )
@@ -1432,7 +1432,7 @@ async def migrate_legacy_expense_categories(db):
     (Operating / COGS / Reserve). Runs on every backend boot but only
     touches rows whose category is still on the legacy list — idempotent."""
     legacy_keys = list(LEGACY_EXPENSE_CATEGORY_MAP.keys())
-    to_migrate = await db.finance_expenses.find(
+    to_migrate = await db.fin_expenses.find(
         {"category": {"$in": legacy_keys}}, {"_id": 0, "id": 1, "category": 1}
     ).to_list(length=5000)
     if not to_migrate:
@@ -1440,7 +1440,7 @@ async def migrate_legacy_expense_categories(db):
     migrated = 0
     for row in to_migrate:
         new_cat = LEGACY_EXPENSE_CATEGORY_MAP.get(row["category"], "operating")
-        await db.finance_expenses.update_one(
+        await db.fin_expenses.update_one(
             {"id": row["id"]},
             {"$set": {
                 "category": new_cat,
@@ -1460,24 +1460,24 @@ async def _upsert_transaction(db, base: dict) -> dict:
     a paired 10% Working Capital Reserve hold entry (idempotent per tx)."""
     now = _now_iso()
     external_id = base["external_id"]
-    existing = await db.finance_transactions.find_one({"external_id": external_id}, {"_id": 0})
+    existing = await db.fin_bank_transactions.find_one({"external_id": external_id}, {"_id": 0})
     if existing:
         # update mutable fields only, preserve id + reserve linkage
         update = {**base, "updated_at": now}
         update.pop("external_id", None)
-        await db.finance_transactions.update_one({"external_id": external_id}, {"$set": update})
-        doc = await db.finance_transactions.find_one({"external_id": external_id}, {"_id": 0})
+        await db.fin_bank_transactions.update_one({"external_id": external_id}, {"$set": update})
+        doc = await db.fin_bank_transactions.find_one({"external_id": external_id}, {"_id": 0})
     else:
         tx_id = str(uuid.uuid4())
         doc = {**base, "id": tx_id, "created_at": now, "updated_at": now}
-        await db.finance_transactions.insert_one({**doc})
+        await db.fin_bank_transactions.insert_one({**doc})
 
     # Auto-generate 10% reserve hold for INCOME rows once per tx
     if doc.get("direction") == "in" and not doc.get("removed"):
-        already = await db.finance_reserve_movements.find_one({"source_tx_id": doc["id"], "type": "hold"})
+        already = await db.fin_reserve_movements.find_one({"source_tx_id": doc["id"], "type": "hold"})
         if not already:
             hold_amount = round(float(doc["amount"]) * RESERVE_RATE, 2)
-            await db.finance_reserve_movements.insert_one({
+            await db.fin_reserve_movements.insert_one({
                 "id": str(uuid.uuid4()),
                 "type": "hold",
                 "amount": hold_amount,
@@ -1497,7 +1497,7 @@ async def _pl_data(db, start: str, end: str) -> tuple[dict, dict]:
     income = {"total": 0.0, "by_category": {}}
     expense = {"total": 0.0, "by_category": {}}
 
-    async for r in db.finance_transactions.aggregate([
+    async for r in db.fin_bank_transactions.aggregate([
         {"$match": {"direction": "in", "removed": {"$ne": True}, "date": {"$gte": start, "$lte": end}}},
         {"$group": {"_id": "$category", "sum": {"$sum": "$amount"}}},
     ]):
@@ -1506,7 +1506,7 @@ async def _pl_data(db, start: str, end: str) -> tuple[dict, dict]:
         income["total"] += float(r.get("sum", 0))
 
     # Approved expenses
-    async for r in db.finance_expenses.aggregate([
+    async for r in db.fin_expenses.aggregate([
         {"$match": {"status": "approved", "incurred_at": {"$gte": start, "$lte": end}}},
         {"$group": {"_id": "$category", "sum": {"$sum": "$amount"}}},
     ]):
@@ -1526,7 +1526,7 @@ async def _distributions_data(db, year: int) -> dict:
     revenue = income["total"]
 
     buckets = {"cogs": 0.0, "reserve": 0.0, "operating": 0.0, "other": 0.0}
-    async for r in db.finance_expenses.aggregate([
+    async for r in db.fin_expenses.aggregate([
         {"$match": {"status": "approved", "incurred_at": {"$gte": start, "$lte": end}, "archived": {"$ne": True}}},
         {"$group": {"_id": "$category", "total": {"$sum": "$amount"}}},
     ]):
@@ -1552,7 +1552,7 @@ async def _distributions_data(db, year: int) -> dict:
     per_partner_share = net_distributable / max(1, len(partners))
 
     paid_by_email: dict = {}
-    async for r in db.finance_distributions.aggregate([
+    async for r in db.fin_distributions.aggregate([
         {"$match": {"paid_at": {"$gte": start, "$lte": end}}},
         {"$group": {"_id": "$partner_email", "paid": {"$sum": "$amount"}}},
     ]):

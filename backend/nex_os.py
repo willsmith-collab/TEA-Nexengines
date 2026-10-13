@@ -265,16 +265,17 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_03", "CRM · Customers",        "LIVE",             "live",   "users-round",     "Add a customer or lead, tag them, and drop notes straight into their timeline.","new_contact", "/admin/contacts",              3, 280),
         ("cap_13", "SMS Dispatch",           "LIVE IN SESSION",  "live",   "send",            "Send a text to any customer — pulled from twilio/SMSGate, logged to timeline.", "send_sms",    "/admin/sms",                   3, 320),
         ("cap_07", "Real-Time Analytics",    "STREAMING",        "live",   "line-chart",      "Live revenue, pipeline velocity, capacity — every number always current.",       "open_module", "/admin/finance/reports",       3, 360),
-        ("cap_18", "Owner Distributions",    "LIVE",             "live",   "wallet",          "Draw money to partners with an audit trail. Percentage or fixed split.",         "open_module", "/admin/finance/distributions", 3, 400),
+        ("cap_18", "Owner Distributions",    "LIVE",             "live",   "wallet",          "Draw money to partners with an audit trail. Percentage or fixed split.",         "fin_distributions", "/admin/finance/distributions", 3, 400),
         ("cap_08", "Workflow Logic",         "SCHEMA-DRIVEN",    "live",   "workflow",        "Define when-then rules that fire between tiles (webhook, SMS, status flip).",    "open_module", "/admin/layout",                4, 480),
         ("cap_12", "Inventory Catalog",      "QUEUED",           "queued", "package",         "SKU + serial tracking with reorder thresholds. Comes online in Q2.",             "open_module", None,                           4, 520),
         ("cap_06", "Client Micro-Landings",  "LIVE",             "live",   "link",            "Spin up a branded prospect preview page and share the link.",                    "open_module", "/admin/previews",              4, 580),
         ("cap_20", "Retention Loops",        "WIP",              "wip",    "repeat",          "Auto-fired sequences — 6-month recall, upsell nudges, NPS surveys.",             "open_module", None,                           4, 640),
-        ("cap_05", "Automated Invoicing",    "QUOTE → PAID LINK","live",   "file-signature",  "Draft an invoice from a job — line items, tax, due date, one-tap send.",         "open_module", "/admin/finance/bills",         5, 750),
-        ("cap_04", "Stripe Payments",        "LIVE IN SESSION",  "live",   "credit-card",     "Capture a payment against any customer or brief — routed through your Stripe account.", "open_module", "/admin/finance",           5, 850),
-        ("cap_17", "Finance Ledger (Plaid)", "SANDBOX",          "wip",    "landmark",        "Bank balances + transactions live from Plaid, categorized and reconciled.",      "open_module", "/admin/finance/transactions",  5, 950),
-        ("cap_25", "Credit Billing",         "LIVE",             "live",   "coins",           "Log credit usage or record a credit purchase without leaving the board.",        "open_module", "/admin/billing",               1, 40),
-        ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "open_module", "/admin/finance/forecast",      5, 1100),
+        ("cap_05", "Automated Invoicing",    "QUOTE → PAID LINK","live",   "file-signature",  "Draft an invoice from a job — line items, tax, due date, one-tap send.",         "fin_invoicing", "/admin/finance/bills",         5, 750),
+        ("cap_04", "Stripe Payments",        "LIVE IN SESSION",  "live",   "credit-card",     "Capture a payment against any customer or brief — routed through your Stripe account.", "fin_stripe_payments", "/admin/finance",           5, 850),
+        ("cap_17", "Finance Ledger (Plaid)", "SANDBOX",          "wip",    "landmark",        "Bank balances + transactions live from Plaid, categorized and reconciled.",      "fin_bank_ledger", "/admin/finance/transactions",  5, 950),
+        ("cap_25", "Credit Billing",         "LIVE",             "live",   "coins",           "Log credit usage or record a credit purchase without leaving the board.",        "fin_credit_billing", "/admin/billing",               1, 40),
+        ("cap_fin_01", "Resident Ledger",     "LIVE",             "live",   "book-open",       "Append-only resident financial ledger with derived balances",                  "fin_ledger",  "/admin",                       1, 0),
+        ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced
         # flat at $1,500 each with a matching credit budget.
@@ -300,7 +301,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     ]
     vertical_of = {
         **dict.fromkeys(["cap_00", "cap_16"], "resident_engine"),
-        **dict.fromkeys(["cap_04", "cap_05", "cap_17", "cap_18", "cap_19", "cap_25"], "finance_engine"),
+        **dict.fromkeys(["cap_fin_01", "cap_04", "cap_05", "cap_17", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_01", "cap_02", "cap_03", "cap_15", "cap_13", "cap_06", "cap_20"], "partner_engine"),
     }
     for c in caps:
@@ -355,6 +356,20 @@ async def _pillar_kpis(db) -> List[Dict[str, Any]]:
         ("assessed", "ASSESSED THIS MONTH", "receipt", "int",
          await pa.count_documents({"status": "staff_assessed", "staff_response_at": {"$regex": f"^{month}"}})),
         ("completion", "AVG COMPLETION %", "dollar", "int", avg),
+    ]
+    return [{"id": i, "label": label, "icon": icon, "format": fmt, "value": val, "delta": None, "tone": "up",
+             "is_live": True} for i, label, icon, fmt, val in rows]
+
+
+async def _fin_kpis(db) -> List[Dict[str, Any]]:
+    """Finance Engine KPIs folded from the append-only fin_transactions ledger."""
+    t = db["fin_transactions"]
+    totals = {g["_id"]: g["sum"] async for g in t.aggregate([{"$group": {"_id": "$direction", "sum": {"$sum": "$amount"}}}])}
+    rows = [
+        ("credits", "CREDITS POSTED", "dollar", "currency", round(totals.get("credit", 0), 2)),
+        ("debits", "DEBITS POSTED", "receipt", "currency", round(totals.get("debit", 0), 2)),
+        ("tx_count", "LEDGER ROWS", "briefcase", "int", await t.count_documents({})),
+        ("residents", "RESIDENTS W/ ACTIVITY", "users", "int", len(await t.distinct("resident_id"))),
     ]
     return [{"id": i, "label": label, "icon": icon, "format": fmt, "value": val, "delta": None, "tone": "up",
              "is_live": True} for i, label, icon, fmt, val in rows]
@@ -548,6 +563,18 @@ async def _live_feed(db, engine_filter: Dict[str, Any], limit: int = 20) -> List
     except Exception:
         pass
 
+    async for row in db.fin_transactions.find(engine_filter, {"_id": 0}).sort("created_at", -1).limit(limit):
+        sign = "+" if row.get("direction") == "credit" else "−"
+        events.append({
+            "id":      f"fin_{row.get('id')}",
+            "ts":      row.get("created_at"),
+            "time":    _relative_time(row.get("created_at")),
+            "event":   f"Ledger · {str(row.get('type', '')).title()}",
+            "details": f"{sign}${row.get('amount', 0):,.2f} · {str(row.get('bucket', '')).replace('_', ' ')}"
+                       + (f" · {row['description']}" if row.get("description") else ""),
+            "status":  "success" if row.get("direction") == "credit" else "info",
+        })
+
     events.sort(key=lambda e: e.get("ts") or "", reverse=True)
     return events[:limit]
 
@@ -723,6 +750,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         previews       = await safe_count(db.previews, {"status": {"$ne": "archived"}})
         documents      = await safe_count(db.documents)
         users_count    = await safe_count(db.users)
+        fin_rows       = await safe_count(db.fin_transactions)
         sms_msgs       = await safe_count(db.sms_message_logs)
         bank_accts     = await safe_count(db.bank_accounts, {"archived": {"$ne": True}})
         distributions  = await safe_count(db.distributions)
@@ -754,6 +782,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_14": {"metric": pill(documents, "document"),        "is_live": documents > 0},
             "cap_15": {"metric": pill(contacts, "record"),           "is_live": contacts > 0},
             "cap_16": {"metric": "HOH2LIFE · INTAKE",                "is_live": True},
+            "cap_fin_01": {"metric": pill(fin_rows, "ledger row"),   "is_live": True},
             "cap_17": {"metric": pill(bank_accts, "account"),        "is_live": bank_accts > 0},
             "cap_18": {"metric": pill(distributions, "distribution"),"is_live": distributions > 0},
             "cap_19": {"metric": "QUEUED · Q3",                      "is_live": False},
@@ -777,6 +806,8 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
 
         if vertical == PILLAR_VERTICAL_ID:
             return {"vertical": vertical, "mode": "live", "kpis": await _pillar_kpis(db)}
+        if vertical == "finance_engine":
+            return {"vertical": vertical, "mode": "live", "kpis": await _fin_kpis(db)}
         ef = _engine_filter(vertical)
         if ef is None:
             return {"vertical": vertical, "mode": "live", "kpis": []}
@@ -1125,6 +1156,9 @@ async def ensure_nex_os_schema(db) -> None:
             need_write = True
         merged_entry.pop("vertical", None)
         merged_entry["vertical_id"] = fresh["vertical_id"]
+        if fresh["vertical_id"] == "finance_engine" and current.get("modal_kind") != fresh["modal_kind"]:
+            merged_entry["modal_kind"] = fresh["modal_kind"]
+            need_write = True
         if current.get("vertical_id") != fresh["vertical_id"]:
             need_write = True
         merged_entry["build_tier"]  = fresh["build_tier"]

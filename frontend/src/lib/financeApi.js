@@ -1,0 +1,29 @@
+import axios from "axios";
+
+const BASE = `${process.env.REACT_APP_BACKEND_URL}/api/fin`;
+const headers = () => {
+  const t = localStorage.getItem("nex_token");
+  return t ? { Authorization: `Bearer ${t}` } : {};
+};
+
+export const finApi = {
+  get: (path, params) => axios.get(`${BASE}${path}`, { headers: headers(), params }).then((r) => r.data),
+  post: (path, body) => axios.post(`${BASE}${path}`, body, { headers: headers() }).then((r) => r.data),
+};
+
+export const BUCKETS = ["checking", "savings", "loan", "escrow", "program_fee", "payout"];
+export const BUCKET_LABEL = { checking: "Checking", savings: "Savings", loan: "Loan", escrow: "Escrow", program_fee: "Program Fee", payout: "Payout" };
+
+export const finErr = (e) => {
+  const d = e?.response?.data?.detail;
+  if (Array.isArray(d)) return d.map((x) => x.msg || x).join(", ");
+  return (typeof d === "string" && d) || e?.message || "Request failed";
+};
+
+export const money = (n) => `${n < 0 ? "−" : ""}$${Math.abs(Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const KEY = (k) => `tea_finance_${k}`;
+export const finPref = {
+  get: (k, fallback) => localStorage.getItem(KEY(k)) || fallback,
+  set: (k, v) => localStorage.setItem(KEY(k), v),
+};

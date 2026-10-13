@@ -3061,14 +3061,14 @@ async def startup():
         await db.sms_message_logs.create_index("at")
         await db.sms_message_logs.create_index("category")
         # Finance indexes
-        await db.finance_transactions.create_index("external_id", unique=True)
-        await db.finance_transactions.create_index("date")
-        await db.finance_transactions.create_index("category")
-        await db.finance_expenses.create_index("id", unique=True)
-        await db.finance_expenses.create_index("status")
-        await db.finance_reserve_movements.create_index("source_tx_id")
-        await db.finance_reserve_movements.create_index("at")
-        await db.finance_distributions.create_index("partner_email")
+        await db.fin_bank_transactions.create_index("external_id", unique=True)
+        await db.fin_bank_transactions.create_index("date")
+        await db.fin_bank_transactions.create_index("category")
+        await db.fin_expenses.create_index("id", unique=True)
+        await db.fin_expenses.create_index("status")
+        await db.fin_reserve_movements.create_index("source_tx_id")
+        await db.fin_reserve_movements.create_index("at")
+        await db.fin_distributions.create_index("partner_email")
         await db.plaid_items.create_index("item_id", unique=True)
         # CRM indexes
         await db.crm_contacts.create_index("email", unique=True)
@@ -3213,6 +3213,15 @@ for _re_router in build_resident_engine(db, get_current_user):
 @app.on_event("startup")
 async def _resident_engine_startup():
     await _re_startup(db)
+
+# Finance Engine — clean fin_* collections (/api/fin/*)
+from finance_engine import build_finance_engine, startup as _fin_startup
+for _fin_router in build_finance_engine(db, get_current_user):
+    api.include_router(_fin_router)
+
+@app.on_event("startup")
+async def _finance_engine_startup():
+    await _fin_startup(db)
 
 @app.on_event("startup")
 async def _sandbox_startup():

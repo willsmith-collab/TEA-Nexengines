@@ -1,0 +1,80 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { ArrowRight, Loader2, RotateCw, Wallet } from "lucide-react";
+import { finApi, finErr, finPref, money, BUCKETS, BUCKET_LABEL } from "@/lib/financeApi";
+import FinLedgerDetail from "@/components/nds/windows/finance/FinLedgerDetail";
+
+const VIEWS = [["active", "Active"], ["archived", "Archived"], ["all", "All"]];
+
+function ResidentRow({ r, onOpen }) {
+  return (
+    <li>
+      <button type="button" onClick={() => onOpen(r)} data-testid={`fin-ledger-row-${r.id}`}
+        className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
+        <div className="w-44 shrink-0 min-w-0">
+          <div className="text-nex-silver font-medium truncate">{r.first_name} {r.last_name}</div>
+          <span className={`inline-flex mt-1 px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-[0.2em] uppercase ${
+            r.status === "active" ? "border-emerald-400/40 text-emerald-300" : "border-white/15 text-nex-muted"}`}>{r.status}</span>
+        </div>
+        <div className="flex-1 grid grid-cols-6 gap-2">
+          {BUCKETS.map((b) => (
+            <div key={b} className="min-w-0">
+              <div className="font-mono text-[8px] tracking-[0.16em] uppercase text-nex-muted truncate">{BUCKET_LABEL[b]}</div>
+              <div data-testid={`fin-ledger-bal-${r.id}-${b}`} className={`font-mono text-xs truncate ${r.balances[b] < 0 ? "text-red-300" : r.balances[b] > 0 ? "text-nex-gold" : "text-nex-muted"}`}>{money(r.balances[b])}</div>
+            </div>
+          ))}
+        </div>
+        <ArrowRight className="h-3.5 w-3.5 text-nex-muted shrink-0" />
+      </button>
+    </li>
+  );
+}
+
+export default function FinLedgerContent() {
+  const [view, setViewState] = useState(() => finPref.get("ledger_view", "active"));
+  const [q, setQ] = useState("");
+  const [state, setState] = useState({ loading: true, residents: [], counts: {}, error: null });
+  const [selected, setSelected] = useState(null);
+
+  const setView = (v) => { finPref.set("ledger_view", v); setViewState(v); };
+  const load = useCallback(() => {
+    setState((s) => ({ ...s, loading: true }));
+    return finApi.get("/residents", { status: view })
+      .then((d) => setState({ loading: false, residents: d.residents, counts: d.counts, error: null }))
+      .catch((e) => setState((s) => ({ ...s, loading: false, error: finErr(e) })));
+  }, [view]);
+  useEffect(() => { load(); }, [load]);
+
+  if (selected) return <FinLedgerDetail resident={selected} onBack={() => { setSelected(null); load(); }} />;
+
+  const list = state.residents.filter((r) => `${r.first_name} ${r.last_name}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div data-testid="fin-ledger-content" className="flex flex-col h-full">
+      <div className="px-5 py-3 border-b border-white/10 flex flex-wrap items-center gap-2">
+        <Wallet className="h-4 w-4 text-nex-gold" />
+        <input data-testid="fin-ledger-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search residents…"
+          className="flex-1 min-w-[160px] px-3 py-1.5 bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver text-sm rounded-sm" />
+        {VIEWS.map(([id, label]) => (
+          <button key={id} type="button" onClick={() => setView(id)} data-testid={`fin-ledger-filter-${id}`} aria-pressed={view === id}
+            className={`px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.18em] uppercase transition-colors ${
+              view === id ? "border-nex-gold bg-nex-gold/15 text-nex-gold" : "border-white/10 text-nex-muted hover:text-nex-silver hover:border-white/30"}`}>
+            {label} · {state.counts[id] ?? 0}
+          </button>
+        ))}
+        <button type="button" onClick={load} data-testid="fin-ledger-refresh" aria-label="Refresh" className="p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
+      </div>
+      {state.loading ? (
+        <div data-testid="fin-ledger-loading" className="flex-1 flex items-center justify-center gap-2 p-10 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading ledger…</div>
+      ) : state.error ? (
+        <div data-testid="fin-ledger-error" className="p-10 text-center space-y-3">
+          <p className="text-red-300 text-sm">{state.error}</p>
+          <button type="button" onClick={load} data-testid="fin-ledger-retry" className="px-4 py-2 border border-nex-gold/50 text-nex-gold font-mono text-[10px] tracking-[0.2em] uppercase rounded-sm">Retry</button>
+        </div>
+      ) : (
+        <ul data-testid="fin-ledger-list" className="flex-1 overflow-y-auto divide-y divide-white/5">
+          {list.map((r) => <ResidentRow key={r.id} r={r} onOpen={setSelected} />)}
+          {!list.length && <li data-testid="fin-ledger-empty" className="px-5 py-10 text-center text-sm text-nex-muted">No residents match.</li>}
+        </ul>
+      )}
+    </div>
+  );
+}

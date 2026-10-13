@@ -23,6 +23,7 @@ import Pillar1InnerContent from "@/components/nds/windows/Pillar1InnerContent";
 import Pillar2VocationContent from "@/components/nds/windows/Pillar2VocationContent";
 import Pillar3SpiritContent from "@/components/nds/windows/Pillar3SpiritContent";
 import Pillar4DailyContent from "@/components/nds/windows/Pillar4DailyContent";
+import FinLedgerContent from "@/components/nds/windows/FinLedgerContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -39,6 +40,7 @@ const KIND_MAP = {
   pillar_2_vocation: { Content: Pillar2VocationContent, kicker: "// PILLAR 2 · VOCATION" },
   pillar_3_spirit:   { Content: Pillar3SpiritContent,   kicker: "// PILLAR 3 · SPIRIT" },
   pillar_4_daily:    { Content: Pillar4DailyContent,    kicker: "// PILLAR 4 · DAILY TOUCHPOINT" },
+  fin_ledger:        { Content: FinLedgerContent,       kicker: "// FINANCE · RESIDENT LEDGER" },
 };
 
 const titleFor = (win) => {
@@ -72,7 +74,7 @@ const popoutHrefFor = (win) => {
     case "cardConfig":    return "/admin/forms";
     case "quickEdit":     return "/admin/nds";                      // full JSON schema editor
     case "step_coaching": return `/admin/briefs?step=${encodeURIComponent(win.payload?.step?.id || "")}`;
-    default:              return null;
+    default:              return KIND_MAP[win.kind] ? null : win.payload?.href || null;
   }
 };
 
@@ -87,8 +89,8 @@ export default function WindowLayer() {
           stays interactive; individual windows re-enable pointer events. */}
       <div className="fixed inset-0 pointer-events-none z-[45]" data-testid="nds-window-layer">
         {open.map((win) => {
-          const entry = KIND_MAP[win.kind];
-          if (!entry) return null;
+          // Kinds without a built window yet (e.g. upcoming fin_* cards) fall back to the deep-link module.
+          const entry = KIND_MAP[win.kind] || KIND_MAP.open_module;
           const { Content } = entry;
           return (
             <FloatingWindow

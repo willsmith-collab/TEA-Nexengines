@@ -33,6 +33,7 @@ const DEFAULT_SIZE = {
   pillar_2_vocation: { w: 640, h: 720 },
   pillar_3_spirit:   { w: 640, h: 720 },
   pillar_4_daily:    { w: 640, h: 720 },
+  fin_ledger:        { w: 900, h: 760 },
 };
 
 const cascadeStep = 32;
