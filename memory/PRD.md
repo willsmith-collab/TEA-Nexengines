@@ -118,3 +118,13 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - iteration_63: 23/23 backend tests passed plus the UI. Test data and the test staff user were purged.
 - NEXT: Round 4 — Landlord Invoicing.
 - 2026-06 BUGFIX: The "cards disappeared" report was caused by the category filter chip saved in localStorage (`nex_os_cap_filter_v1`, e.g. "system"). Once each engine tab had only its own cards, that saved filter left tabs blank. CapabilityRoadmap now resets the filter to All when you switch engine tabs, and falls back to All when the saved filter matches 0 cards. Confirmed fixed by the user.
+
+## 2026-06 — Finance Engine Round 4: Landlord & Labor Invoicing
+- `finance_engine/vendors.py` (fin_vendors) and `finance_engine/invoices.py` (fin_invoices + fin_invoice_lines). `pay_friday()` in common.py is the only Friday-snapping rule. `require_super()` helper added.
+- Flow: draft → submitted (staff) → approved (super) → paid (super). Partial payments keep the invoice approved until the balance is $0. Void (super, reason required) reverses every payment with correction rows.
+- Payment ledger rows are org-level (resident_id null) when no residents are linked; otherwise split evenly per linked resident, in the dominant line bucket.
+- Documents upload to object storage via POST /fin/invoices/{id}/document; only document_url is stored.
+- Legacy cap_05 "Automated Invoicing" removed; cap_fin_05 "Landlord Invoicing" (fin_invoicing) replaces it. /fin/transactions now also filters by reference_type and reference_id.
+- UI: FinInvoicingContent with Invoices/Vendors views → finance/FinInvoiceDetail (details / lines / history) and FinVendorDetail (profile / invoices).
+- iteration_64: 33/33 backend tests passed plus the UI, including the verified category-filter bug fix. All test data purged.
+- NEXT: Round 5.
