@@ -2,11 +2,12 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { PARTNER_TOKEN_KEY, parErr, portalApi } from "@/lib/partnerApi";
+import { TeaLogo } from "@/components/TeaLogo";
 
 export const PortalShell = ({ title, children, testid }) => (
   <div data-testid={testid} className="min-h-screen bg-[#07080a] text-white flex items-center justify-center px-5 py-16">
     <div className="w-full max-w-md space-y-8">
-      <div className="space-y-2"><div className="font-mono text-[10px] tracking-[0.3em] uppercase text-[#d4a017]">The Exchange Alliance · Partner Portal</div>
+      <div className="space-y-2"><TeaLogo size={72} testid="partner-login-logo" className="mb-3" /><div className="font-mono text-[10px] tracking-[0.3em] uppercase text-[#d4a017]">The Exchange Alliance · Partner Portal</div>
         <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">{title}</h1></div>
       {children}
     </div>

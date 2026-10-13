@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { Loader2, CheckCircle2 } from "lucide-react";
 import { PillarProgress } from "@/components/nds/windows/pillar/PillarProgress";
+import { TeaLogo } from "@/components/TeaLogo";
 import { residentDocApi } from "@/lib/docApi";
 import { RecipientInbox } from "@/components/nds/windows/doc/parts";
 
@@ -75,6 +76,7 @@ export default function ResidentPortalPage() {
   return (
     <main data-testid="resident-portal" className="min-h-screen bg-[#0b0814] text-white px-4 py-10 sm:py-16">
       <div className="max-w-2xl mx-auto space-y-6">
+        <TeaLogo size={56} testid="resident-portal-logo" />
         <div className="text-xs uppercase tracking-[0.3em] text-[#d4a017]">The Exchange Alliance · Streets to Stability</div>
         {error ? <p data-testid="portal-error" className="text-red-300">{String(error)}</p>
           : !data ? <div className="flex items-center gap-2 text-white/60"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div> : (

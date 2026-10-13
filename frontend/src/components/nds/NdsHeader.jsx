@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { useLabel } from "@/lib/dynamicEngine";
 import { useNexOs } from "@/lib/nexOs";
 import { useDemoMode } from "@/lib/demoMode";
-import { MousePointerClick, PlayCircle, Cpu, Download, Globe, Home } from "lucide-react";
+import { MousePointerClick, PlayCircle, Download, Globe, Home } from "lucide-react";
+import { TeaLogo } from "@/components/TeaLogo";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 import SystemConsoleMenu from "@/components/nds/SystemConsoleMenu";
@@ -64,9 +65,7 @@ export default function NdsHeader() {
       <div className="w-full max-w-[1920px] mx-auto flex items-center justify-between gap-4 px-4 md:px-6 lg:px-10 py-4 flex-wrap">
         {/* Brand — blue→cyan→emerald gradient CPU tile + wordmark + version pill */}
         <Link to={demoMode ? "/demo" : "/os"} data-testid="nds-brand-link" className="flex items-center gap-3 group min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-blue via-brand-cyan to-brand-emerald flex items-center justify-center shadow-lg shadow-cyan-500/20">
-            <Cpu className="w-6 h-6 text-navy-950" aria-hidden="true" />
-          </div>
+          <TeaLogo size={44} testid="nds-brand-logo" className="transition-transform duration-300 group-hover:scale-105" />
           <div className="flex flex-col leading-tight">
             <div className="flex items-center gap-2">
               <span className="text-lg font-extrabold tracking-tight text-white">

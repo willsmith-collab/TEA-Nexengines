@@ -227,3 +227,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - PMC leads Heather + Andrew created as staff with `pmc` (placeholder emails, temp passwords in test_credentials.md). `/auth/me` now returns `staff_permissions` + `title`.
 - KNOWN: RESEND_API_KEY in backend/.env is rejected ("API key is invalid") → no emails actually deliver until a valid key is set.
 - Tests: test_doc_engine.py 14/14.
+
+## 2026-06 — TEA logo
+- TEA seal (from user upload 'TEA (2400 x 2400 px) LOGO.webp', circle-masked transparent PNGs in frontend/public/brand/tea-logo-{128,512}.png) via components/TeaLogo.jsx: admin NdsHeader (replaces Cpu tile), partner login + portal, resident portal, public /doc/sign.
