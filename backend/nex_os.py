@@ -285,6 +285,8 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_fin_10", "Director Credits",    "LIVE",             "live",   "badge-dollar-sign", "Discretionary director credits applied to resident buckets",                  "fin_director_credits", "/admin",              1, 0),
         ("cap_fin_11", "Fund Requests",       "LIVE",             "live",   "hand-heart",      "Resident discretionary fund requests with approval and disbursement",          "fin_fund_requests", "/admin",                 1, 0),
         ("cap_fin_12", "Payroll",             "LIVE",             "live",   "banknote",        "Payroll runs per pay period with locked line items and ledger posting",        "fin_payroll", "/admin",                       1, 0),
+        ("cap_fin_13", "Clearinghouse",       "LIVE",             "live",   "scale",           "Period reconciliation of received funds against expected obligations",         "fin_clearinghouse", "/admin",                 1, 0),
+        ("cap_fin_14", "Agency Distributions", "LIVE",            "live",   "building-2",      "Inbound and outbound distributions with government, nonprofit and grant agencies", "fin_agency_distributions", "/admin",       1, 0),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced
@@ -312,7 +314,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     vertical_of = {
         **dict.fromkeys(["cap_00", "cap_16"], "resident_engine"),
         **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
-                         "cap_fin_11", "cap_fin_12", "cap_04", "cap_17", "cap_18", "cap_19", "cap_25"], "finance_engine"),
+                         "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_04", "cap_17", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_01", "cap_02", "cap_03", "cap_15", "cap_13", "cap_06", "cap_20"], "partner_engine"),
     }
     for c in caps:
@@ -776,7 +778,10 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             ("cap_fin_09", "PENDING", "staff_expenses", "submitted", "amount"),
             ("cap_fin_10", "ACTIVE", "director_credits", "active", "amount"),
             ("cap_fin_11", "PENDING", "fund_requests", "pending", "amount_requested"),
-            ("cap_fin_12", "TO PAY", "payroll", "approved", "total_net"))]
+            ("cap_fin_12", "TO PAY", "payroll", "approved", "total_net"),
+            ("cap_fin_14", "PENDING", "agency_distributions", "pending", "amount"))]
+        fin_ch_open    = await safe_count(db.fin_clearinghouse, {"status": "open"})
+        fin_ch_flag    = await safe_count(db.fin_clearinghouse, {"status": "flagged"})
         sms_msgs       = await safe_count(db.sms_message_logs)
         bank_accts     = await safe_count(db.bank_accounts, {"archived": {"$ne": True}})
         distributions  = await safe_count(db.distributions)
@@ -798,6 +803,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_fin_05": {"metric": f"{fin_inv_open} OPEN",          "is_live": True},
             "cap_fin_06": {"metric": f"{fin_po['approved_count']} TO PAY · ${fin_po['approved_total']:,.0f}", "is_live": True},
             "cap_fin_07": {"metric": f"{fin_rent['overdue_count']} OVERDUE · ${fin_rent['overdue_balance']:,.0f}", "is_live": True},
+            "cap_fin_13": {"metric": f"{fin_ch_open} OPEN · {fin_ch_flag} FLAGGED", "is_live": True},
             "cap_fin_08": {"metric": f"{fin_fee['open_count']} OPEN · ${fin_fee['open_balance']:,.0f}", "is_live": True},
             **{cid: {"metric": f"{v['count']} {lbl} · ${v['amount']:,.0f}", "is_live": True} for cid, lbl, v in fin_wf},
             "cap_06": {"metric": pill(previews, "live landing"),     "is_live": previews > 0},

@@ -64,7 +64,7 @@ export function WorkflowForm({ cfg, onDone, onCancel }) {
           return (
             <label key={x.k} className={`space-y-1 block ${x.wide ? "md:col-span-2" : ""}`}><span className="nds-label-dim text-[9px]">{x.label}</span>
               {list ? (
-                <select {...common}>{x.type !== "select" && <option value="">{x.optional ? "Me (default)" : "Select…"}</option>}{list.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+                <select {...common}>{x.type !== "select" && <option value="">{x.optional ? (x.type === "staff" ? "Me (default)" : "None") : "Select…"}</option>}{list.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
               ) : <input {...common} type={x.type} min={x.type === "number" ? "0.01" : undefined} step={x.type === "number" ? "0.01" : undefined} />}
             </label>
           );

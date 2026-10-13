@@ -137,7 +137,7 @@ export function StatusFilter({ prefix, chips, value, onChange, counts }) {
   );
 }
 
-export const SUMMARY_TONE = { blue: "border-sky-400/50 bg-sky-500/10 text-sky-300", red: "border-red-400/50 bg-red-500/10 text-red-300", orange: "border-orange-400/50 bg-orange-500/10 text-orange-300", yellow: "border-yellow-400/50 bg-yellow-500/10 text-yellow-300" };
+export const SUMMARY_TONE = { grey: "border-white/20 bg-white/5 text-nex-muted", blue: "border-sky-400/50 bg-sky-500/10 text-sky-300", red: "border-red-400/50 bg-red-500/10 text-red-300", orange: "border-orange-400/50 bg-orange-500/10 text-orange-300", yellow: "border-yellow-400/50 bg-yellow-500/10 text-yellow-300" };
 export const SummaryChip = ({ tone, testid, children }) => (
   <span data-testid={testid} className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.18em] uppercase ${SUMMARY_TONE[tone]}`}>{children}</span>
 );

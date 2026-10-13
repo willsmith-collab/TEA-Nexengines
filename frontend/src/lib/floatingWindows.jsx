@@ -45,6 +45,8 @@ const DEFAULT_SIZE = {
   fin_director_credits: { w: 900, h: 740 },
   fin_fund_requests: { w: 900, h: 740 },
   fin_payroll: { w: 980, h: 740 },
+  fin_clearinghouse: { w: 980, h: 760 },
+  fin_agency_distributions: { w: 920, h: 740 },
 };
 
 const cascadeStep = 32;

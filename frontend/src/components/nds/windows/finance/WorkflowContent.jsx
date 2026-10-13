@@ -69,7 +69,7 @@ export default function WorkflowContent({ cfg }) {
     <div data-testid={`${cfg.testid}-content`} className="flex flex-col h-full">
       <div className="px-5 py-3 border-b border-white/10 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
-          <SummaryChip tone={cfg.summaryTone} testid={`${cfg.testid}-summary`}>{cfg.summaryText(summary)}</SummaryChip>
+          <SummaryChip tone={typeof cfg.summaryTone === "function" ? cfg.summaryTone(summary) : cfg.summaryTone} testid={`${cfg.testid}-summary`}>{cfg.summaryText(summary)}</SummaryChip>
           {!adding && (!cfg.saOnly || isSuper) && <button type="button" onClick={() => setAdding(true)} data-testid={`${cfg.testid}-new`} className={`${btnGold} inline-flex items-center gap-1.5 ml-auto`}><Plus className="h-3 w-3" /> New {cfg.label.toLowerCase()}</button>}
           <button type="button" onClick={load} data-testid={`${cfg.testid}-refresh`} aria-label="Refresh" className={`p-1.5 text-nex-muted hover:text-nex-gold ${adding ? "ml-auto" : ""}`}><RotateCw className="h-3.5 w-3.5" /></button>
         </div>

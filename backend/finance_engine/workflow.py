@@ -24,7 +24,7 @@ def is_super(user: dict) -> bool:
 def build_workflow_router(db, get_user, *, coll: str, prefix: str, label: str, ref_type: str, create_model,
                           on_create: Callable, initial: str, transitions: Dict[str, dict], summary: Callable,
                           statuses: tuple, owner_keys: tuple = (), sa_only: bool = False, url_field="document_url",
-                          sort=("created_at", -1)) -> APIRouter:
+                          sort=("created_at", -1), enrich: Optional[Callable] = None) -> APIRouter:
     r = APIRouter(prefix=prefix, tags=["finance-engine"])
     col = C[coll]
 
@@ -83,7 +83,7 @@ def build_workflow_router(db, get_user, *, coll: str, prefix: str, label: str, r
         return {"records": await _names(rows)}
 
     async def _names(rows: list) -> list:
-        sids = {x.get("staff_id") for x in rows} | {li.get("staff_id") for x in rows for li in x.get("line_items", [])}
+        sids = {x.get("staff_id") for x in rows} | {li.get("staff_id") for x in rows for li in x.get("line_items", []) if li.get("staff_id")}
         rids = {x.get("resident_id") for x in rows if x.get("resident_id")}
         staff = {u["id"]: u.get("name") or u.get("email") async for u in db.users.find(
             {"id": {"$in": [s for s in sids if s]}}, {"_id": 0, "id": 1, "name": 1, "email": 1})}
@@ -96,10 +96,10 @@ def build_workflow_router(db, get_user, *, coll: str, prefix: str, label: str, r
                 extra["staff_name"] = staff.get(x["staff_id"], "—")
             if x.get("resident_id"):
                 extra["resident_name"] = res.get(x["resident_id"], "—")
-            if x.get("line_items"):
+            if any("staff_id" in li for li in x.get("line_items", [])):
                 extra["line_items"] = [{**li, "staff_name": staff.get(li["staff_id"], "—")} for li in x["line_items"]]
             out.append({**x, **extra})
-        return out
+        return await enrich(db, out) if enrich else out
 
     r.names = _names
 

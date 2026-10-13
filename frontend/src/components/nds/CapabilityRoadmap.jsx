@@ -49,7 +49,7 @@ const CAP_CATEGORY = {
   cap_13: "comms",    cap_14: "content",   cap_15: "people",   cap_16: "data",
   cap_17: "financial",cap_18: "financial", cap_19: "financial",cap_20: "system",
   cap_21: "custom",   cap_22: "custom",    cap_23: "custom",   cap_24: "custom",
-  cap_25: "financial", cap_p1: "people", cap_p2: "ops", cap_p3: "content", cap_p4: "comms", cap_fin_01: "financial", cap_fin_02: "financial", cap_fin_03: "financial", cap_fin_04: "financial", cap_fin_05: "financial", cap_fin_06: "financial", cap_fin_07: "financial", cap_fin_08: "financial", cap_fin_09: "financial", cap_fin_10: "financial", cap_fin_11: "financial", cap_fin_12: "financial",
+  cap_25: "financial", cap_p1: "people", cap_p2: "ops", cap_p3: "content", cap_p4: "comms", cap_fin_01: "financial", cap_fin_02: "financial", cap_fin_03: "financial", cap_fin_04: "financial", cap_fin_05: "financial", cap_fin_06: "financial", cap_fin_07: "financial", cap_fin_08: "financial", cap_fin_09: "financial", cap_fin_10: "financial", cap_fin_11: "financial", cap_fin_12: "financial", cap_fin_13: "financial", cap_fin_14: "financial",
 };
 
 /** Flat dollar price per tier. The row chip surfaces this so the client

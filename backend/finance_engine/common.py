@@ -34,7 +34,8 @@ REASON_REQUIRED = {"adjustment", "correction"}
 
 C = {name: f"fin_{name}" for name in ("transactions", "paychecks", "savings_requests", "penalties", "invoices", "invoice_lines", "vendors",
                                           "session_payouts", "rent_roll", "program_fees", "staff_expenses",
-                                          "director_credits", "fund_requests", "payroll")}
+                                          "director_credits", "fund_requests", "payroll", "clearinghouse",
+                                          "agency_distributions")}
 RESIDENTS = "re_residents"
 LEGACY_RENAMES = {
     "finance_transactions": "fin_bank_transactions",
@@ -159,7 +160,8 @@ async def ensure_indexes(db) -> None:
         await db[C[name]].create_index([("resident_id", 1), ("period_start", 1), ("period_end", 1)])
     await db[C["session_payouts"]].create_index([("staff_id", 1), ("session_date", -1)])
     for name in ("paychecks", "savings_requests", "penalties", "invoices", "vendors", "session_payouts", "rent_roll",
-                 "program_fees", "staff_expenses", "director_credits", "fund_requests", "payroll"):
+                 "program_fees", "staff_expenses", "director_credits", "fund_requests", "payroll", "clearinghouse",
+                 "agency_distributions"):
         await db[C[name]].create_index("id", unique=True)
         await db[C[name]].create_index([("resident_id", 1), ("created_at", -1)])
         await db[C[name]].create_index("status")
