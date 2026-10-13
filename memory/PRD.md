@@ -211,3 +211,11 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Placement stored globally in `nex_card_configs` (`vertical_id`, `placed_at`, `placed_by`; soft delete `deleted_at`, `deleted_by`). Endpoints: `PUT/DELETE /api/admin/ops/placement/{cap_id}` (ops_forms.py).
 - Moved cards go to the bottom of the destination (placed_at newer than user's layout `updated_at`). All Engines = aggregate of every engine card (excludes console + deleted).
 - Verified by manual Playwright click-through of all 4 actions; test data restored afterwards.
+
+## 2026-06 — Document Engine (Round 1) — DONE
+- New vertical `document_engine` (nex_os SCHEMA_VERSION 8) with cards cap_doc_01..05 (doc_template_library, doc_generator, doc_assignments, doc_signatures, doc_vault).
+- Backend package `/app/backend/doc_engine/` (/api/doc/*): templates + SA-extensible types (doc_config), AI drafts via Claude `claude-sonnet-5-5` (Emergent key) with TEA org identity/program rules, PMC edit/finalize → reportlab PDF → object storage (path in pdf_url), SA void w/ reason, assignments (resident/partner/staff/public) with 72h `ds_` tokens (reusable until signed/acknowledged), SA refresh/void/copy link, typed-name e-signature (Great Vibes script, static/fonts) → signed PDF w/ signature page, vault + stats. History arrays on every record.
+- PMC = `pmc` in users.staff_permissions (added to STAFF_PERMS; William flagged; SA implicitly PMC). Heather/Andrew to be invited later via Users & Roles.
+- Recipient UIs: public `/doc/sign?token=`, staff "My Documents" tab in Assignments card, partner portal "Documents" section, resident portal "Your documents".
+- Tests: `/app/backend/tests/test_doc_engine.py` (10/10, self-cleaning); frontend iteration_72 100%.
+- Note: public signer cannot re-download the signed PDF after signing (token closes). Backlog: email signed copy to signer.

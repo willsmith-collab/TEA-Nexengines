@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Archive, Download } from "lucide-react";
+import { Archive, Download, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 import { ASG_CHIP, DOC_CHIP, RECIPIENT_TYPES, docApi, docErr, docPref, isSa } from "@/lib/docApi";
@@ -35,6 +35,7 @@ export default function DocVaultContent() {
         </select>
         <input type="date" data-testid="doc-vault-from" className={field} value={f.date_from || ""} onChange={(e) => setF("date_from", e.target.value)} />
         <input type="date" data-testid="doc-vault-to" className={field} value={f.date_to || ""} onChange={(e) => setF("date_to", e.target.value)} />
+        <button type="button" onClick={load} data-testid="doc-vault-refresh" aria-label="Refresh" className="p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>
       {state.loading && !state.data ? <Loading testid="doc-vault-loading" />
         : state.error ? <ErrorBox testid="doc-vault-error" error={state.error} onRetry={load} /> : (
