@@ -57,3 +57,14 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Frontend: Campus Resident window = Resident List + Resident Detail (Profile/Notes/Check-ins/Phase/Documents tabs) in components/nds/windows/resident/*. Resident Intake card → /api/re/intake/schema + /submit.
 - Regression tests: backend/tests/test_resident_engine.py.
 - Backlog: Google Sheets export hook for re_case_notes (user to supply sheet + service account); doc delete leaves storage blob (no hard delete in Emergent storage); Pillar Engine phase configuration.
+
+## 2026-10-13 · Pillar Engine (STS DACE mirror) — DONE, tested (iteration_59: 21/21 BE, FE 100%)
+- New re_ collections: re_pillars (4 seeded, upsert on startup), re_prompt_templates (TEMPLATE_v1, body in resident_engine/prompt_template_v1.txt), re_question_nodes (cache-first, SHA-256 key template|pillar|week|profile_slice; slice = {pace_status}), re_llm_budget (per-month counters + {month:"config", monthly_fresh_cap} default 500, 429 at cap), re_pillar_assignments, re_homework_tasks, re_participant_state, re_portal_tokens (sha256 hashed, valid until revoked).
+- Startup order (resident_engine.startup): seed_pillars → seed_templates → ensure_indexes.
+- Gemini 2.5 Flash via emergentintegrations LlmChat + EMERGENT_LLM_KEY (pillar_llm.py).
+- 198 hoh2life nodes imported via `python3 resident_engine/migrate_nodes.py` (keyed pace ON_TRACK → 52 keys). BEHIND-pace residents generate fresh nodes (then cached).
+- Verify → finance.post_case_session_payout: $75 homework_verified (31.25 resident / 43.75 TEA) + $15 kickback into case_session_payouts; GET /api/finance/case-session-payouts.
+- Phase auto-advance: all 4 pillars staff_assessed for a week → next phase (once per week, capped at III), reason pillar_completion.
+- UI: Resident Detail "Pillars" tab; public portal /portal/resident?token= (bareRoute in App.js); System menu → Pillar Health (/admin/pillar-health, SA only) with AI budget + cap editor. Pillar Engine card KPIs live (nex_os._pillar_kpis).
+- Tests: backend/tests/test_pillar_engine.py.
+- NOTE to confirm with user: as specified, phase advances every time a full week completes (week 1 done → Phase II, week 2 → Phase III). Pillar Engine phase rules may need a weeks-per-phase threshold.

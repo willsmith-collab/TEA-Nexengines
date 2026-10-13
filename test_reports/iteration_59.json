@@ -1,0 +1,32 @@
+{
+  "summary": "Full backend + frontend testing of the Pillar Engine (TEA fork mirroring hoh2life STS DACE). All 21 backend tests pass (pytest/iter59.xml): /api/re/pillars returns 4 seeded pillars in order with all required fields; prompt_template seeded (TEMPLATE_v1); POST /api/re/residents/{rid}/pillar-assignments creates assignment + homework with correct cross-links; duplicate open assignment per pillar -> 409; program_week > expected -> 422; GET /api/re/residents/{rid}/queue returns 4 pillar rows (nodes or ahead_of_schedule); cache: cached_hits + fresh_calls counters increment correctly across runs (ended at 8 fresh / 7 cached — well under <10 Gemini target); budget PATCH works (super-admin only); /api/re/llm-budget rejects non-SA with 401/403; portal token issue/get/delete + rotation revokes previous; GET /api/re/portal?token= returns resident, pillars, participant_state, open assignments; bogus token -> 401; submit via ?token= 200 then resubmit -> 409; reason <100 chars -> 422; staff-response without Bearer -> 401; staff-response <250 -> 422; staff-response verifies, posts 2 case_session_payouts rows (homework_verified + homework_verified_kickback) confirmed in /api/finance/case-session-payouts; pillar-health super-admin only with per-pillar counts + residents_tracked + avg_completion_pct + behind; GET /api/nex-os/kpis?vertical=pillar_engine returns mode=live with non-null KPI values. FRONTEND: Admin login OK; Campus Resident capability card -> list -> TEST_Pillar Flow dossier shows 6 tabs including resident-tab-pillars; Pillars tab renders every required testid: pillars-tab, pillar-state-day/week/pct/pace, pillar-current-homework, pillar-new-pillar/week/create, pillar-magic-link-status/generate, pillar-progress-<PILLAR_ID> x4, 10 assignment history cards with status pills. Magic link UI shows active state + Issue New Link + Revoke. /portal/resident?token= at 390px mobile shows portal-greeting ('Hi TEST_Pillar.'), 4 portal-progress-<PILLAR_ID> cards, 1 open task with 4 portal-option-<aid>-<optid> radios, portal-submit disabled before input; bogus token shows portal-error. System menu for super admin shows 'Pillar Health' item; /admin/pillar-health renders pillar-health-table with 4 ph-row-<PILLAR_ID> rows, ph-tracked/ph-avg/ph-behind, llm-budget-panel with llm-fresh/llm-cached/llm-total/llm-remaining, llm-cap-input + llm-cap-save. LLM cap restored to 500.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_pillar_engine.py",
+    "/app/test_reports/pytest/iter59.xml"
+  ],
+  "action_items": [
+    "(Optional) /app/backend/finance.py: post_case_session_payout is idempotent on sts_homework_task_id (good) but silently returns [] on duplicate — assignment response always claims payouts posted; log/surface the dedup result if a staff verifies twice on the same homework.",
+    "(Optional) pillar_llm._generate: EMERGENT_LLM_KEY lookup via os.environ raises KeyError if unset — currently wrapped in try/except and surfaces as 502. Consider earlier config validation at startup for operator UX."
+  ],
+  "critical_code_review_comments": [
+    "pillar_llm.py uses find_one_and_update with sort by (status asc, usage_count desc). 'draft' sorts before 'published' alphabetically — if an admin later promotes nodes to published, drafts will still be preferred. Prefer explicit status filter or score. Minor; not blocking.",
+    "pillars.py submit_assignment reads a['status'] != 'pending' — correct; and uses opt['homework_task'] which is populated by _parse defaults. OK.",
+    "pillar_logic.recompute_state computes pace_status based on min(last_week) >= expected_week-1. For a brand-new resident with no assignments yet (all last_week=0), expected_week=1 -> ON_TRACK; week=2 -> BEHIND. Matches spec.",
+    "portal.py GET /portal projection excludes staff_response fields and homework verified_by/staff_response — good, residents never see staff content.",
+    "pillars.py list_pillars uses .to_list(10) and sorts by order — fine for 4 pillars; harmless.",
+    "pillar_llm._bump uses $inc with total_requests + optional field; works for both hit and miss paths. Good.",
+    "nex_os _pillar_kpis is reached when vertical==pillar_engine (confirmed via /api/nex-os/kpis?vertical=pillar_engine returning mode=live)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_pillar_engine.py (new)"
+  ],
+  "success_rate": {"backend": "100% (21/21)", "frontend": "100%"},
+  "test_credentials": "william@theexchangealliance.org / 6847Wdcaj! (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Created TEST_Pillar QA resident with intake_date 22 days ago (expected week ~4). It was ARCHIVED by test_zz_cleanup at end of run. Pre-existing TEST_Pillar Flow (6a341c92-060a-459a-9ea0-0b53cfcf9926) was used read-only for the admin UI tour and had an idle portal token issued (still active — safe to leave). LLM budget cap RESTORED to 500 after cap-exercise test. Final counters: fresh_calls=8, cached_hits=7, remaining=492.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Regression suite at /app/backend/tests/test_pillar_engine.py — run with `pytest backend/tests/test_pillar_engine.py -v -n 0`. Keeps Gemini usage minimal (1 fresh call per run thanks to warm cache). Pre-existing TEST_Pillar Flow resident is in phase II with week-2 PILLAR_1_INNER pending — reuse for UI smoke tests, don't delete. UI entry: Campus Resident capability card is cap_00 ONLY when it's the first card for the current user layout — resolve dynamically via JS evaluate that walks parents from the 'Campus Resident' text node to find [data-testid^='nds-cap-pop-cap_'].",
+  "rca of the issue": "N/A — no issues to RCA. Pillar Engine implementation (cache-first node gen with Gemini 2.5 Flash + fresh-call cap, portal magic-link, phase auto-advance, dual case_session_payout posting) passes every spec item in the review request."
+}
