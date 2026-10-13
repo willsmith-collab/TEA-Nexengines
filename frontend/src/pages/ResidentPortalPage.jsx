@@ -3,6 +3,8 @@ import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { Loader2, CheckCircle2 } from "lucide-react";
 import { PillarProgress } from "@/components/nds/windows/pillar/PillarProgress";
+import { residentDocApi } from "@/lib/docApi";
+import { RecipientInbox } from "@/components/nds/windows/doc/parts";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/re`;
 const errOf = (e) => e?.response?.data?.detail || "Something went wrong. Please try again.";
@@ -83,6 +85,10 @@ export default function ResidentPortalPage() {
             {data.assignments.length ? data.assignments.map((a) => (
               <TaskCard key={a.id} a={a} pillar={data.pillars.find((p) => p.id === a.pillar_id)} token={token} residentId={data.resident.id} onDone={load} />
             )) : <p data-testid="portal-no-tasks" className="text-white/60">You're all caught up. New tasks will appear here.</p>}
+            <section data-testid="portal-documents" className="space-y-3 pt-4">
+              <h2 className="text-xs uppercase tracking-[0.3em] text-[#d4a017]">Your documents</h2>
+              <RecipientInbox api={residentDocApi(token)} listPath="/portal/resident/assignments" prefix="portal-docs" />
+            </section>
           </>
         )}
       </div>

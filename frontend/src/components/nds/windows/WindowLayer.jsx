@@ -52,6 +52,11 @@ import ParAssignmentsContent from "@/components/nds/windows/ParAssignmentsConten
 import ParReferralsContent from "@/components/nds/windows/ParReferralsContent";
 import ParSponsorshipsContent from "@/components/nds/windows/ParSponsorshipsContent";
 import ParProgramStatsContent from "@/components/nds/windows/ParProgramStatsContent";
+import DocTemplateLibraryContent from "@/components/nds/windows/DocTemplateLibraryContent";
+import DocGeneratorContent from "@/components/nds/windows/DocGeneratorContent";
+import DocAssignmentsContent from "@/components/nds/windows/DocAssignmentsContent";
+import DocSignaturesContent from "@/components/nds/windows/DocSignaturesContent";
+import DocVaultContent from "@/components/nds/windows/DocVaultContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -97,6 +102,11 @@ const KIND_MAP = {
   par_referrals: { Content: ParReferralsContent, kicker: "// PARTNER · REFERRALS" },
   par_sponsorships: { Content: ParSponsorshipsContent, kicker: "// PARTNER · SPONSORSHIPS" },
   par_program_stats: { Content: ParProgramStatsContent, kicker: "// PARTNER · PROGRAM STATS" },
+  doc_template_library: { Content: DocTemplateLibraryContent, kicker: "// DOCUMENT · TEMPLATE LIBRARY" },
+  doc_generator: { Content: DocGeneratorContent, kicker: "// DOCUMENT · GENERATOR" },
+  doc_assignments: { Content: DocAssignmentsContent, kicker: "// DOCUMENT · ASSIGNMENTS" },
+  doc_signatures: { Content: DocSignaturesContent, kicker: "// DOCUMENT · SIGNATURES" },
+  doc_vault: { Content: DocVaultContent, kicker: "// DOCUMENT · VAULT" },
 };
 
 const titleFor = (win) => {

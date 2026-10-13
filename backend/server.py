@@ -3227,6 +3227,15 @@ from partner_engine import build_partner_engine, startup as _par_startup
 for _par_router in build_partner_engine(db, get_current_user, send_email_safe):
     api.include_router(_par_router)
 
+# Document Engine — doc_* collections (/api/doc/*)
+from doc_engine import build_doc_engine, startup as _doc_startup
+for _doc_router in build_doc_engine(db, get_current_user, send_email_safe):
+    api.include_router(_doc_router)
+
+@app.on_event("startup")
+async def _doc_engine_startup():
+    await _doc_startup(db)
+
 @app.on_event("startup")
 async def _partner_engine_startup():
     await _par_startup(db)

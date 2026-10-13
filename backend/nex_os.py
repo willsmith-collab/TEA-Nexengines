@@ -45,7 +45,7 @@ from pydantic import BaseModel, Field
 
 
 # Bump on any shape change to _default_schema() to force a reseed.
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 8
 
 
 # Body models — declared at module scope so FastAPI can correctly resolve
@@ -80,6 +80,7 @@ ENGINE_NAME = {
 
 ALL_ENGINES_ID = "all_engines"
 PILLAR_VERTICAL_ID = "pillar_engine"
+DOC_VERTICAL_ID = "document_engine"
 
 
 def _engine_filter(vertical_id: str) -> Optional[Dict[str, Any]]:
@@ -210,6 +211,23 @@ def _default_schema() -> Dict[str, Any]:
         ],
     }
 
+    document_engine = {
+        "id": DOC_VERTICAL_ID,
+        "label": "DOCUMENT ENGINE",
+        "tagline": "Templates · AI Drafting · Assignments · E-Signatures · Vault",
+        "accent": "gold",
+        "kpis": [
+            {"id": "templates", "label": "ACTIVE TEMPLATES", "icon": "briefcase", "format": "int", "value": 0},
+            {"id": "drafts", "label": "DRAFTS IN REVIEW", "icon": "receipt", "format": "int", "value": 0},
+            {"id": "pending", "label": "PENDING ASSIGNMENTS", "icon": "users", "format": "int", "value": 0},
+            {"id": "signatures", "label": "AWAITING SIGNATURE", "icon": "dollar", "format": "int", "value": 0},
+        ],
+        "steps": [{**s, "status_badge": "—"} for s in step_defs],
+        "live_feed_events": [
+            {"time": "—", "event": "No activity yet", "details": "Generated drafts, finalized PDFs and signatures will stream here.", "status": "info"},
+        ],
+    }
+
     return {
         "version": 1,
         "schema_version": SCHEMA_VERSION,
@@ -219,7 +237,7 @@ def _default_schema() -> Dict[str, Any]:
             "environment": "production",
             "wordmark": "TEA//",
         },
-        "verticals": [all_engines, resident_engine, pillar_engine, finance_engine, partner_engine],
+        "verticals": [all_engines, resident_engine, pillar_engine, finance_engine, partner_engine, document_engine],
         "capabilities_template": _capabilities_template(),
         "updated_at": _now_iso(),
         "updated_by": "system",
@@ -300,6 +318,11 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_par_03", "Referrals",           "LIVE",             "live",   "user-plus",       "Ambassador referrals for prospective residents with one-click convert",          "par_referrals", "/admin",          1, 0),
         ("cap_par_04", "Sponsorships",        "LIVE",             "live",   "handshake",       "Monthly, one-time and in-kind sponsorship commitments",                           "par_sponsorships", "/admin",       1, 0),
         ("cap_par_05", "Program Stats",       "LIVE",             "live",   "chart-pie",       "Aggregate-only program dashboard shared with ambassadors",                        "par_program_stats", "/admin",      1, 0),
+        ("cap_doc_01", "Template Library",    "LIVE",             "live",   "library",         "Reusable AI document templates with variable fields and TEA letterhead",         "doc_template_library", "/admin",   1, 0),
+        ("cap_doc_02", "Document Generator",  "LIVE",             "live",   "file-pen-line",   "AI drafts from templates, PMC edits, finalize to locked PDF",                    "doc_generator", "/admin",          1, 0),
+        ("cap_doc_03", "Assignments",         "LIVE",             "live",   "send",            "Send finalized documents to residents, partners, staff or one-time public links", "doc_assignments", "/admin",        1, 0),
+        ("cap_doc_04", "Signatures",          "LIVE",             "live",   "signature",       "Typed-name e-signatures with adopted script signature and signed PDF",           "doc_signatures", "/admin",         1, 0),
+        ("cap_doc_05", "Document Vault",      "LIVE",             "live",   "archive",         "Searchable read-only vault of finalized, assigned and signed documents",          "doc_vault", "/admin",              1, 0),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced
@@ -329,6 +352,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05"], "partner_engine"),
+        **dict.fromkeys(["cap_doc_01", "cap_doc_02", "cap_doc_03", "cap_doc_04", "cap_doc_05"], DOC_VERTICAL_ID),
     }
     for c in caps:
         c["vertical_id"] = vertical_of.get(c["id"], ALL_ENGINES_ID)
@@ -807,6 +831,8 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         par_asg     = await safe_count(db.par_assignments, {"status": "active"})
         par_ref     = await safe_count(db.par_referrals, {"status": {"$in": ["submitted", "reviewing"]}})
         par_sp      = await sponsorship_totals(db)
+        from doc_engine.vault import doc_stats
+        dst = await doc_stats(db)
         sms_msgs       = await safe_count(db.sms_message_logs)
         distributions  = await safe_count(db.distributions)
         paid_briefs    = await safe_count(db.friction_audits, {"status": "paid"})
@@ -832,6 +858,11 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_par_03": {"metric": f"{par_ref} TO REVIEW", "is_live": True},
             "cap_par_04": {"metric": f"{par_sp['count']} ACTIVE · ${par_sp['monthly']:,.0f}/MO", "is_live": True},
             "cap_par_05": {"metric": "AGGREGATE ONLY", "is_live": True},
+            "cap_doc_01": {"metric": f"{dst['active_templates']} ACTIVE TEMPLATES", "is_live": True},
+            "cap_doc_02": {"metric": f"{dst['open_drafts']} IN DRAFT / REVIEW", "is_live": True},
+            "cap_doc_03": {"metric": f"{dst['pending_assignments']} PENDING", "is_live": True},
+            "cap_doc_04": {"metric": f"{dst['pending_signatures']} AWAITING SIGNATURE", "is_live": True},
+            "cap_doc_05": {"metric": "READ-ONLY VAULT", "is_live": True},
             "cap_fin_15": {"metric": "9 REPORTS · CSV", "is_live": True},
             "cap_fin_16": {"metric": "LIVE SNAPSHOT", "is_live": True},
             "cap_fin_13": {"metric": f"{fin_ch_open} OPEN · {fin_ch_flag} FLAGGED", "is_live": True},
@@ -882,6 +913,12 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             return {"vertical": vertical, "mode": "live", "kpis": await _pillar_kpis(db)}
         if vertical == "finance_engine":
             return {"vertical": vertical, "mode": "live", "kpis": await _fin_kpis(db)}
+        if vertical == DOC_VERTICAL_ID:
+            from doc_engine.vault import doc_stats
+            st = await doc_stats(db)
+            vals = [st["active_templates"], st["open_drafts"], st["pending_assignments"], st["pending_signatures"]]
+            return {"vertical": vertical, "mode": "live", "kpis": [
+                {**k, "value": val, "delta": None, "tone": "up", "is_live": True} for k, val in zip(v.get("kpis", []), vals)]}
         ef = _engine_filter(vertical)
         if ef is None:
             return {"vertical": vertical, "mode": "live", "kpis": []}

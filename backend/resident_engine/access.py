@@ -10,6 +10,7 @@ STAFF_PERMS = {
     "case_manager": "Case manager — works their assigned residents",
     "house_manager": "House manager — sees their assigned properties",
     "cao": "CAO — sees all properties, rooms and incidents; gets incident SMS",
+    "pmc": "PMC lead — edit, finalize and assign any Document Engine document",
 }
 
 

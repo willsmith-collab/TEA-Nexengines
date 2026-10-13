@@ -6,6 +6,10 @@ import { ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/par
 import PortalResidents from "@/components/partner/PortalResidents";
 import { PortalAgency, PortalReferrals, PortalSponsorships } from "@/components/partner/PortalSections";
 import ProgramStatsView from "@/components/nds/windows/partner/ProgramStatsView";
+import { partnerDocApi } from "@/lib/docApi";
+import { RecipientInbox } from "@/components/nds/windows/doc/parts";
+
+const PortalDocuments = () => <RecipientInbox api={partnerDocApi} listPath="/portal/partner/assignments" prefix="portal-docs" />;
 
 function PortalStats() {
   const [state, load] = useLoad(() => portalApi.get("/portal/stats"), []);
@@ -16,7 +20,7 @@ function PortalStats() {
 
 const SECTIONS = [["residents", "Residents", "view_resident_profile", PortalResidents], ["agency", "Agency distributions", "view_agency_distributions", PortalAgency],
   ["referrals", "Referrals", "submit_referrals", PortalReferrals], ["sponsorships", "Sponsorships", "manage_sponsorships", PortalSponsorships],
-  ["stats", "Program stats", "view_program_stats", PortalStats]];
+  ["stats", "Program stats", "view_program_stats", PortalStats], ["documents", "Documents", null, PortalDocuments]];
 
 export default function PartnerPortalPage() {
   const nav = useNavigate();
@@ -28,7 +32,7 @@ export default function PartnerPortalPage() {
     portalApi.get("/portal/me").then(setMe).catch(() => { localStorage.removeItem(PARTNER_TOKEN_KEY); nav("/partner/login"); });
   }, [nav]);
   if (!me) return <div className="min-h-screen bg-[#07080a] flex items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-[#d4a017]" /></div>;
-  const allowed = SECTIONS.filter(([, , p]) => me.permissions[p]?.granted);
+  const allowed = SECTIONS.filter(([, , p]) => !p || me.permissions[p]?.granted);
   const active = allowed.find(([k]) => k === section) || allowed[0];
   const logout = () => { localStorage.removeItem(PARTNER_TOKEN_KEY); nav("/partner/login"); };
   return (

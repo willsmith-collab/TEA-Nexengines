@@ -47,6 +47,7 @@ import DatabaseManagerPage from "@/pages/admin/DatabaseManagerPage";
 import RoiDashboardPage from "@/pages/admin/RoiDashboardPage";
 import PillarHealthPage from "@/pages/admin/PillarHealthPage";
 import ResidentPortalPage from "@/pages/ResidentPortalPage";
+import DocSignPage from "@/pages/DocSignPage";
 import PartnerLoginPage from "@/pages/partner/PartnerLoginPage";
 import PartnerSetPasswordPage from "@/pages/partner/PartnerSetPasswordPage";
 import PartnerPortalPage from "@/pages/partner/PartnerPortalPage";
@@ -97,6 +98,7 @@ const AppRoutes = () => {
     pathname.startsWith("/new-brief") ||
     pathname.startsWith("/portal/") ||
     pathname.startsWith("/partner") ||
+    pathname.startsWith("/doc/") ||
     pathname === "/privacy";
 
   return (
@@ -159,6 +161,7 @@ const AppRoutes = () => {
           <Route path="/partner/login" element={<PartnerLoginPage />} />
           <Route path="/partner/set-password" element={<PartnerSetPasswordPage />} />
           <Route path="/partner" element={<PartnerPortalPage />} />
+          <Route path="/doc/sign" element={<DocSignPage />} />
           {/* Checkout */}
           <Route path="/checkout/success" element={<CheckoutSuccess />} />
           <Route path="/checkout/cancel" element={<CheckoutCancel />} />

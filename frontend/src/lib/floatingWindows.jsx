@@ -62,6 +62,11 @@ const DEFAULT_SIZE = {
   par_referrals: { w: 940, h: 760 },
   par_sponsorships: { w: 900, h: 740 },
   par_program_stats: { w: 900, h: 760 },
+  doc_template_library: { w: 920, h: 780 },
+  doc_generator: { w: 980, h: 820 },
+  doc_assignments: { w: 940, h: 780 },
+  doc_signatures: { w: 900, h: 760 },
+  doc_vault: { w: 1040, h: 780 },
 };
 
 const cascadeStep = 32;
