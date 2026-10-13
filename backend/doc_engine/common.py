@@ -74,3 +74,17 @@ async def transition(db, coll: str, rec: dict, to_status: str, user, note: str =
     await db[C[coll]].update_one({"id": rec["id"]}, {"$set": patch, "$push": {
         "history": history_entry(user, rec.get("status"), to_status, note)}})
     return await db[C[coll]].find_one({"id": rec["id"]}, {"_id": 0})
+
+
+def brand_email(inner: str, origin: str = "") -> str:
+    """Wrap email body with the TEA seal (loaded from the app's public /brand path) and footer."""
+    logo = (f'<img src="{origin.rstrip("/")}/brand/tea-logo-128.png" width="72" height="72" alt="The Exchange Alliance" '
+            'style="display:block;margin:0 auto 12px;border:0;border-radius:50%">') if origin else ""
+    return ('<div style="background:#f4f1ea;padding:24px 12px;font-family:Arial,Helvetica,sans-serif">'
+            '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:10px;padding:28px 28px 20px;'
+            'border-top:4px solid #B08D3C;color:#1b2433;font-size:15px;line-height:1.55">'
+            f'<div style="text-align:center">{logo}<div style="font-weight:700;letter-spacing:.06em;color:#0B1F3A;'
+            f'font-size:13px">THE EXCHANGE ALLIANCE</div><div style="color:#B08D3C;font-size:12px;font-style:italic;'
+            f'margin:2px 0 18px">{ORG["tagline_2"]}</div></div>{inner}'
+            f'<div style="border-top:1px solid #eee;margin-top:22px;padding-top:10px;color:#888;font-size:11px;'
+            f'text-align:center">{ORG["name"]} · {ORG["executive_office"]}</div></div></div>')

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from . import signing
-from .common import C, TOKEN_HOURS, actor, get_or_404, history_entry, new_id, now, require_pmc, require_reason, \
+from .common import C, TOKEN_HOURS, actor, brand_email, get_or_404, history_entry, new_id, now, require_pmc, require_reason, \
     require_sa, transition
 from .documents import ReasonIn
 
@@ -41,9 +41,9 @@ def _origin(request: Request) -> str:
 
 def _email_html(a: dict, title: str, link: str) -> str:
     verb = "sign" if a["assignment_type"] == "signature_required" else "review and acknowledge"
-    return (f"<p>Hello {html.escape(a['recipient_name'])},</p><p>The Exchange Alliance has shared "
+    return brand_email(f"<p>Hello {html.escape(a['recipient_name'])},</p><p>The Exchange Alliance has shared "
             f"<b>{html.escape(title)}</b> for you to {verb}.</p><p><a href=\"{link}\">Open the document</a></p>"
-            f"<p>This one-time link expires in {TOKEN_HOURS} hours.</p>")
+            f"<p>This one-time link expires in {TOKEN_HOURS} hours.</p>", link.split("/doc/sign")[0])
 
 
 async def _recipient(db, body: AssignIn) -> dict:

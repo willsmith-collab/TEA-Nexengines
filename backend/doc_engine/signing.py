@@ -9,7 +9,7 @@ from fastapi import HTTPException, Request
 
 from documents import APP_NAME
 
-from .common import C, get_or_404, history_entry, new_id, now, transition
+from .common import C, brand_email, get_or_404, history_entry, new_id, now, transition
 from .documents import store_pdf, stream_pdf
 from .pdf import render_signed
 
@@ -26,9 +26,9 @@ async def email_signed_copy(db, a: dict, title: str, sig: dict, data: bytes) -> 
     """Background: email the signer their signed PDF as an attachment and note the result on the assignment."""
     if not (a.get("recipient_email") and MAILER["send"]):
         return
-    body = (f"<p>Hello {html.escape(a['recipient_name'])},</p><p>Thank you for signing <b>{html.escape(title)}</b>. "
+    body = brand_email(f"<p>Hello {html.escape(a['recipient_name'])},</p><p>Thank you for signing <b>{html.escape(title)}</b>. "
             f"Your signed copy is attached for your records.</p><p>Signed as {html.escape(sig['typed_name'])} on "
-            f"{sig['signed_at'][:19].replace('T', ' ')} UTC.</p><p>The Exchange Alliance</p>")
+            f"{sig['signed_at'][:19].replace('T', ' ')} UTC.</p>", a.get("link_origin") or "")
     safe = "".join(ch for ch in title if ch.isalnum() or ch in " -_")[:60] or "document"
     try:
         sent = await MAILER["send"](a["recipient_email"], f"Your signed copy: {title}", body,

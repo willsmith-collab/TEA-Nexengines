@@ -1,9 +1,9 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useLabel } from "@/lib/dynamicEngine";
 import { useNexOs } from "@/lib/nexOs";
 import { useDemoMode } from "@/lib/demoMode";
-import { MousePointerClick, PlayCircle, Download, Globe, Home } from "lucide-react";
+import { MousePointerClick, PlayCircle, Download, Globe, Home, MoreHorizontal } from "lucide-react";
 import { TeaLogo } from "@/components/TeaLogo";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
@@ -20,6 +20,14 @@ export default function NdsHeader() {
   // Wordmark is hardcoded to the /demo-aligned brand so the operator console
   // matches the prospect surface without a schema-labels migration.
   const wordmark = "THE EXCHANGE ALLIANCE";
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia("(max-width: 767px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)");
+    const on = (e) => { setIsMobile(e.matches); setMenuOpen(false); };
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
   const statusLabel = useLabel("nds.header.status", "LIVE");
   const envLabel = useLabel("nds.header.env", (brand.environment || "production").toUpperCase());
   const opsLabel = useLabel("nds.header.ops", "OPERATING SYSTEM · NDS-1");
@@ -57,30 +65,8 @@ export default function NdsHeader() {
     }
   };
 
-  return (
-    <header
-      data-testid="nds-header"
-      className="w-full border-b border-white/8 bg-navy-900/90 backdrop-blur-md sticky top-0 z-40"
-    >
-      <div className="w-full max-w-[1920px] mx-auto flex items-center justify-between gap-4 px-4 md:px-6 lg:px-10 py-4 flex-wrap">
-        {/* Brand — blue→cyan→emerald gradient CPU tile + wordmark + version pill */}
-        <Link to={demoMode ? "/demo" : "/os"} data-testid="nds-brand-link" className="flex items-center gap-3 group min-w-0">
-          <TeaLogo size={44} testid="nds-brand-logo" className="transition-transform duration-300 group-hover:scale-105" />
-          <div className="flex flex-col leading-tight">
-            <div className="flex items-center gap-2">
-              <span className="text-lg font-extrabold tracking-tight text-white">
-                {wordmark}
-              </span>
-              <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-brand-blue/10 text-brand-cyan border border-brand-blue/30">
-                v4.8 enterprise
-              </span>
-            </div>
-            <span className="text-[10px] font-mono tracking-[0.14em] uppercase text-slate-400 mt-0.5">{opsLabel}{demoMode ? " · PROSPECT DEMO" : ""}</span>
-          </div>
-        </Link>
-
-        {/* Right rail */}
-        <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">
+  const rail = (
+    <>
           {demoMode ? (
             <div
               className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 text-amber-400 font-mono text-[0.6rem] tracking-[0.14em] uppercase"
@@ -146,7 +132,7 @@ export default function NdsHeader() {
               type="button"
               onClick={onExport}
               data-testid="nds-export-audit"
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-brand-blue/20 hover:bg-brand-blue/30 text-brand-cyan border border-brand-blue/40 text-[0.65rem] md:text-xs font-mono font-medium tracking-[0.14em] uppercase transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-brand-blue/20 hover:bg-brand-blue/30 text-brand-cyan border border-brand-blue/40 text-[0.65rem] md:text-xs font-mono font-medium tracking-[0.14em] uppercase transition"
               title="Export live KPIs + capability roster as .txt"
             >
               <Download className="w-3.5 h-3.5" /> Export Audit
@@ -185,7 +171,49 @@ export default function NdsHeader() {
               <SystemConsoleMenu />
             </>
           )}
-        </div>
+
+    </>
+  );
+
+  return (
+    <header
+      data-testid="nds-header"
+      className="w-full border-b border-white/8 bg-navy-900/90 backdrop-blur-md sticky top-0 z-40"
+    >
+      <div className="w-full max-w-[1920px] mx-auto flex items-center justify-between gap-4 px-4 md:px-6 lg:px-10 py-3 md:py-4 flex-nowrap md:flex-wrap">
+        {/* Brand — blue→cyan→emerald gradient CPU tile + wordmark + version pill */}
+        <Link to={demoMode ? "/demo" : "/os"} data-testid="nds-brand-link" className="flex items-center gap-3 group min-w-0">
+          <TeaLogo size={isMobile ? 38 : 44} testid="nds-brand-logo" className="transition-transform duration-300 group-hover:scale-105" />
+          <div className="flex flex-col leading-tight min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-[0.95rem] sm:text-lg font-extrabold tracking-tight text-white whitespace-nowrap truncate">
+                {wordmark}
+              </span>
+              <span className="hidden sm:inline text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-brand-blue/10 text-brand-cyan border border-brand-blue/30">
+                v4.8 enterprise
+              </span>
+            </div>
+            <span className="text-[9px] sm:text-[10px] font-mono tracking-[0.14em] uppercase text-slate-400 mt-0.5 truncate">{opsLabel}{demoMode ? " · PROSPECT DEMO" : ""}</span>
+          </div>
+        </Link>
+
+        {isMobile ? (
+          <div className="relative shrink-0" data-testid="nds-mobile-menu">
+            <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} aria-label="More options"
+              data-testid="nds-mobile-menu-toggle"
+              className="w-10 h-10 grid place-items-center rounded-lg border border-slate-700 bg-navy-950 text-slate-200 hover:text-white hover:border-brand-cyan/60 transition-colors">
+              <MoreHorizontal className="w-5 h-5" />
+            </button>
+            {menuOpen && <>
+              <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} data-testid="nds-mobile-menu-backdrop" />
+              <div data-testid="nds-mobile-menu-panel" className="absolute right-0 top-full mt-2 z-50 w-[min(92vw,340px)] p-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-700 bg-navy-900 shadow-2xl shadow-black/60">
+                {rail}
+              </div>
+            </>}
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">{rail}</div>
+        )}
       </div>
     </header>
   );

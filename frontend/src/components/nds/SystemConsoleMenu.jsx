@@ -88,7 +88,7 @@ export default function SystemConsoleMenu() {
       {open && (
         <div
           data-testid="nds-system-console-menu"
-          className="absolute right-0 top-full mt-2 w-[340px] bg-[#0B1220] border border-white/10 shadow-[0_30px_80px_rgba(0,0,0,0.65)] z-50"
+          className="fixed left-2 right-2 top-[72px] max-h-[75vh] overflow-y-auto md:max-h-none md:overflow-visible md:absolute md:left-auto md:right-0 md:top-full md:mt-2 md:w-[340px] bg-[#0B1220] border border-white/10 shadow-[0_30px_80px_rgba(0,0,0,0.65)] z-50"
         >
           <div className="px-4 py-3 border-b border-white/10">
             <div className="font-mono text-[0.6rem] tracking-[0.24em] text-nex-gold uppercase">

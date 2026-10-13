@@ -11,12 +11,13 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import HRFlowable, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import HRFlowable, Image, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from .common import ORG
 
 FONT_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "fonts", "GreatVibes-Regular.ttf")
 SCRIPT_FONT = "GreatVibes"
+SEAL_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "brand", "tea-logo.png")
 pdfmetrics.registerFont(TTFont(SCRIPT_FONT, FONT_PATH))
 
 _ss = getSampleStyleSheet()
@@ -41,6 +42,7 @@ def _inline(text: str) -> str:
 
 def _letterhead() -> list:
     return [
+        Image(SEAL_PATH, width=0.85 * inch, height=0.85 * inch), Spacer(1, 4),
         Paragraph(html.escape(ORG["name"]), S["org"]),
         Paragraph(html.escape(ORG["classification"]), S["small"]),
         Paragraph(f"Principal Office: {html.escape(ORG['principal_office'])} · Executive Office: "

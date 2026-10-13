@@ -230,3 +230,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 — TEA logo
 - TEA seal (from user upload 'TEA (2400 x 2400 px) LOGO.webp', circle-masked transparent PNGs in frontend/public/brand/tea-logo-{128,512}.png) via components/TeaLogo.jsx: admin NdsHeader (replaces Cpu tile), partner login + portal, resident portal, public /doc/sign.
+
+## 2026-06 — Branding + mobile header
+- Mobile (<768px) admin header: logo + title on one row, other controls in a ⋯ menu (nds-mobile-menu-toggle/panel); System Console dropdown goes full-width on phones.
+- TEA-branded emails (doc_engine.common.brand_email; seal loaded from <origin>/brand/tea-logo-128.png) for assignment, reminder and signed-copy emails.
+- PDF letterhead now includes the seal (backend/static/brand/tea-logo.png).
+- Favicon/apple-touch/manifest icons replaced with TEA seal (public/favicon.ico, tea-favicon.png, apple-touch-icon.png, manifest.json).
