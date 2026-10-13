@@ -74,7 +74,6 @@ def _now_iso() -> str:
 # (no Mongo filter on `engine_recommendation`). Not present in this dict.
 ENGINE_NAME = {
     "resident_engine": "Resident Engine",
-    "pillar_engine":   "Pillar Engine",
     "finance_engine":  "Finance Engine",
     "partner_engine":  "Partner Engine",
 }
@@ -166,27 +165,6 @@ def _default_schema() -> Dict[str, Any]:
             {"time": "—", "event": "No activity yet", "details": "Resident intakes, bed assignments, and case notes will stream here.", "status": "info"},
         ],
     }
-    # ── Pillar Engine ───────────────────────────────────────
-    pillar_engine = {
-        "id": "pillar_engine",
-        "label": "PILLAR ENGINE",
-        "tagline": "4 Pillars · Life Skills · Christ-Centered Growth",
-        "accent": "gold",
-        "kpis": [
-            {**kpi_labels[0], "value": 0},
-            {**kpi_labels[1], "value": 0},
-            {**kpi_labels[2], "value": 0},
-            {**kpi_labels[3], "value": 0},
-        ],
-        "steps": [
-            {**s, "status_badge": bd} for s, bd in zip(step_defs, [
-                "—", "—", "—", "—", "—", "—", "—", "—", "—", "—",
-            ])
-        ],
-        "live_feed_events": [
-            {"time": "—", "event": "No activity yet", "details": "Pillar check-ins, graduation gates, and curriculum events will stream here.", "status": "info"},
-        ],
-    }
     # ── Finance Engine ──────────────────────────────────────
     finance_engine = {
         "id": "finance_engine",
@@ -239,7 +217,7 @@ def _default_schema() -> Dict[str, Any]:
             "environment": "production",
             "wordmark": "TEA//",
         },
-        "verticals": [all_engines, resident_engine, pillar_engine, finance_engine, partner_engine],
+        "verticals": [all_engines, resident_engine, finance_engine, partner_engine],
         "capabilities_template": _capabilities_template(),
         "updated_at": _now_iso(),
         "updated_by": "system",
@@ -288,6 +266,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_22", "Custom Build B",           "OPEN SLOT",       "queued", "puzzle",          "A bespoke build defined during scoping — priced flat at T6.",                    "open_module", None,                           6, 1500),
         ("cap_23", "Custom Build C",           "OPEN SLOT",       "queued", "puzzle",          "A bespoke build defined during scoping — priced flat at T6.",                    "open_module", None,                           6, 1500),
         ("cap_24", "Custom Build D",           "OPEN SLOT",       "queued", "puzzle",          "A bespoke build defined during scoping — priced flat at T6.",                    "open_module", None,                           6, 1500),
+        ("cap_26", "Pillar Engine",            "4 PILLARS · DACE", "live",   "layers",          "Four pillars, resident homework and staff verification — one card per pillar.", "pillar_engine", "/admin",                  1,  0),
     ]
     return [
         {
@@ -328,23 +307,6 @@ class SchemaIn(BaseModel):
 # ============================================================
 # LIVE-MODE AGGREGATORS
 # ============================================================
-async def _pillar_kpis(db) -> List[Dict[str, Any]]:
-    """Pillar Engine KPIs read live from re_pillar_assignments + re_participant_state."""
-    pa = db["re_pillar_assignments"]
-    month = datetime.now(timezone.utc).strftime("%Y-%m")
-    states = await db["re_participant_state"].find({}, {"completion_pct": 1}).to_list(5000)
-    avg = round(sum(s.get("completion_pct") or 0 for s in states) / len(states), 1) if states else 0
-    rows = [
-        ("open_tasks", "OPEN PILLAR TASKS", "briefcase", "int", await pa.count_documents({"status": "pending"})),
-        ("awaiting", "AWAITING STAFF", "users", "int", await pa.count_documents({"status": "resident_submitted"})),
-        ("assessed", "ASSESSED THIS MONTH", "receipt", "int",
-         await pa.count_documents({"status": "staff_assessed", "staff_response_at": {"$regex": f"^{month}"}})),
-        ("completion", "AVG COMPLETION %", "dollar", "int", avg),
-    ]
-    return [{"id": i, "label": label, "icon": icon, "format": fmt, "value": val, "delta": None, "tone": "up",
-             "is_live": True} for i, label, icon, fmt, val in rows]
-
-
 async def _live_kpis(db, engine_filter: Dict[str, Any], template_kpis: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Compute the 4 KPI values from `friction_audits`.
 
@@ -709,7 +671,8 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         documents      = await safe_count(db.documents)
         users_count    = await safe_count(db.users)
         sms_msgs       = await safe_count(db.sms_message_logs)
-        timeline_evts  = await safe_count(db.crm_timeline_events)
+        pillar_open    = await safe_count(db.re_pillar_assignments, {"status": "pending"})
+        pillar_review  = await safe_count(db.re_pillar_assignments, {"status": "resident_submitted"})
         bank_accts     = await safe_count(db.bank_accounts, {"archived": {"$ne": True}})
         distributions  = await safe_count(db.distributions)
         bills_open     = await safe_count(db.bills, {"status": {"$ne": "paid"}})
@@ -744,6 +707,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_18": {"metric": pill(distributions, "distribution"),"is_live": distributions > 0},
             "cap_19": {"metric": "QUEUED · Q3",                      "is_live": False},
             "cap_20": {"metric": "WIP · Q3",                         "is_live": False},
+            "cap_26": {"metric": f"{pillar_open} OPEN · {pillar_review} REVIEW", "is_live": True},
         }}
 
     @public.get("/kpis")
@@ -764,8 +728,6 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         ef = _engine_filter(vertical)
         if ef is None:
             return {"vertical": vertical, "mode": "live", "kpis": []}
-        if vertical == "pillar_engine":
-            return {"vertical": vertical, "mode": "live", "kpis": await _pillar_kpis(db)}
         kpis = await _live_kpis(db, ef, v.get("kpis", []))
         return {"vertical": vertical, "mode": "live", "kpis": kpis}
 
@@ -1125,3 +1087,8 @@ async def ensure_nex_os_schema(db) -> None:
             {"version": 1},
             {"$set": {"capabilities_template": merged, "updated_at": _now_iso()}},
         )
+    # Pillar Engine is a capability card (cap_25), no longer a vertical pill.
+    stored_verticals = existing.get("verticals") or []
+    if any(v.get("id") == "pillar_engine" for v in stored_verticals):
+        await db.nex_os_schema.update_one({"version": 1}, {"$set": {
+            "verticals": [v for v in stored_verticals if v.get("id") != "pillar_engine"], "updated_at": _now_iso()}})

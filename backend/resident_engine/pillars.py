@@ -83,9 +83,17 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/pillar-assignments")
     async def list_assignments(status: Optional[str] = None, resident_id: Optional[str] = None,
-                               user=Depends(get_user)):  # noqa: ARG001
-        flt = {k: v for k, v in {"status": status, "resident_id": resident_id}.items() if v}
-        docs = await db[C["pillar_assignments"]].find(flt, {"_id": 0}).sort("assigned_at", -1).to_list(1000)
+                               pillar_id: Optional[str] = None, user=Depends(get_user)):  # noqa: ARG001
+        flt = {k: v for k, v in {"status": status, "resident_id": resident_id, "pillar_id": pillar_id}.items() if v}
+        await mark_overdue(db, {k: v for k, v in flt.items() if k != "status"})
+        docs = await db[C["pillar_assignments"]].find(flt, {"_id": 0, "node_snapshot": 0}).sort("assigned_at", -1).to_list(5000)
+        names = {r["id"]: f"{r['first_name']} {r['last_name']}" for r in await db[C["residents"]].find(
+            {"id": {"$in": list({d["resident_id"] for d in docs})}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1}).to_list(5000)}
+        hw = {h["id"]: h for h in await db[C["homework_tasks"]].find(
+            {"id": {"$in": [d["homework_task_id"] for d in docs]}}, {"_id": 0, "id": 1, "status": 1, "urgent": 1}).to_list(5000)}
+        for d in docs:
+            h = hw.get(d["homework_task_id"]) or {}
+            d.update(resident_name=names.get(d["resident_id"]), homework_status=h.get("status"), urgent=bool(h.get("urgent")))
         return {"assignments": docs}
 
     @r.post("/residents/{rid}/pillar-assignments", status_code=201)
@@ -183,51 +191,6 @@ def build(db, get_user) -> APIRouter:
             "homework": await db[C["homework_tasks"]].find({"resident_id": rid}, {"_id": 0})
             .sort("assigned_at", -1).to_list(500),
         }
-
-    @r.get("/pillar-board")
-    async def pillar_board(user=Depends(get_user)):  # noqa: ARG001
-        await mark_overdue(db, {})
-        residents = {d["id"]: d for d in await db[C["residents"]].find(
-            {"status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1,
-                                   "intake_date": 1}).to_list(5000)}
-        assigns = await db[C["pillar_assignments"]].find({}, {"_id": 0, "node_snapshot": 0}).to_list(20000)
-        hw = {h["id"]: h for h in await db[C["homework_tasks"]].find(
-            {"status": {"$nin": ["verified", "waived"]}}, {"_id": 0, "id": 1, "status": 1, "urgent": 1,
-                                                          "due_at": 1}).to_list(20000)}
-        states = {s["resident_id"]: s for s in await db[C["participant_state"]].find(
-            {}, {"_id": 0, "resident_id": 1, "pillar_progress": 1, "expected_week": 1}).to_list(5000)}
-
-        def name(r):
-            return f"{r['first_name']} {r['last_name']}"
-
-        board = []
-        for p in await db[C["pillars"]].find({}, {"_id": 0}).sort("order", 1).to_list(10):
-            mine = [a for a in assigns if a["pillar_id"] == p["id"]]
-            open_rows, open_ids = [], set()
-            for a in mine:
-                if a["status"] == "staff_assessed" or a["resident_id"] not in residents:
-                    continue
-                h = hw.get(a["homework_task_id"]) or {}
-                open_ids.add(a["resident_id"])
-                open_rows.append({"assignment_id": a["id"], "resident_id": a["resident_id"],
-                                  "resident_name": name(residents[a["resident_id"]]), "program_week": a["program_week"],
-                                  "status": a["status"], "homework_status": h.get("status"),
-                                  "urgent": bool(h.get("urgent")), "due_at": h.get("due_at"),
-                                  "assigned_at": a["assigned_at"]})
-            unassigned = [{"resident_id": rid, "resident_name": name(r),
-                           "next_week": ((states.get(rid) or {}).get("pillar_progress", {}).get(p["id"], {})
-                                         .get("last_week", 0)) + 1}
-                          for rid, r in residents.items() if rid not in open_ids]
-            board.append({
-                "pillar": p,
-                "counts": {"total": len(mine), **{s: sum(1 for a in mine if a["status"] == s)
-                                                  for s in ("pending", "resident_submitted", "staff_assessed")}},
-                "assigned": sorted([x for x in open_rows if x["status"] == "pending"], key=lambda x: x["assigned_at"]),
-                "review": sorted([x for x in open_rows if x["status"] == "resident_submitted"],
-                                 key=lambda x: x["assigned_at"]),
-                "not_assigned": sorted(unassigned, key=lambda x: x["resident_name"]),
-            })
-        return {"board": board}
 
     @r.get("/llm-budget")
     async def llm_budget(user=Depends(require_sa)):  # noqa: ARG001

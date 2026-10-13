@@ -29,16 +29,16 @@ const DEFAULT_SIZE = {
   cardConfig:    { w: 520, h: 640 },
   resident_intake: { w: 640, h: 720 },
   campus_residents: { w: 760, h: 720 },
-  pillar_resident: { w: 760, h: 720 },
+  pillar_engine: { w: 900, h: 760 },
 };
 
 const cascadeStep = 32;
 
-const nextPosition = (index) => {
+const nextPosition = (index, w = 360) => {
   if (typeof window === "undefined") return { x: 100, y: 100 };
   const baseX = Math.max(24, Math.round(window.innerWidth * 0.55));
   const baseY = 120;
-  const x = Math.min(window.innerWidth - 360, baseX + (index % 6) * cascadeStep);
+  const x = Math.max(16, Math.min(window.innerWidth - Math.min(w, window.innerWidth) - 16, baseX + (index % 6) * cascadeStep));
   const y = Math.min(window.innerHeight - 200, baseY + (index % 6) * cascadeStep);
   return { x, y };
 };
@@ -54,7 +54,7 @@ export const FloatingWindowsProvider = ({ children }) => {
   const openWindow = useCallback((kind, payload = {}) => {
     const id = `win-${++idRef.current}`;
     const size = DEFAULT_SIZE[kind] || { w: 480, h: 500 };
-    const pos = nextPosition(openCountRef.current++);
+    const pos = nextPosition(openCountRef.current++, size.w);
     const z = bumpZ();
     setWindows((ws) => [...ws, { id, kind, payload, x: pos.x, y: pos.y, w: size.w, h: size.h, z, minimized: false }]);
     return id;

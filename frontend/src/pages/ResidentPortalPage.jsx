@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { Loader2, CheckCircle2 } from "lucide-react";
-import { PillarProgress } from "@/components/nds/windows/resident/PillarProgress";
+import { PillarProgress } from "@/components/nds/windows/pillar/PillarProgress";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/re`;
 const errOf = (e) => e?.response?.data?.detail || "Something went wrong. Please try again.";

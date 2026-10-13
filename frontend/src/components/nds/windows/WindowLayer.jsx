@@ -19,7 +19,7 @@ import {
 } from "@/components/nds/windows/ActionContent";
 import CampusResidentContent from "@/components/nds/windows/CampusResidentContent";
 import ResidentIntakeContent from "@/components/nds/windows/ResidentIntakeContent";
-import PillarResidentPanel from "@/components/nds/windows/resident/PillarResidentPanel";
+import PillarEngineContent from "@/components/nds/windows/PillarEngineContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -32,7 +32,7 @@ const KIND_MAP = {
   cardConfig:        { Content: CardConfigContent,    kicker: "// CONFIGURE CARD" },
   campus_residents:  { Content: CampusResidentContent, kicker: "// CAMPUS · RESIDENT ROSTER" },
   resident_intake:   { Content: ResidentIntakeContent, kicker: "// RESIDENT ENGINE · INTAKE" },
-  pillar_resident:   { Content: PillarResidentPanel, kicker: "// PILLAR ENGINE · RESIDENT" },
+  pillar_engine:     { Content: PillarEngineContent, kicker: "// PILLAR ENGINE" },
 };
 
 const titleFor = (win) => {
