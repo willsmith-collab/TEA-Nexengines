@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import HTTPException
 
@@ -32,7 +32,7 @@ BUCKETS = ("checking", "savings", "loan", "escrow", "program_fee", "payout", "pe
 DIRECTIONS = {"debit", "credit"}
 REASON_REQUIRED = {"adjustment", "correction"}
 
-C = {name: f"fin_{name}" for name in ("transactions", "paychecks", "savings_requests", "penalties")}
+C = {name: f"fin_{name}" for name in ("transactions", "paychecks", "savings_requests", "penalties", "invoices", "invoice_lines", "vendors")}
 RESIDENTS = "re_residents"
 LEGACY_RENAMES = {
     "finance_transactions": "fin_bank_transactions",
@@ -53,6 +53,24 @@ def new_id() -> str:
 
 def actor(user: dict) -> dict:
     return {"id": user.get("id"), "name": user.get("name") or user.get("email"), "email": user.get("email")}
+
+
+def pay_friday(period_end: str, self_reported: bool) -> str:
+    """The ONLY Friday-snapping rule. Self-reported: first Friday on/after period_end.
+    Otherwise: first Friday on/after period_end + 3 business days."""
+    d = date.fromisoformat(period_end[:10])
+    if not self_reported:
+        added = 0
+        while added < 3:
+            d += timedelta(days=1)
+            if d.weekday() < 5:
+                added += 1
+    return (d + timedelta(days=(4 - d.weekday()) % 7)).isoformat()
+
+
+def require_super(user: dict, what: str) -> None:
+    if user.get("role") != "super_admin":
+        raise HTTPException(status_code=403, detail=f"Only a super admin can {what}")
 
 
 def empty_balances() -> dict:
@@ -110,7 +128,9 @@ async def ensure_indexes(db) -> None:
     await t.create_index("created_at")
     if "resident_id_1_bucket_1" in await t.index_information():
         await t.drop_index("resident_id_1_bucket_1")
-    for name in ("paychecks", "savings_requests", "penalties"):
+    await db[C["invoices"]].create_index([("vendor_id", 1), ("pay_date", 1)])
+    await db[C["invoice_lines"]].create_index([("invoice_id", 1), ("created_at", 1)])
+    for name in ("paychecks", "savings_requests", "penalties", "invoices", "vendors"):
         await db[C[name]].create_index("id", unique=True)
         await db[C[name]].create_index([("resident_id", 1), ("created_at", -1)])
         await db[C[name]].create_index("status")

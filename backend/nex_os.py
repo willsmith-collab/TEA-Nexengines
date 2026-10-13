@@ -270,7 +270,6 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_12", "Inventory Catalog",      "QUEUED",           "queued", "package",         "SKU + serial tracking with reorder thresholds. Comes online in Q2.",             "open_module", None,                           4, 520),
         ("cap_06", "Client Micro-Landings",  "LIVE",             "live",   "link",            "Spin up a branded prospect preview page and share the link.",                    "open_module", "/admin/previews",              4, 580),
         ("cap_20", "Retention Loops",        "WIP",              "wip",    "repeat",          "Auto-fired sequences — 6-month recall, upsell nudges, NPS surveys.",             "open_module", None,                           4, 640),
-        ("cap_05", "Automated Invoicing",    "QUOTE → PAID LINK","live",   "file-signature",  "Draft an invoice from a job — line items, tax, due date, one-tap send.",         "fin_invoicing", "/admin/finance/bills",         5, 750),
         ("cap_04", "Stripe Payments",        "LIVE IN SESSION",  "live",   "credit-card",     "Capture a payment against any customer or brief — routed through your Stripe account.", "fin_stripe_payments", "/admin/finance",           5, 850),
         ("cap_17", "Bank Ledger",            "LIVE",             "live",   "landmark",        "Manual bank entry and reconciliation",                                           "fin_bank_ledger", "/admin",                       1, 0),
         ("cap_25", "Credit Billing",         "LIVE",             "live",   "coins",           "Log credit usage or record a credit purchase without leaving the board.",        "fin_credit_billing", "/admin/billing",               1, 40),
@@ -278,6 +277,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_fin_02", "Paycheck Intake",     "LIVE",             "live",   "wallet",          "Resident paycheck self-reporting and split verification",                       "fin_paychecks", "/admin",                     1, 0),
         ("cap_fin_03", "Savings and Withdrawals", "LIVE",         "live",   "piggy-bank",      "Resident savings balances and withdrawal approval workflow",                    "fin_savings", "/admin",                       1, 0),
         ("cap_fin_04", "Penalties",           "LIVE",             "live",   "gavel",           "Demerit, breach, restitution and forfeiture ledger",                            "fin_penalties", "/admin",                     1, 0),
+        ("cap_fin_05", "Landlord Invoicing",  "LIVE",             "live",   "file-text",       "Labor and landlord invoice management with automated pay-date calculation",    "fin_invoicing", "/admin",                     1, 0),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced
@@ -304,7 +304,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     ]
     vertical_of = {
         **dict.fromkeys(["cap_00", "cap_16"], "resident_engine"),
-        **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_04", "cap_05", "cap_17", "cap_18", "cap_19", "cap_25"], "finance_engine"),
+        **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_04", "cap_17", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_01", "cap_02", "cap_03", "cap_15", "cap_13", "cap_06", "cap_20"], "partner_engine"),
     }
     for c in caps:
@@ -372,7 +372,7 @@ async def _fin_kpis(db) -> List[Dict[str, Any]]:
         ("credits", "CREDITS POSTED", "dollar", "currency", round(totals.get("credit", 0), 2)),
         ("debits", "DEBITS POSTED", "receipt", "currency", round(totals.get("debit", 0), 2)),
         ("tx_count", "LEDGER ROWS", "briefcase", "int", await t.count_documents({})),
-        ("residents", "RESIDENTS W/ ACTIVITY", "users", "int", len(await t.distinct("resident_id"))),
+        ("residents", "RESIDENTS W/ ACTIVITY", "users", "int", len([r for r in await t.distinct("resident_id") if r])),
     ]
     return [{"id": i, "label": label, "icon": icon, "format": fmt, "value": val, "delta": None, "tone": "up",
              "is_live": True} for i, label, icon, fmt, val in rows]
@@ -757,10 +757,10 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         fin_pc_pending = await safe_count(db.fin_paychecks, {"status": "pending_verification"})
         fin_sv_pending = await safe_count(db.fin_savings_requests, {"status": "pending"})
         fin_pen_open   = await safe_count(db.fin_penalties, {"status": "issued"})
+        fin_inv_open   = await safe_count(db.fin_invoices, {"status": {"$in": ["submitted", "approved"]}})
         sms_msgs       = await safe_count(db.sms_message_logs)
         bank_accts     = await safe_count(db.bank_accounts, {"archived": {"$ne": True}})
         distributions  = await safe_count(db.distributions)
-        bills_open     = await safe_count(db.bills, {"status": {"$ne": "paid"}})
         paid_briefs    = await safe_count(db.friction_audits, {"status": "paid"})
 
         def pill(n, singular, plural=None):
@@ -776,7 +776,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_02": {"metric": "FORM → CRM · READY",              "is_live": True},
             "cap_03": {"metric": pill(contacts, "contact"),          "is_live": contacts > 0},
             "cap_04": {"metric": pill(paid_briefs, "payment"),       "is_live": True},
-            "cap_05": {"metric": pill(bills_open, "open invoice"),   "is_live": bills_open > 0},
+            "cap_fin_05": {"metric": f"{fin_inv_open} OPEN",          "is_live": True},
             "cap_06": {"metric": pill(previews, "live landing"),     "is_live": previews > 0},
             "cap_07": {"metric": "STREAMING · LIVE",                 "is_live": True},
             "cap_08": {"metric": "SCHEMA-DRIVEN",                    "is_live": True},

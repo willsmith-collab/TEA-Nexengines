@@ -68,9 +68,12 @@ def build(db, get_user) -> APIRouter:
     @r.get("/transactions")
     async def list_transactions(resident_id: Optional[str] = None, bucket: Optional[str] = None,
                                 type: Optional[str] = None, date_from: Optional[str] = None,  # noqa: A002
-                                date_to: Optional[str] = None, page: int = Query(1, ge=1),
+                                date_to: Optional[str] = None, reference_type: Optional[str] = None,
+                                reference_id: Optional[str] = None, page: int = Query(1, ge=1),
                                 page_size: int = Query(50, ge=1, le=500), user=Depends(get_user)):  # noqa: ARG001
-        return await _page(db, _filters(resident_id, bucket, type, date_from, date_to), page, page_size)
+        flt = _filters(resident_id, bucket, type, date_from, date_to)
+        flt.update({k: v for k, v in {"reference_type": reference_type, "reference_id": reference_id}.items() if v})
+        return await _page(db, flt, page, page_size)
 
     async def _linked(rid: str, txn_id: Optional[str], label: str) -> Optional[dict]:
         if not txn_id:

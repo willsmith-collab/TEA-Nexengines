@@ -9,6 +9,13 @@ const headers = () => {
 export const finApi = {
   get: (path, params) => axios.get(`${BASE}${path}`, { headers: headers(), params }).then((r) => r.data),
   post: (path, body) => axios.post(`${BASE}${path}`, body, { headers: headers() }).then((r) => r.data),
+  upload: (path, file) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    return axios.post(`${BASE}${path}`, fd, { headers: headers() }).then((r) => r.data);
+  },
+  openFile: (apiUrl) => axios.get(`${process.env.REACT_APP_BACKEND_URL}${apiUrl}`, { headers: headers(), responseType: "blob" })
+    .then((r) => window.open(URL.createObjectURL(r.data), "_blank", "noopener")),
   patch: (path, body) => axios.patch(`${BASE}${path}`, body, { headers: headers() }).then((r) => r.data),
 };
 

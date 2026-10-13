@@ -11,7 +11,7 @@ export const btnGreen = `${btn} border-emerald-400/40 text-emerald-300 hover:bg-
 const TONES = {
   grey: "border-white/15 text-nex-muted", yellow: "border-yellow-400/40 text-yellow-300",
   green: "border-emerald-400/40 text-emerald-300", red: "border-red-400/40 text-red-300", blue: "border-sky-400/40 text-sky-300",
-  orange: "border-orange-400/50 text-orange-300", purple: "border-purple-400/50 text-purple-300", darkred: "border-red-800 bg-red-950/60 text-red-400",
+  orange: "border-orange-400/50 text-orange-300", purple: "border-purple-400/50 text-purple-300", darkred: "border-red-800 bg-red-950/60 text-red-400", darkgrey: "border-white/10 bg-white/5 text-white/40",
 };
 export function Chip({ tone = "grey", children, ...p }) {
   return <span {...p} className={`inline-flex px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-[0.2em] uppercase whitespace-nowrap ${TONES[tone]}`}>{children}</span>;
@@ -85,16 +85,16 @@ export const useView = (key) => {
 };
 
 /** In-place detail shell with a static TABS array: [{ id, label, Tab }]. */
-export function DetailShell({ prefix, tabs, resident, onBack, tabProps }) {
+export function DetailShell({ prefix, tabs, resident, title, backLabel = "All residents", onBack, tabProps }) {
   const [tab, setTab] = useState(tabs[0].id);
   const { Tab } = tabs.find((t) => t.id === tab);
   return (
     <div data-testid={`${prefix}-detail`} className="flex flex-col h-full">
       <div className="px-5 pt-4 space-y-3 border-b border-white/10">
         <button type="button" onClick={onBack} data-testid={`${prefix}-back`} className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">
-          <ArrowLeft className="h-3 w-3" /> All residents
+          <ArrowLeft className="h-3 w-3" /> {backLabel}
         </button>
-        <h3 data-testid={`${prefix}-detail-name`} className="text-lg text-nex-silver font-semibold">{resident.first_name} {resident.last_name}</h3>
+        <h3 data-testid={`${prefix}-detail-name`} className="text-lg text-nex-silver font-semibold">{title ?? `${resident.first_name} ${resident.last_name}`}</h3>
         <div className="flex gap-4">
           {tabs.map((t) => (
             <button key={t.id} type="button" onClick={() => setTab(t.id)} data-testid={`${prefix}-tab-${t.id}`} aria-pressed={tab === t.id}
@@ -117,3 +117,5 @@ export const PAYCHECK_CHIP = {
 export const REQUEST_CHIP = { pending: ["yellow", "Pending"], approved: ["green", "Approved"], denied: ["red", "Denied"], voided: ["grey", "Voided"] };
 export const PENALTY_TYPE_CHIP = { demerit: ["orange", "Demerit"], portal_breach: ["red", "Portal breach"], restitution: ["purple", "Restitution"], forfeiture: ["darkred", "Forfeiture"] };
 export const PENALTY_STATUS_CHIP = { issued: ["yellow", "Issued"], paid: ["green", "Paid"], waived: ["blue", "Waived"], voided: ["grey", "Voided"] };
+export const INVOICE_CHIP = { draft: ["grey", "Draft"], submitted: ["yellow", "Submitted"], approved: ["blue", "Approved"], paid: ["green", "Paid"], voided: ["darkgrey", "Voided"] };
+export const VENDOR_TYPE_CHIP = { landlord: ["blue", "Landlord"], labor: ["orange", "Labor"], vendor: ["grey", "Vendor"] };

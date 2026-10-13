@@ -1,0 +1,264 @@
+"""fin_invoices + fin_invoice_lines — landlord/labor invoices: draft → submitted → approved → paid (or voided)."""
+import asyncio
+from collections import defaultdict
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+
+from documents import APP_NAME, get_object, put_object
+
+from .common import (C, ENGINE, RESIDENTS, actor, get_or_404, new_id, now, pay_friday, post_row,
+                     require_super)
+
+LINE_BUCKETS = ("overhead", "program_fee", "payroll", "escrow")
+STATUSES = ("draft", "submitted", "approved", "paid", "voided")
+REF = "fin_invoices"
+MAX_BYTES = 25 * 1024 * 1024
+
+
+class LineIn(BaseModel):
+    description: str
+    quantity: float = Field(gt=0)
+    unit_amount: float = Field(ge=0)
+    bucket: str
+
+
+class InvoiceIn(BaseModel):
+    vendor_id: str
+    resident_ids: List[str] = []
+    invoice_number: str = ""
+    invoice_date: str
+    period_start: str
+    period_end: str
+    self_reported: bool = False
+    lines: List[LineIn] = []
+
+
+class PayIn(BaseModel):
+    paid_amount: Optional[float] = Field(default=None, gt=0)
+
+
+class VoidIn(BaseModel):
+    void_reason: str
+
+
+def _view(inv: dict) -> dict:
+    out = {k: v for k, v in inv.items() if k != "document_path"}
+    out["balance_due"] = round(inv["total_amount"] - inv["paid_amount"], 2)
+    return out
+
+
+def _split_evenly(amount: float, n: int) -> List[float]:
+    cents = round(amount * 100)
+    base, extra = divmod(cents, n)
+    return [(base + (1 if i < extra else 0)) / 100 for i in range(n)]
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/fin/invoices", tags=["finance-engine"])
+    inv_c, line_c = C["invoices"], C["invoice_lines"]
+
+    def _check_line(line: LineIn) -> None:
+        if line.bucket not in LINE_BUCKETS:
+            raise HTTPException(status_code=422, detail=f"bucket must be one of {list(LINE_BUCKETS)}")
+        if not line.description.strip():
+            raise HTTPException(status_code=422, detail="Line description is required")
+
+    async def _insert_line(invoice_id: str, line: LineIn) -> dict:
+        doc = {"id": new_id(), "invoice_id": invoice_id, "description": line.description.strip(),
+               "quantity": line.quantity, "unit_amount": round(line.unit_amount, 2),
+               "line_total": round(line.quantity * line.unit_amount, 2), "bucket": line.bucket,
+               "engine_recommendation": ENGINE, "created_at": now()}
+        await db[line_c].insert_one(dict(doc))
+        return doc
+
+    async def _lines(invoice_id: str) -> List[dict]:
+        return await db[line_c].find({"invoice_id": invoice_id}, {"_id": 0}).sort("created_at", 1).to_list(1000)
+
+    async def _retotal(invoice_id: str) -> None:
+        total = round(sum(x["line_total"] for x in await _lines(invoice_id)), 2)
+        await db[inv_c].update_one({"id": invoice_id}, {"$set": {"total_amount": total, "updated_at": now()}})
+
+    async def _move(inv: dict, frm: str, to: str, fields: dict) -> dict:
+        res = await db[inv_c].update_one({"id": inv["id"], "status": frm},
+                                         {"$set": {"status": to, **fields, "updated_at": now()}})
+        if not res.modified_count:
+            raise HTTPException(status_code=409, detail="Invoice changed — reload and try again")
+        return await get_or_404(db, "invoices", inv["id"], "Invoice")
+
+    async def _require(iid: str, status: str) -> dict:
+        inv = await get_or_404(db, "invoices", iid, "Invoice")
+        if inv["status"] != status:
+            raise HTTPException(status_code=409, detail=f"Invoice is {inv['status']}, expected {status}")
+        return inv
+
+    async def _with_vendor(invs: List[dict]) -> List[dict]:
+        ids = list({i["vendor_id"] for i in invs})
+        vendors = {v["id"]: v async for v in db[C["vendors"]].find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "name": 1,
+                                                                                        "type": 1})}
+        return [{**_view(i), "vendor_name": vendors.get(i["vendor_id"], {}).get("name", "—"),
+                 "vendor_type": vendors.get(i["vendor_id"], {}).get("type")} for i in invs]
+
+    @r.post("", status_code=201)
+    async def create_invoice(body: InvoiceIn, user=Depends(get_user)):
+        await get_or_404(db, "vendors", body.vendor_id, "Vendor")
+        if body.period_start > body.period_end:
+            raise HTTPException(status_code=422, detail="Period start must be on or before the end")
+        rids = list(dict.fromkeys(body.resident_ids))
+        if rids and await db[RESIDENTS].count_documents({"id": {"$in": rids}}) != len(rids):
+            raise HTTPException(status_code=422, detail="One or more linked residents were not found")
+        for line in body.lines:
+            _check_line(line)
+        ts, iid = now(), new_id()
+        doc = {"id": iid, "vendor_id": body.vendor_id, "resident_ids": rids,
+               "invoice_number": body.invoice_number.strip() or f"INV-{ts[:10].replace('-', '')}-{iid[:4].upper()}",
+               "invoice_date": body.invoice_date, "period_start": body.period_start, "period_end": body.period_end,
+               "pay_date": pay_friday(body.period_end, body.self_reported), "self_reported": body.self_reported,
+               "status": "draft", "voided": False, "total_amount": 0.0, "paid_amount": 0.0, "payments": [],
+               "document_url": None, "submitted_by": None, "submitted_at": None, "approved_by": None,
+               "approved_at": None, "paid_by": None, "paid_at": None, "void_reason": None,
+               "created_by": actor(user), "engine_recommendation": ENGINE, "created_at": ts, "updated_at": ts}
+        await db[inv_c].insert_one(dict(doc))
+        for line in body.lines:
+            await _insert_line(iid, line)
+        await _retotal(iid)
+        return {**_view(await get_or_404(db, "invoices", iid, "Invoice")), "lines": await _lines(iid)}
+
+    @r.get("")
+    async def list_invoices(vendor_id: Optional[str] = None, status: Optional[str] = None,
+                            resident_id: Optional[str] = None, date_from: Optional[str] = None,
+                            date_to: Optional[str] = None, limit: int = Query(1000, ge=1, le=5000),
+                            user=Depends(get_user)):  # noqa: ARG001
+        if status and status not in STATUSES:
+            raise HTTPException(status_code=422, detail=f"status must be one of {list(STATUSES)}")
+        flt = {k: v for k, v in {"vendor_id": vendor_id, "status": status, "resident_ids": resident_id}.items() if v}
+        if date_from or date_to:
+            flt["pay_date"] = {**({"$gte": date_from} if date_from else {}), **({"$lte": date_to} if date_to else {})}
+        invs = await db[inv_c].find(flt, {"_id": 0}).sort([("pay_date", 1), ("created_at", 1)]).to_list(limit)
+        return {"invoices": await _with_vendor(invs)}
+
+    @r.get("/summary")
+    async def invoice_summary(user=Depends(get_user)):
+        require_super(user, "view the invoice summary")
+        vtypes = {v["id"]: v["type"] async for v in db[C["vendors"]].find({}, {"_id": 0, "id": 1, "type": 1})}
+        by = defaultdict(lambda: defaultdict(lambda: {"count": 0, "total_amount": 0.0, "paid_amount": 0.0}))
+        async for inv in db[inv_c].find({}, {"_id": 0, "status": 1, "vendor_id": 1, "total_amount": 1, "paid_amount": 1}):
+            cell = by[inv["status"]][vtypes.get(inv["vendor_id"], "unknown")]
+            cell["count"] += 1
+            cell["total_amount"] = round(cell["total_amount"] + inv["total_amount"], 2)
+            cell["paid_amount"] = round(cell["paid_amount"] + inv["paid_amount"], 2)
+        totals = {s: {"count": sum(c["count"] for c in by[s].values()),
+                      "total_amount": round(sum(c["total_amount"] for c in by[s].values()), 2)} for s in STATUSES}
+        return {"by_status": {s: dict(by[s]) for s in STATUSES}, "totals": totals}
+
+    @r.get("/{iid}")
+    async def get_invoice(iid: str, user=Depends(get_user)):  # noqa: ARG001
+        inv = await get_or_404(db, "invoices", iid, "Invoice")
+        return {**(await _with_vendor([inv]))[0], "lines": await _lines(iid)}
+
+    @r.post("/{iid}/lines", status_code=201)
+    async def add_line(iid: str, body: LineIn, user=Depends(get_user)):  # noqa: ARG001
+        await _require(iid, "draft")
+        _check_line(body)
+        line = await _insert_line(iid, body)
+        await _retotal(iid)
+        return line
+
+    @r.post("/{iid}/document", status_code=201)
+    async def upload_document(iid: str, file: UploadFile = File(...), user=Depends(get_user)):  # noqa: ARG001
+        inv = await get_or_404(db, "invoices", iid, "Invoice")
+        if inv["status"] == "voided":
+            raise HTTPException(status_code=409, detail="Invoice is voided")
+        data = await file.read()
+        if not data:
+            raise HTTPException(status_code=422, detail="File is empty")
+        if len(data) > MAX_BYTES:
+            raise HTTPException(status_code=413, detail="File is larger than 25 MB")
+        name = file.filename or "invoice"
+        ext = name.rsplit(".", 1)[-1].lower() if "." in name else "bin"
+        path = f"{APP_NAME}/fin/invoices/{iid}/{new_id()}.{ext}"
+        ctype = file.content_type or "application/octet-stream"
+        await asyncio.to_thread(put_object, path, data, ctype)
+        await db[inv_c].update_one({"id": iid}, {"$set": {
+            "document_url": f"/api/fin/invoices/{iid}/document", "document_name": name,
+            "document_content_type": ctype, "document_path": path, "updated_at": now()}})
+        return _view(await get_or_404(db, "invoices", iid, "Invoice"))
+
+    @r.get("/{iid}/document")
+    async def download_document(iid: str, user=Depends(get_user)):  # noqa: ARG001
+        inv = await get_or_404(db, "invoices", iid, "Invoice")
+        if not inv.get("document_path"):
+            raise HTTPException(status_code=404, detail="No document attached")
+        data, ctype = await asyncio.to_thread(get_object, inv["document_path"])
+        name = (inv.get("document_name") or "invoice").replace('"', "")
+        return Response(content=data, media_type=inv.get("document_content_type") or ctype,
+                        headers={"Content-Disposition": f'inline; filename="{name}"'})
+
+    @r.patch("/{iid}/submit")
+    async def submit_invoice(iid: str, user=Depends(get_user)):
+        inv = await _require(iid, "draft")
+        if inv["total_amount"] <= 0:
+            raise HTTPException(status_code=422, detail="Add at least one line with an amount before submitting")
+        return _view(await _move(inv, "draft", "submitted", {"submitted_by": actor(user), "submitted_at": now()}))
+
+    @r.patch("/{iid}/approve")
+    async def approve_invoice(iid: str, user=Depends(get_user)):
+        require_super(user, "approve invoices")
+        inv = await _require(iid, "submitted")
+        return _view(await _move(inv, "submitted", "approved", {"approved_by": actor(user), "approved_at": now()}))
+
+    @r.patch("/{iid}/pay")
+    async def pay_invoice(iid: str, body: Optional[PayIn] = None, user=Depends(get_user)):
+        require_super(user, "pay invoices")
+        inv = await _require(iid, "approved")
+        due = round(inv["total_amount"] - inv["paid_amount"], 2)
+        amount = round(body.paid_amount, 2) if body and body.paid_amount else due
+        if amount > due:
+            raise HTTPException(status_code=422, detail=f"Payment exceeds the balance due (${due:,.2f})")
+        weights = defaultdict(float)
+        for line in await _lines(iid):
+            weights[line["bucket"]] += line["line_total"]
+        bucket = max(weights, key=weights.get)
+        new_paid = round(inv["paid_amount"] + amount, 2)
+        ts = now()
+        claim = await db[inv_c].update_one(
+            {"id": iid, "status": "approved", "paid_amount": inv["paid_amount"]},
+            {"$set": {"paid_amount": new_paid, "paid_by": actor(user), "paid_at": ts, "updated_at": ts,
+                      "status": "paid" if new_paid >= inv["total_amount"] else "approved"}})
+        if not claim.modified_count:
+            raise HTTPException(status_code=409, detail="Invoice changed — reload and try again")
+        rids = inv.get("resident_ids") or [None]
+        txn_ids = []
+        for rid, part in zip(rids, _split_evenly(amount, len(rids))):
+            row = await post_row(db, user, resident_id=rid, type="payment", bucket=bucket, amount=part,
+                                 direction="debit", description=f"Invoice {inv['invoice_number']} payment",
+                                 reference_id=iid, reference_type=REF)
+            txn_ids.append(row["id"])
+        await db[inv_c].update_one({"id": iid}, {"$push": {"payments": {
+            "amount": amount, "txn_ids": txn_ids, "paid_by": actor(user), "paid_at": ts}}})
+        return _view(await get_or_404(db, "invoices", iid, "Invoice"))
+
+    @r.patch("/{iid}/void")
+    async def void_invoice(iid: str, body: VoidIn, user=Depends(get_user)):
+        require_super(user, "void invoices")
+        reason = body.void_reason.strip()
+        if not reason:
+            raise HTTPException(status_code=422, detail="A void reason is required")
+        inv = await get_or_404(db, "invoices", iid, "Invoice")
+        if inv["status"] == "voided":
+            raise HTTPException(status_code=409, detail="Invoice is already voided")
+        inv = await _move(inv, inv["status"], "voided", {"voided": True, "void_reason": reason,
+                                                         "voided_by": actor(user), "voided_at": now()})
+        async for txn in db[C["transactions"]].find({"reference_type": REF, "reference_id": iid, "type": "payment",
+                                                     "voided": {"$ne": True}}, {"_id": 0}):
+            row = await post_row(db, user, resident_id=txn["resident_id"], type="correction", bucket=txn["bucket"],
+                                 amount=txn["amount"], direction="credit",
+                                 description=f"Invoice {inv['invoice_number']} voided", reference_id=iid,
+                                 reference_type=REF, reason=reason, original_txn_id=txn["id"], void_of=txn["id"])
+            await db[C["transactions"]].update_one({"id": txn["id"]},
+                                                   {"$set": {"voided": True, "voided_by_txn": row["id"]}})
+        return _view(inv)
+
+    return r

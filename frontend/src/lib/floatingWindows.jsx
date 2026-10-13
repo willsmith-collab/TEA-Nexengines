@@ -37,6 +37,7 @@ const DEFAULT_SIZE = {
   fin_paychecks:     { w: 860, h: 720 },
   fin_savings:       { w: 820, h: 700 },
   fin_penalties:     { w: 860, h: 720 },
+  fin_invoicing:     { w: 940, h: 760 },
 };
 
 const cascadeStep = 32;

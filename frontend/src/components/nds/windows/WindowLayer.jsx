@@ -27,6 +27,7 @@ import FinLedgerContent from "@/components/nds/windows/FinLedgerContent";
 import FinPaycheckContent from "@/components/nds/windows/FinPaycheckContent";
 import FinSavingsContent from "@/components/nds/windows/FinSavingsContent";
 import FinPenaltiesContent from "@/components/nds/windows/FinPenaltiesContent";
+import FinInvoicingContent from "@/components/nds/windows/FinInvoicingContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -47,6 +48,7 @@ const KIND_MAP = {
   fin_paychecks:     { Content: FinPaycheckContent,     kicker: "// FINANCE · PAYCHECK INTAKE" },
   fin_savings:       { Content: FinSavingsContent,      kicker: "// FINANCE · SAVINGS" },
   fin_penalties:     { Content: FinPenaltiesContent,    kicker: "// FINANCE · PENALTIES" },
+  fin_invoicing:     { Content: FinInvoicingContent,    kicker: "// FINANCE · INVOICING" },
 };
 
 const titleFor = (win) => {
