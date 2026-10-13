@@ -108,6 +108,7 @@ def build(db, get_user, send_email) -> APIRouter:
         token, exp = _token()
         a = {"id": new_id(), "document_id": doc["id"], "recipient_type": body.recipient_type, **await _recipient(db, body),
              "assignment_type": body.assignment_type, "token": token, "token_expires_at": exp, "sent_at": now(),
+             "link_origin": _origin(request), "reminder_sent_at": None,
              "status": "pending", "void_reason": None, "created_by": actor(user), "created_at": now(), "updated_at": now(),
              "history": [history_entry(user, None, "pending", f"Assigned to {body.recipient_type}")]}
         await db[C["assignments"]].insert_one(dict(a))
@@ -132,7 +133,8 @@ def build(db, get_user, send_email) -> APIRouter:
             raise HTTPException(status_code=400, detail="Only expired links can be refreshed")
         token, exp = _token()
         a = await transition(db, "assignments", a, "pending", user, "Link refreshed (new 72-hour window)",
-                             {"token": token, "token_expires_at": exp, "sent_at": now()})
+                             {"token": token, "token_expires_at": exp, "sent_at": now(), "link_origin": _origin(request),
+                              "reminder_sent_at": None})
         doc = await get_or_404(db, "documents", a["document_id"], "Document")
         return {**a, **await _send(a, doc["title"], _origin(request))}
 

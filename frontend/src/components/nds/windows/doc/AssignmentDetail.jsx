@@ -25,6 +25,10 @@ export default function AssignmentDetail({ rec, sa, created, onBack, onChanged }
       </div>
       <p className="text-sm text-nex-muted">{rec.recipient_name} · {rec.recipient_type} · {rec.assignment_type.replace(/_/g, " ")}{rec.recipient_email ? ` · ${rec.recipient_email}` : ""}</p>
       <p className="text-xs text-nex-muted">Link expires {when(rec.token_expires_at)} · sent {when(rec.sent_at)}</p>
+      <p data-testid="doc-asg-email-status" className="text-xs text-nex-muted">
+        24h reminder: {rec.reminder_sent_at ? `${rec.reminder_status} ${when(rec.reminder_sent_at)}` : "not sent yet"}
+        {rec.signed_copy_email_status ? ` · Signed copy email: ${rec.signed_copy_email_status}` : ""}
+      </p>
       {fresh?.link && <LinkBox link={fresh.link} emailSent={fresh.email_sent} prefix="doc-asg" />}
       {sa && (
         <div className="flex flex-wrap gap-2 items-center">

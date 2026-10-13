@@ -1,0 +1,8 @@
+crons:
+  - name: doc-sign-reminders
+    description: "Emails pending signers once when their 72-hour Document Engine signing link has under 24 hours left"
+    cron: "0 * * * *"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/doc-reminders"
+    method: POST
+    enabled: true

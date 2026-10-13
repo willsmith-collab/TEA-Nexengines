@@ -1,4 +1,8 @@
 """Signature / acknowledgment core shared by public links, the partner + resident portals and staff My Documents."""
+import asyncio
+import base64
+import html
+import logging
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, Request
@@ -10,6 +14,30 @@ from .documents import store_pdf, stream_pdf
 from .pdf import render_signed
 
 OPEN = ("pending", "viewed")
+log = logging.getLogger(__name__)
+MAILER = {"send": None}
+
+
+def configure(send_email) -> None:
+    MAILER["send"] = send_email
+
+
+async def email_signed_copy(db, a: dict, title: str, sig: dict, data: bytes) -> None:
+    """Background: email the signer their signed PDF as an attachment and note the result on the assignment."""
+    if not (a.get("recipient_email") and MAILER["send"]):
+        return
+    body = (f"<p>Hello {html.escape(a['recipient_name'])},</p><p>Thank you for signing <b>{html.escape(title)}</b>. "
+            f"Your signed copy is attached for your records.</p><p>Signed as {html.escape(sig['typed_name'])} on "
+            f"{sig['signed_at'][:19].replace('T', ' ')} UTC.</p><p>The Exchange Alliance</p>")
+    safe = "".join(ch for ch in title if ch.isalnum() or ch in " -_")[:60] or "document"
+    try:
+        sent = await MAILER["send"](a["recipient_email"], f"Your signed copy: {title}", body,
+                                    [{"filename": f"{safe} (signed).pdf", "content": base64.b64encode(data).decode()}])
+    except Exception as e:  # noqa: BLE001
+        log.warning("signed copy email failed: %s", e)
+        sent = None
+    await db[C["assignments"]].update_one({"id": a["id"]}, {"$set": {
+        "signed_copy_emailed_at": now() if sent else None, "signed_copy_email_status": "sent" if sent else "failed"}})
 
 
 def signer(a: dict) -> dict:
@@ -96,6 +124,7 @@ async def sign(db, a: dict, typed_name: str, adopted: bool, request: Request) ->
     await transition(db, "assignments", a, "signed", signer(a), f"Signed as '{typed}'",
                      {"signed_at": signed_at, "token_used_at": now()})
     await _maybe_mark_doc_signed(db, doc)
+    asyncio.create_task(email_signed_copy(db, a, doc["title"], sig, data))
     return sig
 
 

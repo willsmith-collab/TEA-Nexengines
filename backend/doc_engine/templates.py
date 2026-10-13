@@ -106,3 +106,55 @@ def build(db, get_user) -> APIRouter:
         return await transition(db, "templates", rec, "archived", user, "Archived")
 
     return r
+
+
+_FEE = ("Reference TEA's standard Program Fee: $300 flat weekly, split $175 Rent plus $125 Case Management, and the "
+        "$500 weekly Earnings Cap (anything above auto-diverts to the resident's savings).")
+STARTERS = [
+    {"seed_key": "starter_program_agreement", "template_name": "Resident Program Agreement", "document_type": "Program Agreement",
+     "description": "Standard residential program agreement covering fees, earnings cap and house rules.",
+     "base_prompt": ("Draft a residential Program Agreement between The Exchange Alliance (TEA) and the resident named below. "
+                     f"{_FEE} Include sections: Parties, Program Overview, Program Fee and Payment Schedule (weekly due day), "
+                     "Earnings Cap and Savings Diversion, House Rules (100-Point Demerit System, One-Hour Rule, 6-to-10 "
+                     "Immersion Protocol), Resident Responsibilities, TEA Responsibilities, C2C Initiative eligibility after "
+                     "graduation, Exit and Discharge, and Acknowledgment with signature lines for the resident and a TEA PMC lead."),
+     "variable_fields": [{"label": "Resident full name", "field_type": "text", "required": True},
+                         {"label": "Property / house", "field_type": "text", "required": True},
+                         {"label": "Move-in date", "field_type": "date", "required": True},
+                         {"label": "Weekly payment due day", "field_type": "text", "required": False},
+                         {"label": "Case manager", "field_type": "text", "required": False}]},
+    {"seed_key": "starter_mou", "template_name": "Partner Memorandum of Understanding", "document_type": "MOU",
+     "description": "MOU between TEA and a partner organization defining roles, referrals and fee responsibilities.",
+     "base_prompt": ("Draft a Memorandum of Understanding between The Exchange Alliance (TEA) and the partner organization "
+                     "below. Include: Purpose, Parties, Term, Roles and Responsibilities of each party, Referral Process, "
+                     f"Program Fees (when the partner sponsors or refers residents: {_FEE}), Confidentiality and data "
+                     "handling, Non-exclusivity, Termination, and signature lines for both parties' authorized signers."),
+     "variable_fields": [{"label": "Partner organization", "field_type": "text", "required": True},
+                         {"label": "Partner signer name and title", "field_type": "text", "required": True},
+                         {"label": "Effective date", "field_type": "date", "required": True},
+                         {"label": "Term (months)", "field_type": "number", "required": False},
+                         {"label": "Scope of partnership", "field_type": "textarea", "required": True}]},
+    {"seed_key": "starter_reference_letter", "template_name": "Resident Reference Letter", "document_type": "Reference Letter",
+     "description": "Character / progress reference letter for a resident (employment, housing or court).",
+     "base_prompt": ("Write a professional reference letter on behalf of The Exchange Alliance (TEA) for the resident below. "
+                     "Describe their participation and progress factually using only the details provided. Where relevant, "
+                     f"note consistent payment of the weekly program fee ({_FEE}). Close with an offer to verify by "
+                     "contacting TEA and a signature line for the PMC lead."),
+     "variable_fields": [{"label": "Resident full name", "field_type": "text", "required": True},
+                         {"label": "Addressed to", "field_type": "text", "required": False},
+                         {"label": "Purpose (employment, housing, court)", "field_type": "text", "required": True},
+                         {"label": "Program start date", "field_type": "date", "required": False},
+                         {"label": "Key achievements", "field_type": "textarea", "required": False}]},
+]
+
+
+async def seed_starters(db) -> None:
+    """Idempotent: each starter is inserted once (by seed_key); later edits/archives are never overwritten."""
+    for s in STARTERS:
+        if await db[C["templates"]].find_one({"seed_key": s["seed_key"]}, {"_id": 1}):
+            continue
+        fields = _fields([VarField(**f) for f in s["variable_fields"]])
+        await db[C["templates"]].insert_one({
+            "id": new_id(), **s, "variable_fields": fields, "org_header": True, "status": "active",
+            "created_by": {"id": None, "name": "System (starter template)", "email": None},
+            "created_at": now(), "updated_at": now(), "history": [history_entry(None, None, "active", "Starter template")]})

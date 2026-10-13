@@ -219,3 +219,11 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Recipient UIs: public `/doc/sign?token=`, staff "My Documents" tab in Assignments card, partner portal "Documents" section, resident portal "Your documents".
 - Tests: `/app/backend/tests/test_doc_engine.py` (10/10, self-cleaning); frontend iteration_72 100%.
 - Note: public signer cannot re-download the signed PDF after signing (token closes). Backlog: email signed copy to signer.
+
+## 2026-06 — Document Engine Round 2 — DONE
+- Signed-copy email: after adoption, background task emails the signed PDF as an attachment (Resend `attachments`, base64); result stored on assignment `signed_copy_email_status`.
+- 24h reminders: `.emergent/crons.yml` hourly `doc-sign-reminders` → `POST /api/cron/doc-reminders` (Bearer WEBHOOK_CRON_SECRET, idempotent by run id in doc_config). Emails once per link (`reminder_sent_at`, reset on refresh). Email only.
+- Starter templates seeded idempotently by `seed_key`: Resident Program Agreement, Partner MOU, Resident Reference Letter (all reference $300 = $175 + $125 fee and $500 cap).
+- PMC leads Heather + Andrew created as staff with `pmc` (placeholder emails, temp passwords in test_credentials.md). `/auth/me` now returns `staff_permissions` + `title`.
+- KNOWN: RESEND_API_KEY in backend/.env is rejected ("API key is invalid") → no emails actually deliver until a valid key is set.
+- Tests: test_doc_engine.py 14/14.

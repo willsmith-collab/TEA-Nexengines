@@ -357,7 +357,7 @@ def slugify(text: str) -> str:
     return (s or "preview") + "-" + secrets.token_urlsafe(4).lower().replace("_", "").replace("-", "")[:6]
 
 
-def send_email_safe_sync(to, subject: str, html: str) -> Optional[str]:
+def send_email_safe_sync(to, subject: str, html: str, attachments: Optional[list] = None) -> Optional[str]:
     """Send an email via Resend. `to` may be a string (single) or a list (multi-recipient To:)."""
     recipients = [to] if isinstance(to, str) else list(to)
     recipients = [r for r in recipients if r]
@@ -368,6 +368,8 @@ def send_email_safe_sync(to, subject: str, html: str) -> Optional[str]:
         return None
     try:
         params = {"from": SENDER_EMAIL, "to": recipients, "subject": subject, "html": html}
+        if attachments:
+            params["attachments"] = attachments
         result = resend.Emails.send(params)
         return result.get("id") if isinstance(result, dict) else None
     except Exception as e:
@@ -375,8 +377,8 @@ def send_email_safe_sync(to, subject: str, html: str) -> Optional[str]:
         return None
 
 
-async def send_email_safe(to, subject: str, html: str) -> Optional[str]:
-    return await asyncio.to_thread(send_email_safe_sync, to, subject, html)
+async def send_email_safe(to, subject: str, html: str, attachments: Optional[list] = None) -> Optional[str]:
+    return await asyncio.to_thread(send_email_safe_sync, to, subject, html, attachments)
 
 
 async def send_admin_sms_alert(body: str, category: str = "general") -> None:
@@ -671,6 +673,7 @@ async def login(payload: LoginIn):
             "is_partner": user.get("role") in ("partner", "super_admin"),
             "is_super_admin": user.get("role") == "super_admin",
             "has_pin": bool(user.get("pin_hash")),
+            "staff_permissions": user.get("staff_permissions") or [],
         },
     }
 
@@ -1060,6 +1063,8 @@ def _user_public(u: dict) -> dict:
         "has_pin": bool(u.get("pin_hash")),
         "mobile_phone_number": u.get("mobile_phone_number", ""),
         "sms_alerts_enabled": bool(u.get("sms_alerts_enabled", False)),
+        "staff_permissions": u.get("staff_permissions") or [],
+        "title": u.get("title"),
         "created_at": u.get("created_at"),
     }
 

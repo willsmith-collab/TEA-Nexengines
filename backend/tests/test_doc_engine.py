@@ -312,3 +312,61 @@ def test_vault_stats_and_void(c):
     aa = call(c, "get", f"/doc/assignments?document_id={doc['id']}").json()["assignments"][0]
     assert aa["status"] == "voided"
     assert call(c, "post", f"/doc/documents/{doc['id']}/void", {"reason": "again"}).status_code == 400
+
+
+# ── Round 2: signed-copy email, 24h reminders cron, starter templates, PMC leads ──
+
+def _wait_for(fn, tries=20):
+    import time
+    for _ in range(tries):
+        v = fn()
+        if v:
+            return v
+        time.sleep(0.5)
+    return None
+
+
+def test_signed_copy_email_recorded(c):
+    doc = make_finalized(c, "Signed Copy")
+    a = assign(c, doc)
+    pub("post", f"/doc/public/{token_of(a)}/sign", {"typed_name": "Copy Signer", "adopted": True})
+    rec = _wait_for(lambda: (_db(lambda db: db.doc_assignments.find_one({"id": a["id"]})) or {}).get("signed_copy_email_status"))
+    assert rec in ("sent", "failed")
+
+
+def test_reminder_cron(c):
+    url = f"{API}/cron/doc-reminders"
+    assert requests.post(url, json={}, timeout=30).status_code == 401
+    assert requests.post(url, json={}, headers={"Authorization": "Bearer nope"}, timeout=30).status_code == 401
+    doc = make_finalized(c, "Reminder")
+    due, later = assign(c, doc), assign(c, doc)
+    soon = (datetime.now(timezone.utc) + timedelta(hours=10)).isoformat()
+    _db(lambda db: db.doc_assignments.update_one({"id": due["id"]}, {"$set": {"token_expires_at": soon}}))
+    hdr = {"Authorization": f"Bearer {os.environ['WEBHOOK_CRON_SECRET']}", "X-Webhook-Id": f"{TAG}-run1"}
+    r = requests.post(url, json={"event": "schedule.triggered", "run_id": f"{TAG}-run1", "data": None}, headers=hdr, timeout=30)
+    assert r.status_code == 202 and r.json()["accepted"] is True
+    got = _wait_for(lambda: _db(lambda db: db.doc_assignments.find_one({"id": due["id"]}))["reminder_sent_at"])
+    assert got
+    assert _db(lambda db: db.doc_assignments.find_one({"id": later["id"]}))["reminder_sent_at"] is None
+    assert requests.post(url, json={}, headers=hdr, timeout=30).json().get("duplicate") is True
+    hdr2 = {**hdr, "X-Webhook-Id": f"{TAG}-run2"}
+    requests.post(url, json={}, headers=hdr2, timeout=30)
+    import time
+    time.sleep(1.5)
+    notes = [h["note"] for h in _db(lambda db: db.doc_assignments.find_one({"id": due["id"]}))["history"]]
+    assert sum("reminder" in n for n in notes) == 1  # sent only once
+    _db(lambda db: db.doc_config.delete_many({"key": {"$regex": f"^cron_run:{TAG}"}}))
+
+
+def test_starter_templates_seeded(c):
+    names = {t["template_name"]: t for t in call(c, "get", "/doc/templates").json()["templates"]}
+    for n in ("Resident Program Agreement", "Partner Memorandum of Understanding", "Resident Reference Letter"):
+        assert n in names and "$300" in names[n]["base_prompt"] and names[n]["seed_key"].startswith("starter_")
+
+
+def test_pmc_leads_have_pmc_flag(c):
+    users = _db(lambda db: db.users.find({"email": {"$in": ["heather@theexchangealliance.org", "andrew@theexchangealliance.org"]}},
+                                         {"_id": 0, "staff_permissions": 1, "role": 1}).to_list(5))
+    assert len(users) == 2 and all("pmc" in u["staff_permissions"] and u["role"] == "staff" for u in users)
+    me = requests.get(f"{API}/auth/me", headers=c["sa"], timeout=30).json()
+    assert "staff_permissions" in me
