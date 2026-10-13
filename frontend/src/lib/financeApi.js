@@ -9,6 +9,7 @@ const headers = () => {
 export const finApi = {
   get: (path, params) => axios.get(`${BASE}${path}`, { headers: headers(), params }).then((r) => r.data),
   post: (path, body) => axios.post(`${BASE}${path}`, body, { headers: headers() }).then((r) => r.data),
+  patch: (path, body) => axios.patch(`${BASE}${path}`, body, { headers: headers() }).then((r) => r.data),
 };
 
 export const BUCKETS = ["checking", "savings", "loan", "escrow", "program_fee", "payout", "penalty", "payroll", "overhead"];

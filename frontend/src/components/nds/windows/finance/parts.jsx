@@ -1,0 +1,116 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, ArrowRight, Loader2, RotateCw } from "lucide-react";
+import { finErr, finPref } from "@/lib/financeApi";
+
+export const field = "[color-scheme:dark] bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver text-sm px-3 py-2 rounded-sm";
+export const btn = "px-3 py-1.5 rounded-sm border font-mono text-[10px] tracking-[0.18em] uppercase transition-colors disabled:opacity-40";
+export const btnGold = `${btn} border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10`;
+export const btnRed = `${btn} border-red-400/40 text-red-300 hover:bg-red-500/10`;
+export const btnGreen = `${btn} border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/10`;
+
+const TONES = {
+  grey: "border-white/15 text-nex-muted", yellow: "border-yellow-400/40 text-yellow-300",
+  green: "border-emerald-400/40 text-emerald-300", red: "border-red-400/40 text-red-300", blue: "border-sky-400/40 text-sky-300",
+};
+export function Chip({ tone = "grey", children, ...p }) {
+  return <span {...p} className={`inline-flex px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-[0.2em] uppercase whitespace-nowrap ${TONES[tone]}`}>{children}</span>;
+}
+
+export const Loading = ({ testid, label = "Loading…" }) => (
+  <div data-testid={testid} className="flex-1 flex items-center justify-center gap-2 p-10 text-nex-muted text-sm"><Loader2 className="h-4 w-4 animate-spin" /> {label}</div>
+);
+export const ErrorBox = ({ testid, error, onRetry }) => (
+  <div data-testid={testid} className="p-10 text-center space-y-3">
+    <p className="text-red-300 text-sm">{error}</p>
+    {onRetry && <button type="button" onClick={onRetry} data-testid={`${testid}-retry`} className={btnGold}>Retry</button>}
+  </div>
+);
+export const Empty = ({ testid, children }) => <div data-testid={testid} className="px-5 py-10 text-center text-sm text-nex-muted">{children}</div>;
+
+/** Self-fetching state helper: fetcher returns a promise of data. */
+export function useLoad(fetcher, deps) {
+  const [state, setState] = useState({ loading: true, data: null, error: null });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const load = useCallback(() => {
+    setState((s) => ({ ...s, loading: true }));
+    return fetcher().then((data) => setState({ loading: false, data, error: null }))
+      .catch((e) => setState((s) => ({ ...s, loading: false, error: finErr(e) })));
+  }, deps);
+  useEffect(() => { load(); }, [load]);
+  return [state, load];
+}
+
+const VIEWS = [["active", "Active"], ["archived", "Archived"], ["all", "All"]];
+
+/** Resident roster shared by finance cards: search + Active/Archived/All + right-side slot per row. */
+export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents, renderRight, onOpen, onRefresh }) {
+  const [q, setQ] = useState("");
+  const list = residents.filter((r) => `${r.first_name} ${r.last_name}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <>
+      <div className="px-5 py-3 border-b border-white/10 flex flex-wrap items-center gap-2">
+        {Icon && <Icon className="h-4 w-4 text-nex-gold" />}
+        <input data-testid={`${prefix}-search`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search residents…"
+          className="flex-1 min-w-[160px] px-3 py-1.5 bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver text-sm rounded-sm" />
+        {VIEWS.map(([id, label]) => (
+          <button key={id} type="button" onClick={() => setView(id)} data-testid={`${prefix}-filter-${id}`} aria-pressed={view === id}
+            className={`px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.18em] uppercase transition-colors ${
+              view === id ? "border-nex-gold bg-nex-gold/15 text-nex-gold" : "border-white/10 text-nex-muted hover:text-nex-silver hover:border-white/30"}`}>
+            {label} · {counts[id] ?? 0}
+          </button>
+        ))}
+        <button type="button" onClick={onRefresh} data-testid={`${prefix}-refresh`} aria-label="Refresh" className="p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
+      </div>
+      <ul data-testid={`${prefix}-list`} className="flex-1 overflow-y-auto divide-y divide-white/5">
+        {list.map((r) => (
+          <li key={r.id}>
+            <button type="button" onClick={() => onOpen(r)} data-testid={`${prefix}-row-${r.id}`}
+              className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
+              <span className="flex-1 min-w-0 truncate text-nex-silver font-medium">{r.first_name} {r.last_name}</span>
+              {renderRight(r)}
+              <ArrowRight className="h-3.5 w-3.5 text-nex-muted shrink-0" />
+            </button>
+          </li>
+        ))}
+        {!list.length && <li><Empty testid={`${prefix}-empty`}>No residents match.</Empty></li>}
+      </ul>
+    </>
+  );
+}
+
+export const useView = (key) => {
+  const [view, setV] = useState(() => finPref.get(key, "active"));
+  return [view, (v) => { finPref.set(key, v); setV(v); }];
+};
+
+/** In-place detail shell with a static TABS array: [{ id, label, Tab }]. */
+export function DetailShell({ prefix, tabs, resident, onBack, tabProps }) {
+  const [tab, setTab] = useState(tabs[0].id);
+  const { Tab } = tabs.find((t) => t.id === tab);
+  return (
+    <div data-testid={`${prefix}-detail`} className="flex flex-col h-full">
+      <div className="px-5 pt-4 space-y-3 border-b border-white/10">
+        <button type="button" onClick={onBack} data-testid={`${prefix}-back`} className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">
+          <ArrowLeft className="h-3 w-3" /> All residents
+        </button>
+        <h3 data-testid={`${prefix}-detail-name`} className="text-lg text-nex-silver font-semibold">{resident.first_name} {resident.last_name}</h3>
+        <div className="flex gap-4">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" onClick={() => setTab(t.id)} data-testid={`${prefix}-tab-${t.id}`} aria-pressed={tab === t.id}
+              className={`pb-2 font-mono text-[10px] tracking-[0.2em] uppercase border-b-2 transition-colors ${tab === t.id ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto"><Tab resident={resident} {...tabProps} /></div>
+    </div>
+  );
+}
+
+export const when = (v) => (v ? new Date(v).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—");
+
+export const PAYCHECK_CHIP = {
+  pending_verification: ["yellow", "Pending"], verified: ["green", "Verified"], flagged: ["red", "Flagged"], none: ["grey", "None"],
+};
+export const REQUEST_CHIP = { pending: ["yellow", "Pending"], approved: ["green", "Approved"], denied: ["red", "Denied"], voided: ["grey", "Voided"] };

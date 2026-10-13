@@ -1,0 +1,67 @@
+import React, { useState } from "react";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
+import { finApi, finErr, money } from "@/lib/financeApi";
+import { btnGold, btnGreen, btnRed, Chip, Empty, ErrorBox, field, Loading, PAYCHECK_CHIP, useLoad, when } from "@/components/nds/windows/finance/parts";
+import PaycheckForm, { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
+
+function PaycheckRow({ pc, onChanged }) {
+  const [flagging, setFlagging] = useState(false);
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const act = async (path, body, msg) => {
+    setBusy(true);
+    try { await finApi.patch(`/paychecks/${pc.id}/${path}`, body); toast.success(msg); onChanged(); }
+    catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
+  };
+  const [tone, label] = PAYCHECK_CHIP[pc.status];
+  return (
+    <li data-testid={`fin-paycheck-item-${pc.id}`} className="p-4 space-y-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-nex-silver font-medium">{pc.employer || (pc.source === "outside_income" ? "Outside income" : "Paycheck")}</span>
+        <span className="font-mono text-[10px] text-nex-muted">{pc.pay_period_start} → {pc.pay_period_end}</span>
+        <Chip tone={tone} data-testid={`fin-paycheck-item-status-${pc.id}`}>{label}</Chip>
+        <span className="ml-auto font-mono text-sm text-nex-gold">{money(pc.gross_amount)}</span>
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-nex-muted">
+        {SPLIT_KEYS.map(([k, l]) => <span key={k}>{l} {money(pc.split[k] || 0)}</span>)}
+      </div>
+      <div className="text-[11px] text-nex-muted">
+        Reported {when(pc.self_reported_at)} by {pc.self_reported_by?.name || "—"}
+        {pc.verified_at && <> · Verified {when(pc.verified_at)} by {pc.verified_by?.name}</>}
+        {pc.notes && <> · <span className="text-nex-silver/80">{pc.notes}</span></>}
+      </div>
+      {pc.status !== "verified" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={busy} onClick={() => act("verify", undefined, "Verified · posted to ledger")} data-testid={`fin-paycheck-verify-${pc.id}`} className={btnGreen}>Verify</button>
+          {!flagging ? <button type="button" disabled={busy} onClick={() => setFlagging(true)} data-testid={`fin-paycheck-flag-${pc.id}`} className={btnRed}>Flag</button> : (
+            <>
+              <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why is this flagged?" data-testid={`fin-paycheck-flag-notes-${pc.id}`} className={`${field} flex-1 min-w-[180px] !py-1.5`} />
+              <button type="button" disabled={busy || !notes.trim()} onClick={() => act("flag", { notes }, "Paycheck flagged")} data-testid={`fin-paycheck-flag-confirm-${pc.id}`} className={btnRed}>Confirm flag</button>
+              <button type="button" onClick={() => setFlagging(false)} data-testid={`fin-paycheck-flag-cancel-${pc.id}`} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
+            </>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+export default function PaychecksTab({ resident }) {
+  const [adding, setAdding] = useState(false);
+  const [state, load] = useLoad(() => finApi.get("/paychecks", { resident_id: resident.id }), [resident.id]);
+  return (
+    <div data-testid="fin-paychecks-tab" className="p-5 space-y-3">
+      {!adding ? (
+        <button type="button" onClick={() => setAdding(true)} data-testid="fin-paycheck-new" className={`${btnGold} inline-flex items-center gap-1.5`}><Plus className="h-3 w-3" /> New paycheck</button>
+      ) : <PaycheckForm residentId={resident.id} onCancel={() => setAdding(false)} onDone={() => { setAdding(false); load(); }} />}
+      {state.loading && !state.data ? <Loading testid="fin-paychecks-loading" />
+        : state.error ? <ErrorBox testid="fin-paychecks-error" error={state.error} onRetry={load} />
+        : state.data.paychecks.length ? (
+          <ul data-testid="fin-paychecks-list" className="border border-white/10 rounded-sm divide-y divide-white/5">
+            {state.data.paychecks.map((pc) => <PaycheckRow key={pc.id} pc={pc} onChanged={load} />)}
+          </ul>
+        ) : <Empty testid="fin-paychecks-empty">No paychecks submitted yet.</Empty>}
+    </div>
+  );
+}

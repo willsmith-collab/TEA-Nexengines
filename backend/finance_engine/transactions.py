@@ -5,9 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from .common import BUCKETS, C, DIRECTIONS, ENGINE, REASON_REQUIRED, TYPES, actor, derive_balances, new_id, now
-
-RESIDENTS = "re_residents"
+from .common import BUCKETS, C, DIRECTIONS, REASON_REQUIRED, RESIDENTS, TYPES, derive_balances, post_row, resident_or_404
 
 
 class TransactionIn(BaseModel):
@@ -38,13 +36,6 @@ async def _page(db, flt: dict, page: int, page_size: int) -> dict:
     return {"items": items, "total": await coll.count_documents(flt), "page": page, "page_size": page_size}
 
 
-async def _resident_or_404(db, rid: str) -> dict:
-    res = await db[RESIDENTS].find_one({"id": rid}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1})
-    if not res:
-        raise HTTPException(status_code=404, detail="Resident not found")
-    return res
-
-
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin", tags=["finance-engine"])
 
@@ -65,12 +56,12 @@ def build(db, get_user) -> APIRouter:
                               date_from: Optional[str] = None, date_to: Optional[str] = None,
                               page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=200),
                               user=Depends(get_user)):  # noqa: ARG001
-        await _resident_or_404(db, rid)
+        await resident_or_404(db, rid)
         return await _page(db, _filters(rid, bucket, type, date_from, date_to), page, page_size)
 
     @r.get("/residents/{rid}/balances")
     async def resident_balances(rid: str, user=Depends(get_user)):  # noqa: ARG001
-        res = await _resident_or_404(db, rid)
+        res = await resident_or_404(db, rid)
         bal = await derive_balances(rid, db)
         return {"resident": res, "balances": bal, "total": round(sum(bal.values()), 2)}
 
@@ -105,16 +96,12 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="original_txn_id is required for corrections")
         if body.void_of and body.type not in REASON_REQUIRED:
             raise HTTPException(status_code=422, detail="Only correction or adjustment rows can void another row")
-        await _resident_or_404(db, body.resident_id)
+        await resident_or_404(db, body.resident_id)
         await _linked(body.resident_id, body.original_txn_id, "Original transaction")
         voided = await _linked(body.resident_id, body.void_of, "Voided transaction")
         if voided and voided.get("voided"):
             raise HTTPException(status_code=409, detail="That transaction is already voided")
-        prior = (await derive_balances(body.resident_id, db))[body.bucket]
-        doc = {"id": new_id(), **body.model_dump(), "amount": round(body.amount, 2), "voided": False,
-               "created_by": actor(user), "created_at": now(), "engine_recommendation": ENGINE}
-        doc["balance_after"] = round(prior + (doc["amount"] if doc["direction"] == "credit" else -doc["amount"]), 2)
-        await db[C["transactions"]].insert_one(dict(doc))
+        doc = await post_row(db, user, **body.model_dump())
         if voided:
             # The only mutation ever made to a ledger row: the voided label (amounts are never touched).
             await db[C["transactions"]].update_one({"id": voided["id"]}, {"$set": {"voided": True, "voided_by_txn": doc["id"]}})

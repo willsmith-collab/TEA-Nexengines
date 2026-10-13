@@ -24,6 +24,8 @@ import Pillar2VocationContent from "@/components/nds/windows/Pillar2VocationCont
 import Pillar3SpiritContent from "@/components/nds/windows/Pillar3SpiritContent";
 import Pillar4DailyContent from "@/components/nds/windows/Pillar4DailyContent";
 import FinLedgerContent from "@/components/nds/windows/FinLedgerContent";
+import FinPaycheckContent from "@/components/nds/windows/FinPaycheckContent";
+import FinSavingsContent from "@/components/nds/windows/FinSavingsContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -41,6 +43,8 @@ const KIND_MAP = {
   pillar_3_spirit:   { Content: Pillar3SpiritContent,   kicker: "// PILLAR 3 · SPIRIT" },
   pillar_4_daily:    { Content: Pillar4DailyContent,    kicker: "// PILLAR 4 · DAILY TOUCHPOINT" },
   fin_ledger:        { Content: FinLedgerContent,       kicker: "// FINANCE · RESIDENT LEDGER" },
+  fin_paychecks:     { Content: FinPaycheckContent,     kicker: "// FINANCE · PAYCHECK INTAKE" },
+  fin_savings:       { Content: FinSavingsContent,      kicker: "// FINANCE · SAVINGS" },
 };
 
 const titleFor = (win) => {

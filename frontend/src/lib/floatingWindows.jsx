@@ -34,6 +34,8 @@ const DEFAULT_SIZE = {
   pillar_3_spirit:   { w: 640, h: 720 },
   pillar_4_daily:    { w: 640, h: 720 },
   fin_ledger:        { w: 900, h: 760 },
+  fin_paychecks:     { w: 860, h: 720 },
+  fin_savings:       { w: 820, h: 700 },
 };
 
 const cascadeStep = 32;
