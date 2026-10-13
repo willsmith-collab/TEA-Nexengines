@@ -272,7 +272,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_20", "Retention Loops",        "WIP",              "wip",    "repeat",          "Auto-fired sequences — 6-month recall, upsell nudges, NPS surveys.",             "open_module", None,                           4, 640),
         ("cap_05", "Automated Invoicing",    "QUOTE → PAID LINK","live",   "file-signature",  "Draft an invoice from a job — line items, tax, due date, one-tap send.",         "fin_invoicing", "/admin/finance/bills",         5, 750),
         ("cap_04", "Stripe Payments",        "LIVE IN SESSION",  "live",   "credit-card",     "Capture a payment against any customer or brief — routed through your Stripe account.", "fin_stripe_payments", "/admin/finance",           5, 850),
-        ("cap_17", "Finance Ledger (Plaid)", "SANDBOX",          "wip",    "landmark",        "Bank balances + transactions live from Plaid, categorized and reconciled.",      "fin_bank_ledger", "/admin/finance/transactions",  5, 950),
+        ("cap_17", "Bank Ledger",            "LIVE",             "live",   "landmark",        "Manual bank entry and reconciliation",                                           "fin_bank_ledger", "/admin",                       1, 0),
         ("cap_25", "Credit Billing",         "LIVE",             "live",   "coins",           "Log credit usage or record a credit purchase without leaving the board.",        "fin_credit_billing", "/admin/billing",               1, 40),
         ("cap_fin_01", "Resident Ledger",     "LIVE",             "live",   "book-open",       "Append-only resident financial ledger with derived balances",                  "fin_ledger",  "/admin",                       1, 0),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
@@ -583,7 +583,7 @@ async def _ops_kpis(db) -> Dict[str, Any]:
     """Platform-wide operational KPIs (never scoped to a vertical). Powers
     the Ops KPI row that sits between the engine KPIs and the 10-step flow.
     """
-    # Cash on hand = sum of Plaid-linked account balances.
+    # Cash on hand = sum of manually registered bank account balances.
     cash_pipeline = [
         {"$match": {"archived": {"$ne": True}}},
         {"$group": {"_id": None, "total": {"$sum": {"$ifNull": ["$balance", 0]}}}},
@@ -1150,6 +1150,9 @@ async def ensure_nex_os_schema(db) -> None:
         merged_entry = {**fresh, **current}
         if cap_id == "cap_02" and current.get("modal_kind") == "resident_intake":
             merged_entry.update({k: fresh[k] for k in ("label", "status", "description", "modal_kind", "href")})
+            need_write = True
+        if cap_id == "cap_17" and current.get("label") == "Finance Ledger (Plaid)":
+            merged_entry.update({k: fresh[k] for k in ("label", "status", "tone", "icon", "description", "modal_kind", "href")})
             need_write = True
         if cap_id == "cap_16" and current.get("modal_kind") == "open_module":
             merged_entry.update({k: fresh[k] for k in ("status", "icon", "description", "modal_kind", "href")})

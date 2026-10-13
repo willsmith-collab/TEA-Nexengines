@@ -15,11 +15,11 @@ function ResidentRow({ r, onOpen }) {
           <span className={`inline-flex mt-1 px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-[0.2em] uppercase ${
             r.status === "active" ? "border-emerald-400/40 text-emerald-300" : "border-white/15 text-nex-muted"}`}>{r.status}</span>
         </div>
-        <div className="flex-1 grid grid-cols-6 gap-2">
+        <div className="flex-1 grid grid-cols-9 gap-2">
           {BUCKETS.map((b) => (
             <div key={b} className="min-w-0">
               <div className="font-mono text-[8px] tracking-[0.16em] uppercase text-nex-muted truncate">{BUCKET_LABEL[b]}</div>
-              <div data-testid={`fin-ledger-bal-${r.id}-${b}`} className={`font-mono text-xs truncate ${r.balances[b] < 0 ? "text-red-300" : r.balances[b] > 0 ? "text-nex-gold" : "text-nex-muted"}`}>{money(r.balances[b])}</div>
+              <div data-testid={`fin-ledger-bal-${r.id}-${b}`} className={`font-mono text-[11px] truncate ${r.balances[b] < 0 ? "text-red-300" : r.balances[b] > 0 ? "text-nex-gold" : "text-nex-muted"}`}>{money(r.balances[b])}</div>
             </div>
           ))}
         </div>

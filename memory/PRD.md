@@ -87,3 +87,14 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - The 6 legacy finance caps are repointed to the modal_kinds fin_distributions / fin_invoicing / fin_stripe_payments / fin_bank_ledger / fin_forecast / fin_credit_billing. Their windows aren't built yet; WindowLayer falls back to the Open Module deep-link.
 - Tested in iteration_61 (35/35 backend tests plus the UI). Test rows were purged.
 - NEXT: Finance cards 2+ (transaction-posting cards), then Finance Reports & Recap last.
+
+## 2026-06 — Finance foundation: taxonomy and schema (no new cards)
+- common.py now has 16 types (deposit … recoupment) and 9 buckets (adds penalty, payroll, overhead). Rows also carry reason, original_txn_id, void_of, and voided (default false).
+- Voiding: a correction or adjustment row with void_of reverses the original row. The original only gets the label voided:true plus voided_by_txn. Every row still counts in the balance math, so the ledger stays purely append-only.
+- Rules: corrections are super_admin only and need a reason plus original_txn_id. Adjustments need a reason.
+- `derive_balances(resident_id, db)` is the ONLY balance function, used by the ledger, balances and residents endpoints.
+- Indexes: (resident_id, created_at desc), (resident_id, bucket, created_at desc), (type, created_at desc), (reference_type, reference_id).
+- POLICY comment: no PDF or image bytes in fin_* collections, only file_url.
+- Plaid removed: PlaidGate, the /finance/plaid/* routes, plaid-python and react-plaid-link, the PLAID_* env keys, and the plaid_items collection (dropped by the startup migration). The Plaid buttons are gone from the finance Overview and Transactions pages. cap_17 is now "Bank Ledger" (fin_bank_ledger, finance_engine) as a tile only.
+- Smoke test backend/tests/test_fin_derive_balances.py passes and cleans up after itself.
+- NEXT: Round 2 — Paycheck Intake & Savings.

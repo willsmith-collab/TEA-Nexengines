@@ -4,9 +4,6 @@ NEX Finance Engine — Banking, Reserve, Governance, Distributions, Forecast, Re
 Public surface (all routes prefixed /api/finance, JWT-protected):
 
   Transactions:
-    POST  /plaid/link-token           — dormant if no PLAID_CLIENT_ID
-    POST  /plaid/exchange             — dormant if no keys
-    POST  /plaid/sync                 — dormant if no keys
     GET   /transactions               — list w/ filters
     POST  /transactions               — manual entry
     PATCH /transactions/{id}          — edit
@@ -143,43 +140,6 @@ def auto_categorize(*, amount: float, direction: str, name: str = "") -> str:
     return "other_expense"
 
 
-# ============================================================
-# PLAID CLIENT (dormant until PLAID_CLIENT_ID + PLAID_SECRET set)
-# ============================================================
-class PlaidGate:
-    """Lazy-init Plaid client. Reports enabled/dormant so routes can 503 cleanly."""
-
-    def __init__(self):
-        self.client_id = (os.environ.get("PLAID_CLIENT_ID") or "").strip()
-        self.secret = (os.environ.get("PLAID_SECRET") or "").strip()
-        self.env = (os.environ.get("PLAID_ENV") or "sandbox").strip().lower()
-        self._client = None
-
-    @property
-    def enabled(self) -> bool:
-        return bool(self.client_id and self.secret)
-
-    def get_client(self):
-        if not self.enabled:
-            raise HTTPException(
-                status_code=503,
-                detail="Plaid is dormant. Set PLAID_CLIENT_ID and PLAID_SECRET in backend/.env to activate.",
-            )
-        if self._client is not None:
-            return self._client
-        try:
-            import plaid
-            from plaid.api import plaid_api
-            host = plaid.Environment.Production if self.env == "production" else plaid.Environment.Sandbox
-            cfg = plaid.Configuration(host=host, api_key={"clientId": self.client_id, "secret": self.secret})
-            self._client = plaid_api.PlaidApi(plaid.ApiClient(cfg))
-            return self._client
-        except Exception as e:  # noqa: BLE001
-            log.exception("Plaid client init failed")
-            raise HTTPException(status_code=503, detail=f"Plaid SDK unavailable: {e}")
-
-
-plaid_gate = PlaidGate()
 
 
 # ============================================================
@@ -310,13 +270,6 @@ def _row_out(doc: dict) -> dict:
     return {k: v for k, v in doc.items() if k != "_id"}
 
 
-def _resolve_direction(amount: float, plaid_amount: Optional[float] = None) -> str:
-    """Plaid convention: positive amount = money OUT of account, negative = money IN."""
-    if plaid_amount is not None:
-        return "out" if plaid_amount > 0 else "in"
-    return "out" if amount < 0 else "in"
-
-
 # ============================================================
 # ROUTER FACTORY
 # ============================================================
@@ -335,169 +288,6 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         flt = {"deleted_at": None, **({"resident_id": resident_id} if resident_id else {})}
         rows = await db.case_session_payouts.find(flt, {"_id": 0}).sort("created_at", -1).to_list(limit)
         return {"payouts": rows, "total": round(sum(r.get("amount") or 0 for r in rows), 2)}
-
-    # ─────────────────────────────────────────────────────────
-    # PLAID
-    # ─────────────────────────────────────────────────────────
-    @router.get("/plaid/status")
-    async def plaid_status(_=Depends(get_current_user)):
-        return {"enabled": plaid_gate.enabled, "env": plaid_gate.env}
-
-    @router.post("/plaid/link-token")
-    async def create_link_token(current=Depends(get_current_user)):
-        client = plaid_gate.get_client()
-        from plaid.model.country_code import CountryCode
-        from plaid.model.products import Products
-        from plaid.model.link_token_create_request import LinkTokenCreateRequest
-        from plaid.model.link_token_create_request_user import LinkTokenCreateRequestUser
-        req = LinkTokenCreateRequest(
-            user=LinkTokenCreateRequestUser(client_user_id=str(current["id"])),
-            client_name="NEX Owner Console",
-            products=[Products("transactions")],
-            country_codes=[CountryCode("US")],
-            language="en",
-        )
-        try:
-            resp = client.link_token_create(req).to_dict()
-            return {"link_token": resp["link_token"]}
-        except Exception as e:  # noqa: BLE001
-            raise HTTPException(status_code=502, detail=f"Plaid link-token failed: {e}")
-
-    @router.post("/plaid/exchange")
-    async def exchange_public_token(payload: PublicTokenIn, current=Depends(get_current_user)):
-        client = plaid_gate.get_client()
-        from plaid.model.item_public_token_exchange_request import ItemPublicTokenExchangeRequest
-        from plaid.model.accounts_get_request import AccountsGetRequest
-        try:
-            result = client.item_public_token_exchange(
-                ItemPublicTokenExchangeRequest(public_token=payload.public_token)
-            ).to_dict()
-        except Exception as e:  # noqa: BLE001
-            raise HTTPException(status_code=502, detail=f"Plaid exchange failed: {e}")
-
-        await db.plaid_items.update_one(
-            {"item_id": result["item_id"]},
-            {"$set": {
-                "item_id": result["item_id"],
-                # NOTE: in-plaintext storage acceptable for owner-console single-tenant use.
-                # If moving to multi-tenant, wrap with CSFLE/KMS.
-                "access_token": result["access_token"],
-                "cursor": None,
-                "updated_at": _now_iso(),
-                "linked_by": current["email"],
-            }, "$setOnInsert": {"created_at": _now_iso()}},
-            upsert=True,
-        )
-
-        # Auto-populate the Bank Accounts registry with every linked account.
-        # This is what powers /admin/finance/bills — vendors get paid from
-        # one of these accounts, deposits land in one of these accounts.
-        try:
-            accounts_resp = client.accounts_get(
-                AccountsGetRequest(access_token=result["access_token"])
-            ).to_dict()
-            institution_name = ""
-            try:
-                inst_id = accounts_resp.get("item", {}).get("institution_id")
-                if inst_id:
-                    from plaid.model.institutions_get_by_id_request import InstitutionsGetByIdRequest
-                    from plaid.model.country_code import CountryCode
-                    inst = client.institutions_get_by_id(InstitutionsGetByIdRequest(
-                        institution_id=inst_id, country_codes=[CountryCode("US")]
-                    )).to_dict()
-                    institution_name = inst.get("institution", {}).get("name", "")
-            except Exception:
-                pass
-
-            existing_primary = await db.bank_accounts.find_one({"is_primary": True})
-            for i, acct in enumerate(accounts_resp.get("accounts", [])):
-                await db.bank_accounts.update_one(
-                    {"plaid_account_id": acct["account_id"]},
-                    {"$set": {
-                        "plaid_account_id": acct["account_id"],
-                        "plaid_item_id":    result["item_id"],
-                        "nickname":         acct.get("name") or acct.get("official_name") or "Checking",
-                        "institution":      institution_name,
-                        "last4":            acct.get("mask") or "",
-                        "balance":          float(acct.get("balances", {}).get("current") or 0.0),
-                        "type":             acct.get("subtype") or acct.get("type") or "",
-                        "source":           "plaid",
-                        "updated_at":       _now_iso(),
-                    }, "$setOnInsert": {
-                        "id":         str(uuid.uuid4()),
-                        "is_primary": (not existing_primary) and i == 0,
-                        "created_at": _now_iso(),
-                        "created_by": current["email"],
-                    }},
-                    upsert=True,
-                )
-        except Exception as e:  # noqa: BLE001
-            log.warning(f"[plaid] account auto-import failed: {e}")
-
-        return {"item_id": result["item_id"], "message": "Bank connected"}
-
-    @router.post("/plaid/sync")
-    async def sync_transactions(current=Depends(get_current_user)):
-        client = plaid_gate.get_client()
-        from plaid.model.transactions_sync_request import TransactionsSyncRequest
-        items = await db.plaid_items.find({}, {"_id": 0}).to_list(length=20)
-        if not items:
-            raise HTTPException(status_code=404, detail="No bank connected. Click Connect Bank first.")
-
-        added_total, modified_total, removed_total = 0, 0, 0
-        for item in items:
-            cursor = item.get("cursor")
-            page_cursor = cursor
-            added, modified, removed = [], [], []
-            try:
-                while True:
-                    kwargs = {"access_token": item["access_token"], "count": 500}
-                    if page_cursor:
-                        kwargs["cursor"] = page_cursor
-                    page = client.transactions_sync(TransactionsSyncRequest(**kwargs)).to_dict()
-                    added.extend(page.get("added", []))
-                    modified.extend(page.get("modified", []))
-                    removed.extend(page.get("removed", []))
-                    page_cursor = page.get("next_cursor")
-                    if not page.get("has_more"):
-                        break
-            except Exception as e:  # noqa: BLE001
-                log.exception("Plaid sync page failure")
-                raise HTTPException(status_code=502, detail=f"Plaid sync failed: {e}")
-
-            for tx in added + modified:
-                direction = _resolve_direction(0, plaid_amount=tx.get("amount", 0))
-                amount = abs(float(tx.get("amount", 0)))
-                name = tx.get("merchant_name") or tx.get("name") or ""
-                category = auto_categorize(amount=amount, direction=direction, name=name)
-                await _upsert_transaction(db, {
-                    "external_id": tx["transaction_id"],
-                    "source": "plaid",
-                    "item_id": item["item_id"],
-                    "amount": amount,
-                    "direction": direction,
-                    "date": tx.get("date"),
-                    "name": name,
-                    "category": category,
-                    "account": tx.get("account_id"),
-                    "pending": tx.get("pending", False),
-                    "removed": False,
-                    "raw": None,  # keep out of the ledger snapshot; audit lives in plaid_items
-                })
-
-            for tx in removed:
-                await db.fin_bank_transactions.update_one(
-                    {"external_id": tx["transaction_id"]},
-                    {"$set": {"removed": True, "updated_at": _now_iso()}},
-                )
-
-            await db.plaid_items.update_one(
-                {"item_id": item["item_id"]},
-                {"$set": {"cursor": page_cursor, "last_sync_at": _now_iso()}},
-            )
-            added_total += len(added); modified_total += len(modified); removed_total += len(removed)
-
-        return {"added": added_total, "modified": modified_total, "removed": removed_total}
 
     # ─────────────────────────────────────────────────────────
     # TRANSACTIONS
@@ -1132,9 +922,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
 
     # ─────────────────────────────────────────────────────────
     # BANK ACCOUNTS · registry of accounts that hold your money.
-    # Auto-populated from Plaid on link (see /plaid/exchange above).
-    # Also supports manual add for accounts you don't want to link
-    # (petty cash, PayPal balance, etc.).
+    # Manual entry (business checking, petty cash, PayPal balance, etc.).
     # ─────────────────────────────────────────────────────────
     @router.get("/bank-accounts")
     async def list_bank_accounts(_=Depends(get_current_user)):

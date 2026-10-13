@@ -9,22 +9,19 @@ const OverviewPage = () => {
   const [summary, setSummary] = useState(null);
   const [reserve, setReserve] = useState(null);
   const [expenses, setExpenses] = useState({ pending_dual_approval: 0 });
-  const [plaid, setPlaid] = useState({ enabled: false });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
       try {
-        const [d, r, e, p] = await Promise.all([
+        const [d, r, e] = await Promise.all([
           apiClient.get("/finance/distributions/summary"),
           apiClient.get("/finance/reserve/summary"),
           apiClient.get("/finance/expenses?status=pending_dual_approval"),
-          apiClient.get("/finance/plaid/status"),
         ]);
         setSummary(d.data);
         setReserve(r.data);
         setExpenses(e.data);
-        setPlaid(p.data);
       } catch (err) {
         toast.error(formatApiError(err));
       } finally {
@@ -101,25 +98,6 @@ const OverviewPage = () => {
               </Link>
             </div>
 
-            {/* Plaid status */}
-            <div className={`card-industrial corner-tick p-6 ${plaid.enabled ? "border-emerald-500/30" : "border-amber-500/30"}`}
-                 data-testid="plaid-status">
-              <div className="flex items-center gap-3 mb-4">
-                <Wallet size={20} className={plaid.enabled ? "text-emerald-300" : "text-amber-300"} />
-                <div className="mono-label">// BANK SYNC</div>
-              </div>
-              <h2 className="serif-head text-2xl mb-2">
-                {plaid.enabled ? "Live" : "Dormant"}
-              </h2>
-              <p className="text-nex-chrome text-sm mb-4">
-                {plaid.enabled
-                  ? `Plaid environment: ${plaid.env}. Ready to connect a business bank account.`
-                  : "Drop PLAID_CLIENT_ID + PLAID_SECRET into backend/.env to activate. Manual + CSV import work today."}
-              </p>
-              <Link to="/admin/finance/transactions" className="tick-btn-secondary text-xs !py-2 !px-4 inline-flex">
-                {plaid.enabled ? "Connect bank →" : "Open ledger →"}
-              </Link>
-            </div>
           </div>
 
           <div className="card-industrial corner-tick p-6" data-testid="pl-snapshot">

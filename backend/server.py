@@ -3069,7 +3069,6 @@ async def startup():
         await db.fin_reserve_movements.create_index("source_tx_id")
         await db.fin_reserve_movements.create_index("at")
         await db.fin_distributions.create_index("partner_email")
-        await db.plaid_items.create_index("item_id", unique=True)
         # CRM indexes
         await db.crm_contacts.create_index("email", unique=True)
         await db.crm_contacts.create_index("last_activity_at")

@@ -1,9 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { usePlaidLink } from "react-plaid-link";
 import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import FinanceLayout, { fmtUsd } from "./FinanceLayout";
-import { Plus, RefreshCw, Upload, Loader2, Trash2, Search, Building2, AlertTriangle, Pencil, Archive, ArchiveRestore, X } from "lucide-react";
+import { Plus, Upload, Loader2, Trash2, Search, Pencil, Archive, ArchiveRestore, X } from "lucide-react";
 import { toast } from "sonner";
 
 const TransactionsPage = () => {
@@ -17,8 +16,6 @@ const TransactionsPage = () => {
   const [category, setCategory] = useState(searchParams.get("category") || "");
   const [search, setSearch] = useState("");
   const [showArchived, setShowArchived] = useState(false);
-  const [plaid, setPlaid] = useState({ enabled: false });
-  const [linkToken, setLinkToken] = useState(null);
   // Manual entry
   const [showAdd, setShowAdd] = useState(false);
   const [m_amount, setMAmount] = useState("");
@@ -51,40 +48,6 @@ const TransactionsPage = () => {
   }, [direction, category, search, showArchived]);
 
   useEffect(() => { load(); }, [load]);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await apiClient.get("/finance/plaid/status");
-        setPlaid(data);
-        if (data.enabled) {
-          const t = await apiClient.post("/finance/plaid/link-token");
-          setLinkToken(t.data.link_token);
-        }
-      } catch { /* dormant */ }
-    })();
-  }, []);
-
-  const { open, ready } = usePlaidLink({
-    token: linkToken,
-    onSuccess: async (public_token) => {
-      try {
-        await apiClient.post("/finance/plaid/exchange", { public_token });
-        toast.success("Bank connected — syncing…");
-        await sync();
-      } catch (err) { toast.error(formatApiError(err)); }
-    },
-  });
-
-  const sync = async () => {
-    setBusy(true);
-    try {
-      const { data } = await apiClient.post("/finance/plaid/sync");
-      toast.success(`Synced: +${data.added} added, ${data.modified} updated, ${data.removed} removed`);
-      await load();
-    } catch (err) { toast.error(formatApiError(err)); }
-    finally { setBusy(false); }
-  };
 
   const addManual = async (e) => {
     e.preventDefault();
@@ -182,20 +145,6 @@ const TransactionsPage = () => {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {plaid.enabled ? (
-            <button onClick={() => open()} disabled={!ready} className="tick-btn-secondary text-xs !py-2 !px-3" data-testid="plaid-connect-btn">
-              <Building2 size={13} /> Connect bank
-            </button>
-          ) : (
-            <span className="mono-body text-[10px] text-amber-300 inline-flex items-center gap-1" data-testid="plaid-dormant-badge">
-              <AlertTriangle size={12} /> Plaid dormant
-            </span>
-          )}
-          {plaid.enabled && (
-            <button onClick={sync} disabled={busy} className="tick-btn-secondary text-xs !py-2 !px-3" data-testid="plaid-sync-btn">
-              <RefreshCw size={13} className={busy ? "animate-spin" : ""} /> Sync
-            </button>
-          )}
           <label className="tick-btn-secondary text-xs !py-2 !px-3 cursor-pointer" data-testid="csv-import-label">
             <Upload size={13} /> Import CSV
             <input type="file" accept=".csv" onChange={uploadCsv} className="hidden" data-testid="csv-input" />

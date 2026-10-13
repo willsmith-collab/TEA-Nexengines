@@ -244,7 +244,7 @@ const BillsPage = () => {
         </div>
         {accounts.length === 0 ? (
           <div className="card-industrial corner-tick p-6 text-center text-nex-chrome text-sm" data-testid="no-accounts">
-            No bank accounts yet. Click <span className="text-nex-gold">Add bank account</span> above or connect Plaid on the Transactions page.
+            No bank accounts yet. Click <span className="text-nex-gold">Add bank account</span> above.
           </div>
         ) : (
           <div className="grid md:grid-cols-3 gap-3" data-testid="accounts-grid">

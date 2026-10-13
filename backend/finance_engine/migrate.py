@@ -1,11 +1,11 @@
-"""Move legacy finance_* collections to fin_* (copy every document, then drop the old one).
+"""Move legacy finance_* collections to fin_* (copy every document, then drop the old one); drop retired ones.
 
 Idempotent — runs on startup and can be run by hand: `python -m finance_engine.migrate`.
 """
 import asyncio
 import os
 
-from .common import LEGACY_RENAMES
+from .common import DROPPED, LEGACY_RENAMES
 
 
 async def migrate_legacy_collections(db) -> dict:
@@ -21,6 +21,10 @@ async def migrate_legacy_collections(db) -> dict:
         if await db[new].count_documents({}) >= await db[old].count_documents({}):
             await db[old].drop()
         report[old] = {"to": new, "moved": moved}
+    for name in DROPPED:
+        if name in existing:
+            await db[name].drop()
+            report[name] = "dropped"
     return report
 
 

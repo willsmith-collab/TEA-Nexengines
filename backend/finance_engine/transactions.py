@@ -1,10 +1,11 @@
-"""fin_transactions — append-only resident ledger. Rows are never updated or deleted."""
+"""fin_transactions — append-only resident ledger. Rows are never deleted; amounts are never edited."""
+import asyncio
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from .common import BUCKETS, C, DIRECTIONS, ENGINE, TYPES, actor, empty_balances, fold_balances, new_id, now, signed
+from .common import BUCKETS, C, DIRECTIONS, ENGINE, REASON_REQUIRED, TYPES, actor, derive_balances, new_id, now
 
 RESIDENTS = "re_residents"
 
@@ -18,6 +19,9 @@ class TransactionIn(BaseModel):
     description: str = ""
     reference_id: Optional[str] = None
     reference_type: Optional[str] = None
+    reason: Optional[str] = None
+    original_txn_id: Optional[str] = None
+    void_of: Optional[str] = None
 
 
 def _filters(resident_id=None, bucket=None, type_=None, date_from=None, date_to=None) -> dict:
@@ -50,10 +54,10 @@ def build(db, get_user) -> APIRouter:
         flt = {} if status == "all" else {"status": status}
         rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1}) \
             .sort([("first_name", 1), ("last_name", 1)]).to_list(5000)
-        bal = await fold_balances(db, [x["id"] for x in rows])
+        bals = await asyncio.gather(*(derive_balances(x["id"], db) for x in rows))
         counts = {s: await db[RESIDENTS].count_documents({} if s == "all" else {"status": s})
                   for s in ("active", "archived", "all")}
-        return {"residents": [{**x, "balances": bal.get(x["id"], empty_balances())} for x in rows],
+        return {"residents": [{**x, "balances": b} for x, b in zip(rows, bals)],
                 "buckets": list(BUCKETS), "counts": counts}
 
     @r.get("/residents/{rid}/ledger")
@@ -67,7 +71,7 @@ def build(db, get_user) -> APIRouter:
     @r.get("/residents/{rid}/balances")
     async def resident_balances(rid: str, user=Depends(get_user)):  # noqa: ARG001
         res = await _resident_or_404(db, rid)
-        bal = (await fold_balances(db, [rid])).get(rid, empty_balances())
+        bal = await derive_balances(rid, db)
         return {"resident": res, "balances": bal, "total": round(sum(bal.values()), 2)}
 
     @r.get("/transactions")
@@ -76,6 +80,14 @@ def build(db, get_user) -> APIRouter:
                                 date_to: Optional[str] = None, page: int = Query(1, ge=1),
                                 page_size: int = Query(50, ge=1, le=500), user=Depends(get_user)):  # noqa: ARG001
         return await _page(db, _filters(resident_id, bucket, type, date_from, date_to), page, page_size)
+
+    async def _linked(rid: str, txn_id: Optional[str], label: str) -> Optional[dict]:
+        if not txn_id:
+            return None
+        row = await db[C["transactions"]].find_one({"id": txn_id, "resident_id": rid}, {"_id": 0})
+        if not row:
+            raise HTTPException(status_code=422, detail=f"{label} not found for this resident")
+        return row
 
     @r.post("/transactions", status_code=201)
     async def post_transaction(body: TransactionIn, user=Depends(get_user)):
@@ -87,12 +99,25 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="direction must be 'debit' or 'credit'")
         if body.type == "correction" and user.get("role") != "super_admin":
             raise HTTPException(status_code=403, detail="Only a super admin can post corrections")
+        if body.type in REASON_REQUIRED and not (body.reason or "").strip():
+            raise HTTPException(status_code=422, detail=f"A reason is required for {body.type} rows")
+        if body.type == "correction" and not body.original_txn_id:
+            raise HTTPException(status_code=422, detail="original_txn_id is required for corrections")
+        if body.void_of and body.type not in REASON_REQUIRED:
+            raise HTTPException(status_code=422, detail="Only correction or adjustment rows can void another row")
         await _resident_or_404(db, body.resident_id)
-        prior = (await fold_balances(db, [body.resident_id])).get(body.resident_id, empty_balances())[body.bucket]
-        doc = {"id": new_id(), **body.model_dump(), "amount": round(body.amount, 2), "created_by": actor(user),
-               "created_at": now(), "engine_recommendation": ENGINE}
-        doc["balance_after"] = round(prior + signed(doc), 2)
+        await _linked(body.resident_id, body.original_txn_id, "Original transaction")
+        voided = await _linked(body.resident_id, body.void_of, "Voided transaction")
+        if voided and voided.get("voided"):
+            raise HTTPException(status_code=409, detail="That transaction is already voided")
+        prior = (await derive_balances(body.resident_id, db))[body.bucket]
+        doc = {"id": new_id(), **body.model_dump(), "amount": round(body.amount, 2), "voided": False,
+               "created_by": actor(user), "created_at": now(), "engine_recommendation": ENGINE}
+        doc["balance_after"] = round(prior + (doc["amount"] if doc["direction"] == "credit" else -doc["amount"]), 2)
         await db[C["transactions"]].insert_one(dict(doc))
+        if voided:
+            # The only mutation ever made to a ledger row: the voided label (amounts are never touched).
+            await db[C["transactions"]].update_one({"id": voided["id"]}, {"$set": {"voided": True, "voided_by_txn": doc["id"]}})
         return doc
 
     return r
