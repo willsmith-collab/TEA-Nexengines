@@ -1,0 +1,39 @@
+{
+  "summary": "Full backend + frontend testing of the new Resident Engine (clean 7-collection /api/re/* architecture). 16/16 backend tests pass covering residents (list/get/post/patch/archive), intake schema+submit+review+bad SSN, bed double-booking 409, case-notes CRUD + validation, check-ins (valid types pass, ambassador/spiritual/ua rejected 422, bad status 422, patch/delete), phase-history (append + same-phase 409 + resident.current_phase updates + invalid phase 422), documents upload/list/download/delete, properties (occupancy annotations), old /api/admin/residents* removed (404), unauthenticated access rejected. Migrated data verified: exactly 36 active residents, each with housing_label, case_manager, government_ids containing only ssn_last4 (no raw ssn, no phi: strings). Frontend admin login works, Campus Resident capability card opens list window with campus-residents-content, filter chips show counts ACTIVE·36/ARCHIVED·2/ALL·38, sort select present, 36 rows rendered; clicking a row opens detail with all 5 tabs + resident-detail-phase pill. All required data-testids present on every tab (profile-edit, note-input-*, note-add, notes-filter, checkin-input-*, checkin-submit, checkins-filter-*, phase-current/input-to/input-reason/submit, document-input-kind/upload/input-file). Resident Intake card opens 4-step form; clicking intake-next without data surfaces intake-missing-first_name / intake-missing-last_name as required.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident Detail · Phase tab", "issues": ["React console warning: '<span> cannot be a child of <option>' hydration warning emitted from PhaseTab option rendering (dev tooling wraps dynamic text in <span>). Not user-visible but noisy in console."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_resident_engine.py",
+    "/app/test_reports/pytest/iter58.xml"
+  ],
+  "action_items": [
+    "(Optional) Clean up any TEST_ residents / intakes created during this run — teardown archived them but intake records remain. IDs are printed by test_zz_cleanup in the pytest run.",
+    "(Optional) Silence React hydration warning on <option> in PhaseTab by rendering plain string children instead of a wrapping <span>."
+  ],
+  "critical_code_review_comments": [
+    "resident_engine/common.py: encrypt() uses HOH2_PHI_KEY from env — good; decrypt swallows all errors and returns None, which safely masks a corrupt key but could hide real decryption failures (consider logging).",
+    "resident_engine/intake.py submit(): if housing is provided but create_resident raises 409, intake insert is not attempted (good). But if intake.insert_one fails after resident is created, resident remains — no transaction. Acceptable for current scale; flag for future.",
+    "resident_engine/documents.py: DELETE removes DB row but does NOT delete the object from Emergent object storage — orphaned blobs can accrue.",
+    "resident_engine/documents.py: /file returns Content-Disposition inline; the review request says PDFs 'download' — current behaviour is inline-render in browser, which is fine for signed-PDF viewing but worth confirming with product.",
+    "resident_engine/residents.py archive endpoint uses HTTP DELETE but performs a soft archive — RESTfully would be more honest as PATCH with status=archived; current API shape works, keep documented.",
+    "resident_engine/phase_history.py exposes no PATCH/DELETE (append-only) — matches spec."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_resident_engine.py (new)"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "william@theexchangealliance.org / 6847Wdcaj! (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "During pytest run, TEST_Alpha QA, TEST_Intake Flow, TEST_SSN Q (rejected) and TEST_Clash QA (rejected) residents were created and then archived via DELETE. One intake record for TEST_Intake Flow remains in re_intake (set to approved) and 1 phase_history entry per resident. Documents uploaded and deleted in-flow. No migrated data was modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend test file at /app/backend/tests/test_resident_engine.py is complete regression suite for /api/re/* — run with `pytest backend/tests/test_resident_engine.py -v --tb=short`. It auto-logins as super_admin, creates TEST_ residents, exercises each router and archives them at the end. UI testids verified on 2026-01-13 against public URL in frontend/.env. Campus Resident card and Resident Intake card both work via force-click (floating window overlay)."
+}

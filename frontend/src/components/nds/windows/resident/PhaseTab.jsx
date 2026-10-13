@@ -26,7 +26,7 @@ export default function PhaseTab({ resident, onChanged }) {
         <div className="grid sm:grid-cols-[160px_1fr_auto] gap-2">
           <select data-testid="phase-input-to" value={toPhase} onChange={(e) => setToPhase(e.target.value)} className={inputCls}>
             <option value="">Move to…</option>
-            {others.map((p) => <option key={p} value={p}>Phase {p}</option>)}
+            {others.map((p) => <option key={p} value={p}>{`Phase ${p}`}</option>)}
           </select>
           <input data-testid="phase-input-reason" value={reason} placeholder="Reason (optional)" onChange={(e) => setReason(e.target.value)} className={inputCls} />
           <GoldButton data-testid="phase-submit" onClick={move} disabled={!toPhase}>Record transition</GoldButton>
