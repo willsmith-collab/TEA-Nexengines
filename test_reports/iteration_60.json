@@ -1,0 +1,38 @@
+{
+  "summary": "Verified Pillar Engine relocation to a top-level vertical. All UI acceptance criteria PASS: (1) data-testid nds-vertical-tab-pillar_engine exists alongside all_engines / resident_engine / finance_engine / partner_engine. (2) Clicking pillar_engine shows EXACTLY 4 tiles [nds-cap-cap_p1, _p2, _p3, _p4] (Inner Strength, Vocation, Spirit, Daily Touchpoint). (3) resident_engine shows only [cap_16, cap_00] and NO pillar caps / NO cap_26; all_engines likewise shows no pillar leakage and no cap_26. (4) Clicking nds-cap-pop-cap_p1..p4 opens its floating window with correct testids pillar-window-PILLAR_1_INNER/_2_VOCATION/_3_SPIRIT/_4_DAILY and pillar-card-count-<PID>-pending, pillar-card-list-<PID>, pillar-card-assign-<PID> all present (count=1 for each). (5) Assign flow: click pillar-card-assign-PILLAR_1_INNER -> pillar-assign-picker opens with 'Search active residents...' and resident list rendered. (6) Campus Resident (nds-cap-pop-cap_00) still opens with the roster list and NO pillar content leaks into it. (7) Backend GET /api/nex-os/schema confirms pillar_engine.capabilities == [cap_p1, cap_p2, cap_p3, cap_p4] and all other verticals exclude both pillar caps and the retired cap_26. Regression pytest /app/backend/tests/test_pillar_engine.py: 16/21 pass; 5 failures (see below) — mix of state-dependent tests from prior iteration seed and one real regression on pillar_engine live KPIs.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/nex-os/kpis?vertical=pillar_engine", "issue": "Returns {mode:'live', kpis:[]} — the pillar_engine branch is not wired into _engine_filter / _live_kpis, so no live KPIs are produced. Iteration_59 explicitly validated this returned non-null values; appears to be a regression from the vertical-relocation refactor. test_nex_os_pillar_kpis_live fails."},
+      {"endpoint": "nex_os.py L738", "issue": "Legacy KPI dict still emits cap_26 metric ({pillar_open} OPEN · {pillar_review} REVIEW) even though cap_26 is no longer in capabilities_template. Harmless (no tile consumes it) but should be removed for cleanliness."},
+      {"endpoint": "regression state", "issue": "4 pillar pytest cases fail because the pre-existing TEST_Pillar Flow resident now has a pending week-2 assignment with no 'node_snapshot' key (older schema) and/or already-submitted state (409). These are stale-seed artifacts, not UI-relocation regressions. Suggest the regression suite create its own fresh resident per run or ignore legacy residents."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_pillar_engine.py",
+    "/app/test_reports/pytest/iter60.xml"
+  ],
+  "action_items": [
+    "Re-wire pillar_engine live KPIs — add a _pillar_kpis branch in /api/nex-os/kpis (or extend _engine_filter / _live_kpis) so vertical=pillar_engine returns real counters again. Confirmed regression vs iteration_59.",
+    "Delete the leftover cap_26 entry from the live-KPIs dict in nex_os.py (~L738) since cap_26 is fully retired.",
+    "Harden /app/backend/tests/test_pillar_engine.py to create a fresh TEST_ resident at module scope rather than reusing TEST_Pillar Flow (which carries legacy state), so the regression suite is deterministic."
+  ],
+  "critical_code_review_comments": [
+    "nex_os._caps_for correctly filters template-level caps by vertical=='pillar_engine' only when the current vertical id matches — clean implementation that keeps cap_p1..p4 exclusive to the Pillar Engine tab (verified against live /api/nex-os/schema output).",
+    "WindowLayer.KIND_MAP cleanly adds pillar_1_inner..pillar_4_daily entries mirroring Campus Resident pattern — kickers set, each with its own Content component. Good.",
+    "No pillar logic was changed in /backend/pillars.py or /api/re/pillar* endpoints (verified by file diff review). Change is isolated to NDS schema + frontend window layer, as required by the spec."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "76% (16/21, 1 real regression + 4 stale-state)", "frontend": "100%"},
+  "test_credentials": "william@theexchangealliance.org / 6847Wdcaj!",
+  "seed_data_creation": "None. Did not open the assign picker to completion; no new residents or assignments created. TEST_Pillar Flow left untouched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "UI relocation of Pillar Engine is fully functional — do not retest. Remaining fix is backend-only: wire /api/nex-os/kpis?vertical=pillar_engine to return live KPIs (regression from iteration_59). Also remove dead cap_26 KPI emission. The 4 stale pytest failures (test_submit_reason_too_short_422, test_submit_via_portal_token, test_staff_response_min_length, test_staff_response_verifies_and_posts_payouts) stem from the TEST_Pillar Flow resident carrying legacy state — not a code bug.",
+  "rca of the issue": "Pillar Engine KPI regression RCA: before this iteration, nex_os.py had an explicit _pillar_kpis branch invoked when vertical=='pillar_engine' (confirmed by iteration_59 report). The current public_kpis handler at L741-L760 delegates to _engine_filter + _live_kpis, which have no awareness of pillar_engine and therefore _engine_filter(vertical) returns None, short-circuiting to an empty kpis list. Fix: re-add a vertical=='pillar_engine' branch that aggregates re_pillar_assignments / re_pillar_homework_tasks counters into the kpi labels defined in _pillar_vertical."
+}
