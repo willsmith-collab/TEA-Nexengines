@@ -31,6 +31,10 @@ import FinInvoicingContent from "@/components/nds/windows/FinInvoicingContent";
 import FinSessionPayoutsContent from "@/components/nds/windows/FinSessionPayoutsContent";
 import FinRentRollContent from "@/components/nds/windows/FinRentRollContent";
 import FinProgramFeesContent from "@/components/nds/windows/FinProgramFeesContent";
+import FinStaffExpensesContent from "@/components/nds/windows/FinStaffExpensesContent";
+import FinDirectorCreditsContent from "@/components/nds/windows/FinDirectorCreditsContent";
+import FinFundRequestsContent from "@/components/nds/windows/FinFundRequestsContent";
+import FinPayrollContent from "@/components/nds/windows/FinPayrollContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -55,6 +59,10 @@ const KIND_MAP = {
   fin_session_payouts: { Content: FinSessionPayoutsContent, kicker: "// FINANCE · SESSION PAYOUTS" },
   fin_rent_roll:     { Content: FinRentRollContent,     kicker: "// FINANCE · RENT ROLL" },
   fin_program_fees:  { Content: FinProgramFeesContent,  kicker: "// FINANCE · PROGRAM FEES" },
+  fin_staff_expenses: { Content: FinStaffExpensesContent, kicker: "// FINANCE · STAFF EXPENSES" },
+  fin_director_credits: { Content: FinDirectorCreditsContent, kicker: "// FINANCE · DIRECTOR CREDITS" },
+  fin_fund_requests: { Content: FinFundRequestsContent, kicker: "// FINANCE · FUND REQUESTS" },
+  fin_payroll: { Content: FinPayrollContent, kicker: "// FINANCE · PAYROLL" },
 };
 
 const titleFor = (win) => {

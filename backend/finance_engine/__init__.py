@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from . import (invoices, paychecks, penalties, program_fees, rent_roll, savings, session_payouts, transactions,
+from . import (director_credits, fund_requests, invoices, payroll, staff_expenses, paychecks, penalties, program_fees, rent_roll, savings, session_payouts, transactions,
                vendors)
 from .common import ensure_indexes
 from .migrate import migrate_legacy_collections
@@ -10,7 +10,8 @@ __all__ = ["build_finance_engine", "startup"]
 
 def build_finance_engine(db, get_current_user) -> list[APIRouter]:
     return [m.build(db, get_current_user) for m in (transactions, paychecks, savings, penalties, vendors, invoices,
-                                                       session_payouts, rent_roll, program_fees)]
+                                                       session_payouts, rent_roll, program_fees, staff_expenses,
+                                                       director_credits, fund_requests, payroll)]
 
 
 async def startup(db) -> None:

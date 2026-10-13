@@ -41,6 +41,10 @@ const DEFAULT_SIZE = {
   fin_session_payouts: { w: 900, h: 740 },
   fin_rent_roll:     { w: 900, h: 740 },
   fin_program_fees:  { w: 900, h: 740 },
+  fin_staff_expenses: { w: 900, h: 740 },
+  fin_director_credits: { w: 900, h: 740 },
+  fin_fund_requests: { w: 900, h: 740 },
+  fin_payroll: { w: 980, h: 740 },
 };
 
 const cascadeStep = 32;

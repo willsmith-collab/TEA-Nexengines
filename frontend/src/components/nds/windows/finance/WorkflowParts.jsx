@@ -1,0 +1,79 @@
+import React, { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { finApi, finErr } from "@/lib/financeApi";
+import { btn, btnGold, btnGreen, btnRed, field } from "@/components/nds/windows/finance/parts";
+import { InlineAction } from "@/components/nds/windows/finance/recordParts";
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+
+const TONE = { green: btnGreen, red: btnRed, gold: btnGold, blue: `${btn} border-sky-400/40 text-sky-300 hover:bg-sky-500/10` };
+
+/** Config-driven transition buttons: { name, label, from[], sa, note, amount, tone }. */
+export function WorkflowActions({ cfg, rec, onChanged }) {
+  const isSuper = useIsSuper();
+  const [mode, setMode] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const id = `${cfg.testid}-${rec.id}`;
+  const run = async (a, val) => {
+    setBusy(true);
+    const body = a.amount ? (val ? { amount: Number(val) } : {}) : { note: val || "" };
+    try { await finApi.patch(`${cfg.api}/${rec.id}/${a.name}`, body); toast.success(`${a.label} · done`); setMode(null); onChanged(); }
+    catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
+  };
+  const avail = cfg.actions.filter((a) => a.from.includes(rec.status) && (!a.sa || isSuper));
+  if (!avail.length) return null;
+  if (mode) {
+    const a = avail.find((x) => x.name === mode);
+    return <InlineAction id={id} mode={a.name} numeric={a.amount} placeholder={a.placeholder} confirmClass={TONE[a.tone]} busy={busy}
+      onConfirm={(v) => run(a, v)} onCancel={() => setMode(null)} />;
+  }
+  return (
+    <div className="flex flex-wrap gap-2">
+      {avail.map((a) => (
+        <button key={a.name} type="button" disabled={busy} data-testid={`${id}-${a.name}`} className={TONE[a.tone]}
+          onClick={(e) => { e.stopPropagation(); if (a.note || a.amount) setMode(a.name); else run(a); }}>{a.label}</button>
+      ))}
+    </div>
+  );
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Config-driven create form: fields [{ k, label, type: text|number|date|select|resident|staff, options }]. */
+export function WorkflowForm({ cfg, onDone, onCancel }) {
+  const [f, setF] = useState(() => Object.fromEntries(cfg.form.map((x) => [x.k, x.type === "date" ? today() : x.type === "select" ? x.options[0][0] : ""])));
+  const [opts, setOpts] = useState({ resident: [], staff: [] });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (cfg.form.some((x) => x.type === "resident")) finApi.get("/residents", { status: "active" }).then((d) => setOpts((o) => ({ ...o, resident: d.residents.map((r) => [r.id, `${r.first_name} ${r.last_name}`]) }))).catch(() => {});
+    if (cfg.form.some((x) => x.type === "staff")) finApi.get("/session-payouts/staff").then((d) => setOpts((o) => ({ ...o, staff: d.staff.map((s) => [s.id, s.name || s.email]) }))).catch(() => {});
+  }, [cfg.form]);
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    const body = Object.fromEntries(cfg.form.filter((x) => f[x.k] !== "" || !x.optional).map((x) => [x.k, x.type === "number" ? Number(f[x.k]) : f[x.k]]));
+    try { await finApi.post(cfg.api, body); toast.success(`${cfg.label} created`); onDone(); }
+    catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
+  };
+  return (
+    <form onSubmit={submit} data-testid={`${cfg.testid}-form`} className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+        {cfg.form.map((x) => {
+          const set = (e) => setF((s) => ({ ...s, [x.k]: e.target.value }));
+          const common = { value: f[x.k], onChange: set, "data-testid": `${cfg.testid}-form-${x.k}`, className: `${field} w-full`, required: !x.optional };
+          const list = x.type === "select" ? x.options : opts[x.type];
+          return (
+            <label key={x.k} className={`space-y-1 block ${x.wide ? "md:col-span-2" : ""}`}><span className="nds-label-dim text-[9px]">{x.label}</span>
+              {list ? (
+                <select {...common}>{x.type !== "select" && <option value="">{x.optional ? "Me (default)" : "Select…"}</option>}{list.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+              ) : <input {...common} type={x.type} min={x.type === "number" ? "0.01" : undefined} step={x.type === "number" ? "0.01" : undefined} />}
+            </label>
+          );
+        })}
+      </div>
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onCancel} data-testid={`${cfg.testid}-form-cancel`} className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">Cancel</button>
+        <button type="submit" disabled={busy} data-testid={`${cfg.testid}-form-submit`} className={btnGold}>Create</button>
+      </div>
+    </form>
+  );
+}
