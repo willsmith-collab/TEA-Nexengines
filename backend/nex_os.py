@@ -298,6 +298,13 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         }
         for (cap_id, lbl, st, tone, icon, desc, mk, hf, tier, credits) in rows
     ]
+    vertical_of = {
+        **dict.fromkeys(["cap_00", "cap_16"], "resident_engine"),
+        **dict.fromkeys(["cap_04", "cap_05", "cap_17", "cap_18", "cap_19", "cap_25"], "finance_engine"),
+        **dict.fromkeys(["cap_01", "cap_02", "cap_03", "cap_15", "cap_13", "cap_06", "cap_20"], "partner_engine"),
+    }
+    for c in caps:
+        c["vertical_id"] = vertical_of.get(c["id"], ALL_ENGINES_ID)
     pillar_rows = [
         ("cap_p1", "Inner Strength",   "heart",          "Case management pillar — assignments, active homework and resident rows.", "pillar_1_inner"),
         ("cap_p2", "Vocation",         "graduation-cap", "Practical life skills pillar — assignments, active homework and resident rows.", "pillar_2_vocation"),
@@ -306,7 +313,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     ]
     caps += [
         {"id": cid, "label": lbl, "status": "LIVE", "tone": "live", "icon": icon, "description": desc,
-         "modal_kind": mk, "href": "/admin", "build_tier": 1, "est_credits": 0, "vertical": PILLAR_VERTICAL_ID}
+         "modal_kind": mk, "href": "/admin", "build_tier": 1, "est_credits": 0, "vertical_id": PILLAR_VERTICAL_ID}
         for (cid, lbl, icon, desc, mk) in pillar_rows
     ]
     return caps
@@ -319,7 +326,8 @@ def _caps_for(vertical: Dict[str, Any], template: List[Dict[str, Any]]) -> List[
     edited but the mirrors weren't refreshed. Ignoring stored mirrors makes
     label edits appear instantly across every vertical."""
     caps = template or vertical.get("capabilities") or []
-    return [c for c in caps if c.get("vertical") == (vertical.get("id") if vertical.get("id") == PILLAR_VERTICAL_ID else None)]
+    vid = vertical.get("id")
+    return caps if vid == ALL_ENGINES_ID else [c for c in caps if c.get("vertical_id") == vid]
 
 
 # ============================================================
@@ -1116,8 +1124,9 @@ async def ensure_nex_os_schema(db) -> None:
             merged_entry.update({k: fresh[k] for k in ("status", "icon", "description", "modal_kind", "href")})
             need_write = True
         merged_entry.pop("vertical", None)
-        if fresh.get("vertical"):
-            merged_entry["vertical"] = fresh["vertical"]
+        merged_entry["vertical_id"] = fresh["vertical_id"]
+        if current.get("vertical_id") != fresh["vertical_id"]:
+            need_write = True
         merged_entry["build_tier"]  = fresh["build_tier"]
         merged_entry["est_credits"] = fresh["est_credits"]
         merged.append(merged_entry)
