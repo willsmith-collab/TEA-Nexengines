@@ -128,3 +128,16 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - UI: FinInvoicingContent with Invoices/Vendors views → finance/FinInvoiceDetail (details / lines / history) and FinVendorDetail (profile / invoices).
 - iteration_64: 33/33 backend tests passed plus the UI, including the verified category-filter bug fix. All test data purged.
 - NEXT: Round 5.
+
+## 2026-06 — Finance Engine Round 5: Session Payouts, Rent Roll, Program Fees
+- `session_payouts.py` (fin_session_payouts): draft → approved → paid, or voided. Pay posts an org-level disbursement / payroll debit with staff_id on the row (reference_type session_payout); void reverses it.
+- `obligations.py` is a shared factory used by `rent_roll.py` (payment / escrow, reference_type rent_roll) and `program_fees.py` (fee / program_fee, reference_type program_fee, plus fee_type).
+  - Generate (SA) is idempotent. PATCH /amount works only before any payment.
+  - Payments go through POST /{id}/payments. amount_paid and balance_due are derived from fin_transactions.
+  - Overdue sweeps automatically on load (history actor "system").
+  - Waive posts an org-level overhead adjustment debit. Void reverses payments and any waive.
+- Every record keeps a history array. docs.py handles object-storage documents for all three collections.
+- common.post_row now accepts **extra fields; added reverse_row, history_entry and require_note.
+- UI: FinSessionPayoutsContent and FinRentRollContent / FinProgramFeesContent (shared finance/ObligationContent, ObligationDetail, ObligationActions; recordParts has DocAttach, HistoryList, RefLedger, InlineAction). Summary chips are blue for payouts, red for rent overdue, orange for open fees.
+- Tests: backend/tests/test_finance_engine_r5.py (11, self-cleaning) plus iteration_65 UI, all green. Test data purged.
+- NEXT: Round 6 / Finance Reports & Recap card (after all posting cards).
