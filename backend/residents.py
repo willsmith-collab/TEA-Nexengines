@@ -133,6 +133,10 @@ def _project(doc: dict) -> dict:
         name = f"{doc['preferred_name']} {doc['last_name']}"
     phase = doc.get("current_phase") or doc.get("phase") or doc.get("stage")
     housing = doc.get("housing") or {}
+    ha = doc.get("housing_assignment") or {}
+    if ha.get("assigned_property_id") and not ha.get("vacated_at"):
+        housing = {"property": ha["assigned_property_id"].rsplit("_", 1)[0].replace("_", " ").title(),
+                   "bed": ha.get("assigned_bed_label")}
     bed = (" · ".join(str(housing[k]) for k in ("property", "room", "bed") if housing.get(k))
            or doc.get("bed") or doc.get("bed_assignment") or doc.get("room"))
     intake = doc.get("intake_date") or doc.get("admitted_at") or doc.get("created_at")
@@ -211,7 +215,7 @@ def build_residents_router(get_current_user):
         if limit < 1 or limit > 1000:
             raise HTTPException(status_code=400, detail="limit must be 1-1000")
         if _HOH2_LOCAL_DB:
-            docs = await _local_client()[_HOH2_LOCAL_DB][_HOH2_COLL].find({}).limit(limit).to_list(limit)
+            docs = await _local_client()[_HOH2_LOCAL_DB][_HOH2_COLL].find({"deleted_at": None}).limit(limit).to_list(limit)
             return {"source": "hoh2life", "count": len(docs), "residents": [_project(d) for d in docs],
                     "connection": {"env_set": True, "via": "local_snapshot", "db_name": _HOH2_LOCAL_DB, "collection": _HOH2_COLL}}
         if _HOH2_API_URL and _HOH2_API_TOKEN:

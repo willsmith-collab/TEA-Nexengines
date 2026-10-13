@@ -79,7 +79,7 @@ export default function CampusResidentContent() {
     axios.get(`${API}/admin/residents`, { headers: authHeader() })
       .then(({ data }) => {
         if (!alive) return;
-        setState({ loading: false, rows: data.residents || [], source: data.source, error: null });
+        setState({ loading: false, rows: data.residents || [], source: data.source, via: data.connection?.via, error: null });
       })
       .catch((e) => {
         if (!alive) return;
@@ -127,7 +127,7 @@ export default function CampusResidentContent() {
         <div data-testid="campus-residents-source" className="flex items-center gap-1.5 px-2.5 py-1.5 border border-white/10 rounded-sm">
           <Database className="h-3 w-3 text-nex-gold" />
           <span className="font-mono text-[9px] tracking-[0.22em] uppercase text-nex-muted">
-            {state.source === "hoh2life" ? "hoh2life · live" : state.source === "offline" ? "hoh2life · offline" : "not connected"}
+            {state.source === "hoh2life" ? (state.via === "local_snapshot" ? "hoh2life · snapshot" : "hoh2life · live") : state.source === "offline" ? "hoh2life · offline" : "not connected"}
           </span>
         </div>
         <span data-testid="campus-residents-count" className="font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold">{filtered.length}</span>
