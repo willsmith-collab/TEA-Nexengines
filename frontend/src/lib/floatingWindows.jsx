@@ -29,6 +29,7 @@ const DEFAULT_SIZE = {
   cardConfig:    { w: 520, h: 640 },
   resident_intake: { w: 640, h: 720 },
   campus_residents: { w: 760, h: 720 },
+  pillar_resident: { w: 760, h: 720 },
 };
 
 const cascadeStep = 32;

@@ -14,6 +14,8 @@ import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
 import CapabilityRoadmap from "@/components/nds/CapabilityRoadmap";
 import AccordionSection from "@/components/nds/AccordionSection";
 import WindowLayer from "@/components/nds/windows/WindowLayer";
+import PillarBoard from "@/components/nds/PillarBoard";
+import { useNexOs } from "@/lib/nexOs";
 import { Section } from "@/lib/dynamicEngine";
 
 /**
@@ -31,6 +33,16 @@ import { Section } from "@/lib/dynamicEngine";
  * nds_kpi, nds_step, nds_capability). Labels & schema editable at /admin/nds
  * and /admin/labels.
  */
+function PillarEngineSection() {
+  const { vertical } = useNexOs() || {};
+  if (vertical !== "pillar_engine") return null;
+  return (
+    <AccordionSection id="pillars" kicker="// PILLAR ENGINE" title="Four Pillars · Residents by pillar">
+      <PillarBoard />
+    </AccordionSection>
+  );
+}
+
 export default function NexEnginesCoreLayout({ children, demoMode = false }) {
   return (
     <DemoModeProvider value={demoMode}>
@@ -55,6 +67,8 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                     </div>
                   </AccordionSection>
                 </Section>
+
+                <PillarEngineSection />
 
                 {/* Tier 2 — 10-Step Revenue Flow */}
                 <Section scope="nds_root" id="tier_2_ten_step">

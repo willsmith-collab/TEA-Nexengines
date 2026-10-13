@@ -38,8 +38,8 @@ function MagicLink({ residentId }) {
   );
 }
 
-function NewAssignment({ residentId, pillars, onCreated }) {
-  const [pillarId, setPillarId] = useState("");
+function NewAssignment({ residentId, pillars, onCreated, defaultPillar = "" }) {
+  const [pillarId, setPillarId] = useState(defaultPillar);
   const [week, setWeek] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -47,7 +47,7 @@ function NewAssignment({ residentId, pillars, onCreated }) {
     setBusy(true); setError(null);
     try {
       await reApi.post(`/residents/${residentId}/pillar-assignments`, { pillar_id: pillarId, ...(week ? { program_week: Number(week) } : {}) });
-      setPillarId(""); setWeek(""); onCreated();
+      setWeek(""); onCreated();
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
   return (
@@ -119,24 +119,29 @@ function AssignmentCard({ a, pillar, hw, onChanged }) {
   );
 }
 
-export default function PillarsTab({ resident, onChanged }) {
+export default function PillarResidentPanel({ win }) {
+  const { residentId, pillarId } = win.payload || {};
+  const resident = { id: residentId };
   const [pillars, setPillars] = useState([]);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const load = () => reApi.get(`/residents/${resident.id}/pillar-summary`).then(setData).catch((e) => setError(errMsg(e)));
+  const [scope, setScope] = useState(pillarId || "all");
+  const load = () => reApi.get(`/residents/${residentId}/pillar-summary`).then(setData).catch((e) => setError(errMsg(e)));
   useEffect(() => {
     reApi.get("/pillars").then((d) => setPillars(d.pillars)).catch(() => {});
     load();
-  }, [resident.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const refresh = () => { load(); onChanged(); };
+  }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const refresh = () => { load(); window.dispatchEvent(new Event("pillar-board:refresh")); };
   if (error) return <p className="text-red-300 text-sm">{error}</p>;
   if (!data) return <div className="flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading pillars…</div>;
   const byId = Object.fromEntries(pillars.map((p) => [p.id, p]));
   const hwById = Object.fromEntries(data.homework.map((h) => [h.id, h]));
-  const current = data.homework.find((h) => !["verified", "waived"].includes(h.status));
+  const inScope = (x) => scope === "all" || x.pillar_id === scope;
+  const assignments = data.assignments.filter(inScope);
+  const current = data.homework.filter(inScope).find((h) => !["verified", "waived"].includes(h.status));
   const st = data.participant_state;
   return (
-    <div data-testid="pillars-tab" className="space-y-4">
+    <div data-testid="pillar-resident-panel" className="space-y-4 p-5">
       <div className="flex flex-wrap gap-2 font-mono text-[10px] tracking-[0.18em] uppercase text-nex-muted">
         <span data-testid="pillar-state-day">Day {st.program_day_current}</span>·
         <span data-testid="pillar-state-week">Expected week {st.expected_week}</span>·
@@ -153,13 +158,19 @@ export default function PillarsTab({ resident, onChanged }) {
           </div>
         ) : <p className="text-sm text-nex-muted">No open homework.</p>}
       </div>
-      <NewAssignment residentId={resident.id} pillars={pillars} onCreated={refresh} />
+      <NewAssignment residentId={resident.id} pillars={pillars} onCreated={refresh} defaultPillar={pillarId || ""} />
       <MagicLink residentId={resident.id} />
       <div>
-        <div className={labelCls}>Assignment history · {data.assignments.length}</div>
-        {!data.assignments.length ? <Empty testId="pillar-assignments-empty">No pillar assignments yet.</Empty> : (
+        <div className="flex items-center gap-2 mb-2">
+          <div className={labelCls + " !mb-0"}>Assignment history · {assignments.length}</div>
+          <select data-testid="pillar-panel-scope" value={scope} onChange={(e) => setScope(e.target.value)} className={inputCls + " !w-auto ml-auto !py-1 text-xs"}>
+            <option value="all">All pillars</option>
+            {pillars.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        </div>
+        {!assignments.length ? <Empty testId="pillar-assignments-empty">No pillar assignments yet.</Empty> : (
           <ul className="space-y-2">
-            {data.assignments.map((a) => <AssignmentCard key={a.id} a={a} pillar={byId[a.pillar_id]} hw={hwById[a.homework_task_id]} onChanged={refresh} />)}
+            {assignments.map((a) => <AssignmentCard key={a.id} a={a} pillar={byId[a.pillar_id]} hw={hwById[a.homework_task_id]} onChanged={refresh} />)}
           </ul>
         )}
       </div>

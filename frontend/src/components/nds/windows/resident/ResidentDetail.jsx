@@ -7,7 +7,6 @@ import NotesTab from "./NotesTab";
 import CheckInsTab from "./CheckInsTab";
 import PhaseTab from "./PhaseTab";
 import DocumentsTab from "./DocumentsTab";
-import PillarsTab from "./PillarsTab";
 
 const TABS = [
   ["profile", "Profile", ProfileTab],
@@ -15,7 +14,6 @@ const TABS = [
   ["checkins", "Check-ins", CheckInsTab],
   ["phase", "Phase", PhaseTab],
   ["documents", "Documents", DocumentsTab],
-  ["pillars", "Pillars", PillarsTab],
 ];
 
 export default function ResidentDetail({ residentId, onBack, onChanged }) {
