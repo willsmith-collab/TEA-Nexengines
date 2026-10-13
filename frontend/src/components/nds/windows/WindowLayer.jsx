@@ -19,7 +19,10 @@ import {
 } from "@/components/nds/windows/ActionContent";
 import CampusResidentContent from "@/components/nds/windows/CampusResidentContent";
 import ResidentIntakeContent from "@/components/nds/windows/ResidentIntakeContent";
-import PillarEngineContent from "@/components/nds/windows/PillarEngineContent";
+import Pillar1InnerContent from "@/components/nds/windows/Pillar1InnerContent";
+import Pillar2VocationContent from "@/components/nds/windows/Pillar2VocationContent";
+import Pillar3SpiritContent from "@/components/nds/windows/Pillar3SpiritContent";
+import Pillar4DailyContent from "@/components/nds/windows/Pillar4DailyContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -32,7 +35,10 @@ const KIND_MAP = {
   cardConfig:        { Content: CardConfigContent,    kicker: "// CONFIGURE CARD" },
   campus_residents:  { Content: CampusResidentContent, kicker: "// CAMPUS · RESIDENT ROSTER" },
   resident_intake:   { Content: ResidentIntakeContent, kicker: "// RESIDENT ENGINE · INTAKE" },
-  pillar_engine:     { Content: PillarEngineContent, kicker: "// PILLAR ENGINE" },
+  pillar_1_inner:    { Content: Pillar1InnerContent,    kicker: "// PILLAR 1 · INNER STRENGTH" },
+  pillar_2_vocation: { Content: Pillar2VocationContent, kicker: "// PILLAR 2 · VOCATION" },
+  pillar_3_spirit:   { Content: Pillar3SpiritContent,   kicker: "// PILLAR 3 · SPIRIT" },
+  pillar_4_daily:    { Content: Pillar4DailyContent,    kicker: "// PILLAR 4 · DAILY TOUCHPOINT" },
 };
 
 const titleFor = (win) => {

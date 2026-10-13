@@ -54,7 +54,7 @@ function PillarCard({ p, rows, onOpen, onAssign }) {
         </div>
         <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">Active homework · {active.length}</div>
       </div>
-      <ul data-testid={`pillar-card-list-${p.id}`} className="flex-1 max-h-64 overflow-y-auto divide-y divide-white/5 border-t border-white/5">
+      <ul data-testid={`pillar-card-list-${p.id}`} className="flex-1 max-h-[480px] overflow-y-auto divide-y divide-white/5 border-t border-white/5">
         {active.length ? active.map((a) => <ResidentRow key={a.id} a={a} onOpen={(x) => onOpen(x, p)} />)
           : <li data-testid={`pillar-card-empty-${p.id}`} className="px-3 py-6 text-center text-xs text-nex-muted">No active homework.</li>}
       </ul>
@@ -84,7 +84,7 @@ function AssignPicker({ pillar, residents, onPick, onClose }) {
   );
 }
 
-export default function PillarEngineContent() {
+export default function SinglePillarContent({ pillarId }) {
   const [state, setState] = useState({ loading: true, pillars: [], assignments: [], error: null });
   const [selected, setSelected] = useState(null);
   const [picking, setPicking] = useState(null);
@@ -116,20 +116,18 @@ export default function PillarEngineContent() {
       </div>
     );
   }
-  if (!state.pillars.length) return <div data-testid="pillar-engine-empty" className="p-10 text-center text-nex-muted text-sm">No pillars are configured yet.</div>;
+  const p = state.pillars.find((x) => x.id === pillarId);
+  if (!p) return <div data-testid="pillar-engine-empty" className="p-10 text-center text-nex-muted text-sm">This pillar is not configured yet.</div>;
+  const rows = state.assignments.filter((a) => a.pillar_id === p.id);
 
   return (
-    <div data-testid="pillar-engine-content" className="p-5 space-y-3">
+    <div data-testid={`pillar-window-${p.id}`} className="p-5 space-y-3">
       <div className="flex items-center gap-3">
-        <span className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">{state.assignments.length} assignments across {state.pillars.length} pillars</span>
+        <span className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">{rows.length} assignments · {p.name}</span>
         <button type="button" onClick={load} data-testid="pillar-engine-refresh" className="ml-auto inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted hover:text-nex-gold"><RotateCw className="h-3 w-3" /> Refresh</button>
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {state.pillars.map((p) => (
-          <PillarCard key={p.id} p={p} rows={state.assignments.filter((a) => a.pillar_id === p.id)} onAssign={openAssign}
-            onOpen={(a, pillar) => setSelected({ residentId: a.resident_id, residentName: a.resident_name, pillar })} />
-        ))}
-      </div>
+      <PillarCard p={p} rows={rows} onAssign={openAssign}
+        onOpen={(a, pillar) => setSelected({ residentId: a.resident_id, residentName: a.resident_name, pillar })} />
     </div>
   );
 }

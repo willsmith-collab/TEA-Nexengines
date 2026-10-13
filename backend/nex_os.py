@@ -79,6 +79,7 @@ ENGINE_NAME = {
 }
 
 ALL_ENGINES_ID = "all_engines"
+PILLAR_VERTICAL_ID = "pillar_engine"
 
 
 def _engine_filter(vertical_id: str) -> Optional[Dict[str, Any]]:
@@ -165,6 +166,7 @@ def _default_schema() -> Dict[str, Any]:
             {"time": "—", "event": "No activity yet", "details": "Resident intakes, bed assignments, and case notes will stream here.", "status": "info"},
         ],
     }
+    pillar_engine = _pillar_vertical(kpi_labels, step_defs)
     # ── Finance Engine ──────────────────────────────────────
     finance_engine = {
         "id": "finance_engine",
@@ -217,10 +219,24 @@ def _default_schema() -> Dict[str, Any]:
             "environment": "production",
             "wordmark": "TEA//",
         },
-        "verticals": [all_engines, resident_engine, finance_engine, partner_engine],
+        "verticals": [all_engines, resident_engine, pillar_engine, finance_engine, partner_engine],
         "capabilities_template": _capabilities_template(),
         "updated_at": _now_iso(),
         "updated_by": "system",
+    }
+
+
+def _pillar_vertical(kpi_labels: List[Dict[str, Any]], step_defs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    return {
+        "id": PILLAR_VERTICAL_ID,
+        "label": "PILLAR ENGINE",
+        "tagline": "Inner · Vocation · Spirit · Daily — DACE homework & verification",
+        "accent": "gold",
+        "kpis": [{**k, "value": 0} for k in kpi_labels],
+        "steps": [{**s, "status_badge": "—"} for s in step_defs],
+        "live_feed_events": [
+            {"time": "—", "event": "No activity yet", "details": "Pillar assignments, submissions and verifications will stream here.", "status": "info"},
+        ],
     }
 
 
@@ -266,9 +282,8 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_22", "Custom Build B",           "OPEN SLOT",       "queued", "puzzle",          "A bespoke build defined during scoping — priced flat at T6.",                    "open_module", None,                           6, 1500),
         ("cap_23", "Custom Build C",           "OPEN SLOT",       "queued", "puzzle",          "A bespoke build defined during scoping — priced flat at T6.",                    "open_module", None,                           6, 1500),
         ("cap_24", "Custom Build D",           "OPEN SLOT",       "queued", "puzzle",          "A bespoke build defined during scoping — priced flat at T6.",                    "open_module", None,                           6, 1500),
-        ("cap_26", "Pillar Engine",            "4 PILLARS · DACE", "live",   "layers",          "Four pillars, resident homework and staff verification — one card per pillar.", "pillar_engine", "/admin",                  1,  0),
     ]
-    return [
+    caps = [
         {
             "id":          cap_id,
             "label":       lbl,
@@ -283,6 +298,18 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         }
         for (cap_id, lbl, st, tone, icon, desc, mk, hf, tier, credits) in rows
     ]
+    pillar_rows = [
+        ("cap_p1", "Inner Strength",   "heart",          "Case management pillar — assignments, active homework and resident rows.", "pillar_1_inner"),
+        ("cap_p2", "Vocation",         "graduation-cap", "Practical life skills pillar — assignments, active homework and resident rows.", "pillar_2_vocation"),
+        ("cap_p3", "Spirit",           "book-open",      "Spiritual counseling pillar — assignments, active homework and resident rows.", "pillar_3_spirit"),
+        ("cap_p4", "Daily Touchpoint", "home",           "Residential check-in pillar — assignments, active homework and resident rows.", "pillar_4_daily"),
+    ]
+    caps += [
+        {"id": cid, "label": lbl, "status": "LIVE", "tone": "live", "icon": icon, "description": desc,
+         "modal_kind": mk, "href": "/admin", "build_tier": 1, "est_credits": 0, "vertical": PILLAR_VERTICAL_ID}
+        for (cid, lbl, icon, desc, mk) in pillar_rows
+    ]
+    return caps
 
 
 def _caps_for(vertical: Dict[str, Any], template: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -291,7 +318,8 @@ def _caps_for(vertical: Dict[str, Any], template: List[Dict[str, Any]]) -> List[
     stored (as a mirror) but became a source of drift when the template was
     edited but the mirrors weren't refreshed. Ignoring stored mirrors makes
     label edits appear instantly across every vertical."""
-    return template or vertical.get("capabilities") or []
+    caps = template or vertical.get("capabilities") or []
+    return [c for c in caps if c.get("vertical") == (vertical.get("id") if vertical.get("id") == PILLAR_VERTICAL_ID else None)]
 
 
 # ============================================================
@@ -1071,6 +1099,9 @@ async def ensure_nex_os_schema(db) -> None:
         if cap_id == "cap_16" and current.get("modal_kind") == "open_module":
             merged_entry.update({k: fresh[k] for k in ("status", "icon", "description", "modal_kind", "href")})
             need_write = True
+        merged_entry.pop("vertical", None)
+        if fresh.get("vertical"):
+            merged_entry["vertical"] = fresh["vertical"]
         merged_entry["build_tier"]  = fresh["build_tier"]
         merged_entry["est_credits"] = fresh["est_credits"]
         merged.append(merged_entry)
@@ -1087,8 +1118,10 @@ async def ensure_nex_os_schema(db) -> None:
             {"version": 1},
             {"$set": {"capabilities_template": merged, "updated_at": _now_iso()}},
         )
-    # Pillar Engine is a capability card (cap_25), no longer a vertical pill.
+    # Pillar Engine is a standalone vertical tab (after Resident Engine).
     stored_verticals = existing.get("verticals") or []
-    if any(v.get("id") == "pillar_engine" for v in stored_verticals):
+    if not any(v.get("id") == PILLAR_VERTICAL_ID for v in stored_verticals):
+        fresh_v = next(v for v in _default_schema()["verticals"] if v["id"] == PILLAR_VERTICAL_ID)
+        idx = next((i + 1 for i, v in enumerate(stored_verticals) if v.get("id") == "resident_engine"), len(stored_verticals))
         await db.nex_os_schema.update_one({"version": 1}, {"$set": {
-            "verticals": [v for v in stored_verticals if v.get("id") != "pillar_engine"], "updated_at": _now_iso()}})
+            "verticals": stored_verticals[:idx] + [fresh_v] + stored_verticals[idx:], "updated_at": _now_iso()}})
