@@ -30,7 +30,7 @@ const KIND_MAP = {
   quickForms:        { Content: QuickFormsContent,    kicker: "// QUICK ENTRY" },
   cardConfig:        { Content: CardConfigContent,    kicker: "// CONFIGURE CARD" },
   campus_residents:  { Content: CampusResidentContent, kicker: "// CAMPUS · RESIDENT ROSTER" },
-  resident_intake:   { Content: ResidentIntakeContent, kicker: "// HOH2LIFE · RESIDENT INTAKE" },
+  resident_intake:   { Content: ResidentIntakeContent, kicker: "// RESIDENT ENGINE · INTAKE" },
 };
 
 const titleFor = (win) => {

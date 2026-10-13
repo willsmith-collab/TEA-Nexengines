@@ -4,7 +4,7 @@ import { Loader2, ArrowLeft, ArrowRight, CheckCircle2, Users, Lock } from "lucid
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { OfflineNotice } from "@/components/nds/windows/CampusResidentContent";
 
-const API = `${process.env.REACT_APP_BACKEND_URL}/api/admin/residents`;
+const API = `${process.env.REACT_APP_BACKEND_URL}/api/re/intake`;
 const authHeader = () => {
   const t = localStorage.getItem("nex_token");
   return t ? { Authorization: `Bearer ${t}` } : {};
@@ -103,7 +103,7 @@ function Success({ resident, onView, onAnother }) {
         <CheckCircle2 className="h-10 w-10 text-emerald-400 mx-auto mb-3" />
         <h3 className="text-nex-silver text-lg font-semibold">Intake complete</h3>
         <p className="text-nex-muted text-sm mt-1">
-          {[resident.first_name, resident.last_name].filter(Boolean).join(" ") || "The resident"} was added to the hoh2life roster and now appears in Campus Resident.
+          {[resident.first_name, resident.last_name].filter(Boolean).join(" ") || "The resident"} was added to the Resident Engine and now appears in Campus Resident.
         </p>
         <div className="mt-5 flex justify-center gap-2">
           <button type="button" data-testid="intake-view-roster" onClick={onView} className="inline-flex items-center gap-2 px-4 py-2 bg-nex-gold/15 border border-nex-gold text-nex-gold font-mono text-[10px] tracking-[0.2em] uppercase rounded-sm">
@@ -135,13 +135,13 @@ export default function ResidentIntakeContent({ win }) {
 
   useEffect(() => {
     setError(null); setForm(null);
-    axios.get(`${API}/intake-form`, { headers: authHeader() })
+    axios.get(`${API}/schema`, { headers: authHeader() })
       .then(({ data }) => { setForm(data); setAnswers(defaultsOf(data)); })
       .catch((e) => setError(errOf(e)));
   }, [attempt]);
 
   if (error) return <OfflineNotice error={error} onRetry={() => setAttempt((n) => n + 1)} />;
-  if (!form) return <div className="flex-1 flex items-center justify-center gap-2 text-nex-muted p-10"><Loader2 className="h-4 w-4 animate-spin" /> Loading hoh2life intake form...</div>;
+  if (!form) return <div className="flex-1 flex items-center justify-center gap-2 text-nex-muted p-10"><Loader2 className="h-4 w-4 animate-spin" /> Loading intake form...</div>;
   if (done) {
     return (
       <Success resident={done}
@@ -161,7 +161,7 @@ export default function ResidentIntakeContent({ win }) {
     if (!last) { setStep(step + 1); return; }
     setSubmitting(true); setSubmitErr(null);
     try {
-      const { data } = await axios.post(`${API}/intake`, { answers }, { headers: authHeader() });
+      const { data } = await axios.post(`${API}/submit`, { answers }, { headers: authHeader() });
       setDone(data.resident || data);
     } catch (e) {
       setSubmitErr(errOf(e).message);

@@ -1,0 +1,140 @@
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel
+
+from .common import C, GOV_ID_KEYS, GOV_ID_STATUSES, PHASES, RESIDENT_STATUSES, actor, assert_bed_free, \
+    encrypt, get_or_404, new_id, now, public_resident
+
+
+class Housing(BaseModel):
+    property_id: Optional[str] = None
+    room_id: Optional[str] = None
+    bed_id: Optional[str] = None
+
+
+class CaseManager(BaseModel):
+    name: Optional[str] = None
+    email: Optional[str] = None
+
+
+class ResidentIn(BaseModel):
+    first_name: str
+    last_name: str
+    preferred_name: Optional[str] = None
+    status: str = "active"
+    current_phase: str = "I"
+    intake_date: Optional[str] = None
+    case_manager: Optional[CaseManager] = None
+    housing: Optional[Housing] = None
+    government_ids: Optional[dict] = None
+
+
+class ResidentPatch(BaseModel):
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    preferred_name: Optional[str] = None
+    status: Optional[str] = None
+    intake_date: Optional[str] = None
+    case_manager: Optional[CaseManager] = None
+    housing: Optional[Housing] = None
+    government_ids: Optional[dict] = None
+
+
+def clean_gov_ids(raw: Optional[dict], existing: Optional[dict] = None) -> dict:
+    gov = dict(existing or {k: "missing" for k in GOV_ID_KEYS})
+    for k, v in (raw or {}).items():
+        if k == "ssn":
+            digits = "".join(ch for ch in str(v or "") if ch.isdigit())
+            if digits and len(digits) != 9:
+                raise HTTPException(status_code=422, detail="SSN must be 9 digits")
+            if digits:
+                gov["ssn"] = encrypt(digits)
+        elif k in GOV_ID_KEYS:
+            if v not in GOV_ID_STATUSES:
+                raise HTTPException(status_code=422, detail=f"Invalid status for {k}")
+            gov[k] = v
+    return gov
+
+
+def validate(status: Optional[str] = None, phase: Optional[str] = None) -> None:
+    if status is not None and status not in RESIDENT_STATUSES:
+        raise HTTPException(status_code=422, detail="Invalid status")
+    if phase is not None and phase not in PHASES:
+        raise HTTPException(status_code=422, detail="Invalid phase")
+
+
+async def create_resident(db, body: ResidentIn, user: dict) -> dict:
+    validate(body.status, body.current_phase)
+    if not body.first_name.strip() or not body.last_name.strip():
+        raise HTTPException(status_code=422, detail="First and last name are required")
+    housing = body.housing.model_dump() if body.housing else None
+    await assert_bed_free(db, housing)
+    ts = now()
+    doc = {
+        "id": new_id(), "first_name": body.first_name.strip(), "last_name": body.last_name.strip(),
+        "preferred_name": body.preferred_name, "status": body.status, "current_phase": body.current_phase,
+        "intake_date": body.intake_date, "case_manager": body.case_manager.model_dump() if body.case_manager else None,
+        "housing": housing, "government_ids": clean_gov_ids(body.government_ids),
+        "created_at": ts, "updated_at": ts, "created_by": actor(user),
+    }
+    await db[C["residents"]].insert_one(dict(doc))
+    await db[C["phase_history"]].insert_one({
+        "id": new_id(), "resident_id": doc["id"], "from_phase": None, "to_phase": doc["current_phase"],
+        "reason": "Resident created", "changed_by": actor(user), "changed_at": ts, "created_at": ts})
+    return doc
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/re/residents", tags=["resident-engine"])
+
+    @r.get("")
+    async def list_residents(status: str = Query("all"), q: str = "", user=Depends(get_user)):  # noqa: ARG001
+        flt = {} if status == "all" else {"status": status}
+        docs = await db[C["residents"]].find(flt, {"_id": 0}).sort("last_name", 1).to_list(2000)
+        props = {p["id"]: p for p in await db[C["properties"]].find({}, {"_id": 0}).to_list(500)}
+        out = []
+        for d in docs:
+            if q and q.lower() not in f"{d['first_name']} {d['last_name']} {d.get('preferred_name') or ''}".lower():
+                continue
+            h = d.get("housing") or {}
+            p = props.get(h.get("property_id"))
+            room = next((x for x in (p or {}).get("rooms", []) if x["id"] == h.get("room_id")), None)
+            bed = next((b for b in (room or {}).get("beds", []) if b["id"] == h.get("bed_id")), None)
+            d["housing_label"] = " · ".join(x for x in [(p or {}).get("name"), (room or {}).get("name"),
+                                                        (bed or {}).get("name")] if x) or None
+            out.append(public_resident(d))
+        return {"count": len(out), "residents": out}
+
+    @r.get("/{resident_id}")
+    async def get_resident(resident_id: str, user=Depends(get_user)):  # noqa: ARG001
+        return public_resident(await get_or_404(db, "residents", resident_id, "Resident"))
+
+    @r.post("", status_code=201)
+    async def post_resident(body: ResidentIn, user=Depends(get_user)):
+        return public_resident(await create_resident(db, body, user))
+
+    @r.patch("/{resident_id}")
+    async def patch_resident(resident_id: str, body: ResidentPatch, user=Depends(get_user)):
+        cur = await get_or_404(db, "residents", resident_id, "Resident")
+        upd = body.model_dump(exclude_unset=True)
+        validate(upd.get("status"))
+        if "housing" in upd:
+            await assert_bed_free(db, upd["housing"], resident_id)
+        if "government_ids" in upd:
+            upd["government_ids"] = clean_gov_ids(upd["government_ids"], cur.get("government_ids"))
+        for k in ("first_name", "last_name"):
+            if k in upd and not (upd[k] or "").strip():
+                raise HTTPException(status_code=422, detail=f"{k} cannot be empty")
+        upd.update(updated_at=now(), updated_by=actor(user))
+        await db[C["residents"]].update_one({"id": resident_id}, {"$set": upd})
+        return public_resident(await get_or_404(db, "residents", resident_id, "Resident"))
+
+    @r.delete("/{resident_id}")
+    async def archive_resident(resident_id: str, user=Depends(get_user)):
+        await get_or_404(db, "residents", resident_id, "Resident")
+        await db[C["residents"]].update_one({"id": resident_id}, {"$set": {
+            "status": "archived", "housing": None, "updated_at": now(), "updated_by": actor(user)}})
+        return {"ok": True, "status": "archived"}
+
+    return r

@@ -1,0 +1,72 @@
+import React, { useEffect, useState } from "react";
+import { ArrowLeft, Loader2, User2 } from "lucide-react";
+import { reApi, errMsg } from "@/lib/residentApi";
+import { Pill } from "./ui";
+import ProfileTab from "./ProfileTab";
+import NotesTab from "./NotesTab";
+import CheckInsTab from "./CheckInsTab";
+import PhaseTab from "./PhaseTab";
+import DocumentsTab from "./DocumentsTab";
+
+const TABS = [
+  ["profile", "Profile", ProfileTab],
+  ["notes", "Notes", NotesTab],
+  ["checkins", "Check-ins", CheckInsTab],
+  ["phase", "Phase", PhaseTab],
+  ["documents", "Documents", DocumentsTab],
+];
+
+export default function ResidentDetail({ residentId, onBack, onChanged }) {
+  const [resident, setResident] = useState(null);
+  const [error, setError] = useState(null);
+  const [tab, setTab] = useState("profile");
+
+  const load = () => reApi.get(`/residents/${residentId}`).then(setResident).catch((e) => setError(errMsg(e)));
+  useEffect(() => { load(); }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const refresh = () => { load(); onChanged?.(); };
+  const Active = TABS.find(([id]) => id === tab)[2];
+
+  return (
+    <div data-testid="resident-detail" className="flex flex-col h-full" style={{ minHeight: "520px" }}>
+      <div className="px-5 pt-3 pb-3 border-b border-white/10">
+        <button type="button" onClick={onBack} data-testid="resident-detail-back"
+          className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold hover:text-nex-goldbright">
+          <ArrowLeft className="h-3.5 w-3.5" /> Resident list
+        </button>
+        {resident && (
+          <div className="mt-3 flex items-center gap-3">
+            <div className="h-11 w-11 rounded-full grid place-items-center bg-nex-gold/15 text-nex-gold border border-nex-gold/40">
+              <User2 className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <h3 data-testid="resident-detail-name" className="text-lg font-semibold text-nex-silver truncate">
+                {resident.first_name} {resident.last_name}
+                {resident.preferred_name && <span className="text-nex-muted text-sm font-normal"> “{resident.preferred_name}”</span>}
+              </h3>
+              <div className="flex gap-2 mt-1">
+                <Pill tone={resident.status === "active" ? "green" : "dim"} data-testid="resident-detail-status">{resident.status}</Pill>
+                <Pill data-testid="resident-detail-phase">Phase {resident.current_phase}</Pill>
+              </div>
+            </div>
+          </div>
+        )}
+        <div role="tablist" className="mt-3 flex gap-1 overflow-x-auto">
+          {TABS.map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
+              data-testid={`resident-tab-${id}`}
+              className={`px-3 py-1.5 font-mono text-[10px] tracking-[0.18em] uppercase border-b-2 transition-colors whitespace-nowrap ${
+                tab === id ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex-1 overflow-y-auto p-5">
+        {error ? <p className="text-red-300 text-sm">{error}</p>
+          : !resident ? <div className="flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
+          : <Active resident={resident} onChanged={refresh} />}
+      </div>
+    </div>
+  );
+}

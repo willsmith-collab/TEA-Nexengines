@@ -3205,10 +3205,14 @@ api.include_router(build_db_router(db=db, get_current_user=get_current_user))   
 from content_labels import build_content_router
 api.include_router(build_content_router(db=db, require_role=require_role))  # /api/content/labels/*
 
-# Resident Engine — Campus Resident card data pipeline (hoh2life DB only
-# when HOH2_MONGO_URL is set; no local fallback, never writes)
-from residents import build_residents_router
-api.include_router(build_residents_router(get_current_user=get_current_user))  # /api/admin/residents
+# Resident Engine — clean 7-collection architecture (re_* collections, /api/re/*)
+from resident_engine import build_resident_engine, ensure_indexes as _re_indexes
+for _re_router in build_resident_engine(db, get_current_user):
+    api.include_router(_re_router)
+
+@app.on_event("startup")
+async def _resident_engine_startup():
+    await _re_indexes(db)
 
 @app.on_event("startup")
 async def _sandbox_startup():

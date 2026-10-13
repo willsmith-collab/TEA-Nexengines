@@ -1,0 +1,151 @@
+[
+ {
+  "key": "emergency_contact__name___phone_162545",
+  "label": "Emergency Contact (Name & Phone)",
+  "type": "text"
+ },
+ {
+  "key": "referring_agency_26d54b",
+  "label": "Referring Agency",
+  "type": "text"
+ },
+ {
+  "key": "primary_reason_for_seeking_placement_7e2a05",
+  "label": "Primary Reason for Seeking Placement",
+  "type": "text"
+ },
+ {
+  "key": "substance_use_history_9af5a7",
+  "label": "Substance Use History",
+  "type": "select",
+  "options": [
+   "None",
+   "Alcohol Only",
+   "Opioids",
+   "Stimulants",
+   "Poly-Substance",
+   "Decline to State"
+  ],
+  "sensitive": true
+ },
+ {
+  "key": "active_mental_health_diagnoses_30cc4e",
+  "label": "Active Mental-Health Diagnoses",
+  "type": "text",
+  "sensitive": true
+ },
+ {
+  "key": "suicidality_screen__last_30_days_1f9070",
+  "label": "Suicidality Screen (Last 30 Days)",
+  "type": "select",
+  "options": [
+   "No Ideation",
+   "Passive Ideation",
+   "Active Ideation",
+   "Prior Attempt"
+  ],
+  "sensitive": true
+ },
+ {
+  "key": "last_stable_housing_date_8f0477",
+  "label": "Last Stable Housing Date",
+  "type": "date"
+ },
+ {
+  "key": "veteran_status_50b757",
+  "label": "Veteran Status",
+  "type": "select",
+  "options": [
+   "Active Duty",
+   "Honorably Discharged",
+   "Other Discharge",
+   "Not a Veteran"
+  ]
+ },
+ {
+  "key": "currently_on_prescribed_medication_c9132a",
+  "label": "Currently on Prescribed Medication?",
+  "type": "boolean",
+  "sensitive": true
+ },
+ {
+  "key": "court_mandated_conditions_68de95",
+  "label": "Court-Mandated Conditions?",
+  "type": "boolean"
+ },
+ {
+  "key": "income___benefits_source_5b1849",
+  "label": "Income / Benefits Source",
+  "type": "select",
+  "options": [
+   "SSI",
+   "SSDI",
+   "VA Disability",
+   "SNAP Only",
+   "None",
+   "Other"
+  ]
+ },
+ {
+  "key": "highest_education_completed_683b21",
+  "label": "Highest Education Completed",
+  "type": "select",
+  "options": [
+   "Less Than HS",
+   "HS Diploma",
+   "GED",
+   "Some College",
+   "Bachelor's+",
+   "Trade Certification"
+  ]
+ },
+ {
+  "key": "trade_track_preference_549c20",
+  "label": "Trade Track Preference",
+  "type": "select",
+  "options": [
+   "Carpentry",
+   "Plumbing",
+   "Electrical",
+   "HVAC",
+   "Healthcare",
+   "Other"
+  ]
+ },
+ {
+  "key": "prior_trade_certifications_3fa053",
+  "label": "Prior Trade Certifications",
+  "type": "text"
+ },
+ {
+  "key": "driver_s_license_status_2b91c8",
+  "label": "Driver's License Status",
+  "type": "select",
+  "options": [
+   "Valid",
+   "Suspended",
+   "Expired",
+   "Never Held"
+  ]
+ },
+ {
+  "key": "work_readiness_self_score__1_10_ce1546",
+  "label": "Work-Readiness Self-Score (1\u201310)",
+  "type": "number"
+ },
+ {
+  "key": "bank_account_active_81efed",
+  "label": "Bank Account Active",
+  "type": "boolean"
+ },
+ {
+  "key": "positive_savings_tracking_a59c61",
+  "label": "Positive Savings Tracking",
+  "type": "boolean"
+ },
+ {
+  "key": "no_un_negotiated_legal_debt_935483",
+  "label": "No Un-Negotiated Legal Debt",
+  "type": "boolean"
+ }
+]
