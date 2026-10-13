@@ -1,0 +1,134 @@
+"""fin_penalties — demerit, breach, restitution and forfeiture charges posted to the penalty bucket."""
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+
+from .common import C, ENGINE, actor, get_or_404, new_id, now, post_row, resident_or_404
+
+PENALTY_TYPES = ("demerit", "portal_breach", "restitution", "forfeiture")
+STATUSES = ("issued", "paid", "waived", "voided")
+REF = "fin_penalties"
+
+
+class PenaltyIn(BaseModel):
+    resident_id: str
+    penalty_type: str
+    amount: float = Field(gt=0)
+    reason: str
+    reference_id: Optional[str] = None
+    reference_type: Optional[str] = None
+
+
+class ReviewIn(BaseModel):
+    review_notes: str = ""
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/fin/penalties", tags=["finance-engine"])
+
+    async def _issued(pid: str) -> dict:
+        pen = await get_or_404(db, "penalties", pid, "Penalty")
+        if pen["status"] != "issued":
+            raise HTTPException(status_code=409, detail=f"Penalty is already {pen['status']}")
+        return pen
+
+    async def _close(pen: dict, status: str, user: dict, notes: str, extra=None) -> dict:
+        res = await db[C["penalties"]].update_one(
+            {"id": pen["id"], "status": "issued"},
+            {"$set": {"status": status, "reviewed_by": actor(user), "reviewed_at": now(), "review_notes": notes,
+                      **(extra or {})}})
+        if not res.modified_count:
+            raise HTTPException(status_code=409, detail="Penalty changed — reload and try again")
+        return await get_or_404(db, "penalties", pen["id"], "Penalty")
+
+    async def _reverse(pen: dict, user: dict, notes: str, label: str) -> dict:
+        row = await post_row(db, user, resident_id=pen["resident_id"], type="correction", bucket="penalty",
+                             amount=pen["amount"], direction="credit", description=f"{label} · {pen['reason']}",
+                             reference_id=pen["id"], reference_type=REF, reason=notes,
+                             original_txn_id=pen["ledger_txn_id"], void_of=pen["ledger_txn_id"])
+        await db[C["transactions"]].update_one({"id": pen["ledger_txn_id"]},
+                                               {"$set": {"voided": True, "voided_by_txn": row["id"]}})
+        return row
+
+    def _notes(body: Optional[ReviewIn], required: bool) -> str:
+        notes = (body.review_notes if body else "").strip()
+        if required and not notes:
+            raise HTTPException(status_code=422, detail="Review notes are required")
+        return notes
+
+    @r.post("", status_code=201)
+    async def issue_penalty(body: PenaltyIn, user=Depends(get_user)):
+        if body.penalty_type not in PENALTY_TYPES:
+            raise HTTPException(status_code=422, detail=f"penalty_type must be one of {list(PENALTY_TYPES)}")
+        if not body.reason.strip():
+            raise HTTPException(status_code=422, detail="A reason is required")
+        await resident_or_404(db, body.resident_id)
+        ts, pid = now(), new_id()
+        row = await post_row(db, user, resident_id=body.resident_id, type="penalty", bucket="penalty",
+                             amount=body.amount, direction="debit",
+                             description=f"{body.penalty_type.replace('_', ' ').title()} · {body.reason.strip()}",
+                             reference_id=pid, reference_type=REF)
+        doc = {"id": pid, **body.model_dump(), "amount": round(body.amount, 2), "reason": body.reason.strip(),
+               "status": "issued", "voided": False, "issued_by": actor(user), "issued_at": ts, "reviewed_by": None,
+               "reviewed_at": None, "review_notes": None, "ledger_txn_id": row["id"], "engine_recommendation": ENGINE,
+               "created_at": ts}
+        await db[C["penalties"]].insert_one(dict(doc))
+        return doc
+
+    @r.get("")
+    async def list_penalties(resident_id: Optional[str] = None, penalty_type: Optional[str] = None,
+                             status: Optional[str] = None, limit: int = Query(1000, ge=1, le=5000),
+                             user=Depends(get_user)):  # noqa: ARG001
+        if penalty_type and penalty_type not in PENALTY_TYPES:
+            raise HTTPException(status_code=422, detail=f"penalty_type must be one of {list(PENALTY_TYPES)}")
+        if status and status not in STATUSES:
+            raise HTTPException(status_code=422, detail=f"status must be one of {list(STATUSES)}")
+        flt = {k: v for k, v in {"resident_id": resident_id, "penalty_type": penalty_type, "status": status}.items() if v}
+        return {"penalties": await db[C["penalties"]].find(flt, {"_id": 0}).sort("created_at", -1).to_list(limit)}
+
+    @r.get("/summary")
+    async def penalty_summary(user=Depends(get_user)):
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Super admin access required")
+        out = {t: {s: {"count": 0, "amount": 0.0} for s in STATUSES} for t in PENALTY_TYPES}
+        async for g in db[C["penalties"]].aggregate([{"$group": {"_id": {"t": "$penalty_type", "s": "$status"},
+                                                                 "count": {"$sum": 1}, "amount": {"$sum": "$amount"}}}]):
+            out[g["_id"]["t"]][g["_id"]["s"]] = {"count": g["count"], "amount": round(g["amount"], 2)}
+        totals = {s: {"count": sum(out[t][s]["count"] for t in PENALTY_TYPES),
+                      "amount": round(sum(out[t][s]["amount"] for t in PENALTY_TYPES), 2)} for s in STATUSES}
+        return {"by_type": out, "totals": totals}
+
+    @r.get("/{pid}")
+    async def get_penalty(pid: str, user=Depends(get_user)):  # noqa: ARG001
+        return await get_or_404(db, "penalties", pid, "Penalty")
+
+    @r.patch("/{pid}/pay")
+    async def pay_penalty(pid: str, body: Optional[ReviewIn] = None, user=Depends(get_user)):
+        pen = await _issued(pid)
+        pen = await _close(pen, "paid", user, _notes(body, False))
+        row = await post_row(db, user, resident_id=pen["resident_id"], type="payment", bucket="penalty",
+                             amount=pen["amount"], direction="credit", description=f"Penalty paid · {pen['reason']}",
+                             reference_id=pid, reference_type=REF)
+        await db[C["penalties"]].update_one({"id": pid}, {"$set": {"payment_txn_id": row["id"]}})
+        return {**pen, "payment_txn_id": row["id"]}
+
+    @r.patch("/{pid}/waive")
+    async def waive_penalty(pid: str, body: ReviewIn, user=Depends(get_user)):
+        notes = _notes(body, True)
+        pen = await _close(await _issued(pid), "waived", user, notes)
+        row = await _reverse(pen, user, notes, "Penalty waived")
+        await db[C["penalties"]].update_one({"id": pid}, {"$set": {"correction_txn_id": row["id"]}})
+        return {**pen, "correction_txn_id": row["id"]}
+
+    @r.patch("/{pid}/void")
+    async def void_penalty(pid: str, body: ReviewIn, user=Depends(get_user)):
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only a super admin can void a penalty")
+        notes = _notes(body, True)
+        pen = await _close(await _issued(pid), "voided", user, notes, {"voided": True})
+        row = await _reverse(pen, user, notes, "Penalty voided")
+        await db[C["penalties"]].update_one({"id": pid}, {"$set": {"correction_txn_id": row["id"]}})
+        return {**pen, "correction_txn_id": row["id"]}
+
+    return r

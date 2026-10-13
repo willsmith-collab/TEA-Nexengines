@@ -32,7 +32,7 @@ BUCKETS = ("checking", "savings", "loan", "escrow", "program_fee", "payout", "pe
 DIRECTIONS = {"debit", "credit"}
 REASON_REQUIRED = {"adjustment", "correction"}
 
-C = {name: f"fin_{name}" for name in ("transactions", "paychecks", "savings_requests")}
+C = {name: f"fin_{name}" for name in ("transactions", "paychecks", "savings_requests", "penalties")}
 RESIDENTS = "re_residents"
 LEGACY_RENAMES = {
     "finance_transactions": "fin_bank_transactions",
@@ -110,7 +110,7 @@ async def ensure_indexes(db) -> None:
     await t.create_index("created_at")
     if "resident_id_1_bucket_1" in await t.index_information():
         await t.drop_index("resident_id_1_bucket_1")
-    for name in ("paychecks", "savings_requests"):
+    for name in ("paychecks", "savings_requests", "penalties"):
         await db[C[name]].create_index("id", unique=True)
         await db[C[name]].create_index([("resident_id", 1), ("created_at", -1)])
         await db[C[name]].create_index("status")

@@ -277,6 +277,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_fin_01", "Resident Ledger",     "LIVE",             "live",   "book-open",       "Append-only resident financial ledger with derived balances",                  "fin_ledger",  "/admin",                       1, 0),
         ("cap_fin_02", "Paycheck Intake",     "LIVE",             "live",   "wallet",          "Resident paycheck self-reporting and split verification",                       "fin_paychecks", "/admin",                     1, 0),
         ("cap_fin_03", "Savings and Withdrawals", "LIVE",         "live",   "piggy-bank",      "Resident savings balances and withdrawal approval workflow",                    "fin_savings", "/admin",                       1, 0),
+        ("cap_fin_04", "Penalties",           "LIVE",             "live",   "gavel",           "Demerit, breach, restitution and forfeiture ledger",                            "fin_penalties", "/admin",                     1, 0),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced
@@ -303,7 +304,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     ]
     vertical_of = {
         **dict.fromkeys(["cap_00", "cap_16"], "resident_engine"),
-        **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_04", "cap_05", "cap_17", "cap_18", "cap_19", "cap_25"], "finance_engine"),
+        **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_04", "cap_05", "cap_17", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_01", "cap_02", "cap_03", "cap_15", "cap_13", "cap_06", "cap_20"], "partner_engine"),
     }
     for c in caps:
@@ -755,6 +756,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         fin_rows       = await safe_count(db.fin_transactions)
         fin_pc_pending = await safe_count(db.fin_paychecks, {"status": "pending_verification"})
         fin_sv_pending = await safe_count(db.fin_savings_requests, {"status": "pending"})
+        fin_pen_open   = await safe_count(db.fin_penalties, {"status": "issued"})
         sms_msgs       = await safe_count(db.sms_message_logs)
         bank_accts     = await safe_count(db.bank_accounts, {"archived": {"$ne": True}})
         distributions  = await safe_count(db.distributions)
@@ -789,6 +791,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_fin_01": {"metric": pill(fin_rows, "ledger row"),   "is_live": True},
             "cap_fin_02": {"metric": f"{fin_pc_pending} TO VERIFY",   "is_live": True},
             "cap_fin_03": {"metric": f"{fin_sv_pending} PENDING",     "is_live": True},
+            "cap_fin_04": {"metric": f"{fin_pen_open} OPEN",          "is_live": True},
             "cap_17": {"metric": pill(bank_accts, "account"),        "is_live": bank_accts > 0},
             "cap_18": {"metric": pill(distributions, "distribution"),"is_live": distributions > 0},
             "cap_19": {"metric": "QUEUED · Q3",                      "is_live": False},

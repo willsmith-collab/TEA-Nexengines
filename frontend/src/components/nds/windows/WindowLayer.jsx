@@ -26,6 +26,7 @@ import Pillar4DailyContent from "@/components/nds/windows/Pillar4DailyContent";
 import FinLedgerContent from "@/components/nds/windows/FinLedgerContent";
 import FinPaycheckContent from "@/components/nds/windows/FinPaycheckContent";
 import FinSavingsContent from "@/components/nds/windows/FinSavingsContent";
+import FinPenaltiesContent from "@/components/nds/windows/FinPenaltiesContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -45,6 +46,7 @@ const KIND_MAP = {
   fin_ledger:        { Content: FinLedgerContent,       kicker: "// FINANCE · RESIDENT LEDGER" },
   fin_paychecks:     { Content: FinPaycheckContent,     kicker: "// FINANCE · PAYCHECK INTAKE" },
   fin_savings:       { Content: FinSavingsContent,      kicker: "// FINANCE · SAVINGS" },
+  fin_penalties:     { Content: FinPenaltiesContent,    kicker: "// FINANCE · PENALTIES" },
 };
 
 const titleFor = (win) => {

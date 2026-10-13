@@ -11,6 +11,7 @@ export const btnGreen = `${btn} border-emerald-400/40 text-emerald-300 hover:bg-
 const TONES = {
   grey: "border-white/15 text-nex-muted", yellow: "border-yellow-400/40 text-yellow-300",
   green: "border-emerald-400/40 text-emerald-300", red: "border-red-400/40 text-red-300", blue: "border-sky-400/40 text-sky-300",
+  orange: "border-orange-400/50 text-orange-300", purple: "border-purple-400/50 text-purple-300", darkred: "border-red-800 bg-red-950/60 text-red-400",
 };
 export function Chip({ tone = "grey", children, ...p }) {
   return <span {...p} className={`inline-flex px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-[0.2em] uppercase whitespace-nowrap ${TONES[tone]}`}>{children}</span>;
@@ -114,3 +115,5 @@ export const PAYCHECK_CHIP = {
   pending_verification: ["yellow", "Pending"], verified: ["green", "Verified"], flagged: ["red", "Flagged"], none: ["grey", "None"],
 };
 export const REQUEST_CHIP = { pending: ["yellow", "Pending"], approved: ["green", "Approved"], denied: ["red", "Denied"], voided: ["grey", "Voided"] };
+export const PENALTY_TYPE_CHIP = { demerit: ["orange", "Demerit"], portal_breach: ["red", "Portal breach"], restitution: ["purple", "Restitution"], forfeiture: ["darkred", "Forfeiture"] };
+export const PENALTY_STATUS_CHIP = { issued: ["yellow", "Issued"], paid: ["green", "Paid"], waived: ["blue", "Waived"], voided: ["grey", "Voided"] };
