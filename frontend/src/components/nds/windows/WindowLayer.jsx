@@ -37,6 +37,9 @@ import FinFundRequestsContent from "@/components/nds/windows/FinFundRequestsCont
 import FinPayrollContent from "@/components/nds/windows/FinPayrollContent";
 import FinClearinghouseContent from "@/components/nds/windows/FinClearinghouseContent";
 import FinAgencyDistributionsContent from "@/components/nds/windows/FinAgencyDistributionsContent";
+import FinReportsContent from "@/components/nds/windows/FinReportsContent";
+import FinRecapContent from "@/components/nds/windows/FinRecapContent";
+import FinBankLedgerContent from "@/components/nds/windows/FinBankLedgerContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -67,6 +70,9 @@ const KIND_MAP = {
   fin_payroll: { Content: FinPayrollContent, kicker: "// FINANCE · PAYROLL" },
   fin_clearinghouse: { Content: FinClearinghouseContent, kicker: "// FINANCE · CLEARINGHOUSE" },
   fin_agency_distributions: { Content: FinAgencyDistributionsContent, kicker: "// FINANCE · AGENCY DISTRIBUTIONS" },
+  fin_reports: { Content: FinReportsContent, kicker: "// FINANCE · REPORTS" },
+  fin_recap: { Content: FinRecapContent, kicker: "// FINANCE · RECAP" },
+  fin_bank_ledger: { Content: FinBankLedgerContent, kicker: "// FINANCE · MANUAL BANK LEDGER" },
 };
 
 const titleFor = (win) => {

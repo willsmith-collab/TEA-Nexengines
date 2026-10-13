@@ -47,6 +47,9 @@ const DEFAULT_SIZE = {
   fin_payroll: { w: 980, h: 740 },
   fin_clearinghouse: { w: 980, h: 760 },
   fin_agency_distributions: { w: 920, h: 740 },
+  fin_reports: { w: 1040, h: 780 },
+  fin_recap: { w: 1000, h: 780 },
+  fin_bank_ledger: { w: 920, h: 740 },
 };
 
 const cascadeStep = 32;

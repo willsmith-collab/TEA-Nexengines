@@ -6,7 +6,7 @@ import { btnGold, Chip, Empty, ErrorBox, Loading, useLoad, when } from "@/compon
 import { TxTable } from "@/components/nds/windows/finance/OutsideIncomeTab";
 
 /** Supporting document: upload to object storage, open via authenticated link. */
-export function DocAttach({ prefix, rec, onChanged, testid }) {
+export function DocAttach({ prefix, rec, onChanged, testid, locked }) {
   const ref = useRef(null);
   const [busy, setBusy] = useState(false);
   const upload = async (e) => {
@@ -25,7 +25,7 @@ export function DocAttach({ prefix, rec, onChanged, testid }) {
           {rec.document_name || "Open document"} <ExternalLink className="h-3 w-3" />
         </button>
       ) : <span data-testid={`${testid}-doc-none`} className="text-sm text-nex-muted">None attached</span>}
-      {rec.status !== "voided" && (
+      {rec.status !== "voided" && !locked && (
         <>
           <input ref={ref} type="file" accept=".pdf,image/*" onChange={upload} className="hidden" data-testid={`${testid}-doc-input`} />
           <button type="button" disabled={busy} onClick={() => ref.current?.click()} data-testid={`${testid}-doc-upload`} className={`${btnGold} inline-flex items-center gap-1.5`}>

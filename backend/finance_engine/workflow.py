@@ -24,7 +24,8 @@ def is_super(user: dict) -> bool:
 def build_workflow_router(db, get_user, *, coll: str, prefix: str, label: str, ref_type: str, create_model,
                           on_create: Callable, initial: str, transitions: Dict[str, dict], summary: Callable,
                           statuses: tuple, owner_keys: tuple = (), sa_only: bool = False, url_field="document_url",
-                          sort=("created_at", -1), enrich: Optional[Callable] = None) -> APIRouter:
+                          sort=("created_at", -1), enrich: Optional[Callable] = None,
+                          doc_locked: tuple = ()) -> APIRouter:
     r = APIRouter(prefix=prefix, tags=["finance-engine"])
     col = C[coll]
 
@@ -143,7 +144,8 @@ def build_workflow_router(db, get_user, *, coll: str, prefix: str, label: str, r
 
     @r.post("/{rid}/document", status_code=201)
     async def upload(rid: str, file: UploadFile = File(...), user=Depends(get_user)):
-        await _load(rid, user)
+        if (await _load(rid, user))["status"] in doc_locked:
+            raise HTTPException(status_code=409, detail=f"{label} is read-only")
         return await docs.attach(db, coll, rid, prefix, file, label, url_field)
 
     @r.get("/{rid}/document")

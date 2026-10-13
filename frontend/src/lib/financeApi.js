@@ -16,6 +16,13 @@ export const finApi = {
   },
   openFile: (apiUrl) => axios.get(`${process.env.REACT_APP_BACKEND_URL}${apiUrl}`, { headers: headers(), responseType: "blob" })
     .then((r) => window.open(URL.createObjectURL(r.data), "_blank", "noopener")),
+  download: (path, params, filename) => axios.get(`${BASE}${path}`, { headers: headers(), params, responseType: "blob" }).then((r) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(r.data);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }),
   patch: (path, body) => axios.patch(`${BASE}${path}`, body, { headers: headers() }).then((r) => r.data),
 };
 

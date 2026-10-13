@@ -21,7 +21,7 @@ function Detail({ cfg, id, onBack }) {
         {back}
         <div className="flex items-center gap-3"><h3 className="text-lg text-nex-silver font-semibold">{cfg.title(rec)}</h3><Chip tone={tone} data-testid={`${cfg.testid}-detail-status`}>{l}</Chip></div>
         <div className="flex gap-4">
-          {[["details", "Details"], ["history", "History"], ["ledger", "Ledger"]].map(([t, label]) => (
+          {[["details", "Details"], ["history", "History"], ...(cfg.noLedger ? [] : [["ledger", "Ledger"]])].map(([t, label]) => (
             <button key={t} type="button" onClick={() => setTab(t)} data-testid={`${cfg.testid}-tab-${t}`} aria-pressed={tab === t}
               className={`pb-2 font-mono text-[10px] tracking-[0.2em] uppercase border-b-2 transition-colors ${tab === t ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>{label}</button>
           ))}
@@ -37,7 +37,7 @@ function Detail({ cfg, id, onBack }) {
               ))}
             </div>
             {Extra && <Extra rec={rec} reload={load} cfg={cfg} />}
-            <DocAttach prefix={cfg.api} rec={{ ...rec, document_url: rec[cfg.docField || "document_url"] }} onChanged={load} testid={cfg.testid} />
+            <DocAttach prefix={cfg.api} rec={{ ...rec, document_url: rec[cfg.docField || "document_url"] }} onChanged={load} testid={cfg.testid} locked={cfg.docLocked?.includes(rec.status)} />
           </div>
         )}
         {tab === "history" && <HistoryList history={rec.history} chips={cfg.chips} testid={`${cfg.testid}-history`} />}

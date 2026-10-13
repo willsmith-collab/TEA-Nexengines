@@ -271,7 +271,6 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_06", "Client Micro-Landings",  "LIVE",             "live",   "link",            "Spin up a branded prospect preview page and share the link.",                    "open_module", "/admin/previews",              4, 580),
         ("cap_20", "Retention Loops",        "WIP",              "wip",    "repeat",          "Auto-fired sequences — 6-month recall, upsell nudges, NPS surveys.",             "open_module", None,                           4, 640),
         ("cap_04", "Stripe Payments",        "LIVE IN SESSION",  "live",   "credit-card",     "Capture a payment against any customer or brief — routed through your Stripe account.", "fin_stripe_payments", "/admin/finance",           5, 850),
-        ("cap_17", "Bank Ledger",            "LIVE",             "live",   "landmark",        "Manual bank entry and reconciliation",                                           "fin_bank_ledger", "/admin",                       1, 0),
         ("cap_25", "Credit Billing",         "LIVE",             "live",   "coins",           "Log credit usage or record a credit purchase without leaving the board.",        "fin_credit_billing", "/admin/billing",               1, 40),
         ("cap_fin_01", "Resident Ledger",     "LIVE",             "live",   "book-open",       "Append-only resident financial ledger with derived balances",                  "fin_ledger",  "/admin",                       1, 0),
         ("cap_fin_02", "Paycheck Intake",     "LIVE",             "live",   "wallet",          "Resident paycheck self-reporting and split verification",                       "fin_paychecks", "/admin",                     1, 0),
@@ -287,6 +286,9 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_fin_12", "Payroll",             "LIVE",             "live",   "banknote",        "Payroll runs per pay period with locked line items and ledger posting",        "fin_payroll", "/admin",                       1, 0),
         ("cap_fin_13", "Clearinghouse",       "LIVE",             "live",   "scale",           "Period reconciliation of received funds against expected obligations",         "fin_clearinghouse", "/admin",                 1, 0),
         ("cap_fin_14", "Agency Distributions", "LIVE",            "live",   "building-2",      "Inbound and outbound distributions with government, nonprofit and grant agencies", "fin_agency_distributions", "/admin",       1, 0),
+        ("cap_fin_15", "Finance Reports",     "LIVE",             "live",   "file-bar-chart",  "Read-only period, resident, payroll, penalty, aging, rent, fee, agency and variance reports with CSV export", "fin_reports", "/admin", 1, 0),
+        ("cap_fin_16", "Finance Recap",       "LIVE",             "live",   "layout-dashboard", "Live financial snapshot: balances, 30-day trend, open items and recent activity", "fin_recap", "/admin",               1, 0),
+        ("cap_fin_17", "Manual Bank Ledger",  "LIVE",             "live",   "landmark",        "Standalone manual bank register for statement reconciliation (not posted to the ledger)", "fin_bank_ledger", "/admin",       1, 0),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced
@@ -314,7 +316,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     vertical_of = {
         **dict.fromkeys(["cap_00", "cap_16"], "resident_engine"),
         **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
-                         "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_04", "cap_17", "cap_18", "cap_19", "cap_25"], "finance_engine"),
+                         "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_01", "cap_02", "cap_03", "cap_15", "cap_13", "cap_06", "cap_20"], "partner_engine"),
     }
     for c in caps:
@@ -779,11 +781,11 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             ("cap_fin_10", "ACTIVE", "director_credits", "active", "amount"),
             ("cap_fin_11", "PENDING", "fund_requests", "pending", "amount_requested"),
             ("cap_fin_12", "TO PAY", "payroll", "approved", "total_net"),
-            ("cap_fin_14", "PENDING", "agency_distributions", "pending", "amount"))]
+            ("cap_fin_14", "PENDING", "agency_distributions", "pending", "amount"),
+            ("cap_fin_17", "UNRECONCILED", "bank_ledger", "unreconciled", "amount"))]
         fin_ch_open    = await safe_count(db.fin_clearinghouse, {"status": "open"})
         fin_ch_flag    = await safe_count(db.fin_clearinghouse, {"status": "flagged"})
         sms_msgs       = await safe_count(db.sms_message_logs)
-        bank_accts     = await safe_count(db.bank_accounts, {"archived": {"$ne": True}})
         distributions  = await safe_count(db.distributions)
         paid_briefs    = await safe_count(db.friction_audits, {"status": "paid"})
 
@@ -803,6 +805,8 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_fin_05": {"metric": f"{fin_inv_open} OPEN",          "is_live": True},
             "cap_fin_06": {"metric": f"{fin_po['approved_count']} TO PAY · ${fin_po['approved_total']:,.0f}", "is_live": True},
             "cap_fin_07": {"metric": f"{fin_rent['overdue_count']} OVERDUE · ${fin_rent['overdue_balance']:,.0f}", "is_live": True},
+            "cap_fin_15": {"metric": "9 REPORTS · CSV", "is_live": True},
+            "cap_fin_16": {"metric": "LIVE SNAPSHOT", "is_live": True},
             "cap_fin_13": {"metric": f"{fin_ch_open} OPEN · {fin_ch_flag} FLAGGED", "is_live": True},
             "cap_fin_08": {"metric": f"{fin_fee['open_count']} OPEN · ${fin_fee['open_balance']:,.0f}", "is_live": True},
             **{cid: {"metric": f"{v['count']} {lbl} · ${v['amount']:,.0f}", "is_live": True} for cid, lbl, v in fin_wf},
@@ -821,7 +825,6 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_fin_02": {"metric": f"{fin_pc_pending} TO VERIFY",   "is_live": True},
             "cap_fin_03": {"metric": f"{fin_sv_pending} PENDING",     "is_live": True},
             "cap_fin_04": {"metric": f"{fin_pen_open} OPEN",          "is_live": True},
-            "cap_17": {"metric": pill(bank_accts, "account"),        "is_live": bank_accts > 0},
             "cap_18": {"metric": pill(distributions, "distribution"),"is_live": distributions > 0},
             "cap_19": {"metric": "QUEUED · Q3",                      "is_live": False},
             "cap_20": {"metric": "WIP · Q3",                         "is_live": False},
@@ -1188,9 +1191,6 @@ async def ensure_nex_os_schema(db) -> None:
         merged_entry = {**fresh, **current}
         if cap_id == "cap_02" and current.get("modal_kind") == "resident_intake":
             merged_entry.update({k: fresh[k] for k in ("label", "status", "description", "modal_kind", "href")})
-            need_write = True
-        if cap_id == "cap_17" and current.get("label") == "Finance Ledger (Plaid)":
-            merged_entry.update({k: fresh[k] for k in ("label", "status", "tone", "icon", "description", "modal_kind", "href")})
             need_write = True
         if cap_id == "cap_16" and current.get("modal_kind") == "open_module":
             merged_entry.update({k: fresh[k] for k in ("status", "icon", "description", "modal_kind", "href")})
