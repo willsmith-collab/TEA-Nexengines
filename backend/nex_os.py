@@ -278,6 +278,9 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_fin_03", "Savings and Withdrawals", "LIVE",         "live",   "piggy-bank",      "Resident savings balances and withdrawal approval workflow",                    "fin_savings", "/admin",                       1, 0),
         ("cap_fin_04", "Penalties",           "LIVE",             "live",   "gavel",           "Demerit, breach, restitution and forfeiture ledger",                            "fin_penalties", "/admin",                     1, 0),
         ("cap_fin_05", "Landlord Invoicing",  "LIVE",             "live",   "file-text",       "Labor and landlord invoice management with automated pay-date calculation",    "fin_invoicing", "/admin",                     1, 0),
+        ("cap_fin_06", "Case Session Payouts", "LIVE",            "live",   "hand-coins",      "Staff payouts for facilitating case management and life-skills sessions",      "fin_session_payouts", "/admin",               1, 0),
+        ("cap_fin_07", "Rent Roll",           "LIVE",             "live",   "house",           "Per-resident rent obligations by period with payments, waivers and overdue tracking", "fin_rent_roll", "/admin",             1, 0),
+        ("cap_fin_08", "Program Fees",        "LIVE",             "live",   "receipt",         "Per-resident program fee obligations by period and fee type",                   "fin_program_fees", "/admin",                  1, 0),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced
@@ -304,7 +307,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     ]
     vertical_of = {
         **dict.fromkeys(["cap_00", "cap_16"], "resident_engine"),
-        **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_04", "cap_17", "cap_18", "cap_19", "cap_25"], "finance_engine"),
+        **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_04", "cap_17", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_01", "cap_02", "cap_03", "cap_15", "cap_13", "cap_06", "cap_20"], "partner_engine"),
     }
     for c in caps:
@@ -758,6 +761,11 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         fin_sv_pending = await safe_count(db.fin_savings_requests, {"status": "pending"})
         fin_pen_open   = await safe_count(db.fin_penalties, {"status": "issued"})
         fin_inv_open   = await safe_count(db.fin_invoices, {"status": {"$in": ["submitted", "approved"]}})
+        from finance_engine.obligations import summarize_obligations
+        from finance_engine.session_payouts import payout_summary
+        fin_po   = await payout_summary(db)
+        fin_rent = await summarize_obligations(db, "rent_roll", "rent_roll", "payment")
+        fin_fee  = await summarize_obligations(db, "program_fees", "program_fee", "fee")
         sms_msgs       = await safe_count(db.sms_message_logs)
         bank_accts     = await safe_count(db.bank_accounts, {"archived": {"$ne": True}})
         distributions  = await safe_count(db.distributions)
@@ -777,6 +785,9 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_03": {"metric": pill(contacts, "contact"),          "is_live": contacts > 0},
             "cap_04": {"metric": pill(paid_briefs, "payment"),       "is_live": True},
             "cap_fin_05": {"metric": f"{fin_inv_open} OPEN",          "is_live": True},
+            "cap_fin_06": {"metric": f"{fin_po['approved_count']} TO PAY · ${fin_po['approved_total']:,.0f}", "is_live": True},
+            "cap_fin_07": {"metric": f"{fin_rent['overdue_count']} OVERDUE · ${fin_rent['overdue_balance']:,.0f}", "is_live": True},
+            "cap_fin_08": {"metric": f"{fin_fee['open_count']} OPEN · ${fin_fee['open_balance']:,.0f}", "is_live": True},
             "cap_06": {"metric": pill(previews, "live landing"),     "is_live": previews > 0},
             "cap_07": {"metric": "STREAMING · LIVE",                 "is_live": True},
             "cap_08": {"metric": "SCHEMA-DRIVEN",                    "is_live": True},

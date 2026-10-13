@@ -119,3 +119,25 @@ export const PENALTY_TYPE_CHIP = { demerit: ["orange", "Demerit"], portal_breach
 export const PENALTY_STATUS_CHIP = { issued: ["yellow", "Issued"], paid: ["green", "Paid"], waived: ["blue", "Waived"], voided: ["grey", "Voided"] };
 export const INVOICE_CHIP = { draft: ["grey", "Draft"], submitted: ["yellow", "Submitted"], approved: ["blue", "Approved"], paid: ["green", "Paid"], voided: ["darkgrey", "Voided"] };
 export const VENDOR_TYPE_CHIP = { landlord: ["blue", "Landlord"], labor: ["orange", "Labor"], vendor: ["grey", "Vendor"] };
+export const PAYOUT_CHIP = { draft: ["grey", "Draft"], approved: ["blue", "Approved"], paid: ["green", "Paid"], voided: ["darkgrey", "Voided"] };
+export const OBLIGATION_CHIP = { current: ["grey", "Current"], partial: ["yellow", "Partial"], paid: ["green", "Paid"], overdue: ["red", "Overdue"], waived: ["darkgrey", "Waived"], voided: ["darkgrey", "Voided"] };
+
+/** Status filter chips persisted under tea_finance_<key>. */
+export function StatusFilter({ prefix, chips, value, onChange, counts }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {[["all", "All"], ...Object.entries(chips).map(([k, [, l]]) => [k, l])].map(([k, l]) => (
+        <button key={k} type="button" onClick={() => onChange(k)} data-testid={`${prefix}-status-${k}`} aria-pressed={value === k}
+          className={`px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.18em] uppercase transition-colors ${
+            value === k ? "border-nex-gold bg-nex-gold/15 text-nex-gold" : "border-white/10 text-nex-muted hover:text-nex-silver hover:border-white/30"}`}>
+          {l} · {counts[k] ?? 0}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export const SUMMARY_TONE = { blue: "border-sky-400/50 bg-sky-500/10 text-sky-300", red: "border-red-400/50 bg-red-500/10 text-red-300", orange: "border-orange-400/50 bg-orange-500/10 text-orange-300" };
+export const SummaryChip = ({ tone, testid, children }) => (
+  <span data-testid={testid} className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.18em] uppercase ${SUMMARY_TONE[tone]}`}>{children}</span>
+);

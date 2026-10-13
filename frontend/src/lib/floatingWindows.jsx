@@ -38,6 +38,9 @@ const DEFAULT_SIZE = {
   fin_savings:       { w: 820, h: 700 },
   fin_penalties:     { w: 860, h: 720 },
   fin_invoicing:     { w: 940, h: 760 },
+  fin_session_payouts: { w: 900, h: 740 },
+  fin_rent_roll:     { w: 900, h: 740 },
+  fin_program_fees:  { w: 900, h: 740 },
 };
 
 const cascadeStep = 32;

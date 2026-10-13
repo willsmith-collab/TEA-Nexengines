@@ -32,7 +32,8 @@ BUCKETS = ("checking", "savings", "loan", "escrow", "program_fee", "payout", "pe
 DIRECTIONS = {"debit", "credit"}
 REASON_REQUIRED = {"adjustment", "correction"}
 
-C = {name: f"fin_{name}" for name in ("transactions", "paychecks", "savings_requests", "penalties", "invoices", "invoice_lines", "vendors")}
+C = {name: f"fin_{name}" for name in ("transactions", "paychecks", "savings_requests", "penalties", "invoices", "invoice_lines", "vendors",
+                                          "session_payouts", "rent_roll", "program_fees")}
 RESIDENTS = "re_residents"
 LEGACY_RENAMES = {
     "finance_transactions": "fin_bank_transactions",
@@ -104,7 +105,7 @@ async def get_or_404(db, coll: str, doc_id: str, label: str) -> dict:
 
 async def post_row(db, user: dict, *, resident_id: str, type: str, bucket: str, amount: float,  # noqa: A002
                    direction: str, description: str = "", reference_id=None, reference_type=None,
-                   reason=None, original_txn_id=None, void_of=None) -> dict:
+                   reason=None, original_txn_id=None, void_of=None, **extra) -> dict:
     """The single insert path for fin_transactions; balance_after comes from derive_balances."""
     prior = (await derive_balances(resident_id, db))[bucket]
     amount = round(amount, 2)
@@ -112,10 +113,33 @@ async def post_row(db, user: dict, *, resident_id: str, type: str, bucket: str, 
            "direction": direction, "description": description, "reference_id": reference_id,
            "reference_type": reference_type, "reason": reason, "original_txn_id": original_txn_id,
            "void_of": void_of, "voided": False, "created_by": actor(user), "created_at": now(),
-           "engine_recommendation": ENGINE}
+           "engine_recommendation": ENGINE, **extra}
     doc["balance_after"] = round(prior + (amount if direction == "credit" else -amount), 2)
     await db[C["transactions"]].insert_one(dict(doc))
     return doc
+
+
+async def reverse_row(db, user: dict, txn: dict, reason: str, description: str) -> dict:
+    """Post the opposite-direction correction for `txn` and label the original voided."""
+    row = await post_row(db, user, resident_id=txn["resident_id"], type="correction", bucket=txn["bucket"],
+                         amount=txn["amount"], direction="credit" if txn["direction"] == "debit" else "debit",
+                         description=description, reference_id=txn.get("reference_id"),
+                         reference_type=txn.get("reference_type"), reason=reason, original_txn_id=txn["id"],
+                         void_of=txn["id"], **({"staff_id": txn["staff_id"]} if txn.get("staff_id") else {}))
+    await db[C["transactions"]].update_one({"id": txn["id"]}, {"$set": {"voided": True, "voided_by_txn": row["id"]}})
+    return row
+
+
+def history_entry(user, from_status, to_status, note: str = "") -> dict:
+    who = {"id": None, "name": "system", "email": None} if user is None else actor(user)
+    return {"at": now(), "actor": who, "from_status": from_status, "to_status": to_status, "note": note}
+
+
+def require_note(note: str, what: str) -> str:
+    note = (note or "").strip()
+    if not note:
+        raise HTTPException(status_code=422, detail=f"A note is required to {what}")
+    return note
 
 
 async def ensure_indexes(db) -> None:
@@ -130,7 +154,11 @@ async def ensure_indexes(db) -> None:
         await t.drop_index("resident_id_1_bucket_1")
     await db[C["invoices"]].create_index([("vendor_id", 1), ("pay_date", 1)])
     await db[C["invoice_lines"]].create_index([("invoice_id", 1), ("created_at", 1)])
-    for name in ("paychecks", "savings_requests", "penalties", "invoices", "vendors"):
+    for name in ("rent_roll", "program_fees"):
+        await db[C[name]].create_index([("resident_id", 1), ("period_start", 1), ("period_end", 1)])
+    await db[C["session_payouts"]].create_index([("staff_id", 1), ("session_date", -1)])
+    for name in ("paychecks", "savings_requests", "penalties", "invoices", "vendors", "session_payouts", "rent_roll",
+                 "program_fees"):
         await db[C[name]].create_index("id", unique=True)
         await db[C[name]].create_index([("resident_id", 1), ("created_at", -1)])
         await db[C[name]].create_index("status")

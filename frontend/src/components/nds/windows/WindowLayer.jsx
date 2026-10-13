@@ -28,6 +28,9 @@ import FinPaycheckContent from "@/components/nds/windows/FinPaycheckContent";
 import FinSavingsContent from "@/components/nds/windows/FinSavingsContent";
 import FinPenaltiesContent from "@/components/nds/windows/FinPenaltiesContent";
 import FinInvoicingContent from "@/components/nds/windows/FinInvoicingContent";
+import FinSessionPayoutsContent from "@/components/nds/windows/FinSessionPayoutsContent";
+import FinRentRollContent from "@/components/nds/windows/FinRentRollContent";
+import FinProgramFeesContent from "@/components/nds/windows/FinProgramFeesContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -49,6 +52,9 @@ const KIND_MAP = {
   fin_savings:       { Content: FinSavingsContent,      kicker: "// FINANCE · SAVINGS" },
   fin_penalties:     { Content: FinPenaltiesContent,    kicker: "// FINANCE · PENALTIES" },
   fin_invoicing:     { Content: FinInvoicingContent,    kicker: "// FINANCE · INVOICING" },
+  fin_session_payouts: { Content: FinSessionPayoutsContent, kicker: "// FINANCE · SESSION PAYOUTS" },
+  fin_rent_roll:     { Content: FinRentRollContent,     kicker: "// FINANCE · RENT ROLL" },
+  fin_program_fees:  { Content: FinProgramFeesContent,  kicker: "// FINANCE · PROGRAM FEES" },
 };
 
 const titleFor = (win) => {
