@@ -152,3 +152,12 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - UI: finance/WorkflowContent + WorkflowParts (config-driven form, actions, detail with details / history / ledger tabs), PayrollLines editor, and 4 thin Fin*Content configs. cap_fin_09..12.
 - Tests: backend/tests/test_finance_engine_r6.py (6, self-cleaning) plus iteration_66 UI, all green. All fin data and test users purged.
 - NEXT: Finance Reports & Recap card (now that all posting cards are built).
+
+
+## 2026-06 — Finance Engine Round 7: Clearinghouse + Agency Distributions
+- agency_distributions.py (cap_fin_14, SA-only): pending → processed → voided. Process posts an org-level overhead row: inbound = deposit/credit, outbound = disbursement/debit. Each row carries flow, resident_ref (resident balances untouched) and effective_date = distribution_date. Void reverses via a correction.
+- clearinghouse.py (cap_fin_13, SA-only): open ⇄ flagged → reconciled, or voided. total_expected = sum of line expected amounts. A ref line's received amount = abs(net) of ledger rows for that reference inside the period (by effective_date, else created_at), with corrections netted by void_of. Manual lines keep the amount entered. Reconcile needs ≥1 line and zero variance. Flag (from open only) and void (from open/flagged) both need a reason. Reconciled and voided periods are read-only (409). PATCH edits lines while open or flagged. GET /{id}/candidates lists processed agency distributions in the period that aren't linked yet.
+- workflow.py: added an `enrich` hook (live re-derivation for open/flagged periods). _names only maps staff on lines that have a staff_id.
+- UI: FinClearinghouseContent + finance/ClearinghouseLines (line editor, Add from ledger, red/green variance), FinAgencyDistributionsContent. Summary chip tone can be a function; SUMMARY_TONE now has grey.
+- Tests: backend/tests/test_finance_engine_r7.py (17, self-cleaning) plus iteration_67 UI (30/30), all green. Test data purged.
+- NEXT: Finance Reports & Recap card.
