@@ -16,6 +16,8 @@ import urllib.request
 from typing import Optional
 
 import httpx
+
+import intake_local
 from fastapi import APIRouter, Depends, HTTPException
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel
@@ -119,7 +121,7 @@ async def _hoh2_source():
     return _hoh2_db, _HOH2_COLL
 
 
-def _project(doc: dict) -> dict:
+def _project(doc: dict, prop_names: Optional[dict] = None) -> dict:
     """Flatten each hoh2life resident doc into the shape the Campus Resident
     card renders. Tolerates several schema variants."""
     name = (doc.get("name") or doc.get("full_name")
@@ -135,7 +137,8 @@ def _project(doc: dict) -> dict:
     housing = doc.get("housing") or {}
     ha = doc.get("housing_assignment") or {}
     if ha.get("assigned_property_id") and not ha.get("vacated_at"):
-        housing = {"property": ha["assigned_property_id"].rsplit("_", 1)[0].replace("_", " ").title(),
+        housing = {"property": (prop_names or {}).get(ha["assigned_property_id"])
+                   or ha["assigned_property_id"].rsplit("_", 1)[0].replace("_", " ").title(),
                    "bed": ha.get("assigned_bed_label")}
     bed = (" · ".join(str(housing[k]) for k in ("property", "room", "bed") if housing.get(k))
            or doc.get("bed") or doc.get("bed_assignment") or doc.get("room"))
@@ -215,8 +218,10 @@ def build_residents_router(get_current_user):
         if limit < 1 or limit > 1000:
             raise HTTPException(status_code=400, detail="limit must be 1-1000")
         if _HOH2_LOCAL_DB:
-            docs = await _local_client()[_HOH2_LOCAL_DB][_HOH2_COLL].find({"deleted_at": None}).limit(limit).to_list(limit)
-            return {"source": "hoh2life", "count": len(docs), "residents": [_project(d) for d in docs],
+            ldb = _local_client()[_HOH2_LOCAL_DB]
+            docs = await ldb[_HOH2_COLL].find({"deleted_at": None}).limit(limit).to_list(limit)
+            names = {p["id"]: (p.get("property_name") or "").strip() async for p in ldb.properties.find({}, {"id": 1, "property_name": 1})}
+            return {"source": "hoh2life", "count": len(docs), "residents": [_project(d, names) for d in docs],
                     "connection": {"env_set": True, "via": "local_snapshot", "db_name": _HOH2_LOCAL_DB, "collection": _HOH2_COLL}}
         if _HOH2_API_URL and _HOH2_API_TOKEN:
             return await _fetch_via_api(limit)
@@ -253,10 +258,14 @@ def build_residents_router(get_current_user):
 
     @router.get("/intake-form")
     async def intake_form(user=Depends(get_current_user)):  # noqa: ARG001
+        if _HOH2_LOCAL_DB:
+            return await intake_local.build_form(_local_client()[_HOH2_LOCAL_DB])
         return await _hoh2_call("GET", "/api/export/intake-form", _HOH2_API_TOKEN)
 
     @router.post("/intake")
     async def submit_intake(body: IntakeIn, user=Depends(get_current_user)):
+        if _HOH2_LOCAL_DB:
+            return await intake_local.create_resident(_local_client()[_HOH2_LOCAL_DB], body.answers, user)
         if not _HOH2_INTAKE_TOKEN:
             raise HTTPException(status_code=503, detail="HOH2_INTAKE_TOKEN is not configured")
         payload = {"answers": body.answers, "source": "tea", "submitted_by": user.get("email")}

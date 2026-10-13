@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
-import { Loader2, ArrowLeft, ArrowRight, CheckCircle2, Users } from "lucide-react";
+import { Loader2, ArrowLeft, ArrowRight, CheckCircle2, Users, Lock } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { OfflineNotice } from "@/components/nds/windows/CampusResidentContent";
 
@@ -18,9 +18,29 @@ const isEmpty = (v) => v === undefined || v === null || v === "" || (Array.isArr
 
 const inputCls = "w-full px-3 py-2 bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver text-sm rounded-sm";
 
+function HousingPicker({ field, value, onChange }) {
+  const v = value || {};
+  const prop = (field.properties || []).find((p) => p.value === v.property);
+  const room = prop?.rooms.find((r) => r.value === v.room);
+  const sel = (tid, val, opts, empty, next) => (
+    <select data-testid={tid} value={val || ""} onChange={(e) => next(e.target.value || null)} className={inputCls}>
+      <option value="">{empty}</option>
+      {opts.map((o) => <option key={o.value} value={o.value}>{o.label}{o.beds ? ` · ${o.beds.length} free` : ""}</option>)}
+    </select>
+  );
+  return (
+    <div className="grid sm:grid-cols-3 gap-2">
+      {sel("intake-housing-property", v.property, field.properties || [], "No property yet", (p) => onChange({ property: p, room: null, bed: null }))}
+      {prop && sel("intake-housing-room", v.room, prop.rooms, "Room (optional)", (r) => onChange({ ...v, room: r, bed: null }))}
+      {room && sel("intake-housing-bed", v.bed, room.beds, room.beds.length ? "Free bed (optional)" : "No free beds", (b) => onChange({ ...v, bed: b }))}
+    </div>
+  );
+}
+
 function FieldInput({ field, value, onChange }) {
   const id = `intake-field-${field.key}`;
   const t = field.type || "text";
+  if (t === "housing") return <HousingPicker field={field} value={value} onChange={onChange} />;
   if (t === "textarea") return <textarea data-testid={id} rows={3} value={value || ""} placeholder={field.placeholder} onChange={(e) => onChange(e.target.value)} className={inputCls} />;
   if (t === "select" || t === "radio") {
     return (
@@ -65,6 +85,7 @@ function SectionStep({ section, answers, setAnswer, missing }) {
         <div key={f.key}>
           <label className="block font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted mb-1.5">
             {f.label}{f.required && <span className="text-nex-gold"> *</span>}
+            {f.sensitive && <Lock data-testid={`intake-sensitive-${f.key}`} className="inline h-3 w-3 ml-1.5 -mt-0.5 text-nex-gold" aria-label="Encrypted" />}
           </label>
           <FieldInput field={f} value={answers[f.key]} onChange={(v) => setAnswer(f.key, v)} />
           {f.help && <p className="mt-1 text-[11px] text-nex-muted">{f.help}</p>}
@@ -82,7 +103,7 @@ function Success({ resident, onView, onAnother }) {
         <CheckCircle2 className="h-10 w-10 text-emerald-400 mx-auto mb-3" />
         <h3 className="text-nex-silver text-lg font-semibold">Intake complete</h3>
         <p className="text-nex-muted text-sm mt-1">
-          {[resident.first_name, resident.last_name].filter(Boolean).join(" ") || "The resident"} was added to hoh2life and now appears in Campus Resident.
+          {[resident.first_name, resident.last_name].filter(Boolean).join(" ") || "The resident"} was added to the hoh2life roster and now appears in Campus Resident.
         </p>
         <div className="mt-5 flex justify-center gap-2">
           <button type="button" data-testid="intake-view-roster" onClick={onView} className="inline-flex items-center gap-2 px-4 py-2 bg-nex-gold/15 border border-nex-gold text-nex-gold font-mono text-[10px] tracking-[0.2em] uppercase rounded-sm">
@@ -109,10 +130,13 @@ export default function ResidentIntakeContent({ win }) {
   const [submitErr, setSubmitErr] = useState(null);
   const [done, setDone] = useState(null);
 
+  const defaultsOf = (f) => Object.fromEntries((f?.sections || []).flatMap((s) => s.fields)
+    .filter((x) => x.default !== undefined).map((x) => [x.key, x.default]));
+
   useEffect(() => {
     setError(null); setForm(null);
     axios.get(`${API}/intake-form`, { headers: authHeader() })
-      .then(({ data }) => setForm(data))
+      .then(({ data }) => { setForm(data); setAnswers(defaultsOf(data)); })
       .catch((e) => setError(errOf(e)));
   }, [attempt]);
 
@@ -122,7 +146,7 @@ export default function ResidentIntakeContent({ win }) {
     return (
       <Success resident={done}
         onView={() => { openWindow("campus_residents", { title: "Campus Resident", description: "Browse the hoh2life resident roster — tap any resident for the full dossier." }); closeWindow(win.id); }}
-        onAnother={() => { setDone(null); setAnswers({}); setStep(0); }} />
+        onAnother={() => { setDone(null); setAttempt((n) => n + 1); setStep(0); }} />
     );
   }
 
