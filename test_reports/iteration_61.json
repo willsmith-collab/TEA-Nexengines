@@ -1,0 +1,37 @@
+{
+  "summary": "Full backend+frontend regression of Finance Engine Card 1 (Resident Ledger & Balances). Backend: 35/35 pytest cases pass covering /api/fin/residents (status filters, counts, 6-bucket balance folding), POST /api/fin/transactions (bucket/type/direction/amount>0/404 validation, balance_after derivation, engine_recommendation='Finance Engine', created_by, super_admin correction gate), append-only guarantee (PUT/PATCH/DELETE all 404/405), /residents/{rid}/ledger (desc sort, pagination, bucket+type+date filters, 404), /residents/{rid}/balances (matches fold of /api/fin/transactions rows), /api/nex-os/kpis?vertical=finance_engine returns credits/debits/tx_count/residents, /api/nex-os/live-feed?vertical=finance_engine contains 'Ledger ·' events while resident_engine feed has NONE, nex-os schema exposes cap_fin_01→fin_ledger plus the 6 repointed modal_kinds (fin_distributions/fin_invoicing/fin_stripe_payments/fin_bank_ledger/fin_forecast/fin_credit_billing). Legacy /api/finance/* regression: transactions/expenses/reserve-summary/distributions/distributions-summary/forecast all 200; direct Mongo check confirms NO finance_* collections remain and all 5 fin_* collections exist (fin_transactions, fin_bank_transactions, fin_expenses, fin_reserve_movements, fin_distributions). Frontend: logged in as super_admin, nds-vertical-tab-finance_engine → nds-cap-pop-cap_fin_01 opens fin-ledger-content with 36 fin-ledger-row-* rows, Active(36)/Archived(0)/All(36) filter chips, fin-ledger-search present; clicking Adam Watts opens fin-ledger-detail with both tabs; Balances tab renders fin-balance-{checking:$94.52, savings:−$5.00, loan:$0, escrow:$0, program_fee:$0, payout:$0} and fin-balance-total $89.52 (perfectly matches the folded ledger); Ledger tab renders 9 fin-tx-row-* rows (all 3 TEST_FIN pre-existing + 6 just-created in this run), plus fin-ledger-filter-bucket, fin-ledger-filter-from/to, fin-ledger-prev/next, fin-ledger-back — all testids resolved. No console errors, no overlay issues, no z-index problems.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "FinLedgerDetail → Ledger tab", "issues": ["Date range filter uses browser-default <input type='date'> (mm/dd/yyyy) instead of a themed/shadcn date picker — minor inconsistency with the rest of the dark-themed OS UI; functional, so not blocking."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_finance_engine.py",
+    "/app/test_reports/pytest/iter61.xml"
+  ],
+  "action_items": [
+    "None required for correctness. Optional cleanup: Adam Watts now has 9 TEST_FIN rows (3 pre-existing + 6 created by this run: 2x deposit $12.50, 2x withdrawal $5, 2x correction $0.01 — plus 1 bogus-field attempts that 422'd and did not insert). Main agent should purge rows with description LIKE 'TEST_FIN%' from fin_transactions when ready."
+  ],
+  "critical_code_review_comments": [
+    "finance_engine/transactions.py: clean, minimal, uses fold_balances() to derive balance_after on every POST — correct append-only semantics. Validation is strict (bucket/type/direction/amount>0). Correction role gate at line 88 works end-to-end (verified super_admin 201).",
+    "nex_os._fin_kpis correctly folds direction into credit/debit totals using an $aggregate pipeline — matches the hand-folded totals in the frontend. No ObjectId leakage (uses {_id:0} projection throughout).",
+    "nex_os._live_feed appends fin_transactions events scoped by engine_filter — but engine_filter for finance_engine is {'engine_recommendation': 'Finance Engine'}, so a hypothetical ledger row missing engine_recommendation would be invisible in the feed. Current POST always writes ENGINE='Finance Engine', so safe today; add a $exists guard or defensive default if a future migration ever imports rows without the tag.",
+    "migrate.py is idempotent and runs at startup — on this environment legacy finance_* collections are gone and all documents moved into fin_bank_transactions / fin_expenses / fin_reserve_movements / fin_distributions as spec'd.",
+    "Append-only enforcement is implicit (no PUT/PATCH/DELETE routes registered) — FastAPI responds 405 Method Not Allowed on /api/fin/transactions and 404 on /api/fin/transactions/{id}, both acceptable per spec.",
+    "Common: fold_balances uses $cond on direction field — correctly aggregates signed totals. Good single source of truth; no risk of balance_after drifting from derived balance."
+  ],
+  "updated_files": ["/app/backend/tests/test_finance_engine.py"],
+  "success_rate": {"backend": "100% (35/35)", "frontend": "100% (all testids resolved, all flows verified)"},
+  "test_credentials": "william@theexchangealliance.org / 6847Wdcaj!",
+  "seed_data_creation": "6 additional TEST_FIN rows on Adam Watts (0e9e9d5b-91cc-4368-bbed-c13d31f062bf) via pytest POSTs: 2x deposit (checking, +$12.50), 2x withdrawal (savings, -$5.00), 2x correction (checking, +$0.01). Combined with the 3 pre-existing TEST_FIN rows, Adam now shows 9 ledger rows. All carry description='TEST_FIN *' for purge.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Finance Engine Card 1 is fully green on both backend and frontend. Append-only invariant, bucket/type validation, super_admin correction gate, balance folding and nex-os KPI/live-feed integration all verified end-to-end. Legacy /api/finance/* endpoints still work against the renamed collections. Only cosmetic note: date range inputs in the Ledger filter row use the native browser date picker. 9 TEST_FIN rows live on Adam Watts awaiting purge by main agent (description LIKE 'TEST_FIN%').",
+  "rca of the issue": "N/A — no bugs found this iteration."
+}

@@ -3,7 +3,7 @@ import { Loader2 } from "lucide-react";
 import { finApi, finErr, money, BUCKETS, BUCKET_LABEL } from "@/lib/financeApi";
 
 const PAGE_SIZE = 25;
-const field = "bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver font-mono text-[11px] px-2 py-1.5 rounded-sm";
+const field = "[color-scheme:dark] bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver font-mono text-[11px] px-2 py-1.5 rounded-sm";
 
 function Row({ t }) {
   const credit = t.direction === "credit";

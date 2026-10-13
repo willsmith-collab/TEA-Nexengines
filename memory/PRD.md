@@ -78,3 +78,12 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - No pillar logic, endpoints or collections were changed. Campus Resident is unchanged. Tested in iteration_60.
 - 2026-06: Each pillar window now has a collapsible "Residents" panel (pillar/PillarResidentDropdown.jsx). It lists active residents with a search box, status filter chips, and a chip showing their latest assignment for that pillar: Not Started (grey), Pending (yellow), Submitted (blue), Assessed (green). Clicking a row opens the resident detail. UI only; the join happens in the browser.
 - 2026-06: Every capability now carries a `vertical_id` (resident_engine: cap_00, cap_16 | pillar_engine: cap_p1-p4 | finance_engine: cap_04/05/17/18/19/25 | partner_engine: cap_01/02/03/06/13/15/20 | the rest: all_engines). `_caps_for` returns everything for all_engines and filters by `vertical_id` for every other vertical. Boot migration force-syncs `vertical_id`. Note: William's saved board layout (`nex_user_layouts`) hides 24 cards, so only the visible ones render for him.
+
+## 2026-06 — Finance Engine · Card 1: Resident Ledger & Balances
+- Migration (`finance_engine/migrate.py`, runs on boot and is idempotent): finance_transactions→fin_bank_transactions (Plaid feed), finance_expenses→fin_expenses, finance_reserve_movements→fin_reserve_movements, finance_distributions→fin_distributions. finance.py and the server.py indexes are repointed.
+- `backend/finance_engine/` (common, migrate, transactions) is mounted via `build_finance_engine` at /api/fin/*. `fin_transactions` is append-only, and balances are folded per bucket (checking, savings, loan, escrow, program_fee, payout). Corrections are super_admin only. Every row carries engine_recommendation "Finance Engine", feeding the finance vertical KPIs (`_fin_kpis`) and the live feed.
+- Endpoints: GET /fin/residents?status=, GET /fin/residents/{rid}/ledger, GET /fin/residents/{rid}/balances, GET|POST /fin/transactions.
+- UI: cap_fin_01 → fin_ledger window (FinLedgerContent → finance/FinLedgerDetail with LedgerTab and BalancesTab), using lib/financeApi.js (tea_finance_* keys).
+- The 6 legacy finance caps are repointed to the modal_kinds fin_distributions / fin_invoicing / fin_stripe_payments / fin_bank_ledger / fin_forecast / fin_credit_billing. Their windows aren't built yet; WindowLayer falls back to the Open Module deep-link.
+- Tested in iteration_61 (35/35 backend tests plus the UI). Test rows were purged.
+- NEXT: Finance cards 2+ (transaction-posting cards), then Finance Reports & Recap last.
