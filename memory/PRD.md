@@ -249,3 +249,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Event fields added: shared_program, public_count, self_booked_resident_ids, partner_bookings. Audit actions: self_book, self_cancel, partner_book, partner_cancel, public_book, public_cancel (actor.kind resident/partner/public/staff).
 - UI: resident portal My schedule + Available sessions + 7-day strip; partner portal Schedule section + Upcoming card; public /schedule + /schedule/cancel; admin ResidentDetail 7-day widget → EventDetail dialog; EventForm shared checkbox; EventDetail public bookings list.
 - Tests: test_sch_engine_r2.py 6/6 + R1 10/10; frontend iteration_74 100%.
+## 2026-06 — Legacy Data Migration (preview run) — DONE
+- Read-only pull from the old app's export API; 42 approved collections appended under their original names with identical _id/timestamps. 23,161 written, 1,863 skipped (already imported), 41 unmatched (5 resident IDs). Blobs moved to Object Storage. Logs in sys_migration_log + sys_migration_exceptions. Details: /app/memory/MIGRATION.md
+- Pending: production run; decide whether to map the 90 legacy-only `residents` into re_residents so they appear in the Resident Engine.
+

@@ -1,20 +1,12 @@
 # Legacy TEA Migration (old app: https://exchange-landing.emergent.host)
 
-Status (Jun 2026): BLOCKED, waiting on the user to deploy a read-only export endpoint on the old app.
+## Status: PREVIEW RUN COMPLETE (run_id mig_20261014T144349Z_4e623b). Production run is still pending.
 
-## Findings
-- Direct Mongo access (LEGACY_MONGO_URL / LEGACY_DB_NAME=invoice-lag-rule in backend/.env) fails at the network level: the TCP connection to the Atlas shards times out from the preview pod (IP 35.184.53.215). Atlas only allows Emergent prod IPs.
-- Audit script: /app/backend/scripts/legacy_audit.py (read-only; direct-Mongo version, not usable from preview).
-
-## Agreed export contract (user is building it on the old app)
-- Header `X-Export-Token`; 401 if missing or wrong
-- GET /api/legacy-export/collections returns [{name, count}]
-- GET /api/legacy-export/{collection}?skip=&limit=500 returns {total, docs}, sorted by _id, bson.json_util RELAXED (keeps ObjectIds and dates)
-- PHI is exported still encrypted; check it decrypts with HOH2_PHI_KEY
-
-## Plan once URL and token arrive
-1. Audit (read-only): collection checklist with count, key fields and resident ID match rate. Wait for per-collection approval.
-2. Migrate approved collections into the PREVIEW DB first: append-only, keep original _id and timestamps, skip and log _id collisions, log unmatched resident IDs.
-3. Write one immutable entry per collection to sys_migration_log: run_id, collection, read, written, unmatched, timestamp.
-4. Then repeat against production.
-5. Remove LEGACY_* keys from .env when done.
+- Source: the old app's read-only export API (`LEGACY_EXPORT_URL` / `LEGACY_EXPORT_TOKEN` in backend/.env). Pages with `?page=&limit=`; the response keys are `documents`, `total` and `has_more`. Direct Atlas access is blocked by network rules.
+- Scripts: `scripts/legacy_audit_http.py` (read-only audit) and `scripts/legacy_migrate.py` (append-only; pass a comma-separated collection list as argv[1]; reuse a run via `RUN_ID=`).
+- 42 collections, written under their ORIGINAL legacy names with the original _id (ObjectId), id and timestamps byte-identical.
+- Totals: read 25,024 · written 23,161 · skipped 1,863 (ID already on this platform from the earlier hoh2life import: residents 36, resident_memos 102, room_ready_checkins 488, resident_schedule_confirmations 1,004, resident_pdf_vault 233) · unmatched 41 records across 5 resident IDs (still written).
+- Resident matching is against re_residents.id plus migrated residents.id. The 90 new residents are in `residents`, NOT `re_residents`, so they don't appear in the Resident Engine roster yet.
+- Blobs moved to Object Storage under `nex-engines/legacy/{collection}/{id}.{ext}`: pdf_b64 becomes pdf_storage_path (719, all sha256 verified); signature_image_data_url becomes signature_image_storage_path (377); residents.photo_url becomes photo_storage_path (35). 6 signatures are 1×1-pixel placeholder PNGs and were left inline.
+- Logs: `sys_migration_log` (one insert-only entry per collection, unique on run_id+collection) and `sys_migration_exceptions` (per-record unmatched/skipped entries).
+- Old platform: read-only GET requests only.
