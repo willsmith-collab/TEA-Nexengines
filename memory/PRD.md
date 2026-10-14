@@ -315,3 +315,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - scripts/legacy_resident_lifeskills.py: sts_homework_tasks → re_homework_tasks (legacy_import, pillar_assignment_id None, statuses kept as-is, reflection/staff notes kept). 18 written, 4 deleted skipped. life_skills_progress → NEW re_life_skills_progress (pillar_id PILLAR_2_VOCATION); Quashawn has 0. Deleted records are skipped and re-running adds nothing.
 - New GET /api/re/residents/{rid}/life-skills. LifeSkillsTab.jsx is read-only: Scheduler life_skills sessions, curriculum progress, and Pillar homework (from pillar-summary; tap to expand).
 - Pillar progress % is unchanged: it is computed from re_pillar_assignments, not homework.
+
+## 2026-06 — Life Skills approved. Quashawn Financial (PREVIEW) — written, tested (iteration_78: 16/16 backend, frontend pass)
+- scripts/legacy_resident_financial.py (records only, NO ledger rows): 23 live paychecks → fin_paychecks (21 verified + ledger_already_posted = locked; the duplicate 10/9 $500 and future 10/23 are flagged); 4 savings_withdrawal_requests → fin_savings_requests (approved); 28 case_session_payouts → NEW fin_legacy_session_payouts (history only, payable false); gross gap → NEW fin_legacy_summaries (gap $1,767.71). Re-running adds nothing.
+- Finance Engine paychecks: NEW PATCH /api/fin/paychecks/{id} (edit pending/flagged; reason required; balanced split; history with changes from→to) and PATCH /{id}/void (notes; nothing posted). Verify now requires a balanced split. Every status change is recorded in history[]. Verified/voided paychecks are locked (409). UI: Approve/Edit/Void plus a "money trail" in PaychecksTab (PaycheckEdit.jsx).
+- NEW GET /api/fin/residents/{rid}/legacy. FinancialTab.jsx is read-only: balances, gross-gap card, paychecks, savings requests, ledger (latest 200), legacy payouts.
+- The 1 budget-log expense (8/8 $66.88) was not imported.
