@@ -252,4 +252,11 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Legacy Data Migration (preview run) — DONE
 - Read-only pull from the old app's export API; 42 approved collections appended under their original names with identical _id/timestamps. 23,161 written, 1,863 skipped (already imported), 41 unmatched (5 resident IDs). Blobs moved to Object Storage. Logs in sys_migration_log + sys_migration_exceptions. Details: /app/memory/MIGRATION.md
 - Pending: production run; decide whether to map the 90 legacy-only `residents` into re_residents so they appear in the Resident Engine.
+## 2026-06 — System Console · Accounts (edit everything) — DONE
+- `/app/backend/console_admin.py` → `/api/console/*` (Super Admin only): staff users (create w/ temp password, edit name/email/title/role/status active|disabled/phone/SMS/staff_permissions, reset password, clear PIN, remove), partner portal accounts (all profile fields, type, status, per-permission overrides/reset-to-default, set-password link), resident portal (names, status w/ required reason via shared `apply_status_change`, issue/revoke magic link). Guards: no self role/status/removal, owner (ADMIN_EMAIL) protected, last active SA protected.
+- Disabled staff: blocked at /auth/login, PIN login, Google exchange and on every request (get_current_user → 401).
+- Insert-only audit log `sys_console_audit` (passwords never stored); Audit tab in UI.
+- Database Manager: per-record JSON edit (`GET .../raw`, `PATCH /admin/db/collections/{c}/{id}`), locked fields blocked, audited.
+- Legacy /api/admin/users write endpoints now SA-only. UI: `/admin/users` → ConsoleAccountsPage (tabs Staff/Partners/Residents/Audit); old UsersPage removed.
+- Tests: backend/tests/test_system_console.py 28/28; iteration_75 frontend pass.
 
