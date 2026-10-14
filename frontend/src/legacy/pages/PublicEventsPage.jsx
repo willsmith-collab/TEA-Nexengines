@@ -9,6 +9,7 @@
  * Footer) so the marketing spine stays consistent.
  */
 import { useEffect, useState } from "react";
+import { MetalWordmark } from "../components/MetalWordmark";
 import axios from "axios";
 import {
   Calendar,
@@ -74,7 +75,7 @@ export default function PublicEventsPage() {
             <ChevronLeft className="h-3 w-3" /> Back to home
           </Link>
           <div className="font-mono text-[10px] tracking-[0.3em] uppercase text-[#D4AF37] mb-3">
-            The Exchange Alliance
+            <MetalWordmark small testId="events-wordmark" />
           </div>
           <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-[1.05] mb-6">
             Major Events

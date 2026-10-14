@@ -4,6 +4,7 @@
  * lives in this one file so it reads top-to-bottom like the live site.
  */
 import React, { useState } from "react";
+import { TeaWordmark } from "@/components/TeaWordmark";
 import { Link } from "react-router-dom";
 import { Editable } from "@/lib/editable";
 import {
@@ -732,7 +733,7 @@ const Footer = () => (
       <div className="md:col-span-2">
         <div className="flex items-center gap-3 mb-4">
           <img src="/tea-mark.png" alt="" className="h-10 w-10 object-contain" />
-          <div className="tea-display font-black text-lg tracking-tight" style={{ color: C.goldLight }}>THE EXCHANGE ALLIANCE</div>
+          <div className="tea-display font-black text-lg tracking-tight"><TeaWordmark text="THE EXCHANGE ALLIANCE" testid="home-footer-wordmark" /></div>
         </div>
         <p className="text-sm text-white/70 leading-relaxed max-w-md">
           Serving the Last, the Least and the Lost. A Universal Case Management System moving residents from crisis to self-sufficiency — operated by The Life Foundation.

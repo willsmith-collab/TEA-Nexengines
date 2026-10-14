@@ -267,3 +267,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Tests: backend/tests/test_public_site.py 32/32; iteration_76 frontend 27/27 routes.
 - Backlog: admin inbox for site_* form submissions; event/supporter editors; Stripe webhook for site donations.
 
+
+## 2026-06 — Metallic TEA Wordmark — DONE
+- `components/TeaWordmark.jsx` + `.tea-gold-live` / `.tea-teal-live` in index.css: polished gold with embossed bevel, warm glow and a light sweep every ~6.5s (static when the device has reduced motion turned on). variant "gold" for top headers (NdsHeader, portal/login/schedule/doc headers, legacy Header); "tri" (gold · glossy teal · gold) for the legacy hero/footer via MetalWordmark.

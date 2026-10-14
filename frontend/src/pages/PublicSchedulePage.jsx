@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { TeaWordmark } from "@/components/TeaWordmark";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { TeaLogo } from "@/components/TeaLogo";
@@ -44,7 +45,7 @@ export default function PublicSchedulePage() {
       <div className="max-w-3xl mx-auto space-y-6">
         <header className="space-y-2">
           <TeaLogo size={64} testid="public-schedule-logo" />
-          <div className="font-mono text-[10px] tracking-[0.3em] uppercase text-[#d4a017]">The Exchange Alliance · Book a session</div>
+          <div className="font-mono text-[10px] tracking-[0.3em] uppercase text-[#d4a017]"><TeaWordmark small text="The Exchange Alliance" testid="public-schedule-wordmark" /> · Book a session</div>
           <h1 className="text-3xl sm:text-4xl font-semibold">Orientations, interviews and workshops</h1>
           <p className="text-sm text-white/55">Pick a session and leave your name, email and phone. We'll email your confirmation.</p>
         </header>

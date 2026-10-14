@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { TeaWordmark } from "@/components/TeaWordmark";
 import { useNavigate } from "react-router-dom";
 import { Loader2, LogOut } from "lucide-react";
 import { PARTNER_TOKEN_KEY, parPref, portalApi, typeLabel } from "@/lib/partnerApi";
@@ -42,7 +43,7 @@ export default function PartnerPortalPage() {
     <div data-testid="partner-portal" className="min-h-screen bg-[#07080a] text-white">
       <header className="border-b border-white/10 px-5 sm:px-10 py-5 flex flex-wrap items-center gap-4">
         <TeaLogo size={44} testid="portal-brand-logo" />
-        <div><div className="font-mono text-[10px] tracking-[0.3em] uppercase text-[#d4a017]">Partner Portal</div>
+        <div><div className="font-mono text-[10px] tracking-[0.3em] uppercase text-[#d4a017]"><TeaWordmark small text="The Exchange Alliance" testid="portal-wordmark" /> · Partner Portal</div>
           <h1 data-testid="portal-partner-name" className="text-xl font-semibold">{me.partner.first_name} {me.partner.last_name} <span className="text-white/40 text-sm font-normal">· {typeLabel(me.partner.type)}{me.partner.organization ? ` · ${me.partner.organization}` : ""}</span></h1></div>
         <button type="button" onClick={logout} data-testid="portal-logout" className="ml-auto inline-flex items-center gap-1.5 text-sm text-white/60 hover:text-white"><LogOut className="h-4 w-4" /> Sign out</button>
       </header>

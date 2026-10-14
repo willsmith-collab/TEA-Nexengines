@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { TeaWordmark } from "@/components/TeaWordmark";
 import { useParams } from "react-router-dom";
 import axios from "axios";
 import { motion } from "framer-motion";
@@ -39,8 +40,8 @@ function TapCover({ slug, onBegin }) {
           <img src={`${BASE}${intro.logo_url}`} alt="The Exchange Alliance" data-testid="demo-preview-logo"
             className="mx-auto w-36 h-36 sm:w-44 sm:h-44 rounded-full object-cover ring-2 ring-[#D4AF37]/60 shadow-[0_0_60px_rgba(212,175,55,0.35)]" />
         )}
-        <h1 className="mt-6 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight bg-gradient-to-b from-[#FFF4CC] via-[#F4D88A] to-[#C9A227] bg-clip-text text-transparent">
-          The Exchange Alliance
+        <h1 className="mt-6 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight">
+          <TeaWordmark testid="demo-preview-wordmark" />
         </h1>
         <p className="mt-3 text-slate-300">Sound on — see how one Life Pass moves people from crisis to self-sufficiency.</p>
         <motion.button type="button" onClick={onBegin} data-testid="demo-preview-begin"

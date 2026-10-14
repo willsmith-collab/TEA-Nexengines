@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { TeaWordmark } from "@/components/TeaWordmark";
 import { Link } from "react-router-dom";
 import { useLabel } from "@/lib/dynamicEngine";
 import { useNexOs } from "@/lib/nexOs";
@@ -186,8 +187,8 @@ export default function NdsHeader() {
           <TeaLogo size={isMobile ? 38 : 44} testid="nds-brand-logo" className="transition-transform duration-300 group-hover:scale-105" />
           <div className="flex flex-col leading-tight min-w-0">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[0.95rem] sm:text-lg font-extrabold tracking-tight text-white whitespace-nowrap truncate">
-                {wordmark}
+              <span className="text-[0.95rem] sm:text-lg font-extrabold tracking-tight whitespace-nowrap truncate">
+                <TeaWordmark text={wordmark} testid="nds-wordmark" />
               </span>
               <span className="hidden sm:inline text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-brand-blue/10 text-brand-cyan border border-brand-blue/30">
                 v4.8 enterprise
