@@ -31,10 +31,10 @@ export const ChangePasswordCard = () => {
       <div className="flex items-center gap-3 mb-2"><Lock className="text-nex-gold" size={20} /><div className="mono-label">// CHANGE PASSWORD</div></div>
       <h2 className="serif-head text-2xl mb-2">{forced ? "Choose your own password" : "Change your password"}</h2>
       <p className="text-nex-chrome text-sm mb-6" data-testid="change-password-hint">
-        {forced ? "You signed in with a temporary password. Set your own to continue." : "At least 8 characters. Changing it signs out your other devices."}
+        {forced ? "Choose your own password to continue. You won't need the temporary one." : "At least 8 characters. Changing it signs out your other devices."}
       </p>
       <div className="space-y-3">
-        <input data-testid="cp-current" type="password" autoComplete="current-password" placeholder={forced ? "Temporary password" : "Current password"} className={cls} value={f.current} onChange={set("current")} required />
+        {!forced && <input data-testid="cp-current" type="password" autoComplete="current-password" placeholder="Current password" className={cls} value={f.current} onChange={set("current")} required />}
         <input data-testid="cp-new" type="password" autoComplete="new-password" placeholder="New password" className={cls} value={f.next} onChange={set("next")} required />
         <input data-testid="cp-confirm" type="password" autoComplete="new-password" placeholder="Confirm new password" className={cls} value={f.confirm} onChange={set("confirm")} required />
       </div>

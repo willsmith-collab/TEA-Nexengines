@@ -191,7 +191,7 @@ class ResetPasswordIn(BaseModel):
 
 
 class ChangePasswordIn(BaseModel):
-    current_password: str
+    current_password: str = ""
     new_password: str
 
 
@@ -788,8 +788,9 @@ async def reset_password(payload: ResetPasswordIn):
 async def change_password(payload: ChangePasswordIn, current=Depends(get_current_user)):
     if len(payload.new_password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
-    rec = await db.users.find_one({"id": current["id"]}, {"_id": 0, "password_hash": 1})
-    if not rec or not verify_password(payload.current_password, rec.get("password_hash", "")):
+    rec = await db.users.find_one({"id": current["id"]}, {"_id": 0, "password_hash": 1, "must_change_password": 1})
+    # A signed-in user who is required to pick a new password (e.g. arrived via Google) needn't know the temp one.
+    if not rec.get("must_change_password") and not verify_password(payload.current_password, rec.get("password_hash", "")):
         raise HTTPException(status_code=400, detail="Current password is incorrect")
     if payload.new_password == payload.current_password:
         raise HTTPException(status_code=400, detail="New password must be different from the current one")
