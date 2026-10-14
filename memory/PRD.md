@@ -295,3 +295,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - A SPELLING map (KIINGSTON-HILTON → KINGSTON-HILTON) is applied to the whole vocation snapshot. The raw legacy `vocational_placements` copy is left as-is.
 - vocation.schedules = 17 weeks of scheduled days (start, end, employer, hours). The tab shows the count, and a toggle expands the times. latest_schedule was removed.
 - Verified in the browser (Campus Resident POP → Quashawn → Vocation). NEXT: Roadmap tab, only after the user approves.
+
+## 2026-06 — Vocation APPROVED. Quashawn Roadmap tab (PREVIEW) — built, awaiting user approval
+- scripts/legacy_resident_roadmap.py builds re_residents.roadmap = {stabilization[] (from stabilization_roadmap + intake_flows), baseline (latest non-superseded c2c_baseline_records: pillar_summary + 30 scores), milestones[] (resident_milestones by phase/order)}. Appends a history entry and a sys_migration_log row.
+- RoadmapTab.jsx is a new read-only tab after Vocation. Milestones are grouped by phase and collapsed (tap to expand: narrative, success criteria, action steps); then the self-assessment summary and 30 scores; then the stabilization stages with each question's answer status.
+- Verified in the browser. NEXT: Calendar tab, only after the user approves Roadmap.
