@@ -9,7 +9,7 @@ import ExchangeAlliancePage from "@/pages/clientDemos/ExchangeAlliancePage";
 
 const BASE = process.env.REACT_APP_BACKEND_URL;
 // Demos with a public, code-free preview route, and the only sites allowed to embed them.
-const PREVIEW_DEMOS = { "exchange-alliance": ["hoh2life.com"] };
+const PREVIEW_DEMOS = { "exchange-alliance": ["theexchangealliance.com"] };
 
 function embedAllowed(domains) {
   if (window.self === window.top) return true;

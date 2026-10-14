@@ -7,7 +7,7 @@ import { MetalWordmark } from "./MetalWordmark";
 import { TeaLogo } from "../../components/TeaLogo";
 import { TAGLINE_SHORT } from "../brand";
 
-export const DEMO_URL = "https://nexengines.com/demo/exchange-alliance/preview";
+export const DEMO_URL = "https://www.theexchangealliance.com/demo/exchange-alliance/preview";
 
 // Hash links (#anchor) jump within the Home page. Path links route to sub-pages.
 const NAV = [
