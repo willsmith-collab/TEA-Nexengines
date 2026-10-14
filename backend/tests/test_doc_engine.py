@@ -73,7 +73,7 @@ def assign(c, doc, **kw):
 
 @pytest.fixture(scope="module")
 def c():
-    s = _login("william@theexchangealliance.org", os.environ["ADMIN_PASSWORD"])
+    s = _login("qa.sa@theexchangealliance.org", os.environ["ADMIN_PASSWORD"])
     requests.post(f"{API}/admin/users", headers=s, timeout=30, json={"email": STAFF_EMAIL, "password": PW, "name": f"{TAG} staff"})
     ctx = {"sa": s, "staff": _login(STAFF_EMAIL, PW)}
     ctx["staff_id"] = requests.get(f"{API}/auth/me", headers=ctx["staff"], timeout=30).json()["id"]
@@ -151,7 +151,7 @@ def test_generation_workflow(c):
     assert call(c, "post", f"/doc/documents/{d['id']}/finalize", who="staff").status_code == 403
     f = call(c, "post", f"/doc/documents/{d['id']}/finalize").json()
     assert f["status"] == "finalized" and f["final_content"] == "## Reference\nJordan Test is great."
-    assert f["pdf_url"].endswith(".pdf") and f["finalized_by"]["email"] == "william@theexchangealliance.org"
+    assert f["pdf_url"].endswith(".pdf") and f["finalized_by"]["email"] == "qa.sa@theexchangealliance.org"
     pdf = call(c, "get", f"/doc/documents/{d['id']}/pdf")
     assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF" and pdf.headers["content-type"] == "application/pdf"
     stored = _db(lambda db: db.doc_documents.find_one({"id": d["id"]}))

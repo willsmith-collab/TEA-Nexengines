@@ -42,7 +42,7 @@ def _partner(sa, kind, n):
 
 @pytest.fixture(scope="module")
 def c():
-    sa = {"Authorization": "Bearer " + requests.post(f"{API}/auth/login", json={"email": "william@theexchangealliance.org", "password": os.environ["ADMIN_PASSWORD"]}, timeout=30).json()["token"]}
+    sa = {"Authorization": "Bearer " + requests.post(f"{API}/auth/login", json={"email": "qa.sa@theexchangealliance.org", "password": os.environ["ADMIN_PASSWORD"]}, timeout=30).json()["token"]}
     res = [call("post", "/re/residents", sa, {"first_name": TAG, "last_name": f"R{i}"}).json()["id"] for i in range(3)]
     rtok = call("post", f"/re/residents/{res[0]}/portal-token", sa).json()["token"]
     cw, cwh = _partner(sa, "agency_caseworker", "cw")

@@ -35,7 +35,7 @@ def _login(email, password):
 
 @pytest.fixture(scope="module")
 def ctx():
-    sa = _login("william@theexchangealliance.org", os.environ["ADMIN_PASSWORD"])
+    sa = _login("qa.sa@theexchangealliance.org", os.environ["ADMIN_PASSWORD"])
     r = requests.post(f"{API}/admin/users", headers=sa, json={"email": STAFF_EMAIL, "password": "TestFin#2026",
                                                               "name": "TEST_FIN Staff"}, timeout=30)
     assert r.status_code == 200, r.text

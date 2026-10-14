@@ -84,7 +84,7 @@ async def derive_balances(resident_id: str, db) -> dict:
     """The ONLY balance computation: fold fin_transactions (credits − debits) per bucket in created_at order.
     Voided rows still count — their reversing correction/adjustment row offsets them."""
     out = empty_balances()
-    async for row in db[C["transactions"]].find({"resident_id": resident_id}, {"_id": 0, "bucket": 1, "amount": 1,
+    async for row in db[C["transactions"]].find({"resident_id": resident_id, "excluded_from_balance": {"$ne": True}}, {"_id": 0, "bucket": 1, "amount": 1,
                                                                                "direction": 1}).sort("created_at", 1):
         out[row["bucket"]] = out.get(row["bucket"], 0.0) + (row["amount"] if row["direction"] == "credit"
                                                              else -row["amount"])

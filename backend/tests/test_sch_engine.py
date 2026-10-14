@@ -79,7 +79,7 @@ def test_evaluate_rules():
 
 @pytest.fixture(scope="module")
 def c():
-    sa = _login("william@theexchangealliance.org", os.environ["ADMIN_PASSWORD"])
+    sa = _login("qa.sa@theexchangealliance.org", os.environ["ADMIN_PASSWORD"])
     requests.post(f"{API}/admin/users", headers=sa, timeout=30, json={"email": STAFF_EMAIL, "password": PW, "name": f"{TAG} Case Mgr"})
     staff = _login(STAFF_EMAIL, PW)
     ctx = {"sa": sa, "staff": staff, "staff_id": requests.get(f"{API}/auth/me", headers=staff, timeout=30).json()["id"],

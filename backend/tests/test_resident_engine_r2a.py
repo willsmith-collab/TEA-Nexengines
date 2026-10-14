@@ -38,7 +38,7 @@ def call(c, who, method, path, body=None, **kw):
 
 @pytest.fixture(scope="module")
 def c():
-    sa = _login("william@theexchangealliance.org", os.environ["ADMIN_PASSWORD"])
+    sa = _login("qa.sa@theexchangealliance.org", os.environ["ADMIN_PASSWORD"])
     ctx = {"sa": sa}
     for who, perms in (("plain", []), ("cm", ["case_manager"]), ("cmphi", ["case_manager", "view_resident_phi"])):
         email = f"{TAG}_{who}@example.com"

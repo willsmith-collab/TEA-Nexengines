@@ -12,6 +12,7 @@ from .workflow import count_sum
 async def _balances(db) -> list:
     agg = defaultdict(lambda: {"org": 0.0, "all": 0.0})
     async for g in db[C["transactions"]].aggregate([
+            {"$match": {"excluded_from_balance": {"$ne": True}}},
             {"$group": {"_id": {"b": "$bucket", "org": {"$eq": [{"$ifNull": ["$resident_id", None]}, None]}},
                         "credit": {"$sum": {"$cond": [{"$eq": ["$direction", "credit"]}, "$amount", 0]}},
                         "debit": {"$sum": {"$cond": [{"$eq": ["$direction", "debit"]}, "$amount", 0]}}}}]):
@@ -29,7 +30,7 @@ async def _trend(db, today: date) -> list:
         end = min(d + timedelta(days=6 - d.weekday()), today)
         weeks.append({"week_start": d.isoformat(), "week_end": end.isoformat(), "inflow": 0.0, "outflow": 0.0})
         d = end + timedelta(days=1)
-    async for x in db[C["transactions"]].find({"created_at": {"$gte": start.isoformat()}},
+    async for x in db[C["transactions"]].find({"created_at": {"$gte": start.isoformat()}, "excluded_from_balance": {"$ne": True}},
                                               {"_id": 0, "created_at": 1, "amount": 1, "direction": 1}):
         day = x["created_at"][:10]
         w = next((w for w in weeks if w["week_start"] <= day <= w["week_end"]), None)

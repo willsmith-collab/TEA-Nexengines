@@ -40,7 +40,7 @@ async def _staff_names(db, ids) -> dict:
 
 async def period_summary(db, f, t, **_):
     agg = defaultdict(lambda: {"inflow": 0.0, "outflow": 0.0, "count": 0})
-    async for x in db[C["transactions"]].find({"created_at": _range(f, t)}, {"_id": 0, "type": 1, "bucket": 1,
+    async for x in db[C["transactions"]].find({"created_at": _range(f, t), "excluded_from_balance": {"$ne": True}}, {"_id": 0, "type": 1, "bucket": 1,
                                                                              "amount": 1, "direction": 1}):
         g = agg[(x["type"], x["bucket"])]
         g["inflow" if x["direction"] == "credit" else "outflow"] += x["amount"]
@@ -60,13 +60,13 @@ async def resident_ledger(db, f, t, resident_id: Optional[str] = None, **_):
     if not await db[RESIDENTS].find_one({"id": resident_id}, {"_id": 1}):
         raise HTTPException(status_code=404, detail="Resident not found")
     run = {b: 0.0 for b in BUCKETS}
-    async for x in db[C["transactions"]].find({"resident_id": resident_id, "created_at": {"$lt": f}},
+    async for x in db[C["transactions"]].find({"resident_id": resident_id, "created_at": {"$lt": f}, "excluded_from_balance": {"$ne": True}},
                                               {"_id": 0, "bucket": 1, "amount": 1, "direction": 1}):
         run[x["bucket"]] += x["amount"] if x["direction"] == "credit" else -x["amount"]
     opening = {b: _r2(v) for b, v in run.items()}
     rows = []
     async for x in db[C["transactions"]].find(
-            {"$or": [{"resident_id": resident_id}, {"resident_ref": resident_id}], "created_at": _range(f, t)},
+            {"$or": [{"resident_id": resident_id}, {"resident_ref": resident_id}], "created_at": _range(f, t), "excluded_from_balance": {"$ne": True}},
             {"_id": 0}).sort("created_at", 1):
         own = x.get("resident_id") == resident_id
         if own:

@@ -17,7 +17,7 @@ API = f"{os.environ['REACT_APP_BACKEND_URL'].rstrip('/')}/api"
 
 
 def test_derive_balances_checking_equals_deposit_minus_withdrawal():
-    tok = requests.post(f"{API}/auth/login", json={"email": "william@theexchangealliance.org",
+    tok = requests.post(f"{API}/auth/login", json={"email": "qa.sa@theexchangealliance.org",
                                                     "password": os.environ["ADMIN_PASSWORD"]}, timeout=30).json()["token"]
     h = {"Authorization": f"Bearer {tok}"}
     rid = requests.get(f"{API}/fin/residents", headers=h, timeout=30).json()["residents"][0]["id"]

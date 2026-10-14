@@ -4,7 +4,7 @@ import pytest
 import requests
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://dynamic-engine-1.preview.emergentagent.com").rstrip("/")
-ADMIN = {"email": "william@theexchangealliance.org", "password": "6847Wdcaj!"}
+ADMIN = {"email": "qa.sa@theexchangealliance.org", "password": "QaSuper2026!x"}
 BUCKETS = ["checking", "savings", "loan", "escrow", "program_fee", "payout"]
 
 

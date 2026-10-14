@@ -61,7 +61,7 @@ def onboard(c, p):
 
 @pytest.fixture(scope="module")
 def c():
-    s = _login("william@theexchangealliance.org", os.environ["ADMIN_PASSWORD"])
+    s = _login("qa.sa@theexchangealliance.org", os.environ["ADMIN_PASSWORD"])
     requests.post(f"{API}/admin/users", headers=s, timeout=30, json={"email": STAFF_EMAIL, "password": PW, "name": "TEST_PAR staff"})
     ctx = {"sa": s, "staff": _login(STAFF_EMAIL, PW)}
     ctx["r1"], ctx["r2"] = (sa(ctx, "post", "/re/residents", {"first_name": TAG, "last_name": n}).json()["id"]

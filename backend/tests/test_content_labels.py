@@ -4,8 +4,8 @@ import pytest
 import requests
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/") or "https://dynamic-engine-1.preview.emergentagent.com"
-SA_EMAIL = "william@theexchangealliance.org"
-SA_PASSWORD = "6847Wdcaj!"
+SA_EMAIL = "qa.sa@theexchangealliance.org"
+SA_PASSWORD = "QaSuper2026!x"
 TEST_KEY = "home.hero.subline"
 TEST_TEXT = "Edited by SA test"
 

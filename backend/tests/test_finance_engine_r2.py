@@ -21,8 +21,8 @@ BASE = _base()
 if not BASE:
     pytest.skip("REACT_APP_BACKEND_URL not set", allow_module_level=True)
 RID = "0e9e9d5b-91cc-4368-bbed-c13d31f062bf"  # Adam Watts
-EMAIL = "william@theexchangealliance.org"
-PASSWORD = "6847Wdcaj!"
+EMAIL = "qa.sa@theexchangealliance.org"
+PASSWORD = "QaSuper2026!x"
 
 
 @pytest.fixture(scope="module")

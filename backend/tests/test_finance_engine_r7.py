@@ -32,7 +32,7 @@ def _login(email, pw):
 
 @pytest.fixture(scope="module")
 def c():
-    sa = _login("william@theexchangealliance.org", os.environ["ADMIN_PASSWORD"])
+    sa = _login("qa.sa@theexchangealliance.org", os.environ["ADMIN_PASSWORD"])
     requests.post(f"{API}/admin/users", headers=sa, timeout=30,
                   json={"email": STAFF_EMAIL, "password": "TestFin#2026", "name": "TEST_FIN Staff"})
     res = requests.get(f"{API}/fin/residents", headers=sa, timeout=30).json()["residents"][0]["id"]

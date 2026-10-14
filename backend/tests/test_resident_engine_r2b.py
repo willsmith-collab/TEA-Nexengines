@@ -36,7 +36,7 @@ def call(c, who, method, path, body=None, **kw):
 
 @pytest.fixture(scope="module")
 def c():
-    ctx = {"sa": _login("william@theexchangealliance.org")}
+    ctx = {"sa": _login("qa.sa@theexchangealliance.org")}
     for who, perms in (("cao", ["cao"]), ("hm", ["house_manager"]), ("cm", ["case_manager"]), ("plain", [])):
         email = f"{TAG}_{who}@example.com"
         u = requests.post(f"{API[:-3]}/admin/users", headers=ctx["sa"], timeout=30,

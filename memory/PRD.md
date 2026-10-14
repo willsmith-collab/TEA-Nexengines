@@ -276,3 +276,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - POST /api/auth/change-password (ChangePasswordCard on /admin/settings). Tokens carry iat; any token issued before password_updated_at gets 401 (signs out other devices). ProtectedRoute redirects must_change_password users to /admin/settings.
 - Console create/reset now sets must_change_password and emails sign-in details (`email_sent` flag). Resend API key is INVALID, so emails are not delivered yet; share the temporary password manually.
 - 2026-06: When must_change_password is true, /auth/change-password no longer needs current_password (e.g. after Google sign-in). Each startup syncs the owner temp password from ADMIN_PASSWORD and clears the owner lockout while must_change_password is true.
+
+## 2026-06 — Legacy finance → Finance Engine (PREVIEW) — DONE
+- scripts/legacy_fin_import.py run fin_20261014T194924Z_6dcbc0: 44 legacy-only residents → re_residents (status exited, legacy_import, no housing) + re_intake; 3,287 financial_transactions → fin_transactions (legacy_import true, original id/created_at/amount kept, full original under `legacy`, legacy_type/bucket/kind). 739 rows count toward balances; 2,548 have excluded_from_balance (deleted_on_legacy 1484, attribution_only 837, income_mirror 164, no_amount_summary 63). 0 unmatched, 0 skipped. Logged in sys_migration_log.
+- Finance Engine sums (derive_balances, recap, reports) now ignore excluded_from_balance rows.
+- FINDING: summing the live legacy rows gives some negative savings (e.g. Quashawn Burgess -$823.12), so the old app did not derive balances from this ledger alone. Needs reconciliation against the old app balances before production.
+- Backend tests now log in as qa.sa@ (owner email moved). Stale pre-existing failures: bucket list, cap_05, correction 422, derive test password.
+- Production NOT touched yet.

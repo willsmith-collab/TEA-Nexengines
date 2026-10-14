@@ -13,8 +13,8 @@ def _load_env():
     raise RuntimeError("REACT_APP_BACKEND_URL not set")
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/") or _load_env()
-ADMIN_EMAIL = "william@theexchangealliance.org"
-ADMIN_PASSWORD = "6847Wdcaj!"
+ADMIN_EMAIL = "qa.sa@theexchangealliance.org"
+ADMIN_PASSWORD = "QaSuper2026!x"
 
 CREATED = {"residents": [], "notes": [], "check_ins": [], "intakes": [], "documents": []}
 

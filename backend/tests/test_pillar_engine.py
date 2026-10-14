@@ -7,8 +7,8 @@ import requests
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://dynamic-engine-1.preview.emergentagent.com").rstrip("/")
 API = f"{BASE_URL}/api"
-ADMIN_EMAIL = "william@theexchangealliance.org"
-ADMIN_PASSWORD = "6847Wdcaj!"
+ADMIN_EMAIL = "qa.sa@theexchangealliance.org"
+ADMIN_PASSWORD = "QaSuper2026!x"
 
 PILLAR_IDS = ["PILLAR_1_INNER", "PILLAR_2_VOCATION", "PILLAR_3_SPIRIT", "PILLAR_4_DAILY"]
 

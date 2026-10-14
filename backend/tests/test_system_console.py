@@ -10,8 +10,8 @@ import pytest
 import requests
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://dynamic-engine-1.preview.emergentagent.com").rstrip("/")
-SA_EMAIL = "william@theexchangealliance.org"
-SA_PASS = "6847Wdcaj!"
+SA_EMAIL = "qa.sa@theexchangealliance.org"
+SA_PASS = "QaSuper2026!x"
 
 
 # ---------- fixtures ----------
