@@ -4,9 +4,12 @@ import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, btnGreen, btnRed, Chip, Empty, ErrorBox, field, Loading, PAYCHECK_CHIP, useLoad, when } from "@/components/nds/windows/finance/parts";
 import PaycheckForm, { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
+import { PaycheckEdit, PaycheckHistory } from "@/components/nds/windows/finance/PaycheckEdit";
 
 function PaycheckRow({ pc, onChanged }) {
   const [flagging, setFlagging] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [voiding, setVoiding] = useState(false);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const act = async (path, body, msg) => {
@@ -21,6 +24,7 @@ function PaycheckRow({ pc, onChanged }) {
         <span className="text-nex-silver font-medium">{pc.employer || (pc.source === "outside_income" ? "Outside income" : "Paycheck")}</span>
         <span className="font-mono text-[10px] text-nex-muted">{pc.pay_period_start} → {pc.pay_period_end}</span>
         <Chip tone={tone} data-testid={`fin-paycheck-item-status-${pc.id}`}>{label}</Chip>
+        {pc.legacy_import && <Chip tone="grey" data-testid={`fin-paycheck-item-imported-${pc.id}`}>Imported</Chip>}
         <span className="ml-auto font-mono text-sm text-nex-gold">{money(pc.gross_amount)}</span>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-nex-muted">
@@ -31,16 +35,29 @@ function PaycheckRow({ pc, onChanged }) {
         {pc.verified_at && <> · Verified {when(pc.verified_at)} by {pc.verified_by?.name}</>}
         {pc.notes && <> · <span className="text-nex-silver/80">{pc.notes}</span></>}
       </div>
-      {pc.status !== "verified" && (
+      {pc.status === "verified" && pc.ledger_already_posted && (
+        <div data-testid={`fin-paycheck-locked-${pc.id}`} className="text-[11px] text-nex-muted">Locked · money already in the ledger. Fix with a ledger correction.</div>
+      )}
+      <PaycheckHistory pc={pc} />
+      {editing && <PaycheckEdit pc={pc} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged(); }} />}
+      {["pending_verification", "flagged"].includes(pc.status) && !editing && (
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={busy} onClick={() => act("verify", undefined, "Verified · posted to ledger")} data-testid={`fin-paycheck-verify-${pc.id}`} className={btnGreen}>Verify</button>
-          {!flagging ? <button type="button" disabled={busy} onClick={() => setFlagging(true)} data-testid={`fin-paycheck-flag-${pc.id}`} className={btnRed}>Flag</button> : (
+          <button type="button" disabled={busy} onClick={() => act("verify", undefined, "Approved · posted to ledger")} data-testid={`fin-paycheck-verify-${pc.id}`} className={btnGreen}>Approve</button>
+          <button type="button" disabled={busy} onClick={() => setEditing(true)} data-testid={`fin-paycheck-edit-${pc.id}`} className={btnGold}>Edit</button>
+          {!voiding ? <button type="button" disabled={busy} onClick={() => setVoiding(true)} data-testid={`fin-paycheck-void-${pc.id}`} className={btnRed}>Void</button> : (
+            <>
+              <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why void it?" data-testid={`fin-paycheck-void-notes-${pc.id}`} className={`${field} flex-1 min-w-[180px] !py-1.5`} />
+              <button type="button" disabled={busy || !notes.trim()} onClick={() => act("void", { notes }, "Paycheck voided · nothing posted")} data-testid={`fin-paycheck-void-confirm-${pc.id}`} className={btnRed}>Confirm void</button>
+              <button type="button" onClick={() => setVoiding(false)} data-testid={`fin-paycheck-void-cancel-${pc.id}`} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
+            </>
+          )}
+          {!voiding && (!flagging ? <button type="button" disabled={busy} onClick={() => setFlagging(true)} data-testid={`fin-paycheck-flag-${pc.id}`} className={btnRed}>Flag</button> : (
             <>
               <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why is this flagged?" data-testid={`fin-paycheck-flag-notes-${pc.id}`} className={`${field} flex-1 min-w-[180px] !py-1.5`} />
               <button type="button" disabled={busy || !notes.trim()} onClick={() => act("flag", { notes }, "Paycheck flagged")} data-testid={`fin-paycheck-flag-confirm-${pc.id}`} className={btnRed}>Confirm flag</button>
               <button type="button" onClick={() => setFlagging(false)} data-testid={`fin-paycheck-flag-cancel-${pc.id}`} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
             </>
-          )}
+          ))}
         </div>
       )}
     </li>

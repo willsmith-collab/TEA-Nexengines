@@ -112,7 +112,7 @@ export function DetailShell({ prefix, tabs, resident, title, backLabel = "All re
 export const when = (v) => (v ? new Date(v).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—");
 
 export const PAYCHECK_CHIP = {
-  pending_verification: ["yellow", "Pending"], verified: ["green", "Verified"], flagged: ["red", "Flagged"], none: ["grey", "None"],
+  pending_verification: ["yellow", "Pending"], verified: ["green", "Verified"], flagged: ["red", "Flagged"], voided: ["grey", "Voided"], none: ["grey", "None"],
 };
 export const REQUEST_CHIP = { pending: ["yellow", "Pending"], approved: ["green", "Approved"], denied: ["red", "Denied"], voided: ["grey", "Voided"] };
 export const PENALTY_TYPE_CHIP = { demerit: ["orange", "Demerit"], portal_breach: ["red", "Portal breach"], restitution: ["purple", "Restitution"], forfeiture: ["darkred", "Forfeiture"] };

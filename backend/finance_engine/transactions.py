@@ -60,6 +60,13 @@ def build(db, get_user) -> APIRouter:
         await resident_or_404(db, rid)
         return await _page(db, _filters(rid, bucket, type, date_from, date_to), page, page_size)
 
+    @r.get("/residents/{rid}/legacy")
+    async def resident_legacy(rid: str, user=Depends(get_user)):  # noqa: ARG001
+        await resident_or_404(db, rid)
+        return {"summary": await db.fin_legacy_summaries.find_one({"resident_id": rid}, {"_id": 0}),
+                "session_payouts": await db.fin_legacy_session_payouts.find({"resident_id": rid}, {"_id": 0})
+                .sort("session_date", -1).to_list(1000)}
+
     @r.get("/residents/{rid}/balances")
     async def resident_balances(rid: str, user=Depends(get_user)):  # noqa: ARG001
         res = await resident_or_404(db, rid)

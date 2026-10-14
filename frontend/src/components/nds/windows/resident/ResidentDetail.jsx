@@ -11,6 +11,7 @@ import VocationTab from "./VocationTab";
 import RoadmapTab from "./RoadmapTab";
 import CalendarTab from "./CalendarTab";
 import LifeSkillsTab from "./LifeSkillsTab";
+import FinancialTab from "./FinancialTab";
 import ResidentWeekWidget from "@/components/nds/windows/sch/ResidentWeekWidget";
 
 const TABS = [
@@ -19,6 +20,7 @@ const TABS = [
   ["roadmap", "Roadmap", RoadmapTab],
   ["calendar", "Calendar", CalendarTab],
   ["lifeskills", "Life Skills", LifeSkillsTab],
+  ["financial", "Financial", FinancialTab],
   ["notes", "Notes", NotesTab],
   ["checkins", "Check-ins", CheckInsTab],
   ["phase", "Phase", PhaseTab],

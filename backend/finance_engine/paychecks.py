@@ -4,12 +4,13 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from .common import C, ENGINE, actor, get_or_404, new_id, now, post_row, resident_or_404
+from .common import C, ENGINE, actor, get_or_404, history_entry, new_id, now, post_row, require_note, resident_or_404
 
 SOURCES = {"employer_paycheck": "paycheck_split", "outside_income": "outside_income"}
 SPLIT_KEYS = ("tithe", "rent", "case_management", "savings", "checking")
 SPLIT_BUCKET = {"rent": "escrow", "case_management": "program_fee", "savings": "savings", "checking": "checking"}
-STATUSES = {"pending_verification", "verified", "flagged"}
+STATUSES = {"pending_verification", "verified", "flagged", "voided"}
+EDITABLE = ("pending_verification", "flagged")
 
 
 class Split(BaseModel):
@@ -35,6 +36,29 @@ class FlagIn(BaseModel):
     notes: str
 
 
+class PaycheckPatch(BaseModel):
+    pay_period_start: Optional[str] = None
+    pay_period_end: Optional[str] = None
+    employer: Optional[str] = None
+    gross_amount: Optional[float] = Field(None, gt=0)
+    split: Optional[Split] = None
+    notes: Optional[str] = None
+    reason: str
+
+
+def _balanced(split: dict, gross: float) -> None:
+    if abs(sum(split.values()) - gross) > 0.005:
+        raise HTTPException(status_code=422, detail=f"Split must sum to the gross amount "
+                                                    f"(${sum(split.values()):,.2f} ≠ ${gross:,.2f})")
+
+
+async def _editable(db, pid: str) -> dict:
+    pc = await get_or_404(db, "paychecks", pid, "Paycheck")
+    if pc["status"] not in EDITABLE:
+        raise HTTPException(status_code=409, detail=f"A {pc['status']} paycheck is locked — post a ledger correction instead")
+    return pc
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/paychecks", tags=["finance-engine"])
 
@@ -45,15 +69,13 @@ def build(db, get_user) -> APIRouter:
         if body.pay_period_start > body.pay_period_end:
             raise HTTPException(status_code=422, detail="Pay period start must be on or before the end")
         split = {k: round(v, 2) for k, v in body.split.model_dump().items()}
-        if abs(sum(split.values()) - body.gross_amount) > 0.005:
-            raise HTTPException(status_code=422, detail=f"Split must sum to the gross amount "
-                                                        f"(${sum(split.values()):,.2f} ≠ ${body.gross_amount:,.2f})")
+        _balanced(split, body.gross_amount)
         await resident_or_404(db, body.resident_id)
         ts = now()
         doc = {"id": new_id(), **body.model_dump(), "gross_amount": round(body.gross_amount, 2), "split": split,
                "self_reported_at": ts, "self_reported_by": actor(user), "verified_by": None, "verified_at": None,
                "status": "pending_verification", "ledger_txn_ids": [], "engine_recommendation": ENGINE,
-               "created_at": ts}
+               "created_at": ts, "history": [history_entry(user, None, "pending_verification", "Submitted")]}
         await db[C["paychecks"]].insert_one(dict(doc))
         return doc
 
@@ -71,12 +93,12 @@ def build(db, get_user) -> APIRouter:
 
     @r.patch("/{pid}/verify")
     async def verify_paycheck(pid: str, user=Depends(get_user)):
-        pc = await get_or_404(db, "paychecks", pid, "Paycheck")
-        if pc["status"] == "verified":
-            raise HTTPException(status_code=409, detail="Paycheck is already verified")
+        pc = await _editable(db, pid)
+        _balanced(pc["split"], pc["gross_amount"])
         claim = await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]},
                                                     {"$set": {"status": "verified", "verified_by": actor(user),
-                                                              "verified_at": now()}})
+                                                              "verified_at": now()},
+                                                     "$push": {"history": history_entry(user, pc["status"], "verified", "Approved · posted to ledger")}})
         if not claim.modified_count:
             raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")
         ids = []
@@ -95,11 +117,44 @@ def build(db, get_user) -> APIRouter:
     async def flag_paycheck(pid: str, body: FlagIn, user=Depends(get_user)):
         if not body.notes.strip():
             raise HTTPException(status_code=422, detail="Notes are required to flag a paycheck")
-        pc = await get_or_404(db, "paychecks", pid, "Paycheck")
-        if pc["status"] == "verified":
-            raise HTTPException(status_code=409, detail="A verified paycheck cannot be flagged — post a ledger correction")
+        pc = await _editable(db, pid)
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"status": "flagged", "notes": body.notes.strip(),
-                                                                   "flagged_by": actor(user), "flagged_at": now()}})
+                                                                   "flagged_by": actor(user), "flagged_at": now()},
+                                                          "$push": {"history": history_entry(user, pc["status"], "flagged", body.notes.strip())}})
+        return await get_or_404(db, "paychecks", pid, "Paycheck")
+
+    @r.patch("/{pid}")
+    async def edit_paycheck(pid: str, body: PaycheckPatch, user=Depends(get_user)):
+        reason = require_note(body.reason, "edit a paycheck")
+        pc = await _editable(db, pid)
+        new = {k: v for k, v in body.model_dump(exclude={"reason"}, exclude_none=True).items()}
+        if "split" in new:
+            new["split"] = {k: round(v, 2) for k, v in new["split"].items()}
+        if "gross_amount" in new:
+            new["gross_amount"] = round(new["gross_amount"], 2)
+        changes = {k: {"from": pc.get(k), "to": v} for k, v in new.items() if pc.get(k) != v}
+        if not changes:
+            raise HTTPException(status_code=422, detail="Nothing changed")
+        merged = {**pc, **new}
+        if merged["pay_period_start"] > merged["pay_period_end"]:
+            raise HTTPException(status_code=422, detail="Pay period start must be on or before the end")
+        _balanced(merged["split"], merged["gross_amount"])
+        entry = {**history_entry(user, pc["status"], pc["status"], reason), "changes": changes}
+        res = await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]},
+                                                  {"$set": {**new, "updated_at": now()}, "$push": {"history": entry}})
+        if not res.modified_count:
+            raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")
+        return await get_or_404(db, "paychecks", pid, "Paycheck")
+
+    @r.patch("/{pid}/void")
+    async def void_paycheck(pid: str, body: FlagIn, user=Depends(get_user)):
+        note = require_note(body.notes, "void a paycheck")
+        pc = await _editable(db, pid)
+        res = await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]}, {
+            "$set": {"status": "voided", "voided_by": actor(user), "voided_at": now()},
+            "$push": {"history": history_entry(user, pc["status"], "voided", note)}})
+        if not res.modified_count:
+            raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")
         return await get_or_404(db, "paychecks", pid, "Paycheck")
 
     return r
