@@ -15,6 +15,7 @@ Factory pattern mirrors roi.py — server.py wires it as:
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional
 
@@ -91,6 +92,13 @@ COLLECTIONS: Dict[str, Dict[str, Any]] = {
 
 class BulkOp(BaseModel):
     ids: List[str]
+
+
+class RowEdit(BaseModel):
+    fields: Dict[str, Any]
+
+
+LOCKED_FIELDS = {"_id", "id", "archived", "archived_at", "archived_by", "password_hash", "pin_hash"}
 
 
 def build_db_router(*, db, get_current_user):
@@ -189,6 +197,36 @@ def build_db_router(*, db, get_current_user):
         await _cascade_delete(collection, doc)
         await db[collection].delete_one({"id": doc_id})
         return {"success": True}
+
+    @r.get("/collections/{collection}/{doc_id}/raw")
+    async def raw_row(collection: str, doc_id: str):
+        if collection not in COLLECTIONS:
+            raise HTTPException(status_code=404, detail="Unknown collection")
+        doc = await db[collection].find_one({"id": doc_id}, {"_id": 0, "password_hash": 0, "pin_hash": 0})
+        if not doc:
+            raise HTTPException(status_code=404, detail="Row not found")
+        return {"row": doc, "locked_fields": sorted(LOCKED_FIELDS)}
+
+    @r.patch("/collections/{collection}/{doc_id}")
+    async def edit_row(collection: str, doc_id: str, payload: RowEdit, user=Depends(get_current_user)):
+        if collection not in COLLECTIONS:
+            raise HTTPException(status_code=404, detail="Unknown collection")
+        locked = sorted(set(payload.fields) & LOCKED_FIELDS)
+        if locked:
+            raise HTTPException(status_code=422, detail=f"These fields can't be edited here: {', '.join(locked)}")
+        doc = await db[collection].find_one({"id": doc_id}, {"_id": 0})
+        if not doc:
+            raise HTTPException(status_code=404, detail="Row not found")
+        changes = {k: {"from": doc.get(k), "to": v} for k, v in payload.fields.items() if doc.get(k) != v}
+        if not changes:
+            raise HTTPException(status_code=400, detail="Nothing changed")
+        ts = datetime.now(timezone.utc).isoformat()
+        await db[collection].update_one({"id": doc_id}, {"$set": {**payload.fields, "updated_at": ts}})
+        await db.sys_console_audit.insert_one({
+            "id": str(uuid.uuid4()), "at": ts, "actor": {"id": user.get("id"), "name": user.get("name"), "email": user.get("email")},
+            "target_kind": f"db:{collection}", "target_id": doc_id, "target_label": COLLECTIONS[collection]["label"],
+            "action": "record_edited", "changes": changes})
+        return {"row": await db[collection].find_one({"id": doc_id}, {"_id": 0, "password_hash": 0, "pin_hash": 0})}
 
     @r.post("/collections/{collection}/bulk-archive")
     async def bulk_archive(collection: str, payload: BulkOp, user=Depends(get_current_user)):

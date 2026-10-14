@@ -21,7 +21,7 @@ import ResetPasswordPage from "@/pages/admin/ResetPasswordPage";
 import AuthCallback from "@/pages/admin/AuthCallback";
 import PinSettingsPage from "@/pages/admin/PinSettingsPage";
 import BillingPage from "@/pages/admin/BillingPage";
-import UsersPage from "@/pages/admin/UsersPage";
+import ConsoleAccountsPage from "@/pages/admin/ConsoleAccountsPage";
 import SmsConsolePage from "@/pages/admin/SmsConsolePage";
 import FinanceOverview from "@/pages/admin/finance/OverviewPage";
 import FinanceTransactions from "@/pages/admin/finance/TransactionsPage";
@@ -114,7 +114,7 @@ const AppRoutes = () => {
           <Route path="/admin/auth/callback" element={<AuthCallback />} />
           <Route path="/admin/settings" element={<ProtectedRoute><PinSettingsPage /></ProtectedRoute>} />
           <Route path="/admin/billing" element={<ProtectedRoute><BillingPage /></ProtectedRoute>} />
-          <Route path="/admin/users" element={<ProtectedRoute><UsersPage /></ProtectedRoute>} />
+          <Route path="/admin/users" element={<ProtectedRoute><ConsoleAccountsPage /></ProtectedRoute>} />
           <Route path="/admin/sms" element={<ProtectedRoute><SmsConsolePage /></ProtectedRoute>} />
           <Route path="/admin/finance" element={<ProtectedRoute><FinanceOverview /></ProtectedRoute>} />
           <Route path="/admin/finance/transactions" element={<ProtectedRoute><FinanceTransactions /></ProtectedRoute>} />

@@ -33,6 +33,17 @@ def _reason(r: str) -> str:
     return r.strip()
 
 
+async def apply_status_change(db, rid: str, to: str, reason: str, user: dict, res: dict) -> None:
+    extra = {"status": to, "updated_at": now(), "updated_by": actor(user)}
+    if to in ("exited", "graduated"):
+        extra["housing"] = None
+        await db[C["room_assignments"]].update_many({"resident_id": rid, "status": "active"}, {
+            "$set": {"status": "ended", "move_out_date": now()[:10], "move_out_reason": f"Resident {to}: {reason}"},
+            "$push": {"history": {"at": now(), "actor": actor(user), "from_status": "active", "to_status": "ended",
+                                  "note": f"Resident {to}"}}})
+    await log_resident(db, rid, history_entry(user, "status", res["status"], to, reason), extra)
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re/sa", tags=["resident-sa-controls"])
 
@@ -70,14 +81,7 @@ def build(db, get_user) -> APIRouter:
         res = await _res(rid)
         if res["status"] == body.to:
             raise HTTPException(status_code=409, detail=f"Resident is already {body.to}")
-        extra = {"status": body.to, "updated_at": now(), "updated_by": actor(user)}
-        if body.to in ("exited", "graduated"):
-            extra["housing"] = None
-            await db[C["room_assignments"]].update_many({"resident_id": rid, "status": "active"}, {
-                "$set": {"status": "ended", "move_out_date": now()[:10], "move_out_reason": f"Resident {body.to}: {reason}"},
-                "$push": {"history": {"at": now(), "actor": actor(user), "from_status": "active", "to_status": "ended",
-                                      "note": f"Resident {body.to}"}}})
-        await log_resident(db, rid, history_entry(user, "status", res["status"], body.to, reason), extra)
+        await apply_status_change(db, rid, body.to, reason, user, res)
         return {k: v for k, v in (await _res(rid)).items() if k != "history"}
 
     @r.post("/residents/{rid}/phase")

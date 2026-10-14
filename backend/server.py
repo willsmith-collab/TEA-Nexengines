@@ -129,11 +129,24 @@ async def get_current_user(authorization: Optional[str] = Header(None)) -> dict:
         user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
         if not user:
             raise HTTPException(status_code=401, detail="User not found")
+        if user.get("status") == "disabled":
+            raise HTTPException(status_code=401, detail="This account has been disabled")
         return user
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Invalid token")
+
+
+def assert_enabled(user: dict) -> None:
+    if user.get("status") == "disabled":
+        raise HTTPException(status_code=403, detail="This account has been disabled. Contact a Super Admin.")
+
+
+def require_super_admin(current=Depends(get_current_user)) -> dict:
+    if current.get("role") != "super_admin":
+        raise HTTPException(status_code=403, detail="Only a Super Admin can manage users.")
+    return current
 
 
 def require_partner(current=Depends(get_current_user)) -> dict:
@@ -661,6 +674,7 @@ async def login(payload: LoginIn):
     if not user or not verify_password(payload.password, user["password_hash"]):
         await record_failed_login(email)
         raise HTTPException(status_code=401, detail="Invalid credentials")
+    assert_enabled(user)
     await reset_login_attempts(email)
     token = create_access_token(user["id"], user["email"])
     return {
@@ -798,6 +812,7 @@ async def pin_login(payload: PinLoginIn):
     if not user or not user.get("pin_hash") or not verify_password(payload.pin, user["pin_hash"]):
         await record_failed_login(email)
         raise HTTPException(status_code=401, detail="Invalid PIN or email")
+    assert_enabled(user)
     await reset_login_attempts(email)
     token = create_access_token(user["id"], user["email"])
     return {
@@ -852,6 +867,7 @@ async def google_exchange(x_session_id: Optional[str] = Header(None, alias="X-Se
             ),
         )
 
+    assert_enabled(user)
     # Optionally sync Google profile fields (name/picture) if we don't have them yet
     updates = {}
     if data.get("name") and not user.get("name"):
@@ -1065,6 +1081,7 @@ def _user_public(u: dict) -> dict:
         "sms_alerts_enabled": bool(u.get("sms_alerts_enabled", False)),
         "staff_permissions": u.get("staff_permissions") or [],
         "title": u.get("title"),
+        "status": u.get("status") or "active",
         "created_at": u.get("created_at"),
     }
 
@@ -1086,7 +1103,7 @@ async def list_users(current=Depends(get_current_user)):
 
 
 @api.post("/admin/users")
-async def create_user(payload: UserCreateIn, current=Depends(get_current_user)):
+async def create_user(payload: UserCreateIn, current=Depends(require_super_admin)):
     email = payload.email.lower().strip()
     if len(payload.password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
@@ -1109,7 +1126,7 @@ async def create_user(payload: UserCreateIn, current=Depends(get_current_user)):
 
 
 @api.post("/admin/users/{user_id}/reset-password")
-async def admin_reset_user_password(user_id: str, payload: ResetUserPasswordIn, current=Depends(get_current_user)):
+async def admin_reset_user_password(user_id: str, payload: ResetUserPasswordIn, current=Depends(require_super_admin)):
     if len(payload.new_password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
     res = await db.users.update_one(
@@ -1126,7 +1143,7 @@ async def admin_reset_user_password(user_id: str, payload: ResetUserPasswordIn, 
 
 
 @api.patch("/admin/users/{user_id}/profile")
-async def admin_update_user_profile(user_id: str, payload: UserProfileIn, current=Depends(get_current_user)):
+async def admin_update_user_profile(user_id: str, payload: UserProfileIn, current=Depends(require_super_admin)):
     """Update editable profile fields — name, mobile_phone_number, sms_alerts_enabled.
     Phone (if provided) is normalized to strict E.164; empty string clears it and
     also auto-disables sms_alerts_enabled so the SMS engine never tries to text a blank."""
@@ -1140,8 +1157,6 @@ async def admin_update_user_profile(user_id: str, payload: UserProfileIn, curren
             updates["name"] = n
     if payload.email is not None:
         # Email edit — partner-only guard + collision check.
-        if current.get("role") != "partner":
-            raise HTTPException(status_code=403, detail="Only partners can change a user's email.")
         new_email = payload.email.strip().lower()
         if not new_email or "@" not in new_email:
             raise HTTPException(status_code=400, detail="A valid email is required.")
@@ -1176,7 +1191,7 @@ async def admin_update_user_profile(user_id: str, payload: UserProfileIn, curren
 
 
 @api.delete("/admin/users/{user_id}")
-async def delete_user(user_id: str, current=Depends(get_current_user)):
+async def delete_user(user_id: str, current=Depends(require_super_admin)):
     if current["id"] == user_id:
         raise HTTPException(status_code=400, detail="You can't remove your own account.")
     target = await db.users.find_one({"id": user_id})
@@ -3204,6 +3219,9 @@ from roi import build_roi_router
 api.include_router(build_roi_router(db=db, get_current_user=get_current_user))  # /api/admin/roi/*
 from db_manager import build_db_router
 api.include_router(build_db_router(db=db, get_current_user=get_current_user))   # /api/admin/db/*
+from sms_engine import is_valid_e164
+from console_admin import build as build_console_router
+api.include_router(build_console_router(db, get_current_user, hash_password, lambda raw: (lambda e: e if e and is_valid_e164(e) else None)(normalize_e164(raw)), ADMIN_EMAIL.lower()))  # /api/console/*
 
 # Super-Admin inline content editing (public reads · SA writes)
 from content_labels import build_content_router

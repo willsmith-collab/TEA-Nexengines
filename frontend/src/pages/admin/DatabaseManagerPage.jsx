@@ -3,8 +3,9 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
   ArrowLeft, Search, Archive, ArchiveRestore, Trash2, Loader2,
-  Database, AlertTriangle, RefreshCw, CheckSquare, Square,
+  Database, AlertTriangle, RefreshCw, CheckSquare, Square, Pencil,
 } from "lucide-react";
+import { RowEditDialog } from "@/components/console/RowEditDialog";
 import { apiClient, formatApiError } from "@/lib/auth";
 
 /**
@@ -22,7 +23,8 @@ export default function DatabaseManagerPage() {
   const [q, setQ] = useState("");
   const [includeArchived, setIncludeArchived] = useState(false);
   const [selected, setSelected] = useState(new Set());
-  const [confirmDelete, setConfirmDelete] = useState(null);   // {rowId, primary} or {bulk: true, count}
+  const [confirmDelete, setConfirmDelete] = useState(null);
+  const [editRow, setEditRow] = useState(null);   // {rowId, primary} or {bulk: true, count}
 
   const loadCollections = async () => {
     try {
@@ -120,7 +122,7 @@ export default function DatabaseManagerPage() {
               <Database size={30} className="text-nex-gold" /> Data Hygiene
             </h1>
             <p className="text-nex-chrome mt-2 text-sm max-w-2xl">
-              Archive or hard-delete rows across every operational collection. Auth users,
+              Edit, archive or hard-delete rows across every operational collection. Auth users,
               schema, labels, and brand config are protected — you can&apos;t break the console from here.
             </p>
           </div>
@@ -237,6 +239,9 @@ export default function DatabaseManagerPage() {
                           </td>
                           <td className="py-3 pr-4 align-top">
                             <div className="flex items-center gap-1 justify-end">
+                              <button onClick={() => setEditRow(row.id)} data-testid={`db-edit-${row.id}`} className="w-7 h-7 grid place-items-center border border-white/10 text-nex-chrome hover:text-nex-gold hover:border-nex-gold/50 transition" title="Edit record">
+                                <Pencil size={13} />
+                              </button>
                               {row.archived ? (
                                 <button onClick={() => restoreRow(row)} data-testid={`db-restore-${row.id}`} className="w-7 h-7 grid place-items-center border border-white/10 text-nex-chrome hover:text-nex-gold hover:border-nex-gold/50 transition" title="Restore">
                                   <ArchiveRestore size={13} />
@@ -266,6 +271,8 @@ export default function DatabaseManagerPage() {
           </>
         )}
       </div>
+
+      {editRow && <RowEditDialog collection={active} rowId={editRow} onClose={() => setEditRow(null)} onSaved={loadRows} />}
 
       {/* Confirm hard-delete dialog */}
       {confirmDelete && (
