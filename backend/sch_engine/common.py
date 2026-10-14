@@ -26,6 +26,7 @@ EVENT_TYPES = {
     "facility_duty": ("Facility Duty", "work"),
     "onsite_work_shift": ("On-site Work Shift", "work"),
     "partner_work_assignment": ("Partner Work Assignment", "work"),
+    "spiritual_counseling": ("Spiritual Counseling", "pillar"),
     "fitness": ("Fitness", "pillar"),
     "community_service": ("Community Service", "pillar"),
     "optional_class": ("Optional Class", "pillar"),

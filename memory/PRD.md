@@ -300,3 +300,12 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - scripts/legacy_resident_roadmap.py builds re_residents.roadmap = {stabilization[] (from stabilization_roadmap + intake_flows), baseline (latest non-superseded c2c_baseline_records: pillar_summary + 30 scores), milestones[] (resident_milestones by phase/order)}. Appends a history entry and a sys_migration_log row.
 - RoadmapTab.jsx is a new read-only tab after Vocation. Milestones are grouped by phase and collapsed (tap to expand: narrative, success criteria, action steps); then the self-assessment summary and 30 scores; then the stabilization stages with each question's answer status.
 - Verified in the browser. NEXT: Calendar tab, only after the user approves Roadmap.
+
+## STANDING RULE (user, 2026-06): the resident profile is DISPLAY ONLY
+- No work is done on the resident profile tabs. All actions, updates and entries happen in their own engines (Pillar, Finance, Scheduler, Life Skills, etc.), and the results feed back to the profile cards automatically. This applies to every tab from Calendar onward.
+- Roadmap: treated as approved (user said "move to Calendar").
+
+## 2026-06 — Quashawn Calendar (PREVIEW) — written, awaiting user review
+- scripts/legacy_resident_calendar.py copies the 11 live resident_calendar_events into sch_events (legacy_import=true, legacy{source_id, original_title/category/times, timezone_assumed America/New_York, staff, created_by_email}). The 3 deleted events are skipped. Typos fixed (maintenenca/Maintenence/counceling). Re-running adds nothing (dedup on legacy.source_id). Writes sch_audit_log create rows and a sys_migration_log row.
+- Type mapping: medical → case_management; employment → partner_work_assignment; life_skills → life_skills; "Spiritual counseling" → NEW spiritual_counseling type (sch_engine/common.py, category pillar); "Case Management: Life Skills" → life_skills.
+- CalendarTab.jsx is read-only. It lists the Scheduler events for the resident (GET /api/sch/events?resident_id&status=active,completed,cancelled), newest first, with an Imported badge; tap a row to see notes and staff.
