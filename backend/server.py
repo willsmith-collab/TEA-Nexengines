@@ -3260,6 +3260,16 @@ api.include_router(build_sch_portals(db, _par_auth_mod.build_dependency(db), sen
 async def _sch_engine_startup():
     await _sch_startup(db)
 
+# Public marketing site ported from the legacy TEA platform (/api/site/*)
+from public_site import build as build_public_site, startup as _site_startup
+from documents import put_object as _site_put_object
+api.include_router(build_public_site(db, send_email_safe, lambda raw: (lambda e: e if e and is_valid_e164(e) else None)(normalize_e164(raw)),
+                                     _site_put_object, (os.environ.get("ADMIN_ALERT_EMAILS") or "").split(",")[0].strip()))
+
+@app.on_event("startup")
+async def _public_site_startup():
+    await _site_startup(db)
+
 # Document Engine — doc_* collections (/api/doc/*)
 from doc_engine import build_doc_engine, startup as _doc_startup
 for _doc_router in build_doc_engine(db, get_current_user, send_email_safe):

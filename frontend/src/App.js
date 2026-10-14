@@ -70,7 +70,8 @@ import DemoPreviewPage from "@/pages/DemoPreviewPage";
 import { AuthProvider, ProtectedRoute } from "@/lib/auth";
 import { DynamicEngineProvider } from "@/lib/dynamicEngine";
 import { ContentProvider } from "@/lib/editable";
-import "@/lib/labelKeys";   // seeds label registry at boot
+import "@/lib/labelKeys";
+import LegacySite, { isLegacyPath } from "@/legacy/LegacySite";   // seeds label registry at boot
 
 // Public pages get header + footer; admin/preview/checkout pages don't (they have their own chrome)
 // Home ("/") provides its own custom header + footer so we skip the shell chrome there too.
@@ -105,7 +106,9 @@ const AppRoutes = () => {
 
   return (
     <div className="App min-h-screen">
-      {bareRoute ? (
+      {isLegacyPath(pathname) ? (
+        <LegacySite />
+      ) : bareRoute ? (
         <Routes>
           {/* Admin */}
           <Route path="/admin/login" element={<LoginPage />} />

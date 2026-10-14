@@ -1,0 +1,123 @@
+/* CommitmentBanner — full-bleed "Commitment to Career" narrative image
+   that anchors the home page between the text Hero and the ticker.
+
+   The artwork is self-contained (TEA medallion + headline + subtitle baked
+   into the composition), so we keep the surrounding chrome minimal: a
+   reveal animation on scroll, a soft inner border, and a thin ink → cream
+   transition strip top + bottom so the image fuses with both the white
+   Hero above and the ink Ticker below. */
+.commitment {
+  position: relative;
+  background: #FAFAF7;
+  padding: 56px 0 64px;
+  overflow: hidden;
+}
+.commitment__shell {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+.commitment__eyebrow {
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #C9A227;
+  margin-bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.commitment__eyebrow::before,
+.commitment__eyebrow::after {
+  content: "";
+  display: inline-block;
+  width: 28px;
+  height: 1px;
+  background: linear-gradient(to right, rgba(201, 162, 39, 0), #C9A227, rgba(201, 162, 39, 0));
+}
+.commitment__caption {
+  font-family: var(--font-display, "Cabinet Grotesk", system-ui);
+  font-weight: 500;
+  font-size: 16px;
+  color: #6B6F76;
+  max-width: 720px;
+  line-height: 1.55;
+  margin: 0 0 28px;
+}
+.commitment__frame {
+  position: relative;
+  background: #0A0612;
+  border-top: 3px solid #C9A227;
+  box-shadow:
+    0 24px 60px -20px rgba(10, 6, 18, 0.45),
+    0 6px 24px -10px rgba(212, 175, 55, 0.18);
+  overflow: hidden;
+  /* Promote to its own GPU layer so the reveal animation + hover scale
+     are composited without re-painting the section below. */
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  animation: commitment-reveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes commitment-reveal {
+  from { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.985); }
+  to   { opacity: 1; transform: translate3d(0, 0,   0) scale(1); }
+}
+.commitment__img {
+  display: block;
+  width: 100%;
+  height: auto;
+  /* Aspect-ratio guard so the frame doesn't pop in/out as the image loads. */
+  aspect-ratio: 1408 / 768;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.commitment__frame:hover .commitment__img { transform: scale(1.02); }
+
+/* Subtle inner-glow ring — looks like a fine gold inset, matches the
+   medallion's rim treatment. Pure pseudo-element so we don't ship a
+   second background image. */
+.commitment__frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 175, 55, 0.18),
+    inset 0 -120px 120px -60px rgba(10, 6, 18, 0.55);
+}
+
+/* Optional caption strip under the frame — three short pillar phrases that
+   echo the artwork's narrative arc. Wraps cleanly on mobile. */
+.commitment__pillars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 36px;
+  justify-content: center;
+  margin-top: 32px;
+  font-family: ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #6B6F76;
+}
+.commitment__pillars span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.commitment__pillars span::before {
+  content: "✦";
+  color: #C9A227;
+}
+
+@media (max-width: 640px) {
+  .commitment           { padding: 36px 0 44px; }
+  .commitment__caption  { font-size: 14px; margin-bottom: 22px; }
+  .commitment__pillars  { gap: 14px 22px; font-size: 9px; letter-spacing: 0.2em; margin-top: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .commitment__frame    { animation: none; }
+  .commitment__img      { transition: none; }
+}

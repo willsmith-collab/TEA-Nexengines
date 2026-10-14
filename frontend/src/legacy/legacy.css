@@ -1,0 +1,304 @@
+
+/* Legacy TEA public site styles (ported verbatim, scoped to .tea-legacy so existing pages are untouched) */
+.tea-legacy {
+    --tea-bg: #FAFAF7;          /* warm off-white */
+    --tea-card: #FFFFFF;
+    --tea-text: #0A0612;        /* deep obsidian */
+    --tea-text-muted: #6B6F76;
+    --tea-border: #E8E5DA;
+    --tea-gold: #C9A227;
+    --tea-gold-rich: #D4AF37;
+    --tea-gold-bright: #F4D88A;
+    --tea-black: #0A0612;
+    --tea-purple: #7C3AED;
+    --tea-blue: #1E40AF;
+
+        --background: 48 36% 98%;
+        --foreground: 263 30% 6%;
+        --card: 0 0% 100%;
+        --card-foreground: 263 30% 6%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 263 30% 6%;
+        --primary: 263 30% 6%;
+        --primary-foreground: 44 65% 65%;
+        --secondary: 48 36% 95%;
+        --secondary-foreground: 263 30% 6%;
+        --muted: 48 28% 92%;
+        --muted-foreground: 220 9% 46%;
+        --accent: 44 65% 53%;
+        --accent-foreground: 263 30% 6%;
+        --destructive: 0 70% 50%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 44 25% 88%;
+        --input: 44 25% 88%;
+        --ring: 44 65% 53%;
+        --radius: 0.25rem;
+    
+    font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--tea-bg);
+    color: var(--tea-text);
+    font-feature-settings: 'ss01' on, 'ss02' on, 'cv11' on;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100vh;
+}
+.tea-legacy *, .tea-legacy *::before, .tea-legacy *::after { border-color: hsl(var(--border)); }
+.tea-legacy .font-display { font-family: 'Cabinet Grotesk', 'IBM Plex Sans', sans-serif; }
+.tea-legacy .font-mono { font-family: 'IBM Plex Mono', monospace; }
+.tea-legacy .font-sans { font-family: 'IBM Plex Sans', sans-serif; }
+.tea-legacy .font-signature { font-family: 'Great Vibes', 'Snell Roundhand', 'Apple Chancery', cursive; }
+.tea-legacy ::selection { background: #0A0612; color: #F4D88A; }
+
+.bg-grid-slate {
+    background-image:
+        linear-gradient(to right, rgba(10,6,18,0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(10,6,18,0.04) 1px, transparent 1px);
+    background-size: 56px 56px;
+}
+.bg-grid-slate-dark {
+    background-image:
+        linear-gradient(to right, rgba(212,175,55,0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(212,175,55,0.08) 1px, transparent 1px);
+    background-size: 56px 56px;
+}
+
+@keyframes tea-pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+.tea-pulse { animation: tea-pulse 1.8s ease-in-out infinite; }
+@keyframes tea-reveal { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+.tea-reveal { animation: tea-reveal 0.7s cubic-bezier(0.22,1,0.36,1) both; }
+@keyframes tea-marquee { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+.tea-marquee { animation: tea-marquee 40s linear infinite; }
+
+/* TEA medallion — clip the cream paper background, keep only the gold-rimmed oval */
+.tea-medallion {
+    clip-path: ellipse(27% 45% at 50% 50%);
+    -webkit-clip-path: ellipse(27% 45% at 50% 50%);
+}
+
+
+/* 🪟 SA directive 2026-06-09 · Accordion drop-down animation.
+   Used by collapsible composer banners and feed-row detail panels in
+   OperationalCommandPanel + WorkOrderBoard so the expand feels like a
+   smooth slide instead of a hard pop. */
+@keyframes tea-fade-slide-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-fade-slide-in {
+  animation: tea-fade-slide-in 180ms ease-out both;
+}
+
+
+/* 🥇 PATCH-500 · Metallic lettering for the hero wordmark — gold + teal
+   from the TEA medallion, with a slow light sweep across the glyphs. */
+.tea-metal {
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  background-size: 260% 100%, 100% 100%;
+  background-position: 220% 0, 0 0;
+  animation: tea-sheen 7s ease-in-out infinite;
+  filter: drop-shadow(0 2px 0 rgba(0,0,0,0.35)) drop-shadow(0 10px 22px rgba(0,0,0,0.45));
+}
+.tea-metal-gold {
+  background-image:
+    linear-gradient(115deg, rgba(255,255,255,0) 42%, rgba(255,250,230,0.85) 50%, rgba(255,255,255,0) 58%),
+    linear-gradient(172deg, #FFF6D2 0%, #F4D88A 16%, #C9A227 34%, #8C6A1E 46%, #F7E2A0 54%, #D4AF37 68%, #7A5A14 86%, #E8C86A 100%);
+}
+.tea-metal-teal {
+  background-image:
+    linear-gradient(115deg, rgba(255,255,255,0) 42%, rgba(240,255,253,0.85) 50%, rgba(255,255,255,0) 58%),
+    linear-gradient(172deg, #EAFFFB 0%, #9FEDE4 16%, #48A8A8 34%, #1F6F70 46%, #B2F2EA 54%, #5CC8C0 68%, #175C5E 86%, #8EE0D8 100%);
+  animation-delay: 1.2s;
+}
+@keyframes tea-sheen {
+  0%, 55%  { background-position: 220% 0, 0 0; }
+  100%     { background-position: -160% 0, 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tea-metal { animation: none; }
+}
+.tea-metal-sm {
+  filter: drop-shadow(0 1px 0 rgba(0,0,0,0.25));
+  background-size: 320% 100%, 100% 100%;
+}
+
+
+/* ---- App.css ---- */
+.App {
+    min-height: 100vh;
+    background: #FAFAF7;
+}
+
+/* ════════════════════════════════════════════════════════════════════
+   /life-empowerment · Public marketing site polish utilities
+   ──────────────────────────────────────────────────────────────────
+   2026-02 LIGHT MODE pivot. Class names stay `.life-*` namespaced
+   so we don't collide with other surfaces in the platform. Surface
+   colors moved to bright platinum; type moved to deep navy/charcoal
+   for elite contrast against the new bright background.
+   ════════════════════════════════════════════════════════════════════ */
+
+/* Elegant institutional serif — used on hero + page headline H1's. */
+.life-serif {
+    font-family: "Cormorant Garamond", "Playfair Display", Georgia, "Times New Roman", serif;
+    font-feature-settings: "lnum" 1, "kern" 1;
+    letter-spacing: -0.012em;
+}
+
+/* Bright top-of-page wash for the LIFE shell. Subtle platinum gradient
+   gives the white background a tiny bit of depth without ever feeling
+   gray. */
+.life-shell {
+    background:
+        radial-gradient(ellipse 70% 50% at 50% 0%, rgba(212, 175, 55, 0.10) 0%, transparent 60%),
+        linear-gradient(180deg, #ffffff 0%, #f8f9fa 100%);
+    color: #1f3a60;
+}
+
+/* Crisp drop-shadow for the corporate emblem on the bright background.
+   Cool navy + warm gold double-layer keeps the medallion floating
+   without looking heavy. */
+.life-emblem-3d {
+    filter:
+        drop-shadow(0 0 22px rgba(212, 175, 55, 0.28))
+        drop-shadow(0 14px 32px rgba(31, 58, 96, 0.18))
+        drop-shadow(0 4px 8px rgba(31, 58, 96, 0.12));
+    transition: filter 480ms ease, transform 480ms ease;
+    will-change: filter, transform;
+}
+.life-emblem-3d:hover {
+    filter:
+        drop-shadow(0 0 30px rgba(212, 175, 55, 0.42))
+        drop-shadow(0 18px 38px rgba(31, 58, 96, 0.22))
+        drop-shadow(0 4px 8px rgba(31, 58, 96, 0.14));
+    transform: translateY(-2px);
+}
+
+/* Premium light-mode service card — crisp white with silver border
+   and clean lifted shadow. Hover deepens the shadow and tints the
+   border gold. */
+.life-card {
+    background: #ffffff;
+    border: 1px solid #dee2e6;
+    box-shadow:
+        0 1px 2px rgba(31, 58, 96, 0.04),
+        0 8px 24px -10px rgba(31, 58, 96, 0.10);
+    transition:
+        border-color 320ms ease,
+        box-shadow 320ms ease,
+        transform 320ms ease;
+}
+.life-card:hover {
+    border-color: rgba(212, 175, 55, 0.70);
+    box-shadow:
+        0 1px 2px rgba(31, 58, 96, 0.05),
+        0 18px 42px -16px rgba(31, 58, 96, 0.18),
+        0 0 0 1px rgba(212, 175, 55, 0.22);
+    transform: translateY(-3px);
+}
+
+/* Brushed-gold gradient CTA · institutional-navy text for max
+   contrast on the bright background. Hover transitions in a clean
+   crimson border ring + soft red glow. */
+.life-cta-gold {
+    background: linear-gradient(135deg, #d4af37 0%, #e6c862 38%, #c5a059 100%);
+    color: #1f3a60;
+    border: 1px solid rgba(212, 175, 55, 0.95);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.55),
+        inset 0 -1px 0 rgba(31, 58, 96, 0.12),
+        0 10px 22px -10px rgba(212, 175, 55, 0.55);
+    transition:
+        box-shadow 320ms ease,
+        background 320ms ease,
+        transform 220ms ease,
+        border-color 220ms ease;
+    font-weight: 700;
+}
+.life-cta-gold:hover {
+    background: linear-gradient(135deg, #e6c862 0%, #d4af37 50%, #c5a059 100%);
+    color: #1f3a60;
+    border-color: #b7092b;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.65),
+        inset 0 -1px 0 rgba(31, 58, 96, 0.16),
+        0 0 0 1px rgba(183, 9, 43, 0.55),
+        0 0 22px rgba(183, 9, 43, 0.30),
+        0 14px 30px -8px rgba(183, 9, 43, 0.35);
+    transform: translateY(-1px);
+}
+.life-cta-gold:active { transform: translateY(0); }
+
+/* Ghost CTA — light-mode silver-stroke twin of the gold CTA. */
+.life-cta-ghost {
+    background: #ffffff;
+    color: #1f3a60;
+    border: 1px solid #dee2e6;
+    box-shadow: 0 1px 2px rgba(31, 58, 96, 0.04);
+    transition: all 280ms ease;
+    font-weight: 600;
+}
+.life-cta-ghost:hover {
+    border-color: #b7092b;
+    color: #b7092b;
+    box-shadow: 0 0 0 1px rgba(183, 9, 43, 0.22), 0 4px 14px -4px rgba(183, 9, 43, 0.22);
+}
+
+/* High-security file dropzone — light variant. Dotted silver default,
+   bright crimson + gold halo on drag-active. */
+.life-dropzone {
+    border: 1.5px dashed #adb5bd;
+    background:
+        repeating-linear-gradient(
+            45deg,
+            rgba(31, 58, 96, 0.0) 0px,
+            rgba(31, 58, 96, 0.0) 14px,
+            rgba(31, 58, 96, 0.025) 14px,
+            rgba(31, 58, 96, 0.025) 16px
+        ),
+        #f8f9fa;
+    color: #1f3a60;
+    transition:
+        border-color 280ms ease,
+        box-shadow 280ms ease,
+        background 280ms ease;
+}
+.life-dropzone:hover {
+    border-color: #6c757d;
+}
+.life-dropzone[data-drag-active="true"] {
+    border-color: #d4af37;
+    border-style: solid;
+    box-shadow:
+        inset 0 0 0 1px rgba(212, 175, 55, 0.65),
+        0 0 30px rgba(212, 175, 55, 0.30),
+        0 0 0 4px rgba(212, 175, 55, 0.10);
+    background:
+        repeating-linear-gradient(
+            45deg,
+            rgba(212, 175, 55, 0.0) 0px,
+            rgba(212, 175, 55, 0.0) 14px,
+            rgba(212, 175, 55, 0.10) 14px,
+            rgba(212, 175, 55, 0.10) 16px
+        ),
+        #fffdf5;
+}
+
+/* Bright surface row used by the 3-pillar strip on the home page. */
+.life-pillars {
+    background:
+        linear-gradient(180deg, #ffffff 0%, #f1f3f5 100%);
+    border-top: 1px solid #dee2e6;
+    border-bottom: 1px solid #dee2e6;
+}
+
+/* Hero radial wash — soft, warm. */
+.life-hero-radial {
+    background:
+        radial-gradient(ellipse 60% 50% at 50% 30%, rgba(212, 175, 55, 0.10) 0%, transparent 60%),
+        radial-gradient(ellipse 80% 60% at 50% 70%, rgba(183, 9, 43, 0.05) 0%, transparent 65%);
+}
+
+
