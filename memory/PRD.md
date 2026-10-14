@@ -283,3 +283,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - FINDING: summing the live legacy rows gives some negative savings (e.g. Quashawn Burgess -$823.12), so the old app did not derive balances from this ledger alone. Needs reconciliation against the old app balances before production.
 - Backend tests now log in as qa.sa@ (owner email moved). Stale pre-existing failures: bucket list, cap_05, correction 422, derive test password.
 - Production NOT touched yet.
+
+## 2026-06 — Legacy finance balance fix (PREVIEW) — DONE
+- Balance After was $0.00 because the import stored balance_after=null. scripts/legacy_fin_running_balance.py now fills a running balance per resident/bucket over counted rows (3,287 rows).
+- Negative savings: the old app computes savings in its allocation engine (paychecks minus approved withdrawals; portal `savings_bucket_balance`), not from ledger rows. scripts/legacy_fin_reconcile.py read the old portal /portal/resident/savings (read-only GET; may log a portal visit) and appended 44 labeled adjustment rows (legacy_reconciliation, reference_type legacy:balance_reconciliation). Snapshot: backend/legacy_cache/old_portal_balances.json. Kenneth Brown savings = 696.38 (exact), loan -10.
+- 45 residents unreconciled (43 exited, plus active Justin Oneil Baker and Z-Tim Boatright): portal link expired (410) or missing. Logged in sys_migration_exceptions type=unreconciled.
+- Tests: tests/test_fin_legacy_reconciliation.py 9/9; iteration_77 UI pass. Production untouched.
