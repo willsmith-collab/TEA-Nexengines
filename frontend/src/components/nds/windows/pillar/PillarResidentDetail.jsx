@@ -97,6 +97,12 @@ export default function PillarResidentDetail({ residentId, residentName, pillar,
           <h3 data-testid="pillar-detail-name" className="text-lg font-semibold text-nex-silver">{residentName}</h3>
           <span className="text-xs text-nex-muted">· {pillar.name}</span>
         </div>
+        {summary?.pillar_leads?.[pillar.id] && (
+          <div data-testid="pillar-detail-lead" className="mt-1 text-xs text-nex-chrome">
+            Pillar lead: <span className="text-nex-silver">{summary.pillar_leads[pillar.id].name}</span>
+            {summary.pillar_leads[pillar.id].email && <span className="text-nex-muted"> · {summary.pillar_leads[pillar.id].email}</span>}
+          </div>
+        )}
         <div role="tablist" className="mt-3 flex gap-1">
           {TABS.map(([id, text]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => pick(id)} data-testid={`pillar-tab-${id}`}

@@ -186,6 +186,7 @@ def build(db, get_user) -> APIRouter:
         await mark_overdue(db, {"resident_id": rid})
         return {
             "participant_state": await recompute_state(db, res),
+            "pillar_leads": res.get("pillar_leads") or {},
             "assignments": await db[C["pillar_assignments"]].find({"resident_id": rid}, {"_id": 0})
             .sort("assigned_at", -1).to_list(500),
             "homework": await db[C["homework_tasks"]].find({"resident_id": rid}, {"_id": 0})

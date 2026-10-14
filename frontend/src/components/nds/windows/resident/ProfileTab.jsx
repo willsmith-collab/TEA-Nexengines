@@ -7,7 +7,7 @@ import HousingSelect from "./HousingSelect";
 const GOV = [["ss_card", "Social Security Card"], ["birth_certificate", "Birth Certificate"], ["state_id", "State ID"], ["dd214", "DD-214"]];
 const GOV_STATUS = ["missing", "in_progress", "recovered"];
 
-const Row = ({ label, children, testId }) => (
+export const Row = ({ label, children, testId }) => (
   <div className="p-3 border border-white/5 rounded-sm bg-white/[0.02]">
     <div className={labelCls}>{label}</div>
     <div data-testid={testId} className="text-nex-silver text-sm">{children || "—"}</div>
@@ -38,6 +38,14 @@ function ProfileView({ resident, housingLabel }) {
           {GOV.map(([k, l]) => <Row key={k} label={l} testId={`profile-gov-${k}`}>{pretty(g[k])}</Row>)}
         </div>
       </div>
+      {!!resident.legacy_details?.length && (
+        <div data-testid="profile-legacy-details">
+          <div className={labelCls}>Legacy details · from old platform (read-only)</div>
+          <div className="grid sm:grid-cols-2 gap-2">
+            {resident.legacy_details.map((d) => <Row key={d.label} label={d.label} testId={`profile-legacy-${d.key}`}>{d.value}</Row>)}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

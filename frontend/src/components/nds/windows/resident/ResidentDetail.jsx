@@ -7,10 +7,12 @@ import NotesTab from "./NotesTab";
 import CheckInsTab from "./CheckInsTab";
 import PhaseTab from "./PhaseTab";
 import DocumentsTab from "./DocumentsTab";
+import VocationTab from "./VocationTab";
 import ResidentWeekWidget from "@/components/nds/windows/sch/ResidentWeekWidget";
 
 const TABS = [
   ["profile", "Profile", ProfileTab],
+  ["vocation", "Vocation", VocationTab],
   ["notes", "Notes", NotesTab],
   ["checkins", "Check-ins", CheckInsTab],
   ["phase", "Phase", PhaseTab],

@@ -289,3 +289,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Negative savings: the old app computes savings in its allocation engine (paychecks minus approved withdrawals; portal `savings_bucket_balance`), not from ledger rows. scripts/legacy_fin_reconcile.py read the old portal /portal/resident/savings (read-only GET; may log a portal visit) and appended 44 labeled adjustment rows (legacy_reconciliation, reference_type legacy:balance_reconciliation). Snapshot: backend/legacy_cache/old_portal_balances.json. Kenneth Brown savings = 696.38 (exact), loan -10.
 - 45 residents unreconciled (43 exited, plus active Justin Oneil Baker and Z-Tim Boatright): portal link expired (410) or missing. Logged in sys_migration_exceptions type=unreconciled.
 - Tests: tests/test_fin_legacy_reconciliation.py 9/9; iteration_77 UI pass. Production untouched.
+
+## 2026-06 — Quashawn Vocation tab fixes (PREVIEW) — DONE, awaiting user approval
+- scripts/legacy_resident_vocation.py: employer IDs are resolved through legacy labor_invoice_vendors (cached at backend/legacy_cache/labor_invoice_vendors.json); 04a53adc… = HILTON GROUNDS. Unknown IDs show "Employer not found", are listed in vocation.unresolved_employer_ids and get a FLAG printout.
+- A SPELLING map (KIINGSTON-HILTON → KINGSTON-HILTON) is applied to the whole vocation snapshot. The raw legacy `vocational_placements` copy is left as-is.
+- vocation.schedules = 17 weeks of scheduled days (start, end, employer, hours). The tab shows the count, and a toggle expands the times. latest_schedule was removed.
+- Verified in the browser (Campus Resident POP → Quashawn → Vocation). NEXT: Roadmap tab, only after the user approves.
