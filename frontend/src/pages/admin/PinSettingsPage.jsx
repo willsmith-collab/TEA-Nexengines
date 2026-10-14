@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { apiClient, useAuth, formatApiError } from "@/lib/auth";
 import { KeyRound, Loader2, ShieldCheck, Trash2, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
+import { ChangePasswordCard } from "@/components/console/ChangePasswordCard";
 
 const PinSettingsPage = () => {
   const { user } = useAuth();
@@ -63,6 +64,8 @@ const PinSettingsPage = () => {
         <Link to="/admin" className="mono-body text-[11px] text-nex-chrome hover:text-nex-gold inline-flex items-center gap-2 mb-6">
           <ArrowLeft size={14} /> Back to Console
         </Link>
+
+        <ChangePasswordCard />
 
         <div className="card-industrial corner-tick p-8 md:p-10">
           <div className="flex items-center gap-3 mb-2">

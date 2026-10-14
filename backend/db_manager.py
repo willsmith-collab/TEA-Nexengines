@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 
-SUPER_ADMIN_EMAILS = {"hello@theexchangealliance.org", "william@theexchangealliance.org"}
+SUPER_ADMIN_EMAILS = {"hello@theexchangealliance.org", "william@theexchangealliance.org", "will.s@theexchangealliance.com"}
 
 
 def _s(v: Any) -> str:

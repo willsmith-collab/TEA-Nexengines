@@ -270,3 +270,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 — Metallic TEA Wordmark — DONE
 - `components/TeaWordmark.jsx` + `.tea-gold-live` / `.tea-teal-live` in index.css: polished gold with embossed bevel, warm glow and a light sweep every ~6.5s (static when the device has reduced motion turned on). variant "gold" for top headers (NdsHeader, portal/login/schedule/doc headers, legacy Header); "tri" (gold · glossy teal · gold) for the legacy hero/footer via MetalWordmark.
+
+## 2026-06 — Owner login + password self-service — DONE
+- Owner login is now will.s@theexchangealliance.com (moved once on startup from ADMIN_EMAIL_PREVIOUS, same account). The temporary ADMIN_PASSWORD forces a change at first sign-in. Seeding no longer overwrites passwords.
+- POST /api/auth/change-password (ChangePasswordCard on /admin/settings). Tokens carry iat; any token issued before password_updated_at gets 401 (signs out other devices). ProtectedRoute redirects must_change_password users to /admin/settings.
+- Console create/reset now sets must_change_password and emails sign-in details (`email_sent` flag). Resend API key is INVALID, so emails are not delivered yet; share the temporary password manually.

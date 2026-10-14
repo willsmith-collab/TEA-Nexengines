@@ -113,6 +113,7 @@ def create_access_token(user_id: str, email: str) -> str:
         "sub": user_id,
         "email": email,
         "type": "access",
+        "iat": int(datetime.now(timezone.utc).timestamp()),
         "exp": datetime.now(timezone.utc) + timedelta(days=ACCESS_TTL_DAYS),
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGO)
@@ -131,6 +132,9 @@ async def get_current_user(authorization: Optional[str] = Header(None)) -> dict:
             raise HTTPException(status_code=401, detail="User not found")
         if user.get("status") == "disabled":
             raise HTTPException(status_code=401, detail="This account has been disabled")
+        pw_ts = user.get("password_updated_at")
+        if pw_ts and payload.get("iat", 0) < int(datetime.fromisoformat(pw_ts).timestamp()):
+            raise HTTPException(status_code=401, detail="Your password was changed. Please sign in again.")
         return user
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
@@ -183,6 +187,11 @@ class ForgotPasswordIn(BaseModel):
 
 class ResetPasswordIn(BaseModel):
     token: str
+    new_password: str
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str
     new_password: str
 
 
@@ -686,6 +695,7 @@ async def login(payload: LoginIn):
             "role": user.get("role", "staff"),
             "is_partner": user.get("role") in ("partner", "super_admin"),
             "is_super_admin": user.get("role") == "super_admin",
+            "must_change_password": bool(user.get("must_change_password")),
             "has_pin": bool(user.get("pin_hash")),
             "staff_permissions": user.get("staff_permissions") or [],
         },
@@ -774,6 +784,27 @@ async def reset_password(payload: ResetPasswordIn):
     return {"success": True, "message": "Password updated. You can now log in."}
 
 
+@api.post("/auth/change-password")
+async def change_password(payload: ChangePasswordIn, current=Depends(get_current_user)):
+    if len(payload.new_password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+    rec = await db.users.find_one({"id": current["id"]}, {"_id": 0, "password_hash": 1})
+    if not rec or not verify_password(payload.current_password, rec.get("password_hash", "")):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    if payload.new_password == payload.current_password:
+        raise HTTPException(status_code=400, detail="New password must be different from the current one")
+    ts = datetime.now(timezone.utc).replace(microsecond=0)
+    await db.users.update_one({"id": current["id"]}, {"$set": {
+        "password_hash": hash_password(payload.new_password), "password_updated_at": ts.isoformat(),
+        "must_change_password": False}})
+    await db.sys_console_audit.insert_one({
+        "id": str(uuid.uuid4()), "at": ts.isoformat(), "actor": {"id": current["id"], "name": current.get("name"), "email": current["email"]},
+        "target_kind": "staff", "target_id": current["id"], "target_label": current["email"], "action": "password_changed_by_self",
+        "changes": {"password": {"from": "***", "to": "***"}, "other_sessions": {"from": "active", "to": "signed out"}}})
+    fresh = await db.users.find_one({"id": current["id"]}, {"_id": 0, "password_hash": 0})
+    return {"token": create_access_token(current["id"], current["email"]), "user": _user_public(fresh)}
+
+
 @api.post("/auth/pin/set")
 async def set_pin(payload: PinSetIn, current=Depends(get_current_user)):
     if not (payload.pin.isdigit() and len(payload.pin) == 6):
@@ -824,6 +855,7 @@ async def pin_login(payload: PinLoginIn):
             "role": user.get("role", "staff"),
             "is_partner": user.get("role") in ("partner", "super_admin"),
             "is_super_admin": user.get("role") == "super_admin",
+            "must_change_password": bool(user.get("must_change_password")),
             "has_pin": True,
         },
     }
@@ -889,6 +921,7 @@ async def google_exchange(x_session_id: Optional[str] = Header(None, alias="X-Se
             "role": user.get("role", "staff"),
             "is_partner": user.get("role") in ("partner", "super_admin"),
             "is_super_admin": user.get("role") == "super_admin",
+            "must_change_password": bool(user.get("must_change_password")),
             "has_pin": bool(user.get("pin_hash")),
             "picture": user.get("picture"),
         },
@@ -1077,6 +1110,7 @@ def _user_public(u: dict) -> dict:
         "is_partner": u.get("role") in ("partner", "super_admin"),
         "is_super_admin": u.get("role") == "super_admin",
         "has_pin": bool(u.get("pin_hash")),
+        "must_change_password": bool(u.get("must_change_password")),
         "mobile_phone_number": u.get("mobile_phone_number", ""),
         "sms_alerts_enabled": bool(u.get("sms_alerts_enabled", False)),
         "staff_permissions": u.get("staff_permissions") or [],
@@ -3117,14 +3151,13 @@ async def startup():
                 "password_hash": hash_password(password),
                 "name": name,
                 "role": role,
+                "must_change_password": True,
                 "created_at": datetime.now(timezone.utc).isoformat(),
             })
             logger.info(f"Admin seeded: {email} (role={role})")
             return
         updates = {}
-        if not verify_password(password, existing["password_hash"]):
-            updates["password_hash"] = hash_password(password)
-            updates["name"] = name
+        # Passwords are never overwritten on startup — users manage their own via Change Password / SA reset.
         # Upgrade legacy 'admin' role to intended role (partner or staff)
         if existing.get("role") != role:
             updates["role"] = role
@@ -3134,6 +3167,15 @@ async def startup():
 
     # Primary admin (partner) — upgraded to super_admin so the owner can edit
     # inline UI copy anywhere on the platform.
+    # One-time owner login move (e.g. william@… -> will.s@…): keeps the same account/history, sets the
+    # temporary ADMIN_PASSWORD and forces a password change at first sign-in.
+    prev_owner = os.environ.get("ADMIN_EMAIL_PREVIOUS", "").strip().lower()
+    if prev_owner and prev_owner != ADMIN_EMAIL and not await db.users.find_one({"email": ADMIN_EMAIL}, {"_id": 1}):
+        moved = await db.users.update_one({"email": prev_owner}, {"$set": {
+            "email": ADMIN_EMAIL, "password_hash": hash_password(ADMIN_PASSWORD), "must_change_password": True,
+            "password_updated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(), "previous_email": prev_owner}})
+        if moved.modified_count:
+            logger.info(f"Owner login moved {prev_owner} -> {ADMIN_EMAIL}")
     await seed_admin(ADMIN_EMAIL, ADMIN_PASSWORD, os.environ.get("ADMIN_NAME", "William O. Smith"), role="super_admin")
 
     # Additional admins (slots 2..5)
@@ -3221,7 +3263,7 @@ from db_manager import build_db_router
 api.include_router(build_db_router(db=db, get_current_user=get_current_user))   # /api/admin/db/*
 from sms_engine import is_valid_e164
 from console_admin import build as build_console_router
-api.include_router(build_console_router(db, get_current_user, hash_password, lambda raw: (lambda e: e if e and is_valid_e164(e) else None)(normalize_e164(raw)), ADMIN_EMAIL.lower()))  # /api/console/*
+api.include_router(build_console_router(db, get_current_user, hash_password, lambda raw: (lambda e: e if e and is_valid_e164(e) else None)(normalize_e164(raw)), ADMIN_EMAIL.lower(), send_email_safe))  # /api/console/*
 
 # Super-Admin inline content editing (public reads · SA writes)
 from content_labels import build_content_router

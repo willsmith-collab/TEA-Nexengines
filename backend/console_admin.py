@@ -36,6 +36,7 @@ class StaffIn(BaseModel):
     title: Optional[str] = None
     mobile_phone_number: Optional[str] = None
     staff_permissions: List[str] = []
+    send_email: bool = True
 
 
 class StaffPatch(BaseModel):
@@ -75,10 +76,26 @@ def staff_row(u: dict) -> dict:
             "mobile_phone_number": u.get("mobile_phone_number") or "",
             "sms_alerts_enabled": bool(u.get("sms_alerts_enabled")), "has_pin": bool(u.get("pin_hash")),
             "staff_permissions": u.get("staff_permissions") or [], "created_at": u.get("created_at"),
+            "must_change_password": bool(u.get("must_change_password")),
             "is_owner": False}
 
 
-def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owner_email: str) -> APIRouter:
+def access_email_html(name: str, email: str, temp: str, login_url: str) -> str:
+    return f"""<div style="font-family:Georgia,serif;background:#0B0F19;color:#E2E8F0;padding:40px;max-width:560px;margin:0 auto">
+<h1 style="color:#D4AF37;font-size:22px;margin:0 0 20px">The Exchange Alliance · Your access</h1>
+<p style="line-height:1.6">Hi {name or 'there'},</p>
+<p style="line-height:1.6">An account has been set up for you. Sign in with the details below — you'll be asked to choose your own password right away.</p>
+<table style="margin:20px 0;font-size:15px"><tr><td style="color:#94A3B8;padding-right:16px">Login email</td><td><b>{email}</b></td></tr>
+<tr><td style="color:#94A3B8;padding-right:16px">Temporary password</td><td><b style="font-family:monospace;color:#F4D88A">{temp}</b></td></tr></table>
+<p style="margin:28px 0"><a href="{login_url}" style="background:#D4AF37;color:#0B0F19;padding:14px 28px;text-decoration:none;font-weight:bold">SIGN IN</a></p>
+<p style="font-size:12px;color:#94A3B8">If you weren't expecting this, you can ignore this email.</p></div>"""
+
+
+class AccessIn(BaseModel):
+    send_email: bool = True
+
+
+def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owner_email: str, send_email: Callable) -> APIRouter:
     def require_sa(user=Depends(get_user)) -> dict:
         if user.get("role") != "super_admin":
             raise HTTPException(status_code=403, detail="Only a Super Admin can manage accounts")
@@ -106,6 +123,14 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
         flt = {k: v for k, v in {"target_kind": kind, "target_id": target_id}.items() if v}
         rows = await db[AUDIT].find(flt, {"_id": 0}).sort("at", -1).to_list(max(1, min(limit, 1000)))
         return {"entries": rows}
+
+    async def deliver_access(u: dict, temp: str, request: Request, wanted: bool) -> bool:
+        if not wanted:
+            return False
+        origin = (request.headers.get("Origin") or str(request.base_url)).rstrip("/")
+        msg_id = await send_email(u["email"], "The Exchange Alliance · Your sign-in details",
+                                  access_email_html(u.get("name"), u["email"], temp, f"{origin}/admin/login"))
+        return bool(msg_id)
 
     # ---------- staff users ----------
     async def load_user(uid: str) -> dict:
@@ -139,7 +164,7 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
                           for u in rows]}
 
     @r.post("/users", status_code=201)
-    async def create_user(body: StaffIn, user=Depends(require_sa)):
+    async def create_user(body: StaffIn, request: Request, user=Depends(require_sa)):
         email = body.email.strip().lower()
         if not body.name.strip() or "@" not in email:
             raise HTTPException(status_code=422, detail="Name and a valid email are required")
@@ -152,11 +177,12 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
                "title": (body.title or "").strip() or None, "status": "active",
                "mobile_phone_number": clean_phone(body.mobile_phone_number or ""), "sms_alerts_enabled": False,
                "staff_permissions": clean_perms(body.staff_permissions), "password_hash": hash_password(temp),
-               "created_at": now(), "created_by": who(user)}
+               "must_change_password": True, "created_at": now(), "created_by": who(user)}
         await db.users.insert_one(dict(doc))
         await audit(user, "staff", doc["id"], email, "created",
                     {k: {"from": None, "to": doc[k]} for k in ("name", "email", "role", "title", "staff_permissions")})
-        return {"user": staff_row(doc), "temporary_password": temp}
+        sent = await deliver_access(doc, temp, request, body.send_email)
+        return {"user": staff_row(doc), "temporary_password": temp, "email_sent": sent}
 
     @r.patch("/users/{uid}")
     async def edit_user(uid: str, body: StaffPatch, user=Depends(require_sa)):
@@ -220,14 +246,15 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
         return {"user": {**staff_row(fresh), "is_owner": is_owner}}
 
     @r.post("/users/{uid}/reset-password")
-    async def reset_password(uid: str, user=Depends(require_sa)):
+    async def reset_password(uid: str, request: Request, body: AccessIn = AccessIn(), user=Depends(require_sa)):
         cur = await load_user(uid)
         temp = secrets.token_urlsafe(10)
-        await db.users.update_one({"id": uid}, {"$set": {"password_hash": hash_password(temp),
-                                                         "password_updated_at": now()}})
+        await db.users.update_one({"id": uid}, {"$set": {"password_hash": hash_password(temp), "must_change_password": True,
+                                                         "password_updated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat()}})
         await db.login_attempts.delete_one({"email": cur["email"]})
         await audit(user, "staff", uid, cur["email"], "password_reset", {"password": {"from": "***", "to": "***"}})
-        return {"temporary_password": temp}
+        sent = await deliver_access(cur, temp, request, body.send_email)
+        return {"temporary_password": temp, "email_sent": sent}
 
     @r.delete("/users/{uid}/pin")
     async def clear_pin(uid: str, user=Depends(require_sa)):

@@ -73,12 +73,17 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   };
 
+  const applySession = (token, u) => {
+    localStorage.setItem(TOKEN_KEY, token);
+    setUser(u);
+  };
+
   const logout = () => {
     localStorage.removeItem(TOKEN_KEY);
     setUser(null);
   };
 
-  return <AuthCtx.Provider value={{ user, loading, login, pinLogin, googleExchange, logout }}>{children}</AuthCtx.Provider>;
+  return <AuthCtx.Provider value={{ user, loading, login, pinLogin, googleExchange, logout, applySession }}>{children}</AuthCtx.Provider>;
 };
 
 export const useAuth = () => useContext(AuthCtx);
@@ -94,6 +99,7 @@ export const ProtectedRoute = ({ children }) => {
     );
   }
   if (!user) return <Navigate to="/admin/login" state={{ from: location }} replace />;
+  if (user.must_change_password && location.pathname !== "/admin/settings") return <Navigate to="/admin/settings" replace />;
   return children;
 };
 

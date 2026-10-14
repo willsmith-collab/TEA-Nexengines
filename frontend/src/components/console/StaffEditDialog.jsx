@@ -10,10 +10,11 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
   const isNew = user && !user.id;
   const [f, setF] = useState({});
   const [secret, setSecret] = useState("");
+  const [sent, setSent] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!user) return;
-    setSecret("");
+    setSecret(""); setSent("");
     setF({ name: "", email: "", title: "", role: "staff", status: "active", mobile_phone_number: "", sms_alerts_enabled: false, ...user,
       perms: Object.fromEntries((user.staff_permissions || []).map((k) => [k, true])) });
   }, [user]);
@@ -29,7 +30,8 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
     try {
       if (isNew) {
         const { data } = await apiClient.post("/console/users", { name: f.name, email: f.email, role: f.role, title: f.title, mobile_phone_number: f.mobile_phone_number, staff_permissions });
-        setSecret(data.temporary_password); toast.success("User created");
+        setSecret(data.temporary_password); setSent(data.email_sent ? f.email : "");
+        toast.success(data.email_sent ? `User created · sign-in details emailed to ${f.email}` : "User created · email not sent, share the password below");
       } else {
         const body = Object.fromEntries(FIELDS.filter((k) => (f[k] ?? "") !== (user[k] ?? "")).map((k) => [k, f[k]]));
         if (staff_permissions.sort().join() !== [...(user.staff_permissions || [])].sort().join()) body.staff_permissions = staff_permissions;
@@ -41,7 +43,10 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
     setBusy(false);
   };
   const act = async (fn, okMsg) => { try { await fn(); toast.success(okMsg); onSaved(); } catch (e) { toast.error(formatApiError(e)); } };
-  const resetPw = () => act(async () => setSecret((await apiClient.post(`/console/users/${user.id}/reset-password`)).data.temporary_password), "Password reset");
+  const resetPw = () => act(async () => {
+    const { data } = await apiClient.post(`/console/users/${user.id}/reset-password`, { send_email: true });
+    setSecret(data.temporary_password); setSent(data.email_sent ? user.email : "");
+  }, "Temporary password created");
   const clearPin = () => window.confirm("Clear this user's PIN?") && act(() => apiClient.delete(`/console/users/${user.id}/pin`), "PIN cleared");
   const remove = () => window.confirm(`Remove ${user.name}? They lose all access immediately.`) &&
     act(async () => { await apiClient.delete(`/console/users/${user.id}`); onClose(); }, "User removed");
@@ -68,9 +73,14 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
             disabled={sa} testPrefix="staff-perm" onToggle={(k) => setF((p) => ({ ...p, perms: { ...p.perms, [k]: !p.perms[k] } }))} />
         </div>
         {secret && <SecretBox label="Temporary password" value={secret} testId="staff-temp-password" />}
+        {secret && (
+          <p data-testid="staff-access-email-status" className="text-xs text-white/60">
+            {sent ? `Sign-in details were emailed to ${sent}.` : "The email could not be sent. Copy the password above and share it securely."} They must choose their own password at first sign-in.
+          </p>
+        )}
         <div className="flex flex-wrap gap-2 justify-between pt-2">
           <div className="flex gap-2">
-            {!isNew && <Btn tone="muted" data-testid="staff-reset-password" onClick={resetPw}><KeyRound size={12} /> Reset password</Btn>}
+            {!isNew && <Btn tone="muted" data-testid="staff-reset-password" onClick={resetPw}><KeyRound size={12} /> Reset &amp; email access</Btn>}
             {!isNew && user.has_pin && <Btn tone="red" data-testid="staff-clear-pin" onClick={clearPin}><ShieldOff size={12} /> Clear PIN</Btn>}
             {!isNew && !locked && <Btn tone="red" data-testid="staff-remove" onClick={remove}><Trash2 size={12} /> Remove</Btn>}
           </div>

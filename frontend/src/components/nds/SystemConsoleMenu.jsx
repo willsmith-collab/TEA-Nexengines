@@ -28,7 +28,7 @@ import {
  *  in backend/roi.py — the API enforces the same gate server-side, so a
  *  regular partner who guesses `/admin/roi` still hits a 403. This is a
  *  UX hint, not the security boundary. */
-const SUPER_ADMIN_EMAILS = new Set(["will.s@theexchangealliance.org", "william@theexchangealliance.org"]);
+const SUPER_ADMIN_EMAILS = new Set(["will.s@theexchangealliance.com", "will.s@theexchangealliance.org", "william@theexchangealliance.org"]);
 
 const iconFor = (name) => LucideIcons[(name || "").split("-").map((x) => x[0]?.toUpperCase() + x.slice(1)).join("")] || LucideIcons.Grid3x3;
 
