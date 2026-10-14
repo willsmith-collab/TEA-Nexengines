@@ -4,6 +4,7 @@ import { Button } from "./ui/button";
 import { Menu, X, Lock } from "lucide-react";
 import MajorEventsPill from "./MajorEventsPill";
 import { MetalWordmark } from "./MetalWordmark";
+import { TeaLogo } from "../../components/TeaLogo";
 import { TAGLINE_SHORT } from "../brand";
 
 export const DEMO_URL = "https://nexengines.com/demo/exchange-alliance/preview";
@@ -56,12 +57,7 @@ export default function Header() {
         <Link to="/home" data-testid="logo-link" className="flex items-center gap-3 group shrink-0">
           {/* Master logo — full medallion, transparent BG, uncropped. Matches
               the master spec: object-contain, no border-radius, no slicing. */}
-          <img
-            src="/tea-medallion.png"
-            alt="The Exchange Alliance"
-            className="h-12 w-12 object-contain shrink-0"
-            style={{ borderRadius: 0, background: "transparent" }}
-          />
+          <TeaLogo size={48} testid="header-logo-left" className="shrink-0" />
           <div className="leading-tight hidden sm:block">
             <div className="font-display font-bold text-[15px] tracking-tight"><MetalWordmark small allGold testId="header-wordmark" /></div>
             <div className="font-mono text-[9px] tracking-[0.16em] uppercase text-[#F4D88A]/85 whitespace-nowrap" data-testid="header-tagline">{TAGLINE_SHORT}</div>
@@ -84,12 +80,16 @@ export default function Header() {
               <Lock className="h-3.5 w-3.5 mr-2"/> Portal Login
             </a>
           </Button>
+          <TeaLogo size={48} testid="header-logo-right" />
         </div>
 
-        <button onClick={() => setOpen(!open)} data-testid="mobile-menu-btn"
-          className="lg:hidden h-10 w-10 grid place-items-center text-[#F4D88A] border border-[#F4D88A]/50">
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="lg:hidden flex items-center gap-3">
+          <TeaLogo size={40} testid="header-logo-right-mobile" />
+          <button onClick={() => setOpen(!open)} data-testid="mobile-menu-btn"
+            className="h-10 w-10 grid place-items-center text-[#F4D88A] border border-[#F4D88A]/50">
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {open && (

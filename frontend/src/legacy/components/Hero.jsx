@@ -67,7 +67,7 @@ export default function Hero() {
             className="font-display text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.02]"
             data-testid="hero-headline"
           >
-            <MetalWordmark testId="hero-wordmark" />
+            <MetalWordmark allGold testId="hero-wordmark" />
           </h1>
 
           <p

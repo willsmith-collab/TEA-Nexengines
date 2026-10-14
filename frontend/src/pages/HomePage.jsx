@@ -5,6 +5,7 @@
  */
 import React, { useState } from "react";
 import { TeaWordmark } from "@/components/TeaWordmark";
+import { TeaLogo } from "@/components/TeaLogo";
 import { Link } from "react-router-dom";
 import { Editable } from "@/lib/editable";
 import {
@@ -41,24 +42,6 @@ const PAGE_CSS = `
 .tea-ticker-dot { transition: all .4s ease; }
 `;
 
-// Simple circular monogram — original "TEA" lockup inside a gold ring with a dark navy core.
-const LogoMark = ({ size = 44 }) => (
-  <svg data-testid="tea-logo-mark" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-    <defs>
-      <radialGradient id="teaCore" cx="50%" cy="38%" r="60%">
-        <stop offset="0%" stopColor="#1a1024" />
-        <stop offset="100%" stopColor="#0A0612" />
-      </radialGradient>
-      <linearGradient id="teaRing" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#F7E39B" />
-        <stop offset="55%" stopColor="#D4AF37" />
-        <stop offset="100%" stopColor="#8A5F10" />
-      </linearGradient>
-    </defs>
-    <circle cx="32" cy="32" r="30" fill="url(#teaCore)" stroke="url(#teaRing)" strokeWidth="2.5" />
-    <text x="32" y="40" textAnchor="middle" fontFamily="Oswald, serif" fontWeight="700" fontSize="22" fill="#D4AF37" letterSpacing="1">TEA</text>
-  </svg>
-);
 
 
 // ===================================================
@@ -80,8 +63,8 @@ const Header = () => {
     <header data-testid="tea-header" className="sticky top-0 z-40" style={{ background: C.teal }}>
       <div className="mx-auto max-w-[1500px] px-5 lg:px-8 py-2.5 flex items-center gap-5">
         <a href="#top" className="flex items-center gap-3 shrink-0" data-testid="tea-header-brand">
-          <LogoMark size={44} />
-          <div className="leading-tight">
+          <TeaLogo size={44} testid="tea-header-logo-left" />
+          <div className="leading-tight hidden sm:block">
             <div className="tea-wordmark text-[17px] md:text-[18px] tracking-tight uppercase" style={{ color: "#F5EFD6" }}>
               <TeaWordmark small text="THE EXCHANGE ALLIANCE" testid="home-header-wordmark" className="font-bold" />
             </div>
@@ -93,26 +76,29 @@ const Header = () => {
           {NAV.map((n) => (
             <a key={n.label} href={n.href}
               data-testid={`tea-nav-${n.label.replace(/\s+/g, "-").toLowerCase()}`}
-              className="tea-mono text-[10px] tracking-[0.22em] uppercase text-white/85 hover:text-white transition whitespace-nowrap">
+              className="tea-mono text-[10px] tracking-[0.22em] uppercase text-[#F4D88A] hover:text-white transition whitespace-nowrap">
               {n.label}
             </a>
           ))}
         </nav>
 
+        <div className="ml-auto flex items-center gap-3 shrink-0">
         <Link to="/admin/login" data-testid="tea-header-portal"
           className="hidden md:inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-white tea-mono text-[10px] tracking-[0.22em] uppercase font-bold shadow-sm"
           style={{ color: C.ink }}>
           <Lock className="h-3.5 w-3.5" /> Portal Login
         </Link>
 
-        <button type="button" aria-label="Open menu" className="xl:hidden ml-auto text-white p-2" onClick={() => setOpen((v) => !v)} data-testid="tea-header-menu">
+        <TeaLogo size={44} testid="tea-header-logo-right" />
+        <button type="button" aria-label="Open menu" className="xl:hidden text-white p-2" onClick={() => setOpen((v) => !v)} data-testid="tea-header-menu">
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
+        </div>
       </div>
       {open && (
         <div className="xl:hidden border-t border-white/15 bg-[color:var(--teal,#1E6F70)] px-5 py-4 flex flex-col gap-3" style={{"--teal":C.teal}}>
           {NAV.map((n) => (
-            <a key={n.label} href={n.href} onClick={() => setOpen(false)} className="tea-mono text-[11px] tracking-[0.2em] uppercase text-white/90">{n.label}</a>
+            <a key={n.label} href={n.href} onClick={() => setOpen(false)} className="tea-mono text-[11px] tracking-[0.2em] uppercase text-[#F4D88A]">{n.label}</a>
           ))}
           <Link to="/admin/login" className="tea-mono text-[11px] tracking-[0.2em] uppercase text-[color:var(--gold,#D4AF37)]" style={{"--gold":C.goldLight}}>Portal Login</Link>
         </div>
@@ -143,7 +129,7 @@ const Hero = () => (
         </div>
 
         <h1 data-testid="hero-headline" className="tea-wordmark text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.05] uppercase sm:whitespace-nowrap">
-          <TeaWordmark variant="tri" testid="home-hero-wordmark" />
+          <TeaWordmark testid="home-hero-wordmark" />
         </h1>
 
         <Editable keyId="home.hero.subline" as="p" className="mt-5 tea-display text-xl md:text-2xl lg:text-3xl font-bold tracking-tight leading-snug text-white/95 block">
