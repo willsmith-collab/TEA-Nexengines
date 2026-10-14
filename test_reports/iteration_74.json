@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only end-to-end testing of Central Scheduler Round 2 across resident portal, partner portal, public /schedule, admin resident week widget, and Scheduler Calendar EventForm/EventDetail. All 7 requested flows passed. Resident portal: portal-schedule-week renders, mandatory assigned event shows with 'REQUIRED' label and NO cancel button, portal-available lists non-mandatory internal group fitness session, portal-available-book-<id> books it (moves to My Schedule with portal-schedule-cancel-<id>), cancel works and returns event to Available, overlapping booking against the assigned mandatory event is hard-blocked with toast error (409 'already booked at the same location at this time', no override offered). Partner portal: logged into agency_caseworker, portal-upcoming lists next 5 partner-visible events, clicking it switches to portal-section-schedule; only partner-visible (partner_id match) and shared_program events show in portal-sch-list; internal mandatory + internal fitness correctly hidden; portal-sch-resident-<eid> + portal-sch-book-<eid> books assigned resident; portal-sch-cancel-<eid>-<rid> cancels. Public: /schedule lists public events; public-event-book opens public-book-form, submit shows public-book-success with 'Email confirmations will start soon' copy (invalid Resend key), repeat with same email -> public-book-duplicate warning + public-book-duplicate-confirm Book-anyway succeeds; full event shows public-event-full-<id> 'This session is full' and hides the Book button; /schedule/cancel?token=<cancel_token from Mongo> -> public-cancel-confirm -> public-cancel-done. Admin resident detail (Campus Resident -> TEST_SCH2 A): resident-week-widget renders 'Next 7 days · N events' strip, resident-widget-week-event-<id> opens resident-widget-detail dialog containing sch-detail. Scheduler Calendar (Pop cap_sch_01) New event form has sch-form-shared checkbox; clicking the public workshop pill shows sch-detail with sch-detail-public-bookings listing the duplicate email + strike-through cancelled bookings. Mobile 390px: /schedule and resident portal pages have docSW==innerW==390 (no horizontal overflow).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Scheduler Calendar filters sidebar", "issues": ["'From' and 'To' date inputs use the browser's default date picker (type=date) instead of a shadcn Calendar component; small polish miss but outside R2 scope."]},
+      {"screen": "Public /schedule + Resident available list", "issues": ["With leftover data from earlier iterations, duplicate TEST_SCH2 events appeared stacked (3x 'Overlap Fitness', 3x 'Open Fitness'). Not a bug in R2 code — just test-data residue I cleaned up. Flagging because the backend availability endpoint does not dedupe by title/time; a programmatic dedupe (or a 'Hide duplicates' nudge) might help if admins ever create exact duplicates by mistake."]}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/iteration_74.json", "/app/backend/tests/test_sch_engine_r2.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "ResidentWeekWidget.jsx line 18: on first open EventDetail renders 'Loading…' until /meta resolves — a tiny flash but fine. Would be cleaner to prefetch meta on widget mount instead of on first click.",
+    "ScheduleList.jsx uses fmtDay(e.start_time) as the day-grouping key — in theory two distinct days with identical localized labels could collide. Low risk in US-only app but noting.",
+    "PublicSchedulePage BookForm uses client-side `f.email.includes('@')` only; backend ultimately validates, but a stricter email regex would prevent obviously-invalid submissions. Minor.",
+    "PartnerSchedule.jsx: when a partner has 0 assigned residents the Book UI silently disappears (the select is only rendered if data.residents.length>0). Consider showing an inline hint 'Assign residents to book sessions on their behalf' for case-worker tier."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped per request)", "frontend": "100%"},
+  "test_credentials": "SA william@theexchangealliance.org / 6847Wdcaj! verified; temporary partner caseworker + resident portal token created & deleted during the run.",
+  "seed_data_creation": "Via /tmp/setup_sch2.py: 2 TEST_SCH2 residents, 1 TEST_SCH2 Caseworker partner (+ invite/password/assignment), 7 TEST_SCH2 sch_events (mandatory house meeting, open fitness, overlapping fitness, public workshop, public FULL workshop, partner-only, shared-program). ALL cleaned up afterwards: 18 sch_events, 28 sch_audit_log rows, 5 sch_public_bookings, 1 partner (+ permissions/invite/assignments), 8 TEST_SCH2 residents (+ re_portal_tokens/re_phase_history/re_participant_state/re_intake). Heather/Andrew accounts untouched.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Scheduler R2 frontend is clean end-to-end. All data-testid hooks match the spec and work. Reusable setup script at /tmp/setup_sch2.py (login response uses `token` not `access_token`; partners endpoint returns the partner object directly, not {partner:...}; sch events POST returns {events:[...], count, series_id}). Backend tests already in /app/backend/tests/test_sch_engine_r2.py (16 passing).",
+  "rca of the issue": "N/A - no bugs found."
+}
