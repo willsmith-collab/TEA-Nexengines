@@ -48,6 +48,7 @@ import RoiDashboardPage from "@/pages/admin/RoiDashboardPage";
 import PillarHealthPage from "@/pages/admin/PillarHealthPage";
 import ResidentPortalPage from "@/pages/ResidentPortalPage";
 import DocSignPage from "@/pages/DocSignPage";
+import PublicSchedulePage, { PublicScheduleCancelPage } from "@/pages/PublicSchedulePage";
 import PartnerLoginPage from "@/pages/partner/PartnerLoginPage";
 import PartnerSetPasswordPage from "@/pages/partner/PartnerSetPasswordPage";
 import PartnerPortalPage from "@/pages/partner/PartnerPortalPage";
@@ -99,6 +100,7 @@ const AppRoutes = () => {
     pathname.startsWith("/portal/") ||
     pathname.startsWith("/partner") ||
     pathname.startsWith("/doc/") ||
+    pathname.startsWith("/schedule") ||
     pathname === "/privacy";
 
   return (
@@ -162,6 +164,8 @@ const AppRoutes = () => {
           <Route path="/partner/set-password" element={<PartnerSetPasswordPage />} />
           <Route path="/partner" element={<PartnerPortalPage />} />
           <Route path="/doc/sign" element={<DocSignPage />} />
+          <Route path="/schedule" element={<PublicSchedulePage />} />
+          <Route path="/schedule/cancel" element={<PublicScheduleCancelPage />} />
           {/* Checkout */}
           <Route path="/checkout/success" element={<CheckoutSuccess />} />
           <Route path="/checkout/cancel" element={<CheckoutCancel />} />

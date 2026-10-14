@@ -35,3 +35,12 @@ export const toLocalInput = (iso) => {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
 export const fromLocalInput = (v) => new Date(v).toISOString();
+
+const raw = (headers, params) => ({
+  get: (path, p) => axios.get(`${BASE}${path}`, { headers: headers(), params: { ...params, ...p } }).then((r) => r.data),
+  post: (path, body) => axios.post(`${BASE}${path}`, body, { headers: headers(), params }).then((r) => r.data),
+});
+export const residentSchApi = (token) => raw(() => ({}), { token });
+export const partnerSchApi = raw(() => ({ Authorization: `Bearer ${localStorage.getItem("tea_partner_token")}` }));
+export const publicSchApi = raw(() => ({}));
+export const fmtDay = (iso) => new Date(iso).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });

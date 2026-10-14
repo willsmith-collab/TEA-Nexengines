@@ -29,6 +29,7 @@ class EventIn(BaseModel):
     assigned_resident_ids: List[str] = []
     partner_id: Optional[str] = None
     is_mandatory: bool = False
+    shared_program: bool = False
     visibility: Literal[VISIBILITY] = "internal"
     notes: str = Field(default="", max_length=4000)
     override: bool = False            # admin override of hard blocks
@@ -81,9 +82,10 @@ def build(db, get_user) -> APIRouter:
         for ev in occ:
             res = evaluate(ev, others, names)
             known = {_key(c) for c in prior.get(ev.get("id"), {}).get("conflicts", [])}
-            before_count = len(prior.get(ev.get("id"), {}).get("assigned_resident_ids", []))
+            p = prior.get(ev.get("id"), {})
+            before_count = len(p.get("assigned_resident_ids", [])) + int(p.get("public_count") or 0)
             for b in res["blocks"]:
-                if _key(b) in known or (b["kind"] == "capacity" and before_count >= len(ev["assigned_resident_ids"])):
+                if _key(b) in known or (b["kind"] == "capacity" and before_count >= len(ev["assigned_resident_ids"]) + int(ev.get("public_count") or 0)):
                     continue
                 blocks.append({**b, "occurrence_start": ev["start_time"]})
             warnings += [{**w, "occurrence_start": ev["start_time"]} for w in res["warnings"] if _key(w) not in known]
@@ -105,7 +107,7 @@ def build(db, get_user) -> APIRouter:
                 "assigned_staff_ids": list(dict.fromkeys(body.assigned_staff_ids)),
                 "assigned_resident_ids": list(dict.fromkeys(body.assigned_resident_ids)),
                 "current_enrollment": len(set(body.assigned_resident_ids)), "partner_id": body.partner_id,
-                "is_mandatory": body.is_mandatory, "visibility": body.visibility, "notes": body.notes}
+                "is_mandatory": body.is_mandatory, "shared_program": body.shared_program, "visibility": body.visibility, "notes": body.notes}
 
     def _times(body: EventIn) -> tuple:
         s, e = to_utc(body.start_time), to_utc(body.end_time)
@@ -158,6 +160,10 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=404, detail="Event not found")
         return {**ev, "names": await _names({*ev["assigned_resident_ids"], *ev["assigned_staff_ids"]})}
 
+    @r.get("/events/{eid}/public-bookings")
+    async def public_bookings(eid: str, _=Depends(get_user)):
+        return {"bookings": await db.sch_public_bookings.find({"event_id": eid}, {"_id": 0, "cancel_token": 0}).sort("booked_at", 1).to_list(1000)}
+
     @r.get("/audit")
     async def audit_log(event_id: Optional[str] = None, action: Optional[str] = None, limit: int = 300, _=Depends(get_user)):
         q = {**({"$or": [{"event_id": event_id}, {"series_id": event_id}]} if event_id else {}), **({"action": action} if action else {})}
@@ -175,7 +181,8 @@ def build(db, get_user) -> APIRouter:
         rule = body.recurring.model_dump() if body.recurring.enabled else {"enabled": False}
         series_id = new_id() if rule["enabled"] else None
         base = _fields(body)
-        occ = [{"id": new_id(), **base, "start_time": a, "end_time": b} for a, b in expand(s, e, rule)]
+        occ = [{"id": new_id(), **base, "public_count": 0, "self_booked_resident_ids": [], "partner_bookings": [],
+                "start_time": a, "end_time": b} for a, b in expand(s, e, rule)]
         accepted = await _check(occ, {}, user, body, set())
         docs = []
         for i, o in enumerate(occ):
@@ -213,7 +220,12 @@ def build(db, get_user) -> APIRouter:
         out = []
         for before, o in zip(targets, occ):
             mine = before.get("conflicts", []) + [c for c in accepted if c["occurrence_start"] == o["start_time"]]
-            patch = {k: o[k] for k in (*base, "start_time", "end_time")} | {"conflicts": mine, "has_conflicts": bool(mine), "updated_at": now()}
+            kept = set(o["assigned_resident_ids"])
+            patch = {k: o[k] for k in (*base, "start_time", "end_time")} | {
+                "conflicts": mine, "has_conflicts": bool(mine), "updated_at": now(),
+                "current_enrollment": len(kept) + int(before.get("public_count") or 0),
+                "self_booked_resident_ids": [x for x in before.get("self_booked_resident_ids", []) if x in kept],
+                "partner_bookings": [x for x in before.get("partner_bookings", []) if x["resident_id"] in kept]}
             await db[C["events"]].update_one({"id": before["id"]}, {"$set": patch})
             after = {**before, **patch}
             await audit(db, user, "update", before=before, after=after)

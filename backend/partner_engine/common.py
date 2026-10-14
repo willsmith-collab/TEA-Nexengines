@@ -18,11 +18,12 @@ PERMISSIONS = {
     "submit_referrals": "Submit referrals",
     "manage_sponsorships": "View their own sponsorships",
     "access_all_residents": "Resident access beyond their assignments",
+    "book_resident_sessions": "Book their assigned residents into partner-visible scheduler sessions",
 }
 TYPE_DEFAULTS = {
     "volunteer_mentor": {"view_resident_profile", "view_resident_pillar"},
     "agency_caseworker": {"view_resident_profile", "view_resident_pillar", "view_resident_phi",
-                          "view_agency_distributions"},
+                          "view_agency_distributions", "book_resident_sessions"},
     "org_ambassador": {"view_program_stats", "submit_referrals", "manage_sponsorships"},
 }
 

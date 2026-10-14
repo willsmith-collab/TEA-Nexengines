@@ -5,6 +5,21 @@ import { colorOf, fmtDateTime, schApi, schErr } from "@/lib/schApi";
 import { btnGold, btnGreen, btnRed, field, useLoad } from "@/components/nds/windows/finance/parts";
 import { ConflictBadge } from "@/components/nds/windows/sch/parts";
 
+function PublicBookings({ id }) {
+  const [s] = useLoad(() => schApi.get(`/events/${id}/public-bookings`), [id]);
+  const rows = s.data?.bookings || [];
+  return (
+    <div data-testid="sch-detail-public-bookings" className="space-y-1">
+      <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">Public bookings · {rows.filter((b) => b.status === "active").length}</div>
+      {rows.map((b) => (
+        <div key={b.id} className={`text-xs ${b.status === "active" ? "text-white/85" : "text-nex-muted line-through"}`}>
+          {b.name} · {b.email} · {b.phone}{b.duplicate_flag && <span className="ml-1 text-amber-300">(duplicate email)</span>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const Row = ({ k, children }) => <div className="flex gap-2 text-xs"><span className="w-24 shrink-0 text-nex-muted">{k}</span><span className="text-white/85 min-w-0">{children}</span></div>;
 
 /** Side panel: assignees, capacity bar, conflict status, edit / cancel / complete. */
@@ -43,6 +58,8 @@ export default function EventDetail({ id, meta, onClose, onEdit, onChanged }) {
       <Row k="Staff"><span data-testid="sch-detail-staff">{e.assigned_staff_ids.map((x) => e.names[x] || x).join(", ") || "—"}</span></Row>
       {e.partner_id && <Row k="Partner">{meta.partners.find((p) => p.id === e.partner_id)?.name || e.partner_id}</Row>}
       {e.notes && <Row k="Notes">{e.notes}</Row>}
+      {e.shared_program && <Row k="Shared">All partners can see this</Row>}
+      {e.visibility === "public" && <PublicBookings id={e.id} />}
       <div data-testid="sch-detail-conflicts" className="space-y-1">
         <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">Conflict status</div>
         {e.conflicts.length ? e.conflicts.map((c, i) => (

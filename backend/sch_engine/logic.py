@@ -75,10 +75,11 @@ def evaluate(ev: dict, others: list[dict], names: dict) -> dict:
                     "message": f"Manager {names.get(sid, '')} is already hosting {o['title']} at this time".replace("  ", " ")}
             (warnings if is_group(ev["event_type"]) else blocks).append(item)
     cap = ev.get("max_capacity")
-    if cap and len(ev.get("assigned_resident_ids") or []) > cap:
+    count = len(ev.get("assigned_resident_ids") or []) + int(ev.get("public_count") or 0)
+    if cap and count > cap:
         blocks.append({"kind": "capacity", "subject_id": None, "subject_name": None, "other_event_id": None,
                        "other_title": None, "start_time": ev["start_time"],
-                       "message": f"{ev['title']} is full ({cap} max, {len(ev['assigned_resident_ids'])} assigned)"})
+                       "message": f"{ev['title']} is full ({cap} max, {count} enrolled)"})
     return {"blocks": blocks, "warnings": warnings}
 
 

@@ -11,7 +11,7 @@ const blank = (start) => {
   const s = start || new Date(Math.ceil(Date.now() / 3600000) * 3600000);
   return { title: "", event_type: "case_management", location: "", start: toLocalInput(s.toISOString()), end: toLocalInput(new Date(s.getTime() + 3600000).toISOString()),
     recurring: { enabled: false, freq: "weekly", interval: 1, days: [], until: null }, max_capacity: "", assigned_staff_ids: [], assigned_resident_ids: [],
-    partner_id: "", is_mandatory: false, visibility: "internal", notes: "" };
+    partner_id: "", is_mandatory: false, shared_program: false, visibility: "internal", notes: "" };
 };
 const fromEvent = (e) => ({ ...blank(), ...e, start: toLocalInput(e.start_time), end: toLocalInput(e.end_time), max_capacity: e.max_capacity || "", partner_id: e.partner_id || "",
   recurring: { enabled: false, freq: "weekly", interval: 1, days: [], until: null } });
@@ -28,7 +28,7 @@ export default function EventForm({ meta, rec, startAt, onClose, onSaved }) {
     const body = { title: f.title, event_type: f.event_type, location: f.location, start_time: fromLocalInput(f.start), end_time: fromLocalInput(f.end),
       recurring: rec ? { enabled: false } : f.recurring, max_capacity: f.max_capacity ? Number(f.max_capacity) : null,
       assigned_staff_ids: f.assigned_staff_ids, assigned_resident_ids: f.assigned_resident_ids, partner_id: f.partner_id || null,
-      is_mandatory: f.is_mandatory, visibility: f.visibility, notes: f.notes, apply_to: applyTo, ...extra };
+      is_mandatory: f.is_mandatory, shared_program: !!f.shared_program, visibility: f.visibility, notes: f.notes, apply_to: applyTo, ...extra };
     try {
       const d = rec ? await schApi.put(`/events/${rec.id}`, body) : await schApi.post("/events", body);
       toast.success(rec ? `Saved ${d.count} event(s)` : `Created ${d.count} event(s)`);
@@ -63,6 +63,7 @@ export default function EventForm({ meta, rec, startAt, onClose, onSaved }) {
               <option value="">No partner</option>{meta.partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             <label className="flex items-center gap-2 text-sm text-nex-silver"><input type="checkbox" data-testid="sch-form-mandatory" checked={f.is_mandatory} onChange={(e) => set("is_mandatory", e.target.checked)} /> Mandatory</label>
+            <label className="flex items-center gap-2 text-sm text-nex-silver"><input type="checkbox" data-testid="sch-form-shared" checked={!!f.shared_program} onChange={(e) => set("shared_program", e.target.checked)} /> Shared program calendar (all partners)</label>
           </div>
           <div className="grid sm:grid-cols-2 gap-2">
             <PeoplePicker label="Residents" testid="sch-form-residents" people={meta.residents} value={f.assigned_resident_ids} onChange={(v) => set("assigned_resident_ids", v)} />

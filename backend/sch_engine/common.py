@@ -69,7 +69,7 @@ def snapshot(ev: dict) -> dict:
 async def audit(db, user, action: str, before: dict = None, after: dict = None, note: str = "") -> None:
     """Insert-only audit row; there are no update/delete routes for sch_audit_log."""
     ref = after or before or {}
-    await db[C["audit"]].insert_one({"id": new_id(), "at": now(), "actor": actor(user), "action": action,
+    await db[C["audit"]].insert_one({"id": new_id(), "at": now(), "actor": user if (user or {}).get("kind") else {**actor(user), "kind": "staff"}, "action": action,
                                      "event_id": ref.get("id"), "series_id": ref.get("series_id"),
                                      "event_title": ref.get("title"), "note": note,
                                      "before": snapshot(before), "after": snapshot(after)})

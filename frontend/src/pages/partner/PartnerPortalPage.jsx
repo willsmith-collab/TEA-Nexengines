@@ -10,6 +10,8 @@ import ProgramStatsView from "@/components/nds/windows/partner/ProgramStatsView"
 import { partnerDocApi } from "@/lib/docApi";
 import { RecipientInbox } from "@/components/nds/windows/doc/parts";
 
+import PartnerSchedule, { PartnerUpcoming } from "@/components/nds/windows/sch/PartnerSchedule";
+
 const PortalDocuments = () => <RecipientInbox api={partnerDocApi} listPath="/portal/partner/assignments" prefix="portal-docs" />;
 
 function PortalStats() {
@@ -21,7 +23,7 @@ function PortalStats() {
 
 const SECTIONS = [["residents", "Residents", "view_resident_profile", PortalResidents], ["agency", "Agency distributions", "view_agency_distributions", PortalAgency],
   ["referrals", "Referrals", "submit_referrals", PortalReferrals], ["sponsorships", "Sponsorships", "manage_sponsorships", PortalSponsorships],
-  ["stats", "Program stats", "view_program_stats", PortalStats], ["documents", "Documents", null, PortalDocuments]];
+  ["stats", "Program stats", "view_program_stats", PortalStats], ["schedule", "Schedule", null, PartnerSchedule], ["documents", "Documents", null, PortalDocuments]];
 
 export default function PartnerPortalPage() {
   const nav = useNavigate();
@@ -51,7 +53,8 @@ export default function PartnerPortalPage() {
               className={`text-left whitespace-nowrap px-3 py-2 rounded-md text-sm transition-colors ${active?.[0] === k ? "bg-[#d4a017]/10 text-[#d4a017]" : "text-white/60 hover:text-white hover:bg-white/[0.03]"}`}>{l}</button>
           ))}
         </nav>
-        <main data-testid={`portal-section-${active?.[0] || "none"}`}>
+        <main data-testid={`portal-section-${active?.[0] || "none"}`} className="space-y-5">
+          {active?.[0] !== "schedule" && <PartnerUpcoming onOpen={() => setSection("schedule")} />}
           {active ? React.createElement(active[3], { perms: me.permissions }) : <p data-testid="portal-no-access" className="text-white/60">Your account doesn't have any views enabled yet. Your Exchange Alliance contact can update your access.</p>}
         </main>
       </div>

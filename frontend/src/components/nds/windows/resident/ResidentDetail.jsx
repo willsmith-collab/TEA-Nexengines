@@ -7,6 +7,7 @@ import NotesTab from "./NotesTab";
 import CheckInsTab from "./CheckInsTab";
 import PhaseTab from "./PhaseTab";
 import DocumentsTab from "./DocumentsTab";
+import ResidentWeekWidget from "@/components/nds/windows/sch/ResidentWeekWidget";
 
 const TABS = [
   ["profile", "Profile", ProfileTab],
@@ -57,6 +58,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged }) {
             </div>
           </div>
         )}
+        {resident && <ResidentWeekWidget residentId={residentId} />}
         <div role="tablist" className="mt-3 flex gap-1 overflow-x-auto">
           {TABS.map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}

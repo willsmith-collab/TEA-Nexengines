@@ -3233,8 +3233,10 @@ for _par_router in build_partner_engine(db, get_current_user, send_email_safe):
     api.include_router(_par_router)
 
 # Central Scheduler — sch_* collections (/api/sch/*)
-from sch_engine import build_sch_router, startup as _sch_startup
+from sch_engine import build_sch_portals, build_sch_router, startup as _sch_startup
+from partner_engine import auth as _par_auth_mod
 api.include_router(build_sch_router(db, get_current_user))
+api.include_router(build_sch_portals(db, _par_auth_mod.build_dependency(db), send_email_safe))
 
 @app.on_event("startup")
 async def _sch_engine_startup():
