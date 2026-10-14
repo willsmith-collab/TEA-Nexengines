@@ -259,4 +259,11 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Database Manager: per-record JSON edit (`GET .../raw`, `PATCH /admin/db/collections/{c}/{id}`), locked fields blocked, audited.
 - Legacy /api/admin/users write endpoints now SA-only. UI: `/admin/users` → ConsoleAccountsPage (tabs Staff/Partners/Residents/Audit); old UsersPage removed.
 - Tests: backend/tests/test_system_console.py 28/28; iteration_75 frontend pass.
+## 2026-06 — Legacy Public Site Port — DONE
+- Source recovered from the old app's public JS/CSS source maps (read-only). 21 public pages ported 1:1 into `/app/frontend/src/legacy/` (pages, components, ui, lib, hooks, brand.js) and mounted by `LegacySite.jsx` via `isLegacyPath()` in App.js. Styles are in `legacy/legacy.css`, scoped to `.tea-legacy`; fonts are injected as <link> tags.
+- Routes: /home (old `/`), /four-pillars, /roadmap, /impact, /donate, /intake, /employers, /labor, /alliances, /alliances/verified, /events, /supporters, /life-empowerment/*, /universal-case-management, /legal/{privacy,terms,security,hipaa,baa}, /sms/{subscribe,terms,privacy}. The existing `/` and `/privacy` are untouched.
+- Backend `/app/backend/public_site.py` → `/api/site/*`. Content is seeded into `site_content` from `public_site_seed/*.json` (legacy snapshot). Impact totals are a snapshot except live resident/bed counts. Forms → site_newsletter, site_inquiries, site_labor_leads, site_intake_submissions, site_baa_requests, site_sms_optins, site_life_partnership_leads, site_life_intakes (file in Object Storage). Owner email alerts go to ADMIN_ALERT_EMAILS. Events (site_events) and supporters (site_supporters) are empty, same as on the old site.
+- Donations: Stripe Checkout using a fresh claimable sandbox (expired one deleted 2026-10-14; .env STRIPE_* updated), no tax handling, `site_donations`, status polled on return.
+- Tests: backend/tests/test_public_site.py 32/32; iteration_76 frontend 27/27 routes.
+- Backlog: admin inbox for site_* form submissions; event/supporter editors; Stripe webhook for site donations.
 

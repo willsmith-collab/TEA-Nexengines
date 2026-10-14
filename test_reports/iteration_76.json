@@ -1,0 +1,30 @@
+{
+  "summary": "End-to-end verification of the ported legacy TEA public pages (21 routes + life-empowerment subroutes + sms + legal) and their /api/site/* backing. Backend: wrote /app/backend/tests/test_public_site.py with 32 pytest cases covering ALL live-data endpoints (community-impact all+30d, roadmap, campaign-goal, events, events/summary, supporters, life-public config/leadership/services, labor-config, intake-schema), ALL forms (newsletter new + duplicate + invalid, inquiries, labor-leads valid+bad-tier, intake missing-required + full submit, BAA, SMS invalid-phone + no-consent + valid, life partnership-lead, life multipart intake), and donate (invalid tier -> 422, invalid origin -> 422, spark/anchor/career all return a real https://checkout.stripe.com URL + session_id, status 404 for unknown, status reports pending/amount for a fresh session). ALL 32 PASS in 4.8s. Frontend: visited all 27 public routes - every one returns 200 and renders inside the <div data-testid='legacy-site'> wrapper (TEA light theme on exchange/legal/sms/intake/donate/etc pages, L.I.F.E. layout on /life-empowerment/*). /life-empowerment/training and /life-empowerment/consulting correctly redirect to /services. Header logo + 'Home' link point to /home (data-testid=logo-link, nav-home). Regression confirmed: this platform's existing / and /privacy are UNTOUCHED (no legacy-site marker, / renders the NEX/TEA PublicShell home, /privacy renders the dark 'Application Privacy Policy' PublicShell page). Donate flow verified live: clicking data-testid=donate-tier-spark on /donate hits POST /api/site/donate/checkout and the browser lands on checkout.stripe.com/c/pay/cs_test_... in test mode. Impact ticker on /home counts up and after ~5s shows live numbers (159 beds, 250+ partners, 450 care hours, 260 case notes, ticker-value-care_hours=435, case_hours=252). Footer newsletter (data-testid=newsletter-email + newsletter-submit) accepts an email and the UI confirms subscription. BAA page shows a complete form (baa-input-org/type/contact-name/-title/-email/-phone/phi-scope/notes + baa-submit) and submit path reaches success. SMS /sms/subscribe form (sms-subscribe-fullname/phone/relationship/consent-checkbox/submit) shows an inline validation error on 'abc' phone input. Labor calculator /labor exposes labor-tier-general/skilled/specialty, slider-hours/workers/duration, labor-estimate-tea/market/savings, labor-cta-btn. Intake wizard /intake renders 'Step 1 of 4' with Basic Info / Your Situation / Household & Needs / Consent & Submit tabs, 'Clear draft' link, First/Last/Email required + DOB. No console errors on any route.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/intake wizard", "issues": ["DOB field uses the browser's native <input type='date'> picker (mm/dd/yyyy) rather than a shadcn calendar. The original legacy TEA site uses the same native picker so this preserves 1:1 parity, but flagging per the design-review checklist."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_public_site.py",
+    "/app/test_reports/pytest/public_site.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "public_site.py uses `os.environ['STRIPE_SECRET_KEY']` inside each donate handler - fine but a hard KeyError if the env var is ever unset. A clearer 503 would be friendlier than a bare 500, but acceptable.",
+    "donate_checkout stores the pending donation row AFTER Stripe session creation; the row is written with status='pending' and only promoted to 'paid' on the subsequent /donate/status/{id} poll (there's no webhook). That is OK for test mode but in prod a Stripe webhook would be more robust against a user closing the tab before returning to /donate?thankyou=1.",
+    "campaign_goal() sums ALL paid donations each request on top of the seeded raised_dollars - small-N today, but once the collection grows this should be an aggregation pipeline or cached counter.",
+    "LegacySite route table is a flat list; the LEGACY_PREFIXES array in LegacySite.jsx has to be kept in sync manually with new routes - a small refactor could derive it from the <Route path> list."
+  ],
+  "updated_files": ["/app/backend/tests/test_public_site.py", "/app/test_reports/iteration_76.json"],
+  "success_rate": {"backend": "100% (32/32)", "frontend": "100% of reachable public routes (27/27) + regression / and /privacy preserved"},
+  "test_credentials": "Not required for public pages. Stripe test card 4242 4242 4242 4242 was NOT executed end-to-end in this run (would require manual card entry on checkout.stripe.com); the Stripe redirect itself was verified live. SA login was not re-tested this iteration - previous iteration_75 covers /admin/login.",
+  "seed_data_creation": "None. Each form test uses TEST_ prefixed emails/orgs created inline. Donations create pending Stripe test sessions only.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Reusable regression file: /app/backend/tests/test_public_site.py (32 tests, ~5s). Run with REACT_APP_BACKEND_URL exported (pytest fixture reads from env). All public routes mounted inside /app/frontend/src/legacy/LegacySite.jsx; the isLegacyPath() helper gates the branch in App.js so new legacy routes must be added to BOTH LEGACY_PREFIXES and the <Routes> block. Donate flow uses POST /api/site/donate/checkout -> checkout.stripe.com -> success_url back to /donate?thankyou=1&session_id={CHECKOUT_SESSION_ID}; status endpoint lazily reconciles with Stripe when polled. Impact ticker numbers animate in from 0 so wait ~5s before asserting values. Events and supporters lists are empty by design (same as the old platform's empty-state). The BAA template PDF link in /legal/baa is intentionally broken (mirrors old site).",
+  "rca of the issue": "N/A - no bugs found. Port is clean."
+}
