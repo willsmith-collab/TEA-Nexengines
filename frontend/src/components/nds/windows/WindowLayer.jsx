@@ -57,6 +57,9 @@ import DocGeneratorContent from "@/components/nds/windows/DocGeneratorContent";
 import DocAssignmentsContent from "@/components/nds/windows/DocAssignmentsContent";
 import DocSignaturesContent from "@/components/nds/windows/DocSignaturesContent";
 import DocVaultContent from "@/components/nds/windows/DocVaultContent";
+import SchCalendarContent from "@/components/nds/windows/SchCalendarContent";
+import SchConflictsContent from "@/components/nds/windows/SchConflictsContent";
+import SchAuditContent from "@/components/nds/windows/SchAuditContent";
 
 const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -107,6 +110,9 @@ const KIND_MAP = {
   doc_assignments: { Content: DocAssignmentsContent, kicker: "// DOCUMENT · ASSIGNMENTS" },
   doc_signatures: { Content: DocSignaturesContent, kicker: "// DOCUMENT · SIGNATURES" },
   doc_vault: { Content: DocVaultContent, kicker: "// DOCUMENT · VAULT" },
+  sch_calendar: { Content: SchCalendarContent, kicker: "// SCHEDULER · CALENDAR" },
+  sch_conflicts: { Content: SchConflictsContent, kicker: "// SCHEDULER · CONFLICTS & OVERRIDES" },
+  sch_audit: { Content: SchAuditContent, kicker: "// SCHEDULER · AUDIT LOG" },
 };
 
 const titleFor = (win) => {

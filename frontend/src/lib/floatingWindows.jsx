@@ -67,6 +67,9 @@ const DEFAULT_SIZE = {
   doc_assignments: { w: 940, h: 780 },
   doc_signatures: { w: 900, h: 760 },
   doc_vault: { w: 1040, h: 780 },
+  sch_calendar: { w: 1320, h: 860 },
+  sch_conflicts: { w: 900, h: 760 },
+  sch_audit: { w: 980, h: 780 },
 };
 
 const cascadeStep = 32;

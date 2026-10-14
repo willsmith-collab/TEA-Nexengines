@@ -3232,6 +3232,14 @@ from partner_engine import build_partner_engine, startup as _par_startup
 for _par_router in build_partner_engine(db, get_current_user, send_email_safe):
     api.include_router(_par_router)
 
+# Central Scheduler — sch_* collections (/api/sch/*)
+from sch_engine import build_sch_router, startup as _sch_startup
+api.include_router(build_sch_router(db, get_current_user))
+
+@app.on_event("startup")
+async def _sch_engine_startup():
+    await _sch_startup(db)
+
 # Document Engine — doc_* collections (/api/doc/*)
 from doc_engine import build_doc_engine, startup as _doc_startup
 for _doc_router in build_doc_engine(db, get_current_user, send_email_safe):
