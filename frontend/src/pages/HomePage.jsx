@@ -83,7 +83,7 @@ const Header = () => {
           <LogoMark size={44} />
           <div className="leading-tight">
             <div className="tea-wordmark text-[17px] md:text-[18px] tracking-tight uppercase" style={{ color: "#F5EFD6" }}>
-              <span className="font-bold">THE EXCHANGE</span> <span className="font-bold" style={{ color: C.goldLight }}>ALLIANCE</span>
+              <TeaWordmark small text="THE EXCHANGE ALLIANCE" testid="home-header-wordmark" className="font-bold" />
             </div>
             <div className="tea-mono text-[8.5px] tracking-[0.3em] uppercase text-white/70 mt-0.5">The Last · The Least · The Lost</div>
           </div>
@@ -142,10 +142,8 @@ const Hero = () => (
           <Editable keyId="home.hero.eyebrow" as="span" className="tea-mono text-[10px] tracking-[0.25em] uppercase text-white/90">Commitment to Career · Three Phases</Editable>
         </div>
 
-        <h1 data-testid="hero-headline" className="tea-wordmark text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-[1] uppercase whitespace-nowrap">
-          <span className="tea-metal tea-metal-gold">The</span>{" "}
-          <span className="tea-metal tea-metal-teal">Exchange</span>{" "}
-          <span className="tea-metal tea-metal-gold">Alliance</span>
+        <h1 data-testid="hero-headline" className="tea-wordmark text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.05] uppercase sm:whitespace-nowrap">
+          <TeaWordmark variant="tri" testid="home-hero-wordmark" />
         </h1>
 
         <Editable keyId="home.hero.subline" as="p" className="mt-5 tea-display text-xl md:text-2xl lg:text-3xl font-bold tracking-tight leading-snug text-white/95 block">
