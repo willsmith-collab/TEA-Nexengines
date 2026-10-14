@@ -321,3 +321,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Finance Engine paychecks: NEW PATCH /api/fin/paychecks/{id} (edit pending/flagged; reason required; balanced split; history with changes from→to) and PATCH /{id}/void (notes; nothing posted). Verify now requires a balanced split. Every status change is recorded in history[]. Verified/voided paychecks are locked (409). UI: Approve/Edit/Void plus a "money trail" in PaychecksTab (PaycheckEdit.jsx).
 - NEW GET /api/fin/residents/{rid}/legacy. FinancialTab.jsx is read-only: balances, gross-gap card, paychecks, savings requests, ledger (latest 200), legacy payouts.
 - The 1 budget-log expense (8/8 $66.88) was not imported.
+
+## 2026-06 — Paycheck source tracing and re-flag (Quashawn, PREVIEW)
+- Legacy paychecks came from: labor invoices (labor_invoice_slices → landlord_labor_invoices, via sa_paycheck_id = slice.paycheck_id): 13; timecards (life_timecards.linked_paycheck_id): 2; mirror records with no invoice: 3; typed in by staff: 5. Only the staff-typed paychecks have ledger rows (financial_transactions.linked_paycheck_id); invoice-made ones posted nothing.
+- fin_paychecks.source_info {kind, label, invoice/work week/hours/line_pay, ledger_linked} is set by sources() in legacy_resident_financial.py and shown in PaychecksTab and FinancialTab.
+- Flagged (user choice): invoice-made 10/9 and 10/23 (likely replaced by typed-in 10/2 and 10/9; never posted) and typed-in 9/11 (ledger_already_posted).
+- Safeguard: if ledger_already_posted, verify means "Keep" (re-lock, nothing posted), and edit/void return 409 until a ledger correction is posted. The UI shows a Keep button plus a note.
+- TODO for rollout: replace the naive flags() (same-Friday/future) with matching invoice work weeks against typed-in paychecks. The imported pay_period_start is a guess (end − 6 days).

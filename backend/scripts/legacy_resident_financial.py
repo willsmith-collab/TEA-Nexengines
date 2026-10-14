@@ -93,6 +93,34 @@ def log(now, rid, src, dst, read, written, skipped_deleted):
                                      "skipped_count": read - written, "skipped_deleted": skipped_deleted, "timestamp": now})
 
 
+def L(name):
+    return json.load(open(f"/app/backend/legacy_cache/{name}.json"))["documents"]
+
+
+def sources(rid: str, live: list) -> None:
+    slices = {x["paycheck_id"]: x for x in L("labor_invoice_slices") if x.get("resident_id") == rid}
+    invoices = {x["id"]: x for x in L("landlord_labor_invoices")}
+    cards = {x["linked_paycheck_id"]: x for x in L("life_timecards") if x.get("linked_paycheck_id")}
+    linked = {t["linked_paycheck_id"] for t in db.financial_transactions.find(
+        {"resident_id": rid, "deleted_at": None, "linked_paycheck_id": {"$ne": None}}, {"linked_paycheck_id": 1})}
+    for p in live:
+        sid, sl, tc = p.get("sa_paycheck_id"), slices.get(p.get("sa_paycheck_id")), cards.get(p.get("sa_paycheck_id"))
+        if sl:
+            inv = invoices.get(sl["parent_invoice_id"]) or {}
+            info = {"kind": "invoice", "label": f"Labor invoice {sl['parent_short_id']} ({inv.get('status')}) · work {sl['pay_period_start']}→{sl['pay_period_end']} · {sl['hours']:g} hrs · invoice paid him ${sl['line_pay']:,.2f}",
+                    "invoice_short_id": sl["parent_short_id"], "invoice_status": inv.get("status"), "work_start": sl["pay_period_start"],
+                    "work_end": sl["pay_period_end"], "hours": sl["hours"], "line_pay": sl["line_pay"], "vendor": sl.get("vendor_name")}
+        elif tc:
+            info = {"kind": "timecard", "label": f"Timecard · work {tc['period_start']}→{tc['period_end']} · {tc['total_hours']:g} hrs · {tc.get('client_name')}",
+                    "work_start": tc["period_start"], "work_end": tc["period_end"], "hours": tc["total_hours"], "vendor": tc.get("client_name")}
+        elif sid:
+            info = {"kind": "mirror_no_invoice", "label": f"Old-platform paycheck record · {p.get('source_employer_name') or '—'} · no matching invoice found"}
+        else:
+            info = {"kind": "staff_typed", "label": "Typed in by staff · no invoice or timecard behind it"}
+        info["ledger_linked"] = p["id"] in linked
+        db.fin_paychecks.update_one({"legacy.source_id": p["id"], "resident_id": rid}, {"$set": {"source_info": info}})
+
+
 def main(rid: str) -> None:
     now, today = datetime.now(timezone.utc).isoformat(), datetime.now(timezone.utc).date().isoformat()
     lit = db.resident_financial_literacy.find_one({"resident_id": rid}, {"_id": 0}) or {"paychecks": []}
@@ -100,6 +128,7 @@ def main(rid: str) -> None:
     fl = flags(live, today)
     n = copy("fin_paychecks", rid, live, lambda p: paycheck(p, rid, fl.get(p["id"]), now))
     log(now, rid, "resident_financial_literacy.paychecks", "fin_paychecks", len(lit["paychecks"]), n, len(lit["paychecks"]) - len(live))
+    sources(rid, live)
     print(f"paychecks: {len(lit['paychecks'])} read · {len(live)} live · {n} written · flagged {len(fl)}")
     for pid, why in fl.items():
         print("   FLAG", next(p for p in live if p["id"] == pid)["pay_period_friday"], "·", why)

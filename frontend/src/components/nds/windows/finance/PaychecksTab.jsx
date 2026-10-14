@@ -18,6 +18,7 @@ function PaycheckRow({ pc, onChanged }) {
     catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
   };
   const [tone, label] = PAYCHECK_CHIP[pc.status];
+  const posted = !!pc.ledger_already_posted;
   return (
     <li data-testid={`fin-paycheck-item-${pc.id}`} className="p-4 space-y-2">
       <div className="flex flex-wrap items-center gap-3">
@@ -30,6 +31,7 @@ function PaycheckRow({ pc, onChanged }) {
       <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-nex-muted">
         {SPLIT_KEYS.map(([k, l]) => <span key={k}>{l} {money(pc.split[k] || 0)}</span>)}
       </div>
+      {pc.source_info && <div data-testid={`fin-paycheck-source-${pc.id}`} className="text-[11px] text-nex-silver/80">Source: {pc.source_info.label}</div>}
       <div className="text-[11px] text-nex-muted">
         Reported {when(pc.self_reported_at)} by {pc.self_reported_by?.name || "—"}
         {pc.verified_at && <> · Verified {when(pc.verified_at)} by {pc.verified_by?.name}</>}
@@ -42,6 +44,12 @@ function PaycheckRow({ pc, onChanged }) {
       {editing && <PaycheckEdit pc={pc} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged(); }} />}
       {["pending_verification", "flagged"].includes(pc.status) && !editing && (
         <div className="flex flex-wrap items-center gap-2">
+          {posted ? (
+            <>
+              <button type="button" disabled={busy} onClick={() => act("verify", undefined, "Kept · nothing posted")} data-testid={`fin-paycheck-keep-${pc.id}`} className={btnGreen}>Keep</button>
+              <span data-testid={`fin-paycheck-posted-note-${pc.id}`} className="text-[11px] text-nex-muted">Money already in the ledger · to void it, post a ledger correction first</span>
+            </>
+          ) : <>
           <button type="button" disabled={busy} onClick={() => act("verify", undefined, "Approved · posted to ledger")} data-testid={`fin-paycheck-verify-${pc.id}`} className={btnGreen}>Approve</button>
           <button type="button" disabled={busy} onClick={() => setEditing(true)} data-testid={`fin-paycheck-edit-${pc.id}`} className={btnGold}>Edit</button>
           {!voiding ? <button type="button" disabled={busy} onClick={() => setVoiding(true)} data-testid={`fin-paycheck-void-${pc.id}`} className={btnRed}>Void</button> : (
@@ -51,7 +59,8 @@ function PaycheckRow({ pc, onChanged }) {
               <button type="button" onClick={() => setVoiding(false)} data-testid={`fin-paycheck-void-cancel-${pc.id}`} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
             </>
           )}
-          {!voiding && (!flagging ? <button type="button" disabled={busy} onClick={() => setFlagging(true)} data-testid={`fin-paycheck-flag-${pc.id}`} className={btnRed}>Flag</button> : (
+          </>}
+          {!voiding && !posted && (!flagging ? <button type="button" disabled={busy} onClick={() => setFlagging(true)} data-testid={`fin-paycheck-flag-${pc.id}`} className={btnRed}>Flag</button> : (
             <>
               <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why is this flagged?" data-testid={`fin-paycheck-flag-notes-${pc.id}`} className={`${field} flex-1 min-w-[180px] !py-1.5`} />
               <button type="button" disabled={busy || !notes.trim()} onClick={() => act("flag", { notes }, "Paycheck flagged")} data-testid={`fin-paycheck-flag-confirm-${pc.id}`} className={btnRed}>Confirm flag</button>

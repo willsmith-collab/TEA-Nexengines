@@ -59,6 +59,11 @@ async def _editable(db, pid: str) -> dict:
     return pc
 
 
+def _not_posted(pc: dict, what: str) -> None:
+    if pc.get("ledger_already_posted"):
+        raise HTTPException(status_code=409, detail=f"This paycheck's money is already in the ledger. Post a ledger correction before you {what} it")
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/paychecks", tags=["finance-engine"])
 
@@ -94,6 +99,11 @@ def build(db, get_user) -> APIRouter:
     @r.patch("/{pid}/verify")
     async def verify_paycheck(pid: str, user=Depends(get_user)):
         pc = await _editable(db, pid)
+        if pc.get("ledger_already_posted"):
+            await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]}, {
+                "$set": {"status": "verified", "verified_by": actor(user), "verified_at": now()},
+                "$push": {"history": history_entry(user, pc["status"], "verified", "Kept · money already in the ledger, nothing posted")}})
+            return await get_or_404(db, "paychecks", pid, "Paycheck")
         _balanced(pc["split"], pc["gross_amount"])
         claim = await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]},
                                                     {"$set": {"status": "verified", "verified_by": actor(user),
@@ -127,6 +137,7 @@ def build(db, get_user) -> APIRouter:
     async def edit_paycheck(pid: str, body: PaycheckPatch, user=Depends(get_user)):
         reason = require_note(body.reason, "edit a paycheck")
         pc = await _editable(db, pid)
+        _not_posted(pc, "edit")
         new = {k: v for k, v in body.model_dump(exclude={"reason"}, exclude_none=True).items()}
         if "split" in new:
             new["split"] = {k: round(v, 2) for k, v in new["split"].items()}
@@ -150,6 +161,7 @@ def build(db, get_user) -> APIRouter:
     async def void_paycheck(pid: str, body: FlagIn, user=Depends(get_user)):
         note = require_note(body.notes, "void a paycheck")
         pc = await _editable(db, pid)
+        _not_posted(pc, "void")
         res = await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]}, {
             "$set": {"status": "voided", "voided_by": actor(user), "voided_at": now()},
             "$push": {"history": history_entry(user, pc["status"], "voided", note)}})
