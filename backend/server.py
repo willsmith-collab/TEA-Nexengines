@@ -3177,6 +3177,12 @@ async def startup():
         if moved.modified_count:
             logger.info(f"Owner login moved {prev_owner} -> {ADMIN_EMAIL}")
     await seed_admin(ADMIN_EMAIL, ADMIN_PASSWORD, os.environ.get("ADMIN_NAME", "William O. Smith"), role="super_admin")
+    # Until the owner picks their own password, keep it in sync with the ADMIN_PASSWORD secret and clear any lockout.
+    owner = await db.users.find_one({"email": ADMIN_EMAIL}, {"_id": 0, "password_hash": 1, "must_change_password": 1})
+    if owner and owner.get("must_change_password") and not verify_password(ADMIN_PASSWORD, owner.get("password_hash", "")):
+        await db.users.update_one({"email": ADMIN_EMAIL}, {"$set": {"password_hash": hash_password(ADMIN_PASSWORD)}})
+        logger.info(f"Owner temporary password synced from ADMIN_PASSWORD for {ADMIN_EMAIL}")
+    await db.login_attempts.delete_one({"email": ADMIN_EMAIL})
 
     # Additional admins (slots 2..5)
     for i in range(2, 6):
