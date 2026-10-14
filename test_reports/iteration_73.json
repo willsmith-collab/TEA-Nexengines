@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend-only end-to-end testing of the Scheduler Engine (cap_sch_01/02/03). All 3 cards render under nds-vertical-tab-scheduler_engine; Calendar window opens via Pop and all requested flows pass: month/week/day view switching with correct titles, prev/next/today, month-cell day click jumping to day view; event create with full form fields; resident double-book HARD BLOCK + SA override with reason -> event saved, ⚠ on pill, ConflictBadge in detail, row visible in Conflicts card; staff double-book on GROUP type (house_meeting) -> amber warning + proceed; staff double-book on INDIVIDUAL type (case_management) -> hard block with override available for SA; capacity hard block (2 residents into max_capacity=1) + override shows capacity bar 2/1 red; Complete sets status=completed; weekly recurring until +4w created ~5 occurrences, edit single occurrence with apply_to=this changed title of only that occurrence, cancel with apply_to=future removed trailing occurrences, Show cancelled filter re-reveals them; filters persisted in localStorage across reload and sch-filters-clear resets them; Scheduler Audit Log card lists create/update/complete/override/warning_confirmed rows with before/after diff and action filter; non-admin Heather sees hard-block prompt with sch-conflict-no-override text and NO override button; mobile 390px renders with no horizontal page overflow (docSW==innerW==390). All 15+ data-testid hooks worked as spec'd.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_73.json"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "SchCalendarContent.jsx line 71: after saving the new event via EventForm, setSelected is called inside a setTimeout(0) with d.events[0]?.id; works but a direct call after state update would be clearer. Minor.",
+    "ConflictPrompt.jsx: for hard+no_override there is no explicit 'Go back' button (only the 'Cancel' button of the parent form). This is intentional and acceptable, but a dismiss/back button inside the prompt would improve UX for staff users."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped per request)", "frontend": "100%"},
+  "test_credentials": "SA william@theexchangealliance.org / 6847Wdcaj! and staff heather@theexchangealliance.org / TeaHeather#2026 (both verified)",
+  "seed_data_creation": "Created 10 TEST_SCH_* sch_events and 20 TEST_SCH audit rows during the run; deleted after testing via Mongo (sch_events: title regex ^TEST_SCH, sch_audit_log: event_title regex ^TEST_SCH).",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend already tested in /app/backend/tests/test_sch_engine.py (10 passing). All frontend scheduler flows verified. No action items. The sch_* data model and UI are solid.",
+  "rca of the issue": "N/A - no bugs found."
+}

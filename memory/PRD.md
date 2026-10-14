@@ -236,3 +236,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - TEA-branded emails (doc_engine.common.brand_email; seal loaded from <origin>/brand/tea-logo-128.png) for assignment, reminder and signed-copy emails.
 - PDF letterhead now includes the seal (backend/static/brand/tea-logo.png).
 - Favicon/apple-touch/manifest icons replaced with TEA seal (public/favicon.ico, tea-favicon.png, apple-touch-icon.png, manifest.json).
+
+## 2026-06 — Central Scheduler Engine (Round 1) — DONE
+- Vertical `scheduler_engine` (nex_os SCHEMA_VERSION 9): cap_sch_01 Calendar (sch_calendar), cap_sch_02 Conflicts & Overrides (sch_conflicts), cap_sch_03 Scheduler Audit Log (sch_audit).
+- Backend `/app/backend/sch_engine/` (/api/sch/*): sch_events (one doc per occurrence, series_id, 26-week/until horizon, America/New_York DST-safe expansion), insert-only sch_audit_log (create/update/cancel/complete/override/warning_confirmed with before/after).
+- Rules: resident overlap = hard block (any location); staff overlap = warning on group types, hard block on individual types (mandatory_individual + intake_interview); capacity overflow on additions = hard block. Overrides: role super_admin/admin only. 409 detail {code: hard_block|warning, blocks, warnings, can_override}; resubmit with override / confirm_warnings. Accepted exceptions stored in event.conflicts + has_conflicts.
+- Tests: tests/test_sch_engine.py 10/10; frontend iteration_73 100%.
+- Backlog: resident/partner/public self-scheduling (capacity block applies), reminders/SMS for mandatory events, drag-to-reschedule.
