@@ -14,7 +14,7 @@ RESIDENT_STATUSES = {"active", "on_leave", "graduated", "exited", "suspended"}
 C = {name: f"re_{name}" for name in
      ("residents", "intake", "case_notes", "check_ins", "phase_history", "documents", "properties",
       "pillars", "question_nodes", "prompt_templates", "llm_budget", "pillar_assignments", "homework_tasks",
-      "participant_state", "portal_tokens", "checkins", "room_assignments", "incidents")}
+      "participant_state", "portal_tokens", "checkins", "room_assignments", "incidents", "life_skills_progress")}
 CORE = ("residents", "intake", "case_notes", "check_ins", "phase_history", "documents", "properties")
 
 

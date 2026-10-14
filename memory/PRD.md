@@ -309,3 +309,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - scripts/legacy_resident_calendar.py copies the 11 live resident_calendar_events into sch_events (legacy_import=true, legacy{source_id, original_title/category/times, timezone_assumed America/New_York, staff, created_by_email}). The 3 deleted events are skipped. Typos fixed (maintenenca/Maintenence/counceling). Re-running adds nothing (dedup on legacy.source_id). Writes sch_audit_log create rows and a sys_migration_log row.
 - Type mapping: medical → case_management; employment → partner_work_assignment; life_skills → life_skills; "Spiritual counseling" → NEW spiritual_counseling type (sch_engine/common.py, category pillar); "Case Management: Life Skills" → life_skills.
 - CalendarTab.jsx is read-only. It lists the Scheduler events for the resident (GET /api/sch/events?resident_id&status=active,completed,cancelled), newest first, with an Imported badge; tap a row to see notes and staff.
+
+## 2026-06 — Calendar: all 11 legacy events marked completed (system actor plus audit rows). The script now marks past events completed on import.
+## 2026-06 — Quashawn Life Skills (PREVIEW) — written, awaiting user review
+- scripts/legacy_resident_lifeskills.py: sts_homework_tasks → re_homework_tasks (legacy_import, pillar_assignment_id None, statuses kept as-is, reflection/staff notes kept). 18 written, 4 deleted skipped. life_skills_progress → NEW re_life_skills_progress (pillar_id PILLAR_2_VOCATION); Quashawn has 0. Deleted records are skipped and re-running adds nothing.
+- New GET /api/re/residents/{rid}/life-skills. LifeSkillsTab.jsx is read-only: Scheduler life_skills sessions, curriculum progress, and Pillar homework (from pillar-summary; tap to expand).
+- Pillar progress % is unchanged: it is computed from re_pillar_assignments, not homework.

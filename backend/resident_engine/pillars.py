@@ -193,6 +193,12 @@ def build(db, get_user) -> APIRouter:
             .sort("assigned_at", -1).to_list(500),
         }
 
+    @r.get("/residents/{rid}/life-skills")
+    async def life_skills(rid: str, user=Depends(get_user)):  # noqa: ARG001
+        await get_or_404(db, "residents", rid, "Resident")
+        return {"progress": await db[C["life_skills_progress"]].find({"resident_id": rid}, {"_id": 0})
+                .sort("chapter_id", 1).to_list(200)}
+
     @r.get("/llm-budget")
     async def llm_budget(user=Depends(require_sa)):  # noqa: ARG001
         months = await db[C["llm_budget"]].find({"month": {"$ne": "config"}}, {"_id": 0}).sort("month", -1).to_list(24)
