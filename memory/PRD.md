@@ -328,3 +328,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Flagged (user choice): invoice-made 10/9 and 10/23 (likely replaced by typed-in 10/2 and 10/9; never posted) and typed-in 9/11 (ledger_already_posted).
 - Safeguard: if ledger_already_posted, verify means "Keep" (re-lock, nothing posted), and edit/void return 409 until a ledger correction is posted. The UI shows a Keep button plus a note.
 - TODO for rollout: replace the naive flags() (same-Friday/future) with matching invoice work weeks against typed-in paychecks. The imported pay_period_start is a guess (end − 6 days).
+
+## 2026-06 — Demo embed fix
+- DemoPreviewPage PREVIEW_DEMOS["exchange-alliance"] now allows theexchangealliance.com AND nexengines.com (subdomains included). Other sites still see the "can only be embedded on…" notice. This must be deployed to take effect on the live nexengines.com.

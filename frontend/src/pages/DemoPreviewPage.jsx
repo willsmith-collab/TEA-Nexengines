@@ -9,7 +9,7 @@ import ExchangeAlliancePage from "@/pages/clientDemos/ExchangeAlliancePage";
 
 const BASE = process.env.REACT_APP_BACKEND_URL;
 // Demos with a public, code-free preview route, and the only sites allowed to embed them.
-const PREVIEW_DEMOS = { "exchange-alliance": ["theexchangealliance.com"] };
+const PREVIEW_DEMOS = { "exchange-alliance": ["theexchangealliance.com", "nexengines.com"] };
 
 function embedAllowed(domains) {
   if (window.self === window.top) return true;
@@ -60,7 +60,7 @@ export default function DemoPreviewPage() {
   const [started, setStarted] = useState(false);
   const domains = PREVIEW_DEMOS[slug];
   if (!domains) return <Notice text="Preview not available" />;
-  if (!embedAllowed(domains)) return <Notice text={`This demo can only be embedded on ${domains[0]}`} />;
+  if (!embedAllowed(domains)) return <Notice text={`This demo can only be embedded on ${domains.join(" or ")}`} />;
   if (!started) return <TapCover slug={slug} onBegin={() => setStarted(true)} />;
   return (
     <section data-testid="demo-preview-page" className="min-h-screen text-slate-100 tea-theme bg-[#0A0612]">
