@@ -3,7 +3,7 @@ import { ArrowRight, Loader2, RotateCw, Wallet } from "lucide-react";
 import { finApi, finErr, finPref, money, BUCKETS, BUCKET_LABEL } from "@/lib/financeApi";
 import FinLedgerDetail from "@/components/nds/windows/finance/FinLedgerDetail";
 
-const VIEWS = [["active", "Active"], ["archived", "Archived"], ["all", "All"]];
+const VIEWS = [["active", "Active"], ["inactive", "Archived"], ["all", "All"]];
 
 function ResidentRow({ r, onOpen }) {
   return (

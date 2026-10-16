@@ -1,0 +1,38 @@
+{
+  "summary": "Read-only regression after the legacy bulk resident import (preview DB). No data was created, edited or deleted. BACKEND: 21 of 21 read-only pytest tests pass (tests/test_legacy_bulk_migration.py). /api/re/residents?status=active has count 38 and status=exited has 90. Resident detail, pillar-summary and fin balances return 200 for Glover, Shaw, Smith Jr., Danny Harris and David Lutey. /api/re/pillar-board has 38 rows with counts review 3, waiting 28, assign_next 67, not_started 50, up_to_date 4, overdue 0, touchpoint_due 38, an exact match for the expected numbers. /api/fin/paychecks?status=flagged returns 14 across 8 residents. /api/fin/invoices returns 136. With no auth the API returns 401/403. FRONTEND (Playwright 1920x1080, QA SA): the Campus Resident card (cap_00) shows filters ACTIVE 38 / INACTIVE 90 / ALL 128. Danny Harris and David Lutey open and all 12 tabs render; they are new intakes (2026-10-15) with no data yet. For Angelia Glover, James Shaw and Robert Jefferson Smith Jr., all 12 tabs load without errors. Tabs with real data: Profile; Vocation (imported); Roadmap (imported milestones); Calendar (Glover 5 events, Shaw 16; Smith 0, which is correct because his legacy calendar has 0); Life Skills; Financial (balances plus paychecks and the gross-pay gap note); Notes (101 / 139 / 67); Check-ins (79 / 114 / 112); Phase; Documents (12 / 37 / 11). Memo Board and Reviews are empty for all 3, which is expected. Resident Ledger (cap_fin_01) shows 38 rows, and the balances match the API (Glover savings 19.12 and loan -1504.87; Shaw savings 486.41 and penalty -887.50; Smith savings 1295.12). Pillar Board shows 38 rows and matching queue counts. Clicking Shaw's Vocation cell opened the Pillar 2 window focused on James Shaw, with Assignments, Homework and Progress showing real data. Paycheck Review shows Likely duplicates 13 and All flagged 14 across 8 residents; the extra 1 is Quashawn's 'Review: possible overlap' paycheck. Landlord Invoicing shows 136 invoices; the tabs read all 136 / awaiting 30 / paid 101 / archived 5 / draft 0, the flow filter gives 131 receivable and 5 payable, search works, invoice 22734D3F reads PAID, and the Vendors view loads. No page errors or console errors were seen.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/residents?status=archived", "issue": "Returns 422 because the pattern only allows active|inactive|all. The frontend Resident Ledger 'Archived' filter sends status=archived and reads counts['archived'], which does not exist. The filter shows 'ARCHIVED · 0' even though 90 exited residents exist, and clicking it gives an error. Fix: in FinLedgerContent.jsx VIEWS, use id 'inactive' (label 'Archived'), or accept 'archived' as an alias in the backend."},
+      {"endpoint": "GET /api/re/pillar-board, GET /api/re/residents/{id}/pillar-summary", "issue": "These GET handlers write data: they mark overdue homework with update_many. This is a side effect inside a read endpoint. It is harmless here, but notable for 'read-only' checks."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Resident Ledger filter", "issue": "The 'Archived · 0' pill is wrong (it should read 90). Clicking it calls status=archived, which returns 422 and an error state.", "selector": "[data-testid='fin-ledger-filter-archived']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Pillar Board desktop card metric", "issue": "The card says '7 TO REVIEW', which counts all re_pillar_assignments with status resident_submitted, including 4 from exited residents. The board's 'Needs review' queue shows 3 (active only). Scope the nex_os.py cap_pillar_board metric to active residents.", "affected_selectors": ["[data-testid='nds-cap-pop-cap_pillar_board']", "[data-testid='pillar-board-queue-review-count']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_legacy_bulk_migration.py", "/app/test_reports/pytest/pytest_results_iter84.xml"],
+  "action_items": [
+    "Fix the Resident Ledger 'Archived' filter: change the VIEWS id 'archived' to 'inactive' in FinLedgerContent.jsx, or alias it in /api/fin/residents. Users who saved 'archived' in finPref ledger_view will hit a 422 error state.",
+    "Scope the Pillar Board card metric (nex_os.py, pillar_review) to active residents so it matches the board (3 rather than 7).",
+    "Data hygiene: the 90 exited residents include 7 TEST_ residents (TEST_Alpha QA x2 and TEST_Intake Flow x2, created 2026-10-13 by earlier QA runs; TEST_Actuals, TEST_Legacy and TEST_Fin, imported from legacy because they are archived, not deleted) plus 'john doe'. legacy_bulk_residents.py skips only deleted TEST_ records. Exclude any TEST_ name before the PROD cutover, and clean up the preview copies if wanted.",
+    "Performance (minor): the resident Notes tab renders every note at once (Shaw has 139 notes, about 120KB of text). Consider pagination."
+  ],
+  "critical_code_review_comments": [
+    "The FinLedgerContent VIEWS ids do not match the backend status values ('archived' vs 'inactive').",
+    "The pillar_board and pillar-summary GETs have write side effects (mark overdue).",
+    "The legacy_bulk_residents.py TEST_ filter covers only deleted records; archived TEST_ residents get imported."
+  ],
+  "updated_files": ["/app/backend/tests/test_legacy_bulk_migration.py"],
+  "success_rate": {"backend": "100% (21/21)", "frontend": "95% (all requested flows pass; Ledger Archived filter broken)"},
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x (works)",
+  "seed_data_creation": "None. Read-only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Read-only suite: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_legacy_bulk_migration.py -n 0 -s. Expected: 38 active / 90 exited residents, 14 flagged paychecks (13 'Likely duplicate'), 136 invoices, pillar counts review 3 / waiting 28 / assign_next 67 / not_started 50 / up_to_date 4 / touchpoint_due 38. Resident IDs: Glover a4195c8f-68e3-4dc6-924d-c19a6caef538, Shaw ab858666-bdfe-4aba-bad9-601994d201ba, Smith Jr. 856289bf-a21d-477a-9850-b9c61459bfe6, Danny Harris 4d12bc20-bfca-4642-9f1a-5266ddd7ebd3, David Lutey e22b84ff-64f9-4ced-90cb-c468ad9275f1. Cards: cap_00 (Campus Resident), cap_fin_01 (Ledger), cap_pillar_board, cap_fin_review (Paycheck Review), cap_fin_05 (Landlord Invoicing)."
+}

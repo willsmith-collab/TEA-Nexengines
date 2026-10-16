@@ -394,3 +394,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: Answer quality in reviews: score_answers() (Claude) scores each pillar answer + homework reflection in the window → relevance 0-100,
   effort (real reflection / short but on topic / filler), follow_up + why; staff-only; new "Answer quality:" section; stored as answer_scores.
   Generate is now a background job: POST .../reviews/generate → {job_id}; poll GET /api/re/review-jobs/{id} (re_review_jobs) — avoids 60s proxy timeout.
+- 2026-06: ALL legacy residents migrated on PREVIEW (refresh + bulk; see MIGRATION.md). 128 residents (38 active / 90 exited). Tested iteration_84
+  (read-only regression, all pass). Fixed Resident Ledger "Archived" filter (uses status=inactive) and Pillar Board card metric (active only).
+  NEXT: production cutover = legacy_refresh.py → legacy_bulk_residents.py all → legacy_landlord.py on PROD DB.

@@ -855,7 +855,8 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         fin_sv_pending = await safe_count(db.fin_savings_requests, {"status": "pending"})
         fin_pen_open   = await safe_count(db.fin_penalties, {"status": "issued"})
         fin_inv_open   = await safe_count(db.fin_invoices, {"status": {"$in": ["submitted", "approved"]}})
-        pillar_review  = await safe_count(db.re_pillar_assignments, {"status": "resident_submitted"})
+        _active_ids    = await db.re_residents.distinct("id", {"status": "active"})
+        pillar_review  = await safe_count(db.re_pillar_assignments, {"status": "resident_submitted", "resident_id": {"$in": _active_ids}})
         from finance_engine.obligations import summarize_obligations
         from finance_engine.session_payouts import payout_summary
         fin_po   = await payout_summary(db)
