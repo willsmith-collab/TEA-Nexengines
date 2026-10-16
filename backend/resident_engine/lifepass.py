@@ -1,14 +1,14 @@
 """Life Pass (off-property check-out) — compatibility API for the Life Pass phone app under /api/lp, mirroring the old site's paths.
 Residents use their portal token (?token=rp_…); staff use their Bearer login. History lives in re_campus_checkouts."""
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .common import C, new_id, now
+from .common import C, actor, new_id, now
 from .portal import resident_for_token
 
 CHECKOUTS = "re_campus_checkouts"
@@ -35,6 +35,27 @@ def _distance_m(lat, lng) -> float:
     dp, dl = p2 - p1, math.radians(lng - c["lng"])
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return round(6371000 * 2 * math.asin(math.sqrt(a)), 1)
+
+
+class CloseIn(BaseModel):
+    returned_at: str
+    note: str
+
+
+def _due_at(o: dict) -> Optional[datetime]:
+    """Parse 'back by' text like '6:30 PM' / '5pm' against the local day they left; earlier than departure means next day."""
+    txt = (o.get("expected_return") or "").strip().upper().replace(".", "")
+    if not txt:
+        return None
+    left = datetime.fromisoformat(o["left_at"]).astimezone(TZ)
+    for fmt in ("%I:%M %p", "%I %p", "%I:%M%p", "%I%p", "%H:%M"):
+        try:
+            t = datetime.strptime(txt, fmt).time()
+        except ValueError:
+            continue
+        due = left.replace(hour=t.hour, minute=t.minute, second=0, microsecond=0)
+        return due + timedelta(days=1) if due < left else due
+    return None
 
 
 def _status(row: Optional[dict]) -> dict:
@@ -108,9 +129,35 @@ def build(db, get_user) -> APIRouter:
         nowdt = datetime.now(timezone.utc)
         for o in off:
             o["minutes_out"] = int((nowdt - datetime.fromisoformat(o["left_at"])).total_seconds() // 60)
+            due = _due_at(o)
+            o["due_at"] = due and due.isoformat()
+            o["overdue_minutes"] = max(0, int((nowdt - due).total_seconds() // 60)) if due else None
         today = datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).isoformat()
         return {"off_campus": off, "today_count": await db[CHECKOUTS].count_documents({"left_at": {"$gte": today}}),
                 "total": await db[CHECKOUTS].estimated_document_count(), "geofence": GEOFENCE}
+
+    @r.post("/admin/campus-checkout/{cid}/close")
+    async def close(cid: str, body: CloseIn, user=Depends(get_user)):
+        """Staff close a Life Pass the resident never closed, with when they actually returned and a note."""
+        row = await db[CHECKOUTS].find_one({"id": cid}, {"_id": 0})
+        if not row:
+            raise HTTPException(status_code=404, detail="Life Pass not found")
+        if row.get("returned_at"):
+            raise HTTPException(status_code=409, detail="This Life Pass is already closed")
+        if not body.note.strip():
+            raise HTTPException(status_code=422, detail="Add a note explaining when and how they returned")
+        try:
+            back = datetime.fromisoformat(body.returned_at)
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail="Enter a real return date and time") from e
+        back = (back.replace(tzinfo=TZ) if back.tzinfo is None else back).astimezone(timezone.utc)
+        if back < datetime.fromisoformat(row["left_at"]) or back > datetime.now(timezone.utc):
+            raise HTTPException(status_code=422, detail="Return time must be after they left and not in the future")
+        who = actor(user)
+        upd = {"returned_at": back.isoformat(), "returned_at_local": _local(back.isoformat()), "returned_source": "staff_close",
+               "returned_by_id": who["id"], "returned_by_name": who["name"], "close_note": body.note.strip(), "closed_at": now()}
+        await db[CHECKOUTS].update_one({"id": cid, "returned_at": None}, {"$set": upd})
+        return {"ok": True, "checkout": {**row, **upd}}
 
     @r.get("/admin/campus-checkout/history")
     async def history(q: str = "", limit: int = 200, user=Depends(get_user)):  # noqa: ARG001

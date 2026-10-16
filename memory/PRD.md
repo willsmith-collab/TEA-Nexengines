@@ -401,3 +401,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
   admin recent/board/history), re_campus_checkouts (1,430 imported, scripts/legacy_lifepass.py; 67 active old portal tokens carried over hashed),
   staff card cap_re_lifepass (LifePassContent.jsx). Full app contract + remaining phases: /app/memory/LIFEPASS_CONTRACT.md.
   Cutover: Life Pass job secrets API_BASE_URL/EXPO_PUBLIC_API_URL → https://<new-live>/api/lp (exchange-landing.emergent.host can't move).
+- 2026-06: Life Pass phase 2: resident screens (homework, pillar answers, memos, roadmap/milestones, agenda, calendar read), room-ready +
+  weekly ambassador/spiritual check-ins, staff "Close pass" for never-closed passes (time + note), overdue flags vs "back by". See LIFEPASS_CONTRACT.md.

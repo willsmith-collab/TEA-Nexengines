@@ -32,3 +32,12 @@ GET /lp/admin/campus-checkout/recent?limit= · (+ staff card: /board, /history).
 - Sanctuary: /sanctuary/incidents (+resolve, resolution-notes, archive), PATCH /sanctuary/work-ready/{rid}, /properties, /sanctuary/weekly-compliance
 - Landlord portal: /landlord-portal/labor-invoices|invoices|reimbursables|labor-invoice-vendors|all-active-residents|labor-invoice-prefill,
   POST labor-invoices, {collection}/{id}/mark-paid, labor-invoices/{id}/void, reimbursables CRUD, {collection}/{id}/pdf
+
+## Phase 2 — DONE (2026-06): resident_engine/lifepass_portal.py + lifepass_house.py (+ close/overdue in lifepass.py)
+Resident (token): GET /lp/portal/resident/homework · POST …/homework/{id}/submit · GET …/sts-assignments · POST …/sts-assignments/{id}/submit ·
+GET …/memos · POST …/memos/{id}/reply · GET …/roadmap · GET …/milestones · GET …/weekly-agenda · GET/POST …/room-ready
+Staff: GET /lp/residents/{rid}/calendar-events (read only) · POST /lp/sanctuary/room-ready/{rid}/result · GET /lp/checkin-questions/{week},
+/lp/spiritual-questions/{week} · POST+GET /lp/residents/{rid}/ambassador-checkin(s), spiritual-checkin(s) · POST /lp/admin/campus-checkout/{id}/close
+Data: re_room_ready (697 imported), re_weekly_checkins (5), re_weekly_checkin_questions (weeks 1 & 6 from old submissions; other weeks fall back
+to week 1), scripts/legacy_lifepass_house.py. Response shapes are best-guess from old data — confirm with the Life Pass job agent.
+Calendar writes (POST/PATCH/DELETE) NOT built yet.
