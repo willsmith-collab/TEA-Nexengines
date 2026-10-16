@@ -7,6 +7,8 @@ import React from "react";
 import { Maximize2, X } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import FloatingWindow from "@/components/nds/windows/FloatingWindow";
+import CompactWindow from "@/components/nds/windows/CompactWindow";
+import { useCompactLayout } from "@/lib/compactLayout";
 import QuickEditContent from "@/components/nds/windows/QuickEditContent";
 import QuickFormsContent from "@/components/ops/QuickFormsContent";
 import CardConfigContent from "@/components/ops/CardConfigContent";
@@ -67,7 +69,7 @@ import SchCalendarContent from "@/components/nds/windows/SchCalendarContent";
 import SchConflictsContent from "@/components/nds/windows/SchConflictsContent";
 import SchAuditContent from "@/components/nds/windows/SchAuditContent";
 
-const KIND_MAP = {
+export const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
   brief_intake:      { Content: BriefIntakeContent,   kicker: "// NEW FRICTION AUDIT BRIEF" },
   new_contact:       { Content: NewContactContent,    kicker: "// NEW CRM CONTACT" },
@@ -127,7 +129,7 @@ const KIND_MAP = {
   sch_audit: { Content: SchAuditContent, kicker: "// SCHEDULER · AUDIT LOG" },
 };
 
-const titleFor = (win) => {
+export const titleFor = (win) => {
   if (win.kind === "quickEdit") {
     const kindLabel = { kpi: "KPI Card", step: "Revenue Step", capability: "Capability Tile" }[win.payload?.kind] || win.payload?.kind;
     return `Edit · ${kindLabel}`;
@@ -138,7 +140,7 @@ const titleFor = (win) => {
   return win.payload?.title || KIND_MAP[win.kind]?.kicker || "Window";
 };
 
-const subtitleFor = (win) => {
+export const subtitleFor = (win) => {
   if (win.kind === "quickEdit") return `${win.payload?.verticalId || ""} · ${win.payload?.itemId || ""}`;
   return win.payload?.description || null;
 };
@@ -148,7 +150,7 @@ const subtitleFor = (win) => {
  * can "pop out" a popup into its own browser tab. Returns null when there
  * is no matching standalone page (button then hides).
  */
-const popoutHrefFor = (win) => {
+export const popoutHrefFor = (win) => {
   switch (win.kind) {
     case "brief_intake":  return "/new-brief";                      // full-page Friction Audit
     case "new_contact":   return "/admin/contacts";                 // CRM contacts list — new form inline
@@ -164,8 +166,22 @@ const popoutHrefFor = (win) => {
 
 export default function WindowLayer() {
   const { windows, restoreWindow, closeWindow } = useFloatingWindows();
+  const { compact, panel } = useCompactLayout();
   const open = windows.filter((w) => !w.minimized);
   const minimized = windows.filter((w) => w.minimized);
+
+  if (compact) {
+    if (!windows.length) return null;
+    const top = windows.reduce((a, b) => (b.z > a.z ? b : a));
+    const entry = KIND_MAP[top.kind] || KIND_MAP.open_module;
+    const { Content } = entry;
+    return (
+      <CompactWindow key={top.id} win={top} windows={windows} panel={panel} kicker={entry.kicker} title={titleFor(top)}
+        subtitle={subtitleFor(top)} popoutHref={popoutHrefFor(top)} titleFor={titleFor}>
+        <Content win={top} />
+      </CompactWindow>
+    );
+  }
 
   return (
     <>

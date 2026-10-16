@@ -53,6 +53,7 @@ import PartnerLoginPage from "@/pages/partner/PartnerLoginPage";
 import PartnerSetPasswordPage from "@/pages/partner/PartnerSetPasswordPage";
 import PartnerPortalPage from "@/pages/partner/PartnerPortalPage";
 import OsPage from "@/pages/OsPage";
+import WindowTabPage from "@/pages/WindowTabPage";
 import NewBriefPage from "@/pages/NewBriefPage";
 import PreviewPublic from "@/pages/PreviewPublic";
 import CheckoutSuccess from "@/pages/CheckoutSuccess";
@@ -136,6 +137,7 @@ const AppRoutes = () => {
           <Route path="/c/:token" element={<MicroLandingPage />} />
           <Route path="/r/:token" element={<ResponsePage />} />
           <Route path="/admin" element={<ProtectedRoute><OsPage /></ProtectedRoute>} />
+          <Route path="/admin/w/:kind" element={<ProtectedRoute><WindowTabPage /></ProtectedRoute>} />
           <Route path="/admin/briefs" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/brief/:id" element={<ProtectedRoute><BriefDetail /></ProtectedRoute>} />
           <Route path="/admin/previews" element={<ProtectedRoute><PreviewManager /></ProtectedRoute>} />

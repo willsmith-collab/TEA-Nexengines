@@ -11,6 +11,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { GripVertical, Minus, X, ExternalLink } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
+import { popOutWindow } from "@/lib/compactLayout";
 
 const clamp = (win) => {
   if (typeof window === "undefined") return { x: win.x, y: win.y };
@@ -138,6 +139,19 @@ export default function FloatingWindow({ win, kicker, title, subtitle, popoutHre
           </div>
         </div>
         <div className="flex items-center gap-0.5">
+          {!popoutHref && (
+            <button
+              type="button"
+              data-window-btn
+              onClick={() => popOutWindow(win)}
+              data-testid={`nds-floating-window-popout-${win.kind}`}
+              className="w-7 h-7 grid place-items-center hover:bg-white/5 text-nex-chrome"
+              aria-label="Open in its own tab"
+              title="Open in its own tab"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+          )}
           {popoutHref && (
             <a
               href={popoutHref}
