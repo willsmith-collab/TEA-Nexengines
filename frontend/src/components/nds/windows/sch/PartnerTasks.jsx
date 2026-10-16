@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
+import { format } from "date-fns";
 import { ListTodo } from "lucide-react";
 import { partnerSchApi } from "@/lib/schApi";
 import TaskRow from "@/components/nds/windows/sch/TaskRow";
 
-const ymd = (d) => d.toISOString().slice(0, 10);
+const ymd = (d) => format(d, "yyyy-MM-dd");
 
 /** Partner portal: my day tasks for the next 14 days plus anything overdue — tick off or move to another day. */
 export default function PartnerTasks() {

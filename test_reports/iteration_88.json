@@ -1,0 +1,40 @@
+{
+  "summary": "Tested group meetings (availability + conflict block) and day tasks across the backend (sch, Life Pass mirror, partner portal) and the frontend (Scheduler Calendar window, Partner Portal). New pytest file test_sch_group_tasks.py: 9/9 pass. UI: event form pickers/chips/remove/clear, availability strip (green/red slots, busy summary names, click a slot to set start/end), clash -> sch-conflict-prompt naming TEST_GRP Two, week-view empty slot click opens sch-form with that start time, task create/check/reopen/missed(prompt)/edit/move/move-today/delete, overdue label on today, week tasks columns + add buttons, month 'x/y tasks done', partner portal tasks (Overdue/Today/date groups, check-off, move, another partner's task hidden, no missed/edit/delete for partners). Everything works. Found 1 real timezone bug in PartnerTasks and a few minor UX issues.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "sch_engine/logic.evaluate (message)", "issue": "The resident double-booking message says 'at the same location' even when neither event has a location (both empty), e.g. 'TEST_GRP Two is already booked for Doctor at the same location at this time'. This wording is misleading."},
+      {"endpoint": "PATCH /api/sch/tasks/{id} + TaskForm", "issue": "If you edit a DONE task and change its date, the PATCH saves and then the move returns 409, so the save is only partly applied and an error toast appears."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PartnerTasks.jsx", "issue": "ymd() uses d.toISOString().slice(0,10), which is the UTC date. From about 8pm to midnight ET the start date becomes tomorrow, so the partner's tasks for TODAY disappear. They are dated before start and are also not 'overdue', because the backend overdue rule is date < today (ET). Fix: use the local date, e.g. date-fns format(d,'yyyy-MM-dd').", "selector": "[data-testid='portal-tasks']", "priority": "MEDIUM"},
+      {"component": "TaskRow.jsx missed", "issue": "Pressing Cancel on the 'Why was it missed?' prompt still marks the task missed, because window.prompt returns null and the code turns that into ''. Cancel should abort.", "selector": "sch-task-missed-<id>", "priority": "LOW"},
+      {"component": "AvailabilityStrip.jsx", "issue": "Out-of-order responses are not handled: an older /availability response can overwrite a newer one. While picking people quickly, the strip and summary briefly showed stale data (summary said 'Everyone picked is free' just after TEST_GRP Two was added). Ignore stale responses with a request-id or cancelled flag in the effect.", "selector": "sch-availability", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Scheduler task move / TaskForm / EventForm", "issues": ["Uses the browser's native date and datetime-local pickers instead of the shadcn Calendar (consistent with the existing Scheduler, so low priority)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_group_tasks.py", "/app/test_reports/pytest/pytest_sch_group_tasks.xml"],
+  "action_items": [
+    "Fix the PartnerTasks ymd() UTC-date bug (use the local date) so today's tasks don't vanish in the evening ET",
+    "Make Cancel on the missed prompt abort the action (TaskRow)",
+    "Ignore stale responses in AvailabilityStrip",
+    "Optional: fix the 'at the same location' wording when location is empty; block the date change in TaskForm when the task is done (or reopen it first)"
+  ],
+  "critical_code_review_comments": [
+    "Web Scheduler: a Super Admin gets 'Override and save' on resident double-booking (can_override true). The Life Pass group endpoint always blocks (can_override false), as specified. Confirm that admin override on the web is intended.",
+    "Older regression files test_sch_engine*.py log in qa.sa with os.environ['ADMIN_PASSWORD'], which does not match the qa.sa password, so 401s cause setup errors unless you export ADMIN_PASSWORD='QaSuper2026!x'. With that set: 15/16 pass. test_complete_filters_audit_immutable fails with KeyError 'base' because it depends on test order (breaks under xdist/-k); this is not a regression.",
+    "The Scheduler calendar uses browser-local dates while the backend's today/overdue uses America/New_York. This is fine for ET staff but drifts for users in other timezones."
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_group_tasks.py"],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "95% (all flows work; 1 timezone bug in partner tasks)"},
+  "seed_data_creation": "None kept. Temporary partners and TEST_GT*/TEST_UI* tasks/events were created and deleted. Leftover tasks 'TEST_TASK order supplies' and 'TEST_TASK lp' were not created by this run.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: POST /api/auth/login qa.sa, set localStorage nex_token, /admin, click nds-cap-pop-cap_sch_01 to open the Scheduler Calendar. The Playwright browser runs in UTC, so sch-slot-HH:MM ids match local labels. 2026-11-10 is EST: the first slot is 11:00Z. Partner: create via /api/par/partners + invite + set-password (see /tmp-style setup in test_sch_group_tasks.py fixture). Run: cd /app/backend && REACT_APP_BACKEND_URL=... pytest tests/test_sch_group_tasks.py",
+  "rca of the issue": "PartnerTasks: new Date().toISOString() gives the UTC date, which runs ahead of ET by 4-5h. The backend list returns tasks with date in [start,end] plus overdue tasks with date < min(start, today_ET). When start = UTC tomorrow, tasks dated today_ET fall in neither set. Mitigation: format the local date."
+}

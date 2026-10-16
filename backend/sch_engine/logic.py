@@ -65,10 +65,11 @@ def evaluate(ev: dict, others: list[dict], names: dict) -> dict:
         if not overlaps(ev["start_time"], ev["end_time"], o["start_time"], o["end_time"]):
             continue
         for rid in set(ev.get("assigned_resident_ids") or []) & set(o.get("assigned_resident_ids") or []):
-            where = "the same location" if (o.get("location") or "") == (ev.get("location") or "") else o.get("location") or "another location"
+            loc = (o.get("location") or "").strip()
+            where = "" if not loc else " at the same location" if loc == (ev.get("location") or "").strip() else f" at {loc}"
             blocks.append({"kind": "resident_double_booking", "subject_id": rid, "subject_name": names.get(rid, rid),
                            "other_event_id": o["id"], "other_title": o["title"], "start_time": ev["start_time"],
-                           "message": f"{names.get(rid, 'Resident')} is already booked for {o['title']} at {where} at this time"})
+                           "message": f"{names.get(rid, 'Resident')} is already booked for {o['title']}{where} at this time"})
         for sid in set(ev.get("assigned_staff_ids") or []) & set(o.get("assigned_staff_ids") or []):
             item = {"kind": "staff_double_booking", "subject_id": sid, "subject_name": names.get(sid, sid),
                     "other_event_id": o["id"], "other_title": o["title"], "start_time": ev["start_time"],

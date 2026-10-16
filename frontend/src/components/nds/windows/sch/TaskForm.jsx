@@ -27,7 +27,8 @@ export default function TaskForm({ meta, task, date, onClose, onSaved }) {
         <DialogHeader><DialogTitle>{task ? "Edit task" : "New task for the day"}</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <input data-testid="sch-task-form-title" className={`${field} w-full`} placeholder="What needs doing?" value={f.title} onChange={(e) => set("title", e.target.value)} />
-          <label className="text-xs text-nex-muted block">Day<input type="date" data-testid="sch-task-form-date" className={`${field} w-full mt-1`} value={f.date} onChange={(e) => set("date", e.target.value)} /></label>
+          <label className="text-xs text-nex-muted block">Day<input type="date" data-testid="sch-task-form-date" disabled={task?.status === "done"} className={`${field} w-full mt-1 disabled:opacity-50`} value={f.date} onChange={(e) => set("date", e.target.value)} />
+            {task?.status === "done" && <span className="block mt-1 text-[11px]">Done tasks stay on their day — untick it first to move it.</span>}</label>
           <textarea data-testid="sch-task-form-notes" rows={2} className={`${field} w-full`} placeholder="Notes (optional)" value={f.notes} onChange={(e) => set("notes", e.target.value)} />
           <div className="grid sm:grid-cols-2 gap-2">
             <PeoplePicker label="Staff" testid="sch-task-form-staff" people={meta.staff} value={f.staff_ids} onChange={(v) => set("staff_ids", v)} />

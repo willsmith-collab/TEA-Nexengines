@@ -421,3 +421,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Phones + tablets (<1280px or touch-first): cards open full screen, one at a time, Back returns to previous; open-screens switcher when 2+ (switch/close/close all). Landscape tablets (≥1024 landscape): right-hand side panel, board visible. No dragging in compact mode. (lib/compactLayout.js, windows/CompactWindow.jsx, WindowLayer compact branch)
 - Every window has "Open in its own tab" → /admin/w/:kind (pages/WindowTabPage.jsx; payload handed over via localStorage → sessionStorage so refresh works). Desktop floating windows unchanged.
 - Fixed: Google callback crash (ScrollToTop querySelector on #session_id=…); tablet-portrait header overflow (NdsHeader rail now wraps).
+
+## 2026-06 · Group meetings + day tasks (tested iteration_88: backend 9/9, frontend all flows; follow-ups fixed)
+- Group meetings: bigger people pickers with chips (residents + staff); availability strip (30-min slots 6am–10pm ET, green free / red busy, names on hover, tap to set time; GET /api/sch/availability). Clashes block and list who (admins keep existing override on web; app never overrides). Click empty half-hour in week/day view → new event at that time.
+- Life Pass app: GET /api/lp/calendar/people, /api/lp/calendar/availability, POST /api/lp/calendar/group-events.
+- Day tasks (sch_tasks): to-dos on a day without a time, for staff and partners. Check off, move to another day (history + moves count), mark missed (reason), edit/delete; open past tasks show as overdue on today. Scheduler: "New task" button, to-do bar on day/week views, month shows x/y done. Partner portal "My tasks" (check off / move). APIs /api/sch/tasks*, /api/sch/portal/partner/tasks*, /api/lp/calendar/tasks*.
+- Note: tests/test_sch_engine.py uses outdated login creds (pre-existing, unrelated).

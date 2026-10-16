@@ -63,3 +63,7 @@ Resident → {kind:"resident", token:"rp_…" (portal_tokens source=pin_login), 
 5 wrong per identifier → 423 for 15 min (lp_pin_attempts). Staff manage: GET/POST/DELETE /re/residents/{rid}/lifepass-pin {pin(6 digits), phone}.
 Setting/removing a PIN signs out PIN sessions; issuing a new magic link no longer signs out PIN sessions; staff "Revoke" link revokes all.
 Switch-over: scripts/legacy_lifepass_pins.py (auto-run by legacy_bulk_residents.py) imports old resident phones + old staff PIN hashes (fills gaps only).
+
+## Group meetings + day tasks (2026-06, staff Bearer)
+GET /lp/calendar/people · GET /lp/calendar/availability?date=&resident_ids=a,b&staff_ids= · POST /lp/calendar/group-events {title,start_time,end_time,resident_ids[],staff_ids[],event_type?,location?,max_capacity?} (clash → 409 code=conflict, conflicts[].subject_name)
+GET /lp/calendar/tasks?start=&end=&mine= · POST /lp/calendar/tasks {title,date,notes,staff_ids[],partner_ids[]} · POST /lp/calendar/tasks/{id}/move {date} | done | missed {note} | reopen

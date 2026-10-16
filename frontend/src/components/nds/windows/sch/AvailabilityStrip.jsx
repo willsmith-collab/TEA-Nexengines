@@ -10,7 +10,9 @@ export default function AvailabilityStrip({ residentIds, staffIds, start, end, e
     if (!day || (!residentIds.length && !staffIds.length)) { setD(null); return; }
     const p = new URLSearchParams({ date: day, resident_ids: residentIds.join(","), staff_ids: staffIds.join(",") });
     if (excludeId) p.set("exclude_event_id", excludeId);
-    schApi.get(`/availability?${p}`).then(setD).catch(() => setD(null));
+    let live = true;
+    schApi.get(`/availability?${p}`).then((x) => live && setD(x)).catch(() => live && setD(null));
+    return () => { live = false; };
   }, [key, excludeId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d) return null;
   const names = Object.fromEntries(d.people.map((p) => [p.id, p.name]));

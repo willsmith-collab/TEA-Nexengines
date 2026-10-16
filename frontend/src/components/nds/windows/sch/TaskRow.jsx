@@ -42,7 +42,7 @@ export default function TaskRow({ task: t, api, base, names = {}, manage = false
         {!compact && !done && (
           <div className="flex items-center gap-0.5 shrink-0">
             <button type="button" title="Move to another day" data-testid={`sch-task-move-${t.id}`} onClick={() => setMoving((m) => !m)} className="p-1 text-nex-muted hover:text-nex-gold"><CalendarArrowUp className="h-3.5 w-3.5" /></button>
-            {manage && t.status !== "missed" && <button type="button" title="Mark missed" data-testid={`sch-task-missed-${t.id}`} onClick={() => act("missed", { note: window.prompt("Why was it missed? (optional)") || "" }, "Marked missed")} className="p-1 text-nex-muted hover:text-red-300"><XCircle className="h-3.5 w-3.5" /></button>}
+            {manage && t.status !== "missed" && <button type="button" title="Mark missed" data-testid={`sch-task-missed-${t.id}`} onClick={() => { const note = window.prompt("Why was it missed? (optional)"); if (note !== null) act("missed", { note }, "Marked missed"); }} className="p-1 text-nex-muted hover:text-red-300"><XCircle className="h-3.5 w-3.5" /></button>}
             {manage && <button type="button" title="Edit" data-testid={`sch-task-edit-${t.id}`} onClick={() => onEdit?.(t)} className="p-1 text-nex-muted hover:text-white"><Pencil className="h-3.5 w-3.5" /></button>}
             {manage && <button type="button" title="Delete" data-testid={`sch-task-delete-${t.id}`} onClick={remove} className="p-1 text-nex-muted hover:text-red-300"><Trash2 className="h-3.5 w-3.5" /></button>}
           </div>
