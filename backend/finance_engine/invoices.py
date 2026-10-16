@@ -44,6 +44,20 @@ class VoidIn(BaseModel):
     void_reason: str
 
 
+class ReceiveIn(BaseModel):
+    received_on: str
+    method: str
+    reference: str = ""
+    note: str = ""
+
+
+class ReverseIn(BaseModel):
+    reason: str
+
+
+RECEIVE_METHODS = ("check", "ach", "cash", "wire")
+
+
 def _view(inv: dict) -> dict:
     out = {k: v for k, v in inv.items() if k != "document_path"}
     out["balance_due"] = round(inv["total_amount"] - inv["paid_amount"], 2)
@@ -242,6 +256,56 @@ def build(db, get_user) -> APIRouter:
             txn_ids.append(row["id"])
         await db[inv_c].update_one({"id": iid}, {"$push": {"payments": {
             "amount": amount, "txn_ids": txn_ids, "paid_by": actor(user), "paid_at": ts}}})
+        return _view(await get_or_404(db, "invoices", iid, "Invoice"))
+
+    @r.post("/{iid}/receive")
+    async def receive_payment(iid: str, body: ReceiveIn, user=Depends(get_user)):
+        """Employer paid a labor invoice TEA billed: full amount only, no resident ledger rows."""
+        require_super(user, "record employer payments")
+        inv = await get_or_404(db, "invoices", iid, "Invoice")
+        if inv.get("flow") != "receivable" or inv["status"] != "approved":
+            raise HTTPException(status_code=409, detail="Only labor invoices awaiting payment can be marked paid")
+        if body.method not in RECEIVE_METHODS:
+            raise HTTPException(status_code=422, detail=f"method must be one of {list(RECEIVE_METHODS)}")
+        if len(body.received_on) != 10 or body.received_on > now()[:10]:
+            raise HTTPException(status_code=422, detail="Enter the date the payment was received (not in the future)")
+        due = round(inv["total_amount"] - inv["paid_amount"], 2)
+        ts = now()
+        pay = {"amount": due, "txn_ids": [], "paid_by": actor(user), "paid_at": ts, "received_on": body.received_on,
+               "method": body.method, "reference": body.reference.strip(), "memo": body.note.strip() or "Employer payment received"}
+        res = await db[inv_c].update_one({"id": iid, "status": "approved", "paid_amount": inv["paid_amount"]}, {
+            "$set": {"status": "paid", "paid_amount": inv["total_amount"], "paid_by": actor(user), "paid_at": ts,
+                     "pay_date": body.received_on, "updated_at": ts}, "$push": {"payments": pay}})
+        if not res.modified_count:
+            raise HTTPException(status_code=409, detail="Invoice changed — reload and try again")
+        return _view(await get_or_404(db, "invoices", iid, "Invoice"))
+
+    @r.post("/{iid}/payments/{idx}/reverse")
+    async def reverse_payment(iid: str, idx: int, body: ReverseIn, user=Depends(get_user)):
+        """Reverse a recorded payment (e.g. a duplicate receipt). The payment stays on file, marked reversed."""
+        require_super(user, "reverse payments")
+        reason = body.reason.strip()
+        if not reason:
+            raise HTTPException(status_code=422, detail="A note explaining the reversal is required")
+        inv = await get_or_404(db, "invoices", iid, "Invoice")
+        pays = inv.get("payments") or []
+        if not 0 <= idx < len(pays):
+            raise HTTPException(status_code=404, detail="Payment not found")
+        p = pays[idx]
+        if p.get("reversed"):
+            raise HTTPException(status_code=409, detail="This payment is already reversed")
+        if p.get("txn_ids"):
+            raise HTTPException(status_code=409, detail="This payment posted ledger rows — void the invoice instead")
+        paid = round(inv["paid_amount"] - p["amount"], 2)
+        ts = now()
+        status = inv["status"]
+        if status == "paid" and paid < inv["total_amount"]:
+            status = "approved"
+        res = await db[inv_c].update_one({"id": iid, "paid_amount": inv["paid_amount"], f"payments.{idx}.reversed": {"$ne": True}}, {"$set": {
+            "paid_amount": paid, "status": status, "updated_at": ts, f"payments.{idx}.reversed": True,
+            f"payments.{idx}.reversed_by": actor(user), f"payments.{idx}.reversed_at": ts, f"payments.{idx}.reverse_reason": reason}})
+        if not res.modified_count:
+            raise HTTPException(status_code=409, detail="Invoice changed — reload and try again")
         return _view(await get_or_404(db, "invoices", iid, "Invoice"))
 
     @r.patch("/{iid}/void")

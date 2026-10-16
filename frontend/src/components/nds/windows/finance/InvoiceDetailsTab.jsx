@@ -3,7 +3,8 @@ import { CalendarClock, ExternalLink, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, when } from "@/components/nds/windows/finance/parts";
-import InvoiceActions from "@/components/nds/windows/finance/InvoiceActions";
+import InvoiceActions, { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { PaymentsList, ReceivePaymentForm } from "@/components/nds/windows/finance/InvoicePayments";
 
 const Field = ({ label, children, testid }) => (
   <div className="space-y-0.5">
@@ -14,6 +15,7 @@ const Field = ({ label, children, testid }) => (
 const who = (a, t) => (a ? `${a.name} · ${when(t)}` : null);
 
 export default function InvoiceDetailsTab({ inv, reload }) {
+  const isSuper = useIsSuper();
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const upload = async (e) => {
@@ -58,14 +60,10 @@ export default function InvoiceDetailsTab({ inv, reload }) {
       </div>
       {inv.legacy_import && (
         <div data-testid="fin-inv-legacy-note" className="space-y-2 p-3 border border-white/10 rounded-sm bg-white/[0.02]">
-          <p className="text-[11px] text-nex-muted">Imported from the old platform · read-only. The original PDF is attached and no ledger rows were posted.</p>
-          {inv.payments?.map((p, i) => (
-            <div key={i} data-testid={`fin-inv-payment-${i}`} className="flex flex-wrap gap-3 text-xs text-nex-silver">
-              <span className="font-mono text-nex-gold">{money(p.amount)}</span>
-              <span className="text-nex-muted">{who(p.paid_by, p.paid_at)}</span>
-              {p.memo && <span className="text-nex-muted">· {p.memo}</span>}
-            </div>
-          ))}
+          <p className="text-[11px] text-nex-muted">Imported from the old platform · the original PDF is attached and no resident ledger rows are posted.</p>
+          {isSuper && inv.flow === "receivable" && inv.status === "approved" && <ReceivePaymentForm inv={inv} onDone={reload} />}
+          <PaymentsList inv={inv} onDone={reload} />
+          {inv.balance_due < 0 && <p data-testid="fin-inv-overpaid" className="text-[11px] text-orange-300">Overpaid by {money(-inv.balance_due)} · reverse the duplicate payment with a note.</p>}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-white/5">
