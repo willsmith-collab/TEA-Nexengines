@@ -74,6 +74,9 @@ const DEFAULT_SIZE = {
   doc_signatures: { w: 900, h: 760 },
   doc_vault: { w: 1040, h: 780 },
   sch_calendar: { w: 1320, h: 860 },
+  sch_event_form: { w: 760, h: 820 },
+  sch_event_detail: { w: 440, h: 680 },
+  sch_task_form: { w: 620, h: 640 },
   sch_conflicts: { w: 900, h: 760 },
   sch_audit: { w: 980, h: 780 },
 };

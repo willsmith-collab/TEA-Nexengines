@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fromLocalInput, schApi, schErr, toLocalInput } from "@/lib/schApi";
 import { btnGold, btnRed, field } from "@/components/nds/windows/finance/parts";
 import ConflictPrompt from "@/components/nds/windows/sch/ConflictPrompt";
@@ -41,9 +40,7 @@ export default function EventForm({ meta, rec, startAt, onClose, onSaved }) {
   };
   const types = Object.entries(meta.event_types);
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent data-testid="sch-form" className="bg-[#0B1220] border-white/10 text-white max-w-2xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>{rec ? "Edit event" : "New event"}</DialogTitle></DialogHeader>
+    <div data-testid="sch-form" className="p-4 text-white">
         <div className="space-y-3">
           <input data-testid="sch-form-title" className={`${field} w-full`} placeholder="Title" value={f.title} onChange={(e) => set("title", e.target.value)} />
           <div className="grid sm:grid-cols-2 gap-2">
@@ -87,7 +84,6 @@ export default function EventForm({ meta, rec, startAt, onClose, onSaved }) {
             </div>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+    </div>
   );
 }

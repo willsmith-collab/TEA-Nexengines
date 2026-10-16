@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { schApi, schErr } from "@/lib/schApi";
 import { btnGold, btnRed, field } from "@/components/nds/windows/finance/parts";
 import PeoplePicker from "@/components/nds/windows/sch/PeoplePicker";
@@ -22,9 +21,7 @@ export default function TaskForm({ meta, task, date, onClose, onSaved }) {
     } catch (e) { toast.error(schErr(e)); } finally { setBusy(false); }
   };
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent data-testid="sch-task-form" className="bg-[#0B1220] border-white/10 text-white max-w-xl max-h-[92vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>{task ? "Edit task" : "New task for the day"}</DialogTitle></DialogHeader>
+    <div data-testid="sch-task-form" className="p-4 text-white">
         <div className="space-y-3">
           <input data-testid="sch-task-form-title" className={`${field} w-full`} placeholder="What needs doing?" value={f.title} onChange={(e) => set("title", e.target.value)} />
           <label className="text-xs text-nex-muted block">Day<input type="date" data-testid="sch-task-form-date" disabled={task?.status === "done"} className={`${field} w-full mt-1 disabled:opacity-50`} value={f.date} onChange={(e) => set("date", e.target.value)} />
@@ -39,7 +36,6 @@ export default function TaskForm({ meta, task, date, onClose, onSaved }) {
             <button type="button" onClick={onClose} data-testid="sch-task-form-cancel" className={btnRed}>Cancel</button>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+    </div>
   );
 }

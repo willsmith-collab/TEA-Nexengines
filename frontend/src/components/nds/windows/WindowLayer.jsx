@@ -66,6 +66,7 @@ import DocVaultContent from "@/components/nds/windows/DocVaultContent";
 import LifePassContent from "@/components/nds/windows/LifePassContent";
 import PillarBoardContent from "@/components/nds/windows/pillar/PillarBoardContent";
 import SchCalendarContent from "@/components/nds/windows/SchCalendarContent";
+import { SchEventDetailWindow, SchEventFormWindow, SchTaskFormWindow } from "@/components/nds/windows/sch/SchWindows";
 import SchConflictsContent from "@/components/nds/windows/SchConflictsContent";
 import SchAuditContent from "@/components/nds/windows/SchAuditContent";
 
@@ -125,6 +126,9 @@ export const KIND_MAP = {
   doc_signatures: { Content: DocSignaturesContent, kicker: "// DOCUMENT · SIGNATURES" },
   doc_vault: { Content: DocVaultContent, kicker: "// DOCUMENT · VAULT" },
   sch_calendar: { Content: SchCalendarContent, kicker: "// SCHEDULER · CALENDAR" },
+  sch_event_form: { Content: SchEventFormWindow, kicker: "// SCHEDULER · EVENT" },
+  sch_event_detail: { Content: SchEventDetailWindow, kicker: "// SCHEDULER · EVENT DETAIL" },
+  sch_task_form: { Content: SchTaskFormWindow, kicker: "// SCHEDULER · DAY TASK" },
   sch_conflicts: { Content: SchConflictsContent, kicker: "// SCHEDULER · CONFLICTS & OVERRIDES" },
   sch_audit: { Content: SchAuditContent, kicker: "// SCHEDULER · AUDIT LOG" },
 };
