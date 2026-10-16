@@ -47,7 +47,7 @@ def public_resident(doc: dict) -> dict:
     plain = decrypt(ssn) if ssn else None
     gov["ssn_last4"] = plain[-4:] if plain else None
     phone = decrypt(doc["mobile_phone_enc"]) if doc.get("mobile_phone_enc") else None
-    out = {k: v for k, v in doc.items() if k != "mobile_phone_enc"}
+    out = {k: v for k, v in doc.items() if k not in ("mobile_phone_enc", "mobile_phone_hash", "pin_hash")}
     return {**out, "government_ids": gov, "mobile_phone_last4": phone[-4:] if phone else None}
 
 

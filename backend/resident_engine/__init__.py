@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from . import (case_notes, check_ins, conduct, memos, documents, intake, intake_v2, phase_history, lifepass, lifepass_calendar, lifepass_house, lifepass_money, lifepass_portal, lifepass_staff, pillar_board, pillars, portal, properties, residents,
+from . import (case_notes, check_ins, conduct, memos, documents, intake, intake_v2, phase_history, lifepass, lifepass_calendar, lifepass_house, lifepass_money, lifepass_pin, lifepass_portal, lifepass_staff, pillar_board, pillars, portal, properties, residents,
                reviews, sa_controls, sanctuary, weekly_checkins)
 from .access import history_entry
 from .common import ensure_indexes
@@ -20,6 +20,7 @@ async def startup(db) -> None:
     await seed_pillars(db)
     await seed_templates(db)
     await ensure_indexes(db)
+    await lifepass_pin.backfill(db)
     await migrate_round2(db)
 
 

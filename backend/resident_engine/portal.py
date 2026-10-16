@@ -43,7 +43,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/residents/{rid}/portal-token")
     async def token_status(rid: str, user=Depends(get_user)):  # noqa: ARG001
-        rec = await db[C["portal_tokens"]].find_one({"resident_id": rid, "revoked_at": None},
+        rec = await db[C["portal_tokens"]].find_one({"resident_id": rid, "revoked_at": None, "source": {"$ne": "pin_login"}},
                                                     {"_id": 0, "token_hash": 0})
         return {"active": bool(rec), "token": rec}
 

@@ -73,6 +73,7 @@ def main():
     rids = [r["id"] for r in db.re_residents.find(flt, {"id": 1}) if db.residents.find_one({"id": r["id"]}, {"_id": 1})]
     errors = run(rids)
     importlib.import_module("legacy_resident_reviews")
+    print(subprocess.run([sys.executable, "/app/backend/scripts/legacy_lifepass_pins.py"], capture_output=True, text=True).stdout[-800:])
     db.sys_migration_log.insert_one({"run_id": f"bulk_{scope}_{ts[:19]}", "collection": "per-resident tabs", "target_collection": "re_*/fin_*/sch_*",
                                      "records_read": len(rids), "records_written": len(rids) - len({e[0] for e in errors}),
                                      "unmatched_count": 0, "skipped_count": len(skipped), "errors": [e[:3] for e in errors], "timestamp": ts})

@@ -3288,6 +3288,8 @@ async def _incident_sms(phone: str, body: str, uid: str) -> dict:
 
 for _re_router in build_resident_engine(db, get_current_user, _incident_sms):
     api.include_router(_re_router)
+from resident_engine import lifepass_pin as _lp_pin  # noqa: E402
+api.include_router(_lp_pin.build(db, get_current_user, hash_password, verify_password, create_access_token, _user_public))  # /api/lp/auth/login-pin
 
 @app.on_event("startup")
 async def _resident_engine_startup():
