@@ -61,6 +61,7 @@ import DocGeneratorContent from "@/components/nds/windows/DocGeneratorContent";
 import DocAssignmentsContent from "@/components/nds/windows/DocAssignmentsContent";
 import DocSignaturesContent from "@/components/nds/windows/DocSignaturesContent";
 import DocVaultContent from "@/components/nds/windows/DocVaultContent";
+import PillarBoardContent from "@/components/nds/windows/pillar/PillarBoardContent";
 import SchCalendarContent from "@/components/nds/windows/SchCalendarContent";
 import SchConflictsContent from "@/components/nds/windows/SchConflictsContent";
 import SchAuditContent from "@/components/nds/windows/SchAuditContent";
@@ -76,6 +77,7 @@ const KIND_MAP = {
   cardConfig:        { Content: CardConfigContent,    kicker: "// CONFIGURE CARD" },
   campus_residents:  { Content: CampusResidentContent, kicker: "// CAMPUS · RESIDENT ROSTER" },
   resident_intake:   { Content: ResidentIntakeContent, kicker: "// RESIDENT ENGINE · INTAKE" },
+  pillar_board:      { Content: PillarBoardContent,     kicker: "// PILLAR ENGINE · BOARD" },
   pillar_1_inner:    { Content: Pillar1InnerContent,    kicker: "// PILLAR 1 · INNER STRENGTH" },
   pillar_2_vocation: { Content: Pillar2VocationContent, kicker: "// PILLAR 2 · VOCATION" },
   pillar_3_spirit:   { Content: Pillar3SpiritContent,   kicker: "// PILLAR 3 · SPIRIT" },

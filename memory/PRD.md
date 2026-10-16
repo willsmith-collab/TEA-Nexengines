@@ -379,3 +379,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: Pillar import for Quashawn: scripts/legacy_resident_pillars.py <rid> → re_pillar_assignments (13 live; 4 deleted on old platform skipped),
   homework linked, sts_touchpoint_sessions → re_touchpoint_sessions (5) shown in new Touchpoints tab (PillarResidentDetail). Question text from
   legacy_cache/sts_question_nodes.bson.json. Pace recomputed by new formula (BEHIND; expected wk 22). Pending: other 46 residents.
+- 2026-06: Pillar Board card (cap_pillar_board, modal_kind pillar_board; nex_os migration add_cap_pillar_board). GET /api/re/pillar-board
+  (resident_engine/pillar_board.py): per active resident × pillar state review/overdue/waiting/not_started/assign_next/up_to_date, weeks behind,
+  touchpoint due weekly (7d). UI pillar/PillarBoardContent.jsx + boardParts.jsx: queue buttons, My residents (lead email), search, cell click
+  opens that pillar card focused on the resident (SinglePillarContent `focus` prop).

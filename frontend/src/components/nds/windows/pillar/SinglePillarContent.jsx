@@ -85,7 +85,7 @@ function AssignPicker({ pillar, residents, onPick, onClose }) {
   );
 }
 
-export default function SinglePillarContent({ pillarId }) {
+export default function SinglePillarContent({ pillarId, focus }) {
   const [state, setState] = useState({ loading: true, pillars: [], assignments: [], error: null });
   const [selected, setSelected] = useState(null);
   const [picking, setPicking] = useState(null);
@@ -95,6 +95,10 @@ export default function SinglePillarContent({ pillarId }) {
     .then(([p, a]) => setState({ loading: false, pillars: p.pillars, assignments: a.assignments, error: null }))
     .catch((e) => setState((s) => ({ ...s, loading: false, error: pillarErr(e) }))), []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const p = focus && state.pillars.find((x) => x.id === pillarId);
+    if (p) setSelected({ residentId: focus.residentId, residentName: focus.residentName, pillar: p });
+  }, [focus, pillarId, state.pillars]);
   useEffect(() => { pillarApi.get("/residents", { status: "active" }).then((d) => setResidents(d.residents)).catch(() => {}); }, []);
 
   const openAssign = (p) => setPicking(p);

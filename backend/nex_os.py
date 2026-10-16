@@ -383,6 +383,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     for c in caps:
         c["vertical_id"] = vertical_of.get(c["id"], ALL_ENGINES_ID)
     pillar_rows = [
+        ("cap_pillar_board", "Pillar Board", "layout-grid", "Every resident across all four pillars — who needs review, assigning, chasing, and where the gaps are.", "pillar_board"),
         ("cap_p1", "Inner Strength",   "heart",          "Case management pillar — assignments, active homework and resident rows.", "pillar_1_inner"),
         ("cap_p2", "Vocation",         "graduation-cap", "Practical life skills pillar — assignments, active homework and resident rows.", "pillar_2_vocation"),
         ("cap_p3", "Spirit",           "book-open",      "Spiritual counseling pillar — assignments, active homework and resident rows.", "pillar_3_spirit"),
@@ -759,13 +760,14 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             await db.nex_os_schema.update_one({"version": 1}, {"$set": {"capabilities_template": doc.get("capabilities_template", []),
                                                                        "migrations": doc["migrations"]}})
         for mig, cap_id in (("add_cap_re_conduct", "cap_re_conduct"), ("add_cap_re_notes", "cap_re_notes"),
-                            ("add_cap_re_memos", "cap_re_memos"), ("add_cap_fin_review", "cap_fin_review")):
+                            ("add_cap_re_memos", "cap_re_memos"), ("add_cap_fin_review", "cap_fin_review"),
+                            ("add_cap_pillar_board", "cap_pillar_board")):
             if mig in doc.get("migrations", []):
                 continue
             tpl = doc.get("capabilities_template", [])
             if not any(c.get("id") == cap_id for c in tpl):
                 new = next(c for c in _default_schema()["capabilities_template"] if c["id"] == cap_id)
-                anchor = "cap_fin_04" if cap_id.startswith("cap_fin") else "cap_re_sa"
+                anchor = "cap_fin_04" if cap_id.startswith("cap_fin") else "cap_p1" if cap_id == "cap_pillar_board" else "cap_re_sa"
                 at = next((i for i, c in enumerate(tpl) if c.get("id") == anchor), len(tpl))
                 tpl.insert(at, new)
             doc["capabilities_template"] = tpl
@@ -853,6 +855,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         fin_sv_pending = await safe_count(db.fin_savings_requests, {"status": "pending"})
         fin_pen_open   = await safe_count(db.fin_penalties, {"status": "issued"})
         fin_inv_open   = await safe_count(db.fin_invoices, {"status": {"$in": ["submitted", "approved"]}})
+        pillar_review  = await safe_count(db.re_pillar_assignments, {"status": "resident_submitted"})
         from finance_engine.obligations import summarize_obligations
         from finance_engine.session_payouts import payout_summary
         fin_po   = await payout_summary(db)
@@ -901,6 +904,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_03": {"metric": pill(contacts, "contact"),          "is_live": contacts > 0},
             "cap_04": {"metric": pill(paid_briefs, "payment"),       "is_live": True},
             "cap_fin_05": {"metric": f"{fin_inv_open} OPEN",          "is_live": True},
+            "cap_pillar_board": {"metric": f"{pillar_review} TO REVIEW", "is_live": True},
             "cap_fin_06": {"metric": f"{fin_po['approved_count']} TO PAY · ${fin_po['approved_total']:,.0f}", "is_live": True},
             "cap_fin_07": {"metric": f"{fin_rent['overdue_count']} OVERDUE · ${fin_rent['overdue_balance']:,.0f}", "is_live": True},
             "cap_par_01": {"metric": f"{par_pending} PENDING INVITES", "is_live": True},
