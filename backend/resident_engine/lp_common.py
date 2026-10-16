@@ -22,6 +22,15 @@ async def token_resident(db, token: Optional[str]) -> dict:
     return await resident_for_token(db, token)
 
 
+async def staff_resident(db, user: dict, rid: str) -> None:
+    """404 unless rid exists and (for a case manager who is not a Super Admin) is on their caseload — same scoping as the resident list."""
+    flt = {"id": rid}
+    if user.get("role") != "super_admin" and "case_manager" in (user.get("staff_permissions") or []):
+        flt["case_manager_id"] = user.get("id")
+    if not await db["re_residents"].find_one(flt, {"_id": 1}):
+        raise HTTPException(status_code=404, detail="Resident not found")
+
+
 async def caller(db, get_user, rid: str, token: Optional[str], authorization: Optional[str]) -> tuple:
     """('resident', resident) for a portal token that belongs to rid, else ('staff', user) from the Bearer login."""
     if token:
@@ -29,4 +38,6 @@ async def caller(db, get_user, rid: str, token: Optional[str], authorization: Op
         if res["id"] != rid:
             raise HTTPException(status_code=403, detail="You can only open your own calendar")
         return "resident", res
-    return "staff", await get_user(authorization)
+    user = await get_user(authorization)
+    await staff_resident(db, user, rid)
+    return "staff", user

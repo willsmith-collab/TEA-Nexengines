@@ -1,0 +1,32 @@
+{
+  "summary": "Life Pass Phase 3 /api/lp endpoints tested: calendar (mixed auth, conflict 409 on POST and PATCH, resident vs staff edit rights, aliases, cancel), money (overview, savings, paychecks, expenses, withdrawal request -> approve/deny/void), staff tools (residents, notes, demerits, incidents, work schedule, 401 checks). New pytest suite has 17 tests and all 17 pass when run serially (-n 0). I also ran about 11 edge cases with curl. The frontend Financial tab section 'financial-app-expenses' and its toggle work and list the expenses logged in the app.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/lp/portal/resident/financials/expenses", "issue": "spent_on is not checked. 'garbagexx' was saved as is (201). Bad dates drop out of this_month_total and break the sort. The date should be parsed as ISO and return 422 when it is invalid."},
+      {"endpoint": "GET /api/lp/residents/{rid}/calendar-events (staff), GET /api/lp/residents/{rid}/financial/expenses", "issue": "An unknown rid returns 200 with an empty list, not 404. These routes and /lp/admin/savings-withdrawal-requests, /lp/schedules/employment/{rid} and staff calendar writes only check get_user. They do not apply resident_for/resident_scope caseload scoping, while notes and demerits do (through engine routes). A case manager could see or edit residents outside their caseload. Please confirm this is intended."},
+      {"endpoint": "POST /api/lp/portal/savings/request-withdrawal", "issue": "The available-balance check reads and then inserts with no atomic guard. Two requests sent at the same moment can both pass and go over the available balance together. Approve caps the debit at the savings balance, so the risk is low."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Resident > Financial > Expenses logged in Life Pass", "issues": ["spent_on is shown as a raw YYYY-MM-DD string. Other sections use toLocaleDateString (minor inconsistency)."]}]
+  },
+  "test_report_links": ["/app/backend/tests/test_lifepass_phase3.py", "/app/test_reports/pytest/pytest_lp3.xml"],
+  "action_items": [
+    "Validate spent_on in ExpenseIn as an ISO date and return 422 when invalid",
+    "Optional: return 404 for an unknown rid and apply resident_for caseload scoping on the staff /lp calendar, expenses, work-schedule and withdrawal-queue routes so they match web Admin OS rules"
+  ],
+  "critical_code_review_comments": [
+    "lp_common.caller: a request with both token and Bearer always uses resident mode. This is fine, but write it down in the contract.",
+    "lifepass_calendar: clashes with warnings only (staff-group warnings) are also hard-blocked from the app because code=='warning' maps to conflict. This matches the 'no override' choice.",
+    "lifepass_money.request_withdrawal calls the savings() route function again, which looks up the token a second time. Harmless."
+  ],
+  "updated_files": ["/app/backend/tests/test_lifepass_phase3.py"],
+  "success_rate": {"backend": "100% (17/17 pytest) + 3 minor issues from edge probes", "frontend": "100%"},
+  "seed_data_creation": "The suite creates a TEST_LP3 Bravo resident (housing at conway_sanctuary_house_dc45c2) plus a portal token. Teardown deletes the resident and their sch_events and expenses. Each run makes 3 x $1 withdrawal requests on the TEST_LP Calendar resident (one approved, one denied, one voided). Savings went from $150 to $148 after 2 runs. 6 TEST_ requests remain in fin_savings_requests.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_lifepass_phase3.py -n 0. Each run lowers the TEST_LP Calendar resident's (11c36e04...) savings by $1. Top it up if savings run low. UI path: /admin login -> nds-cap-pop-cap_00 -> campus-residents-search 'TEST_LP' -> campus-resident-row-{rid} -> resident-tab-financial -> financial-app-expenses-toggle -> financial-app-expenses-list."
+}

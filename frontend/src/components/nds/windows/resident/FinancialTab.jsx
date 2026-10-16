@@ -86,7 +86,7 @@ export default function FinancialTab({ resident }) {
         {d.expenses.expenses.length ? (
           <Collapsible label={`${d.expenses.expenses.length} expenses`} testId="financial-app-expenses">
             {d.expenses.expenses.map((x) => (
-              <Line key={x.id} testId={`financial-app-expense-${x.id}`} right={money(x.amount)} main={`${words(x.category)} · ${x.spent_on}`} sub={x.note || "—"} />
+              <Line key={x.id} testId={`financial-app-expense-${x.id}`} right={money(x.amount)} main={`${words(x.category)} · ${fmt(`${x.spent_on}T12:00:00`)}`} sub={x.note || "—"} />
             ))}
           </Collapsible>
         ) : <Empty>No expenses logged in the app.</Empty>}

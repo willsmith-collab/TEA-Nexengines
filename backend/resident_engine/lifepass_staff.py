@@ -11,7 +11,7 @@ from sch_engine.common import CATEGORIES, EVENT_TYPES
 
 from . import case_notes, conduct, residents, sanctuary
 from .common import C
-from .lp_common import ep, token_resident
+from .lp_common import ep, staff_resident, token_resident
 
 TZ = ZoneInfo("America/New_York")
 WORK_TYPES = [k for k, (_, cat) in EVENT_TYPES.items() if cat == "work"]
@@ -71,7 +71,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         return await list_residents(status=status, q=q, user=user)
 
     @r.get("/residents/{rid}")
-    async def staff_resident(rid: str, user=Depends(get_user)):
+    async def staff_resident_profile(rid: str, user=Depends(get_user)):
         return await get_resident(resident_id=rid, user=user)
 
     @r.get("/residents/{rid}/notes")
@@ -147,9 +147,8 @@ def build(db, get_user, send_sms=None) -> APIRouter:
                 "work_types": {k: EVENT_TYPES[k][0] for k in WORK_TYPES}, "category_label": CATEGORIES["work"]}
 
     @r.get("/schedules/employment/{rid}")
-    async def work_schedule(rid: str, week_start: Optional[str] = None, user=Depends(get_user)):  # noqa: ARG001
-        if not await db[C["residents"]].find_one({"id": rid}, {"_id": 1}):
-            raise HTTPException(status_code=404, detail="Resident not found")
+    async def work_schedule(rid: str, week_start: Optional[str] = None, user=Depends(get_user)):
+        await staff_resident(db, user, rid)
         return await _schedule(rid, week_start)
 
     @r.get("/portal/work-schedule")

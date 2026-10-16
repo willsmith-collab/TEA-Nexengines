@@ -403,3 +403,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
   Cutover: Life Pass job secrets API_BASE_URL/EXPO_PUBLIC_API_URL → https://<new-live>/api/lp (exchange-landing.emergent.host can't move).
 - 2026-06: Life Pass phase 2: resident screens (homework, pillar answers, memos, roadmap/milestones, agenda, calendar read), room-ready +
   weekly ambassador/spiritual check-ins, staff "Close pass" for never-closed passes (time + note), overdue flags vs "back by". See LIFEPASS_CONTRACT.md.
+
+## 2026-06 · Life Pass Phase 3 — calendar writes, money screens, staff tools (tested iteration_85: backend 17/17, frontend pass; minor fixes applied)
+- Calendar: POST/PATCH/DELETE /api/lp/residents/{rid}/calendar-events — runs the Central Scheduler's create/update/cancel; any clash is blocked (409 code=conflict, no override). Residents change only events they created; staff can change any.
+- Money: resident balances/savings/paychecks (self-report → pending verification)/expenses (fin_resident_expenses, amount+note, no photos)/withdrawal requests (≤ available; money moves only on staff approve). Staff approval queue /api/lp/admin/savings-withdrawal-requests. Staff Financial tab shows app-logged expenses (display only).
+- Staff tools: residents, notes, demerits (+catalog from conduct history), incidents (+resolve), weekly work schedule from work-category scheduler events. Case managers scoped to their caseload.
+- Full endpoint list: /app/memory/LIFEPASS_CONTRACT.md (Phase 3). Not built: PIN login, budget baseline, pay-down-arrears, work-schedule bulk edits (copy last week).
+- Backlog unchanged: production migration on switch-over day, point hoh2life.com, Resend/SMSGate keys, Google Sheets case_notes sync.

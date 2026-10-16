@@ -1,5 +1,6 @@
 """Life Pass app — money screens. Resident (portal token): balances, savings, paychecks (self-report), withdrawal requests, expenses.
 Staff (Bearer): withdrawal approval queue. Paychecks and withdrawals reuse the Finance Engine's own routes; money only moves when staff approve."""
+from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,7 +13,7 @@ from finance_engine.savings import RequestIn, ReviewIn
 from finance_engine.savings import build as build_savings
 
 from .common import C, new_id, now
-from .lp_common import ep, resident_actor, token_resident
+from .lp_common import ep, resident_actor, staff_resident, token_resident
 
 EXPENSES = "fin_resident_expenses"
 EXPENSE_CATEGORIES = ("food", "transportation", "phone", "clothing", "hygiene", "medical", "debt", "family", "entertainment", "other")
@@ -124,8 +125,12 @@ def build(db, get_user) -> APIRouter:
         res = await token_resident(db, token)
         if body.category not in EXPENSE_CATEGORIES:
             raise HTTPException(status_code=422, detail=f"category must be one of {list(EXPENSE_CATEGORIES)}")
+        try:
+            spent = date.fromisoformat((body.spent_on or now())[:10]).isoformat()
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail="spent_on must be a date like 2026-06-14") from e
         doc = {"id": new_id(), "resident_id": res["id"], "amount": round(body.amount, 2), "category": body.category, "note": body.note.strip(),
-               "spent_on": (body.spent_on or now())[:10], "source": "life_pass_app", "created_at": now()}
+               "spent_on": spent, "source": "life_pass_app", "created_at": now()}
         await db[EXPENSES].insert_one(dict(doc))
         return {"ok": True, "expense": doc}
 
@@ -138,7 +143,8 @@ def build(db, get_user) -> APIRouter:
         return {"ok": True}
 
     @r.get("/residents/{rid}/financial/expenses")
-    async def staff_expenses(rid: str, user=Depends(get_user)):  # noqa: ARG001
+    async def staff_expenses(rid: str, user=Depends(get_user)):
+        await staff_resident(db, user, rid)
         rows = await _expenses(rid, 500)
         return {"expenses": rows, "this_month_total": _month_total(rows)}
 
