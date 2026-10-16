@@ -427,3 +427,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Life Pass app: GET /api/lp/calendar/people, /api/lp/calendar/availability, POST /api/lp/calendar/group-events.
 - Day tasks (sch_tasks): to-dos on a day without a time, for staff and partners. Check off, move to another day (history + moves count), mark missed (reason), edit/delete; open past tasks show as overdue on today. Scheduler: "New task" button, to-do bar on day/week views, month shows x/y done. Partner portal "My tasks" (check off / move). APIs /api/sch/tasks*, /api/sch/portal/partner/tasks*, /api/lp/calendar/tasks*.
 - Note: tests/test_sch_engine.py uses outdated login creds (pre-existing, unrelated).
+
+## 2026-06 · Scheduler pop-ups as their own windows (tested iteration_89) + window height fix
+- New event / edit event / event detail / new & edit task / resident 7-day widget event → own windows (kinds sch_event_form, sch_event_detail, sch_task_form; windows/sch/SchWindows.jsx). Save closes the window; "sch:changed" (same tab + other tabs via localStorage) refreshes calendars/widgets. In a popped-out tab, save closes the tab (or returns to /admin). Pop-out closes the original window.
+- Fixed: desktop floating windows ran past the bottom of short screens (Create event button unreachable) — height now limited to the space below the window's top, and new windows open higher when needed.

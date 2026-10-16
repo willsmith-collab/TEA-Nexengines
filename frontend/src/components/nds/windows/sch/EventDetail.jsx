@@ -23,7 +23,7 @@ function PublicBookings({ id }) {
 const Row = ({ k, children }) => <div className="flex gap-2 text-xs"><span className="w-24 shrink-0 text-nex-muted">{k}</span><span className="text-white/85 min-w-0">{children}</span></div>;
 
 /** Side panel: assignees, capacity bar, conflict status, edit / cancel / complete. */
-export default function EventDetail({ id, meta, onClose, onEdit, onChanged }) {
+export default function EventDetail({ id, meta, onClose, onEdit, onChanged, embedded = false }) {
   const [state, load] = useLoad(() => schApi.get(`/events/${id}`), [id]);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState("");
@@ -38,7 +38,7 @@ export default function EventDetail({ id, meta, onClose, onEdit, onChanged }) {
       <div className="flex items-start gap-2">
         <span className="mt-1 h-3 w-3 rounded-full shrink-0" style={{ background: colorOf(e) }} />
         <h3 data-testid="sch-detail-title" className="flex-1 text-base font-semibold text-white">{e.title}</h3>
-        <button type="button" onClick={onClose} data-testid="sch-detail-close" className="text-nex-muted hover:text-white"><X className="h-4 w-4" /></button>
+        {!embedded && <button type="button" onClick={onClose} data-testid="sch-detail-close" className="text-nex-muted hover:text-white"><X className="h-4 w-4" /></button>}
       </div>
       <div className="flex flex-wrap gap-1.5 items-center">
         <span className="font-mono text-[10px] uppercase tracking-wider px-1.5 rounded-sm" style={{ background: `${colorOf(e)}33`, color: colorOf(e) }}>{t?.label}</span>

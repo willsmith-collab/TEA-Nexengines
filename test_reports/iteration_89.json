@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only test of Scheduler pop-ups as their own windows (desktop 1920x800 floating, mobile 390x844 compact). All requested flows PASS: New task -> nds-floating-window-sch_task_form (no radix overlay; only role=dialog elements are the floating windows themselves), typing, save closes window and task appears in sch-tasks-bar without refresh; edit task (sch-task-edit-<id>) opens prefilled window and saves; New event -> sch_event_form window, availability strip renders + 'Everyone picked is free'; create closes window & event shows on calendar; day-view default 09:00; slot click sch-slot-new-2026-10-16-0800 prefilled 08:00-09:00; event pill -> sch_event_detail window; Edit closes detail & opens prefilled form ('Save changes'); save closes & calendar refreshes with new title; Cancel event in detail refreshes calendar (count dropped). Mobile: calendar full-screen, New task opens nds-compact-window-sch_task_form full-screen (390x844), switcher shows 2, typing visible, save returns to calendar with task; Back returns to calendar; New event + detail + cancel work the same. Resident widget (TEST_GRP Two via /admin/w/campus_residents) clicking event opens sch_event_detail floating window; cancel there refreshes widget (1 -> 0 events). No Dialog imports left in sch/ or SchCalendarContent. Found 1 layout bug (window bottom off-screen at 800px tall viewport) and pop-out-tab gaps.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FloatingWindow sizing (floatingWindows.jsx / FloatingWindow.jsx)", "issue": "At 1920x800 the window style is top:152px; max-height:min(820px, 100vh - 24px) = 776px, so bottom edge is at ~928px, 128px below the viewport. In sch_event_form the 'Create event'/'Save changes' button (sch-form-save at y~902) is unreachable (Playwright: 'element is outside of the viewport') unless the user drags the window up. Same for the Calendar window (top 120 + 776) - lower half-hour slots / bottom of grid cut off. max-height must subtract the window's top (e.g. calc(100vh - top - 12px)) or clamp y so y+h <= innerHeight.", "selector": "[data-testid='nds-floating-window-sch_event_form'] [data-testid='sch-form-save']", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Pop-out form window to its own tab (nds-floating-window-popout-sch_task_form / sch_event_form)", "issue": "(1) Original floating window stays open after pop-out (duplicate form). (2) In the tab (/admin/w/sch_task_form), saving calls closeWindow('tab-main') which is a no-op -> the form stays filled ('TEST_PopTask') after 'Task added', so a second click creates a duplicate. (3) 'sch:changed' is a same-tab window CustomEvent, so the calendar in the original tab does not refresh (verified: TEST_PopTask not shown). Suggest BroadcastChannel/localStorage 'storage' event for sch:changed and window.close()/reset or show a 'Saved - close tab' state in tab mode.", "affected_selectors": ["nds-floating-window-popout-sch_task_form", "nds-floating-window-popout-sch_event_form", "sch-task-form-save", "sch-form-save"]}
+    ],
+    "design_issues": [
+      {"screen": "Event detail window", "issues": ["Two close X buttons: window chrome close + inner sch-detail-close (EventDetail aside header) - redundant inside its own window."]},
+      {"screen": "Mobile compact windows", "issues": ["Sonner toast ('Created 1 event(s)') renders over the compact header, covering Back/title for a few seconds.", "Calendar on mobile opens with Filters panel expanded, pushing the grid/tasks bar far below the fold (pre-existing)."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "HIGH: Clamp floating window height to viewport minus its top offset (or clamp y) so form Save buttons and calendar bottom are reachable on ~800px-tall desktop screens.",
+    "Pop-out tab for sch_task_form/sch_event_form: close the original floating window on pop-out, reset/close or show done state after save in tab mode, and broadcast sch:changed cross-tab (BroadcastChannel) so the calendar refreshes.",
+    "Minor: hide EventDetail's inner close X when rendered inside SchEventDetailWindow; offset toasts below compact header on mobile."
+  ],
+  "critical_code_review_comments": [
+    "SchWindows.withMeta fetches /api/sch/meta on every window open (calendar already has it) - small extra latency; window shows sch-window-loading first (form not present immediately after window appears).",
+    "Edit-event payload stores the whole event object (rec) in window payload; stale if event changed elsewhere - consider passing id and refetching.",
+    "SchEventDetailWindow onEdit closes detail and opens form - works; after saving the edit the detail isn't reopened (acceptable per spec)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "95% (all requested flows pass; 1 viewport layout bug, pop-out tab gaps)"},
+  "seed_data_creation": "Created TEST_WinTask/TEST_MobTask/TEST_PopTask tasks and TEST_WinEvent/TEST_MobEvent/TEST_WidgetEvent events on 2026-10-16/17; all deleted (tasks via API, events cancelled then removed from sch_events in Mongo).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login via POST /api/auth/login qa.sa, localStorage nex_token, /admin, click nds-cap-pop-cap_sch_01. Browser date is 2026-10-16 UTC. Form content renders after a meta load: wait for '[data-testid=nds-floating-window-<kind>] [data-testid=sch-form|sch-task-form]'. At 1920x800 drag nds-floating-window-handle-sch_event_form to top before clicking sch-form-save. Resident widget: /admin/w/campus_residents -> search TEST_GRP -> campus-resident-row-8b6ca0ea-... -> resident-widget-week-event-<id>. Compact switcher button only appears when >1 window. Events have no DELETE API (405) - clean via mongo sch_events."
+}

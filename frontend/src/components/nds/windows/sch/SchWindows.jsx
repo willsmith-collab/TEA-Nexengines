@@ -7,14 +7,26 @@ import EventDetail from "@/components/nds/windows/sch/EventDetail";
 import TaskForm from "@/components/nds/windows/sch/TaskForm";
 
 /** Scheduler pop-ups as their own windows. Saves broadcast "sch:changed" so any open calendar / resident widget reloads. */
-export const schChanged = () => window.dispatchEvent(new CustomEvent("sch:changed"));
+export const schChanged = () => {
+  window.dispatchEvent(new CustomEvent("sch:changed"));
+  try { localStorage.setItem("sch:changed", String(Date.now())); } catch { /* other tabs just won't auto-refresh */ }
+};
 
 export function useSchChanged(cb) {
   useEffect(() => {
+    const onStorage = (e) => e.key === "sch:changed" && cb();
     window.addEventListener("sch:changed", cb);
-    return () => window.removeEventListener("sch:changed", cb);
+    window.addEventListener("storage", onStorage);
+    return () => { window.removeEventListener("sch:changed", cb); window.removeEventListener("storage", onStorage); };
   }, [cb]);
 }
+
+// In its own browser tab (/admin/w/…) there is no window to close — close the tab instead, or go back to the board.
+const finish = (win, closeWindow) => {
+  if (win.id !== "tab-main") return closeWindow(win.id);
+  window.close();
+  setTimeout(() => { if (!window.closed) window.location.assign("/admin"); }, 300);
+};
 
 function withMeta(Inner) {
   return function SchWindow({ win }) {
@@ -35,15 +47,15 @@ export const openTaskForm = (openWindow, { task, date } = {}) => openWindow("sch
 export const SchEventFormWindow = withMeta(({ win, meta }) => {
   const { closeWindow } = useFloatingWindows();
   const { rec, startAt } = win.payload || {};
-  const done = () => { schChanged(); closeWindow(win.id); };
-  return <EventForm meta={meta} rec={rec} startAt={startAt ? new Date(startAt) : null} onClose={() => closeWindow(win.id)} onSaved={done} />;
+  return <EventForm meta={meta} rec={rec} startAt={startAt ? new Date(startAt) : null} onClose={() => finish(win, closeWindow)}
+    onSaved={() => { schChanged(); finish(win, closeWindow); }} />;
 });
 
 export const SchEventDetailWindow = withMeta(({ win, meta }) => {
   const { closeWindow, openWindow } = useFloatingWindows();
   return (
     <div className="flex h-full [&>aside]:!w-full [&>aside]:!border-l-0">
-      <EventDetail id={win.payload?.id} meta={meta} onClose={() => closeWindow(win.id)} onChanged={schChanged}
+      <EventDetail id={win.payload?.id} meta={meta} embedded onClose={() => finish(win, closeWindow)} onChanged={schChanged}
         onEdit={(e) => { closeWindow(win.id); openEventForm(openWindow, { rec: e }); }} />
     </div>
   );
@@ -52,5 +64,5 @@ export const SchEventDetailWindow = withMeta(({ win, meta }) => {
 export const SchTaskFormWindow = withMeta(({ win, meta }) => {
   const { closeWindow } = useFloatingWindows();
   const { task, date } = win.payload || {};
-  return <TaskForm meta={meta} task={task} date={date} onClose={() => closeWindow(win.id)} onSaved={() => { schChanged(); closeWindow(win.id); }} />;
+  return <TaskForm meta={meta} task={task} date={date} onClose={() => finish(win, closeWindow)} onSaved={() => { schChanged(); finish(win, closeWindow); }} />;
 });

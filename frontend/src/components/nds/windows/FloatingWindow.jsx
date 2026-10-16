@@ -108,7 +108,7 @@ export default function FloatingWindow({ win, kicker, title, subtitle, popoutHre
         left: pos.x,
         top: pos.y,
         width: win.w,
-        maxHeight: `min(${win.h}px, calc(100vh - 24px))`,
+        maxHeight: `min(${win.h}px, calc(100vh - ${Math.max(0, pos.y)}px - 12px))`,
         zIndex: win.z,
         transition: dragging ? "none" : "box-shadow 200ms ease",
       }}
@@ -143,7 +143,7 @@ export default function FloatingWindow({ win, kicker, title, subtitle, popoutHre
             <button
               type="button"
               data-window-btn
-              onClick={() => popOutWindow(win)}
+              onClick={() => { popOutWindow(win); closeWindow(win.id); }}
               data-testid={`nds-floating-window-popout-${win.kind}`}
               className="w-7 h-7 grid place-items-center hover:bg-white/5 text-nex-chrome"
               aria-label="Open in its own tab"

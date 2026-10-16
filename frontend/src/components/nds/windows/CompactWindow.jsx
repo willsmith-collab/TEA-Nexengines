@@ -46,7 +46,7 @@ export default function CompactWindow({ win, windows, panel, kicker, title, subt
 
   const pop = popoutHref
     ? <a href={popoutHref} target="_blank" rel="noopener noreferrer" data-testid={`nds-compact-popout-${win.kind}`} className={iconBtn} aria-label="Open in its own tab"><ExternalLink className="w-4 h-4" /></a>
-    : <button type="button" onClick={() => popOutWindow(win)} data-testid={`nds-compact-popout-${win.kind}`} className={iconBtn} aria-label="Open in its own tab"><ExternalLink className="w-4 h-4" /></button>;
+    : <button type="button" onClick={() => { popOutWindow(win); closeWindow(win.id); }} data-testid={`nds-compact-popout-${win.kind}`} className={iconBtn} aria-label="Open in its own tab"><ExternalLink className="w-4 h-4" /></button>;
 
   return (
     <div role="dialog" aria-modal={!panel} data-testid={`nds-compact-window-${win.kind}`} data-window-id={win.id}

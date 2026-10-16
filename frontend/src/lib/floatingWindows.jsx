@@ -83,12 +83,13 @@ const DEFAULT_SIZE = {
 
 const cascadeStep = 32;
 
-const nextPosition = (index, w = 360) => {
+const nextPosition = (index, w = 360, h = 500) => {
   if (typeof window === "undefined") return { x: 100, y: 100 };
   const baseX = Math.max(24, Math.round(window.innerWidth * 0.55));
   const baseY = 120;
   const x = Math.max(16, Math.min(window.innerWidth - Math.min(w, window.innerWidth) - 16, baseX + (index % 6) * cascadeStep));
-  const y = Math.min(window.innerHeight - 200, baseY + (index % 6) * cascadeStep);
+  const want = baseY + (index % 6) * cascadeStep;
+  const y = Math.max(12, Math.min(want, window.innerHeight - Math.min(h, window.innerHeight - 24) - 12));
   return { x, y };
 };
 
@@ -103,7 +104,7 @@ export const FloatingWindowsProvider = ({ children }) => {
   const openWindow = useCallback((kind, payload = {}) => {
     const id = `win-${++idRef.current}`;
     const size = DEFAULT_SIZE[kind] || { w: 480, h: 500 };
-    const pos = nextPosition(openCountRef.current++, size.w);
+    const pos = nextPosition(openCountRef.current++, size.w, size.h);
     const z = bumpZ();
     setWindows((ws) => [...ws, { id, kind, payload, x: pos.x, y: pos.y, w: size.w, h: size.h, z, minimized: false }]);
     return id;
