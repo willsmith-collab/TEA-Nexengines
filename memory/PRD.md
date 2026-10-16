@@ -416,3 +416,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Staff with a PIN (own Settings, or old-site PIN imported) can sign in with email/phone + PIN.
 - Preview: 66 old-site resident phones imported. Old staff PINs: owner already had one; tim.b, andrew.m, rfh75@yahoo.com, bruce@alexanderinsuranceassociates.com have no account on the new site.
 - Known trade-off: lock is per phone/email (no per-IP throttle).
+
+## 2026-06 · Phone & tablet window handling (tested iteration_87: frontend 100%)
+- Phones + tablets (<1280px or touch-first): cards open full screen, one at a time, Back returns to previous; open-screens switcher when 2+ (switch/close/close all). Landscape tablets (≥1024 landscape): right-hand side panel, board visible. No dragging in compact mode. (lib/compactLayout.js, windows/CompactWindow.jsx, WindowLayer compact branch)
+- Every window has "Open in its own tab" → /admin/w/:kind (pages/WindowTabPage.jsx; payload handed over via localStorage → sessionStorage so refresh works). Desktop floating windows unchanged.
+- Fixed: Google callback crash (ScrollToTop querySelector on #session_id=…); tablet-portrait header overflow (NdsHeader rail now wraps).

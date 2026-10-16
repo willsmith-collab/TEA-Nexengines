@@ -213,7 +213,7 @@ export default function NdsHeader() {
             </>}
           </div>
         ) : (
-          <div className="flex items-center gap-2 flex-wrap justify-end shrink-0">{rail}</div>
+          <div className="flex items-center gap-2 flex-wrap justify-end min-w-0 flex-1">{rail}</div>
         )}
       </div>
     </header>

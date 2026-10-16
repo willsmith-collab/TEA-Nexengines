@@ -1,0 +1,38 @@
+{
+  "summary": "Frontend-only test of compact (phone/tablet) windows, landscape side panel, desktop floating windows + new pop-out-to-tab, /admin/w/:kind tab page, and auth-callback/anchor regression. Everything requested works. Only one small, already-existing layout problem was found (tablet-portrait board header overflow).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin board at 820x1180 (tablet portrait)", "issues": ["The top-right header toolbar (div.flex.items-center.gap-2.flex-wrap.justify-end.shrink-0 with nds-website-link etc.) runs out to 1058px, so documentElement.scrollWidth=1058 > 820 and the board scrolls sideways when no window is open. It has nothing to do with the new compact window, which correctly fills 0,0,820,1180. At 390px scrollWidth is 390, so phone is fine."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: stop the admin header toolbar from overflowing at 768-1023px widths (remove shrink-0 or let it wrap/collapse into the System menu)."
+  ],
+  "critical_code_review_comments": [
+    "compactLayout.popOutWindow: the nex_popout_<key> localStorage entry is never cleaned up if the new tab is blocked or never loads. Consider a TTL sweep.",
+    "WindowTabPage sets document.title during render. Move it into a useEffect.",
+    "WindowLayer compact branch picks the top window by z, including minimized ones. That is fine, but windows minimized on desktop come back as full screen after a resize to compact. Acceptable, just noting it."
+  ],
+  "verified": [
+    "390x844: the first nds-cap-pop button opens nds-compact-window-campus_residents at exactly [0,0,390,844]. Only one window is shown and there are no floating windows. scrollWidth=390. body overflow is hidden and wheel scrolling does not move the page behind it. Dragging the header does not move the window. Back, title and pop-out are all present. Back closes the window and resets body overflow.",
+    "Multiple windows on mobile: opening 3 shows only the top one, and nds-compact-switcher-btn shows 3. The switcher lists 3 items sorted by z, with 'showing' on the top one. Tapping an item brings it to the front and closes the switcher. X closes one (count 3->2). Tapping the backdrop closes the switcher. Back on the top window reveals the previous one. Close all leaves 0 windows and body overflow is reset.",
+    "Window opened from inside a window (Finance Recap -> fin_program_fees) on mobile: the nested window shows on top with switcher count 2, and Back goes back to Finance Recap.",
+    "820x1180: full-screen compact window at [0,0,820,1180] with aria-modal=true.",
+    "1180x820: right side panel at x=448, width 731.6 (62vw), full height, aria-modal=false, cannot be dragged. The board stays visible and interactive on the left (it scrolls, and another Pop works, giving switcher count 2).",
+    "1920x800: floating window can still be dragged by its handle (1056,120 -> 1152,220). Minimize goes to nds-window-dock. nds-floating-window-popout-<kind> appears on campus_residents, fin_ledger, fin_paycheck_review and fin_penalties.",
+    "Pop-out opens a new tab at /admin/w/<kind>?k=... showing nds-window-tab-<kind>, the right title (Campus Resident / Resident Ledger / Paycheck Review) and the same data (Adam Watts roster, ledger balances, 13 likely duplicates). Reloading keeps it working. nds-window-tab-home goes to /admin. The compact pop-out on mobile also works (fin_recap tab), and nested windows inside the tab open in compact mode.",
+    "/admin/w/not_a_kind shows the message 'This screen can't open in its own tab'. /admin/w/campus_residents without k still renders.",
+    "/admin/auth/callback#session_id=fake: no runtime overlay. It redirects to /admin/login with the toast 'Invalid or expired Google session'.",
+    "Public /#partners scrolls to the anchor (scrollY 6163)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. Read-only testing.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: POST /api/auth/login with qa.sa creds, then set localStorage nex_token. On /admin there are 70 nds-cap-pop-* buttons. The first one (cap_00) opens campus_residents, cap_fin_16 opens fin_recap and cap_fin_01 opens fin_ledger. Clicking several pop buttons through page.evaluate opens multiple windows."
+}
