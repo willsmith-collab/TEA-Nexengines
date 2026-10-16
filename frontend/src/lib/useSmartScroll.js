@@ -12,7 +12,7 @@ export const useSmartScroll = () => {
   return useCallback(
     (hash) => {
       if (pathname === "/") {
-        document.querySelector(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById(hash.replace(/^#/, ""))?.scrollIntoView({ behavior: "smooth", block: "start" });
       } else {
         navigate("/" + hash);
       }
