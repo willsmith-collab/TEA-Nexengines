@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Loader2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { reApi, errMsg } from "@/lib/residentApi";
-import { ReviewCard, ReviewCounts, ReviewSummary } from "@/components/nds/windows/resident/reviewParts";
+import { AnswerScores, ReviewCard, ReviewCounts, ReviewSummary } from "@/components/nds/windows/resident/reviewParts";
 
 const WINDOWS = [3, 7, 14, 30];
 const btn = "px-3 py-1.5 border rounded-sm font-mono text-[10px] tracking-[0.18em] uppercase transition-colors";
@@ -19,6 +19,7 @@ function Draft({ draft, onSaved, rid }) {
     <div data-testid="review-draft" className="p-4 border border-nex-gold/40 rounded-sm space-y-3 bg-nex-gold/[0.03]">
       <ReviewSummary text={draft.summary} testid="review-draft-summary" />
       <ReviewCounts counts={draft.counts} />
+      <AnswerScores scores={draft.answer_scores} testid="review-draft-scores" />
       <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Your note (optional) — what you discussed, next steps"
         data-testid="review-draft-note" className="w-full px-3 py-2 bg-white/[0.03] border border-white/10 rounded-sm text-sm text-nex-silver focus:outline-none focus:border-nex-gold/60" />
       <div className="flex justify-end">
@@ -42,8 +43,16 @@ export default function ReviewPanel({ resident, onClose, onSaved }) {
   useEffect(() => { loadPast(); setDraft(null); }, [rid]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async () => {
     setBusy(true); setDraft(null);
-    try { setDraft(await reApi.post(`/residents/${rid}/reviews/generate`, { days })); }
-    catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+    try {
+      const { job_id: id } = await reApi.post(`/residents/${rid}/reviews/generate`, { days });
+      for (let i = 0; i < 90; i += 1) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        const j = await reApi.get(`/review-jobs/${id}`);
+        if (j.status === "done") { setDraft(j.result); return; }
+        if (j.status === "error") throw new Error(j.error);
+      }
+      throw new Error("The review is taking too long — try again");
+    } catch (e) { toast.error(e.response ? errMsg(e) : e.message); } finally { setBusy(false); }
   };
   return (
     <aside ref={ref} data-testid="review-panel" className="scroll-mt-4 border border-white/10 rounded-sm p-4 space-y-4 bg-black/20">

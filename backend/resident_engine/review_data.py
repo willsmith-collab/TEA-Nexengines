@@ -51,7 +51,18 @@ def _schedule(res, since_day):
     return out, sum(len(w["days"]) for w in inside)
 
 
-async def gather(db, rid: str, days: int) -> tuple[dict, str]:
+def answer_items(answers, homework, since):
+    items = [{"id": f"a:{a['id']}", "kind": "Pillar answer", "pillar_id": a["pillar_id"], "week": a["program_week"],
+              "question": _clip(a["node_snapshot"].get("question_text"), 300),
+              "answer": " · ".join(x for x in [(a.get("selected_option") or {}).get("text"), a.get("resident_reason")] if x)}
+             for a in answers if a.get("resident_reason") or a.get("selected_option")]
+    items += [{"id": f"h:{h['id']}", "kind": "Homework reflection", "pillar_id": h.get("pillar_id"), "week": h.get("program_week"),
+               "question": _clip(f"{h.get('title')}: {h.get('description') or ''}", 300), "answer": h["reflection_notes"]}
+              for h in homework if h.get("reflection_notes") and (h.get("submitted_at") or "") >= since]
+    return items
+
+
+async def gather(db, rid: str, days: int) -> tuple[dict, str, list]:
     since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
     day = since[:10]
     q = lambda f: {"resident_id": rid, f: {"$gte": since}}  # noqa: E731
@@ -61,7 +72,8 @@ async def gather(db, rid: str, days: int) -> tuple[dict, str]:
     conduct = await _find(db, C["conduct_ledger"], q("incident_at"), "incident_at")
     incidents = await _find(db, C["incidents"], {"resident_ids": rid, "incident_date": {"$gte": day}}, "incident_date")
     answers = await _find(db, C["pillar_assignments"], {"resident_id": rid, "$or": [{"submitted_at": {"$gte": since}}, {"staff_response_at": {"$gte": since}}]})
-    homework = await _find(db, C["homework_tasks"], {"resident_id": rid, "$or": [{"verified_at": {"$gte": since}}, {"status": "overdue"}]})
+    homework = await _find(db, C["homework_tasks"], {"resident_id": rid, "$or": [{"verified_at": {"$gte": since}}, {"submitted_at": {"$gte": since}},
+                                                                             {"status": "overdue"}]})
     memos = await _find(db, C["memos"], q("created_at"), "created_at", 100)
     checkins = await _find(db, C["check_ins"], q("occurred_at"), "occurred_at")
     events = await _find(db, "sch_events", {"assigned_resident_ids": rid, "start_time": {"$gte": since}}, "start_time")
@@ -117,4 +129,4 @@ async def gather(db, rid: str, days: int) -> tuple[dict, str]:
     L += ["MEMOS:"] + [f"- {m['created_at'][:10]} {m.get('subject')}: {_clip(m.get('body'), 200)} ({len(m.get('replies') or [])} replies)" for m in memos]
     L += ["DOCUMENTS ADDED:"] + [f"- {d['created_at'][:10]} {d.get('document_type')} · {d.get('label') or d.get('file_name')}" for d in docs]
     L += ["PHASE CHANGES:"] + [f"- {p['changed_at'][:10]} {p.get('from_phase')} → {p.get('to_phase')} · {_clip(p.get('reason'), 100)}" for p in phases]
-    return counts, "\n".join(L)
+    return counts, "\n".join(L), answer_items(answers, homework, since)

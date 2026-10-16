@@ -42,10 +42,19 @@ def test_generate_no_auth():
 def test_generate_ok_no_save(s):
     db = _db()
     before = db["re_resident_reviews"].count_documents({})
-    r = s.post(f"{API}/re/residents/{QUASH}/reviews/generate", json={"days": 30}, timeout=120)
+    r = s.post(f"{API}/re/residents/{QUASH}/reviews/generate", json={"days": 30}, timeout=30)
     assert r.status_code == 200, r.text
-    d = r.json()
+    job = r.json()["job_id"]
+    import time
+    for _ in range(80):
+        time.sleep(3)
+        j = s.get(f"{API}/re/review-jobs/{job}", timeout=30).json()
+        if j["status"] != "running":
+            break
+    assert j["status"] == "done", j
+    d = j["result"]
     assert d["days"] == 30 and isinstance(d["counts"], dict)
+    assert isinstance(d["answer_scores"], list) and all(0 <= x["relevance"] <= 100 for x in d["answer_scores"])
     for k in ["notes", "demerits", "incidents", "pillar_answers", "memos"]:
         assert k in d["counts"]
     for sec in SECTIONS:

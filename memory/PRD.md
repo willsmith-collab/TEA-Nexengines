@@ -391,3 +391,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
   (sch_events), paychecks + splits, labor hours billed, ledger money in/out per bucket, balances, savings requests, check-ins, notes, demerits,
   incidents, pillar answers, homework, memos, documents (uploaded_at), phase changes. Six AI sections incl. "Work & schedule", "Money & savings".
   Removed 9 QA test memos + 1 test case note from Quashawn.
+- 2026-06: Answer quality in reviews: score_answers() (Claude) scores each pillar answer + homework reflection in the window → relevance 0-100,
+  effort (real reflection / short but on topic / filler), follow_up + why; staff-only; new "Answer quality:" section; stored as answer_scores.
+  Generate is now a background job: POST .../reviews/generate → {job_id}; poll GET /api/re/review-jobs/{id} (re_review_jobs) — avoids 60s proxy timeout.
