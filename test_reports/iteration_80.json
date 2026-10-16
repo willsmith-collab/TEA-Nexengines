@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the Memo Board (staff and resident portal), the hiding of mobile_phone_enc, the Case Notes search and the Paycheck Review queue. BACKEND: new file /app/backend/tests/test_memos_review.py, 12 of 12 passing. POST /api/re/memos returns 201 with status open and sms.status no_gateway (or not_requested when send_text is false). A blank subject returns 422 and a request with no auth returns 401/403. GET with and without include_archived works. A staff reply is saved with by_kind staff. Archive returns 422 with no reason or a blank reason, 200 with a reason, then 409 on a second archive, a staff reply or a portal reply. The portal lists only open memos for the token's resident, with no sms field and no author email. A portal reply is saved with by_kind resident and sets last_reply_by_kind. Replying to another resident's memo returns 404, and a bad token returns 401. GET /api/re/residents/{Q}, /re/residents, /fin/residents and /campus/residents contain no mobile_phone_enc; mobile_phone_last4 is present. GET /api/fin/paychecks?status=flagged returns 14, of which 13 are 'Likely duplicate' across 8 residents. FRONTEND (Playwright): the Memo Board and Paycheck Review cards exist and open re-memos-content and paycheck-review-content. On the Memo Board, Post stays disabled until subject and body are filled. Posting shows the toast 'Memo posted · text not sent · SMS not set up' and an OPEN pill. Staff reply, archive (disabled until a reason is typed) and the Show archived toggle all work. The portal (mobile 390px) shows 'Messages from staff'. A resident reply posts, the input clears, and the reply appears on the staff board as '(resident)'. The profile Memo Board tab is read-only: it shows memo-readonly-note, with no post form, reply inputs or archive inputs. Notes search works on both the profile tab and the Case Notes card. 'Hound Dog' gives 19 matching notes (not 15), and all 19 contain both words; matching ignores case and extra spaces. 'Andrew' gives 28, all containing andrew. Combined with the Memo chip it gives 3, all Memo. Paycheck Review shows 'Likely duplicates · 13' with '13 paychecks · 8 residents', each with the resident name above the row. 'All flagged · 14' adds Quashawn's 9/11 with Keep and Ledger correction (no Approve, Edit or Void). No paycheck actions were clicked.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PaycheckReviewContent", "issue": "PaycheckRow renders an <li>, but PaycheckReviewContent puts it inside a plain <div> with no <ul>. Each row shows a stray list bullet (•) to its left, and the HTML is invalid. Fix: wrap the rows in <ul className='list-none'>, or let PaycheckRow take an 'as' prop.", "selector": "[data-testid^='paycheck-review-item-'] > li", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Notes search", "issues": ["When a search matches nothing, the empty state says 'No case notes yet.', which is misleading. Show 'No notes match your search' instead.", "Chip counts (All · 155, Memo · 7…) do not change with the search, so a chip can show 7 while the list is empty. Acceptable, but consider showing the counts that match the search."]},
+      {"screen": "Resident portal memos", "issues": ["PortalMemo.send uses try/finally with no catch. A failed reply (for example, the memo was archived meanwhile, which returns 409) causes an unhandled promise rejection, and the resident sees no error message."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_memos_review.py", "/app/test_reports/pytest/memos_review.xml"],
+  "action_items": [
+    "Paycheck Review: wrap the PaycheckRow <li> items in a <ul> (list-none) to remove the stray bullets.",
+    "PortalMemos: add a catch that shows an inline error when a reply fails (409 archived / 401 revoked link).",
+    "NotesTab: when a search is active and nothing matches, show 'No notes match' instead of 'No case notes yet.'",
+    "Spec note: 'Hound Dog' gives 19 matches today (the spec said about 15). All 19 truly contain both words, so this is not a bug."
+  ],
+  "critical_code_review_comments": [
+    "memos.py _text: when send_sms is None it returns 'sms_not_configured'. At runtime the gateway returns 'no_gateway'. Both are labelled in the UI, so this is fine.",
+    "memos.py ArchiveIn.reason has no max_length, and MemoIn.resident_id is not checked for format. Both are low risk, since resident_for checks the resident id.",
+    "Staff GET /re/memos returns author.email. The portal strips it, which is correct.",
+    "Portal reply does not notify staff (no toast, badge or unread count on the Memo Board card). Consider an unread indicator using last_reply_by_kind == 'resident'."
+  ],
+  "updated_files": ["/app/backend/tests/test_memos_review.py", "/app/test_reports/iteration_80.json"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "100% functional (1 low cosmetic bug)"},
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x (works). Portal token is in /tmp/memo.txt. No new tokens were issued.",
+  "seed_data_creation": "Each pytest run posts 3 TEST memos to Quashawn and 1 to resident 0e9e9d5b; all are archived with the reason 'test cleanup'. The UI test posted 'TEST UI memo' with a staff reply and a resident reply, then archived it with 'test cleanup'. The existing 'Agent test memo' (008381c9) was archived with 'test cleanup'. Quashawn and the portal now have 0 open memos. No finance data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... pytest /app/backend/tests/test_memos_review.py -n 0 (it reads TOK from /tmp/memo.txt and archives its own memos). UI paths: nds-cap-pop-cap_re_memos → re-memos-picker-search → re-memos-picker-row-<rid> → memo-post-form. Profile: nds-cap-pop-cap_00 → campus-residents-search → campus-resident-row-<rid> → resident-tab-memos / resident-tab-notes. Case Notes card: nds-cap-pop-cap_re_notes → re-notes-picker-row-<rid>. Paycheck Review: nds-cap-pop-cap_fin_review. Memos are stored in the re_memos collection."
+}

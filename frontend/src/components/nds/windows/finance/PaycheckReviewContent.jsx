@@ -30,7 +30,7 @@ export default function PaycheckReviewContent() {
       ) : shown.map((pc) => (
         <div key={pc.id} data-testid={`paycheck-review-item-${pc.id}`} className="space-y-1">
           <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-nex-gold">{names[pc.resident_id] || pc.resident_id}</div>
-          <PaycheckRow pc={pc} onChanged={load} />
+          <ul className="list-none"><PaycheckRow pc={pc} onChanged={load} /></ul>
         </div>
       ))}
     </div>

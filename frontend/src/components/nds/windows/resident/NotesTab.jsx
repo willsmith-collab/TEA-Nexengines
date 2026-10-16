@@ -66,10 +66,11 @@ export default function NotesTab({ resident, manage = false }) {
   const load = () => reApi.get("/case-notes", { resident_id: resident.id, include_archived: archived }).then(setData).catch((e) => setError(errMsg(e)));
   useEffect(() => { load(); }, [resident.id, archived]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = data.notes || [];
-  const counts = all.reduce((a, n) => ({ ...a, [n.category]: (a[n.category] || 0) + 1 }), {});
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const hay = (n) => [n.body, n.label, n.title, n.author?.name, n.author?.email, ...(n.follow_ups || []).map((f) => `${f.author} ${f.body}`)].join(" ").toLowerCase();
-  const notes = all.filter((n) => (filter === "all" || n.category === filter) && words.every((w) => hay(n).includes(w)));
+  const matches = (n) => words.every((w) => hay(n).includes(w));
+  const counts = all.filter((n) => matches(n)).reduce((a, n) => ({ ...a, [n.category]: (a[n.category] || 0) + 1 }), {});
+  const notes = all.filter((n) => (filter === "all" || n.category === filter) && matches(n));
   const openConduct = () => openWindow("re_conduct", { title: "Conduct", description: "Demerit notices, conduct score (100-point scale) and incident history per resident", resident });
   const chip = (id, text, n) => (
     <button key={id} type="button" onClick={() => setFilter(id)} data-testid={`notes-filter-${id}`}
@@ -83,11 +84,11 @@ export default function NotesTab({ resident, manage = false }) {
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes by word or author…" data-testid="notes-search" className={inputCls} />
       {words.length > 0 && <p data-testid="notes-search-count" className="text-[11px] text-nex-muted">{notes.length} matching note{notes.length === 1 ? "" : "s"}</p>}
       <div className="flex flex-wrap items-center gap-1.5">
-        {chip("all", "All", all.length)}
+        {chip("all", "All", all.filter((n) => matches(n)).length)}
         {Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([c, n]) => chip(c, pretty(c), n))}
         <label className="ml-auto text-[11px] text-nex-muted inline-flex items-center gap-1.5"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} data-testid="notes-show-archived" /> Show archived</label>
       </div>
-      {data.notes && !notes.length ? <Empty testId="notes-empty">No case notes yet.</Empty> : (
+      {data.notes && !notes.length ? <Empty testId="notes-empty">{words.length ? "No notes match your search." : "No case notes yet."}</Empty> : (
         <ul className="space-y-2" data-testid="notes-list">{notes.map((n) => <Note key={n.id} n={n} manage={manage} onDone={load} openConduct={openConduct} />)}</ul>
       )}
     </div>

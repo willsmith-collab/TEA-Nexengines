@@ -7,9 +7,12 @@ const when = (v) => new Date(v).toLocaleString();
 const PortalMemo = ({ m, token, onDone }) => {
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
   const send = async () => {
-    setBusy(true);
-    try { await axios.post(`${API}/portal/memos/${m.id}/replies`, { body: reply }, { params: { token } }); setReply(""); onDone(); } finally { setBusy(false); }
+    setBusy(true); setErr(null);
+    try { await axios.post(`${API}/portal/memos/${m.id}/replies`, { body: reply }, { params: { token } }); setReply(""); onDone(); }
+    catch (e) { setErr(e?.response?.status === 409 ? "This message was closed by staff." : "Couldn't send your reply. Please try again."); onDone(); }
+    finally { setBusy(false); }
   };
   return (
     <div data-testid={`portal-memo-${m.id}`} className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-2">
@@ -27,6 +30,7 @@ const PortalMemo = ({ m, token, onDone }) => {
         <button type="button" disabled={busy || !reply.trim()} onClick={send} data-testid={`portal-memo-reply-send-${m.id}`}
           className="rounded-full bg-amber-300 text-black px-4 text-sm font-semibold disabled:opacity-40 transition-opacity">Reply</button>
       </div>
+      {err && <p data-testid={`portal-memo-error-${m.id}`} className="text-xs text-red-300">{err}</p>}
     </div>
   );
 };
