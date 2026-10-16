@@ -6,6 +6,7 @@ import { btnGold, btnRed, field } from "@/components/nds/windows/finance/parts";
 import ConflictPrompt from "@/components/nds/windows/sch/ConflictPrompt";
 import RecurrenceBuilder from "@/components/nds/windows/sch/RecurrenceBuilder";
 import PeoplePicker from "@/components/nds/windows/sch/PeoplePicker";
+import AvailabilityStrip from "@/components/nds/windows/sch/AvailabilityStrip";
 
 const blank = (start) => {
   const s = start || new Date(Math.ceil(Date.now() / 3600000) * 3600000);
@@ -69,6 +70,8 @@ export default function EventForm({ meta, rec, startAt, onClose, onSaved }) {
             <PeoplePicker label="Residents" testid="sch-form-residents" people={meta.residents} value={f.assigned_resident_ids} onChange={(v) => set("assigned_resident_ids", v)} />
             <PeoplePicker label="Staff" testid="sch-form-staff" people={meta.staff} value={f.assigned_staff_ids} onChange={(v) => set("assigned_staff_ids", v)} />
           </div>
+          <AvailabilityStrip residentIds={f.assigned_resident_ids} staffIds={f.assigned_staff_ids} start={f.start} end={f.end} excludeId={rec?.id}
+            onPick={(st, en) => { setF((x) => ({ ...x, start: st, end: en })); setConflict(null); }} />
           {!rec && <RecurrenceBuilder value={f.recurring} onChange={(v) => set("recurring", v)} />}
           {rec?.series_id && (
             <select data-testid="sch-form-apply-to" className={field} value={applyTo} onChange={(e) => setApplyTo(e.target.value)}>

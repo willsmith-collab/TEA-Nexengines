@@ -12,6 +12,7 @@ import { partnerDocApi } from "@/lib/docApi";
 import { RecipientInbox } from "@/components/nds/windows/doc/parts";
 
 import PartnerSchedule, { PartnerUpcoming } from "@/components/nds/windows/sch/PartnerSchedule";
+import PartnerTasks from "@/components/nds/windows/sch/PartnerTasks";
 
 const PortalDocuments = () => <RecipientInbox api={partnerDocApi} listPath="/portal/partner/assignments" prefix="portal-docs" />;
 
@@ -56,6 +57,7 @@ export default function PartnerPortalPage() {
         </nav>
         <main data-testid={`portal-section-${active?.[0] || "none"}`} className="space-y-5">
           {active?.[0] !== "schedule" && <PartnerUpcoming onOpen={() => setSection("schedule")} />}
+          <PartnerTasks />
           {active ? React.createElement(active[3], { perms: me.permissions }) : <p data-testid="portal-no-access" className="text-white/60">Your account doesn't have any views enabled yet. Your Exchange Alliance contact can update your access.</p>}
         </main>
       </div>

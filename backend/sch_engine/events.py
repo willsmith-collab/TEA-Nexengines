@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from .common import C, CATEGORIES, EVENT_TYPES, VISIBILITY, actor, audit, is_admin, is_group, new_id, now, to_utc
+from .availability import build as build_availability
+from .tasks import build as build_tasks
 from .logic import evaluate, expand
 
 
@@ -261,6 +263,8 @@ def build(db, get_user) -> APIRouter:
         await audit(db, user, "complete", before=ev, after={**ev, **patch})
         return {**ev, **patch}
 
+    r.include_router(build_availability(db, get_user))
+    r.include_router(build_tasks(db, get_user))
     return r
 
 

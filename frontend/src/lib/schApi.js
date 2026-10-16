@@ -8,6 +8,8 @@ export const schApi = {
   get: (path, params) => axios.get(`${BASE}${path}`, cfg(params)).then((r) => r.data),
   post: (path, body) => axios.post(`${BASE}${path}`, body, cfg()).then((r) => r.data),
   put: (path, body) => axios.put(`${BASE}${path}`, body, cfg()).then((r) => r.data),
+  patch: (path, body) => axios.patch(`${BASE}${path}`, body, cfg()).then((r) => r.data),
+  del: (path) => axios.delete(`${BASE}${path}`, cfg()).then((r) => r.data),
 };
 export const schErr = parErr;
 

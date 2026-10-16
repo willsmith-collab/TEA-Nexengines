@@ -14,6 +14,7 @@ from resident_engine.portal import resident_for_token
 
 from .common import C, EVENT_TYPES, INDIVIDUAL_TYPES, audit, new_id, now, to_utc
 from .logic import evaluate
+from .tasks import build_partner as build_partner_tasks
 
 PUBLIC_FIELDS = ("id", "title", "event_type", "category", "location", "start_time", "end_time", "max_capacity",
                  "current_enrollment", "status", "visibility", "shared_program")
@@ -247,6 +248,7 @@ def build(db, get_partner, send_email) -> APIRouter:
                     before=ev, after=after or ev, note=f"Public booking {bk['id']} cancelled")
         return {"success": True}
 
+    r.include_router(build_partner_tasks(db, get_partner))
     return r
 
 

@@ -4,19 +4,21 @@ from the app a clash is always blocked (no override) and returned as 409 with th
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from sch_engine.availability import availability
 from sch_engine.common import EVENT_TYPES
 from sch_engine.events import CancelIn, EventIn
 from sch_engine.events import build as build_sch_events
+from sch_engine.tasks import MoveIn, NoteIn, TaskIn
 
 from .lp_common import caller, ep, resident_actor
 
 EV = "sch_events"
 ALIASES = {"appointment": "medical_appointment", "medical": "medical_appointment", "court": "court_date", "work": "partner_work_assignment",
            "shift": "partner_work_assignment", "personal": "recreation", "class": "optional_class", "volunteer": "community_service",
-           "church": "spiritual_counseling", "fitness": "fitness", "other": "recreation"}
+           "church": "spiritual_counseling", "meeting": "house_meeting", "group": "house_meeting", "fitness": "fitness", "other": "recreation"}
 
 
 class CalIn(BaseModel):
@@ -26,6 +28,12 @@ class CalIn(BaseModel):
     event_type: Optional[str] = None
     location: str = ""
     notes: str = ""
+
+
+class GroupIn(CalIn):
+    resident_ids: list[str] = Field(default_factory=list, max_length=200)
+    staff_ids: list[str] = Field(default_factory=list, max_length=50)
+    max_capacity: Optional[int] = Field(default=None, ge=1)
 
 
 class CalPatch(BaseModel):
@@ -58,7 +66,7 @@ def _clash(e: HTTPException):
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/lp", tags=["life-pass-calendar"])
     sch = build_sch_events(db, get_user)
-    create, update, cancel = ep(sch, "create"), ep(sch, "update"), ep(sch, "cancel")
+    create, update, cancel, meta = ep(sch, "create"), ep(sch, "update"), ep(sch, "cancel"), ep(sch, "meta")
 
     def _shape(ev: dict, kind: str, rid: str) -> dict:
         mine = ev.get("created_by_resident_id") == rid
@@ -101,6 +109,61 @@ def build(db, get_user) -> APIRouter:
         stamp = {"source": "life_pass_app", "created_by_resident_id": rid if kind == "resident" else None}
         await db[EV].update_one({"id": ev["id"]}, {"$set": stamp})
         return {"ok": True, "event": _shape({**ev, **stamp}, kind, rid)}
+
+    # ── Staff: group meetings (several residents / staff in one event) ──
+    @r.get("/calendar/people")
+    async def people(user=Depends(get_user)):
+        m = await meta(_=user)
+        return {"residents": m["residents"], "staff": m["staff"], "event_types": {k: v["label"] for k, v in m["event_types"].items()},
+                "aliases": sorted(ALIASES)}
+
+    @r.get("/calendar/availability")
+    async def group_availability(date: str, resident_ids: str = "", staff_ids: str = "", exclude_event_id: Optional[str] = None,
+                                 user=Depends(get_user)):  # noqa: ARG001
+        split = lambda raw: list(dict.fromkeys(x.strip() for x in raw.split(",") if x.strip()))[:200]  # noqa: E731
+        return await availability(db, date, split(resident_ids), split(staff_ids), exclude_event_id)
+
+    @r.post("/calendar/group-events", status_code=201)
+    async def add_group_event(body: GroupIn, user=Depends(get_user)):
+        if not body.resident_ids and not body.staff_ids:
+            raise HTTPException(status_code=422, detail="Pick at least one person for the meeting")
+        ev_in = EventIn(title=body.title, event_type=_type(body.event_type or "house_meeting"), location=body.location, start_time=body.start_time,
+                        end_time=body.end_time, assigned_resident_ids=body.resident_ids, assigned_staff_ids=body.staff_ids,
+                        max_capacity=body.max_capacity, notes=body.notes)
+        try:
+            out = await create(body=ev_in, user=user)
+        except HTTPException as e:
+            _clash(e)
+        ev = out["events"][0]
+        await db[EV].update_one({"id": ev["id"]}, {"$set": {"source": "life_pass_app", "created_by_resident_id": None}})
+        return {"ok": True, "event": {**ev, "source": "life_pass_app", "can_edit": True}}
+
+    # ── Staff: day tasks (to-dos on a day, no time) — same rules as the web Scheduler ──
+    t_list, t_create, t_move, t_done, t_miss, t_reopen = (ep(sch, n) for n in ("tasks", "create_task", "move_task", "done_task", "miss_task", "reopen_task"))
+
+    @r.get("/calendar/tasks")
+    async def lp_tasks(start: str, end: Optional[str] = None, mine: bool = False, user=Depends(get_user)):
+        return await t_list(start=start, end=end or start, staff_id=user["id"] if mine else None, partner_id=None, include_overdue=True, _=user)
+
+    @r.post("/calendar/tasks", status_code=201)
+    async def lp_add_task(body: TaskIn, user=Depends(get_user)):
+        return await t_create(body=body, user=user)
+
+    @r.post("/calendar/tasks/{tid}/move")
+    async def lp_move_task(tid: str, body: MoveIn, user=Depends(get_user)):
+        return await t_move(tid=tid, body=body, user=user)
+
+    @r.post("/calendar/tasks/{tid}/done")
+    async def lp_done_task(tid: str, body: Optional[NoteIn] = None, user=Depends(get_user)):
+        return await t_done(tid=tid, body=body, user=user)
+
+    @r.post("/calendar/tasks/{tid}/missed")
+    async def lp_miss_task(tid: str, body: Optional[NoteIn] = None, user=Depends(get_user)):
+        return await t_miss(tid=tid, body=body, user=user)
+
+    @r.post("/calendar/tasks/{tid}/reopen")
+    async def lp_reopen_task(tid: str, user=Depends(get_user)):
+        return await t_reopen(tid=tid, user=user)
 
     @r.patch("/residents/{rid}/calendar-events/{eid}")
     async def edit_event(rid: str, eid: str, body: CalPatch, token: Optional[str] = None, authorization: Optional[str] = Header(None)):

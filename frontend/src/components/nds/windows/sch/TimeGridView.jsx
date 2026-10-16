@@ -17,7 +17,7 @@ function layout(list) {
   }).map((x, _, all) => ({ ...x, lanes: Math.max(1, lanes.length) }));
 }
 
-export default function TimeGridView({ anchor, days: count, events, onOpen }) {
+export default function TimeGridView({ anchor, days: count, events, onOpen, onSlot }) {
   const first = count === 7 ? startOfWeek(anchor) : startOfDay(anchor);
   const days = Array.from({ length: count }, (_, i) => addDays(first, i));
   return (
@@ -38,7 +38,12 @@ export default function TimeGridView({ anchor, days: count, events, onOpen }) {
           const list = layout(events.filter((e) => isSameDay(new Date(e.start_time), d)));
           return (
             <div key={d.toISOString()} className="relative border-l border-white/10" data-testid={`sch-col-${format(d, "yyyy-MM-dd")}`}>
-              {Array.from({ length: 24 }, (_, h) => <div key={h} className="absolute inset-x-0 border-t border-white/5" style={{ top: h * HOUR_PX }} />)}
+              {Array.from({ length: 48 }, (_, i) => (
+                <button key={i} type="button" aria-label={`New event ${format(d, "MMM d")} ${format(new Date(2000, 0, 1, Math.floor(i / 2), (i % 2) * 30), "h:mm a")}`}
+                  data-testid={`sch-slot-new-${format(d, "yyyy-MM-dd")}-${String(Math.floor(i / 2)).padStart(2, "0")}${i % 2 ? "30" : "00"}`}
+                  onClick={() => onSlot?.(new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(i / 2), (i % 2) * 30))}
+                  className={`absolute inset-x-0 hover:bg-nex-gold/10 transition-colors ${i % 2 ? "" : "border-t border-white/5"}`} style={{ top: i * HOUR_PX / 2, height: HOUR_PX / 2 }} />
+              ))}
               {list.map(({ e, lane, lanes }) => {
                 const s = new Date(e.start_time);
                 const mins = Math.max(20, (new Date(e.end_time) - s) / 60000);
