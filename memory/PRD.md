@@ -397,3 +397,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: ALL legacy residents migrated on PREVIEW (refresh + bulk; see MIGRATION.md). 128 residents (38 active / 90 exited). Tested iteration_84
   (read-only regression, all pass). Fixed Resident Ledger "Archived" filter (uses status=inactive) and Pillar Board card metric (active only).
   NEXT: production cutover = legacy_refresh.py → legacy_bulk_residents.py all → legacy_landlord.py on PROD DB.
+- 2026-06: Life Pass phase 1: resident_engine/lifepass.py compat API under /api/lp (auth login/me, portal me, campus-status, leaving/return,
+  admin recent/board/history), re_campus_checkouts (1,430 imported, scripts/legacy_lifepass.py; 67 active old portal tokens carried over hashed),
+  staff card cap_re_lifepass (LifePassContent.jsx). Full app contract + remaining phases: /app/memory/LIFEPASS_CONTRACT.md.
+  Cutover: Life Pass job secrets API_BASE_URL/EXPO_PUBLIC_API_URL → https://<new-live>/api/lp (exchange-landing.emergent.host can't move).

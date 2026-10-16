@@ -61,6 +61,7 @@ import DocGeneratorContent from "@/components/nds/windows/DocGeneratorContent";
 import DocAssignmentsContent from "@/components/nds/windows/DocAssignmentsContent";
 import DocSignaturesContent from "@/components/nds/windows/DocSignaturesContent";
 import DocVaultContent from "@/components/nds/windows/DocVaultContent";
+import LifePassContent from "@/components/nds/windows/LifePassContent";
 import PillarBoardContent from "@/components/nds/windows/pillar/PillarBoardContent";
 import SchCalendarContent from "@/components/nds/windows/SchCalendarContent";
 import SchConflictsContent from "@/components/nds/windows/SchConflictsContent";
@@ -105,6 +106,7 @@ const KIND_MAP = {
   re_documents: { Content: ReDocumentsContent, kicker: "// DOCUMENT · RESIDENT FILES" },
   re_conduct: { Content: ReConductContent, kicker: "// RESIDENT · CONDUCT" },
   re_case_notes: { Content: ReCaseNotesContent, kicker: "// RESIDENT · CASE NOTES" },
+  re_lifepass: { Content: LifePassContent, kicker: "// RESIDENT · LIFE PASS" },
   re_memos: { Content: ReMemosContent, kicker: "// RESIDENT · MEMO BOARD" },
   fin_paycheck_review: { Content: PaycheckReviewContent, kicker: "// FINANCE · PAYCHECK REVIEW" },
   re_sa_controls: { Content: ReSaControlsContent, kicker: "// RESIDENT · SA CONTROLS" },

@@ -702,6 +702,10 @@ async def login(payload: LoginIn):
     }
 
 
+api.post("/lp/auth/login")(login)
+
+
+@api.get("/lp/auth/me")
 @api.get("/auth/me")
 async def me(current=Depends(get_current_user)):
     # Never leak pin_hash — pass through _user_public which whitelists safe fields.
