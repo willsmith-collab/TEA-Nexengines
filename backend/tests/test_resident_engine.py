@@ -202,7 +202,7 @@ def test_case_notes_crud(s):
     assert s.patch(f"{BASE_URL}/api/re/case-notes/{nid}",
                    json={"body": "edited"}).status_code == 200
     # delete
-    assert s.delete(f"{BASE_URL}/api/re/case-notes/{nid}").status_code == 200
+    assert s.delete(f"{BASE_URL}/api/re/case-notes/{nid}", params={"reason": "test cleanup"}).status_code == 200
 
 
 # ----- Check-ins -----

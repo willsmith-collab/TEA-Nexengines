@@ -100,8 +100,8 @@ function ConductView({ resident }) {
   );
 }
 
-export default function ReConductContent() {
-  const [res, setRes] = useState(null);
+export default function ReConductContent({ win }) {
+  const [res, setRes] = useState(win?.payload?.resident || null);
   return (
     <div data-testid="re-conduct-content" className="h-full overflow-y-auto p-5 space-y-4">
       {res ? (

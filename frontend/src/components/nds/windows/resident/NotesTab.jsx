@@ -1,58 +1,89 @@
 import React, { useEffect, useState } from "react";
-import { Trash2, Plus } from "lucide-react";
+import { Plus, Archive, Gavel } from "lucide-react";
 import { reApi, errMsg, fmtDateTime, pretty } from "@/lib/residentApi";
-import { inputCls, GoldButton, GhostButton, Pill, Empty, ErrorLine } from "./ui";
+import { useFloatingWindows } from "@/lib/floatingWindows";
+import { inputCls, GoldButton, Pill, Empty, ErrorLine } from "./ui";
 
-export default function NotesTab({ resident }) {
-  const [data, setData] = useState({ notes: null, categories: [] });
+const AddNote = ({ rid, categories, onDone }) => {
   const [body, setBody] = useState("");
   const [category, setCategory] = useState("general");
-  const [filter, setFilter] = useState("");
   const [error, setError] = useState(null);
-
-  const load = () => reApi.get("/case-notes", { resident_id: resident.id }).then(setData).catch((e) => setError(errMsg(e)));
-  useEffect(() => { load(); }, [resident.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
   const add = async () => {
     setError(null);
-    try { await reApi.post("/case-notes", { resident_id: resident.id, body, category }); setBody(""); load(); }
-    catch (e) { setError(errMsg(e)); }
+    try { await reApi.post("/case-notes", { resident_id: rid, body, category }); setBody(""); onDone(); } catch (e) { setError(errMsg(e)); }
   };
-  const remove = async (id) => { await reApi.del(`/case-notes/${id}`); load(); };
-  const notes = (data.notes || []).filter((n) => !filter || n.category === filter);
+  return (
+    <div className="space-y-2 p-3 border border-white/10 rounded-sm">
+      <textarea data-testid="note-input-body" rows={3} value={body} placeholder="Write a case note…" onChange={(e) => setBody(e.target.value)} className={inputCls} />
+      <div className="flex items-center gap-2">
+        <select data-testid="note-input-category" value={category} onChange={(e) => setCategory(e.target.value)} className={`${inputCls} !w-auto`}>
+          {categories.map((c) => <option key={c} value={c}>{pretty(c)}</option>)}
+        </select>
+        <GoldButton data-testid="note-add" onClick={add} disabled={!body.trim()} className="ml-auto"><Plus className="h-3 w-3" /> Add note</GoldButton>
+      </div>
+      <ErrorLine testId="note-error">{error}</ErrorLine>
+    </div>
+  );
+};
 
+const ArchiveNote = ({ n, onDone }) => {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState("");
+  const go = async () => { await reApi.patch(`/case-notes/${n.id}/archive`, { reason }); onDone(); };
+  if (!open) return <button type="button" onClick={() => setOpen(true)} data-testid={`note-archive-${n.id}`} className="ml-auto text-nex-muted hover:text-red-300" aria-label="Archive note"><Archive className="h-3 w-3" /></button>;
+  return (
+    <span className="ml-auto flex items-center gap-1.5">
+      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason" data-testid={`note-archive-reason-${n.id}`} className={`${inputCls} !py-0.5 !w-40 !text-xs`} />
+      <button type="button" disabled={!reason.trim()} onClick={go} data-testid={`note-archive-confirm-${n.id}`} className="font-mono text-[10px] uppercase text-red-300 disabled:opacity-40">Archive</button>
+      <button type="button" onClick={() => setOpen(false)} data-testid={`note-archive-cancel-${n.id}`} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
+    </span>
+  );
+};
+
+const Note = ({ n, manage, onDone, openConduct }) => (
+  <li data-testid={`note-${n.id}`} className={`p-3 border border-white/5 bg-white/[0.02] rounded-sm ${n.archived ? "opacity-50" : ""}`}>
+    <div className="flex flex-wrap items-center gap-2 mb-1.5">
+      <Pill>{pretty(n.category)}</Pill>
+      {n.label && <span className="font-mono text-[9px] uppercase tracking-wider text-nex-muted">{n.label}</span>}
+      <span className="text-[11px] text-nex-muted">{n.author?.name || n.author?.email || "—"} · {fmtDateTime(n.created_at)}{n.archived ? ` · archived: ${n.archive_reason}` : ""}</span>
+      {n.incident_id && <button type="button" onClick={openConduct} data-testid={`note-incident-link-${n.id}`} className="inline-flex items-center gap-1 text-[11px] text-nex-gold"><Gavel className="h-3 w-3" /> Incident on Conduct card</button>}
+      {manage && !n.archived && <ArchiveNote n={n} onDone={onDone} />}
+    </div>
+    <p className="text-sm text-nex-silver/90 whitespace-pre-wrap">{n.body}</p>
+    {(n.follow_ups || []).map((f, i) => (
+      <p key={i} data-testid={`note-followup-${n.id}-${i}`} className="mt-1.5 pl-3 border-l border-nex-gold/30 text-xs text-nex-muted">{f.author || "—"} · {fmtDateTime(f.at)} — {f.body}</p>
+    ))}
+  </li>
+);
+
+export default function NotesTab({ resident, manage = false }) {
+  const { openWindow } = useFloatingWindows();
+  const [data, setData] = useState({ notes: null, categories: [] });
+  const [filter, setFilter] = useState("all");
+  const [archived, setArchived] = useState(false);
+  const [error, setError] = useState(null);
+  const load = () => reApi.get("/case-notes", { resident_id: resident.id, include_archived: archived }).then(setData).catch((e) => setError(errMsg(e)));
+  useEffect(() => { load(); }, [resident.id, archived]); // eslint-disable-line react-hooks/exhaustive-deps
+  const all = data.notes || [];
+  const counts = all.reduce((a, n) => ({ ...a, [n.category]: (a[n.category] || 0) + 1 }), {});
+  const notes = all.filter((n) => filter === "all" || n.category === filter);
+  const openConduct = () => openWindow("re_conduct", { title: "Conduct", description: "Demerit notices, conduct score (100-point scale) and incident history per resident", resident });
+  const chip = (id, text, n) => (
+    <button key={id} type="button" onClick={() => setFilter(id)} data-testid={`notes-filter-${id}`}
+      className={`font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full border transition-colors ${filter === id ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{text} · {n}</button>
+  );
   return (
     <div data-testid="notes-tab" className="space-y-4">
-      <div className="space-y-2 p-3 border border-white/10 rounded-sm">
-        <textarea data-testid="note-input-body" rows={3} value={body} placeholder="Write a case note…" onChange={(e) => setBody(e.target.value)} className={inputCls} />
-        <div className="flex items-center gap-2">
-          <select data-testid="note-input-category" value={category} onChange={(e) => setCategory(e.target.value)} className={`${inputCls} !w-auto`}>
-            {data.categories.map((c) => <option key={c} value={c}>{pretty(c)}</option>)}
-          </select>
-          <GoldButton data-testid="note-add" onClick={add} disabled={!body.trim()} className="ml-auto"><Plus className="h-3 w-3" /> Add note</GoldButton>
-        </div>
-        <ErrorLine testId="note-error">{error}</ErrorLine>
-      </div>
-      <div className="flex items-center gap-2">
-        <select data-testid="notes-filter" value={filter} onChange={(e) => setFilter(e.target.value)} className={`${inputCls} !w-auto`}>
-          <option value="">All categories</option>
-          {data.categories.map((c) => <option key={c} value={c}>{pretty(c)}</option>)}
-        </select>
-        <span data-testid="notes-count" className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">{notes.length} notes</span>
+      {manage ? <AddNote rid={resident.id} categories={data.categories} onDone={load} />
+        : <p data-testid="notes-readonly-note" className="text-[11px] text-nex-muted">Read-only · add and archive notes on the Case Notes card</p>}
+      <ErrorLine testId="notes-error">{error}</ErrorLine>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {chip("all", "All", all.length)}
+        {Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([c, n]) => chip(c, pretty(c), n))}
+        <label className="ml-auto text-[11px] text-nex-muted inline-flex items-center gap-1.5"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} data-testid="notes-show-archived" /> Show archived</label>
       </div>
       {data.notes && !notes.length ? <Empty testId="notes-empty">No case notes yet.</Empty> : (
-        <ul className="space-y-2">
-          {notes.map((n) => (
-            <li key={n.id} data-testid={`note-${n.id}`} className="p-3 border border-white/5 bg-white/[0.02] rounded-sm">
-              <div className="flex items-center gap-2 mb-1.5">
-                <Pill>{pretty(n.category)}</Pill>
-                <span className="text-[11px] text-nex-muted">{n.author?.name || n.author?.email || "—"} · {fmtDateTime(n.created_at)}</span>
-                <GhostButton data-testid={`note-delete-${n.id}`} onClick={() => remove(n.id)} className="ml-auto !px-1.5" aria-label="Delete note"><Trash2 className="h-3 w-3" /></GhostButton>
-              </div>
-              <p className="text-sm text-nex-silver/90 whitespace-pre-wrap">{n.body}</p>
-            </li>
-          ))}
-        </ul>
+        <ul className="space-y-2" data-testid="notes-list">{notes.map((n) => <Note key={n.id} n={n} manage={manage} onDone={load} openConduct={openConduct} />)}</ul>
       )}
     </div>
   );
