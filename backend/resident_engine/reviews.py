@@ -1,5 +1,6 @@
 """Resident Review (the touchpoint): AI summary of a resident's last 3/7/14/30 days. Staff generate a draft, add a note, save.
 A saved review counts as that resident's weekly touchpoint on the Pillar Board."""
+import asyncio
 import os
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -85,7 +86,9 @@ def build(db, get_user) -> APIRouter:
         chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=f"review-{uuid.uuid4().hex}",
                        system_message=SYSTEM).with_model(*MODEL)
         try:
-            text = (await chat.send_message(UserMessage(text=f"RESIDENT: {name}\n{data}"))).strip()
+            text = (await asyncio.wait_for(chat.send_message(UserMessage(text=f"RESIDENT: {name}\n{data}")), timeout=90)).strip()
+        except asyncio.TimeoutError as e:
+            raise HTTPException(status_code=504, detail="The AI review took too long — try again") from e
         except Exception as e:  # noqa: BLE001
             raise HTTPException(status_code=502, detail=f"AI review failed: {e}") from e
         if not text:
@@ -97,8 +100,9 @@ def build(db, get_user) -> APIRouter:
         if body.days not in WINDOWS or not body.summary.strip():
             raise HTTPException(status_code=422, detail="A review needs a window (3/7/14/30) and a summary")
         res = await get_or_404(db, "residents", rid, "Resident")
+        counts, _ = await gather(db, rid, body.days)
         doc = {"id": new_id(), "resident_id": rid, "resident_name": f"{res.get('first_name', '')} {res.get('last_name', '')}".strip(),
-               "days": body.days, "summary": body.summary.strip(), "counts": body.counts, "note": body.note.strip() or None,
+               "days": body.days, "summary": body.summary.strip(), "counts": counts, "note": body.note.strip() or None,
                "reviewed_by": actor(user), "reviewed_at": now(), "model": MODEL[1]}
         await db[REVIEWS].insert_one(dict(doc))
         return doc

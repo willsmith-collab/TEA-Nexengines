@@ -1,0 +1,23 @@
+{
+  "summary": "Tested the Resident Review weekly touchpoint as QA super admin. BACKEND: 7 of 7 pytest tests pass (tests/test_resident_reviews.py). Generate: days=5 gives 422, an unknown resident gives 404, no auth gives 401/403. A 30-day generate for Quashawn returned all 4 sections and full counts (49 notes, 16 demerits, 19 incidents, 5 pillar answers, 7 memos) in about 20s and saved nothing. Save: a blank summary or days=9 gives 422, an unknown resident gives 404. A valid save returns the doc without _id, reviewed_by is the current user, and GET lists newest first. The 3 legacy reviews are present (Amber Furr 3d, Christopher Shelton 7d, Quashawn Burgess 7d, all by Will Smith, legacy_import=true). Pillar board rows have last_touchpoint, touchpoint_days and last_review_by. After a save, Quashawn's touchpoint_due became false with touchpoint_days 0, counts.touchpoint_due dropped by 1 and matches the row count. FRONTEND (Playwright 1920x1080): Pillar Board via nds-cap-pop-cap_pillar_board. The 'Weekly review due' queue showed 36, and the Quashawn row read 'Reviewed 17d ago · Will Smith'. The Review button opens review-panel; the 3/7/14/30 toggles update aria-pressed; review-run shows 'REVIEWING…' and then the draft with section headers and count pills. After entering a note and saving, the toast read 'Review saved · touchpoint logged', the draft cleared, Past reviews went 1 -> 2, the row read 'Reviewed 0d ago · QA Super Admin', the queue went 36 -> 35, and close works. Campus Resident (cap_00) -> Quashawn -> Reviews tab shows 2 cards: the new one with its staff note and the Sep 29 Will Smith one with the OLD PLATFORM pill. The tab has no buttons (display only). No page errors. 2 LLM calls in total. The TEST reviews were deleted; only the 3 legacy reviews remain.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/re/residents/{rid}/reviews", "issue": "counts is an untyped dict taken from the client as-is, so a client can save any counts. Recomputing counts on the server (or taking them from a server-issued draft) would be safer."},
+    {"endpoint": "POST /api/re/residents/{rid}/reviews/generate", "issue": "The LLM call has no timeout and there is no per-user rate limit, so repeated clicks can burn LLM budget. The UI does disable the button while a review runs."}
+  ]},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": [
+    {"screen": "Pillar Board", "issues": ["Every one of the 36 active residents is due, so the 'Weekly review due' filter shows 36 of 36 and filters nothing at the moment. This is a data state, not a bug."]}
+  ]},
+  "test_report_links": ["/app/backend/tests/test_resident_reviews.py", "/app/test_reports/pytest/pytest_reviews.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "reviews.py gather(): homework includes every overdue task whatever the window, so 3-day reviews can list old overdue homework. This may be intended.",
+    "ReviewPanel: if the user switches to another resident while a generate is in flight, the old response can set a draft on the new resident's panel. Save uses the new rid, so the review would be saved to the wrong resident. Guard this by checking the response's resident_id against the current rid.",
+    "In the AI output, the LLM flagged duplicate demerit entries (e.g. Oct 12 twice). This looks like a real duplicate in the data, not a code issue."
+  ],
+  "updated_files": ["/app/backend/tests/test_resident_reviews.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None kept. The TEST reviews on Quashawn were deleted (the pytest teardown plus a manual delete of the UI one).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_resident_reviews.py -n 0 -s. Teardown deletes notes starting 'TEST' on Quashawn (83712329-d7ad-4e64-be95-c88ffc8380ee). It makes 1 LLM call. re_resident_reviews should hold exactly the 3 legacy_import docs. UI: nds-cap-pop-cap_pillar_board -> pillar-board-review-{rid}; nds-cap-pop-cap_00 -> campus-resident-row-{rid} -> resident-tab-reviews."
+}

@@ -383,3 +383,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
   (resident_engine/pillar_board.py): per active resident × pillar state review/overdue/waiting/not_started/assign_next/up_to_date, weeks behind,
   touchpoint due weekly (7d). UI pillar/PillarBoardContent.jsx + boardParts.jsx: queue buttons, My residents (lead email), search, cell click
   opens that pillar card focused on the resident (SinglePillarContent `focus` prop).
+- 2026-06: Weekly Review = touchpoint. resident_engine/reviews.py: POST /re/residents/{rid}/reviews/generate {days 3/7/14/30} (Claude sonnet 5.5,
+  90s timeout, no save), POST /re/residents/{rid}/reviews (server recomputes counts), GET history. Collection re_resident_reviews (3 legacy imported via
+  scripts/legacy_resident_reviews.py). Pillar Board touchpoint_due = no review in 7 days; Review button per row → pillar/ReviewPanel.jsx.
+  Resident profile Reviews tab (display only). Tested iteration_83.
