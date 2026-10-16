@@ -117,7 +117,8 @@ def sources(rid: str, live: list) -> None:
 
 def main(rid: str, paychecks_only: bool = False) -> None:
     now = datetime.now(timezone.utc).isoformat()
-    lit = db.resident_financial_literacy.find_one({"resident_id": rid}, {"_id": 0}) or {"paychecks": []}
+    lit = db.resident_financial_literacy.find_one({"resident_id": rid}, {"_id": 0}) or {}
+    lit["paychecks"] = lit.get("paychecks") or []
     live = [p for p in lit["paychecks"] if not p.get("deleted_at")]
     fl = flags(rid, live)
     n = copy("fin_paychecks", rid, live, lambda p: paycheck(p, rid, fl.get(p["id"]), now))

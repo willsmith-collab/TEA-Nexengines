@@ -45,9 +45,10 @@ def vault(rid: str, now: str) -> tuple:
         if sha in done:
             continue
         first, src = vs[0], vs[0].get("source") or {}
+        fname = src.get("original_filename") or first.get("filename") or first.get("title") or f"vault-{first['id'][:8]}.pdf"
         docs.append({
             "id": str(uuid.uuid4()), "resident_id": rid, "document_type": "paystub", "kind": "paystub", "source_type": "legacy_pdf_vault",
-            "label": src.get("original_filename", first["filename"]).rsplit(".pdf", 1)[0], "file_name": src.get("original_filename") or first["filename"],
+            "label": fname.rsplit(".pdf", 1)[0], "file_name": fname,
             "content_type": src.get("original_mime") or "application/pdf", "size_bytes": first.get("byte_size"),
             "storage_path": first["pdf_storage_path"], "file_url": None, "is_phi": False, "status": "archived",
             "archived_at": first.get("archived_at") or now, "archived_by": SYS, "notes": f"Old-platform vault · read by {src.get('model')} · {len(vs)} upload(s) of this file",

@@ -19,3 +19,14 @@
   · overhead = labor invoice line_bill − line_pay (credit). Checking/Savings/Loan/Escrow untouched.
 - Ran for 8 residents (Quashawn + 7). Quashawn: payroll $9,408.53, program fee $2,500, overhead $441.61, penalty $0 (never short on CM).
 - Balances "Net across buckets" now excludes program_fee/payroll/overhead (TRACKING_BUCKETS in finance_engine/common.py).
+
+## 2026-06 · Refresh + bulk resident import (PREVIEW DB)
+- `scripts/legacy_refresh.py [colls]`: upserts every raw collection from live old site (new+changed), blobs → object storage (re-upload only
+  when changed, tracked by `_blob_sha`), rewrites legacy_cache/*.json. First refresh: residents 90→128, +1004 schedule confirmations, +527 room-ready, etc.
+  old_portal_balances.json NOT refreshed (needs portal tokens; legacy_fin_reconcile.py).
+- `scripts/legacy_bulk_residents.py active|exited|all`: creates missing re_residents (active→active, archived→exited; skips deleted/TEST_),
+  runs legacy_fin_import.py, then per resident: vocation, roadmap, calendar, lifeskills, pillars, financial, fee_buckets, documents, conduct, notes;
+  then reviews. Ran `all`: 124 legacy residents, 0 errors after fixes (paychecks key, vault filename, calendar end_at/legal/chore/'92026' typo).
+- Created 44 residents (42 exited + Danny Harris, David Lutey active). Skipped 4 TEST_ deleted. "john doe" (archived) imported as exited — likely test.
+- Landlord: re-ran legacy_landlord.py (+4 invoices, +1 vendor); invoice 22734D3F updated to paid (paid on old site after first import).
+- CUTOVER: run legacy_refresh.py → legacy_bulk_residents.py all → legacy_landlord.py on PROD right before go-live.

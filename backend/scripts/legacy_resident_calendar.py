@@ -4,7 +4,7 @@ import json
 import os
 import sys
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
@@ -19,7 +19,8 @@ TZ = ZoneInfo("America/New_York")
 USERS = {u["id"]: u for u in json.load(open("/app/backend/legacy_cache/users_export.json"))["documents"]}
 SPELLING = {"maintenenca": "maintenance", "Maintenence": "Maintenance", "maintenence": "maintenance", "counceling": "counseling"}
 TYPE_BY_TITLE = {"Spiritual counseling": "spiritual_counseling", "Case Management: Life Skills": "life_skills"}
-TYPE_BY_CATEGORY = {"medical": "case_management", "employment": "partner_work_assignment", "life_skills": "life_skills"}
+TYPE_BY_CATEGORY = {"medical": "case_management", "employment": "partner_work_assignment", "life_skills": "life_skills",
+                    "legal": "court_date", "chore": "facility_duty"}
 ACTOR = {"kind": "system", "id": None, "name": "legacy migration", "email": None, "role": "super_admin"}
 
 
@@ -30,6 +31,8 @@ def fix(s):
 
 
 def utc(v: str) -> str:
+    if len(v.split("-", 1)[0]) == 5:
+        v = v[1:]
     dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
     return (dt if dt.tzinfo else dt.replace(tzinfo=TZ)).astimezone(timezone.utc).isoformat()
 
@@ -39,6 +42,8 @@ def staff(ids):
 
 
 def build(e: dict, now: str) -> dict:
+    if not e.get("end_at"):
+        e = {**e, "end_at": (datetime.fromisoformat(e["start_at"].replace("Z", "+00:00")) + timedelta(hours=1)).isoformat()}
     title = fix(e["title"])
     etype = TYPE_BY_TITLE.get(title) or TYPE_BY_CATEGORY[e["category"]]
     return {
