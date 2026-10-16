@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Loader2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { reApi, errMsg } from "@/lib/residentApi";
@@ -36,6 +36,8 @@ export default function ReviewPanel({ resident, onClose, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [past, setPast] = useState([]);
   const rid = resident.resident_id;
+  const ref = useRef(null);
+  useEffect(() => { ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }); }, [rid]);
   const loadPast = () => reApi.get(`/residents/${rid}/reviews`).then((d) => setPast(d.reviews)).catch(() => setPast([]));
   useEffect(() => { loadPast(); setDraft(null); }, [rid]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async () => {
@@ -44,7 +46,7 @@ export default function ReviewPanel({ resident, onClose, onSaved }) {
     catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
   return (
-    <aside data-testid="review-panel" className="border border-white/10 rounded-sm p-4 space-y-4 bg-black/20">
+    <aside ref={ref} data-testid="review-panel" className="scroll-mt-4 border border-white/10 rounded-sm p-4 space-y-4 bg-black/20">
       <div className="flex items-center gap-2">
         <div className="flex-1">
           <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">Weekly touchpoint review</div>
