@@ -436,3 +436,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - /login (pages/PortalLoginPage.jsx): website "Portal Login" (header + mobile menu) → choose Staff (/admin/login), Resident (phone + 6-digit PIN on the same page), Partner (/partner/login).
 - Residents stay signed in on that device (localStorage tea_resident_token = rp_ PIN session) → /portal/resident; Sign out button revokes the session (POST /api/lp/auth/logout-pin?token=). Magic links (?token=) keep working unchanged. Expired/revoked session → back to /login?as=resident.
 - Self-tested via screenshots (choice page, wrong PIN error, sign-in, reload persistence, sign-out, no-token redirect).
+
+## 2026-06 · Forgot PIN + resident Home Screen app (tested iteration_90: backend 13/13 + 22/22, frontend 100%)
+- /login?as=forgot → POST /api/lp/auth/forgot-pin (same message always; one open request per resident in lp_pin_reset_requests; texts case manager — SMS MOCKED until SMSGate keys). Admin: Life Pass window "Forgot PIN requests" list (GET /api/re/pin-reset-requests, dismiss); Pillar LifePassPin box shows "forgot PIN" pill; setting a PIN closes the request.
+- Resident portal installable: /resident-manifest.json ("The Exchange Alliance", start /portal/resident), iOS meta tags, /resident-sw.js (scope /portal/), "Add to Home Screen" tip (Android one-tap, iPhone Share steps), dismissable.
+- Where staff set PINs today: Pillar Engine → open a pillar card → click resident → "Life Pass PIN sign-in" box.
