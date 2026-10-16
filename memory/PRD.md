@@ -371,3 +371,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
   All 132 original PDFs in object storage. Legacy invoices are read-only (API 409). Properties (6) were already imported earlier and match.
 - Source caches: legacy_cache/*.json + *.bson.json (landlord_invoices, landlord_reimbursables, escrow_landlord_ledger). Must re-run on PROD later.
 - UI: landlord vendor has Escrow + Reimbursables tabs; invoices list flow filter. Tested iteration_81 (18/18 backend).
+- 2026-06: Landlord Invoicing card now has status tabs (All / Awaiting payment / Paid / Archived-voided / Drafts) with count, total and due
+  (or "overpaid"), plus search (vendor/invoice #), month (cycle) and labor-vs-rent filters. File: finance/InvoiceTabs.jsx. 3 legacy invoices
+  (68C62473, B424DD66, 4A9CDD75) were receipted twice on the old platform → show as overpaid.
