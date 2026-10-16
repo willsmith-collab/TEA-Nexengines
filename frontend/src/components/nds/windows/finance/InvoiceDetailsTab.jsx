@@ -52,7 +52,22 @@ export default function InvoiceDetailsTab({ inv, reload }) {
         <Field label="Approved">{who(inv.approved_by, inv.approved_at)}</Field>
         <Field label="Last paid">{who(inv.paid_by, inv.paid_at)}</Field>
         {inv.status === "voided" && <Field label="Void reason" testid="fin-inv-detail-void-reason">{inv.void_reason}</Field>}
+        {inv.flow && <Field label="Direction" testid="fin-inv-detail-flow">{inv.flow === "receivable" ? "Billed by TEA to this employer" : "Rent billed to TEA by the landlord"}</Field>}
+        {inv.cycle && <Field label="Cycle">{inv.cycle}</Field>}
+        {inv.memo && <Field label="Memo">{inv.memo}</Field>}
       </div>
+      {inv.legacy_import && (
+        <div data-testid="fin-inv-legacy-note" className="space-y-2 p-3 border border-white/10 rounded-sm bg-white/[0.02]">
+          <p className="text-[11px] text-nex-muted">Imported from the old platform · read-only. The original PDF is attached and no ledger rows were posted.</p>
+          {inv.payments?.map((p, i) => (
+            <div key={i} data-testid={`fin-inv-payment-${i}`} className="flex flex-wrap gap-3 text-xs text-nex-silver">
+              <span className="font-mono text-nex-gold">{money(p.amount)}</span>
+              <span className="text-nex-muted">{who(p.paid_by, p.paid_at)}</span>
+              {p.memo && <span className="text-nex-muted">· {p.memo}</span>}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-white/5">
         <span className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">Document</span>
         {inv.document_url ? (
@@ -60,7 +75,7 @@ export default function InvoiceDetailsTab({ inv, reload }) {
             {inv.document_name || "Open document"} <ExternalLink className="h-3 w-3" />
           </button>
         ) : <span data-testid="fin-inv-document-none" className="text-sm text-nex-muted">None attached</span>}
-        {inv.status !== "voided" && (
+        {inv.status !== "voided" && !inv.legacy_import && (
           <>
             <input ref={fileRef} type="file" accept=".pdf,image/*" onChange={upload} className="hidden" data-testid="fin-inv-document-input" />
             <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} data-testid="fin-inv-document-upload" className={`${btnGold} inline-flex items-center gap-1.5`}>

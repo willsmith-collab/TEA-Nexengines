@@ -73,6 +73,20 @@ def build(db, get_user) -> APIRouter:
     async def get_vendor(vid: str, user=Depends(get_user)):  # noqa: ARG001
         return await get_or_404(db, "vendors", vid, "Vendor")
 
+    @r.get("/{vid}/landlord-history")
+    async def landlord_history(vid: str, user=Depends(get_user)):  # noqa: ARG001
+        await get_or_404(db, "vendors", vid, "Vendor")
+        escrow = await db["fin_landlord_escrow"].find({"vendor_id": vid}, {"_id": 0}).sort("occurred_at", 1).to_list(5000)
+        bal = 0.0
+        for e in escrow:
+            bal = round(bal + (e["amount"] if e["kind"] == "credit" else -e["amount"]), 2)
+            e["balance_after"] = bal
+        reimb = await db["fin_landlord_reimbursables"].find({"vendor_id": vid}, {"_id": 0}).sort("occurred_at", 1).to_list(1000)
+        return {"escrow": escrow[::-1], "escrow_balance": bal,
+                "escrow_in": round(sum(e["amount"] for e in escrow if e["kind"] == "credit"), 2),
+                "escrow_out": round(sum(e["amount"] for e in escrow if e["kind"] != "credit"), 2),
+                "reimbursables": reimb[::-1], "reimbursable_total": round(sum(x["amount"] for x in reimb), 2)}
+
     @r.patch("/{vid}")
     async def update_vendor(vid: str, body: VendorPatch, user=Depends(get_user)):  # noqa: ARG001
         await get_or_404(db, "vendors", vid, "Vendor")

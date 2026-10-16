@@ -43,7 +43,9 @@ export default function InvoiceLinesTab({ inv, reload }) {
             <tbody>
               {inv.lines.map((l) => (
                 <tr key={l.id} data-testid={`fin-inv-line-${l.id}`} className="border-t border-white/5">
-                  <td className="px-3 py-2 text-sm text-nex-silver">{l.description}</td>
+                  <td className="px-3 py-2 text-sm text-nex-silver">{l.description}
+                    {l.line_bill != null && <div className="font-mono text-[10px] text-nex-muted">billed {money(l.line_bill)} · paid resident {money(l.line_pay)} · overhead {money(l.agency_overhead)}</div>}
+                  </td>
                   <td className="px-3 py-2 font-mono text-[10px] uppercase text-nex-muted">{LABEL[l.bucket] || l.bucket}</td>
                   <td className="px-3 py-2 font-mono text-xs text-right text-nex-muted">{l.quantity}</td>
                   <td className="px-3 py-2 font-mono text-xs text-right text-nex-muted">{money(l.unit_amount)}</td>

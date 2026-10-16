@@ -90,6 +90,8 @@ def build(db, get_user) -> APIRouter:
 
     async def _require(iid: str, status: str) -> dict:
         inv = await get_or_404(db, "invoices", iid, "Invoice")
+        if inv.get("legacy_import"):
+            raise HTTPException(status_code=409, detail="Imported from the old platform · read-only")
         if inv["status"] != status:
             raise HTTPException(status_code=409, detail=f"Invoice is {inv['status']}, expected {status}")
         return inv
@@ -171,6 +173,8 @@ def build(db, get_user) -> APIRouter:
         inv = await get_or_404(db, "invoices", iid, "Invoice")
         if inv["status"] == "voided":
             raise HTTPException(status_code=409, detail="Invoice is voided")
+        if inv.get("legacy_import"):
+            raise HTTPException(status_code=409, detail="Imported from the old platform · the original PDF is kept")
         data = await file.read()
         if not data:
             raise HTTPException(status_code=422, detail="File is empty")
@@ -247,6 +251,8 @@ def build(db, get_user) -> APIRouter:
         if not reason:
             raise HTTPException(status_code=422, detail="A void reason is required")
         inv = await get_or_404(db, "invoices", iid, "Invoice")
+        if inv.get("legacy_import"):
+            raise HTTPException(status_code=409, detail="Imported from the old platform · read-only")
         if inv["status"] == "voided":
             raise HTTPException(status_code=409, detail="Invoice is already voided")
         inv = await _move(inv, inv["status"], "voided", {"voided": True, "void_reason": reason,

@@ -21,7 +21,7 @@ export default function InvoiceActions({ inv, onChanged }) {
     try { await finApi.patch(`/invoices/${inv.id}/${path}`, body); toast.success(msg); setMode(null); setVal(""); onChanged(); }
     catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
   };
-  if (inv.status === "voided") return null;
+  if (inv.status === "voided" || inv.legacy_import) return null;
 
   if (mode) {
     const pay = mode === "pay";
