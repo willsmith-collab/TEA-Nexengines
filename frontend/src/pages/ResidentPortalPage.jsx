@@ -10,6 +10,7 @@ import ResidentMySchedule from "@/components/nds/windows/sch/ResidentMySchedule"
 import { residentDocApi } from "@/lib/docApi";
 import { RecipientInbox } from "@/components/nds/windows/doc/parts";
 import PortalMemos from "@/components/portal/PortalMemos";
+import AddToHomeScreen, { useResidentHomeScreen } from "@/components/portal/AddToHomeScreen";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/re`;
 const errOf = (e) => e?.response?.data?.detail || "Something went wrong. Please try again.";
@@ -72,6 +73,7 @@ function TaskCard({ a, pillar, token, residentId, onDone }) {
 export default function ResidentPortalPage() {
   const [params] = useSearchParams();
   const nav = useNavigate();
+  useResidentHomeScreen();
   const linkToken = params.get("token");
   const token = linkToken || localStorage.getItem(RESIDENT_TOKEN_KEY);
   const signedIn = !linkToken && !!token;
@@ -104,6 +106,7 @@ export default function ResidentPortalPage() {
           <>
             <h1 data-testid="portal-greeting" className="text-4xl sm:text-5xl font-semibold">Hi {data.resident.first_name}.</h1>
             <p className="text-white/60 text-sm">Phase {data.resident.current_phase} · Day {data.participant_state.program_day_current} · {data.participant_state.completion_pct}% of the program complete</p>
+            <AddToHomeScreen />
             <PillarProgress pillars={data.pillars} state={data.participant_state} testPrefix="portal-progress" />
             <PortalMemos token={token} />
             {data.assignments.length ? data.assignments.map((a) => (

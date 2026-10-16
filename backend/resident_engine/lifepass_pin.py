@@ -11,17 +11,22 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .access import resident_for
+from .access import require_cm, resident_for, resident_scope
 from .common import C, actor, decrypt, encrypt, now
 from .portal import _hash
 
 ATTEMPTS = "lp_pin_attempts"
+RESETS = "lp_pin_reset_requests"
 MAX_TRIES, LOCK_MIN = 5, 15
 
 
 class PinSetIn(BaseModel):
     pin: str
     phone: str = ""
+
+
+class ForgotIn(BaseModel):
+    identifier: str
 
 
 class PinLoginIn(BaseModel):
@@ -42,7 +47,7 @@ def phone_hash(phone: str) -> str:
     return hmac.new(os.environ["HOH2_PHI_KEY"].encode(), phone.encode(), hashlib.sha256).hexdigest()
 
 
-def build(db, get_user, hash_password, verify_password, create_access_token, user_public) -> APIRouter:
+def build(db, get_user, hash_password, verify_password, create_access_token, user_public, send_sms=None) -> APIRouter:
     r = APIRouter(tags=["life-pass-pin"])
     R = db[C["residents"]]
 
@@ -69,12 +74,14 @@ def build(db, get_user, hash_password, verify_password, create_access_token, use
     @r.get("/re/residents/{rid}/lifepass-pin")
     async def pin_status(rid: str, user=Depends(get_user)):
         res = await resident_for(db, user, rid)
+        req = await db[RESETS].find_one({"resident_id": rid, "status": "open"}, {"_id": 0}, sort=[("created_at", -1)])
         lock = None
         if res.get("mobile_phone_hash"):
             doc = await db[ATTEMPTS].find_one({"key": f"phone:{res['mobile_phone_hash']}"}, {"_id": 0}) or {}
             lock = doc.get("locked_until") if doc.get("locked_until") and doc["locked_until"] > now() else None
         return {"has_pin": bool(res.get("pin_hash")), "phone_last4": res.get("mobile_phone_last4"), "has_phone": bool(res.get("mobile_phone_hash")),
-                "pin_set_at": res.get("pin_set_at"), "pin_set_by": res.get("pin_set_by"), "locked_until": lock}
+                "pin_set_at": res.get("pin_set_at"), "pin_set_by": res.get("pin_set_by"), "locked_until": lock,
+                "reset_requested_at": req["created_at"] if req else None}
 
     @r.post("/re/residents/{rid}/lifepass-pin")
     async def set_pin(rid: str, body: PinSetIn, user=Depends(get_user)):
@@ -92,6 +99,7 @@ def build(db, get_user, hash_password, verify_password, create_access_token, use
             raise HTTPException(status_code=422, detail="Add the resident's mobile number — they sign in with it")
         await R.update_one({"id": rid}, {"$set": upd})
         await _revoke_pin_sessions(rid, actor(user))
+        await db[RESETS].update_many({"resident_id": rid, "status": "open"}, {"$set": {"status": "done", "closed_at": now(), "closed_by": actor(user)}})
         await db[ATTEMPTS].delete_one({"key": f"phone:{upd.get('mobile_phone_hash') or res['mobile_phone_hash']}"})
         return await pin_status(rid, user)
 
@@ -133,6 +141,49 @@ def build(db, get_user, hash_password, verify_password, create_access_token, use
             return {"kind": "staff", "token": create_access_token(user["id"], user["email"]), "user": user_public(user)}
         await _fail(key)
 
+    # ── Forgot PIN: resident asks; case manager sees it in the Admin OS (and gets a text) ──
+    @r.post("/lp/auth/forgot-pin")
+    async def forgot_pin(body: ForgotIn):
+        msg = {"ok": True, "message": "Request sent. If that number is on file, your case manager will set a new PIN and let you know."}
+        phone = e164(body.identifier)
+        res = await R.find_one({"mobile_phone_hash": phone_hash(phone), "status": "active"}, {"_id": 0})
+        if not res:
+            return msg
+        if await db[RESETS].find_one({"resident_id": res["id"], "status": "open"}, {"_id": 1}):
+            return msg
+        name = f"{res.get('preferred_name') or res.get('first_name', '')} {res.get('last_name', '')}".strip()
+        doc = {"id": secrets.token_hex(8), "resident_id": res["id"], "resident_name": name, "case_manager_id": res.get("case_manager_id"),
+               "phone_last4": phone[-4:], "status": "open", "created_at": now(), "texted": False}
+        cm = await db.users.find_one({"id": res.get("case_manager_id")}, {"_id": 0, "id": 1, "mobile_phone_number": 1}) if res.get("case_manager_id") else None
+        if send_sms and cm and cm.get("mobile_phone_number"):
+            try:
+                await send_sms(cm["mobile_phone_number"], f"TEA: {name} asked for a new Life Pass PIN. Set it in the Pillar Engine on their page.", cm["id"])
+                doc["texted"] = True
+            except Exception:  # noqa: BLE001
+                doc["texted"] = False
+        await db[RESETS].insert_one(dict(doc))
+        return msg
+
+    @r.get("/re/pin-reset-requests")
+    async def reset_requests(status: str = "open", user=Depends(get_user)):
+        require_cm(user)
+        scope = resident_scope(user)
+        flt = {"status": status} if status != "all" else {}
+        if scope:
+            flt["case_manager_id"] = user["id"]
+        rows = await db[RESETS].find(flt, {"_id": 0}).sort("created_at", -1).to_list(200)
+        return {"requests": rows, "open": sum(1 for x in rows if x["status"] == "open")}
+
+    @r.post("/re/pin-reset-requests/{req_id}/dismiss")
+    async def dismiss_request(req_id: str, user=Depends(get_user)):
+        require_cm(user)
+        doc = await db[RESETS].find_one({"id": req_id}, {"_id": 0})
+        if not doc:
+            raise HTTPException(status_code=404, detail="Request not found")
+        await resident_for(db, user, doc["resident_id"])
+        await db[RESETS].update_one({"id": req_id}, {"$set": {"status": "dismissed", "closed_at": now(), "closed_by": actor(user)}})
+        return {"ok": True}
+
     @r.post("/lp/auth/logout-pin")
     async def logout_pin(token: str = ""):
         """Sign a PIN session out (website / app). Magic links are left alone — staff manage those."""
@@ -153,3 +204,4 @@ async def backfill(db) -> None:
             continue
         await db[C["residents"]].update_one({"id": x["id"]}, {"$set": {"mobile_phone_hash": phone_hash(ph), "mobile_phone_last4": ph[-4:]}})
     await db[ATTEMPTS].create_index("key", unique=True)
+    await db[RESETS].create_index([("resident_id", 1), ("status", 1)])

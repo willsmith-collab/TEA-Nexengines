@@ -30,6 +30,7 @@ export function LifePassPin({ residentId }) {
         <KeyRound className="h-3.5 w-3.5 text-nex-gold" />
         <span className={labelCls + " !mb-0"}>Life Pass PIN sign-in</span>
         <Pill tone={s.has_pin ? "green" : "dim"} data-testid="lifepass-pin-status">{s.has_pin ? "PIN set" : "no PIN"}</Pill>
+        {s.reset_requested_at && <Pill tone="yellow" data-testid="lifepass-pin-reset-requested">forgot PIN · asked {pillarDate(s.reset_requested_at)}</Pill>}
         {s.locked_until && <Pill tone="red" data-testid="lifepass-pin-locked">locked until {new Date(s.locked_until).toLocaleTimeString()}</Pill>}
         {s.has_pin && <GhostButton data-testid="lifepass-pin-remove" className="ml-auto" onClick={remove}><Trash2 className="h-3 w-3" /> Remove PIN</GhostButton>}
       </div>

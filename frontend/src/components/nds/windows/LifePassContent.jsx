@@ -1,3 +1,4 @@
+import PinResetRequests from "@/components/nds/windows/PinResetRequests";
 import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { AlertTriangle, Loader2, MapPin, RotateCw, Search } from "lucide-react";
@@ -134,6 +135,7 @@ export default function LifePassContent() {
           <ul className="divide-y divide-white/5">{stale.map((o) => <OutRow key={o.id} o={o} stale onDone={load} />)}</ul>
         </details>
       )}
+      <PinResetRequests />
       <History />
       <p className="text-[11px] text-nex-muted">Residents check out and back in from the Life Pass app. Geofence: {d.geofence.radius_m / 1000} km around campus.</p>
     </div>
