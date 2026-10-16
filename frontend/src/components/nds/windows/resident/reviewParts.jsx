@@ -3,14 +3,18 @@ import { Pill } from "@/components/nds/windows/resident/ui";
 
 const COUNT_LABELS = [["notes", "Notes"], ["demerits", "Demerits"], ["demerit_points", "Points"], ["incidents", "Incidents"],
   ["incident_notes", "Incident notes"], ["pillar_answers", "Pillar answers"], ["homework_verified", "Homework verified"],
-  ["homework_overdue", "Homework overdue"], ["restitution", "Restitution $"], ["memos", "Memos"]];
+  ["homework_overdue", "Homework overdue"], ["restitution", "Restitution $"], ["memos", "Memos"], ["shifts_scheduled", "Shifts"],
+  ["paychecks", "Paychecks"], ["gross_income", "Gross $"], ["savings_change", "Savings change $"], ["savings_balance", "Savings $"],
+  ["checking_balance", "Checking $"], ["check_ins_missed", "Missed check-ins"], ["appointments", "Appointments"], ["documents_added", "Documents"]];
 
 export function ReviewSummary({ text, testid }) {
   return (
     <div data-testid={testid} className="space-y-2 text-sm text-nex-silver leading-relaxed">
-      {text.split(/\n+/).filter(Boolean).map((p, i) => {
-        const m = p.match(/^(Overall read|Conduct|Notes highlights|Watch items):\s*/i);
-        return <p key={i}>{m ? <><span className="font-mono text-[10px] tracking-[0.16em] uppercase text-nex-gold">{m[1]}</span> {p.slice(m[0].length)}</> : p}</p>;
+      {text.replace(/\*\*/g, "").split(/\n+/).filter((p) => p.trim()).map((p, i) => {
+        const m = p.match(/^(Overall read|Work & schedule|Money & savings|Conduct|Notes highlights|Watch items):\s*/i);
+        if (m) return <p key={i} className="pt-1"><span className="font-mono text-[10px] tracking-[0.16em] uppercase text-nex-gold">{m[1]}</span> {p.slice(m[0].length)}</p>;
+        const b = p.match(/^\s*-\s+/);
+        return <p key={i} className={b ? "pl-4 -indent-2 text-[13px]" : ""}>{b ? `• ${p.slice(b[0].length)}` : p}</p>;
       })}
     </div>
   );
