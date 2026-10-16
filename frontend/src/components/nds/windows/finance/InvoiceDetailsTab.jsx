@@ -33,7 +33,7 @@ export default function InvoiceDetailsTab({ inv, reload }) {
       <div className="flex flex-wrap items-center gap-6 p-4 border border-nex-gold/40 rounded-sm bg-nex-gold/[0.04]">
         <CalendarClock className="h-6 w-6 text-nex-gold" />
         <div>
-          <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">{inv.legacy_import ? (inv.status === "paid" ? "Paid on · old platform" : "Pay date · old platform") : `Pay date${inv.self_reported ? " · self-reported" : " · +3 business days"}`}</div>
+          <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">{inv.legacy_import ? (inv.status === "paid" ? (inv.payments?.filter((p) => !p.reversed).slice(-1)[0]?.received_on ? "Paid on · employer payment received" : "Paid on · old platform") : "Pay date · old platform") : `Pay date${inv.self_reported ? " · self-reported" : " · +3 business days"}`}</div>
           <div data-testid="fin-inv-detail-paydate" className="font-mono text-2xl text-nex-gold">{inv.pay_date}</div>
         </div>
         <div className="ml-auto grid grid-cols-3 gap-6 text-right">

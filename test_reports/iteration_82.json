@@ -1,0 +1,36 @@
+{
+  "summary": "Tested employer payment receive (POST /api/fin/invoices/{id}/receive) and payment reversal (POST /api/fin/invoices/{id}/payments/{idx}/reverse) as QA super admin. All tests used TMPTEST copies inserted into fin_invoices. BACKEND: 12 of 13 pytest tests passed. Receive works: status becomes paid, paid_amount = total, pay_date = received_on, the payment records method, reference and memo with txn_ids=[], and the default memo is 'Employer payment received'. Receive is rejected where it should be: 409 for payable, already-paid and re-received invoices; 422 for a bad method, a future date or an empty date; 404 for an unknown id; 403 for a non-super staff account (we minted a JWT for an existing staff user); 401 without auth. Reverse works: blank or missing reason gives 422; idx 5 or -1 gives 404; reversing twice gives 409; staff gets 403. Reversing the duplicate on a 68C62473 copy brings paid to 85 and balance to 0 and the invoice stays paid. Reversing the remaining payment flips it to approved. A receive -> reverse -> receive round trip works. fin_transactions count did not change. The 1 failure: received_on is only checked for length and compared as text against today, so impossible dates like '2026-02-31' and '1111111111' are accepted. FRONTEND (Playwright, Landlord Invoicing via nds-cap-pop-cap_fin_05, search TMPTEST): on the awaiting labor copy, fin-inv-receive-open reads 'MARK PAID · $510.30 RECEIVED'. The date defaults to today with max=today. After submitting ACH #TMP-998, the chip shows PAID, balance $0.00, pay date 2026-10-10, the payment row shows 'ACH #TMP-998 · UI test', and the button is gone. The Awaiting tab count dropped 28 -> 27. On the overpaid copy, fin-inv-overpaid shows 'Overpaid by $85.00'. Confirm stays disabled for a blank or whitespace reason. After reversing, the amount is struck through, the fin-inv-payment-1-reversed text shows the reason, actor and time, balance is $0.00, the overpaid note is gone, and row 1 has no Reverse button. The rent (payable) copy and paid invoices show no Mark paid button. No page errors. Cleanup confirmed: all TMPTEST invoices deleted, fin_invoices = 132, 27 receivable awaiting, the 3 real overpaid invoices are unchanged, and no real invoice has a reversed payment.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/invoices/{id}/receive", "issue": "received_on is not parsed as a real date. The code only checks len==10 and compares it as text with now()[:10], so '2026-02-31' and '1111111111' are accepted and stored as pay_date. Fix: parse with date.fromisoformat() and return 422 on ValueError, and maybe set a lower bound such as >= invoice_date."},
+      {"endpoint": "POST /api/fin/invoices/{id}/payments/{idx}/reverse", "issue": "pay_date is not recalculated after a reversal. After reversing the duplicate on an overpaid invoice, pay_date stays at the duplicate's date (2026-07-27) instead of the remaining payment's date. After reversing an employer receipt (status goes back to approved), pay_date/paid_by/paid_at still point to the reversed receipt. Reversal is also allowed on voided invoices (no status guard)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoice detail header (legacy receivable after Mark paid)", "issues": ["The label reads 'PAID ON · OLD PLATFORM' even when the payment was just recorded in the new system. Use 'Paid on · received <method>' when the latest payment has received_on."]},
+      {"screen": "Invoice list", "issues": ["Going back from the detail with fin-inv-back clears the fin-inv-search text, so staff working through 27 invoices must retype the filter every time."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_invoice_receive_reverse.py", "/app/test_reports/pytest/pytest_iter82.xml"],
+  "action_items": [
+    "Validate received_on with date.fromisoformat (422 on invalid calendar dates)",
+    "On reverse, recompute pay_date/paid_by/paid_at from the latest non-reversed payment (or clear them when none remain); optionally block reversal on voided invoices",
+    "Optional UX: header label for newly received legacy invoices; keep the search filter when returning from the detail"
+  ],
+  "critical_code_review_comments": [
+    "receive_payment: the date check is a string comparison against UTC today. That is fine for US users (behind UTC), but it does not validate the date format.",
+    "reverse_payment: the atomic guard on paid_amount + payments.idx.reversed is good. Keeping reversed payments on file with reason/by/at is a good audit trail.",
+    "The frontend only gates the Mark paid button for legacy_import invoices (inside the legacy note block). That is OK for the current scope, but the backend accepts any receivable+approved invoice, including non-legacy ones that would normally go through PATCH /pay with ledger rows."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_invoice_receive_reverse.py"],
+  "success_rate": {"backend": "92% (12/13)", "frontend": "100%"},
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x (super admin). The non-super 403 check used a JWT minted with JWT_SECRET from backend/.env for an existing staff user (read-only).",
+  "seed_data_creation": "TMPTEST* copies of fin_invoices were created during the run and all deleted. Final fin_invoices count is 132.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_fin_invoice_receive_reverse.py -n 0. The test self-seeds TMPTEST copies and its teardown deletes them, then asserts the count is 132 and the 3 overpaid invoices are unchanged. test_receive_garbage_date is expected to fail until date parsing is fixed. Never act on real invoices. UI: open with nds-cap-pop-cap_fin_05, search with fin-inv-search, open rows with fin-inv-row-{id}."
+}

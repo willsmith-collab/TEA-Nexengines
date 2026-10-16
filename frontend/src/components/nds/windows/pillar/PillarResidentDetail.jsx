@@ -68,9 +68,39 @@ function ProgressTab({ resident }) {
   );
 }
 
+function TouchpointsTab({ resident }) {
+  const { summary, pillar } = resident;
+  const rows = (summary.touchpoints || []).filter((t) => t.pillar_id === pillar.id);
+  if (!rows.length) return <Empty testId="pillar-touchpoints-empty">No touchpoint sessions for this pillar.</Empty>;
+  return (
+    <ul data-testid="pillar-tab-touchpoints-panel" className="space-y-2">
+      {rows.map((t) => (
+        <li key={t.id} data-testid={`pillar-touchpoint-${t.id}`} className="p-3 border border-white/10 rounded-sm space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-nex-muted">
+            <Pill tone="dim">Wk {t.program_week}</Pill>
+            <span>{t.started_at ? new Date(t.started_at).toLocaleString() : "—"}</span>
+            <span>· {t.conducted_by?.name || "—"}</span>
+            {t.any_urgent && <Pill tone="red">Urgent</Pill>}
+            {t.legacy_import && <Pill tone="dim">Old platform</Pill>}
+          </div>
+          {t.queue.map((q, i) => (
+            <div key={i} className="text-sm space-y-0.5">
+              <div className="text-nex-silver">{q.question_text || "Question"}</div>
+              {q.selected_letter && <div className="text-xs text-nex-chrome">Answer {q.selected_letter}{q.selected_text ? ` · ${q.selected_text}` : ""}</div>}
+              {q.notes && <div className="text-xs text-nex-muted">Staff note: {q.notes}</div>}
+            </div>
+          ))}
+          {t.notes && <p className="text-xs text-nex-muted">{t.notes}</p>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 const TABS = [
   ["assignments", "Assignments", AssignmentsTab],
   ["homework", "Homework", HomeworkTab],
+  ["touchpoints", "Touchpoints", TouchpointsTab],
   ["progress", "Progress", ProgressTab],
 ];
 const TAB_KEY = "tea_pillar_detail_tab";

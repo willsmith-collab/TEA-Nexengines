@@ -36,10 +36,14 @@ export function InvoiceRow({ inv, onOpen, onChanged }) {
   );
 }
 
+const kept = { tab: "all", f: { flow: "", cycle: "", q: "" } };
+
 export default function InvoicesView({ onOpen }) {
   const [adding, setAdding] = useState(false);
-  const [tab, setTab] = useState("all");
-  const [f, setF] = useState({ flow: "", cycle: "", q: "" });
+  const [tab, setTabState] = useState(kept.tab);
+  const [f, setFState] = useState(kept.f);
+  const setTab = (t) => { kept.tab = t; setTabState(t); };
+  const setF = (fn) => setFState((x) => { kept.f = typeof fn === "function" ? fn(x) : fn; return kept.f; });
   const [state, load] = useLoad(() => finApi.get("/invoices"), []);
   const filtered = applyFilters(state.data?.invoices || [], f);
   const list = filtered.filter(STATUS_TABS.find(([id]) => id === tab)[2]);

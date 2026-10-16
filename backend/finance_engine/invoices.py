@@ -1,5 +1,6 @@
 """fin_invoices + fin_invoice_lines — landlord/labor invoices: draft → submitted → approved → paid (or voided)."""
 import asyncio
+from datetime import date
 from collections import defaultdict
 from typing import List, Optional
 
@@ -267,8 +268,12 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail="Only labor invoices awaiting payment can be marked paid")
         if body.method not in RECEIVE_METHODS:
             raise HTTPException(status_code=422, detail=f"method must be one of {list(RECEIVE_METHODS)}")
-        if len(body.received_on) != 10 or body.received_on > now()[:10]:
-            raise HTTPException(status_code=422, detail="Enter the date the payment was received (not in the future)")
+        try:
+            got = date.fromisoformat(body.received_on).isoformat()
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Enter a real date for when the payment was received")
+        if got > now()[:10] or got < (inv.get("invoice_date") or "0000"):
+            raise HTTPException(status_code=422, detail="The received date must be between the invoice date and today")
         due = round(inv["total_amount"] - inv["paid_amount"], 2)
         ts = now()
         pay = {"amount": due, "txn_ids": [], "paid_by": actor(user), "paid_at": ts, "received_on": body.received_on,
@@ -292,6 +297,8 @@ def build(db, get_user) -> APIRouter:
         if not 0 <= idx < len(pays):
             raise HTTPException(status_code=404, detail="Payment not found")
         p = pays[idx]
+        if inv["status"] == "voided":
+            raise HTTPException(status_code=409, detail="Invoice is voided")
         if p.get("reversed"):
             raise HTTPException(status_code=409, detail="This payment is already reversed")
         if p.get("txn_ids"):
@@ -301,8 +308,12 @@ def build(db, get_user) -> APIRouter:
         status = inv["status"]
         if status == "paid" and paid < inv["total_amount"]:
             status = "approved"
+        live = [x for j, x in enumerate(pays) if j != idx and not x.get("reversed")]
+        last = live[-1] if live else None
         res = await db[inv_c].update_one({"id": iid, "paid_amount": inv["paid_amount"], f"payments.{idx}.reversed": {"$ne": True}}, {"$set": {
-            "paid_amount": paid, "status": status, "updated_at": ts, f"payments.{idx}.reversed": True,
+            "paid_amount": paid, "status": status, "updated_at": ts, "paid_by": last and last.get("paid_by"),
+            "paid_at": last and last.get("paid_at"),
+            "pay_date": (last.get("received_on") or (last.get("paid_at") or "")[:10]) if last else inv["period_end"], f"payments.{idx}.reversed": True,
             f"payments.{idx}.reversed_by": actor(user), f"payments.{idx}.reversed_at": ts, f"payments.{idx}.reverse_reason": reason}})
         if not res.modified_count:
             raise HTTPException(status_code=409, detail="Invoice changed — reload and try again")

@@ -191,6 +191,8 @@ def build(db, get_user) -> APIRouter:
             .sort("assigned_at", -1).to_list(500),
             "homework": await db[C["homework_tasks"]].find({"resident_id": rid}, {"_id": 0})
             .sort("assigned_at", -1).to_list(500),
+            "touchpoints": await db["re_touchpoint_sessions"].find({"resident_id": rid}, {"_id": 0})
+            .sort("started_at", -1).to_list(500),
         }
 
     @r.get("/residents/{rid}/life-skills")

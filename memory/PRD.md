@@ -374,3 +374,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: Landlord Invoicing card now has status tabs (All / Awaiting payment / Paid / Archived-voided / Drafts) with count, total and due
   (or "overpaid"), plus search (vendor/invoice #), month (cycle) and labor-vs-rent filters. File: finance/InvoiceTabs.jsx. 3 legacy invoices
   (68C62473, B424DD66, 4A9CDD75) were receipted twice on the old platform → show as overpaid.
+- 2026-06: Employer payments: POST /api/fin/invoices/{id}/receive (super, receivable+approved, full amount, date/method/ref, no ledger rows);
+  POST /api/fin/invoices/{id}/payments/{idx}/reverse (super, note required, recomputes paid/pay_date). UI finance/InvoicePayments.jsx. Tested iter 82 + fixes.
+- 2026-06: Pillar import for Quashawn: scripts/legacy_resident_pillars.py <rid> → re_pillar_assignments (13 live; 4 deleted on old platform skipped),
+  homework linked, sts_touchpoint_sessions → re_touchpoint_sessions (5) shown in new Touchpoints tab (PillarResidentDetail). Question text from
+  legacy_cache/sts_question_nodes.bson.json. Pace recomputed by new formula (BEHIND; expected wk 22). Pending: other 46 residents.
