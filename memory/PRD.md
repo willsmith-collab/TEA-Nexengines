@@ -410,3 +410,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Staff tools: residents, notes, demerits (+catalog from conduct history), incidents (+resolve), weekly work schedule from work-category scheduler events. Case managers scoped to their caseload.
 - Full endpoint list: /app/memory/LIFEPASS_CONTRACT.md (Phase 3). Not built: PIN login, budget baseline, pay-down-arrears, work-schedule bulk edits (copy last week).
 - Backlog unchanged: production migration on switch-over day, point hoh2life.com, Resend/SMSGate keys, Google Sheets case_notes sync.
+
+## 2026-06 · Life Pass PIN sign-in (tested iteration_86: backend 22/22, frontend 100%; follow-ups fixed)
+- Residents sign in to the app with mobile number + 6-digit PIN set by staff (Pillar resident detail → "Life Pass PIN sign-in" box). 5 wrong → 15-min lock.
+- Staff with a PIN (own Settings, or old-site PIN imported) can sign in with email/phone + PIN.
+- Preview: 66 old-site resident phones imported. Old staff PINs: owner already had one; tim.b, andrew.m, rfh75@yahoo.com, bruce@alexanderinsuranceassociates.com have no account on the new site.
+- Known trade-off: lock is per phone/email (no per-IP throttle).

@@ -20,6 +20,7 @@ export function LifePassPin({ residentId }) {
     } catch (e) { setError(pillarErr(e)); } finally { setBusy(false); }
   };
   const remove = async () => {
+    if (!window.confirm("Remove this resident's Life Pass PIN? They won't be able to sign in with it until you set a new one.")) return;
     try { setS(await pillarApi.del(`/residents/${residentId}/lifepass-pin`)); toast.success("PIN removed"); } catch (e) { setError(pillarErr(e)); }
   };
   if (!s) return null;
@@ -36,10 +37,10 @@ export function LifePassPin({ residentId }) {
         Signs in with phone {s.phone_last4 ? `ending ${s.phone_last4}` : "— none on file yet"}{s.pin_set_at ? ` · PIN set ${pillarDate(s.pin_set_at)} by ${s.pin_set_by?.name || "—"}` : ""}
       </p>
       <div className="flex flex-wrap gap-2">
-        <input data-testid="lifepass-pin-phone-input" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls + " flex-1 min-w-[160px]"}
+        <input data-testid="lifepass-pin-phone-input" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls + " !w-auto flex-1 min-w-[160px]"}
           placeholder={s.has_phone ? "New mobile number (optional)" : "Mobile number"} inputMode="tel" />
         <input data-testid="lifepass-pin-input" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
-          className={inputCls + " w-32 font-mono tracking-[0.3em]"} placeholder="6 digits" inputMode="numeric" type="password" autoComplete="new-password" />
+          className={inputCls + " !w-32 font-mono tracking-[0.3em]"} placeholder="6 digits" inputMode="numeric" type="password" autoComplete="new-password" />
         <GoldButton data-testid="lifepass-pin-save" disabled={busy || pin.length !== 6} onClick={save}>{s.has_pin ? "Reset PIN" : "Set PIN"}</GoldButton>
       </div>
       <ErrorLine testId="lifepass-pin-error">{error}</ErrorLine>

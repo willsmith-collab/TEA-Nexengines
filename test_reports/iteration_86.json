@@ -1,0 +1,36 @@
+{
+  "summary": "Tested Life Pass PIN sign-in on both backend and frontend. BACKEND: the new pytest suite tests/test_lifepass_pin.py has 22 tests and all 22 pass (-n 0). Covered: login with 4 phone formats returns kind=resident and an rp_ token that works on /lp/portal/resident/me; a new PIN login revokes the earlier PIN session; a bad phone gives 422 and an unknown phone gives 401; 5 wrong PINs give 401 with the exact message, then the 6th try gets 423 even with the right PIN or a malformed PIN; staff can see locked_until and resetting the PIN unlocks it. Staff management: no auth gives 401; a PIN that is not 6 digits gives 422; no phone gives 422; a phone already used by another active resident gives 409; a reset revokes PIN sessions and the old PIN while the magic link stays valid; portal-token status ignores PIN sessions; the resident detail and list never expose pin_hash, mobile_phone_hash or mobile_phone_enc; DELETE removes the PIN and its sessions. Staff email login (case-insensitive) returns kind=staff with a JWT that works on /auth/me and no pin_hash. The QA SA PIN was removed afterwards. FRONTEND (Playwright 1920x1080, QA SA): Pillar Engine > Pillar Board POP > TEST_LP Calendar cell > Progress tab. The lifepass-pin box sits below pillar-magic-link. Checked the status pill, the phone line (ending 0199, set date and who set it), the digits-only input capped at 6, and the save button, which stays disabled until there are 6 digits. A bad phone shows the right lifepass-pin-error. Checked save with its toast and the cleared input, the locked pill after an API lockout, Remove PIN (status changes to 'no PIN', the button label changes to Set PIN) and setting the PIN again, which clears the lock pill. TEST_LP is back to PIN 482913 with phone 8435550199, and both PIN login and the magic token were checked at the end.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/re/residents/{rid}/lifepass-pin", "issue": "The 409 duplicate check only looks at ACTIVE residents. If an exited resident with the same phone is re-activated, two active residents share one mobile_phone_hash, and login-pin's find_one picks one at random. Consider checking again on status change or adding a partial unique index."},
+      {"endpoint": "POST /api/lp/auth/login-pin", "issue": "The lock is keyed only by phone or email. Anyone who knows a resident's phone or a staff email can lock out that PIN sign-in for 15 minutes. This is a design trade-off; consider adding per-IP throttling."},
+      {"endpoint": "POST /api/re/residents/{rid}/portal-token (issue_token)", "issue": "Issuing a new magic link revokes ALL of the resident's tokens, including active PIN-login sessions, so the app is signed out when staff regenerate a link. This may or may not be intended; the reverse direction is protected."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PillarResidentDetail > Progress > lifepass-pin", "issues": ["The PIN input is meant to be narrow (w-32), but inputCls already includes w-full, so the phone and PIN inputs each stretch across a full row instead of sitting inline. Drop w-full or use !w-32.", "Remove PIN has no confirm step; one click removes the resident's sign-in.", "After Remove PIN the 'locked until' pill still shows if the phone was locked. This is correct per the backend, but it may confuse staff."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_lifepass_pin.py", "/app/test_reports/pytest/pytest_lifepass_pin.xml"],
+  "action_items": [
+    "Optional: fix the w-full/w-32 conflict on lifepass-pin-input",
+    "Optional: add a confirm step to lifepass-pin-remove",
+    "Decide whether issuing a magic link should keep PIN-login sessions (source != pin_login in issue_token's revoke)",
+    "Consider guarding against duplicate active phone hashes when a resident is re-activated"
+  ],
+  "critical_code_review_comments": [
+    "lifepass_pin.py is clean: the HMAC phone hash, bcrypt pin_hash ($2b$), _id excluded and the 423 check runs before the PIN is checked.",
+    "pin_status compares locked_until with now() as ISO strings. This works because both are UTC isoformat with +00:00, but it is fragile; prefer comparing datetimes as _locked does.",
+    "Both staff PIN paths (/auth/pin/set returns 400 for a bad PIN; the lifepass endpoint returns 422) give different codes for the same validation. This is minor."
+  ],
+  "updated_files": ["/app/backend/tests/test_lifepass_pin.py"],
+  "success_rate": {"backend": "100% (22/22)", "frontend": "100%"},
+  "seed_data_creation": "A temporary resident TEST_PIN Bravo was created and then deleted by the fixture. QA SA's staff PIN was set and then removed. TEST_LP PIN was restored to 482913 / 8435550199.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> python -m pytest tests/test_lifepass_pin.py -n 0. The fixture restores the TEST_LP PIN. UI path: /admin/login (QA SA) > nds-vertical-tab-pillar_engine > nds-cap-pop-cap_pillar_board (FULL opens a new tab) > pillar-board-row-{rid} first pillar-board-cell > pillar-tab-progress > lifepass-pin."
+}

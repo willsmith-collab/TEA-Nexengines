@@ -56,3 +56,10 @@ All writes call the web engines' own route functions (same rules). Mixed auth on
   · GET /lp/demerits/catalog · GET+POST /lp/residents/{rid}/demerits · GET+POST /lp/sanctuary/incidents · POST|PATCH …/{iid}/resolve (SA)
   · GET /lp/schedules/employment/{rid}?week_start= · GET /lp/portal/work-schedule?token= (work-category scheduler events by day).
 Not built: login-pin, baseline, pay-down-arrears, work-schedule writes (PATCH day / copy-last-week) — shifts are added via calendar-events.
+
+## PIN sign-in — DONE (2026-06): resident_engine/lifepass_pin.py
+POST /lp/auth/login-pin {identifier, pin}: identifier = mobile phone (any format; residents matched via HMAC mobile_phone_hash) or staff email/phone.
+Resident → {kind:"resident", token:"rp_…" (portal_tokens source=pin_login), resident{…}} · Staff → {kind:"staff", token: JWT, user}. Wrong → 401,
+5 wrong per identifier → 423 for 15 min (lp_pin_attempts). Staff manage: GET/POST/DELETE /re/residents/{rid}/lifepass-pin {pin(6 digits), phone}.
+Setting/removing a PIN signs out PIN sessions; issuing a new magic link no longer signs out PIN sessions; staff "Revoke" link revokes all.
+Switch-over: scripts/legacy_lifepass_pins.py (auto-run by legacy_bulk_residents.py) imports old resident phones + old staff PIN hashes (fills gaps only).

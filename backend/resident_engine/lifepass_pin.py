@@ -113,8 +113,9 @@ def build(db, get_user, hash_password, verify_password, create_access_token, use
         if not (body.pin.isdigit() and len(body.pin) == 6):
             await _fail(key)
         if not is_email:
-            res = await R.find_one({"mobile_phone_hash": phone_hash(phone), "status": "active", "pin_hash": {"$exists": True}}, {"_id": 0})
-            if res and verify_password(body.pin, res["pin_hash"]):
+            matches = await R.find({"mobile_phone_hash": phone_hash(phone), "status": "active", "pin_hash": {"$exists": True}}, {"_id": 0}).to_list(5)
+            res = next((x for x in matches if verify_password(body.pin, x["pin_hash"])), None)
+            if res:
                 await db[ATTEMPTS].delete_one({"key": key})
                 await _revoke_pin_sessions(res["id"], {"id": res["id"], "name": "pin sign-in", "email": None})
                 token = f"rp_{secrets.token_urlsafe(32)}"
