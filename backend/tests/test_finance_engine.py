@@ -188,7 +188,7 @@ class TestBalances:
             folded[row["bucket"]] = round(folded[row["bucket"]] + s, 2)
         for b in BUCKETS:
             assert round(bal["balances"][b], 2) == round(folded[b], 2), f"mismatch {b}"
-        assert round(bal["total"], 2) == round(sum(folded.values()), 2)
+        assert round(bal["total"], 2) == round(sum(v for b, v in folded.items() if b not in ("program_fee", "payroll", "overhead")), 2)
 
     def test_unknown_resident_404(self, h):
         r = requests.get(f"{BASE_URL}/api/fin/residents/nope/balances", headers=h, timeout=30)

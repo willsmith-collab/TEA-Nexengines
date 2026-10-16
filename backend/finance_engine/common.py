@@ -29,6 +29,7 @@ TYPES = {
     "recoupment": "Agency or foundation recoupment",
 }
 BUCKETS = ("checking", "savings", "loan", "escrow", "program_fee", "payout", "penalty", "payroll", "overhead")
+TRACKING_BUCKETS = ("program_fee", "payroll", "overhead")
 DIRECTIONS = {"debit", "credit"}
 REASON_REQUIRED = {"adjustment", "correction"}
 

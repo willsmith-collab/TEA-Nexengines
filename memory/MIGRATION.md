@@ -10,3 +10,12 @@
 - Blobs moved to Object Storage under `nex-engines/legacy/{collection}/{id}.{ext}`: pdf_b64 becomes pdf_storage_path (719, all sha256 verified); signature_image_data_url becomes signature_image_storage_path (377); residents.photo_url becomes photo_storage_path (35). 6 signatures are 1×1-pixel placeholder PNGs and were left inline.
 - Logs: `sys_migration_log` (one insert-only entry per collection, unique on run_id+collection) and `sys_migration_exceptions` (per-record unmatched/skipped entries).
 - Old platform: read-only GET requests only.
+
+
+## 2026-06 · Tracking-bucket backfill (PREVIEW DB only)
+- Script: `backend/scripts/legacy_resident_fee_buckets.py <rid...>` (idempotent, reference_type `legacy:paycheck_backfill`).
+- From VERIFIED legacy paychecks only (flagged duplicates skipped until reviewed; re-run after review picks them up):
+  payroll = gross (credit) · program_fee = case management taken from check (credit) · penalty = cm_arrears still owed (debit)
+  · overhead = labor invoice line_bill − line_pay (credit). Checking/Savings/Loan/Escrow untouched.
+- Ran for 8 residents (Quashawn + 7). Quashawn: payroll $9,408.53, program fee $2,500, overhead $441.61, penalty $0 (never short on CM).
+- Balances "Net across buckets" now excludes program_fee/payroll/overhead (TRACKING_BUCKETS in finance_engine/common.py).

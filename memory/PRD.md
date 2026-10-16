@@ -354,3 +354,12 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Notes search (NotesTab): multi-word match on body/label/title/author/follow-ups; chip counts follow the search.
 - Paycheck Review card (cap_fin_review → fin_paycheck_review, PaycheckReviewContent) lists flagged paychecks across residents (Likely duplicates 13 / All flagged 14), reusing PaycheckRow. Paychecks for the 7 other dup residents were imported records-only (legacy_resident_financial.py --paychecks-only).
 - Schema migrations added: add_cap_re_memos, add_cap_fin_review.
+
+
+## 2026-06 · Tracking-bucket backfill (PREVIEW DB only)
+- Script: `backend/scripts/legacy_resident_fee_buckets.py <rid...>` (idempotent, reference_type `legacy:paycheck_backfill`).
+- From VERIFIED legacy paychecks only (flagged duplicates skipped until reviewed; re-run after review picks them up):
+  payroll = gross (credit) · program_fee = case management taken from check (credit) · penalty = cm_arrears still owed (debit)
+  · overhead = labor invoice line_bill − line_pay (credit). Checking/Savings/Loan/Escrow untouched.
+- Ran for 8 residents (Quashawn + 7). Quashawn: payroll $9,408.53, program fee $2,500, overhead $441.61, penalty $0 (never short on CM).
+- Balances "Net across buckets" now excludes program_fee/payroll/overhead (TRACKING_BUCKETS in finance_engine/common.py).

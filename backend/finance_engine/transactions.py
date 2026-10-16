@@ -5,7 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from .common import BUCKETS, C, DIRECTIONS, REASON_REQUIRED, RESIDENTS, TYPES, derive_balances, post_row, resident_or_404
+from .common import BUCKETS, C, DIRECTIONS, REASON_REQUIRED, RESIDENTS, TRACKING_BUCKETS, TYPES, derive_balances, post_row, resident_or_404
 
 
 class TransactionIn(BaseModel):
@@ -71,7 +71,7 @@ def build(db, get_user) -> APIRouter:
     async def resident_balances(rid: str, user=Depends(get_user)):  # noqa: ARG001
         res = await resident_or_404(db, rid)
         bal = await derive_balances(rid, db)
-        return {"resident": res, "balances": bal, "total": round(sum(bal.values()), 2)}
+        return {"resident": res, "balances": bal, "total": round(sum(v for b, v in bal.items() if b not in TRACKING_BUCKETS), 2)}
 
     @r.get("/transactions")
     async def list_transactions(resident_id: Optional[str] = None, bucket: Optional[str] = None,
