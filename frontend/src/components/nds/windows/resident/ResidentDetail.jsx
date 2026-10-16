@@ -13,6 +13,7 @@ import RoadmapTab from "./RoadmapTab";
 import CalendarTab from "./CalendarTab";
 import LifeSkillsTab from "./LifeSkillsTab";
 import FinancialTab from "./FinancialTab";
+import ReviewsTab from "./ReviewsTab";
 import ResidentWeekWidget from "@/components/nds/windows/sch/ResidentWeekWidget";
 
 const TABS = [
@@ -27,6 +28,7 @@ const TABS = [
   ["checkins", "Check-ins", CheckInsTab],
   ["phase", "Phase", PhaseTab],
   ["documents", "Documents", DocumentsTab],
+  ["reviews", "Reviews", ReviewsTab],
 ];
 
 export default function ResidentDetail({ residentId, onBack, onChanged }) {

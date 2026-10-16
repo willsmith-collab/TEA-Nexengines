@@ -60,21 +60,24 @@ def build(db, get_user) -> APIRouter:
                                                     {"_id": 0, "resident_id": 1, "pillar_id": 1, "status": 1, "due_at": 1, "assigned_at": 1}):
             hw.setdefault((h["resident_id"], h.get("pillar_id")), []).append(h)
         last_tp = {}
-        async for t in db["re_touchpoint_sessions"].find({"resident_id": {"$in": ids}}, {"_id": 0, "resident_id": 1, "started_at": 1}):
-            if t.get("started_at") and t["started_at"] > last_tp.get(t["resident_id"], ""):
-                last_tp[t["resident_id"]] = t["started_at"]
+        async for t in db["re_resident_reviews"].find({"resident_id": {"$in": ids}}, {"_id": 0, "resident_id": 1, "reviewed_at": 1,
+                                                                                       "reviewed_by": 1, "days": 1}):
+            if t["reviewed_at"] > last_tp.get(t["resident_id"], {}).get("reviewed_at", ""):
+                last_tp[t["resident_id"]] = t
         rows = []
         for res in residents:
             _, day, expected = program_clock(res.get("intake_date"))
             leads = res.get("pillar_leads") or {}
             cells = [_cell(pid, expected, by.get((res["id"], pid), []), hw.get((res["id"], pid), []),
                            leads.get(pid) and {"name": leads[pid].get("name"), "email": leads[pid].get("email")}) for pid in PILLAR_IDS]
-            tp = last_tp.get(res["id"])
+            rv = last_tp.get(res["id"]) or {}
+            tp = rv.get("reviewed_at")
             tp_days = _days(tp)
             rows.append({"resident_id": res["id"], "name": f"{res.get('first_name', '')} {res.get('last_name', '')}".strip(),
                          "program_day": day, "expected_week": expected, "cells": cells,
                          "pace": "ON_TRACK" if min(c["last_week"] for c in cells) >= expected - 1 else "BEHIND",
                          "total_behind": sum(c["behind"] for c in cells), "last_touchpoint": tp, "touchpoint_days": tp_days,
+                         "last_review_by": (rv.get("reviewed_by") or {}).get("name"), "last_review_days": rv.get("days"),
                          "touchpoint_due": tp_days is None or tp_days >= TOUCHPOINT_DAYS})
         rows.sort(key=lambda x: (-x["total_behind"], x["name"]))
         counts = {s: sum(1 for x in rows for c in x["cells"] if c["state"] == s) for s in ORDER}

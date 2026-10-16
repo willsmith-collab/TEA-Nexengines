@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from . import (case_notes, check_ins, conduct, memos, documents, intake, intake_v2, phase_history, pillar_board, pillars, portal, properties, residents,
-               sa_controls, sanctuary, weekly_checkins)
+               reviews, sa_controls, sanctuary, weekly_checkins)
 from .access import history_entry
 from .common import ensure_indexes
 from .pillar_seed import seed_pillars, seed_templates
@@ -11,7 +11,7 @@ __all__ = ["build_resident_engine", "startup"]
 
 def build_resident_engine(db, get_current_user, send_sms=None) -> list[APIRouter]:
     return [sanctuary.build(db, get_current_user, send_sms), memos.build(db, get_current_user, send_sms)] + [m.build(db, get_current_user) for m in
-            (residents, intake, case_notes, check_ins, conduct, phase_history, documents, properties, pillars, pillar_board, portal,
+            (residents, intake, case_notes, check_ins, conduct, phase_history, documents, properties, pillars, pillar_board, reviews, portal,
              intake_v2, weekly_checkins, sa_controls)]
 
 

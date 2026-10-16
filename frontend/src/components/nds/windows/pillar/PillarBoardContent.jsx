@@ -4,6 +4,7 @@ import { pillarApi, pillarErr, pillarDot } from "@/lib/pillarApi";
 import { useAuth } from "@/lib/auth";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { BoardCell, QueueButtons } from "./boardParts";
+import ReviewPanel from "./ReviewPanel";
 
 const KIND = { PILLAR_1_INNER: "pillar_1_inner", PILLAR_2_VOCATION: "pillar_2_vocation", PILLAR_3_SPIRIT: "pillar_3_spirit", PILLAR_4_DAILY: "pillar_4_daily" };
 
@@ -23,6 +24,7 @@ export default function PillarBoardContent() {
   const [queue, setQueue] = useState(null);
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
+  const [reviewing, setReviewing] = useState(null);
   const load = useCallback(() => Promise.all([pillarApi.get("/pillar-board"), pillarApi.get("/pillars")])
     .then(([b, p]) => { setData({ ...b, pillars: p.pillars }); setError(null); }).catch((e) => setError(pillarErr(e))), []);
   useEffect(() => { load(); }, [load]);
@@ -54,6 +56,7 @@ export default function PillarBoardContent() {
         <span data-testid="pillar-board-count" className="font-mono text-[10px] text-nex-muted">{shown.length} of {rows.length} residents · most behind first</span>
         <button type="button" onClick={load} data-testid="pillar-board-refresh" aria-label="Refresh" className="ml-auto p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>
+      {reviewing && <ReviewPanel resident={reviewing} onClose={() => setReviewing(null)} onSaved={load} />}
       <div className="overflow-x-auto border border-white/10 rounded-sm">
         <table data-testid="pillar-board-table" className="w-full min-w-[900px] text-left">
           <thead>
@@ -64,7 +67,7 @@ export default function PillarBoardContent() {
                   <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full" style={{ background: pillarDot(p.color_hex) }} />{p.name}</span>
                 </th>
               ))}
-              <th className="px-3 py-2 font-normal">Pace · touchpoint</th>
+              <th className="px-3 py-2 font-normal">Pace · weekly review</th>
             </tr>
           </thead>
           <tbody>
@@ -84,8 +87,12 @@ export default function PillarBoardContent() {
                     {r.pace === "BEHIND" ? "Behind" : "On track"}
                   </div>
                   <div data-testid={`pillar-board-tp-${r.resident_id}`} className={`text-[11px] ${r.touchpoint_due ? "text-violet-300" : "text-nex-muted"}`}>
-                    {r.last_touchpoint ? `Touchpoint ${r.touchpoint_days}d ago` : "No touchpoint yet"}
+                    {r.last_touchpoint ? `Reviewed ${r.touchpoint_days}d ago${r.last_review_by ? ` · ${r.last_review_by}` : ""}` : "Never reviewed"}
                   </div>
+                  <button type="button" onClick={() => setReviewing(r)} data-testid={`pillar-board-review-${r.resident_id}`}
+                    className={`mt-1 px-2 py-1 border rounded-sm font-mono text-[9px] tracking-[0.16em] uppercase transition-colors ${r.touchpoint_due ? "border-violet-400/60 text-violet-200 hover:bg-violet-400/10" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
+                    Review
+                  </button>
                 </td>
               </tr>
             ))}

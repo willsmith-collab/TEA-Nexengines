@@ -15,7 +15,7 @@ export function QueueButtons({ counts, active, onPick }) {
   return (
     <div data-testid="pillar-board-queues" className="grid grid-cols-3 lg:grid-cols-6 gap-2">
       {QUEUES.map((q) => {
-        const st = STATES[q] || { label: "Touchpoint due", cls: "border-violet-400/50 bg-violet-400/10 text-violet-200", who: "Staff" };
+        const st = STATES[q] || { label: "Weekly review due", cls: "border-violet-400/50 bg-violet-400/10 text-violet-200", who: "Staff" };
         const on = active === q;
         return (
           <button key={q} type="button" onClick={() => onPick(on ? null : q)} data-testid={`pillar-board-queue-${q}`} aria-pressed={on}
