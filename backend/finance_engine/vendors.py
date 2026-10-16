@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from .common import C, ENGINE, get_or_404, new_id, now
+from .common import C, ENGINE, RESIDENTS, get_or_404, new_id, now
 
 VENDOR_TYPES = ("landlord", "labor", "vendor")
 PAYMENT_METHODS = ("check", "ach", "wire")
@@ -77,8 +77,12 @@ def build(db, get_user) -> APIRouter:
     async def landlord_history(vid: str, user=Depends(get_user)):  # noqa: ARG001
         await get_or_404(db, "vendors", vid, "Vendor")
         escrow = await db["fin_landlord_escrow"].find({"vendor_id": vid}, {"_id": 0}).sort("occurred_at", 1).to_list(5000)
+        missing = list({e["resident_id"] for e in escrow if e.get("resident_id") and not e.get("resident_name")})
+        names = {x["id"]: f"{x.get('first_name', '')} {x.get('last_name', '')}".strip() async for x in db[RESIDENTS].find(
+            {"id": {"$in": missing}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
         bal = 0.0
         for e in escrow:
+            e["resident_name"] = e.get("resident_name") or names.get(e.get("resident_id"))
             bal = round(bal + (e["amount"] if e["kind"] == "credit" else -e["amount"]), 2)
             e["balance_after"] = bal
         reimb = await db["fin_landlord_reimbursables"].find({"vendor_id": vid}, {"_id": 0}).sort("occurred_at", 1).to_list(1000)

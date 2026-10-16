@@ -363,3 +363,11 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
   · overhead = labor invoice line_bill − line_pay (credit). Checking/Savings/Loan/Escrow untouched.
 - Ran for 8 residents (Quashawn + 7). Quashawn: payroll $9,408.53, program fee $2,500, overhead $441.61, penalty $0 (never short on CM).
 - Balances "Net across buckets" now excludes program_fee/payroll/overhead (TRACKING_BUCKETS in finance_engine/common.py).
+
+## 2026-06 · Landlord / vendor legacy import (PREVIEW DB only)
+- Script `backend/scripts/legacy_landlord.py [--purge-test]` (idempotent). Purged 27 test invoices. Imported 46 vendors + landlord vendor
+  "Kingston Plantation / Hilton Myrtle Beach Resort", 127 labor invoices (flow=receivable) w/ 103 receipts, 5 rent invoices (flow=payable,
+  reimbursable credits as negative lines), 7 reimbursables -> fin_landlord_reimbursables, 198 escrow entries -> fin_landlord_escrow (history only).
+  All 132 original PDFs in object storage. Legacy invoices are read-only (API 409). Properties (6) were already imported earlier and match.
+- Source caches: legacy_cache/*.json + *.bson.json (landlord_invoices, landlord_reimbursables, escrow_landlord_ledger). Must re-run on PROD later.
+- UI: landlord vendor has Escrow + Reimbursables tabs; invoices list flow filter. Tested iteration_81 (18/18 backend).

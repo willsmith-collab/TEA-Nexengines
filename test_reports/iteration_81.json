@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the legacy landlord/vendor/invoice import as QA super admin on the preview DB. BACKEND: new file /app/backend/tests/test_fin_legacy_landlord.py, 18 of 18 passing. GET /api/fin/vendors returns 47 vendors, all legacy_import, none with 'test' in the name, and exactly 1 landlord ('Kingston Plantation / Hilton Myrtle Beach Resort'). GET /api/fin/vendors/{vid}/landlord-history returns 198 escrow rows (newest first, balance_after on each, newest = 4750), escrow_in 29221.06, escrow_out 24471.06, escrow_balance 4750, 7 reimbursables totalling 1497. It returns 404 for an unknown vendor and 401/403 without auth. GET /api/fin/invoices returns 132, all legacy, none numbered INV-2026: 127 receivable and 5 payable. Status split: 95 receivable paid, 27 receivable approved (shown as 'Awaiting payment'), 5 receivable voided, 5 payable paid. On a sample of every 7th invoice, the lines sum to the invoice total. The June 2026 rent invoice EAEF4739 is $395 = 3x$175 rent - $130 Wi-Fi credit. PATCH pay/void/approve/submit, POST /lines and POST /document all return 409 on legacy invoices. GET /document returns application/pdf (%PDF); all 132 invoices have a document_url. No document_path leaks in the list. Resident 83712329 (Quashawn) balances are unchanged: escrow 165.63, checking 225, savings 46.88, loan -20. FRONTEND (Playwright, Landlord Invoicing window opened with nds-cap-pop-cap_fin_05): fin-inv-count shows 132 / 127 / 5 with the flow filter, 132 'Old platform' chips, and 0 Submit/Approve/Pay/Void buttons. Labor invoice 8218BA10: the Details tab shows Direction, Cycle, the legacy note and a PDF link, with no Upload button. Its Lines tab shows the 'billed · paid resident · overhead' sub-line and a total of $2,040.50. Rent invoice EAEF4739: the Lines tab shows a negative Wi-Fi line, and the legacy note shows the payment '$395 · Paid on the old platform'. Vendors view: 47 rows. The landlord has Profile/Invoices/Escrow/Reimbursables tabs, with escrow stats $29,221.06 / $24,471.06 / $4,750.00, 198 rows, and reimbursables $1,497.00 over 7 rows. Core Linen Services has only Profile/Invoices tabs, shows Tax ID 84-1747655 and Pay schedule weekly, and has 21 invoices. No page errors. Nothing was created or modified.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "fin_landlord_escrow data (legacy_landlord.py history import)", "issue": "48 of 198 escrow rows have resident_name=null even though resident_id is set and resolves in re_residents (12 distinct residents, e.g. 733f4a06 -> Christopher Shelton, 411e7709 -> Jeffery Cofer). The Escrow tab shows '—' in the Resident column for these rows (mostly 'Resident Portal · Self-Reported' credits). Fix: fill in the name from re_residents at import time, or resolve it in landlord_history."},
+      {"endpoint": "GET /api/fin/invoices", "issue": "4 legacy invoices have period_start/period_end = null, and 1 (5D83D0D6, Core Linen, approved) has pay_date = null. The list sorts by pay_date, so nulls sort first; the UI renders ' → ' and an empty pay date."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoice detail > Lines (legacy labor invoices)", "issues": ["Qty x Unit does not equal Line total. Example: Angelia Glover shows 35.82 hrs x $12.50 = $447.75 (the resident pay), but the Line total is $501.48 (the billed amount). OT lines are worse: Timothy Downs shows 40 x $12.50 next to a total of $673.82. Show the bill rate as Unit, or label the columns clearly."]},
+      {"screen": "Invoice detail > Details (legacy)", "issues": ["The pay-date header still says 'PAY DATE · +3 BUSINESS DAYS' on imported invoices. That rule was not applied to them, so the label is misleading.", "The History tab says 'No ledger activity yet.' on paid legacy invoices. It could say 'Paid on the old platform · no ledger rows posted' instead."]},
+      {"screen": "Invoices list (pop window 940px)", "issues": ["The total/due amount block wraps onto a second line, left-aligned under the chips, instead of staying right-aligned on the row (flex-wrap). This is visible on every row."]},
+      {"screen": "Rent invoice EAEF4739 lines", "issues": ["'Mark Nesbitt · rent · week ending 2026-06-05' appears twice at $175 each. It may be correct in the source data, but it is worth checking with the user (the total of $395 matches the old platform)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_legacy_landlord.py", "/app/test_reports/pytest/pytest_results_iter81.xml"],
+  "action_items": [
+    "Fill in the missing resident_name on the 48 fin_landlord_escrow rows from re_residents using resident_id (or resolve it in the landlord_history endpoint) so the Escrow tab shows names",
+    "Optional: show the bill rate as Unit on legacy labor lines so that Qty x Unit = Line total",
+    "Optional: hide the '+3 business days' label on legacy invoices, and handle null period/pay_date (e.g. show 'n/a' instead of ' → ')",
+    "Optional: keep the invoice row amounts right-aligned in the 940px pop window"
+  ],
+  "critical_code_review_comments": [
+    "vendors.py landlord_history sorts by occurred_at only, so rows with identical timestamps have an undefined order and the per-row balance_after can vary between calls (the final balance is unaffected). Add a secondary sort key (created_at, id).",
+    "VendorProfileTab Edit lets a user change type on the legacy landlord. Switching it to labor/vendor would hide the Escrow/Reimbursables tabs. Consider locking type when legacy_import is set.",
+    "invoices.py: the legacy guards are correct across submit/approve/pay/void/lines/document."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_legacy_landlord.py"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "100% of requested checks passed; 1 minor data display gap (escrow resident names)"},
+  "seed_data_creation": "None. No invoices or vendors were created; all write calls were 409-guarded attempts on legacy invoices.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_fin_legacy_landlord.py -n 0 (pytest.ini adds xdist, so pass -n 0). UI: login /admin/login -> nds-cap-pop-cap_fin_05 (Landlord Invoicing) -> fin-invoicing-view-invoices|vendors. Landlord vendor id 9e5f3a07-678b-4b4a-a4ff-4e24eb043148; Core Linen ef7a3519-0916-496c-a8f2-35897b324b44; labor invoice 8218BA10 = 7a807821-9c67-480f-b6c7-ccac94db1ea7; rent June $395 EAEF4739 = faf09209-fcd2-4483-bf7d-6bf25d7b43a3. The landlord vendor has 8 invoices (5 payable rent + 3 receivable labor billed to Kingston). Collections: fin_landlord_escrow, fin_landlord_reimbursables."
+}

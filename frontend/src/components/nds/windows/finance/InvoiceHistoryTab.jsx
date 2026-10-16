@@ -10,7 +10,7 @@ export default function InvoiceHistoryTab({ inv }) {
   return (
     <div data-testid="fin-inv-history-tab" className="p-5 space-y-3">
       <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">Payment & correction audit trail · {state.data.total} rows</div>
-      {state.data.items.length ? <TxTable testid="fin-inv-history" items={state.data.items} /> : <Empty testid="fin-inv-history-empty">No ledger activity yet.</Empty>}
+      {state.data.items.length ? <TxTable testid="fin-inv-history" items={state.data.items} /> : <Empty testid="fin-inv-history-empty">{inv.legacy_import ? `${inv.status === "paid" ? "Paid" : inv.status === "voided" ? "Voided" : "Recorded"} on the old platform · no ledger rows posted.` : "No ledger activity yet."}</Empty>}
     </div>
   );
 }

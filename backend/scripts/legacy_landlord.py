@@ -107,8 +107,8 @@ def invoice_doc(x, *, vid, flow, status, lines, total, paid, payments, pdf_name,
         ln.update({"id": str(uuid.uuid4()), "invoice_id": iid, "engine_recommendation": "Legacy import", "created_at": x.get("created_at")})
     void = status == "voided"
     inv = {"id": iid, "vendor_id": vid, "flow": flow, "cycle": x.get("cycle"), "resident_ids": sorted({ln["resident_id"] for ln in lines if ln.get("resident_id")}),
-           "invoice_number": x["id"][:8].upper(), "invoice_date": (x.get("created_at") or "")[:10], "period_start": start, "period_end": end,
-           "pay_date": (paid_at or "")[:10] or end, "self_reported": False, "status": status, "voided": void,
+           "invoice_number": x["id"][:8].upper(), "invoice_date": (x.get("created_at") or "")[:10], "period_start": start or (x.get("created_at") or "")[:10],
+           "period_end": end or (x.get("created_at") or "")[:10], "pay_date": (paid_at or "")[:10] or end or (x.get("created_at") or "")[:10], "self_reported": False, "status": status, "voided": void,
            "total_amount": round(total, 2), "paid_amount": round(paid, 2), "payments": payments, "document_url": None, "memo": x.get("memo") or "",
            "submitted_by": person(x.get("created_by_email")), "submitted_at": x.get("created_at"), "approved_by": None, "approved_at": None,
            "paid_by": person(x.get("paid_by_email")), "paid_at": paid_at, "void_reason": x.get("voided_reason") if void else None,
@@ -133,7 +133,7 @@ def labor_invoices(landlord_id):
         status = {"paid": "paid", "pending": "approved", "void": "voided"}[x["status"]]
         lines = [{"resident_id": ln["resident_id"], "resident_name": ln["resident_name"],
                   "description": f"{ln['resident_name']} · {ln['hours']:g} hrs" + (f" (+{ln['overtime_hours']:g} OT)" if ln.get("overtime_hours") else ""),
-                  "quantity": ln["hours"], "unit_amount": round(ln["hourly_wage"], 2), "line_total": round(ln["line_total"], 2), "bucket": "payroll",
+                  "quantity": 1, "unit_amount": round(ln["line_total"], 2), "line_total": round(ln["line_total"], 2), "bucket": "payroll",
                   "bill_rate": ln.get("bill_rate"), "line_bill": ln.get("line_bill"), "line_pay": ln.get("line_pay"),
                   "agency_overhead": ln.get("agency_overhead")} for ln in x["lines"]]
         rs = rcpts.get(x["id"], [])

@@ -12,18 +12,20 @@ export function InvoiceRow({ inv, onOpen, onChanged }) {
   const flow = FLOW_CHIP[inv.flow];
   return (
     <li data-testid={`fin-inv-row-${inv.id}`} onClick={() => onOpen(inv.id)} className="px-5 py-3 space-y-2 cursor-pointer hover:bg-nex-gold/5 transition-colors">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 min-w-0 flex-1">
         <span className="text-nex-silver font-medium truncate max-w-[200px]">{inv.vendor_name}</span>
         <span className="font-mono text-[10px] text-nex-muted">{inv.invoice_number}</span>
         <span className="font-mono text-[10px] text-nex-muted">{inv.period_start} → {inv.period_end}</span>
         <Chip tone={tone} data-testid={`fin-inv-status-${inv.id}`}>{inv.legacy_import && inv.status === "approved" ? "Awaiting payment" : label}</Chip>
         {flow && <Chip tone={flow[0]} data-testid={`fin-inv-flow-${inv.id}`}>{flow[1]}</Chip>}
         {inv.legacy_import && <Chip tone="grey" data-testid={`fin-inv-legacy-${inv.id}`}>Old platform</Chip>}
-        <span className="ml-auto text-right">
+        </div>
+        <span className="shrink-0 text-right">
           <span className="block font-mono text-[9px] tracking-[0.18em] uppercase text-nex-muted">{inv.status === "paid" ? "Paid" : "Pays"}</span>
           <span data-testid={`fin-inv-paydate-${inv.id}`} className="font-mono text-xs text-nex-gold">{inv.pay_date}</span>
         </span>
-        <span className="w-28 text-right">
+        <span className="w-28 shrink-0 text-right">
           <span className="block font-mono text-sm text-nex-silver">{money(inv.total_amount)}</span>
           <span data-testid={`fin-inv-balance-${inv.id}`} className="font-mono text-[10px] text-nex-muted">{money(inv.balance_due)} due</span>
         </span>
