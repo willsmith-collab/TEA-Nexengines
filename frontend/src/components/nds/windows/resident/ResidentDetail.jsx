@@ -69,7 +69,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged }) {
           </div>
         )}
         {resident && <ResidentWeekWidget residentId={residentId} />}
-        <div role="tablist" className="mt-3 flex gap-1 overflow-x-auto">
+        <div role="tablist" className="mt-3 flex flex-wrap gap-1">
           {TABS.map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
               data-testid={`resident-tab-${id}`}

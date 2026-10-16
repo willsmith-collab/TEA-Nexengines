@@ -25,7 +25,11 @@ const RecordForm = ({ rid, onDone }) => {
       <label><span className={labelCls}>Tier</span><input value={f.tier_label} onChange={set("tier_label")} data-testid="conduct-tier" className={inputCls} /></label>
       <label><span className={labelCls}>Points</span><input type="number" min="1" max="25" value={f.points} onChange={set("points")} data-testid="conduct-points" className={inputCls} /></label>
       <label><span className={labelCls}>Date</span><input type="date" value={f.incident_at} onChange={set("incident_at")} data-testid="conduct-date" className={inputCls} /></label>
-      <label className="col-span-2 md:col-span-4"><span className={labelCls}>Notes</span><input value={f.notes} onChange={set("notes")} data-testid="conduct-notes" className={inputCls} /></label>
+      <label><span className={labelCls}>Signature</span>
+        <select value={f.signature_status} onChange={set("signature_status")} data-testid="conduct-signature" className={inputCls}>
+          <option value="pending">Awaiting signature</option><option value="signed">Signed</option><option value="not_required">Not required</option>
+        </select></label>
+      <label className="col-span-2 md:col-span-3"><span className={labelCls}>Notes</span><input value={f.notes} onChange={set("notes")} data-testid="conduct-notes" className={inputCls} /></label>
       <GoldButton type="submit" disabled={!f.infraction_label.trim()} data-testid="conduct-record-submit">Record demerit</GoldButton>
       <div className="col-span-full"><ErrorLine testId="conduct-record-error">{err}</ErrorLine></div>
     </form>
