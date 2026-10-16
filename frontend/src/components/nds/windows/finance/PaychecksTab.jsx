@@ -5,11 +5,15 @@ import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, btnGreen, btnRed, Chip, Empty, ErrorBox, field, Loading, PAYCHECK_CHIP, useLoad, when } from "@/components/nds/windows/finance/parts";
 import PaycheckForm, { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
 import { PaycheckEdit, PaycheckHistory } from "@/components/nds/windows/finance/PaycheckEdit";
+import { CorrectionButton, PaycheckCorrection } from "@/components/nds/windows/finance/PaycheckCorrection";
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 
 function PaycheckRow({ pc, onChanged }) {
   const [flagging, setFlagging] = useState(false);
   const [editing, setEditing] = useState(false);
   const [voiding, setVoiding] = useState(false);
+  const [correcting, setCorrecting] = useState(false);
+  const isSuper = useIsSuper();
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const act = async (path, body, msg) => {
@@ -18,7 +22,8 @@ function PaycheckRow({ pc, onChanged }) {
     catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
   };
   const [tone, label] = PAYCHECK_CHIP[pc.status];
-  const posted = !!pc.ledger_already_posted;
+  const posted = !!pc.ledger_already_posted && !pc.ledger_corrected;
+  const canCorrect = isSuper && pc.status !== "voided" && (pc.ledger_already_posted || pc.status === "verified");
   return (
     <li data-testid={`fin-paycheck-item-${pc.id}`} className="p-4 space-y-2">
       <div className="flex flex-wrap items-center gap-3">
@@ -41,6 +46,8 @@ function PaycheckRow({ pc, onChanged }) {
         <div data-testid={`fin-paycheck-locked-${pc.id}`} className="text-[11px] text-nex-muted">Locked · money already in the ledger. Fix with a ledger correction.</div>
       )}
       <PaycheckHistory pc={pc} />
+      {canCorrect && !correcting && <div><CorrectionButton pc={pc} onClick={() => setCorrecting(true)} /></div>}
+      {correcting && <PaycheckCorrection pc={pc} onCancel={() => setCorrecting(false)} onDone={() => { setCorrecting(false); onChanged(); }} />}
       {editing && <PaycheckEdit pc={pc} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged(); }} />}
       {["pending_verification", "flagged"].includes(pc.status) && !editing && (
         <div className="flex flex-wrap items-center gap-2">
@@ -50,7 +57,7 @@ function PaycheckRow({ pc, onChanged }) {
               <span data-testid={`fin-paycheck-posted-note-${pc.id}`} className="text-[11px] text-nex-muted">Money already in the ledger · to void it, post a ledger correction first</span>
             </>
           ) : <>
-          <button type="button" disabled={busy} onClick={() => act("verify", undefined, "Approved · posted to ledger")} data-testid={`fin-paycheck-verify-${pc.id}`} className={btnGreen}>Approve</button>
+          <button type="button" disabled={busy} onClick={() => act("verify", undefined, pc.ledger_already_posted ? "Kept · nothing posted again" : "Approved · posted to ledger")} data-testid={`fin-paycheck-verify-${pc.id}`} className={btnGreen}>Approve</button>
           <button type="button" disabled={busy} onClick={() => setEditing(true)} data-testid={`fin-paycheck-edit-${pc.id}`} className={btnGold}>Edit</button>
           {!voiding ? <button type="button" disabled={busy} onClick={() => setVoiding(true)} data-testid={`fin-paycheck-void-${pc.id}`} className={btnRed}>Void</button> : (
             <>

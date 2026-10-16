@@ -1,5 +1,5 @@
 """Legacy Financial import for one resident (records only, NO ledger rows: the ledger already holds the money).
-paychecks → fin_paychecks (verified/locked; duplicates and future-dated ones are flagged for review),
+paychecks → fin_paychecks (verified/locked; work-week duplicates from legacy_paycheck_dupes are flagged for review),
 savings_withdrawal_requests → fin_savings_requests (approved history), case_session_payouts → fin_legacy_session_payouts
 (history only), plus a gross-pay comparison in fin_legacy_summaries. Re-running adds nothing. Usage: python ... <rid>"""
 import json
@@ -10,6 +10,9 @@ from datetime import date, datetime, timedelta, timezone
 
 from dotenv import load_dotenv
 from pymongo import MongoClient
+
+sys.path.insert(0, "/app/backend/scripts")
+from legacy_paycheck_dupes import find_duplicates  # noqa: E402
 
 load_dotenv("/app/backend/.env")
 db = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
@@ -28,17 +31,8 @@ def entry(to, note):
     return {"at": datetime.now(timezone.utc).isoformat(), "actor": SYS, "from_status": None, "to_status": to, "note": note}
 
 
-def flags(live: list, today: str) -> dict:
-    out, by_date = {}, {}
-    for p in live:
-        by_date.setdefault(p["pay_period_friday"], []).append(p)
-    for d, rows in by_date.items():
-        for p in sorted(rows, key=lambda x: x["created_at"])[:-1]:
-            out[p["id"]] = f"Duplicate pay period {d}: a later paycheck exists for the same Friday. Review before approving."
-    for p in live:
-        if p["pay_period_friday"] > today:
-            out[p["id"]] = f"Pay period {p['pay_period_friday']} is in the future. Review before approving."
-    return out
+def flags(rid: str, live: list) -> dict:
+    return find_duplicates(rid, live)
 
 
 def paycheck(p: dict, rid: str, flag: str, now: str) -> dict:
@@ -122,10 +116,10 @@ def sources(rid: str, live: list) -> None:
 
 
 def main(rid: str) -> None:
-    now, today = datetime.now(timezone.utc).isoformat(), datetime.now(timezone.utc).date().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
     lit = db.resident_financial_literacy.find_one({"resident_id": rid}, {"_id": 0}) or {"paychecks": []}
     live = [p for p in lit["paychecks"] if not p.get("deleted_at")]
-    fl = flags(live, today)
+    fl = flags(rid, live)
     n = copy("fin_paychecks", rid, live, lambda p: paycheck(p, rid, fl.get(p["id"]), now))
     log(now, rid, "resident_financial_literacy.paychecks", "fin_paychecks", len(lit["paychecks"]), n, len(lit["paychecks"]) - len(live))
     sources(rid, live)

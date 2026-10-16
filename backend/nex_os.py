@@ -292,6 +292,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_00", "Campus Resident",       "LIVE",             "live",   "users",           "Browse the hoh2life resident roster — tap any resident for the full dossier.",  "campus_residents", "/admin",                   1,  0),
         ("cap_re_intake", "Intake Form",      "LIVE",             "live",   "clipboard-check", "Structured intake: personal, housing, employment, PHI health & legal, program agreement", "re_intake_form", "/admin", 1, 0),
         ("cap_re_checkin", "Weekly Check-In", "LIVE",             "live",   "calendar-check",  "One weekly check-in per resident — case managers submit, Super Admin reviews", "re_checkins", "/admin",            1, 0),
+        ("cap_re_conduct", "Conduct",         "LIVE",             "live",   "gavel",           "Demerit notices, conduct score (100-point scale) and incident history per resident", "re_conduct", "/admin", 1, 0),
         ("cap_re_docs",   "Resident Files",   "LIVE",             "live",   "folder-lock",     "Upload and archive resident files in object storage; PHI documents gated", "re_documents", "/admin",                             1, 0),
         ("cap_re_properties", "Properties",   "LIVE",             "live",   "home",            "Sanctuary properties, bed counts, occupancy and house managers", "re_properties", "/admin",                      1, 0),
         ("cap_re_room_assignments", "Room Assignments", "LIVE",   "live",   "bed-double",      "One active room per resident; move-ins, move-outs and history", "re_room_assignments", "/admin",                 1, 0),
@@ -369,7 +370,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         for (cap_id, lbl, st, tone, icon, desc, mk, hf, tier, credits) in rows
     ]
     vertical_of = {
-        **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], "resident_engine"),
+        **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_conduct", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], "resident_engine"),
         **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05"], "partner_engine"),
@@ -752,6 +753,16 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
                     c.update(vertical_id=DOC_VERTICAL_ID, label="Resident Files",
                              description="Upload and archive resident files in object storage; PHI documents gated")
             doc["migrations"] = [*doc.get("migrations", []), "re_docs_to_doc_engine"]
+            await db.nex_os_schema.update_one({"version": 1}, {"$set": {"capabilities_template": doc.get("capabilities_template", []),
+                                                                       "migrations": doc["migrations"]}})
+        if "add_cap_re_conduct" not in doc.get("migrations", []):
+            tpl = doc.get("capabilities_template", [])
+            if not any(c.get("id") == "cap_re_conduct" for c in tpl):
+                new = next(c for c in _default_schema()["capabilities_template"] if c["id"] == "cap_re_conduct")
+                at = next((i for i, c in enumerate(tpl) if c.get("id") == "cap_re_sa"), len(tpl))
+                tpl.insert(at, new)
+            doc["capabilities_template"] = tpl
+            doc["migrations"] = [*doc.get("migrations", []), "add_cap_re_conduct"]
             await db.nex_os_schema.update_one({"version": 1}, {"$set": {"capabilities_template": doc.get("capabilities_template", []),
                                                                        "migrations": doc["migrations"]}})
         return doc

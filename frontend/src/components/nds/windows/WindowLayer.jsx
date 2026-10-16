@@ -44,6 +44,7 @@ import ParDirectoryContent from "@/components/nds/windows/ParDirectoryContent";
 import ReIntakeFormContent from "@/components/nds/windows/ReIntakeFormContent";
 import ReCheckinsContent from "@/components/nds/windows/ReCheckinsContent";
 import ReDocumentsContent from "@/components/nds/windows/ReDocumentsContent";
+import ReConductContent from "@/components/nds/windows/ReConductContent";
 import ReSaControlsContent from "@/components/nds/windows/ReSaControlsContent";
 import RePropertiesContent from "@/components/nds/windows/RePropertiesContent";
 import ReRoomAssignmentsContent from "@/components/nds/windows/ReRoomAssignmentsContent";
@@ -97,6 +98,7 @@ const KIND_MAP = {
   re_intake_form: { Content: ReIntakeFormContent, kicker: "// RESIDENT · INTAKE FORM" },
   re_checkins: { Content: ReCheckinsContent, kicker: "// RESIDENT · WEEKLY CHECK-IN" },
   re_documents: { Content: ReDocumentsContent, kicker: "// DOCUMENT · RESIDENT FILES" },
+  re_conduct: { Content: ReConductContent, kicker: "// RESIDENT · CONDUCT" },
   re_sa_controls: { Content: ReSaControlsContent, kicker: "// RESIDENT · SA CONTROLS" },
   re_properties: { Content: RePropertiesContent, kicker: "// RESIDENT · PROPERTIES" },
   re_room_assignments: { Content: ReRoomAssignmentsContent, kicker: "// RESIDENT · ROOM ASSIGNMENTS" },

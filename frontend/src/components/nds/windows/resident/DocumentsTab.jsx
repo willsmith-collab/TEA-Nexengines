@@ -10,6 +10,7 @@ export default function DocumentsTab({ resident, manage = false }) {
   const [type, setType] = useState("other");
   const [label, setLabel] = useState("");
   const [showArchived, setShowArchived] = useState(false);
+  const [filter, setFilter] = useState("all");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const fileRef = useRef(null);
@@ -28,7 +29,15 @@ export default function DocumentsTab({ resident, manage = false }) {
   const open = async (d) => window.open(URL.createObjectURL(await reApi.fileBlob(d.id)), "_blank", "noopener");
   const move = async (d, action) => { try { await reApi.patch(`/documents/${d.id}/${action}`); load(); } catch (e) { setError(errMsg(e)); } };
   const types = data.types.filter((t) => data.can_view_phi || !data.phi_types.includes(t));
-  const docs = (data.documents || []).filter((d) => showArchived || d.status !== "archived");
+  const visible = (data.documents || []).filter((d) => showArchived || d.status !== "archived");
+  const counts = visible.reduce((a, d) => ({ ...a, [d.document_type]: (a[d.document_type] || 0) + 1 }), {});
+  const docs = visible.filter((d) => filter === "all" || d.document_type === filter);
+  const chip = (id, text, n) => (
+    <button key={id} type="button" onClick={() => setFilter(id)} data-testid={`documents-filter-${id}`}
+      className={`font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full border transition-colors ${filter === id ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>
+      {text} · {n}
+    </button>
+  );
 
   return (
     <div data-testid="documents-tab" className="space-y-4">
@@ -52,6 +61,12 @@ export default function DocumentsTab({ resident, manage = false }) {
         <div className="w-full"><ErrorLine testId="document-error">{error}</ErrorLine></div>
       </div>}
       {!manage && <ErrorLine testId="document-error">{error}</ErrorLine>}
+      {visible.length > 0 && (
+        <div data-testid="documents-filters" className="flex flex-wrap gap-1.5">
+          {chip("all", "All", visible.length)}
+          {Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([t, n]) => chip(t, pretty(t), n))}
+        </div>
+      )}
       {data.documents && !docs.length ? <Empty testId="documents-empty">No documents yet.</Empty> : (
         <ul className="divide-y divide-white/5 border border-white/5 rounded-sm">
           {docs.map((d) => (

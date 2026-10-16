@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from .common import C, ENGINE, actor, get_or_404, history_entry, new_id, now, post_row, require_note, resident_or_404
+from .common import BUCKETS, C, ENGINE, actor, get_or_404, history_entry, new_id, now, post_row, require_note, resident_or_404
 
 SOURCES = {"employer_paycheck": "paycheck_split", "outside_income": "outside_income"}
 SPLIT_KEYS = ("tithe", "rent", "case_management", "savings", "checking")
@@ -59,8 +59,20 @@ async def _editable(db, pid: str) -> dict:
     return pc
 
 
+class CorrectionEntry(BaseModel):
+    bucket: str
+    direction: str
+    amount: float = Field(..., gt=0)
+    original_txn_id: Optional[str] = None
+
+
+class CorrectionIn(BaseModel):
+    reason: str
+    entries: list[CorrectionEntry] = Field(..., min_length=1, max_length=10)
+
+
 def _not_posted(pc: dict, what: str) -> None:
-    if pc.get("ledger_already_posted"):
+    if pc.get("ledger_already_posted") and not pc.get("ledger_corrected"):
         raise HTTPException(status_code=409, detail=f"This paycheck's money is already in the ledger. Post a ledger correction before you {what} it")
 
 
@@ -156,6 +168,46 @@ def build(db, get_user) -> APIRouter:
         if not res.modified_count:
             raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")
         return await get_or_404(db, "paychecks", pid, "Paycheck")
+
+    async def _ledger_rows(pc: dict) -> list:
+        ors = [{"id": {"$in": pc.get("ledger_txn_ids") or []}}, {"reference_id": pc["id"]}]
+        if (pc.get("legacy") or {}).get("source_id"):
+            ors.append({"legacy.linked_paycheck_id": pc["legacy"]["source_id"]})
+        return await db[C["transactions"]].find({"resident_id": pc["resident_id"], "$or": ors, "excluded_from_balance": {"$ne": True}},
+                                                {"_id": 0, "legacy": 0}).sort("created_at", 1).to_list(200)
+
+    @r.get("/{pid}/ledger")
+    async def paycheck_ledger(pid: str, user=Depends(get_user)):  # noqa: ARG001
+        pc = await get_or_404(db, "paychecks", pid, "Paycheck")
+        return {"rows": await _ledger_rows(pc), "buckets": list(BUCKETS)}
+
+    @r.post("/{pid}/corrections", status_code=201)
+    async def post_correction(pid: str, body: CorrectionIn, user=Depends(get_user)):
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only a super admin can post ledger corrections")
+        reason = require_note(body.reason, "post a ledger correction")
+        pc = await get_or_404(db, "paychecks", pid, "Paycheck")
+        if pc["status"] == "voided":
+            raise HTTPException(status_code=409, detail="Paycheck is voided")
+        linked = {t["id"] for t in await _ledger_rows(pc)}
+        for e in body.entries:
+            if e.bucket not in BUCKETS:
+                raise HTTPException(status_code=422, detail=f"bucket must be one of {list(BUCKETS)}")
+            if e.direction not in ("debit", "credit"):
+                raise HTTPException(status_code=422, detail="direction must be 'debit' or 'credit'")
+            if e.original_txn_id and e.original_txn_id not in linked:
+                raise HTTPException(status_code=422, detail="original_txn_id must be one of this paycheck's ledger rows")
+        rows = [await post_row(db, user, resident_id=pc["resident_id"], type="correction", bucket=e.bucket, amount=e.amount,
+                               direction=e.direction, description=f"Paycheck correction · {pc['pay_period_end']} · {reason}",
+                               reference_id=pid, reference_type="paycheck_correction", reason=reason,
+                               original_txn_id=e.original_txn_id) for e in body.entries]
+        summary = ", ".join(f"{'−' if x['direction'] == 'debit' else '+'}${x['amount']:,.2f} {x['bucket']}" for x in rows)
+        await db[C["paychecks"]].update_one({"id": pid}, {
+            "$set": {"ledger_corrected": True, "updated_at": now()},
+            "$push": {"correction_txn_ids": {"$each": [x["id"] for x in rows]},
+                      "history": {**history_entry(user, pc["status"], pc["status"], f"Ledger correction · {summary} · {reason}"),
+                                  "correction_txn_ids": [x["id"] for x in rows]}}})
+        return {"paycheck": await get_or_404(db, "paychecks", pid, "Paycheck"), "rows": rows}
 
     @r.patch("/{pid}/void")
     async def void_paycheck(pid: str, body: FlagIn, user=Depends(get_user)):
