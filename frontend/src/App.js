@@ -47,6 +47,7 @@ import DatabaseManagerPage from "@/pages/admin/DatabaseManagerPage";
 import RoiDashboardPage from "@/pages/admin/RoiDashboardPage";
 import PillarHealthPage from "@/pages/admin/PillarHealthPage";
 import ResidentPortalPage from "@/pages/ResidentPortalPage";
+import PortalLoginPage from "@/pages/PortalLoginPage";
 import DocSignPage from "@/pages/DocSignPage";
 import PublicSchedulePage, { PublicScheduleCancelPage } from "@/pages/PublicSchedulePage";
 import PartnerLoginPage from "@/pages/partner/PartnerLoginPage";
@@ -103,7 +104,8 @@ const AppRoutes = () => {
     pathname.startsWith("/partner") ||
     pathname.startsWith("/doc/") ||
     pathname.startsWith("/schedule") ||
-    pathname === "/privacy";
+    pathname === "/privacy" ||
+    pathname === "/login";
 
   return (
     <div className="App min-h-screen">
@@ -164,6 +166,7 @@ const AppRoutes = () => {
           {/* Client preview */}
           <Route path="/new-brief" element={<NewBriefPage />} />
           <Route path="/preview/:slug" element={<PreviewPublic />} />
+          <Route path="/login" element={<PortalLoginPage />} />
           <Route path="/portal/resident" element={<ResidentPortalPage />} />
           <Route path="/partner/login" element={<PartnerLoginPage />} />
           <Route path="/partner/set-password" element={<PartnerSetPasswordPage />} />

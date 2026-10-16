@@ -431,3 +431,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 · Scheduler pop-ups as their own windows (tested iteration_89) + window height fix
 - New event / edit event / event detail / new & edit task / resident 7-day widget event → own windows (kinds sch_event_form, sch_event_detail, sch_task_form; windows/sch/SchWindows.jsx). Save closes the window; "sch:changed" (same tab + other tabs via localStorage) refreshes calendars/widgets. In a popped-out tab, save closes the tab (or returns to /admin). Pop-out closes the original window.
 - Fixed: desktop floating windows ran past the bottom of short screens (Create event button unreachable) — height now limited to the space below the window's top, and new windows open higher when needed.
+
+## 2026-06 · Website Portal Login (Staff / Resident / Partner)
+- /login (pages/PortalLoginPage.jsx): website "Portal Login" (header + mobile menu) → choose Staff (/admin/login), Resident (phone + 6-digit PIN on the same page), Partner (/partner/login).
+- Residents stay signed in on that device (localStorage tea_resident_token = rp_ PIN session) → /portal/resident; Sign out button revokes the session (POST /api/lp/auth/logout-pin?token=). Magic links (?token=) keep working unchanged. Expired/revoked session → back to /login?as=resident.
+- Self-tested via screenshots (choice page, wrong PIN error, sign-in, reload persistence, sign-out, no-token redirect).

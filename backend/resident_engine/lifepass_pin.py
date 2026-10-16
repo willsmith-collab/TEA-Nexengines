@@ -133,6 +133,14 @@ def build(db, get_user, hash_password, verify_password, create_access_token, use
             return {"kind": "staff", "token": create_access_token(user["id"], user["email"]), "user": user_public(user)}
         await _fail(key)
 
+    @r.post("/lp/auth/logout-pin")
+    async def logout_pin(token: str = ""):
+        """Sign a PIN session out (website / app). Magic links are left alone — staff manage those."""
+        if token:
+            await db[C["portal_tokens"]].update_one({"token_hash": _hash(token), "source": "pin_login", "revoked_at": None},
+                                                    {"$set": {"revoked_at": now(), "revoked_by": {"id": None, "name": "signed out", "email": None}}})
+        return {"ok": True}
+
     return r
 
 

@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { TeaWordmark } from "@/components/TeaWordmark";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { RESIDENT_TOKEN_KEY } from "@/pages/PortalLoginPage";
 import axios from "axios";
-import { Loader2, CheckCircle2 } from "lucide-react";
+import { Loader2, CheckCircle2, LogOut } from "lucide-react";
 import { PillarProgress } from "@/components/nds/windows/pillar/PillarProgress";
 import { TeaLogo } from "@/components/TeaLogo";
 import ResidentMySchedule from "@/components/nds/windows/sch/ResidentMySchedule";
@@ -70,16 +71,33 @@ function TaskCard({ a, pillar, token, residentId, onDone }) {
 
 export default function ResidentPortalPage() {
   const [params] = useSearchParams();
-  const token = params.get("token");
+  const nav = useNavigate();
+  const linkToken = params.get("token");
+  const token = linkToken || localStorage.getItem(RESIDENT_TOKEN_KEY);
+  const signedIn = !linkToken && !!token;
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const load = () => axios.get(`${API}/portal`, { params: { token } }).then((r) => setData(r.data)).catch((e) => setError(errOf(e)));
-  useEffect(() => { load(); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = () => axios.get(`${API}/portal`, { params: { token } }).then((r) => setData(r.data)).catch((e) => {
+    if (signedIn && e?.response?.status === 401) { localStorage.removeItem(RESIDENT_TOKEN_KEY); nav("/login?as=resident", { replace: true }); return; }
+    setError(errOf(e));
+  });
+  useEffect(() => {
+    if (!token) { nav("/login?as=resident", { replace: true }); return; }
+    load();
+  }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const signOut = async () => {
+    await axios.post(`${process.env.REACT_APP_BACKEND_URL}/api/lp/auth/logout-pin`, null, { params: { token } }).catch(() => {});
+    localStorage.removeItem(RESIDENT_TOKEN_KEY);
+    nav("/login?as=resident", { replace: true });
+  };
 
   return (
     <main data-testid="resident-portal" className="min-h-screen bg-[#0b0814] text-white px-4 py-10 sm:py-16">
       <div className="max-w-2xl mx-auto space-y-6">
-        <TeaLogo size={56} testid="resident-portal-logo" />
+        <div className="flex items-start justify-between gap-3">
+          <TeaLogo size={56} testid="resident-portal-logo" />
+          {signedIn && <button type="button" onClick={signOut} data-testid="resident-portal-signout" className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.2em] text-white/50 hover:text-white"><LogOut className="h-3.5 w-3.5" /> Sign out</button>}
+        </div>
         <div className="text-xs uppercase tracking-[0.3em] text-[#d4a017]"><TeaWordmark small text="The Exchange Alliance" testid="resident-portal-wordmark" /> · Streets to Stability</div>
         {error ? <p data-testid="portal-error" className="text-red-300">{String(error)}</p>
           : !data ? <div className="flex items-center gap-2 text-white/60"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div> : (

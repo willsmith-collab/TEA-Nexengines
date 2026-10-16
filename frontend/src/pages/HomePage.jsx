@@ -83,7 +83,7 @@ const Header = () => {
         </nav>
 
         <div className="ml-auto flex items-center gap-3 shrink-0">
-        <Link to="/admin/login" data-testid="tea-header-portal"
+        <Link to="/login" data-testid="tea-header-portal"
           className="hidden md:inline-flex items-center gap-2 px-4 py-2.5 rounded-sm bg-white tea-mono text-[10px] tracking-[0.22em] uppercase font-bold shadow-sm"
           style={{ color: C.ink }}>
           <Lock className="h-3.5 w-3.5" /> Portal Login
@@ -100,7 +100,7 @@ const Header = () => {
           {NAV.map((n) => (
             <a key={n.label} href={n.href} onClick={() => setOpen(false)} className="tea-mono text-[11px] tracking-[0.2em] uppercase text-[#F4D88A]">{n.label}</a>
           ))}
-          <Link to="/admin/login" className="tea-mono text-[11px] tracking-[0.2em] uppercase text-[color:var(--gold,#D4AF37)]" style={{"--gold":C.goldLight}}>Portal Login</Link>
+          <Link to="/login" data-testid="tea-mobile-portal" className="tea-mono text-[11px] tracking-[0.2em] uppercase text-[color:var(--gold,#D4AF37)]" style={{"--gold":C.goldLight}}>Portal Login</Link>
         </div>
       )}
     </header>
