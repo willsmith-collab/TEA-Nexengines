@@ -11,7 +11,7 @@ from .common import C, actor, new_id, now
 
 MAX_BYTES = 25 * 1024 * 1024
 DOC_TYPES = ("id_government", "social_security", "birth_certificate", "lease", "employment_letter", "court_order",
-             "medical_record", "other")
+             "medical_record", "signed_agreement", "demerit_writeup", "paystub", "other")
 PHI_TYPES = {"medical_record", "court_order"}
 LEGACY_MAP = {"government_id": "id_government", "medical": "medical_record", "legal": "court_order",
               "employment": "employment_letter", "signed_agreement": "other", "case_file": "other", "photo": "other"}

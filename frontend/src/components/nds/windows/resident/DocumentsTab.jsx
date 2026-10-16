@@ -4,7 +4,7 @@ import { reApi, errMsg, fmtDateTime, pretty } from "@/lib/residentApi";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { inputCls, GoldButton, GhostButton, Pill, Empty, ErrorLine } from "./ui";
 
-export default function DocumentsTab({ resident }) {
+export default function DocumentsTab({ resident, manage = false }) {
   const isSuper = useIsSuper();
   const [data, setData] = useState({ documents: null, types: [], phi_types: [], can_view_phi: false, active_count: 0 });
   const [type, setType] = useState("other");
@@ -32,7 +32,13 @@ export default function DocumentsTab({ resident }) {
 
   return (
     <div data-testid="documents-tab" className="space-y-4">
-      <div className="p-3 border border-white/10 rounded-sm flex flex-wrap items-center gap-2">
+      {!manage && (
+        <div className="flex items-center gap-2">
+          <p data-testid="documents-readonly-note" className="text-[11px] text-nex-muted">Read-only · upload and archive in Document Engine → Resident Files · {data.active_count} active</p>
+          <label className="ml-auto text-[11px] text-nex-muted inline-flex items-center gap-1.5"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} data-testid="documents-show-archived" /> Show archived</label>
+        </div>
+      )}
+      {manage && <div className="p-3 border border-white/10 rounded-sm flex flex-wrap items-center gap-2">
         <select data-testid="document-input-type" value={type} onChange={(e) => setType(e.target.value)} className={`${inputCls} !w-auto`}>
           {types.map((k) => <option key={k} value={k}>{pretty(k)}{data.phi_types.includes(k) ? " (PHI)" : ""}</option>)}
         </select>
@@ -44,7 +50,8 @@ export default function DocumentsTab({ resident }) {
         <span data-testid="documents-active-count" className="text-[11px] text-nex-muted">{data.active_count} active · max 25 MB</span>
         <label className="ml-auto text-[11px] text-nex-muted inline-flex items-center gap-1.5"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} data-testid="documents-show-archived" /> Show archived</label>
         <div className="w-full"><ErrorLine testId="document-error">{error}</ErrorLine></div>
-      </div>
+      </div>}
+      {!manage && <ErrorLine testId="document-error">{error}</ErrorLine>}
       {data.documents && !docs.length ? <Empty testId="documents-empty">No documents yet.</Empty> : (
         <ul className="divide-y divide-white/5 border border-white/5 rounded-sm">
           {docs.map((d) => (
@@ -56,7 +63,7 @@ export default function DocumentsTab({ resident }) {
               <Pill tone={d.status === "archived" ? "dim" : "green"} data-testid={`document-status-${d.id}`}>{d.status}</Pill>
               <span className="text-[11px] text-nex-muted whitespace-nowrap hidden sm:inline">{fmtDateTime(d.uploaded_at)}</span>
               <GhostButton data-testid={`document-open-${d.id}`} onClick={() => open(d)} className="!px-1.5" aria-label="Open document"><ExternalLink className="h-3 w-3" /></GhostButton>
-              {isSuper && (d.status === "archived"
+              {manage && isSuper && (d.status === "archived"
                 ? <GhostButton data-testid={`document-restore-${d.id}`} onClick={() => move(d, "restore")} className="!px-1.5" aria-label="Restore document"><RotateCcw className="h-3 w-3" /></GhostButton>
                 : <GhostButton data-testid={`document-archive-${d.id}`} onClick={() => move(d, "archive")} className="!px-1.5" aria-label="Archive document"><Archive className="h-3 w-3" /></GhostButton>)}
             </li>

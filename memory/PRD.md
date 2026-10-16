@@ -331,3 +331,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 — Demo embed fix
 - DemoPreviewPage PREVIEW_DEMOS["exchange-alliance"] now allows theexchangealliance.com AND nexengines.com (subdomains included). Other sites still see the "can only be embedded on…" notice. This must be deployed to take effect on the live nexengines.com.
+
+## 2026-06 — Quashawn Documents (PREVIEW) — written, awaiting user review
+- DOC_TYPES gains signed_agreement, demerit_writeup and paystub. scripts/legacy_resident_documents.py relabels the bulk-imported re_documents (label from file name, proper type; originals kept in legacy_original plus history): 10 agreements, 5 demerits, 2 parsed timesheets. It imports the 7 distinct resident_pdf_vault files (13 records, deduplicated by sha256) as archived paystub docs that reuse the existing object-storage path (legacy.source_ids/paycheck_ids). Re-running adds nothing.
+- The profile DocumentsTab is now read-only (open file plus a show-archived filter). Upload and archive live only in the ReDocumentsContent window (manage prop). Card cap_re_docs is renamed "Resident Files" and moved to the Document Engine vertical by a one-time non-destructive schema migration ("re_docs_to_doc_engine"); the user's saved schema edits are kept.
+- TODO: the Non-Compliance tab should link to the 5 demerit write-ups.

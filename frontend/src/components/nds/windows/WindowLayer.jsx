@@ -96,7 +96,7 @@ const KIND_MAP = {
   par_directory: { Content: ParDirectoryContent, kicker: "// PARTNER · DIRECTORY" },
   re_intake_form: { Content: ReIntakeFormContent, kicker: "// RESIDENT · INTAKE FORM" },
   re_checkins: { Content: ReCheckinsContent, kicker: "// RESIDENT · WEEKLY CHECK-IN" },
-  re_documents: { Content: ReDocumentsContent, kicker: "// RESIDENT · DOCUMENTS" },
+  re_documents: { Content: ReDocumentsContent, kicker: "// DOCUMENT · RESIDENT FILES" },
   re_sa_controls: { Content: ReSaControlsContent, kicker: "// RESIDENT · SA CONTROLS" },
   re_properties: { Content: RePropertiesContent, kicker: "// RESIDENT · PROPERTIES" },
   re_room_assignments: { Content: ReRoomAssignmentsContent, kicker: "// RESIDENT · ROOM ASSIGNMENTS" },

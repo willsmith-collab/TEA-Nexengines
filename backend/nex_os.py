@@ -292,7 +292,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_00", "Campus Resident",       "LIVE",             "live",   "users",           "Browse the hoh2life resident roster — tap any resident for the full dossier.",  "campus_residents", "/admin",                   1,  0),
         ("cap_re_intake", "Intake Form",      "LIVE",             "live",   "clipboard-check", "Structured intake: personal, housing, employment, PHI health & legal, program agreement", "re_intake_form", "/admin", 1, 0),
         ("cap_re_checkin", "Weekly Check-In", "LIVE",             "live",   "calendar-check",  "One weekly check-in per resident — case managers submit, Super Admin reviews", "re_checkins", "/admin",            1, 0),
-        ("cap_re_docs",   "Documents",        "LIVE",             "live",   "folder-lock",     "Resident documents in object storage; PHI documents gated", "re_documents", "/admin",                             1, 0),
+        ("cap_re_docs",   "Resident Files",   "LIVE",             "live",   "folder-lock",     "Upload and archive resident files in object storage; PHI documents gated", "re_documents", "/admin",                             1, 0),
         ("cap_re_properties", "Properties",   "LIVE",             "live",   "home",            "Sanctuary properties, bed counts, occupancy and house managers", "re_properties", "/admin",                      1, 0),
         ("cap_re_room_assignments", "Room Assignments", "LIVE",   "live",   "bed-double",      "One active room per resident; move-ins, move-outs and history", "re_room_assignments", "/admin",                 1, 0),
         ("cap_re_incidents", "Incident Reports", "LIVE",          "live",   "siren",           "File incidents with automatic SMS to Super Admins and CAOs", "re_incidents", "/admin",                          1, 0),
@@ -369,12 +369,12 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         for (cap_id, lbl, st, tone, icon, desc, mk, hf, tier, credits) in rows
     ]
     vertical_of = {
-        **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_docs", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], "resident_engine"),
+        **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], "resident_engine"),
         **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05"], "partner_engine"),
         **dict.fromkeys(["cap_sch_01", "cap_sch_02", "cap_sch_03"], SCH_VERTICAL_ID),
-        **dict.fromkeys(["cap_doc_01", "cap_doc_02", "cap_doc_03", "cap_doc_04", "cap_doc_05"], DOC_VERTICAL_ID),
+        **dict.fromkeys(["cap_doc_01", "cap_doc_02", "cap_doc_03", "cap_doc_04", "cap_doc_05", "cap_re_docs"], DOC_VERTICAL_ID),
     }
     for c in caps:
         c["vertical_id"] = vertical_of.get(c["id"], ALL_ENGINES_ID)
@@ -746,6 +746,14 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         if not doc or doc.get("schema_version") != SCHEMA_VERSION:
             doc = _default_schema()
             await db.nex_os_schema.replace_one({"version": 1}, doc, upsert=True)
+        if "re_docs_to_doc_engine" not in doc.get("migrations", []):
+            for c in doc.get("capabilities_template", []):
+                if c.get("id") == "cap_re_docs":
+                    c.update(vertical_id=DOC_VERTICAL_ID, label="Resident Files",
+                             description="Upload and archive resident files in object storage; PHI documents gated")
+            doc["migrations"] = [*doc.get("migrations", []), "re_docs_to_doc_engine"]
+            await db.nex_os_schema.update_one({"version": 1}, {"$set": {"capabilities_template": doc.get("capabilities_template", []),
+                                                                       "migrations": doc["migrations"]}})
         return doc
 
     async def _load_vertical(vertical_id: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:

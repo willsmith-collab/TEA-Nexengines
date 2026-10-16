@@ -11,7 +11,7 @@ export default function ReDocumentsContent() {
         <>
           <button type="button" onClick={() => setRes(null)} data-testid="re-docs-back" className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold"><ArrowLeft className="h-3.5 w-3.5" /> Residents</button>
           <h3 data-testid="re-docs-resident" className="text-lg font-semibold text-nex-silver">{res.first_name} {res.last_name}</h3>
-          <DocumentsTab resident={res} />
+          <DocumentsTab resident={res} manage />
         </>
       ) : <ResidentPicker prefKey="docs" onPick={setRes} testid="re-docs-picker" />}
     </div>
