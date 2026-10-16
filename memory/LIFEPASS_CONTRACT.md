@@ -40,4 +40,19 @@ Staff: GET /lp/residents/{rid}/calendar-events (read only) · POST /lp/sanctuary
 /lp/spiritual-questions/{week} · POST+GET /lp/residents/{rid}/ambassador-checkin(s), spiritual-checkin(s) · POST /lp/admin/campus-checkout/{id}/close
 Data: re_room_ready (697 imported), re_weekly_checkins (5), re_weekly_checkin_questions (weeks 1 & 6 from old submissions; other weeks fall back
 to week 1), scripts/legacy_lifepass_house.py. Response shapes are best-guess from old data — confirm with the Life Pass job agent.
-Calendar writes (POST/PATCH/DELETE) NOT built yet.
+
+## Phase 3 — DONE (2026-06): lifepass_calendar.py, lifepass_money.py, lifepass_staff.py (+ lp_common.py helpers)
+All writes call the web engines' own route functions (same rules). Mixed auth on calendar: ?token=rp_… (must own rid) OR staff Bearer.
+- Calendar: GET/POST /lp/residents/{rid}/calendar-events · PATCH/DELETE …/{eid}. Body {title,start_time,end_time,event_type?,location,notes};
+  event_type = scheduler key or alias (appointment, court, work, personal, class, volunteer, church, fitness, other). Clash → 409
+  detail {code:"conflict", message, conflicts[], can_override:false} (no override from the app). Residents edit/delete only events with
+  created_by_resident_id == rid (each event returns can_edit). DELETE = scheduler cancel.
+- Money (token): GET /lp/portal/resident/financials/v2 · GET /lp/portal/resident/savings · GET+POST …/financials/paychecks (self-report →
+  pending_verification; no split → all checking, staff fix before verify) · GET+POST+DELETE …/financials/expenses[/{id}] (fin_resident_expenses,
+  amount+category+note, no photos) · GET /lp/portal/savings/withdrawal-history · POST /lp/portal/savings/request-withdrawal (≤ available).
+  Staff: GET /lp/admin/savings-withdrawal-requests?status= · POST|PATCH …/{id}/approve|deny|void (Finance Engine rules; money moves on approve)
+  · GET /lp/residents/{rid}/financial/expenses.
+- Staff (Bearer): GET /lp/residents?status=active&q= · GET /lp/residents/{rid} · GET+POST /lp/residents/{rid}/notes · PATCH/DELETE …/notes/{nid}
+  · GET /lp/demerits/catalog · GET+POST /lp/residents/{rid}/demerits · GET+POST /lp/sanctuary/incidents · POST|PATCH …/{iid}/resolve (SA)
+  · GET /lp/schedules/employment/{rid}?week_start= · GET /lp/portal/work-schedule?token= (work-category scheduler events by day).
+Not built: login-pin, baseline, pay-down-arrears, work-schedule writes (PATCH day / copy-last-week) — shifts are added via calendar-events.

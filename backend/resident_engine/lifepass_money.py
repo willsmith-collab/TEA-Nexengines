@@ -1,0 +1,166 @@
+"""Life Pass app — money screens. Resident (portal token): balances, savings, paychecks (self-report), withdrawal requests, expenses.
+Staff (Bearer): withdrawal approval queue. Paychecks and withdrawals reuse the Finance Engine's own routes; money only moves when staff approve."""
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from finance_engine.common import C as FC, derive_balances
+from finance_engine.paychecks import PaycheckIn, Split
+from finance_engine.paychecks import build as build_paychecks
+from finance_engine.savings import RequestIn, ReviewIn
+from finance_engine.savings import build as build_savings
+
+from .common import C, new_id, now
+from .lp_common import ep, resident_actor, token_resident
+
+EXPENSES = "fin_resident_expenses"
+EXPENSE_CATEGORIES = ("food", "transportation", "phone", "clothing", "hygiene", "medical", "debt", "family", "entertainment", "other")
+
+
+class PaycheckAppIn(BaseModel):
+    pay_period_start: str
+    pay_period_end: str
+    employer: str = ""
+    gross_amount: float = Field(gt=0)
+    split: Optional[Split] = None
+    notes: str = ""
+
+
+class WithdrawIn(BaseModel):
+    amount: float = Field(gt=0)
+    reason: str
+    request_type: str = "withdrawal"
+
+
+class ExpenseIn(BaseModel):
+    amount: float = Field(gt=0, le=100000)
+    note: str = Field(default="", max_length=500)
+    category: str = "other"
+    spent_on: Optional[str] = None
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/lp", tags=["life-pass-money"])
+    pay, sav = build_paychecks(db, get_user), build_savings(db, get_user)
+    submit_paycheck, submit_request = ep(pay, "submit_paycheck"), ep(sav, "submit_request")
+    approve, deny, void = ep(sav, "approve_request"), ep(sav, "deny_request"), ep(sav, "void_request")
+
+    async def _paychecks(rid: str, limit: int = 100) -> list:
+        return await db[FC["paychecks"]].find({"resident_id": rid}, {"_id": 0, "history": 0, "legacy": 0}).sort("pay_period_end", -1).to_list(limit)
+
+    async def _requests(rid: str) -> list:
+        return await db[FC["savings_requests"]].find({"resident_id": rid}, {"_id": 0}).sort("created_at", -1).to_list(200)
+
+    async def _expenses(rid: str, limit: int = 200) -> list:
+        return await db[EXPENSES].find({"resident_id": rid, "deleted": {"$ne": True}}, {"_id": 0}).sort("spent_on", -1).to_list(limit)
+
+    def _month_total(rows: list) -> float:
+        month = now()[:7]
+        return round(sum(x["amount"] for x in rows if (x.get("spent_on") or "")[:7] == month), 2)
+
+    @r.get("/portal/resident/financials/v2")
+    async def overview(token: Optional[str] = None):
+        res = await token_resident(db, token)
+        bal = await derive_balances(res["id"], db)
+        reqs, exp = await _requests(res["id"]), await _expenses(res["id"])
+        return {"balances": bal, "savings": bal["savings"], "checking": bal["checking"], "loan": bal["loan"],
+                "recent_paychecks": await _paychecks(res["id"], 5), "pending_withdrawals": [x for x in reqs if x["status"] == "pending"],
+                "expenses_this_month": _month_total(exp), "recent_expenses": exp[:5]}
+
+    @r.get("/portal/resident/savings")
+    async def savings(token: Optional[str] = None):
+        res = await token_resident(db, token)
+        bal = await derive_balances(res["id"], db)
+        reqs = await _requests(res["id"])
+        pending = round(sum(x["amount"] for x in reqs if x["status"] == "pending"), 2)
+        txns = await db[FC["transactions"]].find({"resident_id": res["id"], "bucket": "savings"}, {"_id": 0}).sort("created_at", -1).to_list(200)
+        return {"balance": bal["savings"], "pending_withdrawals": pending, "available": round(max(bal["savings"] - pending, 0), 2),
+                "transactions": txns, "requests": reqs}
+
+    @r.get("/portal/resident/financials/paychecks")
+    async def paychecks(token: Optional[str] = None):
+        res = await token_resident(db, token)
+        rows = await _paychecks(res["id"])
+        return {"paychecks": rows, "rows": rows}
+
+    @r.post("/portal/resident/financials/paychecks", status_code=201)
+    async def report_paycheck(body: PaycheckAppIn, token: Optional[str] = None):
+        res = await token_resident(db, token)
+        split = body.split or Split(checking=body.gross_amount)
+        notes = body.notes.strip() or ("" if body.split else "Reported from the Life Pass app — staff set the split when verifying")
+        doc = await submit_paycheck(body=PaycheckIn(resident_id=res["id"], pay_period_start=body.pay_period_start, pay_period_end=body.pay_period_end,
+                                                    employer=body.employer, gross_amount=body.gross_amount, split=split, notes=notes),
+                                    user=resident_actor(res))
+        await db[FC["paychecks"]].update_one({"id": doc["id"]}, {"$set": {"source_app": "life_pass_app"}})
+        doc.pop("history", None)
+        return {"ok": True, "paycheck": doc}
+
+    @r.get("/portal/savings/withdrawal-history")
+    async def withdrawal_history(token: Optional[str] = None):
+        res = await token_resident(db, token)
+        rows = await _requests(res["id"])
+        return {"requests": rows, "rows": rows}
+
+    @r.post("/portal/savings/request-withdrawal", status_code=201)
+    async def request_withdrawal(body: WithdrawIn, token: Optional[str] = None):
+        res = await token_resident(db, token)
+        info = await savings(token)
+        if round(body.amount, 2) > info["available"]:
+            raise HTTPException(status_code=422, detail=f"You can request up to ${info['available']:,.2f} right now")
+        doc = await submit_request(body=RequestIn(resident_id=res["id"], request_type=body.request_type, amount=body.amount, reason=body.reason),
+                                   user=resident_actor(res))
+        await db[FC["savings_requests"]].update_one({"id": doc["id"]}, {"$set": {"source": "life_pass_app"}})
+        return {"ok": True, "request": doc}
+
+    @r.get("/portal/resident/financials/expenses")
+    async def expenses(token: Optional[str] = None):
+        res = await token_resident(db, token)
+        rows = await _expenses(res["id"])
+        return {"expenses": rows, "rows": rows, "this_month_total": _month_total(rows), "categories": list(EXPENSE_CATEGORIES)}
+
+    @r.post("/portal/resident/financials/expenses", status_code=201)
+    async def add_expense(body: ExpenseIn, token: Optional[str] = None):
+        res = await token_resident(db, token)
+        if body.category not in EXPENSE_CATEGORIES:
+            raise HTTPException(status_code=422, detail=f"category must be one of {list(EXPENSE_CATEGORIES)}")
+        doc = {"id": new_id(), "resident_id": res["id"], "amount": round(body.amount, 2), "category": body.category, "note": body.note.strip(),
+               "spent_on": (body.spent_on or now())[:10], "source": "life_pass_app", "created_at": now()}
+        await db[EXPENSES].insert_one(dict(doc))
+        return {"ok": True, "expense": doc}
+
+    @r.delete("/portal/resident/financials/expenses/{xid}")
+    async def delete_expense(xid: str, token: Optional[str] = None):
+        res = await token_resident(db, token)
+        out = await db[EXPENSES].update_one({"id": xid, "resident_id": res["id"], "deleted": {"$ne": True}}, {"$set": {"deleted": True, "deleted_at": now()}})
+        if not out.modified_count:
+            raise HTTPException(status_code=404, detail="Expense not found")
+        return {"ok": True}
+
+    @r.get("/residents/{rid}/financial/expenses")
+    async def staff_expenses(rid: str, user=Depends(get_user)):  # noqa: ARG001
+        rows = await _expenses(rid, 500)
+        return {"expenses": rows, "this_month_total": _month_total(rows)}
+
+    @r.get("/admin/savings-withdrawal-requests")
+    async def queue(status: Optional[str] = None, user=Depends(get_user)):  # noqa: ARG001
+        rows = await db[FC["savings_requests"]].find({"status": status} if status else {}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+        names = {x["id"]: f"{x.get('preferred_name') or x.get('first_name', '')} {x.get('last_name', '')}".strip()
+                 async for x in db[C["residents"]].find({"id": {"$in": list({x["resident_id"] for x in rows})}}, {"_id": 0, "id": 1, "first_name": 1,
+                                                                                                              "last_name": 1, "preferred_name": 1})}
+        rows = [{**x, "resident_name": names.get(x["resident_id"])} for x in rows]
+        return {"requests": rows, "rows": rows, "pending": sum(1 for x in rows if x["status"] == "pending")}
+
+    @r.api_route("/admin/savings-withdrawal-requests/{req_id}/approve", methods=["POST", "PATCH"])
+    async def approve_req(req_id: str, body: Optional[ReviewIn] = None, user=Depends(get_user)):
+        return await approve(req_id=req_id, body=body, user=user)
+
+    @r.api_route("/admin/savings-withdrawal-requests/{req_id}/deny", methods=["POST", "PATCH"])
+    async def deny_req(req_id: str, body: ReviewIn, user=Depends(get_user)):
+        return await deny(req_id=req_id, body=body, user=user)
+
+    @r.api_route("/admin/savings-withdrawal-requests/{req_id}/void", methods=["POST", "PATCH"])
+    async def void_req(req_id: str, body: Optional[ReviewIn] = None, user=Depends(get_user)):
+        return await void(req_id=req_id, body=body, user=user)
+
+    return r

@@ -2,7 +2,7 @@
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from .common import C, now
@@ -113,9 +113,5 @@ def build(db, get_user) -> APIRouter:
     async def agenda(token: Optional[str] = None):
         res = await resident(token)
         return {"items": await events_for(res["id"], 0, 7)}
-
-    @r.get("/residents/{rid}/calendar-events")
-    async def calendar(rid: str, user=Depends(get_user)):  # noqa: ARG001
-        return {"events": await events_for(rid), "rows": await events_for(rid)}
 
     return r

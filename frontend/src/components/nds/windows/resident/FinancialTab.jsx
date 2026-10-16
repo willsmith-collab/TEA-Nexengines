@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import axios from "axios";
 import { finApi, money } from "@/lib/financeApi";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
@@ -47,7 +48,9 @@ export default function FinancialTab({ resident }) {
       finApi.get("/paychecks", { resident_id: rid }).catch(() => ({ paychecks: [] })),
       finApi.get("/savings/requests", { resident_id: rid }).catch(() => ({ requests: [] })),
       finApi.get(`/residents/${rid}/legacy`).catch(() => ({})),
-    ]).then(([b, l, p, s, g]) => setD({ balances: b?.balances || {}, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g }));
+      axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/lp/residents/${rid}/financial/expenses`,
+        { headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } }).then((r) => r.data).catch(() => ({ expenses: [] })),
+    ]).then(([b, l, p, s, g, x]) => setD({ balances: b?.balances || {}, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x }));
   }, [resident.id]);
   if (!d) return <p data-testid="financial-loading" className="text-sm text-nex-muted">Loading…</p>;
   const rows = d.ledger?.items || d.ledger?.rows || d.ledger?.transactions || [];
@@ -78,6 +81,15 @@ export default function FinancialTab({ resident }) {
           <Line key={r.id} testId={`financial-savings-request-${r.id}`} right={money(r.amount)}
             main={`${words(r.request_type)} · ${r.status}`} sub={`${r.reason} · requested ${fmt(r.requested_at)} · reviewed ${fmt(r.reviewed_at)} by ${r.reviewed_by?.name || "—"}`} />
         )) : <Empty>No savings requests.</Empty>}
+      </Section>
+      <Section title={`Expenses logged in Life Pass · ${money(d.expenses.this_month_total || 0)} this month`} testId="financial-app-expenses">
+        {d.expenses.expenses.length ? (
+          <Collapsible label={`${d.expenses.expenses.length} expenses`} testId="financial-app-expenses">
+            {d.expenses.expenses.map((x) => (
+              <Line key={x.id} testId={`financial-app-expense-${x.id}`} right={money(x.amount)} main={`${words(x.category)} · ${x.spent_on}`} sub={x.note || "—"} />
+            ))}
+          </Collapsible>
+        ) : <Empty>No expenses logged in the app.</Empty>}
       </Section>
       <Section title="Ledger" testId="financial-ledger">
         {rows.length ? (
