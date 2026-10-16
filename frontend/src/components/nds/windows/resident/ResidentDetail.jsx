@@ -4,6 +4,7 @@ import { reApi, errMsg, INTAKE_LABEL, INTAKE_TONE } from "@/lib/residentApi";
 import { Pill } from "./ui";
 import ProfileTab from "./ProfileTab";
 import NotesTab from "./NotesTab";
+import MemoBoardTab from "./MemoBoardTab";
 import CheckInsTab from "./CheckInsTab";
 import PhaseTab from "./PhaseTab";
 import DocumentsTab from "./DocumentsTab";
@@ -22,6 +23,7 @@ const TABS = [
   ["lifeskills", "Life Skills", LifeSkillsTab],
   ["financial", "Financial", FinancialTab],
   ["notes", "Notes", NotesTab],
+  ["memos", "Memo Board", MemoBoardTab],
   ["checkins", "Check-ins", CheckInsTab],
   ["phase", "Phase", PhaseTab],
   ["documents", "Documents", DocumentsTab],

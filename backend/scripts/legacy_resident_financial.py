@@ -115,7 +115,7 @@ def sources(rid: str, live: list) -> None:
         db.fin_paychecks.update_one({"legacy.source_id": p["id"], "resident_id": rid}, {"$set": {"source_info": info}})
 
 
-def main(rid: str) -> None:
+def main(rid: str, paychecks_only: bool = False) -> None:
     now = datetime.now(timezone.utc).isoformat()
     lit = db.resident_financial_literacy.find_one({"resident_id": rid}, {"_id": 0}) or {"paychecks": []}
     live = [p for p in lit["paychecks"] if not p.get("deleted_at")]
@@ -127,6 +127,8 @@ def main(rid: str) -> None:
     for pid, why in fl.items():
         print("   FLAG", next(p for p in live if p["id"] == pid)["pay_period_friday"], "·", why)
 
+    if paychecks_only:
+        return
     sw = [w for w in db.savings_withdrawal_requests.find({"resident_id": rid}, {"_id": 0}) if not w.get("deleted_at")]
     n = copy("fin_savings_requests", rid, sw, lambda w: savings_request(w, now))
     log(now, rid, "savings_withdrawal_requests", "fin_savings_requests", len(sw), n, 0)
@@ -151,4 +153,4 @@ def main(rid: str) -> None:
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], "--paychecks-only" in sys.argv)

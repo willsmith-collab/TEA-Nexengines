@@ -14,7 +14,7 @@ RESIDENT_STATUSES = {"active", "on_leave", "graduated", "exited", "suspended"}
 C = {name: f"re_{name}" for name in
      ("residents", "intake", "case_notes", "check_ins", "phase_history", "documents", "properties",
       "pillars", "question_nodes", "prompt_templates", "llm_budget", "pillar_assignments", "homework_tasks",
-      "participant_state", "portal_tokens", "checkins", "room_assignments", "incidents", "life_skills_progress", "conduct_ledger")}
+      "participant_state", "portal_tokens", "checkins", "room_assignments", "incidents", "life_skills_progress", "conduct_ledger", "memos")}
 CORE = ("residents", "intake", "case_notes", "check_ins", "phase_history", "documents", "properties")
 
 
@@ -46,7 +46,9 @@ def public_resident(doc: dict) -> dict:
     ssn = gov.pop("ssn", None)
     plain = decrypt(ssn) if ssn else None
     gov["ssn_last4"] = plain[-4:] if plain else None
-    return {**doc, "government_ids": gov}
+    phone = decrypt(doc["mobile_phone_enc"]) if doc.get("mobile_phone_enc") else None
+    out = {k: v for k, v in doc.items() if k != "mobile_phone_enc"}
+    return {**out, "government_ids": gov, "mobile_phone_last4": phone[-4:] if phone else None}
 
 
 async def get_or_404(db, coll: str, doc_id: str, label: str) -> dict:

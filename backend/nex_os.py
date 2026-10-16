@@ -293,6 +293,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_re_intake", "Intake Form",      "LIVE",             "live",   "clipboard-check", "Structured intake: personal, housing, employment, PHI health & legal, program agreement", "re_intake_form", "/admin", 1, 0),
         ("cap_re_checkin", "Weekly Check-In", "LIVE",             "live",   "calendar-check",  "One weekly check-in per resident — case managers submit, Super Admin reviews", "re_checkins", "/admin",            1, 0),
         ("cap_re_notes",  "Case Notes",       "LIVE",             "live",   "notebook-pen",    "Write and archive case notes per resident; notes are never erased", "re_case_notes", "/admin", 1, 0),
+        ("cap_re_memos",  "Memo Board",       "LIVE",             "live",   "messages-square", "Post memos to a resident's portal with an optional text; residents reply in the portal", "re_memos", "/admin", 1, 0),
         ("cap_re_conduct", "Conduct",         "LIVE",             "live",   "gavel",           "Demerit notices, conduct score (100-point scale) and incident history per resident", "re_conduct", "/admin", 1, 0),
         ("cap_re_docs",   "Resident Files",   "LIVE",             "live",   "folder-lock",     "Upload and archive resident files in object storage; PHI documents gated", "re_documents", "/admin",                             1, 0),
         ("cap_re_properties", "Properties",   "LIVE",             "live",   "home",            "Sanctuary properties, bed counts, occupancy and house managers", "re_properties", "/admin",                      1, 0),
@@ -319,6 +320,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_fin_01", "Resident Ledger",     "LIVE",             "live",   "book-open",       "Append-only resident financial ledger with derived balances",                  "fin_ledger",  "/admin",                       1, 0),
         ("cap_fin_02", "Paycheck Intake",     "LIVE",             "live",   "wallet",          "Resident paycheck self-reporting and split verification",                       "fin_paychecks", "/admin",                     1, 0),
         ("cap_fin_03", "Savings and Withdrawals", "LIVE",         "live",   "piggy-bank",      "Resident savings balances and withdrawal approval workflow",                    "fin_savings", "/admin",                       1, 0),
+        ("cap_fin_review", "Paycheck Review", "LIVE",             "live",   "copy-check",      "Flagged paychecks across all residents (likely duplicates) to keep, edit, correct or void", "fin_paycheck_review", "/admin", 1, 0),
         ("cap_fin_04", "Penalties",           "LIVE",             "live",   "gavel",           "Demerit, breach, restitution and forfeiture ledger",                            "fin_penalties", "/admin",                     1, 0),
         ("cap_fin_05", "Landlord Invoicing",  "LIVE",             "live",   "file-text",       "Labor and landlord invoice management with automated pay-date calculation",    "fin_invoicing", "/admin",                     1, 0),
         ("cap_fin_06", "Case Session Payouts", "LIVE",            "live",   "hand-coins",      "Staff payouts for facilitating case management and life-skills sessions",      "fin_session_payouts", "/admin",               1, 0),
@@ -371,8 +373,8 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         for (cap_id, lbl, st, tone, icon, desc, mk, hf, tier, credits) in rows
     ]
     vertical_of = {
-        **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_notes", "cap_re_conduct", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], "resident_engine"),
-        **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
+        **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_notes", "cap_re_memos", "cap_re_conduct", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], "resident_engine"),
+        **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_review", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05"], "partner_engine"),
         **dict.fromkeys(["cap_sch_01", "cap_sch_02", "cap_sch_03"], SCH_VERTICAL_ID),
@@ -756,13 +758,15 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             doc["migrations"] = [*doc.get("migrations", []), "re_docs_to_doc_engine"]
             await db.nex_os_schema.update_one({"version": 1}, {"$set": {"capabilities_template": doc.get("capabilities_template", []),
                                                                        "migrations": doc["migrations"]}})
-        for mig, cap_id in (("add_cap_re_conduct", "cap_re_conduct"), ("add_cap_re_notes", "cap_re_notes")):
+        for mig, cap_id in (("add_cap_re_conduct", "cap_re_conduct"), ("add_cap_re_notes", "cap_re_notes"),
+                            ("add_cap_re_memos", "cap_re_memos"), ("add_cap_fin_review", "cap_fin_review")):
             if mig in doc.get("migrations", []):
                 continue
             tpl = doc.get("capabilities_template", [])
             if not any(c.get("id") == cap_id for c in tpl):
                 new = next(c for c in _default_schema()["capabilities_template"] if c["id"] == cap_id)
-                at = next((i for i, c in enumerate(tpl) if c.get("id") == "cap_re_sa"), len(tpl))
+                anchor = "cap_fin_04" if cap_id.startswith("cap_fin") else "cap_re_sa"
+                at = next((i for i, c in enumerate(tpl) if c.get("id") == anchor), len(tpl))
                 tpl.insert(at, new)
             doc["capabilities_template"] = tpl
             doc["migrations"] = [*doc.get("migrations", []), mig]

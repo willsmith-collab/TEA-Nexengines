@@ -8,7 +8,7 @@ import { PaycheckEdit, PaycheckHistory } from "@/components/nds/windows/finance/
 import { CorrectionButton, PaycheckCorrection } from "@/components/nds/windows/finance/PaycheckCorrection";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 
-function PaycheckRow({ pc, onChanged }) {
+export function PaycheckRow({ pc, onChanged }) {
   const [flagging, setFlagging] = useState(false);
   const [editing, setEditing] = useState(false);
   const [voiding, setVoiding] = useState(false);

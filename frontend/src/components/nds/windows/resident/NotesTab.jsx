@@ -60,13 +60,16 @@ export default function NotesTab({ resident, manage = false }) {
   const { openWindow } = useFloatingWindows();
   const [data, setData] = useState({ notes: null, categories: [] });
   const [filter, setFilter] = useState("all");
+  const [q, setQ] = useState("");
   const [archived, setArchived] = useState(false);
   const [error, setError] = useState(null);
   const load = () => reApi.get("/case-notes", { resident_id: resident.id, include_archived: archived }).then(setData).catch((e) => setError(errMsg(e)));
   useEffect(() => { load(); }, [resident.id, archived]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = data.notes || [];
   const counts = all.reduce((a, n) => ({ ...a, [n.category]: (a[n.category] || 0) + 1 }), {});
-  const notes = all.filter((n) => filter === "all" || n.category === filter);
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = (n) => [n.body, n.label, n.title, n.author?.name, n.author?.email, ...(n.follow_ups || []).map((f) => `${f.author} ${f.body}`)].join(" ").toLowerCase();
+  const notes = all.filter((n) => (filter === "all" || n.category === filter) && words.every((w) => hay(n).includes(w)));
   const openConduct = () => openWindow("re_conduct", { title: "Conduct", description: "Demerit notices, conduct score (100-point scale) and incident history per resident", resident });
   const chip = (id, text, n) => (
     <button key={id} type="button" onClick={() => setFilter(id)} data-testid={`notes-filter-${id}`}
@@ -77,6 +80,8 @@ export default function NotesTab({ resident, manage = false }) {
       {manage ? <AddNote rid={resident.id} categories={data.categories} onDone={load} />
         : <p data-testid="notes-readonly-note" className="text-[11px] text-nex-muted">Read-only · add and archive notes on the Case Notes card</p>}
       <ErrorLine testId="notes-error">{error}</ErrorLine>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes by word or author…" data-testid="notes-search" className={inputCls} />
+      {words.length > 0 && <p data-testid="notes-search-count" className="text-[11px] text-nex-muted">{notes.length} matching note{notes.length === 1 ? "" : "s"}</p>}
       <div className="flex flex-wrap items-center gap-1.5">
         {chip("all", "All", all.length)}
         {Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([c, n]) => chip(c, pretty(c), n))}
