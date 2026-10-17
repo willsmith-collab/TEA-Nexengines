@@ -5,7 +5,7 @@ import { reApi, errMsg, fmtDateTime, pretty } from "@/lib/residentApi";
 import { Switch } from "@/components/ui/switch";
 import { inputCls, GoldButton, Pill, Empty } from "./ui";
 
-export const STATUS_TONE = { active: "green", on_leave: "yellow", graduated: "blue", exited: "dim", suspended: "red" };
+export const STATUS_TONE = { active: "green", on_leave: "yellow", graduated: "blue", exited: "dim", suspended: "red", archived: "yellow" };
 
 function ReasonControl({ testid, options, current, onApply, label }) {
   const [to, setTo] = useState("");

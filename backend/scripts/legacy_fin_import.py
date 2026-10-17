@@ -93,7 +93,7 @@ def main():
     written = 0
     for r in src:
         doc = _resident(r, {})
-        doc.update(status="exited", housing=None, case_manager=None, legacy_import=True,
+        doc.update(status="archived", housing=None, case_manager=None, legacy_import=True, archive_reason=r.get("archive_reason") if r.get("archive_reason") in ("program_graduation", "left_voluntarily", "non_compliance", "relapse_transfer", "lost_contact") else None, archived_at=r.get("archived_at"), archive_notes=r.get("archive_notes"),
                    legacy_status=r.get("status"), legacy_archived_at=r.get("archived_at"),
                    legacy_deleted_at=r.get("deleted_at"), created_by=ACTOR)
         if db.re_residents.find_one({"id": doc["id"]}, {"_id": 1}):

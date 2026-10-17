@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Loader2, RotateCw, Wallet } from "lucide-react";
 import { finApi, finErr, finPref, money, BUCKETS, BUCKET_LABEL } from "@/lib/financeApi";
 import FinLedgerDetail from "@/components/nds/windows/finance/FinLedgerDetail";
+import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
 
-const VIEWS = [["active", "Active"], ["inactive", "Archived"], ["all", "All"]];
 
 function ResidentRow({ r, onOpen }) {
   return (
@@ -13,7 +13,7 @@ function ResidentRow({ r, onOpen }) {
         <div className="w-44 shrink-0 min-w-0">
           <div className="text-nex-silver font-medium truncate">{r.first_name} {r.last_name}</div>
           <span className={`inline-flex mt-1 px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-[0.2em] uppercase ${
-            r.status === "active" ? "border-emerald-400/40 text-emerald-300" : "border-white/15 text-nex-muted"}`}>{r.status}</span>
+            r.status === "active" ? "border-emerald-400/40 text-emerald-300" : r.status === "archived" ? "border-amber-400/40 text-amber-300" : "border-white/15 text-nex-muted"}`}>{r.status}</span>
         </div>
         <div className="flex-1 grid grid-cols-9 gap-2">
           {BUCKETS.map((b) => (
@@ -30,7 +30,7 @@ function ResidentRow({ r, onOpen }) {
 }
 
 export default function FinLedgerContent() {
-  const [view, setViewState] = useState(() => finPref.get("ledger_view", "active"));
+  const [view, setViewState] = useState(() => normView(finPref.get("ledger_view", "active")));
   const [q, setQ] = useState("");
   const [state, setState] = useState({ loading: true, residents: [], counts: {}, error: null });
   const [selected, setSelected] = useState(null);
@@ -53,13 +53,7 @@ export default function FinLedgerContent() {
         <Wallet className="h-4 w-4 text-nex-gold" />
         <input data-testid="fin-ledger-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search residents…"
           className="flex-1 min-w-[160px] px-3 py-1.5 bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver text-sm rounded-sm" />
-        {VIEWS.map(([id, label]) => (
-          <button key={id} type="button" onClick={() => setView(id)} data-testid={`fin-ledger-filter-${id}`} aria-pressed={view === id}
-            className={`px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.18em] uppercase transition-colors ${
-              view === id ? "border-nex-gold bg-nex-gold/15 text-nex-gold" : "border-white/10 text-nex-muted hover:text-nex-silver hover:border-white/30"}`}>
-            {label} · {state.counts[id] ?? 0}
-          </button>
-        ))}
+        <ArchiveViewChips prefix="fin-ledger" view={view} setView={setView} counts={state.counts} />
         <button type="button" onClick={load} data-testid="fin-ledger-refresh" aria-label="Refresh" className="p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>
       {state.loading ? (

@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { BoardCell, QueueButtons } from "./boardParts";
 import ReviewPanel from "./ReviewPanel";
+import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
 
 const KIND = { PILLAR_1_INNER: "pillar_1_inner", PILLAR_2_VOCATION: "pillar_2_vocation", PILLAR_3_SPIRIT: "pillar_3_spirit", PILLAR_4_DAILY: "pillar_4_daily" };
 
@@ -25,8 +26,10 @@ export default function PillarBoardContent() {
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
   const [reviewing, setReviewing] = useState(null);
-  const load = useCallback(() => Promise.all([pillarApi.get("/pillar-board"), pillarApi.get("/pillars")])
-    .then(([b, p]) => { setData({ ...b, pillars: p.pillars }); setError(null); }).catch((e) => setError(pillarErr(e))), []);
+  const [view, setViewRaw] = useState(() => normView(localStorage.getItem("tea_pillar_board_view")));
+  const setView = (v) => { localStorage.setItem("tea_pillar_board_view", v); setViewRaw(v); };
+  const load = useCallback(() => Promise.all([pillarApi.get("/pillar-board", { view }), pillarApi.get("/pillars")])
+    .then(([b, p]) => { setData({ ...b, pillars: p.pillars }); setError(null); }).catch((e) => setError(pillarErr(e))), [view]);
   useEffect(() => { load(); }, [load]);
 
   if (error) return <p data-testid="pillar-board-error" className="p-6 text-sm text-red-300">{error}</p>;
@@ -48,6 +51,7 @@ export default function PillarBoardContent() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a resident" data-testid="pillar-board-search"
             className="pl-7 pr-2 py-1.5 w-48 bg-white/[0.03] border border-white/10 rounded-sm text-sm text-nex-silver focus:outline-none focus:border-nex-gold/60" />
         </label>
+        <ArchiveViewChips prefix="pillar-board" view={view} setView={setView} counts={data.view_counts} />
         <button type="button" onClick={() => setMine((m) => !m)} data-testid="pillar-board-mine" aria-pressed={mine}
           className={`px-3 py-1.5 border rounded-sm font-mono text-[10px] tracking-[0.18em] uppercase transition-colors ${mine ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
           My residents

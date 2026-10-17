@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from . import (case_notes, check_ins, conduct, memos, documents, intake, intake_v2, phase_history, lifepass, lifepass_calendar, lifepass_house, lessons, lesson_voice, lifepass_money, lifepass_pin, lifepass_portal, lifepass_staff, pillar_board, pillars, portal, properties, residents,
+from . import (archive, case_notes, check_ins, conduct, memos, documents, intake, intake_v2, phase_history, lifepass, lifepass_calendar, lifepass_house, lessons, lesson_voice, lifepass_money, lifepass_pin, lifepass_portal, lifepass_staff, pillar_board, pillars, portal, properties, residents,
                reviews, sa_controls, sanctuary, weekly_checkins)
 from .access import history_entry
 from .common import ensure_indexes
@@ -13,7 +13,7 @@ def build_resident_engine(db, get_current_user, send_sms=None) -> list[APIRouter
     return [sanctuary.build(db, get_current_user, send_sms), memos.build(db, get_current_user, send_sms),
             lifepass_staff.build(db, get_current_user, send_sms)] + [m.build(db, get_current_user) for m in
             (residents, intake, case_notes, check_ins, conduct, phase_history, documents, properties, pillars, pillar_board, reviews, lifepass, lifepass_portal, lifepass_calendar, lifepass_money, lifepass_house, lessons, lesson_voice, portal,
-             intake_v2, weekly_checkins, sa_controls)]
+             intake_v2, weekly_checkins, sa_controls, archive)]
 
 
 async def startup(db) -> None:
@@ -25,11 +25,9 @@ async def startup(db) -> None:
 
 
 async def migrate_round2(db) -> None:
-    """Idempotent: archived → exited (logged), default intake_status, legacy document backfill."""
+    """Idempotent: exited → archived (logged), default intake_status, legacy document backfill."""
     res = db.re_residents
-    async for x in res.find({"status": "archived"}, {"_id": 0, "id": 1}):
-        await res.update_one({"id": x["id"], "status": "archived"}, {"$set": {"status": "exited"}, "$push": {
-            "history": history_entry(None, "status", "archived", "exited", "Status migration (archived → exited)")}})
+    await archive.migrate_exited(db)
     await res.update_many({"intake_status": {"$exists": False}}, {"$set": {"intake_status": "not_started"}})
     await documents.backfill(db)
     await sanctuary.migrate(db)

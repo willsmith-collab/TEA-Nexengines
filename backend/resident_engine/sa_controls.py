@@ -64,7 +64,7 @@ def build(db, get_user) -> APIRouter:
         rows = await db[C["residents"]].find(flt, ROW).sort("last_name", 1).to_list(5000)
         rows = [{**x, "intake_status": x.get("intake_status") or "not_started",
                  "agreement_signed": bool(x.get("program_agreement_signed_at"))} for x in rows]
-        return {"residents": rows, "statuses": sorted(RESIDENT_STATUSES), "phases": PHASES,
+        return {"residents": rows, "statuses": sorted(RESIDENT_STATUSES - {"archived"}), "phases": PHASES,
                 "unsigned": sum(not x["agreement_signed"] for x in rows)}
 
     @r.get("/residents/{rid}/history")
@@ -79,6 +79,8 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail=f"Status must be one of {sorted(RESIDENT_STATUSES)}")
         reason = _reason(body.reason)
         res = await _res(rid)
+        if "archived" in (body.to, res["status"]):
+            raise HTTPException(status_code=422, detail="Use the Archive / Unarchive button on the resident (a reason is required)")
         if res["status"] == body.to:
             raise HTTPException(status_code=409, detail=f"Resident is already {body.to}")
         await apply_status_change(db, rid, body.to, reason, user, res)

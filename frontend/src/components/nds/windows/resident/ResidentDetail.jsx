@@ -14,6 +14,7 @@ import CalendarTab from "./CalendarTab";
 import LifeSkillsTab from "./LifeSkillsTab";
 import FinancialTab from "./FinancialTab";
 import ReviewsTab from "./ReviewsTab";
+import { ArchivePanel } from "./ArchivePanel";
 import ResidentWeekWidget from "@/components/nds/windows/sch/ResidentWeekWidget";
 
 const TABS = [
@@ -64,7 +65,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged }) {
                 {resident.preferred_name && <span className="text-nex-muted text-sm font-normal"> “{resident.preferred_name}”</span>}
               </h3>
               <div className="flex gap-2 mt-1">
-                <Pill tone={resident.status === "active" ? "green" : "dim"} data-testid="resident-detail-status">{resident.status}</Pill>
+                <Pill tone={resident.status === "active" ? "green" : resident.status === "archived" ? "yellow" : "dim"} data-testid="resident-detail-status">{resident.status}</Pill>
                 <Pill data-testid="resident-detail-phase">Phase {resident.current_phase}</Pill>
                 <Pill tone={INTAKE_TONE[resident.intake_status || "not_started"]} data-testid="resident-detail-intake">Intake · {INTAKE_LABEL[resident.intake_status || "not_started"]}</Pill>
                 {docCount != null && <Pill tone="dim" data-testid="resident-detail-doc-count">{docCount} active doc{docCount === 1 ? "" : "s"}</Pill>}
@@ -72,6 +73,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged }) {
             </div>
           </div>
         )}
+        {resident && <ArchivePanel resident={resident} onChanged={refresh} />}
         {resident && <ResidentWeekWidget residentId={residentId} />}
         <div role="tablist" className="mt-3 flex flex-wrap gap-1">
           {TABS.map(([id, label]) => (

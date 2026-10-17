@@ -3,6 +3,7 @@ import { reApi, errMsg, fmtDateTime, pretty, rePref, INTAKE_LABEL, INTAKE_TONE }
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { Pill, Empty, ErrorLine } from "@/components/nds/windows/resident/ui";
 import { AuditRow, ResidentControls, StaffAccess, STATUS_TONE } from "@/components/nds/windows/resident/SaParts";
+import { ArchiveViewChips, countViews, inView, normView } from "@/components/nds/ArchiveView";
 
 const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"]];
 
@@ -14,13 +15,16 @@ export default function ReSaControlsContent() {
   const [staff, setStaff] = useState([]);
   const [open, setOpen] = useState(null);
   const [error, setError] = useState(null);
+  const [view, setViewRaw] = useState(() => normView(rePref.get("sa_view", "active")));
+  const setView = (v) => { rePref.set("sa_view", v); setViewRaw(v); };
   const load = () => reApi.get("/sa/residents").then(setData).catch((e) => setError(errMsg(e)));
   useEffect(() => { if (isSuper) load(); }, [isSuper]);
   useEffect(() => { if (isSuper && tab === "residents") reApi.get("/sa/staff").then((d) => setStaff(d.staff)).catch(() => {}); }, [isSuper, tab]);
   if (!isSuper) return <Empty testId="sa-forbidden">SA Controls are for Super Admins only.</Empty>;
   const setTab = (v) => { rePref.set("sa_tab", v); setTabS(v); };
   const setI = (v) => { rePref.set("sa_intake", v); setIntake(v); };
-  const rows = data?.residents || [];
+  const all = data?.residents || [];
+  const rows = all.filter((r) => inView(r, view));
   return (
     <div data-testid="sa-controls-content" className="flex flex-col h-full">
       <div role="tablist" className="px-5 pt-3 flex gap-1 border-b border-white/10 overflow-x-auto">
@@ -28,6 +32,7 @@ export default function ReSaControlsContent() {
       </div>
       <div className="flex-1 overflow-y-auto p-5 space-y-3">
         <ErrorLine testId="sa-error">{error}</ErrorLine>
+        {tab !== "staff" && <ArchiveViewChips prefix="sa-residents" view={view} setView={setView} counts={countViews(all)} size="sm" />}
         {tab === "residents" && (
           <ul data-testid="sa-residents" className="divide-y divide-white/5 border border-white/5 rounded-sm">
             {rows.map((r) => (

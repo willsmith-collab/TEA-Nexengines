@@ -44,11 +44,13 @@ def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re", tags=["pillar-board"])
 
     @r.get("/pillar-board")
-    async def pillar_board(user=Depends(get_user)):  # noqa: ARG001
+    async def pillar_board(view: str = "active", user=Depends(get_user)):  # noqa: ARG001
+        from .archive import view_filter  # noqa: PLC0415
         await db[C["homework_tasks"]].update_many(
             {"status": {"$in": ["assigned", "pending_resident_response"]}, "due_at": {"$lt": datetime.now(timezone.utc).isoformat()}},
             {"$set": {"status": "overdue", "updated_at": datetime.now(timezone.utc).isoformat()}})
-        residents = await db[C["residents"]].find({"status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1,
+        view_counts = {v: await db[C["residents"]].count_documents(view_filter(v)) for v in ("active", "archived", "all")}
+        residents = await db[C["residents"]].find(view_filter(view), {"_id": 0, "id": 1, "first_name": 1, "last_name": 1,
                                                                         "intake_date": 1, "pillar_leads": 1}).to_list(2000)
         ids = [x["id"] for x in residents]
         by = {}
@@ -82,6 +84,6 @@ def build(db, get_user) -> APIRouter:
         rows.sort(key=lambda x: (-x["total_behind"], x["name"]))
         counts = {s: sum(1 for x in rows for c in x["cells"] if c["state"] == s) for s in ORDER}
         counts["touchpoint_due"] = sum(1 for x in rows if x["touchpoint_due"])
-        return {"rows": rows, "counts": counts, "touchpoint_days": TOUCHPOINT_DAYS}
+        return {"rows": rows, "counts": counts, "view_counts": view_counts, "touchpoint_days": TOUCHPOINT_DAYS}
 
     return r

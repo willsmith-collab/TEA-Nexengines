@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Loader2, RotateCw } from "lucide-react";
 import { finErr, finPref } from "@/lib/financeApi";
+import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
 
 export const field = "[color-scheme:dark] bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver text-sm px-3 py-2 rounded-sm";
 export const btn = "px-3 py-1.5 rounded-sm border font-mono text-[10px] tracking-[0.18em] uppercase transition-colors disabled:opacity-40";
@@ -41,8 +42,6 @@ export function useLoad(fetcher, deps) {
   return [state, load];
 }
 
-const VIEWS = [["active", "Active"], ["inactive", "Inactive"], ["all", "All"]];
-
 /** Resident roster shared by finance cards: search + Active/Archived/All + right-side slot per row. */
 export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents, renderRight, onOpen, onRefresh, rowAction }) {
   const [q, setQ] = useState("");
@@ -53,13 +52,7 @@ export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents
         {Icon && <Icon className="h-4 w-4 text-nex-gold" />}
         <input data-testid={`${prefix}-search`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search residents…"
           className="flex-1 min-w-[160px] px-3 py-1.5 bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver text-sm rounded-sm" />
-        {VIEWS.map(([id, label]) => (
-          <button key={id} type="button" onClick={() => setView(id)} data-testid={`${prefix}-filter-${id}`} aria-pressed={view === id}
-            className={`px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.18em] uppercase transition-colors ${
-              view === id ? "border-nex-gold bg-nex-gold/15 text-nex-gold" : "border-white/10 text-nex-muted hover:text-nex-silver hover:border-white/30"}`}>
-            {label} · {counts[id] ?? 0}
-          </button>
-        ))}
+        <ArchiveViewChips prefix={prefix} view={view} setView={setView} counts={counts} />
         <button type="button" onClick={onRefresh} data-testid={`${prefix}-refresh`} aria-label="Refresh" className="p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>
       <ul data-testid={`${prefix}-list`} className="flex-1 overflow-y-auto divide-y divide-white/5">
@@ -81,7 +74,7 @@ export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents
 }
 
 export const useView = (key) => {
-  const [view, setV] = useState(() => finPref.get(key, "active"));
+  const [view, setV] = useState(() => normView(finPref.get(key, "active")));
   return [view, (v) => { finPref.set(key, v); setV(v); }];
 };
 

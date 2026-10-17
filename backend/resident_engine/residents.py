@@ -138,14 +138,5 @@ def build(db, get_user) -> APIRouter:
         await db[C["residents"]].update_one({"id": resident_id}, {"$set": upd})
         return public_resident(await get_or_404(db, "residents", resident_id, "Resident"))
 
-    @r.delete("/{resident_id}")
-    async def archive_resident(resident_id: str, user=Depends(get_user)):
-        cur = await get_or_404(db, "residents", resident_id, "Resident")
-        if cur["status"] == "exited":
-            return {"ok": True, "status": "exited"}
-        await db[C["residents"]].update_one({"id": resident_id}, {"$set": {
-            "status": "exited", "housing": None, "updated_at": now(), "updated_by": actor(user)},
-            "$push": {"history": history_entry(user, "status", cur["status"], "exited", "Archived from roster")}})
-        return {"ok": True, "status": "exited"}
 
     return r

@@ -9,7 +9,7 @@ from fastapi import HTTPException
 PHASES = ["I", "II", "III"]
 GOV_ID_KEYS = ["ss_card", "birth_certificate", "state_id", "dd214"]
 GOV_ID_STATUSES = {"missing", "in_progress", "recovered"}
-RESIDENT_STATUSES = {"active", "on_leave", "graduated", "exited", "suspended"}
+RESIDENT_STATUSES = {"active", "on_leave", "graduated", "exited", "suspended", "archived"}
 
 C = {name: f"re_{name}" for name in
      ("residents", "intake", "case_notes", "check_ins", "phase_history", "documents", "properties",

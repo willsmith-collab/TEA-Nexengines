@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Loader2, Search, User2, Database, WifiOff, RotateCw, ArrowRight } from "lucide-react";
 import { reApi, errMsg } from "@/lib/residentApi";
 import ResidentDetail from "@/components/nds/windows/resident/ResidentDetail";
+import { ArchiveViewChips, countViews, inView, normView } from "@/components/nds/ArchiveView";
 
 const fullName = (r) => `${r.first_name} ${r.last_name}`;
 const byName = (a, b) => fullName(a).localeCompare(fullName(b));
@@ -13,7 +14,6 @@ const SORTS = {
   intake_old: { label: "Oldest intake", fn: byIntake },
   phase: { label: "Phase", fn: (a, b) => String(a.current_phase).localeCompare(String(b.current_phase)) || byName(a, b) },
 };
-const VIEWS = [["active", "Active"], ["inactive", "Inactive"], ["all", "All"]];
 
 function usePersisted(key, initial) {
   const [val, setVal] = useState(() => {
@@ -43,13 +43,7 @@ export function OfflineNotice({ error, onRetry }) {
 function RosterControls({ view, setView, sort, setSort, counts }) {
   return (
     <div data-testid="campus-residents-controls" className="px-5 py-2.5 border-b border-white/10 flex flex-wrap items-center gap-2">
-      {VIEWS.map(([id, label]) => (
-        <button key={id} type="button" onClick={() => setView(id)} data-testid={`campus-residents-filter-${id}`} aria-pressed={view === id}
-          className={`px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.18em] uppercase transition-colors ${
-            view === id ? "border-nex-gold bg-nex-gold/15 text-nex-gold" : "border-white/10 text-nex-muted hover:text-nex-silver hover:border-white/30"}`}>
-          {label} · {counts[id]}
-        </button>
-      ))}
+      <ArchiveViewChips prefix="campus-residents" view={view} setView={setView} counts={counts} />
       <select value={sort} onChange={(e) => setSort(e.target.value)} data-testid="campus-residents-sort" aria-label="Sort residents"
         className="ml-auto bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver font-mono text-[11px] px-2 py-1 rounded-sm">
         {Object.entries(SORTS).map(([id, s]) => <option key={id} value={id}>{s.label}</option>)}
@@ -70,7 +64,7 @@ function ResidentRow({ r, onOpen }) {
         </div>
         <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full border border-white/15 font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">Phase {r.current_phase}</span>
         <span className={`hidden sm:inline-flex px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-[0.2em] uppercase ${
-          r.status === "active" ? "border-emerald-400/40 text-emerald-300" : "border-white/15 text-nex-muted"}`}>{r.status}</span>
+          r.status === "active" ? "border-emerald-400/40 text-emerald-300" : r.status === "archived" ? "border-amber-400/40 text-amber-300" : "border-white/15 text-nex-muted"}`}>{r.status}</span>
         <ArrowRight className="h-3.5 w-3.5 text-nex-muted" />
       </button>
     </li>
@@ -82,7 +76,8 @@ export default function CampusResidentContent() {
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(null);
-  const [view, setView] = usePersisted("tea_re_view", "active");
+  const [rawView, setView] = usePersisted("tea_re_view", "active");
+  const view = normView(rawView);
   const [sort, setSort] = usePersisted("tea_re_sort", "name_asc");
 
   useEffect(() => {
@@ -97,11 +92,10 @@ export default function CampusResidentContent() {
     return <ResidentDetail residentId={selected} onBack={() => { setSelected(null); setAttempt((n) => n + 1); }} />;
   }
 
-  const counts = { all: state.rows.length, active: state.rows.filter((r) => r.status === "active").length };
-  counts.inactive = counts.all - counts.active;
+  const counts = countViews(state.rows);
   const q = query.toLowerCase();
   const rows = state.rows
-    .filter((r) => view === "all" || r.status === view)
+    .filter((r) => inView(r, view))
     .filter((r) => !q || `${fullName(r)} ${r.preferred_name || ""} ${r.housing_label || ""}`.toLowerCase().includes(q))
     .sort((SORTS[sort] || SORTS.name_asc).fn);
 

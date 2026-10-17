@@ -38,7 +38,7 @@ def create_missing():
         doc.update(status="active" if active else "exited", legacy_import=True, legacy_status=r.get("status"),
                    legacy_archived_at=r.get("archived_at"), created_by=ACTOR)
         if not active:
-            doc.update(housing=None, case_manager=None)
+            doc.update(status="archived", housing=None, case_manager=None, archive_reason=r.get("archive_reason") if r.get("archive_reason") in ("program_graduation", "left_voluntarily", "non_compliance", "relapse_transfer", "lost_contact") else None, archived_at=r.get("archived_at"), archive_notes=r.get("archive_notes"),)
         db.re_residents.insert_one(doc)
         db[RC["intake"]].insert_one({**_intake(r), "schema_version": "legacy-import", "submitted_by": ACTOR, "reviewed_by": ACTOR})
         made.append((name, doc["status"]))
