@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the 'Fix it with me' duplicate paycheck wizard (backend and UI). Backend: 5/5 pytest pass. GET /api/problems/duplicate/{pid} returns the paycheck with a posted flag, its matches and a recommendation. Checked: TEST pair A verified + B flagged gives remove=B, keep=A, method=void and 3 why lines. Looking it up from A gives the same result. A paycheck with no match gives recommendation null and matches []. Unknown id gives 404 and no token gives 401/403. A 2-day overlap with a different gross does not match. Posted path: C+D both verified, flagging D returns 409 (locked) and void returns 409. The recommendation for D is method=archive. Archiving via /api/archive/items/paychecks/archive took Cash in Hand from 600 to 300, and the archived copy is no longer offered as a match. UI (1920x800): Problems badge -> filter paycheck_duplicate -> search TEST_DUP -> How to fix -> 'Fix it with me' opens the fix-duplicate window. All 4 step chips show. dup-why lines show. The remove/keep cards are B/A with 'differs' tags on Status and In the ledger. Swap and swap-back work. The prefilled note is correct. 'Void the duplicate' voided B (checked through the API). Step 3 showed dup-keep-ok, then Next. Check the balance showed Cash in Hand $300 -> $300 and dup-done. After refresh the row was gone from the Problems Inbox (122 -> 121). No console errors. Campus Residents -> resident -> Financial: the flagged duplicate row's How to fix has the 'Fix it with me' button, and it opens the wizard (gross differs case, every field tagged). Real data, read-only only: 6 of the 10 real paycheck_duplicate problems return recommendation=null, so the wizard tells staff 'this may not be a duplicate' (see RCA). All TEST_ data was archived and hard-deleted.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/problems/duplicate/{pid}", "issue": "Gives recommendation=null for 6 of the 10 real legacy duplicate flags (Dustin Culberth, Tina Mills, Holly Marcus 10-17, Kenneth Brown, Robert Jefferson Smith Jr. x2). The UI then shows dup-no-match: 'No other paycheck covers the same work week, so this one may not be a duplicate'. This is wrong and misleading for most of the real problems the feature is meant to fix.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/problems/duplicate/{pid}", "issue": "The why text 'Remove the {pay_period_end} copy' does not tell the two apart when both paychecks have the same dates (the normal duplicate case). Name it by status/employer/gross or 'the flagged copy' instead."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "FixDuplicate step 4", "issues": ["The balance table lists all 9 buckets, including tracking buckets (Payout/Penalty/Payroll/Overhead) at $0. Show only the resident buckets or the ones that changed.", "dup-done always says 'the problem has cleared from the Problems Inbox' without checking. You could re-fetch /api/problems/duplicate or /api/problems to confirm."]},
+      {"screen": "FixDuplicate step 1", "issues": ["When gross/dates/employer all differ, every row gets a 'differs' tag on both cards, which is visually noisy. This is acceptable."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fix_duplicate.py", "/app/test_reports/pytest/pytest_fix_duplicate.xml"],
+  "action_items": [
+    "HIGH: Make the duplicate matcher in backend/problems.py use the same work week the legacy flagging script used (scripts/legacy_paycheck_dupes.py work_week()). For each paycheck, use source_info.work_start/work_end when present, else pay_period. For 'typed' paychecks, also try pay_period_end-7..-1, or simply accept a match on pay dates. Fallback: parse the note's 'as the YYYY-MM-DD paycheck' and match the other paycheck whose pay_period_end equals that date. Then re-check that Dustin Culberth's 2026-10-10 flagged paycheck matches the 2026-10-03→10-09 ($505.25) one.",
+    "Minor: make the why text identify the copy to remove by more than pay_period_end.",
+    "Minor: trim the step-4 balance table to the buckets that matter or changed."
+  ],
+  "critical_code_review_comments": [
+    "problems.py duplicate(): overlap is computed on pay_period_start/end only, but real flags came from labor-invoice work weeks (source_info.work_start/end) and 'typed' weeks (pay_friday-7..-1). That is why most real flags have no match.",
+    "FixDuplicateContent: method is chosen on the client from rm.posted, so after a swap a verified (posted) paycheck is archived and the flagged one is approved. This is consistent with the backend, OK.",
+    "FixDuplicateContent: the 'before' balance is fetched when the window opens. If the window stays open a long time, the before/after comparison may include unrelated changes. Acceptable."
+  ],
+  "updated_files": ["/app/backend/tests/test_fix_duplicate.py"],
+  "success_rate": {"backend": "100% of the TEST scenarios (5/5). Real data: 4/10 duplicate flags get a recommendation", "frontend": "100% (wizard flow from the Problems Inbox and from Campus Financial)"},
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x",
+  "seed_data_creation": "TEST_DUP VoidPath / TEST_DUP ArchPath residents and their paychecks were created, then archived and hard-deleted (verified 404).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_fix_duplicate.py -o addopts='' -p no:randomly. The tests share state through /tmp/dup_ids.json and TestVoidPath leaves its resident in place for UI testing, so clean up afterwards (archive with reason left_voluntarily, then delete). Wizard testids: problem-fix-paycheck_duplicate-{pid}-guide (inbox) and fix-paycheck-{pid}-guide (campus Financial), then fix-duplicate, dup-*. Retest the real-data match rate read-only: GET /api/problems, then GET /api/problems/duplicate/{paycheckId} for each paycheck_duplicate. Expect a recommendation for all 10.",
+  "rca of the issue": "Example: Dustin Culberth's flagged paycheck has pay_period 2026-10-10→10-16, source_info.work_start/end 2026-10-02→10-08, and the note says it overlaps 'as the 2026-10-09 paycheck'. That other paycheck has pay_period 2026-10-03→10-09, so the pay periods overlap by 0 days. The flag was created by scripts/legacy_paycheck_dupes.py, which compares work weeks (invoice/timecard periods or the pay Friday minus 7..1 days), not pay periods. The endpoint compares pay periods, so it finds no match. Fix: compute the same work window in the endpoint, or match on the date in the note."
+}

@@ -89,6 +89,9 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=404, detail="Paycheck not found")
         d = lambda v: date.fromisoformat(str(v)[:10])  # noqa: E731
         posted = lambda p: bool(p.get("ledger_already_posted") or p.get("ledger_txn_ids") or p.get("status") == "verified")  # noqa: E731
+        import re  # noqa: PLC0415
+        hint = re.search(r"as the (\d{4}-\d{2}-\d{2}) paycheck \(.*?\$([\d,.]+)\)", pc.get("notes") or "")
+        h_date, h_amt = (hint.group(1), float(hint.group(2).replace(",", "").rstrip("."))) if hint else (None, None)
         matches = []
         async for o in db.fin_paychecks.find({"resident_id": pc["resident_id"], "id": {"$ne": pid}, "status": {"$ne": "voided"}, "archived": {"$ne": True}}, {"_id": 0}):
             try:
@@ -96,21 +99,24 @@ def build(db, get_user) -> APIRouter:
             except Exception:  # noqa: BLE001
                 continue
             same_gross = abs((o.get("gross_amount") or 0) - (pc.get("gross_amount") or 0)) < 0.01
-            if days < 4 and not (same_gross and days > 0):
+            named = h_amt is not None and abs((o.get("gross_amount") or 0) - h_amt) < 0.01 and abs((d(o["pay_period_end"]) - d(h_date)).days) <= 7
+            if days < 4 and not (same_gross and days > 0) and not named:
                 continue
-            score = days + (5 if same_gross else 0) + (2 if (o.get("employer") or "").lower() == (pc.get("employer") or "").lower() else 0)
+            score = (100 - abs((d(o["pay_period_end"]) - d(h_date)).days) if named else 0) + max(days, 0) + (5 if same_gross else 0) + (2 if (o.get("employer") or "").lower() == (pc.get("employer") or "").lower() else 0)
             matches.append({**o, "overlap_days": days, "same_gross": same_gross, "posted": posted(o), "score": score})
         matches.sort(key=lambda m: -m["score"])
         best = matches[0] if matches else None
         why, remove, keep = [], pc, best
         if best:
-            why.append(f"Both cover the same work week ({best['overlap_days']} days overlap: {pc['pay_period_start']}→{pc['pay_period_end']} and {best['pay_period_start']}→{best['pay_period_end']}).")
+            why.append(f"Both cover the same work week ({best['overlap_days']} days overlap: {pc['pay_period_start']}→{pc['pay_period_end']} and {best['pay_period_start']}→{best['pay_period_end']})."
+                       if best["overlap_days"] >= 4 else f"The flag note names this match: the {best['pay_period_end']} paycheck for ${best.get('gross_amount', 0):,.2f} (old-portal work weeks were shifted when imported).")
             why.append("Same gross pay." if best["same_gross"] else f"Gross differs: ${pc.get('gross_amount', 0):,.2f} vs ${best.get('gross_amount', 0):,.2f}.")
             if best.get("status") == "flagged" and pc.get("status") != "flagged":
                 remove, keep = best, pc
             if posted(remove) and not posted(keep):
                 remove, keep = keep, remove
-            why.append(f"Remove the {remove.get('pay_period_end')} copy" + (" — it was flagged as the duplicate." if remove.get("status") == "flagged" else ".")
+            label = "the flagged copy" if remove.get("status") == "flagged" else f"the {remove.get('status', '').replace('_', ' ')} copy"
+            why.append(f"Remove {label} ({remove.get('employer') or 'paycheck'}, {remove.get('pay_period_start')}→{remove.get('pay_period_end')}, ${remove.get('gross_amount', 0):,.2f})."
                        + (" Its money is in the ledger, so archiving it also takes that money out of the balances." if posted(remove) else " It never posted to the ledger, so voiding it changes no balance."))
         return {"paycheck": {**pc, "posted": posted(pc)}, "matches": matches[:3],
                 "recommendation": best and {"remove_id": remove["id"], "keep_id": keep["id"], "method": "archive" if posted(remove) else "void", "why": why}}

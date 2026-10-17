@@ -38,6 +38,7 @@ export default function FixDuplicateContent({ win }) {
   const [before, setBefore] = useState(null);
   const [after, setAfter] = useState(null);
   const [note, setNote] = useState("");
+  const [cleared, setCleared] = useState(null);
   const pid = win.payload.paycheckId;
   useEffect(() => {
     axios.get(`${API}/api/problems/duplicate/${pid}`, auth()).then((r) => {
@@ -64,7 +65,8 @@ export default function FixDuplicateContent({ win }) {
     ? finApi.patch(`/paychecks/${rm.id}/void`, { notes: note || defaultNote })
     : axios.post(`${API}/api/archive/items/paychecks/archive`, { ids: [rm.id], notes: note || defaultNote }, auth())), method === "void" ? "Duplicate voided" : "Duplicate archived · its money left the balances", 2);
   const keep = () => run(() => finApi.patch(`/paychecks/${kp.id}/verify`), "Real paycheck approved", 3);
-  const check = () => finApi.get(`/residents/${kp.resident_id}/balances`).then(setAfter);
+  const check = () => Promise.all([finApi.get(`/residents/${kp.resident_id}/balances`), axios.get(`${API}/api/problems`, auth())])
+    .then(([b, p]) => { setAfter(b); setCleared(!p.data.problems.some((x) => x.id.endsWith(`:${rm.id}`))); });
   const btn = "inline-flex items-center gap-1.5 px-3 py-1.5 border rounded-sm font-mono text-[10px] tracking-[0.18em] uppercase disabled:opacity-40";
   return (
     <div data-testid="fix-duplicate" className="p-5 space-y-5">
@@ -98,11 +100,12 @@ export default function FixDuplicateContent({ win }) {
       {step === 3 && <div className="space-y-3">
         {!after ? <button type="button" onClick={check} data-testid="dup-do-check" className={`${btn} border-nex-gold text-nex-gold hover:bg-nex-gold/10`}>Check the balance</button> : <>
           <table className="text-sm" data-testid="dup-balance-table"><thead><tr className="text-nex-muted text-xs"><th className="text-left pr-6">Bucket</th><th className="text-right pr-6">Before</th><th className="text-right">Now</th></tr></thead>
-            <tbody>{Object.keys(after.balances || after).filter((k) => typeof (after.balances || after)[k] === "number").map((k) => {
+            <tbody>{Object.keys(after.balances || after).filter((k) => typeof (after.balances || after)[k] === "number" && (["checking", "savings", "loan", "escrow"].includes(k) || (after.balances || after)[k] !== (before?.balances || before || {})[k])).map((k) => {
               const a = (after.balances || after)[k], b = (before?.balances || before || {})[k];
               return <tr key={k}><td className="pr-6 text-nex-silver">{BUCKET_LABEL[k] || k}</td><td className="pr-6 text-right font-mono text-nex-muted">{money(b ?? 0)}</td><td className={`text-right font-mono ${a !== b ? "text-amber-200" : "text-nex-silver"}`}>{money(a)}</td></tr>;
             })}</tbody></table>
-          <p className="flex items-center gap-2 text-sm text-emerald-300" data-testid="dup-done"><CheckCircle2 className="h-4 w-4" /> Fixed. The duplicate is gone and the problem has cleared from the Problems Inbox.</p>
+          {cleared ? <p className="flex items-center gap-2 text-sm text-emerald-300" data-testid="dup-done"><CheckCircle2 className="h-4 w-4" /> Fixed. The duplicate is gone and the problem has cleared from the Problems Inbox.</p>
+            : <p className="text-sm text-amber-200" data-testid="dup-not-cleared">The duplicate is handled, but the Problems Inbox still lists it. Refresh the inbox in a minute; if it stays, open the paycheck in Campus Residents → Financial.</p>}
           <button type="button" onClick={() => closeWindow(win.id)} data-testid="dup-close" className={`${btn} border-white/15 text-nex-muted hover:text-nex-silver`}>Done</button>
         </>}
       </div>}

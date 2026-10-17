@@ -502,3 +502,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - backend/problems.py GET /api/problems: live collect() of flagged/duplicate paychecks, flagged clearinghouse, overpaid invoices, overdue check-outs, homework to review/overdue, conduct <50, unsigned agreement, no PIN (active residents only); sorted by urgency then date; open_count cached 60s for card metric.
 - Desktop card cap_ops_problems (nex_os migration add_cap_ops_problems) → window ops_problems (OpsProblemsContent: chips, search, HowToFix per row). Header ProblemsBadge. Pillar Board accepts payload.queue. Campus Residents profile now shows Life Pass PIN panel.
 - Known gaps: agreement Take me there opens generic Assignments; invoice_overpaid has no Take me there.
+
+## 2026-06 — Fix it with me (duplicates)
+- GET /api/problems/duplicate/{pid}: finds matches by overlap>=4d / same gross, plus the flag-note hint ("as the DATE paycheck ($X)") for legacy shifted work weeks; recommendation {remove_id, keep_id, method void|archive, why}. All 11 real duplicate flags now resolve.
+- FixDuplicateContent (window fix_duplicate): Compare (swap) → Remove (void/archive with note) → Keep (approve) → Check balance (+ confirms problem cleared). Launched from HowToFix "Fix it with me" (FIX_GUIDES.guide).
+- NEXT: guided fixes for other problem types (flagged paycheck, gross gap, unsigned agreement, no PIN, overdue check-out, homework review, conduct low, invoice overpaid).
