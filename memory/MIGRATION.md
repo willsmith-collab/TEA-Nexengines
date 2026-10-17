@@ -30,3 +30,5 @@
 - Created 44 residents (42 exited + Danny Harris, David Lutey active). Skipped 4 TEST_ deleted. "john doe" (archived) imported as exited — likely test.
 - Landlord: re-ran legacy_landlord.py (+4 invoices, +1 vendor); invoice 22734D3F updated to paid (paid on old site after first import).
 - CUTOVER: run legacy_refresh.py → legacy_bulk_residents.py all → legacy_landlord.py on PROD right before go-live.
+
+- Cutover step: after all legacy paycheck/invoice imports, run `cd /app/backend && python -m scripts.invoice_precedence` (dry run) then `--apply` (invoice paychecks win over hand-entered duplicates).

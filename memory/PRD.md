@@ -507,3 +507,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - GET /api/problems/duplicate/{pid}: finds matches by overlap>=4d / same gross, plus the flag-note hint ("as the DATE paycheck ($X)") for legacy shifted work weeks; recommendation {remove_id, keep_id, method void|archive, why}. All 11 real duplicate flags now resolve.
 - FixDuplicateContent (window fix_duplicate): Compare (swap) → Remove (void/archive with note) → Keep (approve) → Check balance (+ confirms problem cleared). Launched from HowToFix "Fix it with me" (FIX_GUIDES.guide).
 - NEXT: guided fixes for other problem types (flagged paycheck, gross gap, unsigned agreement, no PIN, overdue check-out, homework review, conduct low, invoice overpaid).
+
+## 2026-06 — Invoice paychecks take precedence
+- Rule: a paycheck backed by a labor invoice (source_info.kind invoice, invoice_short_id in fin_invoices not voided) beats any hand-entered/employer/timecard paycheck for the same work week. problems.duplicate() recommends keeping the invoice one; FixDuplicate swap warning skipped when keep is invoice.
+- scripts/invoice_precedence.py (dry run / --apply): applied on preview 2026-06 — 10 hand-entered duplicates archived (money excluded), 7 flagged invoice paychecks re-noted "Source of truth: labor invoice … Approve to post" (left for staff approval per user). RUN AGAIN ON PRODUCTION after the legacy migration.

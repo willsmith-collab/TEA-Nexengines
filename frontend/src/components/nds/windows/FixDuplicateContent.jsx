@@ -114,13 +114,13 @@ export default function FixDuplicateContent({ win }) {
         <div className="space-y-1" data-testid="dup-why">{rec.why.map((w) => <p key={w} className="text-sm text-nex-silver">• {w}</p>)}</div>
         <div className="flex flex-wrap gap-3"><Card p={rm} other={kp} role="remove" /><Card p={kp} other={rm} role="keep" /></div>
         <div className="flex flex-wrap gap-2">
-          {rm.posted && !kp.posted && !sure && (
+          {rm.posted && !kp.posted && kp.source_info?.kind !== "invoice" && !sure && (
             <div data-testid="dup-swap-warning" className="w-full p-3 border border-red-400/40 bg-red-500/[0.06] rounded-sm text-sm text-red-200">
               Careful: the one marked Remove is approved and its money is in the ledger, and the one you'd keep never posted. This is usually backwards.
               <button type="button" onClick={() => setSure(true)} data-testid="dup-swap-sure" className="ml-2 underline">I'm sure</button>
             </div>
           )}
-          <button type="button" disabled={rm.posted && !kp.posted && !sure} onClick={() => setStep(1)} data-testid="dup-confirm-choice" className={`${btn} border-nex-gold text-nex-gold hover:bg-nex-gold/10`}><Check className="h-3 w-3" /> Yes, that's right</button>
+          <button type="button" disabled={rm.posted && !kp.posted && kp.source_info?.kind !== "invoice" && !sure} onClick={() => setStep(1)} data-testid="dup-confirm-choice" className={`${btn} border-nex-gold text-nex-gold hover:bg-nex-gold/10`}><Check className="h-3 w-3" /> Yes, that's right</button>
           <button type="button" onClick={() => { setSwap((s) => !s); setSure(false); }} data-testid="dup-swap" className={`${btn} border-white/15 text-nex-muted hover:text-nex-silver`}><ArrowLeftRight className="h-3 w-3" /> No, swap them</button>
         </div>
       </>}

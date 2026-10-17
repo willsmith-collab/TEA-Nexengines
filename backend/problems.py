@@ -114,7 +114,12 @@ def build(db, get_user) -> APIRouter:
             why.append("Same gross pay." if best["same_gross"] else f"Gross differs: ${pc.get('gross_amount', 0):,.2f} vs ${best.get('gross_amount', 0):,.2f}.")
             if best.get("status") == "flagged" and pc.get("status") != "flagged":
                 remove, keep = best, pc
-            if posted(remove) and not posted(keep):
+            inv = lambda x: (x.get("source_info") or {}).get("kind") == "invoice"  # noqa: E731
+            if inv(remove) != inv(keep):
+                if inv(remove):
+                    remove, keep = keep, remove
+                why.append(f"Invoice paychecks take precedence: keep the one backed by labor invoice {(keep.get('source_info') or {}).get('invoice_short_id')}.")
+            elif posted(remove) and not posted(keep):
                 remove, keep = keep, remove
             label = "the flagged copy" if remove.get("status") == "flagged" else f"the {remove.get('status', '').replace('_', ' ')} copy"
             why.append(f"Remove {label} ({remove.get('employer') or 'paycheck'}, {remove.get('pay_period_start')}→{remove.get('pay_period_end')}, ${remove.get('gross_amount', 0):,.2f})."
