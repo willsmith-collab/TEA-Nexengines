@@ -79,4 +79,40 @@ def build(db, get_user) -> APIRouter:
             counts[x["code"]] = counts.get(x["code"], 0) + 1
         return {"problems": rows, "counts": counts, "total": len(rows)}
 
+    @r.get("/duplicate/{pid}")
+    async def duplicate(pid: str, user=Depends(get_user)):  # noqa: ARG001
+        """Find the paycheck this one duplicates, and recommend which to remove and how."""
+        from datetime import date  # noqa: PLC0415
+        from fastapi import HTTPException  # noqa: PLC0415
+        pc = await db.fin_paychecks.find_one({"id": pid}, {"_id": 0})
+        if not pc:
+            raise HTTPException(status_code=404, detail="Paycheck not found")
+        d = lambda v: date.fromisoformat(str(v)[:10])  # noqa: E731
+        posted = lambda p: bool(p.get("ledger_already_posted") or p.get("ledger_txn_ids") or p.get("status") == "verified")  # noqa: E731
+        matches = []
+        async for o in db.fin_paychecks.find({"resident_id": pc["resident_id"], "id": {"$ne": pid}, "status": {"$ne": "voided"}, "archived": {"$ne": True}}, {"_id": 0}):
+            try:
+                days = (min(d(pc["pay_period_end"]), d(o["pay_period_end"])) - max(d(pc["pay_period_start"]), d(o["pay_period_start"]))).days + 1
+            except Exception:  # noqa: BLE001
+                continue
+            same_gross = abs((o.get("gross_amount") or 0) - (pc.get("gross_amount") or 0)) < 0.01
+            if days < 4 and not (same_gross and days > 0):
+                continue
+            score = days + (5 if same_gross else 0) + (2 if (o.get("employer") or "").lower() == (pc.get("employer") or "").lower() else 0)
+            matches.append({**o, "overlap_days": days, "same_gross": same_gross, "posted": posted(o), "score": score})
+        matches.sort(key=lambda m: -m["score"])
+        best = matches[0] if matches else None
+        why, remove, keep = [], pc, best
+        if best:
+            why.append(f"Both cover the same work week ({best['overlap_days']} days overlap: {pc['pay_period_start']}→{pc['pay_period_end']} and {best['pay_period_start']}→{best['pay_period_end']}).")
+            why.append("Same gross pay." if best["same_gross"] else f"Gross differs: ${pc.get('gross_amount', 0):,.2f} vs ${best.get('gross_amount', 0):,.2f}.")
+            if best.get("status") == "flagged" and pc.get("status") != "flagged":
+                remove, keep = best, pc
+            if posted(remove) and not posted(keep):
+                remove, keep = keep, remove
+            why.append(f"Remove the {remove.get('pay_period_end')} copy" + (" — it was flagged as the duplicate." if remove.get("status") == "flagged" else ".")
+                       + (" Its money is in the ledger, so archiving it also takes that money out of the balances." if posted(remove) else " It never posted to the ledger, so voiding it changes no balance."))
+        return {"paycheck": {**pc, "posted": posted(pc)}, "matches": matches[:3],
+                "recommendation": best and {"remove_id": remove["id"], "keep_id": keep["id"], "method": "archive" if posted(remove) else "void", "why": why}}
+
     return r

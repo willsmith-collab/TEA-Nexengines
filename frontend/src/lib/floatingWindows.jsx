@@ -62,6 +62,7 @@ const DEFAULT_SIZE = {
   fin_paycheck_review: { w: 1040, h: 780 },
   re_sa_controls: { w: 1000, h: 780 },
   ops_problems: { w: 960, h: 780 },
+  fix_duplicate: { w: 860, h: 720 },
   re_properties: { w: 940, h: 760 },
   re_room_assignments: { w: 920, h: 740 },
   re_incidents: { w: 960, h: 780 },

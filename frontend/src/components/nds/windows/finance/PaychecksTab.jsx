@@ -48,7 +48,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       </div>
       {pc.status === "flagged" && !pc.archived && (
         <HowToFix code={(pc.notes || "").startsWith("Likely duplicate") ? "paycheck_duplicate" : "paycheck_flagged"} testid={`fix-paycheck-${pc.id}`}
-          ctx={inCampus ? {} : { residentId: pc.resident_id, paycheckId: pc.id }}
+          ctx={inCampus ? { paycheckId: pc.id } : { residentId: pc.resident_id, paycheckId: pc.id }}
           details={`Flag note: ${pc.notes || "none"} · employer ${pc.employer || "?"} · ${pc.pay_period_start} to ${pc.pay_period_end} · gross ${pc.gross_amount} · split ${JSON.stringify(pc.split)}`} />
       )}
       {pc.status === "verified" && pc.ledger_already_posted && (

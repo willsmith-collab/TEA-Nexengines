@@ -23,6 +23,7 @@ export const FIX_GUIDES = {
       "On the real one, press Keep (or Approve) so it stays in the balances.",
     ],
     go: (c) => campus(c.residentId, "financial", { paycheckId: c.paycheckId }),
+    guide: (c) => (c.paycheckId ? ["fix_duplicate", { title: "Fix it with me · duplicate paycheck", paycheckId: c.paycheckId }] : null),
   },
   gross_gap: {
     title: "Gross pay doesn't match the old portal",

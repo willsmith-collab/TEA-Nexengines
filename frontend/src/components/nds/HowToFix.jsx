@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import axios from "axios";
-import { ArrowUpRight, Lightbulb, Loader2, Sparkles } from "lucide-react";
+import { ArrowUpRight, Lightbulb, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { FIX_GUIDES } from "@/lib/fixGuides";
 
@@ -14,6 +14,7 @@ export function HowToFix({ code, ctx = {}, details = "", testid }) {
   if (!g) return null;
   const id = testid || `fix-${code}`;
   const target = g.go?.(ctx);
+  const guide = g.guide?.(ctx);
   const ask = async () => {
     setBusy(true);
     try {
@@ -35,6 +36,8 @@ export function HowToFix({ code, ctx = {}, details = "", testid }) {
           {ai && <div data-testid={`${id}-ai`} className="pt-2 border-t border-white/10"><div className="font-mono text-[9px] tracking-[0.18em] uppercase text-nex-muted mb-1">For this specific case</div>
             <ol className="list-decimal pl-4 space-y-1 text-nex-silver/90">{ai.map((s) => <li key={s}>{s}</li>)}</ol></div>}
           <div className="flex flex-wrap gap-2 pt-1">
+            {guide && <button type="button" onClick={() => openWindow(...guide)} data-testid={`${id}-guide`}
+              className="inline-flex items-center gap-1 px-2.5 py-1 border border-emerald-400/60 text-emerald-300 font-mono text-[9px] tracking-[0.16em] uppercase rounded-sm hover:bg-emerald-500/10"><Wand2 className="h-3 w-3" /> Fix it with me</button>}
             {target && <button type="button" onClick={() => openWindow(...target)} data-testid={`${id}-go`}
               className="inline-flex items-center gap-1 px-2.5 py-1 border border-nex-gold/60 text-nex-gold font-mono text-[9px] tracking-[0.16em] uppercase rounded-sm hover:bg-nex-gold/10"><ArrowUpRight className="h-3 w-3" /> Take me there</button>}
             {!ai && <button type="button" disabled={busy} onClick={ask} data-testid={`${id}-explain`}
