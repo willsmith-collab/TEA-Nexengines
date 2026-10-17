@@ -101,8 +101,8 @@ export default function ResidentPortalPage() {
 
   const tab = TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "home";
   const go = (k) => { const p = new URLSearchParams(params); p.set("tab", k); setParams(p, { replace: true }); window.scrollTo({ top: 0 }); };
-  const tabBtn = (k, label, Icon, cls) => (
-    <button key={k} type="button" onClick={() => go(k)} data-testid={`portal-tab-${k}`} aria-current={tab === k ? "page" : undefined}
+  const tabBtn = (k, label, Icon, cls, id = `portal-tab-${k}`) => (
+    <button key={k} type="button" onClick={() => go(k)} data-testid={id} aria-current={tab === k ? "page" : undefined}
       className={`${cls} ${tab === k ? "text-[#d4a017]" : "text-white/50 hover:text-white"}`}><Icon className="h-5 w-5" /><span>{label}</span></button>
   );
 
@@ -116,7 +116,7 @@ export default function ResidentPortalPage() {
         <div className="text-xs uppercase tracking-[0.3em] text-[#d4a017]"><TeaWordmark small text="The Exchange Alliance" testid="resident-portal-wordmark" /> · Streets to Stability</div>
         {data && (
           <nav data-testid="portal-tabs-top" className="hidden sm:flex gap-1 border-b border-white/10">
-            {TABS.map(([k, label, Icon]) => tabBtn(k, label, Icon, `inline-flex items-center gap-1.5 px-3 py-2 text-sm border-b-2 -mb-px ${tab === k ? "border-[#d4a017]" : "border-transparent"} [&>svg]:h-4 [&>svg]:w-4`))}
+            {TABS.map(([k, label, Icon]) => tabBtn(k, label, Icon, `inline-flex items-center gap-1.5 px-3 py-2 text-sm border-b-2 -mb-px ${tab === k ? "border-[#d4a017]" : "border-transparent"} [&>svg]:h-4 [&>svg]:w-4`, `portal-toptab-${k}`))}
           </nav>
         )}
         {error ? <p data-testid="portal-error" className="text-red-300">{String(error)}</p>

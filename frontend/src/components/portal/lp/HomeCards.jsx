@@ -8,9 +8,10 @@ export function LifePassCard({ token }) {
   const api = lpApi(token);
   const [s, setS] = useState(null);
   const [f, setF] = useState({ destination: "", expected_return: "" });
-  const load = useCallback(() => api.get("/portal/resident/campus-status").then(setS).catch(() => setS(null)), [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = useCallback(() => api.get("/portal/resident/campus-status").then(setS).catch(() => setS({ error: true })), [token]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
-  if (!s) return null;
+  if (!s) return <section className={`${card} h-[120px] animate-pulse`} data-testid="home-lifepass-loading" />;
+  if (s.error) return <section className={`${card} text-sm text-red-300`} data-testid="home-lifepass-error">Couldn't load your Life Pass. <button type="button" className="underline" onClick={load}>Try again</button></section>;
   const out = s.status === "off_campus";
   const co = s.active_checkout || {};
   const leave = async (e) => {
@@ -44,7 +45,7 @@ export function RoomReadyCard({ token }) {
   const [s, setS] = useState(null);
   const load = useCallback(() => api.get("/portal/resident/room-ready").then(setS).catch(() => setS(null)), [token]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
-  if (!s) return null;
+  if (!s) return <section className={`${card} h-[68px] animate-pulse`} />;
   const tap = async () => { try { await api.post("/portal/resident/room-ready"); toast.success("Room ready sent"); load(); } catch (e) { toast.error(lpErr(e)); } };
   return (
     <section className={`${card} flex items-center gap-3`} data-testid="home-room-ready">

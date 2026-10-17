@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus } from "lucide-react";
-import { lpApi, lpErr, when, day, card, h2, input, btn, ghost } from "@/components/portal/lp/lpApi";
+import { lpApi, lpErr, when, card, h2, input, btn, ghost } from "@/components/portal/lp/lpApi";
 
 const TYPES = [["appointment", "Appointment"], ["court", "Court"], ["work", "Work shift"], ["class", "Class"], ["church", "Church / spiritual"], ["volunteer", "Volunteer"], ["fitness", "Fitness"], ["personal", "Personal"]];
 const toLocal = (iso) => { const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
@@ -27,15 +27,15 @@ function EventForm({ api, rid, ev, onDone, onCancel }) {
     <form onSubmit={save} className={`${card} space-y-2`} data-testid="cal-form">
       <input className={input} required placeholder="What is it?" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} data-testid="cal-form-title" />
       {!ev && <select className={input} value={f.event_type} onChange={(e) => setF({ ...f, event_type: e.target.value })} data-testid="cal-form-type">{TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <label className="text-xs text-white/50">Starts<input type="datetime-local" className={input} required value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} data-testid="cal-form-start" /></label>
         <label className="text-xs text-white/50">Ends<input type="datetime-local" className={input} required value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} data-testid="cal-form-end" /></label>
       </div>
       <input className={input} placeholder="Where (optional)" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} data-testid="cal-form-location" />
       {clash && (
         <div data-testid="cal-form-clash" className="rounded-md border border-red-400/40 bg-red-400/10 p-3 text-sm text-red-100">
-          <b>That time clashes.</b> {clash.message}
-          <ul className="mt-1 list-disc pl-5 text-xs">{(clash.conflicts || []).map((c, i) => <li key={i}>{c.message || c.title}</li>)}</ul>
+          <b>That time clashes.</b>
+          <ul className="mt-1 list-disc pl-5 text-xs">{(clash.conflicts?.length ? clash.conflicts.map((c) => c.message || c.title) : [clash.message]).map((m, i) => <li key={i}>{m}</li>)}</ul>
           Pick another time.
         </div>
       )}
@@ -77,7 +77,7 @@ export default function CalendarTab({ token, rid }) {
       {!rows ? <p className="text-white/50 text-sm">Loading…</p> : !rows.length ? <p data-testid="cal-empty" className="text-white/50 text-sm">Nothing on your calendar for the next 60 days.</p> : (
         Object.entries(byDay).map(([k, list]) => (
           <section key={k} className="space-y-1.5">
-            <h3 className="text-[11px] uppercase tracking-[0.2em] text-white/50">{day(new Date(k).toISOString())}</h3>
+            <h3 className="text-[11px] uppercase tracking-[0.2em] text-white/50">{new Date(list[0].start_time).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</h3>
             {list.map((e) => (
               <div key={e.id} className={`${card} !p-3 flex items-start gap-3`} data-testid={`cal-event-${e.id}`}>
                 <div className="flex-1 min-w-0">

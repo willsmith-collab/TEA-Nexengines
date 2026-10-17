@@ -441,3 +441,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - /login?as=forgot → POST /api/lp/auth/forgot-pin (same message always; one open request per resident in lp_pin_reset_requests; texts case manager — SMS MOCKED until SMSGate keys). Admin: Life Pass window "Forgot PIN requests" list (GET /api/re/pin-reset-requests, dismiss); Pillar LifePassPin box shows "forgot PIN" pill; setting a PIN closes the request.
 - Resident portal installable: /resident-manifest.json ("The Exchange Alliance", start /portal/resident), iOS meta tags, /resident-sw.js (scope /portal/), "Add to Home Screen" tip (Android one-tap, iPhone Share steps), dismissable.
 - Where staff set PINs today: Pillar Engine → open a pillar card → click resident → "Life Pass PIN sign-in" box.
+
+## 2026-06 · Resident website portal = Life Pass app (tested iteration_91: 100% flows; polish fixes applied)
+- /portal/resident now has the app's tabs: Home (greeting, Add-to-Home-Screen tip, Life Pass leave/return, Room ready, memos, schedule) · Money (balances, savings + withdrawal request/history, paychecks report/list, expenses add/remove) · Calendar (work week, add/edit/remove own events, clash shown and blocked) · Program (pillar progress + tasks, homework reflections, roadmap) · More (profile, documents, sign out). Bottom bar on phones, top tabs on desktop; ?tab= persists. Works with PIN sign-in and magic links.
+- Files: pages/ResidentPortalPage.jsx, components/portal/lp/{lpApi,MoneyTab,CalendarTab,ProgramTab,HomeCards}.

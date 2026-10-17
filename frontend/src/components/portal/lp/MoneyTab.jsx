@@ -35,7 +35,7 @@ function Withdraw({ api, savings, onDone }) {
       </form>
       <ul className="divide-y divide-white/5 text-sm" data-testid="money-withdraw-history">
         {savings.requests.slice(0, 8).map((x) => (
-          <li key={x.id} className="flex justify-between py-2"><span className="truncate">{x.reason || x.request_type}</span><span className="text-white/60 shrink-0 ml-2">{money(x.amount)} · <span className={x.status === "pending" ? "text-amber-300" : x.status === "approved" ? "text-emerald-300" : "text-white/50"}>{x.status}</span></span></li>
+          <li key={x.id} className="flex justify-between py-2"><span className="truncate">{day(x.created_at)} · {x.reason || x.request_type}</span><span className="text-white/60 shrink-0 ml-2">{money(x.amount)} · <span className={x.status === "pending" ? "text-amber-300" : x.status === "approved" ? "text-emerald-300" : "text-white/50"}>{x.status}</span></span></li>
         ))}
         {!savings.requests.length && <li className="py-2 text-white/40">No withdrawal requests yet.</li>}
       </ul>
@@ -48,7 +48,7 @@ function Paychecks({ api, rows, onDone }) {
   const [f, setF] = useState({ pay_period_start: "", pay_period_end: "", employer: "", gross_amount: "" });
   const send = async (e) => {
     e.preventDefault();
-    try { await api.post("/portal/resident/financials/paychecks", { ...f, gross_amount: Number(f.gross_amount) }); toast.success("Paycheck sent for staff to verify"); setOpen(false); onDone(); }
+    try { await api.post("/portal/resident/financials/paychecks", { ...f, gross_amount: Number(f.gross_amount) }); toast.success("Paycheck sent for staff to verify"); setOpen(false); setF({ pay_period_start: "", pay_period_end: "", employer: "", gross_amount: "" }); onDone(); }
     catch (err) { toast.error(lpErr(err)); }
   };
   return (
@@ -80,7 +80,10 @@ function Expenses({ api, d, onDone }) {
     try { await api.post("/portal/resident/financials/expenses", { ...f, amount: Number(f.amount) }); toast.success("Expense logged"); setF({ amount: "", category: f.category, note: "" }); onDone(); }
     catch (err) { toast.error(lpErr(err)); }
   };
-  const remove = async (id) => { try { await api.del(`/portal/resident/financials/expenses/${id}`); onDone(); } catch (err) { toast.error(lpErr(err)); } };
+  const remove = async (id) => {
+    if (!window.confirm("Remove this expense?")) return;
+    try { await api.del(`/portal/resident/financials/expenses/${id}`); toast.success("Expense removed"); onDone(); } catch (err) { toast.error(lpErr(err)); }
+  };
   return (
     <section className={`${card} space-y-3`} data-testid="money-expenses">
       <div className="flex items-baseline justify-between"><h2 className={h2}>Expenses</h2><span className="text-sm text-white/60">This month <b data-testid="money-expenses-month" className="text-white">{money(d.this_month_total)}</b></span></div>

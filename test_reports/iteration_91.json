@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only test of the tabbed resident web portal (Home/Money/Calendar/Program/More) with the TEST_LP resident at 390x844 and 1920x800, using both PIN sign-in and the magic link. Every requested flow passed. PIN login sends the resident to /portal/resident. On mobile the bottom bar shows all 5 tabs and the top tabs are hidden; on desktop the top tabs show and the bottom bar is hidden. ?tab= stays after reload. There is no horizontal overflow at 390px (scrollWidth 390). The page has 112px bottom padding and the bar is 54px tall, so the bar does not cover content. HOME: the greeting shows. Life Pass goes from On property to Leaving with a destination, then Off property with 'I'm back on property', then back to On property. Room ready changes to 'Sent' and the button is disabled; a repeat POST returns 409 'Room ready already sent today'. My schedule renders. PortalMemos shows nothing because the resident has no memos. MONEY: all 4 balances show. Asking for more than is available shows the toast 'You can request up to $145.00 right now'. A valid $1 request appears as pending in the history, and available drops to $144. A paycheck shows as 'pending verification'. Adding an expense changes the month total from $12.50 to $24.84; removing it brings it back to $12.50. CALENDAR: the work week shows. A resident event is created with Edit/Remove and 'added by you'. An overlapping event shows cal-form-clash and is not saved. Edit saves. Remove asks for confirmation and then deletes. A staff event created through the SA API shows without Edit/Remove. PROGRAM: pillar progress x4, portal-no-tasks and program-homework (0 open) show. program-roadmap is not shown because there are no milestones. MORE: profile, documents and sign out work; sign out returns to /login?as=resident and clears the token. MAGIC LINK: no Sign out button in the header or on More, the token stays in the URL across all tab switches and a reload.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CalendarTab day headers", "issue": "The day header is built with day(new Date(k).toISOString()), where k is toDateString(), i.e. local midnight. Converting that to ISO/UTC and slicing gives the previous day for any timezone east of UTC (e.g. Asia/Kolkata shows 'Mon, Oct 19' for Tue events). The test browser ran in UTC, so this was not seen; it is a code-review finding. US Eastern is not affected. Fix: build the header from the event's own start_time, e.g. when/toLocaleDateString of list[0].start_time.", "selector": "[data-testid=tab-calendar] h3", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Calendar form (390px)", "issues": ["The Starts/Ends datetime-local inputs sit two to a row (grid-cols-2), so the date part is cut off ('/2026, 03:30 PM'). Stack them on mobile: grid-cols-1 sm:grid-cols-2."]},
+      {"screen": "Calendar clash box", "issues": ["The clash message is shown twice: once in the heading line (clash.message) and again as the only list item (conflicts[0].message), with the same text."]},
+      {"screen": "Money tab", "issues": ["The paycheck form does not reset after submit, so reopening it shows the old values.", "Removing an expense has no confirmation and no toast.", "The withdrawal history shows no dates."]},
+      {"screen": "Home tab", "issues": ["The Life Pass, Room ready and schedule cards load separately and appear one by one, which moves the layout. If campus-status fails, the Life Pass card disappears with no error (the catch sets null)."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: fix the Calendar day-header timezone shift (use the event's start_time for the header).",
+    "Optional: stack the calendar Start/End inputs on mobile.",
+    "Optional: remove the duplicated clash message; reset the paycheck form after submit."
+  ],
+  "critical_code_review_comments": [
+    "ResidentPortalPage.jsx: const TABS is declared between import statements (line 12); move it below all imports (eslint import/first).",
+    "EventForm edit mode sets event_type to 'personal' instead of ev.event_type. It is not sent on PATCH, so this does no harm now, but it is misleading.",
+    "HomeCards/ProgramTab: errors on load are swallowed silently (setS(null)), so a card disappears instead of showing an error."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Left in place (TEST data): 1 pending $1 withdrawal 'TEST_bus pass' and 1 paycheck 'TEST_Employer UI' ($321.45, pending verification). Cleaned up: Life Pass returned to campus, the UI expense deleted, the resident event deleted, the staff event bf15d232... cancelled through the SA API. Room ready was tapped today (ET).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "TEST_LP resident 11c36e04..., phone 8435550199, PIN 482913, magic token rp_pksgUYSE... There are 2 portal-tab-* buttons per tab (top and bottom), so scope selectors with [data-testid=portal-tabs-bottom] or [data-testid=portal-tabs-top]. Homework submit and the roadmap were not exercised because the resident has no open homework or milestones. The test browser timezone was UTC."
+}
