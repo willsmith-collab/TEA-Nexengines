@@ -59,7 +59,7 @@ class TestVoidPath:
         assert d["matches"][0]["posted"] is True and d["matches"][0]["overlap_days"] == 7
         rec = d["recommendation"]
         assert rec["remove_id"] == b and rec["keep_id"] == a and rec["method"] == "void"
-        assert len(rec["why"]) == 3 and "flagged as the duplicate" in rec["why"][2]
+        assert len(rec["why"]) == 3 and "Remove the flagged copy" in rec["why"][2]
         assert "_id" not in d["paycheck"]
 
     def test_from_keep_side(self, s):

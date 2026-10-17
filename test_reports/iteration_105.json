@@ -1,0 +1,29 @@
+{
+  "summary": "Tested the 'Fix it with me' fix for duplicates whose real copy was archived, plus the swap warning and the inline fix when Approve fails. Backend: new tests/test_fix_duplicate_archived.py passes 4/4, and the old tests/test_fix_duplicate.py passes 5/5 after one wording fix in its assertion. Setup: A verified, B flagged with the real-style note, then A archived (Cash in Hand 300 -> 0). GET /api/problems/duplicate/{B} returns recommendation null, matches [] and archived_match.id == A, with archived/posted/overlap_days=7/archived_at/archived_by and no _id. When an active match also exists, archived_match is null and the active one is recommended. UI at 1920x800, opened from Problems Inbox -> paycheck_duplicate -> search: (1) dup-archived-match says 'Found it... archived on 2026-10-17 by QA Super Admin (\"TEST swapped archive\")' and shows both cards (Keep=A verified/posted, Remove=B flagged). Pressing dup-restore restores A (toast shown) and the compare step shows remove=B, keep=A. Then confirm -> void B -> dup-keep-ok -> Next -> check: Cash in Hand $0 -> $300 and dup-done shows. Checked through the API: A verified and active, B voided, balance 300. (2) Swap warning, C verified + D flagged: no warning at first. After dup-swap, dup-swap-warning shows and dup-confirm-choice is disabled. dup-swap-sure enables it and hides the warning. (3) Approve failure: the API rejects an unbalanced split on create (422) and on edit, so I made E unbalanced (gross 200, checking 150) directly in Mongo, to look like a legacy import (TEST data only). F was flagged. In the wizard F was voided, and Approve on E showed dup-keep-error 'Split must sum to the gross amount ($150.00 ≠ $200.00)' with an inline PaycheckRow. Edit -> checking 200 + reason -> Save cleared the error. Approve again -> step 4: Cash in Hand $0 -> $200, dup-done. No page errors. All TEST_DUP105 and TEST_DUP residents were archived and hard-deleted. Holly Marcus and other real data were not touched.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FixDuplicateContent swap warning", "issue": "The 'sure' state is never reset. Once you press 'I'm sure', swapping back and then swapping again into the risky order no longer shows the warning, and Confirm stays enabled.", "selector": "[data-testid=dup-swap-warning]", "priority": "LOW"},
+      {"component": "FixDuplicateContent step 3 inline PaycheckRow", "issue": "The inline row also shows Approve/Void/Flag. Pressing the row's own Approve approves the paycheck, but its onChanged only clears keepError, so the wizard stays on step 3. A second press of 'Approve the real paycheck' then fails because it is already verified. After an inline Edit, kp/d are not refetched, so the cards still hold the old split.", "selector": "[data-testid=dup-keep-error] li", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Fix it with me step 4 after Restore", "issues": ["'Before' is the balance from before the restore ($0), so the table reads $0 -> $300 even though the dedupe itself changed nothing. That is correct but may confuse staff. Consider re-snapshotting 'before' after the restore, or labelling it."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fix_duplicate_archived.py", "/app/backend/tests/test_fix_duplicate.py", "/app/test_reports/pytest/pytest_iter105.xml"],
+  "action_items": [
+    "Optional: reset `sure` to false whenever swap toggles (FixDuplicateContent.jsx).",
+    "Optional: in the step-3 inline PaycheckRow, have onChanged refetch /problems/duplicate/{pid} (or the paycheck). If kp is now verified, move to step 4. Or hide the row's own Approve/Void/Flag buttons."
+  ],
+  "critical_code_review_comments": [
+    "The archived-match copy is fixed: 'Then I'll walk you through removing this flagged copy' even when the open paycheck isn't the flagged one. Harmless for the reported case.",
+    "The void note from the wizard is stored only in the history entry, not in pc.notes. The textarea label says 'saved on the paycheck', which is fine as long as history is shown."
+  ],
+  "updated_files": ["/app/backend/tests/test_fix_duplicate_archived.py (new)", "/app/backend/tests/test_fix_duplicate.py (stale why-text assertion updated to 'Remove the flagged copy')"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "TEST_DUP105 residents (Archived/ActiveWins/Swap/Approve) were created and then all hard-deleted. E's unbalanced split was injected via pymongo for the TEST resident only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && rm -f /tmp/dup105_ids.json && python -m pytest tests/test_fix_duplicate_archived.py tests/test_fix_duplicate.py -o addopts='' -p no:randomly. Both leave TEST_DUP* residents for UI use, so clean up afterwards: archive (reason left_voluntarily), then POST /api/archive/items/residents/delete. Wizard open path: problems-badge -> problems-filter-paycheck_duplicate -> problems-search -> problem-fix-paycheck_duplicate-{pid}-toggle -> -guide. Do not touch Holly Marcus or other real residents."
+}

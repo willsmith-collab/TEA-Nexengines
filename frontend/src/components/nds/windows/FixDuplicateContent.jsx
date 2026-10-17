@@ -64,6 +64,7 @@ export default function FixDuplicateContent({ win }) {
         setRestored(true);
         const r = await axios.get(`${API}/api/problems/duplicate/${pid}`, auth());
         setD(r.data);
+        setBefore(await finApi.get(`/residents/${r.data.paycheck.resident_id}/balances`));
         window.dispatchEvent(new CustomEvent("fin:paycheck-logged"));
       } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
     };
@@ -120,7 +121,7 @@ export default function FixDuplicateContent({ win }) {
             </div>
           )}
           <button type="button" disabled={rm.posted && !kp.posted && !sure} onClick={() => setStep(1)} data-testid="dup-confirm-choice" className={`${btn} border-nex-gold text-nex-gold hover:bg-nex-gold/10`}><Check className="h-3 w-3" /> Yes, that's right</button>
-          <button type="button" onClick={() => setSwap((s) => !s)} data-testid="dup-swap" className={`${btn} border-white/15 text-nex-muted hover:text-nex-silver`}><ArrowLeftRight className="h-3 w-3" /> No, swap them</button>
+          <button type="button" onClick={() => { setSwap((s) => !s); setSure(false); }} data-testid="dup-swap" className={`${btn} border-white/15 text-nex-muted hover:text-nex-silver`}><ArrowLeftRight className="h-3 w-3" /> No, swap them</button>
         </div>
       </>}
       {step === 1 && <div className="space-y-3">
@@ -136,7 +137,12 @@ export default function FixDuplicateContent({ win }) {
           {keepError && <div data-testid="dup-keep-error" className="p-3 border border-amber-400/40 bg-amber-500/[0.06] rounded-sm text-sm space-y-2">
             <p className="text-amber-200">It can't be approved yet: {keepError}</p>
             <p className="text-nex-silver">Fix it right here: press Edit, correct the split so it adds up to the gross, Save, then press Approve again.</p>
-            <ul className="border border-white/10 rounded-sm"><PaycheckRow pc={kp} inCampus onChanged={() => setKeepError(null)} /></ul>
+            <ul className="border border-white/10 rounded-sm"><PaycheckRow pc={kp} inCampus onChanged={async () => {
+              setKeepError(null);
+              const r = await axios.get(`${API}/api/problems/duplicate/${pid}`, auth()).catch(() => null);
+              const fresh = r && [r.data.paycheck, ...r.data.matches].find((p) => p.id === kp.id);
+              if (fresh && fresh.status === "verified") setStep(3); else if (r) setD(r.data);
+            }} /></ul>
           </div>}
           <button type="button" disabled={busy} onClick={keep} data-testid="dup-do-keep" className={`${btn} border-emerald-400/60 text-emerald-300 hover:bg-emerald-500/10`}>{busy && <Loader2 className="h-3 w-3 animate-spin" />} Approve the real paycheck</button>
         </> : <>
