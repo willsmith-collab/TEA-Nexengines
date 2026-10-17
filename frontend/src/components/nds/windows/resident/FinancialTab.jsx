@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { finApi, money } from "@/lib/financeApi";
+import { PaycheckRow } from "@/components/nds/windows/finance/PaychecksTab";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
 const words = (s) => (s ? String(s).replace(/_/g, " ") : "—");
@@ -38,8 +39,9 @@ const Gap = ({ s }) => (
   </div>
 );
 
-export default function FinancialTab({ resident }) {
+export default function FinancialTab({ resident, focus }) {
   const [d, setD] = useState(null);
+  const [tick, setTick] = useState(0);
   useEffect(() => {
     const rid = resident.id;
     Promise.all([
@@ -51,7 +53,7 @@ export default function FinancialTab({ resident }) {
       axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/lp/residents/${rid}/financial/expenses`,
         { headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } }).then((r) => r.data).catch(() => ({ expenses: [] })),
     ]).then(([b, l, p, s, g, x]) => setD({ balances: b?.balances || {}, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x }));
-  }, [resident.id]);
+  }, [resident.id, tick]);
   if (!d) return <p data-testid="financial-loading" className="text-sm text-nex-muted">Loading…</p>;
   const rows = d.ledger?.items || d.ledger?.rows || d.ledger?.transactions || [];
   const payouts = d.legacy?.session_payouts || [];
@@ -68,6 +70,11 @@ export default function FinancialTab({ resident }) {
           ))}
         </div>
       </Section>
+      {focus?.paycheckId && d.paychecks.some((p) => p.id === focus.paycheckId) && (
+        <Section title="Editing paycheck" testId="financial-focus-paycheck">
+          <ul className="border border-nex-gold/40 rounded-sm"><PaycheckRow pc={d.paychecks.find((p) => p.id === focus.paycheckId)} inCampus startEditing onChanged={() => { setTick((n) => n + 1); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); }} /></ul>
+        </Section>
+      )}
       {d.legacy?.summary && <Gap s={d.legacy.summary} />}
       <Section title={`Paychecks · ${d.paychecks.length}`} testId="financial-paychecks">
         {d.paychecks.length ? d.paychecks.map((p) => (

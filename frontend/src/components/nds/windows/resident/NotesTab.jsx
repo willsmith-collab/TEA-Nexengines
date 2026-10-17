@@ -47,7 +47,6 @@ const Note = ({ n, manage, onDone, openConduct }) => (
       {n.label && <span className="font-mono text-[9px] uppercase tracking-wider text-nex-muted">{n.label}</span>}
       <span className="text-[11px] text-nex-muted">{n.author?.name || n.author?.email || "—"} · {fmtDateTime(n.created_at)}{n.archived ? ` · archived: ${n.archive_reason}` : ""}</span>
       {n.incident_id && <button type="button" onClick={openConduct} data-testid={`note-incident-link-${n.id}`} className="inline-flex items-center gap-1 text-[11px] text-nex-gold"><Gavel className="h-3 w-3" /> Incident on Conduct card</button>}
-      {manage && !n.archived && <ArchiveNote n={n} onDone={onDone} />}
     </div>
     <p className="text-sm text-nex-silver/90 whitespace-pre-wrap">{n.body}</p>
     {(n.follow_ups || []).map((f, i) => (

@@ -48,8 +48,6 @@ const Memo = ({ m, manage, onDone }) => {
         <div className="flex flex-wrap gap-2 pt-1">
           <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply…" data-testid={`memo-reply-input-${m.id}`} className={`${inputCls} !py-1 flex-1`} />
           <button type="button" disabled={!reply.trim()} onClick={() => act(() => reApi.post(`/memos/${m.id}/replies`, { body: reply }).then(() => setReply("")))} data-testid={`memo-reply-send-${m.id}`} className="font-mono text-[10px] uppercase text-nex-gold disabled:opacity-40">Reply</button>
-          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason to archive" data-testid={`memo-archive-reason-${m.id}`} className={`${inputCls} !py-1 !w-44`} />
-          <button type="button" disabled={!reason.trim()} onClick={() => act(() => reApi.patch(`/memos/${m.id}/archive`, { reason }))} data-testid={`memo-archive-${m.id}`} className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-red-300 disabled:opacity-40"><Archive className="h-3 w-3" /> Archive</button>
         </div>
       )}
     </li>

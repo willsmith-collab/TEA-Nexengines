@@ -15,6 +15,7 @@ import LifeSkillsTab from "./LifeSkillsTab";
 import FinancialTab from "./FinancialTab";
 import ReviewsTab from "./ReviewsTab";
 import { ArchivePanel } from "./ArchivePanel";
+import ResidentArchiveTab from "./ResidentArchiveTab";
 import ResidentWeekWidget from "@/components/nds/windows/sch/ResidentWeekWidget";
 
 const TABS = [
@@ -30,12 +31,13 @@ const TABS = [
   ["phase", "Phase", PhaseTab],
   ["documents", "Documents", DocumentsTab],
   ["reviews", "Reviews", ReviewsTab],
+  ["archive", "Archive", ResidentArchiveTab],
 ];
 
-export default function ResidentDetail({ residentId, onBack, onChanged }) {
+export default function ResidentDetail({ residentId, onBack, onChanged, focus }) {
   const [resident, setResident] = useState(null);
   const [error, setError] = useState(null);
-  const [tab, setTab] = useState("profile");
+  const [tab, setTab] = useState(focus?.tab || "profile");
 
   const [docCount, setDocCount] = useState(null);
   const load = () => {
@@ -89,7 +91,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged }) {
       <div className="flex-1 overflow-y-auto p-5">
         {error ? <p className="text-red-300 text-sm">{error}</p>
           : !resident ? <div className="flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
-          : <Active resident={resident} onChanged={refresh} />}
+          : <Active resident={resident} onChanged={refresh} focus={focus} />}
       </div>
     </div>
   );

@@ -74,11 +74,12 @@ function ResidentRow({ r, onOpen, checked, onCheck }) {
   );
 }
 
-export default function CampusResidentContent() {
+export default function CampusResidentContent({ win }) {
+  const focus = win?.payload?.focus;
   const [state, setState] = useState({ loading: true, rows: [], error: null });
   const [attempt, setAttempt] = useState(0);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(focus?.residentId || null);
   const [rawView, setView] = usePersisted("tea_re_view", "active");
   const view = normView(rawView);
   const [sort, setSort] = usePersisted("tea_re_sort", "name_asc");
@@ -98,7 +99,7 @@ export default function CampusResidentContent() {
   }, [attempt]);
 
   if (selected) {
-    return <ResidentDetail residentId={selected} onBack={() => { setSelected(null); setAttempt((n) => n + 1); }} />;
+    return <ResidentDetail residentId={selected} focus={focus?.residentId === selected ? focus : null} onBack={() => { setSelected(null); setAttempt((n) => n + 1); }} />;
   }
 
   const counts = countViews(state.rows);

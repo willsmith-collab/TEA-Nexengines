@@ -486,3 +486,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Normal card list endpoints filter archived != True (balances/aggregates untouched).
 - Frontend: /admin/archive-center (System Console), BulkArchiveBar (simple yes/no delete dialog), Campus Residents checkboxes + group archive/unarchive/SA delete.
 - Note: stored files in object storage are not removed on hard delete.
+
+## 2026-06 — Campus Residents as source of truth + money archive
+- Archiving money (paychecks, penalties, savings, invoices, rent roll, ledger rows) sets excluded_from_balance + archive_excluded on linked fin_transactions (reference_id / paycheck ledger_txn_ids) → balances, reports, recap drop; unarchive restores. Hard delete of money kinds removes those rows.
+- Resident archive sweeps non-tracking bucket balances into fin_archived_funds (archive_sweep txns); unarchive returns held funds (archive_return); startup migrate_archived sweeps previously archived residents (funds_swept_at). /admin/archived-funds (SA): redirect held funds to program_fee / overhead (archive_redirect) or write off.
+- Resident detail has an Archive tab (ResidentArchiveTab → Archive Center Items with resident_id): per type views, group archive/unarchive, SA delete. Archive Center page now only shows non-resident kinds (partners, vendors, properties, templates, generated docs, tasks).
+- Per-item archive buttons removed from Notes/Memo/Documents tabs (standalone cards). Paycheck Edit outside Campus opens a new Campus Residents window focused on resident → Financial → "Editing paycheck".
+- TODO: checkboxes directly inside each resident tab list (currently via the Archive tab); edit redirect for other record types as their edit flows are added.

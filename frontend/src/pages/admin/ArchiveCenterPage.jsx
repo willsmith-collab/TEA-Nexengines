@@ -6,7 +6,7 @@ import { BulkArchiveBar, archiveApi } from "@/components/nds/BulkArchiveBar";
 
 const when = (v) => (v ? String(v).slice(0, 10) : "");
 
-function KindList({ kinds, kind, setKind }) {
+export function KindList({ kinds, kind, setKind }) {
   const groups = [...new Set(kinds.map((k) => k.group))];
   return (
     <nav data-testid="archive-kinds" className="space-y-4">
@@ -26,13 +26,13 @@ function KindList({ kinds, kind, setKind }) {
   );
 }
 
-function Items({ kind, meta, onChanged }) {
+export function Items({ kind, meta, onChanged, residentId = "" }) {
   const [view, setView] = useState("archived");
   const [q, setQ] = useState("");
   const [data, setData] = useState(null);
   const [sel, setSel] = useState([]);
-  const load = useCallback((skip = 0) => archiveApi.get(`/items/${kind}`, { view, q, skip, limit: 100 })
-    .then((d) => setData((prev) => (skip && prev ? { ...d, items: [...prev.items, ...d.items] } : d))), [kind, view, q]);
+  const load = useCallback((skip = 0) => archiveApi.get(`/items/${kind}`, { view, q, skip, limit: 100, resident_id: residentId })
+    .then((d) => setData((prev) => (skip && prev ? { ...d, items: [...prev.items, ...d.items] } : d))), [kind, view, q, residentId]);
   useEffect(() => { setSel([]); setData(null); const t = setTimeout(() => load(), 250); return () => clearTimeout(t); }, [load]);
   const k = meta.kinds.find((x) => x.kind === kind);
   const items = data?.items || [];
@@ -85,8 +85,12 @@ function Items({ kind, meta, onChanged }) {
 export default function ArchiveCenterPage() {
   const [meta, setMeta] = useState(null);
   const [error, setError] = useState(null);
-  const [kind, setKind] = useState(() => localStorage.getItem("tea_archive_kind") || "residents");
-  const loadMeta = () => archiveApi.get("/kinds").then(setMeta).catch((e) => setError(e?.response?.data?.detail || "Couldn't load the Archive Center"));
+  const [kind, setKind] = useState(() => localStorage.getItem("tea_archive_kind") || "partners");
+  const loadMeta = () => archiveApi.get("/kinds").then((d) => {
+    const kinds = d.kinds.filter((k) => k.group === "Everything else" || k.kind === "tasks");
+    setMeta({ ...d, kinds });
+    if (!kinds.some((k) => k.kind === kind)) setKind(kinds[0]?.kind);
+  }).catch((e) => setError(e?.response?.data?.detail || "Couldn't load the Archive Center"));
   useEffect(() => { loadMeta(); }, []);
   const pick = (k) => { localStorage.setItem("tea_archive_kind", k); setKind(k); };
   return (
@@ -96,7 +100,7 @@ export default function ArchiveCenterPage() {
         <div>
           <div className="font-mono text-[10px] tracking-[0.3em] uppercase text-[#d4a017]">System</div>
           <h1 className="text-4xl sm:text-5xl font-semibold mt-1">Archive Center</h1>
-          <p className="text-white/60 mt-2 text-sm">Archived items are hidden from their normal cards. Money totals never change. Super admins can permanently delete archived items.</p>
+          <p className="text-white/60 mt-2 text-sm">Records not tied to a resident: partners, vendors, properties, templates and staff tasks. Resident information is archived from Campus Residents → the resident → Archive tab. Super admins can permanently delete archived items.</p>
         </div>
         {error && <p data-testid="archive-center-error" className="text-red-300">{error}</p>}
         {meta && (

@@ -32,7 +32,7 @@ KINDS = {
     "savings": ("Savings requests", "Money", "fin_savings_requests", "flag", ("request_type", "status"), ("amount", "reason"), "created_at"),
     "ledger": ("Ledger entries", "Money", "fin_transactions", "flag", ("type", "bucket"), ("amount", "description"), "created_at"),
     "invoices": ("Invoices", "Money", "fin_invoices", "flag", ("invoice_number", "status"), ("total_amount",), "pay_date"),
-    "vendors": ("Vendors", "Money", "fin_vendors", "flag", ("name",), ("type",), "created_at"),
+    "vendors": ("Vendors", "Everything else", "fin_vendors", "flag", ("name",), ("type",), "created_at"),
     "rent_roll": ("Rent roll", "Money", "fin_rent_roll", "flag", ("period_label", "period_start"), ("amount_due", "status"), "due_date"),
     "events": ("Appointments & sessions", "Schedule", "sch_events", "flag", ("title", "event_type"), ("location", "status"), "start_time"),
     "tasks": ("Tasks", "Schedule", "sch_tasks", "flag", ("title",), ("notes", "status"), "date"),
@@ -42,6 +42,39 @@ KINDS = {
     "generated_docs": ("Generated documents", "Everything else", "doc_documents", "flag", ("title",), ("status",), "created_at"),
 }
 SKIP_PURGE = {"users", "sys_deletion_log"}
+MONEY = {"paychecks", "penalties", "savings", "invoices", "rent_roll"}
+
+
+def money_txns(kind: str, ids: list) -> dict:
+    """Ledger rows whose money belongs to these records (archiving them takes the money out of balances)."""
+    if kind == "ledger":
+        return {"id": {"$in": ids}}
+    return {"reference_id": {"$in": ids}}
+
+
+async def money_out(db, kind: str, ids: list, user: dict) -> int:
+    if kind not in MONEY and kind != "ledger":
+        return 0
+    flt = money_txns(kind, ids)
+    if kind == "paychecks":
+        extra = [t for p in await db.fin_paychecks.find({"id": {"$in": ids}}, {"_id": 0, "ledger_txn_ids": 1}).to_list(500) for t in p.get("ledger_txn_ids") or []]
+        flt = {"$or": [{"reference_id": {"$in": ids}}, {"id": {"$in": extra}}]}
+    res = await db.fin_transactions.update_many({**flt, "excluded_from_balance": {"$ne": True}}, {"$set": {
+        "excluded_from_balance": True, "archive_excluded": True, "archived": True, "exclusion_reason": "archived", "archived_by": actor(user), "archived_at": now()}})
+    return res.modified_count
+
+
+async def money_back(db, kind: str, ids: list) -> int:
+    if kind not in MONEY and kind != "ledger":
+        return 0
+    if kind == "paychecks":
+        extra = [t for p in await db.fin_paychecks.find({"id": {"$in": ids}}, {"_id": 0, "ledger_txn_ids": 1}).to_list(500) for t in p.get("ledger_txn_ids") or []]
+        flt = {"$or": [{"reference_id": {"$in": ids}}, {"id": {"$in": extra}}]}
+    else:
+        flt = money_txns(kind, ids)
+    res = await db.fin_transactions.update_many({**flt, "archive_excluded": True}, {"$set": {"excluded_from_balance": False, "archived": False, "exclusion_reason": None},
+                                                                                     "$unset": {"archive_excluded": ""}})
+    return res.modified_count
 
 
 def archived_q(mode, archived: bool) -> dict:
@@ -60,6 +93,19 @@ def is_arch(mode, d: dict) -> bool:
 
 def _txt(d: dict, fields) -> str:
     return " · ".join(str(d[f]) for f in fields if d.get(f) not in (None, ""))[:160]
+
+
+def rq(kind: str, rid: str):
+    """Filter for one resident's records (None if this record type isn't tied to residents)."""
+    if not rid:
+        return {}
+    if kind in ("events",):
+        return {"assigned_resident_ids": rid}
+    if kind in ("incidents", "invoices"):
+        return {"resident_ids": rid}
+    if kind in ("tasks", "vendors", "partners", "properties", "templates", "generated_docs", "residents"):
+        return None
+    return {"resident_id": rid}
 
 
 class IdsIn(BaseModel):
@@ -87,20 +133,25 @@ def build(db, get_user) -> APIRouter:
         return ids
 
     @r.get("/kinds")
-    async def kinds(user=Depends(get_user)):
+    async def kinds(resident_id: str = "", user=Depends(get_user)):
         need(user)
         out = []
         for k, (label, group, coll, mode, *_rest) in KINDS.items():
-            a = await db[coll].count_documents(archived_q(mode, True))
-            t = await db[coll].count_documents({})
+            if resident_id and (k == "residents" or group not in ("Resident records", "Money", "Schedule")):
+                continue
+            base = rq(k, resident_id)
+            if resident_id and base is None:
+                continue
+            a = await db[coll].count_documents({**(base or {}), **archived_q(mode, True)})
+            t = await db[coll].count_documents(base or {})
             out.append({"kind": k, "label": label, "group": group, "archived": a, "active": max(t - a, 0), "all": t})
         return {"kinds": out, "reasons": [{"key": k, "label": v} for k, v in ARCHIVE_REASONS.items()], "can_delete": is_sa(user)}
 
     @r.get("/items/{kind}")
-    async def items(kind: str, view: str = "archived", q: str = "", skip: int = 0, limit: int = 100, user=Depends(get_user)):
+    async def items(kind: str, view: str = "archived", q: str = "", skip: int = 0, limit: int = 100, resident_id: str = "", user=Depends(get_user)):
         need(user)
         label, group, coll, mode, tf, sf, df = kind_of(kind)
-        flt = {} if view == "all" else archived_q(mode, view == "archived")
+        flt = {**(rq(kind, resident_id) or {}), **({} if view == "all" else archived_q(mode, view == "archived"))}
         if q.strip():
             rx = {"$regex": re.escape(q.strip()), "$options": "i"}
             flt = {"$and": [flt, {"$or": [{f: rx} for f in (*tf, *sf)]}]}
@@ -137,7 +188,8 @@ def build(db, get_user) -> APIRouter:
         st = {"pre_archive_status": "$status", "status": mode[1]} if isinstance(mode, tuple) else {}
         res = await db[coll].update_many({"id": {"$in": ids}, **archived_q(mode, False)}, [{"$set": {
             "archived": True, "archived_at": now(), "archived_by": {"$literal": actor(user)}, "archive_reason": {"$literal": (body.notes or "").strip()[:500] or None}, **st}}])
-        return {"archived": res.modified_count, "skipped": len(ids) - res.modified_count}
+        moved = await money_out(db, kind, ids, user)
+        return {"archived": res.modified_count, "skipped": len(ids) - res.modified_count, "ledger_rows_excluded": moved}
 
     @r.post("/items/{kind}/unarchive")
     async def unarchive(kind: str, body: IdsIn, user=Depends(get_user)):
@@ -156,7 +208,8 @@ def build(db, get_user) -> APIRouter:
         st = {"status": {"$ifNull": ["$pre_archive_status", mode[2]]}} if isinstance(mode, tuple) else {}
         res = await db[coll].update_many({"id": {"$in": ids}, **archived_q(mode, True)}, [{"$set": {
             "archived": False, "unarchived_at": now(), "unarchived_by": {"$literal": actor(user)}, **st}}])
-        return {"unarchived": res.modified_count, "skipped": len(ids) - res.modified_count}
+        back = await money_back(db, kind, ids)
+        return {"unarchived": res.modified_count, "skipped": len(ids) - res.modified_count, "ledger_rows_restored": back}
 
     @r.post("/items/{kind}/delete")
     async def hard_delete(kind: str, body: IdsIn, user=Depends(get_user)):
@@ -179,6 +232,9 @@ def build(db, get_user) -> APIRouter:
                         p += (await db[n].update_many({"assigned_resident_ids": rid}, {"$pull": {"assigned_resident_ids": rid, "self_booked_resident_ids": rid}})).modified_count
                     if d or p:
                         linked[n] = linked.get(n, 0) + d + p
+        if kind in MONEY:
+            gone = [t["id"] for t in targets]
+            linked["fin_transactions"] = (await db.fin_transactions.delete_many({"reference_id": {"$in": gone}, "archive_excluded": True})).deleted_count
         res = await db[coll].delete_many({"id": {"$in": [t["id"] for t in targets]}})
         await db.sys_deletion_log.insert_one({"at": now(), "by": actor(user), "kind": kind, "count": res.deleted_count,
                                               "items": [{"id": t["id"], "title": _txt(t, tf)} for t in targets], "linked": linked})

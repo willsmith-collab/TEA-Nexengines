@@ -27,6 +27,9 @@ TYPES = {
     "paycheck_split": "Gross paycheck intake, splits into bucket rows",
     "outside_income": "Self-reported outside income",
     "recoupment": "Agency or foundation recoupment",
+    "archive_sweep": "Resident archived: balance moved to Archived Funds",
+    "archive_return": "Resident unarchived: balance returned from Archived Funds",
+    "archive_redirect": "Archived Funds redirected to program fees or administrative cost",
 }
 BUCKETS = ("checking", "savings", "loan", "escrow", "program_fee", "payout", "penalty", "payroll", "overhead")
 TRACKING_BUCKETS = ("program_fee", "payroll", "overhead")

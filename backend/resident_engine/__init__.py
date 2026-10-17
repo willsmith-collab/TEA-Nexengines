@@ -28,6 +28,8 @@ async def migrate_round2(db) -> None:
     """Idempotent: exited → archived (logged), default intake_status, legacy document backfill."""
     res = db.re_residents
     await archive.migrate_exited(db)
+    from finance_engine.archived_funds import migrate_archived  # noqa: PLC0415
+    await migrate_archived(db)
     await res.update_many({"intake_status": {"$exists": False}}, {"$set": {"intake_status": "not_started"}})
     await documents.backfill(db)
     await sanctuary.migrate(db)

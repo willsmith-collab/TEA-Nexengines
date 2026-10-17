@@ -7,10 +7,13 @@ import PaycheckForm, { SPLIT_KEYS } from "@/components/nds/windows/finance/Paych
 import { PaycheckEdit, PaycheckHistory } from "@/components/nds/windows/finance/PaycheckEdit";
 import { CorrectionButton, PaycheckCorrection } from "@/components/nds/windows/finance/PaycheckCorrection";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { useFloatingWindows } from "@/lib/floatingWindows";
 
-export function PaycheckRow({ pc, onChanged, onLog }) {
+export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditing = false }) {
   const [flagging, setFlagging] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
+  const { openWindow } = useFloatingWindows();
+  const editInCampus = () => openWindow("campus_residents", { title: "Campus Residents", focus: { residentId: pc.resident_id, tab: "financial", paycheckId: pc.id } });
   const [voiding, setVoiding] = useState(false);
   const [correcting, setCorrecting] = useState(false);
   const isSuper = useIsSuper();
@@ -59,7 +62,7 @@ export function PaycheckRow({ pc, onChanged, onLog }) {
             </>
           ) : <>
           <button type="button" disabled={busy} onClick={() => act("verify", undefined, pc.ledger_already_posted ? "Kept · nothing posted again" : "Approved · posted to ledger")} data-testid={`fin-paycheck-verify-${pc.id}`} className={btnGreen}>Approve</button>
-          <button type="button" disabled={busy} onClick={() => setEditing(true)} data-testid={`fin-paycheck-edit-${pc.id}`} className={btnGold}>Edit</button>
+          <button type="button" disabled={busy} onClick={() => (inCampus ? setEditing(true) : editInCampus())} data-testid={`fin-paycheck-edit-${pc.id}`} className={btnGold}>Edit</button>
           {onLog && <button type="button" onClick={onLog} data-testid={`fin-paycheck-log-new-${pc.id}`} className={`${btnGold} inline-flex items-center gap-1.5`}><Plus className="h-3 w-3" /> Log paycheck</button>}
           {!voiding ? <button type="button" disabled={busy} onClick={() => setVoiding(true)} data-testid={`fin-paycheck-void-${pc.id}`} className={btnRed}>Void</button> : (
             <>

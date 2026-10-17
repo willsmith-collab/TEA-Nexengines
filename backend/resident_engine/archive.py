@@ -61,6 +61,9 @@ async def archive_one(db, rid: str, user: dict, reason: str, notes: Optional[str
         raise HTTPException(status_code=409, detail="Resident is already archived")
     notes = (notes or "").strip()[:4000] or None
     closed = await cascade(db, rid, user, reason)
+    from finance_engine.archived_funds import sweep  # noqa: PLC0415
+    closed["moved_to_archived_funds"] = await sweep(db, user, rid)
+    await db[C["residents"]].update_one({"id": rid}, {"$set": {"funds_swept_at": now()}})
     ts = now()
     await log_resident(db, rid, history_entry(user, "status", res["status"], "archived",
                                               f"Archived · {ARCHIVE_REASONS[reason]}" + (f" · {notes}" if notes else "")), {
@@ -74,6 +77,9 @@ async def unarchive_one(db, rid: str, user: dict) -> None:
     res = await get_or_404(db, "residents", rid, "Resident")
     if res["status"] != "archived":
         raise HTTPException(status_code=409, detail="Resident is not archived")
+    from finance_engine.archived_funds import restore  # noqa: PLC0415
+    await restore(db, user, rid)
+    await db[C["residents"]].update_one({"id": rid}, {"$set": {"funds_swept_at": None}})
     await log_resident(db, rid, history_entry(user, "status", "archived", "active", "Unarchived · returned to active"), {
         "status": "active", "unarchived_at": now(), "unarchived_by": actor(user), "updated_at": now(), "updated_by": actor(user)})
 
