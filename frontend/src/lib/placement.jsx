@@ -10,6 +10,7 @@ const CONSOLE_LINKS = [
   ["/admin/roi", "line-chart", "Credit ROI Dashboard", "Super Admin · ECU burn + profit tracker", true],
   ["/admin/pillar-health", "heart-pulse", "Pillar Health", "Super Admin · pillar pipeline + AI budget", true],
   ["/admin/lesson-voice", "audio-lines", "Lesson Voice", "Super Admin · compare + pick the homework narrator · credits", true],
+  ["/admin/archive-center", "archive", "Archive Center", "Active / Archived / All for every record · group archive · SA permanent delete"],
   ["/admin/db", "database", "Database Manager", "Archive + hard delete rows across every collection", true],
   ["/admin/billing", "receipt", "Credits & Billing", "Burn rate · topup ledger · daily usage"],
   ["/admin/briefs", "inbox", "Briefs Inbox", "Every friction audit brief · triage"],

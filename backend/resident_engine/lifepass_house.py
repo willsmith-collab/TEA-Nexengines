@@ -108,10 +108,10 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/residents/{rid}/ambassador-checkins")
     async def amb_hist(rid: str, user=Depends(get_user)):  # noqa: ARG001
-        return {"rows": await db[WEEKLY].find({"resident_id": rid, "kind": "ambassador"}, {"_id": 0}).sort("submitted_at", -1).to_list(200)}
+        return {"rows": await db[WEEKLY].find({"resident_id": rid, "kind": "ambassador", "archived": {"$ne": True}}, {"_id": 0}).sort("submitted_at", -1).to_list(200)}
 
     @r.get("/residents/{rid}/spiritual-checkins")
     async def spi_hist(rid: str, user=Depends(get_user)):  # noqa: ARG001
-        return {"rows": await db[WEEKLY].find({"resident_id": rid, "kind": "spiritual"}, {"_id": 0}).sort("submitted_at", -1).to_list(200)}
+        return {"rows": await db[WEEKLY].find({"resident_id": rid, "kind": "spiritual", "archived": {"$ne": True}}, {"_id": 0}).sort("submitted_at", -1).to_list(200)}
 
     return r

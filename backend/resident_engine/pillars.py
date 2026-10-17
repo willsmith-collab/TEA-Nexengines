@@ -87,7 +87,7 @@ def build(db, get_user) -> APIRouter:
     @r.get("/pillar-assignments")
     async def list_assignments(status: Optional[str] = None, resident_id: Optional[str] = None,
                                pillar_id: Optional[str] = None, user=Depends(get_user)):  # noqa: ARG001
-        flt = {k: v for k, v in {"status": status, "resident_id": resident_id, "pillar_id": pillar_id}.items() if v}
+        flt = {"archived": {"$ne": True}, **{k: v for k, v in {"status": status, "resident_id": resident_id, "pillar_id": pillar_id}.items() if v}}
         await mark_overdue(db, {k: v for k, v in flt.items() if k != "status"})
         docs = await db[C["pillar_assignments"]].find(flt, {"_id": 0, "node_snapshot": 0}).sort("assigned_at", -1).to_list(5000)
         names = {r["id"]: f"{r['first_name']} {r['last_name']}" for r in await db[C["residents"]].find(

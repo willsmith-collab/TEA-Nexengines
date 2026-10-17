@@ -3,6 +3,8 @@ import { Loader2, Search, User2, Database, WifiOff, RotateCw, ArrowRight } from 
 import { reApi, errMsg } from "@/lib/residentApi";
 import ResidentDetail from "@/components/nds/windows/resident/ResidentDetail";
 import { ArchiveViewChips, countViews, inView, normView } from "@/components/nds/ArchiveView";
+import { BulkArchiveBar } from "@/components/nds/BulkArchiveBar";
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 
 const fullName = (r) => `${r.first_name} ${r.last_name}`;
 const byName = (a, b) => fullName(a).localeCompare(fullName(b));
@@ -52,9 +54,10 @@ function RosterControls({ view, setView, sort, setSort, counts }) {
   );
 }
 
-function ResidentRow({ r, onOpen }) {
+function ResidentRow({ r, onOpen, checked, onCheck }) {
   return (
-    <li>
+    <li className="flex items-center">
+      {onCheck && <input type="checkbox" checked={checked} onChange={() => onCheck(r.id)} data-testid={`campus-resident-check-${r.id}`} aria-label="Select resident" className="ml-5" />}
       <button type="button" onClick={() => onOpen(r.id)} data-testid={`campus-resident-row-${r.id}`}
         className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
         <div className="h-9 w-9 rounded-full grid place-items-center bg-nex-gold/15 text-nex-gold"><User2 className="h-4 w-4" /></div>
@@ -79,6 +82,12 @@ export default function CampusResidentContent() {
   const [rawView, setView] = usePersisted("tea_re_view", "active");
   const view = normView(rawView);
   const [sort, setSort] = usePersisted("tea_re_sort", "name_asc");
+  const [sel, setSel] = useState([]);
+  const [arch, setArch] = useState(null);
+  const isSuper = useIsSuper();
+  useEffect(() => { reApi.get("/residents/archive/reasons").then(setArch).catch(() => {}); }, []);
+  useEffect(() => { setSel([]); }, [rawView, attempt]);
+  const toggle = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   useEffect(() => {
     let alive = true;
@@ -115,6 +124,15 @@ export default function CampusResidentContent() {
         <span data-testid="campus-residents-count" className="font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold">{rows.length}</span>
       </div>
       {!state.error && !state.loading && <RosterControls view={view} setView={setView} sort={sort} setSort={setSort} counts={counts} />}
+      {arch?.can_archive && !state.loading && rows.length > 0 && (
+        <div className="px-5 py-2 border-b border-white/10 flex flex-wrap items-center gap-3">
+          <label className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.18em] uppercase text-nex-muted">
+            <input type="checkbox" checked={rows.every((r) => sel.includes(r.id))} onChange={() => setSel(rows.every((r) => sel.includes(r.id)) ? [] : rows.map((r) => r.id))} data-testid="campus-residents-select-all" /> Select all
+          </label>
+          <BulkArchiveBar kind="residents" label="residents" selected={sel} selectedArchived={state.rows.filter((r) => r.status === "archived").map((r) => r.id)}
+            reasons={arch.reasons} canDelete={isSuper} onDone={() => setAttempt((n) => n + 1)} testid="campus-residents-bulk" />
+        </div>
+      )}
       {state.loading ? (
         <div className="flex-1 flex items-center justify-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading residents…</div>
       ) : state.error ? (
@@ -123,7 +141,7 @@ export default function CampusResidentContent() {
         <div data-testid="campus-residents-empty" className="flex-1 flex items-center justify-center text-nex-muted text-sm">No residents match.</div>
       ) : (
         <ul className="flex-1 overflow-y-auto divide-y divide-white/5">
-          {rows.map((r) => <ResidentRow key={r.id} r={r} onOpen={setSelected} />)}
+          {rows.map((r) => <ResidentRow key={r.id} r={r} onOpen={setSelected} checked={sel.includes(r.id)} onCheck={arch?.can_archive ? toggle : null} />)}
         </ul>
       )}
     </div>

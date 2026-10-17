@@ -53,7 +53,7 @@ def shape(t: dict) -> dict:
 
 async def list_tasks(db, start: str, end: str, flt: dict, include_overdue: bool = True) -> dict:
     s, e = day(start), day(end)
-    rows = await db[T].find({**flt, "deleted": {"$ne": True}, "date": {"$gte": s, "$lte": e}}, {"_id": 0}).sort([("date", 1), ("created_at", 1)]).to_list(2000)
+    rows = await db[T].find({**flt, "deleted": {"$ne": True}, "archived": {"$ne": True}, "date": {"$gte": s, "$lte": e}}, {"_id": 0}).sort([("date", 1), ("created_at", 1)]).to_list(2000)
     overdue = []
     if include_overdue:
         overdue = await db[T].find({**flt, "deleted": {"$ne": True}, "status": "open", "date": {"$lt": min(s, today())}}, {"_id": 0}).sort("date", 1).to_list(500)

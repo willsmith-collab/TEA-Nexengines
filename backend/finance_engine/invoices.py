@@ -150,7 +150,7 @@ def build(db, get_user) -> APIRouter:
                             user=Depends(get_user)):  # noqa: ARG001
         if status and status not in STATUSES:
             raise HTTPException(status_code=422, detail=f"status must be one of {list(STATUSES)}")
-        flt = {k: v for k, v in {"vendor_id": vendor_id, "status": status, "resident_ids": resident_id}.items() if v}
+        flt = {"archived": {"$ne": True}, **{k: v for k, v in {"vendor_id": vendor_id, "status": status, "resident_ids": resident_id}.items() if v}}
         if date_from or date_to:
             flt["pay_date"] = {**({"$gte": date_from} if date_from else {}), **({"$lte": date_to} if date_to else {})}
         invs = await db[inv_c].find(flt, {"_id": 0}).sort([("pay_date", 1), ("created_at", 1)]).to_list(limit)

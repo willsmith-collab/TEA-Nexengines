@@ -3250,6 +3250,8 @@ api.include_router(build_documents_router(
 # Mount Sandbox router (live demo mode · isolated sandbox_* collections + TTL)
 from sandbox import build_sandbox_router, ensure_sandbox_ttl_index
 api.include_router(build_sandbox_router(db=db, get_current_user=get_current_user))
+from archive_center import build as build_archive_center  # noqa: E402
+api.include_router(build_archive_center(db, get_current_user))  # /api/archive/*
 
 # Mount Dynamic Engine (layout config + label overrides — Phases 2 & 3)
 from dynamic_engine import build_dynamic_engine_router

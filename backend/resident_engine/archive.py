@@ -53,6 +53,31 @@ async def cascade(db, rid: str, user: dict, reason: str) -> dict:
             "group_sessions_left": group.modified_count, "homework_closed": hw.modified_count}
 
 
+async def archive_one(db, rid: str, user: dict, reason: str, notes: Optional[str] = None) -> dict:
+    if reason not in ARCHIVE_REASONS:
+        raise HTTPException(status_code=422, detail="Pick an archive reason")
+    res = await get_or_404(db, "residents", rid, "Resident")
+    if res["status"] == "archived":
+        raise HTTPException(status_code=409, detail="Resident is already archived")
+    notes = (notes or "").strip()[:4000] or None
+    closed = await cascade(db, rid, user, reason)
+    ts = now()
+    await log_resident(db, rid, history_entry(user, "status", res["status"], "archived",
+                                              f"Archived · {ARCHIVE_REASONS[reason]}" + (f" · {notes}" if notes else "")), {
+        "status": "archived", "archived_at": ts, "archived_by": actor(user), "archive_reason": reason, "archive_notes": notes,
+        "archive_closed": closed, "previous_status": res["status"], "previous_housing": res.get("housing"), "housing": None,
+        "updated_at": ts, "updated_by": actor(user)})
+    return closed
+
+
+async def unarchive_one(db, rid: str, user: dict) -> None:
+    res = await get_or_404(db, "residents", rid, "Resident")
+    if res["status"] != "archived":
+        raise HTTPException(status_code=409, detail="Resident is not archived")
+    await log_resident(db, rid, history_entry(user, "status", "archived", "active", "Unarchived · returned to active"), {
+        "status": "active", "unarchived_at": now(), "unarchived_by": actor(user), "updated_at": now(), "updated_by": actor(user)})
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re/residents", tags=["resident-archive"])
 
@@ -63,29 +88,13 @@ def build(db, get_user) -> APIRouter:
     @r.post("/{rid}/archive")
     async def archive(rid: str, body: ArchiveIn, user=Depends(get_user)):
         require_archiver(user)
-        if body.reason not in ARCHIVE_REASONS:
-            raise HTTPException(status_code=422, detail="Pick an archive reason")
-        res = await get_or_404(db, "residents", rid, "Resident")
-        if res["status"] == "archived":
-            raise HTTPException(status_code=409, detail="Resident is already archived")
-        notes = (body.notes or "").strip()[:4000] or None
-        closed = await cascade(db, rid, user, body.reason)
-        ts = now()
-        await log_resident(db, rid, history_entry(user, "status", res["status"], "archived",
-                                                  f"Archived · {ARCHIVE_REASONS[body.reason]}" + (f" · {notes}" if notes else "")), {
-            "status": "archived", "archived_at": ts, "archived_by": actor(user), "archive_reason": body.reason, "archive_notes": notes,
-            "archive_closed": closed, "previous_status": res["status"], "previous_housing": res.get("housing"), "housing": None,
-            "updated_at": ts, "updated_by": actor(user)})
+        closed = await archive_one(db, rid, user, body.reason, body.notes)
         return {**public_resident(await get_or_404(db, "residents", rid, "Resident")), "closed": closed}
 
     @r.post("/{rid}/unarchive")
     async def unarchive(rid: str, user=Depends(get_user)):
         require_archiver(user)
-        res = await get_or_404(db, "residents", rid, "Resident")
-        if res["status"] != "archived":
-            raise HTTPException(status_code=409, detail="Resident is not archived")
-        await log_resident(db, rid, history_entry(user, "status", "archived", "active", "Unarchived · returned to active"), {
-            "status": "active", "unarchived_at": now(), "unarchived_by": actor(user), "updated_at": now(), "updated_by": actor(user)})
+        await unarchive_one(db, rid, user)
         return public_resident(await get_or_404(db, "residents", rid, "Resident"))
 
     return r

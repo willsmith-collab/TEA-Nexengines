@@ -101,7 +101,7 @@ def build(db, get_user) -> APIRouter:
                              limit: int = Query(1000, ge=1, le=5000), user=Depends(get_user)):  # noqa: ARG001
         if status and status not in STATUSES:
             raise HTTPException(status_code=422, detail=f"status must be one of {sorted(STATUSES)}")
-        flt = {k: v for k, v in {"resident_id": resident_id, "status": status}.items() if v}
+        flt = {"archived": {"$ne": True}, **{k: v for k, v in {"resident_id": resident_id, "status": status}.items() if v}}
         return {"paychecks": await db[C["paychecks"]].find(flt, {"_id": 0}).sort("created_at", -1).to_list(limit)}
 
     @r.get("/{pid}")

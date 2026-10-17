@@ -32,7 +32,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("")
     async def list_check_ins(resident_id: str, type: Optional[str] = None, user=Depends(get_user)):  # noqa: A002, ARG001
-        flt = {"resident_id": resident_id, **({"type": type} if type else {})}
+        flt = {"resident_id": resident_id, "archived": {"$ne": True}, **({"type": type} if type else {})}
         docs = await db[C["check_ins"]].find(flt, {"_id": 0}).sort("occurred_at", -1).to_list(2000)
         return {"check_ins": docs, "types": {k: sorted(v) for k, v in TYPES.items()}}
 

@@ -84,7 +84,7 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail=f"penalty_type must be one of {list(PENALTY_TYPES)}")
         if status and status not in STATUSES:
             raise HTTPException(status_code=422, detail=f"status must be one of {list(STATUSES)}")
-        flt = {k: v for k, v in {"resident_id": resident_id, "penalty_type": penalty_type, "status": status}.items() if v}
+        flt = {"archived": {"$ne": True}, **{k: v for k, v in {"resident_id": resident_id, "penalty_type": penalty_type, "status": status}.items() if v}}
         return {"penalties": await db[C["penalties"]].find(flt, {"_id": 0}).sort("created_at", -1).to_list(limit)}
 
     @r.get("/summary")

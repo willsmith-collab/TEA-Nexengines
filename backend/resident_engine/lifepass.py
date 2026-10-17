@@ -120,7 +120,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/admin/campus-checkout/recent")
     async def recent(limit: int = 50, user=Depends(get_user)):  # noqa: ARG001
-        rows = await db[CHECKOUTS].find({}, {"_id": 0}).sort("left_at", -1).to_list(max(1, min(limit, 500)))
+        rows = await db[CHECKOUTS].find({"archived": {"$ne": True}}, {"_id": 0}).sort("left_at", -1).to_list(max(1, min(limit, 500)))
         return {"rows": rows}
 
     @r.get("/admin/campus-checkout/board")
@@ -162,6 +162,6 @@ def build(db, get_user) -> APIRouter:
     @r.get("/admin/campus-checkout/history")
     async def history(q: str = "", limit: int = 200, user=Depends(get_user)):  # noqa: ARG001
         flt = {"$or": [{"resident_name": {"$regex": q, "$options": "i"}}, {"destination": {"$regex": q, "$options": "i"}}]} if q.strip() else {}
-        return {"rows": await db[CHECKOUTS].find(flt, {"_id": 0}).sort("left_at", -1).to_list(max(1, min(limit, 1000)))}
+        return {"rows": await db[CHECKOUTS].find({**flt, "archived": {"$ne": True}}, {"_id": 0}).sort("left_at", -1).to_list(max(1, min(limit, 1000)))}
 
     return r

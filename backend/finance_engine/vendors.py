@@ -66,7 +66,7 @@ def build(db, get_user) -> APIRouter:
                            limit: int = Query(1000, ge=1, le=5000), user=Depends(get_user)):  # noqa: ARG001
         if type and type not in VENDOR_TYPES:
             raise HTTPException(status_code=422, detail=f"type must be one of {list(VENDOR_TYPES)}")
-        flt = {k: v for k, v in {"type": type, "active": active}.items() if v is not None}
+        flt = {"archived": {"$ne": True}, **{k: v for k, v in {"type": type, "active": active}.items() if v is not None}}
         return {"vendors": await db[C["vendors"]].find(flt, {"_id": 0}).sort("name", 1).to_list(limit)}
 
     @r.get("/{vid}")

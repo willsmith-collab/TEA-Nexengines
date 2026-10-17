@@ -80,7 +80,7 @@ def build_workflow_router(db, get_user, *, coll: str, prefix: str, label: str, r
         _gate(user, f"view {label.lower()}s")
         if status and status not in statuses:
             raise HTTPException(status_code=422, detail=f"status must be one of {list(statuses)}")
-        flt = {**_scope(user), **{k: v for k, v in {"status": status, "resident_id": resident_id,
+        flt = {"archived": {"$ne": True}, **_scope(user), **{k: v for k, v in {"status": status, "resident_id": resident_id,
                                                      "staff_id": staff_id, "partner_id": partner_id}.items() if v}}
         rows = await db[col].find(flt, {"_id": 0, **{k: 0 for k in strip}}).sort(*sort).to_list(limit)
         return {"records": await _names(rows)}

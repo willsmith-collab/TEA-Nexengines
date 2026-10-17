@@ -55,7 +55,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("")
     async def list_properties(user=Depends(get_user)):  # noqa: ARG001
-        props = await db[C["properties"]].find({}, {"_id": 0}).sort("name", 1).to_list(500)
+        props = await db[C["properties"]].find({"archived": {"$ne": True}}, {"_id": 0}).sort("name", 1).to_list(500)
         return {"properties": await _with_occupancy(db, props)}
 
     @r.get("/{property_id}")

@@ -151,6 +151,7 @@ def build(db, get_user) -> APIRouter:
         if location:
             q["location"] = location
         q["status"] = {"$in": status.split(",")} if status else {"$ne": "cancelled"}
+        q["archived"] = {"$ne": True}
         if conflicts_only:
             q["has_conflicts"] = True
         return {"events": await db[C["events"]].find(q, {"_id": 0}).sort("start_time", 1).to_list(3000)}

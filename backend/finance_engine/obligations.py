@@ -145,7 +145,7 @@ def build_obligation_router(db, get_user, *, coll: str, prefix: str, ref_type: s
                            limit: int = Query(2000, ge=1, le=20000), user=Depends(get_user)):  # noqa: ARG001
         if status and status not in STATUSES:
             raise HTTPException(status_code=422, detail=f"status must be one of {list(STATUSES)}")
-        flt = {k: v for k, v in {"resident_id": resident_id, "period_start": period_start}.items() if v}
+        flt = {"archived": {"$ne": True}, **{k: v for k, v in {"resident_id": resident_id, "period_start": period_start}.items() if v}}
         if type_field and fee_type:
             flt[type_field] = fee_type
         recs = await _sweep(await db[col].find(flt, {"_id": 0}).sort([("period_start", -1), ("created_at", 1)])

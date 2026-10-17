@@ -150,6 +150,6 @@ def build(db, get_user) -> APIRouter:
     @r.get("/residents/{rid}/reviews")
     async def history(rid: str, user=Depends(get_user)):  # noqa: ARG001
         await get_or_404(db, "residents", rid, "Resident")
-        return {"reviews": await db[REVIEWS].find({"resident_id": rid}, {"_id": 0}).sort("reviewed_at", -1).to_list(500)}
+        return {"reviews": await db[REVIEWS].find({"resident_id": rid, "archived": {"$ne": True}}, {"_id": 0}).sort("reviewed_at", -1).to_list(500)}
 
     return r

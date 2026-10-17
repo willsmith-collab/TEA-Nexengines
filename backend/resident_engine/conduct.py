@@ -34,7 +34,7 @@ def build(db, get_user) -> APIRouter:
     L = db[C["conduct_ledger"]]
 
     async def _score(rid: str) -> dict:
-        rows = await L.find({"resident_id": rid}, {"_id": 0}).sort([("incident_at", 1), ("created_at", 1)]).to_list(2000)
+        rows = await L.find({"resident_id": rid, "archived": {"$ne": True}}, {"_id": 0}).sort([("incident_at", 1), ("created_at", 1)]).to_list(2000)
         score = START_SCORE
         for x in rows:
             x["score_before"] = score

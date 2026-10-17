@@ -68,7 +68,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/templates")
     async def list_templates(status: Optional[str] = None, _=Depends(get_user)):
-        q = {"status": status} if status else {}
+        q = {"archived": {"$ne": True}, **({"status": status} if status else {})}
         return {"templates": await db[C["templates"]].find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)}
 
     @r.get("/templates/{tid}")

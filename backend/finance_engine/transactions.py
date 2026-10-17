@@ -23,7 +23,7 @@ class TransactionIn(BaseModel):
 
 
 def _filters(resident_id=None, bucket=None, type_=None, date_from=None, date_to=None) -> dict:
-    flt = {k: v for k, v in {"resident_id": resident_id, "bucket": bucket, "type": type_}.items() if v}
+    flt = {"archived": {"$ne": True}, **{k: v for k, v in {"resident_id": resident_id, "bucket": bucket, "type": type_}.items() if v}}
     if date_from or date_to:
         flt["created_at"] = {**({"$gte": date_from} if date_from else {}),
                              **({"$lte": f"{date_to}T23:59:59.999999+00:00"} if date_to else {})}

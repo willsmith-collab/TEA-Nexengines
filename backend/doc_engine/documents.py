@@ -63,7 +63,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/documents")
     async def list_docs(status: Optional[str] = None, _=Depends(get_user)):
-        q = {"status": {"$in": status.split(",")}} if status else {}
+        q = {"archived": {"$ne": True}, **({"status": {"$in": status.split(",")}} if status else {})}
         return {"documents": await db[C["documents"]].find(q, {"_id": 0}).sort("created_at", -1).to_list(1000)}
 
     @r.get("/documents/{did}")

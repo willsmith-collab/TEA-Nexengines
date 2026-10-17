@@ -113,7 +113,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         ids = await prop_ids(user)
         flt = {**({} if ids is None else {"id": {"$in": ids}}),
                **({"status": status} if status == "inactive" else {"status": {"$ne": "inactive"}} if status == "active" else {})}
-        rows = await P.find(flt, {"_id": 0}).sort("name", 1).to_list(500)
+        rows = await P.find({**flt, "archived": {"$ne": True}}, {"_id": 0}).sort("name", 1).to_list(500)
         return {"records": [await view_prop(p) for p in rows]}
 
     @r.get("/properties/summary")
@@ -267,7 +267,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         if not (has(user, "case_manager") or has(user, "house_manager") or sees_all(user)):
             raise HTTPException(status_code=403, detail="Not allowed to view incidents")
         flt = {**(await inc_scope(user)), **({"status": status} if status else {})}
-        rows = await I.find(flt, {"_id": 0}).to_list(5000)
+        rows = await I.find({**flt, "archived": {"$ne": True}}, {"_id": 0}).to_list(5000)
         rows.sort(key=lambda x: x["incident_date"], reverse=True)
         rows.sort(key=lambda x: x["status"] != "escalated")
         return {"records": rows}
