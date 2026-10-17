@@ -5,7 +5,7 @@ import { AUD_LABEL, docsApi, docsErr } from "@/lib/docsApi";
 import { btnGold, Empty, ErrorBox, Loading, useLoad, when } from "@/components/nds/windows/finance/parts";
 
 const MARK = { signed: ["✓", "text-emerald-300"], excused: ["E", "text-sky-300"], pending: ["⏳", "text-amber-300"], outdated: ["↻", "text-orange-300"] };
-const openSigned = (id) => docsApi.blobUrl(`/requests/${id}/signed-pdf`).then((u) => window.open(u, "_blank", "noopener")).catch((e) => toast.error(docsErr(e)));
+const openSigned = (id) => docsApi.openPdf(`/requests/${id}/signed-pdf`).catch((e) => toast.error(docsErr(e)));
 
 function CellMenu({ cell, doc, person, canExcuse, onClose, reload }) {
   const [busy, setBusy] = useState(false);

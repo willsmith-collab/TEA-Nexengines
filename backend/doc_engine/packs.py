@@ -108,13 +108,18 @@ async def ensure(db, aud: str, pid: Optional[str] = None) -> int:
     return len(rows)
 
 
+async def required_ids(db, aud: str) -> list:
+    return [d["id"] async for d in db[LIB].find({"audience": aud, "required": True, "status": "active"}, {"_id": 0, "id": 1})]
+
+
 async def resident_pending(db) -> dict:
     """{resident_id: [titles still waiting]} for required resident docs (used by the Problems Inbox)."""
-    if not await db[LIB].count_documents({"audience": "resident", "required": True, "status": "active"}):
+    ids = await required_ids(db, "resident")
+    if not ids:
         return {}
     await ensure(db, "resident")
     out = {}
-    async for x in db[REQ].find({"person_type": "resident", "status": "pending"}, {"_id": 0, "person_id": 1, "title": 1}):
+    async for x in db[REQ].find({"person_type": "resident", "status": "pending", "library_id": {"$in": ids}}, {"_id": 0, "person_id": 1, "title": 1}):
         out.setdefault(x["person_id"], []).append(x["title"])
     return out
 
@@ -165,7 +170,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
 
     # ── Library ──
     @r.get("/library")
-    async def library(audience: str = "", include_archived: bool = False, user=Depends(get_user)):  # noqa: ARG001
+    async def library(audience: str = "", include_archived: bool = False, user=Depends(get_user)):
+        require_pmc(user, "manage documents")
         q = {**({"audience": audience} if audience else {}), **({} if include_archived else {"status": "active"})}
         rows = await db[LIB].find(q, {"_id": 0}).sort([("audience", 1), ("title", 1)]).to_list(500)
         counts = {}
@@ -190,7 +196,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         return {**doc, "sent": sent}
 
     @r.get("/library/{lid}/file")
-    async def lib_file(lid: str, user=Depends(get_user)):  # noqa: ARG001
+    async def lib_file(lid: str, user=Depends(get_user)):
+        require_pmc(user, "manage documents")
         d = await lib_or_404(lid)
         data, _ = await asyncio.to_thread(get_object, d["file"]["path"])
         return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{d["title"]}.pdf"'})
@@ -248,7 +255,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
 
     # ── Who's missing what ──
     @r.get("/grid")
-    async def grid(audience: str = "resident", user=Depends(get_user)):  # noqa: ARG001
+    async def grid(audience: str = "resident", user=Depends(get_user)):
+        require_pmc(user, "manage documents")
         if audience not in AUDIENCES:
             raise HTTPException(status_code=422, detail="Unknown audience")
         await ensure(db, audience)
@@ -289,7 +297,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         return q
 
     @r.post("/requests/{qid}/remind")
-    async def remind(qid: str, request: Request, user=Depends(get_user)):
+    async def remind(qid: str, user=Depends(get_user)):
+        require_pmc(user, "manage documents")
         q = await req_or_404(qid)
         if q["status"] != "pending":
             raise HTTPException(status_code=409, detail="Nothing to remind about, it's already done")
@@ -327,7 +336,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
 
     # ── Signed copies ──
     @r.get("/signed")
-    async def signed(audience: str = "", q: str = "", user=Depends(get_user)):  # noqa: ARG001
+    async def signed(audience: str = "", q: str = "", user=Depends(get_user)):
+        require_pmc(user, "manage documents")
         flt = {"status": "signed", **({"person_type": audience} if audience else {})}
         if q.strip():
             import re  # noqa: PLC0415
@@ -343,7 +353,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{q["title"]} - {q["person_name"]} (signed).pdf"'})
 
     @r.get("/requests/{qid}/signed-pdf")
-    async def staff_signed_pdf(qid: str, user=Depends(get_user)):  # noqa: ARG001
+    async def staff_signed_pdf(qid: str, user=Depends(get_user)):
+        require_pmc(user, "manage documents")
         q = await req_or_404(qid)
         if q["status"] != "signed":
             raise HTTPException(status_code=409, detail="Not signed yet")
@@ -399,7 +410,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         res = await db[REQ].update_one({"id": q["id"], "status": "pending"}, {"$set": upd})
         if not res.modified_count:
             raise HTTPException(status_code=409, detail="You've already done this one")
-        if q["person_type"] == "resident" and not await db[REQ].count_documents({"person_type": "resident", "person_id": q["person_id"], "status": "pending"}):
+        if q["person_type"] == "resident" and not await db[REQ].count_documents({"person_type": "resident", "person_id": q["person_id"], "status": "pending",
+                                                                                  "library_id": {"$in": await required_ids(db, "resident")}}):
             await db.re_residents.update_one({"id": q["person_id"], "program_agreement_signed_at": {"$in": [None, ""]}},
                                              {"$set": {"program_agreement_signed_at": ts.isoformat(), "program_agreement_source": {"kind": "documents", "at": ts.isoformat()}}})
         return {"ok": True, "signed_at_local": sig["signed_at_local"], "title": q["title"]}

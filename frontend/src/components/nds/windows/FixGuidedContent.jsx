@@ -59,7 +59,7 @@ export default function FixGuidedContent({ win }) {
   const next = () => { setDone((d) => new Set(d).add(at)); setAt(at + 1); };
   return (
     <div data-testid="fix-guided" className="p-5 space-y-5">
-      <div><div className="text-nex-silver font-medium" data-testid="guided-title">{FIX_GUIDES[code]?.title || p?.title}{p?.resident_name ? ` · ${p.resident_name}` : ""}</div>
+      <div><div className="text-nex-silver font-medium" data-testid="guided-title">{p?.title || FIX_GUIDES[code]?.title}{p?.resident_name ? ` · ${p.resident_name}` : ""}</div>
         <div className="text-xs text-nex-muted">{p?.detail}</div></div>
       <Stepper steps={titles} at={at} done={done} />
       <div data-testid={`guided-body-${at}`} className="space-y-3">

@@ -10,6 +10,12 @@ const client = (auth) => {
     post: (p, body) => axios.post(`${BASE}${p}`, body, cfg()).then((r) => r.data),
     patch: (p, body) => axios.patch(`${BASE}${p}`, body, cfg()).then((r) => r.data),
     blobUrl: (p) => axios.get(`${BASE}${p}`, cfg({ blob: true })).then((r) => URL.createObjectURL(r.data)),
+    /** Opens the tab inside the click (so popup blockers allow it), then loads the PDF into it. */
+    openPdf: (p) => {
+      const w = window.open("", "_blank");
+      return axios.get(`${BASE}${p}`, cfg({ blob: true })).then((r) => { const u = URL.createObjectURL(r.data); if (w) w.location.href = u; else window.location.assign(u); setTimeout(() => URL.revokeObjectURL(u), 60000); })
+        .catch((e) => { w?.close(); throw e; });
+    },
   };
 };
 const bearer = (key) => () => { const t = localStorage.getItem(key); return { headers: t ? { Authorization: `Bearer ${t}` } : {}, params: {} }; };

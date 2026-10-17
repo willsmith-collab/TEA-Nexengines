@@ -53,7 +53,7 @@ export const FIX_GUIDES = {
     ],
   },
   agreement_unsigned: {
-    title: "Program agreement not signed",
+    title: "Required documents not signed",
     steps: [
       "Open the Documents card → Who's missing what, and pick Residents.",
       "Tap the ⏳ box for this resident and press Remind.",

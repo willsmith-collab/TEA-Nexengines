@@ -12,7 +12,7 @@ function SignedTab() {
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   const [state, load] = useLoad(() => docsApi.get("/signed", { q: term }), [term]);
-  const open = (id) => docsApi.blobUrl(`/requests/${id}/signed-pdf`).then((u) => window.open(u, "_blank", "noopener")).catch((e) => toast.error(docsErr(e)));
+  const open = (id) => docsApi.openPdf(`/requests/${id}/signed-pdf`).catch((e) => toast.error(docsErr(e)));
   return (
     <div className="space-y-4" data-testid="docs-signed">
       <form onSubmit={(e) => { e.preventDefault(); setTerm(q); }} className="flex gap-2">

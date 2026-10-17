@@ -5,7 +5,7 @@ import { AUD_LABEL, docsApi, docsErr } from "@/lib/docsApi";
 import { Switch } from "@/components/ui/switch";
 import { btnGold, btnRed, Chip, Empty, ErrorBox, field, Loading, useLoad, when } from "@/components/nds/windows/finance/parts";
 
-const view = (id) => docsApi.blobUrl(`/library/${id}/file`).then((u) => window.open(u, "_blank", "noopener")).catch((e) => toast.error(docsErr(e)));
+const view = (id) => docsApi.openPdf(`/library/${id}/file`).catch((e) => toast.error(docsErr(e)));
 
 function UploadForm({ onDone }) {
   const [f, setF] = useState({ title: "", audience: "resident", kind: "sign", required: true });

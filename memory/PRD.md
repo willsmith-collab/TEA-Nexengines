@@ -517,3 +517,12 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - "Ask AI" box on every step (POST /api/fix/ask, Claude, conversation kept within the guide); also added to the Duplicate Paycheck wizard.
 - New backend: GET /api/problems/item/{id} (problem + context), POST /api/problems/homework/{hid}/extend, POST /api/problems/agreement/{rid}/mark-signed (SA, paper copy). Signed doc-engine "agreement" assignments now clear the unsigned flag.
 - Inbox auto-refreshes after a guided fix. Tested: iteration_106 (backend 17/17, all UI flows).
+
+## 2026-06 — Simplified Documents (replaces 5 old doc cards)
+- One "Documents" card (window `docs_center`): To sign · Who's missing what · Library · Signed copies. Old cards cap_doc_01..05 removed via `docs_simplify` migration.
+- Backend `doc_engine/packs.py` (/api/docs): library upload (PDF exact, .docx → text PDF, 15 MB, object storage, sha256), versions (optional re-sign), required packs per audience auto-sent (ensure() on read + on resident create), typed-name signing with certificate page + tamper seal (409 on mismatch), remind, SA excuse for staff docs, signed copies search.
+- Recipients: Resident Portal More tab, Partner Portal Documents tab, staff "To sign" tab.
+- Signing all REQUIRED resident docs sets program_agreement_signed_at; Problems Inbox shows "Required documents not signed" when a resident pack exists.
+- User choices: auto-send, typed-name signatures, leadership(=Super Admin) can excuse staff docs. Old site reference data saved in /app/memory/old_docs/.
+- Tested: iteration_107 + fixes (tests/test_docs_simple.py 23/23).
+- NEXT: user uploads their 15 documents.

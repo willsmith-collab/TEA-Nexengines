@@ -86,6 +86,8 @@ async def create_resident(db, body: ResidentIn, user: dict) -> dict:
     await db[C["phase_history"]].insert_one({
         "id": new_id(), "resident_id": doc["id"], "from_phase": None, "to_phase": doc["current_phase"],
         "reason": "Resident created", "changed_by": actor(user), "changed_at": ts, "created_at": ts})
+    from doc_engine.packs import ensure  # noqa: PLC0415
+    await ensure(db, "resident", doc["id"])
     return doc
 
 
