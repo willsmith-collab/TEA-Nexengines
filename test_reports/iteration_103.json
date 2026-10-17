@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the Problems Inbox end to end. Backend: GET /api/problems needs auth (no token gives 401/403). It returned 121 rows: agreement_unsigned 38, no_pin 37, conduct_low 15, paycheck_duplicate 12, checkout_overdue 11, pillar_review 4, invoice_overpaid 3, paycheck_flagged 1. Row shape, ids and counts are correct, and paycheck rows carry ctx.paycheckId. No archived resident shows up (checked against Mongo, 95 archived). Self-clearing works: a new TEST_ resident shows under agreement_unsigned and no_pin; after its PIN is set the no_pin row goes away; after archiving, all its rows go away. The cap_ops_problems metric matches the total ('121 OPEN'). Frontend: the header badge shows '121 PROBLEMS' and opens the window. The card's POP button opens the same window. The window shows the total, the chips (labels come from FIX_GUIDES), the code filter, search with an empty state, and refresh. How to fix shows the steps. Take me there works for: paycheck_flagged (Campus Residents > Financial > 'Editing paycheck' showing the flagged paycheck), agreement_unsigned (Assignments), pillar_review (Pillar Board), and no_pin (Campus Residents profile showing lifepass-pin-status 'NO PIN', which also confirms the regression check). No page errors. Response times: about 0.14s for problems and 0.21s for metrics.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/nex-os/capability-metrics", "issue": "Public, needs no login (200). On every poll it runs the full problems collect(), which scans all residents, paychecks, ledgers and so on. Only a count is exposed, but this is extra load. Consider caching for 30-60s."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "agreement_unsigned > Take me there", "issue": "Opens the generic Assignments card ('0 pending, No assignments here') without the resident or Program Agreement template pre-selected. The user has to find the resident again.", "affected_selectors": ["problem-fix-agreement_unsigned-{rid}-go"]},
+      {"flow": "pillar_review > Take me there", "issue": "Opens the full Pillar Board without focusing the resident or the needs-review queue.", "affected_selectors": ["problem-fix-pillar_review-{id}-go"]},
+      {"flow": "invoice_overpaid", "issue": "No Take me there link and no resident name. The detail only shows the invoice number, so the user can't open the invoice from here.", "affected_selectors": ["problem-fix-invoice_overpaid-{id}-toggle"]}
+    ],
+    "design_issues": [
+      {"screen": "Problems Inbox", "issues": ["Rows are grouped by collector order, not sorted by date or severity. Overdue check-outs (urgent) appear after all the paychecks.", "Clicking the card body does nothing. Only POP or FULL opens the window. This matches the other cards, but the review request said 'clicking opens'.", "The header badge refreshes only every 2 minutes and does not listen for problem changes, so it can disagree with the open window for a while."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_problems_inbox.py", "/app/test_reports/pytest/pytest_problems.xml"],
+  "action_items": [
+    "Optional: deep-link agreement_unsigned to Assignments with the resident pre-filled, and pillar_review to that resident on the Pillar Board.",
+    "Optional: add a Take me there link (invoice window) for invoice_overpaid.",
+    "Optional: sort problems so urgent ones come first (checkout_overdue first), and cache collect() for the public metrics endpoint.",
+    "Pre-existing test-data issue: fixture resident TEST_LP Calendar (11c36e04-...) is now archived, so 10 tests in tests/test_lifepass_pin.py fail (no PIN login for archived residents). Unarchive it or update the fixture. This is not caused by this feature."
+  ],
+  "critical_code_review_comments": [
+    "problems.py: since values mix formats (ISO timestamps vs. due_at). conduct_low has no since. The UI just slices to 10 characters, which is fine.",
+    "OpsProblemsContent load() has no error retry or backoff, but it does show problems-error. Fine.",
+    "HowToFix keys steps by their text, so AI output with duplicate lines would cause React key warnings (carried over from iteration 102)."
+  ],
+  "updated_files": ["/app/backend/tests/test_problems_inbox.py"],
+  "success_rate": {"backend": "100% (6/6 problems tests)", "frontend": "100% of tested flows"},
+  "seed_data_creation": "Created resident TEST_Prob Inbox, set its PIN, archived it, then hard-deleted it through /api/archive/items/residents/delete. Verified nothing is left in Mongo.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open the inbox with nds-cap-pop-cap_ops_problems or problems-badge. The card body click does not open it. Fix testids: problem-fix-{id with ':' replaced by '-'}-toggle/-steps/-go. Flagged-paycheck resident: Quashawn Burgess. Do not press -explain (paid AI). Run pytest with -o addopts='' if xdist ordering breaks state."
+}

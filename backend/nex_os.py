@@ -881,8 +881,8 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         re_intake_open = await safe_count(db.re_residents, {"status": "active", "intake_status": {"$ne": "complete"}})
         re_ck_sub = await safe_count(db.re_checkins, {"status": "submitted"})
         try:
-            from problems import collect as _problems  # noqa: PLC0415
-            problems_open = len(await _problems(db))
+            from problems import open_count  # noqa: PLC0415
+            problems_open = await open_count(db)
         except Exception:  # noqa: BLE001
             problems_open = 0
         re_docs = await safe_count(db.re_documents, {"status": "active"})

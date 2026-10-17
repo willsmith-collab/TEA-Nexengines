@@ -106,7 +106,7 @@ export const FIX_GUIDES = {
       "Check in with the resident. The lesson must be passed (4 out of 5) before the task opens.",
       "Extend the due date or reassign the homework if there's a good reason.",
     ],
-    go: () => ["pillar_board", { title: "Pillar Board" }],
+    go: () => ["pillar_board", { title: "Pillar Board", queue: "overdue" }],
   },
   pillar_review: {
     title: "Homework is waiting for your review",
@@ -114,7 +114,7 @@ export const FIX_GUIDES = {
       "Open the pillar cell and read the resident's submission.",
       "Approve it, or send it back with a short note on what to fix.",
     ],
-    go: () => ["pillar_board", { title: "Pillar Board" }],
+    go: () => ["pillar_board", { title: "Pillar Board", queue: "review" }],
   },
   touchpoint_due: {
     title: "Weekly review is due",

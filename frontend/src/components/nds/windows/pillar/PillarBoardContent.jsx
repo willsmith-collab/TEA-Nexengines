@@ -18,12 +18,12 @@ function rowMatches(r, queue, mine, q) {
   return r.cells.some((c) => c.state === queue && (!mine || c.mine));
 }
 
-export default function PillarBoardContent() {
+export default function PillarBoardContent({ win }) {
   const { user } = useAuth();
   const { openWindow } = useFloatingWindows();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [queue, setQueue] = useState(null);
+  const [queue, setQueue] = useState(win?.payload?.queue || null);
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
   const [reviewing, setReviewing] = useState(null);

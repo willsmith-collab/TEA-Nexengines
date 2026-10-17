@@ -53,12 +53,27 @@ async def collect(db) -> list:
     return out
 
 
+ORDER = ["checkout_overdue", "paycheck_flagged", "paycheck_duplicate", "invoice_overpaid", "clearinghouse_flagged", "pillar_review",
+         "pillar_overdue", "conduct_low", "agreement_unsigned", "no_pin"]
+_count = {}
+
+
+async def open_count(db) -> int:
+    """Cached count for the desktop card metric (60s)."""
+    import time  # noqa: PLC0415
+    if _count.get("exp", 0) < time.time():
+        _count.update(n=len(await collect(db)), exp=time.time() + 60)
+    return _count["n"]
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/problems", tags=["problems"])
 
     @r.get("")
     async def problems(user=Depends(get_user)):  # noqa: ARG001
         rows = await collect(db)
+        rows.sort(key=lambda x: str(x.get("since") or ""), reverse=True)
+        rows.sort(key=lambda x: ORDER.index(x["code"]) if x["code"] in ORDER else len(ORDER))
         counts = {}
         for x in rows:
             counts[x["code"]] = counts.get(x["code"], 0) + 1

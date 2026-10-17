@@ -11,7 +11,7 @@ export function ProblemsBadge() {
     const load = () => axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/problems`, { headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } })
       .then((r) => setN(r.data.total)).catch(() => {});
     load();
-    const t = setInterval(load, 120000);
+    const t = setInterval(load, 60000);
     return () => clearInterval(t);
   }, []);
   if (n === null) return null;

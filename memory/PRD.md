@@ -497,3 +497,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — How to fix (flags & warnings)
 - frontend/src/lib/fixGuides.js (written numbered steps + optional go target) + components/nds/HowToFix.jsx (toggle, steps, Take me there, Explain this case → POST /api/fix/explain, Claude via reviews.MODEL, cached in sys_fix_explanations).
 - Attached: paycheck flagged/duplicate (PaycheckRow), gross gap (FinancialTab), invoice overpaid, clearinghouse flagged, SA agreement unsigned, Life Pass no PIN, conduct score<50, Life Pass overdue check-out, scheduler ConflictPrompt, Pillar Board queue (overdue/review/touchpoint).
+
+## 2026-06 — Problems Inbox
+- backend/problems.py GET /api/problems: live collect() of flagged/duplicate paychecks, flagged clearinghouse, overpaid invoices, overdue check-outs, homework to review/overdue, conduct <50, unsigned agreement, no PIN (active residents only); sorted by urgency then date; open_count cached 60s for card metric.
+- Desktop card cap_ops_problems (nex_os migration add_cap_ops_problems) → window ops_problems (OpsProblemsContent: chips, search, HowToFix per row). Header ProblemsBadge. Pillar Board accepts payload.queue. Campus Residents profile now shows Life Pass PIN panel.
+- Known gaps: agreement Take me there opens generic Assignments; invoice_overpaid has no Take me there.
