@@ -26,7 +26,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
   };
   const [tone, label] = PAYCHECK_CHIP[pc.status];
   const posted = !!pc.ledger_already_posted && !pc.ledger_corrected;
-  const canCorrect = isSuper && pc.status !== "voided" && (pc.ledger_already_posted || pc.status === "verified");
+  const canCorrect = isSuper && !pc.archived && pc.status !== "voided" && (pc.ledger_already_posted || pc.status === "verified");
   return (
     <li data-testid={`fin-paycheck-item-${pc.id}`} className="p-4 space-y-2">
       <div className="flex flex-wrap items-center gap-3">
@@ -52,7 +52,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       {canCorrect && !correcting && <div><CorrectionButton pc={pc} onClick={() => setCorrecting(true)} /></div>}
       {correcting && <PaycheckCorrection pc={pc} onCancel={() => setCorrecting(false)} onDone={() => { setCorrecting(false); onChanged(); }} />}
       {editing && <PaycheckEdit pc={pc} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged(); }} />}
-      {["pending_verification", "flagged"].includes(pc.status) && !editing && (
+      {!pc.archived && ["pending_verification", "flagged"].includes(pc.status) && !editing && (
         <div className="flex flex-wrap items-center gap-2">
           {posted ? (
             <>

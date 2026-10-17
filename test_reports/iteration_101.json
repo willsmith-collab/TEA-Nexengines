@@ -1,0 +1,20 @@
+{
+  "summary": "Tested the Paychecks section of the resident Financial tab (Campus Resident window) and the GET /api/fin/paychecks view filter. Backend: 5 of 5 new pytest tests pass (tests/test_resident_paycheck_views.py). The default and view=active lists exclude archived paychecks, view=archived returns only archived ones, view=all returns both, and an unknown view falls back to active. Archiving the $100 verified paycheck takes checking from 100 to 0 and unarchiving brings it back to 100. Delete after archive gives GET 404. Frontend at 1920x800, logged in as the QA SA: opened the Campus Resident card (Pop), found a TEST_ resident, then the Financial tab. The Active/Archived/All chips, Select all (bar shows '2 selected') and the per-row checkboxes work. Edit on a pending paycheck and on a flagged one opens the edit form in place: no new window and no focus section. Save updates the row in place (employer, gross and split changes all saved). Archive takes the paycheck out of Active and Cash in Hand goes from $100 to $0. The Archived view shows it with the 'Archived · not in balances' badge. Unarchive brings back $100. In the All view, archive again then Delete permanently: No keeps the row and Yes removes it (toast '1 deleted permanently', API returns 404).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Financial tab · Paychecks (Archived view)", "issues": ["An archived verified paycheck still shows the SA 'Ledger correction' button. Consider hiding it or blocking corrections while a paycheck is archived, because its ledger rows are already left out of balances.", "A paycheck that is already flagged still shows the 'Flag' button (behavior that existed before this change)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_resident_paycheck_views.py", "/app/backend/tests/seed_iter101_ui.py", "/app/test_reports/pytest/pytest_iter101.xml"],
+  "action_items": ["Optional: hide the Ledger correction and Void buttons on archived paychecks in the Financial tab", "Optional: hide the Flag button when a paycheck is already flagged"],
+  "critical_code_review_comments": ["The view param in list_paychecks is not validated: any unknown value is silently treated as active. Consider Literal['active','archived','all'].", "FinancialTab loads paychecks twice: d.paychecks is used only for the focus section, and PaycheckList fetches them again. This is fine but redundant."],
+  "updated_files": ["/app/backend/tests/test_resident_paycheck_views.py", "/app/backend/tests/seed_iter101_ui.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "TEST_FinTab resident (2e29682f) with a verified $100 checking paycheck and a pending $20 savings paycheck. The resident was archived and SA-deleted afterwards (its paychecks were purged). The pytest fixture cleans up its own TEST_PcView resident.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Open the Campus Resident window by clicking nds-cap-pop-cap_00 on /admin, then fill campus-residents-search, click campus-resident-row-{rid}, then resident-tab-financial. Seed with: REACT_APP_BACKEND_URL=<url> python backend/tests/seed_iter101_ui.py (writes /tmp/iter101.json). Run tests with: pytest tests/test_resident_paycheck_views.py -n 0."
+}
