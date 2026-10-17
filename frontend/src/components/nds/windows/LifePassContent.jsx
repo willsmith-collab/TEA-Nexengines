@@ -2,6 +2,7 @@ import PinResetRequests from "@/components/nds/windows/PinResetRequests";
 import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { AlertTriangle, Loader2, MapPin, RotateCw, Search } from "lucide-react";
+import { HowToFix } from "@/components/nds/HowToFix";
 import { toast } from "sonner";
 
 const BASE = `${process.env.REACT_APP_BACKEND_URL}/api/lp/admin/campus-checkout`;
@@ -54,6 +55,7 @@ function OutRow({ o, stale, onDone }) {
       <span className="text-[11px] text-nex-muted">left {when(o.left_at)}{o.expected_return ? ` · back by ${o.expected_return}` : ""}</span>
       <span className={`inline-flex items-center gap-1 text-[10px] ${geo[1]}`}><MapPin className="h-3 w-3" />{geo[0]}</span>
       {late && <span data-testid={`lp-overdue-${o.id}`} className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-red-400/50 rounded-sm text-[10px] text-red-200"><AlertTriangle className="h-3 w-3" />Overdue {dur(o.overdue_minutes)}</span>}
+      {late && <HowToFix code="checkout_overdue" testid={`fix-checkout-${o.id}`} ctx={{ residentId: o.resident_id }} details={`${o.resident_name} went to ${o.destination || "unknown"}, overdue ${o.overdue_minutes} min`} />}
       <span className={`font-mono text-xs w-20 text-right ${stale || late ? "text-red-300" : o.minutes_out > 240 ? "text-amber-300" : "text-nex-gold"}`}>{dur(o.minutes_out)}</span>
       {stale && <CloseForm o={o} onDone={onDone} />}
     </li>

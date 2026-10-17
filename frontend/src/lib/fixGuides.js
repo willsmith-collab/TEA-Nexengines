@@ -1,0 +1,131 @@
+/** Written fix steps for every known flag / warning shown on a record. `go` builds the "Take me there" window. */
+const campus = (rid, tab, extra = {}) => (rid ? ["campus_residents", { title: "Campus Residents", focus: { residentId: rid, tab, ...extra } }] : null);
+
+export const FIX_GUIDES = {
+  paycheck_flagged: {
+    title: "This paycheck is flagged",
+    steps: [
+      "Read the flag note on the paycheck. It says what staff found wrong.",
+      "Press Take me there to open the paycheck in Campus Residents → Financial.",
+      "Press Edit and fix what the note describes: employer, pay dates or gross amount.",
+      "Make the split add up to the gross. Use 'Put the rest in Cash in Hand' if needed, then Save.",
+      "Press Verify to post it. If it shouldn't exist at all, press Void and add a short note.",
+    ],
+    go: (c) => campus(c.residentId, "financial", { paycheckId: c.paycheckId }),
+  },
+  paycheck_duplicate: {
+    title: "This paycheck looks like a duplicate",
+    steps: [
+      "Press Take me there to open the resident's paychecks in Campus Residents → Financial.",
+      "Find the other paycheck with the same pay dates and the same gross.",
+      "Decide which one is real (check the pay stub if you have it).",
+      "On the extra copy, press Void and write 'duplicate of <date>'.",
+      "On the real one, press Keep (or Verify) so it stays in the balances.",
+    ],
+    go: (c) => campus(c.residentId, "financial", { paycheckId: c.paycheckId }),
+  },
+  gross_gap: {
+    title: "Gross pay doesn't match the old portal",
+    steps: [
+      "Compare the two totals in the yellow box: live paychecks vs. old portal all-time.",
+      "If live is LOWER, a paycheck is missing. Use Log paycheck in Paycheck Review to add it with the right pay dates.",
+      "If live is HIGHER, look for a duplicate in the paychecks list and Void the extra copy.",
+      "Check that rent and case management splits match the old portal too, and Edit any that don't.",
+      "Refresh the tab. The gap should drop to $0.00 or to an amount you can explain in a note.",
+    ],
+    go: (c) => campus(c.residentId, "financial"),
+  },
+  invoice_overpaid: {
+    title: "This invoice is overpaid",
+    steps: [
+      "Open the invoice's Payments list and find the payment that was entered twice.",
+      "Reverse that payment and add a note such as 'duplicate payment, reversed'.",
+      "Check that the balance due now shows $0.00 and the status shows Paid.",
+    ],
+  },
+  clearinghouse_flagged: {
+    title: "This clearinghouse item is flagged",
+    steps: [
+      "Read the Flag reason on the item.",
+      "Fix the source record it points to (resident, amount or bucket), or collect the missing proof.",
+      "Return to the item and Resolve or Approve it with a note saying what you fixed.",
+    ],
+  },
+  agreement_unsigned: {
+    title: "Program agreement not signed",
+    steps: [
+      "Open the Document Engine → Assignments card.",
+      "Assign the Program Agreement template to the resident and send the signing link.",
+      "Ask the resident to sign it in their portal (Life Pass → Documents) within 72 hours.",
+      "Once signed, the Unsigned tag clears on its own. If the link expires, send it again.",
+    ],
+    go: () => ["doc_assignments", { title: "Assignments" }],
+  },
+  no_pin: {
+    title: "Resident has no Life Pass PIN",
+    steps: [
+      "In this panel, type the resident's mobile number and a 6-digit PIN.",
+      "Press Save PIN.",
+      "Give the resident the PIN in person (never by text) and have them sign in once to check it works.",
+    ],
+  },
+  conduct_low: {
+    title: "Conduct score is low",
+    steps: [
+      "Open the resident's demerits and read the last few entries.",
+      "Book a one-on-one with the resident in the Scheduler to go over them.",
+      "Write a corrective plan in a case note (Campus Residents → Notes).",
+      "Make sure any unsigned demerits get the resident's signature.",
+    ],
+    go: (c) => campus(c.residentId, "notes"),
+  },
+  checkout_overdue: {
+    title: "Resident is past their back-by time",
+    steps: [
+      "Call or text the resident to find out where they are.",
+      "If they're back, mark the check-out as Returned.",
+      "If you can't reach them within an hour, tell the house manager and log an incident.",
+      "Add a case note with what happened (Campus Residents → Notes).",
+    ],
+    go: (c) => campus(c.residentId, "notes"),
+  },
+  obligation_overdue: {
+    title: "Payment is overdue",
+    steps: [
+      "Open the resident's ledger and check what's still owed for this period.",
+      "Talk with the resident about a payment date, and log any payment as soon as it comes in.",
+      "If it can't be paid, a super admin can adjust it with a reason, or set up a loan.",
+    ],
+    go: (c) => campus(c.residentId, "financial"),
+  },
+  pillar_overdue: {
+    title: "Homework is overdue",
+    steps: [
+      "Open the resident's pillar cell to see which homework is late.",
+      "Check in with the resident. The lesson must be passed (4 out of 5) before the task opens.",
+      "Extend the due date or reassign the homework if there's a good reason.",
+    ],
+  },
+  pillar_review: {
+    title: "Homework is waiting for your review",
+    steps: [
+      "Open the pillar cell and read the resident's submission.",
+      "Approve it, or send it back with a short note on what to fix.",
+    ],
+  },
+  touchpoint_due: {
+    title: "Weekly review is due",
+    steps: [
+      "Meet with the resident (or call them) this week.",
+      "Open their row and record the weekly review so the 7-day clock resets.",
+    ],
+  },
+  schedule_conflict: {
+    title: "Schedule conflict",
+    steps: [
+      "Read who is busy and when (listed above).",
+      "Pick another time or another staff member, and check the green 'Everyone picked is free' line.",
+      "Override only if the double-booking is on purpose, and say why in the notes.",
+    ],
+  },
+};

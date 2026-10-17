@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
+import { HowToFix } from "@/components/nds/HowToFix";
 import { btnGold, btnRed, field } from "@/components/nds/windows/finance/parts";
 
 /** 409 from the API → explain blocks/warnings and offer override (admins) or proceed (warnings). */
@@ -13,6 +14,7 @@ export default function ConflictPrompt({ detail, onResolve, onCancel }) {
         {hard ? <ShieldAlert className="h-4 w-4 text-red-400" /> : <AlertTriangle className="h-4 w-4 text-amber-400" />}
         {hard ? "Hard block: this would double-book or overfill" : "Warning: staff already booked"}
       </div>
+      <HowToFix code="schedule_conflict" testid="fix-schedule-conflict" details={items.map((i) => i.message).join(" | ")} />
       <ul className="text-xs text-white/85 space-y-1 list-disc pl-5" data-testid="sch-conflict-list">
         {items.slice(0, 8).map((b, i) => (
           <li key={i} className={detail.blocks.includes(b) ? "text-red-200" : "text-amber-200"}>

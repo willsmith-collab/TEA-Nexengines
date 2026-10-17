@@ -7,6 +7,7 @@ import PaycheckForm, { SPLIT_KEYS } from "@/components/nds/windows/finance/Paych
 import { PaycheckEdit, PaycheckHistory } from "@/components/nds/windows/finance/PaycheckEdit";
 import { CorrectionButton, PaycheckCorrection } from "@/components/nds/windows/finance/PaycheckCorrection";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { HowToFix } from "@/components/nds/HowToFix";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 
 export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditing = false }) {
@@ -45,6 +46,11 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
         {pc.verified_at && <> · Verified {when(pc.verified_at)} by {pc.verified_by?.name}</>}
         {pc.notes && <> · <span className="text-nex-silver/80">{pc.notes}</span></>}
       </div>
+      {pc.status === "flagged" && !pc.archived && (
+        <HowToFix code={(pc.notes || "").startsWith("Likely duplicate") ? "paycheck_duplicate" : "paycheck_flagged"} testid={`fix-paycheck-${pc.id}`}
+          ctx={inCampus ? {} : { residentId: pc.resident_id, paycheckId: pc.id }}
+          details={`Flag note: ${pc.notes || "none"} · employer ${pc.employer || "?"} · ${pc.pay_period_start} to ${pc.pay_period_end} · gross ${pc.gross_amount} · split ${JSON.stringify(pc.split)}`} />
+      )}
       {pc.status === "verified" && pc.ledger_already_posted && (
         <div data-testid={`fin-paycheck-locked-${pc.id}`} className="text-[11px] text-nex-muted">Locked · money already in the ledger. Fix with a ledger correction.</div>
       )}

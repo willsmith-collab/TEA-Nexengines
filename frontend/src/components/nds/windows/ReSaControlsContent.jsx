@@ -3,6 +3,7 @@ import { reApi, errMsg, fmtDateTime, pretty, rePref, INTAKE_LABEL, INTAKE_TONE }
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { Pill, Empty, ErrorLine } from "@/components/nds/windows/resident/ui";
 import { AuditRow, ResidentControls, StaffAccess, STATUS_TONE } from "@/components/nds/windows/resident/SaParts";
+import { HowToFix } from "@/components/nds/HowToFix";
 import { ArchiveViewChips, countViews, inView, normView } from "@/components/nds/ArchiveView";
 
 const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"]];
@@ -51,7 +52,7 @@ export default function ReSaControlsContent() {
         {tab === "agreement" && (<>
           <div data-testid="sa-agreement-unsigned" className="text-sm text-red-300">{rows.filter((r) => !r.agreement_signed).length} resident(s) have not signed the program agreement</div>
           <ul className="divide-y divide-white/5 border border-white/5 rounded-sm">{[...rows].sort((a, b) => a.agreement_signed - b.agreement_signed).map((r) => (
-            <AuditRow key={r.id} r={r}>{r.agreement_signed ? <span className="text-xs text-emerald-300">Signed {fmtDateTime(r.program_agreement_signed_at)}</span> : <Pill tone="red" data-testid={`sa-unsigned-${r.id}`}>Unsigned</Pill>}</AuditRow>))}</ul>
+            <AuditRow key={r.id} r={r}>{r.agreement_signed ? <span className="text-xs text-emerald-300">Signed {fmtDateTime(r.program_agreement_signed_at)}</span> : <span className="inline-flex flex-col items-end gap-1"><Pill tone="red" data-testid={`sa-unsigned-${r.id}`}>Unsigned</Pill><HowToFix code="agreement_unsigned" testid={`fix-agreement-${r.id}`} details={`${r.first_name} ${r.last_name}`} /></span>}</AuditRow>))}</ul>
         </>)}
         {tab === "intake" && (<>
           <div className="flex gap-1.5">{["all", "not_started", "in_progress", "complete"].map((k) => <button key={k} type="button" onClick={() => setI(k)} data-testid={`sa-intake-filter-${k}`} aria-pressed={intake === k} className={`px-2.5 py-1 rounded-full border font-mono text-[9px] uppercase ${intake === k ? "border-nex-gold text-nex-gold" : "border-white/10 text-nex-muted"}`}>{k === "all" ? "All" : INTAKE_LABEL[k]}</button>)}</div>

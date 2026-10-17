@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/auth";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { BoardCell, QueueButtons } from "./boardParts";
 import ReviewPanel from "./ReviewPanel";
+import { HowToFix } from "@/components/nds/HowToFix";
 import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
 
 const KIND = { PILLAR_1_INNER: "pillar_1_inner", PILLAR_2_VOCATION: "pillar_2_vocation", PILLAR_3_SPIRIT: "pillar_3_spirit", PILLAR_4_DAILY: "pillar_4_daily" };
@@ -45,6 +46,9 @@ export default function PillarBoardContent() {
   return (
     <div data-testid="pillar-board" className="p-5 space-y-4">
       <QueueButtons counts={data.counts} active={queue} onPick={setQueue} />
+      {{ overdue: "pillar_overdue", review: "pillar_review", touchpoint_due: "touchpoint_due" }[queue] && (
+        <HowToFix key={queue} code={{ overdue: "pillar_overdue", review: "pillar_review", touchpoint_due: "touchpoint_due" }[queue]} testid="fix-pillar-queue" />
+      )}
       <div className="flex flex-wrap items-center gap-3">
         <label className="relative">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-nex-muted" />

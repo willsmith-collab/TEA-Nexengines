@@ -5,6 +5,7 @@ import { PaycheckRow } from "@/components/nds/windows/finance/PaychecksTab";
 import { ArchiveViewChips } from "@/components/nds/ArchiveView";
 import { BulkArchiveBar } from "@/components/nds/BulkArchiveBar";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { HowToFix } from "@/components/nds/HowToFix";
 import { reApi } from "@/lib/residentApi";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
@@ -40,6 +41,7 @@ const Gap = ({ s }) => (
     <div className="text-sm text-yellow-200">Gross-pay gap with the old portal: {money(s.gross_gap)}</div>
     <div className="text-nex-muted">Live paychecks ({s.live_paychecks.count}): {money(s.live_paychecks.gross)} gross · rent {money(s.live_paychecks.rent)} · case management {money(s.live_paychecks.case_management)}</div>
     <div className="text-nex-muted">Old portal all-time: {money(s.old_portal.gross_earnings_all_time)} gross · rent {money(s.old_portal.rent_paid_all_time)} · case management {money(s.old_portal.case_mgt_paid_all_time)}</div>
+    <HowToFix code="gross_gap" testid="fix-gross-gap" details={`gap ${s.gross_gap}; live ${JSON.stringify(s.live_paychecks)}; old ${JSON.stringify(s.old_portal)}`} />
   </div>
 );
 

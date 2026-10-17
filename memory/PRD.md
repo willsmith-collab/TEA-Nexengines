@@ -493,3 +493,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Resident detail has an Archive tab (ResidentArchiveTab → Archive Center Items with resident_id): per type views, group archive/unarchive, SA delete. Archive Center page now only shows non-resident kinds (partners, vendors, properties, templates, generated docs, tasks).
 - Per-item archive buttons removed from Notes/Memo/Documents tabs (standalone cards). Paycheck Edit outside Campus opens a new Campus Residents window focused on resident → Financial → "Editing paycheck".
 - TODO: checkboxes directly inside each resident tab list (currently via the Archive tab); edit redirect for other record types as their edit flows are added.
+
+## 2026-06 — How to fix (flags & warnings)
+- frontend/src/lib/fixGuides.js (written numbered steps + optional go target) + components/nds/HowToFix.jsx (toggle, steps, Take me there, Explain this case → POST /api/fix/explain, Claude via reviews.MODEL, cached in sys_fix_explanations).
+- Attached: paycheck flagged/duplicate (PaycheckRow), gross gap (FinancialTab), invoice overpaid, clearinghouse flagged, SA agreement unsigned, Life Pass no PIN, conduct score<50, Life Pass overdue check-out, scheduler ConflictPrompt, Pillar Board queue (overdue/review/touchpoint).

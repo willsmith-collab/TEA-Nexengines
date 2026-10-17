@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { reApi, errMsg, fmtDateTime, pretty } from "@/lib/residentApi";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { ResidentPicker } from "@/components/nds/windows/resident/ResidentPicker";
+import { HowToFix } from "@/components/nds/HowToFix";
 import { inputCls, labelCls, GoldButton, Pill, Empty, ErrorLine } from "@/components/nds/windows/resident/ui";
 
 const day = (v) => (v ? new Date(v).toLocaleDateString() : "—");
@@ -80,6 +81,7 @@ function ConductView({ resident }) {
       <div data-testid="conduct-score" className="flex items-baseline gap-3">
         <span className={`font-mono text-4xl ${d.score < 50 ? "text-red-300" : "text-nex-gold"}`}>{d.score}</span>
         <span className="text-sm text-nex-muted">of {d.start_score} · {d.points} points over {d.count} notices</span>
+        {d.score < 50 && <HowToFix code="conduct_low" testid="fix-conduct-low" details={`score ${d.score} of ${d.start_score}, ${d.points} points over ${d.count} notices`} />}
       </div>
       <RecordForm rid={resident.id} onDone={load} />
       <div>

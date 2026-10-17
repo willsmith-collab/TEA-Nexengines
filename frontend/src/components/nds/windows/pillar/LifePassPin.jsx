@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { KeyRound, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { pillarApi, pillarErr, pillarDate } from "@/lib/pillarApi";
+import { HowToFix } from "@/components/nds/HowToFix";
 import { inputCls, labelCls, GoldButton, GhostButton, Pill, ErrorLine } from "@/components/nds/windows/resident/ui";
 
 export function LifePassPin({ residentId }) {
@@ -32,6 +33,7 @@ export function LifePassPin({ residentId }) {
         <Pill tone={s.has_pin ? "green" : "dim"} data-testid="lifepass-pin-status">{s.has_pin ? "PIN set" : "no PIN"}</Pill>
         {s.reset_requested_at && <Pill tone="yellow" data-testid="lifepass-pin-reset-requested">forgot PIN · asked {pillarDate(s.reset_requested_at)}</Pill>}
         {s.locked_until && <Pill tone="red" data-testid="lifepass-pin-locked">locked until {new Date(s.locked_until).toLocaleTimeString()}</Pill>}
+        {!s.has_pin && <HowToFix code="no_pin" testid="fix-no-pin" />}
         {s.has_pin && <GhostButton data-testid="lifepass-pin-remove" className="ml-auto" onClick={remove}><Trash2 className="h-3 w-3" /> Remove PIN</GhostButton>}
       </div>
       <p data-testid="lifepass-pin-phone" className="text-xs text-nex-muted">

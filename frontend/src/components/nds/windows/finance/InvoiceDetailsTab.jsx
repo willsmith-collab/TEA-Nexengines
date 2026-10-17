@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, when } from "@/components/nds/windows/finance/parts";
 import InvoiceActions, { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { HowToFix } from "@/components/nds/HowToFix";
 import { PaymentsList, ReceivePaymentForm } from "@/components/nds/windows/finance/InvoicePayments";
 
 const Field = ({ label, children, testid }) => (
@@ -64,6 +65,7 @@ export default function InvoiceDetailsTab({ inv, reload }) {
           {isSuper && inv.flow === "receivable" && inv.status === "approved" && <ReceivePaymentForm inv={inv} onDone={reload} />}
           <PaymentsList inv={inv} onDone={reload} />
           {inv.balance_due < 0 && <p data-testid="fin-inv-overpaid" className="text-[11px] text-orange-300">Overpaid by {money(-inv.balance_due)} · reverse the duplicate payment with a note.</p>}
+          {inv.balance_due < 0 && <HowToFix code="invoice_overpaid" testid="fix-invoice-overpaid" details={`invoice ${inv.invoice_number} overpaid by ${-inv.balance_due}`} />}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-white/5">
