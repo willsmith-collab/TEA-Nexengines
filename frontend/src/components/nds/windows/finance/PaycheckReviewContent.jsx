@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+import { useFloatingWindows } from "@/lib/floatingWindows";
 import { finApi, finErr } from "@/lib/financeApi";
+import { btnGold } from "@/components/nds/windows/finance/parts";
 import { PaycheckRow } from "@/components/nds/windows/finance/PaychecksTab";
 
 export default function PaycheckReviewContent() {
@@ -8,6 +11,12 @@ export default function PaycheckReviewContent() {
   const [only, setOnly] = useState("dupes");
   const [error, setError] = useState(null);
   const load = () => finApi.get("/paychecks", { status: "flagged" }).then((d) => setRows(d.paychecks)).catch((e) => setError(finErr(e)));
+  const { openWindow } = useFloatingWindows();
+  const logFor = (rid) => openWindow("fin_paycheck_form", rid ? { title: `Log paycheck · ${names[rid] || "Resident"}`, residentId: rid } : { title: "Log paycheck" });
+  useEffect(() => {
+    window.addEventListener("fin:paycheck-logged", load);
+    return () => window.removeEventListener("fin:paycheck-logged", load);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     load();
     finApi.get("/residents", { status: "all" }).then((d) => setNames(Object.fromEntries((d.residents || d.items || []).map((r) => [r.id, `${r.first_name} ${r.last_name}`])))).catch(() => {});
@@ -22,6 +31,7 @@ export default function PaycheckReviewContent() {
           <button key={id} type="button" onClick={() => setOnly(id)} data-testid={`paycheck-review-filter-${id}`}
             className={`font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full border transition-colors ${only === id ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{label}</button>
         ))}
+        <button type="button" onClick={() => logFor()} data-testid="paycheck-review-log" className={`${btnGold} inline-flex items-center gap-1.5`}><Plus className="h-3 w-3" /> Log paycheck</button>
         <span data-testid="paycheck-review-summary" className="ml-auto text-[11px] text-nex-muted">{shown.length} paychecks · {people} residents</span>
       </div>
       {error && <p data-testid="paycheck-review-error" className="text-sm text-red-300">{error}</p>}
@@ -30,7 +40,7 @@ export default function PaycheckReviewContent() {
       ) : shown.map((pc) => (
         <div key={pc.id} data-testid={`paycheck-review-item-${pc.id}`} className="space-y-1">
           <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-nex-gold">{names[pc.resident_id] || pc.resident_id}</div>
-          <ul className="list-none"><PaycheckRow pc={pc} onChanged={load} /></ul>
+          <ul className="list-none"><PaycheckRow pc={pc} onChanged={load} onLog={() => logFor(pc.resident_id)} /></ul>
         </div>
       ))}
     </div>

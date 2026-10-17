@@ -5,7 +5,7 @@ const COUNT_LABELS = [["notes", "Notes"], ["demerits", "Demerits"], ["demerit_po
   ["incident_notes", "Incident notes"], ["pillar_answers", "Pillar answers"], ["homework_verified", "Homework verified"],
   ["homework_overdue", "Homework overdue"], ["restitution", "Restitution $"], ["memos", "Memos"], ["shifts_scheduled", "Shifts"],
   ["paychecks", "Paychecks"], ["gross_income", "Gross $"], ["savings_change", "Savings change $"], ["savings_balance", "Savings $"],
-  ["checking_balance", "Checking $"], ["answers_scored", "Answers checked"], ["answers_follow_up", "Need follow-up"], ["check_ins_missed", "Missed check-ins"], ["appointments", "Appointments"], ["documents_added", "Documents"]];
+  ["checking_balance", "Cash in Hand $"], ["answers_scored", "Answers checked"], ["answers_follow_up", "Need follow-up"], ["check_ins_missed", "Missed check-ins"], ["appointments", "Appointments"], ["documents_added", "Documents"]];
 
 export function ReviewSummary({ text, testid }) {
   return (

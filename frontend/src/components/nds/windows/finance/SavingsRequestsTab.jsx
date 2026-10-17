@@ -18,7 +18,7 @@ function RequestForm({ residentId, onDone, onCancel }) {
   return (
     <form onSubmit={submit} data-testid="fin-savings-form" className="p-4 border border-nex-gold/30 rounded-sm bg-white/[0.02] flex flex-wrap gap-2 items-center">
       <select value={f.request_type} onChange={set("request_type")} data-testid="fin-savings-form-type" className={field}>
-        <option value="withdrawal">Withdrawal</option><option value="transfer">Transfer to checking</option>
+        <option value="withdrawal">Withdrawal</option><option value="transfer">Transfer to Cash in Hand</option>
       </select>
       <input type="number" min="0.01" step="0.01" required value={f.amount} onChange={set("amount")} placeholder="Amount" data-testid="fin-savings-form-amount" className={`${field} w-32`} />
       <input required value={f.reason} onChange={set("reason")} placeholder="Reason" data-testid="fin-savings-form-reason" className={`${field} flex-1 min-w-[180px]`} />

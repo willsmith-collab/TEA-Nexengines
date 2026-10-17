@@ -24,7 +24,7 @@ SYSTEM = (
     "'Overall read:' (two or three sentences covering conduct, work and money); "
     "'Work & schedule:' (employer and job, scheduled shifts, hours worked/billed, appointments, vocation readiness; if no schedule is on "
     "file for the window say so and name the latest week on file); "
-    "'Money & savings:' (paychecks with gross and how each was split, money in/out per bucket, current checking/savings/loan/escrow "
+    "'Money & savings:' (paychecks with gross and how each was split, money in/out per bucket, current cash in hand (the 'checking' bucket)/savings/loan/escrow "
     "balances, savings change and any savings requests; flag duplicate or flagged paychecks); "
     "'Conduct:' (each demerit with date, points, infraction, voided or not; incidents; missed check-ins); "
     "'Answer quality:' (using ANSWER SCORES: how the resident is answering pillar questions and homework — relevance, effort, real reflection vs "

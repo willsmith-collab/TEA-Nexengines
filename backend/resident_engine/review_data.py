@@ -108,7 +108,7 @@ async def gather(db, rid: str, days: int) -> tuple[dict, str, list]:
 
     L = [f"WINDOW: last {days} days (since {day})"] + _profile(res, prop and prop.get("name")) + sched_lines
     L += ["CALENDAR / APPOINTMENTS:"] + [f"- {e['start_time'][:16].replace('T', ' ')} {e.get('title')} ({e.get('event_type')}) {_clip(e.get('notes'), 160)}" for e in events]
-    L += ["PAYCHECKS (gross, split to rent / case mgmt / savings / checking):"] + [
+    L += ["PAYCHECKS (gross, split to rent / case mgmt / savings / cash in hand):"] + [
         f"- {p['pay_period_start']}→{p['pay_period_end']} {p.get('employer') or ''} {_money(p['gross_amount'])} · status {p.get('status')} · "
         f"split {', '.join(f'{k} {_money(v)}' for k, v in (p.get('split') or {}).items() if v)}" for p in paychecks]
     L += ["LABOR HOURS BILLED TO EMPLOYERS:"] + [f"- {_clip(x.get('description'), 120)} · {_money(x.get('line_total') or 0)}" for x in labor]

@@ -27,7 +27,7 @@ export const finApi = {
 };
 
 export const BUCKETS = ["checking", "savings", "loan", "escrow", "program_fee", "payout", "penalty", "payroll", "overhead"];
-export const BUCKET_LABEL = { checking: "Checking", savings: "Savings", loan: "Loan", escrow: "Escrow", program_fee: "Program Fee", payout: "Payout", penalty: "Penalty", payroll: "Payroll", overhead: "Overhead" };
+export const BUCKET_LABEL = { checking: "Cash in Hand", savings: "Savings", loan: "Loan", escrow: "Escrow", program_fee: "Program Fee", payout: "Payout", penalty: "Penalty", payroll: "Payroll", overhead: "Overhead" };
 
 export const finErr = (e) => {
   const d = e?.response?.data?.detail;

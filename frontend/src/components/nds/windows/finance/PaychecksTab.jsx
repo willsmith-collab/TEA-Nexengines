@@ -8,7 +8,7 @@ import { PaycheckEdit, PaycheckHistory } from "@/components/nds/windows/finance/
 import { CorrectionButton, PaycheckCorrection } from "@/components/nds/windows/finance/PaycheckCorrection";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 
-export function PaycheckRow({ pc, onChanged }) {
+export function PaycheckRow({ pc, onChanged, onLog }) {
   const [flagging, setFlagging] = useState(false);
   const [editing, setEditing] = useState(false);
   const [voiding, setVoiding] = useState(false);
@@ -54,11 +54,13 @@ export function PaycheckRow({ pc, onChanged }) {
           {posted ? (
             <>
               <button type="button" disabled={busy} onClick={() => act("verify", undefined, "Kept · nothing posted")} data-testid={`fin-paycheck-keep-${pc.id}`} className={btnGreen}>Keep</button>
+              {onLog && <button type="button" onClick={onLog} data-testid={`fin-paycheck-log-new-${pc.id}`} className={`${btnGold} inline-flex items-center gap-1.5`}><Plus className="h-3 w-3" /> Log paycheck</button>}
               <span data-testid={`fin-paycheck-posted-note-${pc.id}`} className="text-[11px] text-nex-muted">Money already in the ledger · to void it, post a ledger correction first</span>
             </>
           ) : <>
           <button type="button" disabled={busy} onClick={() => act("verify", undefined, pc.ledger_already_posted ? "Kept · nothing posted again" : "Approved · posted to ledger")} data-testid={`fin-paycheck-verify-${pc.id}`} className={btnGreen}>Approve</button>
           <button type="button" disabled={busy} onClick={() => setEditing(true)} data-testid={`fin-paycheck-edit-${pc.id}`} className={btnGold}>Edit</button>
+          {onLog && <button type="button" onClick={onLog} data-testid={`fin-paycheck-log-new-${pc.id}`} className={`${btnGold} inline-flex items-center gap-1.5`}><Plus className="h-3 w-3" /> Log paycheck</button>}
           {!voiding ? <button type="button" disabled={busy} onClick={() => setVoiding(true)} data-testid={`fin-paycheck-void-${pc.id}`} className={btnRed}>Void</button> : (
             <>
               <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why void it?" data-testid={`fin-paycheck-void-notes-${pc.id}`} className={`${field} flex-1 min-w-[180px] !py-1.5`} />

@@ -4,7 +4,7 @@ import { Banknote, History, PiggyBank, Receipt } from "lucide-react";
 import { lpApi, lpErr, money, day, card, h2, input, btn, ghost } from "@/components/portal/lp/lpApi";
 import { PortalScreen, Tile } from "@/components/portal/lp/PortalScreen";
 
-const BUCKETS = [["checking", "Checking"], ["savings", "Savings"], ["loan", "Loan"], ["escrow", "Escrow"]];
+const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Loan"], ["escrow", "Escrow"]];
 
 function Balances({ d }) {
   return (
