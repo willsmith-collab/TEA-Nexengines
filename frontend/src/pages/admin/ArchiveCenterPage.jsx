@@ -27,7 +27,7 @@ export function KindList({ kinds, kind, setKind }) {
 }
 
 export function Items({ kind, meta, onChanged, residentId = "" }) {
-  const [view, setView] = useState("archived");
+  const [view, setView] = useState(residentId ? "all" : "archived");
   const [q, setQ] = useState("");
   const [data, setData] = useState(null);
   const [sel, setSel] = useState([]);
@@ -64,7 +64,7 @@ export function Items({ kind, meta, onChanged, residentId = "" }) {
               <li key={x.id} data-testid={`archive-item-${x.id}`} className="flex items-start gap-3 px-3 py-2.5 text-sm hover:bg-white/[0.02]">
                 <input type="checkbox" className="mt-1" checked={sel.includes(x.id)} onChange={() => toggle(x.id)} data-testid={`archive-check-${x.id}`} aria-label="Select" />
                 <div className="flex-1 min-w-0">
-                  <div className="text-white/90 truncate">{x.title}{x.resident && <span className="text-white/50"> · {x.resident}</span>}</div>
+                  <div className="text-white/90 truncate">{x.title}{x.resident && !residentId && <span className="text-white/50"> · {x.resident}</span>}</div>
                   {x.subtitle && <div className="text-xs text-white/50 truncate">{x.subtitle}</div>}
                 </div>
                 {x.archived && <span data-testid={`archive-item-archived-${x.id}`} className="px-2 py-0.5 rounded-full border border-amber-400/40 text-amber-300 font-mono text-[9px] tracking-[0.18em] uppercase">Archived {when(x.archived_at)}</span>}

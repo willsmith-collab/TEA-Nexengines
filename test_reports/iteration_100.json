@@ -1,0 +1,44 @@
+{
+  "summary": "Tested money archive, Archived Funds, the resident-scoped archive and the Edit redirect on the backend and frontend. Backend: 6 of 6 new pytest tests pass (tests/test_money_archive_funds.py). Archiving a paycheck excludes 2 ledger rows; balances go 60/40 -> 0/0 in /fin/residents?status=all and in /balances; the paycheck and its rows are hidden from their lists. Unarchive restores 2 rows and the 60/40. Archiving a single ledger row gives checking 60->0 and back. Archiving a resident returns moved_to_archived_funds {checking:60, savings:40}, balances go to 0, and 2 held fund rows appear. Redirect gives 403 for staff and 422 for a bad target; SA redirect sets status to redirected and credits program_fee +100. Archive then unarchive restores 60/40, the funds become returned, and a second cycle works. /archive/kinds?resident_id returns only Resident records, Money and Schedule kinds with per-resident counts; items?resident_id filters correctly. Old regression test_archive_center.py: 18 pass and 1 skips; test_ledger_archive_keeps_balance failed because it still expected the old rule that archiving keeps balances, so I updated it (the real row was restored). Frontend: every requested item works. The resident Archive tab shows the type chips with counts; Active/Archived/All, checkboxes, bulk archive and unarchive work and balances update; the SA delete dialog's No keeps the row and Yes deletes it (GET returns 404). Archive Center shows only vendors, partners, properties, templates, generated_docs and tasks. On Archived Funds the totals, the 5 status chips and the checkbox + target + Move 2 flow work (rows move to Redirected and program_fee goes to $10). Edit on a flagged paycheck in Paycheck Review opens a new Campus Residents window on the Financial tab with 'Editing paycheck' and the form open; Save works and the review list refreshes. Notes, Memo Board and Documents tabs have 0 per-item archive buttons. Cleanup: all TEST_ residents, including the TEST_Money Archive resident d3b83816, were archived and SA-deleted; their funds, transactions and paychecks were purged. 75 held funds remain.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/archived-funds", "issue": "No permission check. Staff without permissions (heather@) get 200 with all 75 funds for every archived resident. It should be SA-only (or need a finance permission), like the redirect endpoint."},
+      {"endpoint": "POST /api/archive/items/paychecks/archive on an ARCHIVED resident", "issue": "Double counting. If a resident is archived (funds swept) and their paycheck is archived afterwards, balances go to -60/-40 while the archived fund stays held at +60/+40. Redirecting that fund would credit program_fee $100 for money whose paycheck is archived. The sweep and fund are not adjusted when money is archived after the resident archive."},
+      {"endpoint": "POST /api/archive/items/ledger/unarchive", "issue": "Paycheck-owned ledger rows show as archived under the 'Ledger entries' kind ('Ledger entries · 2 (2 archived)'). Unarchiving them on their own puts the money back in balances while the paycheck stays archived and hidden, so the paycheck and its rows can disagree."},
+      {"endpoint": "POST /api/archive/items/paychecks/delete", "issue": "A hard delete removes only fin_transactions matching reference_id. Rows linked only through paycheck.ledger_txn_ids are left orphaned (they stay excluded, so balances are unaffected)."},
+      {"endpoint": "POST /api/fin/archived-funds/redirect", "issue": "Negative (owed) funds sent to program_fee or overhead are silently skipped and not counted in 'done'. The UI then shows 'N fund(s) moved' without saying the rest were skipped."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident Archive tab / Archive Center items", "issues": ["Paycheck subtitle shows raw values like '100.0 · verified' and '50.0 · pending_verification'. Show $100.00 and a readable status.", "The resident name is repeated on every row inside a single resident's Archive tab.", "The default view is 'Archived', so a resident with nothing archived opens on an empty list. Consider defaulting to Active or All in the resident tab."]},
+      {"screen": "Archived Funds page", "issues": ["No select-all checkbox (77 held rows).", "The status chips have no counts.", "The page is not gated for non-SA users on the frontend, and the backend GET is open (see backend minor)."]},
+      {"screen": "PaycheckEdit form", "issues": ["Pay period fields use the browser's native date picker instead of the shadcn calendar."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_money_archive_funds.py", "/app/backend/tests/test_archive_center.py", "/app/backend/tests/seed_iter100_ui.py", "/app/test_reports/pytest/pytest_money_archive.xml"],
+  "action_items": [
+    "Add an SA (or finance-permission) check to GET /api/fin/archived-funds, and gate /admin/archived-funds on the frontend.",
+    "Handle money archived after a resident archive: either reduce the held fund or block money archive on archived residents, so redirect cannot credit program fees for archived money.",
+    "Keep paycheck-owned ledger rows tied to their paycheck: hide them from the 'ledger' kind, or block unarchiving them on their own.",
+    "Report skipped (negative) funds in the redirect response and the toast.",
+    "Remove the unused ArchiveNote component in NotesTab.jsx (dead code, lint warning).",
+    "The protected Life Pass test resident TEST_LP Calendar (11c36e04-...) is ARCHIVED (archived_at 2026-10-17T11:43) and its $345 was swept into Archived Funds. Life Pass PIN tests need it active, so unarchive it (that returns its held funds). I did not touch it."
+  ],
+  "critical_code_review_comments": [
+    "archived_funds.list_funds has no auth/permission check beyond a logged-in user.",
+    "archive_center.money_out/money_back duplicate the paycheck 'extra ids' block; extract a helper.",
+    "hard_delete for MONEY kinds deletes only reference_id ledger rows and misses the ledger_txn_ids extras for paychecks.",
+    "redirect uses user.get('role') != 'super_admin' instead of is_sa(user), which is inconsistent with the rest of the archive code.",
+    "sweep() runs on every resident archive. Rows already excluded from balance are ignored, which is correct, but money archived later is not reconciled with held funds."
+  ],
+  "updated_files": ["/app/backend/tests/test_money_archive_funds.py (new)", "/app/backend/tests/seed_iter100_ui.py (new)", "/app/backend/tests/test_archive_center.py (ledger test updated to the new 'archive changes balances' rule)"],
+  "success_rate": {"backend": "100% (6/6 new; 19/19 regression after updating the outdated assertion)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Created TEST_MA*, TEST_UIArch and TEST_UIFunds residents with paychecks. All were archived and SA-deleted afterwards, along with d3b83816 TEST_Money Archive. The only real-data change was a temporary archive/unarchive of 1 real ledger row by test_archive_center.py, which is restored (verified excluded_from_balance False).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> python -m pytest tests/test_money_archive_funds.py tests/test_archive_center.py -n 0 -v. For UI seed data: python tests/seed_iter100_ui.py (writes ids to /tmp/iter100.json; clean up afterwards with archive + /archive/items/residents/delete). Paycheck Review only lists flagged paychecks, so flag a paycheck (PATCH /fin/paychecks/{id}/flag) and click paycheck-review-filter-all to find its Edit button. The resident Archive tab defaults to the Archived view; click archive-view-filter-active first."
+}

@@ -55,7 +55,9 @@ def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/archived-funds", tags=["archived-funds"])
 
     @r.get("")
-    async def list_funds(status: str = "held", user=Depends(get_user)):  # noqa: ARG001
+    async def list_funds(status: str = "held", user=Depends(get_user)):
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Super admin only")
         flt = {} if status == "all" else {"status": status}
         rows = await db[FUNDS].find(flt, {"_id": 0}).sort("created_at", -1).to_list(5000)
         names = {x["id"]: f"{x['first_name']} {x['last_name']}" async for x in db[RESIDENTS].find(
@@ -71,16 +73,17 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=403, detail="Super admin only")
         if body.to not in TARGETS:
             raise HTTPException(status_code=422, detail="Choose program fees, administrative cost or write off")
-        done = 0
+        done, skipped = 0, 0
         for f in await db[FUNDS].find({"id": {"$in": body.ids}, "status": "held"}, {"_id": 0}).to_list(500):
             if body.to != "write_off":
                 if f["amount"] <= 0:
+                    skipped += 1
                     continue
                 await post_row(db, user, resident_id=f["resident_id"], type="archive_redirect", bucket=body.to, amount=f["amount"], direction="credit",
                                description=f"Archived Funds → {TARGETS[body.to]} (from {f['bucket']})", reference_id=f["id"], reference_type="archived_fund")
             await db[FUNDS].update_one({"id": f["id"]}, {"$set": {"status": "redirected" if body.to != "write_off" else "written_off",
                                                                    "redirected_to": body.to, "redirected_at": now(), "redirected_by": actor(user)}})
             done += 1
-        return {"done": done}
+        return {"done": done, "skipped": skipped}
 
     return r

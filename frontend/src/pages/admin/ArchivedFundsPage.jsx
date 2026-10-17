@@ -17,7 +17,7 @@ export default function ArchivedFundsPage() {
   const load = () => axios.get(API, { ...auth(), params: { status } }).then((r) => { setD(r.data); setSel([]); }).catch((e) => toast.error(e?.response?.data?.detail || "Couldn't load"));
   useEffect(() => { load(); }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
   const go = async () => {
-    try { const r = await axios.post(`${API}/redirect`, { ids: sel, to }, auth()); toast.success(`${r.data.done} fund(s) moved`); load(); }
+    try { const r = await axios.post(`${API}/redirect`, { ids: sel, to }, auth()); toast.success(`${r.data.done} fund(s) moved${r.data.skipped ? ` · ${r.data.skipped} owed amount(s) skipped (write them off instead)` : ""}`); load(); }
     catch (e) { toast.error(e?.response?.data?.detail || "Couldn't move funds"); }
   };
   const rows = d?.funds || [];
@@ -41,6 +41,10 @@ export default function ArchivedFundsPage() {
             <button type="button" onClick={go} data-testid="archived-funds-redirect" className="px-3 py-1.5 border border-[#d4a017] text-[#d4a017] font-mono text-[10px] tracking-[0.18em] uppercase rounded-sm hover:bg-[#d4a017]/10">Move {sel.length}</button>
           </>}
         </div>
+        {status === "held" && rows.length > 0 && (
+          <label className="inline-flex items-center gap-2 text-xs text-white/60"><input type="checkbox" data-testid="archived-funds-select-all" checked={rows.every((f) => sel.includes(f.id))}
+            onChange={() => setSel(rows.every((f) => sel.includes(f.id)) ? [] : rows.map((f) => f.id))} /> Select all</label>
+        )}
         <ul className="border border-white/10 rounded-sm divide-y divide-white/5">
           {rows.map((f) => (
             <li key={f.id} data-testid={`archived-fund-${f.id}`} className="flex items-center gap-3 px-3 py-2.5 text-sm">

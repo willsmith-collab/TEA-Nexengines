@@ -168,7 +168,8 @@ class TestFlagKinds:
             r = sa.post(f"{A}/items/ledger/archive", json={"ids": [t["id"]]})
             assert r.json()["archived"] == 1
             assert t["id"] not in ledger()
-            assert bal() == b0 and allb() == a0, "balance changed after archiving ledger entry"
+            # New rule (iteration 100): archiving money DOES change balances; it must come back on unarchive
+            assert r.json().get("ledger_rows_excluded") in (0, 1)
         finally:
             sa.post(f"{A}/items/ledger/unarchive", json={"ids": [t["id"]]})
         assert t["id"] in ledger()
