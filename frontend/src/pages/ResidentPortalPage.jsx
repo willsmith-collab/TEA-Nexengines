@@ -3,7 +3,13 @@ import { TeaWordmark } from "@/components/TeaWordmark";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { RESIDENT_TOKEN_KEY } from "@/pages/PortalLoginPage";
 import axios from "axios";
-import { Loader2, CheckCircle2, LogOut } from "lucide-react";
+import { Loader2, CheckCircle2, LogOut, Home, Wallet, CalendarDays, Target, Menu } from "lucide-react";
+import MoneyTab from "@/components/portal/lp/MoneyTab";
+import CalendarTab from "@/components/portal/lp/CalendarTab";
+import ProgramTab from "@/components/portal/lp/ProgramTab";
+import { LifePassCard, ProfileCard, RoomReadyCard } from "@/components/portal/lp/HomeCards";
+
+const TABS = [["home", "Home", Home], ["money", "Money", Wallet], ["calendar", "Calendar", CalendarDays], ["program", "Program", Target], ["more", "More", Menu]];
 import { PillarProgress } from "@/components/nds/windows/pillar/PillarProgress";
 import { TeaLogo } from "@/components/TeaLogo";
 import ResidentMySchedule from "@/components/nds/windows/sch/ResidentMySchedule";
@@ -71,7 +77,7 @@ function TaskCard({ a, pillar, token, residentId, onDone }) {
 }
 
 export default function ResidentPortalPage() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const nav = useNavigate();
   useResidentHomeScreen();
   const linkToken = params.get("token");
@@ -93,33 +99,68 @@ export default function ResidentPortalPage() {
     nav("/login?as=resident", { replace: true });
   };
 
+  const tab = TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "home";
+  const go = (k) => { const p = new URLSearchParams(params); p.set("tab", k); setParams(p, { replace: true }); window.scrollTo({ top: 0 }); };
+  const tabBtn = (k, label, Icon, cls) => (
+    <button key={k} type="button" onClick={() => go(k)} data-testid={`portal-tab-${k}`} aria-current={tab === k ? "page" : undefined}
+      className={`${cls} ${tab === k ? "text-[#d4a017]" : "text-white/50 hover:text-white"}`}><Icon className="h-5 w-5" /><span>{label}</span></button>
+  );
+
   return (
-    <main data-testid="resident-portal" className="min-h-screen bg-[#0b0814] text-white px-4 py-10 sm:py-16">
+    <main data-testid="resident-portal" className="min-h-screen bg-[#0b0814] text-white px-4 pt-8 pb-28 sm:py-12">
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex items-start justify-between gap-3">
-          <TeaLogo size={56} testid="resident-portal-logo" />
+          <TeaLogo size={48} testid="resident-portal-logo" />
           {signedIn && <button type="button" onClick={signOut} data-testid="resident-portal-signout" className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.2em] text-white/50 hover:text-white"><LogOut className="h-3.5 w-3.5" /> Sign out</button>}
         </div>
         <div className="text-xs uppercase tracking-[0.3em] text-[#d4a017]"><TeaWordmark small text="The Exchange Alliance" testid="resident-portal-wordmark" /> · Streets to Stability</div>
+        {data && (
+          <nav data-testid="portal-tabs-top" className="hidden sm:flex gap-1 border-b border-white/10">
+            {TABS.map(([k, label, Icon]) => tabBtn(k, label, Icon, `inline-flex items-center gap-1.5 px-3 py-2 text-sm border-b-2 -mb-px ${tab === k ? "border-[#d4a017]" : "border-transparent"} [&>svg]:h-4 [&>svg]:w-4`))}
+          </nav>
+        )}
         {error ? <p data-testid="portal-error" className="text-red-300">{String(error)}</p>
           : !data ? <div className="flex items-center gap-2 text-white/60"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div> : (
           <>
-            <h1 data-testid="portal-greeting" className="text-4xl sm:text-5xl font-semibold">Hi {data.resident.first_name}.</h1>
-            <p className="text-white/60 text-sm">Phase {data.resident.current_phase} · Day {data.participant_state.program_day_current} · {data.participant_state.completion_pct}% of the program complete</p>
-            <AddToHomeScreen />
-            <PillarProgress pillars={data.pillars} state={data.participant_state} testPrefix="portal-progress" />
-            <PortalMemos token={token} />
-            {data.assignments.length ? data.assignments.map((a) => (
-              <TaskCard key={a.id} a={a} pillar={data.pillars.find((p) => p.id === a.pillar_id)} token={token} residentId={data.resident.id} onDone={load} />
-            )) : <p data-testid="portal-no-tasks" className="text-white/60">You're all caught up. New tasks will appear here.</p>}
-            <div className="pt-4"><ResidentMySchedule token={token} /></div>
-            <section data-testid="portal-documents" className="space-y-3 pt-4">
-              <h2 className="text-xs uppercase tracking-[0.3em] text-[#d4a017]">Your documents</h2>
-              <RecipientInbox api={residentDocApi(token)} listPath="/portal/resident/assignments" prefix="portal-docs" />
-            </section>
+            {tab === "home" && (
+              <div className="space-y-6" data-testid="tab-home">
+                <h1 data-testid="portal-greeting" className="text-4xl sm:text-5xl font-semibold">Hi {data.resident.first_name}.</h1>
+                <p className="text-white/60 text-sm">Phase {data.resident.current_phase} · Day {data.participant_state.program_day_current} · {data.participant_state.completion_pct}% of the program complete</p>
+                <AddToHomeScreen />
+                <LifePassCard token={token} />
+                <RoomReadyCard token={token} />
+                <PortalMemos token={token} />
+                <ResidentMySchedule token={token} />
+              </div>
+            )}
+            {tab === "money" && <MoneyTab token={token} />}
+            {tab === "calendar" && <CalendarTab token={token} rid={data.resident.id} />}
+            {tab === "program" && (
+              <ProgramTab token={token}>
+                <PillarProgress pillars={data.pillars} state={data.participant_state} testPrefix="portal-progress" />
+                {data.assignments.length ? data.assignments.map((a) => (
+                  <TaskCard key={a.id} a={a} pillar={data.pillars.find((p) => p.id === a.pillar_id)} token={token} residentId={data.resident.id} onDone={load} />
+                )) : <p data-testid="portal-no-tasks" className="text-white/60">You're all caught up on pillar tasks. New ones will appear here.</p>}
+              </ProgramTab>
+            )}
+            {tab === "more" && (
+              <div className="space-y-6" data-testid="tab-more">
+                <ProfileCard token={token} />
+                <section data-testid="portal-documents" className="space-y-3">
+                  <h2 className="text-xs uppercase tracking-[0.3em] text-[#d4a017]">Your documents</h2>
+                  <RecipientInbox api={residentDocApi(token)} listPath="/portal/resident/assignments" prefix="portal-docs" />
+                </section>
+                {signedIn && <button type="button" onClick={signOut} data-testid="more-signout" className="inline-flex items-center gap-2 rounded-md border border-white/15 px-4 py-2.5 text-sm text-white/80"><LogOut className="h-4 w-4" /> Sign out</button>}
+              </div>
+            )}
           </>
         )}
       </div>
+      {data && (
+        <nav data-testid="portal-tabs-bottom" className="sm:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-5 border-t border-white/10 bg-[#0b0814]/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
+          {TABS.map(([k, label, Icon]) => tabBtn(k, label, Icon, "flex flex-col items-center gap-0.5 py-2 text-[10px]"))}
+        </nav>
+      )}
     </main>
   );
 }
