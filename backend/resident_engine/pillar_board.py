@@ -51,7 +51,7 @@ def build(db, get_user) -> APIRouter:
             {"$set": {"status": "overdue", "updated_at": datetime.now(timezone.utc).isoformat()}})
         view_counts = {v: await db[C["residents"]].count_documents(view_filter(v)) for v in ("active", "archived", "all")}
         residents = await db[C["residents"]].find(view_filter(view), {"_id": 0, "id": 1, "first_name": 1, "last_name": 1,
-                                                                        "intake_date": 1, "pillar_leads": 1}).to_list(2000)
+                                                                        "intake_date": 1, "pillar_leads": 1, "status": 1}).to_list(2000)
         ids = [x["id"] for x in residents]
         by = {}
         async for a in db[C["pillar_assignments"]].find({"resident_id": {"$in": ids}}, {"_id": 0, "resident_id": 1, "pillar_id": 1,
@@ -75,7 +75,7 @@ def build(db, get_user) -> APIRouter:
             rv = last_tp.get(res["id"]) or {}
             tp = rv.get("reviewed_at")
             tp_days = _days(tp)
-            rows.append({"resident_id": res["id"], "name": f"{res.get('first_name', '')} {res.get('last_name', '')}".strip(),
+            rows.append({"resident_id": res["id"], "archived": res.get("status") == "archived", "name": f"{res.get('first_name', '')} {res.get('last_name', '')}".strip(),
                          "program_day": day, "expected_week": expected, "cells": cells,
                          "pace": "ON_TRACK" if min(c["last_week"] for c in cells) >= expected - 1 else "BEHIND",
                          "total_behind": sum(c["behind"] for c in cells), "last_touchpoint": tp, "touchpoint_days": tp_days,

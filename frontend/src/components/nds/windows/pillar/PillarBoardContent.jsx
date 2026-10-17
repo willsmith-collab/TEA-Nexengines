@@ -78,7 +78,7 @@ export default function PillarBoardContent() {
             {shown.map((r) => (
               <tr key={r.resident_id} data-testid={`pillar-board-row-${r.resident_id}`} className="border-t border-white/5 align-top">
                 <td className="px-3 py-2">
-                  <div className="text-sm text-nex-silver">{r.name}</div>
+                  <div className="text-sm text-nex-silver">{r.name}{r.archived && <span data-testid={`pillar-board-archived-${r.resident_id}`} className="ml-2 px-1.5 py-0.5 rounded-full border border-amber-400/40 text-amber-300 font-mono text-[8px] tracking-[0.18em] uppercase">Archived</span>}</div>
                   <div className="font-mono text-[10px] text-nex-muted">Day {r.program_day} · should be wk {r.expected_week}</div>
                 </td>
                 {data.pillars.map((p) => {

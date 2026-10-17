@@ -49,7 +49,7 @@ export default function ReSaControlsContent() {
           </ul>
         )}
         {tab === "agreement" && (<>
-          <div data-testid="sa-agreement-unsigned" className="text-sm text-red-300">{data?.unsigned ?? 0} resident(s) have not signed the program agreement</div>
+          <div data-testid="sa-agreement-unsigned" className="text-sm text-red-300">{rows.filter((r) => !r.agreement_signed).length} resident(s) have not signed the program agreement</div>
           <ul className="divide-y divide-white/5 border border-white/5 rounded-sm">{[...rows].sort((a, b) => a.agreement_signed - b.agreement_signed).map((r) => (
             <AuditRow key={r.id} r={r}>{r.agreement_signed ? <span className="text-xs text-emerald-300">Signed {fmtDateTime(r.program_agreement_signed_at)}</span> : <Pill tone="red" data-testid={`sa-unsigned-${r.id}`}>Unsigned</Pill>}</AuditRow>))}</ul>
         </>)}

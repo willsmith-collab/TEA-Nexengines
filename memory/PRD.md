@@ -474,3 +474,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - /admin/lesson-voice (System Console, SA only): credits panel, 3 voices (Sarah v2, Sarah Flash v2.5, OpenAI tts-1-hd coral) with cached samples (first lesson part 0) and "Use this voice" (app_settings.lesson_voice). Lessons re-record in the new voice on next play.
 - Backend resident_engine/lesson_voice.py: /api/re/lesson-voice GET/PUT, /credits, /sample/{key}. Fallback to openai:coral with a 30-min cool-off.
 - LessonCreditBanner under NdsHeader for SAs when ElevenLabs credits <20%.
+
+## 2026-06 — Resident archiving (Phase 1)
+- resident_engine/archive.py: POST /api/re/residents/{rid}/archive {reason,notes} + /unarchive, GET /archive/reasons; perm archive_records (STAFF_PERMS). Cascade: housing→previous_housing, room_assignments ended, future solo sch_events cancelled, pulled from group events, open homework closed. Money untouched. Portal/PIN blocked (require active).
+- status "archived" (exited→archived startup migration with legacy reasons; legacy scripts write archived). SA status change cannot set/leave archived.
+- view_filter(active|archived|all); /fin/residents + /pillar-board?view. Frontend ArchiveView.jsx chips on Campus Residents, FinRoster cards, Ledger, Pillar Board, SA Controls, ResidentPicker; ArchivePanel in ResidentDetail.
+- NEXT: Phase 2 records (notes, check-ins, conduct, memos, documents, paychecks, penalties, savings, ledger entries, pillar work, appointments, tasks), Phase 3 everything else.

@@ -1,0 +1,33 @@
+{
+  "summary": "Tested Resident Archiving Phase 1 (backend + frontend). Backend: 13/13 pytest pass (tests/test_resident_archive.py). GET /archive/reasons returns the 5 reasons in order; can_archive is true for SA and false for Heather (staff without archive_records). POST archive: an invalid or missing reason gets 422, staff gets 403, a second archive gets 409. A successful archive sets status=archived, archive_reason, archived_at, archived_by (QA SA), housing=null and previous_housing (the bed), and returns closed counts {appointments_cancelled:1, group_sessions_left:1, homework_closed:1}. The cascade was checked with real data: the bed occupant is cleared in /api/re/properties, the solo sch_event is cancelled, the group event stays active without the resident (buddy kept), the homework is closed, the history entry has the reason, and /api/fin/residents?status=all balances are unchanged. A PIN set via lifepass-pin works before archive, gets 401 while archived, and works again after unarchive. Unarchive by staff gets 403; unarchive sets status active and keeps housing null, homework closed and the event cancelled; a second unarchive gets 409. SA status {to:'archived'} gets 422, and so does changing an archived resident to active. SA statuses list excludes 'archived'. fin/residents counts are active 41 / archived 92 (inactive alias equal) / all 133. pillar-board view_counts are consistent. Frontend: the Campus Residents chips show 41/92/133, and archived rows have the amber ARCHIVED chip. On TEST_Archive Flow, the archive form's confirm button stays disabled until a reason is picked; the select has the 5 reasons. Confirming showed the banner 'Archived · Left voluntarily · <date> · by QA Super Admin' plus notes and a toast. Unarchive brought back the Archive button; the resident was left active as found. The Active/Archived/All chips work with correct counts and aria-pressed on fin_paychecks, fin_penalties, fin_savings, fin_ledger, pillar_board, SA Controls residents, and the ResidentPicker in Case Notes, Conduct, Memos and Resident Files. SA Controls → Staff access shows an ARCHIVE RECORDS column (4 toggles; locked on for super admins, off for Andrew and Heather).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/re/sa/residents", "issue": "'unsigned' counts every resident, archived ones too (92 legacy archived). The Agreement Audit header ('N resident(s) have not signed') ignores the Active/Archived view, so the number is inflated."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Paycheck Intake / Penalties / Savings rosters (FinRoster) and Pillar Board", "issues": ["In the 'All' view, archived rows have no archived chip (Ledger, Campus Residents, SA Controls and ResidentPicker do), so you can't tell them apart.", "Archived rows in Paycheck Intake still show an active 'Log Paycheck' button. This may be intended (money untouched), but consider a muted style or a confirm."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_resident_archive.py", "/app/test_reports/pytest/pytest_archive.xml"],
+  "action_items": [
+    "Optional: make the SA Controls 'unsigned' count follow the active/archived view (or count only non-archived residents)",
+    "Optional: add the amber archived chip to FinRoster rows and Pillar Board rows in the All view"
+  ],
+  "critical_code_review_comments": [
+    "archive.py cascade: the group update runs $inc current_enrollment -1 without a floor; if current_enrollment was already inconsistent it could go negative. Low risk.",
+    "archive.py: there is no transaction or rollback. If log_resident fails after cascade(), events/homework/beds are closed while the resident stays active. Acceptable for Phase 1.",
+    "Unarchive does not check whether another active resident now uses the same phone_hash. Two active matches could make PIN login ambiguous (lifepass_pin checks uniqueness only when a PIN is set).",
+    "migrate_exited reads legacy db.residents for reasons; if it re-runs, the filter is status=='exited', so it is idempotent. Good."
+  ],
+  "updated_files": ["/app/backend/tests/test_resident_archive.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_ArchCascade <hex> and TEST_ArchBuddy <hex> residents (left ARCHIVED with reason lost_contact; the cascade resident has a PIN on a random 8435550xxx phone). Test sch_events and the homework task were deleted via mongo. TEST_Archive Flow (913f98e0...) was archived then unarchived via UI and is active again (it has history entries).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... pytest backend/tests/test_resident_archive.py (uses pymongo for homework insert and cleanup). It needs a free, non-held bed in /api/re/properties. UI pages: /admin/w/<kind>, with kinds campus_residents, fin_paychecks, fin_penalties, fin_savings, fin_ledger, pillar_board, re_sa_controls (click sa-tab-residents / sa-tab-staff), re_case_notes, re_conduct, re_memos, re_documents. Login: POST /api/auth/login qa.sa, then localStorage nex_token. Staff toggle testid: sa-staff-<uid>-archive_records."
+}
