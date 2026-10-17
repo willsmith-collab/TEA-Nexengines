@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import { lpErr, card, btn, ghost } from "@/components/portal/lp/lpApi";
 
 const time = "rounded-md bg-black/40 border border-white/15 px-2 py-2 text-sm text-white outline-none focus:border-[#d4a017]/70 [color-scheme:dark] flex-1 min-w-0 px-1.5";
-const hhmm = (iso) => format(new Date(iso), "HH:mm");
+// Shift times are always New York time (what the scheduler stores), whatever the phone's own timezone is.
+const ET = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const hhmm = (iso) => ET.format(new Date(iso));
 const monday = (d) => startOfWeek(d, { weekStartsOn: 1 });
 
 /** Whole work week on one screen: tick the days you work, set start/end, one Save. */

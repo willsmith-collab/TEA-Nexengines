@@ -38,9 +38,9 @@ class GroupIn(CalIn):
 
 
 class ShiftDay(BaseModel):
-    date: str
-    start: str = Field(pattern=r"^\d{2}:\d{2}$")
-    end: str = Field(pattern=r"^\d{2}:\d{2}$")
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    start: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    end: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     title: str = Field(default="Work shift", max_length=120)
 
 
@@ -190,7 +190,10 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="week_start must be YYYY-MM-DD") from e
         start -= timedelta(days=start.weekday())
         week = [(start + timedelta(days=i)).isoformat() for i in range(7)]
-        wanted = {d.date[:10]: d for d in body.days if d.date[:10] in week}
+        outside = [d.date for d in body.days if d.date not in week]
+        if outside:
+            raise HTTPException(status_code=422, detail=f"These days aren't in that week: {', '.join(outside)}")
+        wanted = {d.date: d for d in body.days}
         lo = datetime.combine(start, datetime.min.time(), tz).astimezone(timezone.utc).isoformat()
         hi = datetime.combine(start + timedelta(days=7), datetime.min.time(), tz).astimezone(timezone.utc).isoformat()
         mine = await db[EV].find({"assigned_resident_ids": rid, "created_by_resident_id": rid, "category": "work", "status": "active",

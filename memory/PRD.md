@@ -451,3 +451,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Resident Log paycheck: total + split (tithe/rent/case management/savings/checking); must place every dollar ("left to place" / "over" indicator, "Put the rest in checking"); saved pending verification with the resident's split.
 - Staff: Finance → Paycheck Intake rows have "Log paycheck" → own window fin_paycheck_form; save closes it and refreshes the list.
 - Known low: after saving on mobile staff compact window, Paycheck Intake search box resets.
+
+## 2026-06 · Simple work week, My Roadmap button, no duplicate Home tiles (tested iteration_93; fixes applied)
+- Calendar → "Set my work week" / tap "My work week" card → one screen: 7 day toggles + start/end times, "Copy last week", "Mon hours → Tue–Fri", one Save (PUT /api/lp/portal/work-schedule {week_start, days[]}: one resident shift per day, untouched days cleared, overnight OK, per-day clashes reported, others saved). Times always New York time.
+- Program tab: "My Roadmap" tile opens its own screen (pillar progress + milestones); Pillar tasks, Homework tiles.
+- Home tab: removed My schedule + Log paycheck tiles (they duplicated Calendar/Money tabs); keeps Life Pass, Room ready, Book a session, Memos.

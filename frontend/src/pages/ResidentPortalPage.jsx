@@ -132,7 +132,7 @@ export default function ResidentPortalPage() {
                 <LifePassCard token={token} />
                 <RoomReadyCard token={token} />
                 <div className="grid grid-cols-2 gap-2">
-                  <Tile icon={CalendarPlus} label="Book a session" sub="Classes and sessions open to you" accent onClick={() => setScreen("sessions")} testid="home-tile-sessions" />
+                  <Tile icon={CalendarPlus} label="Book a session" sub="Open classes & sessions" accent onClick={() => setScreen("sessions")} testid="home-tile-sessions" />
                   <Tile icon={MessageSquare} label="Memos" sub="Messages from staff" onClick={() => setScreen("memos")} testid="home-tile-memos" />
                 </div>
                 {screen === "sessions" && <PortalScreen title="Book a session" onBack={() => setScreen(null)} testid="home-screen-sessions"><ResidentMySchedule token={token} sessionsOnly /></PortalScreen>}

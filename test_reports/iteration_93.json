@@ -1,0 +1,35 @@
+{
+  "summary": "Tested resident portal Home / Program / Calendar work-week editor (UI at 390x844 + 1920x1080, ET and UTC browser timezones) and PUT /api/lp/portal/work-schedule (14 pytest cases, all pass). HOME: only Life Pass, Room ready, home-tile-sessions + home-tile-memos (schedule/money tiles gone), no overflow (390x844 exact fit). PROGRAM: no pillar grid on tab; 3 tiles; program-tile-roadmap opens program-screen-roadmap with 4-pillar progress grid + program-roadmap-empty; tasks/homework screens open; Back closes. CALENDAR: cal-work-week card and cal-add-work both open cal-screen-work; week nav, 7 day rows, Mon->Tue-Fri copy, Copy last week, overnight 22:00-06:00 = 8 hrs, Save shows total (48/40/32 hrs correct), exactly ONE PUT per save, Tue 11-10 conflict shows 'You already have Group at this time' while other days save and editor stays open; reopen shows saved days ticked with times; untick+save removes the shift; shifts show in calendar list as 'added by you'; staff-booked work event shown as 'Staff booked: TEST_StaffWork 18:00–20:00' and untouched by saves. scrollWidth 390 at mobile. Two bugs found: 500 on out-of-range HH:MM and timezone drift in editor when device tz != America/New_York.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/lp/portal/work-schedule", "issue": "Time like '25:00' or '12:75' passes regex ^\\d{2}:\\d{2}$ then datetime.strptime raises ValueError -> HTTP 500 (backend log: ValueError: time data '25:00' does not match format '%H:%M'). Also mid-loop crash leaves earlier days already written (partial save). Fix: validate in ShiftDay with a field_validator / stricter regex ^([01]\\d|2[0-3]):[0-5]\\d$ so it is a 422 before any writes."},
+      {"endpoint": "PUT /api/lp/portal/work-schedule", "issue": "days[].date not validated; dates outside the week are silently ignored (no error/feedback). Low priority."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "WorkWeekEditor", "issue": "Timezone drift: hhmm() formats shift times in the BROWSER timezone, but backend interprets HH:MM as America/New_York. In a UTC browser a saved 07:30-15:30 ET shift shows as 12:30-20:30 (Sat overnight 22:00-06:00 shows 03:00-11:00); pressing Save again would move every shift +5h. 'Staff booked:' times have the same problem. Fix: format with timeZone 'America/New_York' (e.g. Intl.DateTimeFormat('en-GB',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})) or have GET /portal/work-schedule return local start/end HH:MM.", "selector": "[data-testid^=work-day-start-], [data-testid^=work-day-end-]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Home", "issues": ["'Book a session' tile subtitle truncated at 390px ('Classes and sessions op…')", "Life Pass card uses the native browser datetime-local picker (mm/dd/yyyy) rather than a styled picker"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_lp_work_week.py", "/app/test_reports/pytest/pytest_lp_work_week.xml"],
+  "action_items": [
+    "Make ShiftDay.start/end validation strict (00-23:00-59) so bad times give 422, not 500 and a partial save",
+    "WorkWeekEditor: show and fill shift times in America/New_York, not the device timezone, so re-saving can't move shifts"
+  ],
+  "critical_code_review_comments": [
+    "save_work_week processes days in order with no transaction; any exception other than HTTPException partway through leaves a half-saved week",
+    "Resident login-pin issues a new token and revokes the old one (single session): parallel pytest workers / a second device sign out the first. Run the LP tests with -n 0. Fine if intended.",
+    "WorkWeek card (cal-work-week) only shows the current week, re-fetched whenever rows change. OK."
+  ],
+  "updated_files": ["/app/backend/tests/test_lp_work_week.py"],
+  "success_rate": {"backend": "93% (14/14 pytest pass; 1 extra edge case gives 500)", "frontend": "95% (all requested flows pass; tz drift only when device tz is not ET)"},
+  "seed_data_creation": "Created and then removed: resident shifts in weeks 2026-11-09 and 2026-11-16 (cleared with an empty-week PUT) and staff event TEST_StaffWork 2026-11-19 (DELETE 200). Only the seeded 'Group' 2026-11-10 is left.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Resident TEST_LP 8435550199/482913; SA qa.sa@theexchangealliance.org / QaSuper2026!x. Run pytest tests/test_lp_work_week.py -n 0 (pytest.ini adds xdist; parallel logins revoke tokens). Browser default tz is UTC; use browser.new_context(timezone_id='America/New_York') for ET checks. To get to Nov 2026 in the editor, click work-week-next until work-week-label starts with 'Nov 9'. Desktop tabs: [data-testid=portal-tabs-top] >> text=Calendar; mobile: portal-tab-calendar."
+}
