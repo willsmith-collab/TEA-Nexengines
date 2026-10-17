@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the guided 'Fix it with me' wizard (backend and UI) using TEST data only. Backend: new tests/test_fix_guided.py passes 17/17 (run with -n 0). Covered: ctx ids in /api/problems; /api/problems/item for every code, including null once fixed and 401 without auth; homework extend (past/today/empty reason give 422, 404, success then 409, flag clears); mark-signed (future date/empty note give 422, 404, success clears the flag; PMC lead gets 403); a checkout close clears the problem; /api/fix/ask (empty question gives 422; a real Claude answer came back in about 10s). UI at 1920x1080 as QA SA: Problems Inbox -> How to fix -> 'Fix it with me' opens fix-guided for every code tested. Full end-to-end passes with clear: checkout_overdue (contact note -> Go back keeps input -> confirm -> Mark Returned -> case note -> guided-cleared), no_pin (3-digit PIN shows the server error, then 6-digit PIN -> cleared), pillar_overdue (past date shows the server error, then +3d -> cleared), agreement_unsigned (no docs, so the send action is hidden -> paper signature -> cleared). Ask AI: an answer shows in guided-ask-msg-0, stays with its own step (0 on step 2, 1 again after Back), and the input clears after sending. Checked up to the confirm panel only, then pressed Go back: pillar_review (Approve stays disabled under 250 chars, enabled at 251), conduct_low void (10 demerits in the select), invoice_overpaid reverse (2 payments), paycheck_flagged approve/void (void disabled with no reason). fix_duplicate dup-ask-input/send returns an AI answer. No page errors. One real bug: with the default Mark Returned time, save fails for any browser not set to Eastern time.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/lp/admin/campus-checkout/{id}/close (used by guided 'Mark Returned')", "issue": "The frontend sends returned_at as a datetime-local value with no timezone ('2026-10-17T14:53'). The backend treats it as America/New_York. In a UTC browser the default value (the browser's 'now') was rejected: 'Return time must be after they left and not in the future'. Any staff browser not on Eastern time will either fail or save the wrong return time."},
+      {"endpoint": "POST /api/problems/homework/{hid}/extend", "issue": "Does not clear the 60s _count cache (mark-signed does), so the desktop badge count stays stale for up to 60s. Cosmetic."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "fixFlows.js checkout_overdue 'returned' action", "issue": "Default returned_at uses browser local time and is sent with no offset (same root cause as the backend item above). Fix: in run, send new Date(v.returned_at).toISOString(), or send the offset.", "selector": "[data-testid='guided-action-returned-field-returned_at']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Problems Inbox after a guided fix", "issue": "The inbox list behind the wizard is not refreshed after a guided fix succeeds or the problem clears. The fixed row stays until the user presses refresh. Consider refreshing ops_problems on guided-close or when the problem clears.", "affected_selectors": ["[data-testid='problems-inbox']", "[data-testid='guided-close']"]}
+    ],
+    "design_issues": [
+      {"screen": "fix_guided · pillar_review step 1", "issues": ["The 'Lesson' and 'Question' rows show the same text when node_snapshot has no title (the backend falls back to question_text for the title)."]},
+      {"screen": "fix_guided · no_pin", "issues": ["Save PIN is enabled with fewer than 6 digits. The server rejects it with a clear message, but a client-side 6-digit check would be nicer."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fix_guided.py", "/app/backend/tests/seed_iter106_ui.py", "/app/test_reports/pytest/pytest_fix_guided.xml"],
+  "action_items": [
+    "Send Mark Returned's returned_at with a timezone (new Date(v.returned_at).toISOString()) so the default works for browsers not on ET, and the stored time is correct",
+    "Optional: refresh the Problems Inbox list when a guided fix clears or the wizard closes",
+    "Optional: clear problems._count in the homework extend endpoint; validate 6-digit PIN on the client; don't repeat the Lesson/Question rows when they are identical"
+  ],
+  "critical_code_review_comments": [
+    "fixFlows checkout_overdue 'incident': property_id is a required select, but the backend can infer the property from resident housing. If the properties list is empty, staff can't file the incident from the wizard. Consider making it optional.",
+    "fixFlows today()/inDays() use browser local dates while the extend check uses the UTC date (day <= utc today gives 422). Near midnight UTC an ET user picking 'tomorrow' could be rejected. Low risk.",
+    "/api/problems/item recomputes the whole collect() on every call (and on every 'Check it's fixed'). This is fine at the current size (~115 rows)."
+  ],
+  "updated_files": ["/app/backend/tests/test_fix_guided.py", "/app/backend/tests/seed_iter106_ui.py"],
+  "success_rate": {"backend": "100% (17/17)", "frontend": "95% (all flows work; Mark Returned default time fails in non-ET browsers)"},
+  "seed_data_creation": "TEST106-* resident (overdue checkout + overdue homework) seeded directly in Mongo by tests/seed_iter106_ui.py and removed with 'clean' (2 case notes deleted). TEST_DUP VoidPath was created by test_fix_duplicate.py for the dup-ask check, then archived and hard-deleted. The pytest fixture removes its own TEST_ resident. Problems total is back to 115. No real records were modified.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_fix_guided.py -n 0 (pytest.ini enables xdist by default). UI seed: python tests/seed_iter106_ui.py seed (ids in /tmp/seed106.json), then clean. Wizard path: problems-badge -> problems-filter-<code> or problems-search 'TEST_Guided' -> problem-fix-<code>-<ref>-toggle -> -guide. The Playwright browser runs in UTC, so for Mark Returned fill an ET time manually unless the TZ fix is in. Real ids used read-only: pillar_review 0286e8c9..., conduct_low 83712329..., invoice_overpaid a22c1bd0..., paycheck_flagged d1d0df4a...",
+  "rca of the issue": "Mark Returned: FixAction's datetime-local default is localNow() (browser TZ) and is posted as is. lifepass.close() does back.replace(tzinfo=America/New_York) for naive input. If the browser TZ is ahead of ET, the time lands in the future and gets a 422. If it is behind ET, the time is saved wrong by the TZ difference. Repro: UTC browser -> guided step 2 -> Mark Returned with the default -> Confirm -> error. Fix: convert to ISO with an offset on the client before posting."
+}

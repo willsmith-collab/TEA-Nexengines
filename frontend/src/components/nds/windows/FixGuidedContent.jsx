@@ -69,7 +69,7 @@ export default function FixGuidedContent({ win }) {
             {s.info(c).map(([k, v], i) => <React.Fragment key={`${k}-${i}`}><dt className="text-nex-muted text-xs pt-0.5">{k}</dt><dd className="text-nex-silver whitespace-pre-line">{v || "—"}</dd></React.Fragment>)}</dl>}
           {target && <button type="button" onClick={() => openWindow(...target)} data-testid="guided-go" className={`${btn} border-nex-gold/60 text-nex-gold hover:bg-nex-gold/10`}><ArrowUpRight className="h-3 w-3" /> {s.goLabel || "Take me there"}</button>}
           {(s.actions || []).filter((a) => !a.hidden?.(c)).map((a) => <FixAction key={a.id} a={a} c={c} api={api} testid={`guided-action-${a.id}`}
-            done={doneActs[`${at}:${a.id}`]} onDone={() => setDoneActs((o) => ({ ...o, [`${at}:${a.id}`]: true }))} />)}
+            done={doneActs[`${at}:${a.id}`]} onDone={() => { setDoneActs((o) => ({ ...o, [`${at}:${a.id}`]: true })); window.dispatchEvent(new CustomEvent("problems:changed")); }} />)}
           <div className="flex gap-2 pt-1">
             {at > 0 && <button type="button" onClick={() => setAt(at - 1)} data-testid="guided-back" className={`${btn} border-white/15 text-nex-muted hover:text-nex-silver`}>Back</button>}
             <button type="button" onClick={next} data-testid="guided-next" className={`${btn} border-emerald-400/60 text-emerald-300 hover:bg-emerald-500/10`}>

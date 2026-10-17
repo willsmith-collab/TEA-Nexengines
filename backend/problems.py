@@ -209,6 +209,7 @@ def build(db, get_user) -> APIRouter:
         ts = datetime.now(timezone.utc).isoformat()
         await db.re_homework_tasks.update_one({"id": hid}, {"$set": {"status": "assigned", "due_at": due, "updated_at": ts},
                                                             "$push": {"history": {"at": ts, "actor": _who(user), "action": "extended", "from": h.get("due_at"), "to": due, "note": body.reason.strip()}}})
+        _count.clear()
         return {"ok": True, "due_at": due}
 
     @r.post("/agreement/{rid}/mark-signed")

@@ -16,8 +16,9 @@ export default function OpsProblemsContent() {
   useEffect(() => {
     load();
     const t = setInterval(load, 60000);
-    window.addEventListener("fin:paycheck-logged", load);
-    return () => { clearInterval(t); window.removeEventListener("fin:paycheck-logged", load); };
+    const evs = ["fin:paycheck-logged", "problems:changed"];
+    evs.forEach((e) => window.addEventListener(e, load));
+    return () => { clearInterval(t); evs.forEach((e) => window.removeEventListener(e, load)); };
   }, []);
   if (!d) return <div className="p-6 flex items-center gap-2 text-nex-muted text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
   const needle = q.trim().toLowerCase();

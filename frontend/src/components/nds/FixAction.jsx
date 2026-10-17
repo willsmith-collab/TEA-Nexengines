@@ -22,7 +22,7 @@ export function FixAction({ a, c, api, done, onDone, testid }) {
   const [stage, setStage] = useState("edit");
   const [err, setErr] = useState("");
   const missing = (a.fields || []).filter((f) => !String(v[f.name] ?? "").trim() && !val(f.optional, c)).map((f) => f.label);
-  const short = (a.fields || []).find((f) => f.min && String(v[f.name] || "").trim().length < f.min);
+  const short = (a.fields || []).find((f) => (f.min && String(v[f.name] || "").trim().length < f.min) || (f.type === "pin" && String(v[f.name] || "").length !== 6));
   if (done) return <p data-testid={`${testid}-done`} className="flex items-center gap-2 text-sm text-emerald-300"><Check className="h-4 w-4" /> {a.done}</p>;
   const run = async () => {
     setStage("busy"); setErr("");

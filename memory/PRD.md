@@ -511,3 +511,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Invoice paychecks take precedence
 - Rule: a paycheck backed by a labor invoice (source_info.kind invoice, invoice_short_id in fin_invoices not voided) beats any hand-entered/employer/timecard paycheck for the same work week. problems.duplicate() recommends keeping the invoice one; FixDuplicate swap warning skipped when keep is invoice.
 - scripts/invoice_precedence.py (dry run / --apply): applied on preview 2026-06 — 10 hand-entered duplicates archived (money excluded), 7 flagged invoice paychecks re-noted "Source of truth: labor invoice … Approve to post" (left for staff approval per user). RUN AGAIN ON PRODUCTION after the legacy migration.
+
+## 2026-06 — Guided "Fix it with me" for every Problems Inbox type
+- Every inbox problem now has a "Fix it with me" wizard (window `fix_guided`, flows in `frontend/src/lib/fixFlows.js`): step-by-step, action buttons that really do the change, each change needs Confirm, final "Check it's fixed".
+- "Ask AI" box on every step (POST /api/fix/ask, Claude, conversation kept within the guide); also added to the Duplicate Paycheck wizard.
+- New backend: GET /api/problems/item/{id} (problem + context), POST /api/problems/homework/{hid}/extend, POST /api/problems/agreement/{rid}/mark-signed (SA, paper copy). Signed doc-engine "agreement" assignments now clear the unsigned flag.
+- Inbox auto-refreshes after a guided fix. Tested: iteration_106 (backend 17/17, all UI flows).

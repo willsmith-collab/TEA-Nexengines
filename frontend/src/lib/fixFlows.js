@@ -27,7 +27,7 @@ export const FIX_FLOWS = {
       actions: [{ id: "returned", label: "Mark Returned", done: "Life Pass closed. They're marked back on campus.",
         fields: [{ name: "returned_at", label: "Got back at", type: "datetime-local", default: localNow }, { name: "note", label: "Note", type: "text", default: "Confirmed back on campus by staff." }],
         confirm: (v, c) => `Close ${c.name}'s Life Pass as returned at ${v.returned_at.replace("T", " ")}.`,
-        run: (v, c, api) => api("post", `/lp/admin/campus-checkout/${c.d.checkout.id}/close`, v) }] },
+        run: (v, c, api) => api("post", `/lp/admin/campus-checkout/${c.d.checkout.id}/close`, { ...v, returned_at: new Date(v.returned_at).toISOString() }) }] },
     { title: "Can't reach them? Log an incident",
       say: () => "If you still can't reach them after an hour, tell the house manager and log an incident. The on-call team gets a text. Skip this if they're back.",
       actions: [{ id: "incident", label: "Log incident", done: "Incident filed and the on-call team was notified.",
@@ -87,7 +87,7 @@ export const FIX_FLOWS = {
   pillar_review: [
     { title: "Read their answer",
       say: (c) => `${c.name} answered a lesson question and is waiting for you.`,
-      info: (c) => [["Lesson", c.d.assignment?.title], ["Question", c.d.assignment?.question], ["Their pick", c.d.assignment?.selected_option ? `${c.d.assignment.selected_option.letter || ""} ${c.d.assignment.selected_option.text || ""}` : "—"], ["Their reason", c.d.assignment?.resident_reason]] },
+      info: (c) => [...(c.d.assignment?.title && c.d.assignment.title !== c.d.assignment.question ? [["Lesson", c.d.assignment.title]] : []), ["Question", c.d.assignment?.question], ["Their pick", c.d.assignment?.selected_option ? `${c.d.assignment.selected_option.letter || ""} ${c.d.assignment.selected_option.text || ""}` : "—"], ["Their reason", c.d.assignment?.resident_reason]] },
     { title: "Write your response and approve",
       say: () => "Write back to them (at least 250 characters): what they got right, and one thing to work on. Approving posts their pillar progress.",
       actions: [{ id: "approve", label: "Approve with response", done: "Approved. Their progress is updated.",
