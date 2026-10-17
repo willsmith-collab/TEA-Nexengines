@@ -36,7 +36,7 @@ function EventForm({ api, rid, ev, onDone, onCancel }) {
       {clash && (
         <div data-testid="cal-form-clash" className="rounded-md border border-red-400/40 bg-red-400/10 p-3 text-sm text-red-100">
           <b>That time clashes.</b>
-          <ul className="mt-1 list-disc pl-5 text-xs">{(clash.conflicts?.length ? clash.conflicts.map((c) => c.message || c.title) : [clash.message]).map((m, i) => <li key={i}>{m}</li>)}</ul>
+          <ul className="mt-1 list-disc pl-5 text-xs">{(clash.conflicts?.length ? clash.conflicts.map((c) => (c.message || c.title || "").replace(/^.+? is already booked for /, "You already have ")) : [clash.message]).map((m, i) => <li key={i}>{m}</li>)}</ul>
           Pick another time.
         </div>
       )}

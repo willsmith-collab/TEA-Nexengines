@@ -73,7 +73,7 @@ function LogPaycheck({ api, onDone }) {
       </div>
       <div className={`${card} space-y-2`}>
         <div className="flex justify-between text-sm"><span className={h2}>Where every dollar goes</span>
-          <span data-testid="money-paycheck-left" className={left === 0 ? "text-emerald-300" : "text-amber-300"}>{left === 0 ? "All placed" : `${money(left)} left to place`}</span></div>
+          <span data-testid="money-paycheck-left" className={left === 0 ? "text-emerald-300" : "text-amber-300"}>{left === 0 ? "All placed" : left > 0 ? `${money(left)} left to place` : `${money(-left)} over — take some back`}</span></div>
         {SPLIT.map(([k, label]) => (
           <label key={k} className="flex items-center gap-3 text-sm">
             <span className="flex-1">{label}</span>

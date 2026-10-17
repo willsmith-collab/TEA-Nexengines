@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect } from "react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
-import { Wallet } from "lucide-react";
+import { Plus, Wallet } from "lucide-react";
 import { finApi } from "@/lib/financeApi";
 import { Chip, ErrorBox, FinRoster, Loading, PAYCHECK_CHIP, useLoad, useView } from "@/components/nds/windows/finance/parts";
 import FinPaycheckDetail from "@/components/nds/windows/finance/FinPaycheckDetail";
@@ -29,7 +29,8 @@ export default function FinPaycheckContent() {
             rowAction={(r) => (
               <button type="button" data-testid={`fin-paycheck-log-${r.id}`}
                 onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}`, residentId: r.id })}
-                className="font-mono text-[10px] tracking-[0.18em] uppercase px-2.5 py-1.5 border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10">Log paycheck</button>
+                aria-label="Log paycheck" title="Log paycheck"
+                className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10"><Plus className="h-3.5 w-3.5" /><span className="hidden sm:inline">Log paycheck</span></button>
             )}
             renderRight={(r) => {
               const pc = state.data.latest[r.id];

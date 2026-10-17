@@ -138,7 +138,7 @@ export default function ResidentPortalPage() {
                   <Tile icon={Wallet} label="Log paycheck" sub="On the Money tab" onClick={() => go("money")} testid="home-tile-money" />
                 </div>
                 {screen === "schedule" && <PortalScreen title="My schedule" onBack={() => setScreen(null)} testid="home-screen-schedule"><CalendarTab token={token} rid={data.resident.id} /></PortalScreen>}
-                {screen === "sessions" && <PortalScreen title="Book a session" onBack={() => setScreen(null)} testid="home-screen-sessions"><ResidentMySchedule token={token} /></PortalScreen>}
+                {screen === "sessions" && <PortalScreen title="Book a session" onBack={() => setScreen(null)} testid="home-screen-sessions"><ResidentMySchedule token={token} sessionsOnly /></PortalScreen>}
                 {screen === "memos" && <PortalScreen title="Memos" onBack={() => setScreen(null)} testid="home-screen-memos"><PortalMemos token={token} /></PortalScreen>}
               </div>
             )}

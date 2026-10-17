@@ -445,3 +445,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 · Resident website portal = Life Pass app (tested iteration_91: 100% flows; polish fixes applied)
 - /portal/resident now has the app's tabs: Home (greeting, Add-to-Home-Screen tip, Life Pass leave/return, Room ready, memos, schedule) · Money (balances, savings + withdrawal request/history, paychecks report/list, expenses add/remove) · Calendar (work week, add/edit/remove own events, clash shown and blocked) · Program (pillar progress + tasks, homework reflections, roadmap) · More (profile, documents, sign out). Bottom bar on phones, top tabs on desktop; ?tab= persists. Works with PIN sign-in and magic links.
 - Files: pages/ResidentPortalPage.jsx, components/portal/lp/{lpApi,MoneyTab,CalendarTab,ProgramTab,HomeCards}.
+
+## 2026-06 · Board → own screen pattern + Log paycheck with resident split (tested iteration_92: 100%; polish fixed)
+- Resident portal: every board is a tile that opens its own full screen with Back (components/portal/lp/PortalScreen.jsx). Home tiles: My schedule (add/edit/remove own events + "Add work shift"), Book a session, Memos, Log paycheck. Money tiles: Log paycheck, Savings, Expenses, My paychecks. Program tiles: Pillar tasks, Homework, Roadmap.
+- Resident Log paycheck: total + split (tithe/rent/case management/savings/checking); must place every dollar ("left to place" / "over" indicator, "Put the rest in checking"); saved pending verification with the resident's split.
+- Staff: Finance → Paycheck Intake rows have "Log paycheck" → own window fin_paycheck_form; save closes it and refreshes the list.
+- Known low: after saving on mobile staff compact window, Paycheck Intake search box resets.

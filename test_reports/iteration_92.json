@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend-only test of the new resident portal screens/tiles, work shifts, split paycheck, and the staff 'Log paycheck' window, with TEST_LP Calendar at 390x844 and 1920x800 and QA SA. All requested flows PASS. HOME: 4 tiles; schedule/sessions/memos each open a full-screen PortalScreen with the right title; Back closes it and restores body overflow; the money tile goes to ?tab=money. Home scrollHeight is 894 vs 844 on mobile (about 50px of scroll) and 802 vs 800 on desktop. MY SCHEDULE: cal-add-work opens cal-screen titled 'Add work shift', prefilled 'Work shift' with type work. Saving 4h tomorrow closes the screen, the event shows Edit/Remove and 'added by you', and Work this week goes 0 -> 4 hrs. An overlapping event shows cal-form-clash and is not saved. Editing the end time takes the week to 6 hrs. Remove works (0 hrs). MONEY: balances and 4 tiles each open their own screen; the Money tab fits one screen (844/844). Log paycheck: submit stays disabled when empty, when partly placed ($200 left), and when over-placed (-$100). 'Put the rest in checking' fills 200, which shows 'All placed' and enables submit. On submit the screen closes, the tile goes '1 -> 2 waiting for staff', and My paychecks lists it as pending verification. The SA GET /api/fin/paychecks split matches exactly {tithe 50, rent 150, case_management 25.5, savings 74.5, checking 200}, source_app life_pass_app. The backend checks that the split balances. PROGRAM: 3 tiles each open program-screen-* (tasks empty, homework 0 open, roadmap empty state). More is unchanged. STAFF: Paycheck Intake (nds-cap-pop-cap_fin_02) has fin-paycheck-log-<rid>, which opens nds-floating-window-fin_paycheck_form on desktop and nds-compact-window-fin_paycheck_form on mobile, with fin-paycheck-form inside. Saving closes the window and the list refreshes (latest period end updated 10-14 -> 10-15 -> 10-16; the chip stays PENDING as expected). Clicking the row name still opens the detail, which shows the split.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PortalScreen (nested)", "issue": "Pressing Escape inside a nested screen (cal-screen opened from home-screen-schedule) closes BOTH screens, because every PortalScreen adds its own window keydown listener. Only the top-most screen should close.", "selector": "[data-testid=cal-screen]", "priority": "LOW"},
+      {"component": "Staff FinPaycheckContent (mobile compact)", "issue": "After saving a paycheck from the compact form window, the Paycheck Intake search text is reset (the list remounts) and the user loses their filtered row.", "selector": "[data-testid=fin-paycheck-search]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Staff PaycheckForm at 390px (nds-compact-window-fin_paycheck_form)", "issues": ["The 5-column split grid is too narrow: the labels run together ('SAVINGSCHECKING'), 'CASE MANAGEMENT' wraps over the savings column and pushes its input out of line. Use 2-3 columns on small screens."]},
+      {"screen": "Staff Paycheck Intake at 390px", "issues": ["The 'LOG PAYCHECK' button plus date and chip squeeze resident names to 1-2 letters ('Ad…', 'A…'). Consider an icon-only button or stacking on mobile."]},
+      {"screen": "Resident Log paycheck", "issues": ["When over-placed it reads '-$100.00 left to place'. Clearer: '$100.00 over — take some back'."]},
+      {"screen": "Resident Book a session screen", "issues": ["Inside the 'Book a session' screen, the ResidentMySchedule section heading says 'MY SCHEDULE' (week Sat–Fri), while the separate My schedule screen uses a Mon–Sun week. The naming and week start don't match."]},
+      {"screen": "Resident cal-form / Life Pass", "issues": ["Uses the browser's native datetime-local/date pickers, not the shadcn calendar (functional, but inconsistent styling)."]},
+      {"screen": "Clash message", "issues": ["Resident sees third-person text 'TEST_LP Calendar is already booked for…'. Better: 'You already have … at this time'."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "PortalScreen: only close the top-most screen on Escape (e.g. a stack counter, or stopPropagation with a capture listener)",
+    "Make the staff PaycheckForm split grid responsive (grid-cols-2 sm:grid-cols-5) for the compact window",
+    "Optional: keep the Paycheck Intake search query after the form window closes on mobile; improve row layout at 390px",
+    "Optional copy fixes: over-placed paycheck message; first-person clash message"
+  ],
+  "critical_code_review_comments": [
+    "PortalScreen.jsx: each instance registers its own Escape handler and overflow lock, so nested screens all react to one keypress. The overflow restore works because the inner one restores 'hidden'.",
+    "CalendarTab EventForm: in edit mode event_type is hardcoded to 'personal' in state (it isn't sent on PATCH, so harmless, but misleading)",
+    "MoneyTab LogPaycheck: left === 0 compares a rounded float; that's fine, but sub-cent inputs (e.g. 0.005) could get stuck; the inputs use step=0.01 so the risk is low"
+  ],
+  "updated_files": ["/app/test_reports/iteration_92.json"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows; minor UX/design issues noted"},
+  "seed_data_creation": "Created and cleaned up: 1 work-shift event (deleted via UI), 3 paychecks (TEST_Employer Split, TEST_Staff Window, TEST_Staff Mobile) voided via PATCH /api/fin/paychecks/{id}/void. Older pending TEST_Employer UI $321.45 from earlier iterations was left as is.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Resident TEST_LP 11c36e04... phone 8435550199 PIN 482913; QA SA qa.sa@theexchangealliance.org / QaSuper2026!x (POST /api/auth/login returns token). The browser timezone is UTC. Scope the schedule selectors to [data-testid=home-screen-schedule]. Staff: login at /admin/login, then nds-cap-pop-cap_fin_02 (needs scroll_into_view + force click), then fin-paycheck-search. Paychecks can't be deleted; void them with notes."
+}

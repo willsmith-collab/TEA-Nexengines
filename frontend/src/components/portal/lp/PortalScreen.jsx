@@ -1,4 +1,6 @@
 import React, { useEffect } from "react";
+
+const stack = [];
 import { ChevronLeft } from "lucide-react";
 
 /** Resident portal: every board opens as its own full screen with Back (no long scrolling pages). */
@@ -6,9 +8,11 @@ export function PortalScreen({ title, onBack, children, testid }) {
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const esc = (e) => e.key === "Escape" && onBack();
+    const me = {};
+    stack.push(me);
+    const esc = (e) => e.key === "Escape" && stack[stack.length - 1] === me && onBack();
     window.addEventListener("keydown", esc);
-    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", esc); };
+    return () => { stack.splice(stack.indexOf(me), 1); document.body.style.overflow = prev; window.removeEventListener("keydown", esc); };
   }, [onBack]);
   return (
     <div data-testid={testid || "portal-screen"} className="fixed inset-0 z-50 bg-[#0b0814] text-white flex flex-col animate-in fade-in slide-in-from-right-4 duration-200">

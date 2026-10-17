@@ -45,7 +45,7 @@ export default function PaycheckForm({ residentId, onDone, onCancel }) {
           <input type="number" min="0.01" step="0.01" required value={f.gross_amount} onChange={set("gross_amount")} data-testid="fin-paycheck-form-gross" className={`${field} w-full`} /></label>
       </div>
       <input value={f.employer} onChange={set("employer")} placeholder="Employer" data-testid="fin-paycheck-form-employer" className={`${field} w-full`} />
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {SPLIT_KEYS.map(([k, label, hint]) => (
           <label key={k} className="space-y-1"><span className="nds-label-dim text-[9px]">{label}</span>
             <input type="number" min="0" step="0.01" value={f.split[k]} onChange={setSplit(k)} data-testid={`fin-paycheck-form-split-${k}`} className={`${field} w-full`} />
