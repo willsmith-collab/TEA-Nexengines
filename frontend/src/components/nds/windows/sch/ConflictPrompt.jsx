@@ -14,7 +14,6 @@ export default function ConflictPrompt({ detail, onResolve, onCancel }) {
         {hard ? <ShieldAlert className="h-4 w-4 text-red-400" /> : <AlertTriangle className="h-4 w-4 text-amber-400" />}
         {hard ? "Hard block: this would double-book or overfill" : "Warning: staff already booked"}
       </div>
-      <HowToFix code="schedule_conflict" testid="fix-schedule-conflict" details={items.map((i) => i.message).join(" | ")} />
       <ul className="text-xs text-white/85 space-y-1 list-disc pl-5" data-testid="sch-conflict-list">
         {items.slice(0, 8).map((b, i) => (
           <li key={i} className={detail.blocks.includes(b) ? "text-red-200" : "text-amber-200"}>
@@ -23,6 +22,7 @@ export default function ConflictPrompt({ detail, onResolve, onCancel }) {
         ))}
         {items.length > 8 && <li>…and {items.length - 8} more</li>}
       </ul>
+      <HowToFix code="schedule_conflict" testid="fix-schedule-conflict" details={items.map((i) => i.message).join(" | ")} />
       {hard && !detail.can_override && <p data-testid="sch-conflict-no-override" className="text-xs text-red-200">Only an admin or Super Admin can override this. Change the time or the people assigned instead.</p>}
       {(hard ? detail.can_override : true) && (
         <div className="flex flex-wrap gap-2 items-center">

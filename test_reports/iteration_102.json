@@ -1,0 +1,39 @@
+{
+  "summary": "Tested 'How to fix' guides + AI 'Explain this case'. Backend POST /api/fix/explain: 3/3 pytest pass (401 with no auth, 422 on bad input, first call cached:false with 6 steps, repeat call cached:true with the same steps). UI (1920x800, QA SA): Paycheck Review: flagged TEST_ paychecks show fix-paycheck-{id}; the 'Likely duplicate' note uses the duplicate guide and the other note uses the flagged guide (5 steps each, Take me there + Explain). Take me there opens Campus Residents → Financial with the 'Editing paycheck' section (financial-focus-paycheck), opened in edit mode. Inside Campus, flagged paychecks show How to fix with NO Take me there. Quashawn Burgess gross-gap box ($1,767.71) shows fix-gross-gap; Explain this case returned 6 case-specific AI steps in fix-gross-gap-ai and the Explain button then hides. SA Controls → Agreement audit: 39 Unsigned pills, 39 fix-agreement toggles; Take me there opens doc_assignments. Pillar 1 → Angelia Glover → Progress: fix-no-pin is shown (3 steps). Conduct (Brian Williams O, score -76): fix-conduct-low is shown. Scheduler: a double-booking of a TEST resident gave a hard-block prompt with fix-schedule-conflict (3 steps). Pillar Board: Overdue / Needs review / Weekly review each show fix-pillar-queue with the right title; Waiting shows none (as expected). fix-checkout NOT tested: the Life Pass board has no overdue check-outs right now (checked by code review only). Paid AI calls used: 2.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/fix/explain", "issue": "No rate limit or per-user cap. Any signed-in user can send unique 'details' and run up LLM cost without limit. The cache also never expires, so old answers stay after the prompt or guides change."},
+      {"endpoint": "/api/fix/explain", "issue": "The SYSTEM prompt says paychecks are 'Verified', but the UI button is 'Approve'. The AI then writes 'click Verified' (seen in both AI answers)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Campus Residents → Financial (flagged paycheck How to fix)", "issues": ["Step 2 of the paycheck_flagged / paycheck_duplicate guides says 'Press Take me there…', but there is no Take me there button inside Campus (by design). Use separate wording for inCampus, or drop that step."]},
+      {"screen": "Paycheck guides", "issues": ["Steps say 'Press Verify' / 'Keep (or Verify)', but the button is labelled 'Approve'."]},
+      {"screen": "Scheduler ConflictPrompt", "issues": ["Step 1 says 'Read who is busy and when (listed above)', but HowToFix renders ABOVE sch-conflict-list, so the list is below. Move HowToFix under the list or change the wording."]},
+      {"screen": "Conduct", "issues": ["The conduct_low guide has a go() (Campus → Notes), but ReConductContent passes no ctx={{residentId}}, so no Take me there is shown. Pass ctx={{ residentId: resident.id }} if a button is wanted."]},
+      {"screen": "Campus Financial focus", "issues": ["A focused paycheck shows twice (in the 'Editing paycheck' section and in the Paychecks list), so fix-paycheck-{id} and fin-paycheck-* testids appear twice. Minor, but it makes testing ambiguous."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fix_help.py", "/app/backend/tests/seed_iter102_ui.py", "/app/test_reports/pytest/iter102_fix_help.xml"],
+  "action_items": [
+    "Fix the guide wording: inCampus paycheck steps should not mention Take me there; use 'Approve' instead of 'Verify'; ConflictPrompt 'listed above' → 'listed below' (or move HowToFix below the list).",
+    "Change the fix_help SYSTEM prompt from 'Verified' to 'Approve' so AI steps match the button label.",
+    "Optional: add a per-user rate limit to /api/fix/explain.",
+    "Optional: pass ctx residentId in ReConductContent so conduct_low gets a Take me there button."
+  ],
+  "critical_code_review_comments": [
+    "fix_help.py: the cache key hashes code|title|details; details holds live numbers, so each data change triggers a new paid call. Fine, but there is no rate limit or TTL.",
+    "HowToFix.jsx: list keys use the step text (key={s}). AI could return duplicate strings, which would cause a React key warning. Use the index.",
+    "HowToFix in LifePassPin sits inside a flex-wrap header row. It renders fine (checked in a screenshot)."
+  ],
+  "updated_files": ["/app/backend/tests/test_fix_help.py", "/app/backend/tests/seed_iter102_ui.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% of testable flows (fix-checkout not testable: no overdue check-outs)"},
+  "seed_data_creation": "Created a TEST_FixHelp resident with 2 flagged paychecks and a TEST_FixBase sch event. All cleaned up: event cancelled and deleted, paychecks voided and deleted, resident deleted. 2 sys_fix_explanations cache docs remain (1 from the TEST payload, 1 from the Quashawn gross gap).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: set localStorage nex_token, then open /admin. Windows: nds-cap-pop-cap_fin_review (Paycheck Review; click paycheck-review-filter-all), cap_00 (Campus), cap_re_sa (sa-tab-agreement), cap_re_conduct (re-conduct-picker-search/row), cap_pillar_board (pillar-board-queue-{q}), cap_p1 (pillar-residents-toggle-PILLAR_1_INNER → search → row → pillar-tab-progress), cap_sch_01 (sch-new). Legacy gap resident: Quashawn 83712329-d7ad-4e64-be95-c88ffc8380ee. Low-conduct resident: 539d616b-03c8-4494-8676-2389661d3e87. No-PIN: Angelia a4195c8f-68e3-4dc6-924d-c19a6caef538. Seed: python backend/tests/seed_iter102_ui.py."
+}

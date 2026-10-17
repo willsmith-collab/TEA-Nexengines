@@ -6,21 +6,21 @@ export const FIX_GUIDES = {
     title: "This paycheck is flagged",
     steps: [
       "Read the flag note on the paycheck. It says what staff found wrong.",
-      "Press Take me there to open the paycheck in Campus Residents → Financial.",
+      "Open the paycheck in Campus Residents → Financial (Take me there does this when you're on another card).",
       "Press Edit and fix what the note describes: employer, pay dates or gross amount.",
       "Make the split add up to the gross. Use 'Put the rest in Cash in Hand' if needed, then Save.",
-      "Press Verify to post it. If it shouldn't exist at all, press Void and add a short note.",
+      "Press Approve to post it. If it shouldn't exist at all, press Void and add a short note.",
     ],
     go: (c) => campus(c.residentId, "financial", { paycheckId: c.paycheckId }),
   },
   paycheck_duplicate: {
     title: "This paycheck looks like a duplicate",
     steps: [
-      "Press Take me there to open the resident's paychecks in Campus Residents → Financial.",
+      "Open the resident's paychecks in Campus Residents → Financial (Take me there does this when you're on another card).",
       "Find the other paycheck with the same pay dates and the same gross.",
       "Decide which one is real (check the pay stub if you have it).",
       "On the extra copy, press Void and write 'duplicate of <date>'.",
-      "On the real one, press Keep (or Verify) so it stays in the balances.",
+      "On the real one, press Keep (or Approve) so it stays in the balances.",
     ],
     go: (c) => campus(c.residentId, "financial", { paycheckId: c.paycheckId }),
   },
@@ -123,7 +123,7 @@ export const FIX_GUIDES = {
   schedule_conflict: {
     title: "Schedule conflict",
     steps: [
-      "Read who is busy and when (listed above).",
+      "Read who is busy and when (listed in this box).",
       "Pick another time or another staff member, and check the green 'Everyone picked is free' line.",
       "Override only if the double-booking is on purpose, and say why in the notes.",
     ],

@@ -46,7 +46,7 @@ const Gap = ({ s }) => (
 );
 
 /** Resident paychecks: Active / Archived / All, edit in place, group archive / unarchive, SA permanent delete. */
-function PaycheckList({ resident, onMoney }) {
+function PaycheckList({ resident, onMoney, hideId }) {
   const [view, setView] = useState("active");
   const [rows, setRows] = useState(null);
   const [sel, setSel] = useState([]);
@@ -57,7 +57,7 @@ function PaycheckList({ resident, onMoney }) {
   useEffect(() => { reApi.get("/residents/archive/reasons").then(setArch).catch(() => {}); }, []);
   const changed = () => { load(); onMoney(); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); };
   const can = arch?.can_archive;
-  const list = rows || [];
+  const list = (rows || []).filter((p) => p.id !== hideId);
   const allOn = list.length > 0 && list.every((p) => sel.includes(p.id));
   return (
     <Section title={`Paychecks · ${list.length}`} testId="financial-paychecks">
@@ -126,7 +126,7 @@ export default function FinancialTab({ resident, focus }) {
         </Section>
       )}
       {d.legacy?.summary && <Gap s={d.legacy.summary} />}
-      <PaycheckList resident={resident} onMoney={() => setTick((n) => n + 1)} />
+      <PaycheckList resident={resident} hideId={focus?.paycheckId} onMoney={() => setTick((n) => n + 1)} />
       <Section title={`Savings requests · ${d.requests.length}`} testId="financial-savings-requests">
         {d.requests.length ? d.requests.map((r) => (
           <Line key={r.id} testId={`financial-savings-request-${r.id}`} right={money(r.amount)}
