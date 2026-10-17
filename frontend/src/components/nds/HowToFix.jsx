@@ -3,6 +3,7 @@ import axios from "axios";
 import { ArrowUpRight, Lightbulb, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { FIX_GUIDES } from "@/lib/fixGuides";
+import { FIX_FLOWS } from "@/lib/fixFlows";
 
 /** "How to fix" under any flag: written numbered steps, a Take me there button, and an AI explanation for anything unusual. */
 export function HowToFix({ code, ctx = {}, details = "", testid }) {
@@ -14,7 +15,7 @@ export function HowToFix({ code, ctx = {}, details = "", testid }) {
   if (!g) return null;
   const id = testid || `fix-${code}`;
   const target = g.go?.(ctx);
-  const guide = g.guide?.(ctx);
+  const guide = g.guide?.(ctx) || (ctx.problemId && FIX_FLOWS[code] ? ["fix_guided", { title: `Fix it with me · ${g.title}`, problemId: ctx.problemId }] : null);
   const ask = async () => {
     setBusy(true);
     try {

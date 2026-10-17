@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { BUCKET_LABEL, finApi, finErr, money } from "@/lib/financeApi";
 import { PaycheckRow } from "@/components/nds/windows/finance/PaychecksTab";
+import { AskAI } from "@/components/nds/AskAI";
 
 const API = process.env.REACT_APP_BACKEND_URL;
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
@@ -35,6 +36,7 @@ export default function FixDuplicateContent({ win }) {
   const { closeWindow } = useFloatingWindows();
   const [d, setD] = useState(null);
   const [step, setStep] = useState(0);
+  const [chat, setChat] = useState([]);
   const [swap, setSwap] = useState(false);
   const [busy, setBusy] = useState(false);
   const [before, setBefore] = useState(null);
@@ -163,6 +165,8 @@ export default function FixDuplicateContent({ win }) {
           <button type="button" onClick={() => closeWindow(win.id)} data-testid="dup-close" className={`${btn} border-white/15 text-nex-muted hover:text-nex-silver`}>Done</button>
         </>}
       </div>}
+      <AskAI code="paycheck_duplicate" title="Paycheck looks like a duplicate" details={`${d.paycheck.employer || ""} · ${d.paycheck.pay_period_start} → ${d.paycheck.pay_period_end} · ${money(d.paycheck.gross_amount)} · ${(rec.why || []).join(" ")}`}
+        step={STEPS[step]} history={chat} setHistory={setChat} testid="dup-ask" />
     </div>
   );
 }

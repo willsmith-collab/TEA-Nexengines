@@ -24,9 +24,9 @@ async def collect(db) -> list:
             f"{p.get('employer') or 'Paycheck'} · {p['pay_period_start']} → {p['pay_period_end']} · ${p.get('gross_amount', 0):,.2f} · {p.get('notes') or ''}",
             p["resident_id"], p.get("updated_at") or p.get("self_reported_at"), paycheckId=p["id"])
     async for c in db.fin_clearinghouse.find({"status": "flagged", "archived": {"$ne": True}}, {"_id": 0}):
-        add("clearinghouse_flagged", c["id"], "Clearinghouse period flagged", f"{c.get('label')} · {c.get('flag_reason') or ''}", since=c.get("updated_at"))
+        add("clearinghouse_flagged", c["id"], "Clearinghouse period flagged", f"{c.get('label')} · {c.get('flag_reason') or ''}", since=c.get("updated_at"), periodId=c["id"])
     async for i in db.fin_invoices.find({"archived": {"$ne": True}, "$expr": {"$gt": ["$paid_amount", "$total_amount"]}}, {"_id": 0}):
-        add("invoice_overpaid", i["id"], "Invoice overpaid", f"{i.get('invoice_number') or 'Invoice'} · overpaid by ${i['paid_amount'] - i['total_amount']:,.2f}", since=i.get("updated_at"))
+        add("invoice_overpaid", i["id"], "Invoice overpaid", f"{i.get('invoice_number') or 'Invoice'} · overpaid by ${i['paid_amount'] - i['total_amount']:,.2f}", since=i.get("updated_at"), invoiceId=i["id"])
     now = datetime.now(timezone.utc)
     async for o in db.re_campus_checkouts.find({"returned_at": None, "archived": {"$ne": True}, "resident_id": {"$in": list(res)}}, {"_id": 0}):
         try:
@@ -34,19 +34,22 @@ async def collect(db) -> list:
         except Exception:  # noqa: BLE001
             due = None
         if due and due < now:
-            add("checkout_overdue", o["id"], "Past back-by time", f"Went to {o.get('destination') or 'unknown'} · back by {o.get('expected_return')}", o["resident_id"], o.get("left_at"))
+            add("checkout_overdue", o["id"], "Past back-by time", f"Went to {o.get('destination') or 'unknown'} · back by {o.get('expected_return')}", o["resident_id"], o.get("left_at"), checkoutId=o["id"])
     async for a in db.re_pillar_assignments.find({"status": "resident_submitted", "archived": {"$ne": True}, "resident_id": {"$in": list(res)}}, {"_id": 0}):
-        add("pillar_review", a["id"], "Homework waiting for review", f"{a.get('node_snapshot', {}).get('title') or a.get('pillar_id')}", a["resident_id"], a.get("submitted_at"))
+        add("pillar_review", a["id"], "Homework waiting for review", f"{a.get('node_snapshot', {}).get('title') or a.get('pillar_id')}", a["resident_id"], a.get("submitted_at"), assignmentId=a["id"])
     async for h in db.re_homework_tasks.find({"status": "overdue", "archived": {"$ne": True}, "resident_id": {"$in": list(res)}}, {"_id": 0}):
-        add("pillar_overdue", h["id"], "Homework overdue", f"{h.get('title') or h.get('pillar_id') or 'Homework'} · due {str(h.get('due_at'))[:10]}", h["resident_id"], h.get("due_at"))
+        add("pillar_overdue", h["id"], "Homework overdue", f"{h.get('title') or h.get('pillar_id') or 'Homework'} · due {str(h.get('due_at'))[:10]}", h["resident_id"], h.get("due_at"), homeworkId=h["id"])
     pts = {}
     async for x in db.re_conduct_ledger.find({"voided": {"$ne": True}, "archived": {"$ne": True}, "resident_id": {"$in": list(res)}}, {"_id": 0, "resident_id": 1, "points": 1}):
         pts[x["resident_id"]] = pts.get(x["resident_id"], 0) + (x.get("points") or 0)
     for rid, p in pts.items():
         if 100 - p < 50:
             add("conduct_low", rid, "Conduct score is low", f"Score {100 - p} of 100", rid)
+    agr = {d["id"] async for d in db.doc_documents.find({"title": {"$regex": "agreement", "$options": "i"}}, {"_id": 0, "id": 1})}
+    signed = {a["recipient_id"] async for a in db.doc_assignments.find({"document_id": {"$in": list(agr)}, "recipient_type": "resident",
+                                                                         "status": {"$in": ["signed", "acknowledged"]}}, {"_id": 0, "recipient_id": 1})}
     for rid, r in res.items():
-        if not r.get("program_agreement_signed_at"):
+        if not r.get("program_agreement_signed_at") and rid not in signed:
             add("agreement_unsigned", rid, "Program agreement not signed", "No signed agreement on file", rid, r.get("created_at"))
         if not r.get("pin_hash"):
             add("no_pin", rid, "No Life Pass PIN", "Resident can't sign in to Life Pass with a PIN", rid, r.get("created_at"))
@@ -126,5 +129,107 @@ def build(db, get_user) -> APIRouter:
                        + (" Its money is in the ledger, so archiving it also takes that money out of the balances." if posted(remove) else " It never posted to the ledger, so voiding it changes no balance."))
         return {"paycheck": {**pc, "posted": posted(pc)}, "matches": matches[:3], "archived_match": None if best else (archived[0] if archived else None),
                 "recommendation": best and {"remove_id": remove["id"], "keep_id": keep["id"], "method": "archive" if posted(remove) else "void", "why": why}}
+
+    @r.get("/item/{pid:path}")
+    async def item(pid: str, user=Depends(get_user)):  # noqa: ARG001
+        """One problem (null once fixed) plus the records the guided fix needs."""
+        prob = next((x for x in await collect(db) if x["id"] == pid), None)
+        code, _, ref = pid.partition(":")
+        one = lambda coll, q: db[coll].find_one(q, {"_id": 0})  # noqa: E731
+        ctx = {}
+        if code == "checkout_overdue":
+            o = await one("re_campus_checkouts", {"id": ref}) or {}
+            due = _due_at(o) if o.get("left_at") else None
+            ctx["checkout"] = {k: o.get(k) for k in ("id", "destination", "expected_return", "left_at", "left_at_local", "returned_at", "resident_id")}
+            ctx["checkout"]["overdue_minutes"] = int((datetime.now(timezone.utc) - due).total_seconds() // 60) if due else None
+            ctx["properties"] = [{"id": p["id"], "name": p.get("property_name") or p.get("name")} async for p in db.re_properties.find({}, {"_id": 0, "id": 1, "name": 1, "property_name": 1})]
+        elif code in ("paycheck_flagged", "paycheck_duplicate"):
+            ctx["paycheck"] = await one("fin_paychecks", {"id": ref})
+        elif code == "invoice_overpaid":
+            inv = await one("fin_invoices", {"id": ref}) or {}
+            ctx["invoice"] = {k: inv.get(k) for k in ("id", "invoice_number", "total_amount", "paid_amount", "status")}
+            ctx["invoice"]["payments"] = [{**{k: p.get(k) for k in ("amount", "method", "reference", "received_on", "memo", "reversed")}, "idx": i}
+                                          for i, p in enumerate(inv.get("payments") or [])]
+        elif code == "clearinghouse_flagged":
+            c = await one("fin_clearinghouse", {"id": ref}) or {}
+            ctx["period"] = {k: c.get(k) for k in ("id", "label", "flag_reason", "status", "period_start", "period_end", "total_variance")}
+        elif code == "pillar_review":
+            a = await one("re_pillar_assignments", {"id": ref}) or {}
+            ctx["assignment"] = {"id": a.get("id"), "title": (a.get("node_snapshot") or {}).get("title") or (a.get("node_snapshot") or {}).get("question_text"),
+                                 "question": (a.get("node_snapshot") or {}).get("question_text"), "pillar_id": a.get("pillar_id"),
+                                 "selected_option": a.get("selected_option"), "resident_reason": a.get("resident_reason"), "submitted_at": a.get("submitted_at")}
+        elif code == "pillar_overdue":
+            h = await one("re_homework_tasks", {"id": ref}) or {}
+            ctx["homework"] = {k: h.get(k) for k in ("id", "title", "pillar_id", "due_at", "assigned_at", "status", "description")}
+        elif code == "conduct_low":
+            ctx["demerits"] = await db.re_conduct_ledger.find({"resident_id": ref, "voided": {"$ne": True}, "archived": {"$ne": True}},
+                                                             {"_id": 0, "id": 1, "incident_at": 1, "infraction_label": 1, "points": 1, "signature_status": 1, "notes": 1}).sort("incident_at", -1).to_list(10)
+        elif code == "agreement_unsigned":
+            ctx["documents"] = await db.doc_documents.find({"title": {"$regex": "agreement", "$options": "i"}, "status": {"$in": ["finalized", "assigned", "signed"]}},
+                                                         {"_id": 0, "id": 1, "title": 1}).to_list(50)
+            ctx["sent"] = await db.doc_assignments.find({"recipient_id": ref, "recipient_type": "resident", "document_id": {"$in": [d["id"] for d in ctx["documents"]]}},
+                                                      {"_id": 0, "id": 1, "document_id": 1, "status": 1, "sent_at": 1}).to_list(20)
+        elif code == "no_pin":
+            rr = await one("re_residents", {"id": ref}) or {}
+            ctx["pin"] = {"has_phone": bool(rr.get("mobile_phone_hash")), "phone_last4": rr.get("mobile_phone_last4")}
+        return {"problem": prob, "context": ctx}
+
+    from fastapi import HTTPException  # noqa: PLC0415
+    from pydantic import BaseModel  # noqa: PLC0415
+
+    class ExtendIn(BaseModel):
+        due_on: str
+        reason: str
+
+    class SignedIn(BaseModel):
+        signed_on: str
+        note: str
+
+    def _who(user):
+        return {"id": user.get("id"), "name": user.get("name") or user.get("email")}
+
+    @r.post("/homework/{hid}/extend")
+    async def extend(hid: str, body: ExtendIn, user=Depends(get_user)):
+        """Give overdue homework a new due date (end of that local day) with a reason."""
+        from datetime import date, time  # noqa: PLC0415
+        if not body.reason.strip():
+            raise HTTPException(status_code=422, detail="Say why you're extending it")
+        try:
+            day = date.fromisoformat(body.due_on)
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail="Pick a real date") from e
+        if day <= datetime.now(timezone.utc).date():
+            raise HTTPException(status_code=422, detail="The new due date must be after today")
+        h = await db.re_homework_tasks.find_one({"id": hid}, {"_id": 0})
+        if not h:
+            raise HTTPException(status_code=404, detail="Homework not found")
+        if h.get("status") != "overdue":
+            raise HTTPException(status_code=409, detail="This homework isn't overdue anymore")
+        due = datetime.combine(day, time(23, 59), tzinfo=timezone.utc).isoformat()
+        ts = datetime.now(timezone.utc).isoformat()
+        await db.re_homework_tasks.update_one({"id": hid}, {"$set": {"status": "assigned", "due_at": due, "updated_at": ts},
+                                                            "$push": {"history": {"at": ts, "actor": _who(user), "action": "extended", "from": h.get("due_at"), "to": due, "note": body.reason.strip()}}})
+        return {"ok": True, "due_at": due}
+
+    @r.post("/agreement/{rid}/mark-signed")
+    async def mark_signed(rid: str, body: SignedIn, user=Depends(get_user)):
+        """Record a program agreement the resident signed on paper."""
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only a super admin can record a paper agreement")
+        if not body.note.strip():
+            raise HTTPException(status_code=422, detail="Add a note saying where the paper copy is kept")
+        try:
+            day = datetime.fromisoformat(body.signed_on).date()
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail="Pick a real date") from e
+        if day > datetime.now(timezone.utc).date():
+            raise HTTPException(status_code=422, detail="Signed date can't be in the future")
+        res = await db.re_residents.update_one({"id": rid}, {"$set": {"program_agreement_signed_at": f"{day.isoformat()}T12:00:00+00:00",
+                                                                     "program_agreement_source": {"kind": "paper", "note": body.note.strip(), "by": _who(user),
+                                                                                                  "at": datetime.now(timezone.utc).isoformat()}}})
+        if not res.matched_count:
+            raise HTTPException(status_code=404, detail="Resident not found")
+        _count.clear()
+        return {"ok": True}
 
     return r

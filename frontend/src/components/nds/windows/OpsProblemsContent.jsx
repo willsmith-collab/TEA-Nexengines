@@ -50,7 +50,7 @@ export default function OpsProblemsContent() {
               <span className="ml-auto font-mono text-[10px] text-nex-muted">{when(p.since)}</span>
             </div>
             {p.detail && <div className="text-xs text-nex-muted">{p.detail}</div>}
-            <HowToFix code={p.code} ctx={p.ctx} details={`${p.title} · ${p.resident_name || ""} · ${p.detail}`} testid={`problem-fix-${p.id.replace(/[^\w-]/g, "-")}`} />
+            <HowToFix code={p.code} ctx={{ ...p.ctx, problemId: p.id }} details={`${p.title} · ${p.resident_name || ""} · ${p.detail}`} testid={`problem-fix-${p.id.replace(/[^\w-]/g, "-")}`} />
           </li>
         ))}
         {!rows.length && <li data-testid="problems-empty" className="p-8 text-center text-sm text-nex-muted">Nothing open here. Nice work.</li>}
