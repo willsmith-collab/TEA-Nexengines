@@ -4,6 +4,7 @@ import { ArrowLeftRight, Check, CheckCircle2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { BUCKET_LABEL, finApi, finErr, money } from "@/lib/financeApi";
+import { PaycheckRow } from "@/components/nds/windows/finance/PaychecksTab";
 
 const API = process.env.REACT_APP_BACKEND_URL;
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
@@ -39,6 +40,9 @@ export default function FixDuplicateContent({ win }) {
   const [after, setAfter] = useState(null);
   const [note, setNote] = useState("");
   const [cleared, setCleared] = useState(null);
+  const [keepError, setKeepError] = useState(null);
+  const [restored, setRestored] = useState(false);
+  const [sure, setSure] = useState(false);
   const pid = win.payload.paycheckId;
   useEffect(() => {
     axios.get(`${API}/api/problems/duplicate/${pid}`, auth()).then((r) => {
@@ -49,6 +53,34 @@ export default function FixDuplicateContent({ win }) {
   if (!d) return <div className="p-6 flex items-center gap-2 text-sm text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Searching for the matching paycheck…</div>;
   if (d.error) return <p className="p-6 text-sm text-red-300" data-testid="dup-error">{d.error}</p>;
   const rec = d.recommendation;
+  const am = d.archived_match;
+  if (!rec && am && !restored) {
+    const by = am.archived_by?.name || "someone";
+    const restore = async () => {
+      setBusy(true);
+      try {
+        await axios.post(`${API}/api/archive/items/paychecks/unarchive`, { ids: [am.id] }, auth());
+        toast.success("Restored · its money is back in the balances");
+        setRestored(true);
+        const r = await axios.get(`${API}/api/problems/duplicate/${pid}`, auth());
+        setD(r.data);
+        window.dispatchEvent(new CustomEvent("fin:paycheck-logged"));
+      } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
+    };
+    return (
+      <div className="p-5 space-y-4" data-testid="dup-archived-match">
+        <p className="text-sm text-amber-200">Found it. The paycheck this one duplicates was <b>archived</b> on {String(am.archived_at).slice(0, 10)} by {by}{am.archive_reason ? ` ("${am.archive_reason}")` : ""}.</p>
+        <p className="text-sm text-nex-silver">That means both copies are out of the balances right now. One of them has to stay. Usually the approved, typed-in paycheck is the real one.</p>
+        <div className="flex flex-wrap gap-3"><Card p={am} other={d.paycheck} role="keep" /><Card p={d.paycheck} other={am} role="remove" /></div>
+        <ol className="list-decimal pl-5 text-sm text-nex-silver space-y-1">
+          <li>Restore the archived paycheck. Its money goes back into the balances.</li>
+          <li>Then I'll walk you through removing this flagged copy.</li>
+        </ol>
+        <button type="button" disabled={busy} onClick={restore} data-testid="dup-restore" className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-emerald-400/60 text-emerald-300 font-mono text-[10px] tracking-[0.18em] uppercase rounded-sm hover:bg-emerald-500/10 disabled:opacity-40">
+          {busy && <Loader2 className="h-3 w-3 animate-spin" />} Restore it and continue</button>
+      </div>
+    );
+  }
   if (!rec) return <div className="p-6 text-sm text-nex-silver space-y-2" data-testid="dup-no-match"><p>No other paycheck covers the same work week, so this one may not be a duplicate.</p><p className="text-nex-muted">Open it in Campus Residents → Financial, check the pay stub, then press Keep (or Approve) to clear the flag.</p></div>;
   const all = [d.paycheck, ...d.matches];
   const byId = (id) => all.find((p) => p.id === id);
@@ -64,7 +96,11 @@ export default function FixDuplicateContent({ win }) {
   const remove = () => run(() => (method === "void"
     ? finApi.patch(`/paychecks/${rm.id}/void`, { notes: note || defaultNote })
     : axios.post(`${API}/api/archive/items/paychecks/archive`, { ids: [rm.id], notes: note || defaultNote }, auth())), method === "void" ? "Duplicate voided" : "Duplicate archived · its money left the balances", 2);
-  const keep = () => run(() => finApi.patch(`/paychecks/${kp.id}/verify`), "Real paycheck approved", 3);
+  const keep = async () => {
+    setBusy(true);
+    try { await finApi.patch(`/paychecks/${kp.id}/verify`); toast.success("Real paycheck approved"); setKeepError(null); setStep(3); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); }
+    catch (e) { setKeepError(finErr(e)); } finally { setBusy(false); }
+  };
   const check = () => Promise.all([finApi.get(`/residents/${kp.resident_id}/balances`), axios.get(`${API}/api/problems`, auth())])
     .then(([b, p]) => { setAfter(b); setCleared(!p.data.problems.some((x) => x.id.endsWith(`:${rm.id}`))); });
   const btn = "inline-flex items-center gap-1.5 px-3 py-1.5 border rounded-sm font-mono text-[10px] tracking-[0.18em] uppercase disabled:opacity-40";
@@ -77,7 +113,13 @@ export default function FixDuplicateContent({ win }) {
         <div className="space-y-1" data-testid="dup-why">{rec.why.map((w) => <p key={w} className="text-sm text-nex-silver">• {w}</p>)}</div>
         <div className="flex flex-wrap gap-3"><Card p={rm} other={kp} role="remove" /><Card p={kp} other={rm} role="keep" /></div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setStep(1)} data-testid="dup-confirm-choice" className={`${btn} border-nex-gold text-nex-gold hover:bg-nex-gold/10`}><Check className="h-3 w-3" /> Yes, that's right</button>
+          {rm.posted && !kp.posted && !sure && (
+            <div data-testid="dup-swap-warning" className="w-full p-3 border border-red-400/40 bg-red-500/[0.06] rounded-sm text-sm text-red-200">
+              Careful: the one marked Remove is approved and its money is in the ledger, and the one you'd keep never posted. This is usually backwards.
+              <button type="button" onClick={() => setSure(true)} data-testid="dup-swap-sure" className="ml-2 underline">I'm sure</button>
+            </div>
+          )}
+          <button type="button" disabled={rm.posted && !kp.posted && !sure} onClick={() => setStep(1)} data-testid="dup-confirm-choice" className={`${btn} border-nex-gold text-nex-gold hover:bg-nex-gold/10`}><Check className="h-3 w-3" /> Yes, that's right</button>
           <button type="button" onClick={() => setSwap((s) => !s)} data-testid="dup-swap" className={`${btn} border-white/15 text-nex-muted hover:text-nex-silver`}><ArrowLeftRight className="h-3 w-3" /> No, swap them</button>
         </div>
       </>}
@@ -91,6 +133,11 @@ export default function FixDuplicateContent({ win }) {
       {step === 2 && <div className="space-y-3">
         {kpNeedsApproval ? <>
           <p className="text-sm text-nex-silver">Now approve the real paycheck (<b>{kp.pay_period_start} → {kp.pay_period_end}</b>, {money(kp.gross_amount)}) so it counts in the balances.</p>
+          {keepError && <div data-testid="dup-keep-error" className="p-3 border border-amber-400/40 bg-amber-500/[0.06] rounded-sm text-sm space-y-2">
+            <p className="text-amber-200">It can't be approved yet: {keepError}</p>
+            <p className="text-nex-silver">Fix it right here: press Edit, correct the split so it adds up to the gross, Save, then press Approve again.</p>
+            <ul className="border border-white/10 rounded-sm"><PaycheckRow pc={kp} inCampus onChanged={() => setKeepError(null)} /></ul>
+          </div>}
           <button type="button" disabled={busy} onClick={keep} data-testid="dup-do-keep" className={`${btn} border-emerald-400/60 text-emerald-300 hover:bg-emerald-500/10`}>{busy && <Loader2 className="h-3 w-3 animate-spin" />} Approve the real paycheck</button>
         </> : <>
           <p className="text-sm text-nex-silver" data-testid="dup-keep-ok">The real paycheck is already approved. Nothing to do here.</p>

@@ -92,8 +92,8 @@ def build(db, get_user) -> APIRouter:
         import re  # noqa: PLC0415
         hint = re.search(r"as the (\d{4}-\d{2}-\d{2}) paycheck \(.*?\$([\d,.]+)\)", pc.get("notes") or "")
         h_date, h_amt = (hint.group(1), float(hint.group(2).replace(",", "").rstrip("."))) if hint else (None, None)
-        matches = []
-        async for o in db.fin_paychecks.find({"resident_id": pc["resident_id"], "id": {"$ne": pid}, "status": {"$ne": "voided"}, "archived": {"$ne": True}}, {"_id": 0}):
+        matches, archived = [], []
+        async for o in db.fin_paychecks.find({"resident_id": pc["resident_id"], "id": {"$ne": pid}, "status": {"$ne": "voided"}}, {"_id": 0}):
             try:
                 days = (min(d(pc["pay_period_end"]), d(o["pay_period_end"])) - max(d(pc["pay_period_start"]), d(o["pay_period_start"]))).days + 1
             except Exception:  # noqa: BLE001
@@ -103,8 +103,9 @@ def build(db, get_user) -> APIRouter:
             if days < 4 and not (same_gross and days > 0) and not named:
                 continue
             score = (100 - abs((d(o["pay_period_end"]) - d(h_date)).days) if named else 0) + max(days, 0) + (5 if same_gross else 0) + (2 if (o.get("employer") or "").lower() == (pc.get("employer") or "").lower() else 0)
-            matches.append({**o, "overlap_days": days, "same_gross": same_gross, "posted": posted(o), "score": score})
+            (archived if o.get("archived") else matches).append({**o, "overlap_days": days, "same_gross": same_gross, "posted": posted(o), "score": score})
         matches.sort(key=lambda m: -m["score"])
+        archived.sort(key=lambda m: -m["score"])
         best = matches[0] if matches else None
         why, remove, keep = [], pc, best
         if best:
@@ -118,7 +119,7 @@ def build(db, get_user) -> APIRouter:
             label = "the flagged copy" if remove.get("status") == "flagged" else f"the {remove.get('status', '').replace('_', ' ')} copy"
             why.append(f"Remove {label} ({remove.get('employer') or 'paycheck'}, {remove.get('pay_period_start')}→{remove.get('pay_period_end')}, ${remove.get('gross_amount', 0):,.2f})."
                        + (" Its money is in the ledger, so archiving it also takes that money out of the balances." if posted(remove) else " It never posted to the ledger, so voiding it changes no balance."))
-        return {"paycheck": {**pc, "posted": posted(pc)}, "matches": matches[:3],
+        return {"paycheck": {**pc, "posted": posted(pc)}, "matches": matches[:3], "archived_match": None if best else (archived[0] if archived else None),
                 "recommendation": best and {"remove_id": remove["id"], "keep_id": keep["id"], "method": "archive" if posted(remove) else "void", "why": why}}
 
     return r
