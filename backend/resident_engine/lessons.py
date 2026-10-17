@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from .access import resident_for
 from .common import C, actor, now
+from .lesson_voice import current_voice, speak
 from .portal import resident_for_token
 
 log = logging.getLogger("lessons")
@@ -97,33 +98,17 @@ async def lesson_for(db, a: dict) -> dict:
 
 
 _tasks: dict = {}
-VOICE = "eleven:EXAVITQu4vr4xnSDxMaL"  # ElevenLabs "Sarah" — warm, calm, reassuring
 
 
-async def _speak(text: str) -> tuple[bytes, str]:
-    try:
-        from elevenlabs.client import AsyncElevenLabs  # noqa: PLC0415
-        client = AsyncElevenLabs(api_key=os.environ["ELEVENLABS_API_KEY"], timeout=90)
-        data = b"".join([c async for c in client.text_to_speech.convert(text=text, voice_id=VOICE.split(":")[1], model_id="eleven_multilingual_v2",
-                                                                       output_format="mp3_44100_128")])
-        if data:
-            return data, VOICE
-    except Exception as e:  # noqa: BLE001
-        log.warning("ElevenLabs narration failed, falling back to OpenAI: %s", e)
-    from emergentintegrations.llm.openai import OpenAITextToSpeech  # noqa: PLC0415
-    tts = OpenAITextToSpeech(api_key=os.environ["EMERGENT_LLM_KEY"])
-    return await tts.generate_speech(text=text, model="tts-1", voice="coral"), "openai:coral"
-
-
-def _cached(lesson: dict, part: int) -> str | None:
+def _cached(lesson: dict, part: int, voice: str) -> str | None:
     """Stored narration path, only if it was recorded in the current voice."""
     voices = lesson.get("audio_voice") or [None] * PARTS
-    return (lesson.get("audio") or [None] * PARTS)[part] if voices[part] == VOICE else None
+    return (lesson.get("audio") or [None] * PARTS)[part] if voices[part] == voice else None
 
 
 async def _tts(db, lesson: dict, part: int) -> bytes:
     from documents import put_object  # noqa: PLC0415
-    data, voice = await _speak(lesson["parts"][part]["narration"][:4000])
+    data, voice = await speak(db, lesson["parts"][part]["narration"][:4000])
     path = f"nex-engines/lessons/{lesson['node_id']}/{part}-{voice.replace(':', '-')}.mp3"
     await asyncio.to_thread(put_object, path, data, "audio/mpeg")
     if not isinstance(lesson.get("audio_voice"), list):
@@ -135,8 +120,9 @@ async def _tts(db, lesson: dict, part: int) -> bytes:
 async def _prepare(db, a: dict) -> None:
     try:
         lesson = await lesson_for(db, a)
+        voice = await current_voice(db)
         for i in range(PARTS):
-            if not _cached(lesson, i):
+            if not _cached(lesson, i, voice):
                 await _tts(db, lesson, i)
     except Exception as e:  # noqa: BLE001
         log.warning("lesson prepare failed for %s: %s", a.get("id"), e)
@@ -183,7 +169,7 @@ def build(db, get_user) -> APIRouter:
         if not (a.get("lesson") or {}).get("started_at"):
             await A.update_one({"id": aid}, {"$set": {"lesson.started_at": now(), "lesson.answers": [None] * PARTS}})
             a = await A.find_one({"id": aid}, {"_id": 0})
-        return {**_public(lesson), "progress": progress(a), "pass_mark": PASS}
+        return {**_public(lesson), "progress": progress(a), "pass_mark": PASS, "voice": await current_voice(db)}
 
     @r.get("/portal/lessons/{aid}/audio/{part}")
     async def lesson_audio(aid: str, part: int, token: str = "", range_: str | None = Header(None, alias="range")):
@@ -192,7 +178,7 @@ def build(db, get_user) -> APIRouter:
         if not 0 <= part < PARTS:
             raise HTTPException(status_code=404, detail="No such part")
         lesson = await lesson_for(db, a)
-        path = _cached(lesson, part)
+        path = _cached(lesson, part, await current_voice(db))
         data = (await asyncio.to_thread(get_object, path))[0] if path else await _tts(db, lesson, part)
         size, head = len(data), {"Accept-Ranges": "bytes", "Cache-Control": "private, max-age=86400"}
         m = re.match(r"bytes=(\d*)-(\d*)", range_ or "")

@@ -9,6 +9,7 @@ import { TeaLogo } from "@/components/TeaLogo";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 import SystemConsoleMenu from "@/components/nds/SystemConsoleMenu";
+import { LessonCreditBanner } from "@/components/nds/LessonCreditBanner";
 
 /**
  * Tier 0 — Global Header.
@@ -216,6 +217,7 @@ export default function NdsHeader() {
           <div className="flex items-center gap-2 flex-wrap justify-end min-w-0 flex-1">{rail}</div>
         )}
       </div>
+      {!demoMode && <LessonCreditBanner />}
     </header>
   );
 }
