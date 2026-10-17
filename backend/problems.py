@@ -1,0 +1,67 @@
+"""Problems Inbox: every open flag across the platform, computed live from the records (so it clears itself when fixed)."""
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends
+
+from resident_engine.lifepass import _due_at
+
+ACTIVE = {"status": {"$ne": "archived"}}
+
+
+async def collect(db) -> list:
+    res = {r["id"]: r async for r in db.re_residents.find(ACTIVE, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1,
+                                                                  "program_agreement_signed_at": 1, "pin_hash": 1, "created_at": 1})}
+    name = lambda rid: (f"{res[rid]['first_name']} {res[rid]['last_name']}" if rid in res else None)  # noqa: E731
+    out = []
+
+    def add(code, pid, title, detail, rid=None, since=None, **ctx):
+        out.append({"id": f"{code}:{pid}", "code": code, "title": title, "detail": detail, "resident_id": rid,
+                    "resident_name": name(rid) if rid else None, "since": since, "ctx": {"residentId": rid, **ctx}})
+
+    async for p in db.fin_paychecks.find({"status": "flagged", "archived": {"$ne": True}, "resident_id": {"$in": list(res)}}, {"_id": 0}):
+        dup = (p.get("notes") or "").startswith("Likely duplicate")
+        add("paycheck_duplicate" if dup else "paycheck_flagged", p["id"], "Paycheck looks like a duplicate" if dup else "Paycheck flagged",
+            f"{p.get('employer') or 'Paycheck'} · {p['pay_period_start']} → {p['pay_period_end']} · ${p.get('gross_amount', 0):,.2f} · {p.get('notes') or ''}",
+            p["resident_id"], p.get("updated_at") or p.get("self_reported_at"), paycheckId=p["id"])
+    async for c in db.fin_clearinghouse.find({"status": "flagged", "archived": {"$ne": True}}, {"_id": 0}):
+        add("clearinghouse_flagged", c["id"], "Clearinghouse period flagged", f"{c.get('label')} · {c.get('flag_reason') or ''}", since=c.get("updated_at"))
+    async for i in db.fin_invoices.find({"archived": {"$ne": True}, "$expr": {"$gt": ["$paid_amount", "$total_amount"]}}, {"_id": 0}):
+        add("invoice_overpaid", i["id"], "Invoice overpaid", f"{i.get('invoice_number') or 'Invoice'} · overpaid by ${i['paid_amount'] - i['total_amount']:,.2f}", since=i.get("updated_at"))
+    now = datetime.now(timezone.utc)
+    async for o in db.re_campus_checkouts.find({"returned_at": None, "archived": {"$ne": True}, "resident_id": {"$in": list(res)}}, {"_id": 0}):
+        try:
+            due = _due_at(o)
+        except Exception:  # noqa: BLE001
+            due = None
+        if due and due < now:
+            add("checkout_overdue", o["id"], "Past back-by time", f"Went to {o.get('destination') or 'unknown'} · back by {o.get('expected_return')}", o["resident_id"], o.get("left_at"))
+    async for a in db.re_pillar_assignments.find({"status": "resident_submitted", "archived": {"$ne": True}, "resident_id": {"$in": list(res)}}, {"_id": 0}):
+        add("pillar_review", a["id"], "Homework waiting for review", f"{a.get('node_snapshot', {}).get('title') or a.get('pillar_id')}", a["resident_id"], a.get("submitted_at"))
+    async for h in db.re_homework_tasks.find({"status": "overdue", "archived": {"$ne": True}, "resident_id": {"$in": list(res)}}, {"_id": 0}):
+        add("pillar_overdue", h["id"], "Homework overdue", f"{h.get('title') or h.get('pillar_id') or 'Homework'} · due {str(h.get('due_at'))[:10]}", h["resident_id"], h.get("due_at"))
+    pts = {}
+    async for x in db.re_conduct_ledger.find({"voided": {"$ne": True}, "archived": {"$ne": True}, "resident_id": {"$in": list(res)}}, {"_id": 0, "resident_id": 1, "points": 1}):
+        pts[x["resident_id"]] = pts.get(x["resident_id"], 0) + (x.get("points") or 0)
+    for rid, p in pts.items():
+        if 100 - p < 50:
+            add("conduct_low", rid, "Conduct score is low", f"Score {100 - p} of 100", rid)
+    for rid, r in res.items():
+        if not r.get("program_agreement_signed_at"):
+            add("agreement_unsigned", rid, "Program agreement not signed", "No signed agreement on file", rid, r.get("created_at"))
+        if not r.get("pin_hash"):
+            add("no_pin", rid, "No Life Pass PIN", "Resident can't sign in to Life Pass with a PIN", rid, r.get("created_at"))
+    return out
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/problems", tags=["problems"])
+
+    @r.get("")
+    async def problems(user=Depends(get_user)):  # noqa: ARG001
+        rows = await collect(db)
+        counts = {}
+        for x in rows:
+            counts[x["code"]] = counts.get(x["code"], 0) + 1
+        return {"problems": rows, "counts": counts, "total": len(rows)}
+
+    return r

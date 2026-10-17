@@ -64,10 +64,11 @@ export const FIX_GUIDES = {
   no_pin: {
     title: "Resident has no Life Pass PIN",
     steps: [
-      "In this panel, type the resident's mobile number and a 6-digit PIN.",
+      "Open the resident in Campus Residents (Take me there) and, in the Life Pass PIN panel, type their mobile number and a 6-digit PIN.",
       "Press Save PIN.",
       "Give the resident the PIN in person (never by text) and have them sign in once to check it works.",
     ],
+    go: (c) => campus(c.residentId, "profile"),
   },
   conduct_low: {
     title: "Conduct score is low",
@@ -105,6 +106,7 @@ export const FIX_GUIDES = {
       "Check in with the resident. The lesson must be passed (4 out of 5) before the task opens.",
       "Extend the due date or reassign the homework if there's a good reason.",
     ],
+    go: () => ["pillar_board", { title: "Pillar Board" }],
   },
   pillar_review: {
     title: "Homework is waiting for your review",
@@ -112,6 +114,7 @@ export const FIX_GUIDES = {
       "Open the pillar cell and read the resident's submission.",
       "Approve it, or send it back with a short note on what to fix.",
     ],
+    go: () => ["pillar_board", { title: "Pillar Board" }],
   },
   touchpoint_due: {
     title: "Weekly review is due",

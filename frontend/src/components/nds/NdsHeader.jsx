@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 import SystemConsoleMenu from "@/components/nds/SystemConsoleMenu";
 import { LessonCreditBanner } from "@/components/nds/LessonCreditBanner";
+import { ProblemsBadge } from "@/components/nds/ProblemsBadge";
 
 /**
  * Tier 0 — Global Header.
@@ -170,6 +171,7 @@ export default function NdsHeader() {
               >
                 <Globe className="w-3.5 h-3.5" /> Website
               </a>
+              {!demoMode && <ProblemsBadge />}
               <SystemConsoleMenu />
             </>
           )}

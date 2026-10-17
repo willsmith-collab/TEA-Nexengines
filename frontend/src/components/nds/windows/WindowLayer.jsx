@@ -69,6 +69,7 @@ import PillarBoardContent from "@/components/nds/windows/pillar/PillarBoardConte
 import SchCalendarContent from "@/components/nds/windows/SchCalendarContent";
 import { SchEventDetailWindow, SchEventFormWindow, SchTaskFormWindow } from "@/components/nds/windows/sch/SchWindows";
 import SchConflictsContent from "@/components/nds/windows/SchConflictsContent";
+import OpsProblemsContent from "@/components/nds/windows/OpsProblemsContent";
 import SchAuditContent from "@/components/nds/windows/SchAuditContent";
 
 export const KIND_MAP = {
@@ -114,6 +115,7 @@ export const KIND_MAP = {
   re_lifepass: { Content: LifePassContent, kicker: "// RESIDENT · LIFE PASS" },
   re_memos: { Content: ReMemosContent, kicker: "// RESIDENT · MEMO BOARD" },
   fin_paycheck_review: { Content: PaycheckReviewContent, kicker: "// FINANCE · PAYCHECK REVIEW" },
+  ops_problems: { Content: OpsProblemsContent, kicker: "// OPERATIONS · PROBLEMS INBOX" },
   re_sa_controls: { Content: ReSaControlsContent, kicker: "// RESIDENT · SA CONTROLS" },
   re_properties: { Content: RePropertiesContent, kicker: "// RESIDENT · PROPERTIES" },
   re_room_assignments: { Content: ReRoomAssignmentsContent, kicker: "// RESIDENT · ROOM ASSIGNMENTS" },

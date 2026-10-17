@@ -3254,6 +3254,8 @@ from archive_center import build as build_archive_center  # noqa: E402
 api.include_router(build_archive_center(db, get_current_user))  # /api/archive/*
 from fix_help import build as build_fix_help  # noqa: E402
 api.include_router(build_fix_help(db, get_current_user))  # /api/fix/explain
+from problems import build as build_problems  # noqa: E402
+api.include_router(build_problems(db, get_current_user))  # /api/problems
 
 # Mount Dynamic Engine (layout config + label overrides — Phases 2 & 3)
 from dynamic_engine import build_dynamic_engine_router
