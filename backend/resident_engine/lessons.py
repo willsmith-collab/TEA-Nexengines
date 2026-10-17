@@ -97,24 +97,46 @@ async def lesson_for(db, a: dict) -> dict:
 
 
 _tasks: dict = {}
+VOICE = "eleven:EXAVITQu4vr4xnSDxMaL"  # ElevenLabs "Sarah" — warm, calm, reassuring
+
+
+async def _speak(text: str) -> tuple[bytes, str]:
+    try:
+        from elevenlabs.client import AsyncElevenLabs  # noqa: PLC0415
+        client = AsyncElevenLabs(api_key=os.environ["ELEVENLABS_API_KEY"], timeout=90)
+        data = b"".join([c async for c in client.text_to_speech.convert(text=text, voice_id=VOICE.split(":")[1], model_id="eleven_multilingual_v2",
+                                                                       output_format="mp3_44100_128")])
+        if data:
+            return data, VOICE
+    except Exception as e:  # noqa: BLE001
+        log.warning("ElevenLabs narration failed, falling back to OpenAI: %s", e)
+    from emergentintegrations.llm.openai import OpenAITextToSpeech  # noqa: PLC0415
+    tts = OpenAITextToSpeech(api_key=os.environ["EMERGENT_LLM_KEY"])
+    return await tts.generate_speech(text=text, model="tts-1", voice="coral"), "openai:coral"
+
+
+def _cached(lesson: dict, part: int) -> str | None:
+    """Stored narration path, only if it was recorded in the current voice."""
+    voices = lesson.get("audio_voice") or [None] * PARTS
+    return (lesson.get("audio") or [None] * PARTS)[part] if voices[part] == VOICE else None
 
 
 async def _tts(db, lesson: dict, part: int) -> bytes:
     from documents import put_object  # noqa: PLC0415
-    from emergentintegrations.llm.openai import OpenAITextToSpeech  # noqa: PLC0415
-    tts = OpenAITextToSpeech(api_key=os.environ["EMERGENT_LLM_KEY"])
-    data = await tts.generate_speech(text=lesson["parts"][part]["narration"][:4000], model="tts-1", voice="coral")
-    path = f"nex-engines/lessons/{lesson['node_id']}/{part}.mp3"
+    data, voice = await _speak(lesson["parts"][part]["narration"][:4000])
+    path = f"nex-engines/lessons/{lesson['node_id']}/{part}-{voice.replace(':', '-')}.mp3"
     await asyncio.to_thread(put_object, path, data, "audio/mpeg")
-    await db[L].update_one({"node_id": lesson["node_id"]}, {"$set": {f"audio.{part}": path}})
+    if not isinstance(lesson.get("audio_voice"), list):
+        await db[L].update_one({"node_id": lesson["node_id"], "audio_voice": {"$not": {"$type": "array"}}}, {"$set": {"audio_voice": [None] * PARTS}})
+    await db[L].update_one({"node_id": lesson["node_id"]}, {"$set": {f"audio.{part}": path, f"audio_voice.{part}": voice}})
     return data
 
 
 async def _prepare(db, a: dict) -> None:
     try:
         lesson = await lesson_for(db, a)
-        for i, path in enumerate(lesson.get("audio") or [None] * PARTS):
-            if not path:
+        for i in range(PARTS):
+            if not _cached(lesson, i):
                 await _tts(db, lesson, i)
     except Exception as e:  # noqa: BLE001
         log.warning("lesson prepare failed for %s: %s", a.get("id"), e)
@@ -170,7 +192,7 @@ def build(db, get_user) -> APIRouter:
         if not 0 <= part < PARTS:
             raise HTTPException(status_code=404, detail="No such part")
         lesson = await lesson_for(db, a)
-        path = (lesson.get("audio") or [None] * PARTS)[part]
+        path = _cached(lesson, part)
         data = (await asyncio.to_thread(get_object, path))[0] if path else await _tts(db, lesson, part)
         size, head = len(data), {"Accept-Ranges": "bytes", "Cache-Control": "private, max-age=86400"}
         m = re.match(r"bytes=(\d*)-(\d*)", range_ or "")

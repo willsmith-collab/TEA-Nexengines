@@ -461,3 +461,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Each open pillar question (pillar_assignments, status pending) is LOCKED (question + options hidden in /api/re/portal and /api/lp/portal/resident/sts-assignments; submit 403) until the resident passes its homework lesson: 5 parts (~2 min each), Claude-written once per pillar node from approved pillar content (pillar_lessons, shared), narrated with OpenAI TTS tts-1 "coral" (cached mp3 in object storage, Range/206 support), animated beats (headline/point/symbol/compare/quote/list, gold focus word + arrow, fade-ins), true/false check after each part. Score ≥4/5 unlocks; below stays locked → staff review in Pillar resident detail ("Homework lessons" score row, Redo button).
 - Lessons + narration are pre-generated in the background when a pillar question is assigned; first open of older questions shows "Preparing your lesson" (~1 min).
 - Files: resident_engine/lessons.py, portal.py (_gate), pillars.py (gate + warm); frontend components/portal/lp/{LessonPlayer,LessonGate}.jsx, pillar/LessonResults.jsx. Uses EMERGENT_LLM_KEY (Claude + TTS).
+
+## 2026-06 — Lesson narration switched to ElevenLabs
+- lessons.py `_speak`: ElevenLabs "Sarah" (EXAVITQu4vr4xnSDxMaL, eleven_multilingual_v2) via ELEVENLABS_API_KEY; falls back to OpenAI tts-1 "coral" on error.
+- Per-part `audio_voice` on pillar_lessons; audio recorded in another voice is re-recorded on next play/warm. Existing lesson re-recorded. Frontend audio URL has ?v=sarah cache-buster.

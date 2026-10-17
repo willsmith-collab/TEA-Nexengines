@@ -166,7 +166,7 @@ export default function LessonPlayer({ token, assignmentId, onFinished }) {
     <div className="space-y-4">
       <div className="flex gap-1.5">{d.parts.map((x, k) => <div key={k} className={`h-1.5 flex-1 rounded ${k === step ? "bg-white/60" : d.progress.answers[k] === null ? "bg-white/15" : "bg-[#d4a017]"}`} />)}</div>
       {phase === "watch"
-        ? <Part key={step} part={part} idx={step} total={d.parts.length} audioUrl={`${API}/${assignmentId}/audio/${step}?token=${encodeURIComponent(token)}`} onReady={() => setPhase("check")} />
+        ? <Part key={step} part={part} idx={step} total={d.parts.length} audioUrl={`${API}/${assignmentId}/audio/${step}?v=sarah&token=${encodeURIComponent(token)}`} onReady={() => setPhase("check")} />
         : <Check5 statement={part.check.statement} onAnswer={answer} result={result} onNext={next} last={d.progress.answers.every((x) => x !== null)} />}
     </div>
   );
