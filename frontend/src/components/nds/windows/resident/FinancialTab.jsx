@@ -2,6 +2,10 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { finApi, money } from "@/lib/financeApi";
 import { PaycheckRow } from "@/components/nds/windows/finance/PaychecksTab";
+import { ArchiveViewChips } from "@/components/nds/ArchiveView";
+import { BulkArchiveBar } from "@/components/nds/BulkArchiveBar";
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { reApi } from "@/lib/residentApi";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
 const words = (s) => (s ? String(s).replace(/_/g, " ") : "—");
@@ -39,6 +43,50 @@ const Gap = ({ s }) => (
   </div>
 );
 
+/** Resident paychecks: Active / Archived / All, edit in place, group archive / unarchive, SA permanent delete. */
+function PaycheckList({ resident, onMoney }) {
+  const [view, setView] = useState("active");
+  const [rows, setRows] = useState(null);
+  const [sel, setSel] = useState([]);
+  const [arch, setArch] = useState(null);
+  const isSuper = useIsSuper();
+  const load = () => finApi.get("/paychecks", { resident_id: resident.id, view }).then((p) => { setRows(p.paychecks); setSel([]); }).catch(() => setRows([]));
+  useEffect(() => { load(); }, [resident.id, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { reApi.get("/residents/archive/reasons").then(setArch).catch(() => {}); }, []);
+  const changed = () => { load(); onMoney(); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); };
+  const can = arch?.can_archive;
+  const list = rows || [];
+  const allOn = list.length > 0 && list.every((p) => sel.includes(p.id));
+  return (
+    <Section title={`Paychecks · ${list.length}`} testId="financial-paychecks">
+      <div className="flex flex-wrap items-center gap-3">
+        <ArchiveViewChips prefix="financial-paychecks" view={view} setView={setView} size="sm" />
+        {can && list.length > 0 && (
+          <label className="inline-flex items-center gap-1.5 font-mono text-[9px] tracking-[0.18em] uppercase text-nex-muted">
+            <input type="checkbox" checked={allOn} onChange={() => setSel(allOn ? [] : list.map((p) => p.id))} data-testid="financial-paychecks-select-all" /> Select all
+          </label>
+        )}
+      </div>
+      {can && <BulkArchiveBar kind="paychecks" label="paychecks" selected={sel} selectedArchived={list.filter((p) => p.archived).map((p) => p.id)}
+        canDelete={isSuper} onDone={changed} testid="financial-paychecks-bulk" />}
+      {!rows ? <Empty>Loading…</Empty> : list.length ? (
+        <ul>
+          {list.map((p) => (
+            <div key={p.id} data-testid={`financial-paycheck-${p.id}`} className="flex items-start gap-2">
+              {can && <input type="checkbox" className="mt-4" checked={sel.includes(p.id)} onChange={() => setSel((s) => (s.includes(p.id) ? s.filter((x) => x !== p.id) : [...s, p.id]))}
+                data-testid={`financial-paycheck-check-${p.id}`} aria-label="Select paycheck" />}
+              <div className="flex-1 min-w-0">
+                {p.archived && <span data-testid={`financial-paycheck-archived-${p.id}`} className="inline-block mt-2 px-2 py-0.5 rounded-full border border-amber-400/40 text-amber-300 font-mono text-[8px] tracking-[0.18em] uppercase">Archived · not in balances</span>}
+                <PaycheckRow pc={p} inCampus onChanged={changed} />
+              </div>
+            </div>
+          ))}
+        </ul>
+      ) : <Empty>{view === "archived" ? "No archived paychecks." : "No paychecks."}</Empty>}
+    </Section>
+  );
+}
+
 export default function FinancialTab({ resident, focus }) {
   const [d, setD] = useState(null);
   const [tick, setTick] = useState(0);
@@ -59,7 +107,7 @@ export default function FinancialTab({ resident, focus }) {
   const payouts = d.legacy?.session_payouts || [];
   return (
     <div data-testid="financial-tab" className="space-y-6">
-      <p className="text-[11px] text-nex-muted">Read-only · everything here comes from the Finance Engine. Staff edit and approve money there.</p>
+      <p className="text-[11px] text-nex-muted">Edit or archive paychecks right here. Archiving a paycheck takes its money out of balances; unarchiving puts it back.</p>
       <Section title="Balances" testId="financial-balances">
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           {BUCKETS.map(([k, l]) => (
@@ -76,13 +124,7 @@ export default function FinancialTab({ resident, focus }) {
         </Section>
       )}
       {d.legacy?.summary && <Gap s={d.legacy.summary} />}
-      <Section title={`Paychecks · ${d.paychecks.length}`} testId="financial-paychecks">
-        {d.paychecks.length ? d.paychecks.map((p) => (
-          <Line key={p.id} testId={`financial-paycheck-${p.id}`} right={money(p.gross_amount)}
-            main={<>{p.pay_period_start} → {p.pay_period_end} · <span className={p.status === "flagged" ? "text-red-300" : ""}>{words(p.status)}</span>{p.legacy_import ? " · imported" : ""}</>}
-            sub={`Rent ${money(p.split.rent)} · Case mgmt ${money(p.split.case_management)} · Savings ${money(p.split.savings)} · Cash in Hand ${money(p.split.checking)}${p.legacy?.breakdown?.paid_to_loan ? ` · Loan ${money(p.legacy.breakdown.paid_to_loan)}` : ""}${p.status === "flagged" ? ` · ${p.notes}` : ""}${p.source_info ? ` · Source: ${p.source_info.label}` : ""}`} />
-        )) : <Empty>No paychecks.</Empty>}
-      </Section>
+      <PaycheckList resident={resident} onMoney={() => setTick((n) => n + 1)} />
       <Section title={`Savings requests · ${d.requests.length}`} testId="financial-savings-requests">
         {d.requests.length ? d.requests.map((r) => (
           <Line key={r.id} testId={`financial-savings-request-${r.id}`} right={money(r.amount)}
