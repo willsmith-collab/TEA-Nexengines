@@ -73,7 +73,7 @@ export default function FinancialTab({ resident }) {
         {d.paychecks.length ? d.paychecks.map((p) => (
           <Line key={p.id} testId={`financial-paycheck-${p.id}`} right={money(p.gross_amount)}
             main={<>{p.pay_period_start} → {p.pay_period_end} · <span className={p.status === "flagged" ? "text-red-300" : ""}>{words(p.status)}</span>{p.legacy_import ? " · imported" : ""}</>}
-            sub={`Rent ${money(p.split.rent)} · Case mgmt ${money(p.split.case_management)} · Savings ${money(p.split.savings)} · Checking ${money(p.split.checking)}${p.legacy?.breakdown?.paid_to_loan ? ` · Loan ${money(p.legacy.breakdown.paid_to_loan)}` : ""}${p.status === "flagged" ? ` · ${p.notes}` : ""}${p.source_info ? ` · Source: ${p.source_info.label}` : ""}`} />
+            sub={`Rent ${money(p.split.rent)} · Case mgmt ${money(p.split.case_management)} · Savings ${money(p.split.savings)} · Cash in Hand ${money(p.split.checking)}${p.legacy?.breakdown?.paid_to_loan ? ` · Loan ${money(p.legacy.breakdown.paid_to_loan)}` : ""}${p.status === "flagged" ? ` · ${p.notes}` : ""}${p.source_info ? ` · Source: ${p.source_info.label}` : ""}`} />
         )) : <Empty>No paychecks.</Empty>}
       </Section>
       <Section title={`Savings requests · ${d.requests.length}`} testId="financial-savings-requests">

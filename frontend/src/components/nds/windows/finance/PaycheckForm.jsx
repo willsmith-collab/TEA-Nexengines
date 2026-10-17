@@ -5,7 +5,7 @@ import { btnGold, field } from "@/components/nds/windows/finance/parts";
 
 export const SPLIT_KEYS = [
   ["tithe", "Tithe", "Recorded only"], ["rent", "Rent", "→ Escrow"], ["case_management", "Case management", "→ Program fee"],
-  ["savings", "Savings", "→ Savings"], ["checking", "Checking", "→ Checking"],
+  ["savings", "Savings", "→ Savings"], ["checking", "Cash in Hand", "Kept by resident"],
 ];
 const today = () => new Date().toISOString().slice(0, 10);
 const blank = () => ({ pay_period_start: today(), pay_period_end: today(), employer: "", source: "employer_paycheck", gross_amount: "", notes: "",

@@ -45,7 +45,7 @@ function Withdraw({ api, savings, onDone }) {
   );
 }
 
-const SPLIT = [["tithe", "Tithe"], ["rent", "Rent"], ["case_management", "Case management"], ["savings", "Savings"], ["checking", "Checking"]];
+const SPLIT = [["tithe", "Tithe"], ["rent", "Rent"], ["case_management", "Case management"], ["savings", "Savings"], ["checking", "Cash in Hand"]];
 const blankPay = () => ({ pay_period_start: "", pay_period_end: "", employer: "", gross_amount: "", split: { tithe: "", rent: "", case_management: "", savings: "", checking: "" } });
 
 function LogPaycheck({ api, onDone }) {
@@ -81,7 +81,7 @@ function LogPaycheck({ api, onDone }) {
               onChange={(e) => setF({ ...f, split: { ...f.split, [k]: e.target.value } })} data-testid={`money-paycheck-split-${k}`} />
           </label>
         ))}
-        {left > 0 && <button type="button" className={ghost} data-testid="money-paycheck-rest-checking" onClick={() => setF({ ...f, split: { ...f.split, checking: String(Math.round(((Number(f.split.checking) || 0) + left) * 100) / 100) } })}>Put the rest in checking</button>}
+        {left > 0 && <button type="button" className={ghost} data-testid="money-paycheck-rest-checking" onClick={() => setF({ ...f, split: { ...f.split, checking: String(Math.round(((Number(f.split.checking) || 0) + left) * 100) / 100) } })}>Put the rest in Cash in Hand</button>}
       </div>
       <button className={`${btn} w-full`} disabled={busy || !(Number(f.gross_amount) > 0) || left !== 0} data-testid="money-paycheck-submit">{busy ? "Sending…" : "Log paycheck"}</button>
     </form>
