@@ -35,7 +35,7 @@ export default function ProgramTab({ token, progress, tasks, taskCount, lessons,
         </div>
       </div>
       {screen === "tasks" && <PortalScreen title="Pillar tasks" onBack={close} testid="program-screen-tasks">{tasks}</PortalScreen>}
-      {screen === "homework" && <PortalScreen title="Homework" onBack={close} testid="program-screen-homework">{lessons}</PortalScreen>}
+      {screen === "homework" && <PortalScreen title="Homework" onBack={close} testid="program-screen-homework">{typeof lessons === "function" ? lessons(() => setScreen("tasks")) : lessons}</PortalScreen>}
       {screen === "roadmap" && <PortalScreen title="My Roadmap" onBack={close} testid="program-screen-roadmap">{progress}<Roadmap api={api} empty /></PortalScreen>}
     </div>
   );

@@ -4,7 +4,7 @@ import LessonPlayer from "@/components/portal/lp/LessonPlayer";
 import { PortalScreen } from "@/components/portal/lp/PortalScreen";
 
 /** Locked pillar task: the homework lesson must be passed (4/5) before the question appears. */
-export default function LessonGate({ a, pillar, token, onDone }) {
+export default function LessonGate({ a, pillar, token, onDone, onUnlocked }) {
   const [open, setOpen] = useState(false);
   const p = a.lesson || { answers: [], score: 0 };
   const answered = (p.answers || []).filter((x) => x !== null).length;
@@ -22,7 +22,7 @@ export default function LessonGate({ a, pillar, token, onDone }) {
       )}
       {open && (
         <PortalScreen title="Homework lesson" onBack={() => { setOpen(false); onDone(); }} testid="lesson-screen">
-          <LessonPlayer token={token} assignmentId={a.id} onFinished={() => { setOpen(false); onDone(); }} />
+          <LessonPlayer token={token} assignmentId={a.id} onFinished={() => { setOpen(false); onDone(); onUnlocked?.(); }} />
         </PortalScreen>
       )}
     </article>

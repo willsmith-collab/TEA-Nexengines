@@ -145,9 +145,9 @@ export default function ResidentPortalPage() {
             {tab === "calendar" && <CalendarTab token={token} rid={data.resident.id} />}
             {tab === "program" && (
               <ProgramTab token={token} taskCount={data.assignments.length} lessonCount={data.assignments.filter((a) => a.locked).length}
-                lessons={data.assignments.filter((a) => a.locked).length ? data.assignments.filter((a) => a.locked).map((a) => (
-                  <LessonGate key={a.id} a={a} pillar={data.pillars.find((p) => p.id === a.pillar_id)} token={token} onDone={load} />
-                )) : <p data-testid="portal-no-lessons" className="text-white/60">No homework lessons waiting. New ones appear with each week's pillar question.</p>}
+                lessons={(openTasks) => (data.assignments.filter((a) => a.locked).length ? data.assignments.filter((a) => a.locked).map((a) => (
+                  <LessonGate key={a.id} a={a} pillar={data.pillars.find((p) => p.id === a.pillar_id)} token={token} onDone={load} onUnlocked={openTasks} />
+                )) : <p data-testid="portal-no-lessons" className="text-white/60">No homework lessons waiting. New ones appear with each week's pillar question.</p>)}
                 progress={<PillarProgress pillars={data.pillars} state={data.participant_state} testPrefix="portal-progress" />}
                 tasks={data.assignments.length ? data.assignments.map((a) => (
                   <TaskCard key={a.id} a={a} pillar={data.pillars.find((p) => p.id === a.pillar_id)} token={token} residentId={data.resident.id} onDone={load} />

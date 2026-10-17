@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { AnimatePresence, motion } from "framer-motion";
-import { Anchor, ArrowDown, ArrowRight, BookOpen, Briefcase, Check, Compass, Flame, HandHeart, Heart, Home, KeyRound, Loader2, Pause, Play, RotateCcw, Scale, Shield, Sprout, Sun, Target, Users, X } from "lucide-react";
+import { Anchor, ArrowRight, BookOpen, Briefcase, Check, Compass, Flame, HandHeart, Heart, Home, KeyRound, Loader2, Pause, Play, RotateCcw, Scale, Shield, Sprout, Sun, Target, Users, X } from "lucide-react";
 import { lpErr } from "@/components/portal/lp/lpApi";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/re/portal/lessons`;
@@ -16,13 +16,11 @@ function Focus({ text, focus }) {
   return (
     <>
       {text.slice(0, i)}
-      <span className="relative inline-block">
-        <motion.span initial={{ backgroundSize: "0% 40%" }} animate={{ backgroundSize: "100% 40%" }} transition={{ delay: 0.5, duration: 0.7 }}
-          className="bg-no-repeat bg-bottom px-0.5" style={{ backgroundImage: `linear-gradient(${gold}66, ${gold}66)`, color: "#f5d77a" }}>{text.slice(i, i + focus.length)}</motion.span>
-        <motion.span className="absolute left-1/2 -top-8 -translate-x-1/2" initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: [0, 6, 0] }} transition={{ delay: 0.8, y: { repeat: Infinity, duration: 1.2 } }}>
-          <ArrowDown className="h-6 w-6" style={{ color: gold }} />
-        </motion.span>
-      </span>
+      <motion.span className="inline-block align-middle mr-0.5" initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: [0, 4, 0] }} transition={{ delay: 0.8, x: { repeat: Infinity, duration: 1.2 } }}>
+        <ArrowRight className="h-5 w-5" style={{ color: gold }} />
+      </motion.span>
+      <motion.span initial={{ backgroundSize: "0% 40%" }} animate={{ backgroundSize: "100% 40%" }} transition={{ delay: 0.5, duration: 0.7 }}
+        className="bg-no-repeat bg-bottom px-0.5" style={{ backgroundImage: `linear-gradient(${gold}66, ${gold}66)`, color: "#f5d77a" }}>{text.slice(i, i + focus.length)}</motion.span>
       {text.slice(i + focus.length)}
     </>
   );
@@ -32,11 +30,11 @@ function Beat({ b }) {
   const Icon = ICON[b.icon] || Sun;
   if (b.type === "headline") return (
     <motion.div {...rise} className="flex items-center gap-4"><motion.div animate={{ rotate: [0, -8, 8, 0] }} transition={{ delay: 0.6, duration: 1 }}><Icon className="h-12 w-12 shrink-0" style={{ color: gold }} /></motion.div>
-      <h2 className="text-2xl sm:text-3xl font-semibold leading-tight pt-6"><Focus text={b.text} focus={b.focus} /></h2></motion.div>);
+      <h2 className="text-2xl sm:text-3xl font-semibold leading-tight "><Focus text={b.text} focus={b.focus} /></h2></motion.div>);
   if (b.type === "symbol") return (
     <motion.div {...rise} className="flex flex-col items-center text-center gap-3 py-2">
       <motion.div animate={{ scale: [1, 1.12, 1] }} transition={{ repeat: Infinity, duration: 2.4 }} className="rounded-full p-5" style={{ background: `${gold}1f`, boxShadow: `0 0 60px ${gold}33` }}><Icon className="h-14 w-14" style={{ color: gold }} /></motion.div>
-      <p className="text-lg text-white/90 pt-4"><Focus text={b.text} focus={b.focus} /></p></motion.div>);
+      <p className="text-lg text-white/90"><Focus text={b.text} focus={b.focus} /></p></motion.div>);
   if (b.type === "compare") return (
     <motion.div {...rise} className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
       <div className="rounded-md border border-red-400/30 bg-red-400/10 p-3 text-sm text-red-100 line-through decoration-red-300/60">{b.left || "Before"}</div>
@@ -54,7 +52,7 @@ function Beat({ b }) {
       ))}
     </motion.div>);
   return (
-    <motion.div {...rise} className="flex items-start gap-3"><Icon className="h-6 w-6 shrink-0 mt-7" style={{ color: gold }} /><p className="text-lg pt-6"><Focus text={b.text} focus={b.focus} /></p></motion.div>);
+    <motion.div {...rise} className="flex items-start gap-3"><Icon className="h-6 w-6 shrink-0 mt-1" style={{ color: gold }} /><p className="text-lg "><Focus text={b.text} focus={b.focus} /></p></motion.div>);
 }
 
 function Part({ part, idx, total, audioUrl, onReady }) {
@@ -66,8 +64,10 @@ function Part({ part, idx, total, audioUrl, onReady }) {
   const [fallback, setFallback] = useState(null);
   useEffect(() => { const a = ref.current; a?.play().then(() => setPlaying(true)).catch(() => setPlaying(false)); }, [audioUrl]);
   useEffect(() => { if (fallback === null) return undefined; if (fallback <= 0) { setEnded(true); return undefined; } const id = setTimeout(() => setFallback(fallback - 1), 1000); return () => clearTimeout(id); }, [fallback]);
+  const endRef = useRef(null);
   const frac = ended ? 1 : fallback !== null ? 1 - fallback / 90 : dur ? t / dur : 0;
   const shown = part.beats.filter((_, k) => k === 0 || frac >= k / part.beats.length);
+  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }); }, [shown.length, ended]);
   const toggle = () => { const a = ref.current; if (!a) return; if (a.paused) { a.play(); setPlaying(true); } else { a.pause(); setPlaying(false); } };
   return (
     <div className="space-y-6" data-testid={`lesson-part-${idx}`}>
@@ -85,6 +85,7 @@ function Part({ part, idx, total, audioUrl, onReady }) {
         </button>
       </div>
       {fallback !== null && <p className="text-sm text-white/70 leading-relaxed">{part.narration}</p>}
+      <div ref={endRef} />
     </div>
   );
 }
@@ -116,16 +117,17 @@ export default function LessonPlayer({ token, assignmentId, onFinished }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   const [step, setStep] = useState(null);
-  const [phase, setPhase] = useState("intro");
+  const [phase, setPhase] = useState(null);
   const [result, setResult] = useState(null);
   const load = useCallback(() => axios.get(`${API}/${assignmentId}`, { params: { token } }).then((r) => setD(r.data)).catch((e) => setError(lpErr(e))), [assignmentId, token]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (d && !d.preparing && phase === null) setPhase(d.progress.done ? "score" : "intro"); }, [d, phase]);
   useEffect(() => { if (!d?.preparing) return undefined; const id = setTimeout(load, 5000); return () => clearTimeout(id); }, [d, load]);
   if (error) return <p className="text-red-300" data-testid="lesson-error">{error}</p>;
-  if (!d || d.preparing) return <div data-testid="lesson-preparing" className="flex flex-col items-center gap-3 py-20 text-white/70"><Loader2 className="h-8 w-8 animate-spin" style={{ color: gold }} />Preparing your lesson… this takes about a minute the first time.</div>;
+  if (!d || d.preparing || phase === null) return <div data-testid="lesson-preparing" className="flex flex-col items-center gap-3 py-20 text-white/70"><Loader2 className="h-8 w-8 animate-spin" style={{ color: gold }} />Preparing your lesson… this takes about a minute the first time.</div>;
   const p = d.progress;
   const first = p.answers.findIndex((x) => x === null);
-  if (p.done || phase === "score") {
+  if (phase === "score") {
     return (
       <motion.div {...rise} className="text-center space-y-5 py-10" data-testid="lesson-score">
         <div className="text-6xl font-semibold" style={{ color: p.passed ? gold : "#fbbf24" }}>{p.score}/{d.parts.length}</div>

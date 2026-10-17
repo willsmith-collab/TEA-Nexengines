@@ -8,7 +8,7 @@ import os
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel
 
@@ -164,7 +164,7 @@ def build(db, get_user) -> APIRouter:
         return {**_public(lesson), "progress": progress(a), "pass_mark": PASS}
 
     @r.get("/portal/lessons/{aid}/audio/{part}")
-    async def lesson_audio(aid: str, part: int, token: str = ""):
+    async def lesson_audio(aid: str, part: int, token: str = "", range_: str | None = Header(None, alias="range")):
         from documents import get_object  # noqa: PLC0415
         a = await _mine(aid, token)
         if not 0 <= part < PARTS:
@@ -172,7 +172,16 @@ def build(db, get_user) -> APIRouter:
         lesson = await lesson_for(db, a)
         path = (lesson.get("audio") or [None] * PARTS)[part]
         data = (await asyncio.to_thread(get_object, path))[0] if path else await _tts(db, lesson, part)
-        return Response(content=data, media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=86400"})
+        size, head = len(data), {"Accept-Ranges": "bytes", "Cache-Control": "private, max-age=86400"}
+        m = re.match(r"bytes=(\d*)-(\d*)", range_ or "")
+        if m and (m.group(1) or m.group(2)):
+            start = int(m.group(1)) if m.group(1) else max(0, size - int(m.group(2)))
+            end = min(int(m.group(2)), size - 1) if m.group(1) and m.group(2) else size - 1
+            if start >= size:
+                return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
+            return Response(content=data[start:end + 1], status_code=206, media_type="audio/mpeg",
+                            headers={**head, "Content-Range": f"bytes {start}-{end}/{size}"})
+        return Response(content=data, media_type="audio/mpeg", headers=head)
 
     @r.post("/portal/lessons/{aid}/answer")
     async def answer(aid: str, body: AnswerIn, token: str = ""):
@@ -187,10 +196,14 @@ def build(db, get_user) -> APIRouter:
         lesson = await lesson_for(db, a)
         chk = lesson["parts"][body.part]["check"]
         correct = body.answer == chk["answer"]
-        await A.update_one({"id": aid}, {"$set": {f"lesson.answers.{body.part}": correct}})
+        if not isinstance((a.get("lesson") or {}).get("answers"), list):
+            await A.update_one({"id": aid}, {"$set": {"lesson.answers": [None] * PARTS, "lesson.started_at": now()}})
+        out = await A.update_one({"id": aid, f"lesson.answers.{body.part}": None}, {"$set": {f"lesson.answers.{body.part}": correct}})
+        if not out.modified_count:
+            raise HTTPException(status_code=409, detail="You already answered this part")
         a = await A.find_one({"id": aid}, {"_id": 0})
         p = progress(a)
-        if p["done"]:
+        if p["done"] and not (a.get("lesson") or {}).get("completed_at"):
             passed = p["score"] >= PASS
             await A.update_one({"id": aid}, {"$set": {"lesson.passed": passed, "lesson.completed_at": now(), "lesson.score": p["score"], "lesson.redo_by": None},
                                              "$inc": {"lesson.attempts": 1}})
@@ -214,7 +227,7 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=404, detail="Assignment not found")
         if a["status"] != "pending":
             raise HTTPException(status_code=409, detail="They already answered the question — a redo only applies before that")
-        await A.update_one({"id": aid}, {"$set": {"lesson.answers": [None] * PARTS, "lesson.passed": False, "lesson.completed_at": None,
+        await A.update_one({"id": aid}, {"$set": {"lesson.answers": [None] * PARTS, "lesson.passed": False, "lesson.completed_at": None, "lesson.score": None,
                                                   "lesson.redo_by": actor(user), "lesson.redo_at": now()}})
         return {"ok": True}
 

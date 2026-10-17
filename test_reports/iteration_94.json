@@ -1,0 +1,49 @@
+{
+  "summary": "Tested the Homework Lesson gate end to end: backend API (14 pytest, all pass) plus the resident UI at 390x844 and the staff Admin OS UI at 1920x1080. Working: (1) /api/re/portal and /api/lp/portal/resident/sts-assignments hide the question and options while the lesson is locked. (2) Submit returns 403 while locked. (3) The lesson GET never includes check.answer or explain. (4) Audio comes back as audio/mpeg. (5) Answering returns correct/answer/explain/progress, the same part twice gives 409, 4/5 passes and unlocks the question (submit then reaches validation, 422), and 3/5 stays locked with further answers giving 409. (6) Staff lesson-results and redo work: redo gives 409 on an answered assignment, 404 on an unknown one, and 401/403 without auth. UI working: the Homework tile shows the lesson card; intro, part view, animated beats with the gold focus word and arrow, progress bar, play/pause, replay, Continue gated until narration ends, true/false check with feedback, Next, Back then resume at the next unanswered part ('Continue · part 2'), the 3/5 score with waiting text and no start button, the 4/5 and 5/5 'Pillar unlocked!' score, the lock card on the Pillar tasks screen while locked and the question with options after passing. The staff lesson-results row shows ✓✗ marks; Redo opens a confirm dialog, then a toast, and the row resets to 0/5. Bugs found: audio cannot be seeked (no HTTP Range support), the last part's feedback is skipped, a backend answer-before-open bug, and the 'Answer the question' button lands on an empty Homework screen.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/re/portal/lessons/{aid}/audio/{part}", "issue": "No HTTP Range support. The response is always 200 with the full body and no Accept-Ranges, even when a Range header is sent. In Chrome, audio.seekable is empty, so setting currentTime does not move (verified: 0.6*duration stayed at about 0.7s). iOS Safari needs 206 range responses for <audio>, so narration will likely fail on iPhones. Every part would then drop to the 90s 'Keep reading' fallback, or the Continue gate would never open. The test shortcut in the review request (currentTime = duration-0.5) does not work for the same reason.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/re/portal/lessons/{aid}/answer", "issue": "If the assignment has no lesson.answers array (GET /portal/lessons/{aid} never called, e.g. a new assignment or a direct API call), $set 'lesson.answers.2' creates a dict {'2': true}. progress() then reports done:true with score 0 after ONE answer, so the lesson is marked failed and completed. Reproduced by unsetting lesson and posting part 2 (DB restored afterwards). Fix: in answer(), if lesson.answers is not a list, $set it to [None]*5 (and started_at) before writing the index."},
+      {"endpoint": "POST /api/re/portal/lessons/{aid}/answer", "issue": "Not atomic: answers[part] is None is checked in Python and then $set runs. Two parallel requests can both be accepted and both run the done/attempts block (attempts incremented twice). Use a conditional update filter {'lesson.answers.<part>': None}."},
+      {"endpoint": "POST /api/re/residents/{rid}/pillar-assignments/{aid}/lesson-redo", "issue": "Redo does not reset lesson.score or started_at, so the stored lesson.score goes stale (e.g. 4 after a reset). progress() recomputes the score, so this is cosmetic."},
+      {"endpoint": "audio cache headers", "issue": "The app sets Cache-Control: private, max-age=86400, but the ingress rewrites it to no-store, so audio is downloaded again (about 1.2MB per part) on every replay or remount."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LessonPlayer", "issue": "The last part's (part 5) feedback is never shown. After the answer POST, d.progress.done becomes true and the early 'if (p.done || phase === score)' return renders lesson-score straight away. The resident never sees whether answer 5 was right, its explanation, or the 'See my score' button (dead code). Fix: render the score only when phase === 'score' (or when done on initial load with no result pending).", "selector": "[data-testid=lesson-feedback] on part index 4", "priority": "MEDIUM"},
+      {"component": "LessonGate/ProgramTab", "issue": "'Answer the question' (lesson-go-question) closes the lesson but leaves the resident on the Homework screen, which now shows only 'No homework lessons waiting…'. The resident has to press Back and open Pillar tasks to find the question. It should go straight to the Pillar tasks screen or the task card.", "selector": "[data-testid=lesson-go-question]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Back mid-lesson -> Homework card text", "issue": "Intermittent: in 1 of 2 runs, after answering part 1 and pressing Back, the portal-lesson card still said '5 short parts… Start lesson' instead of '1 of 5 parts done' (resume inside the player still went correctly to part 2). The other run was correct. Possibly the onDone reload races with the remount. Low priority.", "affected_selectors": ["[data-testid^=portal-lesson-]"]}
+    ],
+    "design_issues": [
+      {"screen": "Lesson part view (mobile 390)", "issues": ["The Focus arrow (absolute -top-8) overlaps the line above when the focus word wraps to a second line of a headline (e.g. an arrow drawn over 'st|eps' in 'Small steps come in many shapes').", "Parts with list beats (2 lists of 3 items) push the progress bar and Continue below the fold at 844px; the content is not auto-scrolled when new beats appear, so the resident may not notice Continue has become enabled."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_homework_lessons.py", "/app/test_reports/pytest/pytest_lessons.xml"],
+  "action_items": [
+    "Add HTTP Range (206) support to the lesson audio endpoint (parse the Range header and return 206 with Content-Range and Accept-Ranges: bytes), or have the frontend fetch the audio as a Blob and use an object URL. Without this, seeking fails and iOS playback is at risk.",
+    "LessonPlayer: show lesson-feedback for the 5th answer before the score screen (gate the score on phase === 'score' after answering).",
+    "lesson-go-question: take the resident straight to the Pillar tasks screen or question card instead of the empty Homework screen.",
+    "answer(): set lesson.answers to [None]*5 when it is missing or not a list, and make the per-part write conditional/atomic.",
+    "Optional: on redo, reset lesson.score; fix Focus arrow overlap on wrapped lines; scroll new beats and controls into view."
+  ],
+  "critical_code_review_comments": [
+    "lessons.py MODEL = ('anthropic','claude-sonnet-5-5'): not exercised (the lesson was already generated). Confirm this model id is valid for emergentintegrations, otherwise new lessons will 502 after 2 attempts. The frontend has no error/retry UI for 'preparing' turning into a failure: it polls every 5s forever because a failed background task keeps returning preparing:true.",
+    "warm()/_tasks and _locks are per-process dicts. With multiple workers, generation can run twice; the find-before-insert check inside the lock does not cover cross-process races (no unique index on pillar_lessons.node_id is visible).",
+    "lesson_audio calls lesson_for(), which can trigger a synchronous LLM generation inside an audio request if the lesson is missing.",
+    "PortalScreen's useEffect depends on the inline onBack, so it re-registers and toggles body overflow on every parent render. Not breaking, but noisy.",
+    "Placing test files in backend/tests triggers a backend WatchFiles reload (observed); harmless."
+  ],
+  "updated_files": ["/app/backend/tests/test_homework_lessons.py"],
+  "success_rate": {"backend": "100% (14/14 pytest); 1 extra edge-case bug found manually", "frontend": "~85% (all core flows work; 2 UX bugs + 1 intermittent)"},
+  "test_credentials": "Resident TEST_LP Calendar 8435550199 / PIN 482913; QA SA qa.sa@theexchangealliance.org / QaSuper2026!x",
+  "seed_data_creation": "None. The only data changed was assignment 1dbe0c92… lesson state, which was reset via staff redo at the end (answers all null, passed false, status pending). All 5 audio parts are now cached (parts 1-4 were generated during testing).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Collections: re_pillar_assignments (not pillar_assignments) and pillar_lessons. Correct answers for node NODE_9e2e77…: [true,false,false,true,true]. Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> python -m pytest tests/test_homework_lessons.py -n 0. It resets the assignment via redo at the start and end. UI: set localStorage tea_resident_token to the login-pin token, open /portal/resident, then portal-tab-program > program-tile-homework > portal-lesson-start-<aid>. Seeking the audio does not work (no Range support), so to end narration in tests run document.querySelector('audio').dispatchEvent(new Event('ended')) or set playbackRate=16. Staff UI: /admin/login > nds-vertical-tab-pillar_engine > nds-cap-pop-cap_p1 > pillar-row-PILLAR_1_INNER-<rid> > pillar-tab-progress > lesson-results. Not tested: the preparing/generation state (to avoid new LLM generations) and the 90s onError fallback.",
+  "rca of the issue": "Audio seek: the FastAPI Response returns the bytes without Range handling, so the browser marks the media as non-seekable. Last-part feedback: LessonPlayer checks p.done before the check view, and the answer handler updates d.progress (done:true) at the same moment it sets result. Answer-before-open: Mongo $set on an index path ('lesson.answers.2') of a missing field creates an embedded document instead of an array."
+}
