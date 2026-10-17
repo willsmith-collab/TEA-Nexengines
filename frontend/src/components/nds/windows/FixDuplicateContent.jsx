@@ -11,6 +11,7 @@ const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("
 const STEPS = ["Compare", "Remove the duplicate", "Keep the real one", "Check the balance"];
 const FIELDS = [["Pay dates", (p) => `${p.pay_period_start} → ${p.pay_period_end}`], ["Gross", (p) => money(p.gross_amount)], ["Employer", (p) => p.employer || "—"],
   ["Split", (p) => Object.entries(p.split || {}).filter(([, v]) => v).map(([k, v]) => `${BUCKET_LABEL[k] || k} ${money(v)}`).join(" · ") || "—"],
+  ["Source", (p) => (p.source_info?.kind === "invoice" ? `Invoice-backed #${p.source_info.invoice_short_id || ""}` : "Hand-entered")],
   ["Status", (p) => p.status.replace(/_/g, " ")], ["In the ledger", (p) => (p.posted ? "Yes, money posted" : "No")]];
 
 function Card({ p, other, role }) {

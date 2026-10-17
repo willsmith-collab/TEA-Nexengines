@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Plus } from "lucide-react";
+import { FileCheck2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, btnGreen, btnRed, Chip, Empty, ErrorBox, field, Loading, PAYCHECK_CHIP, useLoad, when } from "@/components/nds/windows/finance/parts";
@@ -35,6 +35,12 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
         <span className="font-mono text-[10px] text-nex-muted">{pc.pay_period_start} → {pc.pay_period_end}</span>
         <Chip tone={tone} data-testid={`fin-paycheck-item-status-${pc.id}`}>{label}</Chip>
         {pc.legacy_import && <Chip tone="grey" data-testid={`fin-paycheck-item-imported-${pc.id}`}>Imported</Chip>}
+        {pc.source_info?.kind === "invoice" && (
+          <span title={pc.source_info.label || ""} data-testid={`fin-paycheck-item-invoice-${pc.id}`}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-400/50 bg-emerald-500/10 text-emerald-300 font-mono text-[9px] tracking-[0.16em] uppercase">
+            <FileCheck2 className="h-3 w-3" /> Invoice-backed{pc.source_info.invoice_short_id ? ` · #${pc.source_info.invoice_short_id}` : ""}
+          </span>
+        )}
         <span className="ml-auto font-mono text-sm text-nex-gold">{money(pc.gross_amount)}</span>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-nex-muted">
