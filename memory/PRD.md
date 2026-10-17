@@ -465,3 +465,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Lesson narration switched to ElevenLabs
 - lessons.py `_speak`: ElevenLabs "Sarah" (EXAVITQu4vr4xnSDxMaL, eleven_multilingual_v2) via ELEVENLABS_API_KEY; falls back to OpenAI tts-1 "coral" on error.
 - Per-part `audio_voice` on pillar_lessons; audio recorded in another voice is re-recorded on next play/warm. Existing lesson re-recorded. Frontend audio URL has ?v=sarah cache-buster.
+
+## 2026-06 — Cash in Hand + Log paycheck on Review
+- "Checking" bucket labeled "Cash in Hand" across admin + portal (key unchanged); AI review prompt notes it.
+- Paycheck Review: toolbar Log paycheck (resident picker) + per-row Log paycheck next to Edit/Keep; same fin_paycheck_form window + fin:paycheck-logged refresh. Paycheck Intake card can be removed.

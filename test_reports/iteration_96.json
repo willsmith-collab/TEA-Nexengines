@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only test of (1) the new 'Log paycheck' buttons on Finance Paycheck Review (toolbar + per row) and (2) the rename from 'Checking' to 'Cash in Hand'. Everything requested works. Toolbar paycheck-review-log opens the Log paycheck window with a resident dropdown, the form appears once a resident is chosen, it shows CASH IN HAND / 'Kept by resident', and a $100 split submits (POST 201, toast 'Paycheck submitted for verification', window closes). On All flagged (14 rows) every row has fin-paycheck-log-new-{id}: 13 next to Edit and 1 next to Keep (already-posted row). Each opens 'Log paycheck · Angelia Glover' with no dropdown, and submitting works. Rows show 'Cash in Hand $x' and 'Checking' appears nowhere. Paycheck Intake per-resident Log paycheck opens with no dropdown and submits. Resident Ledger list (40 labels), Balances tab, Director Credits bucket select, Campus Resident Financial tab (balance + paycheck lines) and Savings 'Transfer to Cash in Hand' (checked in code) all say Cash in Hand. In the resident portal Money tab the balance reads CASH IN HAND, the last split row is 'Cash in Hand', and 'Put the rest in Cash in Hand' fills the remainder (left -> 'All placed'). 3 test paychecks created and then voided via API.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "finance_engine/paychecks.py:131 (ledger row description on paycheck post)", "issue": "Description is built from the split key: f\"{employer} · {key.replace('_',' ')} · ...\", so new ledger rows read 'Acme · checking · 2026-10-05→...'. This shows in Resident Ledger > Ledger tab Description column. Map key 'checking' to 'Cash in Hand' (old rows keep old text unless shown via a display mapping)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PaycheckCorrection.jsx (super-admin ledger correction form)", "issue": "Ledger row buttons show raw t.bucket and the bucket <option> shows raw b, so users see 'checking' instead of 'Cash in Hand'. Use BUCKET_LABEL[b] || b.", "selector": "[data-testid^='fin-correction-bucket-'], [data-testid^='fin-paycheck-ledger-row-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Paycheck Review toolbar", "issues": ["'Log paycheck' sits right after the filter chips rather than beside an Edit button (there is no toolbar Edit). This is acceptable; per-row buttons are beside Edit as requested."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/void_t1_paychecks.py"],
+  "action_items": [
+    "Optional: in finance_engine/paychecks.py:131 use 'Cash in Hand' for the checking key in the ledger description",
+    "Optional: in PaycheckCorrection.jsx use BUCKET_LABEL for the bucket options and ledger row text"
+  ],
+  "critical_code_review_comments": [
+    "The fin-paycheck-log-new-{id} button is duplicated in two branches of PaycheckRow (the posted and not-posted branches). It is small, but could be one element.",
+    "The review mentioned /portal, but there is no such route. The resident sign-in is /login -> Resident -> /portal/resident (/portal renders the marketing shell)."
+  ],
+  "updated_files": ["/app/backend/tests/void_t1_paychecks.py (new cleanup helper only)"],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100% of requested checks"},
+  "seed_data_creation": "Created and then voided (PATCH /api/fin/paychecks/{id}/void) 3 'TEST_T1' $100 paychecks: 8d017ef8 (TEST_LP Calendar, toolbar), 69644a4b (Angelia Glover, row button), 792bfa72 (TEST_LP Calendar, Intake). No portal paycheck submitted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open Paycheck Review with nds-cap-pop-cap_fin_review, Intake with cap_fin_02, Ledger with cap_fin_01, Director Credits with cap_fin_10 and Campus Resident with cap_00. Close or avoid overlapping windows: force-clicks on cards under a window hit the window. Uppercase CSS means inner_text returns 'CASH IN HAND'. Portal: /login -> click 'Resident' -> phone/PIN -> Money tab -> 'Log paycheck' tile. Void test paychecks with: python backend/tests/void_t1_paychecks.py <ids> (needs REACT_APP_BACKEND_URL env)."
+}

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { finApi, finErr, money } from "@/lib/financeApi";
+import { BUCKET_LABEL, finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, btnRed, field } from "@/components/nds/windows/finance/parts";
 
 const blank = { bucket: "savings", direction: "debit", amount: "", original_txn_id: "" };
@@ -31,13 +31,13 @@ export function PaycheckCorrection({ pc, onDone, onCancel }) {
       {!ledger ? <div className="text-[11px] text-nex-muted">Loading…</div> : ledger.rows.length ? ledger.rows.map((t) => (
         <button type="button" key={t.id} onClick={() => reverse(t)} data-testid={`fin-paycheck-ledger-row-${t.id}`}
           className="w-full text-left text-[11px] text-nex-silver hover:bg-white/[0.04] px-2 py-1 border border-white/5">
-          {new Date(t.created_at).toLocaleDateString()} · {t.bucket} · {t.direction === "debit" ? "−" : "+"}{money(t.amount)} · {t.type}{t.voided ? " · voided" : ""} · {t.description || t.reason || ""}
+          {new Date(t.created_at).toLocaleDateString()} · {BUCKET_LABEL[t.bucket] || t.bucket} · {t.direction === "debit" ? "−" : "+"}{money(t.amount)} · {t.type}{t.voided ? " · voided" : ""} · {t.description || t.reason || ""}
         </button>
       )) : <div className="text-[11px] text-nex-muted">No linked ledger rows found.</div>}
       {entries.map((x, i) => (
         <div key={i} className="grid grid-cols-4 gap-2">
           <select value={x.bucket} onChange={set(i, "bucket")} data-testid={`fin-correction-bucket-${i}-${id}`} className={field}>
-            {(ledger?.buckets || ["savings"]).map((b) => <option key={b} value={b}>{b}</option>)}
+            {(ledger?.buckets || ["savings"]).map((b) => <option key={b} value={b}>{BUCKET_LABEL[b] || b}</option>)}
           </select>
           <select value={x.direction} onChange={set(i, "direction")} data-testid={`fin-correction-direction-${i}-${id}`} className={field}>
             <option value="debit">debit (−)</option><option value="credit">credit (+)</option>
