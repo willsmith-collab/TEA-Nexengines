@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from .access import resident_for
 from .common import C, actor, now
-from .lesson_voice import current_voice, speak
+from .lesson_voice import FALLBACK, current_voice, in_cooloff, speak
 from .portal import resident_for_token
 
 log = logging.getLogger("lessons")
@@ -103,7 +103,8 @@ _tasks: dict = {}
 def _cached(lesson: dict, part: int, voice: str) -> str | None:
     """Stored narration path, only if it was recorded in the current voice."""
     voices = lesson.get("audio_voice") or [None] * PARTS
-    return (lesson.get("audio") or [None] * PARTS)[part] if voices[part] == voice else None
+    ok = voices[part] == voice or (voices[part] == FALLBACK and in_cooloff())
+    return (lesson.get("audio") or [None] * PARTS)[part] if ok else None
 
 
 async def _tts(db, lesson: dict, part: int) -> bytes:

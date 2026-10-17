@@ -52,13 +52,21 @@ async def speak_as(voice: str, text: str) -> bytes:
         text=text, model="tts-1-hd" if kind == "openai_hd" else "tts-1", voice=vid)
 
 
+def in_cooloff() -> bool:
+    """After a failure, use the backup voice for 30 min instead of retrying the chosen one on every play."""
+    return _cache.get("cooloff", 0) > time.time()
+
+
 async def speak(db, text: str) -> tuple[bytes, str]:
     """Record in the chosen voice; if that fails, fall back to the basic OpenAI voice."""
     voice = await current_voice(db)
+    if in_cooloff():
+        return await speak_as(FALLBACK, text), FALLBACK
     try:
         return await speak_as(voice, text), voice
     except Exception as e:  # noqa: BLE001
         log.warning("narration in %s failed, falling back to OpenAI: %s", voice, e)
+        _cache["cooloff"] = time.time() + 1800
         await db.app_settings.update_one({"key": "lesson_voice"}, {"$set": {"last_fallback_at": now(), "last_fallback_error": str(e)[:300]}}, upsert=True)
         return await speak_as(FALLBACK, text), FALLBACK
 
@@ -78,7 +86,7 @@ def _credits() -> dict:
     except Exception as e:  # noqa: BLE001
         log.warning("ElevenLabs credit check failed: %s", e)
         out = {"ok": False, "low": True, "low_pct": LOW_PCT, "error": "Couldn't reach ElevenLabs to check credits"}
-    _cache["credits"] = (out, time.time() + 600)
+    _cache["credits"] = (out, time.time() + (600 if out["ok"] else 60))
     return out
 
 

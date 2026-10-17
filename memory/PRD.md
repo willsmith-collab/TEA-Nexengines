@@ -469,3 +469,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Cash in Hand + Log paycheck on Review
 - "Checking" bucket labeled "Cash in Hand" across admin + portal (key unchanged); AI review prompt notes it.
 - Paycheck Review: toolbar Log paycheck (resident picker) + per-row Log paycheck next to Edit/Keep; same fin_paycheck_form window + fin:paycheck-logged refresh. Paycheck Intake card can be removed.
+
+## 2026-06 — Lesson Voice panel + credit banner
+- /admin/lesson-voice (System Console, SA only): credits panel, 3 voices (Sarah v2, Sarah Flash v2.5, OpenAI tts-1-hd coral) with cached samples (first lesson part 0) and "Use this voice" (app_settings.lesson_voice). Lessons re-record in the new voice on next play.
+- Backend resident_engine/lesson_voice.py: /api/re/lesson-voice GET/PUT, /credits, /sample/{key}. Fallback to openai:coral with a 30-min cool-off.
+- LessonCreditBanner under NdsHeader for SAs when ElevenLabs credits <20%.

@@ -27,7 +27,8 @@ function VoiceCard({ v, current, onUse }) {
         </div>
         {current && <span data-testid={`voice-current-${id}`} className="font-mono text-[9px] tracking-[0.2em] uppercase text-[#d4a017]">In use</span>}
       </div>
-      {url ? <audio data-testid={`voice-audio-${id}`} src={url} controls autoPlay className="w-full" /> : (
+      {url ? <audio data-testid={`voice-audio-${id}`} src={url} controls autoPlay className="w-full"
+        onPlay={(e) => document.querySelectorAll("audio").forEach((a) => { if (a !== e.currentTarget) a.pause(); })} /> : (
         <button type="button" disabled={busy} onClick={load} data-testid={`voice-play-${id}`}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-white/20 text-white/80 font-mono text-[10px] tracking-[0.2em] uppercase rounded-sm hover:border-white/40 disabled:opacity-50">
           {busy ? <><Loader2 className="h-3 w-3 animate-spin" /> Recording sample…</> : <><Play className="h-3 w-3" /> Play sample</>}
@@ -49,7 +50,7 @@ function Credits({ c }) {
   return (
     <div data-testid="voice-credits" className={`p-4 border rounded-sm text-sm ${c.low ? "border-amber-400/40 bg-amber-500/10" : "border-white/10 bg-white/[0.02]"}`}>
       <div className="font-mono text-[9px] tracking-[0.22em] uppercase text-white/50">ElevenLabs credits this month</div>
-      <div className="mt-1 text-2xl font-semibold text-emerald-300" data-testid="voice-credits-left">{c.pct_left}% left</div>
+      <div className={`mt-1 text-2xl font-semibold ${c.low ? "text-amber-300" : "text-emerald-300"}`} data-testid="voice-credits-left">{c.pct_left}% left</div>
       <div className="text-white/60 text-xs mt-1">{c.left.toLocaleString()} of {c.limit.toLocaleString()} characters · warning shows below {c.low_pct}%
         {c.resets_at ? ` · refills ${new Date(c.resets_at * 1000).toLocaleDateString()}` : ""}</div>
     </div>
@@ -58,7 +59,8 @@ function Credits({ c }) {
 
 export default function LessonVoicePage() {
   const [s, setS] = useState(null);
-  const load = () => reApi.get("/lesson-voice").then(setS).catch((e) => toast.error(errMsg(e)));
+  const [error, setError] = useState(null);
+  const load = () => reApi.get("/lesson-voice").then(setS).catch((e) => setError(e?.response?.status === 403 ? "Super admin only." : errMsg(e)));
   useEffect(() => { load(); }, []);
   const use = async (voice) => {
     try { await reApi.put("/lesson-voice", { voice }); toast.success("Voice switched · lessons re-record in it the next time they play"); load(); }
@@ -73,6 +75,7 @@ export default function LessonVoicePage() {
           <h1 className="text-4xl sm:text-5xl font-semibold mt-1">Lesson Voice</h1>
           <p className="text-white/60 mt-2 text-sm">Play the same lesson part in each voice, then pick the one that reads every homework lesson.</p>
         </div>
+        {error && <p data-testid="lesson-voice-error" className="text-red-300">{error}</p>}
         {s && <>
           <Credits c={s.credits} />
           <div className="grid md:grid-cols-3 gap-4">

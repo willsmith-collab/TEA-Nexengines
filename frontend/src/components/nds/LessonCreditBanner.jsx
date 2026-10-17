@@ -5,13 +5,16 @@ import { useAuth } from "@/lib/auth";
 import { isSuperAdminUser } from "@/lib/placement";
 import { reApi } from "@/lib/residentApi";
 
+let pending = null;
+const fetchCredits = () => (pending ||= reApi.get("/lesson-voice/credits").finally(() => setTimeout(() => { pending = null; }, 60000)));
+
 /** Super-admin warning when ElevenLabs lesson-voice credits drop below 20% of the month. */
 export function LessonCreditBanner() {
   const { user } = useAuth();
   const [c, setC] = useState(null);
   const [hidden, setHidden] = useState(() => sessionStorage.getItem("tea_credit_banner_hidden") === "1");
   const sa = isSuperAdminUser(user);
-  useEffect(() => { if (sa) reApi.get("/lesson-voice/credits").then(setC).catch(() => {}); }, [sa]);
+  useEffect(() => { if (sa) fetchCredits().then(setC).catch(() => {}); }, [sa]);
   if (!sa || hidden || !c?.low) return null;
   const msg = c.ok
     ? `Lesson voice credits are low: ${c.pct_left}% left this month (${c.left.toLocaleString()} characters). When they run out, lessons switch to the backup voice.`

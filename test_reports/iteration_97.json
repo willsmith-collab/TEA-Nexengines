@@ -1,0 +1,39 @@
+{
+  "summary": "Tested Lesson Voice (backend + UI) and the credit banner. Backend: 9/9 pytest pass. GET /api/re/lesson-voice returns the current voice, the 3 voices in order, and credits {ok:true, pct_left:88.3, low:false, low_pct:20}. No token or a resident token gets 401/403 on every route. All 3 samples return audio/mpeg (cached). Unknown sample key gets 404; unknown or missing voice on PUT gets 422. Switched to openai_hd:coral: the portal lesson returned voice=openai_hd:coral, GET audio/0 re-recorded part 0 (pillar_lessons.audio_voice[0]=openai_hd:coral), and a Range request gave 206. Then switched back to Sarah. Frontend: the System Console menu lists Lesson Voice and goes to /admin/lesson-voice. The credits panel shows 88.3% left. All 3 cards render with the right In use / Use this voice state. All 3 Play sample buttons give audio that loads (74-80s). Switching to Flash shows the toast and moves 'In use'. Switched back to Sarah. The back link goes to /admin. Banner: hidden with real credits (88%). With credits intercepted as low:true it shows under the header with the right text and the 'Lesson voice' link to /admin/lesson-voice. The close button hides it, and it stays hidden after reload in the same session. The ok:false variant shows the 'Couldn't check' message.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "lessons._cached / lesson_voice.speak", "issue": "If ElevenLabs fails, audio is saved with audio_voice=openai:coral (FALLBACK). That never matches current_voice, so every later play retries ElevenLabs and records the backup again (extra OpenAI cost and latency on each play while ElevenLabs is down). This is probably intended so audio heals once credits refill, but it may be worth a short cool-off."},
+      {"endpoint": "lesson_voice._credits", "issue": "A failed credit check is cached for 600s as low:true, so one network blip shows the 'Couldn't check' banner for 10 minutes. A shorter TTL on failure would help."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LessonVoicePage VoiceCard", "issue": "Each <audio> uses autoPlay and nothing pauses the other cards, so after playing all 3 samples they play over each other. Playing one should pause the others.", "selector": "[data-testid^='voice-audio-']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "LessonCreditBanner", "issue": "GET /api/re/lesson-voice/credits was called 4 times on one /os load (the banner is mounted or re-rendered several times). This is harmless because the backend caches it, but it is wasteful.", "affected_selectors": ["[data-testid='lesson-credit-banner']"]}
+    ],
+    "design_issues": [
+      {"screen": "/admin/lesson-voice", "issues": ["voice-credits-left is always emerald even when low:true. Use amber or red when credits are low.", "No guard in the frontend route: a non-super-admin only sees a toast error on an empty page. A 'Super admin only' message would be clearer."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_lesson_voice.py", "/app/test_reports/pytest/pytest_lesson_voice.xml"],
+  "action_items": [
+    "Optional: pause other sample players when one plays (LessonVoicePage)",
+    "Optional: make the credits % color follow c.low",
+    "Optional: shorter cache TTL for a failed ElevenLabs credit check",
+    "Optional: dedupe the credits fetch in LessonCreditBanner"
+  ],
+  "critical_code_review_comments": [
+    "The fallback voice ('openai:coral') is not in VOICES, so lessons recorded with it re-record on every play until ElevenLabs works again. Consider a cool-off.",
+    "The sample endpoint records from the first lesson's part 0 narration. Fine, but the cached sample never refreshes if that lesson changes."
+  ],
+  "updated_files": ["/app/backend/tests/test_lesson_voice.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. Lesson voice left at eleven:EXAVITQu4vr4xnSDxMaL. Lesson NODE_9e2e772243684b34a5eee621a80ea8c0 part 0 is currently recorded in openai_hd:coral and will re-record in Sarah on its next play (by design).",
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x; resident PIN 8435550199 / 482913",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The test_lesson_voice.py switch test records only part 0 in openai_hd (no ElevenLabs credits) and restores Sarah in a finally block. Samples are cached in object storage. The banner was tested with page.route on **/api/re/lesson-voice/credits. The SA System Console menu link testid is nds-system-item--admin-lesson-voice."
+}
