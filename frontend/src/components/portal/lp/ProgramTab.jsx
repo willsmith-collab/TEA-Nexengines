@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { Flag, NotebookPen, Target } from "lucide-react";
+import { PortalScreen, Tile } from "@/components/portal/lp/PortalScreen";
 import { lpApi, lpErr, day, card, h2, input, btn } from "@/components/portal/lp/lpApi";
 
 const OPEN = ["assigned", "pending_resident_response", "overdue"];
@@ -37,10 +39,11 @@ function Homework({ api }) {
   );
 }
 
-function Roadmap({ api }) {
+function Roadmap({ api, empty }) {
   const [d, setD] = useState(null);
   useEffect(() => { api.get("/portal/resident/milestones").then(setD).catch(() => setD(null)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  if (!d || !d.milestones.length) return null;
+  if (!d) return null;
+  if (!d.milestones.length) return empty ? <p data-testid="program-roadmap-empty" className="text-sm text-white/50">Your case manager hasn't set roadmap milestones yet.</p> : null;
   return (
     <section className={`${card} space-y-2`} data-testid="program-roadmap">
       <h2 className={h2}>My roadmap · {d.counts.completed}/{d.counts.total} done</h2>
@@ -54,13 +57,21 @@ function Roadmap({ api }) {
   );
 }
 
-export default function ProgramTab({ token, children }) {
+export default function ProgramTab({ token, progress, tasks, taskCount }) {
   const api = lpApi(token);
+  const [screen, setScreen] = useState(null);
+  const close = () => setScreen(null);
   return (
     <div className="space-y-4" data-testid="tab-program">
-      {children}
-      <Homework api={api} />
-      <Roadmap api={api} />
+      {progress}
+      <div className="grid grid-cols-3 gap-2">
+        <Tile icon={Target} label="Pillar tasks" sub={`${taskCount} open`} accent onClick={() => setScreen("tasks")} testid="program-tile-tasks" />
+        <Tile icon={NotebookPen} label="Homework" sub="Reflections" onClick={() => setScreen("homework")} testid="program-tile-homework" />
+        <Tile icon={Flag} label="Roadmap" sub="Milestones" onClick={() => setScreen("roadmap")} testid="program-tile-roadmap" />
+      </div>
+      {screen === "tasks" && <PortalScreen title="Pillar tasks" onBack={close} testid="program-screen-tasks">{tasks}</PortalScreen>}
+      {screen === "homework" && <PortalScreen title="Homework" onBack={close} testid="program-screen-homework"><Homework api={api} /></PortalScreen>}
+      {screen === "roadmap" && <PortalScreen title="My roadmap" onBack={close} testid="program-screen-roadmap"><Roadmap api={api} empty /></PortalScreen>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { Briefcase, Plus } from "lucide-react";
+import { PortalScreen } from "@/components/portal/lp/PortalScreen";
 import { lpApi, lpErr, when, card, h2, input, btn, ghost } from "@/components/portal/lp/lpApi";
 
 const TYPES = [["appointment", "Appointment"], ["court", "Court"], ["work", "Work shift"], ["class", "Class"], ["church", "Church / spiritual"], ["volunteer", "Volunteer"], ["fitness", "Fitness"], ["personal", "Personal"]];
@@ -8,16 +9,16 @@ const toLocal = (iso) => { const d = new Date(iso); d.setMinutes(d.getMinutes() 
 
 function EventForm({ api, rid, ev, onDone, onCancel }) {
   const now = new Date(); now.setMinutes(0, 0, 0); now.setHours(now.getHours() + 1);
-  const [f, setF] = useState(() => ev ? { title: ev.title, event_type: "personal", location: ev.location || "", start: toLocal(ev.start_time), end: toLocal(ev.end_time), notes: ev.notes || "" }
-    : { title: "", event_type: "appointment", location: "", start: toLocal(now.toISOString()), end: toLocal(new Date(now.getTime() + 3600000).toISOString()), notes: "" });
+  const [f, setF] = useState(() => ev?.id ? { title: ev.title, event_type: "personal", location: ev.location || "", start: toLocal(ev.start_time), end: toLocal(ev.end_time), notes: ev.notes || "" }
+    : { title: ev?.preset === "work" ? "Work shift" : "", event_type: ev?.preset === "work" ? "work" : "appointment", location: "", start: toLocal(now.toISOString()), end: toLocal(new Date(now.getTime() + 3600000).toISOString()), notes: "" });
   const [clash, setClash] = useState(null);
   const save = async (e) => {
     e.preventDefault(); setClash(null);
     const body = { title: f.title, location: f.location, notes: f.notes, start_time: new Date(f.start).toISOString(), end_time: new Date(f.end).toISOString() };
     try {
-      if (ev) await api.patch(`/residents/${rid}/calendar-events/${ev.id}`, body);
+      if (ev?.id) await api.patch(`/residents/${rid}/calendar-events/${ev.id}`, body);
       else await api.post(`/residents/${rid}/calendar-events`, { ...body, event_type: f.event_type });
-      toast.success(ev ? "Event updated" : "Event added"); onDone();
+      toast.success(ev?.id ? "Event updated" : "Added to your schedule"); onDone();
     } catch (err) {
       const d = err?.response?.data?.detail;
       if (d?.code === "conflict") setClash(d); else toast.error(lpErr(err));
@@ -26,7 +27,7 @@ function EventForm({ api, rid, ev, onDone, onCancel }) {
   return (
     <form onSubmit={save} className={`${card} space-y-2`} data-testid="cal-form">
       <input className={input} required placeholder="What is it?" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} data-testid="cal-form-title" />
-      {!ev && <select className={input} value={f.event_type} onChange={(e) => setF({ ...f, event_type: e.target.value })} data-testid="cal-form-type">{TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
+      {!ev?.id && <select className={input} value={f.event_type} onChange={(e) => setF({ ...f, event_type: e.target.value })} data-testid="cal-form-type">{TYPES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         <label className="text-xs text-white/50">Starts<input type="datetime-local" className={input} required value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} data-testid="cal-form-start" /></label>
         <label className="text-xs text-white/50">Ends<input type="datetime-local" className={input} required value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} data-testid="cal-form-end" /></label>
@@ -39,14 +40,14 @@ function EventForm({ api, rid, ev, onDone, onCancel }) {
           Pick another time.
         </div>
       )}
-      <div className="flex gap-2"><button className={btn} data-testid="cal-form-save">{ev ? "Save" : "Add to my calendar"}</button><button type="button" className={ghost} onClick={onCancel} data-testid="cal-form-cancel">Cancel</button></div>
+      <div className="flex gap-2"><button className={btn} data-testid="cal-form-save">{ev?.id ? "Save" : "Add to my schedule"}</button><button type="button" className={ghost} onClick={onCancel} data-testid="cal-form-cancel">Cancel</button></div>
     </form>
   );
 }
 
-function WorkWeek({ api }) {
+function WorkWeek({ api, stamp }) {
   const [w, setW] = useState(null);
-  useEffect(() => { api.get("/portal/work-schedule").then(setW).catch(() => setW(null)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { api.get("/portal/work-schedule").then(setW).catch(() => setW(null)); }, [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!w) return null;
   return (
     <section className={`${card} space-y-2`} data-testid="cal-work-week">
@@ -71,9 +72,16 @@ export default function CalendarTab({ token, rid }) {
   const byDay = (rows || []).reduce((m, e) => { const k = new Date(e.start_time).toDateString(); (m[k] = m[k] || []).push(e); return m; }, {});
   return (
     <div className="space-y-4" data-testid="tab-calendar">
-      <WorkWeek api={api} />
-      {form ? <EventForm api={api} rid={rid} ev={form.ev} onCancel={() => setForm(null)} onDone={() => { setForm(null); load(); }} />
-        : <button type="button" className={btn} onClick={() => setForm({})} data-testid="cal-add"><Plus className="h-4 w-4" /> Add an event</button>}
+      <WorkWeek api={api} stamp={rows} />
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" className={btn} onClick={() => setForm({})} data-testid="cal-add"><Plus className="h-4 w-4" /> Add an event</button>
+        <button type="button" className={btn} onClick={() => setForm({ ev: { preset: "work" } })} data-testid="cal-add-work"><Briefcase className="h-4 w-4" /> Add work shift</button>
+      </div>
+      {form && (
+        <PortalScreen title={form.ev?.id ? "Edit event" : form.ev?.preset === "work" ? "Add work shift" : "Add an event"} onBack={() => setForm(null)} testid="cal-screen">
+          <EventForm api={api} rid={rid} ev={form.ev} onCancel={() => setForm(null)} onDone={() => { setForm(null); load(); }} />
+        </PortalScreen>
+      )}
       {!rows ? <p className="text-white/50 text-sm">Loading…</p> : !rows.length ? <p data-testid="cal-empty" className="text-white/50 text-sm">Nothing on your calendar for the next 60 days.</p> : (
         Object.entries(byDay).map(([k, list]) => (
           <section key={k} className="space-y-1.5">

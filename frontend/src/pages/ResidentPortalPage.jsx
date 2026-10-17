@@ -3,7 +3,8 @@ import { TeaWordmark } from "@/components/TeaWordmark";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { RESIDENT_TOKEN_KEY } from "@/pages/PortalLoginPage";
 import axios from "axios";
-import { Loader2, CheckCircle2, LogOut, Home, Wallet, CalendarDays, Target, Menu } from "lucide-react";
+import { Loader2, CheckCircle2, LogOut, Home, Wallet, CalendarDays, CalendarPlus, MessageSquare, Target, Menu } from "lucide-react";
+import { PortalScreen, Tile } from "@/components/portal/lp/PortalScreen";
 import MoneyTab from "@/components/portal/lp/MoneyTab";
 import CalendarTab from "@/components/portal/lp/CalendarTab";
 import ProgramTab from "@/components/portal/lp/ProgramTab";
@@ -78,6 +79,7 @@ function TaskCard({ a, pillar, token, residentId, onDone }) {
 
 export default function ResidentPortalPage() {
   const [params, setParams] = useSearchParams();
+  const [screen, setScreen] = useState(null);
   const nav = useNavigate();
   useResidentHomeScreen();
   const linkToken = params.get("token");
@@ -129,19 +131,25 @@ export default function ResidentPortalPage() {
                 <AddToHomeScreen />
                 <LifePassCard token={token} />
                 <RoomReadyCard token={token} />
-                <PortalMemos token={token} />
-                <ResidentMySchedule token={token} />
+                <div className="grid grid-cols-2 gap-2">
+                  <Tile icon={CalendarDays} label="My schedule" sub="Add, edit or remove — work shifts too" accent onClick={() => setScreen("schedule")} testid="home-tile-schedule" />
+                  <Tile icon={CalendarPlus} label="Book a session" sub="Classes and sessions open to you" onClick={() => setScreen("sessions")} testid="home-tile-sessions" />
+                  <Tile icon={MessageSquare} label="Memos" sub="Messages from staff" onClick={() => setScreen("memos")} testid="home-tile-memos" />
+                  <Tile icon={Wallet} label="Log paycheck" sub="On the Money tab" onClick={() => go("money")} testid="home-tile-money" />
+                </div>
+                {screen === "schedule" && <PortalScreen title="My schedule" onBack={() => setScreen(null)} testid="home-screen-schedule"><CalendarTab token={token} rid={data.resident.id} /></PortalScreen>}
+                {screen === "sessions" && <PortalScreen title="Book a session" onBack={() => setScreen(null)} testid="home-screen-sessions"><ResidentMySchedule token={token} /></PortalScreen>}
+                {screen === "memos" && <PortalScreen title="Memos" onBack={() => setScreen(null)} testid="home-screen-memos"><PortalMemos token={token} /></PortalScreen>}
               </div>
             )}
             {tab === "money" && <MoneyTab token={token} />}
             {tab === "calendar" && <CalendarTab token={token} rid={data.resident.id} />}
             {tab === "program" && (
-              <ProgramTab token={token}>
-                <PillarProgress pillars={data.pillars} state={data.participant_state} testPrefix="portal-progress" />
-                {data.assignments.length ? data.assignments.map((a) => (
+              <ProgramTab token={token} taskCount={data.assignments.length}
+                progress={<PillarProgress pillars={data.pillars} state={data.participant_state} testPrefix="portal-progress" />}
+                tasks={data.assignments.length ? data.assignments.map((a) => (
                   <TaskCard key={a.id} a={a} pillar={data.pillars.find((p) => p.id === a.pillar_id)} token={token} residentId={data.resident.id} onDone={load} />
-                )) : <p data-testid="portal-no-tasks" className="text-white/60">You're all caught up on pillar tasks. New ones will appear here.</p>}
-              </ProgramTab>
+                )) : <p data-testid="portal-no-tasks" className="text-white/60">You're all caught up on pillar tasks. New ones will appear here.</p>} />
             )}
             {tab === "more" && (
               <div className="space-y-6" data-testid="tab-more">

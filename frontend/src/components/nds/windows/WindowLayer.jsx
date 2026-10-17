@@ -27,6 +27,7 @@ import Pillar3SpiritContent from "@/components/nds/windows/Pillar3SpiritContent"
 import Pillar4DailyContent from "@/components/nds/windows/Pillar4DailyContent";
 import FinLedgerContent from "@/components/nds/windows/FinLedgerContent";
 import FinPaycheckContent from "@/components/nds/windows/FinPaycheckContent";
+import PaycheckFormWindow from "@/components/nds/windows/finance/PaycheckFormWindow";
 import FinSavingsContent from "@/components/nds/windows/FinSavingsContent";
 import FinPenaltiesContent from "@/components/nds/windows/FinPenaltiesContent";
 import FinInvoicingContent from "@/components/nds/windows/FinInvoicingContent";
@@ -88,6 +89,7 @@ export const KIND_MAP = {
   pillar_4_daily:    { Content: Pillar4DailyContent,    kicker: "// PILLAR 4 · DAILY TOUCHPOINT" },
   fin_ledger:        { Content: FinLedgerContent,       kicker: "// FINANCE · RESIDENT LEDGER" },
   fin_paychecks:     { Content: FinPaycheckContent,     kicker: "// FINANCE · PAYCHECK INTAKE" },
+  fin_paycheck_form: { Content: PaycheckFormWindow,     kicker: "// FINANCE · LOG PAYCHECK" },
   fin_savings:       { Content: FinSavingsContent,      kicker: "// FINANCE · SAVINGS" },
   fin_penalties:     { Content: FinPenaltiesContent,    kicker: "// FINANCE · PENALTIES" },
   fin_invoicing:     { Content: FinInvoicingContent,    kicker: "// FINANCE · INVOICING" },

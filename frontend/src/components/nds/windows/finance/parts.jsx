@@ -44,7 +44,7 @@ export function useLoad(fetcher, deps) {
 const VIEWS = [["active", "Active"], ["inactive", "Inactive"], ["all", "All"]];
 
 /** Resident roster shared by finance cards: search + Active/Archived/All + right-side slot per row. */
-export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents, renderRight, onOpen, onRefresh }) {
+export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents, renderRight, onOpen, onRefresh, rowAction }) {
   const [q, setQ] = useState("");
   const list = residents.filter((r) => `${r.first_name} ${r.last_name}`.toLowerCase().includes(q.toLowerCase()));
   return (
@@ -64,13 +64,14 @@ export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents
       </div>
       <ul data-testid={`${prefix}-list`} className="flex-1 overflow-y-auto divide-y divide-white/5">
         {list.map((r) => (
-          <li key={r.id}>
+          <li key={r.id} className="flex items-center">
             <button type="button" onClick={() => onOpen(r)} data-testid={`${prefix}-row-${r.id}`}
-              className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
+              className="flex-1 min-w-0 text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
               <span className="flex-1 min-w-0 truncate text-nex-silver font-medium">{r.first_name} {r.last_name}</span>
               {renderRight(r)}
               <ArrowRight className="h-3.5 w-3.5 text-nex-muted shrink-0" />
             </button>
+            {rowAction && <div className="pr-4 shrink-0">{rowAction(r)}</div>}
           </li>
         ))}
         {!list.length && <li><Empty testid={`${prefix}-empty`}>No residents match.</Empty></li>}

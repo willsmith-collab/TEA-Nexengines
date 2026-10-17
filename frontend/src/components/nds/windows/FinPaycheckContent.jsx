@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useCallback, useEffect } from "react";
+import { useFloatingWindows } from "@/lib/floatingWindows";
 import { Wallet } from "lucide-react";
 import { finApi } from "@/lib/financeApi";
 import { Chip, ErrorBox, FinRoster, Loading, PAYCHECK_CHIP, useLoad, useView } from "@/components/nds/windows/finance/parts";
@@ -14,6 +15,9 @@ export default function FinPaycheckContent() {
       return { ...r, latest };
     }), [view]);
 
+  const { openWindow } = useFloatingWindows();
+  const refresh = useCallback(() => load(), [load]);
+  useEffect(() => { window.addEventListener("fin:paycheck-logged", refresh); return () => window.removeEventListener("fin:paycheck-logged", refresh); }, [refresh]);
   if (selected) return <FinPaycheckDetail resident={selected} onBack={() => { setSelected(null); load(); }} />;
   return (
     <div data-testid="fin-paycheck-content" className="flex flex-col h-full">
@@ -22,6 +26,11 @@ export default function FinPaycheckContent() {
         : (
           <FinRoster prefix="fin-paycheck" icon={Wallet} view={view} setView={setView} counts={state.data.counts}
             residents={state.data.residents} onOpen={setSelected} onRefresh={load}
+            rowAction={(r) => (
+              <button type="button" data-testid={`fin-paycheck-log-${r.id}`}
+                onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}`, residentId: r.id })}
+                className="font-mono text-[10px] tracking-[0.18em] uppercase px-2.5 py-1.5 border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10">Log paycheck</button>
+            )}
             renderRight={(r) => {
               const pc = state.data.latest[r.id];
               const [tone, label] = PAYCHECK_CHIP[pc?.status || "none"];
