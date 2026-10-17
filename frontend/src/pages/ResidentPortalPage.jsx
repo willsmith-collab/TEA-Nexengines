@@ -132,12 +132,9 @@ export default function ResidentPortalPage() {
                 <LifePassCard token={token} />
                 <RoomReadyCard token={token} />
                 <div className="grid grid-cols-2 gap-2">
-                  <Tile icon={CalendarDays} label="My schedule" sub="Add, edit or remove — work shifts too" accent onClick={() => setScreen("schedule")} testid="home-tile-schedule" />
-                  <Tile icon={CalendarPlus} label="Book a session" sub="Classes and sessions open to you" onClick={() => setScreen("sessions")} testid="home-tile-sessions" />
+                  <Tile icon={CalendarPlus} label="Book a session" sub="Classes and sessions open to you" accent onClick={() => setScreen("sessions")} testid="home-tile-sessions" />
                   <Tile icon={MessageSquare} label="Memos" sub="Messages from staff" onClick={() => setScreen("memos")} testid="home-tile-memos" />
-                  <Tile icon={Wallet} label="Log paycheck" sub="On the Money tab" onClick={() => go("money")} testid="home-tile-money" />
                 </div>
-                {screen === "schedule" && <PortalScreen title="My schedule" onBack={() => setScreen(null)} testid="home-screen-schedule"><CalendarTab token={token} rid={data.resident.id} /></PortalScreen>}
                 {screen === "sessions" && <PortalScreen title="Book a session" onBack={() => setScreen(null)} testid="home-screen-sessions"><ResidentMySchedule token={token} sessionsOnly /></PortalScreen>}
                 {screen === "memos" && <PortalScreen title="Memos" onBack={() => setScreen(null)} testid="home-screen-memos"><PortalMemos token={token} /></PortalScreen>}
               </div>

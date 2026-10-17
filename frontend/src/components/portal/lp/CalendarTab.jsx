@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Briefcase, Plus } from "lucide-react";
 import { PortalScreen } from "@/components/portal/lp/PortalScreen";
+import WorkWeekEditor from "@/components/portal/lp/WorkWeekEditor";
 import { lpApi, lpErr, when, card, h2, input, btn, ghost } from "@/components/portal/lp/lpApi";
 
 const TYPES = [["appointment", "Appointment"], ["court", "Court"], ["work", "Work shift"], ["class", "Class"], ["church", "Church / spiritual"], ["volunteer", "Volunteer"], ["fitness", "Fitness"], ["personal", "Personal"]];
@@ -45,17 +46,17 @@ function EventForm({ api, rid, ev, onDone, onCancel }) {
   );
 }
 
-function WorkWeek({ api, stamp }) {
+function WorkWeek({ api, stamp, onOpen }) {
   const [w, setW] = useState(null);
   useEffect(() => { api.get("/portal/work-schedule").then(setW).catch(() => setW(null)); }, [stamp]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!w) return null;
   return (
-    <section className={`${card} space-y-2`} data-testid="cal-work-week">
-      <div className="flex items-baseline justify-between"><h2 className={h2}>Work this week</h2><span className="text-sm text-white/60">{w.total_hours} hrs</span></div>
+    <button type="button" onClick={onOpen} className={`${card} w-full text-left space-y-2 hover:border-[#d4a017]/60 transition-colors`} data-testid="cal-work-week">
+      <div className="flex items-baseline justify-between"><h2 className={h2}>My work week</h2><span className="text-sm text-white/60">{w.total_hours} hrs · <span className="text-[#d4a017]">Edit</span></span></div>
       <div className="grid grid-cols-7 gap-1 text-center text-[11px]">
         {w.days.map((d) => <div key={d.date} className={`rounded p-1.5 ${d.shifts.length ? "bg-[#d4a017]/15 text-[#f0d27a]" : "bg-white/[0.03] text-white/40"}`}><div>{d.day.slice(0, 3)}</div><div className="font-semibold">{d.hours || "—"}</div></div>)}
       </div>
-    </section>
+    </button>
   );
 }
 
@@ -72,12 +73,17 @@ export default function CalendarTab({ token, rid }) {
   const byDay = (rows || []).reduce((m, e) => { const k = new Date(e.start_time).toDateString(); (m[k] = m[k] || []).push(e); return m; }, {});
   return (
     <div className="space-y-4" data-testid="tab-calendar">
-      <WorkWeek api={api} stamp={rows} />
+      <WorkWeek api={api} stamp={rows} onOpen={() => setForm({ work: true })} />
       <div className="grid grid-cols-2 gap-2">
+        <button type="button" className={btn} onClick={() => setForm({ work: true })} data-testid="cal-add-work"><Briefcase className="h-4 w-4" /> Set my work week</button>
         <button type="button" className={btn} onClick={() => setForm({})} data-testid="cal-add"><Plus className="h-4 w-4" /> Add an event</button>
-        <button type="button" className={btn} onClick={() => setForm({ ev: { preset: "work" } })} data-testid="cal-add-work"><Briefcase className="h-4 w-4" /> Add work shift</button>
       </div>
-      {form && (
+      {form?.work && (
+        <PortalScreen title="My work week" onBack={() => setForm(null)} testid="cal-screen-work">
+          <WorkWeekEditor api={api} rid={rid} onSaved={() => { setForm(null); load(); }} />
+        </PortalScreen>
+      )}
+      {form && !form.work && (
         <PortalScreen title={form.ev?.id ? "Edit event" : form.ev?.preset === "work" ? "Add work shift" : "Add an event"} onBack={() => setForm(null)} testid="cal-screen">
           <EventForm api={api} rid={rid} ev={form.ev} onCancel={() => setForm(null)} onDone={() => { setForm(null); load(); }} />
         </PortalScreen>

@@ -63,15 +63,16 @@ export default function ProgramTab({ token, progress, tasks, taskCount }) {
   const close = () => setScreen(null);
   return (
     <div className="space-y-4" data-testid="tab-program">
-      {progress}
-      <div className="grid grid-cols-3 gap-2">
-        <Tile icon={Target} label="Pillar tasks" sub={`${taskCount} open`} accent onClick={() => setScreen("tasks")} testid="program-tile-tasks" />
-        <Tile icon={NotebookPen} label="Homework" sub="Reflections" onClick={() => setScreen("homework")} testid="program-tile-homework" />
-        <Tile icon={Flag} label="Roadmap" sub="Milestones" onClick={() => setScreen("roadmap")} testid="program-tile-roadmap" />
+      <div className="grid grid-cols-1 gap-2">
+        <Tile icon={Flag} label="My Roadmap" sub="Your pillars, progress and milestones" accent onClick={() => setScreen("roadmap")} testid="program-tile-roadmap" />
+        <div className="grid grid-cols-2 gap-2">
+          <Tile icon={Target} label="Pillar tasks" sub={`${taskCount} open`} onClick={() => setScreen("tasks")} testid="program-tile-tasks" />
+          <Tile icon={NotebookPen} label="Homework" sub="Reflections" onClick={() => setScreen("homework")} testid="program-tile-homework" />
+        </div>
       </div>
       {screen === "tasks" && <PortalScreen title="Pillar tasks" onBack={close} testid="program-screen-tasks">{tasks}</PortalScreen>}
       {screen === "homework" && <PortalScreen title="Homework" onBack={close} testid="program-screen-homework"><Homework api={api} /></PortalScreen>}
-      {screen === "roadmap" && <PortalScreen title="My roadmap" onBack={close} testid="program-screen-roadmap"><Roadmap api={api} empty /></PortalScreen>}
+      {screen === "roadmap" && <PortalScreen title="My Roadmap" onBack={close} testid="program-screen-roadmap">{progress}<Roadmap api={api} empty /></PortalScreen>}
     </div>
   );
 }

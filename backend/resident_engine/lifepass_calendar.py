@@ -1,7 +1,8 @@
 """Life Pass app — calendar writes. Residents (portal token) add events and change only the ones they created; staff (Bearer) can change any
 event on that resident's calendar. Every write goes through the Central Scheduler's own create/update/cancel, so its conflict rules apply;
 from the app a clash is always blocked (no override) and returned as 409 with the clash details."""
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -13,7 +14,7 @@ from sch_engine.events import CancelIn, EventIn
 from sch_engine.events import build as build_sch_events
 from sch_engine.tasks import MoveIn, NoteIn, TaskIn
 
-from .lp_common import caller, ep, resident_actor
+from .lp_common import caller, ep, resident_actor, token_resident
 
 EV = "sch_events"
 ALIASES = {"appointment": "medical_appointment", "medical": "medical_appointment", "court": "court_date", "work": "partner_work_assignment",
@@ -34,6 +35,18 @@ class GroupIn(CalIn):
     resident_ids: list[str] = Field(default_factory=list, max_length=200)
     staff_ids: list[str] = Field(default_factory=list, max_length=50)
     max_capacity: Optional[int] = Field(default=None, ge=1)
+
+
+class ShiftDay(BaseModel):
+    date: str
+    start: str = Field(pattern=r"^\d{2}:\d{2}$")
+    end: str = Field(pattern=r"^\d{2}:\d{2}$")
+    title: str = Field(default="Work shift", max_length=120)
+
+
+class WorkWeekIn(BaseModel):
+    week_start: str
+    days: list[ShiftDay] = Field(default_factory=list, max_length=7)
 
 
 class CalPatch(BaseModel):
@@ -164,6 +177,59 @@ def build(db, get_user) -> APIRouter:
     @r.post("/calendar/tasks/{tid}/reopen")
     async def lp_reopen_task(tid: str, user=Depends(get_user)):
         return await t_reopen(tid=tid, user=user)
+
+    # ── Resident: whole work week in one save (one shift per day; days left out are cleared) ──
+    @r.put("/portal/work-schedule")
+    async def save_work_week(body: WorkWeekIn, token: Optional[str] = None):
+        res = await token_resident(db, token)
+        rid, who = res["id"], resident_actor(res)
+        tz = ZoneInfo("America/New_York")
+        try:
+            start = date.fromisoformat(body.week_start[:10])
+        except ValueError as e:
+            raise HTTPException(status_code=422, detail="week_start must be YYYY-MM-DD") from e
+        start -= timedelta(days=start.weekday())
+        week = [(start + timedelta(days=i)).isoformat() for i in range(7)]
+        wanted = {d.date[:10]: d for d in body.days if d.date[:10] in week}
+        lo = datetime.combine(start, datetime.min.time(), tz).astimezone(timezone.utc).isoformat()
+        hi = datetime.combine(start + timedelta(days=7), datetime.min.time(), tz).astimezone(timezone.utc).isoformat()
+        mine = await db[EV].find({"assigned_resident_ids": rid, "created_by_resident_id": rid, "category": "work", "status": "active",
+                                  "start_time": {"$gte": lo, "$lt": hi}}, {"_id": 0}).to_list(100)
+        by_day = {}
+        for ev in mine:
+            by_day.setdefault(datetime.fromisoformat(ev["start_time"]).astimezone(tz).date().isoformat(), []).append(ev)
+        saved, cleared, conflicts = [], [], []
+        for d in week:
+            existing = by_day.get(d, [])
+            want = wanted.get(d)
+            if not want:
+                for ev in existing:
+                    await cancel(eid=ev["id"], body=CancelIn(reason="Removed from my work week"), user=who)
+                    cleared.append(d)
+                continue
+            day0 = date.fromisoformat(d)
+            st = datetime.combine(day0, datetime.strptime(want.start, "%H:%M").time(), tz)
+            en = datetime.combine(day0, datetime.strptime(want.end, "%H:%M").time(), tz)
+            if en <= st:
+                en += timedelta(days=1)
+            ev_in = EventIn(title=want.title or "Work shift", event_type="partner_work_assignment", start_time=st.astimezone(timezone.utc).isoformat(),
+                            end_time=en.astimezone(timezone.utc).isoformat(), assigned_resident_ids=[rid], notes="Entered in my work week")
+            try:
+                if existing:
+                    ev_in.apply_to = "this"
+                    await update(eid=existing[0]["id"], body=ev_in, user=who)
+                    for extra in existing[1:]:
+                        await cancel(eid=extra["id"], body=CancelIn(reason="Replaced in my work week"), user=who)
+                else:
+                    out = await create(body=ev_in, user=who)
+                    await db[EV].update_one({"id": out["events"][0]["id"]}, {"$set": {"source": "life_pass_app", "created_by_resident_id": rid}})
+                saved.append(d)
+            except HTTPException as e:
+                det = e.detail if isinstance(e.detail, dict) else {"message": str(e.detail)}
+                items = det.get("blocks", []) + det.get("warnings", [])
+                msg = (items[0].get("message") if items else det.get("message")) or "That time clashes"
+                conflicts.append({"date": d, "message": msg.replace(f"{who['name']} is already booked for ", "You already have ")})
+        return {"ok": not conflicts, "saved": saved, "cleared": sorted(set(cleared)), "conflicts": conflicts}
 
     @r.patch("/residents/{rid}/calendar-events/{eid}")
     async def edit_event(rid: str, eid: str, body: CalPatch, token: Optional[str] = None, authorization: Optional[str] = Header(None)):

@@ -8,6 +8,7 @@ export const lpApi = (token) => {
   return {
     get: (p, params) => axios.get(`${BASE}${p}`, cfg(params)).then((r) => r.data),
     post: (p, body) => axios.post(`${BASE}${p}`, body ?? {}, cfg()).then((r) => r.data),
+    put: (p, body) => axios.put(`${BASE}${p}`, body, cfg()).then((r) => r.data),
     patch: (p, body) => axios.patch(`${BASE}${p}`, body, cfg()).then((r) => r.data),
     del: (p) => axios.delete(`${BASE}${p}`, cfg()).then((r) => r.data),
   };
