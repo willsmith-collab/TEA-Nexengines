@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the Archive Center and group archive/delete on the backend and frontend. Backend: 18 of 19 pytest tests pass and 1 is skipped (tests/test_archive_center.py). The skipped test was memos, because the database has no memos. A manual run with a TEST_ memo showed that archive sets status to archived, the memo is hidden from GET /api/re/memos, unarchive sets status back to open, and delete works. GET /archive/kinds returns 25 kinds with counts, the 5 reasons and can_delete=true for SA. Heather gets 403 on kinds, items and archive. Unknown kind gets 404 and empty ids get 422. The flag-kind cycle works on case_notes, paychecks, events, a real vendor (restored afterwards) and a real ledger row (restored afterwards). Each archived item disappears from its normal list endpoint and comes back after unarchive. Archiving a ledger row did not change /fin/residents/{rid}/balances or /fin/residents?status=all. Documents switch between active and archived status correctly. Archiving a resident without a reason, or with a bad one, gets 422; archive and unarchive work. Delete by staff gets 403. Delete on an active id is skipped. Deleting an archived TEST_ resident erased the resident and all docs with that resident_id in every collection; linked counts were {re_phase_history, fin_paychecks, re_case_notes, sch_events}. The resident was pulled from the group event and the buddy stayed. sys_deletion_log got 1 entry. A flag-kind delete only works on archived items. Frontend: the Archive Center shows 25 kinds in groups with archived counts. The Active/Archived/All chips show counts, and search, row checkboxes and the bulk bar work. The resident Archive button stays disabled until a reason is picked. Archive moves an item to Archived with an amber badge. The delete dialog's No closes it and keeps the row; Yes deletes and shows a toast, and the counts refresh. Archive then unarchive on a vendor works (no reason select for non-resident kinds). In Campus Residents, select all on 2 TEST_ residents, pick a reason and Archive 2 → they show in the Archived view, then Delete permanently → Yes removes both (counts went 41/94/135 → 41/92/133). Heather sees the permission error on the Archive Center and gets no checkboxes on the roster. One real bug: Load more in the Archive Center appends duplicates.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/archive/items/residents/delete", "issue": "A deleted resident's solo appointments are not erased. Archiving cancels them, and deletion then pulls the resident id, which leaves orphan sch_events with assigned_resident_ids=[] (status cancelled). The user asked to erase EVERYTHING linked. Consider deleting sch_events whose assigned_resident_ids becomes empty and have no staff-only purpose."},
+      {"endpoint": "POST /api/archive/items/memos/unarchive", "issue": "Unarchive for status kinds always restores mode[2] ('open' for memos, 'active' for documents). The previous status is not saved. A memo that was 'closed' before archive comes back 'open'. Consider storing pre_archive_status."},
+      {"endpoint": "GET /api/archive/kinds", "issue": "active = estimated_document_count - archived. This is approximate; count_documents({}) would be exact. Low impact."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ArchiveCenterPage Items: Load more", "issue": "Load more re-fetches page 1 and appends it. Reproduced on Resident files → Archived (937): 100 rows → 200 rows but only 100 unique ids. This also causes duplicate React keys, and select-all then shows '200 SELECTED'. RCA: the load useCallback deps are [kind, view, q], so data is the stale null captured at creation and skip = data?.items.length || 0 = 0. Fix: use a ref or a functional skip (e.g. track the item count in a useRef, or pass skip explicitly from the current items.length when the button is clicked).", "selector": "[data-testid='archive-more']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Archive Center → Residents", "issues": ["The subtitle shows the raw reason key ('left_voluntarily · I', 'non_compliance · I') instead of the human label ('Left voluntarily · Phase I')."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_archive_center.py", "/app/test_reports/pytest/pytest_archive_center.xml"],
+  "action_items": [
+    "Fix Archive Center 'Load more' stale-closure skip (always 0) that duplicates rows",
+    "Optional: on resident hard delete, also delete sch_events left with no assigned residents (solo appointments)",
+    "Optional: remember the pre-archive status for memos/documents so unarchive restores it",
+    "Optional: show the reason label and 'Phase X' in the resident subtitle in the Archive Center"
+  ],
+  "critical_code_review_comments": [
+    "ArchiveCenterPage.jsx line 34-35: load() closes over stale data (eslint-disable hides it) → Load more broken",
+    "archive_center.py hard_delete for residents loops over every collection: two queries per collection per resident, up to 500 ids. This works but is slow with many collections; acceptable for test-record cleanup.",
+    "archive_center.py resident purge deletes by resident_id across all collections (except users and sys_deletion_log), including audit and history collections. This matches the user's request; just be aware."
+  ],
+  "updated_files": ["/app/backend/tests/test_archive_center.py"],
+  "success_rate": {"backend": "100% (18/18 run, 1 skipped; memos verified manually)", "frontend": "~92% (Load more bug)"},
+  "seed_data_creation": "Only TEST_ residents, paychecks, case notes and events were created; all were archived then hard-deleted. Real vendor 86b2c2dc… and one real ledger row were archived and then unarchived (verified archived=False). Resident 11c36e04… was untouched (active).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> python -m pytest tests/test_archive_center.py -n 0 -v. Use -n 0 because pytest.ini enables xdist and the module fixtures don't share across workers. UI: /admin/archive-center (localStorage tea_archive_kind picks the kind), /admin/w/campus_residents. Login: POST /api/auth/login with qa.sa, then set localStorage nex_token. To verify the Load more fix: pick the documents kind, Archived view (937 items), click archive-more, and the row ids must be unique. Heather sees 0 residents in Campus Residents (staff scope, pre-existing, not in scope)."
+}

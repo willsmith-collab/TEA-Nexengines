@@ -92,7 +92,7 @@ def build(db, get_user) -> APIRouter:
         out = []
         for k, (label, group, coll, mode, *_rest) in KINDS.items():
             a = await db[coll].count_documents(archived_q(mode, True))
-            t = await db[coll].estimated_document_count()
+            t = await db[coll].count_documents({})
             out.append({"kind": k, "label": label, "group": group, "archived": a, "active": max(t - a, 0), "all": t})
         return {"kinds": out, "reasons": [{"key": k, "label": v} for k, v in ARCHIVE_REASONS.items()], "can_delete": is_sa(user)}
 
@@ -108,7 +108,11 @@ def build(db, get_user) -> APIRouter:
         rows = await db[coll].find(flt, {"_id": 0}).sort(df, -1).skip(max(skip, 0)).limit(min(max(limit, 1), 200)).to_list(200)
         rids = {x.get("resident_id") for x in rows if x.get("resident_id")}
         names = {x["id"]: f"{x['first_name']} {x['last_name']}" async for x in db.re_residents.find({"id": {"$in": list(rids)}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
-        out = [{"id": x.get("id"), "title": _txt(x, tf) or "(untitled)", "subtitle": _txt(x, sf), "date": x.get(df),
+        if mode == "resident":
+            for x in rows:
+                x["archive_reason"] = ARCHIVE_REASONS.get(x.get("archive_reason"), x.get("archive_reason"))
+                x["current_phase"] = f"Phase {x['current_phase']}" if x.get("current_phase") else None
+        out = [{"id": x.get("id"), "title": (" ".join(filter(None, (x.get(f) for f in tf))) if mode == "resident" else _txt(x, tf)) or "(untitled)", "subtitle": _txt(x, sf), "date": x.get(df),
                 "resident": names.get(x.get("resident_id")), "archived": is_arch(mode, x),
                 "archived_at": x.get("archived_at"), "archived_by": (x.get("archived_by") or {}).get("name") if isinstance(x.get("archived_by"), dict) else x.get("archived_by")}
                for x in rows]
@@ -130,9 +134,9 @@ def build(db, get_user) -> APIRouter:
                         raise
                     failed.append({"id": rid, "error": e.detail})
             return {"archived": done, "skipped": failed}
-        st = {"status": mode[1]} if isinstance(mode, tuple) else {}
-        res = await db[coll].update_many({"id": {"$in": ids}, **archived_q(mode, False)}, {"$set": {
-            "archived": True, "archived_at": now(), "archived_by": actor(user), "archive_reason": (body.notes or "").strip()[:500] or None, **st}})
+        st = {"pre_archive_status": "$status", "status": mode[1]} if isinstance(mode, tuple) else {}
+        res = await db[coll].update_many({"id": {"$in": ids}, **archived_q(mode, False)}, [{"$set": {
+            "archived": True, "archived_at": now(), "archived_by": {"$literal": actor(user)}, "archive_reason": {"$literal": (body.notes or "").strip()[:500] or None}, **st}}])
         return {"archived": res.modified_count, "skipped": len(ids) - res.modified_count}
 
     @r.post("/items/{kind}/unarchive")
@@ -149,9 +153,9 @@ def build(db, get_user) -> APIRouter:
                 except HTTPException:
                     pass
             return {"unarchived": done, "skipped": len(ids) - done}
-        st = {"status": mode[2]} if isinstance(mode, tuple) else {}
-        res = await db[coll].update_many({"id": {"$in": ids}, **archived_q(mode, True)}, {"$set": {
-            "archived": False, "unarchived_at": now(), "unarchived_by": actor(user), **st}})
+        st = {"status": {"$ifNull": ["$pre_archive_status", mode[2]]}} if isinstance(mode, tuple) else {}
+        res = await db[coll].update_many({"id": {"$in": ids}, **archived_q(mode, True)}, [{"$set": {
+            "archived": False, "unarchived_at": now(), "unarchived_by": {"$literal": actor(user)}, **st}}])
         return {"unarchived": res.modified_count, "skipped": len(ids) - res.modified_count}
 
     @r.post("/items/{kind}/delete")
@@ -171,6 +175,7 @@ def build(db, get_user) -> APIRouter:
                     d = (await db[n].delete_many({"resident_id": rid})).deleted_count
                     p = (await db[n].update_many({"resident_ids": rid}, {"$pull": {"resident_ids": rid}})).modified_count
                     if n == "sch_events":
+                        d += (await db[n].delete_many({"assigned_resident_ids": [rid]})).deleted_count
                         p += (await db[n].update_many({"assigned_resident_ids": rid}, {"$pull": {"assigned_resident_ids": rid, "self_booked_resident_ids": rid}})).modified_count
                     if d or p:
                         linked[n] = linked.get(n, 0) + d + p

@@ -31,8 +31,8 @@ function Items({ kind, meta, onChanged }) {
   const [q, setQ] = useState("");
   const [data, setData] = useState(null);
   const [sel, setSel] = useState([]);
-  const load = useCallback((more = false) => archiveApi.get(`/items/${kind}`, { view, q, skip: more ? data?.items.length || 0 : 0, limit: 100 })
-    .then((d) => setData((prev) => (more && prev ? { ...d, items: [...prev.items, ...d.items] } : d))), [kind, view, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = useCallback((skip = 0) => archiveApi.get(`/items/${kind}`, { view, q, skip, limit: 100 })
+    .then((d) => setData((prev) => (skip && prev ? { ...d, items: [...prev.items, ...d.items] } : d))), [kind, view, q]);
   useEffect(() => { setSel([]); setData(null); const t = setTimeout(() => load(), 250); return () => clearTimeout(t); }, [load]);
   const k = meta.kinds.find((x) => x.kind === kind);
   const items = data?.items || [];
@@ -74,7 +74,7 @@ function Items({ kind, meta, onChanged }) {
             {!items.length && <li data-testid="archive-empty" className="p-8 text-center text-sm text-white/50">Nothing here.</li>}
           </ul>
           {items.length < data.total && (
-            <button type="button" onClick={() => load(true)} data-testid="archive-more" className="w-full py-2 font-mono text-[10px] tracking-[0.2em] uppercase text-[#d4a017] hover:bg-white/[0.03]">Load more</button>
+            <button type="button" onClick={() => load(items.length)} data-testid="archive-more" className="w-full py-2 font-mono text-[10px] tracking-[0.2em] uppercase text-[#d4a017] hover:bg-white/[0.03]">Load more</button>
           )}
         </div>
       )}

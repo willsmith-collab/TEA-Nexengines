@@ -480,3 +480,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - status "archived" (exited→archived startup migration with legacy reasons; legacy scripts write archived). SA status change cannot set/leave archived.
 - view_filter(active|archived|all); /fin/residents + /pillar-board?view. Frontend ArchiveView.jsx chips on Campus Residents, FinRoster cards, Ledger, Pillar Board, SA Controls, ResidentPicker; ArchivePanel in ResidentDetail.
 - NEXT: Phase 2 records (notes, check-ins, conduct, memos, documents, paychecks, penalties, savings, ledger entries, pillar work, appointments, tasks), Phase 3 everything else.
+
+## 2026-06 — Archive Center + group archive + SA hard delete
+- backend/archive_center.py: /api/archive/kinds, /items/{kind}?view&q&skip, /items/{kind}/archive|unarchive|delete {ids,reason,notes}. 25 kinds (residents, resident records, money, schedule, everything else). Flag mode archived bool; status mode (memos, documents) keeps pre_archive_status. Delete = SA only, archived only; residents purge every collection with resident_id, pull from resident_ids/events, delete solo events; logged in sys_deletion_log.
+- Normal card list endpoints filter archived != True (balances/aggregates untouched).
+- Frontend: /admin/archive-center (System Console), BulkArchiveBar (simple yes/no delete dialog), Campus Residents checkboxes + group archive/unarchive/SA delete.
+- Note: stored files in object storage are not removed on hard delete.
