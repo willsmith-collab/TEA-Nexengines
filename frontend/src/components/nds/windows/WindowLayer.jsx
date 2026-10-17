@@ -72,6 +72,7 @@ import SchConflictsContent from "@/components/nds/windows/SchConflictsContent";
 import OpsProblemsContent from "@/components/nds/windows/OpsProblemsContent";
 import FixDuplicateContent from "@/components/nds/windows/FixDuplicateContent";
 import FixGuidedContent from "@/components/nds/windows/FixGuidedContent";
+import DocsCenterContent from "@/components/nds/windows/DocsCenterContent";
 import SchAuditContent from "@/components/nds/windows/SchAuditContent";
 
 export const KIND_MAP = {
@@ -119,6 +120,7 @@ export const KIND_MAP = {
   fin_paycheck_review: { Content: PaycheckReviewContent, kicker: "// FINANCE · PAYCHECK REVIEW" },
   fix_duplicate: { Content: FixDuplicateContent, kicker: "// FIX IT WITH ME · DUPLICATE PAYCHECK" },
   fix_guided: { Content: FixGuidedContent, kicker: "// FIX IT WITH ME" },
+  docs_center: { Content: DocsCenterContent, kicker: "// DOCUMENTS" },
   ops_problems: { Content: OpsProblemsContent, kicker: "// OPERATIONS · PROBLEMS INBOX" },
   re_sa_controls: { Content: ReSaControlsContent, kicker: "// RESIDENT · SA CONTROLS" },
   re_properties: { Content: RePropertiesContent, kicker: "// RESIDENT · PROPERTIES" },

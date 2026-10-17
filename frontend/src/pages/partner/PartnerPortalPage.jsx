@@ -8,13 +8,13 @@ import PortalResidents from "@/components/partner/PortalResidents";
 import { PortalAgency, PortalReferrals, PortalSponsorships } from "@/components/partner/PortalSections";
 import { TeaLogo } from "@/components/TeaLogo";
 import ProgramStatsView from "@/components/nds/windows/partner/ProgramStatsView";
-import { partnerDocApi } from "@/lib/docApi";
-import { RecipientInbox } from "@/components/nds/windows/doc/parts";
+import { partnerDocsApi } from "@/lib/docsApi";
+import { SignList } from "@/components/docs/SignList";
 
 import PartnerSchedule, { PartnerUpcoming } from "@/components/nds/windows/sch/PartnerSchedule";
 import PartnerTasks from "@/components/nds/windows/sch/PartnerTasks";
 
-const PortalDocuments = () => <RecipientInbox api={partnerDocApi} listPath="/portal/partner/assignments" prefix="portal-docs" />;
+const PortalDocuments = () => <div className="p-1"><SignList api={partnerDocsApi} base="/partner" prefix="portal-docs" /></div>;
 
 function PortalStats() {
   const [state, load] = useLoad(() => portalApi.get("/portal/stats"), []);

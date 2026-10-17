@@ -342,11 +342,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_par_03", "Referrals",           "LIVE",             "live",   "user-plus",       "Ambassador referrals for prospective residents with one-click convert",          "par_referrals", "/admin",          1, 0),
         ("cap_par_04", "Sponsorships",        "LIVE",             "live",   "handshake",       "Monthly, one-time and in-kind sponsorship commitments",                           "par_sponsorships", "/admin",       1, 0),
         ("cap_par_05", "Program Stats",       "LIVE",             "live",   "chart-pie",       "Aggregate-only program dashboard shared with ambassadors",                        "par_program_stats", "/admin",      1, 0),
-        ("cap_doc_01", "Template Library",    "LIVE",             "live",   "library",         "Reusable AI document templates with variable fields and TEA letterhead",         "doc_template_library", "/admin",   1, 0),
-        ("cap_doc_02", "Document Generator",  "LIVE",             "live",   "file-pen-line",   "AI drafts from templates, PMC edits, finalize to locked PDF",                    "doc_generator", "/admin",          1, 0),
-        ("cap_doc_03", "Assignments",         "LIVE",             "live",   "send",            "Send finalized documents to residents, partners, staff or one-time public links", "doc_assignments", "/admin",        1, 0),
-        ("cap_doc_04", "Signatures",          "LIVE",             "live",   "signature",       "Typed-name e-signatures with adopted script signature and signed PDF",           "doc_signatures", "/admin",         1, 0),
-        ("cap_doc_05", "Document Vault",      "LIVE",             "live",   "archive",         "Searchable read-only vault of finalized, assigned and signed documents",          "doc_vault", "/admin",              1, 0),
+        ("cap_doc_center", "Documents",       "LIVE",             "live",   "library",         "Upload your documents once; residents, staff and partners sign their required pack in one sitting", "docs_center", "/admin", 1, 0),
         ("cap_sch_01", "Calendar",            "LIVE",             "live",   "calendar-days",   "Month, week and day views with color-coded event types and filters",             "sch_calendar", "/admin",           1, 0),
         ("cap_sch_02", "Conflicts & Overrides", "LIVE",           "live",   "shield-alert",    "Every overridden double-booking, staff warning and capacity exception",          "sch_conflicts", "/admin",          1, 0),
         ("cap_sch_03", "Scheduler Audit Log", "LIVE",             "live",   "scroll-text",     "Immutable create / edit / cancel / override trail with before-after snapshots",  "sch_audit", "/admin",              1, 0),
@@ -380,7 +376,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05"], "partner_engine"),
         **dict.fromkeys(["cap_sch_01", "cap_sch_02", "cap_sch_03"], SCH_VERTICAL_ID),
-        **dict.fromkeys(["cap_doc_01", "cap_doc_02", "cap_doc_03", "cap_doc_04", "cap_doc_05", "cap_re_docs"], DOC_VERTICAL_ID),
+        **dict.fromkeys(["cap_doc_center", "cap_re_docs"], DOC_VERTICAL_ID),
     }
     for c in caps:
         c["vertical_id"] = vertical_of.get(c["id"], ALL_ENGINES_ID)
@@ -777,6 +773,16 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             doc["migrations"] = [*doc.get("migrations", []), mig]
             await db.nex_os_schema.update_one({"version": 1}, {"$set": {"capabilities_template": doc.get("capabilities_template", []),
                                                                        "migrations": doc["migrations"]}})
+        if "docs_simplify" not in doc.get("migrations", []):
+            tpl = doc.get("capabilities_template", [])
+            old = ("cap_doc_01", "cap_doc_02", "cap_doc_03", "cap_doc_04", "cap_doc_05")
+            at = next((i for i, c in enumerate(tpl) if c.get("id") in old), len(tpl))
+            tpl = [c for c in tpl if c.get("id") not in old]
+            if not any(c.get("id") == "cap_doc_center" for c in tpl):
+                tpl.insert(min(at, len(tpl)), next(c for c in _default_schema()["capabilities_template"] if c["id"] == "cap_doc_center"))
+            doc["capabilities_template"] = tpl
+            doc["migrations"] = [*doc.get("migrations", []), "docs_simplify"]
+            await db.nex_os_schema.update_one({"version": 1}, {"$set": {"capabilities_template": tpl, "migrations": doc["migrations"]}})
         return doc
 
     async def _load_vertical(vertical_id: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
@@ -923,7 +929,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_par_03": {"metric": f"{par_ref} TO REVIEW", "is_live": True},
             "cap_par_04": {"metric": f"{par_sp['count']} ACTIVE · ${par_sp['monthly']:,.0f}/MO", "is_live": True},
             "cap_par_05": {"metric": "AGGREGATE ONLY", "is_live": True},
-            "cap_doc_01": {"metric": f"{dst['active_templates']} ACTIVE TEMPLATES", "is_live": True},
+            "cap_doc_center": {"metric": f"{await db.doc_requests.count_documents({'status': 'pending'})} WAITING TO SIGN", "is_live": True},
             "cap_doc_02": {"metric": f"{dst['open_drafts']} IN DRAFT / REVIEW", "is_live": True},
             "cap_doc_03": {"metric": f"{dst['pending_assignments']} PENDING", "is_live": True},
             "cap_doc_04": {"metric": f"{dst['pending_signatures']} AWAITING SIGNATURE", "is_live": True},

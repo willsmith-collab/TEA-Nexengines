@@ -45,11 +45,17 @@ async def collect(db) -> list:
     for rid, p in pts.items():
         if 100 - p < 50:
             add("conduct_low", rid, "Conduct score is low", f"Score {100 - p} of 100", rid)
+    from doc_engine.packs import resident_pending  # noqa: PLC0415
+    pack = await resident_pending(db)
+    has_pack = await db.doc_library.count_documents({"audience": "resident", "required": True, "status": "active"}) > 0
     agr = {d["id"] async for d in db.doc_documents.find({"title": {"$regex": "agreement", "$options": "i"}}, {"_id": 0, "id": 1})}
     signed = {a["recipient_id"] async for a in db.doc_assignments.find({"document_id": {"$in": list(agr)}, "recipient_type": "resident",
                                                                          "status": {"$in": ["signed", "acknowledged"]}}, {"_id": 0, "recipient_id": 1})}
     for rid, r in res.items():
-        if not r.get("program_agreement_signed_at") and rid not in signed:
+        if has_pack:
+            if pack.get(rid):
+                add("agreement_unsigned", rid, "Required documents not signed", f"{len(pack[rid])} waiting: {', '.join(pack[rid][:4])}", rid, r.get("created_at"))
+        elif not r.get("program_agreement_signed_at") and rid not in signed:
             add("agreement_unsigned", rid, "Program agreement not signed", "No signed agreement on file", rid, r.get("created_at"))
         if not r.get("pin_hash"):
             add("no_pin", rid, "No Life Pass PIN", "Resident can't sign in to Life Pass with a PIN", rid, r.get("created_at"))
@@ -164,6 +170,9 @@ def build(db, get_user) -> APIRouter:
         elif code == "conduct_low":
             ctx["demerits"] = await db.re_conduct_ledger.find({"resident_id": ref, "voided": {"$ne": True}, "archived": {"$ne": True}},
                                                              {"_id": 0, "id": 1, "incident_at": 1, "infraction_label": 1, "points": 1, "signature_status": 1, "notes": 1}).sort("incident_at", -1).to_list(10)
+        elif code == "agreement_unsigned" and await db.doc_library.count_documents({"audience": "resident", "required": True, "status": "active"}):
+            ctx["pack"] = await db.doc_requests.find({"person_type": "resident", "person_id": ref, "status": "pending"},
+                                                    {"_id": 0, "id": 1, "title": 1, "sent_at": 1, "reminders": 1}).to_list(50)
         elif code == "agreement_unsigned":
             ctx["documents"] = await db.doc_documents.find({"title": {"$regex": "agreement", "$options": "i"}, "status": {"$in": ["finalized", "assigned", "signed"]}},
                                                          {"_id": 0, "id": 1, "title": 1}).to_list(50)

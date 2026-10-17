@@ -55,12 +55,12 @@ export const FIX_GUIDES = {
   agreement_unsigned: {
     title: "Program agreement not signed",
     steps: [
-      "Open the Document Engine → Assignments card.",
-      "Assign the Program Agreement template to the resident and send the signing link.",
-      "Ask the resident to sign it in their portal (Life Pass → Documents) within 72 hours.",
-      "Once signed, the Unsigned tag clears on its own. If the link expires, send it again.",
+      "Open the Documents card → Who's missing what, and pick Residents.",
+      "Tap the ⏳ box for this resident and press Remind.",
+      "Ask the resident to open Life Pass → More → Your documents and sign each one (about a minute each).",
+      "Once everything is signed, this flag clears on its own.",
     ],
-    go: () => ["doc_assignments", { title: "Assignments" }],
+    go: () => ["docs_center", { title: "Documents" }],
   },
   no_pin: {
     title: "Resident has no Life Pass PIN",

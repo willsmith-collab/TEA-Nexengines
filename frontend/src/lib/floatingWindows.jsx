@@ -64,6 +64,7 @@ const DEFAULT_SIZE = {
   ops_problems: { w: 960, h: 780 },
   fix_duplicate: { w: 860, h: 720 },
   fix_guided: { w: 820, h: 720 },
+  docs_center: { w: 1100, h: 800 },
   re_properties: { w: 940, h: 760 },
   re_room_assignments: { w: 920, h: 740 },
   re_incidents: { w: 960, h: 780 },

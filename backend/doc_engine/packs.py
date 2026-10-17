@@ -1,0 +1,428 @@
+"""Simple documents: one Library (uploaded files), required packs per audience (auto-sent), typed-name signing, who's-missing grid."""
+import asyncio
+import hashlib
+import io
+import secrets
+from datetime import datetime, timezone
+from typing import Optional
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+
+from documents import APP_NAME, get_object, put_object
+from resident_engine.portal import resident_for_token
+
+from .common import actor, is_sa, new_id, now, require_pmc, require_sa
+
+LIB, REQ = "doc_library", "doc_requests"
+AUDIENCES = ("resident", "staff", "partner")
+KINDS = ("sign", "read")
+MAX_BYTES = 15 * 1024 * 1024
+TZ = ZoneInfo("America/New_York")
+OPEN = ("pending",)
+DONE = ("signed", "excused")
+
+
+def _sha(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+def _to_pdf(name: str, data: bytes) -> bytes:
+    """PDFs are stored as-is; Word files become a clean text PDF."""
+    if data[:4] == b"%PDF":
+        return data
+    if name.lower().endswith(".docx"):
+        import docx  # noqa: PLC0415
+        from .pdf import render_document  # noqa: PLC0415
+        paras = [p.text for p in docx.Document(io.BytesIO(data)).paragraphs if p.text.strip()]
+        return render_document(name.rsplit(".", 1)[0], "\n\n".join(paras) or "(empty document)", org_header=False)
+    raise HTTPException(status_code=422, detail="Upload a PDF or a Word (.docx) file")
+
+
+def _certificate(title: str, version: int, req: dict, sig: dict) -> bytes:
+    from reportlab.lib.pagesizes import letter  # noqa: PLC0415
+    from reportlab.pdfgen import canvas  # noqa: PLC0415
+    from .pdf import GOLD, NAVY, SCRIPT_FONT  # noqa: PLC0415
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+    w, h = letter
+    c.setFillColor(NAVY); c.setFont("Helvetica-Bold", 16); c.drawString(60, h - 80, "Signature Certificate")
+    c.setFillColor(GOLD); c.setFont("Helvetica", 10); c.drawString(60, h - 98, "The Exchange Alliance (TEA)")
+    rows = [("Document", f"{title} (version {version})"), ("Signed by", req["person_name"]), ("Action", "Signed" if req["kind"] == "sign" else "Read and acknowledged"),
+            ("Date & time", sig["signed_at_local"]), ("IP address", sig["ip"] or "unknown"), ("Device", (sig["user_agent"] or "unknown")[:90]),
+            ("Document fingerprint", sig["file_sha256"][:32] + "…"), ("Tamper seal", sig["seal"][:32] + "…")]
+    y = h - 140
+    for k, v in rows:
+        c.setFillColor(NAVY); c.setFont("Helvetica-Bold", 10); c.drawString(60, y, k)
+        c.setFont("Helvetica", 10); c.drawString(200, y, str(v)); y -= 20
+    c.setFont(SCRIPT_FONT, 34); c.drawString(60, y - 50, sig["typed_name"])
+    c.line(60, y - 58, 360, y - 58)
+    c.setFont("Helvetica", 9); c.drawString(60, y - 72, "Typed name adopted as electronic signature (E-SIGN Act / UETA).")
+    c.showPage(); c.save()
+    return buf.getvalue()
+
+
+def _merge(original: bytes, cert: bytes) -> bytes:
+    from pypdf import PdfReader, PdfWriter  # noqa: PLC0415
+    out = PdfWriter()
+    for src in (original, cert):
+        for p in PdfReader(io.BytesIO(src)).pages:
+            out.add_page(p)
+    buf = io.BytesIO()
+    out.write(buf)
+    return buf.getvalue()
+
+
+async def people(db, aud: str, pid: Optional[str] = None) -> list:
+    one = {"id": pid} if pid else {}
+    if aud == "resident":
+        return [{"id": r["id"], "name": f"{r.get('preferred_name') or r['first_name']} {r['last_name']}".strip(), "email": r.get("email")}
+                async for r in db.re_residents.find({**one, "status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "email": 1}).sort("last_name", 1)]
+    if aud == "staff":
+        return [{"id": u["id"], "name": u.get("name") or u["email"], "email": u.get("email")}
+                async for u in db.users.find({**one, "status": {"$ne": "disabled"}, "role": {"$in": ["staff", "super_admin"]}}, {"_id": 0, "id": 1, "name": 1, "email": 1}).sort("name", 1)]
+    return [{"id": p["id"], "name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip() or p.get("organization") or "Partner", "email": p.get("email")}
+            async for p in db.par_partners.find({**one, "status": {"$nin": ["archived", "voided", "inactive"]}, "archived": {"$ne": True}}, {"_id": 0}).sort("last_name", 1)]
+
+
+async def ensure(db, aud: str, pid: Optional[str] = None) -> int:
+    """Auto-send: every required, active library doc gets a pending request for every active person in its audience."""
+    docs = await db[LIB].find({"audience": aud, "required": True, "status": "active"}, {"_id": 0}).to_list(200)
+    if not docs:
+        return 0
+    ppl = await people(db, aud, pid)
+    mins = {d["id"]: d.get("min_version", 1) for d in docs}
+    covered = set()
+    async for x in db[REQ].find({"person_type": aud, "library_id": {"$in": list(mins)}, "status": {"$in": [*OPEN, *DONE]}, **({"person_id": pid} if pid else {})},
+                                {"_id": 0, "library_id": 1, "person_id": 1, "version": 1, "status": 1}):
+        if x["status"] in OPEN or x["version"] >= mins[x["library_id"]]:
+            covered.add((x["library_id"], x["person_id"]))
+    rows = [{"id": new_id(), "library_id": d["id"], "title": d["title"], "kind": d["kind"], "version": d["version"], "min_version": d.get("min_version", 1),
+             "person_type": aud, "person_id": p["id"], "person_name": p["name"], "person_email": p.get("email"),
+             "status": "pending", "sent_at": now(), "sent_by": "auto", "reminders": []}
+            for d in docs for p in ppl if (d["id"], p["id"]) not in covered]
+    if rows:
+        await db[REQ].insert_many([dict(r) for r in rows])
+    return len(rows)
+
+
+async def resident_pending(db) -> dict:
+    """{resident_id: [titles still waiting]} for required resident docs (used by the Problems Inbox)."""
+    if not await db[LIB].count_documents({"audience": "resident", "required": True, "status": "active"}):
+        return {}
+    await ensure(db, "resident")
+    out = {}
+    async for x in db[REQ].find({"person_type": "resident", "status": "pending"}, {"_id": 0, "person_id": 1, "title": 1}):
+        out.setdefault(x["person_id"], []).append(x["title"])
+    return out
+
+
+class EditIn(BaseModel):
+    title: Optional[str] = Field(None, max_length=200)
+    kind: Optional[str] = None
+    required: Optional[bool] = None
+
+
+class ReasonIn(BaseModel):
+    reason: str = Field(max_length=500)
+
+
+class SendIn(BaseModel):
+    library_id: str
+    person_id: str
+
+
+class SignIn(BaseModel):
+    typed_name: str = Field(max_length=120)
+    agree: bool
+
+
+def _lib_view(d: dict) -> dict:
+    return {k: v for k, v in d.items() if k not in ("_id",)}
+
+
+def build(db, get_user, get_partner, send_email) -> APIRouter:
+    r = APIRouter(prefix="/docs", tags=["documents"])
+
+    async def lib_or_404(lid: str) -> dict:
+        d = await db[LIB].find_one({"id": lid}, {"_id": 0})
+        if not d:
+            raise HTTPException(status_code=404, detail="Document not found")
+        return d
+
+    async def store(file: UploadFile, lid: str, version: int) -> dict:
+        data = await file.read()
+        if len(data) > MAX_BYTES:
+            raise HTTPException(status_code=413, detail="File is over 15 MB")
+        if not data:
+            raise HTTPException(status_code=422, detail="The file is empty")
+        pdf = await asyncio.to_thread(_to_pdf, file.filename or "document.pdf", data)
+        path = f"{APP_NAME}/docs/library/{lid}/v{version}.pdf"
+        await asyncio.to_thread(put_object, path, pdf, "application/pdf")
+        return {"version": version, "path": path, "file_name": file.filename, "size": len(pdf), "sha256": _sha(pdf), "uploaded_at": now()}
+
+    # ── Library ──
+    @r.get("/library")
+    async def library(audience: str = "", include_archived: bool = False, user=Depends(get_user)):  # noqa: ARG001
+        q = {**({"audience": audience} if audience else {}), **({} if include_archived else {"status": "active"})}
+        rows = await db[LIB].find(q, {"_id": 0}).sort([("audience", 1), ("title", 1)]).to_list(500)
+        counts = {}
+        async for x in db[REQ].aggregate([{"$match": {"library_id": {"$in": [d["id"] for d in rows]}}}, {"$group": {"_id": {"l": "$library_id", "s": "$status"}, "n": {"$sum": 1}}}]):
+            counts.setdefault(x["_id"]["l"], {})[x["_id"]["s"]] = x["n"]
+        return {"documents": [{**_lib_view(d), "counts": counts.get(d["id"], {})} for d in rows]}
+
+    @r.post("/library", status_code=201)
+    async def upload(file: UploadFile = File(...), title: str = Form(...), audience: str = Form(...), kind: str = Form("sign"),
+                     required: bool = Form(True), user=Depends(get_user)):
+        require_pmc(user, "add documents")
+        if audience not in AUDIENCES or kind not in KINDS:
+            raise HTTPException(status_code=422, detail="Pick who it's for and whether it needs a signature")
+        if not title.strip():
+            raise HTTPException(status_code=422, detail="Give the document a name")
+        lid = new_id()
+        f = await store(file, lid, 1)
+        doc = {"id": lid, "title": title.strip(), "audience": audience, "kind": kind, "required": required, "status": "active",
+               "version": 1, "min_version": 1, "file": f, "versions": [f], "created_by": actor(user), "created_at": now(), "updated_at": now()}
+        await db[LIB].insert_one(dict(doc))
+        sent = await ensure(db, audience) if required else 0
+        return {**doc, "sent": sent}
+
+    @r.get("/library/{lid}/file")
+    async def lib_file(lid: str, user=Depends(get_user)):  # noqa: ARG001
+        d = await lib_or_404(lid)
+        data, _ = await asyncio.to_thread(get_object, d["file"]["path"])
+        return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{d["title"]}.pdf"'})
+
+    @r.post("/library/{lid}/version")
+    async def new_version(lid: str, file: UploadFile = File(...), resign: bool = Form(False), user=Depends(get_user)):
+        require_pmc(user, "replace documents")
+        d = await lib_or_404(lid)
+        if d["status"] != "active":
+            raise HTTPException(status_code=409, detail="Restore the document before replacing it")
+        v = d["version"] + 1
+        f = await store(file, lid, v)
+        upd = {"version": v, "file": f, "updated_at": now(), **({"min_version": v} if resign else {})}
+        await db[LIB].update_one({"id": lid}, {"$set": upd, "$push": {"versions": f}})
+        await db[REQ].update_many({"library_id": lid, "status": "pending"}, {"$set": {"version": v, **({"min_version": v} if resign else {})}})
+        if resign:
+            await db[REQ].update_many({"library_id": lid, "status": {"$in": list(DONE)}}, {"$set": {"min_version": v}})
+        sent = await ensure(db, d["audience"]) if d["required"] else 0
+        return {**d, **upd, "sent": sent}
+
+    @r.patch("/library/{lid}")
+    async def edit(lid: str, body: EditIn, user=Depends(get_user)):
+        require_pmc(user, "edit documents")
+        d = await lib_or_404(lid)
+        upd = {k: (v.strip() if isinstance(v, str) else v) for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
+        if "kind" in upd and upd["kind"] not in KINDS:
+            raise HTTPException(status_code=422, detail="kind must be sign or read")
+        if upd.get("title") == "":
+            raise HTTPException(status_code=422, detail="Give the document a name")
+        await db[LIB].update_one({"id": lid}, {"$set": {**upd, "updated_at": now()}})
+        if "title" in upd or "kind" in upd:
+            await db[REQ].update_many({"library_id": lid, "status": "pending"}, {"$set": {k: upd[k] for k in ("title", "kind") if k in upd}})
+        if upd.get("required"):
+            await ensure(db, d["audience"])
+        return {**d, **upd}
+
+    @r.post("/library/{lid}/archive")
+    async def archive(lid: str, body: ReasonIn, user=Depends(get_user)):
+        require_pmc(user, "archive documents")
+        if not body.reason.strip():
+            raise HTTPException(status_code=422, detail="Say why you're archiving it")
+        await lib_or_404(lid)
+        await db[LIB].update_one({"id": lid}, {"$set": {"status": "archived", "archived_at": now(), "archived_by": actor(user), "archive_reason": body.reason.strip()}})
+        n = await db[REQ].update_many({"library_id": lid, "status": "pending"}, {"$set": {"status": "voided", "voided_at": now(), "void_reason": "Document archived"}})
+        return {"ok": True, "cancelled": n.modified_count}
+
+    @r.post("/library/{lid}/restore")
+    async def restore(lid: str, user=Depends(get_user)):
+        require_pmc(user, "restore documents")
+        d = await lib_or_404(lid)
+        await db[LIB].update_one({"id": lid}, {"$set": {"status": "active"}, "$unset": {"archived_at": "", "archived_by": "", "archive_reason": ""}})
+        if d["required"]:
+            await ensure(db, d["audience"])
+        return {"ok": True}
+
+    # ── Who's missing what ──
+    @r.get("/grid")
+    async def grid(audience: str = "resident", user=Depends(get_user)):  # noqa: ARG001
+        if audience not in AUDIENCES:
+            raise HTTPException(status_code=422, detail="Unknown audience")
+        await ensure(db, audience)
+        docs = await db[LIB].find({"audience": audience, "status": "active"}, {"_id": 0, "id": 1, "title": 1, "kind": 1, "required": 1}).sort("title", 1).to_list(200)
+        cells = {}
+        async for x in db[REQ].find({"person_type": audience, "library_id": {"$in": [d["id"] for d in docs]}, "status": {"$ne": "voided"}},
+                                    {"_id": 0, "id": 1, "library_id": 1, "person_id": 1, "status": 1, "signed_at": 1, "sent_at": 1, "version": 1, "min_version": 1, "reminders": 1, "excuse": 1}).sort("sent_at", 1):
+            if x["status"] in DONE and x["version"] < x.get("min_version", 1):
+                x["status"] = "outdated"
+            cells.setdefault(x["person_id"], {})[x["library_id"]] = {**x, "reminded": len(x.pop("reminders", []) or [])}
+        ppl = [{**p, "cells": cells.get(p["id"], {})} for p in await people(db, audience)]
+        for p in ppl:
+            p["missing"] = sum(1 for d in docs if d["required"] and p["cells"].get(d["id"], {}).get("status") not in DONE)
+        return {"documents": docs, "people": ppl, "can_excuse": is_sa(user) and audience == "staff"}
+
+    @r.post("/requests", status_code=201)
+    async def send_one(body: SendIn, user=Depends(get_user)):
+        """Send an optional (or re-send a) document to one person."""
+        require_pmc(user, "send documents")
+        d = await lib_or_404(body.library_id)
+        if d["status"] != "active":
+            raise HTTPException(status_code=409, detail="This document is archived")
+        p = next(iter(await people(db, d["audience"], body.person_id)), None)
+        if not p:
+            raise HTTPException(status_code=404, detail="Person not found")
+        if await db[REQ].find_one({"library_id": d["id"], "person_id": p["id"], "status": "pending"}):
+            raise HTTPException(status_code=409, detail="Already waiting for them")
+        row = {"id": new_id(), "library_id": d["id"], "title": d["title"], "kind": d["kind"], "version": d["version"], "min_version": d.get("min_version", 1),
+               "person_type": d["audience"], "person_id": p["id"], "person_name": p["name"], "person_email": p.get("email"),
+               "status": "pending", "sent_at": now(), "sent_by": actor(user), "reminders": []}
+        await db[REQ].insert_one(dict(row))
+        return row
+
+    async def req_or_404(qid: str) -> dict:
+        q = await db[REQ].find_one({"id": qid}, {"_id": 0})
+        if not q:
+            raise HTTPException(status_code=404, detail="Request not found")
+        return q
+
+    @r.post("/requests/{qid}/remind")
+    async def remind(qid: str, request: Request, user=Depends(get_user)):
+        q = await req_or_404(qid)
+        if q["status"] != "pending":
+            raise HTTPException(status_code=409, detail="Nothing to remind about, it's already done")
+        emailed = False
+        if q.get("person_email") and q["person_type"] != "resident":
+            where = "your partner portal" if q["person_type"] == "partner" else "the admin site (Documents card → To sign)"
+            emailed = bool(await send_email(q["person_email"], f"Please sign: {q['title']}",
+                                            f"<p>Hi {q['person_name']},</p><p>The Exchange Alliance needs you to {'sign' if q['kind'] == 'sign' else 'read and acknowledge'} "
+                                            f"<b>{q['title']}</b>. Sign in to {where} to do it in under a minute.</p>"))
+        await db[REQ].update_one({"id": qid}, {"$push": {"reminders": {"at": now(), "by": actor(user), "emailed": emailed}}})
+        return {"ok": True, "emailed": emailed}
+
+    @r.post("/requests/{qid}/excuse")
+    async def excuse(qid: str, body: ReasonIn, user=Depends(get_user)):
+        require_sa(user, "excuse a staff document")
+        q = await req_or_404(qid)
+        if q["person_type"] != "staff":
+            raise HTTPException(status_code=422, detail="Only staff documents can be excused")
+        if q["status"] != "pending":
+            raise HTTPException(status_code=409, detail="This document isn't waiting")
+        if not body.reason.strip():
+            raise HTTPException(status_code=422, detail="Write the reason for excusing it")
+        upd = {"status": "excused", "excuse": {"reason": body.reason.strip(), "by": actor(user), "at": now()}}
+        await db[REQ].update_one({"id": qid, "status": "pending"}, {"$set": upd})
+        return {**q, **upd}
+
+    @r.post("/requests/{qid}/cancel")
+    async def cancel(qid: str, body: ReasonIn, user=Depends(get_user)):
+        require_pmc(user, "cancel a request")
+        q = await req_or_404(qid)
+        if q["status"] != "pending":
+            raise HTTPException(status_code=409, detail="Only waiting requests can be cancelled")
+        await db[REQ].update_one({"id": qid}, {"$set": {"status": "voided", "voided_at": now(), "void_reason": body.reason.strip() or "Cancelled"}})
+        return {"ok": True}
+
+    # ── Signed copies ──
+    @r.get("/signed")
+    async def signed(audience: str = "", q: str = "", user=Depends(get_user)):  # noqa: ARG001
+        flt = {"status": "signed", **({"person_type": audience} if audience else {})}
+        if q.strip():
+            import re  # noqa: PLC0415
+            rx = {"$regex": re.escape(q.strip()), "$options": "i"}
+            flt["$or"] = [{"person_name": rx}, {"title": rx}]
+        rows = await db[REQ].find(flt, {"_id": 0, "reminders": 0}).sort("signed_at", -1).to_list(1000)
+        return {"signed": rows}
+
+    async def signed_pdf(q: dict) -> Response:
+        data, _ = await asyncio.to_thread(get_object, q["signed_path"])
+        if _sha(data) != q["signed_sha256"]:
+            raise HTTPException(status_code=409, detail="This signed copy doesn't match its tamper seal. Contact a super admin.")
+        return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{q["title"]} - {q["person_name"]} (signed).pdf"'})
+
+    @r.get("/requests/{qid}/signed-pdf")
+    async def staff_signed_pdf(qid: str, user=Depends(get_user)):  # noqa: ARG001
+        q = await req_or_404(qid)
+        if q["status"] != "signed":
+            raise HTTPException(status_code=409, detail="Not signed yet")
+        return await signed_pdf(q)
+
+    # ── Signing (shared by residents, staff and partners) ──
+    async def mine(kind: str, pid: str) -> dict:
+        await ensure(db, kind, pid)
+        rows = await db[REQ].find({"person_type": kind, "person_id": pid, "status": {"$in": ["pending", "signed", "excused"]}},
+                                  {"_id": 0, "reminders": 0, "signed_path": 0, "person_email": 0}).sort("sent_at", 1).to_list(200)
+        live = {d["id"] async for d in db[LIB].find({"status": "active"}, {"_id": 0, "id": 1})}
+        rows = [x for x in rows if x["library_id"] in live or x["status"] == "signed"]
+        return {"documents": rows, "waiting": sum(1 for x in rows if x["status"] == "pending")}
+
+    async def mine_one(kind: str, pid: str, qid: str) -> dict:
+        q = await db[REQ].find_one({"id": qid, "person_type": kind, "person_id": pid}, {"_id": 0})
+        if not q or q["status"] == "voided":
+            raise HTTPException(status_code=404, detail="Document not found")
+        return q
+
+    async def mine_file(q: dict) -> Response:
+        if q["status"] == "signed":
+            return await signed_pdf(q)
+        d = await lib_or_404(q["library_id"])
+        data, _ = await asyncio.to_thread(get_object, d["file"]["path"])
+        return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{d["title"]}.pdf"'})
+
+    async def do_sign(q: dict, body: SignIn, request: Request) -> dict:
+        if q["status"] != "pending":
+            raise HTTPException(status_code=409, detail="You've already done this one")
+        if not body.agree:
+            raise HTTPException(status_code=422, detail="Tick the box to agree")
+        typed = " ".join(body.typed_name.split())
+        if len(typed) < 2:
+            raise HTTPException(status_code=422, detail="Type your full name")
+        d = await lib_or_404(q["library_id"])
+        if d["status"] != "active":
+            raise HTTPException(status_code=409, detail="This document was withdrawn")
+        original, _ = await asyncio.to_thread(get_object, d["file"]["path"])
+        if _sha(original) != d["file"]["sha256"]:
+            raise HTTPException(status_code=409, detail="The document file failed its integrity check. Staff have been asked to re-upload it.")
+        ts = datetime.now(timezone.utc)
+        ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "") or "").split(",")[0].strip()
+        ua = request.headers.get("user-agent", "")
+        nonce = secrets.token_hex(8)
+        seal = _sha(f"{q['person_id']}|{q.get('person_email') or ''}|{q['library_id']}|v{d['version']}|{d['file']['sha256']}|{typed}|{ts.isoformat()}|{ip}|{nonce}".encode())
+        sig = {"typed_name": typed, "signed_at": ts.isoformat(), "signed_at_local": ts.astimezone(TZ).strftime("%b %d, %Y %I:%M %p ET"),
+               "ip": ip, "user_agent": ua, "file_sha256": d["file"]["sha256"], "seal": seal, "nonce": nonce}
+        pdf = await asyncio.to_thread(_merge, original, _certificate(d["title"], d["version"], q, sig))
+        path = f"{APP_NAME}/docs/signed/{q['id']}.pdf"
+        await asyncio.to_thread(put_object, path, pdf, "application/pdf")
+        upd = {"status": "signed", **sig, "version": d["version"], "signed_path": path, "signed_sha256": _sha(pdf)}
+        res = await db[REQ].update_one({"id": q["id"], "status": "pending"}, {"$set": upd})
+        if not res.modified_count:
+            raise HTTPException(status_code=409, detail="You've already done this one")
+        if q["person_type"] == "resident" and not await db[REQ].count_documents({"person_type": "resident", "person_id": q["person_id"], "status": "pending"}):
+            await db.re_residents.update_one({"id": q["person_id"], "program_agreement_signed_at": {"$in": [None, ""]}},
+                                             {"$set": {"program_agreement_signed_at": ts.isoformat(), "program_agreement_source": {"kind": "documents", "at": ts.isoformat()}}})
+        return {"ok": True, "signed_at_local": sig["signed_at_local"], "title": q["title"]}
+
+    def recipient_routes(prefix: str, kind: str, who):
+        @r.get(f"/{prefix}")
+        async def _list(me=Depends(who)):
+            return await mine(kind, me["id"])
+
+        @r.get(f"/{prefix}/{{qid}}/file")
+        async def _file(qid: str, me=Depends(who)):
+            return await mine_file(await mine_one(kind, me["id"], qid))
+
+        @r.post(f"/{prefix}/{{qid}}/sign")
+        async def _sign(qid: str, body: SignIn, request: Request, me=Depends(who)):
+            return await do_sign(await mine_one(kind, me["id"], qid), body, request)
+
+        _list.__name__, _file.__name__, _sign.__name__ = f"{kind}_docs", f"{kind}_doc_file", f"{kind}_doc_sign"
+
+    async def resident_dep(token: str = ""):
+        return await resident_for_token(db, token)
+
+    recipient_routes("me", "staff", get_user)
+    recipient_routes("partner", "partner", get_partner)
+    recipient_routes("resident", "resident", resident_dep)
+    return r

@@ -15,8 +15,8 @@ const TABS = [["home", "Home", Home], ["money", "Money", Wallet], ["calendar", "
 import { PillarProgress } from "@/components/nds/windows/pillar/PillarProgress";
 import { TeaLogo } from "@/components/TeaLogo";
 import ResidentMySchedule from "@/components/nds/windows/sch/ResidentMySchedule";
-import { residentDocApi } from "@/lib/docApi";
-import { RecipientInbox } from "@/components/nds/windows/doc/parts";
+import { residentDocsApi } from "@/lib/docsApi";
+import { SignList } from "@/components/docs/SignList";
 import PortalMemos from "@/components/portal/PortalMemos";
 import AddToHomeScreen, { useResidentHomeScreen } from "@/components/portal/AddToHomeScreen";
 
@@ -158,7 +158,7 @@ export default function ResidentPortalPage() {
                 <ProfileCard token={token} />
                 <section data-testid="portal-documents" className="space-y-3">
                   <h2 className="text-xs uppercase tracking-[0.3em] text-[#d4a017]">Your documents</h2>
-                  <RecipientInbox api={residentDocApi(token)} listPath="/portal/resident/assignments" prefix="portal-docs" />
+                  <SignList api={residentDocsApi(token)} base="/resident" prefix="portal-docs" />
                 </section>
                 {signedIn && <button type="button" onClick={signOut} data-testid="more-signout" className="inline-flex items-center gap-2 rounded-md border border-white/15 px-4 py-2.5 text-sm text-white/80"><LogOut className="h-4 w-4" /> Sign out</button>}
               </div>

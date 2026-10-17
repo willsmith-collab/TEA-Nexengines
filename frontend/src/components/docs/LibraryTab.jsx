@@ -1,0 +1,91 @@
+import React, { useRef, useState } from "react";
+import { Archive, Eye, Loader2, RotateCcw, Upload } from "lucide-react";
+import { toast } from "sonner";
+import { AUD_LABEL, docsApi, docsErr } from "@/lib/docsApi";
+import { Switch } from "@/components/ui/switch";
+import { btnGold, btnRed, Chip, Empty, ErrorBox, field, Loading, useLoad, when } from "@/components/nds/windows/finance/parts";
+
+const view = (id) => docsApi.blobUrl(`/library/${id}/file`).then((u) => window.open(u, "_blank", "noopener")).catch((e) => toast.error(docsErr(e)));
+
+function UploadForm({ onDone }) {
+  const [f, setF] = useState({ title: "", audience: "resident", kind: "sign", required: true });
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const ref = useRef();
+  const go = async () => {
+    const fd = new FormData();
+    Object.entries(f).forEach(([k, v]) => fd.append(k, String(v)));
+    fd.append("file", file);
+    setBusy(true);
+    try {
+      const d = await docsApi.post("/library", fd);
+      toast.success(d.sent ? `Added and sent to ${d.sent} ${AUD_LABEL[f.audience].toLowerCase()}` : "Added to the library");
+      setF({ ...f, title: "" }); setFile(null); ref.current.value = ""; onDone();
+    } catch (e) { toast.error(docsErr(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div data-testid="docs-upload" className="p-4 border border-nex-gold/30 bg-nex-gold/[0.03] rounded-sm space-y-3">
+      <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">Add a document</div>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder="Name, e.g. House Rules" data-testid="docs-upload-title" className={field} />
+        <input ref={ref} type="file" accept=".pdf,.docx,application/pdf" onChange={(e) => { const x = e.target.files[0]; setFile(x); if (x && !f.title) setF((o) => ({ ...o, title: x.name.replace(/\.(pdf|docx)$/i, "") })); }} data-testid="docs-upload-file" className="text-sm text-nex-silver" />
+        <select value={f.audience} onChange={(e) => setF({ ...f, audience: e.target.value })} data-testid="docs-upload-audience" className={field}>
+          {Object.entries(AUD_LABEL).map(([k, v]) => <option key={k} value={k}>For {v}</option>)}</select>
+        <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })} data-testid="docs-upload-kind" className={field}>
+          <option value="sign">Needs a signature</option><option value="read">Read and acknowledge only</option></select>
+      </div>
+      <label className="flex items-center gap-2 text-sm text-nex-silver"><Switch checked={f.required} onCheckedChange={(v) => setF({ ...f, required: v })} data-testid="docs-upload-required" />
+        Required: sent to everyone in this group automatically, now and when someone new is added</label>
+      <p className="text-xs text-nex-muted">PDF keeps your exact layout. Word files are converted to a plain PDF. Max 15 MB.</p>
+      <button type="button" disabled={busy || !file || !f.title.trim()} onClick={go} data-testid="docs-upload-submit" className={`${btnGold} inline-flex items-center gap-1.5`}>
+        {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />} Add to library</button>
+    </div>
+  );
+}
+
+function Row({ d, reload, canEdit }) {
+  const ref = useRef();
+  const [busy, setBusy] = useState(false);
+  const act = (fn, msg) => async (...a) => { setBusy(true); try { await fn(...a); toast.success(msg); reload(); } catch (e) { toast.error(docsErr(e)); } finally { setBusy(false); } };
+  const replace = act(async (file) => {
+    const resign = window.confirm("Ask everyone to sign this new version again?\n\nOK = yes, everyone signs again\nCancel = keep existing signatures");
+    const fd = new FormData(); fd.append("file", file); fd.append("resign", String(resign));
+    await docsApi.post(`/library/${d.id}/version`, fd);
+  }, "New version uploaded");
+  const doArchive = act((reason) => docsApi.post(`/library/${d.id}/archive`, { reason }), "Archived. Anything still waiting was cancelled.");
+  const archive = () => { const reason = window.prompt("Why are you archiving it?"); if (reason?.trim()) doArchive(reason); };
+  const c = d.counts || {};
+  const archived = d.status === "archived";
+  return (
+    <li data-testid={`docs-lib-row-${d.id}`} className={`px-4 py-3 flex flex-wrap items-center gap-3 ${archived ? "opacity-60" : ""}`}>
+      <div className="flex-1 min-w-[220px]">
+        <div className="text-nex-silver">{d.title} <span className="text-xs text-nex-muted">v{d.version}</span></div>
+        <div className="text-xs text-nex-muted">{d.kind === "sign" ? "Signature" : "Read only"} · {c.signed || 0} signed · {c.pending || 0} waiting{c.excused ? ` · ${c.excused} excused` : ""} · updated {when(d.updated_at)}</div>
+      </div>
+      <Chip tone="blue">{AUD_LABEL[d.audience]}</Chip>
+      {canEdit && !archived && <label className="flex items-center gap-1.5 text-xs text-nex-muted"><Switch checked={d.required} disabled={busy} onCheckedChange={act((v) => docsApi.patch(`/library/${d.id}`, { required: v }), "Saved")} data-testid={`docs-lib-required-${d.id}`} /> Required</label>}
+      <button type="button" onClick={() => view(d.id)} data-testid={`docs-lib-view-${d.id}`} className={`${btnGold} inline-flex items-center gap-1`}><Eye className="h-3 w-3" /> View</button>
+      {canEdit && !archived && <>
+        <input ref={ref} type="file" accept=".pdf,.docx" className="hidden" onChange={(e) => e.target.files[0] && replace(e.target.files[0])} data-testid={`docs-lib-replace-file-${d.id}`} />
+        <button type="button" disabled={busy} onClick={() => ref.current.click()} data-testid={`docs-lib-replace-${d.id}`} className={`${btnGold} inline-flex items-center gap-1`}><Upload className="h-3 w-3" /> New version</button>
+        <button type="button" disabled={busy} onClick={archive} data-testid={`docs-lib-archive-${d.id}`} className={`${btnRed} inline-flex items-center gap-1`}><Archive className="h-3 w-3" /> Archive</button></>}
+      {canEdit && archived && <button type="button" disabled={busy} onClick={act(() => docsApi.post(`/library/${d.id}/restore`), "Restored")} data-testid={`docs-lib-restore-${d.id}`} className={`${btnGold} inline-flex items-center gap-1`}><RotateCcw className="h-3 w-3" /> Restore</button>}
+    </li>
+  );
+}
+
+export function LibraryTab({ canEdit }) {
+  const [showArchived, setShowArchived] = useState(false);
+  const [state, load] = useLoad(() => docsApi.get("/library", { include_archived: showArchived }), [showArchived]);
+  if (state.loading && !state.data) return <Loading testid="docs-lib-loading" />;
+  if (state.error) return <ErrorBox testid="docs-lib-error" error={state.error} onRetry={load} />;
+  const rows = state.data.documents;
+  return (
+    <div className="space-y-4" data-testid="docs-library">
+      {canEdit && <UploadForm onDone={load} />}
+      <label className="flex items-center gap-2 text-xs text-nex-muted"><Switch checked={showArchived} onCheckedChange={setShowArchived} data-testid="docs-lib-show-archived" /> Show archived</label>
+      {rows.length ? <ul className="divide-y divide-white/5 border border-white/10 rounded-sm">{rows.map((d) => <Row key={d.id} d={d} reload={load} canEdit={canEdit} />)}</ul>
+        : <Empty testid="docs-lib-empty">No documents yet. Add your first one above.</Empty>}
+    </div>
+  );
+}

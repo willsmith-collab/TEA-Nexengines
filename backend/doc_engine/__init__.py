@@ -3,7 +3,7 @@ from fastapi import APIRouter
 
 from partner_engine import auth as par_auth
 
-from . import assignments, documents, portals, reminders, signing, templates, vault
+from . import assignments, documents, packs, portals, reminders, signing, templates, vault
 from .common import C
 
 
@@ -12,7 +12,7 @@ def build_doc_engine(db, get_current_user, send_email) -> list[APIRouter]:
     signing.configure(send_email)
     return [reminders.build(db, send_email), templates.build(db, get_current_user), documents.build(db, get_current_user),
             assignments.build(db, get_current_user, send_email), vault.build(db, get_current_user),
-            portals.build(db, get_partner)]
+            portals.build(db, get_partner), packs.build(db, get_current_user, get_partner, send_email)]
 
 
 async def startup(db) -> None:
@@ -22,3 +22,6 @@ async def startup(db) -> None:
     await db[C["assignments"]].create_index([("recipient_type", 1), ("recipient_id", 1)])
     await db[C["config"]].create_index("key", unique=True)
     await templates.seed_starters(db)
+    await db[packs.LIB].create_index("id", unique=True)
+    await db[packs.REQ].create_index("id", unique=True)
+    await db[packs.REQ].create_index([("person_type", 1), ("person_id", 1), ("status", 1)])
