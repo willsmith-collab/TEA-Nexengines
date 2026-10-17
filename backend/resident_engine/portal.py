@@ -33,6 +33,16 @@ async def issue_token(db, rid: str, who: dict) -> dict:
     return {"token": token, "path": f"/portal/resident?token={token}"}
 
 
+def _gate(a: dict) -> dict:
+    """Hide the pillar question until the homework lesson is passed."""
+    from .lessons import locked, progress  # noqa: PLC0415
+    out = {**a, "lesson": progress(a), "locked": locked(a)}
+    if out["locked"]:
+        n = a.get("node_snapshot") or {}
+        out["node_snapshot"] = {"id": n.get("id"), "pillar_id": n.get("pillar_id"), "program_week": n.get("program_week")}
+    return out
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re", tags=["resident-portal"])
 
@@ -76,6 +86,6 @@ def build(db, get_user) -> APIRouter:
                              "current_phase": res.get("current_phase")},
                 "pillars": await db[C["pillars"]].find({}, {"_id": 0, "owner_role_default": 0}).sort("order", 1).to_list(10),
                 "participant_state": await recompute_state(db, res),
-                "assignments": [{**a, "homework_task": hw.get(a["homework_task_id"])} for a in open_a]}
+                "assignments": [_gate({**a, "homework_task": hw.get(a["homework_task_id"])}) for a in open_a]}
 
     return r

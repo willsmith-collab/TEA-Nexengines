@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from . import (case_notes, check_ins, conduct, memos, documents, intake, intake_v2, phase_history, lifepass, lifepass_calendar, lifepass_house, lifepass_money, lifepass_pin, lifepass_portal, lifepass_staff, pillar_board, pillars, portal, properties, residents,
+from . import (case_notes, check_ins, conduct, memos, documents, intake, intake_v2, phase_history, lifepass, lifepass_calendar, lifepass_house, lessons, lifepass_money, lifepass_pin, lifepass_portal, lifepass_staff, pillar_board, pillars, portal, properties, residents,
                reviews, sa_controls, sanctuary, weekly_checkins)
 from .access import history_entry
 from .common import ensure_indexes
@@ -12,7 +12,7 @@ __all__ = ["build_resident_engine", "startup"]
 def build_resident_engine(db, get_current_user, send_sms=None) -> list[APIRouter]:
     return [sanctuary.build(db, get_current_user, send_sms), memos.build(db, get_current_user, send_sms),
             lifepass_staff.build(db, get_current_user, send_sms)] + [m.build(db, get_current_user) for m in
-            (residents, intake, case_notes, check_ins, conduct, phase_history, documents, properties, pillars, pillar_board, reviews, lifepass, lifepass_portal, lifepass_calendar, lifepass_money, lifepass_house, portal,
+            (residents, intake, case_notes, check_ins, conduct, phase_history, documents, properties, pillars, pillar_board, reviews, lifepass, lifepass_portal, lifepass_calendar, lifepass_money, lifepass_house, lessons, portal,
              intake_v2, weekly_checkins, sa_controls)]
 
 

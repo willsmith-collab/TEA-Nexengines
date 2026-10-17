@@ -1,43 +1,7 @@
-import React, { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+import React, { useEffect, useState } from "react";
 import { Flag, NotebookPen, Target } from "lucide-react";
 import { PortalScreen, Tile } from "@/components/portal/lp/PortalScreen";
-import { lpApi, lpErr, day, card, h2, input, btn } from "@/components/portal/lp/lpApi";
-
-const OPEN = ["assigned", "pending_resident_response", "overdue"];
-
-function Homework({ api }) {
-  const [d, setD] = useState(null);
-  const [notes, setNotes] = useState({});
-  const load = useCallback(() => api.get("/portal/resident/homework").then(setD).catch(() => setD({ tasks: [] })), []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, [load]);
-  const submit = async (id) => {
-    try { await api.post(`/portal/resident/homework/${id}/submit`, { reflection_notes: notes[id] || "" }); toast.success("Sent to your case manager"); load(); } catch (e) { toast.error(lpErr(e)); }
-  };
-  if (!d) return null;
-  const open = d.tasks.filter((h) => OPEN.includes(h.status));
-  const rest = d.tasks.filter((h) => !OPEN.includes(h.status)).slice(0, 10);
-  return (
-    <section className={`${card} space-y-3`} data-testid="program-homework">
-      <h2 className={h2}>Homework · {open.length} open</h2>
-      {open.map((h) => (
-        <div key={h.id} className="space-y-2 border-l-2 border-[#d4a017]/60 pl-3" data-testid={`homework-${h.id}`}>
-          <div className="font-medium">{h.title}</div>
-          {h.description && <p className="text-sm text-white/60">{h.description}</p>}
-          <div className="text-xs text-white/40">{h.due_date ? `Due ${day(h.due_date)}` : ""}{h.status === "overdue" ? " · overdue" : ""}</div>
-          <textarea rows={3} className={input} placeholder="Your reflection" value={notes[h.id] || ""} onChange={(e) => setNotes({ ...notes, [h.id]: e.target.value })} data-testid={`homework-notes-${h.id}`} />
-          <button type="button" className={btn} onClick={() => submit(h.id)} data-testid={`homework-submit-${h.id}`}>Submit</button>
-        </div>
-      ))}
-      {!open.length && <p className="text-sm text-white/50">No open homework.</p>}
-      {!!rest.length && (
-        <ul className="divide-y divide-white/5 text-sm">
-          {rest.map((h) => <li key={h.id} className="flex justify-between py-1.5"><span className="truncate">{h.title}</span><span className="text-white/50 ml-2 shrink-0">{String(h.status).replace(/_/g, " ")}</span></li>)}
-        </ul>
-      )}
-    </section>
-  );
-}
+import { lpApi, card, h2 } from "@/components/portal/lp/lpApi";
 
 function Roadmap({ api, empty }) {
   const [d, setD] = useState(null);
@@ -57,7 +21,7 @@ function Roadmap({ api, empty }) {
   );
 }
 
-export default function ProgramTab({ token, progress, tasks, taskCount }) {
+export default function ProgramTab({ token, progress, tasks, taskCount, lessons, lessonCount }) {
   const api = lpApi(token);
   const [screen, setScreen] = useState(null);
   const close = () => setScreen(null);
@@ -67,11 +31,11 @@ export default function ProgramTab({ token, progress, tasks, taskCount }) {
         <Tile icon={Flag} label="My Roadmap" sub="Your pillars, progress and milestones" accent onClick={() => setScreen("roadmap")} testid="program-tile-roadmap" />
         <div className="grid grid-cols-2 gap-2">
           <Tile icon={Target} label="Pillar tasks" sub={`${taskCount} open`} onClick={() => setScreen("tasks")} testid="program-tile-tasks" />
-          <Tile icon={NotebookPen} label="Homework" sub="Reflections" onClick={() => setScreen("homework")} testid="program-tile-homework" />
+          <Tile icon={NotebookPen} label="Homework" sub={lessonCount ? `${lessonCount} lesson${lessonCount > 1 ? "s" : ""} to do` : "All done"} onClick={() => setScreen("homework")} testid="program-tile-homework" />
         </div>
       </div>
       {screen === "tasks" && <PortalScreen title="Pillar tasks" onBack={close} testid="program-screen-tasks">{tasks}</PortalScreen>}
-      {screen === "homework" && <PortalScreen title="Homework" onBack={close} testid="program-screen-homework"><Homework api={api} /></PortalScreen>}
+      {screen === "homework" && <PortalScreen title="Homework" onBack={close} testid="program-screen-homework">{lessons}</PortalScreen>}
       {screen === "roadmap" && <PortalScreen title="My Roadmap" onBack={close} testid="program-screen-roadmap">{progress}<Roadmap api={api} empty /></PortalScreen>}
     </div>
   );

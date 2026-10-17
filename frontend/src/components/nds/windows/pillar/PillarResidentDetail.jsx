@@ -4,6 +4,7 @@ import { pillarApi, pillarErr, label, pillarDot } from "@/lib/pillarApi";
 import { labelCls, Pill, Empty } from "@/components/nds/windows/resident/ui";
 import { AssignmentCard, MagicLink, NewAssignment } from "./parts";
 import { LifePassPin } from "./LifePassPin";
+import { LessonResults } from "./LessonResults";
 import { PillarProgress, STATUS_TONE } from "./PillarProgress";
 
 function AssignmentsTab({ resident, onChanged }) {
@@ -66,6 +67,7 @@ function ProgressTab({ resident }) {
       <PillarProgress pillars={resident.pillars} state={st} />
       <MagicLink residentId={resident.id} />
       <LifePassPin residentId={resident.id} />
+      <LessonResults residentId={resident.id} />
     </div>
   );
 }

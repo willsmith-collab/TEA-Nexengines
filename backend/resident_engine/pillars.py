@@ -47,6 +47,9 @@ async def submit_assignment(db, resident_id: str, assignment_id: str, body: Subm
     a = await get_or_404(db, "pillar_assignments", assignment_id, "Assignment")
     if a["resident_id"] != resident_id:
         raise HTTPException(status_code=404, detail="Assignment not found")
+    from .lessons import locked  # noqa: PLC0415
+    if who.get("kind") == "resident" and locked(a):
+        raise HTTPException(status_code=403, detail="Finish the homework lesson first — it unlocks this question")
     if a["status"] != "pending":
         raise HTTPException(status_code=409, detail="This assignment was already submitted")
     if len(body.reason.strip()) < MIN_REASON:
@@ -130,6 +133,8 @@ def build(db, get_user) -> APIRouter:
              "staff_response_at": None, "staff_response_by": None, "created_at": ts}
         await db[C["homework_tasks"]].insert_one(dict(hw))
         await db[C["pillar_assignments"]].insert_one(dict(a))
+        from .lessons import warm  # noqa: PLC0415
+        warm(db, a)
         return {"assignment": a, "homework_task": hw}
 
     @r.post("/residents/{rid}/pillar-assignments/{aid}/submit")
@@ -139,7 +144,7 @@ def build(db, get_user) -> APIRouter:
             res = await resident_for_token(db, token)
             if res["id"] != rid:
                 raise HTTPException(status_code=403, detail="This link belongs to a different resident")
-            who = {"id": rid, "name": "resident (portal)", "email": None}
+            who = {"id": rid, "name": "resident (portal)", "email": None, "kind": "resident"}
         else:
             who = actor(await get_user(authorization))
         return await submit_assignment(db, rid, aid, body, who)

@@ -60,8 +60,9 @@ def build(db, get_user) -> APIRouter:
     @r.get("/portal/resident/sts-assignments")
     async def sts(token: Optional[str] = None):
         res = await resident(token)
+        from .portal import _gate  # noqa: PLC0415
         rows = await db[C["pillar_assignments"]].find({"resident_id": res["id"]}, {"_id": 0}).sort("assigned_at", -1).to_list(500)
-        return {"rows": rows}
+        return {"rows": [_gate(x) for x in rows]}
 
     @r.post("/portal/resident/sts-assignments/{aid}/submit")
     async def sts_submit(aid: str, body: StsIn, token: Optional[str] = None):

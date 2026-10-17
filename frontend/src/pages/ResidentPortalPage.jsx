@@ -5,6 +5,7 @@ import { RESIDENT_TOKEN_KEY } from "@/pages/PortalLoginPage";
 import axios from "axios";
 import { Loader2, CheckCircle2, LogOut, Home, Wallet, CalendarDays, CalendarPlus, MessageSquare, Target, Menu } from "lucide-react";
 import { PortalScreen, Tile } from "@/components/portal/lp/PortalScreen";
+import LessonGate from "@/components/portal/lp/LessonGate";
 import MoneyTab from "@/components/portal/lp/MoneyTab";
 import CalendarTab from "@/components/portal/lp/CalendarTab";
 import ProgramTab from "@/components/portal/lp/ProgramTab";
@@ -35,6 +36,7 @@ function TaskCard({ a, pillar, token, residentId, onDone }) {
       onDone();
     } catch (e) { setError(typeof errOf(e) === "string" ? errOf(e) : "Please check your answer."); } finally { setBusy(false); }
   };
+  if (a.locked) return <LessonGate a={a} pillar={pillar} token={token} onDone={onDone} />;
   return (
     <article data-testid={`portal-task-${a.id}`} className="rounded-xl border border-white/10 bg-white/[0.03] p-5 sm:p-6">
       <div className="flex items-center gap-2 text-xs uppercase tracking-[0.2em] text-[#d4a017]">
@@ -142,7 +144,10 @@ export default function ResidentPortalPage() {
             {tab === "money" && <MoneyTab token={token} />}
             {tab === "calendar" && <CalendarTab token={token} rid={data.resident.id} />}
             {tab === "program" && (
-              <ProgramTab token={token} taskCount={data.assignments.length}
+              <ProgramTab token={token} taskCount={data.assignments.length} lessonCount={data.assignments.filter((a) => a.locked).length}
+                lessons={data.assignments.filter((a) => a.locked).length ? data.assignments.filter((a) => a.locked).map((a) => (
+                  <LessonGate key={a.id} a={a} pillar={data.pillars.find((p) => p.id === a.pillar_id)} token={token} onDone={load} />
+                )) : <p data-testid="portal-no-lessons" className="text-white/60">No homework lessons waiting. New ones appear with each week's pillar question.</p>}
                 progress={<PillarProgress pillars={data.pillars} state={data.participant_state} testPrefix="portal-progress" />}
                 tasks={data.assignments.length ? data.assignments.map((a) => (
                   <TaskCard key={a.id} a={a} pillar={data.pillars.find((p) => p.id === a.pillar_id)} token={token} residentId={data.resident.id} onDone={load} />
