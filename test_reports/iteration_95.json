@@ -1,0 +1,27 @@
+{
+  "summary": "Retested the iteration_94 Homework Lesson fixes. All verified. Backend: 23/23 pytest pass (9 new tests in test_homework_lessons_fixes.py plus 14 regression tests). (1) Audio Range: a full GET returns 200 with Accept-Ranges: bytes. bytes=0-1023, bytes=1000- and bytes=-500 return 206 with the correct Content-Range and byte-exact slices. An out-of-range request returns 416 with 'bytes */size'. A bad token returns 401. (2) Answer with lesson.answers missing (unset): this now sets up a 5-slot list, so after one answer progress shows done:false, score 1. (3) 8 parallel answers for the same part: exactly 1 gets 200 and 7 get 409. 6 parallel answers for the final part: 1 accepted. attempts goes up by exactly 1. A parallel race of parts 3 and 4 (5 trials) also gave +1 each time. (4) Redo now resets score to None, passed to false, completed_at to None and answers to null; attempts is kept. UI at 390x844: audio.seekable has 1 range on every part. Setting currentTime to duration-0.5 seeks correctly, and lesson-continue enables on all 5 parts. Part 5 now shows lesson-feedback with its explanation and a 'See my score' button, then the lesson-score screen (5/5 'Pillar unlocked!'). lesson-go-question opens program-screen-tasks with portal-task-<aid> showing the question and A-D options; the question was NOT submitted. Opening a lesson that is already finished (completed via API while the card was stale) goes straight to lesson-score (3/5). After Back, the card shows the 'You scored 3/5' waiting text. The Focus arrow now sits inline, vertically inside the focus word's line box, with no overlap of the line above. The Continue button sits inside the viewport after the beats appear (bottom 745-819px of 844) on every part.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/re/portal/lessons/{aid}/audio/{part}", "issue": "An inverted range (e.g. bytes=500-100) is not rejected. It returns 206 with an empty body and a bogus Content-Range; it should return 416. Cosmetic, because browsers never send this."},
+      {"endpoint": "POST /api/re/portal/lessons/{aid}/answer", "issue": "The completion block (attempts $inc) is guarded only by a Python check that completed_at is not set. Two different final parts answered at the same moment could in theory both increment attempts. It was not reproduced in 5 trials. Hardening: add completed_at: None to the update filter."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Lesson part view (mobile 390)", "issues": ["Minor: the inline arrow and the focus word can wrap onto different lines (the arrow stays at the end of one line while 'judgment' wraps). Wrapping the arrow and the word together in a whitespace-nowrap span would keep them together."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_homework_lessons_fixes.py", "/app/backend/tests/test_homework_lessons.py", "/app/test_reports/pytest/pytest_lessons_fixes.xml"],
+  "action_items": ["Optional: return 416 for an inverted Range, add completed_at: None to the completion update filter, and keep the Focus arrow and word together with nowrap."],
+  "critical_code_review_comments": ["The carried-over items from iteration_94 (MODEL id 'claude-sonnet-5-5' unverified, per-process _locks/_tasks, preparing polling forever on a generation failure) were not retested and still stand."],
+  "updated_files": ["/app/backend/tests/test_homework_lessons_fixes.py"],
+  "success_rate": {"backend": "100% (23/23)", "frontend": "100% (all 5 fix items verified)"},
+  "test_credentials": "Resident TEST_LP Calendar 8435550199 / PIN 482913; QA SA qa.sa@theexchangealliance.org / QaSuper2026!x",
+  "seed_data_creation": "None. Assignment 1dbe0c92… was reset via redo at the end. The DB was checked: status pending, answers all null, passed false, score None. The pillar question was not submitted. lesson.attempts has grown (now about 13) from repeated test completions.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && export MONGO_URL/DB_NAME from .env && REACT_APP_BACKEND_URL=<url> python -m pytest tests/test_homework_lessons_fixes.py tests/test_homework_lessons.py -n 0. Both files reset the assignment with redo. In the UI, seeking now works: run a.currentTime=a.duration-0.5 to end the narration. Correct answers: [true,false,false,true,true]."
+}

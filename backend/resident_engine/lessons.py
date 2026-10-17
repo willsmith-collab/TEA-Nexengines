@@ -177,7 +177,7 @@ def build(db, get_user) -> APIRouter:
         if m and (m.group(1) or m.group(2)):
             start = int(m.group(1)) if m.group(1) else max(0, size - int(m.group(2)))
             end = min(int(m.group(2)), size - 1) if m.group(1) and m.group(2) else size - 1
-            if start >= size:
+            if start >= size or end < start:
                 return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
             return Response(content=data[start:end + 1], status_code=206, media_type="audio/mpeg",
                             headers={**head, "Content-Range": f"bytes {start}-{end}/{size}"})
@@ -205,7 +205,7 @@ def build(db, get_user) -> APIRouter:
         p = progress(a)
         if p["done"] and not (a.get("lesson") or {}).get("completed_at"):
             passed = p["score"] >= PASS
-            await A.update_one({"id": aid}, {"$set": {"lesson.passed": passed, "lesson.completed_at": now(), "lesson.score": p["score"], "lesson.redo_by": None},
+            await A.update_one({"id": aid, "lesson.completed_at": None}, {"$set": {"lesson.passed": passed, "lesson.completed_at": now(), "lesson.score": p["score"], "lesson.redo_by": None},
                                              "$inc": {"lesson.attempts": 1}})
             a = await A.find_one({"id": aid}, {"_id": 0})
         return {"correct": correct, "answer": chk["answer"], "explain": chk.get("explain"), "progress": progress(a)}

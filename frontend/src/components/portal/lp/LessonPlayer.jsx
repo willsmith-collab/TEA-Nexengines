@@ -16,11 +16,13 @@ function Focus({ text, focus }) {
   return (
     <>
       {text.slice(0, i)}
+      <span className="whitespace-nowrap">
       <motion.span className="inline-block align-middle mr-0.5" initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: [0, 4, 0] }} transition={{ delay: 0.8, x: { repeat: Infinity, duration: 1.2 } }}>
         <ArrowRight className="h-5 w-5" style={{ color: gold }} />
       </motion.span>
       <motion.span initial={{ backgroundSize: "0% 40%" }} animate={{ backgroundSize: "100% 40%" }} transition={{ delay: 0.5, duration: 0.7 }}
         className="bg-no-repeat bg-bottom px-0.5" style={{ backgroundImage: `linear-gradient(${gold}66, ${gold}66)`, color: "#f5d77a" }}>{text.slice(i, i + focus.length)}</motion.span>
+      </span>
       {text.slice(i + focus.length)}
     </>
   );
