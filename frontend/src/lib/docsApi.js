@@ -9,6 +9,8 @@ const client = (auth) => {
     get: (p, params) => axios.get(`${BASE}${p}`, cfg({ params })).then((r) => r.data),
     post: (p, body) => axios.post(`${BASE}${p}`, body, cfg()).then((r) => r.data),
     patch: (p, body) => axios.patch(`${BASE}${p}`, body, cfg()).then((r) => r.data),
+    put: (p, body) => axios.put(`${BASE}${p}`, body, cfg()).then((r) => r.data),
+    del: (p) => axios.delete(`${BASE}${p}`, cfg()).then((r) => r.data),
     blobUrl: (p) => axios.get(`${BASE}${p}`, cfg({ blob: true })).then((r) => URL.createObjectURL(r.data)),
     /** Opens the tab inside the click (so popup blockers allow it), then loads the PDF into it. */
     openPdf: (p) => {
@@ -23,7 +25,8 @@ const bearer = (key) => () => { const t = localStorage.getItem(key); return { he
 /** Staff (admin site). */
 export const docsApi = client(bearer("nex_token"));
 export const partnerDocsApi = client(bearer(PARTNER_TOKEN_KEY));
-export const residentDocsApi = (token) => client(() => ({ headers: {}, params: { token } }));
+const residentCache = {};
+export const residentDocsApi = (token) => (residentCache[token] ||= client(() => ({ headers: {}, params: { token } })));
 export const docsErr = (e) => {
   const d = e?.response?.data?.detail;
   return typeof d === "string" ? d : Array.isArray(d) ? d.map((x) => x.msg).join("; ") : "Something went wrong. Try again.";

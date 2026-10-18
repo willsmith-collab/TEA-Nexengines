@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import io
+import json
 import secrets
 from datetime import datetime, timezone
 from typing import Optional
@@ -12,9 +13,12 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from documents import APP_NAME, get_object, put_object
+from resident_engine.common import encrypt
 from resident_engine.portal import resident_for_token
 
+from . import layout
 from .common import actor, is_sa, new_id, now, require_pmc, require_sa
+from .profiles import KEYS, get_profile, merge_values, save_profile
 
 LIB, REQ = "doc_library", "doc_requests"
 AUDIENCES = ("resident", "staff", "partner")
@@ -89,7 +93,7 @@ async def people(db, aud: str, pid: Optional[str] = None) -> list:
 
 async def ensure(db, aud: str, pid: Optional[str] = None) -> int:
     """Auto-send: every required, active library doc gets a pending request for every active person in its audience."""
-    docs = await db[LIB].find({"audience": aud, "required": True, "status": "active"}, {"_id": 0}).to_list(200)
+    docs = await db[LIB].find({"audience": aud, "required": True, "status": "active", "ready": {"$ne": False}}, {"_id": 0}).to_list(200)
     if not docs:
         return 0
     ppl = await people(db, aud, pid)
@@ -109,7 +113,7 @@ async def ensure(db, aud: str, pid: Optional[str] = None) -> int:
 
 
 async def required_ids(db, aud: str) -> list:
-    return [d["id"] async for d in db[LIB].find({"audience": aud, "required": True, "status": "active"}, {"_id": 0, "id": 1})]
+    return [d["id"] async for d in db[LIB].find({"audience": aud, "required": True, "status": "active", "ready": {"$ne": False}}, {"_id": 0, "id": 1})]
 
 
 async def resident_pending(db) -> dict:
@@ -142,6 +146,27 @@ class SendIn(BaseModel):
 class SignIn(BaseModel):
     typed_name: str = Field(max_length=120)
     agree: bool
+    fills: dict[str, str] = {}
+
+
+class FieldBox(BaseModel):
+    id: str = Field(max_length=20)
+    page: int = Field(ge=0, le=200)
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    w: float = Field(gt=0, le=1)
+    h: float = Field(gt=0, le=1)
+    key: str
+    label: str = Field("", max_length=200)
+    required: bool = True
+
+
+class FieldsIn(BaseModel):
+    fields: list[FieldBox] = Field(max_length=120)
+
+
+class ProfileIn(BaseModel):
+    values: dict[str, str] = {}
 
 
 def _lib_view(d: dict) -> dict:
@@ -166,7 +191,11 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         pdf = await asyncio.to_thread(_to_pdf, file.filename or "document.pdf", data)
         path = f"{APP_NAME}/docs/library/{lid}/v{version}.pdf"
         await asyncio.to_thread(put_object, path, pdf, "application/pdf")
-        return {"version": version, "path": path, "file_name": file.filename, "size": len(pdf), "sha256": _sha(pdf), "uploaded_at": now()}
+        try:
+            fields = await asyncio.to_thread(layout.detect, pdf)
+        except Exception:  # noqa: BLE001
+            fields = []
+        return {"version": version, "path": path, "file_name": file.filename, "size": len(pdf), "sha256": _sha(pdf), "uploaded_at": now(), "_fields": fields}
 
     # ── Library ──
     @r.get("/library")
@@ -189,8 +218,10 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
             raise HTTPException(status_code=422, detail="Give the document a name")
         lid = new_id()
         f = await store(file, lid, 1)
+        fields = f.pop("_fields")
         doc = {"id": lid, "title": title.strip(), "audience": audience, "kind": kind, "required": required, "status": "active",
-               "version": 1, "min_version": 1, "file": f, "versions": [f], "created_by": actor(user), "created_at": now(), "updated_at": now()}
+               "version": 1, "min_version": 1, "file": f, "versions": [f], "fields": fields, "ready": not fields,
+               "created_by": actor(user), "created_at": now(), "updated_at": now()}
         await db[LIB].insert_one(dict(doc))
         sent = await ensure(db, audience) if required else 0
         return {**doc, "sent": sent}
@@ -210,13 +241,74 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
             raise HTTPException(status_code=409, detail="Restore the document before replacing it")
         v = d["version"] + 1
         f = await store(file, lid, v)
-        upd = {"version": v, "file": f, "updated_at": now(), **({"min_version": v} if resign else {})}
+        fields = f.pop("_fields")
+        upd = {"version": v, "file": f, "fields": fields, "ready": not fields, "updated_at": now(), **({"min_version": v} if resign else {})}
         await db[LIB].update_one({"id": lid}, {"$set": upd, "$push": {"versions": f}})
         await db[REQ].update_many({"library_id": lid, "status": "pending"}, {"$set": {"version": v, **({"min_version": v} if resign else {})}})
         if resign:
             await db[REQ].update_many({"library_id": lid, "status": {"$in": list(DONE)}}, {"$set": {"min_version": v}})
         sent = await ensure(db, d["audience"]) if d["required"] else 0
         return {**d, **upd, "sent": sent}
+
+    async def lib_pdf(d: dict) -> bytes:
+        data, _ = await asyncio.to_thread(get_object, d["file"]["path"])
+        return data
+
+    def png(data: bytes) -> Response:
+        return Response(data, media_type="image/png", headers={"Cache-Control": "private, max-age=600"})
+
+    @r.get("/keys")
+    async def keys(user=Depends(get_user)):  # noqa: ARG001
+        return {"keys": [{"key": k, "label": v} for k, v in KEYS.items()]}
+
+    @r.get("/library/{lid}/layout")
+    async def lib_layout(lid: str, user=Depends(get_user)):
+        require_pmc(user, "set up documents")
+        d = await lib_or_404(lid)
+        return {"pages": await asyncio.to_thread(layout.page_count, await lib_pdf(d)), "fields": d.get("fields", []), "ready": d.get("ready", True), "title": d["title"], "audience": d["audience"]}
+
+    @r.get("/library/{lid}/page/{n}")
+    async def lib_page(lid: str, n: int, user=Depends(get_user)):
+        require_pmc(user, "set up documents")
+        d = await lib_or_404(lid)
+        try:
+            return png(await asyncio.to_thread(layout.render_page, await lib_pdf(d), n))
+        except IndexError as e:
+            raise HTTPException(status_code=404, detail="No such page") from e
+
+    @r.put("/library/{lid}/fields")
+    async def save_fields(lid: str, body: FieldsIn, user=Depends(get_user)):
+        require_pmc(user, "set up documents")
+        d = await lib_or_404(lid)
+        bad = [f.key for f in body.fields if f.key not in KEYS]
+        if bad:
+            raise HTTPException(status_code=422, detail=f"Unknown blank type: {bad[0]}")
+        if any(f.key == "fill" and not f.label.strip() for f in body.fields):
+            raise HTTPException(status_code=422, detail="Every 'blank they fill in' needs a question or label")
+        fields = [{**f.model_dump(), "label": f.label.strip() or KEYS[f.key]} for f in body.fields]
+        await db[LIB].update_one({"id": lid}, {"$set": {"fields": fields, "ready": True, "fields_by": actor(user), "updated_at": now()}})
+        sent = await ensure(db, d["audience"]) if d["required"] and d["status"] == "active" else 0
+        return {"ok": True, "fields": fields, "sent": sent}
+
+    @r.post("/library/{lid}/detect")
+    async def redetect(lid: str, user=Depends(get_user)):
+        require_pmc(user, "set up documents")
+        d = await lib_or_404(lid)
+        return {"fields": await asyncio.to_thread(layout.detect, await lib_pdf(d))}
+
+    @r.get("/profiles/{kind}/{pid}")
+    async def admin_profile(kind: str, pid: str, user=Depends(get_user)):
+        require_pmc(user, "view profiles")
+        if kind not in AUDIENCES:
+            raise HTTPException(status_code=422, detail="Unknown person type")
+        return await get_profile(db, kind, pid)
+
+    @r.put("/profiles/{kind}/{pid}")
+    async def admin_save_profile(kind: str, pid: str, body: ProfileIn, user=Depends(get_user)):
+        require_pmc(user, "edit profiles")
+        if kind not in ("staff", "partner"):
+            raise HTTPException(status_code=422, detail="Resident details are edited in Campus Residents")
+        return await save_profile(db, kind, pid, body.values, actor(user))
 
     @r.patch("/library/{lid}")
     async def edit(lid: str, body: EditIn, user=Depends(get_user)):
@@ -367,7 +459,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
                                   {"_id": 0, "reminders": 0, "signed_path": 0, "person_email": 0}).sort("sent_at", 1).to_list(200)
         live = {d["id"] async for d in db[LIB].find({"status": "active"}, {"_id": 0, "id": 1})}
         rows = [x for x in rows if x["library_id"] in live or x["status"] == "signed"]
-        return {"documents": rows, "waiting": sum(1 for x in rows if x["status"] == "pending")}
+        prof = await get_profile(db, kind, pid)
+        return {"documents": rows, "waiting": sum(1 for x in rows if x["status"] == "pending"), "profile_complete": prof["complete"]}
 
     async def mine_one(kind: str, pid: str, qid: str) -> dict:
         q = await db[REQ].find_one({"id": qid, "person_type": kind, "person_id": pid}, {"_id": 0})
@@ -382,9 +475,18 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         data, _ = await asyncio.to_thread(get_object, d["file"]["path"])
         return Response(data, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{d["title"]}.pdf"'})
 
+    async def form(q: dict) -> dict:
+        d = await lib_or_404(q["library_id"])
+        vals = await merge_values(db, q["person_type"], q["person_id"])
+        fields = [{**f, "value": vals.get(f["key"], "") if f["key"] not in ("fill", "signature", "date_signed") else (q.get("fills_preview") or {}).get(f["id"], ""),
+                   "editable": f["key"] == "fill"} for f in d.get("fields", [])]
+        return {"title": d["title"], "kind": d["kind"], "status": q["status"], "pages": await asyncio.to_thread(layout.page_count, await lib_pdf(d)), "fields": fields}
+
     async def do_sign(q: dict, body: SignIn, request: Request) -> dict:
         if q["status"] != "pending":
             raise HTTPException(status_code=409, detail="You've already done this one")
+        if not (await get_profile(db, q["person_type"], q["person_id"]))["complete"]:
+            raise HTTPException(status_code=409, detail="Finish your profile first")
         if not body.agree:
             raise HTTPException(status_code=422, detail="Tick the box to agree")
         typed = " ".join(body.typed_name.split())
@@ -396,6 +498,11 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         original, _ = await asyncio.to_thread(get_object, d["file"]["path"])
         if _sha(original) != d["file"]["sha256"]:
             raise HTTPException(status_code=409, detail="The document file failed its integrity check. Staff have been asked to re-upload it.")
+        fields = d.get("fields") or []
+        fills = {f["id"]: " ".join(str(body.fills.get(f["id"]) or "").split())[:300] for f in fields if f["key"] == "fill"}
+        miss = [f["label"] for f in fields if f["key"] == "fill" and f.get("required", True) and not fills[f["id"]]]
+        if miss:
+            raise HTTPException(status_code=422, detail=f"Please fill in: {', '.join(miss)}")
         ts = datetime.now(timezone.utc)
         ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "") or "").split(",")[0].strip()
         ua = request.headers.get("user-agent", "")
@@ -403,10 +510,14 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         seal = _sha(f"{q['person_id']}|{q.get('person_email') or ''}|{q['library_id']}|v{d['version']}|{d['file']['sha256']}|{typed}|{ts.isoformat()}|{ip}|{nonce}".encode())
         sig = {"typed_name": typed, "signed_at": ts.isoformat(), "signed_at_local": ts.astimezone(TZ).strftime("%b %d, %Y %I:%M %p ET"),
                "ip": ip, "user_agent": ua, "file_sha256": d["file"]["sha256"], "seal": seal, "nonce": nonce}
+        if fields:
+            vals = {**await merge_values(db, q["person_type"], q["person_id"]), "signature": typed, "date_signed": sig["signed_at_local"][:12].strip()}
+            original = await asyncio.to_thread(layout.stamp, original, fields, {f["id"]: fills.get(f["id"]) if f["key"] == "fill" else vals.get(f["key"], "") for f in fields})
         pdf = await asyncio.to_thread(_merge, original, _certificate(d["title"], d["version"], q, sig))
         path = f"{APP_NAME}/docs/signed/{q['id']}.pdf"
         await asyncio.to_thread(put_object, path, pdf, "application/pdf")
-        upd = {"status": "signed", **sig, "version": d["version"], "signed_path": path, "signed_sha256": _sha(pdf)}
+        upd = {"status": "signed", **sig, "version": d["version"], "signed_path": path, "signed_sha256": _sha(pdf),
+               **({"fills_enc": encrypt(json.dumps(fills))} if fills else {})}
         res = await db[REQ].update_one({"id": q["id"], "status": "pending"}, {"$set": upd})
         if not res.modified_count:
             raise HTTPException(status_code=409, detail="You've already done this one")
@@ -424,6 +535,28 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         @r.get(f"/{prefix}/{{qid}}/file")
         async def _file(qid: str, me=Depends(who)):
             return await mine_file(await mine_one(kind, me["id"], qid))
+
+        @r.get(f"/{prefix}/{{qid}}/form")
+        async def _form(qid: str, me=Depends(who)):
+            return await form(await mine_one(kind, me["id"], qid))
+
+        @r.get(f"/{prefix}/{{qid}}/page/{{n}}")
+        async def _page(qid: str, n: int, me=Depends(who)):
+            q = await mine_one(kind, me["id"], qid)
+            try:
+                return png(await asyncio.to_thread(layout.render_page, await lib_pdf(await lib_or_404(q["library_id"])), n))
+            except IndexError as e:
+                raise HTTPException(status_code=404, detail="No such page") from e
+
+        @r.get(f"/{prefix}-profile")
+        async def _prof(me=Depends(who)):
+            return await get_profile(db, kind, me["id"])
+
+        @r.put(f"/{prefix}-profile")
+        async def _save_prof(body: ProfileIn, me=Depends(who)):
+            return await save_profile(db, kind, me["id"], body.values, {"id": me["id"], "name": me.get("name") or me.get("first_name"), "self": True})
+
+        _form.__name__, _page.__name__, _prof.__name__, _save_prof.__name__ = f"{kind}_doc_form", f"{kind}_doc_page", f"{kind}_profile", f"{kind}_profile_save"
 
         @r.post(f"/{prefix}/{{qid}}/sign")
         async def _sign(qid: str, body: SignIn, request: Request, me=Depends(who)):

@@ -1,0 +1,30 @@
+import React from "react";
+import { PageImage, SCRIPT_KEYS, boxStyle } from "@/components/docs/PageImage";
+
+const today = () => new Date().toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
+
+/** The document as it will look: pages with their details already filled in, and inputs for the blanks only they fill. */
+export function FilledPages({ api, base, qid, form, fills, setFills, typedName, prefix }) {
+  const shown = (f) => (f.key === "signature" ? typedName : f.key === "date_signed" ? (typedName.trim() ? today() : "") : f.value);
+  return (
+    <div className="space-y-4" data-testid={`${prefix}-pages`}>
+      {form.pages.map((pg, n) => (
+        <PageImage key={n} api={api} path={`${base}/${qid}/page/${n}`} n={n} testid={`${prefix}-page-${n}`}>
+          {form.fields.filter((f) => f.page === n).map((f) => (
+            <div key={f.id} style={boxStyle(f)} className="absolute">
+              {f.editable ? (
+                <input value={fills[f.id] || ""} onChange={(e) => setFills({ ...fills, [f.id]: e.target.value })} placeholder={`${f.label}${f.required ? " *" : ""}`} title={f.label}
+                  data-testid={`${prefix}-fill-${f.id}`} className="w-full h-full min-h-[18px] px-1 text-[11px] sm:text-xs bg-amber-100/90 border border-amber-500 text-slate-900 rounded-sm outline-none focus:ring-2 focus:ring-amber-400" />
+              ) : (
+                <div data-testid={`${prefix}-value-${f.key}-${f.id}`} className={`w-full h-full flex items-end px-0.5 overflow-hidden whitespace-nowrap text-[#0b1f4d] ${shown(f) ? "" : "bg-sky-100/60 border border-dashed border-sky-400"}`}
+                  style={SCRIPT_KEYS.has(f.key) ? { fontFamily: "'Great Vibes', cursive", fontSize: "clamp(12px, 2.4vw, 24px)", lineHeight: 1 } : { fontSize: "clamp(8px, 1.3vw, 12px)" }}>
+                  {shown(f) || <span className="text-[9px] text-sky-700">{f.key === "signature" ? "Your signature" : f.label}</span>}
+                </div>
+              )}
+            </div>
+          ))}
+        </PageImage>
+      ))}
+    </div>
+  );
+}

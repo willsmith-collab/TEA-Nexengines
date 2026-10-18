@@ -1,5 +1,6 @@
-import React, { useRef, useState } from "react";
-import { Archive, Eye, Loader2, RotateCcw, Upload } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Archive, Eye, Loader2, RotateCcw, SquareDashedMousePointer, Upload } from "lucide-react";
+import { useFloatingWindows } from "@/lib/floatingWindows";
 import { toast } from "sonner";
 import { AUD_LABEL, docsApi, docsErr } from "@/lib/docsApi";
 import { Switch } from "@/components/ui/switch";
@@ -19,8 +20,8 @@ function UploadForm({ onDone }) {
     setBusy(true);
     try {
       const d = await docsApi.post("/library", fd);
-      toast.success(d.sent ? `Added and sent to ${d.sent} ${AUD_LABEL[f.audience].toLowerCase()}` : "Added to the library");
-      setF({ ...f, title: "" }); setFile(null); ref.current.value = ""; onDone();
+      toast.success(!d.ready ? `Added. We found ${d.fields.length} blanks. Check them, and it's sent when you save.` : d.sent ? `Added and sent to ${d.sent} ${AUD_LABEL[f.audience].toLowerCase()}` : "Added to the library");
+      setF({ ...f, title: "" }); setFile(null); ref.current.value = ""; onDone(d);
     } catch (e) { toast.error(docsErr(e)); } finally { setBusy(false); }
   };
   return (
@@ -43,7 +44,7 @@ function UploadForm({ onDone }) {
   );
 }
 
-function Row({ d, reload, canEdit }) {
+function Row({ d, reload, canEdit, setup }) {
   const ref = useRef();
   const [busy, setBusy] = useState(false);
   const act = (fn, msg) => async (...a) => { setBusy(true); try { await fn(...a); toast.success(msg); reload(); } catch (e) { toast.error(docsErr(e)); } finally { setBusy(false); } };
@@ -63,6 +64,9 @@ function Row({ d, reload, canEdit }) {
         <div className="text-xs text-nex-muted">{d.kind === "sign" ? "Signature" : "Read only"} · {c.signed || 0} signed · {c.pending || 0} waiting{c.excused ? ` · ${c.excused} excused` : ""} · updated {when(d.updated_at)}</div>
       </div>
       <Chip tone="blue">{AUD_LABEL[d.audience]}</Chip>
+      {!archived && d.ready === false && <Chip tone="yellow">Check blanks · not sent yet</Chip>}
+      {canEdit && !archived && <button type="button" onClick={() => setup(d)} data-testid={`docs-lib-setup-${d.id}`} className={`${btnGold} inline-flex items-center gap-1 ${d.ready === false ? "ring-1 ring-amber-400" : ""}`}>
+        <SquareDashedMousePointer className="h-3 w-3" /> {d.ready === false ? "Check blanks" : `Blanks (${(d.fields || []).length})`}</button>}
       {canEdit && !archived && <label className="flex items-center gap-1.5 text-xs text-nex-muted"><Switch checked={d.required} disabled={busy} onCheckedChange={act((v) => docsApi.patch(`/library/${d.id}`, { required: v }), "Saved")} data-testid={`docs-lib-required-${d.id}`} /> Required</label>}
       <button type="button" onClick={() => view(d.id)} data-testid={`docs-lib-view-${d.id}`} className={`${btnGold} inline-flex items-center gap-1`}><Eye className="h-3 w-3" /> View</button>
       {canEdit && !archived && <>
@@ -77,14 +81,17 @@ function Row({ d, reload, canEdit }) {
 export function LibraryTab({ canEdit }) {
   const [showArchived, setShowArchived] = useState(false);
   const [state, load] = useLoad(() => docsApi.get("/library", { include_archived: showArchived }), [showArchived]);
+  const { openWindow } = useFloatingWindows();
+  const setup = (d) => openWindow("docs_fields", { title: `Set up blanks · ${d.title}`, libraryId: d.id });
+  useEffect(() => { window.addEventListener("docs:changed", load); return () => window.removeEventListener("docs:changed", load); }, [load]);
   if (state.loading && !state.data) return <Loading testid="docs-lib-loading" />;
   if (state.error) return <ErrorBox testid="docs-lib-error" error={state.error} onRetry={load} />;
   const rows = state.data.documents;
   return (
     <div className="space-y-4" data-testid="docs-library">
-      {canEdit && <UploadForm onDone={load} />}
+      {canEdit && <UploadForm onDone={(d) => { load(); if (d && d.ready === false) setup(d); }} />}
       <label className="flex items-center gap-2 text-xs text-nex-muted"><Switch checked={showArchived} onCheckedChange={setShowArchived} data-testid="docs-lib-show-archived" /> Show archived</label>
-      {rows.length ? <ul className="divide-y divide-white/5 border border-white/10 rounded-sm">{rows.map((d) => <Row key={d.id} d={d} reload={load} canEdit={canEdit} />)}</ul>
+      {rows.length ? <ul className="divide-y divide-white/5 border border-white/10 rounded-sm">{rows.map((d) => <Row key={d.id} d={d} reload={load} canEdit={canEdit} setup={setup} />)}</ul>
         : <Empty testid="docs-lib-empty">No documents yet. Add your first one above.</Empty>}
     </div>
   );
