@@ -11,14 +11,17 @@ SCRIPT = {"signature", "pmc_william", "pmc_heather", "pmc_andrew"}
 
 # (pattern in the label, key). First match wins.
 LABEL_KEYS = [
-    (r"WORKSITE|SUPERVISOR", "fill"), (r"USER ROLE|^ROLE", "person_role"), (r"(AMBASSADOR|REPRESENTATIVE) NAME", "name_title"),
-    (r"INTAKE DATE|PROGRAM PHASE", "intake_phase"), (r"(PARTNER|EMPLOYER|COMPANY|BUSINESS) NAME", "organization"), (r"EMAIL\s*&\s*PHONE|PHONE\s*&\s*EMAIL", "email_phone"),
-    (r"ORGANI[SZ]ATION", "organization"), (r"DATE OF BIRTH\s*/\s*PLATFORM", "dob_platform_id"),
-    (r"PLATFORM ID\s*/\s*ROOM|ROOM ALLOCATION", "platform_room"), (r"CASE MANAGER", "case_manager"),
-    (r"EMERGENCY CONTACT", "emergency_contact"), (r"RESIDENTIAL FACILITY|HOUSE|RESIDENCE LOCATION", "house"),
-    (r"ACCESS LEVEL|DIVISION|JOB TITLE|POSITION", "role_detail"),
+    (r"WORKSITE|SUPERVISOR|RELATIONSHIP|RELATIVE|PROPERTY CONTACT|TRANSIT|CLINICAL|PROVIDER|PROBATION|REFERRING|PLACEMENT", "fill"),
+    (r"USER ROLE", "person_role"),
+    (r"(?=.*PHONE)(?=.*E-?MAIL)", "email_phone"), (r"FULL NAME|LEGAL NAME|FULL LEGAL", "full_name"),
+    (r"(AMBASSADOR|REPRESENTATIVE) NAME", "name_title"), (r"INTAKE DATE|PROGRAM PHASE", "intake_phase"),
+    (r"(PARTNER|EMPLOYER|COMPANY|BUSINESS) NAME|ORGANI[SZ]ATION|AGENCY", "organization"),
+    (r"DATE OF BIRTH.*SOCIAL|SOCIAL SECURITY|\bSSN\b", "dob_ssn4"), (r"DATE OF BIRTH\s*/\s*PLATFORM", "dob_platform_id"),
+    (r"PLATFORM ID\s*/\s*ROOM|ROOM ALLOCATION", "platform_room"), (r"PLATFORM ID\s*/\s*(ASSIGNED )?SITE", "platform_site"),
+    (r"CASE MANAGER", "case_manager"), (r"EMERGENCY CONTACT", "emergency_contact"), (r"RESIDENTIAL FACILITY|HOUSE|RESIDENCE LOCATION", "house"),
+    (r"POSITION|TITLE|ACCESS LEVEL|DIVISION", "role_detail"), (r"^ROLE", "person_role"),
     (r"USERNAME|E-?MAIL", "email"), (r"PHONE", "phone"), (r"DATE OF BIRTH|\bDOB\b", "dob"),
-    (r"ADDRESS", "address"), (r"PLATFORM.*\bID\b|ACCOUNT ID", "platform_id"), (r"LEGAL NAME|FULL NAME|^NAME$|PARTICIPANT NAME|RESIDENT NAME", "full_name"),
+    (r"ADDRESS", "address"), (r"PLATFORM.*\bID\b|ACCOUNT ID", "platform_id"), (r"^NAME$|PARTICIPANT NAME|RESIDENT NAME", "full_name"),
 ]
 
 
@@ -67,7 +70,7 @@ def detect(pdf: bytes) -> list:
             elif m := re.match(r"date:\s*(_{5,})$", t, re.I):
                 off = c_w(t[: m.start(1)], it["fs"])
                 fields.append(_box(pw, ph, it["x"] + off, it["y"] + 9, min(len(m.group(1)) * it["fs"] * 0.5, 150), 10, pi, "date_signed", "Date"))
-            elif (t.lower().startswith("signature of") or t.lower().endswith("signature")) and len(t) < 70 and "pmc" not in t.lower():
+            elif (t.lower().startswith("signature of") or t.lower().endswith("signature")) and len(t) < 70 and "pmc" not in t.lower() and not t.isupper():
                 fields.append(_box(pw, ph, it["x"], it["y"] + 40, 230, 28, pi, "signature", t))
             elif re.match(r"date (signed|of (designation|signing|signature|execution))", t.lower()):
                 fields.append(_box(pw, ph, it["x"], it["y"] + 26, 160, 14, pi, "date_signed", t))
