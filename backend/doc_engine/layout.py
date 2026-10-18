@@ -75,7 +75,7 @@ def detect(pdf: bytes) -> list:
             elif re.match(r"date (signed|of (designation|signing|signature|execution))", t.lower()):
                 fields.append(_box(pw, ph, it["x"], it["y"] + 26, 160, 14, pi, "date_signed", t))
             else:
-                key = next((k for k, (n, _) in PMC.items() if t.lower().startswith(n.lower()) and not t.isupper()), None)
+                key = next((k for k, (n, _) in PMC.items() if t.lower().startswith(n.lower()) and not t.isupper() and len(t) < 40), None)
                 if key:
                     fields.append(_box(pw, ph, it["x"], it["y"] + 40, 160, 28, pi, key, f"PMC signature: {PMC[key][0]}", False))
     return fields

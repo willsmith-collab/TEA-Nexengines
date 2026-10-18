@@ -18,8 +18,8 @@ API = f"{BASE_URL}/api"
 db = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
 NOW = datetime.now(timezone.utc).isoformat()
 RID = "b122b0d3-c1fc-45c3-9ea8-9610f82ff628"
-ER = open("/tmp/d/er.pdf", "rb").read()
-ASC = open("/tmp/d/asc.pdf", "rb").read()
+ER = open(os.path.join(os.path.dirname(__file__), "fixtures", "er.pdf"), "rb").read()
+ASC = open(os.path.join(os.path.dirname(__file__), "fixtures", "asc.pdf"), "rb").read()
 S = {}
 
 
