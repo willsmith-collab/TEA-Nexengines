@@ -5,7 +5,7 @@ import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 const TILES = [
   ["never", "Never checked in", "border-red-400/50 bg-red-400/10 text-red-200"],
-  ["due", "Check-in due", "border-amber-400/50 bg-amber-400/10 text-amber-200"],
+  ["due", "Check-in due (incl. never)", "border-amber-400/50 bg-amber-400/10 text-amber-200"],
   ["answers_due", "Questions not answered", "border-sky-400/50 bg-sky-400/10 text-sky-200"],
   ["draft", "Drafts", "border-white/20 bg-white/[0.03] text-nex-silver"],
   ["awaiting_review", "Awaiting review", "border-yellow-400/50 bg-yellow-400/10 text-yellow-200"],
@@ -43,7 +43,7 @@ export default function CheckinBoard({ onCheckIn }) {
     <div data-testid="ck-board" className="p-5 space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2">
         {TILES.map(([k, label, cls]) => (
-          <button key={k} type="button" onClick={() => setFilter(filter === k ? null : k)} data-testid={`ck-tile-${k}`} aria-pressed={filter === k}
+          <button key={k} type="button" disabled={k === "payouts"} title={k === "payouts" ? "Approve these in Case Session Payouts (Finance Engine)" : undefined} onClick={() => setFilter(filter === k ? null : k)} data-testid={`ck-tile-${k}`} aria-pressed={filter === k}
             className={`text-left px-3 py-2.5 border rounded-sm transition-opacity ${cls} ${filter && filter !== k ? "opacity-40" : ""}`}>
             <div className="font-mono text-[9px] tracking-[0.18em] uppercase">{label}</div><div className="text-2xl font-semibold mt-1">{d.tiles[k]}</div>
           </button>

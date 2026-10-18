@@ -59,15 +59,14 @@ def build(db, get_user) -> APIRouter:
     async def mine(token: str = Query(...)):
         res = await resident_for_token(db, token)
         last = (await _latest(res["id"]) or [None])[0]
-        days = _ago(last and last["submitted_at"])
-        return {"questions": QUESTIONS, "groups": dict(GROUPS), "due": last is None or days >= 7, "last": last,
-                "next_on": last and (date.fromisoformat(last["submitted_at"][:10]) + timedelta(days=7)).isoformat()}
+        nxt = last and (date.fromisoformat(last["submitted_at"][:10]) + timedelta(days=7)).isoformat()
+        return {"questions": QUESTIONS, "groups": dict(GROUPS), "due": last is None or date.today().isoformat() >= nxt, "last": last, "next_on": nxt}
 
     @r.post("/portal/resident/weekly-questions")
     async def answer(body: AnswersIn, token: str = Query(...)):
         res = await resident_for_token(db, token)
         last = (await _latest(res["id"]) or [None])[0]
-        if last and _ago(last["submitted_at"]) < 7:
+        if last and date.today() < date.fromisoformat(last["submitted_at"][:10]) + timedelta(days=7):
             raise HTTPException(status_code=409, detail="You've already answered this week's questions. New ones open 7 days after your last answers.")
         got = {}
         for a in body.answers:
@@ -92,9 +91,10 @@ def build(db, get_user) -> APIRouter:
         async for c in db.re_checkins.find({"resident_id": {"$in": ids}}, {"_id": 0, "id": 1, "resident_id": 1, "checkin_date": 1, "status": 1, "counted": 1,
                                                                            "completed_by": 1, "not_counted_reason": 1}).sort("checkin_date", -1):
             cks.setdefault(c["resident_id"], []).append(c)
-        async for a in db[ANS].find({"resident_id": {"$in": ids}}, {"_id": 0}).sort("submitted_at", -1):
-            if len(answers.setdefault(a["resident_id"], [])) < 2:
-                answers[a["resident_id"]].append(a)
+        async for g in db[ANS].aggregate([{"$match": {"resident_id": {"$in": ids}}}, {"$sort": {"submitted_at": -1}},
+                                          {"$group": {"_id": "$resident_id", "last": {"$push": {"answers": "$answers", "score": "$score", "submitted_at": "$submitted_at"}}}},
+                                          {"$project": {"last": {"$slice": ["$last", 2]}}}]):
+            answers[g["_id"]] = g["last"]
         today = date.today()
         rows = []
         for x in res:
@@ -112,8 +112,8 @@ def build(db, get_user) -> APIRouter:
                          "too_soon": any(k["status"] != "draft" and k.get("counted") is False for k in c[:1]),
                          "answers": [{**p, "prev": prev.get(p["no"])} for p in a[0]["answers"]] if a else [],
                          "score": a[0]["score"] if a else None, "prev_score": a[1]["score"] if len(a) > 1 else None,
-                         "answered_at": a[0]["submitted_at"] if a else None, "answers_due": not a or _ago(a[0]["submitted_at"]) >= 7})
-        rows.sort(key=lambda z: (not z["due"], -(z["days_since_counted"] or 9999)))
+                         "answered_at": a[0]["submitted_at"] if a else None, "answers_due": not a or date.today() >= date.fromisoformat(a[0]["submitted_at"][:10]) + timedelta(days=7)})
+        rows.sort(key=lambda z: (not z["due"], -(9999 if z["days_since_counted"] is None else z["days_since_counted"])))
         payouts = await db.fin_session_payouts.count_documents({"source": "weekly_checkin", "status": "draft"})
         tiles = {"never": sum(z["never"] for z in rows), "due": sum(z["due"] for z in rows), "draft": sum(bool(z["draft"]) for z in rows),
                  "awaiting_review": sum(z["awaiting_review"] for z in rows), "too_soon": sum(z["too_soon"] for z in rows),

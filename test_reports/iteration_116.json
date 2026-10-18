@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the Check-In Board feature on backend and frontend. Backend: the new tests/test_checkin_board.py passes 14/14, and the regression file test_weekly_checkin_counting.py passes 17/17 (31/31 total). Covered: the portal GET returns 10 questions with 4 options scored 4..1, 5 groups with 2 questions each, and the due/last/next_on fields; 401 for a bad token and 422 for a missing one. The POST returns 422 for 9 answers, an invalid option, an invalid question number or a duplicate number, and stores nothing in those cases. A valid POST computes the score correctly and has no _id; a second POST within 7 days returns 409, and GET then shows due=false with next_on = today+7. The board returns 401 without auth. Its rows are exactly the active residents (no archived ones), each answer's prev comes from the previous answer set, and score/prev_score, the draft id, never, answers_due and the tile totals are consistent. Frontend (all PASS): the portal at mobile size showed the wq-open card for Z-WILL. Its screen had 10 fieldsets; the submit button read '10 left to answer' and stayed disabled until all 10 were answered ('1 left to answer' after 9), then read 'Send my answers'. After sending, the card changed to wq-done with 'next ones open 2026-10-25'. Admin: the Weekly Check-In POP opens on the Board tab by default with 7 tiles and 38 rows. Z-WILL's score of 53 matches the hand calculation. The answers_due tile filters to 37 rows, hiding Z-WILL, who has answered; the never tile and Clear filter work; search gives 1 row and the empty state shows. ck-checkin opens the Check-ins tab with the form open, Z-WILL preselected, the Review button lit ('REVIEW · Z-WILL SMITH') and the 3-line hint. Creating the check-in works (toast shown). Back on the board, Drafts = 1 and the button changes to 'Open draft', which opens the draft detail. No console errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/re/checkin-board", "issue": "Sort key -(days_since_counted or 9999) treats 0 days (counted today) as 9999, so a resident counted today sorts as 'most overdue' among the not-due rows. Use `9999 if x is None else x`."},
+      {"endpoint": "GET /api/re/portal/resident/weekly-questions", "issue": "due is based on elapsed 24h periods (timedelta.days >= 7), but next_on is the submit date + 7 in UTC. If a resident answered at 20:00 UTC, on the next_on morning the card still says 'answered · next ones open <today>'. Compute due from dates (today >= next_on), or show a datetime."},
+      {"endpoint": "GET /api/re/checkin-board", "issue": "Loads every re_checkin_answers doc for every active resident and keeps only 2 per resident in Python. This won't scale; use an aggregation ($sort + $group with $slice 2) or a per-resident limit."},
+      {"endpoint": "POST /api/re/portal/resident/weekly-questions", "issue": "The 7-day 409 check is check-then-insert with no unique guard, so two concurrent submits could both insert (the UI busy flag mitigates this). Answers are typed as List[dict] rather than a Pydantic {no:int, option:str} model."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Check-In Board", "issues": ["The 'Payouts to approve' tile acts as a filter but shows all rows (a no-op), which is confusing. Consider linking it to the payouts view or making it non-clickable.", "'Check-in due' (38) always includes 'Never checked in' (38), so the two tiles overlap. Fine if intended, but worth a tooltip."]},
+      {"screen": "Resident portal WeeklyQuestions", "issues": ["If the GET fails, the card is silently hidden (setD(null)) with no error or retry."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_checkin_board.py", "/app/backend/tests/test_weekly_checkin_counting.py", "/app/test_reports/pytest/pytest_results_iter116.xml"],
+  "action_items": [
+    "Fix the board sort for days_since_counted == 0 (falsy 0 bug)",
+    "Align due and next_on on the portal (date-based comparison)",
+    "Optional: aggregate the last 2 answer sets per resident in Mongo instead of streaming all of them",
+    "Optional: make the 'Payouts to approve' tile do something meaningful"
+  ],
+  "critical_code_review_comments": [
+    "checkin_board.py: the board endpoint only depends on get_user (any staff); confirm this is the intended permission scope",
+    "too_soon only checks the latest check-in (c[:1]), which is fine but undocumented",
+    "Feature files are small and well within size limits; data-testids are present throughout"
+  ],
+  "updated_files": ["/app/backend/tests/test_checkin_board.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Only temporary: Z-Tim/Z-Andrew/Z-Heather answers and a Heather draft check-in (created and removed by the test fixture), plus a Z-WILL answer and a draft check-in from the UI test. All were deleted: Z-WILL, Z-Tim, Z-Andrew and Z-Heather have 0 re_checkin_answers and 0 re_checkins. New portal tokens were issued for Z-Tim and Z-Andrew; Z-WILL's /tmp/rt token is still valid.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with -n0: `REACT_APP_BACKEND_URL=... pytest tests/test_checkin_board.py tests/test_weekly_checkin_counting.py -n0`. The default xdist run makes each worker mint its own portal tokens, and they revoke each other, causing false 401s. The admin Weekly Check-In POP is nds-cap-pop-cap_re_checkin, visible on /admin under All Engines (scroll into view). Admin login redirect check: wait until the path no longer contains 'login'. Server date is 2026-10-18."
+}

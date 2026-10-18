@@ -581,3 +581,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Submit requires a saved weekly review (re_resident_reviews) dated within the 7 days up to the check-in date.
 - Counted = no other counted check-in within 7 days either side. Each counted check-in: $30 program cost = $15 case-manager pay (fin_session_payouts draft, source weekly_checkin → SA approve → pay) + $15 in-kind. Voiding the payout un-counts the check-in. Check-in date locked after submit.
 - Finance card cap_fin_06 shows check-ins counted, cost and in-kind totals.
+
+## 2026-10-18 — Check-In Board + resident weekly questions (DONE, iteration_116)
+- backend/resident_engine/checkin_board.py: 10 multiple-choice reflection questions (2 per pillar + 2 trajectory, scored 4..1 → 0-100), resident GET/POST /api/re/portal/resident/weekly-questions (once per 7 days, re_checkin_answers), staff GET /api/re/checkin-board (tiles + rows, active only).
+- Weekly Check-In window: Board tab (default, CheckinBoard.jsx) + Check-ins tab; row "Check in" opens the form prefilled for that resident. Portal Home card WeeklyQuestions.jsx.
