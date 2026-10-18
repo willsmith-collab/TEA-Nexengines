@@ -6,6 +6,7 @@ import WorkflowContent from "@/components/nds/windows/finance/WorkflowContent";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import ReviewPanel from "@/components/nds/windows/pillar/ReviewPanel";
 import { Sparkles } from "lucide-react";
+import CheckinBoard from "@/components/nds/windows/checkin/CheckinBoard";
 
 function CheckinReview({ resident }) {
   const [open, setOpen] = useState(false);
@@ -76,4 +77,16 @@ const CFG = {
   })),
   Extra: ({ rec, reload }) => <DraftExtras key={`${rec.id}-${rec.history.length}`} rec={rec} reload={reload} />,
 };
-export default function ReCheckinsContent() { return <WorkflowContent cfg={CFG} />; }
+export default function ReCheckinsContent() {
+  const [tab, setTab] = useState("board");
+  const [initial, setInitial] = useState(null);
+  const checkIn = (r) => { setInitial(r.draft ? { open: r.draft } : { adding: true, resident: { resident_id: r.resident_id, name: r.name } }); setTab("list"); };
+  const tabBtn = (k, l) => <button type="button" onClick={() => { setTab(k); if (k === "list") setInitial(null); }} data-testid={`re-ck-tab-${k}`} aria-pressed={tab === k}
+    className={`pb-2 font-mono text-[10px] tracking-[0.2em] uppercase border-b-2 ${tab === k ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>{l}</button>;
+  return (
+    <div className="flex flex-col h-full">
+      <div className="px-5 pt-3 flex gap-5 border-b border-white/10">{tabBtn("board", "Board")}{tabBtn("list", "Check-ins")}</div>
+      <div className="flex-1 min-h-0 overflow-y-auto">{tab === "board" ? <CheckinBoard onCheckIn={checkIn} /> : <WorkflowContent key={JSON.stringify(initial)} cfg={CFG} initial={initial} />}</div>
+    </div>
+  );
+}

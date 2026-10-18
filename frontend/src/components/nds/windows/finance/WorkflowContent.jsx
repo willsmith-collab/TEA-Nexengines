@@ -51,13 +51,13 @@ function Detail({ cfg, id, onBack }) {
 }
 
 /** Shared card window for status-workflow finance collections. */
-export default function WorkflowContent({ cfg }) {
+export default function WorkflowContent({ cfg, initial }) {
   const isSuper = useIsSuper();
   const pref = cfg.pref || finPref;
   const [status, setStatusState] = useState(() => pref.get(`${cfg.key}_status`, "all"));
-  const [adding, setAdding] = useState(false);
-  const [selected, setSelected] = useState(null);
-  const [picked, setPicked] = useState(null);
+  const [adding, setAdding] = useState(!!initial?.adding);
+  const [selected, setSelected] = useState(initial?.open || null);
+  const [picked, setPicked] = useState(initial?.resident || null);
   const setStatus = (v) => { pref.set(`${cfg.key}_status`, v); setStatusState(v); };
   const api = cfg.client || finApi;
   const [state, load] = useLoad(() => Promise.all([api.get(cfg.api), api.get(`${cfg.api}/summary`)])
@@ -82,7 +82,7 @@ export default function WorkflowContent({ cfg }) {
         </div>
         <StatusFilter prefix={cfg.testid} chips={cfg.chips} value={status} onChange={setStatus} counts={counts} />
       </div>
-      {adding && <div className="px-5 pt-3">{React.createElement(cfg.CreateForm || WorkflowForm, { cfg, onPick: setPicked, onCancel: () => { setAdding(false); setPicked(null); }, onDone: () => { setAdding(false); load(); } })}</div>}
+      {adding && <div className="px-5 pt-3">{React.createElement(cfg.CreateForm || WorkflowForm, { cfg, initial: initial?.resident, onPick: setPicked, onCancel: () => { setAdding(false); setPicked(null); }, onDone: () => { setAdding(false); load(); } })}</div>}
       {list.length ? (
         <ul data-testid={`${cfg.testid}-list`} className="flex-1 overflow-y-auto divide-y divide-white/5">
           {list.map((r) => {

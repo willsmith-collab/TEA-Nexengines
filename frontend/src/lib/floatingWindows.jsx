@@ -53,7 +53,7 @@ const DEFAULT_SIZE = {
   fin_bank_ledger: { w: 920, h: 740 },
   par_directory: { w: 960, h: 760 },
   re_intake_form: { w: 980, h: 800 },
-  re_checkins: { w: 940, h: 760 },
+  re_checkins: { w: 1320, h: 800 },
   re_documents: { w: 900, h: 720 },
   re_conduct: { w: 900, h: 760 },
   re_case_notes: { w: 900, h: 760 },

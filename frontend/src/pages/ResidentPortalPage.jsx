@@ -21,6 +21,7 @@ import { BaselineGate } from "@/components/portal/baseline/BaselineGate";
 import PortalMemos from "@/components/portal/PortalMemos";
 import AddToHomeScreen, { useResidentHomeScreen } from "@/components/portal/AddToHomeScreen";
 import { WelcomeTour } from "@/components/portal/welcome/WelcomeTour";
+import WeeklyQuestions from "@/components/portal/WeeklyQuestions";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/re`;
 const errOf = (e) => e?.response?.data?.detail || "Something went wrong. Please try again.";
@@ -145,6 +146,7 @@ export default function ResidentPortalPage() {
                 <h1 data-testid="portal-greeting" className="text-4xl sm:text-5xl font-semibold">Hi {data.resident.first_name}.</h1>
                 <p className="text-white/60 text-sm">Phase {data.resident.current_phase} · Day {data.participant_state.program_day_current} · {data.participant_state.completion_pct}% of the program complete</p>
                 <AddToHomeScreen />
+                <WeeklyQuestions token={token} />
                 <LifePassCard token={token} />
                 <RoomReadyCard token={token} />
                 <div className="grid grid-cols-2 gap-2">

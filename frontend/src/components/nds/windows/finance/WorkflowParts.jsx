@@ -39,8 +39,8 @@ export function WorkflowActions({ cfg, rec, onChanged }) {
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Config-driven create form: fields [{ k, label, type: text|number|date|select|resident|staff, options }]. */
-export function WorkflowForm({ cfg, onDone, onCancel, onPick }) {
-  const [f, setF] = useState(() => Object.fromEntries(cfg.form.map((x) => [x.k, x.type === "date" && !x.optional ? today() : x.type === "select" ? x.options[0][0] : ""])));
+export function WorkflowForm({ cfg, onDone, onCancel, onPick, initial }) {
+  const [f, setF] = useState(() => ({ ...Object.fromEntries(cfg.form.map((x) => [x.k, x.type === "date" && !x.optional ? today() : x.type === "select" ? x.options[0][0] : ""])), ...(initial ? { resident_id: initial.resident_id } : {}) }));
   const [opts, setOpts] = useState({ resident: [], staff: [], partner: [] });
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState(null);
@@ -52,6 +52,7 @@ export function WorkflowForm({ cfg, onDone, onCancel, onPick }) {
       setHint(h);
     }).catch(() => setHint(null));
   };
+  useEffect(() => { if (initial) fill(initial.resident_id, f.checkin_date); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const latest = React.useRef(f);
   latest.current = f;
   useEffect(() => {
