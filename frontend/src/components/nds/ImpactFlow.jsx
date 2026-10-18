@@ -62,7 +62,7 @@ function StepPeople({ s, onClose }) {
                   <div className="text-xs text-slate-400">{p.days != null && `${p.days} days in program · `}Next: {p.next}</div>
                   {p.kind === "resident" && <div className="text-[11px] text-slate-500 mt-0.5">{p.cost != null && `Cost ${usd(p.cost)} · `}Earned {usd(p.earned)} · Saved {usd(p.saved)}</div>}
                 </div>
-                {p.kind === "resident" && <span onClickCapture={onClose}><OpenResidentButton residentId={p.id} name={p.name} /></span>}
+                {p.kind === "resident" && <OpenResidentButton residentId={p.id} name={p.name} onOpened={onClose} />}
               </li>
             ))}
             {!s.people.length && <li className="py-6 text-sm text-slate-400" data-testid="impact-step-empty">No one is on this step right now.</li>}

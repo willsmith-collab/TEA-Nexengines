@@ -3,13 +3,14 @@ import { UserRoundPen } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 
 /** Opens the resident's Campus Residents home page — the one place resident data is edited. */
-export function OpenResidentButton({ residentId, name, className = "", testid }) {
+export function OpenResidentButton({ residentId, name, className = "", testid, onOpened }) {
   const { openWindow } = useFloatingWindows();
   if (!residentId) return null;
   const open = (e) => {
     e.stopPropagation();
     e.preventDefault();
     openWindow("campus_residents", { title: name ? `Campus Residents · ${name}` : "Campus Residents", focus: { residentId } });
+    onOpened?.();
   };
   return (
     <span role="button" tabIndex={0} onClick={open} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && open(e)} title="Open this resident in Campus Residents to edit" aria-label="Open resident"

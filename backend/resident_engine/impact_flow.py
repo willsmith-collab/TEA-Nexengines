@@ -41,6 +41,8 @@ def place(r: dict, s: dict) -> str:
     rid = r["id"]
     if r.get("status") == "archived":
         return "10"
+    if r.get("current_phase") in ("II", "III"):
+        return "09" if r["current_phase"] == "III" else "08"
     gates = [("03", rid in s["room"] or (r.get("housing") or {}).get("room_id")), ("04", rid not in s["docs_pending"] and r.get("welcome_seen_at")),
              ("05", rid in s["funded"]), ("06", rid in s["baseline"]), ("07", r.get("current_phase") in ("II", "III")), ("08", r.get("current_phase") == "III")]
     return next((k for k, ok in gates if not ok), "09")
@@ -91,9 +93,9 @@ def build(db, get_user) -> APIRouter:
             people[step].append({"id": x["id"], "name": f"{x.get('preferred_name') or x.get('first_name') or ''} {x.get('last_name') or ''}".strip(), "kind": "resident",
                                  "days": days, "cost": round(days * daily, 2) if daily is not None else None, "earned": round(earned.get(x["id"], 0), 2),
                                  "saved": round(saved.get(x["id"], 0), 2), "next": _next(step, x, sets)})
-        for ref in await db.par_referrals.find({"status": {"$in": ["submitted", "reviewing"]}}, {"_id": 0}).to_list(None):
+        for ref in await db.par_referrals.find({"status": {"$in": ["submitted", "reviewing"]}}).to_list(None):
             name = f"{ref.get('first_name') or ''} {ref.get('last_name') or ''}".strip() or ref.get("name") or ref.get("resident_name") or "Referral"
-            people["01" if ref["status"] == "submitted" else "02"].append({"id": ref.get("id"), "name": name, "kind": "referral", "days": None, "cost": None, "earned": 0, "saved": 0,
+            people["01" if ref["status"] == "submitted" else "02"].append({"id": ref.get("id") or str(ref["_id"]), "name": name, "kind": "referral", "days": None, "cost": None, "earned": 0, "saved": 0,
                                                                           "next": "Start triage review" if ref["status"] == "submitted" else "Accept or decline"})
         steps = []
         for k, title, about in STEPS:
@@ -103,7 +105,7 @@ def build(db, get_user) -> APIRouter:
                           "earned": round(sum(p["earned"] for p in ps), 2), "saved": round(sum(p["saved"] for p in ps), 2)})
         everyone = [p for s in steps for p in s["people"] if p["kind"] == "resident"]
         grads = people["10"]
-        exited = await db.re_residents.count_documents({"status": "archived", "archive_reason": {"$ne": "program_graduation"}})
+        exited = await db.re_residents.count_documents({"status": "archived", "archive_reason": {"$ne": "program_graduation"}, "first_name": {"$not": {"$regex": "^TEST_"}}})
         total_cost = sum(p["cost"] or 0 for p in everyone) if daily is not None else None
         return {"steps": steps, "daily_cost": daily, "cost_updated_by": cfg.get("updated_by"),
                 "summary": {"in_program": sum(1 for p in everyone if p not in grads), "graduates": len(grads), "exited_early": exited,

@@ -558,3 +558,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - backend/resident_engine/welcome.py: 16-step ~4:15 narrated script (OpenAI tts-1-hd "coral", cached in object storage nex-engines/welcome/w1/*). Endpoints: GET /api/re/portal/resident/welcome, GET .../audio/{i}, POST .../seen (re_residents.welcome_seen_at).
 - Frontend: components/portal/welcome/WelcomeTour.jsx + MockPortal.jsx. Shown before Baseline/portal to every resident until seen once; first run unskippable (Next unlocks after narration), tap-to-start; replay anytime from More tab.
 - Wording: "Commitment to Career" (never "Cradle to Career").
+
+## 2026-10-18 — 10-Step Impact Flow (DONE, tested iteration_113)
+- Replaced the business "10-Step Revenue Flow" on /admin (Tier 2) with "10-Step Impact Flow · Resident lifecycle" (demo page keeps the business flow).
+- backend/resident_engine/impact_flow.py: GET /api/re/impact-flow (staff), PUT /api/re/impact-flow/daily-cost (super admin; app_settings key impact_flow).
+- Placement = first unmet gate: 03 room/bed, 04 docs signed + welcome tour watched, 05 rent/billing set, 06 Baseline, 07 Phase I, 08 Phase II, 09 Phase III, 10 graduated; referrals 01/02 (par_referrals). Money: cost to serve = days × daily cost (user must set), earnings (fin_paychecks), savings (fin_transactions savings bucket).
+- Backlog: alumni follow-ups (30/90/365) for step 10; sponsor/grant funding data for step 05.

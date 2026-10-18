@@ -1,0 +1,34 @@
+{
+  "summary": "Tested the 10-Step Impact Flow end to end. Backend: 9/9 pytest pass. Covered the response shape, 401 without auth, non-SA staff can read, step counts add up to active residents + graduates + open referrals, placement gates (Z-TIM goes 04 -> 06 when welcome_seen_at is set, a pending doc moves Z-WILL 07 -> 04 with the next text 'Sign pending documents', referrals submitted -> 01 and reviewing -> 02), and the daily-cost PUT (SA 200, staff 403, negative 422, no auth 401; costs = days*daily; avg/cost-per-grad filled in). Frontend /admin: Tier 2 title, summary stats, 10 cards with counts and money, the SA cost editor (edit -> input -> save updates values and shows a toast), the people sheet (days, next action, cost/earned/saved) and the empty step 08 all work. The demo page (/demo) still shows TenStepRevenueFlow (nds-ten-step). One HIGH bug: in the step sheet, a real mouse click on 'Open resident' closes the sheet but never opens the Campus Residents window.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "GET /api/re/impact-flow", "issue": "Referrals with no 'id' field come back with id None, which gives duplicate React keys and a broken data-testid in the sheet. Also exited_early counts every archived resident whose reason is not graduation, including old TEST_ residents (82 right now)."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ImpactFlow StepPeople - Open resident", "issue": "A real mouse click closes the sheet but the Campus Residents window never opens. RCA: <span onClickCapture={onClose}> runs in React's capture phase and calls setOpen(null). On a trusted user click, the browser runs a microtask checkpoint between the capture and bubble native listeners, so React 18 flushes that sync update before the bubble phase. StepPeople renders {s && ...}, so with s=null the OpenResidentButton unmounts and its bubble onClick (openWindow) is never dispatched. A programmatic element.click() and the keyboard Enter both DO open the window, which is why this is easy to miss. Fix: open the window first, then close. For example, give OpenResidentButton an onOpened callback that it calls after openWindow, or use onClickCapture={() => setTimeout(onClose, 0)}, or keep the last step rendered while the sheet closes.", "selector": "[data-testid^='open-resident-'] inside [data-testid='impact-step-sheet']", "priority": "HIGH"},
+      {"component": "ImpactFlow StepPeople - Open resident (keyboard)", "issue": "Pressing Enter/Space opens the Campus window, but the sheet stays open on top because onClickCapture doesn't fire for onKeyDown. The sheet's modal overlay then covers the window. The fix above (an onOpened callback) solves this too.", "selector": "[data-testid^='open-resident-']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin Tier 2 Impact Flow", "issues": ["Data/product concern: 32 of 38 active residents (including a Phase III resident and residents 150+ days in the program who have earned $57k) sit at Step 04 because welcome_seen_at is new and older residents never had it. Steps 07-09 look nearly empty, which misrepresents the program. Consider backfilling welcome_seen_at for existing residents, or skipping the welcome gate for residents whose intake came before the tour existed or who are in Phase II/III."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_impact_flow.py", "/app/test_reports/pytest/impact_flow.xml"],
+  "action_items": [
+    "HIGH: Fix the 'Open resident' button in ImpactFlow StepPeople. Open the Campus Residents window first, then close the sheet (don't close it in onClickCapture). Check it with a real mouse click and with keyboard Enter.",
+    "Decide how the Step 04 welcome gate should treat older or Phase II/III residents (backfill or skip). Right now nearly everyone shows at 04.",
+    "Optional: give referrals a fallback id; consider leaving TEST_ archived residents out of exited_early"
+  ],
+  "critical_code_review_comments": [
+    "impact_flow.py: summary in_program uses 'p not in grads' (list-of-dict equality, O(n^2)). Comparing step ids or using a set of grad ids would be cleaner.",
+    "impact_flow.py: the Step 06 baseline gate {superseded_at: None} also matches records that have no superseded_at field at all (intended?).",
+    "ImpactFlow.jsx: CostEditor keeps its first value in useState, so after a save, reopening it shows the old value until remount (minor). Number('') is blocked by disabled. OK."
+  ],
+  "updated_files": ["/app/backend/tests/test_impact_flow.py"],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "~90% (Open resident from the sheet fails with a real click)"},
+  "seed_data_creation": "Temporary: a TEST_ staff user, TEST_IMPACT referrals and a TEST_IMPACT doc_request; all deleted in teardown. Z-TIM welcome_seen_at restored to its original value (unset). NOTE: the owner (will.s) set daily_cost=80 at 13:12 during testing. It was LEFT IN PLACE on purpose; the requested app_settings delete was skipped so the owner's real setting is kept. The test file now restores the original setting.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest tests/test_impact_flow.py (it restores the owner's daily_cost). For the UI, test Open resident with a REAL Playwright click (locator.click()), not evaluate(el.click()). The JS click hides the bug. Z-WILL is at step 07, Z-TIM at step 04 (no welcome_seen_at), and step 08 is empty.",
+  "rca of the issue": "Open resident: onClickCapture -> setOpen(null) is flushed in the microtask between React's capture and bubble root listeners on a trusted click -> sheet children unmount -> the OpenResidentButton onClick is never dispatched. Repro: /admin -> click impact-step-07 -> mouse-click open-resident-a142a15d... -> the sheet closes and no nds-floating-window-campus_residents appears. A JS el.click() does open it."
+}
