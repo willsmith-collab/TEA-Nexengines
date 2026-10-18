@@ -169,6 +169,14 @@ class ProfileIn(BaseModel):
     values: dict[str, str] = {}
 
 
+SELF_KEYS = ("fill", "signature", "date_signed")
+
+
+def _editable(f: dict, vals: dict) -> bool:
+    """The signer types into 'fill' blanks, and into any auto-fill blank we have no value for."""
+    return f["key"] == "fill" or (f["key"] not in SELF_KEYS and not str(vals.get(f["key"]) or "").strip())
+
+
 def _lib_view(d: dict) -> dict:
     return {k: v for k, v in d.items() if k not in ("_id",)}
 
@@ -242,7 +250,10 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         v = d["version"] + 1
         f = await store(file, lid, v)
         fields = f.pop("_fields")
-        upd = {"version": v, "file": f, "fields": fields, "ready": not fields, "updated_at": now(), **({"min_version": v} if resign else {})}
+        old_pages = await asyncio.to_thread(layout.page_count, await lib_pdf(d))
+        new_pages = await asyncio.to_thread(layout.page_count, (await asyncio.to_thread(get_object, f["path"]))[0])
+        keep = d.get("fields") and d.get("ready", True) and old_pages == new_pages
+        upd = {"version": v, "file": f, "fields": d["fields"] if keep else fields, "ready": True if keep else not fields, "updated_at": now(), **({"min_version": v} if resign else {})}
         await db[LIB].update_one({"id": lid}, {"$set": upd, "$push": {"versions": f}})
         await db[REQ].update_many({"library_id": lid, "status": "pending"}, {"$set": {"version": v, **({"min_version": v} if resign else {})}})
         if resign:
@@ -283,6 +294,11 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         bad = [f.key for f in body.fields if f.key not in KEYS]
         if bad:
             raise HTTPException(status_code=422, detail=f"Unknown blank type: {bad[0]}")
+        if len({f.id for f in body.fields}) != len(body.fields):
+            raise HTTPException(status_code=422, detail="Two boxes have the same id")
+        pages = len(await asyncio.to_thread(layout.page_count, await lib_pdf(d)))
+        if any(f.page >= pages for f in body.fields):
+            raise HTTPException(status_code=422, detail="A box is on a page that doesn't exist")
         if any(f.key == "fill" and not f.label.strip() for f in body.fields):
             raise HTTPException(status_code=422, detail="Every 'blank they fill in' needs a question or label")
         fields = [{**f.model_dump(), "label": f.label.strip() or KEYS[f.key]} for f in body.fields]
@@ -371,6 +387,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         d = await lib_or_404(body.library_id)
         if d["status"] != "active":
             raise HTTPException(status_code=409, detail="This document is archived")
+        if d.get("ready") is False:
+            raise HTTPException(status_code=409, detail="Check the blanks on this document and press Save before sending it")
         p = next(iter(await people(db, d["audience"], body.person_id)), None)
         if not p:
             raise HTTPException(status_code=404, detail="Person not found")
@@ -478,8 +496,7 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
     async def form(q: dict) -> dict:
         d = await lib_or_404(q["library_id"])
         vals = await merge_values(db, q["person_type"], q["person_id"])
-        fields = [{**f, "value": vals.get(f["key"], "") if f["key"] not in ("fill", "signature", "date_signed") else (q.get("fills_preview") or {}).get(f["id"], ""),
-                   "editable": f["key"] == "fill"} for f in d.get("fields", [])]
+        fields = [{**f, "value": "" if f["key"] in SELF_KEYS else vals.get(f["key"], ""), "editable": _editable(f, vals)} for f in d.get("fields", [])]
         return {"title": d["title"], "kind": d["kind"], "status": q["status"], "pages": await asyncio.to_thread(layout.page_count, await lib_pdf(d)), "fields": fields}
 
     async def do_sign(q: dict, body: SignIn, request: Request) -> dict:
@@ -499,8 +516,9 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         if _sha(original) != d["file"]["sha256"]:
             raise HTTPException(status_code=409, detail="The document file failed its integrity check. Staff have been asked to re-upload it.")
         fields = d.get("fields") or []
-        fills = {f["id"]: " ".join(str(body.fills.get(f["id"]) or "").split())[:300] for f in fields if f["key"] == "fill"}
-        miss = [f["label"] for f in fields if f["key"] == "fill" and f.get("required", True) and not fills[f["id"]]]
+        auto = await merge_values(db, q["person_type"], q["person_id"])
+        fills = {f["id"]: " ".join(str(body.fills.get(f["id"]) or "").split())[:300] for f in fields if _editable(f, auto)}
+        miss = [f["label"] for f in fields if f["id"] in fills and f.get("required", True) and not fills[f["id"]]]
         if miss:
             raise HTTPException(status_code=422, detail=f"Please fill in: {', '.join(miss)}")
         ts = datetime.now(timezone.utc)
@@ -511,8 +529,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         sig = {"typed_name": typed, "signed_at": ts.isoformat(), "signed_at_local": ts.astimezone(TZ).strftime("%b %d, %Y %I:%M %p ET"),
                "ip": ip, "user_agent": ua, "file_sha256": d["file"]["sha256"], "seal": seal, "nonce": nonce}
         if fields:
-            vals = {**await merge_values(db, q["person_type"], q["person_id"]), "signature": typed, "date_signed": sig["signed_at_local"][:12].strip()}
-            original = await asyncio.to_thread(layout.stamp, original, fields, {f["id"]: fills.get(f["id"]) if f["key"] == "fill" else vals.get(f["key"], "") for f in fields})
+            vals = {**auto, "signature": typed, "date_signed": sig["signed_at_local"][:12].strip()}
+            original = await asyncio.to_thread(layout.stamp, original, fields, {f["id"]: fills[f["id"]] if f["id"] in fills else vals.get(f["key"], "") for f in fields})
         pdf = await asyncio.to_thread(_merge, original, _certificate(d["title"], d["version"], q, sig))
         path = f"{APP_NAME}/docs/signed/{q['id']}.pdf"
         await asyncio.to_thread(put_object, path, pdf, "application/pdf")
@@ -521,8 +539,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         res = await db[REQ].update_one({"id": q["id"], "status": "pending"}, {"$set": upd})
         if not res.modified_count:
             raise HTTPException(status_code=409, detail="You've already done this one")
-        if q["person_type"] == "resident" and not await db[REQ].count_documents({"person_type": "resident", "person_id": q["person_id"], "status": "pending",
-                                                                                  "library_id": {"$in": await required_ids(db, "resident")}}):
+        req_ids = await required_ids(db, "resident") if q["person_type"] == "resident" else []
+        if req_ids and not await db[REQ].count_documents({"person_type": "resident", "person_id": q["person_id"], "status": "pending", "library_id": {"$in": req_ids}}):
             await db.re_residents.update_one({"id": q["person_id"], "program_agreement_signed_at": {"$in": [None, ""]}},
                                              {"$set": {"program_agreement_signed_at": ts.isoformat(), "program_agreement_source": {"kind": "documents", "at": ts.isoformat()}}})
         return {"ok": True, "signed_at_local": sig["signed_at_local"], "title": q["title"]}

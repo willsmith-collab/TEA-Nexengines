@@ -25,16 +25,16 @@ function Page({ n, lid, fields, setFields, sel, setSel, keyLabel }) {
     };
     const up = () => {
       const d = drag.current; drag.current = null;
-      if (d?.mode === "draw") setFields((fs) => fs.map((f) => (f.id === d.id && f.w < 0.03 ? { ...f, w: 0.3, h: 0.016 } : f)));
+      if (d?.mode === "draw" && d.isNew) setFields((fs) => { const f = fs.find((x) => x.id === d.id); if (f && f.w < 0.02) { setSel(null); return fs.filter((x) => x.id !== d.id); } return fs; });
     };
     window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
     return () => { window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); };
-  }, [setFields]);
+  }, [setFields, setSel]);
   const startDraw = (e) => {
     if (e.target !== ref.current && !e.target.closest("[data-page-bg]")) return;
     const p = pt(e); const id = uid();
     setFields((fs) => [...fs, { id, page: n, x: p.x, y: p.y, w: 0.01, h: 0.01, key: "fill", label: "", required: true }]);
-    setSel(id); drag.current = { id, mode: "draw", p };
+    setSel(id); drag.current = { id, mode: "draw", p, isNew: true };
   };
   return (
     <PageImage api={docsApi} path={`/library/${lid}/page/${n}`} n={n} innerRef={ref} onMouseDown={startDraw} testid={`docs-fields-page-${n}`}>
@@ -53,7 +53,7 @@ function Page({ n, lid, fields, setFields, sel, setSel, keyLabel }) {
 }
 
 function Inspector({ f, keys, update, remove }) {
-  if (!f) return <p className="text-sm text-nex-muted" data-testid="docs-fields-hint">Click a box to change it, or drag on the page to add a new one.</p>;
+  if (!f) return <p className="text-sm text-nex-muted" data-testid="docs-fields-hint">Click a box to change it. To add a new box, press and drag across the blank on the page.</p>;
   return (
     <div className="space-y-3" data-testid="docs-fields-inspector">
       <label className="block space-y-1"><span className="text-xs text-nex-muted">What goes here</span>
@@ -84,7 +84,7 @@ export default function DocsFieldsContent({ win }) {
   const cur = fields.find((f) => f.id === sel);
   const save = async () => {
     setBusy(true);
-    try { const r = await docsApi.put(`/library/${lid}/fields`, { fields: fields.map(({ auto, ...f }) => f) }); toast.success(r.sent ? `Saved. Sent to ${r.sent} ${AUD_LABEL[d.audience].toLowerCase()}.` : "Saved. This document is ready."); setD({ ...d, ready: true }); window.dispatchEvent(new CustomEvent("docs:changed")); }
+    try { const r = await docsApi.put(`/library/${lid}/fields`, { fields: fields.map(({ auto, ...f }) => f) }); toast.success(r.sent ? `Saved. Sent to ${r.sent} ${AUD_LABEL[d.audience].toLowerCase()}.` : "Saved. This document is ready."); setD({ ...d, ready: true, fields: r.fields }); window.dispatchEvent(new CustomEvent("docs:changed")); }
     catch (e) { toast.error(docsErr(e)); } finally { setBusy(false); }
   };
   const redetect = async () => { try { const r = await docsApi.post(`/library/${lid}/detect`); setFields(r.fields); setSel(null); toast.success(`Found ${r.fields.length} blanks`); } catch (e) { toast.error(docsErr(e)); } };

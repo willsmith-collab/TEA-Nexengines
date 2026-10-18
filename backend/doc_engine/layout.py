@@ -1,6 +1,7 @@
 """PDF layout helpers for the simple Documents library: auto-detect blanks, render page images, stamp filled values."""
 import io
 import re
+import threading
 import uuid
 
 from pypdf import PdfReader, PdfWriter
@@ -71,12 +72,19 @@ def page_count(pdf: bytes) -> list:
     return [{"w": float(p.mediabox.width), "h": float(p.mediabox.height)} for p in PdfReader(io.BytesIO(pdf)).pages]
 
 
+_PDFIUM_LOCK = threading.Lock()  # pdfium is not thread-safe: concurrent renders crash or drop text (Type3 fonts)
+
+
 def render_page(pdf: bytes, n: int, scale: float = 1.4) -> bytes:
     import pypdfium2 as pdfium  # noqa: PLC0415
-    doc = pdfium.PdfDocument(pdf)
-    if n < 0 or n >= len(doc):
-        raise IndexError(n)
-    img = doc[n].render(scale=scale).to_pil()
+    with _PDFIUM_LOCK:
+        doc = pdfium.PdfDocument(pdf)
+        try:
+            if n < 0 or n >= len(doc):
+                raise IndexError(n)
+            img = doc[n].render(scale=scale).to_pil()
+        finally:
+            doc.close()
     buf = io.BytesIO()
     img.save(buf, format="PNG", optimize=True)
     return buf.getvalue()

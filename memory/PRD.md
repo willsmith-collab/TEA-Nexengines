@@ -526,3 +526,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - User choices: auto-send, typed-name signatures, leadership(=Super Admin) can excuse staff docs. Old site reference data saved in /app/memory/old_docs/.
 - Tested: iteration_107 + fixes (tests/test_docs_simple.py 23/23).
 - NEXT: user uploads their 15 documents.
+
+## 2026-06 — Documents phase 2: Profile first + auto-filled documents
+- My Profile (doc_profiles): staff (legal/preferred name, phone, email, job title), partners (+organization, role; Ambassador → "Name, Ambassador of Org"); residents confirm values pulled from records + intake (DOB, phone, emergency contact, house/room/bed, case manager, Platform ID TEA-XXXXXX). Signing blocked until profile complete.
+- Blanks: upload auto-detects blanks (underscore lines + label above, "Signature of…", "Date Signed", PMC names) → `doc_engine/layout.py`. Docs with blanks are ready=false (not sent) until admin checks them in "Set up blanks" window (docs_fields: drag to add/move/resize, choose what fills each box) and saves.
+- Signer sees filled page images; yellow boxes for "fill" blanks + any auto blank with no data; PMC sign-offs stamped in script (William Smith, Heather Alexander, Andrew McDonald), no countersign. Signed PDF = stamped original + certificate; fills stored encrypted.
+- User's 5 PDFs verified: 9 blanks detected each. User will upload them (5 at a time; 15 total).
+- Tested: iteration_108 + tests/test_docs_fields.py & test_docs_simple.py (42/42).

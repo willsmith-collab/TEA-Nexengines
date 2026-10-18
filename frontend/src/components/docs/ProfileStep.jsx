@@ -8,7 +8,11 @@ export function ProfileStep({ api, path, onDone, prefix = "profile" }) {
   const [vals, setVals] = useState({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  useEffect(() => { api.get(path).then((d) => { setP(d); setVals(d.values); }).catch((e) => setErr(docsErr(e))); }, [api, path]);
+  useEffect(() => {
+    let live = true; // ignore late responses (e.g. StrictMode double effect) so they can't wipe what the person already typed
+    api.get(path).then((d) => { if (live) { setP(d); setVals(d.values); } }).catch((e) => live && setErr(docsErr(e)));
+    return () => { live = false; };
+  }, [api, path]);
   if (!p) return err ? <p className="text-sm text-red-300" data-testid={`${prefix}-error`}>{err}</p> : <div className="py-6 flex justify-center text-white/50"><Loader2 className="h-5 w-5 animate-spin" /></div>;
   const save = async () => { setBusy(true); setErr(""); try { await api.put(path, { values: vals }); onDone(); } catch (e) { setErr(docsErr(e)); } finally { setBusy(false); } };
   return (

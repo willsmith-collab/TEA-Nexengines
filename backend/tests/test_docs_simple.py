@@ -62,6 +62,11 @@ def env():
     S.update(rid=rid, pid=pid, uid=uid)
     S["sa"] = login("qa.sa@theexchangealliance.org", "QaSuper2026!x")
     S["sa_id"] = db.users.find_one({"email": "qa.sa@theexchangealliance.org"})["id"]
+    # Phase 2: a completed "My Profile" is required before signing
+    S["sa_prof"] = db.doc_profiles.find_one({"person_type": "staff", "person_id": S["sa_id"]}, {"_id": 0})
+    vals = {"legal_name": "TEST Person", "phone": "8435551234", "email": "t@example.com", "job_title": "QA", "organization": "TEST Org", "title": "Mentor"}
+    for kind, p in (("resident", rid), ("partner", pid), ("staff", uid), ("staff", S["sa_id"])):
+        db.doc_profiles.update_one({"person_type": kind, "person_id": p}, {"$set": {"values": vals, "completed_at": NOW}}, upsert=True)
     S["staff"] = login(uemail, "TestPass123!")
     r = requests.post(f"{API}/par/auth/login", json={"email": pemail, "password": "TestPass123!"})
     assert r.status_code == 200, r.text
@@ -76,6 +81,9 @@ def env():
     db.re_portal_tokens.delete_many({"resident_id": rid})
     db.par_partners.delete_many({"id": pid})
     db.users.delete_many({"id": uid})
+    db.doc_profiles.delete_many({"person_id": {"$in": [rid, pid, uid, S["sa_id"]]}})
+    if S.get("sa_prof"):
+        db.doc_profiles.insert_one(S["sa_prof"])
     db.re_residents.update_many({"program_agreement_source.kind": "documents"}, {"$unset": {"program_agreement_signed_at": "", "program_agreement_source": ""}})
 
 
