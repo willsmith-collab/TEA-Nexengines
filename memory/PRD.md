@@ -598,3 +598,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Steps: 01 Referral In · 02 Triage Review (3 PMCs: will.s@, andrew.m@, heather@ — triage.py PMC_EMAILS) · 03 Intake & Placement · 04 Documents & Portal · 05 Vocation Readiness · 06 On the Job (first non-outside-income paycheck + PMC job_signoff) · 07 Phase II · 08 Phase III · 09 Career Focus (staff mark career_ready) · 10 Own Place & Leadership (staff mark moving_out + graduates).
 - re_triage_assessments (8 MC questions + recommendation + notes, one per PMC per referral). Endpoints /api/re/triage/*, /api/re/impact-flow/residents/{rid}/mark/{job_signoff|career_ready|moving_out} (POST/DELETE).
 - Tests needing PMC auth: mint JWT via server.create_access_token(id, email) — never use their passwords.
+
+## 2026-10-18 — Tier 3 placeholder + resident money-line admin (DONE, iteration_118)
+- /admin: new Tier 3 "10-Step Flow · Labels coming" (TenStepPlaceholder.jsx, 10 empty cards) — WAITING ON USER LABELS; Modular Capabilities is now Tier 4.
+- finance_engine/row_admin.py: SA-only PATCH/archive/unarchive/DELETE(confirm=DELETE) /api/fin/rows/{ledger|savings|expense}/{id}; archive excludes from balances, balance_after rebuilt; deletes logged to sys_deletion_log. Financial tab shows Active/Archived/All chips + Edit/Archive/Delete per line (RowTools.jsx).

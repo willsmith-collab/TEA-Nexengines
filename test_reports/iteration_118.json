@@ -1,0 +1,45 @@
+{
+  "summary": "Tested the new Tier 3 on /admin and the super-admin row tools on the Financial tab, backend and frontend. Backend: new tests/test_fin_row_admin.py, 8 tests, all pass with xdist and serially. Covered: 403 for a non-SA staff JWT (Heather) on PATCH, archive, unarchive and DELETE; 404 for an unknown kind or row; ledger edit (amount, description, direction) writes edit_history, rebuilds balance_after and moves /balances; 422 for a bad direction, an empty body, a non-allowed field or a negative amount; ledger archive drops the balance, hides the row from view=active and shows it in archived and all with archive_reason and excluded_from_balance; unarchive restores both; hard delete gives 422 without confirm=DELETE (or lowercase), then removes the row, writes sys_deletion_log, rebuilds balances, and a second delete gives 404. Savings: submit, approve, edit, archive (linked reference_id rows excluded, savings balance restored), view filters, unarchive, then delete (request and linked rows removed, log written). Expense: edit all 4 fields, archive/unarchive/view filters, delete. Frontend: /admin accordions show TIER 1 KPIs, TIER 2 10-Step Impact Flow, TIER 3 '10-Step Flow · Labels coming' (ten-step-b, 10 cards 01..10 reading 'Label coming'), TIER 4 Modular Capabilities. Campus Residents -> Z-Tim -> Financial tab as SA: the 3 view-chip groups are shown and every line has Edit, Archive and Delete. Ledger edit 11->15 updates the row and Cash in hand; archive with a prompt reason drops cash to $0 and the row moves to Archived with an 'ARCHIVED · reason' badge, Unarchive and no Edit; unarchive puts back $15; typing 'delete' in the prompt does nothing, 'DELETE' removes the row. Savings and expense edit/archive/unarchive/delete all work in the UI. Non-SA Heather sees no row tools and no view chips. All TEST_ data is deleted. purge_test_data dry run: 'Would remove 0 records'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/fin/rows/expense/{id}", "issue": "Category is not checked against EXPENSE_CATEGORIES and spent_on is not checked as a date. category='TEST_bogus' -> 200, spent_on='not-a-date' -> 200. The portal POST rejects both with 422."},
+      {"endpoint": "PATCH /api/fin/rows/savings/{id}", "issue": "Editing the amount of an APPROVED request does not touch its linked fin_transactions. The request then shows 16 while the ledger and balances still use 15. Either block amount edits once a request is approved, or re-post the linked rows."},
+      {"endpoint": "DELETE /api/fin/rows/savings/{id}", "issue": "sys_deletion_log stores only the request doc. The linked fin_transactions removed by delete_many are not logged, so the audit trail has no record of the deleted ledger rows."},
+      {"endpoint": "POST /api/fin/rows/{savings}/unarchive", "issue": "Unarchive matches linked rows by reference_id + row_archived=True. A linked ledger row that was archived on its own through kind=ledger also gets row_archived=True, so unarchiving the savings request silently unarchives it too."},
+      {"endpoint": "PATCH /api/fin/rows/ledger/{id}", "issue": "Edits are allowed on voided rows, correction rows and archived rows (the UI hides Edit only on archived rows). Changing the amount of a voided row breaks the offset with its reversing correction."},
+      {"endpoint": "rebuild_balances (row_admin.py)", "issue": "Runs one update_one per ledger row, sequentially. That is slow for residents with large legacy ledgers; use bulk_write. It sorts only by created_at, while legacy_fin_running_balance.py also sorts by id, so ties can come out in a different order."},
+      {"endpoint": "GET /api/lp/residents/{rid}/financial/expenses?view=archived", "issue": "this_month_total is computed from the rows in the current view, so the header shows an archived-only (or all) total when those chips are selected."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Financial tab as a case_manager (Heather) for a resident not on her caseload", "issue": "This scoping existed before this change. The expenses endpoint returns 404 (staff_resident caseload check), so the UI shows 'No expenses logged in the app' while ledger and savings for the same resident do show. Scoping is inconsistent and the 404 is hidden by .catch.", "affected_selectors": ["[data-testid='financial-app-expenses']"]}
+    ],
+    "design_issues": [
+      {"screen": "Financial tab", "issues": ["The 'Super admins can edit, archive or permanently delete...' hint is shown to non-SA staff too; show it only when sa is true.", "The Edit button (border-white/15 text-nex-muted) has much lower contrast than Archive and Delete.", "'1 expenses' / '1 entries' wording should be singular."]},
+      {"screen": "/admin Tier 3 placeholder", "issues": ["The .nds-step cards keep cursor:pointer and the hover lift even though they are not clickable."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_row_admin.py", "/app/test_reports/pytest/pytest_iter118.xml"],
+  "action_items": [
+    "Validate category (EXPENSE_CATEGORIES) and spent_on (ISO date) in the PATCH /fin/rows/expense handler",
+    "Decide what editing an approved savings request's amount should do: block it, or adjust the linked ledger rows",
+    "Write the linked fin_transactions to sys_deletion_log when a savings request is hard-deleted",
+    "Use a distinct flag for archives that cascade from a savings request, so unarchive does not restore ledger rows that were archived on their own",
+    "Optional: block editing voided or correction ledger rows; batch the writes in rebuild_balances with bulk_write",
+    "Show the SA hint text only to super admins; raise the Edit button contrast"
+  ],
+  "critical_code_review_comments": [
+    "row_admin.py: _linked is async but awaits nothing; it could be a plain function",
+    "RowTools EditForm: a field cleared to '' is dropped from the body (filter v !== ''), so a note or description can never be cleared",
+    "FinancialTab expenses call uses raw axios with its own token header; the other calls use finApi. Consider a shared client"
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_row_admin.py"],
+  "success_rate": {"backend": "100% (8/8); 7 minor validation/consistency gaps", "frontend": "100% of the requested flows"},
+  "seed_data_creation": "Only temporary TEST_ ledger rows, savings requests and fin_resident_expenses on Z-Tim (74490b99...). All are deleted, along with their sys_deletion_log entries. Z-Tim is back to 7 ledger rows, Z-WILL was not touched, and purge_test_data dry run says 'Would remove 0 records'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run tests/test_fin_row_admin.py for regressions; it cleans up after itself, including the deletion log. To open the Financial tab directly in UI tests, set localStorage nex_token and nex_popout_<k>={kind:'campus_residents',payload:{focus:{residentId,tab:'financial'}}}, then go to /admin/w/campus_residents?k=<k>. The expenses and ledger lists are collapsed by default (financial-app-expenses-toggle / financial-ledger-toggle). Heather is a case_manager, so the expenses endpoint returns 404 for Z-Tim."
+}

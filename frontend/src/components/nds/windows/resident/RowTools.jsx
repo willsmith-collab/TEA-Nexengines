@@ -49,7 +49,7 @@ export function RowTools({ kind, row, onChanged, children }) {
       {children}
       <div className="flex flex-wrap gap-1.5 pb-1.5" data-testid={`row-tools-${row.id}`}>
         {row.archived && <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-amber-300">Archived{row.archive_reason ? ` · ${row.archive_reason}` : ""}</span>}
-        {!row.archived && <button type="button" onClick={() => setEditing((e) => !e)} data-testid={`row-edit-btn-${row.id}`} className={`${btn} border-white/15 text-nex-muted hover:text-nex-silver`}><Pencil className="h-3 w-3" /> Edit</button>}
+        {!row.archived && <button type="button" onClick={() => setEditing((e) => !e)} data-testid={`row-edit-btn-${row.id}`} className={`${btn} border-sky-400/50 text-sky-200`}><Pencil className="h-3 w-3" /> Edit</button>}
         {row.archived ? <button type="button" onClick={() => run(() => finApi.post(`/rows/${kind}/${row.id}/unarchive`, {}), "Restored · balances updated")} data-testid={`row-unarchive-btn-${row.id}`} className={`${btn} border-emerald-400/50 text-emerald-200`}><ArchiveRestore className="h-3 w-3" /> Unarchive</button>
           : <button type="button" onClick={archive} data-testid={`row-archive-btn-${row.id}`} className={`${btn} border-amber-400/50 text-amber-200`}><Archive className="h-3 w-3" /> Archive</button>}
         <button type="button" onClick={remove} data-testid={`row-delete-btn-${row.id}`} className={`${btn} border-red-400/50 text-red-300`}><Trash2 className="h-3 w-3" /> Delete</button>

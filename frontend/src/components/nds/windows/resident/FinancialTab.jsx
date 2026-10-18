@@ -116,7 +116,7 @@ export default function FinancialTab({ resident, focus }) {
   const payouts = d.legacy?.session_payouts || [];
   return (
     <div data-testid="financial-tab" className="space-y-6">
-      <p className="text-[11px] text-nex-muted">Super admins can edit, archive or permanently delete any money line here. Archiving takes it out of balances; unarchiving puts it back.</p>
+      {sa && <p className="text-[11px] text-nex-muted">Super admins can edit, archive or permanently delete any money line here. Archiving takes it out of balances; unarchiving puts it back.</p>}
       <Section title="Balances" testId="financial-balances">
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           {BUCKETS.map(([k, l]) => (

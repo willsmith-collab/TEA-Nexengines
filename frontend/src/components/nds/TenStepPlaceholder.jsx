@@ -10,7 +10,7 @@ export default function TenStepPlaceholder() {
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {Array.from({ length: 10 }, (_, i) => String(i + 1).padStart(2, "0")).map((n) => (
-          <div key={n} className="nds-step w-full text-left opacity-70" data-testid={`ten-step-b-${n}`}>
+          <div key={n} className="nds-step w-full text-left opacity-70 cursor-default pointer-events-none" data-testid={`ten-step-b-${n}`}>
             <span className="nds-step__bar" />
             <span className="nds-step__num">STEP {n}</span>
             <div className="font-serif text-[1.05rem] leading-snug font-semibold pr-8 mt-6 text-nex-muted">Label coming</div>
