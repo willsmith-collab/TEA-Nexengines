@@ -1,0 +1,28 @@
+{
+  "summary": "Tested hiding archived residents from staff work lists and counts. Backend: 22/22 pytest pass (tests/test_archived_hidden_lists.py) and the impact-flow regression passes 9/9. Without resident_id, none of these lists contain an archived resident: pillar-assignments (no status filter, plus pending, resident_submitted, staff_assessed), paychecks (view active and all), savings/requests, rent-roll, program-fees, and campus-checkout recent, board and history. With resident_id=<archived rid>, pillar-assignments, paychecks and savings still return that resident's records. sch/events hides events whose residents are all archived; the count matches Mongo, mixed events stay visible, and resident_id=<archived> still returns their events. pillar-health counts and the NEX-OS pillar KPIs (open, awaiting, assessed this month) match Mongo counts with resident_id $nin archived. /problems has no archived residents. In impact-flow, everyone on step 10 has next=='' and every other step still has a next action. Round trip on Z-Tim with seeded TEST_ rows (pillar assignment, paycheck, savings request, open checkout, past event, mixed event): all visible -> archive -> all hidden (still returned with resident_id=Z-Tim) -> unarchive -> all visible again. Afterwards Z-Tim was put back exactly as before: status active, housing, room assignment active, the sweep/return ledger rows and archived-funds rows deleted, TEST_ rows deleted. UI on /admin: the step 10 sheet shows Mark Nesbitt with no 'Next:' text; the step 04 sheet still shows 'Next:'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/lp/admin/savings-withdrawal-requests", "issue": "Not filtered. It currently returns 2 archived residents' requests (both approved, so 'pending' is unaffected). A pending request from an archived resident would show and be counted. The frontend does not appear to call it (no references in src)."},
+      {"endpoint": "GET /api/lp/admin/campus-checkout/board", "issue": "off_campus is filtered, but today_count and total still count archived residents' checkouts. These feed the 'Today · all-time' stat in LifePassContent."},
+      {"endpoint": "GET /api/fin/paychecks?view=archived", "issue": "The resident_id $nin filter also applies to view=archived, so the paycheck Archive view (no resident_id) hides 3 archived paychecks that belong to archived residents. Confirm this is intended, since 'history stays in the Archive'."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_archived_hidden_lists.py", "/app/test_reports/pytest/archived_hidden.xml"],
+  "action_items": [
+    "Optional: add not_archived(await archived_ids(db)) to /api/lp/admin/savings-withdrawal-requests (lifepass_money.py queue)",
+    "Optional: apply the same filter to today_count in campus-checkout/board",
+    "Decide whether paychecks view=archived should skip the archived-resident filter"
+  ],
+  "critical_code_review_comments": [
+    "archive cascade ends room assignments and sets housing=None, but unarchive_one does not restore them. An unarchived resident falls back to Impact Flow step 03 and has no bed (existing behavior; the test restores this by hand).",
+    "archived_ids() runs a distinct over re_residents on every list call. Fine at the current size (83 archived)."
+  ],
+  "updated_files": ["/app/backend/tests/test_archived_hidden_lists.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% (step 10 sheet check)"},
+  "seed_data_creation": "Temporary TEST_arch_* rows for Z-Tim in re_pillar_assignments, fin_paychecks, fin_savings_requests, re_campus_checkouts and sch_events. All removed in the test's finally block.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest tests/test_archived_hidden_lists.py. It archives and unarchives Z-Tim and fully restores him (room assignment, housing, ledger rows). Z-Tim stays active at Impact Flow step 04. Archive reason used: 'other' (or the last reason in the list)."
+}

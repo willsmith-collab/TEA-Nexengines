@@ -150,7 +150,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/admin/savings-withdrawal-requests")
     async def queue(status: Optional[str] = None, user=Depends(get_user)):  # noqa: ARG001
-        rows = await db[FC["savings_requests"]].find({"status": status} if status else {}, {"_id": 0}).sort("created_at", -1).to_list(1000)
+        from .archive import archived_ids, not_archived  # noqa: PLC0415
+        rows = await db[FC["savings_requests"]].find({**({"status": status} if status else {}), **not_archived(await archived_ids(db))}, {"_id": 0}).sort("created_at", -1).to_list(1000)
         names = {x["id"]: f"{x.get('preferred_name') or x.get('first_name', '')} {x.get('last_name', '')}".strip()
                  async for x in db[C["residents"]].find({"id": {"$in": list({x["resident_id"] for x in rows})}}, {"_id": 0, "id": 1, "first_name": 1,
                                                                                                               "last_name": 1, "preferred_name": 1})}

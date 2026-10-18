@@ -126,7 +126,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/admin/campus-checkout/board")
     async def board(user=Depends(get_user)):  # noqa: ARG001
-        off = await db[CHECKOUTS].find({"returned_at": None, **not_archived(await archived_ids(db))}, {"_id": 0}).sort("left_at", 1).to_list(500)
+        live = not_archived(await archived_ids(db))
+        off = await db[CHECKOUTS].find({"returned_at": None, **live}, {"_id": 0}).sort("left_at", 1).to_list(500)
         nowdt = datetime.now(timezone.utc)
         for o in off:
             o["minutes_out"] = int((nowdt - datetime.fromisoformat(o["left_at"])).total_seconds() // 60)
@@ -134,8 +135,8 @@ def build(db, get_user) -> APIRouter:
             o["due_at"] = due and due.isoformat()
             o["overdue_minutes"] = max(0, int((nowdt - due).total_seconds() // 60)) if due else None
         today = datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).isoformat()
-        return {"off_campus": off, "today_count": await db[CHECKOUTS].count_documents({"left_at": {"$gte": today}}),
-                "total": await db[CHECKOUTS].estimated_document_count(), "geofence": GEOFENCE}
+        return {"off_campus": off, "today_count": await db[CHECKOUTS].count_documents({"left_at": {"$gte": today}, **live}),
+                "total": await db[CHECKOUTS].count_documents(live), "geofence": GEOFENCE}
 
     @r.post("/admin/campus-checkout/{cid}/close")
     async def close(cid: str, body: CloseIn, user=Depends(get_user)):

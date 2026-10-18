@@ -568,3 +568,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-10-18 — Go-live prep (preview DB)
 - Refreshed all data from the old site (legacy_refresh → bulk residents → landlord). Purged 60 TEST-marked records via scripts/purge_test_data.py (re-run at cutover). See MIGRATION.md cutover order.
 - Pending user review: invoice_precedence duplicates (3), "john doe" archived resident (likely test), Z-WILL SMITH shows as "WILLTEST SMITHTEST" on old-site records (kept per user choice).
+
+## 2026-10-18 — Archived residents hidden from staff work (DONE, iteration_114)
+- Helper resident_engine/archive.py archived_ids()/not_archived(). Applied to: pillar-assignments, pillar-health, NEX-OS pillar KPIs, paychecks (not view=archived), savings requests (fin + lp admin queue), rent-roll/program-fees, campus checkout board/recent/history + counts, scheduler events (all-archived residents), Problems (already). Per-resident (resident_id=) calls still return history.
+- Impact Flow step 10 graduates have no "next" task.

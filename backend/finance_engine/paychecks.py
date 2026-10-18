@@ -103,7 +103,7 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail=f"status must be one of {sorted(STATUSES)}")
         arch = {"archived": True} if view == "archived" else {} if view == "all" else {"archived": {"$ne": True}}
         flt = {**arch, **{k: v for k, v in {"resident_id": resident_id, "status": status}.items() if v}}
-        if not resident_id:
+        if not resident_id and view != "archived":
             from resident_engine.archive import archived_ids, not_archived  # noqa: PLC0415
             flt.update(not_archived(await archived_ids(db)))
         return {"paychecks": await db[C["paychecks"]].find(flt, {"_id": 0}).sort("created_at", -1).to_list(limit)}
