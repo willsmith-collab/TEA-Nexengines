@@ -63,8 +63,17 @@ const CFG = {
   fields: (r) => [["Week", r.week_number], ["Date", r.checkin_date], ["Completed by", r.completed_by?.name], ["Employment", pretty(r.employment_status)], ["Hours", r.hours_worked], ["Income", money(r.income_this_week || 0)],
     ["Savings", money(r.savings_contribution || 0)], ["Fee paid", r.program_fee_paid ? "Yes" : "No"], ["Sessions", r.attended_sessions.map(pretty).join(", ")],
     ["Violations", r.house_rule_violations.map((v) => `${v.rule}: ${v.description}`).join("; ")], ["Mood", r.mood_rating], ["Notes", r.general_notes],
+    ["Counted", r.status === "draft" ? "On submit" : r.counted ? "Yes · $30 program cost ($15 pay + $15 in-kind)" : `No — ${r.not_counted_reason || "not counted"}`],
     ["Reviewed", r.reviewed_at && `${r.reviewed_by?.name} · ${r.reviewed_at.slice(0, 10)}`], ["Review notes", r.review_notes]],
   HeaderAction: CheckinReview,
+  prefill: (rid, day) => reApi.get("/checkins/prefill", { resident_id: rid, checkin_date: day || undefined }).then((p) => ({
+    values: { income_this_week: p.income_this_week, savings_contribution: p.savings_contribution },
+    hint: [
+      p.paycheck ? `Income and savings filled from the paycheck ending ${p.paycheck.pay_period_end}${p.paycheck.employer ? ` · ${p.paycheck.employer}` : ""}. Hours are yours to fill in.` : "No paycheck on file — enter income and savings by hand.",
+      p.review ? `Weekly review saved ${p.review.reviewed_at.slice(0, 10)} — ready to submit.` : "!No weekly review in the last 7 days — click Review at the top and save one before submitting.",
+      p.counts_from ? `Last counted check-in ${p.last_counted} · the next one counts from ${p.counts_from}.` : "First counted check-in for this resident.",
+    ],
+  })),
   Extra: ({ rec, reload }) => <DraftExtras key={`${rec.id}-${rec.history.length}`} rec={rec} reload={reload} />,
 };
 export default function ReCheckinsContent() { return <WorkflowContent cfg={CFG} />; }

@@ -43,6 +43,15 @@ export function WorkflowForm({ cfg, onDone, onCancel, onPick }) {
   const [f, setF] = useState(() => Object.fromEntries(cfg.form.map((x) => [x.k, x.type === "date" && !x.optional ? today() : x.type === "select" ? x.options[0][0] : ""])));
   const [opts, setOpts] = useState({ resident: [], staff: [], partner: [] });
   const [busy, setBusy] = useState(false);
+  const [hint, setHint] = useState(null);
+  const fill = (rid, day) => {
+    if (!cfg.prefill) return;
+    if (!rid) { setHint(null); return; }
+    cfg.prefill(rid, day).then(({ values, hint: h }) => {
+      setF((s) => ({ ...s, ...Object.fromEntries(Object.entries(values).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])) }));
+      setHint(h);
+    }).catch(() => setHint(null));
+  };
   useEffect(() => {
     if (cfg.form.some((x) => x.type === "resident")) (cfg.residentClient || finApi).get("/residents", { status: "active" }).then((d) => setOpts((o) => ({ ...o, resident: d.residents.map((r) => [r.id, `${r.first_name} ${r.last_name}`]) }))).catch(() => {});
     if (cfg.form.some((x) => x.type === "staff")) finApi.get("/session-payouts/staff").then((d) => setOpts((o) => ({ ...o, staff: d.staff.map((s) => [s.id, s.name || s.email]) }))).catch(() => {});
@@ -63,7 +72,8 @@ export function WorkflowForm({ cfg, onDone, onCancel, onPick }) {
         {cfg.form.map((x) => {
           const set = (e) => {
             setF((s) => ({ ...s, [x.k]: e.target.value }));
-            if (x.type === "resident") onPick?.(e.target.value ? { resident_id: e.target.value, name: e.target.selectedOptions[0]?.text } : null);
+            if (x.type === "resident") { onPick?.(e.target.value ? { resident_id: e.target.value, name: e.target.selectedOptions[0]?.text } : null); fill(e.target.value, f.checkin_date); }
+            if (x.k === "checkin_date" && f.resident_id) fill(f.resident_id, e.target.value);
           };
           const common = { value: f[x.k], onChange: set, "data-testid": `${cfg.testid}-form-${x.k}`, className: `${field} w-full`, required: !x.optional };
           const list = x.type === "select" ? x.options : x.type === "remote" ? opts[x.k] || [] : opts[x.type];
@@ -76,6 +86,7 @@ export function WorkflowForm({ cfg, onDone, onCancel, onPick }) {
           );
         })}
       </div>
+      {hint && <div data-testid={`${cfg.testid}-form-hint`} className="space-y-0.5 text-[11px] text-nex-muted">{hint.map((h) => <div key={h} className={h.startsWith("!") ? "text-amber-300" : ""}>{h.replace(/^!/, "")}</div>)}</div>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} data-testid={`${cfg.testid}-form-cancel`} className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">Cancel</button>
         <button type="submit" disabled={busy} data-testid={`${cfg.testid}-form-submit`} className={btnGold}>Create</button>

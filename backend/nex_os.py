@@ -924,7 +924,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_fin_05": {"metric": f"{fin_inv_open} OPEN",          "is_live": True},
             "cap_pillar_board": {"metric": f"{pillar_review} TO REVIEW", "is_live": True},
             "cap_re_lifepass": {"metric": f"{lp_out} OFF PROPERTY", "is_live": True},
-            "cap_fin_06": {"metric": f"{fin_po['approved_count']} TO PAY · ${fin_po['approved_total']:,.0f}", "is_live": True},
+            "cap_fin_06": {"metric": f"{fin_po['approved_count']} TO PAY · ${fin_po['approved_total']:,.0f} · {fin_po['checkins']['counted']} CHECK-INS · ${fin_po['checkins']['program_cost']:,.0f} COST · ${fin_po['checkins']['in_kind']:,.0f} IN-KIND", "is_live": True},
             "cap_fin_07": {"metric": f"{fin_rent['overdue_count']} OVERDUE · ${fin_rent['overdue_balance']:,.0f}", "is_live": True},
             "cap_par_01": {"metric": f"{par_pending} PENDING INVITES", "is_live": True},
             "cap_par_02": {"metric": f"{par_asg} ACTIVE", "is_live": True},

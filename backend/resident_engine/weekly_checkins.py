@@ -1,5 +1,5 @@
 """re_checkins — weekly check-ins: draft → submitted → reviewed (read-only). One per resident per program week."""
-from datetime import date
+from datetime import date, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,6 +11,7 @@ from .common import C, actor, new_id, now
 
 STATUSES = ("draft", "submitted", "reviewed")
 EMPLOYMENT = ("employed_full_time", "employed_part_time", "seeking", "unemployed", "unable_to_work")
+GAP_DAYS, PROGRAM_COST, PAYOUT, IN_KIND = 7, 30.0, 15.0, 15.0
 SESSIONS = ("case_management", "life_skills", "financial_literacy", "employment_readiness", "group", "faith", "recovery", "other")
 
 
@@ -101,6 +102,25 @@ def build(db, get_user) -> APIRouter:
         return {"count": await col.count_documents({"status": "submitted",
                                                     **({} if ids is None else {"resident_id": {"$in": ids}})})}
 
+    async def _review_ok(rid: str, day: str) -> Optional[dict]:
+        since = (date.fromisoformat(day) - timedelta(days=GAP_DAYS)).isoformat()
+        return await db["re_resident_reviews"].find_one({"resident_id": rid, "reviewed_at": {"$gte": since}}, {"_id": 0, "reviewed_at": 1, "reviewed_by": 1},
+                                                        sort=[("reviewed_at", -1)])
+
+    async def _last_counted(rid: str, exclude: str = "") -> Optional[dict]:
+        return await col.find_one({"resident_id": rid, "counted": True, "id": {"$ne": exclude}}, {"_id": 0, "checkin_date": 1}, sort=[("checkin_date", -1)])
+
+    @r.get("/prefill")
+    async def prefill(resident_id: str, checkin_date: Optional[str] = None, user=Depends(get_user)):
+        await resident_for(db, user, resident_id)
+        day = checkin_date or date.today().isoformat()
+        pc = await db.fin_paychecks.find_one({"resident_id": resident_id, "status": {"$ne": "voided"}, "archived": {"$ne": True}},
+                                             {"_id": 0, "gross_amount": 1, "split": 1, "employer": 1, "pay_period_end": 1}, sort=[("pay_period_end", -1), ("created_at", -1)])
+        last = await _last_counted(resident_id)
+        counts_from = last and (date.fromisoformat(last["checkin_date"]) + timedelta(days=GAP_DAYS)).isoformat()
+        return {"income_this_week": pc and pc.get("gross_amount"), "savings_contribution": pc and (pc.get("split") or {}).get("savings"),
+                "paycheck": pc, "review": await _review_ok(resident_id, day), "last_counted": last and last["checkin_date"], "counts_from": counts_from}
+
     @r.get("/{cid}")
     async def get_checkin(cid: str, user=Depends(get_user)):
         return (await _names([await _load(cid, user)]))[0]
@@ -147,8 +167,19 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail=f"Check-in is {rec['status']}")
         if not rec.get("employment_status") or rec.get("mood_rating") is None:
             raise HTTPException(status_code=422, detail="Employment status and mood rating are required to submit")
-        await col.update_one({"id": cid, "status": "draft"}, {"$set": {"status": "submitted", "submitted_at": now()},
-                                                              "$push": {"history": _hist(user, "draft", "submitted")}})
+        if not await _review_ok(rec["resident_id"], rec["checkin_date"]):
+            raise HTTPException(status_code=422, detail=f"Save this resident's weekly review first (Review button at the top) — one saved in the {GAP_DAYS} days before the check-in date is required")
+        last = await _last_counted(rec["resident_id"], cid)
+        gap = last and (date.fromisoformat(rec["checkin_date"]) - date.fromisoformat(last["checkin_date"])).days
+        counted = not last or gap >= GAP_DAYS
+        extra = {"counted": counted, "program_cost": PROGRAM_COST if counted else 0, "payout_amount": PAYOUT if counted else 0, "in_kind_amount": IN_KIND if counted else 0,
+                 "not_counted_reason": None if counted else f"Only {gap} day{'s' if gap != 1 else ''} since the last counted check-in ({last['checkin_date']}) — {GAP_DAYS} must pass"}
+        moved = await col.update_one({"id": cid, "status": "draft"}, {"$set": {"status": "submitted", "submitted_at": now(), **extra},
+                                                                      "$push": {"history": _hist(user, "draft", "submitted", "counted" if counted else extra["not_counted_reason"])}})
+        if counted and moved.modified_count:
+            from finance_engine.session_payouts import checkin_payout  # noqa: PLC0415
+            extra["payout_id"] = await checkin_payout(db, rec, user, PAYOUT, PROGRAM_COST, IN_KIND)
+            await col.update_one({"id": cid}, {"$set": {"payout_id": extra["payout_id"]}})
         return await get_checkin(cid, user)
 
     @r.patch("/{cid}/review")

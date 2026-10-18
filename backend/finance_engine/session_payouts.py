@@ -45,7 +45,22 @@ def _view(p: dict) -> dict:
 
 async def payout_summary(db) -> dict:
     rows = await db[C["session_payouts"]].find({"status": "approved"}, {"_id": 0, "gross_amount": 1}).to_list(10000)
-    return {"approved_count": len(rows), "approved_total": round(sum(r["gross_amount"] for r in rows), 2)}
+    ck = await db[C["session_payouts"]].find({"source": "weekly_checkin", "status": {"$ne": "voided"}}, {"_id": 0, "program_cost": 1, "gross_amount": 1, "in_kind_amount": 1}).to_list(100000)
+    return {"approved_count": len(rows), "approved_total": round(sum(r["gross_amount"] for r in rows), 2),
+            "checkins": {"counted": len(ck), "program_cost": round(sum(r.get("program_cost") or 0 for r in ck), 2),
+                         "payout": round(sum(r["gross_amount"] for r in ck), 2), "in_kind": round(sum(r.get("in_kind_amount") or 0 for r in ck), 2)}}
+
+
+async def checkin_payout(db, rec: dict, user: dict, pay: float, cost: float, in_kind: float) -> str:
+    """A counted weekly check-in: $cost program cost = $pay to the case manager specialist (waits for approval) + $in_kind in-kind services."""
+    who = rec.get("completed_by") or actor(user)
+    doc = {"id": new_id(), "staff_id": who.get("id"), "resident_ids": [rec["resident_id"]], "session_date": rec["checkin_date"], "session_type": "case_management",
+           "hours": 1, "rate_per_hour": pay, "gross_amount": pay, "notes": f"Weekly check-in · week {rec.get('week_number')}", "source": "weekly_checkin", "checkin_id": rec["id"],
+           "program_cost": cost, "in_kind_amount": in_kind, "status": "draft", "approved_by": None, "approved_at": None, "paid_by": None, "paid_at": None,
+           "void_reason": None, "ledger_txn_id": None, "document_url": None, "history": [history_entry(user, None, "draft", "Counted weekly check-in")],
+           "created_by": actor(user), "engine_recommendation": ENGINE, "created_at": now()}
+    await db[C["session_payouts"]].insert_one(dict(doc))
+    return doc["id"]
 
 
 def build(db, get_user) -> APIRouter:
