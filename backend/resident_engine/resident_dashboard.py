@@ -5,6 +5,8 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends
 
+from .common import C
+
 PILLARS = [("PILLAR_1_INNER", "case_mgmt", "Case Mgmt"), ("PILLAR_2_VOCATION", "life_skills", "Life Skills"),
            ("PILLAR_3_SPIRIT", "spiritual", "Spiritual"), ("PILLAR_4_DAILY", "checkin_pillar", "Check-In")]
 STATE = {"pending": "Pending response", "resident_submitted": "Needs verification", "staff_assessed": "Verified"}
@@ -64,7 +66,7 @@ def build(db, get_user) -> APIRouter:
             for rid in i["resident_ids"]:
                 inc[rid] = inc.get(rid, 0) + 1
         memos = {}
-        async for m in db.resident_memos.find({**q, "status": {"$in": ["awaiting_reply", "response_received"]}, "deleted_at": None, "archived_at": None}, {"_id": 0, "resident_id": 1}):
+        async for m in db[C["memos"]].find({**q, "status": "open"}, {"_id": 0, "resident_id": 1}):  # same source as the resident's Memo Board tab
             memos[m["resident_id"]] = memos.get(m["resident_id"], 0) + 1
         seen = {}
         for coll in ("re_portal_tokens", "resident_portal_tokens"):
