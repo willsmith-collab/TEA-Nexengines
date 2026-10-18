@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { ChevronDown, ArrowRight } from "lucide-react";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 const CHIPS = {
   not_started:        { label: "Not Started", cls: "border-white/15 text-nex-muted" },
@@ -55,6 +56,7 @@ export default function PillarResidentDropdown({ pillarId, residents, assignment
                 <button type="button" onClick={() => onOpen(r, name)} data-testid={`pillar-residents-row-${pillarId}-${r.id}`}
                   className="w-full flex items-center gap-3 px-4 py-2 text-left hover:bg-nex-gold/5 transition-colors">
                   <span className="flex-1 min-w-0 truncate text-sm text-nex-silver">{name}</span>
+                  <OpenResidentButton residentId={r.id} name={name} testid={`open-resident-pdd-${pillarId}-${r.id}`} />
                   <span data-testid={`pillar-residents-chip-${pillarId}-${r.id}`}
                     className={`inline-flex px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-[0.2em] uppercase ${CHIPS[status].cls}`}>
                     {CHIPS[status].label}

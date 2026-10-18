@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { reApi, errMsg, rePref, INTAKE_LABEL, INTAKE_TONE } from "@/lib/residentApi";
 import { inputCls, Pill, Empty, ErrorLine } from "./ui";
 import { ArchiveViewChips, countViews, inView, normView } from "@/components/nds/ArchiveView";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 /** Scoped resident list (SA: all, case manager: assigned) with intake chips; persists the selection under tea_resident_*. */
 export function ResidentPicker({ prefKey, filterIntake = false, onPick, testid, extra }) {
@@ -32,6 +33,7 @@ export function ResidentPicker({ prefKey, filterIntake = false, onPick, testid, 
           {list.map((r) => (
             <li key={r.id}><button type="button" onClick={() => onPick(r)} data-testid={`${testid}-row-${r.id}`} className="w-full px-3 py-2 flex items-center gap-3 text-left text-sm hover:bg-nex-gold/5 transition-colors">
               <span className="text-nex-silver flex-1 truncate">{r.first_name} {r.last_name}</span>
+              <OpenResidentButton residentId={r.id} name={`${r.first_name} ${r.last_name}`} testid={`open-resident-${testid}-${r.id}`} />
               {r.status === "archived" && <Pill tone="yellow" data-testid={`${testid}-archived-${r.id}`}>Archived</Pill>}
               <Pill tone="dim">Phase {r.current_phase}</Pill>
               <Pill tone={INTAKE_TONE[r.intake_status || "not_started"]} data-testid={`${testid}-intake-${r.id}`}>{INTAKE_LABEL[r.intake_status || "not_started"]}</Pill>

@@ -3,6 +3,7 @@ import { ArrowRight, Loader2, RotateCw, Wallet } from "lucide-react";
 import { finApi, finErr, finPref, money, BUCKETS, BUCKET_LABEL } from "@/lib/financeApi";
 import FinLedgerDetail from "@/components/nds/windows/finance/FinLedgerDetail";
 import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 
 function ResidentRow({ r, onOpen }) {
@@ -12,6 +13,7 @@ function ResidentRow({ r, onOpen }) {
         className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
         <div className="w-44 shrink-0 min-w-0">
           <div className="text-nex-silver font-medium truncate">{r.first_name} {r.last_name}</div>
+          <OpenResidentButton residentId={r.id} name={`${r.first_name} ${r.last_name}`} className="mt-1 mr-1" />
           <span className={`inline-flex mt-1 px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-[0.2em] uppercase ${
             r.status === "active" ? "border-emerald-400/40 text-emerald-300" : r.status === "archived" ? "border-amber-400/40 text-amber-300" : "border-white/15 text-nex-muted"}`}>{r.status}</span>
         </div>

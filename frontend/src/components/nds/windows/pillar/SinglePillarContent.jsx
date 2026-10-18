@@ -3,6 +3,7 @@ import { Heart, GraduationCap, BookOpen, Home, ArrowRight, AlertTriangle, Loader
 import { pillarApi, pillarErr, label, pillarDot } from "@/lib/pillarApi";
 import PillarResidentDetail from "@/components/nds/windows/pillar/PillarResidentDetail";
 import PillarResidentDropdown from "@/components/nds/windows/pillar/PillarResidentDropdown";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 const ICONS = { Heart, GraduationCap, BookOpen, Home };
 const OPEN = (a) => a.status !== "staff_assessed";
@@ -14,6 +15,7 @@ function ResidentRow({ a, onOpen }) {
       <button type="button" onClick={() => onOpen(a)} data-testid={`pillar-row-${a.pillar_id}-${a.resident_id}`}
         className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-white/5 transition-colors">
         <span className="flex-1 min-w-0 truncate text-sm text-nex-silver">{a.resident_name || "Resident"}</span>
+        <OpenResidentButton residentId={a.resident_id} name={a.resident_name} testid={`open-resident-pillar-${a.pillar_id}-${a.resident_id}`} />
         <span className="font-mono text-[10px] text-nex-muted">Wk {a.program_week}</span>
         <span className={`font-mono text-[9px] tracking-[0.14em] uppercase px-2 py-0.5 rounded-full border ${
           status === "overdue" ? "border-red-400/50 text-red-300" : status === "resident_submitted" ? "border-nex-gold/50 text-nex-gold" : "border-white/15 text-nex-muted"}`}>
@@ -77,7 +79,7 @@ function AssignPicker({ pillar, residents, onPick, onClose }) {
       <ul className="max-h-[520px] overflow-y-auto divide-y divide-white/5 border border-white/5 rounded-sm">
         {list.map((r) => (
           <li key={r.id}><button type="button" data-testid={`pillar-assign-pick-${r.id}`} onClick={() => onPick(r)}
-            className="w-full text-left px-3 py-2 text-sm text-nex-silver hover:bg-white/5">{r.first_name} {r.last_name}</button></li>
+            className="w-full text-left px-3 py-2 text-sm text-nex-silver hover:bg-white/5 flex items-center gap-2"><span className="flex-1">{r.first_name} {r.last_name}</span><OpenResidentButton residentId={r.id} name={`${r.first_name} ${r.last_name}`} testid={`open-resident-pick-${r.id}`} /></button></li>
         ))}
         {!list.length && <li className="px-3 py-6 text-center text-xs text-nex-muted">No residents match.</li>}
       </ul>

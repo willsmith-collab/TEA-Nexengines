@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { BellRing, Eye, Loader2, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 import { AUD_LABEL, docsApi, docsErr } from "@/lib/docsApi";
 import { btnGold, Empty, ErrorBox, Loading, useLoad, when } from "@/components/nds/windows/finance/parts";
 
@@ -55,7 +56,7 @@ export function GridTab() {
               {docs.map((d) => <th key={d.id} className="px-3 py-2 max-w-[140px] font-normal" title={d.title}><span className="line-clamp-2">{d.title}</span>{!d.required && <span className="block text-[10px]">optional</span>}</th>)}</tr></thead>
             <tbody className="divide-y divide-white/5">
               {shown.map((p) => <tr key={p.id} data-testid={`docs-grid-row-${p.id}`}>
-                <td className="px-3 py-2 text-nex-silver whitespace-nowrap sticky left-0 bg-[#0b0f1a]">{p.name}{p.missing > 0 && <span className="ml-2 text-xs text-amber-300">{p.missing} waiting</span>}</td>
+                <td className="px-3 py-2 text-nex-silver whitespace-nowrap sticky left-0 bg-[#0b0f1a]">{p.name}{aud === "resident" && <OpenResidentButton residentId={p.id} name={p.name} className="ml-2" />}{p.missing > 0 && <span className="ml-2 text-xs text-amber-300">{p.missing} waiting</span>}</td>
                 {docs.map((d) => { const c = p.cells[d.id]; const [m, tone] = c ? MARK[c.status] || ["?", ""] : ["–", "text-nex-muted"]; const k = `${p.id}:${d.id}`;
                   return <td key={d.id} className="px-3 py-2 relative"><button type="button" onClick={() => setMenu(menu === k ? null : k)} data-testid={`docs-cell-${p.id}-${d.id}`} className={`w-8 h-8 rounded-sm hover:bg-white/5 ${tone}`}>{m}</button>
                     {menu === k && <CellMenu cell={c} doc={d} person={p} canExcuse={canExcuse} onClose={() => setMenu(null)} reload={load} />}</td>; })}

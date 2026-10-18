@@ -1,6 +1,7 @@
 import React from "react";
 import { finApi, money } from "@/lib/financeApi";
 import { Chip, Empty, ErrorBox, Loading, useLoad, when } from "@/components/nds/windows/finance/parts";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 const useHistory = (vendorId) => useLoad(() => finApi.get(`/vendors/${vendorId}/landlord-history`), [vendorId]);
 const th = "px-3 py-2 font-normal";
@@ -39,7 +40,7 @@ export function LandlordEscrowTab({ vendor }) {
                   {d.escrow.map((e) => (
                     <tr key={e.id} data-testid={`fin-landlord-escrow-row-${e.id}`} className="border-t border-white/5">
                       <td className="px-3 py-2 font-mono text-[11px] text-nex-muted whitespace-nowrap">{when(e.occurred_at)}</td>
-                      <td className="px-3 py-2 text-sm text-nex-silver">{e.resident_name || "—"}</td>
+                      <td className="px-3 py-2 text-sm text-nex-silver"><span className="inline-flex items-center gap-2">{e.resident_name || "—"}<OpenResidentButton residentId={e.resident_id} name={e.resident_name} testid={`open-resident-escrow-${e.id}`} /></span></td>
                       <td className="px-3 py-2 text-xs text-nex-muted">{e.employer_name || e.notes || "—"}</td>
                       <td className="px-3 py-2 font-mono text-[10px] text-nex-muted">{e.cycle}</td>
                       <td className="px-3 py-2"><Chip tone={e.kind === "credit" ? "green" : "orange"}>{e.kind === "credit" ? "Held" : "Paid out"}</Chip></td>

@@ -5,6 +5,7 @@ import { Pill, Empty, ErrorLine } from "@/components/nds/windows/resident/ui";
 import { AuditRow, ResidentControls, StaffAccess, STATUS_TONE } from "@/components/nds/windows/resident/SaParts";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { ArchiveViewChips, countViews, inView, normView } from "@/components/nds/ArchiveView";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"]];
 
@@ -40,6 +41,7 @@ export default function ReSaControlsContent() {
               <li key={r.id}>
                 <button type="button" onClick={() => setOpen(open === r.id ? null : r.id)} data-testid={`sa-res-${r.id}`} className="w-full px-3 py-2 flex items-center gap-3 text-left text-sm hover:bg-nex-gold/5 transition-colors">
                   <span className="flex-1 text-nex-silver">{r.first_name} {r.last_name}</span>
+                  <OpenResidentButton residentId={r.id} name={`${r.first_name} ${r.last_name}`} />
                   <Pill tone={STATUS_TONE[r.status] || "dim"} data-testid={`sa-res-status-${r.id}`}>{pretty(r.status)}</Pill>
                   <Pill tone="dim" data-testid={`sa-res-phase-${r.id}`}>Phase {r.current_phase}</Pill>
                   <span className="text-[11px] text-nex-muted hidden sm:inline">{r.case_manager?.name || "no case manager"}</span>

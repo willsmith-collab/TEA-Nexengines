@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { KeyRound, X } from "lucide-react";
 import { toast } from "sonner";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/re`;
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
@@ -25,7 +26,7 @@ export default function PinResetRequests() {
             <li key={x.id} data-testid={`lp-pin-reset-${x.id}`} className="flex items-center gap-3 px-4 py-2 text-sm">
               <KeyRound className="h-4 w-4 text-amber-300 shrink-0" />
               <div className="flex-1 min-w-0">
-                <div className="text-white truncate">{x.resident_name}</div>
+                <div className="text-white truncate flex items-center gap-2">{x.resident_name}<OpenResidentButton residentId={x.resident_id} name={x.resident_name} testid={`open-resident-pin-${x.id}`} /></div>
                 <div className="text-[11px] text-nex-muted">phone ending {x.phone_last4} · {new Date(x.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}{x.texted ? " · case manager texted" : ""}</div>
               </div>
               <span className="text-[11px] text-nex-muted hidden sm:inline">Set a new PIN on their Pillar page</span>

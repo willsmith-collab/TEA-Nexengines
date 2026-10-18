@@ -5,6 +5,7 @@ import { btnGold, Chip, Empty, ErrorBox, Loading, StatusFilter, SummaryChip, use
 import { DocAttach, HistoryList, RefLedger } from "@/components/nds/windows/finance/recordParts";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { WorkflowActions, WorkflowForm } from "@/components/nds/windows/finance/WorkflowParts";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 function Detail({ cfg, id, onBack }) {
   const [tab, setTab] = useState("details");
@@ -88,6 +89,7 @@ export default function WorkflowContent({ cfg }) {
               <li key={r.id} data-testid={`${cfg.testid}-row-${r.id}`} onClick={() => setSelected(r.id)} className="px-5 py-3 space-y-2 cursor-pointer hover:bg-nex-gold/5 transition-colors">
                 <div className="flex flex-wrap items-center gap-3">
                   {cfg.row(r)}
+                  {cfg.residentLink !== false && <OpenResidentButton residentId={r.resident_id} name={r.resident_name} testid={`open-resident-${cfg.testid}-${r.id}`} />}
                   <Chip tone={tone} data-testid={`${cfg.testid}-status-${r.id}`}>{l}</Chip>
                   <span data-testid={`${cfg.testid}-amount-${r.id}`} className="ml-auto font-mono text-sm text-nex-gold">{cfg.amount(r)}</span>
                 </div>

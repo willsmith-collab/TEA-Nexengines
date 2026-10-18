@@ -3,6 +3,7 @@ import axios from "axios";
 import { Loader2, RefreshCw, Search } from "lucide-react";
 import { FIX_GUIDES } from "@/lib/fixGuides";
 import { HowToFix } from "@/components/nds/HowToFix";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/problems`;
 const when = (v) => (v ? String(v).slice(0, 10) : "");
@@ -48,6 +49,7 @@ export default function OpsProblemsContent() {
             <div className="flex flex-wrap items-baseline gap-2">
               <span className="text-sm text-amber-200 font-medium">{p.title}</span>
               {p.resident_name && <span className="text-sm text-nex-silver">· {p.resident_name}</span>}
+              {p.resident_id && <OpenResidentButton residentId={p.resident_id} name={p.resident_name} testid={`open-resident-problem-${p.id}`} />}
               <span className="ml-auto font-mono text-[10px] text-nex-muted">{when(p.since)}</span>
             </div>
             {p.detail && <div className="text-xs text-nex-muted">{p.detail}</div>}

@@ -6,6 +6,7 @@ import { btnGold, Chip, Empty, ErrorBox, field, Loading, OBLIGATION_CHIP, Status
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import ObligationActions from "@/components/nds/windows/finance/ObligationActions";
 import ObligationDetail from "@/components/nds/windows/finance/ObligationDetail";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 function GenerateForm({ cfg, onDone, onCancel }) {
   const [f, setF] = useState({ period_start: "", period_end: "", amount_due: "", fee_type: cfg.feeTypes?.[0]?.[0] });
@@ -83,6 +84,7 @@ export default function ObligationContent({ cfg }) {
               <li key={r.id} data-testid={`${cfg.testid}-row-${r.id}`} onClick={() => setSelected(r.id)} className="px-5 py-3 space-y-2 cursor-pointer hover:bg-nex-gold/5 transition-colors">
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="text-nex-silver font-medium w-44 truncate">{r.resident_name}</span>
+                  <OpenResidentButton residentId={r.resident_id} name={r.resident_name} testid={`open-resident-obl-${r.id}`} />
                   <span className="font-mono text-[10px] text-nex-muted">{r.period_start} → {r.period_end}</span>
                   {cfg.feeTypes && <Chip tone="purple" data-testid={`${cfg.testid}-type-${r.id}`}>{(cfg.feeTypes.find((x) => x[0] === r.fee_type) || [, r.fee_type])[1]}</Chip>}
                   <Chip tone={tone} data-testid={`${cfg.testid}-status-${r.id}`}>{l}</Chip>

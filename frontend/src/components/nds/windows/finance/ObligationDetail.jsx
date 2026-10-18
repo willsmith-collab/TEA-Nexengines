@@ -4,6 +4,7 @@ import { finApi, money } from "@/lib/financeApi";
 import { Chip, ErrorBox, Loading, OBLIGATION_CHIP, useLoad, when } from "@/components/nds/windows/finance/parts";
 import { DocAttach, HistoryList, RefLedger } from "@/components/nds/windows/finance/recordParts";
 import ObligationActions from "@/components/nds/windows/finance/ObligationActions";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 const F = ({ l, v, t }) => <div className="space-y-0.5"><div className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">{l}</div><div data-testid={t} className="text-sm text-nex-silver">{v || "—"}</div></div>;
 
@@ -42,7 +43,7 @@ export default function ObligationDetail({ cfg, recordId, onBack }) {
     <div data-testid={`${cfg.testid}-detail`} className="flex flex-col h-full">
       <div className="px-5 pt-4 space-y-3 border-b border-white/10">
         {back}
-        <div className="flex items-center gap-3"><h3 className="text-lg text-nex-silver font-semibold">{rec.resident_name} · {rec.period_start}</h3><Chip tone={tone} data-testid={`${cfg.testid}-detail-status`}>{l}</Chip></div>
+        <div className="flex items-center gap-3"><h3 className="text-lg text-nex-silver font-semibold">{rec.resident_name} · {rec.period_start}</h3><OpenResidentButton residentId={rec.resident_id} name={rec.resident_name} /><Chip tone={tone} data-testid={`${cfg.testid}-detail-status`}>{l}</Chip></div>
         <div className="flex gap-4">
           {tabs.map(([id, label]) => (
             <button key={id} type="button" onClick={() => setTab(id)} data-testid={`${cfg.testid}-tab-${id}`} aria-pressed={tab === id}

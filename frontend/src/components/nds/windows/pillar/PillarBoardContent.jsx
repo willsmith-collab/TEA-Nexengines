@@ -7,6 +7,7 @@ import { BoardCell, QueueButtons } from "./boardParts";
 import ReviewPanel from "./ReviewPanel";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 const KIND = { PILLAR_1_INNER: "pillar_1_inner", PILLAR_2_VOCATION: "pillar_2_vocation", PILLAR_3_SPIRIT: "pillar_3_spirit", PILLAR_4_DAILY: "pillar_4_daily" };
 
@@ -82,7 +83,7 @@ export default function PillarBoardContent({ win }) {
             {shown.map((r) => (
               <tr key={r.resident_id} data-testid={`pillar-board-row-${r.resident_id}`} className="border-t border-white/5 align-top">
                 <td className="px-3 py-2">
-                  <div className="text-sm text-nex-silver">{r.name}{r.archived && <span data-testid={`pillar-board-archived-${r.resident_id}`} className="ml-2 px-1.5 py-0.5 rounded-full border border-amber-400/40 text-amber-300 font-mono text-[8px] tracking-[0.18em] uppercase">Archived</span>}</div>
+                  <div className="text-sm text-nex-silver flex flex-wrap items-center gap-2">{r.name}<OpenResidentButton residentId={r.resident_id} name={r.name} />{r.archived && <span data-testid={`pillar-board-archived-${r.resident_id}`} className="ml-2 px-1.5 py-0.5 rounded-full border border-amber-400/40 text-amber-300 font-mono text-[8px] tracking-[0.18em] uppercase">Archived</span>}</div>
                   <div className="font-mono text-[10px] text-nex-muted">Day {r.program_day} · should be wk {r.expected_week}</div>
                 </td>
                 {data.pillars.map((p) => {

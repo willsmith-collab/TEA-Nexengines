@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { reApi, errMsg, fmtDateTime, pretty } from "@/lib/residentApi";
 import { Switch } from "@/components/ui/switch";
 import { inputCls, GoldButton, Pill, Empty } from "./ui";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 export const STATUS_TONE = { active: "green", on_leave: "yellow", graduated: "blue", exited: "dim", suspended: "red", archived: "yellow" };
 
@@ -74,5 +75,5 @@ export function StaffAccess() {
 }
 
 export const AuditRow = ({ r, children }) => (
-  <li data-testid={`sa-audit-${r.id}`} className="px-3 py-2 flex items-center gap-3 text-sm"><span className="flex-1 text-nex-silver">{r.first_name} {r.last_name}</span><Pill tone={STATUS_TONE[r.status] || "dim"}>{pretty(r.status)}</Pill>{children}</li>
+  <li data-testid={`sa-audit-${r.id}`} className="px-3 py-2 flex items-center gap-3 text-sm"><span className="flex-1 text-nex-silver">{r.first_name} {r.last_name}</span><OpenResidentButton residentId={r.id} name={`${r.first_name} ${r.last_name}`} testid={`open-resident-audit-${r.id}`} /><Pill tone={STATUS_TONE[r.status] || "dim"}>{pretty(r.status)}</Pill>{children}</li>
 );

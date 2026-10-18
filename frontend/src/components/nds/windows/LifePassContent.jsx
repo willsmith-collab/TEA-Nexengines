@@ -4,6 +4,7 @@ import axios from "axios";
 import { AlertTriangle, Loader2, MapPin, RotateCw, Search } from "lucide-react";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { toast } from "sonner";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 const BASE = `${process.env.REACT_APP_BACKEND_URL}/api/lp/admin/campus-checkout`;
 const auth = () => ({ Authorization: `Bearer ${localStorage.getItem("nex_token")}` });
@@ -51,6 +52,7 @@ function OutRow({ o, stale, onDone }) {
   return (
     <li data-testid={`lp-out-${o.id}`} className={`px-4 py-2.5 flex flex-wrap items-center gap-3 ${late ? "bg-red-500/10" : ""}`}>
       <span className="text-sm text-nex-silver font-medium min-w-[180px]">{o.resident_name}</span>
+      <OpenResidentButton residentId={o.resident_id} name={o.resident_name} testid={`open-resident-lp-${o.id}`} />
       <span className="text-xs text-nex-chrome flex-1">{o.destination || "No destination given"}{o.note ? ` · ${o.note}` : ""}</span>
       <span className="text-[11px] text-nex-muted">left {when(o.left_at)}{o.expected_return ? ` · back by ${o.expected_return}` : ""}</span>
       <span className={`inline-flex items-center gap-1 text-[10px] ${geo[1]}`}><MapPin className="h-3 w-3" />{geo[0]}</span>
@@ -88,7 +90,7 @@ function History() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} data-testid={`lp-history-row-${r.id}`} className="border-t border-white/5">
-                  <td className="px-3 py-1.5 text-nex-silver">{r.resident_name}</td>
+                  <td className="px-3 py-1.5 text-nex-silver"><span className="inline-flex items-center gap-2">{r.resident_name}<OpenResidentButton residentId={r.resident_id} name={r.resident_name} testid={`open-resident-lph-${r.id}`} /></span></td>
                   <td className="px-3 py-1.5 text-nex-chrome">{r.destination || "—"}</td>
                   <td className="px-3 py-1.5 text-nex-muted whitespace-nowrap">{when(r.left_at)}</td>
                   <td className="px-3 py-1.5 whitespace-nowrap">{r.returned_at ? <span className="text-nex-muted">{when(r.returned_at)}</span> : <span className="text-amber-300">Still out</span>}</td>

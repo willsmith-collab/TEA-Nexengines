@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Loader2, RotateCw } from "lucide-react";
 import { finErr, finPref } from "@/lib/financeApi";
 import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 export const field = "[color-scheme:dark] bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver text-sm px-3 py-2 rounded-sm";
 export const btn = "px-3 py-1.5 rounded-sm border font-mono text-[10px] tracking-[0.18em] uppercase transition-colors disabled:opacity-40";
@@ -61,6 +62,7 @@ export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents
             <button type="button" onClick={() => onOpen(r)} data-testid={`${prefix}-row-${r.id}`}
               className="flex-1 min-w-0 text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
               <span className="flex-1 min-w-0 truncate text-nex-silver font-medium">{r.first_name} {r.last_name}</span>
+              <OpenResidentButton residentId={r.id} name={`${r.first_name} ${r.last_name}`} testid={`open-resident-${prefix}-${r.id}`} />
               {r.status === "archived" && <Chip tone="orange" data-testid={`${prefix}-archived-${r.id}`}>Archived</Chip>}
               {renderRight(r)}
               <ArrowRight className="h-3.5 w-3.5 text-nex-muted shrink-0" />
@@ -89,7 +91,7 @@ export function DetailShell({ prefix, tabs, resident, title, backLabel = "All re
         <button type="button" onClick={onBack} data-testid={`${prefix}-back`} className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">
           <ArrowLeft className="h-3 w-3" /> {backLabel}
         </button>
-        <h3 data-testid={`${prefix}-detail-name`} className="text-lg text-nex-silver font-semibold">{title ?? `${resident.first_name} ${resident.last_name}`}</h3>
+        <div className="flex items-center gap-3"><h3 data-testid={`${prefix}-detail-name`} className="text-lg text-nex-silver font-semibold">{title ?? `${resident.first_name} ${resident.last_name}`}</h3><OpenResidentButton residentId={resident.id} name={`${resident.first_name} ${resident.last_name}`} testid={`open-resident-${prefix}-detail`} /></div>
         <div className="flex gap-4">
           {tabs.map((t) => (
             <button key={t.id} type="button" onClick={() => setTab(t.id)} data-testid={`${prefix}-tab-${t.id}`} aria-pressed={tab === t.id}

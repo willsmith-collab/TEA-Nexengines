@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import LedgerTab from "@/components/nds/windows/finance/LedgerTab";
 import BalancesTab from "@/components/nds/windows/finance/BalancesTab";
+import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 const TABS = [
   { id: "ledger", label: "Ledger", Tab: LedgerTab },
@@ -17,7 +18,7 @@ export default function FinLedgerDetail({ resident, onBack }) {
         <button type="button" onClick={onBack} data-testid="fin-ledger-back" className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">
           <ArrowLeft className="h-3 w-3" /> All residents
         </button>
-        <h3 data-testid="fin-ledger-detail-name" className="text-lg text-nex-silver font-semibold">{resident.first_name} {resident.last_name}</h3>
+        <div className="flex items-center gap-3"><h3 data-testid="fin-ledger-detail-name" className="text-lg text-nex-silver font-semibold">{resident.first_name} {resident.last_name}</h3><OpenResidentButton residentId={resident.id} name={`${resident.first_name} ${resident.last_name}`} /></div>
         <div className="flex gap-4">
           {TABS.map((t) => (
             <button key={t.id} type="button" onClick={() => setTab(t.id)} data-testid={`fin-ledger-tab-${t.id}`} aria-pressed={tab === t.id}
