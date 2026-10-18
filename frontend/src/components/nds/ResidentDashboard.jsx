@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { ArrowUpRight, Check, ChevronRight, Move } from "lucide-react";
+import ArrangeGrid from "@/components/nds/ArrangeGrid";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 import { useFloatingWindows } from "@/lib/floatingWindows";
@@ -7,6 +8,8 @@ import { reApi } from "@/lib/residentApi";
 
 const usd = (n) => `$${Math.round(n || 0).toLocaleString()}`;
 const ENGINE_TONE = { Pillars: "text-violet-300", Finance: "text-emerald-300", Schedule: "text-sky-300", Campus: "text-amber-300" };
+const ORDER_KEY = "rd_card_order";
+const GRID = "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7";
 
 function Stat({ label, value, tone = "text-nex-silver", testid }) {
   return <div className="nds-card px-4 py-3" data-testid={testid}><div className="nds-label-dim">{label}</div><div className={`mt-1 text-xl font-serif ${tone}`}>{value}</div></div>;
@@ -16,6 +19,7 @@ function PillCard({ c, onOpen }) {
   const total = c.need_count + c.done_count || 1;
   return (
     <button type="button" onClick={onOpen} data-testid={`rd-card-${c.key}`} className="nds-card h-full flex flex-col text-left p-3 hover:border-nex-gold/50 transition-colors">
+      <div className={`font-mono text-[9px] tracking-[0.2em] uppercase ${ENGINE_TONE[c.engine]}`}>{c.engine}</div>
       <div className="flex items-start justify-between gap-2"><span className="text-sm text-nex-silver font-medium leading-tight">{c.label}</span><ChevronRight className="h-4 w-4 opacity-40 shrink-0" /></div>
       <div className="mt-auto pt-2 flex items-baseline gap-2">
         <span data-testid={`rd-need-${c.key}`} className={`text-2xl font-serif ${c.need_count ? "text-red-300" : "text-emerald-300"}`}>{c.need_count}</span>
@@ -65,6 +69,9 @@ function CardSheet({ c, onClose }) {
 export default function ResidentDashboard() {
   const [d, setD] = useState(null);
   const [open, setOpen] = useState(null);
+  const [arranging, setArranging] = useState(false);
+  const [order, setOrder] = useState(() => { try { return JSON.parse(localStorage.getItem(ORDER_KEY)) || []; } catch { return []; } });
+  const save = (o) => { setOrder(o); localStorage.setItem(ORDER_KEY, JSON.stringify(o)); };
   const load = useCallback(() => reApi.get("/resident-dashboard").then(setD).catch(() => setD({ error: true })), []);
   useEffect(() => { load(); }, [load]);
   if (!d) return <div className="nds-card p-8 text-center font-mono text-sm" data-testid="rd-loading">Loading resident dashboard…</div>;
@@ -83,14 +90,20 @@ export default function ResidentDashboard() {
         <Stat label="Need 1–2 things" value={d.need_some} tone="text-amber-300" testid="rd-sum-some" />
         <Stat label="Need 3+ things · start here" value={d.need_many} tone="text-red-300" testid="rd-sum-many" />
       </div>
-      {d.engines.map((e) => (
-        <div key={e} className="space-y-2" data-testid={`rd-engine-${e.toLowerCase()}`}>
-          <div className={`font-mono text-[11px] tracking-[0.22em] uppercase ${ENGINE_TONE[e]}`}>{e} Engine</div>
-          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3">
-            {d.cards.filter((c) => c.engine === e).map((c) => <PillCard key={c.key} c={c} onOpen={() => setOpen(c)} />)}
-          </div>
-        </div>
-      ))}
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={() => setArranging((a) => !a)} data-testid="rd-arrange-toggle"
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 border rounded-sm font-mono text-[10px] uppercase tracking-[0.18em] ${arranging ? "border-emerald-400/60 text-emerald-200" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
+          {arranging ? <><Check className="h-3 w-3" /> Done arranging</> : <><Move className="h-3 w-3" /> Arrange cards</>}</button>
+        {arranging && <button type="button" onClick={() => save([])} data-testid="rd-arrange-reset" className="font-mono text-[10px] uppercase tracking-[0.18em] text-nex-muted hover:text-nex-silver">Reset order</button>}
+      </div>
+      {(() => {
+        const byKey = Object.fromEntries(d.cards.map((c) => [c.key, c]));
+        const ids = [...order.filter((k) => byKey[k]), ...d.cards.map((c) => c.key).filter((k) => !order.includes(k))];
+        const move = (a, b) => { const o = [...ids]; o.splice(o.indexOf(b), 0, o.splice(o.indexOf(a), 1)[0]); save(o); };
+        return arranging
+          ? <ArrangeGrid ids={ids} gridClass={GRID} onMove={move} renderTile={(k) => <PillCard c={byKey[k]} onOpen={() => {}} />} />
+          : <div className={`grid ${GRID} gap-3`} data-testid="rd-grid">{ids.map((k) => <PillCard key={k} c={byKey[k]} onOpen={() => setOpen(byKey[k])} />)}</div>;
+      })()}
       <CardSheet c={open} onClose={() => { setOpen(null); load(); }} />
     </section>
   );
