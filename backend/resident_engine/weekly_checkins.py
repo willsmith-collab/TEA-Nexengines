@@ -194,7 +194,7 @@ def build(db, get_user) -> APIRouter:
         if not rec.get("employment_status") or rec.get("mood_rating") is None:
             raise HTTPException(status_code=422, detail="Employment status and mood rating are required to submit")
         if not await _review_ok(rec["resident_id"], rec["checkin_date"]):
-            raise HTTPException(status_code=422, detail=f"Save this resident's weekly review first (Review button at the top) — one saved in the {GAP_DAYS} days before the check-in date is required")
+            raise HTTPException(status_code=422, detail="Save this resident's weekly review first: click the purple Review button on this check-in, pick 7 days, run the review, then press Save. After that, submit again.")
         last = await _last_counted(rec["resident_id"], cid, rec["checkin_date"])
         gap = last and abs((date.fromisoformat(rec["checkin_date"]) - date.fromisoformat(last["checkin_date"])).days)
         counted = not last

@@ -79,7 +79,13 @@ const CFG = {
       p.counts_from ? `Last counted check-in ${p.last_counted} · the next one counts from ${p.counts_from}.` : "First counted check-in for this resident.",
     ],
   })),
-  Extra: ({ rec, reload }) => <DraftExtras key={`${rec.id}-${rec.history.length}`} rec={rec} reload={reload} />,
+  Extra: ({ rec, reload }) => (<>
+    {rec.status === "draft" && <div className="flex flex-wrap items-center gap-3 border border-violet-400/30 rounded-sm p-3" data-testid="re-ck-detail-review">
+      <span className="text-xs text-nex-muted">Step 1 before submitting: save this week's review for {rec.resident_name}.</span>
+      <CheckinReview resident={{ resident_id: rec.resident_id, name: rec.resident_name }} />
+    </div>}
+    <DraftExtras key={`${rec.id}-${rec.history.length}`} rec={rec} reload={reload} />
+  </>),
 };
 export default function ReCheckinsContent() {
   const [tab, setTab] = useState("board");
