@@ -606,3 +606,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-10-18 — Tier 3 Resident Dashboard (DONE, iteration_119)
 - resident_engine/resident_dashboard.py GET /api/re/resident-dashboard: 18 Sanctuary pills (Pillars: verification, assignment, 4 pillars, weekly review · Finance: rent, money dashboard · Schedule: next-week schedule, weekly check-in · Campus: room, on property, room ready today, intake, incidents, memos, portal) with need/done lists + Needs Help score; ResidentDashboard.jsx cards by engine, side sheet with Open Resident + Go to engine.
 - Gaps vs old spec: no Staff Memo data in new platform (pill omitted), Room Ready sweep on/off switch not built (pill always shown), Money Dashboard red rule (missed self-reported payday) not built — yellow rule only, Work-Ready checkbox + C2C roll call not included.
+
+## 2026-10-18 — Bulk money-line actions + slim engine bar (DONE, iteration_121)
+- POST /api/fin/rows/{kind}/bulk-archive & /bulk-delete (SA, DELETE confirm); BulkBar in RowTools.jsx with per-line checkboxes on ledger/savings/expenses.
+- VerticalSelector: slim fixed engine bar (nds-vertical-slim) appears under the header once the selector scrolls out of view.
+- Dashboard Memos card now reads re_memos (Memo Board), not legacy resident_memos (iteration_120).

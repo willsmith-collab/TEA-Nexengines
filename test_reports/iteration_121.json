@@ -1,0 +1,27 @@
+{
+  "summary": "Tested SA group archive/delete (backend + Financial tab BulkBar) and the /admin slim engine bar. Backend: 4 of 5 new bulk tests pass, plus 8/8 iteration_118 row-admin regression tests (they must run serially with -n0). Archive works and skips lines that are already archived, archived ledger lines get excluded_from_balance, balances and balance_after are rebuilt, delete requires DELETE, deletions go to sys_deletion_log, linked savings transactions are removed, and non-SA users get 403. One minor bug: bulk-delete with an unknown kind returns 200 {deleted:0} instead of 404. UI on Z-WILL: all three bulk bars render for SA. Row checkboxes, count, Select all and Clear work. Archive selected (prompt with reason) archived 2 ledger lines and Cash in Hand dropped from $12 to $5. Delete selected ignores a wrong confirm ('delete') and deletes on 'DELETE'. Expense group archive works. After each action the list refreshes, the selection clears and a toast shows. Non-SA (Heather) sees no bulk bars, checkboxes or row tools. Slim bar: hidden at the top, appears at header bottom when scrolled (77px desktop, 65px mobile), slim buttons switch the engine (data-active syncs with the main tabs), hidden again after scrolling to the top. At 390px there is no page overflow and the bar scrolls sideways inside itself.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/rows/{kind}/bulk-delete", "issue": "An unknown kind (e.g. /rows/bogus/bulk-delete) returns 200 {deleted:0} because hard_delete's 404 'Unknown list' is swallowed by the 404-skip in the loop. bulk-archive returns 404 correctly. Fix: check `kind not in KINDS` (and require_super) before the loop."},
+      {"endpoint": "POST /api/fin/rows/{kind}/bulk-delete", "issue": "The confirm check runs before require_super, so a non-SA user without confirm gets 422 instead of 403 (no data risk)."},
+      {"endpoint": "bulk-archive/bulk-delete", "issue": "Each id calls rebuild_balances over the whole ledger, so cost is O(n x ledger size) for up to 500 ids. Also there is no transaction: a mid-loop non-404 error leaves a partial delete. Better: process all ids, then rebuild once per affected resident."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin slim engine bar", "issues": ["The fixed bar has no spacer, so it covers about 38px of content under the header while it is shown. This is acceptable for a pinned bar; just noting it."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_row_bulk.py", "/app/backend/tests/test_fin_row_admin.py", "/app/backend/tests/ui_seed_bulk.py", "/app/test_reports/pytest/pytest_iter121.xml"],
+  "action_items": ["In bulk_delete, validate kind (404) and require_super (403) before the confirm check and before the loop", "Optional: rebuild balances once per resident after bulk operations instead of once per id"],
+  "critical_code_review_comments": ["row_admin.bulk_delete swallows the 404 for an unknown kind", "Bulk loops rebuild the full ledger once per id, which is slow for large selections", "The Select all checkbox on the ledger selects every visible row, which includes real (non-TEST) lines on Z- residents. That is fine for SA, but testers should use row checkboxes only."],
+  "updated_files": ["/app/backend/tests/test_fin_row_bulk.py", "/app/backend/tests/ui_seed_bulk.py"],
+  "success_rate": {"backend": "92% (12/13; 1 minor bug)", "frontend": "100%"},
+  "seed_data_creation": "TEST_ rows created on Z-Tim (pytest) and Z-WILL (ui_seed_bulk.py seed) and all removed afterwards (ui_seed_bulk.py clean plus rebuild_balances). Z-WILL checking is back to 0. purge_test_data dry run: 0 records.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the row-admin tests serially: `pytest tests/test_fin_row_bulk.py -n0` and `pytest tests/test_fin_row_admin.py -n0`. pytest.ini sets xdist, and running in parallel makes both files race on Z-Tim's balances. For UI, run `python tests/ui_seed_bulk.py seed` to get the token and row ids, open the Financial tab through the localStorage nex_popout_<k> trick, then run `python tests/ui_seed_bulk.py clean`. The browser tool returns screenshots in an order you can't rely on."
+}

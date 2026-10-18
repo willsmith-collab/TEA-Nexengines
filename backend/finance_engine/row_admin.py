@@ -138,6 +138,9 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("/{kind}/bulk-delete")
     async def bulk_delete(kind: str, body: Bulk, user=Depends(get_user)):
+        require_super(user, "delete money lines")
+        if kind not in KINDS:
+            raise HTTPException(status_code=404, detail="Unknown list")
         if body.confirm != "DELETE":
             raise HTTPException(status_code=422, detail="Type DELETE to permanently remove these lines")
         n = 0
