@@ -15,9 +15,9 @@ function Stat({ label, value, tone = "text-nex-silver", testid }) {
 function PillCard({ c, onOpen }) {
   const total = c.need_count + c.done_count || 1;
   return (
-    <button type="button" onClick={onOpen} data-testid={`rd-card-${c.key}`} className="nds-card text-left p-3 hover:border-nex-gold/50 transition-colors">
+    <button type="button" onClick={onOpen} data-testid={`rd-card-${c.key}`} className="nds-card h-full flex flex-col text-left p-3 hover:border-nex-gold/50 transition-colors">
       <div className="flex items-start justify-between gap-2"><span className="text-sm text-nex-silver font-medium leading-tight">{c.label}</span><ChevronRight className="h-4 w-4 opacity-40 shrink-0" /></div>
-      <div className="mt-2 flex items-baseline gap-2">
+      <div className="mt-auto pt-2 flex items-baseline gap-2">
         <span data-testid={`rd-need-${c.key}`} className={`text-2xl font-serif ${c.need_count ? "text-red-300" : "text-emerald-300"}`}>{c.need_count}</span>
         <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-nex-muted">need action</span>
         <span data-testid={`rd-done-${c.key}`} className="ml-auto font-mono text-[10px] text-emerald-300/80">{c.done_count} done</span>
@@ -74,6 +74,7 @@ export default function ResidentDashboard() {
       <div className="flex flex-col gap-2">
         <div className="nds-label-dim">// RESIDENT DASHBOARD · EVERY RESIDENT AT A GLANCE</div>
         <h2 className="text-nex-silver text-2xl md:text-3xl font-serif tracking-tight">Who needs what — and which engine to work it in.</h2>
+        <button type="button" onClick={load} data-testid="rd-refresh" className="self-start font-mono text-[10px] uppercase tracking-[0.2em] text-nex-gold hover:underline">Refresh counts</button>
         <p className="text-sm text-nex-muted max-w-3xl">Every Sanctuary Dashboard pill, totaled across all active residents. Red counts need action; tap a card to see who, open their file, or jump straight to the engine that fixes it.</p>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3" data-testid="rd-summary">
@@ -90,7 +91,7 @@ export default function ResidentDashboard() {
           </div>
         </div>
       ))}
-      <CardSheet c={open} onClose={() => setOpen(null)} />
+      <CardSheet c={open} onClose={() => { setOpen(null); load(); }} />
     </section>
   );
 }

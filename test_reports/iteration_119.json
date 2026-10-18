@@ -1,0 +1,35 @@
+{
+  "summary": "Read-only testing of the Tier 3 Resident Dashboard on /admin (API and UI). Backend: 8/8 pytest tests pass. They cover 401 with no token or a bad token, the response shape (18 cards with all fields), need_count+done_count == active on every card, only active residents (no archived), all_clear+need_some+need_many == active, rent owed equal to the sum of open fin_rent_roll amount_due, and an independent Mongo recomputation of the pillar states (latest assignment, staff_assessed and verified within 14 days), review (8 days or more, or never), room, property, incidents, memos and next-week schedule. Response time is about 0.19s for 38 residents. Frontend: the tiers appear in order (1 KPIs, 2 Impact Flow, 3 Resident Dashboard, 4 Modular Capabilities). rd-summary, the 4 rd-engine-* groups, 18 rd-card-* cards and the rd-need/rd-done counts match the API. A card opens rd-sheet. The Need and Done tabs work; Rent showed 38 need rows, and Done showed the rd-empty state. rd-go-engine opened the right window for all 12 cards checked and closed the sheet. Open Resident opened Campus Residents for that resident (David Esser) and closed the sheet. No page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/re/resident-dashboard", "issue": "pillar_verification marks a resident 'Verified' (done) when all 4 latest assignments are staff_assessed, but ignores the 14-day freshness rule that the per-pillar cards use. Result: Pillar Verification shows 13 done while Case Mgmt/Life Skills/Spiritual/Check-In show only 10-12 done. The same resident can be green on Verification and red on every pillar card."},
+      {"endpoint": "/api/re/resident-dashboard", "issue": "today = date.today() (server UTC) drives pillar/review/check-in ages and next_mon, while room_ready uses the ET date. Between 7-8pm and midnight ET the day-boundary math (and next_mon on Sunday evening ET) runs one day ahead."},
+      {"endpoint": "/api/re/resident-dashboard", "issue": "Rent only counts the statuses overdue/unpaid/partial/open and sums amount_due; it does not subtract any amount already paid on partial rows. Right now the data only has 'overdue' rows, so the totals are correct today."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin Tier 3 Finance row", "issues": ["The Rent card is taller than the Money Dashboard card because of the '$X owed' line, so the row is uneven (the grid items are not stretched to equal height/content aligned)"]},
+      {"screen": "/admin Tier 3", "issues": ["The dashboard does not refresh after the sheet or engine windows are used; the counts stay stale until the page is reloaded (it loads once on mount)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_resident_dashboard_tier3.py", "/app/test_reports/pytest/pytest_resident_dashboard.xml"],
+  "action_items": [
+    "Decide if pillar_verification should also require verification within 14 days so it agrees with the per-pillar cards",
+    "Use the ET date for today/next_mon in resident_dashboard.py so it matches room_ready",
+    "Optional: make the cards in each engine row equal height; refresh the dashboard when a floating window closes"
+  ],
+  "critical_code_review_comments": [
+    "resident_dashboard.py _age() assumes ISO string timestamps (ts[:10]); a datetime-typed field would raise. All current data is strings (checked in Mongo).",
+    "Portal hours use datetime.fromisoformat(seen) minus an aware now; a naive timestamp string would raise TypeError. All current values are aware +00:00 strings."
+  ],
+  "updated_files": ["/app/backend/tests/test_resident_dashboard_tier3.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None (read-only)",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Live data on 2026-10-18: 38 active residents; all_clear 0, need_many 38; Rent 38 need, $3,800 owed; Money 0 need. Card -> window mapping verified: pillar cards -> pillar_board, review/weekly_checkin -> re_checkins, rent -> fin_rent_roll, money -> fin_paychecks, schedule -> sch_calendar, room -> re_room_assignments, property -> campus_residents, intake -> resident_intake, incidents -> re_incidents, memos -> re_memos. Window testid: nds-floating-window-<kind>."
+}

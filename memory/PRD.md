@@ -602,3 +602,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-10-18 — Tier 3 placeholder + resident money-line admin (DONE, iteration_118)
 - /admin: new Tier 3 "10-Step Flow · Labels coming" (TenStepPlaceholder.jsx, 10 empty cards) — WAITING ON USER LABELS; Modular Capabilities is now Tier 4.
 - finance_engine/row_admin.py: SA-only PATCH/archive/unarchive/DELETE(confirm=DELETE) /api/fin/rows/{ledger|savings|expense}/{id}; archive excludes from balances, balance_after rebuilt; deletes logged to sys_deletion_log. Financial tab shows Active/Archived/All chips + Edit/Archive/Delete per line (RowTools.jsx).
+
+## 2026-10-18 — Tier 3 Resident Dashboard (DONE, iteration_119)
+- resident_engine/resident_dashboard.py GET /api/re/resident-dashboard: 18 Sanctuary pills (Pillars: verification, assignment, 4 pillars, weekly review · Finance: rent, money dashboard · Schedule: next-week schedule, weekly check-in · Campus: room, on property, room ready today, intake, incidents, memos, portal) with need/done lists + Needs Help score; ResidentDashboard.jsx cards by engine, side sheet with Open Resident + Go to engine.
+- Gaps vs old spec: no Staff Memo data in new platform (pill omitted), Room Ready sweep on/off switch not built (pill always shown), Money Dashboard red rule (missed self-reported payday) not built — yellow rule only, Work-Ready checkbox + C2C roll call not included.

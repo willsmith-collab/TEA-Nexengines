@@ -34,9 +34,9 @@ def build(db, get_user) -> APIRouter:
         res = await db.re_residents.find({"status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "current_phase": 1}).to_list(2000)
         ids = [x["id"] for x in res]
         q = {"resident_id": {"$in": ids}}
-        today = date.today()
         now_utc = datetime.now(timezone.utc)
-        et_today = now_utc.astimezone(ZoneInfo("America/New_York")).date().isoformat()
+        today = now_utc.astimezone(ZoneInfo("America/New_York")).date()
+        et_today = today.isoformat()
         next_mon = (today + timedelta(days=7 - today.weekday())).isoformat()
         pa = {}
         async for a in db.re_pillar_assignments.find({**q, "archived": {"$ne": True}}, {"_id": 0, "resident_id": 1, "pillar_id": 1, "status": 1, "staff_response_at": 1, "assigned_at": 1}).sort("assigned_at", 1):
@@ -77,16 +77,18 @@ def build(db, get_user) -> APIRouter:
             rid = x["id"]
             name = f"{x.get('preferred_name') or x.get('first_name', '')} {x.get('last_name', '')}".strip()
             pills = {}
-            states = []
+            states, fresh = [], []
             for pid, key, _ in PILLARS:
                 a = pa.get((rid, pid))
                 st = a["status"] if a else "unassigned"
                 states.append(st)
                 age = _age((a or {}).get("verified_at"), today)
                 good = st == "staff_assessed" and age is not None and age <= 14
+                fresh.append(good)
                 pills[key] = (not good, f"{STATE.get(st, 'Unassigned')} · {'never verified' if age is None else f'verified {age}d ago'}")
-            worst = next((s for s in ("unassigned", "resident_submitted", "pending") if s in states), "staff_assessed")
-            pills["pillar_verification"] = (worst != "staff_assessed", {"unassigned": "Unassigned", "resident_submitted": "Needs verification", "pending": "Pending response"}.get(worst, "Verified"))
+            worst = next((s for s in ("unassigned", "resident_submitted", "pending") if s in states), "stale" if not all(fresh) else "staff_assessed")
+            pills["pillar_verification"] = (worst != "staff_assessed", {"unassigned": "Unassigned", "resident_submitted": "Needs verification", "pending": "Pending response",
+                                                                       "stale": "Verified, but a pillar is over 14 days old"}.get(worst, "Verified · all 4 fresh"))
             un = states.count("unassigned")
             pills["pillar_assignment"] = (un > 0, f"{un} unassigned" if un else "All 4 assigned")
             rv = _age(reviews.get(rid), today)
