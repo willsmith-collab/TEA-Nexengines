@@ -68,7 +68,7 @@ export default function CompactWindow({ win, windows, panel, kicker, title, subt
         )}
         {pop}
       </header>
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)]">{children}</div>
+      <div data-testid="nds-compact-body" className="nds-compact-body flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y pb-[env(safe-area-inset-bottom)]">{children}</div>
       {switching && <Switcher windows={windows} top={win} titleFor={titleFor} onClose={() => setSwitching(false)} />}
     </div>
   );
