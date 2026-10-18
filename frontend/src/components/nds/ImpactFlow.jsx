@@ -59,7 +59,7 @@ function StepPeople({ s, onClose }) {
               <li key={p.id} className="py-3 flex items-start gap-3" data-testid={`impact-person-${p.id}`}>
                 <div className="flex-1 min-w-0">
                   <div className="font-medium truncate">{p.name}</div>
-                  <div className="text-xs text-slate-400">{p.days != null && `${p.days} days in program · `}Next: {p.next}</div>
+                  <div className="text-xs text-slate-400">{p.days != null && `${p.days} days in program`}{p.days != null && p.next && " · "}{p.next && `Next: ${p.next}`}</div>
                   {p.kind === "resident" && <div className="text-[11px] text-slate-500 mt-0.5">{p.cost != null && `Cost ${usd(p.cost)} · `}Earned {usd(p.earned)} · Saved {usd(p.saved)}</div>}
                 </div>
                 {p.kind === "resident" && <OpenResidentButton residentId={p.id} name={p.name} onOpened={onClose} />}

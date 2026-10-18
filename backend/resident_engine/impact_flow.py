@@ -20,7 +20,7 @@ STEPS = [
     ("10", "Independence & Give Back", "Graduated — alumni who can mentor, give and refer others."),
 ]
 NEEDS = {"03": "Assign a room and bed", "04": "Sign documents / finish welcome tour", "05": "Set up rent or billing", "06": "Finish the Baseline",
-         "07": "Move to Phase II", "08": "Move to Phase III", "09": "Graduate", "10": "Check in at 30 · 90 · 365 days"}
+         "07": "Move to Phase II", "08": "Move to Phase III", "09": "Graduate", "10": ""}
 SETTING = "impact_flow"
 
 

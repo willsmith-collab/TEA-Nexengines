@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from .archive import archived_ids, not_archived
 from .common import C, actor, new_id, now
 from .portal import resident_for_token
 
@@ -120,12 +121,12 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/admin/campus-checkout/recent")
     async def recent(limit: int = 50, user=Depends(get_user)):  # noqa: ARG001
-        rows = await db[CHECKOUTS].find({"archived": {"$ne": True}}, {"_id": 0}).sort("left_at", -1).to_list(max(1, min(limit, 500)))
+        rows = await db[CHECKOUTS].find({"archived": {"$ne": True}, **not_archived(await archived_ids(db))}, {"_id": 0}).sort("left_at", -1).to_list(max(1, min(limit, 500)))
         return {"rows": rows}
 
     @r.get("/admin/campus-checkout/board")
     async def board(user=Depends(get_user)):  # noqa: ARG001
-        off = await db[CHECKOUTS].find({"returned_at": None}, {"_id": 0}).sort("left_at", 1).to_list(500)
+        off = await db[CHECKOUTS].find({"returned_at": None, **not_archived(await archived_ids(db))}, {"_id": 0}).sort("left_at", 1).to_list(500)
         nowdt = datetime.now(timezone.utc)
         for o in off:
             o["minutes_out"] = int((nowdt - datetime.fromisoformat(o["left_at"])).total_seconds() // 60)
@@ -162,6 +163,6 @@ def build(db, get_user) -> APIRouter:
     @r.get("/admin/campus-checkout/history")
     async def history(q: str = "", limit: int = 200, user=Depends(get_user)):  # noqa: ARG001
         flt = {"$or": [{"resident_name": {"$regex": q, "$options": "i"}}, {"destination": {"$regex": q, "$options": "i"}}]} if q.strip() else {}
-        return {"rows": await db[CHECKOUTS].find({**flt, "archived": {"$ne": True}}, {"_id": 0}).sort("left_at", -1).to_list(max(1, min(limit, 1000)))}
+        return {"rows": await db[CHECKOUTS].find({**flt, "archived": {"$ne": True}, **not_archived(await archived_ids(db))}, {"_id": 0}).sort("left_at", -1).to_list(max(1, min(limit, 1000)))}
 
     return r

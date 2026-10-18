@@ -148,6 +148,9 @@ def build_obligation_router(db, get_user, *, coll: str, prefix: str, ref_type: s
         flt = {"archived": {"$ne": True}, **{k: v for k, v in {"resident_id": resident_id, "period_start": period_start}.items() if v}}
         if type_field and fee_type:
             flt[type_field] = fee_type
+        if not resident_id:
+            from resident_engine.archive import archived_ids, not_archived  # noqa: PLC0415
+            flt.update(not_archived(await archived_ids(db)))
         recs = await _sweep(await db[col].find(flt, {"_id": 0}).sort([("period_start", -1), ("created_at", 1)])
                             .to_list(limit))
         if status:

@@ -89,7 +89,10 @@ def build(db, get_user) -> APIRouter:
     @r.get("/pillar-assignments")
     async def list_assignments(status: Optional[str] = None, resident_id: Optional[str] = None,
                                pillar_id: Optional[str] = None, user=Depends(get_user)):  # noqa: ARG001
+        from .archive import archived_ids, not_archived  # noqa: PLC0415
         flt = {"archived": {"$ne": True}, **{k: v for k, v in {"status": status, "resident_id": resident_id, "pillar_id": pillar_id}.items() if v}}
+        if not resident_id:
+            flt.update(not_archived(await archived_ids(db)))
         await mark_overdue(db, {k: v for k, v in flt.items() if k != "status"})
         docs = await db[C["pillar_assignments"]].find(flt, {"_id": 0, "node_snapshot": 0}).sort("assigned_at", -1).to_list(5000)
         names = {r["id"]: f"{r['first_name']} {r['last_name']}" for r in await db[C["residents"]].find(
@@ -228,17 +231,19 @@ def build(db, get_user) -> APIRouter:
     @r.get("/pillar-health")
     async def pillar_health(user=Depends(require_sa)):  # noqa: ARG001
         await mark_overdue(db, {})
+        from .archive import archived_ids, not_archived  # noqa: PLC0415
         pa, hw = db[C["pillar_assignments"]], db[C["homework_tasks"]]
+        live = not_archived(await archived_ids(db))
         per = []
         for p in await db[C["pillars"]].find({}, {"_id": 0}).sort("order", 1).to_list(10):
-            f = {"pillar_id": p["id"]}
+            f = {"pillar_id": p["id"], **live}
             per.append({**{k: p[k] for k in ("id", "name", "color_hex", "icon_key")},
                         "pending": await pa.count_documents({**f, "status": "pending"}),
                         "resident_submitted": await pa.count_documents({**f, "status": "resident_submitted"}),
                         "staff_assessed": await pa.count_documents({**f, "status": "staff_assessed"}),
                         "overdue": await hw.count_documents({**f, "status": "overdue"}),
                         "urgent": await hw.count_documents({**f, "urgent": True, "status": "awaiting_verification"})})
-        states = await db[C["participant_state"]].find({}, {"_id": 0, "completion_pct": 1, "pace_status": 1}).to_list(5000)
+        states = await db[C["participant_state"]].find(live, {"_id": 0, "completion_pct": 1, "pace_status": 1}).to_list(5000)
         return {"pillars": per, "residents_tracked": len(states),
                 "avg_completion_pct": round(sum(s["completion_pct"] for s in states) / len(states), 2) if states else 0,
                 "behind": sum(1 for s in states if s.get("pace_status") == "BEHIND")}

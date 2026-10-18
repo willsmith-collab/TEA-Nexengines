@@ -60,6 +60,9 @@ def build(db, get_user) -> APIRouter:
         if status and status not in STATUSES:
             raise HTTPException(status_code=422, detail=f"status must be one of {sorted(STATUSES)}")
         flt = {"archived": {"$ne": True}, **{k: v for k, v in {"resident_id": resident_id, "status": status}.items() if v}}
+        if not resident_id:
+            from resident_engine.archive import archived_ids, not_archived  # noqa: PLC0415
+            flt.update(not_archived(await archived_ids(db)))
         return {"requests": await db[C["savings_requests"]].find(flt, {"_id": 0}).sort("created_at", -1).to_list(limit)}
 
     @r.patch("/requests/{req_id}/approve")

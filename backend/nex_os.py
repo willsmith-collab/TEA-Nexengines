@@ -421,15 +421,17 @@ class SchemaIn(BaseModel):
 # ============================================================
 async def _pillar_kpis(db) -> List[Dict[str, Any]]:
     """Pillar Engine KPIs read live from re_pillar_assignments + re_participant_state."""
+    from resident_engine.archive import archived_ids, not_archived  # noqa: PLC0415
     pa = db["re_pillar_assignments"]
+    live = not_archived(await archived_ids(db))
     month = datetime.now(timezone.utc).strftime("%Y-%m")
-    states = await db["re_participant_state"].find({}, {"completion_pct": 1}).to_list(5000)
+    states = await db["re_participant_state"].find(live, {"completion_pct": 1}).to_list(5000)
     avg = round(sum(s.get("completion_pct") or 0 for s in states) / len(states), 1) if states else 0
     rows = [
-        ("open_tasks", "OPEN PILLAR TASKS", "briefcase", "int", await pa.count_documents({"status": "pending"})),
-        ("awaiting", "AWAITING STAFF", "users", "int", await pa.count_documents({"status": "resident_submitted"})),
+        ("open_tasks", "OPEN PILLAR TASKS", "briefcase", "int", await pa.count_documents({"status": "pending", **live})),
+        ("awaiting", "AWAITING STAFF", "users", "int", await pa.count_documents({"status": "resident_submitted", **live})),
         ("assessed", "ASSESSED THIS MONTH", "receipt", "int",
-         await pa.count_documents({"status": "staff_assessed", "staff_response_at": {"$regex": f"^{month}"}})),
+         await pa.count_documents({**live, "status": "staff_assessed", "staff_response_at": {"$regex": f"^{month}"}})),
         ("completion", "AVG COMPLETION %", "dollar", "int", avg),
     ]
     return [{"id": i, "label": label, "icon": icon, "format": fmt, "value": val, "delta": None, "tone": "up",

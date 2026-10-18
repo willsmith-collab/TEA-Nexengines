@@ -146,6 +146,11 @@ def build(db, get_user) -> APIRouter:
             q["event_type"] = {"$in": event_type.split(",")}
         if resident_id:
             q["assigned_resident_ids"] = resident_id
+        else:
+            from resident_engine.archive import archived_ids  # noqa: PLC0415
+            gone = await archived_ids(db)
+            if gone:
+                q["$or"] = [{"assigned_resident_ids": {"$in": [None, []]}}, {"assigned_resident_ids": {"$exists": False}}, {"assigned_resident_ids": {"$elemMatch": {"$nin": gone}}}]
         if staff_id:
             q["assigned_staff_ids"] = staff_id
         if location:

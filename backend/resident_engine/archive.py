@@ -24,6 +24,15 @@ def view_filter(view: str) -> dict:
     return {"status": "archived"} if view in ("archived", "inactive") else {} if view == "all" else {"status": {"$ne": "archived"}}
 
 
+async def archived_ids(db) -> list:
+    """Archived residents — kept out of every staff work list and to-do count."""
+    return await db.re_residents.distinct("id", {"status": "archived"})
+
+
+def not_archived(ids: list, key: str = "resident_id") -> dict:
+    return {key: {"$nin": ids}} if ids else {}
+
+
 def require_archiver(user: dict) -> None:
     if not has(user, PERM):
         raise HTTPException(status_code=403, detail="You need the 'Archive & unarchive records' permission")
