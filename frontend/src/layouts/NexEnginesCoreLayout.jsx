@@ -12,7 +12,7 @@ import OpsKpiBar from "@/components/nds/OpsKpiBar";
 import LiveSystemFeed from "@/components/nds/LiveSystemFeed";
 import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
 import ImpactFlow from "@/components/nds/ImpactFlow";
-import TenStepPlaceholder from "@/components/nds/TenStepPlaceholder";
+import ResidentDashboard from "@/components/nds/ResidentDashboard";
 import CapabilityRoadmap from "@/components/nds/CapabilityRoadmap";
 import AccordionSection from "@/components/nds/AccordionSection";
 import WindowLayer from "@/components/nds/windows/WindowLayer";
@@ -65,11 +65,11 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                   </AccordionSection>
                 </Section>
 
-                {/* Tier 3 — second 10-step flow (labels coming from the owner) */}
+                {/* Tier 3 — Resident Dashboard (Sanctuary pills totaled by engine) */}
                 {!demoMode && (
                   <Section scope="nds_root" id="tier_3_ten_step_b">
-                    <AccordionSection id="flow_b" kicker="// TIER 3" title="10-Step Flow · Labels coming">
-                      <TenStepPlaceholder />
+                    <AccordionSection id="flow_b" kicker="// TIER 3" title="Resident Dashboard · Every resident at a glance">
+                      <ResidentDashboard />
                     </AccordionSection>
                   </Section>
                 )}

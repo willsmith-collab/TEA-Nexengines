@@ -1,0 +1,128 @@
+"""Tier 3 · Resident Dashboard: the Sanctuary Dashboard pills totaled across every active resident, grouped by the engine
+staff work out of (Pillars, Finance, Schedule, Campus). Each pill: who needs action vs. who's done, plus a Needs Help score."""
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends
+
+PILLARS = [("PILLAR_1_INNER", "case_mgmt", "Case Mgmt"), ("PILLAR_2_VOCATION", "life_skills", "Life Skills"),
+           ("PILLAR_3_SPIRIT", "spiritual", "Spiritual"), ("PILLAR_4_DAILY", "checkin_pillar", "Check-In")]
+STATE = {"pending": "Pending response", "resident_submitted": "Needs verification", "staff_assessed": "Verified"}
+CARDS = [  # (key, engine, label, window to work it in)
+    ("pillar_verification", "Pillars", "Pillar Verification", "pillar_board"), ("pillar_assignment", "Pillars", "Pillar Assignment", "pillar_board"),
+    ("case_mgmt", "Pillars", "Case Mgmt", "pillar_board"), ("life_skills", "Pillars", "Life Skills", "pillar_board"),
+    ("spiritual", "Pillars", "Spiritual", "pillar_board"), ("checkin_pillar", "Pillars", "Check-In Pillar", "pillar_board"),
+    ("review", "Pillars", "Weekly Review", "re_checkins"),
+    ("rent", "Finance", "Rent", "fin_rent_roll"), ("money", "Finance", "Money Dashboard", "fin_paychecks"),
+    ("schedule", "Schedule", "Next-Week Schedule", "sch_calendar"), ("weekly_checkin", "Schedule", "Weekly Check-In", "re_checkins"),
+    ("room", "Campus", "Room Assigned", "re_room_assignments"), ("property", "Campus", "On Property", "campus_residents"),
+    ("room_ready", "Campus", "Room Ready · Today", "campus_residents"), ("intake", "Campus", "Intake", "resident_intake"),
+    ("incidents", "Campus", "Incidents", "re_incidents"), ("memos", "Campus", "Memos", "re_memos"), ("portal", "Campus", "Portal Access", "campus_residents"),
+]
+WEIGHT = {"incidents": 15, "pillar_verification": 8, "pillar_assignment": 6, "schedule": 6, "money": 6, "room_ready": 6, "review": 3, "property": 2}
+
+
+def _age(ts, today: date):
+    return (today - date.fromisoformat(ts[:10])).days if ts else None
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/re", tags=["resident-dashboard"])
+
+    @r.get("/resident-dashboard")
+    async def dashboard(user=Depends(get_user)):  # noqa: ARG001
+        res = await db.re_residents.find({"status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "current_phase": 1}).to_list(2000)
+        ids = [x["id"] for x in res]
+        q = {"resident_id": {"$in": ids}}
+        today = date.today()
+        now_utc = datetime.now(timezone.utc)
+        et_today = now_utc.astimezone(ZoneInfo("America/New_York")).date().isoformat()
+        next_mon = (today + timedelta(days=7 - today.weekday())).isoformat()
+        pa = {}
+        async for a in db.re_pillar_assignments.find({**q, "archived": {"$ne": True}}, {"_id": 0, "resident_id": 1, "pillar_id": 1, "status": 1, "staff_response_at": 1, "assigned_at": 1}).sort("assigned_at", 1):
+            pa[(a["resident_id"], a["pillar_id"])] = {**a, "verified_at": a.get("staff_response_at") if a["status"] == "staff_assessed" else pa.get((a["resident_id"], a["pillar_id"]), {}).get("verified_at")}
+        reviews = {}
+        for coll in ("re_resident_reviews", "resident_reviews"):
+            async for v in db[coll].find(q, {"_id": 0, "resident_id": 1, "reviewed_at": 1}):
+                reviews[v["resident_id"]] = max(reviews.get(v["resident_id"], ""), v.get("reviewed_at") or "")
+        rent = {}
+        async for x in db.fin_rent_roll.find({**q, "status": {"$in": ["overdue", "unpaid", "partial", "open"]}}, {"_id": 0, "resident_id": 1, "amount_due": 1}):
+            rent.setdefault(x["resident_id"], []).append(x.get("amount_due") or 0)
+        since45 = (now_utc - timedelta(days=45)).isoformat()
+        invoiced = set(await db.fin_invoice_lines.distinct("resident_id", {**q, "created_at": {"$gte": since45}}))
+        paid45 = set(await db.fin_paychecks.distinct("resident_id", {**q, "status": {"$ne": "voided"}, "created_at": {"$gte": since45}}))
+        sched = {s["resident_id"]: s async for s in db.resident_employment_schedules.find({**q, "week_identifier": next_mon}, {"_id": 0, "resident_id": 1, "weekly_template": 1})}
+        counted = {c["resident_id"]: c["checkin_date"] async for c in db.re_checkins.find({**q, "counted": True}, {"_id": 0, "resident_id": 1, "checkin_date": 1}).sort("checkin_date", 1)}
+        rooms = set(await db.re_room_assignments.distinct("resident_id", {**q, "status": "active"}))
+        off = {c["resident_id"]: c for c in await db.re_campus_checkouts.find({**q, "returned_at": None}, {"_id": 0, "resident_id": 1, "destination": 1, "left_at": 1}).to_list(None)}
+        rr = {x["resident_id"]: x for x in await db.re_room_ready.find({**q, "date_et": et_today}, {"_id": 0}).to_list(None)}
+        intake = {}
+        async for f in db.intake_flows.find({**q, "status": {"$in": ["sent", "in_progress", "awaiting_staff"]}}, {"_id": 0, "resident_id": 1, "status": 1, "title": 1}):
+            intake.setdefault(f["resident_id"], []).append(f)
+        inc = {}
+        async for i in db.re_incidents.find({"resident_ids": {"$in": ids}, "status": {"$in": ["open", "in_progress"]}}, {"_id": 0, "resident_ids": 1}):
+            for rid in i["resident_ids"]:
+                inc[rid] = inc.get(rid, 0) + 1
+        memos = {}
+        async for m in db.resident_memos.find({**q, "status": {"$in": ["awaiting_reply", "response_received"]}, "deleted_at": None, "archived_at": None}, {"_id": 0, "resident_id": 1}):
+            memos[m["resident_id"]] = memos.get(m["resident_id"], 0) + 1
+        seen = {}
+        for coll in ("re_portal_tokens", "resident_portal_tokens"):
+            async for t in db[coll].find({**q, "last_used_at": {"$ne": None}}, {"_id": 0, "resident_id": 1, "last_used_at": 1}):
+                seen[t["resident_id"]] = max(seen.get(t["resident_id"], ""), t["last_used_at"])
+
+        cards = {k: {"need": [], "done": []} for k, *_ in CARDS}
+        people = []
+        for x in res:
+            rid = x["id"]
+            name = f"{x.get('preferred_name') or x.get('first_name', '')} {x.get('last_name', '')}".strip()
+            pills = {}
+            states = []
+            for pid, key, _ in PILLARS:
+                a = pa.get((rid, pid))
+                st = a["status"] if a else "unassigned"
+                states.append(st)
+                age = _age((a or {}).get("verified_at"), today)
+                good = st == "staff_assessed" and age is not None and age <= 14
+                pills[key] = (not good, f"{STATE.get(st, 'Unassigned')} · {'never verified' if age is None else f'verified {age}d ago'}")
+            worst = next((s for s in ("unassigned", "resident_submitted", "pending") if s in states), "staff_assessed")
+            pills["pillar_verification"] = (worst != "staff_assessed", {"unassigned": "Unassigned", "resident_submitted": "Needs verification", "pending": "Pending response"}.get(worst, "Verified"))
+            un = states.count("unassigned")
+            pills["pillar_assignment"] = (un > 0, f"{un} unassigned" if un else "All 4 assigned")
+            rv = _age(reviews.get(rid), today)
+            pills["review"] = (rv is None or rv >= 8, "Never reviewed" if rv is None else f"Reviewed {rv}d ago")
+            owed = sum(rent.get(rid, []))
+            pills["rent"] = (owed > 0, f"Owes ${owed:,.0f} · {len(rent.get(rid, []))} wk" if owed else "Paid up")
+            pills["money"] = (rid in invoiced and rid not in paid45, "Invoiced in last 45 days, no paycheck logged" if rid in invoiced and rid not in paid45 else "Clean")
+            s = sched.get(rid)
+            working = s and any((d or {}).get("scheduled") for d in (s.get("weekly_template") or {}).values())
+            pills["schedule"] = (not s, f"Week of {next_mon}: " + ("incomplete" if not s else "submitted" if working else "off all week"))
+            ck = _age(counted.get(rid), today)
+            pills["weekly_checkin"] = (ck is None or ck >= 7, "Never checked in" if ck is None else f"Last counted {ck}d ago")
+            pills["room"] = (rid not in rooms, "No room" if rid not in rooms else "Room and bed assigned")
+            o = off.get(rid)
+            pills["property"] = (bool(o), f"Off property · {o.get('destination') or 'no destination'} · left {(o.get('left_at') or '')[:16]}" if o else "On property")
+            t = rr.get(rid)
+            rstate = "Not tapped" if not t else "Missed" if t.get("missed") else (t.get("result") or "ready").title()
+            pills["room_ready"] = (rstate in ("Not tapped", "Missed", "Fail"), rstate)
+            fl = intake.get(rid, [])
+            pills["intake"] = (bool(fl), ", ".join(f"{f['title']} · {f['status'].replace('_', ' ')}" for f in fl) if fl else "Complete")
+            pills["incidents"] = (inc.get(rid, 0) > 0, f"{inc.get(rid, 0)} open")
+            pills["memos"] = (memos.get(rid, 0) > 0, f"{memos.get(rid, 0)} open thread(s)")
+            hrs = int((now_utc - datetime.fromisoformat(seen[rid])).total_seconds() // 3600) if seen.get(rid) else None
+            pills["portal"] = (hrs is None or hrs > 72, "Never opened" if hrs is None else f"Last opened {hrs}h ago")
+            score = sum(WEIGHT.get(k, 1) * (inc.get(rid, 1) if k == "incidents" else 1) for k, (need, _) in pills.items() if need)
+            reds = sum(1 for need, _ in pills.values() if need)
+            for k, (need, text) in pills.items():
+                cards[k]["need" if need else "done"].append({"id": rid, "name": name, "text": text, "score": score})
+            people.append({"id": rid, "reds": reds, "score": score})
+        out = []
+        for k, engine, label, window in CARDS:
+            need = sorted(cards[k]["need"], key=lambda p: -p["score"])
+            extra = {"owed": round(sum(sum(rent.get(p["id"], [])) for p in need), 2)} if k == "rent" else {}
+            out.append({"key": k, "engine": engine, "label": label, "window": window, "need_count": len(need), "done_count": len(cards[k]["done"]),
+                        "need": need, "done": sorted(cards[k]["done"], key=lambda p: p["name"]), **extra})
+        return {"active": len(res), "all_clear": sum(1 for p in people if not p["reds"]), "need_some": sum(1 for p in people if 1 <= p["reds"] <= 2),
+                "need_many": sum(1 for p in people if p["reds"] >= 3), "cards": out, "engines": ["Pillars", "Finance", "Schedule", "Campus"]}
+
+    return r
