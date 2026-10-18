@@ -564,3 +564,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - backend/resident_engine/impact_flow.py: GET /api/re/impact-flow (staff), PUT /api/re/impact-flow/daily-cost (super admin; app_settings key impact_flow).
 - Placement = first unmet gate: 03 room/bed, 04 docs signed + welcome tour watched, 05 rent/billing set, 06 Baseline, 07 Phase I, 08 Phase II, 09 Phase III, 10 graduated; referrals 01/02 (par_referrals). Money: cost to serve = days × daily cost (user must set), earnings (fin_paychecks), savings (fin_transactions savings bucket).
 - Backlog: alumni follow-ups (30/90/365) for step 10; sponsor/grant funding data for step 05.
+
+## 2026-10-18 — Go-live prep (preview DB)
+- Refreshed all data from the old site (legacy_refresh → bulk residents → landlord). Purged 60 TEST-marked records via scripts/purge_test_data.py (re-run at cutover). See MIGRATION.md cutover order.
+- Pending user review: invoice_precedence duplicates (3), "john doe" archived resident (likely test), Z-WILL SMITH shows as "WILLTEST SMITHTEST" on old-site records (kept per user choice).

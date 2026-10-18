@@ -32,3 +32,9 @@
 - CUTOVER: run legacy_refresh.py → legacy_bulk_residents.py all → legacy_landlord.py on PROD right before go-live.
 
 - Cutover step: after all legacy paycheck/invoice imports, run `cd /app/backend && python -m scripts.invoice_precedence` (dry run) then `--apply` (invoice paychecks win over hand-entered duplicates).
+
+## 2026-10-18 · Pre-go-live refresh + test purge (PREVIEW DB)
+- Ran legacy_refresh.py (e.g. +147 financial txns, +63 demerits, +72 room-ready, +63 incidents, +1 baseline), legacy_bulk_residents.py all (124 residents, 0 errors), legacy_landlord.py (nothing new).
+- `python -m scripts.purge_test_data` (dry run) / `--apply`: removed 60 TEST-marked records (7 TEST_ residents + their data, 3 TEST staff, 3 TEST partners, test site form entries, TEST forms/folder/share link). Keeps qa.sa@ super admin and Z- residents.
+- invoice_precedence dry run shows 3 duplicates (Quashawn, Robert Smith Jr., Dustin Culberth) — NOT applied; review before cutover.
+- CUTOVER ORDER (PROD): legacy_refresh.py → legacy_bulk_residents.py all → legacy_landlord.py → purge_test_data --apply → invoice_precedence (review, then --apply) → remove qa.sa@ login.
