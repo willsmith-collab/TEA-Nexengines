@@ -58,7 +58,7 @@ export function BulkBar({ kind, rows, sel, setSel, onChanged }) {
         <span data-testid={`bulk-count-${kind}`} className="font-mono text-[10px] text-nex-silver">{sel.length} selected</span>
         {active.length > 0 && <button type="button" onClick={archive} data-testid={`bulk-archive-${kind}`} className={`${btn} border-amber-400/50 text-amber-200`}><Archive className="h-3 w-3" /> Archive {active.length} selected</button>}
         {archived.length > 0 && <button type="button" onClick={unarchive} data-testid={`bulk-unarchive-${kind}`} className={`${btn} border-emerald-400/50 text-emerald-200`}><ArchiveRestore className="h-3 w-3" /> Unarchive {archived.length} selected</button>}
-        <button type="button" onClick={remove} data-testid={`bulk-delete-${kind}`} className={`${btn} border-red-400/50 text-red-300`}><Trash2 className="h-3 w-3" /> Delete selected</button>
+        <button type="button" onClick={remove} data-testid={`bulk-delete-${kind}`} className={`${btn} border-red-400/50 text-red-300`}><Trash2 className="h-3 w-3" /> Delete {sel.length} selected</button>
         <button type="button" onClick={() => setSel([])} data-testid={`bulk-clear-${kind}`} className="font-mono text-[10px] uppercase text-nex-muted hover:text-nex-silver">Clear</button>
       </>}
     </div>

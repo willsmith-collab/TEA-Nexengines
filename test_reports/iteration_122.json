@@ -1,0 +1,21 @@
+{
+  "summary": "Tested SA bulk-unarchive and selective bulk-archive (backend + Financial tab BulkBar) on test resident Z-WILL only. Backend: 6/6 new tests in test_fin_row_bulk_unarchive.py pass. bulk-unarchive only restores the archived ids it is given (active ids are skipped), returns {ok, unarchived:n}, clears excluded_from_balance/archive_reason/row_archived, rebuilds balance_after, and is idempotent. Savings unarchive puts back the linked ledger txns. Expense unarchive works. Non-SA gets 403, no auth gets 401/403, an unknown kind gets 404, and empty ids get 422. bulk-archive leaves other rows of the same resident untouched. Regression: 13/13 tests in test_fin_row_bulk.py and test_fin_row_admin.py pass (run with -n0); the iteration_121 bulk-delete unknown-kind 404 bug is now fixed. UI: the bulk bar is hidden until 'Show ▼' and then shows inside financial-ledger-list and financial-app-expenses-list. Ticking 2 of 3 rows and archiving archived only those two (Cash in Hand went from $12 to $5, the third row stayed active, the prompt was accepted, the list stayed open and a toast showed). In Archived view, ticking 1 row shows only 'Unarchive 1 selected' and restores only that row ($5 to $8; the other row stays archived). In All view with 2 active + 1 archived ticked, the buttons read 'Archive 2 selected' and 'Unarchive 1 selected'. Unarchive acted only on the archived row ($12), and archive acted only on the active subset (TX2 stayed archived, $7 to $4). The expense list archive and unarchive of a single row also work.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Financial tab BulkBar", "issues": ["'Delete selected' shows no count and deletes every ticked row, active and archived. The other two buttons show counts, so consider 'Delete N selected' for consistency (minor)."]}]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_row_bulk_unarchive.py", "/app/backend/tests/test_fin_row_bulk.py", "/app/backend/tests/test_fin_row_admin.py", "/app/test_reports/pytest/pytest_iter122.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "bulk_archive and bulk_unarchive call archive()/unarchive() once per id, and each call runs rebuild_balances over the resident's whole ledger: O(n * ledger) for up to 500 ids. Consider batching the updates and rebuilding once.",
+    "Ledger Select all only covers the 200 loaded rows (page_size 200). This is fine but not stated in the UI."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_row_bulk_unarchive.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary TEST_ rows on Z-WILL via tests/ui_seed_bulk.py and pytest fixtures; all removed. Z-WILL checking is back to $0, and no TEST_ rows are left in fin_transactions, fin_savings_requests or fin_resident_expenses. Real residents were not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run the row tests serially with -n0. UI access: python tests/ui_seed_bulk.py seed gives the token and ids. Set localStorage nex_token, then set nex_popout_<k> = {kind:'campus_residents', payload:{focus:{residentId:Z-WILL, tab:'financial'}}} and open /admin/w/campus_residents?k=<k>. Clean up with python tests/ui_seed_bulk.py clean. View chips: financial-{ledger|expenses|savings}-filter-{active|archived|all}."
+}

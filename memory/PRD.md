@@ -611,3 +611,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - POST /api/fin/rows/{kind}/bulk-archive & /bulk-delete (SA, DELETE confirm); BulkBar in RowTools.jsx with per-line checkboxes on ledger/savings/expenses.
 - VerticalSelector: slim fixed engine bar (nds-vertical-slim) appears under the header once the selector scrolls out of view.
 - Dashboard Memos card now reads re_memos (Memo Board), not legacy resident_memos (iteration_120).
+
+- 2026-10-18: Resident Finance tab — bulk bar moved inside expanded Ledger/Expense lists; Archive/Unarchive act only on ticked rows (counts shown); new POST /api/fin/rows/{kind}/bulk-unarchive. Restored 6 Amy Cook loan lines archived by mistake. Tested iteration_122.
