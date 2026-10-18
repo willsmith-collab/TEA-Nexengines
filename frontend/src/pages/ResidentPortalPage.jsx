@@ -17,6 +17,7 @@ import { TeaLogo } from "@/components/TeaLogo";
 import ResidentMySchedule from "@/components/nds/windows/sch/ResidentMySchedule";
 import { residentDocsApi } from "@/lib/docsApi";
 import { SignList } from "@/components/docs/SignList";
+import { BaselineGate } from "@/components/portal/baseline/BaselineGate";
 import PortalMemos from "@/components/portal/PortalMemos";
 import AddToHomeScreen, { useResidentHomeScreen } from "@/components/portal/AddToHomeScreen";
 
@@ -89,7 +90,11 @@ export default function ResidentPortalPage() {
   const signedIn = !linkToken && !!token;
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const load = () => axios.get(`${API}/portal`, { params: { token } }).then((r) => setData(r.data)).catch((e) => {
+  const [gate, setGate] = useState(null);
+  const load = () => axios.get(`${API}/portal`, { params: { token } }).then((r) => {
+    setData(r.data);
+    axios.get(`${API}/portal/resident/baseline`, { params: { token } }).then((b) => setGate(b.data.required)).catch(() => setGate(false));
+  }).catch((e) => {
     if (signedIn && e?.response?.status === 401) { localStorage.removeItem(RESIDENT_TOKEN_KEY); nav("/login?as=resident", { replace: true }); return; }
     setError(errOf(e));
   });
@@ -118,13 +123,14 @@ export default function ResidentPortalPage() {
           {signedIn && <button type="button" onClick={signOut} data-testid="resident-portal-signout" className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.2em] text-white/50 hover:text-white"><LogOut className="h-3.5 w-3.5" /> Sign out</button>}
         </div>
         <div className="text-xs uppercase tracking-[0.3em] text-[#d4a017]"><TeaWordmark small text="The Exchange Alliance" testid="resident-portal-wordmark" /> · Streets to Stability</div>
-        {data && (
+        {data && gate === false && (
           <nav data-testid="portal-tabs-top" className="hidden sm:flex gap-1 border-b border-white/10">
             {TABS.map(([k, label, Icon]) => tabBtn(k, label, Icon, `inline-flex items-center gap-1.5 px-3 py-2 text-sm border-b-2 -mb-px ${tab === k ? "border-[#d4a017]" : "border-transparent"} [&>svg]:h-4 [&>svg]:w-4`, `portal-toptab-${k}`))}
           </nav>
         )}
         {error ? <p data-testid="portal-error" className="text-red-300">{String(error)}</p>
-          : !data ? <div className="flex items-center gap-2 text-white/60"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div> : (
+          : !data || gate === null ? <div className="flex items-center gap-2 text-white/60"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
+          : gate ? <BaselineGate token={token} onDone={() => setGate(false)} /> : (
           <>
             {tab === "home" && (
               <div className="space-y-6" data-testid="tab-home">
@@ -166,7 +172,7 @@ export default function ResidentPortalPage() {
           </>
         )}
       </div>
-      {data && (
+      {data && gate === false && (
         <nav data-testid="portal-tabs-bottom" className="sm:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-5 border-t border-white/10 bg-[#0b0814]/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
           {TABS.map(([k, label, Icon]) => tabBtn(k, label, Icon, "flex flex-col items-center gap-0.5 py-2 text-[10px]"))}
         </nav>

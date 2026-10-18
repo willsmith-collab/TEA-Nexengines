@@ -64,9 +64,10 @@ const Baseline = ({ b }) => (
     </div>
     <div data-testid="roadmap-baseline-scores" className="grid sm:grid-cols-2 gap-x-4">
       {(b.answers || []).map((a) => (
-        <div key={a.question_no} className="flex text-xs text-nex-silver py-0.5 border-b border-white/5">
+        <div key={a.question_no} className="flex flex-wrap text-xs text-nex-silver py-0.5 border-b border-white/5">
           <span className="text-nex-muted w-6">{a.question_no}</span><span className="flex-1">{a.title}</span>
-          <span className="text-nex-muted">{a.current} → {a.target}</span>
+          <span className="text-nex-muted">{a.current} → {a.target}{a.gap ? ` (gap ${a.gap})` : ""}</span>
+          {a.narrative && <p className="basis-full text-[11px] text-nex-muted italic pl-6 pb-1">"{a.narrative}"</p>}
         </div>
       ))}
     </div>
@@ -75,11 +76,11 @@ const Baseline = ({ b }) => (
 
 export default function RoadmapTab({ resident }) {
   const r = resident.roadmap;
-  if (!r) return <p data-testid="roadmap-empty" className="text-sm text-nex-muted">No roadmap record yet.</p>;
+  if (!r) return <p data-testid="roadmap-empty" className="text-sm text-nex-muted">No baseline yet. The resident completes their 30-question baseline the first time they open their portal.</p>;
   const phases = [...new Set((r.milestones || []).map((m) => m.phase_id))];
   return (
     <div data-testid="roadmap-tab" className="space-y-6">
-      <p className="text-[11px] text-nex-muted">Read-only · imported from the old platform {fmt(r.imported_at)}</p>
+      {r.imported_at && <p className="text-[11px] text-nex-muted">Milestones & stabilization imported from the old platform {fmt(r.imported_at)}</p>}
       <Section title="Milestones" testId="roadmap-milestones">
         {phases.length ? phases.map((p) => (
           <div key={p} data-testid={`roadmap-phase-${p}`} className="space-y-1.5">
