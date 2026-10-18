@@ -25,6 +25,12 @@ class RowEdit(BaseModel):
     spent_on: Optional[str] = None
 
 
+class Bulk(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=500)
+    reason: Optional[str] = Field(default="", max_length=1000)
+    confirm: Optional[str] = ""
+
+
 class Why(BaseModel):
     reason: Optional[str] = Field(default="", max_length=1000)
 
@@ -119,5 +125,29 @@ def build(db, get_user) -> APIRouter:
         if kind == "ledger" or txq:
             await rebuild_balances(db, doc["resident_id"])
         return {"ok": True}
+
+    @r.post("/{kind}/bulk-archive")
+    async def bulk_archive(kind: str, body: Bulk, user=Depends(get_user)):
+        require_super(user, "archive money lines")
+        if kind not in KINDS:
+            raise HTTPException(status_code=404, detail="Unknown list")
+        todo = await db[KINDS[kind][0]].distinct("id", {"id": {"$in": body.ids}, "archived": {"$ne": True}})
+        for i in todo:
+            await archive(kind, i, Why(reason=body.reason), user)
+        return {"ok": True, "archived": len(todo)}
+
+    @r.post("/{kind}/bulk-delete")
+    async def bulk_delete(kind: str, body: Bulk, user=Depends(get_user)):
+        if body.confirm != "DELETE":
+            raise HTTPException(status_code=422, detail="Type DELETE to permanently remove these lines")
+        n = 0
+        for i in body.ids:
+            try:
+                await hard_delete(kind, i, "DELETE", user)
+                n += 1
+            except HTTPException as e:
+                if e.status_code != 404:
+                    raise
+        return {"ok": True, "deleted": n}
 
     return r

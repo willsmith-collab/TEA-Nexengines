@@ -7,9 +7,10 @@ import { BulkArchiveBar } from "@/components/nds/BulkArchiveBar";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { reApi } from "@/lib/residentApi";
-import { RowTools } from "@/components/nds/windows/resident/RowTools";
+import { BulkBar, RowTools } from "@/components/nds/windows/resident/RowTools";
 
-const Tools = ({ on, kind, row, onChanged, children }) => (on ? <RowTools kind={kind} row={row} onChanged={onChanged}>{children}</RowTools> : children);
+const Tools = ({ on, kind, row, onChanged, children, sel }) => (on
+  ? <RowTools kind={kind} row={row} onChanged={onChanged} checked={sel?.[kind]?.includes(row.id)} onCheck={sel?.toggle(kind)}>{children}</RowTools> : children);
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
 const words = (s) => (s ? String(s).replace(/_/g, " ") : "—");
@@ -99,6 +100,10 @@ export default function FinancialTab({ resident, focus }) {
   const [views, setViews] = useState({ ledger: "active", savings: "active", expense: "active" });
   const setView = (k) => (v) => setViews((x) => ({ ...x, [k]: v }));
   const bump = () => setTick((n) => n + 1);
+  const [picked, setPicked] = useState({ ledger: [], savings: [], expense: [] });
+  const sel = { ...picked, toggle: (k) => (id) => setPicked((p) => ({ ...p, [k]: p[k].includes(id) ? p[k].filter((x) => x !== id) : [...p[k], id] })) };
+  const bulk = (k, rows) => sa && <BulkBar kind={k} rows={rows} sel={picked[k]} setSel={(v) => setPicked((p) => ({ ...p, [k]: v }))} onChanged={bump} />;
+  useEffect(() => setPicked({ ledger: [], savings: [], expense: [] }), [views, tick]);
   useEffect(() => {
     const rid = resident.id;
     Promise.all([
@@ -136,27 +141,30 @@ export default function FinancialTab({ resident, focus }) {
       <PaycheckList resident={resident} hideId={focus?.paycheckId} onMoney={() => setTick((n) => n + 1)} />
       <Section title={`Savings requests · ${d.requests.length}`} testId="financial-savings-requests">
         {sa && <ArchiveViewChips prefix="financial-savings" view={views.savings} setView={setView("savings")} size="sm" />}
+        {bulk("savings", d.requests)}
         {d.requests.length ? d.requests.map((r) => (
-          <Tools key={r.id} on={sa} kind="savings" row={r} onChanged={bump}><Line testId={`financial-savings-request-${r.id}`} right={money(r.amount)}
+          <Tools key={r.id} sel={sel} on={sa} kind="savings" row={r} onChanged={bump}><Line testId={`financial-savings-request-${r.id}`} right={money(r.amount)}
             main={`${words(r.request_type)} · ${r.status}`} sub={`${r.reason} · requested ${fmt(r.requested_at)} · reviewed ${fmt(r.reviewed_at)} by ${r.reviewed_by?.name || "—"}`} /></Tools>
         )) : <Empty>No savings requests.</Empty>}
       </Section>
       <Section title={`Expenses logged in Life Pass · ${money(d.expenses.this_month_total || 0)} this month`} testId="financial-app-expenses">
         {sa && <ArchiveViewChips prefix="financial-expenses" view={views.expense} setView={setView("expense")} size="sm" />}
+        {bulk("expense", d.expenses.expenses)}
         {d.expenses.expenses.length ? (
           <Collapsible label={`${d.expenses.expenses.length} expenses`} testId="financial-app-expenses">
             {d.expenses.expenses.map((x) => (
-              <Tools key={x.id} on={sa} kind="expense" row={x} onChanged={bump}><Line testId={`financial-app-expense-${x.id}`} right={money(x.amount)} main={`${words(x.category)} · ${fmt(`${x.spent_on}T12:00:00`)}`} sub={x.note || "—"} /></Tools>
+              <Tools key={x.id} sel={sel} on={sa} kind="expense" row={x} onChanged={bump}><Line testId={`financial-app-expense-${x.id}`} right={money(x.amount)} main={`${words(x.category)} · ${fmt(`${x.spent_on}T12:00:00`)}`} sub={x.note || "—"} /></Tools>
             ))}
           </Collapsible>
         ) : <Empty>No expenses logged in the app.</Empty>}
       </Section>
       <Section title="Ledger" testId="financial-ledger">
         {sa && <ArchiveViewChips prefix="financial-ledger" view={views.ledger} setView={setView("ledger")} size="sm" />}
+        {bulk("ledger", rows)}
         {rows.length ? (
           <Collapsible label={rows.length < (d.ledger.total || 0) ? `Latest ${rows.length} of ${d.ledger.total} entries` : `${rows.length} entries`} testId="financial-ledger">
             {rows.map((t) => (
-              <Tools key={t.id} on={sa} kind="ledger" row={t} onChanged={bump}><Line testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
+              <Tools key={t.id} sel={sel} on={sa} kind="ledger" row={t} onChanged={bump}><Line testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
                 main={`${words(t.bucket)} · ${words(t.type)}`} sub={`${fmt(t.created_at)} · balance after ${money(t.balance_after ?? 0)}${t.description ? ` · ${t.description}` : ""}`} /></Tools>
             ))}
           </Collapsible>

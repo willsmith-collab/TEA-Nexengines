@@ -33,8 +33,35 @@ function EditForm({ kind, row, onDone, onCancel }) {
   );
 }
 
+/** Select-all + group Archive / Delete for one money list. */
+export function BulkBar({ kind, rows, sel, setSel, onChanged }) {
+  if (!rows.length) return null;
+  const all = rows.length && rows.every((r) => sel.includes(r.id));
+  const run = async (fn, ok) => { try { const out = await fn(); toast.success(ok(out)); setSel([]); onChanged(); } catch (e) { toast.error(e?.response?.data?.detail || "Couldn't do that"); } };
+  const archive = () => {
+    const reason = window.prompt(`Archive ${sel.length} line(s)? They stop counting toward balances. Reason (optional):`, "");
+    if (reason !== null) run(() => finApi.post(`/rows/${kind}/bulk-archive`, { ids: sel, reason }), (o) => `Archived ${o.archived} · balances updated`);
+  };
+  const remove = () => {
+    if (window.prompt(`Permanently delete ${sel.length} line(s)? This cannot be undone. Type DELETE to confirm:`) === "DELETE") run(() => finApi.post(`/rows/${kind}/bulk-delete`, { ids: sel, confirm: "DELETE" }), (o) => `Deleted ${o.deleted} permanently`);
+  };
+  return (
+    <div data-testid={`bulk-bar-${kind}`} className="flex flex-wrap items-center gap-2 py-1.5">
+      <label className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-nex-muted">
+        <input type="checkbox" checked={!!all} onChange={() => setSel(all ? [] : rows.map((r) => r.id))} data-testid={`bulk-select-all-${kind}`} className="h-3.5 w-3.5 accent-amber-400" /> Select all
+      </label>
+      {sel.length > 0 && <>
+        <span data-testid={`bulk-count-${kind}`} className="font-mono text-[10px] text-nex-silver">{sel.length} selected</span>
+        <button type="button" onClick={archive} data-testid={`bulk-archive-${kind}`} className={`${btn} border-amber-400/50 text-amber-200`}><Archive className="h-3 w-3" /> Archive selected</button>
+        <button type="button" onClick={remove} data-testid={`bulk-delete-${kind}`} className={`${btn} border-red-400/50 text-red-300`}><Trash2 className="h-3 w-3" /> Delete selected</button>
+        <button type="button" onClick={() => setSel([])} data-testid={`bulk-clear-${kind}`} className="font-mono text-[10px] uppercase text-nex-muted hover:text-nex-silver">Clear</button>
+      </>}
+    </div>
+  );
+}
+
 /** Super-admin Edit / Archive / Hard delete for one money line on the resident file. */
-export function RowTools({ kind, row, onChanged, children }) {
+export function RowTools({ kind, row, onChanged, children, checked, onCheck }) {
   const [editing, setEditing] = useState(false);
   const run = async (fn, ok) => { try { await fn(); toast.success(ok); onChanged(); } catch (e) { toast.error(e?.response?.data?.detail || "Couldn't do that"); } };
   const archive = () => {
@@ -47,7 +74,8 @@ export function RowTools({ kind, row, onChanged, children }) {
   return (
     <div className={row.archived ? "opacity-60" : ""}>
       {children}
-      <div className="flex flex-wrap gap-1.5 pb-1.5" data-testid={`row-tools-${row.id}`}>
+      <div className="flex flex-wrap items-center gap-1.5 pb-1.5" data-testid={`row-tools-${row.id}`}>
+        {onCheck && <input type="checkbox" checked={!!checked} onChange={() => onCheck(row.id)} data-testid={`row-select-${row.id}`} aria-label="Select line" className="h-3.5 w-3.5 accent-amber-400 mr-1" />}
         {row.archived && <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-amber-300">Archived{row.archive_reason ? ` · ${row.archive_reason}` : ""}</span>}
         {!row.archived && <button type="button" onClick={() => setEditing((e) => !e)} data-testid={`row-edit-btn-${row.id}`} className={`${btn} border-sky-400/50 text-sky-200`}><Pencil className="h-3 w-3" /> Edit</button>}
         {row.archived ? <button type="button" onClick={() => run(() => finApi.post(`/rows/${kind}/${row.id}/unarchive`, {}), "Restored · balances updated")} data-testid={`row-unarchive-btn-${row.id}`} className={`${btn} border-emerald-400/50 text-emerald-200`}><ArchiveRestore className="h-3 w-3" /> Unarchive</button>

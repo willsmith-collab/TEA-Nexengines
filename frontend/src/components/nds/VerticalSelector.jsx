@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel } from "@/lib/dynamicEngine";
 
@@ -10,9 +10,36 @@ export default function VerticalSelector() {
   const { schema, vertical, setVertical } = useNexOs();
   const kicker = useLabel("nds.selector.kicker", "// SELECT INDUSTRY VERTICAL");
   const items = schema?.verticals || [];
+  const ref = useRef(null);
+  const [slim, setSlim] = useState(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const check = () => {
+      const head = document.querySelector('[data-testid="nds-header"]')?.getBoundingClientRect().bottom || 0;
+      setSlim(el.getBoundingClientRect().bottom < head ? Math.round(head) : null);
+    };
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    return () => { window.removeEventListener("scroll", check); window.removeEventListener("resize", check); };
+  }, []);
 
   return (
+    <>
+    {slim != null && items.length > 0 && (
+      <div data-testid="nds-vertical-slim" style={{ top: slim }} className="fixed left-0 right-0 z-30 border-b border-white/10 bg-navy-900/95 backdrop-blur-md">
+        <div className="w-full max-w-[1920px] mx-auto px-6 lg:px-10 py-1.5 flex items-center gap-2 overflow-x-auto">
+          <span className="nds-label-dim shrink-0 mr-1">ENGINE</span>
+          {items.map((v) => (
+            <button key={v.id} type="button" data-testid={`nds-vertical-slim-${v.id}`} data-active={v.id === vertical} onClick={() => setVertical(v.id)}
+              className={`shrink-0 px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.16em] uppercase transition-colors ${v.id === vertical ? "border-brand-cyan/70 bg-brand-cyan/15 text-white" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{v.label}</button>
+          ))}
+        </div>
+      </div>
+    )}
     <section
+      ref={ref}
       data-testid="nds-vertical-selector"
       className="w-full border-b border-white/8"
     >
@@ -48,5 +75,6 @@ export default function VerticalSelector() {
         )}
       </div>
     </section>
+    </>
   );
 }
