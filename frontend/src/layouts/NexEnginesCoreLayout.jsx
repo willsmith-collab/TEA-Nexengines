@@ -12,6 +12,7 @@ import OpsKpiBar from "@/components/nds/OpsKpiBar";
 import LiveSystemFeed from "@/components/nds/LiveSystemFeed";
 import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
 import ImpactFlow from "@/components/nds/ImpactFlow";
+import TenStepPlaceholder from "@/components/nds/TenStepPlaceholder";
 import CapabilityRoadmap from "@/components/nds/CapabilityRoadmap";
 import AccordionSection from "@/components/nds/AccordionSection";
 import WindowLayer from "@/components/nds/windows/WindowLayer";
@@ -64,6 +65,15 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                   </AccordionSection>
                 </Section>
 
+                {/* Tier 3 — second 10-step flow (labels coming from the owner) */}
+                {!demoMode && (
+                  <Section scope="nds_root" id="tier_3_ten_step_b">
+                    <AccordionSection id="flow_b" kicker="// TIER 3" title="10-Step Flow · Labels coming">
+                      <TenStepPlaceholder />
+                    </AccordionSection>
+                  </Section>
+                )}
+
                 {/* Optional child injection (legacy dashboard blocks) */}
                 {children && (
                   <Section scope="nds_root" id="tier_2_5_children">
@@ -73,9 +83,9 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
 
                 {!demoMode && <RecentActivityPanel />}
 
-                {/* Tier 3 — 20-Capability Roadmap */}
+                {/* Tier 4 — 20-Capability Roadmap */}
                 <Section scope="nds_root" id="tier_3_capabilities">
-                  <AccordionSection id="caps" kicker="// TIER 3" title="Modular Capabilities · 20-card roadmap">
+                  <AccordionSection id="caps" kicker={demoMode ? "// TIER 3" : "// TIER 4"} title="Modular Capabilities · 20-card roadmap">
                     <CapabilityRoadmap />
                   </AccordionSection>
                 </Section>

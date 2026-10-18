@@ -56,10 +56,14 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/requests")
     async def list_requests(resident_id: Optional[str] = None, status: Optional[str] = None,
-                            limit: int = Query(1000, ge=1, le=5000), user=Depends(get_user)):  # noqa: ARG001
+                            limit: int = Query(1000, ge=1, le=5000), view: str = "active", user=Depends(get_user)):  # noqa: ARG001
         if status and status not in STATUSES:
             raise HTTPException(status_code=422, detail=f"status must be one of {sorted(STATUSES)}")
         flt = {"archived": {"$ne": True}, **{k: v for k, v in {"resident_id": resident_id, "status": status}.items() if v}}
+        if resident_id and view != "active":
+            flt.pop("archived")
+            if view == "archived":
+                flt["archived"] = True
         if not resident_id:
             from resident_engine.archive import archived_ids, not_archived  # noqa: PLC0415
             flt.update(not_archived(await archived_ids(db)))

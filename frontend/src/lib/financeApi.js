@@ -24,6 +24,7 @@ export const finApi = {
     URL.revokeObjectURL(a.href);
   }),
   patch: (path, body) => axios.patch(`${BASE}${path}`, body, { headers: headers() }).then((r) => r.data),
+  del: (path, params) => axios.delete(`${BASE}${path}`, { params, headers: headers() }).then((r) => r.data),
 };
 
 export const BUCKETS = ["checking", "savings", "loan", "escrow", "program_fee", "payout", "penalty", "payroll", "overhead"];

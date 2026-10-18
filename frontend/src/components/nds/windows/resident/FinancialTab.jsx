@@ -7,6 +7,9 @@ import { BulkArchiveBar } from "@/components/nds/BulkArchiveBar";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { reApi } from "@/lib/residentApi";
+import { RowTools } from "@/components/nds/windows/resident/RowTools";
+
+const Tools = ({ on, kind, row, onChanged, children }) => (on ? <RowTools kind={kind} row={row} onChanged={onChanged}>{children}</RowTools> : children);
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
 const words = (s) => (s ? String(s).replace(/_/g, " ") : "—");
@@ -92,24 +95,28 @@ function PaycheckList({ resident, onMoney, hideId }) {
 export default function FinancialTab({ resident, focus }) {
   const [d, setD] = useState(null);
   const [tick, setTick] = useState(0);
+  const sa = useIsSuper();
+  const [views, setViews] = useState({ ledger: "active", savings: "active", expense: "active" });
+  const setView = (k) => (v) => setViews((x) => ({ ...x, [k]: v }));
+  const bump = () => setTick((n) => n + 1);
   useEffect(() => {
     const rid = resident.id;
     Promise.all([
       finApi.get(`/residents/${rid}/balances`).catch(() => null),
-      finApi.get(`/residents/${rid}/ledger`, { page_size: 200 }).catch(() => null),
+      finApi.get(`/residents/${rid}/ledger`, { page_size: 200, view: views.ledger }).catch(() => null),
       finApi.get("/paychecks", { resident_id: rid }).catch(() => ({ paychecks: [] })),
-      finApi.get("/savings/requests", { resident_id: rid }).catch(() => ({ requests: [] })),
+      finApi.get("/savings/requests", { resident_id: rid, view: views.savings }).catch(() => ({ requests: [] })),
       finApi.get(`/residents/${rid}/legacy`).catch(() => ({})),
       axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/lp/residents/${rid}/financial/expenses`,
-        { headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } }).then((r) => r.data).catch(() => ({ expenses: [] })),
+        { params: { view: views.expense }, headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } }).then((r) => r.data).catch(() => ({ expenses: [] })),
     ]).then(([b, l, p, s, g, x]) => setD({ balances: b?.balances || {}, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x }));
-  }, [resident.id, tick]);
+  }, [resident.id, tick, views]);
   if (!d) return <p data-testid="financial-loading" className="text-sm text-nex-muted">Loading…</p>;
   const rows = d.ledger?.items || d.ledger?.rows || d.ledger?.transactions || [];
   const payouts = d.legacy?.session_payouts || [];
   return (
     <div data-testid="financial-tab" className="space-y-6">
-      <p className="text-[11px] text-nex-muted">Edit or archive paychecks right here. Archiving a paycheck takes its money out of balances; unarchiving puts it back.</p>
+      <p className="text-[11px] text-nex-muted">Super admins can edit, archive or permanently delete any money line here. Archiving takes it out of balances; unarchiving puts it back.</p>
       <Section title="Balances" testId="financial-balances">
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           {BUCKETS.map(([k, l]) => (
@@ -128,26 +135,29 @@ export default function FinancialTab({ resident, focus }) {
       {d.legacy?.summary && <Gap s={d.legacy.summary} />}
       <PaycheckList resident={resident} hideId={focus?.paycheckId} onMoney={() => setTick((n) => n + 1)} />
       <Section title={`Savings requests · ${d.requests.length}`} testId="financial-savings-requests">
+        {sa && <ArchiveViewChips prefix="financial-savings" view={views.savings} setView={setView("savings")} size="sm" />}
         {d.requests.length ? d.requests.map((r) => (
-          <Line key={r.id} testId={`financial-savings-request-${r.id}`} right={money(r.amount)}
-            main={`${words(r.request_type)} · ${r.status}`} sub={`${r.reason} · requested ${fmt(r.requested_at)} · reviewed ${fmt(r.reviewed_at)} by ${r.reviewed_by?.name || "—"}`} />
+          <Tools key={r.id} on={sa} kind="savings" row={r} onChanged={bump}><Line testId={`financial-savings-request-${r.id}`} right={money(r.amount)}
+            main={`${words(r.request_type)} · ${r.status}`} sub={`${r.reason} · requested ${fmt(r.requested_at)} · reviewed ${fmt(r.reviewed_at)} by ${r.reviewed_by?.name || "—"}`} /></Tools>
         )) : <Empty>No savings requests.</Empty>}
       </Section>
       <Section title={`Expenses logged in Life Pass · ${money(d.expenses.this_month_total || 0)} this month`} testId="financial-app-expenses">
+        {sa && <ArchiveViewChips prefix="financial-expenses" view={views.expense} setView={setView("expense")} size="sm" />}
         {d.expenses.expenses.length ? (
           <Collapsible label={`${d.expenses.expenses.length} expenses`} testId="financial-app-expenses">
             {d.expenses.expenses.map((x) => (
-              <Line key={x.id} testId={`financial-app-expense-${x.id}`} right={money(x.amount)} main={`${words(x.category)} · ${fmt(`${x.spent_on}T12:00:00`)}`} sub={x.note || "—"} />
+              <Tools key={x.id} on={sa} kind="expense" row={x} onChanged={bump}><Line testId={`financial-app-expense-${x.id}`} right={money(x.amount)} main={`${words(x.category)} · ${fmt(`${x.spent_on}T12:00:00`)}`} sub={x.note || "—"} /></Tools>
             ))}
           </Collapsible>
         ) : <Empty>No expenses logged in the app.</Empty>}
       </Section>
       <Section title="Ledger" testId="financial-ledger">
+        {sa && <ArchiveViewChips prefix="financial-ledger" view={views.ledger} setView={setView("ledger")} size="sm" />}
         {rows.length ? (
           <Collapsible label={rows.length < (d.ledger.total || 0) ? `Latest ${rows.length} of ${d.ledger.total} entries` : `${rows.length} entries`} testId="financial-ledger">
             {rows.map((t) => (
-              <Line key={t.id} testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
-                main={`${words(t.bucket)} · ${words(t.type)}`} sub={`${fmt(t.created_at)} · balance after ${money(t.balance_after ?? 0)}${t.description ? ` · ${t.description}` : ""}`} />
+              <Tools key={t.id} on={sa} kind="ledger" row={t} onChanged={bump}><Line testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
+                main={`${words(t.bucket)} · ${words(t.type)}`} sub={`${fmt(t.created_at)} · balance after ${money(t.balance_after ?? 0)}${t.description ? ` · ${t.description}` : ""}`} /></Tools>
             ))}
           </Collapsible>
         ) : <Empty>No ledger entries.</Empty>}

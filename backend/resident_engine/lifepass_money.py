@@ -54,7 +54,7 @@ def build(db, get_user) -> APIRouter:
         return await db[FC["savings_requests"]].find({"resident_id": rid}, {"_id": 0}).sort("created_at", -1).to_list(200)
 
     async def _expenses(rid: str, limit: int = 200) -> list:
-        return await db[EXPENSES].find({"resident_id": rid, "deleted": {"$ne": True}}, {"_id": 0}).sort("spent_on", -1).to_list(limit)
+        return await db[EXPENSES].find({"resident_id": rid, "deleted": {"$ne": True}, "archived": {"$ne": True}}, {"_id": 0}).sort("spent_on", -1).to_list(limit)
 
     def _month_total(rows: list) -> float:
         month = now()[:7]
@@ -143,9 +143,10 @@ def build(db, get_user) -> APIRouter:
         return {"ok": True}
 
     @r.get("/residents/{rid}/financial/expenses")
-    async def staff_expenses(rid: str, user=Depends(get_user)):
+    async def staff_expenses(rid: str, view: str = "active", user=Depends(get_user)):
         await staff_resident(db, user, rid)
-        rows = await _expenses(rid, 500)
+        arch = {"active": {"archived": {"$ne": True}}, "archived": {"archived": True}}.get(view, {})
+        rows = await db[EXPENSES].find({"resident_id": rid, "deleted": {"$ne": True}, **arch}, {"_id": 0}).sort("spent_on", -1).to_list(500)
         return {"expenses": rows, "this_month_total": _month_total(rows)}
 
     @r.get("/admin/savings-withdrawal-requests")

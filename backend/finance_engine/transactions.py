@@ -55,10 +55,15 @@ def build(db, get_user) -> APIRouter:
     @r.get("/residents/{rid}/ledger")
     async def resident_ledger(rid: str, bucket: Optional[str] = None, type: Optional[str] = None,  # noqa: A002
                               date_from: Optional[str] = None, date_to: Optional[str] = None,
-                              page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=200),
+                              page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=200), view: str = "active",
                               user=Depends(get_user)):  # noqa: ARG001
         await resident_or_404(db, rid)
-        return await _page(db, _filters(rid, bucket, type, date_from, date_to), page, page_size)
+        flt = _filters(rid, bucket, type, date_from, date_to)
+        if view != "active":
+            flt.pop("archived")
+            if view == "archived":
+                flt["archived"] = True
+        return await _page(db, flt, page, page_size)
 
     @r.get("/residents/{rid}/legacy")
     async def resident_legacy(rid: str, user=Depends(get_user)):  # noqa: ARG001
