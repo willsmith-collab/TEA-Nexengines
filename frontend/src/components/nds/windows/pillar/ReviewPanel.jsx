@@ -31,7 +31,7 @@ function Draft({ draft, onSaved, rid }) {
   );
 }
 
-export default function ReviewPanel({ resident, onClose, onSaved }) {
+export default function ReviewPanel({ resident, onClose, onSaved, hideClose }) {
   const [days, setDays] = useState(7);
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +61,7 @@ export default function ReviewPanel({ resident, onClose, onSaved }) {
           <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">Weekly touchpoint review</div>
           <div data-testid="review-panel-name" className="text-nex-silver font-medium">{resident.name}</div>
         </div>
-        <button type="button" onClick={onClose} data-testid="review-panel-close" aria-label="Close" className="p-1 text-nex-muted hover:text-nex-gold"><X className="h-4 w-4" /></button>
+        <button type="button" onClick={onClose} data-testid="review-panel-close" hidden={hideClose} aria-label="Close" className="p-1 text-nex-muted hover:text-nex-gold"><X className="h-4 w-4" /></button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-[10px] text-nex-muted">Look back</span>

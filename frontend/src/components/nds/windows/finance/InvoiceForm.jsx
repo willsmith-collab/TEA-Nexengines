@@ -64,7 +64,7 @@ export default function InvoiceForm({ onDone, onCancel, vendorId }) {
           })}
         </div>
       </div>
-      <div className="grid grid-cols-[1fr_80px_120px_140px] gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-[1fr_80px_120px_140px] gap-2 [&>*:first-child]:col-span-2 sm:[&>*:first-child]:col-span-1">
         <input value={line.description} onChange={(e) => setLine((x) => ({ ...x, description: e.target.value }))} placeholder="First line (optional)" data-testid="fin-inv-form-line-desc" className={field} />
         <input type="number" min="0.01" step="0.01" value={line.quantity} onChange={(e) => setLine((x) => ({ ...x, quantity: e.target.value }))} data-testid="fin-inv-form-line-qty" className={field} />
         <input type="number" min="0" step="0.01" value={line.unit_amount} onChange={(e) => setLine((x) => ({ ...x, unit_amount: e.target.value }))} placeholder="Unit $" data-testid="fin-inv-form-line-unit" className={field} />

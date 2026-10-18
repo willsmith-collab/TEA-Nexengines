@@ -1,7 +1,7 @@
 // Phones: every <table> with a header row turns into stacked cards (CSS in index.css).
 // Key columns (name, status, date, amount, actions) stay visible; the rest open with "More".
 const MQ = "(max-width: 767px)";
-const KEY = /name|resident|vendor|landlord|title|status|date|day|week|amount|total|balance|due|score|paid|pay|when|last|period/i;
+const KEY = /name|resident|vendor|landlord|title|status|date|day|week|amount|total|balance|due|score|paid|pay|when|last|period|inflow|outflow|net|gross|cost|price|fee/i;
 
 function setAttr(el, k, v) {
   if (el.getAttribute(k) !== v) el.setAttribute(k, v);

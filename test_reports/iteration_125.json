@@ -1,0 +1,53 @@
+{
+  "summary": "Frontend-only test of the 4 phone/tablet features (Swipe Back, Tablet full screen, Split crowded screens, Phone tables) on PRODUCTION-like preview data as QA SA, plus desktop 1920x800 regression. Most flows work end to end. Found 1 spec miss (Life Pass PIN shown on the phone resident main screen, not inside Profile), 1 HIGH phone-table layout bug (Pillar Board cards unreadable because td has Tailwind w-[19%]), 1 overflow bug (New invoice line row is wider than the phone screen and gets cut off), and a few minor card/design issues.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ResidentDetail.jsx line 86 (phone)", "issue": "Spec says the Life Pass PIN box should be only inside Profile. On phone the condition `(tab === 'profile' || phone)` shows LifePassPin on the main resident screen above the menu, all the time. It is NOT in the Profile sub-screen (resident-tab-screen). Fix: on phone, render <LifePassPin> inside the Profile SubScreen body (e.g. body = tab==='profile' ? <>{pin}<Active/></> : <Active/>), and drop the `|| phone` from the header.", "selector": "[data-testid=resident-detail] (header) vs [data-testid=resident-tab-screen]", "priority": "MEDIUM"},
+      {"component": "phoneTables CSS (index.css last @media max-width:767px block) - Pillar Board", "issue": "pillar-board-table cards can't be read: pillar cells have className 'w-[19%]', and that width still applies when the td is display:flex. Each cell is about 61px wide, so the labels and the 'ASSIGN NEXT WK1 · 20 behind' buttons show one letter per line. I checked the fix in the browser: adding `table[data-phone-cards]>tbody>tr>td{width:auto !important}` makes the cell 322px wide. Any other table with w-* on its td has the same problem.", "selector": "[data-testid=pillar-board-table] td.w-[19%]", "priority": "HIGH"},
+      {"component": "finance/InvoiceForm.jsx line 67 (fin-inv-new-screen)", "issue": "The line-item row uses `grid grid-cols-[1fr_80px_120px_140px]`, which is wider than the phone screen. The phone-screen measures scrollWidth 423 vs clientWidth 390, so the right side is cut off: the description input shrinks to about 25px and the 'Escrow (rent)' select is clipped. Fix: use `grid-cols-2 sm:grid-cols-[1fr_80px_120px_140px]` (description full row on phone).", "selector": "[data-testid=fin-inv-new-screen] .phone-screen", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Phone cards - Finance Reports (fin-rep-table, Period summary)", "issues": ["Only 'Type' is a key column; Bucket, Inflows, Outflows and Net are all behind More, so each card shows just 'adjustment' + More. Add inflow|outflow|net|amount-like words to the KEY regex in phoneTables.js."]},
+      {"screen": "Phone cards - /admin/users", "issues": ["First cell has the name and the email/title side by side, because td:first-child is display:flex row. The name gets squeezed to about 80px and breaks mid-word ('Heathe r Alexan der'). Suggest flex-direction:column (or flex-wrap) for td:first-child."]},
+      {"screen": "Phone resident file header", "issues": ["Status pills row (`flex gap-2`, no flex-wrap) squeezes 4 pills, so 'INTAKE · NOT STARTED' and '1 ACTIVE DOC' wrap inside their pills. Add flex-wrap."]},
+      {"screen": "CompactWindow header (phone/tablet)", "issues": ["The Back button uses iconBtn 'grid place-items-center', so the chevron and the 'BACK' text stack on two lines. inline-flex would keep them on one line (minor)."]},
+      {"screen": "Weekly review SubScreen (re-ck-review-screen)", "issues": ["ReviewPanel still shows its own X close button inside the sub-screen, next to the header Back (redundant, minor)."]}
+    ]
+  },
+  "passed_checks": [
+    "Phone resident file: tab strip replaced by 13 resident-phone-menu-* items; each opens resident-tab-screen with correct title 'Z-WILL · <Tab>'; Back closes; no sideways overflow on any tab",
+    "Phone Financial: Balances + financial-phone-{paychecks,savings,expenses,ledger,payouts}; each opens financial-phone-screen; ledger and payouts lists already expanded; bulk Archive then Unarchive of a Z-WILL paycheck worked inside the screen (balances updated, then restored); Back returns to the Financial menu",
+    "Phone New event: inline pickers replaced by sch-form-phone-{residents,staff,availability,repeat,notes}; Complete returns and keeps picks; tiles show 'N picked' + names; Create event 201 with resident/staff/notes saved (TEMP event deleted afterwards)",
+    "Phone New task: sch-task-form-phone-{staff,partners} tiles work; task saved (TEMP task deleted)",
+    "Phone Weekly check-in: re-ck-questions-phone-open opens re-ck-q-screen; answering moves to the next unanswered question; Previous/Next work; Complete label shows n/10; tile updates to 3/10 and 10/10; reopening jumps to the first unanswered; Review opens re-ck-review-screen and Back closes it. Nothing was submitted",
+    "Phone Landlord Invoicing: fin-inv-phone-filters opens fin-inv-filter-screen with search/cycle/flow + status tabs; Complete reads 'Show 136 invoices', and 'Show 30 invoices' after picking Awaiting; tile sub updates; New invoice opens fin-inv-new-screen; invoice detail shows fin-inv-detail-phone-{details,lines,history}, each its own screen with no overflow",
+    "Swipe back: edge swipe (x<=28, dx>70) closes the top SubScreen, then the CompactWindow; swipes starting at x=100, too short (dx=40) or too diagonal do nothing; Esc does the same; Resident portal PortalScreen closes on edge swipe, not on a mid-screen swipe",
+    "Tablet 1100x820 and 1180x820: compact window is full screen (0,0,w,h), and pickers stay inline (not phone tiles)",
+    "Phone tables: ck-board-table, fin-recap-balances/recent, fin-rep-table, docs-grid-table, pillar-board-table and /admin/users all get data-phone-cards; no page sideways overflow (scrollWidth 390); tapping the More strip toggles data-open and shows hidden cells (3 to 6) and does NOT fire the row's click listener; tapping the top of the card does fire it",
+    "Desktop 1920x800: resident tabs (13 role=tab), Financial inline with collapsed lists, event/task forms with inline pickers in a floating window, invoice inline filters/status tabs/inline new form, check-in inline questions and inline review, and tables render as normal tables (display:table, no data-phone-cards)"
+  ],
+  "test_report_links": ["/app/tests/ui/phone_subscreens_helpers.js"],
+  "action_items": [
+    "HIGH: index.css phone-cards block - add `table[data-phone-cards]>tbody>tr>td{width:auto !important}` so Tailwind w-* on td (Pillar Board w-[19%]) doesn't squeeze the cards",
+    "Move the phone LifePassPin into the Profile sub-screen only (ResidentDetail.jsx line 86)",
+    "InvoiceForm.jsx line 67: make the line-item grid stack on phone (grid-cols-2 sm:grid-cols-[1fr_80px_120px_140px])",
+    "phoneTables.js KEY regex: add inflow|outflow|net (and maybe description) so the Finance Reports cards show money",
+    "Phone cards: td:first-child flex-direction column/flex-wrap so names don't break mid-word (/admin/users)",
+    "Minor: flex-wrap on the resident header pills; CompactWindow Back icon + label on one line"
+  ],
+  "critical_code_review_comments": [
+    "backStack.js: the stack order depends on effect mount order. React runs child effects before parent effects, so if a CompactWindow and a SubScreen mount in the same commit (e.g. a resident file opened on phone with focus.tab), the SubScreen is pushed first. A swipe/Esc would then close the whole window instead of the sub-screen. Consider giving SubScreen priority (e.g. a depth/priority field, or always unshifting CompactWindow handlers).",
+    "backStack Esc handler skips only when [role=alertdialog] or a non-window open dialog exists. Native <select> popups and the Radix Select/Popover inside a SubScreen are not excluded, so Esc closing a dropdown may also pop the screen.",
+    "phoneTables.js: the click handler only works when e.target is the TR itself (the ::after strip). That is fine, but rows with data-extras>0 whose cells all have buttons still show 'More'. The 36px bottom zone also covers the last visible cell, so a tap on a cell's padding near the bottom toggles More instead.",
+    "phoneTables MutationObserver watches characterData on the whole body and rescans every table on every mutation (rAF throttled). This could get heavy on pages with live timers. Consider scanning only the tables whose subtree changed."
+  ],
+  "updated_files": ["/app/tests/ui/phone_subscreens_helpers.js"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "~88% (9 of 9 feature areas work; 3 bugs + 5 minor design issues)"},
+  "seed_data_creation": "None kept. A TEMP_QA_PHONE_EVENT (sch_events + its sch_audit_log row) and a TEMP_QA_PHONE_TASK (sch_tasks) were created and then deleted from Mongo. A Z-WILL paycheck (cb18be07-9963-4a01-bce3-f352afbd9e76) was archived and then unarchived (balances restored: program fee $250). A resident portal token was issued for Z-WILL via issue_token. No check-in draft or invoice was saved.",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / QaSuper2026!x (login via POST /api/auth/login, token in localStorage 'nex_token'). Resident portal: issue_token(db, Z-WILL id).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open windows as pages at /admin/w/{kind}: campus_residents, re_checkins, sch_calendar, fin_invoicing, fin_recap, fin_reports, docs_center, pillar_board; plus /admin/users. On /admin/w pages, New event/task open as a CompactWindow (nds-compact-window-*) at <1280px. Synthetic TouchEvents dispatched on document.body trigger the backStack swipe. mouse.click needs scroll_into_view first (bounding boxes are viewport-relative). Emulation.setTouchEmulationEnabled via CDP made clicks hang, so the coarse-pointer case was only checked in code (panel is always false)."
+}

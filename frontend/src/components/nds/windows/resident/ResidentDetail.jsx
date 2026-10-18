@@ -54,7 +54,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
   const [, label, Active] = TABS.find(([id]) => id === (tab || "profile"));
   const body = error ? <p className="text-red-300 text-sm">{error}</p>
     : !resident ? <div className="flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
-    : <Active resident={resident} onChanged={refresh} focus={focus} />;
+    : <>{phone && tab === "profile" && resident.status !== "archived" && <div className="mb-4"><LifePassPin residentId={resident.id} /></div>}<Active resident={resident} onChanged={refresh} focus={focus} /></>;
 
   return (
     <div data-testid="resident-detail" className="flex flex-col h-full" style={{ minHeight: "520px" }}>
@@ -73,7 +73,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
                 {resident.first_name} {resident.last_name}
                 {resident.preferred_name && <span className="text-nex-muted text-sm font-normal"> “{resident.preferred_name}”</span>}
               </h3>
-              <div className="flex gap-2 mt-1">
+              <div className="flex flex-wrap gap-2 mt-1">
                 <Pill tone={resident.status === "active" ? "green" : resident.status === "archived" ? "yellow" : "dim"} data-testid="resident-detail-status">{resident.status}</Pill>
                 <Pill data-testid="resident-detail-phase">Phase {resident.current_phase}</Pill>
                 <Pill tone={INTAKE_TONE[resident.intake_status || "not_started"]} data-testid="resident-detail-intake">Intake · {INTAKE_LABEL[resident.intake_status || "not_started"]}</Pill>
@@ -83,7 +83,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
           </div>
         )}
         {resident && <ArchivePanel resident={resident} onChanged={refresh} />}
-        {resident && (tab === "profile" || phone) && resident.status !== "archived" && <div className="mt-3"><LifePassPin residentId={resident.id} /></div>}
+        {resident && tab === "profile" && !phone && resident.status !== "archived" && <div className="mt-3"><LifePassPin residentId={resident.id} /></div>}
         {resident && <ResidentWeekWidget residentId={residentId} />}
         {phone ? (
           <div className="mt-3"><PhoneMenu testid="resident-phone-menu" onPick={setTab} items={TABS.map(([id, l]) => ({ id, label: l, sub: id === "documents" && docCount != null ? `${docCount} active` : "" }))} /></div>
