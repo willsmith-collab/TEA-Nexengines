@@ -11,6 +11,7 @@ import KpiPulseBar from "@/components/nds/KpiPulseBar";
 import OpsKpiBar from "@/components/nds/OpsKpiBar";
 import LiveSystemFeed from "@/components/nds/LiveSystemFeed";
 import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
+import ImpactFlow from "@/components/nds/ImpactFlow";
 import CapabilityRoadmap from "@/components/nds/CapabilityRoadmap";
 import AccordionSection from "@/components/nds/AccordionSection";
 import WindowLayer from "@/components/nds/windows/WindowLayer";
@@ -58,8 +59,8 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
 
                 {/* Tier 2 — 10-Step Revenue Flow */}
                 <Section scope="nds_root" id="tier_2_ten_step">
-                  <AccordionSection id="flow" kicker="// TIER 2" title="10-Step Revenue Flow · Universal lifecycle">
-                    <TenStepRevenueFlow />
+                  <AccordionSection id="flow" kicker="// TIER 2" title={demoMode ? "10-Step Revenue Flow · Universal lifecycle" : "10-Step Impact Flow · Resident lifecycle"}>
+                    {demoMode ? <TenStepRevenueFlow /> : <ImpactFlow />}
                   </AccordionSection>
                 </Section>
 
