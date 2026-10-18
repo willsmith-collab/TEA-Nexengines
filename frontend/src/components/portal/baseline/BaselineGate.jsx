@@ -50,6 +50,7 @@ export function BaselineGate({ token, onDone }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [record, setRecord] = useState(null);
+  const [fromReview, setFromReview] = useState(false);
   const timer = useRef();
   useEffect(() => {
     axios.get(API, { params: { token } }).then((r) => {
@@ -70,6 +71,7 @@ export function BaselineGate({ token, onDone }) {
   const count = qs.filter((q) => done(ans[q.question_no], d.min_why)).length;
   const submit = async () => {
     setBusy(true); setError("");
+    clearTimeout(timer.current);
     try { const r = await axios.post(API, { answers: Object.values(ans) }, { params: { token } }); setRecord(r.data.record); } catch (e) { setError(err(e)); } finally { setBusy(false); }
   };
   if (record) return (
@@ -100,7 +102,7 @@ export function BaselineGate({ token, onDone }) {
       <h2 className="text-2xl font-semibold">Look it over</h2>
       <p className="text-sm text-white/60">{count} of 30 finished. Tap any question to change it.</p>
       <ul className="divide-y divide-white/5 rounded-md border border-white/10">{qs.map((q, i) => { const a = ans[q.question_no] || {}; const ok = done(a, d.min_why);
-        return <li key={q.question_no}><button type="button" onClick={() => setStep(i)} data-testid={`baseline-review-${q.question_no}`} className="w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-white/[0.03]">
+        return <li key={q.question_no}><button type="button" onClick={() => { setFromReview(true); setStep(i); }} data-testid={`baseline-review-${q.question_no}`} className="w-full text-left px-4 py-2.5 flex items-center gap-3 hover:bg-white/[0.03]">
           <span className="text-white/40 w-6 text-xs">{q.question_no}</span><span className="flex-1 text-sm">{q.title}</span>
           <span className={`text-xs ${ok ? "text-white/70" : "text-amber-300"}`}>{ok ? `${a.current} → ${a.target}` : "Not finished"}</span></button></li>; })}</ul>
       {error && <p className="text-sm text-red-300" data-testid="baseline-submit-error">{error}</p>}
@@ -117,8 +119,8 @@ export function BaselineGate({ token, onDone }) {
       <Question q={q} a={a} set={set} minWhy={d.min_why} i={step} />
       <div className="flex items-center gap-3">
         <button type="button" onClick={() => setStep(step - 1)} data-testid="baseline-back" className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white"><ArrowLeft className="h-4 w-4" /> Back</button>
-        <button type="button" disabled={!done(a, d.min_why)} onClick={() => setStep(step + 1)} data-testid="baseline-next" className={`ml-auto inline-flex items-center gap-2 rounded-md px-5 py-3 font-medium disabled:opacity-40 ${gold}`}>
-          {step === 29 ? "Review" : "Next"} <ArrowRight className="h-4 w-4" /></button>
+        <button type="button" disabled={!done(a, d.min_why)} onClick={() => { if (fromReview) { setFromReview(false); setStep(30); } else setStep(step + 1); }} data-testid="baseline-next" className={`ml-auto inline-flex items-center gap-2 rounded-md px-5 py-3 font-medium disabled:opacity-40 ${gold}`}>
+          {fromReview ? "Back to review" : step === 29 ? "Review" : "Next"} <ArrowRight className="h-4 w-4" /></button>
       </div>
     </div>
   );

@@ -92,6 +92,8 @@ def build(db, get_user) -> APIRouter:
     @r.put("/portal/resident/baseline/draft")
     async def save_draft(body: AnswersIn, token: str = Query(...)):
         res = await me(token)
+        if await current(db, res["id"]):
+            raise HTTPException(status_code=409, detail="Your baseline is already done")
         ts = datetime.now(timezone.utc).isoformat()
         await db[DRAFT].update_one({"resident_id": res["id"]}, {"$set": {"answers": [a.model_dump() for a in body.answers], "updated_at": ts}}, upsert=True)
         return {"ok": True, "saved_at": ts}
@@ -126,6 +128,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/residents/{rid}/baseline")
     async def staff_view(rid: str, user=Depends(get_user)):  # noqa: ARG001
+        if not await db.re_residents.find_one({"id": rid}, {"_id": 1}):
+            raise HTTPException(status_code=404, detail="Resident not found")
         rows = await db[REC].find({"resident_id": rid}, {"_id": 0}).sort("completed_at", -1).to_list(20)
         draft = await db[DRAFT].find_one({"resident_id": rid}, {"_id": 0, "answers": 1, "updated_at": 1})
         done = sum(1 for a in (draft or {}).get("answers", []) if a.get("current") and a.get("target") and len((a.get("narrative") or "").strip()) >= MIN_WHY)

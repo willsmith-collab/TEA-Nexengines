@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { reApi } from "@/lib/residentApi";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Row } from "./ProfileTab";
 
@@ -65,7 +66,7 @@ const Baseline = ({ b }) => (
     <div data-testid="roadmap-baseline-scores" className="grid sm:grid-cols-2 gap-x-4">
       {(b.answers || []).map((a) => (
         <div key={a.question_no} className="flex flex-wrap text-xs text-nex-silver py-0.5 border-b border-white/5">
-          <span className="text-nex-muted w-6">{a.question_no}</span><span className="flex-1">{a.title}</span>
+          <span className="text-nex-muted w-6">{a.question_no}</span><span className="flex-1 min-w-0 pr-2">{a.title}</span>
           <span className="text-nex-muted">{a.current} → {a.target}{a.gap ? ` (gap ${a.gap})` : ""}</span>
           {a.narrative && <p className="basis-full text-[11px] text-nex-muted italic pl-6 pb-1">"{a.narrative}"</p>}
         </div>
@@ -74,9 +75,18 @@ const Baseline = ({ b }) => (
   </>
 );
 
+function BaselineProgress({ rid }) {
+  const [p, setP] = useState(undefined);
+  useEffect(() => { reApi.get(`/residents/${rid}/baseline`).then((d) => setP(d.current ? null : d.in_progress)).catch(() => setP(null)); }, [rid]);
+  if (!p) return null;
+  return <p data-testid="roadmap-baseline-progress" className="text-sm text-amber-200">Baseline in progress: {p.answered} of {p.of} answered{p.updated_at ? ` · last saved ${fmt(p.updated_at)}` : ""}. Their portal stays locked until it's done.</p>;
+}
+
 export default function RoadmapTab({ resident }) {
   const r = resident.roadmap;
-  if (!r) return <p data-testid="roadmap-empty" className="text-sm text-nex-muted">No baseline yet. The resident completes their 30-question baseline the first time they open their portal.</p>;
+  if (!r || !r.baseline && !(r.milestones || []).length) return (
+    <div className="space-y-2"><BaselineProgress rid={resident.id} />
+      <p data-testid="roadmap-empty" className="text-sm text-nex-muted">No baseline yet. The resident completes their 30-question baseline the first time they open their portal.</p></div>);
   const phases = [...new Set((r.milestones || []).map((m) => m.phase_id))];
   return (
     <div data-testid="roadmap-tab" className="space-y-6">
@@ -90,7 +100,7 @@ export default function RoadmapTab({ resident }) {
         )) : <div className="text-sm text-nex-muted">None</div>}
       </Section>
       <Section title="Starting self-assessment" testId="roadmap-baseline">
-        {r.baseline ? <Baseline b={r.baseline} /> : <div className="text-sm text-nex-muted">None</div>}
+        {r.baseline ? <Baseline b={r.baseline} /> : <><BaselineProgress rid={resident.id} /><div className="text-sm text-nex-muted">Not done yet</div></>}
       </Section>
       <Section title="Stabilization roadmap" testId="roadmap-stabilization">
         {(r.stabilization || []).length ? r.stabilization.map((s) => <Stabilization key={s.stage} stage={s} />)

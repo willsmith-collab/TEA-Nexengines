@@ -1,0 +1,42 @@
+{
+  "summary": "Tested C2C Baseline Phase 1 end to end. Backend: pytest /app/backend/tests/test_c2c_baseline.py, 13/13 pass. Covered: questions endpoint (30 questions, 3 pillars, min_why 20), portal GET returning required/draft/first_name, draft PUT plus staff in_progress {answered, of}, draft validation 422, submit 422 listing missing questions, target<current 422, a successful submit (version c2c-v1, gap, pillar_summary averages, data_points 90, draft deleted), roadmap.baseline snapshot on re_residents, second submit 409, staff endpoint needs auth. Frontend: tested on mobile 390 and desktop 1920 with a TEST resident logged in by PIN. Checked: intro shown with portal tabs hidden, Next disabled until all 3 inputs done, target buttons below 'now' disabled, raising 'now' above the target moves the target up, Back keeps answers, autosave plus reload resumes at Q6 after Q1-5, PIN re-login skips the intro and resumes, Q30 button reads 'Review', review shows 30 rows and tapping one opens that question to edit, submit, done screen with 3 pillar summaries, Enter portal shows the tabs, reload stays in the portal. Staff Campus Resident > Roadmap tab shows 'Starting self-assessment' with 3 pillar averages and 30 rows of now -> target (gap) plus the why text. A legacy resident with a baseline returns required=false. Mobile 390: the 1-10 grid fits with no horizontal scroll (buttons 32x44) and the textarea is full width.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/re/residents/{rid}/baseline", "issue": "Returns 200 with empty data for an unknown resident id (no 404). Any staff user can read it (no permission check), and the get_user result isn't used."},
+      {"endpoint": "PUT /api/re/portal/resident/baseline/draft", "issue": "Still accepts drafts after the baseline is submitted, and accepts target<current. Combined with the frontend debounce this can leave a leftover draft after submit (see code review)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BaselineGate review edit", "issue": "Tapping a review row (baseline-review-<n>) opens question n, but Next then goes to n+1, not back to the review. Editing Q3 meant clicking Next 27 more times to return to the review/submit screen. Suggest showing 'Back to review' (or jumping to step 30) when editing from the review.", "selector": "[data-testid=baseline-review-3] -> [data-testid=baseline-next]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Staff Roadmap tab while the resident is still drafting", "issue": "RoadmapTab only reads resident.roadmap and never calls GET /residents/{rid}/baseline. Staff never see in_progress (answered/of) and only get 'No baseline yet', even though the backend provides progress.", "affected_selectors": ["[data-testid=roadmap-empty]"]}
+    ],
+    "design_issues": [
+      {"screen": "Staff Roadmap tab baseline scores (2-column grid)", "issues": ["Long titles (e.g. Q18 'Professional Trade Certification & Skill Mastery') butt right against the '5 → 7 (gap 2)' text with no gap. Add gap-2 / min-w-0 truncate on the title."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_c2c_baseline.py", "/app/test_reports/pytest/pytest_c2c_baseline.xml"],
+  "action_items": [
+    "BaselineGate: after editing from the review, let Next return to the review (track an 'editingFromReview' flag, or show a 'Back to review' button).",
+    "BaselineGate: clear the pending debounce timer (clearTimeout(timer.current)) before the submit POST and on unmount. Otherwise an edit made <1.2s before submit triggers a draft PUT after the server deleted the draft, leaving a stale 30/30 draft. Backend: reject draft PUT when a current record exists.",
+    "RoadmapTab: when there's no baseline, call GET /api/re/residents/{rid}/baseline and show in_progress 'X of 30 answered · last saved …'.",
+    "ResidentPortalPage gate: if the baseline GET fails, .catch sets gate=false and opens the portal without the baseline. Consider retrying or showing an error instead.",
+    "Staff baseline endpoint: return 404 for unknown resident; consider a permission check."
+  ],
+  "critical_code_review_comments": [
+    "BaselineGate.save debounce isn't flushed or cancelled on submit/unmount, so edits can be lost or race the submit (described above). The final submit sends the full state, so data integrity is fine; the risk is a stale draft or a lost draft if the tab closes within 1.2s of an edit.",
+    "Legacy data: 27 c2c_baseline_records belong to 24 distinct residents. 3 residents have 2 records, neither superseded (superseded_at None), so the staff history shows 2 'current' records. current() picks the latest by completed_at, which works, but consider setting superseded_at on the older ones.",
+    "14 of 38 active residents have no record and will be gated (matches what E1 expected).",
+    "baseline.py uses __import__('uuid') inline; move it to a top-level import.",
+    "Data-testids are complete and work for automation."
+  ],
+  "updated_files": ["/app/backend/tests/test_c2c_baseline.py"],
+  "success_rate": {"backend": "100% (13/13)", "frontend": "~92% (core flow all pass; one UX bug when editing from the review; staff in_progress not shown)"},
+  "seed_data_creation": "Created and then fully purged TEST_Base QA residents (phones 8435557701 and 8435557702) plus their c2c_baseline_records, drafts and re_portal_tokens. c2c_baseline_records is back to 27. NOTE: during the legacy check I called POST /api/re/residents/1cfca123-.../portal-token for a real resident. That revoked their existing legacy portal token. I restored it (revoked_at=None, revoked_by removed) and deleted the token I created. An audit entry may remain.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: pytest /app/backend/tests/test_c2c_baseline.py (fixture creates TEST_Base resident with phone 8435557701/PIN 482913 and purges it). UI: /login?as=resident -> resident-login-phone/pin/submit -> /portal/resident shows baseline-intro. Staff UI: localStorage nex_token -> /admin -> nds-cap-pop-cap_00 (Campus Resident) -> campus-residents-search -> campus-resident-row-<rid> -> resident-tab-roadmap -> roadmap-baseline. Do NOT call POST /re/residents/{rid}/portal-token on real residents: it revokes their existing token."
+}

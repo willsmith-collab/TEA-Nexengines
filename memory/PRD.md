@@ -545,3 +545,11 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - UI: AIReview box above the staff response on Assignment cards; draft auto-fills the editable textarea; "Verify & send to resident".
 - Open Resident button (OpenResidentButton) added to every resident row/header across cards (icon-only on phones).
 - Tested: iteration_109, iteration_110 + tests/test_hw_ai_review.py 8/8.
+
+## 2026-06 — Roadmap rebuild, Phase 1: C2C Baseline (30 questions)
+- Old site (invoice-lag-rule preview) was asleep; built from migrated data (27 legacy c2c_baseline_records give the 30 titles/pillars). Prompts written by agent — user may edit wording.
+- `resident_engine/baseline.py` (/api/re): questions, portal GET/draft PUT/submit (all 30: now 1-10, target ≥ now, why ≥ 20 chars), staff GET /residents/{rid}/baseline (current, history, in_progress). Record → c2c_baseline_records + re_residents.roadmap.baseline + baseline_completed_at.
+- Web Resident Portal is GATED until baseline done (BaselineGate: intro → 30 questions → review → done summary). 14 of 38 active residents currently gated. Expo Life Pass app NOT gated yet.
+- Staff Roadmap tab shows pillar averages, now→target (gap), why text, and in-progress count.
+- Next phases: 1b narrated welcome tour (user to provide script, same guided-tour feel as live demo; AI can draft from resident tabs) → 2 AI roadmap milestones from gaps → 3 30-Day Stabilization + rules → 4 re-baseline.
+- Tested: iteration_111 + tests/test_c2c_baseline.py 13/13.
