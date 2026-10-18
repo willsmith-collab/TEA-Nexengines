@@ -136,6 +136,16 @@ def build(db, get_user) -> APIRouter:
             await archive(kind, i, Why(reason=body.reason), user)
         return {"ok": True, "archived": len(todo)}
 
+    @r.post("/{kind}/bulk-unarchive")
+    async def bulk_unarchive(kind: str, body: Bulk, user=Depends(get_user)):
+        require_super(user, "unarchive money lines")
+        if kind not in KINDS:
+            raise HTTPException(status_code=404, detail="Unknown list")
+        todo = await db[KINDS[kind][0]].distinct("id", {"id": {"$in": body.ids}, "archived": True})
+        for i in todo:
+            await unarchive(kind, i, user)
+        return {"ok": True, "unarchived": len(todo)}
+
     @r.post("/{kind}/bulk-delete")
     async def bulk_delete(kind: str, body: Bulk, user=Depends(get_user)):
         require_super(user, "delete money lines")

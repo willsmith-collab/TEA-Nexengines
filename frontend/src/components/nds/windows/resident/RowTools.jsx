@@ -37,11 +37,15 @@ function EditForm({ kind, row, onDone, onCancel }) {
 export function BulkBar({ kind, rows, sel, setSel, onChanged }) {
   if (!rows.length) return null;
   const all = rows.length && rows.every((r) => sel.includes(r.id));
+  const picked = rows.filter((r) => sel.includes(r.id));
+  const active = picked.filter((r) => !r.archived).map((r) => r.id);
+  const archived = picked.filter((r) => r.archived).map((r) => r.id);
   const run = async (fn, ok) => { try { const out = await fn(); toast.success(ok(out)); setSel([]); onChanged(); } catch (e) { toast.error(e?.response?.data?.detail || "Couldn't do that"); } };
   const archive = () => {
-    const reason = window.prompt(`Archive ${sel.length} line(s)? They stop counting toward balances. Reason (optional):`, "");
-    if (reason !== null) run(() => finApi.post(`/rows/${kind}/bulk-archive`, { ids: sel, reason }), (o) => `Archived ${o.archived} · balances updated`);
+    const reason = window.prompt(`Archive only the ${active.length} ticked line(s)? They stop counting toward balances. Reason (optional):`, "");
+    if (reason !== null) run(() => finApi.post(`/rows/${kind}/bulk-archive`, { ids: active, reason }), (o) => `Archived ${o.archived} · balances updated`);
   };
+  const unarchive = () => run(() => finApi.post(`/rows/${kind}/bulk-unarchive`, { ids: archived }), (o) => `Unarchived ${o.unarchived} · balances updated`);
   const remove = () => {
     if (window.prompt(`Permanently delete ${sel.length} line(s)? This cannot be undone. Type DELETE to confirm:`) === "DELETE") run(() => finApi.post(`/rows/${kind}/bulk-delete`, { ids: sel, confirm: "DELETE" }), (o) => `Deleted ${o.deleted} permanently`);
   };
@@ -52,7 +56,8 @@ export function BulkBar({ kind, rows, sel, setSel, onChanged }) {
       </label>
       {sel.length > 0 && <>
         <span data-testid={`bulk-count-${kind}`} className="font-mono text-[10px] text-nex-silver">{sel.length} selected</span>
-        <button type="button" onClick={archive} data-testid={`bulk-archive-${kind}`} className={`${btn} border-amber-400/50 text-amber-200`}><Archive className="h-3 w-3" /> Archive selected</button>
+        {active.length > 0 && <button type="button" onClick={archive} data-testid={`bulk-archive-${kind}`} className={`${btn} border-amber-400/50 text-amber-200`}><Archive className="h-3 w-3" /> Archive {active.length} selected</button>}
+        {archived.length > 0 && <button type="button" onClick={unarchive} data-testid={`bulk-unarchive-${kind}`} className={`${btn} border-emerald-400/50 text-emerald-200`}><ArchiveRestore className="h-3 w-3" /> Unarchive {archived.length} selected</button>}
         <button type="button" onClick={remove} data-testid={`bulk-delete-${kind}`} className={`${btn} border-red-400/50 text-red-300`}><Trash2 className="h-3 w-3" /> Delete selected</button>
         <button type="button" onClick={() => setSel([])} data-testid={`bulk-clear-${kind}`} className="font-mono text-[10px] uppercase text-nex-muted hover:text-nex-silver">Clear</button>
       </>}

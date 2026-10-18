@@ -149,9 +149,9 @@ export default function FinancialTab({ resident, focus }) {
       </Section>
       <Section title={`Expenses logged in Life Pass · ${money(d.expenses.this_month_total || 0)} this month`} testId="financial-app-expenses">
         {sa && <ArchiveViewChips prefix="financial-expenses" view={views.expense} setView={setView("expense")} size="sm" />}
-        {bulk("expense", d.expenses.expenses)}
         {d.expenses.expenses.length ? (
           <Collapsible label={`${d.expenses.expenses.length} expenses`} testId="financial-app-expenses">
+            {bulk("expense", d.expenses.expenses)}
             {d.expenses.expenses.map((x) => (
               <Tools key={x.id} sel={sel} on={sa} kind="expense" row={x} onChanged={bump}><Line testId={`financial-app-expense-${x.id}`} right={money(x.amount)} main={`${words(x.category)} · ${fmt(`${x.spent_on}T12:00:00`)}`} sub={x.note || "—"} /></Tools>
             ))}
@@ -160,9 +160,9 @@ export default function FinancialTab({ resident, focus }) {
       </Section>
       <Section title="Ledger" testId="financial-ledger">
         {sa && <ArchiveViewChips prefix="financial-ledger" view={views.ledger} setView={setView("ledger")} size="sm" />}
-        {bulk("ledger", rows)}
         {rows.length ? (
           <Collapsible label={rows.length < (d.ledger.total || 0) ? `Latest ${rows.length} of ${d.ledger.total} entries` : `${rows.length} entries`} testId="financial-ledger">
+            {bulk("ledger", rows)}
             {rows.map((t) => (
               <Tools key={t.id} sel={sel} on={sa} kind="ledger" row={t} onChanged={bump}><Line testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
                 main={`${words(t.bucket)} · ${words(t.type)}`} sub={`${fmt(t.created_at)} · balance after ${money(t.balance_after ?? 0)}${t.description ? ` · ${t.description}` : ""}`} /></Tools>
