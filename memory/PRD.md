@@ -588,3 +588,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-10-18 — Full test-data scrub (549 records)
 - scripts/purge_test_data.py deep scan (see MIGRATION.md). Ledger balances rebuilt (e.g. Adam Watts). QA SA login kept; doc_library uploads relabelled "TEA Admin". Testing agents must clean up after themselves; re-run the purge after test runs.
+
+## 2026-10-18 — Check-in questions in staff form + Rent/Case management paid
+- New check-in form shows the 10 multiple-choice questions (CheckinQuestions.jsx, GET /api/re/checkin-questions); specialist asks the resident and taps answers; saved on the check-in (answers, answers_score) and as that week's re_checkin_answers (source staff). Pre-selects the resident's own portal answers from the last 7 days.
+- Rent paid / Case management paid fields auto-fill from the latest paycheck split (rent, case_management).
+- Not yet: answering questions when editing an existing draft (only on create).

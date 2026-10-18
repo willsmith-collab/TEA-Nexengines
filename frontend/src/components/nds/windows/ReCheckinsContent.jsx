@@ -7,6 +7,7 @@ import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import ReviewPanel from "@/components/nds/windows/pillar/ReviewPanel";
 import { Sparkles } from "lucide-react";
 import CheckinBoard from "@/components/nds/windows/checkin/CheckinBoard";
+import CheckinQuestions from "@/components/nds/windows/checkin/CheckinQuestions";
 
 function CheckinReview({ resident }) {
   const [open, setOpen] = useState(false);
@@ -53,6 +54,7 @@ const CFG = {
   form: [{ k: "resident_id", label: "Resident", type: "resident" }, { k: "checkin_date", label: "Check-in date", type: "date" },
     { k: "employment_status", label: "Employment status", type: "select", options: EMP }, { k: "hours_worked", label: "Hours worked", type: "number", optional: true },
     { k: "income_this_week", label: "Income this week", type: "number", optional: true }, { k: "savings_contribution", label: "Savings contribution", type: "number", optional: true },
+    { k: "rent_paid", label: "Rent paid", type: "number", optional: true }, { k: "case_management_paid", label: "Case management paid", type: "number", optional: true },
     { k: "mood_rating", label: "Mood (1–5)", type: "select", options: [1, 2, 3, 4, 5].map((n) => [String(n), String(n)]) }, { k: "general_notes", label: "Notes", type: "text", optional: true, wide: true }],
   actions: [
     { name: "submit", label: "Submit for review", from: ["draft"], tone: "green" },
@@ -62,15 +64,17 @@ const CFG = {
   amount: (r) => money(r.income_this_week || 0),
   title: (r) => `${r.resident_name} · Week ${r.week_number}`,
   fields: (r) => [["Week", r.week_number], ["Date", r.checkin_date], ["Completed by", r.completed_by?.name], ["Employment", pretty(r.employment_status)], ["Hours", r.hours_worked], ["Income", money(r.income_this_week || 0)],
-    ["Savings", money(r.savings_contribution || 0)], ["Fee paid", r.program_fee_paid ? "Yes" : "No"], ["Sessions", r.attended_sessions.map(pretty).join(", ")],
+    ["Savings", money(r.savings_contribution || 0)], ["Rent paid", money(r.rent_paid || 0)], ["Case management paid", money(r.case_management_paid || 0)],
+    ["Check-in questions", r.answers?.length ? `Score ${r.answers_score} · ${r.answers.map((a) => `${a.no}. ${a.text}`).join(" · ")}` : "Not recorded"], ["Fee paid", r.program_fee_paid ? "Yes" : "No"], ["Sessions", r.attended_sessions.map(pretty).join(", ")],
     ["Violations", r.house_rule_violations.map((v) => `${v.rule}: ${v.description}`).join("; ")], ["Mood", r.mood_rating], ["Notes", r.general_notes],
     ["Counted", r.status === "draft" ? "On submit" : r.counted ? "Yes · $30 program cost ($15 pay + $15 in-kind)" : `No — ${r.not_counted_reason || "not counted"}`],
     ["Reviewed", r.reviewed_at && `${r.reviewed_by?.name} · ${r.reviewed_at.slice(0, 10)}`], ["Review notes", r.review_notes]],
-  HeaderAction: CheckinReview, prefillEvent: "checkin-review-saved",
+  HeaderAction: CheckinReview, FormExtra: CheckinQuestions, prefillEvent: "checkin-review-saved",
   prefill: (rid, day) => reApi.get("/checkins/prefill", { resident_id: rid, checkin_date: day || undefined }).then((p) => ({
-    values: { income_this_week: p.income_this_week, savings_contribution: p.savings_contribution },
+    values: { income_this_week: p.income_this_week, savings_contribution: p.savings_contribution, rent_paid: p.rent_paid, case_management_paid: p.case_management_paid },
+    seed: p.answers,
     hint: [
-      p.paycheck ? `Income and savings filled from the paycheck ending ${p.paycheck.pay_period_end}${p.paycheck.employer ? ` · ${p.paycheck.employer}` : ""}. Hours are yours to fill in.` : "No paycheck on file — enter income and savings by hand.",
+      p.paycheck ? `Income, savings, rent and case management filled from the paycheck ending ${p.paycheck.pay_period_end}${p.paycheck.employer ? ` · ${p.paycheck.employer}` : ""}. Hours are yours to fill in.` : "No paycheck on file — enter income and savings by hand.",
       p.review ? `Weekly review saved ${p.review.reviewed_at.slice(0, 10)} — ready to submit.` : "!No weekly review in the last 7 days — click Review at the top and save one before submitting.",
       p.counts_from ? `Last counted check-in ${p.last_counted} · the next one counts from ${p.counts_from}.` : "First counted check-in for this resident.",
     ],

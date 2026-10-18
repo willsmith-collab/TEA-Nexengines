@@ -41,6 +41,25 @@ class AnswersIn(BaseModel):
     answers: List[dict] = Field(min_length=10, max_length=10)
 
 
+def normalize(answers: list) -> list:
+    got = {}
+    for a in answers:
+        q = BY_NO.get(a.get("no"))
+        opt = q and next((o for o in q["options"] if o["id"] == a.get("option")), None)
+        if not opt:
+            raise HTTPException(status_code=422, detail="Pick one answer for every question")
+        got[q["no"]] = {"no": q["no"], "group": q["group"], "option": opt["id"], "text": opt["text"], "score": opt["score"]}
+    if len(got) != 10:
+        raise HTTPException(status_code=422, detail="Answer all 10 questions")
+    return [got[n] for n in sorted(got)]
+
+
+async def save_staff_answers(db, rid: str, checkin_id: str, rows: list, who: dict) -> None:
+    """Answers a specialist recorded with the resident during a check-in count as that week's answers."""
+    await db[ANS].update_one({"checkin_id": checkin_id}, {"$set": {"resident_id": rid, "answers": rows, "score": score(rows), "source": "staff", "recorded_by": who},
+                                                         "$setOnInsert": {"id": new_id(), "submitted_at": now()}}, upsert=True)
+
+
 def score(answers: list) -> int:
     return round((sum(a["score"] for a in answers) - 10) / 30 * 100)
 
@@ -68,20 +87,15 @@ def build(db, get_user) -> APIRouter:
         last = (await _latest(res["id"]) or [None])[0]
         if last and date.today() < date.fromisoformat(last["submitted_at"][:10]) + timedelta(days=7):
             raise HTTPException(status_code=409, detail="You've already answered this week's questions. New ones open 7 days after your last answers.")
-        got = {}
-        for a in body.answers:
-            q = BY_NO.get(a.get("no"))
-            opt = q and next((o for o in q["options"] if o["id"] == a.get("option")), None)
-            if not opt:
-                raise HTTPException(status_code=422, detail="Pick one answer for every question")
-            got[q["no"]] = {"no": q["no"], "group": q["group"], "option": opt["id"], "text": opt["text"], "score": opt["score"]}
-        if len(got) != 10:
-            raise HTTPException(status_code=422, detail="Answer all 10 questions")
-        rows = [got[n] for n in sorted(got)]
+        rows = normalize(body.answers)
         doc = {"id": new_id(), "resident_id": res["id"], "answers": rows, "score": score(rows), "submitted_at": now()}
         await db[ANS].insert_one(dict(doc))
         doc.pop("_id", None)
         return doc
+
+    @r.get("/checkin-questions")
+    async def questions(user=Depends(get_user)):  # noqa: ARG001
+        return {"questions": QUESTIONS, "groups": dict(GROUPS)}
 
     @r.get("/checkin-board")
     async def board(user=Depends(get_user)):  # noqa: ARG001

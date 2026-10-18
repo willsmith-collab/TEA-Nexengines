@@ -44,10 +44,13 @@ export function WorkflowForm({ cfg, onDone, onCancel, onPick, initial }) {
   const [opts, setOpts] = useState({ resident: [], staff: [], partner: [] });
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState(null);
+  const [extra, setExtra] = useState({});
+  const [seed, setSeed] = useState(null);
   const fill = (rid, day) => {
     if (!cfg.prefill) return;
     if (!rid) { setHint(null); return; }
-    cfg.prefill(rid, day).then(({ values, hint: h }) => {
+    cfg.prefill(rid, day).then(({ values, hint: h, seed: sd }) => {
+      setSeed(sd || null);
       setF((s) => ({ ...s, ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v == null ? "" : String(v)])) }));
       setHint(h);
     }).catch(() => setHint(null));
@@ -71,7 +74,7 @@ export function WorkflowForm({ cfg, onDone, onCancel, onPick, initial }) {
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
-    const body = Object.fromEntries(cfg.form.filter((x) => f[x.k] !== "" || !x.optional).map((x) => [x.k, x.type === "number" ? Number(f[x.k]) : f[x.k]]));
+    const body = { ...Object.fromEntries(cfg.form.filter((x) => f[x.k] !== "" || !x.optional).map((x) => [x.k, x.type === "number" ? Number(f[x.k]) : f[x.k]])), ...extra };
     try { await (cfg.client || finApi).post(cfg.api, body); toast.success(`${cfg.label} created`); onDone(); }
     catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
@@ -95,6 +98,7 @@ export function WorkflowForm({ cfg, onDone, onCancel, onPick, initial }) {
           );
         })}
       </div>
+      {cfg.FormExtra && f.resident_id && <cfg.FormExtra key={`${f.resident_id}-${seed?.submitted_at || ""}`} seed={seed} onChange={setExtra} />}
       {hint && <div data-testid={`${cfg.testid}-form-hint`} className="space-y-0.5 text-[11px] text-nex-muted">{hint.map((h) => <div key={h} className={h.startsWith("!") ? "text-amber-300" : ""}>{h.replace(/^!/, "")}</div>)}</div>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onCancel} data-testid={`${cfg.testid}-form-cancel`} className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">Cancel</button>

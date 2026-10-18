@@ -31,6 +31,9 @@ class CheckinBody(BaseModel):
     house_rule_violations: Optional[List[Violation]] = None
     general_notes: Optional[str] = None
     mood_rating: Optional[int] = Field(default=None, ge=1, le=5)
+    rent_paid: Optional[float] = Field(default=None, ge=0)
+    case_management_paid: Optional[float] = Field(default=None, ge=0)
+    answers: Optional[List[dict]] = None
 
 
 class CheckinIn(CheckinBody):
@@ -61,6 +64,12 @@ def _clean(body: CheckinBody) -> dict:
         raise HTTPException(status_code=422, detail=f"attended_sessions must be from {list(SESSIONS)}")
     if any(not v["rule"].strip() for v in d.get("house_rule_violations") or []):
         raise HTTPException(status_code=422, detail="Each violation needs a rule")
+    if d.get("answers"):
+        from .checkin_board import normalize, score  # noqa: PLC0415
+        d["answers"] = normalize(d["answers"])
+        d["answers_score"] = score(d["answers"])
+    else:
+        d.pop("answers", None)
     return d
 
 
@@ -123,7 +132,11 @@ def build(db, get_user) -> APIRouter:
                                              {"_id": 0, "gross_amount": 1, "split": 1, "employer": 1, "pay_period_end": 1}, sort=[("pay_period_end", -1), ("created_at", -1)])
         last = await _last_counted(resident_id)
         counts_from = last and (date.fromisoformat(last["checkin_date"]) + timedelta(days=GAP_DAYS)).isoformat()
-        return {"income_this_week": pc and pc.get("gross_amount"), "savings_contribution": pc and (pc.get("split") or {}).get("savings"),
+        sp = (pc or {}).get("split") or {}
+        mine = await db["re_checkin_answers"].find_one({"resident_id": resident_id, "submitted_at": {"$gte": (date.fromisoformat(day) - timedelta(days=GAP_DAYS - 1)).isoformat()}},
+                                                       {"_id": 0, "answers": 1, "source": 1, "submitted_at": 1}, sort=[("submitted_at", -1)])
+        return {"income_this_week": pc and pc.get("gross_amount"), "savings_contribution": pc and sp.get("savings"),
+                "rent_paid": pc and sp.get("rent"), "case_management_paid": pc and sp.get("case_management"), "answers": mine,
                 "paycheck": pc, "review": await _review_ok(resident_id, day), "last_counted": last and last["checkin_date"], "counts_from": counts_from}
 
     @r.get("/{cid}")
@@ -146,6 +159,9 @@ def build(db, get_user) -> APIRouter:
             await col.insert_one(dict(doc))
         except DuplicateKeyError:
             raise HTTPException(status_code=409, detail=f"Week {wk} already has a check-in for this resident") from None
+        if doc.get("answers"):
+            from .checkin_board import save_staff_answers  # noqa: PLC0415
+            await save_staff_answers(db, doc["resident_id"], doc["id"], doc["answers"], actor(user))
         return (await _names([doc]))[0]
 
     @r.patch("/{cid}")
@@ -165,6 +181,9 @@ def build(db, get_user) -> APIRouter:
             await col.update_one({"id": cid}, {"$set": d, "$push": {"history": _hist(user, rec["status"], rec["status"], "edited")}})
         except DuplicateKeyError:
             raise HTTPException(status_code=409, detail="That week already has a check-in for this resident") from None
+        if d.get("answers"):
+            from .checkin_board import save_staff_answers  # noqa: PLC0415
+            await save_staff_answers(db, rec["resident_id"], cid, d["answers"], actor(user))
         return await get_checkin(cid, user)
 
     @r.patch("/{cid}/submit")
