@@ -1,19 +1,16 @@
 import React, { useEffect } from "react";
 
-const stack = [];
 import { ChevronLeft } from "lucide-react";
+import { useBackHandler } from "@/lib/backStack";
 
 /** Resident portal: every board opens as its own full screen with Back (no long scrolling pages). */
 export function PortalScreen({ title, onBack, children, testid }) {
+  useBackHandler(onBack);
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const me = {};
-    stack.push(me);
-    const esc = (e) => e.key === "Escape" && stack[stack.length - 1] === me && onBack();
-    window.addEventListener("keydown", esc);
-    return () => { stack.splice(stack.indexOf(me), 1); document.body.style.overflow = prev; window.removeEventListener("keydown", esc); };
-  }, [onBack]);
+    return () => { document.body.style.overflow = prev; };
+  }, []);
   return (
     <div data-testid={testid || "portal-screen"} className="fixed inset-0 z-50 bg-[#0b0814] text-white flex flex-col animate-in fade-in slide-in-from-right-4 duration-200">
       <header className="flex items-center gap-2 px-2 border-b border-white/10 pt-[env(safe-area-inset-top)]">

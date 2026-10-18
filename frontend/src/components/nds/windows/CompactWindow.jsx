@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ChevronLeft, ExternalLink, Layers, X } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { popOutWindow } from "@/lib/compactLayout";
+import { useBackHandler } from "@/lib/backStack";
 
 const iconBtn = "h-10 min-w-10 px-2 grid place-items-center text-nex-chrome hover:text-nex-gold hover:bg-white/5 transition-colors";
 
@@ -34,6 +35,7 @@ function Switcher({ windows, top, titleFor, onClose }) {
 export default function CompactWindow({ win, windows, panel, kicker, title, subtitle, popoutHref, titleFor, children }) {
   const { closeWindow } = useFloatingWindows();
   const [switching, setSwitching] = useState(false);
+  useBackHandler(() => (switching ? setSwitching(false) : closeWindow(win.id)));
 
   useEffect(() => {
     if (panel) return undefined;

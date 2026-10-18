@@ -3,11 +3,12 @@ import { useEffect, useState } from "react";
 // Phones and tablets (any width under 1280px, or a touch-first screen) use full-screen windows instead of floating ones.
 const COMPACT = "(max-width: 1279px), (pointer: coarse)";
 const WIDE = "(min-width: 1024px) and (orientation: landscape)";
+const PHONE = "(max-width: 767px)";
 
 const read = () => {
   if (typeof window === "undefined" || !window.matchMedia) return { compact: false, panel: false };
   const compact = window.matchMedia(COMPACT).matches;
-  return { compact, panel: compact && window.matchMedia(WIDE).matches };
+  return { compact, panel: false };
 };
 
 export function useCompactLayout() {
@@ -23,6 +24,19 @@ export function useCompactLayout() {
     };
   }, []);
   return state;
+}
+
+// Phones only (under 768px): crowded screens split into their own sub-screens.
+export function usePhone() {
+  const get = () => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia(PHONE).matches;
+  const [on, setOn] = useState(get);
+  useEffect(() => {
+    const m = window.matchMedia(PHONE);
+    const u = () => setOn(m.matches);
+    m.addEventListener("change", u);
+    return () => m.removeEventListener("change", u);
+  }, []);
+  return on;
 }
 
 // Hand a window's payload to a brand-new browser tab (/admin/w/:kind) so it opens there on its own.
