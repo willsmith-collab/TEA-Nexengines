@@ -572,3 +572,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-10-18 — Archived residents hidden from staff work (DONE, iteration_114)
 - Helper resident_engine/archive.py archived_ids()/not_archived(). Applied to: pillar-assignments, pillar-health, NEX-OS pillar KPIs, paychecks (not view=archived), savings requests (fin + lp admin queue), rent-roll/program-fees, campus checkout board/recent/history + counts, scheduler events (all-archived residents), Problems (already). Per-resident (resident_id=) calls still return history.
 - Impact Flow step 10 graduates have no "next" task.
+
+## 2026-10-18 — Weekly review moved to Weekly Check-In
+- Removed per-row REVIEW button from Pillar Board. Weekly Check-In header now has a REVIEW button (re-ck-review-btn) next to "awaiting review"; it lights up once a resident is picked in the new check-in form and opens the same ReviewPanel (3/7/14/30-day AI review, save as touchpoint). Generic hooks: WorkflowContent cfg.HeaderAction, WorkflowForm onPick.

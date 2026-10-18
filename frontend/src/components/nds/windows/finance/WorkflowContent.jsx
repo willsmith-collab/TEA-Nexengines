@@ -57,6 +57,7 @@ export default function WorkflowContent({ cfg }) {
   const [status, setStatusState] = useState(() => pref.get(`${cfg.key}_status`, "all"));
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState(null);
+  const [picked, setPicked] = useState(null);
   const setStatus = (v) => { pref.set(`${cfg.key}_status`, v); setStatusState(v); };
   const api = cfg.client || finApi;
   const [state, load] = useLoad(() => Promise.all([api.get(cfg.api), api.get(`${cfg.api}/summary`)])
@@ -75,12 +76,13 @@ export default function WorkflowContent({ cfg }) {
       <div className="px-5 py-3 border-b border-white/10 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <SummaryChip tone={typeof cfg.summaryTone === "function" ? cfg.summaryTone(summary) : cfg.summaryTone} testid={`${cfg.testid}-summary`}>{cfg.summaryText(summary)}</SummaryChip>
+          {cfg.HeaderAction && <cfg.HeaderAction resident={adding ? picked : null} />}
           {!adding && ((!cfg.saOnly && !cfg.createSa) || isSuper) && <button type="button" onClick={() => setAdding(true)} data-testid={`${cfg.testid}-new`} className={`${btnGold} inline-flex items-center gap-1.5 ml-auto`}><Plus className="h-3 w-3" /> New {cfg.label.toLowerCase()}</button>}
           <button type="button" onClick={load} data-testid={`${cfg.testid}-refresh`} aria-label="Refresh" className={`p-1.5 text-nex-muted hover:text-nex-gold ${adding ? "ml-auto" : ""}`}><RotateCw className="h-3.5 w-3.5" /></button>
         </div>
         <StatusFilter prefix={cfg.testid} chips={cfg.chips} value={status} onChange={setStatus} counts={counts} />
       </div>
-      {adding && <div className="px-5 pt-3">{React.createElement(cfg.CreateForm || WorkflowForm, { cfg, onCancel: () => setAdding(false), onDone: () => { setAdding(false); load(); } })}</div>}
+      {adding && <div className="px-5 pt-3">{React.createElement(cfg.CreateForm || WorkflowForm, { cfg, onPick: setPicked, onCancel: () => { setAdding(false); setPicked(null); }, onDone: () => { setAdding(false); load(); } })}</div>}
       {list.length ? (
         <ul data-testid={`${cfg.testid}-list`} className="flex-1 overflow-y-auto divide-y divide-white/5">
           {list.map((r) => {

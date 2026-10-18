@@ -39,7 +39,7 @@ export function WorkflowActions({ cfg, rec, onChanged }) {
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** Config-driven create form: fields [{ k, label, type: text|number|date|select|resident|staff, options }]. */
-export function WorkflowForm({ cfg, onDone, onCancel }) {
+export function WorkflowForm({ cfg, onDone, onCancel, onPick }) {
   const [f, setF] = useState(() => Object.fromEntries(cfg.form.map((x) => [x.k, x.type === "date" && !x.optional ? today() : x.type === "select" ? x.options[0][0] : ""])));
   const [opts, setOpts] = useState({ resident: [], staff: [], partner: [] });
   const [busy, setBusy] = useState(false);
@@ -61,7 +61,10 @@ export function WorkflowForm({ cfg, onDone, onCancel }) {
     <form onSubmit={submit} data-testid={`${cfg.testid}-form`} className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">
       <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
         {cfg.form.map((x) => {
-          const set = (e) => setF((s) => ({ ...s, [x.k]: e.target.value }));
+          const set = (e) => {
+            setF((s) => ({ ...s, [x.k]: e.target.value }));
+            if (x.type === "resident") onPick?.(e.target.value ? { resident_id: e.target.value, name: e.target.selectedOptions[0]?.text } : null);
+          };
           const common = { value: f[x.k], onChange: set, "data-testid": `${cfg.testid}-form-${x.k}`, className: `${field} w-full`, required: !x.optional };
           const list = x.type === "select" ? x.options : x.type === "remote" ? opts[x.k] || [] : opts[x.type];
           return (

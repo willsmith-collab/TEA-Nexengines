@@ -4,7 +4,6 @@ import { pillarApi, pillarErr, pillarDot } from "@/lib/pillarApi";
 import { useAuth } from "@/lib/auth";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { BoardCell, QueueButtons } from "./boardParts";
-import ReviewPanel from "./ReviewPanel";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
@@ -27,7 +26,6 @@ export default function PillarBoardContent({ win }) {
   const [queue, setQueue] = useState(win?.payload?.queue || null);
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
-  const [reviewing, setReviewing] = useState(null);
   const [view, setViewRaw] = useState(() => normView(localStorage.getItem("tea_pillar_board_view")));
   const setView = (v) => { localStorage.setItem("tea_pillar_board_view", v); setViewRaw(v); };
   const load = useCallback(() => Promise.all([pillarApi.get("/pillar-board", { view }), pillarApi.get("/pillars")])
@@ -65,7 +63,6 @@ export default function PillarBoardContent({ win }) {
         <span data-testid="pillar-board-count" className="font-mono text-[10px] text-nex-muted">{shown.length} of {rows.length} residents · most behind first</span>
         <button type="button" onClick={load} data-testid="pillar-board-refresh" aria-label="Refresh" className="ml-auto p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>
-      {reviewing && <ReviewPanel resident={reviewing} onClose={() => setReviewing(null)} onSaved={load} />}
       <div className="overflow-x-auto border border-white/10 rounded-sm">
         <table data-testid="pillar-board-table" className="w-full min-w-[900px] text-left">
           <thead>
@@ -98,10 +95,6 @@ export default function PillarBoardContent({ win }) {
                   <div data-testid={`pillar-board-tp-${r.resident_id}`} className={`text-[11px] ${r.touchpoint_due ? "text-violet-300" : "text-nex-muted"}`}>
                     {r.last_touchpoint ? `Reviewed ${r.touchpoint_days}d ago${r.last_review_by ? ` · ${r.last_review_by}` : ""}` : "Never reviewed"}
                   </div>
-                  <button type="button" onClick={() => setReviewing(r)} data-testid={`pillar-board-review-${r.resident_id}`}
-                    className={`mt-1 px-2 py-1 border rounded-sm font-mono text-[9px] tracking-[0.16em] uppercase transition-colors ${r.touchpoint_due ? "border-violet-400/60 text-violet-200 hover:bg-violet-400/10" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
-                    Review
-                  </button>
                 </td>
               </tr>
             ))}

@@ -4,6 +4,22 @@ import { money } from "@/lib/financeApi";
 import { reApi, errMsg, rePref, reWorkflowClient, pretty } from "@/lib/residentApi";
 import WorkflowContent from "@/components/nds/windows/finance/WorkflowContent";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
+import ReviewPanel from "@/components/nds/windows/pillar/ReviewPanel";
+import { Sparkles } from "lucide-react";
+
+function CheckinReview({ resident }) {
+  const [open, setOpen] = useState(false);
+  const on = !!resident;
+  return (
+    <>
+      <button type="button" disabled={!on} onClick={() => setOpen(true)} data-testid="re-ck-review-btn" title={on ? `Weekly review for ${resident.name}` : "Pick a resident in the check-in form first"}
+        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.2em] uppercase transition-colors ${on ? "border-violet-400/70 text-violet-200 bg-violet-400/10 hover:bg-violet-400/20 shadow-[0_0_14px_rgba(167,139,250,0.35)]" : "border-white/10 text-nex-muted opacity-50 cursor-not-allowed"}`}>
+        <Sparkles className="h-3 w-3" /> Review{on ? ` · ${resident.name}` : ""}
+      </button>
+      {open && on && <div className="basis-full"><ReviewPanel resident={resident} onClose={() => setOpen(false)} onSaved={() => {}} /></div>}
+    </>
+  );
+}
 
 const EMP = [["employed_full_time", "Employed full-time"], ["employed_part_time", "Employed part-time"], ["seeking", "Seeking work"], ["unemployed", "Unemployed"], ["unable_to_work", "Unable to work"]];
 const SESSIONS = ["case_management", "life_skills", "financial_literacy", "employment_readiness", "group", "faith", "recovery", "other"];
@@ -48,6 +64,7 @@ const CFG = {
     ["Savings", money(r.savings_contribution || 0)], ["Fee paid", r.program_fee_paid ? "Yes" : "No"], ["Sessions", r.attended_sessions.map(pretty).join(", ")],
     ["Violations", r.house_rule_violations.map((v) => `${v.rule}: ${v.description}`).join("; ")], ["Mood", r.mood_rating], ["Notes", r.general_notes],
     ["Reviewed", r.reviewed_at && `${r.reviewed_by?.name} · ${r.reviewed_at.slice(0, 10)}`], ["Review notes", r.review_notes]],
+  HeaderAction: CheckinReview,
   Extra: ({ rec, reload }) => <DraftExtras key={`${rec.id}-${rec.history.length}`} rec={rec} reload={reload} />,
 };
 export default function ReCheckinsContent() { return <WorkflowContent cfg={CFG} />; }
