@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only test of the shared OpenResidentButton ('OPEN RESIDENT'). I logged in as QA SA (qa.sa@theexchangealliance.org) and popped all 67 board cards to count the buttons in each. Then I clicked the button in 25+ places and checked three things each time: (a) a NEW Campus Residents window opens with resident-detail-name matching the row, (b) the active tab is resident-tab-profile (home page), (c) the source row did NOT open its own detail. Places tested: Problems Inbox, Life Pass out/stale rows (inside the collapsed <details>) and history (lph), Room Assignments (re-room workflow), Rent Roll obligation rows (obl) and their detail header, the Paychecks, Penalties, Savings and Ledger rosters, the Paycheck and Ledger detail headers, Pillar Board, single pillar (Inner Strength) rows, pillar dropdown rows (pdd, a span inside a <button>; the row click did not fire), SA Controls resident list and Agreement audit rows, the Case Notes, Conduct, Intake, Resident Files and Memos ResidentPicker rows plus their headers after picking a resident, Documents grid (Residents), and Landlord escrow history (185 buttons). All passed after 1 fix. No console errors or React warnings were captured. Mobile 390: the button works (opens the stacked Campus window on the Profile tab) and the page does not scroll sideways, but resident names get squeezed (see design issues). CRITICAL REGRESSION FOUND AND FIXED: DetailShell in finance/parts.jsx always rendered <OpenResidentButton residentId={resident.id}>, but FinVendorDetail uses DetailShell with only a title and no resident. Opening ANY vendor (Landlord Invoicing -> Vendors -> a row) crashed the whole app with 'Cannot read properties of undefined (reading id)'. I guarded it with {resident && ...}, and vendor detail (landlord and labor) works again. Untestable (no data): PIN reset requests, Fund Requests, Agency Distributions, Director Credits, Weekly Check-ins, Partner Assignments and Program Fees all have 0 records, so the code is in place but I could not click it.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "finance/parts.jsx DetailShell", "issue": "FIXED by tester: crash (TypeError resident.id) when opening any vendor detail in Landlord Invoicing, because DetailShell always rendered OpenResidentButton even with no resident", "selector": "[data-testid^=fin-vendor-row-]", "priority": "CRITICAL (fixed)"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Mobile 390 - ResidentPicker (Case Notes / Conduct / Intake / Memos / Resident Files)", "issues": ["The resident name is cut to 1-2 letters ('Z…', 'J…') because the OPEN RESIDENT button and the Phase and Intake pills take the whole row. The list cannot be used to find a resident on a phone. Wrap the row (flex-wrap, or put the name on its own line), or show the button as an icon only below the sm breakpoint."]},
+      {"screen": "Mobile 390 - FinRoster (Paychecks, Penalties, Savings and other rosters)", "issues": ["On many rows the resident name shrinks to 0 width (the span is flex-1 min-w-0 truncate), so the row shows only 'OPEN RESIDENT · date · status' with no name. Same fix: wrap the row, or use an icon-only button on small screens."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Review the DetailShell null-guard I added in finance/parts.jsx (line 94: {resident && <OpenResidentButton .../>}).",
+    "Fix the mobile layout so resident names stay readable in ResidentPicker rows and FinRoster rows. Options: make the button icon-only below sm, or flex-wrap the row so the name gets its own line.",
+    "Cards that list residents but have no button: Paycheck Review (finance/PaycheckReviewContent.jsx groups flagged paychecks under each resident's name and has data; no button), Partner detail Assignments tab (partner/PartnerTabs.jsx line 46 shows resident_name), and Incident Reports (rows have resident_ids but show only a count, with no resident names or buttons).",
+    "Optional a11y: OpenResidentButton is a span role=button inside a <button> in ResidentPicker, FinRoster, PillarResidentDropdown and the SinglePillar AssignPicker. This is nested interactive content. Clicks work because of stopPropagation, but screen readers and focus order will be odd. Consider making the row a div role=button, or moving the button outside the row."
+  ],
+  "critical_code_review_comments": [
+    "DetailShell is shared by resident and non-resident details. Optional props must be null-guarded (this was the crash).",
+    "SinglePillarContent AssignPicker: OpenResidentButton sits inside the pick <button>, whose onPick CREATES an assignment. Only stopPropagation stands between a mis-tap and a data write. Safer to move the button out of the pick button. (I did not click it, to avoid changing data.)",
+    "OpenResidentButton opens a new window on every click (no de-dupe). Clicking twice gives 2 Campus windows. That is acceptable but worth knowing."
+  ],
+  "updated_files": ["/app/frontend/src/components/nds/windows/finance/parts.jsx"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of tested button placements (26/26) after fixing the vendor detail crash; 2 mobile design issues"},
+  "seed_data_creation": "None. No data was changed and 'Set up blanks' Save was not pressed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: POST /api/auth/login with QA SA creds, put the token in localStorage nex_token, go to /admin, click [data-testid=nds-cap-pop-<cap_id>]. A window's testid is nds-floating-window-<kind>; Campus is nds-floating-window-campus_residents, and inside it check resident-detail-name and [role=tab][aria-selected=true] (should be resident-tab-profile). Reload the page between checks, because closing the cascade of windows is flaky. Life Pass out rows sit inside a collapsed <details data-testid=lp-stale>, so open its summary first. Landlord vendor id: 9e5f3a07-678b-4b4a-a4ff-4e24eb043148 (Landlord Invoicing card cap_fin_05 -> fin-invoicing-view-vendors -> fin-vendor-tab-escrow). On mobile 390 windows are full screen and stacked, and only the top one is in the DOM."
+}

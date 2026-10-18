@@ -55,6 +55,9 @@ def build(db, get_user) -> APIRouter:
                       "submitted_via": "life_pass_app"}}, projection={"_id": 0}, return_document=True)
         if not out:
             raise HTTPException(status_code=409, detail="This task is not open for submission")
+        if out.get("pillar_assignment_id"):
+            from .hw_ai import kick  # noqa: PLC0415
+            kick(db, out["pillar_assignment_id"])
         return {"ok": True, "task": out}
 
     @r.get("/portal/resident/sts-assignments")

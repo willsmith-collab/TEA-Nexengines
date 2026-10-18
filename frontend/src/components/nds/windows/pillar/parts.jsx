@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Link2, Copy, Ban, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { pillarApi, pillarErr, pillarDate, label } from "@/lib/pillarApi";
 import { inputCls, labelCls, GoldButton, GhostButton, Pill, ErrorLine } from "@/components/nds/windows/resident/ui";
 import { STATUS_TONE } from "./PillarProgress";
+import { AIReview } from "./AIReview";
 
 export function MagicLink({ residentId }) {
   const [status, setStatus] = useState(null);
@@ -66,6 +67,8 @@ function StaffResponse({ assignment, onDone }) {
   const [text, setText] = useState("");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const edited = useRef(false);
+  const onDraft = useCallback((t, force) => { if (force || !edited.current) { setText(t); edited.current = false; } }, []);
   const n = text.trim().length;
   const send = async () => {
     setBusy(true); setError(null);
@@ -77,12 +80,13 @@ function StaffResponse({ assignment, onDone }) {
   };
   return (
     <div className="mt-2 space-y-2">
-      <textarea data-testid={`pillar-staff-response-${assignment.id}`} rows={3} value={text} onChange={(e) => setText(e.target.value)}
-        placeholder="Staff assessment (min 250 characters)…" className={inputCls} />
+      <AIReview assignment={assignment} onDraft={onDraft} />
+      <textarea data-testid={`pillar-staff-response-${assignment.id}`} rows={text.length > 300 ? 10 : 3} value={text} onChange={(e) => { edited.current = true; setText(e.target.value); }}
+        placeholder="Staff assessment (min 250 characters)… The AI draft appears here; edit it before you send." className={inputCls} />
       <div className="flex items-center gap-2">
         <span className={`font-mono text-[10px] ${n >= 250 ? "text-emerald-300" : "text-nex-muted"}`}>{n}/250</span>
         <GoldButton data-testid={`pillar-staff-verify-${assignment.id}`} onClick={send} disabled={busy || n < 250} className="ml-auto">
-          <CheckCircle2 className="h-3 w-3" /> Verify
+          <CheckCircle2 className="h-3 w-3" /> Verify & send to resident
         </GoldButton>
       </div>
       <ErrorLine testId={`pillar-staff-error-${assignment.id}`}>{error}</ErrorLine>

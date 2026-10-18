@@ -91,7 +91,7 @@ export function DetailShell({ prefix, tabs, resident, title, backLabel = "All re
         <button type="button" onClick={onBack} data-testid={`${prefix}-back`} className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">
           <ArrowLeft className="h-3 w-3" /> {backLabel}
         </button>
-        <div className="flex items-center gap-3"><h3 data-testid={`${prefix}-detail-name`} className="text-lg text-nex-silver font-semibold">{title ?? `${resident.first_name} ${resident.last_name}`}</h3><OpenResidentButton residentId={resident.id} name={`${resident.first_name} ${resident.last_name}`} testid={`open-resident-${prefix}-detail`} /></div>
+        <div className="flex items-center gap-3"><h3 data-testid={`${prefix}-detail-name`} className="text-lg text-nex-silver font-semibold">{title ?? `${resident.first_name} ${resident.last_name}`}</h3>{resident && <OpenResidentButton residentId={resident.id} name={`${resident.first_name} ${resident.last_name}`} testid={`open-resident-${prefix}-detail`} />}</div>
         <div className="flex gap-4">
           {tabs.map((t) => (
             <button key={t.id} type="button" onClick={() => setTab(t.id)} data-testid={`${prefix}-tab-${t.id}`} aria-pressed={tab === t.id}

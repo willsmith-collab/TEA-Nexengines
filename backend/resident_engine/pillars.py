@@ -68,7 +68,9 @@ async def submit_assignment(db, resident_id: str, assignment_id: str, body: Subm
     await db[C["pillar_assignments"]].update_one({"id": assignment_id}, {"$set": {
         "status": "resident_submitted", "selected_option": {"id": opt["id"], "letter": opt.get("letter"),
                                                             "text": opt.get("text")},
-        "resident_reason": body.reason.strip(), "submitted_at": ts, "submitted_by": who, "updated_at": ts}})
+        "resident_reason": body.reason.strip(), "submitted_at": ts, "submitted_by": who, "updated_at": ts}, "$unset": {"ai_review": ""}})
+    from .hw_ai import kick  # noqa: PLC0415
+    kick(db, assignment_id)
     return await get_or_404(db, "pillar_assignments", assignment_id, "Assignment")
 
 
