@@ -585,3 +585,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-10-18 — Check-In Board + resident weekly questions (DONE, iteration_116)
 - backend/resident_engine/checkin_board.py: 10 multiple-choice reflection questions (2 per pillar + 2 trajectory, scored 4..1 → 0-100), resident GET/POST /api/re/portal/resident/weekly-questions (once per 7 days, re_checkin_answers), staff GET /api/re/checkin-board (tiles + rows, active only).
 - Weekly Check-In window: Board tab (default, CheckinBoard.jsx) + Check-ins tab; row "Check in" opens the form prefilled for that resident. Portal Home card WeeklyQuestions.jsx.
+
+## 2026-10-18 — Full test-data scrub (549 records)
+- scripts/purge_test_data.py deep scan (see MIGRATION.md). Ledger balances rebuilt (e.g. Adam Watts). QA SA login kept; doc_library uploads relabelled "TEA Admin". Testing agents must clean up after themselves; re-run the purge after test runs.
