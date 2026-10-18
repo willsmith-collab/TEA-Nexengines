@@ -1,0 +1,44 @@
+{
+  "summary": "Tested the Weekly Check-In upgrades on backend and frontend. Backend: 17/17 new pytest tests pass. They cover prefill (latest non-voided paycheck by pay_period_end, all 6 keys present, 404 and no-auth cases), the review-before-submit gate (422 with no review, 422 with a review older than 7 days, success with an inserted review or one saved through the POST endpoint), counting (first check-in counted with $30/$15/$15 and a payout_id; a check-in 6 days after a counted one is submitted with counted=false, a not_counted_reason and no payout; one exactly 7 days after and one 14 days after are both counted), the fin_session_payouts row (gross 15, program_cost 30, in_kind 15, staff_id = completed_by.id = SA, status draft, source weekly_checkin, checkin_id set), approve and pay through the existing endpoints (pay posts a ledger row), the summary checkins deltas (+5 counted, +$150 cost, +$75 payout, +$75 in-kind) and the cap_fin_06 metric string. Frontend: the Weekly Check-In POP window opens. Before a resident is picked, the Review header button is disabled and no hint shows. Picking Charisse Farris fills income 300 and savings 0, leaves hours empty, shows a 3-line hint with the no-review line in amber, and lights up the Review button ('REVIEW · CHARISSE FARRIS'). Clicking it opens review-panel. Changing the date runs prefill again. The detail view shows 'Counted' as 'Yes · $30 program cost ($15 pay + $15 in-kind)' or 'No — Only 6 days since…'. Regression check: the pillar board has no per-row review button. Nothing was created on the real resident. All Z- check-ins, reviews, paychecks, payouts and ledger rows were cleaned up and verified gone.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/re/checkins/{id}/submit (_review_ok)", "issue": "The review window has no upper bound: reviewed_at >= checkin_date-7d only. A review saved after the check-in date counts (verified: a review saved 10-18 allowed a check-in dated 10-10 to be submitted). The spec says 'within the 7 days before the check-in date'. The lower bound also covers 8 calendar days (since = date-7 is included). Fix: add reviewed_at < (checkin_date+1d), or accept if that behavior is intended."},
+      {"endpoint": "PATCH /api/re/checkins/{id}/submit (counting)", "issue": "A backdated check-in submitted after a later one is compared against the latest counted check-in. Result: counted=false with the reason 'Only -14 days since the last counted check-in (2026-10-24)', even though the check-in is 14 days earlier. Use abs(gap), or compare against the nearest counted check-in on either side."},
+      {"endpoint": "PATCH /api/re/checkins/{id} (SA edit of a submitted check-in)", "issue": "When SA changes the checkin_date of a counted, submitted check-in, counted is not recalculated and the linked payout's session_date is not updated (verified: check-in 10-17, payout still 10-24)."},
+      {"endpoint": "PATCH /api/fin/session-payouts/{id}/void", "issue": "Voiding a check-in payout leaves the check-in with counted=true and $30/$15/$15. It still acts as the anchor for the 7-day rule, so prefill last_counted still points at it. The summary drops it correctly, but the check-in record and the summary now disagree."},
+      {"endpoint": "submit counting", "issue": "Race: two concurrent submits for the same resident can both read the same last_counted and both be counted, creating two payouts. Low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "WorkflowForm prefill (ReCheckinsContent)", "issue": "Switching residents keeps the previous resident's auto-filled income and savings. Picking Charisse (income 300) and then Z-Tim (no paycheck) leaves income at 300 while the hint reads 'No paycheck on file — enter income and savings by hand'. Cause: fill() filters out null values, so the old values are never cleared. Fix: when a field was auto-filled and the new value is null, reset it to ''.", "selector": "[data-testid=re-ck-form-income_this_week]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Save the review from the check-in header, then submit", "issue": "CheckinReview passes onSaved={() => {}}, so the form hint does not re-run prefill after a review is saved. The amber 'No weekly review…' warning stays until the resident or date is picked again.", "affected_selectors": ["re-ck-form-hint", "re-ck-review-btn"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_weekly_checkin_counting.py", "/app/test_reports/pytest/pytest_weekly_checkin.xml"],
+  "action_items": [
+    "Clear auto-filled income/savings when the newly picked resident has no paycheck (WorkflowForm.fill)",
+    "Re-run prefill or refresh the hint after a review is saved from re-ck-review-btn (pass a real onSaved)",
+    "Decide on and enforce the review window's upper bound (reviewed_at <= checkin_date) in _review_ok",
+    "Handle backdated check-ins in counting (negative gap message)",
+    "Optionally recalculate counted and the payout's session_date when SA edits checkin_date, and clear counted when the linked payout is voided"
+  ],
+  "critical_code_review_comments": [
+    "_review_ok: only a $gte bound, and reviewed_at mixes ISO datetimes with a YYYY-MM-DD lower bound (works lexically but is fragile)",
+    "_last_counted ignores voided payouts, so the record can disagree with the summary",
+    "No unique guard or transaction on counted payout creation (race)",
+    "GET /api/nex-os/capability-metrics is public and exposes finance totals (CHECK-INS / COST / IN-KIND). This predates this change but should be noted"
+  ],
+  "updated_files": ["/app/backend/tests/test_weekly_checkin_counting.py"],
+  "success_rate": {"backend": "100% (17/17); 5 minor edge-case logic issues found by extra probes", "frontend": "~90% (one stale-autofill bug, one hint-refresh gap)"},
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x (works)",
+  "seed_data_creation": "Only temporary TEST_ paychecks, reviews, check-ins and payouts for Z-Tim, Z-Andrew and Z-Heather; all removed by the test teardown and verified to be 0. Nothing was written for Charisse Farris (prefill read only, Create not clicked).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest tests/test_weekly_checkin_counting.py; it cleans all Z- check-ins, reviews, TEST_pc paychecks, weekly_checkin payouts and their ledger rows before and after the run. Z residents have intake 2026-10-09; server date is 2026-10-18. Weekly Check-In window: nds-cap-pop-cap_re_checkin; form testids re-ck-form-*; hint re-ck-form-hint.",
+  "rca of the issue": "Stale autofill: WorkflowForm.fill merges only non-null prefill values (filter(([,v]) => v != null)), so the previous resident's values remain. Negative gap: submit computes checkin_date - last_counted.checkin_date against the latest counted check-in without checking direction."
+}

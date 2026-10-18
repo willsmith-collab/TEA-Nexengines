@@ -575,3 +575,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-10-18 — Weekly review moved to Weekly Check-In
 - Removed per-row REVIEW button from Pillar Board. Weekly Check-In header now has a REVIEW button (re-ck-review-btn) next to "awaiting review"; it lights up once a resident is picked in the new check-in form and opens the same ReviewPanel (3/7/14/30-day AI review, save as touchpoint). Generic hooks: WorkflowContent cfg.HeaderAction, WorkflowForm onPick.
+
+## 2026-10-18 — Weekly Check-In auto-fill, review gate, counting & cost (DONE, iteration_115 + fixes)
+- GET /api/re/checkins/prefill: income/savings from latest non-voided paycheck (hours typed by case manager specialist), review status, last counted / counts-from.
+- Submit requires a saved weekly review (re_resident_reviews) dated within the 7 days up to the check-in date.
+- Counted = no other counted check-in within 7 days either side. Each counted check-in: $30 program cost = $15 case-manager pay (fin_session_payouts draft, source weekly_checkin → SA approve → pay) + $15 in-kind. Voiding the payout un-counts the check-in. Check-in date locked after submit.
+- Finance card cap_fin_06 shows check-ins counted, cost and in-kind totals.

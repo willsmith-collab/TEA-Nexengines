@@ -16,7 +16,7 @@ function CheckinReview({ resident }) {
         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.2em] uppercase transition-colors ${on ? "border-violet-400/70 text-violet-200 bg-violet-400/10 hover:bg-violet-400/20 shadow-[0_0_14px_rgba(167,139,250,0.35)]" : "border-white/10 text-nex-muted opacity-50 cursor-not-allowed"}`}>
         <Sparkles className="h-3 w-3" /> Review{on ? ` · ${resident.name}` : ""}
       </button>
-      {open && on && <div className="basis-full"><ReviewPanel resident={resident} onClose={() => setOpen(false)} onSaved={() => {}} /></div>}
+      {open && on && <div className="basis-full"><ReviewPanel resident={resident} onClose={() => setOpen(false)} onSaved={() => window.dispatchEvent(new Event("checkin-review-saved"))} /></div>}
     </>
   );
 }
@@ -65,7 +65,7 @@ const CFG = {
     ["Violations", r.house_rule_violations.map((v) => `${v.rule}: ${v.description}`).join("; ")], ["Mood", r.mood_rating], ["Notes", r.general_notes],
     ["Counted", r.status === "draft" ? "On submit" : r.counted ? "Yes · $30 program cost ($15 pay + $15 in-kind)" : `No — ${r.not_counted_reason || "not counted"}`],
     ["Reviewed", r.reviewed_at && `${r.reviewed_by?.name} · ${r.reviewed_at.slice(0, 10)}`], ["Review notes", r.review_notes]],
-  HeaderAction: CheckinReview,
+  HeaderAction: CheckinReview, prefillEvent: "checkin-review-saved",
   prefill: (rid, day) => reApi.get("/checkins/prefill", { resident_id: rid, checkin_date: day || undefined }).then((p) => ({
     values: { income_this_week: p.income_this_week, savings_contribution: p.savings_contribution },
     hint: [

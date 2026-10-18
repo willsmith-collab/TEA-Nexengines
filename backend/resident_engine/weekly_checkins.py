@@ -103,12 +103,17 @@ def build(db, get_user) -> APIRouter:
                                                     **({} if ids is None else {"resident_id": {"$in": ids}})})}
 
     async def _review_ok(rid: str, day: str) -> Optional[dict]:
-        since = (date.fromisoformat(day) - timedelta(days=GAP_DAYS)).isoformat()
-        return await db["re_resident_reviews"].find_one({"resident_id": rid, "reviewed_at": {"$gte": since}}, {"_id": 0, "reviewed_at": 1, "reviewed_by": 1},
+        d = date.fromisoformat(day)
+        since, until = (d - timedelta(days=GAP_DAYS - 1)).isoformat(), (d + timedelta(days=1)).isoformat()
+        return await db["re_resident_reviews"].find_one({"resident_id": rid, "reviewed_at": {"$gte": since, "$lt": until}}, {"_id": 0, "reviewed_at": 1, "reviewed_by": 1},
                                                         sort=[("reviewed_at", -1)])
 
-    async def _last_counted(rid: str, exclude: str = "") -> Optional[dict]:
-        return await col.find_one({"resident_id": rid, "counted": True, "id": {"$ne": exclude}}, {"_id": 0, "checkin_date": 1}, sort=[("checkin_date", -1)])
+    async def _last_counted(rid: str, exclude: str = "", near: str = "") -> Optional[dict]:
+        q = {"resident_id": rid, "counted": True, "id": {"$ne": exclude}}
+        if near:
+            d = date.fromisoformat(near)
+            q["checkin_date"] = {"$gt": (d - timedelta(days=GAP_DAYS)).isoformat(), "$lt": (d + timedelta(days=GAP_DAYS)).isoformat()}
+        return await col.find_one(q, {"_id": 0, "checkin_date": 1}, sort=[("checkin_date", -1)])
 
     @r.get("/prefill")
     async def prefill(resident_id: str, checkin_date: Optional[str] = None, user=Depends(get_user)):
@@ -149,6 +154,8 @@ def build(db, get_user) -> APIRouter:
         if rec["status"] == "reviewed" or (rec["status"] == "submitted" and not is_sa(user)):
             raise HTTPException(status_code=409, detail=f"Check-in is {rec['status']} and read-only")
         d = _clean(body)
+        if "checkin_date" in d and rec["status"] != "draft" and d["checkin_date"] != rec["checkin_date"]:
+            raise HTTPException(status_code=409, detail="The check-in date is locked once submitted (it decides whether the check-in is counted and paid)")
         if "checkin_date" in d:
             res = await db[C["residents"]].find_one({"id": rec["resident_id"]}, {"_id": 0, "intake_date": 1})
             d["week_number"] = week_number(res.get("intake_date"), d["checkin_date"])
@@ -169,11 +176,11 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Employment status and mood rating are required to submit")
         if not await _review_ok(rec["resident_id"], rec["checkin_date"]):
             raise HTTPException(status_code=422, detail=f"Save this resident's weekly review first (Review button at the top) — one saved in the {GAP_DAYS} days before the check-in date is required")
-        last = await _last_counted(rec["resident_id"], cid)
-        gap = last and (date.fromisoformat(rec["checkin_date"]) - date.fromisoformat(last["checkin_date"])).days
-        counted = not last or gap >= GAP_DAYS
+        last = await _last_counted(rec["resident_id"], cid, rec["checkin_date"])
+        gap = last and abs((date.fromisoformat(rec["checkin_date"]) - date.fromisoformat(last["checkin_date"])).days)
+        counted = not last
         extra = {"counted": counted, "program_cost": PROGRAM_COST if counted else 0, "payout_amount": PAYOUT if counted else 0, "in_kind_amount": IN_KIND if counted else 0,
-                 "not_counted_reason": None if counted else f"Only {gap} day{'s' if gap != 1 else ''} since the last counted check-in ({last['checkin_date']}) — {GAP_DAYS} must pass"}
+                 "not_counted_reason": None if counted else f"Only {gap} day{'s' if gap != 1 else ''} from the counted check-in on {last['checkin_date']} — {GAP_DAYS} must pass"}
         moved = await col.update_one({"id": cid, "status": "draft"}, {"$set": {"status": "submitted", "submitted_at": now(), **extra},
                                                                       "$push": {"history": _hist(user, "draft", "submitted", "counted" if counted else extra["not_counted_reason"])}})
         if counted and moved.modified_count:

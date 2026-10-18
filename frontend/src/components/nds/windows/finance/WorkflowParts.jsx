@@ -48,10 +48,18 @@ export function WorkflowForm({ cfg, onDone, onCancel, onPick }) {
     if (!cfg.prefill) return;
     if (!rid) { setHint(null); return; }
     cfg.prefill(rid, day).then(({ values, hint: h }) => {
-      setF((s) => ({ ...s, ...Object.fromEntries(Object.entries(values).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)])) }));
+      setF((s) => ({ ...s, ...Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v == null ? "" : String(v)])) }));
       setHint(h);
     }).catch(() => setHint(null));
   };
+  const latest = React.useRef(f);
+  latest.current = f;
+  useEffect(() => {
+    if (!cfg.prefillEvent) return undefined;
+    const again = () => fill(latest.current.resident_id, latest.current.checkin_date);
+    window.addEventListener(cfg.prefillEvent, again);
+    return () => window.removeEventListener(cfg.prefillEvent, again);
+  }, [cfg.prefillEvent]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (cfg.form.some((x) => x.type === "resident")) (cfg.residentClient || finApi).get("/residents", { status: "active" }).then((d) => setOpts((o) => ({ ...o, resident: d.residents.map((r) => [r.id, `${r.first_name} ${r.last_name}`]) }))).catch(() => {});
     if (cfg.form.some((x) => x.type === "staff")) finApi.get("/session-payouts/staff").then((d) => setOpts((o) => ({ ...o, staff: d.staff.map((s) => [s.id, s.name || s.email]) }))).catch(() => {});

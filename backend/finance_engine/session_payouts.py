@@ -175,6 +175,9 @@ def build(db, get_user) -> APIRouter:
         async for txn in db[C["transactions"]].find({"reference_type": REF, "reference_id": pid, "type": "disbursement",
                                                      "voided": {"$ne": True}}, {"_id": 0}):
             await reverse_row(db, user, txn, reason, "Session payout voided")
+        if p.get("checkin_id"):
+            await db["re_checkins"].update_one({"id": p["checkin_id"]}, {"$set": {"counted": False, "program_cost": 0, "payout_amount": 0, "in_kind_amount": 0,
+                                                                              "not_counted_reason": f"Payout voided: {reason}"}})
         return out
 
     @r.post("/{pid}/document", status_code=201)
