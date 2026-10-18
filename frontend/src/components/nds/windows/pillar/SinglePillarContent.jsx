@@ -12,10 +12,10 @@ function ResidentRow({ a, onOpen }) {
   const status = a.homework_status === "overdue" ? "overdue" : a.status === "resident_submitted" ? "resident_submitted" : a.homework_status || a.status;
   return (
     <li>
-      <button type="button" onClick={() => onOpen(a)} data-testid={`pillar-row-${a.pillar_id}-${a.resident_id}`}
+      <button type="button" onClick={() => onOpen(a)} data-testid={`pillar-row-${a.pillar_id}-${a.resident_id}-${a.id}`}
         className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-white/5 transition-colors">
         <span className="flex-1 min-w-0 truncate text-sm text-nex-silver">{a.resident_name || "Resident"}</span>
-        <OpenResidentButton residentId={a.resident_id} name={a.resident_name} testid={`open-resident-pillar-${a.pillar_id}-${a.resident_id}`} />
+        <OpenResidentButton residentId={a.resident_id} name={a.resident_name} testid={`open-resident-pillar-${a.pillar_id}-${a.resident_id}-${a.id}`} />
         <span className="font-mono text-[10px] text-nex-muted">Wk {a.program_week}</span>
         <span className={`font-mono text-[9px] tracking-[0.14em] uppercase px-2 py-0.5 rounded-full border ${
           status === "overdue" ? "border-red-400/50 text-red-300" : status === "resident_submitted" ? "border-nex-gold/50 text-nex-gold" : "border-white/15 text-nex-muted"}`}>

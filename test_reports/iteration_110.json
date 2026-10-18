@@ -1,0 +1,49 @@
+{
+  "summary": "I tested the Homework AI review feature (hw_ai.py) on the backend and frontend. Backend (pytest, 8 tests, run 6 times): the tones endpoint, 401 without auth, 404 for an unknown assignment, the existing ready review (e36f8886, Pastoral), and the full submit flow all pass. The submit flow is: create a TEST resident, assign Inner Strength, GET returns null and redraft returns 404 before submit, submit, then GET returns pending and turns ready after about 10-15s. A ready review has relevance, integrity, summary, a draft of about 250 words in the default Brotherly tone, and draft_history=1. Redraft with a bad tone returns 422. Redraft with a valid tone runs synchronously, the tone changes, draft_history grows to 2 and requested_by is set. Two problems: (1) the Life Pass homework re-trigger never happens, because the homework is locked once the pillar answer is submitted; (2) about 15% of LLM calls fail on JSON parsing. Frontend (desktop 1920 and mobile 390, Inner Strength and Spirit windows) passes: pending spinner, relevance and integrity chips, summary, verify questions, the 5 style pills with the pillar default selected, Redraft replacing the text, the textarea auto-fill, staff edits kept while polling, and the Verify button enabling at 250+ characters. Pressing Verify on my TEST resident posted the payout and the card changed to STAFF ASSESSED. All TEST data was purged.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/lp/portal/resident/homework/{hid}/submit (kick)", "issue": "The Life Pass reflection submit never re-triggers a review in practice. submit_assignment sets the linked homework to awaiting_verification, and submit_homework only accepts OPEN_HW (assigned/pending_resident_response/overdue). After the pillar answer is submitted, the reflection submit returns 409 'This task is not open for submission'. If the reflection is sent before the pillar answer, run_review returns {} at once because resident_reason is empty. So the kick in lifepass_portal.py never produces a review that includes the reflection. Reproduced in test_lifepass_homework_submit_retriggers (hw status=awaiting_verification -> 409). Note: the route is under /api/lp, not /api/re as the review request stated.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "hw_ai._json (auto review + POST redraft)", "issue": "Intermittent LLM output parse failure (about 2 of 14 calls, ~15%): 'Extra data: line 1 column 2432'. Cause: the greedy regex r'\\{.*\\}' runs from the first '{' to the LAST '}', so any trailing text that contains braces breaks json.loads. Fix: json.JSONDecoder(strict=False).raw_decode(text[text.index('{'):])[0], or add one automatic retry before marking the review failed."},
+      {"endpoint": "POST /api/re/pillar-assignments/{aid}/ai-review", "issue": "A failed redraft raises HTTP 502. The Kubernetes ingress swaps 502 bodies for its own HTML page: the client got '<!DOCTYPE...' instead of the JSON detail. The 'The AI couldn't finish this review' message is therefore lost, and the frontend toast will show a generic or garbled error. Use 200 with ai_review.status='failed', or a 4xx/503 code that the ingress passes through."},
+      {"endpoint": "GET /api/re/pillar-assignments/{aid}/ai-review", "issue": "A review can stay pending forever. GET only re-kicks when ai_review is missing. If the backend restarts or the task dies mid-review, status stays 'pending' with no recovery, the UI spins forever, and Redraft is disabled while pending. Re-kick when status is pending and older than about 2 minutes (store a started_at)."},
+      {"endpoint": "hw_ai.kick", "issue": "asyncio.create_task is called without keeping a reference to the task. Python docs warn that unreferenced tasks can be garbage-collected mid-run. Keep the tasks in a module-level set."},
+      {"endpoint": "DELETE /api/re/residents/{rid}", "issue": "Returns 405, so there is no way to delete TEST residents through the API. The existing test_pillar_engine.py cleanup silently fails and leaves TEST_ residents behind. I purged mine directly in Mongo."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SinglePillarContent ResidentRow", "issue": "When a resident has 2 assignments in the same pillar (e.g. Amber Furr in Spirit, resident_submitted plus assigned), the rows get duplicate data-testids pillar-row-<pillar>-<rid> and open-resident-pillar-<pillar>-<rid>. Add the assignment id to the testid.", "selector": "[data-testid^=pillar-row-PILLAR_3_SPIRIT-]", "priority": "LOW"},
+      {"component": "AIReview polling", "issue": "If one GET poll fails, load() catches and returns null without calling setRev. The effect does not re-run, so polling stops and the spinner stays forever. Keep retrying on error.", "selector": "[data-testid^=ai-review-pending-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Pillar window at 390px", "issues": ["Resident names in the pillar list are still cut to 3-4 characters ('Z-…', 'Holl…', 'Ken…'). The long 'PENDING RESIDENT RESPONSE' pill takes most of the row width; shorten it on mobile.", "The pillar detail tab strip cuts off the 'PROGRESS' tab at 390px ('PROGR')."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_hw_ai_review.py", "/app/backend/tests/hw_ai_ui_setup.py", "/app/test_reports/pytest/hw_ai.xml"],
+  "action_items": [
+    "Fix the Life Pass reflection re-trigger. Either allow reflection submit while the homework is awaiting_verification and the pillar assignment is resident_submitted (then kick), or move the kick to wherever the reflection is actually saved after the pillar answer.",
+    "Make hw_ai._json robust (raw_decode from the first '{') and add one retry. About 15% of reviews/redrafts currently fail.",
+    "Stop returning 502 from the redraft endpoint, because the ingress replaces the body with HTML.",
+    "Add stale-pending recovery: re-kick in GET when pending is older than N minutes.",
+    "Keep references to background tasks in kick().",
+    "Optional: give pillar rows unique testids per assignment, and keep polling after a failed GET in AIReview."
+  ],
+  "critical_code_review_comments": [
+    "hw_ai.py greedy regex JSON extraction makes parsing flaky (see minor issue).",
+    "run_review reads `a` before setting pending. Two concurrent redrafts (2 staff members) can both append to draft_history from the same stale snapshot, so one history entry is lost. Use $push with $slice.",
+    "The list endpoint GET /re/pillar-assignments now returns the full ai_review (draft text and draft_history) for up to 5000 rows, which makes the payload heavy. Project out ai_review.draft and draft_history in the list.",
+    "The AIReview tone state is not re-synced when rev.tone changes after load (e.g. another staff member redrafts). This is minor."
+  ],
+  "updated_files": ["/app/backend/tests/test_hw_ai_review.py", "/app/backend/tests/hw_ai_ui_setup.py"],
+  "success_rate": {"backend": "88% (7/8; the Life Pass re-trigger fails; LLM JSON parse flaky ~15%)", "frontend": "100% of requested UI checks"},
+  "flaky_tests": ["test_submit_triggers_review / test_redraft_sync: ~15% failure rate from the LLM JSON 'Extra data' parse error (backend log: 'hw ai review failed ... Extra data')"],
+  "seed_data_creation": "I created TEST_HwAi / TEST_AiUi residents with Inner Strength assignments. One was verified through the UI, which posted payouts. All were purged directly from Mongo (residents, pillar_assignments, homework_tasks, portal_tokens, participant_state, phase_history, case_session_payouts); 0 remain. I did not verify any real resident's assignment.",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / QaSuper2026!x (works)",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: pytest /app/backend/tests/test_hw_ai_review.py -n0 (pytest.ini forces xdist; -n0 keeps the order sequential). The fixture creates a TEST resident and purges it via Mongo. Life Pass routes are /api/lp/portal/resident/... and the portal token comes from POST /api/re/residents/{rid}/portal-token -> {token}. UI path: localStorage nex_token -> /admin -> nds-cap-pop-cap_p1 (Inner Strength) or cap_p3 (Spirit) -> click pillar-row-<PILLAR>-<rid> with position {x:15,y:12}; clicking the row center hits OpenResidentButton and opens Campus instead -> pillar-tab-assignments -> ai-review-<aid>. To see pending in the UI, fire POST redraft without awaiting it, then open the card. hw_ai_ui_setup.py setup|cleanup <rid> creates or purges a UI test resident.",
+  "rca of the issue": "Life Pass re-trigger: pillars.submit_assignment moves the homework to awaiting_verification, which is outside lifepass_portal.OPEN_HW, so the reflection submit returns 409 before kick() runs. Parse failures: re.search(r'\\{.*\\}', text, re.S) is greedy, so trailing '}' characters after the JSON object make json.loads raise 'Extra data'; the review is then marked failed and the redraft returns 502, which the ingress turns into an HTML body."
+}

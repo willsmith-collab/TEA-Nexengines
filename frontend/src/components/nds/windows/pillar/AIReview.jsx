@@ -14,7 +14,8 @@ export function AIReview({ assignment, onDraft }) {
   const [tone, setTone] = useState(assignment.ai_review?.tone || tonesCache?.default_by_pillar?.[assignment.pillar_id] || "mentor");
   const [busy, setBusy] = useState(false);
   const id = assignment.id;
-  const load = useCallback(() => pillarApi.get(`/pillar-assignments/${id}/ai-review`).then((d) => { setRev(d.ai_review); return d.ai_review; }).catch(() => null), [id]);
+  const load = useCallback(() => pillarApi.get(`/pillar-assignments/${id}/ai-review`).then((d) => { setRev(d.ai_review); return d.ai_review; })
+    .catch(() => { setRev((r) => ({ ...(r || {}), status: "pending", retry: Date.now() })); return null; }), [id]);
   useEffect(() => {
     if (!tonesCache) pillarApi.get("/ai-review/tones").then((d) => { tonesCache = d; setTones(d.tones); if (!assignment.ai_review?.tone) setTone(d.default_by_pillar[assignment.pillar_id] || "mentor"); }).catch(() => {});
     load().then((r) => { if (r?.draft?.text) onDraft(r.draft.text, false); });
@@ -26,7 +27,10 @@ export function AIReview({ assignment, onDraft }) {
   }, [rev, load, onDraft]);
   const redraft = async () => {
     setBusy(true);
-    try { const d = await pillarApi.post(`/pillar-assignments/${id}/ai-review`, { tone }); setRev(d.ai_review); onDraft(d.ai_review.draft.text, true); toast.success(`New draft · ${d.ai_review.draft.tone_label}`); }
+    try {
+      const d = await pillarApi.post(`/pillar-assignments/${id}/ai-review`, { tone }); setRev(d.ai_review);
+      if (d.ai_review.status === "ready") { onDraft(d.ai_review.draft.text, true); toast.success(`New draft · ${d.ai_review.draft.tone_label}`); } else toast.error(d.ai_review.error || "The AI couldn't finish. Try again.");
+    }
     catch (e) { toast.error(pillarErr(e)); } finally { setBusy(false); }
   };
   const [rl, rcls] = REL[rev?.relevance?.verdict] || [];

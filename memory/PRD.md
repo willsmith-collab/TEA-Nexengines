@@ -538,3 +538,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: Third batch (Property Waiver, Grievance, Program Terms, Staff Code/NDA, Vehicle Safety) checked; mapping rewritten (ordered rules), new keys dob_ssn4 (masked SSN last 4 from resident record) and platform_site; uppercase ARTICLE headings no longer read as signatures. 15 docs all detect correctly; 1 more doc coming from user.
 - 2026-06: 16th doc (Volunteer & Mentor Release) checked; PMC name detection limited to short labels. All 16 docs ready to upload.
 - 2026-06: 16th doc (Volunteer & Mentor Release) checked; PMC name detection limited to short labels (body text mentioning Andrew McDonald was misread). All 16 docs detect correctly; ready for upload.
+
+## 2026-06 — Homework AI review (old-platform parity)
+- `resident_engine/hw_ai.py` (OpenAI gpt-6-luna, Emergent key): on resident submit (pillar answer, or Life Pass homework reflection — reflection can now be updated while awaiting verification) a background review grades relevance (verdict + score), authenticity (+ verify questions), summary, and drafts a ~250-300 word reply.
+- 5 styles: Pastoral, Mentor, Tough Love, Brotherly Advice, Congratulatory. Defaults by pillar: Spirit=Pastoral, Vocation=Mentor, Daily=Tough Love, Inner=Brotherly. Redraft in any style (POST /api/re/pillar-assignments/{aid}/ai-review). Stale pending (>2 min) re-kicks.
+- UI: AIReview box above the staff response on Assignment cards; draft auto-fills the editable textarea; "Verify & send to resident".
+- Open Resident button (OpenResidentButton) added to every resident row/header across cards (icon-only on phones).
+- Tested: iteration_109, iteration_110 + tests/test_hw_ai_review.py 8/8.

@@ -50,7 +50,7 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Please write your reflection before submitting")
         ts = now()
         out = await db[C["homework_tasks"]].find_one_and_update(
-            {"id": hid, "resident_id": res["id"], "status": {"$in": list(OPEN_HW)}},
+            {"id": hid, "resident_id": res["id"], "status": {"$in": [*OPEN_HW, "awaiting_verification"]}},
             {"$set": {"status": "awaiting_verification", "reflection_notes": body.reflection_notes.strip(), "submitted_at": ts, "updated_at": ts,
                       "submitted_via": "life_pass_app"}}, projection={"_id": 0}, return_document=True)
         if not out:
