@@ -5,6 +5,25 @@ import { ChevronRight, Pencil } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 import { useIsSuperAdmin } from "@/lib/placement";
+import TriagePanel from "@/components/nds/impact/TriagePanel";
+import { reApi } from "@/lib/residentApi";
+
+const STEP_MARK = { "05": ["job_signoff", "PMC job sign-off", true], "08": ["career_ready", "Mark career ready", false], "09": ["moving_out", "Mark own place / leadership", false] };
+
+function PersonActions({ step, p, pmc, onChanged, onTriage }) {
+  if (p.kind === "referral") return <button type="button" onClick={() => onTriage(p)} data-testid={`impact-triage-${p.id}`} className="shrink-0 px-2 py-1 border border-amber-400/60 text-amber-200 rounded-sm font-mono text-[9px] tracking-[0.16em] uppercase">Triage{p.triage?.length ? ` · ${p.triage.length}/3` : ""}</button>;
+  const m = STEP_MARK[step];
+  const marks = Object.entries(p.marks || {});
+  const act = async (fn) => { try { await fn(); onChanged(); } catch (e) { toast.error(e?.response?.data?.detail || "Couldn't save"); } };
+  return (
+    <div className="flex flex-col items-end gap-1 shrink-0">
+      {m && (!m[2] || pmc) && <button type="button" onClick={() => act(() => reApi.post(`/impact-flow/residents/${p.id}/mark/${m[0]}`, { note: "" }))} data-testid={`impact-mark-${m[0]}-${p.id}`}
+        className="px-2 py-1 border border-emerald-400/60 text-emerald-200 rounded-sm font-mono text-[9px] tracking-[0.16em] uppercase">{m[1]}</button>}
+      {marks.map(([k, v]) => <span key={k} className="text-[10px] text-slate-400" data-testid={`impact-markchip-${k}-${p.id}`}>{k.replace("_", " ")} · {v.by?.name}
+        <button type="button" onClick={() => act(() => reApi.del(`/impact-flow/residents/${p.id}/mark/${k}`))} data-testid={`impact-unmark-${k}-${p.id}`} className="ml-1 text-red-300 hover:underline">undo</button></span>)}
+    </div>
+  );
+}
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/re/impact-flow`;
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
@@ -48,11 +67,14 @@ function StepCard({ s, onOpen }) {
   );
 }
 
-function StepPeople({ s, onClose }) {
+function StepPeople({ s, onClose, pmc, onChanged }) {
+  const [tri, setTri] = useState(null);
+  useEffect(() => { setTri(null); }, [s?.id]);
   return (
     <Sheet open={!!s} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="bg-[#0b0f1f] text-slate-100 border-white/10 w-full sm:max-w-lg overflow-y-auto" data-testid="impact-step-sheet">
-        {s && <>
+        {s && tri && <TriagePanel referral={tri} onBack={() => setTri(null)} onChanged={onChanged} />}
+        {s && !tri && <>
           <SheetHeader><SheetTitle className="text-slate-100 font-serif">Step {s.id} · {s.title}</SheetTitle><SheetDescription className="text-slate-400">{s.about}</SheetDescription></SheetHeader>
           <ul className="mt-5 divide-y divide-white/10">
             {s.people.map((p) => (
@@ -62,6 +84,7 @@ function StepPeople({ s, onClose }) {
                   <div className="text-xs text-slate-400">{p.days != null && `${p.days} days in program`}{p.days != null && p.next && " · "}{p.next && `Next: ${p.next}`}</div>
                   {p.kind === "resident" && <div className="text-[11px] text-slate-500 mt-0.5">{p.cost != null && `Cost ${usd(p.cost)} · `}Earned {usd(p.earned)} · Saved {usd(p.saved)}</div>}
                 </div>
+                <PersonActions step={s.id} p={p} pmc={pmc} onChanged={onChanged} onTriage={setTri} />
                 {p.kind === "resident" && <OpenResidentButton residentId={p.id} name={p.name} onOpened={onClose} />}
               </li>
             ))}
@@ -105,7 +128,7 @@ export default function ImpactFlow() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
         {d.steps.map((s) => <StepCard key={s.id} s={s} onOpen={() => setOpen(s)} />)}
       </div>
-      <StepPeople s={open} onClose={() => setOpen(null)} />
+      <StepPeople s={open && d.steps.find((x) => x.id === open.id)} onClose={() => setOpen(null)} pmc={d.me_pmc} onChanged={load} />
     </section>
   );
 }
