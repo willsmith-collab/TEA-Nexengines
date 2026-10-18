@@ -3,7 +3,7 @@ import { TeaWordmark } from "@/components/TeaWordmark";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { RESIDENT_TOKEN_KEY } from "@/pages/PortalLoginPage";
 import axios from "axios";
-import { Loader2, CheckCircle2, LogOut, Home, Wallet, CalendarDays, CalendarPlus, MessageSquare, Target, Menu } from "lucide-react";
+import { Loader2, CheckCircle2, LogOut, PlayCircle, Home, Wallet, CalendarDays, CalendarPlus, MessageSquare, Target, Menu } from "lucide-react";
 import { PortalScreen, Tile } from "@/components/portal/lp/PortalScreen";
 import LessonGate from "@/components/portal/lp/LessonGate";
 import MoneyTab from "@/components/portal/lp/MoneyTab";
@@ -20,6 +20,7 @@ import { SignList } from "@/components/docs/SignList";
 import { BaselineGate } from "@/components/portal/baseline/BaselineGate";
 import PortalMemos from "@/components/portal/PortalMemos";
 import AddToHomeScreen, { useResidentHomeScreen } from "@/components/portal/AddToHomeScreen";
+import { WelcomeTour } from "@/components/portal/welcome/WelcomeTour";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/re`;
 const errOf = (e) => e?.response?.data?.detail || "Something went wrong. Please try again.";
@@ -91,9 +92,12 @@ export default function ResidentPortalPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [gate, setGate] = useState(null);
+  const [seen, setSeen] = useState(null);
+  const [replay, setReplay] = useState(false);
   const load = () => axios.get(`${API}/portal`, { params: { token } }).then((r) => {
     setData(r.data);
     axios.get(`${API}/portal/resident/baseline`, { params: { token } }).then((b) => setGate(b.data.required)).catch(() => setGate(false));
+    axios.get(`${API}/portal/resident/welcome`, { params: { token } }).then((w) => setSeen(w.data.seen)).catch(() => setSeen(true));
   }).catch((e) => {
     if (signedIn && e?.response?.status === 401) { localStorage.removeItem(RESIDENT_TOKEN_KEY); nav("/login?as=resident", { replace: true }); return; }
     setError(errOf(e));
@@ -107,6 +111,9 @@ export default function ResidentPortalPage() {
     localStorage.removeItem(RESIDENT_TOKEN_KEY);
     nav("/login?as=resident", { replace: true });
   };
+
+  const welcomed = () => axios.post(`${API}/portal/resident/welcome/seen`, null, { params: { token } }).finally(() => setSeen(true));
+  const open = gate === false && seen === true;
 
   const tab = TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "home";
   const go = (k) => { const p = new URLSearchParams(params); p.set("tab", k); setParams(p, { replace: true }); window.scrollTo({ top: 0 }); };
@@ -123,13 +130,14 @@ export default function ResidentPortalPage() {
           {signedIn && <button type="button" onClick={signOut} data-testid="resident-portal-signout" className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.2em] text-white/50 hover:text-white"><LogOut className="h-3.5 w-3.5" /> Sign out</button>}
         </div>
         <div className="text-xs uppercase tracking-[0.3em] text-[#d4a017]"><TeaWordmark small text="The Exchange Alliance" testid="resident-portal-wordmark" /> · Streets to Stability</div>
-        {data && gate === false && (
+        {data && open && (
           <nav data-testid="portal-tabs-top" className="hidden sm:flex gap-1 border-b border-white/10">
             {TABS.map(([k, label, Icon]) => tabBtn(k, label, Icon, `inline-flex items-center gap-1.5 px-3 py-2 text-sm border-b-2 -mb-px ${tab === k ? "border-[#d4a017]" : "border-transparent"} [&>svg]:h-4 [&>svg]:w-4`, `portal-toptab-${k}`))}
           </nav>
         )}
         {error ? <p data-testid="portal-error" className="text-red-300">{String(error)}</p>
-          : !data || gate === null ? <div className="flex items-center gap-2 text-white/60"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
+          : !data || gate === null || seen === null ? <div className="flex items-center gap-2 text-white/60"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
+          : !seen ? <WelcomeTour token={token} onDone={welcomed} />
           : gate ? <BaselineGate token={token} onDone={() => setGate(false)} /> : (
           <>
             {tab === "home" && (
@@ -162,6 +170,9 @@ export default function ResidentPortalPage() {
             {tab === "more" && (
               <div className="space-y-6" data-testid="tab-more">
                 <ProfileCard token={token} />
+                <button type="button" onClick={() => setReplay(true)} data-testid="more-replay-welcome" className="w-full flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-left hover:border-[#d4a017]/60 transition-colors">
+                  <PlayCircle className="h-6 w-6 text-[#d4a017]" /><span><span className="block font-medium">Replay welcome tour</span><span className="text-xs text-white/50">Your narrated walk-through of the Baseline and your portal</span></span></button>
+                {replay && <WelcomeTour token={token} replay onDone={() => setReplay(false)} onClose={() => setReplay(false)} />}
                 <section data-testid="portal-documents" className="space-y-3">
                   <h2 className="text-xs uppercase tracking-[0.3em] text-[#d4a017]">Your documents</h2>
                   <SignList api={residentDocsApi(token)} base="/resident" prefix="portal-docs" />
@@ -172,7 +183,7 @@ export default function ResidentPortalPage() {
           </>
         )}
       </div>
-      {data && gate === false && (
+      {data && open && (
         <nav data-testid="portal-tabs-bottom" className="sm:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-5 border-t border-white/10 bg-[#0b0814]/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
           {TABS.map(([k, label, Icon]) => tabBtn(k, label, Icon, "flex flex-col items-center gap-0.5 py-2 text-[10px]"))}
         </nav>
