@@ -553,3 +553,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Staff Roadmap tab shows pillar averages, now→target (gap), why text, and in-progress count.
 - Next phases: 1b narrated welcome tour (user to provide script, same guided-tour feel as live demo; AI can draft from resident tabs) → 2 AI roadmap milestones from gaps → 3 30-Day Stabilization + rules → 4 re-baseline.
 - Tested: iteration_111 + tests/test_c2c_baseline.py 13/13.
+
+## 2026-10-18 — Resident Welcome Tour (DONE, tested iteration_112)
+- backend/resident_engine/welcome.py: 16-step ~4:15 narrated script (OpenAI tts-1-hd "coral", cached in object storage nex-engines/welcome/w1/*). Endpoints: GET /api/re/portal/resident/welcome, GET .../audio/{i}, POST .../seen (re_residents.welcome_seen_at).
+- Frontend: components/portal/welcome/WelcomeTour.jsx + MockPortal.jsx. Shown before Baseline/portal to every resident until seen once; first run unskippable (Next unlocks after narration), tap-to-start; replay anytime from More tab.
+- Wording: "Commitment to Career" (never "Cradle to Career").

@@ -1,0 +1,29 @@
+{
+  "summary": "Resident welcome tour tested end-to-end. Backend: 22/22 pytest pass (steps script 16 items w/ scene/focus/kicker/title/text, step 2 kicker 'Commitment to Career', no 'Cradle', audio/mpeg for 0..15 (>10KB each, fast - cached), 404 for 16 and -1, 401 bad token on all 3 endpoints, seen idempotent with seen_at unchanged). Frontend: forced mode (390x844) shows only welcome-start ('Welcome, Z-WILL.', ~4 min), no tabs/baseline/close-start, does not auto-start; after Play Next disabled with 'listen to continue', no welcome-close, audio actually played in headless and auto-advanced to step 2 at ~17s, dots updated, Back works and makes Next enabled for heard step, reload mid-tour shows start again (not marked seen). After POST seen + reload -> portal shown directly (Z-WILL baseline already done). Desktop 1920x800 replay from More (portal-toptab-more -> more-replay-welcome): start has Close, Next enabled immediately, clicked through all 16 steps; mock switched cover -> baseline (steps 2-10) -> portal (11-15, spot home/money/calendar/program/more-screen) -> cover; finish shows 'Done' and closes; welcome-close X mid-tour and welcome-close-start both close. No horizontal overflow on mobile or desktop.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Welcome tour mock (portal steps 11-15)", "issues": ["Spotlight ring around the screen area overlaps/clips the 'SAMPLE SCREEN' label at top-right of the mock (reads 'SAMPLE SCREE')"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_welcome_tour.py", "/app/test_reports/pytest/welcome_tour.xml"],
+  "action_items": [
+    "Minor: move the 'SAMPLE SCREEN' label so the portal spotlight ring doesn't cover it",
+    "Optional hardening (see code review)"
+  ],
+  "critical_code_review_comments": [
+    "ResidentPortalPage: if GET /welcome fails it does setSeen(true), so a network error silently skips the required first-time tour; think about showing an error/retry instead",
+    "ResidentPortalPage.welcomed: .finally(setSeen(true)) unlocks the portal even if POST /seen fails, so the tour would show again next visit (acceptable, but no error is shown)",
+    "WelcomeTour.toggle: a.play() promise is not caught (unhandled rejection if the browser blocks it)",
+    "WelcomeTour.ended: the 900ms auto-advance setTimeout isn't cleared on unmount/close (harmless setState after unmount)",
+    "Baseline-required path after the tour was not exercised: all Z- test residents (WILL, Andrew, Heather) already have the baseline done"
+  ],
+  "updated_files": ["/app/backend/tests/test_welcome_tour.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Issued fresh portal tokens for Z-Heather/Z-Andrew. Z-Andrew welcome_seen_at is set then unset by the test teardown. Z-WILL is unseen again at the end (confirmed via API).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest /app/backend/tests/test_welcome_tour.py (uses Z-Andrew; it resets welcome_seen_at). Audio plays in headless Chromium here. Step 1 narration is about 16-17s. To test welcome -> baseline gating you need a Z- resident whose baseline is not done."
+}

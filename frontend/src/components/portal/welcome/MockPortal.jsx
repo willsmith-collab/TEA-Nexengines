@@ -85,7 +85,7 @@ const SCREENS = {
 function MockApp({ tab, name }) {
   return (
     <div className="flex flex-col h-full">
-      <Spot k={`${tab}-screen`} focus={`${tab}-screen`} className="flex-1 m-3 p-3 space-y-3">{SCREENS[tab](name)}</Spot>
+      <Spot k={`${tab}-screen`} focus={`${tab}-screen`} className="flex-1 mx-3 mb-3 mt-7 p-3 space-y-3">{SCREENS[tab](name)}</Spot>
       <div className="grid grid-cols-5 border-t border-white/10 bg-black/30">
         {TABS.map(([k, l, Icon]) => <div key={k} className={`flex flex-col items-center gap-0.5 py-2 text-[10px] transition-colors duration-500 ${k === tab ? "text-[#d4a017] bg-[#d4a017]/10" : "text-white/40"}`}><Icon className="h-4 w-4" />{l}</div>)}
       </div>
