@@ -45,7 +45,7 @@ function Form({ q, mine, onSaved, rid }) {
 export default function TriagePanel({ referral, onBack, onChanged }) {
   const [q, setQ] = useState(null);
   const [d, setD] = useState(null);
-  const load = () => reApi.get(`/triage/${referral.id}`).then(setD);
+  const load = () => reApi.get(`/triage/${referral.id}`).then((x) => { setD(x); return x; });
   useEffect(() => { reApi.get("/triage/questions").then(setQ); load(); }, [referral.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!q || !d) return <p className="mt-6 text-sm text-slate-400">Loading triage…</p>;
   const mine = d.assessments.find((a) => a.pmc.email === q.me_email) || null;
@@ -66,7 +66,7 @@ export default function TriagePanel({ referral, onBack, onChanged }) {
         })}
         {d.complete && <p className="text-xs text-emerald-300" data-testid="triage-complete">All 3 PMCs are done — ready to admit and place (Step 03).</p>}
       </div>
-      {q.me_pmc ? <Form key={mine?.updated_at || "new"} q={q} mine={mine} rid={referral.id} onSaved={() => { load(); onChanged(); }} />
+      {q.me_pmc ? <Form key={mine?.updated_at || "new"} q={q} mine={mine} rid={referral.id} onSaved={() => { onChanged(); load().then((x) => toast.message(`${x.assessments.length} of 3 PMCs done — ${x.referral.first_name} is on ${x.complete ? "Step 03 · Intake & Placement" : "Step 02 · Triage Review"}`)); }} />
         : <p className="text-xs text-slate-500" data-testid="triage-not-pmc">Only the 3 PMCs fill in the triage assessment.</p>}
     </div>
   );

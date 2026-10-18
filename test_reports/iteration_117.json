@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the redefined 10-step Impact Flow with the triage questionnaire and step marks, on both backend and frontend. Backend: wrote a new pytest file, tests/test_triage_impact_v2.py, with 16 tests, all passing. It covers the questions endpoint, triage PUT/GET (403/404/422, upsert per PMC, submitted->reviewing, complete=true after all 3 PMCs, score math), where referrals land (01, 02 'Triage: n of 3 PMCs done', 03 'Admit as a resident and place them', accepted->03, converted->hidden), job_signoff (403 non-PMC, 422 with no paycheck, 422 when the only paycheck is voided, PMC OK moves 05->06, DELETE undoes, 403 when a non-PMC undoes), and career_ready/moving_out on a Phase III resident (08->09->10 and back). The old tests/test_impact_flow.py had 3 tests that expected the previous step definitions; I updated them and it passes 9/9. Frontend, with Heather's PMC JWT: all 10 step titles are right; step sheet -> impact-triage-<id> -> TriagePanel shows 3 PMCs; the save button counts down from '8 questions left' to 'Pick a recommendation'; saving shows a toast, Heather gets a checkmark and her score/recommendation/notes, and the button changes to 'Update my assessment'; the referral moves to 02 showing 'Triage · 1/3'. Job sign-off button appears on step 05 for the PMC; clicking it moves Z-WILL to 06 with an undo chip, and undo puts him back on 05. With the QA SA token: triage-not-pmc shows and the form is hidden; no job sign-off button on 05; career_ready (08->09) and moving_out (09->10) buttons work and their undo chips work. Everything I created was cleaned up: TEST_ referrals, triage assessments, the inserted paycheck, the marks, and Z-WILL's phase change (restored to I).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/re/triage/{id}", "issue": "Returns 500 (TypeError: unhashable type 'list') when an answer's 'no' is not hashable, e.g. {\"no\":[1],\"option\":\"a\"}, because BY_NO.get(a.get('no')) runs on the raw value. Fix: give answers a typed Pydantic model (no: int, option: str) instead of List[dict]."},
+      {"endpoint": "DELETE /api/re/impact-flow/residents/{rid}/mark/{mark}", "issue": "Returns 200 {ok:true} for a resident that doesn't exist and records no audit trail of who removed the mark. POST checks for an active resident; DELETE doesn't."},
+      {"endpoint": "Impact flow gate 05 ('paid')", "issue": "Any paycheck that isn't voided counts, including source='outside_income'. 'Day labor doesn't count' depends entirely on the PMC sign-off. That may be intended, but the code doesn't enforce it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Impact step sheet (steps 08/09)", "issues": ["PersonActions is shrink-0, so long mark buttons like 'MARK OWN PLACE / LEADERSHIP' squeeze the name/next column to about 100px and the row text wraps onto 4-5 lines. Let the actions wrap under the name, or shorten the labels."]},
+      {"screen": "Triage panel", "issues": ["After you save and press 'Back to the list', the sheet stays on the step you were viewing (01) and the referral that just moved to 02 has disappeared from it with no hint. A note like 'moved to Step 02' would help."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_triage_impact_v2.py", "/app/backend/tests/test_impact_flow.py", "/app/test_reports/pytest/pytest_triage_v2.xml"],
+  "action_items": [
+    "Use a typed Pydantic model for triage answers (no:int, option:str) so a malformed payload gets a 422 instead of a 500",
+    "Optional: make DELETE mark return 404 for an unknown resident",
+    "Optional: let the mark buttons in the step sheet rows wrap"
+  ],
+  "critical_code_review_comments": [
+    "triage.py TriageIn.answers is List[dict] with no validation of its contents, which causes the 500 above",
+    "Triage PUT allows saves on 'accepted' referrals, which is fine, but nothing stops a PMC from editing after the referral has been admitted (it returns 404 then, which is acceptable)",
+    "impact_flow.py imports .triage inside function bodies three times; a single module-level import would be cleaner, unless it's there to avoid a circular import",
+    "ImpactFlow.jsx calls axios with a local auth() helper for the flow and cost requests but reApi for marks; two API clients for the same feature"
+  ],
+  "updated_files": ["/app/backend/tests/test_triage_impact_v2.py", "/app/backend/tests/test_impact_flow.py"],
+  "success_rate": {"backend": "100% (25/25 across both files; 1 minor 500 found on malformed input)", "frontend": "100%"},
+  "seed_data_creation": "Temporary only and all removed: TEST_REF_*/TEST_REF2_*/TEST_UIREF par_referrals with their re_triage_assessments, TEST_PAY_* fin_paycheck, marks on Z-WILL/Z-Tim, and Z-WILL's current_phase (set to III, restored to I). Checked afterwards: par_referrals=0, re_triage_assessments=0, no residents with marks.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Get PMC JWTs with: cd /app/backend && python3 -c \"from server import create_access_token; print(create_access_token(id,email))\". Run test_triage_impact_v2.py for regressions; it restores the Z- residents itself. The Impact Flow accordion is nds-accordion-toggle-flow on /admin. The DB had 0 referrals before testing."
+}

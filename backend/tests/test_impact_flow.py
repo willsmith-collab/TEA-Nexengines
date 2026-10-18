@@ -71,7 +71,7 @@ def test_shape_and_steps():
     d = flow()
     assert [s["id"] for s in d["steps"]] == [f"{i:02d}" for i in range(1, 11)]
     titles = [s["title"] for s in d["steps"]]
-    assert titles[0] == "Referral In" and titles[9] == "Independence & Give Back"
+    assert titles[0] == "Referral In" and titles[9] == "Own Place & Leadership"
     for s in d["steps"]:
         for k in ("id", "title", "about", "count", "people", "cost", "earned", "saved"):
             assert k in s
@@ -89,7 +89,7 @@ def test_counts_sum_matches_db():
     d = flow()
     active = db.re_residents.count_documents({"status": "active"})
     grads = db.re_residents.count_documents({"status": "archived", "archive_reason": "program_graduation"})
-    refs = db.par_referrals.count_documents({"status": {"$in": ["submitted", "reviewing"]}})
+    refs = db.par_referrals.count_documents({"status": {"$in": ["submitted", "reviewing", "accepted"]}, "resident_id": None})
     assert sum(s["count"] for s in d["steps"]) == active + grads + refs
     assert d["summary"]["graduates"] == grads == d["steps"][9]["count"]
     assert d["summary"]["in_program"] == active
@@ -105,21 +105,21 @@ def test_welcome_seen_moves_out_of_04():
     try:
         st2, p2 = step_of(flow(), Z_TIM)
         assert st2 > "04", st2
-        assert st2 == "06" and p2["next"] == "Finish the Baseline"  # funded via rent roll, no baseline
+        assert st2 == "05" and p2["next"] == "Log first paycheck · PMC job sign-off"  # no paycheck, no PMC sign-off
     finally:
         db.re_residents.update_one({"id": Z_TIM}, {"$unset": {"welcome_seen_at": ""}})
 
 
 def test_pending_doc_moves_to_04():
     st, _ = step_of(flow(), Z_WILL)
-    assert st == "07"
+    assert st == "05"
     db.doc_requests.insert_one({"id": "TEST_IMPACT_doc", "person_id": Z_WILL, "person_type": "resident", "status": "pending", "created_at": NOW})
     try:
         st2, p2 = step_of(flow(), Z_WILL)
         assert st2 == "04" and p2["next"] == "Sign pending documents"
     finally:
         db.doc_requests.delete_one({"id": "TEST_IMPACT_doc"})
-    assert step_of(flow(), Z_WILL)[0] == "07"
+    assert step_of(flow(), Z_WILL)[0] == "05"
 
 
 def test_referrals_placed():

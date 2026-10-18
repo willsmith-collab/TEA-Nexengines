@@ -593,3 +593,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - New check-in form shows the 10 multiple-choice questions (CheckinQuestions.jsx, GET /api/re/checkin-questions); specialist asks the resident and taps answers; saved on the check-in (answers, answers_score) and as that week's re_checkin_answers (source staff). Pre-selects the resident's own portal answers from the last 7 days.
 - Rent paid / Case management paid fields auto-fill from the latest paycheck split (rent, case_management).
 - Not yet: answering questions when editing an existing draft (only on create).
+
+## 2026-10-18 — Impact Flow v2 (user's own 10 steps) + Triage questionnaire (DONE, iteration_117)
+- Steps: 01 Referral In · 02 Triage Review (3 PMCs: will.s@, andrew.m@, heather@ — triage.py PMC_EMAILS) · 03 Intake & Placement · 04 Documents & Portal · 05 Vocation Readiness · 06 On the Job (first non-outside-income paycheck + PMC job_signoff) · 07 Phase II · 08 Phase III · 09 Career Focus (staff mark career_ready) · 10 Own Place & Leadership (staff mark moving_out + graduates).
+- re_triage_assessments (8 MC questions + recommendation + notes, one per PMC per referral). Endpoints /api/re/triage/*, /api/re/impact-flow/residents/{rid}/mark/{job_signoff|career_ready|moving_out} (POST/DELETE).
+- Tests needing PMC auth: mint JWT via server.create_access_token(id, email) — never use their passwords.

@@ -69,7 +69,7 @@ async def _sets(db, ids: list) -> dict:
     q = {"resident_id": {"$in": ids}}
     return {"room": set(await db.re_room_assignments.distinct("resident_id", {**q, "status": "active"})),
             "docs_pending": set(await db.doc_requests.distinct("person_id", {"person_id": {"$in": ids}, "status": "pending"})),
-            "paid": set(await db.fin_paychecks.distinct("resident_id", {**q, "status": {"$ne": "voided"}}))}
+            "paid": set(await db.fin_paychecks.distinct("resident_id", {**q, "status": {"$ne": "voided"}, "source": {"$ne": "outside_income"}}))}
 
 
 async def _money(db, ids: list) -> tuple[dict, dict]:
@@ -139,7 +139,7 @@ def build(db, get_user) -> APIRouter:
         if mark == "job_signoff":
             if not is_pmc(user):
                 raise HTTPException(status_code=403, detail="Only a PMC (Will, Andrew or Heather) can sign off a job")
-            if not await db.fin_paychecks.find_one({"resident_id": rid, "status": {"$ne": "voided"}}, {"_id": 1}):
+            if not await db.fin_paychecks.find_one({"resident_id": rid, "status": {"$ne": "voided"}, "source": {"$ne": "outside_income"}}, {"_id": 1}):
                 raise HTTPException(status_code=422, detail="Log their first paycheck before the job sign-off")
         val = {"by": actor(user), "at": now(), "note": (body.note or "").strip()}
         res = await db.re_residents.update_one({"id": rid, "status": "active"}, {"$set": {mark: val}})
@@ -154,7 +154,9 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=404, detail="Unknown step mark")
         if mark == "job_signoff" and not is_pmc(user):
             raise HTTPException(status_code=403, detail="Only a PMC can undo a job sign-off")
-        await db.re_residents.update_one({"id": rid}, {"$unset": {mark: 1}})
+        res = await db.re_residents.update_one({"id": rid}, {"$unset": {mark: 1}, "$push": {"step_mark_history": {"mark": mark, "action": "removed", "by": actor(user), "at": now()}}})
+        if not res.matched_count:
+            raise HTTPException(status_code=404, detail="Resident not found")
         return {"ok": True}
 
     @r.put("/daily-cost")

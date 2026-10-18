@@ -32,8 +32,13 @@ BY_NO = {q["no"]: q for q in QUESTIONS}
 RECS = {"accept": "Accept", "conditions": "Accept with conditions", "hold": "Hold — talk again", "decline": "Decline"}
 
 
+class Answer(BaseModel):
+    no: int
+    option: str
+
+
 class TriageIn(BaseModel):
-    answers: List[dict] = Field(min_length=len(QUESTIONS), max_length=len(QUESTIONS))
+    answers: List[Answer] = Field(min_length=len(QUESTIONS), max_length=len(QUESTIONS))
     recommendation: str
     notes: Optional[str] = Field(default="", max_length=4000)
 
@@ -79,8 +84,8 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Pick a recommendation")
         got = {}
         for a in body.answers:
-            q = BY_NO.get(a.get("no"))
-            opt = q and next((o for o in q["options"] if o["id"] == a.get("option")), None)
+            q = BY_NO.get(a.no)
+            opt = q and next((o for o in q["options"] if o["id"] == a.option), None)
             if not opt:
                 raise HTTPException(status_code=422, detail="Pick one answer for every triage question")
             got[q["no"]] = {"no": q["no"], "option": opt["id"], "text": opt["text"], "score": opt["score"]}

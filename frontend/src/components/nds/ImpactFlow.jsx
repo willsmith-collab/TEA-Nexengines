@@ -16,7 +16,7 @@ function PersonActions({ step, p, pmc, onChanged, onTriage }) {
   const marks = Object.entries(p.marks || {});
   const act = async (fn) => { try { await fn(); onChanged(); } catch (e) { toast.error(e?.response?.data?.detail || "Couldn't save"); } };
   return (
-    <div className="flex flex-col items-end gap-1 shrink-0">
+    <div className="flex flex-wrap items-center gap-2">
       {m && (!m[2] || pmc) && <button type="button" onClick={() => act(() => reApi.post(`/impact-flow/residents/${p.id}/mark/${m[0]}`, { note: "" }))} data-testid={`impact-mark-${m[0]}-${p.id}`}
         className="px-2 py-1 border border-emerald-400/60 text-emerald-200 rounded-sm font-mono text-[9px] tracking-[0.16em] uppercase">{m[1]}</button>}
       {marks.map(([k, v]) => <span key={k} className="text-[10px] text-slate-400" data-testid={`impact-markchip-${k}-${p.id}`}>{k.replace("_", " ")} · {v.by?.name}
@@ -78,8 +78,8 @@ function StepPeople({ s, onClose, pmc, onChanged }) {
           <SheetHeader><SheetTitle className="text-slate-100 font-serif">Step {s.id} · {s.title}</SheetTitle><SheetDescription className="text-slate-400">{s.about}</SheetDescription></SheetHeader>
           <ul className="mt-5 divide-y divide-white/10">
             {s.people.map((p) => (
-              <li key={p.id} className="py-3 flex items-start gap-3" data-testid={`impact-person-${p.id}`}>
-                <div className="flex-1 min-w-0">
+              <li key={p.id} className="py-3 flex flex-wrap items-start gap-x-3 gap-y-2" data-testid={`impact-person-${p.id}`}>
+                <div className="flex-1 min-w-[200px]">
                   <div className="font-medium truncate">{p.name}</div>
                   <div className="text-xs text-slate-400">{p.days != null && `${p.days} days in program`}{p.days != null && p.next && " · "}{p.next && `Next: ${p.next}`}</div>
                   {p.kind === "resident" && <div className="text-[11px] text-slate-500 mt-0.5">{p.cost != null && `Cost ${usd(p.cost)} · `}Earned {usd(p.earned)} · Saved {usd(p.saved)}</div>}
