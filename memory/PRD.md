@@ -613,3 +613,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Dashboard Memos card now reads re_memos (Memo Board), not legacy resident_memos (iteration_120).
 
 - 2026-10-18: Resident Finance tab — bulk bar moved inside expanded Ledger/Expense lists; Archive/Unarchive act only on ticked rows (counts shown); new POST /api/fin/rows/{kind}/bulk-unarchive. Restored 6 Amy Cook loan lines archived by mistake. Tested iteration_122.
+- 2026-10-18: CONFIRMED by user — Tier 4 = the existing Modular Capabilities cards. Nothing to build; removed "Build Tier 4" from backlog.
