@@ -81,7 +81,7 @@ def build(db, get_user) -> APIRouter:
     @r.get("/tasks")
     async def tasks(start: str, end: str, staff_id: Optional[str] = None, partner_id: Optional[str] = None, include_overdue: bool = True,
                     _=Depends(get_user)):
-        flt = {**({"staff_ids": staff_id} if staff_id else {}), **({"partner_ids": partner_id} if partner_id else {})}
+        flt = {**({"staff_ids": {"$in": staff_id.split(",")}} if staff_id else {}), **({"partner_ids": partner_id} if partner_id else {})}
         return await list_tasks(db, start, end, flt, include_overdue)
 
     @r.post("/tasks", status_code=201)

@@ -10,16 +10,19 @@ import Filters from "@/components/nds/windows/sch/Filters";
 import TasksBar from "@/components/nds/windows/sch/TasksBar";
 import { openEventDetail, openEventForm, openTaskForm, useSchChanged } from "@/components/nds/windows/sch/SchWindows";
 import { useFloatingWindows } from "@/lib/floatingWindows";
+import { useAuth } from "@/lib/auth";
 
 const RANGE = { month: monthRange, week: weekRange, day: dayRange };
 const STEP = { month: addMonths, week: addWeeks, day: addDays };
 
-function query(view, anchor, f) {
+function query(view, anchor, f, me) {
   let [s, e] = RANGE[view](anchor);
   if (f.from && new Date(`${f.from}T00:00`) > s) s = new Date(`${f.from}T00:00`);
   if (f.to && new Date(`${f.to}T23:59:59`) < e) e = new Date(`${f.to}T23:59:59`);
+  const rids = f.resident_ids || [];
+  const sids = (f.staff_ids || []).length || rids.length ? (f.staff_ids || []) : [me];
   return { start: s.toISOString(), end: e.toISOString(), ...(f.types?.length ? { event_type: f.types.join(",") } : {}),
-    ...(f.resident_id ? { resident_id: f.resident_id } : {}), ...(f.staff_id ? { staff_id: f.staff_id } : {}),
+    ...(rids.length ? { resident_id: rids.join(",") } : {}), ...(sids.length ? { staff_id: sids.join(",") } : {}),
     ...(f.location ? { location: f.location } : {}), status: f.show_cancelled ? "active,completed,cancelled" : "active,completed" };
 }
 
@@ -27,15 +30,20 @@ export default function SchCalendarContent() {
   const [view, setViewState] = useState(() => schPref.get("view", "month"));
   const setView = (v) => { schPref.set("view", v); setViewState(v); };
   const [anchor, setAnchor] = useState(new Date());
-  const [filters, setFiltersState] = useState(() => schPref.get("filters", {}));
-  const setFilters = (v) => { schPref.set("filters", v); setFiltersState(v); };
+  const me = useAuth().user?.id;
+  const [filters, setFiltersState] = useState(() => {
+    const { staff_id, resident_id, staff_ids, resident_ids, ...rest } = schPref.get("filters", {}); // eslint-disable-line no-unused-vars
+    return { ...rest, staff_ids: [me], resident_ids: [] };
+  });
+  const setFilters = (v) => { const { staff_ids, resident_ids, ...rest } = v; schPref.set("filters", rest); setFiltersState(v); }; // eslint-disable-line no-unused-vars
+  const clearFilters = () => setFilters({ staff_ids: [me], resident_ids: [] });
   const [showFilters, setShowFilters] = useState(true);
   const { openWindow } = useFloatingWindows();
-  const q = query(view, anchor, filters);
+  const q = query(view, anchor, filters, me);
   const [meta, reloadMeta] = useLoad(() => schApi.get("/meta"), []);
   const [evs, reload] = useLoad(() => schApi.get("/events", q), [JSON.stringify(q)]);
   const [lo, hi] = RANGE[view](anchor);
-  const tq = { start: format(lo, "yyyy-MM-dd"), end: format(addDays(hi, -1), "yyyy-MM-dd"), ...(filters.staff_id ? { staff_id: filters.staff_id } : {}) };
+  const tq = { start: format(lo, "yyyy-MM-dd"), end: format(addDays(hi, -1), "yyyy-MM-dd"), ...(q.staff_id ? { staff_id: q.staff_id } : {}) };
   const [tasks, reloadTasks] = useLoad(() => schApi.get("/tasks", tq), [JSON.stringify(tq)]);
   useSchChanged(useCallback(() => { reload(); reloadTasks(); reloadMeta(); }, [reload, reloadTasks, reloadMeta]));
   const newEvent = (startAt) => openEventForm(openWindow, { startAt: startAt || (view === "day" ? new Date(new Date(anchor).setHours(9, 0, 0, 0)) : null) });
@@ -66,7 +74,7 @@ export default function SchCalendarContent() {
       </div>
       <div className="px-4 py-1.5 border-b border-white/10"><Legend meta={meta.data} /></div>
       <div className="flex flex-1 min-h-0 flex-col md:flex-row">
-        {showFilters && <Filters meta={meta.data} value={filters} onChange={setFilters} />}
+        {showFilters && <Filters meta={meta.data} value={filters} onChange={setFilters} me={me} onClear={clearFilters} />}
         <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
           <TasksBar view={view} anchor={anchor} data={tasks.data} names={names} onChanged={reloadTasks} onAdd={(d) => openTaskForm(openWindow, { date: d })} onEdit={(t) => openTaskForm(openWindow, { task: t })} />
           {evs.error ? <ErrorBox testid="sch-events-error" error={evs.error} onRetry={reload} />

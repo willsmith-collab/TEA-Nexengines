@@ -1,9 +1,32 @@
 import React from "react";
+import { X } from "lucide-react";
 import { colorOf } from "@/lib/schApi";
 import { field } from "@/components/nds/windows/finance/parts";
 
-/** Sidebar filters: event type (by category), resident, staff, location, date range. */
-export default function Filters({ meta, value, onChange }) {
+/** Multi-pick of whose schedules to overlay; "me" is labelled My schedule. */
+function PeoplePick({ label, testid, list, picked, me, onChange }) {
+  const name = (id) => (id === me ? "My schedule" : list.find((p) => p.id === id)?.name || "Unknown");
+  return (
+    <div data-testid={`sch-filter-${testid}-pick`} className="space-y-1">
+      <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">{label}</div>
+      <div className="flex flex-wrap gap-1">
+        {picked.map((id) => (
+          <span key={id} data-testid={`sch-filter-${testid}-chip-${id}`} className="inline-flex items-center gap-1 px-1.5 py-0.5 border border-nex-gold/40 text-nex-gold rounded-sm text-[10px]">
+            {name(id)}<button type="button" onClick={() => onChange(picked.filter((x) => x !== id))} data-testid={`sch-filter-${testid}-remove-${id}`} aria-label={`Remove ${name(id)}`}><X className="h-3 w-3" /></button>
+          </span>
+        ))}
+      </div>
+      <select data-testid={`sch-filter-${testid}`} className={`${field} w-full`} value="" onChange={(e) => e.target.value && onChange([...picked, e.target.value])}>
+        <option value="">+ Add {label.toLowerCase()}…</option>
+        {me && !picked.includes(me) && <option value={me}>My schedule</option>}
+        {list.filter((p) => p.id !== me && !picked.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+    </div>
+  );
+}
+
+/** Sidebar filters: event type (by category), whose schedules (staff / residents), location, date range. */
+export default function Filters({ meta, value, onChange, me, onClear }) {
   const set = (k, v) => onChange({ ...value, [k]: v });
   const types = value.types || [];
   const toggle = (k) => set("types", types.includes(k) ? types.filter((x) => x !== k) : [...types, k]);
@@ -11,7 +34,7 @@ export default function Filters({ meta, value, onChange }) {
     <aside data-testid="sch-filters" className="w-full md:w-56 shrink-0 border-r border-white/10 overflow-y-auto p-3 space-y-3 text-xs">
       <div className="flex justify-between items-center">
         <span className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">Filters</span>
-        <button type="button" onClick={() => onChange({})} data-testid="sch-filters-clear" className="text-nex-gold text-[10px]">Clear</button>
+        <button type="button" onClick={onClear} data-testid="sch-filters-clear" className="text-nex-gold text-[10px]">Clear</button>
       </div>
       {Object.entries(meta.categories).map(([ck, cl]) => (
         <div key={ck} className="space-y-0.5">
@@ -23,12 +46,8 @@ export default function Filters({ meta, value, onChange }) {
           ))}
         </div>
       ))}
-      <select data-testid="sch-filter-resident" className={`${field} w-full`} value={value.resident_id || ""} onChange={(e) => set("resident_id", e.target.value)}>
-        <option value="">Any resident</option>{meta.residents.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-      </select>
-      <select data-testid="sch-filter-staff" className={`${field} w-full`} value={value.staff_id || ""} onChange={(e) => set("staff_id", e.target.value)}>
-        <option value="">Any staff</option>{meta.staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-      </select>
+      <PeoplePick label="Staff" testid="staff" list={meta.staff} picked={value.staff_ids || []} me={me} onChange={(v) => set("staff_ids", v)} />
+      <PeoplePick label="Residents" testid="resident" list={meta.residents} picked={value.resident_ids || []} onChange={(v) => set("resident_ids", v)} />
       <select data-testid="sch-filter-location" className={`${field} w-full`} value={value.location || ""} onChange={(e) => set("location", e.target.value)}>
         <option value="">Any location</option>{meta.locations.map((l) => <option key={l}>{l}</option>)}
       </select>

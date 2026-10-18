@@ -144,15 +144,16 @@ def build(db, get_user) -> APIRouter:
             q["start_time"] = {"$lt": to_utc(end)}
         if event_type:
             q["event_type"] = {"$in": event_type.split(",")}
-        if resident_id:
-            q["assigned_resident_ids"] = resident_id
-        else:
+        rids = [x for x in (resident_id or "").split(",") if x]
+        sids = [x for x in (staff_id or "").split(",") if x]
+        if not rids:
             from resident_engine.archive import archived_ids  # noqa: PLC0415
             gone = await archived_ids(db)
             if gone:
                 q["$or"] = [{"assigned_resident_ids": {"$in": [None, []]}}, {"assigned_resident_ids": {"$exists": False}}, {"assigned_resident_ids": {"$elemMatch": {"$nin": gone}}}]
-        if staff_id:
-            q["assigned_staff_ids"] = staff_id
+        people = ([{"assigned_resident_ids": {"$in": rids}}] if rids else []) + ([{"assigned_staff_ids": {"$in": sids}}] if sids else [])
+        if people:
+            q["$and"] = [{"$or": people}]
         if location:
             q["location"] = location
         q["status"] = {"$in": status.split(",")} if status else {"$ne": "cancelled"}
