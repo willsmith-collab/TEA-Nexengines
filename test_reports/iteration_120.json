@@ -1,0 +1,17 @@
+{
+  "summary": "Checked the fix for the Tier 3 dashboard Memos card, which now reads re_memos status 'open'. Backend: 11/11 pytest pass (3 new tests plus 8 dashboard regression tests). Before any write, the Memos card showed 0 need / 38 done (re_memos empty). Robert Jefferson Smith Jr. is in Done with '0 open thread(s)', so the bug is fixed. Lifecycle on Z-WILL SMITH: POST /api/re/memos (send_text false) returned 201. The dashboard then showed 1 need with '1 open thread(s)', and GET /api/re/memos listed the memo. PATCH /archive with an empty reason returned 422, a valid reason returned 200, and a second archive returned 409. After archiving the dashboard was back to 0/38; the open list was empty and include_archived showed 1. UI on /admin Tier 3: rd-card-memos showed 1 need / 37 done. rd-sheet showed 'Need action · 1' with one row (Z-WILL SMITH · 1 open thread(s)). Open resident opened Campus Residents · Z-WILL SMITH, and the Memo Board tab showed the TEST_memo (OPEN). No page errors. Regression: need+done == active (38) on all 18 cards. Cleanup: TEST memos deleted (re_memos has 0 records). purge_test_data dry run reported 'Would remove 0 records'.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_dashboard_memos_card.py", "/app/backend/tests/test_resident_dashboard_tier3.py", "/app/test_reports/pytest/pytest_results_120.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "The archive endpoint is PATCH /api/re/memos/{id}/archive, not POST as the review request said. POST returns 405. This is only a documentation mismatch: the backend accepts PATCH.",
+    "Imported memos from the old platform (resident_memos) no longer count on the dashboard at all. This is intended, but staff will not see a red flag for legacy threads awaiting a reply."
+  ],
+  "updated_files": ["/app/backend/tests/test_dashboard_memos_card.py (new)", "/app/backend/tests/test_resident_dashboard_tier3.py (memos check now uses re_memos status open instead of legacy resident_memos)"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary TEST_memo records on Z-WILL (a142a15d-...) were created and deleted. re_memos has 0 records and purge_test_data reports 0.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The Memos card comes from re_memos status 'open'. Archive with PATCH. test_dashboard_memos_card.py writes only to Z-WILL and its fixture teardown deletes TEST_ memos. Right after a test file is edited, the backend can briefly return 502 (hot reload); wait about 15s. The OpenResidentButton is a span containing the text 'Open resident', not a <button>."
+}

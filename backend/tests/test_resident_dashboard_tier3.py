@@ -124,7 +124,7 @@ class TestRulesVsMongo:
             inc = set()
             async for i in db.re_incidents.find({"resident_ids": {"$in": ids}, "status": {"$in": ["open", "in_progress"]}}):
                 inc |= set(i["resident_ids"]) & set(ids)
-            memos = set(await db.resident_memos.distinct("resident_id", {**f, "status": {"$in": ["awaiting_reply", "response_received"]}, "deleted_at": None, "archived_at": None}))
+            memos = set(await db.re_memos.distinct("resident_id", {**f, "status": "open"}))  # live Memo Board source (iteration_120)
             sch = set(await db.resident_employment_schedules.distinct("resident_id", {**f, "week_identifier": next_mon}))
             return ids, rv, rooms, off, inc, memos, sch
         ids, rv, rooms, off, inc, memos, sch = run(q())
