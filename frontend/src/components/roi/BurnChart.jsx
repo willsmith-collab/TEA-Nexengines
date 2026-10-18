@@ -66,14 +66,14 @@ export default function BurnChart({ reloadKey = 0 }) {
 
   return (
     <div className="border border-white/10 bg-white/[0.02]" data-testid="roi-burn-chart">
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/10 bg-white/[0.03]">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-b border-white/10 bg-white/[0.03]">
         <div className="flex items-center gap-3">
           <div className="font-mono text-[0.6rem] tracking-[0.24em] text-nex-gold uppercase">
             // Daily Burn · Last {days} Days
           </div>
           {loading && <span className="font-mono text-[0.6rem] text-nex-muted">Loading…</span>}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {[
             { key: "total", label: "Total" },
             { key: "stack", label: "Per Project" },

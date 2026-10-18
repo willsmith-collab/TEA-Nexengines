@@ -45,7 +45,7 @@ export function InvoiceFilters({ invoices, f, setF }) {
 
 export function StatusTabs({ invoices, tab, setTab }) {
   return (
-    <div data-testid="fin-inv-status-tabs" className="flex gap-2 overflow-x-auto">
+    <div data-testid="fin-inv-status-tabs" className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
       {STATUS_TABS.map(([id, label, match]) => {
         const rows = invoices.filter(match);
         const total = rows.reduce((s, i) => s + i.total_amount, 0);
@@ -53,7 +53,7 @@ export function StatusTabs({ invoices, tab, setTab }) {
         const on = tab === id;
         return (
           <button key={id} type="button" onClick={() => setTab(id)} data-testid={`fin-inv-tab-${id}`} aria-pressed={on}
-            className={`shrink-0 min-w-[140px] text-left px-3 py-2 border rounded-sm transition-colors ${on ? "border-nex-gold bg-nex-gold/10" : "border-white/10 hover:border-nex-gold/40"}`}>
+            className={`min-w-0 sm:min-w-[140px] text-left px-3 py-2 border rounded-sm transition-colors ${on ? "border-nex-gold bg-nex-gold/10" : "border-white/10 hover:border-nex-gold/40"}`}>
             <div className={`font-mono text-[9px] tracking-[0.18em] uppercase ${on ? "text-nex-gold" : "text-nex-muted"}`}>
               {label} · <span data-testid={`fin-inv-tab-${id}-count`}>{rows.length}</span>
             </div>

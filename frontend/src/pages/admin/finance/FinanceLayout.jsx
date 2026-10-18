@@ -34,7 +34,7 @@ const FinanceLayout = ({ children }) => {
             <NexWordmark size="text-xl" />
             <span className="mono-body text-[10px] tracking-[0.25em] uppercase text-nex-gold hidden md:inline">// Finance</span>
           </Link>
-          <div className="flex items-center gap-4 overflow-x-auto">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {NAV.map(({ to, label, Icon }) => (
               <NavLink
                 key={to}

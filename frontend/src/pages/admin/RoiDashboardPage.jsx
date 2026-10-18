@@ -67,7 +67,7 @@ export default function RoiDashboardPage() {
   return (
     <div className="min-h-screen bg-[#0A0F1C] text-nex-silver">
       <header className="border-b border-white/10">
-        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link
               to="/os"

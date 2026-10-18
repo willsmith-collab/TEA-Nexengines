@@ -23,7 +23,7 @@ export default function RecentActivityPanel() {
         <ul className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
           {activity.slice(0, 9).map((a) => (
             <li key={a.id} data-testid={`ops-activity-${a.id}`} className="flex items-baseline gap-2 text-xs text-slate-300 min-w-0">
-              <span className="font-mono text-slate-500 shrink-0 w-14">{ago(a.at)}</span>
+              <span className="font-mono text-slate-500 shrink-0 whitespace-nowrap">{ago(a.at)}</span>
               <span className="truncate">{a.summary}</span>
               <span className="text-slate-500 shrink-0 hidden md:inline">· {a.actor?.name?.split(" ")[0]}</span>
             </li>

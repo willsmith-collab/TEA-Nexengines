@@ -73,13 +73,13 @@ const SandboxShareCard = () => {
 
       <div className="grid md:grid-cols-2 gap-4 mb-5">
         {/* Public link */}
-        <div className="border border-nex-border/60 p-4 bg-white/[0.02]">
+        <div className="min-w-0 border border-nex-border/60 p-4 bg-white/[0.02]">
           <div className="flex items-center justify-between mb-2">
             <div className="mono-label !text-[10px]">// PUBLIC PROSPECT LINK</div>
             <span className="mono-body text-[9px] uppercase tracking-widest text-nex-gold">48h session</span>
           </div>
           <div className="flex items-center gap-2">
-            <code className="flex-1 mono-body text-[11px] text-nex-silver bg-black/30 px-3 py-2 border border-nex-border/40 truncate">{publicUrl}</code>
+            <code className="flex-1 min-w-0 mono-body text-[11px] text-nex-silver bg-black/30 px-3 py-2 border border-nex-border/40 truncate">{publicUrl}</code>
             <button onClick={() => copy(publicUrl, "public")} className="tick-btn-secondary !py-2 !px-2" data-testid="copy-public" title="Copy">
               {copied === "public" ? <CheckCheck size={13} className="text-emerald-300" /> : <Copy size={13} />}
             </button>
@@ -90,7 +90,7 @@ const SandboxShareCard = () => {
         </div>
 
         {/* Presenter link */}
-        <div className="border border-nex-gold/50 p-4 bg-nex-gold/[0.04]">
+        <div className="min-w-0 border border-nex-gold/50 p-4 bg-nex-gold/[0.04]">
           <div className="flex items-center justify-between mb-2">
             <div className="mono-label !text-[10px]">// PRESENTER MODE</div>
             <span className="mono-body text-[9px] uppercase tracking-widest text-nex-gold">Owner · Reset ready</span>

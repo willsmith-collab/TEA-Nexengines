@@ -29,7 +29,14 @@ export default function VerticalSelector() {
     <>
     {slim != null && items.length > 0 && (
       <div data-testid="nds-vertical-slim" style={{ top: slim }} className="fixed left-0 right-0 z-30 border-b border-white/10 bg-navy-900/95 backdrop-blur-md">
-        <div className="w-full max-w-[1920px] mx-auto px-6 lg:px-10 py-1.5 flex items-center gap-2 overflow-x-auto">
+        <div className="md:hidden px-4 py-1.5 flex items-center gap-2">
+          <span className="nds-label-dim shrink-0">ENGINE</span>
+          <select value={vertical} onChange={(e) => setVertical(e.target.value)} data-testid="nds-vertical-slim-select"
+            className="flex-1 min-w-0 bg-navy-950 border border-white/10 rounded-full px-3 py-1 font-mono uppercase tracking-[0.12em] text-white">
+            {items.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+          </select>
+        </div>
+        <div className="hidden md:flex w-full max-w-[1920px] mx-auto px-6 lg:px-10 py-1.5 items-center gap-2 overflow-x-auto">
           <span className="nds-label-dim shrink-0 mr-1">ENGINE</span>
           {items.map((v) => (
             <button key={v.id} type="button" data-testid={`nds-vertical-slim-${v.id}`} data-active={v.id === vertical} onClick={() => setVertical(v.id)}

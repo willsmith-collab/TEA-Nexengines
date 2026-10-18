@@ -29,7 +29,7 @@ export default function ReSaControlsContent() {
   const rows = all.filter((r) => inView(r, view));
   return (
     <div data-testid="sa-controls-content" className="flex flex-col h-full">
-      <div role="tablist" className="px-5 pt-3 flex gap-1 border-b border-white/10 overflow-x-auto">
+      <div role="tablist" className="px-5 pt-3 flex flex-wrap gap-1 border-b border-white/10">
         {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`sa-tab-${k}`} className={`px-3 py-2 font-mono text-[10px] tracking-[0.18em] uppercase border-b-2 whitespace-nowrap transition-colors ${tab === k ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>{l}</button>)}
       </div>
       <div className="flex-1 overflow-y-auto p-5 space-y-3">

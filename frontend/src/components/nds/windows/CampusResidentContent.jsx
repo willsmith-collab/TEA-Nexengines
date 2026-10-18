@@ -59,7 +59,7 @@ function ResidentRow({ r, onOpen, checked, onCheck }) {
     <li className="flex items-center">
       {onCheck && <input type="checkbox" checked={checked} onChange={() => onCheck(r.id)} data-testid={`campus-resident-check-${r.id}`} aria-label="Select resident" className="ml-5" />}
       <button type="button" onClick={() => onOpen(r.id)} data-testid={`campus-resident-row-${r.id}`}
-        className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
+        className="flex-1 min-w-0 text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
         <div className="h-9 w-9 rounded-full grid place-items-center bg-nex-gold/15 text-nex-gold"><User2 className="h-4 w-4" /></div>
         <div className="flex-1 min-w-0">
           <div className="text-nex-silver font-medium truncate">{fullName(r)}{r.preferred_name ? ` “${r.preferred_name}”` : ""}</div>
@@ -141,7 +141,7 @@ export default function CampusResidentContent({ win }) {
       ) : !rows.length ? (
         <div data-testid="campus-residents-empty" className="flex-1 flex items-center justify-center text-nex-muted text-sm">No residents match.</div>
       ) : (
-        <ul className="flex-1 overflow-y-auto divide-y divide-white/5">
+        <ul className="flex-1 overflow-y-auto overflow-x-hidden divide-y divide-white/5">
           {rows.map((r) => <ResidentRow key={r.id} r={r} onOpen={setSelected} checked={sel.includes(r.id)} onCheck={arch?.can_archive ? toggle : null} />)}
         </ul>
       )}

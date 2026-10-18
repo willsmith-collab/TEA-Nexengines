@@ -112,7 +112,7 @@ export default function NdsSchemaEditorPage() {
     <div className="min-h-screen bg-nex-bg text-nex-silver" data-testid="nds-editor-page">
       {/* Top bar */}
       <header className="border-b border-nex-border/60 bg-nex-surface/60 backdrop-blur">
-        <div className="max-w-[1400px] mx-auto px-6 py-4 flex items-center justify-between gap-4">
+        <div className="max-w-[1400px] mx-auto px-6 py-4 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <Link to="/os" data-testid="nds-editor-back" className="flex items-center gap-2 font-mono text-xs tracking-widest uppercase text-nex-chrome hover:text-nex-silver">
               <ArrowLeft className="w-4 h-4" /> Back to OS
