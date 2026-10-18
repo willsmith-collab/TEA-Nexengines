@@ -22,7 +22,7 @@ KEYS = {
     "dob": "Date of birth", "address": "Address", "emergency_contact": "Emergency contact (name & phone)", "person_role": "Role (Resident / Staff / Partner)",
     "role_detail": "Title / access level", "platform_id": "Platform ID", "dob_platform_id": "Date of birth / Platform ID",
     "platform_room": "Platform ID / Room & bed", "house": "House & address", "case_manager": "Case manager & contact",
-    "organization": "Organization", "name_title": "Name & title (e.g. Jane Doe, Ambassador)", "today": "Today's date",
+    "organization": "Organization", "intake_phase": "Intake date / Program phase", "name_title": "Name & title (e.g. Jane Doe, Ambassador)", "today": "Today's date",
     "signature": "Their signature", "date_signed": "Date signed", **{k: f"PMC signature: {v[0]}" for k, v in PMC.items()},
     "fill": "Blank they fill in",
 }
@@ -127,6 +127,7 @@ async def merge_values(db, kind: str, pid: str) -> dict:
             "email_phone": " · ".join(x for x in (v.get("email"), v.get("phone")) if x), "dob": v.get("dob", ""), "address": v.get("address", ""),
             "emergency_contact": v.get("emergency_contact", ""), "person_role": role, "role_detail": detail, "platform_id": pid_txt,
             "dob_platform_id": " · ".join(x for x in (v.get("dob"), pid_txt) if x), "platform_room": " · ".join(x for x in (pid_txt, v.get("room")) if x),
+            "intake_phase": " · ".join(x for x in (v.get("move_in"), v.get("phase") and f"Phase {v['phase']}") if x) if kind == "resident" else "",
             "house": v.get("house", ""), "case_manager": v.get("case_manager", ""), "organization": v.get("organization", ""),
             "name_title": ", ".join(x for x in (name, " of ".join(y for y in (title, v.get("organization")) if y) if kind == "partner" else title) if x),
             "today": datetime.now(TZ).strftime("%b %d, %Y"), **{k: n for k, (n, _) in PMC.items()}}

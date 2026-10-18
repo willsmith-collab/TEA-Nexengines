@@ -11,13 +11,14 @@ SCRIPT = {"signature", "pmc_william", "pmc_heather", "pmc_andrew"}
 
 # (pattern in the label, key). First match wins.
 LABEL_KEYS = [
-    (r"USER ROLE|^ROLE", "person_role"), (r"AMBASSADOR NAME", "name_title"), (r"EMAIL\s*&\s*PHONE|PHONE\s*&\s*EMAIL", "email_phone"),
+    (r"WORKSITE|SUPERVISOR", "fill"), (r"USER ROLE|^ROLE", "person_role"), (r"(AMBASSADOR|REPRESENTATIVE) NAME", "name_title"),
+    (r"INTAKE DATE|PROGRAM PHASE", "intake_phase"), (r"(PARTNER|EMPLOYER|COMPANY|BUSINESS) NAME", "organization"), (r"EMAIL\s*&\s*PHONE|PHONE\s*&\s*EMAIL", "email_phone"),
     (r"ORGANI[SZ]ATION", "organization"), (r"DATE OF BIRTH\s*/\s*PLATFORM", "dob_platform_id"),
     (r"PLATFORM ID\s*/\s*ROOM|ROOM ALLOCATION", "platform_room"), (r"CASE MANAGER", "case_manager"),
-    (r"EMERGENCY CONTACT", "emergency_contact"), (r"FACILITY|HOUSE|RESIDENCE LOCATION", "house"),
+    (r"EMERGENCY CONTACT", "emergency_contact"), (r"RESIDENTIAL FACILITY|HOUSE|RESIDENCE LOCATION", "house"),
     (r"ACCESS LEVEL|DIVISION|JOB TITLE|POSITION", "role_detail"),
     (r"USERNAME|E-?MAIL", "email"), (r"PHONE", "phone"), (r"DATE OF BIRTH|\bDOB\b", "dob"),
-    (r"ADDRESS", "address"), (r"PLATFORM ID", "platform_id"), (r"LEGAL NAME|FULL NAME|^NAME$|PARTICIPANT NAME|RESIDENT NAME", "full_name"),
+    (r"ADDRESS", "address"), (r"PLATFORM.*\bID\b|ACCOUNT ID", "platform_id"), (r"LEGAL NAME|FULL NAME|^NAME$|PARTICIPANT NAME|RESIDENT NAME", "full_name"),
 ]
 
 
@@ -34,9 +35,14 @@ def _items(page) -> list:
         if t:
             x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
             y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
-            out.append({"t": t, "x": x, "y": y, "fs": (fs or 9) * (tm[3] or 1)})
+            out.append({"t": t, "x": x, "y": y, "fs": abs((fs or 9) * (tm[3] or 1))})
     page.extract_text(visitor_text=v)
     return out
+
+
+def c_w(text: str, fs: float) -> float:
+    from reportlab.pdfbase.pdfmetrics import stringWidth  # noqa: PLC0415
+    return stringWidth(text, "Times-Roman", fs)
 
 
 def _box(page_w, page_h, x, top, w, h, page, key, label, required=True):
@@ -53,17 +59,21 @@ def detect(pdf: bytes) -> list:
         for it in items:
             t = it["t"]
             if re.fullmatch(r"_{8,}", t):
-                above = sorted([o for o in items if abs(o["x"] - it["x"]) < 12 and 0 < o["y"] - it["y"] < 34 and not o["t"].startswith("_")], key=lambda o: o["y"])
+                above = sorted([o for o in items if abs(o["x"] - it["x"]) < 12 and 0 < o["y"] - it["y"] < 34 and not o["t"].startswith("_")
+                                and o["fs"] <= it["fs"] * 1.15], key=lambda o: o["y"])
                 label = " ".join(o["t"] for o in reversed(above)).strip() or "Blank"
                 w = min(230.0, pw - it["x"] - 50)
                 fields.append(_box(pw, ph, it["x"], it["y"] + 13, w, 13, pi, _key_for(label), label.title()))
-            elif t.lower().startswith("signature of"):
+            elif m := re.match(r"date:\s*(_{5,})$", t, re.I):
+                off = c_w(t[: m.start(1)], it["fs"])
+                fields.append(_box(pw, ph, it["x"] + off, it["y"] + 9, min(len(m.group(1)) * it["fs"] * 0.5, 150), 10, pi, "date_signed", "Date"))
+            elif (t.lower().startswith("signature of") or t.lower().endswith("signature")) and len(t) < 70 and "pmc" not in t.lower():
                 fields.append(_box(pw, ph, it["x"], it["y"] + 40, 230, 28, pi, "signature", t))
             elif re.match(r"date (signed|of (designation|signing|signature|execution))", t.lower()):
                 fields.append(_box(pw, ph, it["x"], it["y"] + 26, 160, 14, pi, "date_signed", t))
             else:
-                key = next((k for k, (n, _) in PMC.items() if t.lower().startswith(n.split()[0].lower()) and not t.isupper()), None)
-                if key and any(o["t"].upper().startswith("PMC ") and 0 < o["y"] - it["y"] < 80 for o in items):
+                key = next((k for k, (n, _) in PMC.items() if t.lower().startswith(n.lower()) and not t.isupper()), None)
+                if key:
                     fields.append(_box(pw, ph, it["x"], it["y"] + 40, 160, 28, pi, key, f"PMC signature: {PMC[key][0]}", False))
     return fields
 

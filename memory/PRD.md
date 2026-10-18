@@ -533,3 +533,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Signer sees filled page images; yellow boxes for "fill" blanks + any auto blank with no data; PMC sign-offs stamped in script (William Smith, Heather Alexander, Andrew McDonald), no countersign. Signed PDF = stamped original + certificate; fills stored encrypted.
 - User's 5 PDFs verified: 9 blanks detected each. User will upload them (5 at a time; 15 total).
 - Tested: iteration_108 + tests/test_docs_fields.py & test_docs_simple.py (42/42).
+- 2026-06: Second batch of 5 PDFs checked (Employer Apprenticeship, Financial Escrow, Governance Charter, MOU, Media Release). Detection improved: abs font size, heading lines excluded from labels, "… Signature" labels, inline "Date: ____", PMC names without a PMC heading, new key intake_phase, partner/employer/representative name mappings, worksite/supervisor → fill. All 10 docs detect 6–9 blanks correctly.
+- Open question for user: docs meant for several groups (Digital Platform Terms, Media Release) — single-audience today.
