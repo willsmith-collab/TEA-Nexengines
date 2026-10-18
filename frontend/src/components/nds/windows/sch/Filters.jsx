@@ -4,7 +4,7 @@ import { colorOf } from "@/lib/schApi";
 import { field } from "@/components/nds/windows/finance/parts";
 
 /** Multi-pick of whose schedules to overlay; "me" is labelled My schedule. */
-function PeoplePick({ label, testid, list, picked, me, onChange }) {
+function PeoplePick({ label, testid, list, picked, me, onChange, empty }) {
   const name = (id) => (id === me ? "My schedule" : list.find((p) => p.id === id)?.name || "Unknown");
   return (
     <div data-testid={`sch-filter-${testid}-pick`} className="space-y-1">
@@ -15,6 +15,7 @@ function PeoplePick({ label, testid, list, picked, me, onChange }) {
             {name(id)}<button type="button" onClick={() => onChange(picked.filter((x) => x !== id))} data-testid={`sch-filter-${testid}-remove-${id}`} aria-label={`Remove ${name(id)}`}><X className="h-3 w-3" /></button>
           </span>
         ))}
+        {me && !picked.length && empty && <span data-testid={`sch-filter-${testid}-default`} className="text-[10px] text-nex-muted">Showing: My schedule</span>}
       </div>
       <select data-testid={`sch-filter-${testid}`} className={`${field} w-full`} value="" onChange={(e) => e.target.value && onChange([...picked, e.target.value])}>
         <option value="">+ Add {label.toLowerCase()}…</option>
@@ -46,7 +47,7 @@ export default function Filters({ meta, value, onChange, me, onClear }) {
           ))}
         </div>
       ))}
-      <PeoplePick label="Staff" testid="staff" list={meta.staff} picked={value.staff_ids || []} me={me} onChange={(v) => set("staff_ids", v)} />
+      <PeoplePick label="Staff" testid="staff" list={meta.staff} picked={value.staff_ids || []} me={me} empty={!(value.resident_ids || []).length} onChange={(v) => set("staff_ids", v)} />
       <PeoplePick label="Residents" testid="resident" list={meta.residents} picked={value.resident_ids || []} onChange={(v) => set("resident_ids", v)} />
       <select data-testid="sch-filter-location" className={`${field} w-full`} value={value.location || ""} onChange={(e) => set("location", e.target.value)}>
         <option value="">Any location</option>{meta.locations.map((l) => <option key={l}>{l}</option>)}

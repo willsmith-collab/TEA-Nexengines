@@ -614,3 +614,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 - 2026-10-18: Resident Finance tab — bulk bar moved inside expanded Ledger/Expense lists; Archive/Unarchive act only on ticked rows (counts shown); new POST /api/fin/rows/{kind}/bulk-unarchive. Restored 6 Amy Cook loan lines archived by mistake. Tested iteration_122.
 - 2026-10-18: CONFIRMED by user — Tier 4 = the existing Modular Capabilities cards. Nothing to build; removed "Build Tier 4" from backlog.
+- 2026-10-18: Scheduler calendar defaults to "My schedule" (only events/tasks I am assigned to). Filters Staff/Residents are now multi-pick chips (+ Add…) to overlay others; people reset to me on every open; /api/sch/events staff_id & resident_id accept CSV (OR union), /api/sch/tasks staff_id CSV. Tested iteration_123.

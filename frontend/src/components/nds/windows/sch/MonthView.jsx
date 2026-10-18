@@ -11,7 +11,7 @@ export default function MonthView({ anchor, events, tasks, onOpen, onPickDay }) 
   for (let d = start; d < end; d = addDays(d, 1)) days.push(d);
   const today = new Date();
   return (
-    <div data-testid="sch-month" className="grid grid-cols-7 flex-1 min-h-0 auto-rows-fr border-l border-t border-white/10">
+    <div data-testid="sch-month" className="grid grid-cols-7 flex-1 min-h-0 border-l border-t border-white/10" style={{ gridTemplateRows: `auto repeat(${Math.ceil(days.length / 7)}, minmax(0, 1fr))` }}>
       {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
         <div key={d} className="border-r border-b border-white/10 px-2 py-1 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">{d}</div>
       ))}

@@ -1,0 +1,29 @@
+{
+  "summary": "Tested the Scheduler 'whose schedule' people filter (backend + UI). Backend: 8/8 tests in the new test_sch_people_filter.py pass. Comma-separated staff_id gives the union, staff_id+resident_id gives OR, a resident list works, unknown ids give an empty list, no params returns all events (unassigned included), trailing commas are OK, and /sch/tasks staff_id accepts a comma list. UI (QA SA, both the /admin/w/sch_calendar tab and the floating window from Scheduler Engine > Calendar POP): on open there is one chip 'My schedule' and only the QA SA event shows; sch-count matches the API length every time. Adding Heather overlays her event (2). Adding resident Z-WILL adds his events (7). Removing chips works. Removing every chip falls back to my schedule (API staff_id=me). Clear resets to My schedule. Type filter combines with people. Reload, and closing and reopening the floating window, both reset people to My schedule while view=week and the type filter persist (localStorage tea_sch_filters holds only types). Week and day views respect the selection. The Tasks bar respects staff selection (MyTask only, then MyTask+OtherTask when Heather is added). One bug: with only residents selected, the Tasks bar shows every staff member's tasks.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SchCalendarContent tasks query (tq)", "issue": "With only residents picked (no staff chips), q.staff_id is not set, so GET /api/sch/tasks goes out with no staff_id and the Tasks bar shows ALL staff tasks (verified: Heather's TEST task appeared). This breaks 'don't see others unless I'm on it'. Fix: when sids is empty, send staff_id=me for tasks, or hide/empty the tasks bar (tasks have no resident link).", "selector": "TasksBar", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Scheduler filters", "issues": ["After removing every chip the Staff section shows no chips, yet the calendar silently shows My schedule. Re-show the 'My schedule' chip (or a 'Showing: My schedule' hint) when the list is empty.", "Count reads '1 events' and should be pluralized correctly.", "Month view: the weekday header row is as tall as a day row, which leaves a large empty band above the first week (minor, likely pre-existing)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_people_filter.py", "/app/backend/tests/ui_seed_sch_people.py", "/app/test_reports/pytest/pytest_sch_people_filter.xml"],
+  "action_items": [
+    "Tasks bar: when no staff chips are selected (resident-only view), do not fetch all tasks. Pass staff_id=me, or show no tasks.",
+    "Optional UX: show the 'My schedule' chip again when every chip has been removed; pluralize 'events'.",
+    "Pre-existing test debt (not caused by this change): test_sch_engine.py logs in with old credentials (401), and test_sch_group_tasks.py uses TEST_ residents that were purged on 2026-10-18. Update both."
+  ],
+  "critical_code_review_comments": [
+    "SchCalendarContent init: filters are set to staff_ids:[me] at first render. If useAuth().user is not loaded yet, me is undefined, giving staff_ids [undefined]. That sends staff_id='' and the backend then returns ALL events, and the chip shows 'Unknown'. This did not happen in testing (auth was ready), but guard it with useEffect or a fallback once me is available.",
+    "Backend: the archived-resident $or and the people $and are combined correctly. Event ids passed as a comma list are not length-capped, which is fine for internal staff."
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_people_filter.py", "/app/backend/tests/ui_seed_sch_people.py"],
+  "success_rate": {"backend": "100%", "frontend": "92%"},
+  "seed_data_creation": "Temporary TEST_PF*/TEST_UIPF events and tasks (QA SA, Heather Alexander, Z-WILL SMITH) were created and then deleted from sch_events/sch_tasks. 0 left over.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: python -m pytest tests/test_sch_people_filter.py -n0. UI: python tests/ui_seed_sch_people.py seed creates events on Oct 20-23 2026 and prints a token. Set localStorage nex_token, then open /admin/w/sch_calendar or /admin > SCHEDULER ENGINE tab > nds-cap-pop-cap_sch_01. Clean up with: python tests/ui_seed_sch_people.py clean. The floating window close button is nds-floating-window-close-sch_calendar."
+}

@@ -43,7 +43,7 @@ export default function SchCalendarContent() {
   const [meta, reloadMeta] = useLoad(() => schApi.get("/meta"), []);
   const [evs, reload] = useLoad(() => schApi.get("/events", q), [JSON.stringify(q)]);
   const [lo, hi] = RANGE[view](anchor);
-  const tq = { start: format(lo, "yyyy-MM-dd"), end: format(addDays(hi, -1), "yyyy-MM-dd"), ...(q.staff_id ? { staff_id: q.staff_id } : {}) };
+  const tq = { start: format(lo, "yyyy-MM-dd"), end: format(addDays(hi, -1), "yyyy-MM-dd"), ...(q.staff_id || me ? { staff_id: q.staff_id || me } : {}) };
   const [tasks, reloadTasks] = useLoad(() => schApi.get("/tasks", tq), [JSON.stringify(tq)]);
   useSchChanged(useCallback(() => { reload(); reloadTasks(); reloadMeta(); }, [reload, reloadTasks, reloadMeta]));
   const newEvent = (startAt) => openEventForm(openWindow, { startAt: startAt || (view === "day" ? new Date(new Date(anchor).setHours(9, 0, 0, 0)) : null) });
@@ -68,7 +68,7 @@ export default function SchCalendarContent() {
               className={`px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.15em] ${view === v ? "bg-nex-gold text-black" : "text-nex-muted hover:text-white"}`}>{v}</button>
           ))}
         </div>
-        <span data-testid="sch-count" className="text-xs text-nex-muted">{evs.loading ? "Loading…" : `${events.length} events`}</span>
+        <span data-testid="sch-count" className="text-xs text-nex-muted">{evs.loading ? "Loading…" : `${events.length} event${events.length === 1 ? "" : "s"}`}</span>
         <button type="button" onClick={() => openTaskForm(openWindow, { date: format(view === "month" ? new Date() : anchor, "yyyy-MM-dd") })} data-testid="sch-new-task" className={`${btnGold} ml-auto inline-flex items-center gap-1`}><ListTodo className="h-3 w-3" /> New task</button>
         <button type="button" onClick={() => newEvent()} data-testid="sch-new" className={`${btnGold} inline-flex items-center gap-1`}><Plus className="h-3 w-3" /> New event</button>
       </div>
