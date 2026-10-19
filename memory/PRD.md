@@ -653,3 +653,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-10-19: Resident->staff memos: portal "Write to a staff member" (all staff dropdown, QA excluded), POST /api/re/portal/memos, GET /api/re/portal/memo-staff; staff texted (users.mobile_phone_number) on new memo and on resident replies (both /re/portal and /lp portal reply paths via notify_staff_of_reply). Tier 3 "Who needs what" sheet: per-resident "Fix here" opens the exact part of the file inline (ResidentFixPanel.jsx). Recent Activity moved below Tier 4. Tested iteration_141. When testing memos, rename staff mobile_phone_number to _bak_mobile first (SMS live).
 
 - 2026-10-19: Pillar cards Fix here now uses PillarFixPanel.jsx: per pillar shows plain state + ONE action (Assign next week via POST /re/residents/{rid}/pillar-assignments when never assigned or verified >14d; Verify via POST /re/pillar-assignments/{aid}/staff-response with 250-char counter when resident_submitted; waiting note when pending). pillar_verification/assignment show all 4; case_mgmt etc show that pillar.
+
+## 2026-06 Pillar dashboard waiting logic
+- Pending (assigned, awaiting resident) pillars are hidden from Pillar Verification and per-pillar cards; resurface as "Overdue" after 7 days (WAIT_DAYS in resident_dashboard.py). Resident submissions return to Need Action for staff review.
+- Dashboard card sheet now refreshes live after a Fix Panel action.

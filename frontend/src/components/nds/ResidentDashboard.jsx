@@ -33,7 +33,7 @@ function PillCard({ c, onOpen }) {
   );
 }
 
-function CardSheet({ c, onClose }) {
+function CardSheet({ c, onClose, onChanged }) {
   const [tab, setTab] = useState("need");
   const [fixing, setFixing] = useState(null);
   const { openWindow } = useFloatingWindows();
@@ -64,7 +64,7 @@ function CardSheet({ c, onClose }) {
                   <OpenResidentButton residentId={p.id} name={p.name} onOpened={onClose} />
                 </div>
                 {fixing === p.id && <div className="mt-3 border border-nex-gold/30 rounded-sm bg-black/20 p-2" data-testid={`rd-fix-panel-${p.id}`}>
-                  <FixPanel cardKey={c.key} residentId={p.id} residentName={p.name} />
+                  <FixPanel cardKey={c.key} residentId={p.id} residentName={p.name} onChanged={onChanged} />
                 </div>}
               </li>
             ))}
@@ -113,9 +113,9 @@ export default function ResidentDashboard() {
         const move = (a, b) => { const o = [...ids]; o.splice(o.indexOf(b), 0, o.splice(o.indexOf(a), 1)[0]); save(o); };
         return arranging
           ? <ArrangeGrid ids={ids} gridClass={GRID} onMove={move} renderTile={(k) => <PillCard c={byKey[k]} onOpen={() => {}} />} />
-          : <div className={`grid ${GRID} gap-3`} data-testid="rd-grid">{ids.map((k) => <PillCard key={k} c={byKey[k]} onOpen={() => setOpen(byKey[k])} />)}</div>;
+          : <div className={`grid ${GRID} gap-3`} data-testid="rd-grid">{ids.map((k) => <PillCard key={k} c={byKey[k]} onOpen={() => setOpen(k)} />)}</div>;
       })()}
-      <CardSheet c={open} onClose={() => { setOpen(null); load(); }} />
+      <CardSheet c={open ? d.cards.find((x) => x.key === open) : null} onChanged={load} onClose={() => { setOpen(null); load(); }} />
     </section>
   );
 }

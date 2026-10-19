@@ -21,6 +21,7 @@ CARDS = [  # (key, engine, label, window to work it in)
     ("room_ready", "Campus", "Room Ready · Today", "campus_residents"), ("intake", "Campus", "Intake", "resident_intake"),
     ("incidents", "Campus", "Incidents", "re_incidents"), ("memos", "Campus", "Memos", "re_memos"), ("portal", "Campus", "Portal Access", "campus_residents"),
 ]
+WAIT_DAYS = 7
 WEIGHT = {"incidents": 15, "pillar_verification": 8, "pillar_assignment": 6, "schedule": 6, "money": 6, "room_ready": 6, "review": 3, "property": 2}
 
 
@@ -79,7 +80,7 @@ def build(db, get_user) -> APIRouter:
             rid = x["id"]
             name = f"{x.get('preferred_name') or x.get('first_name', '')} {x.get('last_name', '')}".strip()
             pills = {}
-            states, fresh = [], []
+            states, fresh, overdue = [], [], []
             for pid, key, _ in PILLARS:
                 a = pa.get((rid, pid))
                 st = a["status"] if a else "unassigned"
@@ -87,10 +88,22 @@ def build(db, get_user) -> APIRouter:
                 age = _age((a or {}).get("verified_at"), today)
                 good = st == "staff_assessed" and age is not None and age <= 14
                 fresh.append(good)
+                if st == "pending":  # with the resident: hidden until they answer, back as a problem after day 7
+                    waited = _age(a.get("assigned_at"), today) or 0
+                    late = waited > WAIT_DAYS
+                    overdue.append(late)
+                    pills[key] = (True, f"Overdue · no answer in {waited}d") if late else (None, "")
+                    continue
                 pills[key] = (not good, f"{STATE.get(st, 'Unassigned')} · {'never verified' if age is None else f'verified {age}d ago'}")
-            worst = next((s for s in ("unassigned", "resident_submitted", "pending") if s in states), "stale" if not all(fresh) else "staff_assessed")
-            pills["pillar_verification"] = (worst != "staff_assessed", {"unassigned": "Unassigned", "resident_submitted": "Needs verification", "pending": "Pending response",
-                                                                       "stale": "Verified, but a pillar is over 14 days old"}.get(worst, "Verified · all 4 fresh"))
+            worst = next((s for s in ("unassigned", "resident_submitted") if s in states), None)
+            if worst:
+                pills["pillar_verification"] = (True, {"unassigned": "Unassigned", "resident_submitted": "Needs verification"}[worst])
+            elif any(overdue):
+                pills["pillar_verification"] = (True, f"Overdue · {sum(overdue)} pillar(s) unanswered after {WAIT_DAYS} days")
+            elif "pending" in states:
+                pills["pillar_verification"] = (None, "")
+            else:
+                pills["pillar_verification"] = (not all(fresh), "Verified, but a pillar is over 14 days old" if not all(fresh) else "Verified · all 4 fresh")
             un = states.count("unassigned")
             pills["pillar_assignment"] = (un > 0, f"{un} unassigned" if un else "All 4 assigned")
             rv = _age(reviews.get(rid), today)
@@ -118,6 +131,8 @@ def build(db, get_user) -> APIRouter:
             score = sum(WEIGHT.get(k, 1) * (inc.get(rid, 1) if k == "incidents" else 1) for k, (need, _) in pills.items() if need)
             reds = sum(1 for need, _ in pills.values() if need)
             for k, (need, text) in pills.items():
+                if need is None:
+                    continue
                 cards[k]["need" if need else "done"].append({"id": rid, "name": name, "text": text, "score": score})
             people.append({"id": rid, "reds": reds, "score": score})
         out = []
