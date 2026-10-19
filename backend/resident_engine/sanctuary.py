@@ -277,6 +277,15 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         sc = await inc_scope(user)
         return {s: await I.count_documents({**sc, "status": s}) for s in ("open", "escalated")}
 
+    @r.get("/incidents/{iid}")
+    async def get_inc(iid: str, user=Depends(get_user)):
+        if not (has(user, "case_manager") or has(user, "house_manager") or sees_all(user)):
+            raise HTTPException(status_code=403, detail="Not allowed to view incidents")
+        inc = await I.find_one({**(await inc_scope(user)), "id": iid}, {"_id": 0})
+        if not inc:
+            raise HTTPException(status_code=404, detail="Incident not found")
+        return inc
+
     @r.post("/incidents", status_code=201)
     async def file_incident(body: IncidentIn, user=Depends(get_user)):
         if not (is_sa(user) or has(user, "case_manager")):

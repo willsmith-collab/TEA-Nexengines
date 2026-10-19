@@ -13,14 +13,16 @@ export function BulkBar({ cfg, records, picked, setPicked, onDone }) {
   const run = async (a) => {
     const ok = rows.filter((r) => a.from.includes(r.status));
     if (a.note && !a.optionalNote && !note.trim()) { toast.error("Notes are required"); return; }
+    if (ok.length > 20 && !window.confirm(`${a.label} ${ok.length} ${cfg.plural} at once?`)) return;
     setBusy(true);
     let done = 0;
     for (const r of ok) {
       try { await (cfg.client || finApi).patch(`${cfg.api}/${r.id}/${a.name}`, { note }); done += 1; } catch { /* counted below */ }
     }
     setBusy(false);
-    const skipped = rows.length - done;
-    (done ? toast.success : toast.error)(`${a.label}: ${done} ${cfg.plural}${skipped ? ` · ${skipped} skipped` : ""}`);
+    const failed = ok.length - done;
+    const na = rows.length - ok.length;
+    (done ? toast.success : toast.error)(`${a.label}: ${done} ${cfg.plural}${na ? ` · ${na} already ${a.name === "close" ? "closed" : "done"}` : ""}${failed ? ` · ${failed} failed` : ""}`);
     setMode(null); setNote(""); setPicked([]); onDone();
   };
   if (!rows.length) return null;

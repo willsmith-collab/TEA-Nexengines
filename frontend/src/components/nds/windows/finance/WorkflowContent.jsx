@@ -60,7 +60,7 @@ export default function WorkflowContent({ cfg, initial }) {
   const [selected, setSelected] = useState(initial?.open || null);
   const [picked, setPicked] = useState(initial?.resident || null);
   const [checked, setChecked] = useState([]);
-  const setStatus = (v) => { pref.set(`${cfg.key}_status`, v); setStatusState(v); };
+  const setStatus = (v) => { pref.set(`${cfg.key}_status`, v); setStatusState(v); setChecked([]); };
   const api = cfg.client || finApi;
   const [state, load] = useLoad(() => Promise.all([api.get(cfg.api), api.get(`${cfg.api}/summary`)])
     .then(([l, s]) => ({ records: l.records, summary: s })), [cfg.api]);
@@ -89,7 +89,7 @@ export default function WorkflowContent({ cfg, initial }) {
         <StatusFilter prefix={cfg.testid} chips={cfg.chips} value={status} onChange={setStatus} counts={counts} />
       </div>
       {adding && <div className="px-5 pt-3">{React.createElement(cfg.CreateForm || WorkflowForm, { cfg, initial: initial?.resident, onPick: setPicked, onCancel: () => { setAdding(false); setPicked(null); }, onDone: () => { setAdding(false); load(); } })}</div>}
-      {bulk && <BulkBar cfg={cfg} records={records} picked={checked} setPicked={setChecked} onDone={load} />}
+      {bulk && <BulkBar cfg={cfg} records={list} picked={checked} setPicked={setChecked} onDone={load} />}
       {bulk && pickable.length > 0 && (
         <label className="px-5 pt-2 flex items-center gap-2 text-xs text-nex-muted cursor-pointer">
           <input type="checkbox" checked={allOn} onChange={() => setChecked(allOn ? [] : pickable.map((r) => r.id))} data-testid={`${cfg.testid}-select-all`} className="accent-[#d4a017]" />

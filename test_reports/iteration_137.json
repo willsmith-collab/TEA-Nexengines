@@ -1,0 +1,40 @@
+{
+  "summary": "Frontend test of bulk Resolve/Close in the Resident Incident Reports window (re_incidents), signed in as QA Super Admin at 1920px. Used 4 fake TESTBULK_ incidents inserted straight into Mongo (3 open, 1 resolved). They sort to the top of the list. Every bulk feature in the request works: row checkboxes (ticking one does not open the detail), the bulk bar with count, Resolve N (counts only open/escalated) and Close N (counts open/resolved/escalated), the notes input with confirm and cancel, the 'Notes are required' toast when resolving with no notes, Close with no notes, success toasts, selection cleared and list reloaded after confirm, the Clear button, 'Select all N shown' following the status filter (All 571, Open 316, Resolved 255), and closed rows having disabled checkboxes (clicking one opens nothing). The single-row Escalate, Resolve and Close buttons still work on the fake rows. Mongo history and resolution_notes were saved for each changed incident. The real incidents never changed (313 open, 254 resolved before and after). All TESTBULK docs were deleted at the end. Found one older bug: opening any incident's detail shows 'Not Found'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/re/sanctuary/incidents/{iid}", "issue": "This endpoint doesn't exist, so it returns 404. Clicking an incident row calls it (via the Detail component in WorkflowContent), so the detail view always shows 'Not Found'. This bug was already there before the bulk feature."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ReIncidents detail", "issue": "Clicking any incident row shows 'Not Found' with a Retry button, because the GET-by-id route above is missing.", "selector": "[data-testid=re-inc-detail-error]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Bulk selection across filters", "issue": "Changing the status filter does not clear the selection, so rows that are now hidden stay selected. For example: tick an open row, switch to the Resolved filter, and the bar still says '1 selected · Resolve 1 · Close 1' while the list shows only resolved rows. Confirming would change incidents the user can't see. Suggested fix: clear 'checked' when the status changes, or limit BulkBar to the rows in the current list.", "affected_selectors": ["[data-testid=re-inc-bulk-bar]", "[data-testid^=re-inc-status-]"]}
+    ],
+    "design_issues": [
+      {"screen": "Incident bulk toast", "issues": ["'Resolve: 2 incidents · 1 skipped' counts selected rows that weren't eligible (e.g. already resolved) as 'skipped', the same as failed calls. Consider separating 'not applicable' from real failures."]},
+      {"screen": "Admin board Incident Reports capability card", "issues": ["The card subtitle ('316 OPEN / ESCALATED') does not update after bulk actions in the window until the page is reloaded."]},
+      {"screen": "Select all", "issues": ["'Select all 571 shown' with All filter selects every real incident in one click. Confirming a bulk Close would close hundreds of records with no extra confirmation. Consider a second confirmation when N is large."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Add GET /api/re/sanctuary/incidents/{iid} (SA / case manager / house manager scope, exclude _id) so the incident detail view works",
+    "Clear the bulk selection when the status filter changes, or have BulkBar act only on rows in the visible list",
+    "Optional: add an extra confirmation for large bulk actions (e.g. more than 20 rows), and report ineligible rows separately from failures in the toast"
+  ],
+  "critical_code_review_comments": [
+    "WorkflowBulk.run sends the PATCH calls one at a time. With 300+ rows this is slow and gives no progress beyond 'Working…'. Consider Promise.allSettled in chunks or a backend bulk endpoint.",
+    "WorkflowBulk gets records={records} (all records) rather than the filtered list, which is the root cause of the hidden-selection issue.",
+    "Detail component calls `${cfg.api}/${id}`, but sanctuary.py has no matching route for incidents."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend only; PATCH resolve/close/escalate checked through the UI)", "frontend": "100% of requested bulk features passed; 1 older detail-view bug and 1 selection-scoping issue found"},
+  "seed_data_creation": "Inserted TESTBULK_1..4 into re_incidents with /tmp/seed_tb.py (seed/show/delete). All were deleted at the end. Real counts confirmed unchanged: open 313, resolved 254.",
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x (staff login at /admin/login)",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Path: /admin/login -> type 'Incident' in nds-cap-search -> click nds-cap-pop-cap_re_incidents. Filters: re-inc-status-{all,open,resolved,escalated,closed}. Single-row actions: re-inc-<id>-<action> -> re-inc-<id>-<action>-input / -confirm / -cancel. Rows sort by incident_date desc, so fake incidents dated today show at the top. Never confirm bulk actions after select-all, because the DB has 567 real incidents. Never file incidents, because filing sends live SMS."
+}
