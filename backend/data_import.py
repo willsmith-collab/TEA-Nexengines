@@ -3,6 +3,7 @@ Upserts every record by _id (nothing is deleted). Users are matched by email and
 import asyncio
 import gzip
 import json
+from datetime import datetime, timedelta, timezone
 
 import bson
 from fastapi import APIRouter, Depends, HTTPException
@@ -56,7 +57,9 @@ def build(db, get_current_user) -> APIRouter:
     async def run(m, actor):
         out = {}
         try:
-            for p in m["parts"]:
+            total = len(m["parts"])
+            for i, p in enumerate(m["parts"]):
+                await db.sys_snapshot_imports.update_one({"stamp": m["stamp"]}, {"$set": {"progress": f"{i}/{total}", "heartbeat": datetime.now(timezone.utc)}})
                 raw = await fetch(p["path"])
                 docs = bson.decode_all(gzip.decompress(raw))
                 c = p["collection"]
@@ -70,7 +73,7 @@ def build(db, get_current_user) -> APIRouter:
         except Exception as e:  # noqa: BLE001
             out["error"] = str(e)[:300]
             status = "failed"
-        await db.sys_snapshot_imports.update_one({"stamp": m["stamp"]}, {"$set": {"status": status, "counts": out, "by": actor}}, upsert=True)
+        await db.sys_snapshot_imports.update_one({"stamp": m["stamp"]}, {"$set": {"status": status, "counts": out, "by": actor, "heartbeat": datetime.now(timezone.utc)}}, upsert=True)
         state["running"] = False
 
     @r.get("")
@@ -81,19 +84,24 @@ def build(db, get_current_user) -> APIRouter:
         except HTTPException:
             m = None
         last = await db.sys_snapshot_imports.find_one({}, {"_id": 0}, sort=[("_id", -1)])
+        live = bool(last and last.get("status") == "running" and last.get("heartbeat")
+                    and datetime.now(timezone.utc) - last["heartbeat"].replace(tzinfo=timezone.utc) < timedelta(minutes=3))
+        if last and last.get("status") == "running" and not live:
+            last["status"] = "stopped — press Import now to resume"
         return {"snapshot": {"stamp": m["stamp"], "created_at": m["created_at"], "counts": m["counts"]} if m else None,
-                "last_import": last, "running": state["running"]}
+                "last_import": last, "running": state["running"] or live}
 
     @r.post("/import")
     async def do_import(body: ImportIn, user=Depends(get_current_user)):
         sa(user)
         if body.confirm != "IMPORT":
             raise HTTPException(status_code=422, detail='Type IMPORT to confirm')
-        if state["running"]:
+        last = await db.sys_snapshot_imports.find_one({"status": "running"}, sort=[("_id", -1)])
+        if state["running"] or (last and last.get("heartbeat") and datetime.now(timezone.utc) - last["heartbeat"].replace(tzinfo=timezone.utc) < timedelta(minutes=3)):
             raise HTTPException(status_code=409, detail="An import is already running")
         m = await manifest()
         state["running"] = True
-        await db.sys_snapshot_imports.update_one({"stamp": m["stamp"]}, {"$set": {"stamp": m["stamp"], "status": "running", "by": user.get("email")}}, upsert=True)
+        await db.sys_snapshot_imports.update_one({"stamp": m["stamp"]}, {"$set": {"stamp": m["stamp"], "status": "running", "progress": "0", "heartbeat": datetime.now(timezone.utc), "by": user.get("email")}}, upsert=True)
         asyncio.create_task(run(m, user.get("email")))
         return {"ok": True, "stamp": m["stamp"]}
 

@@ -34,7 +34,7 @@ export default function SnapshotImportCard() {
             Package from {new Date(d.snapshot.created_at).toLocaleString()} · {residents ?? 0} residents. Copies every resident, finance and document record into this site.
             Nothing here is deleted; staff keep the password and PIN they use on this site.
           </p>
-          {last && <p className="text-sm mb-4" data-testid="snapshot-last">Last import: <b className="text-nex-silver">{last.status}</b>
+          {last && <p className="text-sm mb-4" data-testid="snapshot-last">Last import: <b className="text-nex-silver" data-testid="snapshot-status">{last.status}</b>{last.status === "running" && last.progress && ` · part ${last.progress}`}
             {last.counts?.re_residents != null && ` · ${last.counts.re_residents} residents`}{last.counts?.error && ` · ${last.counts.error}`}</p>}
           <div className="flex flex-wrap gap-2">
             <input data-testid="snapshot-confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Type IMPORT"
