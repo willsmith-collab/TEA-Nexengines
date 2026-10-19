@@ -503,7 +503,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
 
         # Alert both partners when dual approval kicks in
         if needs_dual:
-            subject = f"[NEX] Expense pending dual approval — {payload.vendor} · ${payload.amount:,.2f}"
+            subject = f"[TEA] Expense pending dual approval — {payload.vendor} · ${payload.amount:,.2f}"
             html = _build_expense_alert_html(doc)
             await send_email_safe(admin_alert_emails, subject, html)
             await send_admin_sms_alert(
@@ -893,7 +893,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         return StreamingResponse(
             io.BytesIO(pdf_bytes),
             media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="NEX-PL-{start}-to-{end}.pdf"'},
+            headers={"Content-Disposition": f'attachment; filename="TEA-PL-{start}-to-{end}.pdf"'},
         )
 
     @router.get("/reports/k1-summary.pdf")
@@ -904,7 +904,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         return StreamingResponse(
             io.BytesIO(pdf_bytes),
             media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="NEX-K1-Summary-{year}.pdf"'},
+            headers={"Content-Disposition": f'attachment; filename="TEA-K1-Summary-{year}.pdf"'},
         )
 
     @router.get("/reports/tax-package.pdf")
@@ -917,7 +917,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         return StreamingResponse(
             io.BytesIO(pdf_bytes),
             media_type="application/pdf",
-            headers={"Content-Disposition": f'attachment; filename="NEX-Tax-Package-{year}.pdf"'},
+            headers={"Content-Disposition": f'attachment; filename="TEA-Tax-Package-{year}.pdf"'},
         )
 
     # ─────────────────────────────────────────────────────────
@@ -1378,7 +1378,7 @@ def _build_expense_alert_html(exp: dict) -> str:
     return f"""
     <div style="font-family:Georgia,serif;background:#0B0F19;color:#E2E8F0;padding:40px;max-width:560px;margin:0 auto">
       <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:#D4AF37;text-transform:uppercase;">
-        NEX // GOVERNANCE · DUAL APPROVAL REQUIRED
+        THE EXCHANGE ALLIANCE // GOVERNANCE · DUAL APPROVAL REQUIRED
       </div>
       <h1 style="color:#F8FAFC;margin:12px 0 20px;font-size:22px;">Expense pending your sign-off</h1>
       <table cellpadding="8" style="border-collapse:collapse;font-size:14px;">
@@ -1419,7 +1419,7 @@ def _pdf_style():
 def _pdf_header(story, title: str, subtitle: str):
     from reportlab.platypus import Paragraph, Spacer
     styles = _pdf_style()
-    story.append(Paragraph("NEX // CUSTOM BUSINESS ENGINES", styles["NexMono"]))
+    story.append(Paragraph("THE EXCHANGE ALLIANCE", styles["NexMono"]))
     story.append(Paragraph(title, styles["NexH1"]))
     story.append(Paragraph(subtitle, styles["NexMono"]))
     story.append(Spacer(1, 12))
@@ -1481,7 +1481,7 @@ def _build_pl_pdf(start: str, end: str, income: dict, expense: dict) -> bytes:
     styles = _pdf_style()
     story.append(Paragraph(
         f"Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} · "
-        f"NEX Owner Console · Internal management report",
+        f"The Exchange Alliance · Internal management report",
         styles["NexMono"],
     ))
     doc.build(story)
@@ -1556,7 +1556,7 @@ def _build_tax_package_pdf(year: int, income: dict, expense: dict, dist: dict) -
     _pdf_header(story, f"Section 3 · Cover Letter", "For your CPA")
     story.append(Paragraph(
         f"To whom it may concern: enclosed is the {year} tax package for "
-        f"Learning Institute For Empowerment LLC (dba NEX Custom Business Engines). "
+        f"Learning Institute For Empowerment LLC (dba The Exchange Alliance). "
         f"The partnership is a two-member LLC taxed as a partnership. Ownership is 50% / 50%. "
         f"This package includes the Profit &amp; Loss statement, member share summary (K-1 inputs), "
         f"and distributions paid year-to-date. Please prepare official Schedule K-1s using these figures.",

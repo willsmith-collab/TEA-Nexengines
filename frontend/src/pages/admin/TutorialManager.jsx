@@ -9,27 +9,27 @@ import { resetAllTutorials } from "@/lib/tutorials";
 // Industry roster + per-industry step titles (must mirror INDUSTRY_FLOWS
 // in SandboxPage.jsx). Kept as literals here so this page is self-contained.
 const INDUSTRIES = [
-  { key: "field_services",  label: "Field Services · Trades",     accent: "border-cyan-500/40 text-cyan-300 bg-cyan-500/5" },
-  { key: "legal_finance",   label: "Legal · Financial · Admin",  accent: "border-violet-500/40 text-violet-300 bg-violet-500/5" },
-  { key: "health_wellness", label: "Health · Wellness · Care",   accent: "border-emerald-500/40 text-emerald-300 bg-emerald-500/5" },
+  { key: "government",  label: "Government · Public Agencies",     accent: "border-cyan-500/40 text-cyan-300 bg-cyan-500/5" },
+  { key: "faith_nonprofit",   label: "Churches · Nonprofits",  accent: "border-violet-500/40 text-violet-300 bg-violet-500/5" },
+  { key: "business", label: "Businesses · Employers",   accent: "border-emerald-500/40 text-emerald-300 bg-emerald-500/5" },
 ];
 
 const STEP_TITLES = {
-  field_services: [
+  government: [
     "Inbound Service Request",       "Dispatch & Route Scheduling",
     "On-Site Inspection",            "Digital Estimate · Sign-Off",
     "Job Execution · Parts Tracking","Customer Sign-Off · After-Photos",
     "On-Site Invoice Generation",    "Immediate Payment Capture",
     "Deposit · Ledger · GL Sync",    "Closeout · Review · Recurring",
   ],
-  legal_finance: [
+  faith_nonprofit: [
     "New Matter · Inquiry Intake",   "Conflict Check · KYC",
     "Engagement Letter · Retainer",  "Discovery · Case Prep",
     "Evidence · Brief Filing",       "Court Dates · Client Meetings",
     "Billable Time · Expense Capture","Trust Draw · Bill Generation",
     "Payment · Retainer Refill",     "Matter Closure · Client Retention",
   ],
-  health_wellness: [
+  business: [
     "Patient Referral · Inquiry",    "Insurance Verification · HIPAA",
     "Session Scheduling",            "Evaluation · Treatment Plan",
     "Session Delivery · Progress Notes","Progress Photos · Outcome Logs",
@@ -54,7 +54,7 @@ const buildSlots = () => {
 const TutorialManager = () => {
   const [items, setItems] = useState({});
   const [busyKey, setBusyKey] = useState(null);
-  const [activeInd, setActiveInd] = useState("field_services");
+  const [activeInd, setActiveInd] = useState("government");
   const slots = buildSlots();
 
   const load = async () => {

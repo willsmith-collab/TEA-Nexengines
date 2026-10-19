@@ -34,123 +34,234 @@ SESSION_TTL_HOURS = 48
 # INDUSTRY PRESETS — the whole platform re-skins from these
 # ============================================================
 INDUSTRIES = {
-    "field_services": {
-        "label": "Field Services & Trades",
-        "tagline": "HVAC · Plumbing · Construction · Carpentry",
+    "government": {
+        "label": "Government & Public Agencies",
+        "tagline": "Re-entry \u00b7 Housing \u00b7 Workforce \u00b7 Courts & Probation",
         "accent": "gold",
         "terminology": {
-            "contact": "Customer", "contact_plural": "Customers",
-            "job": "Job", "job_plural": "Jobs",
-            "staff": "Field Tech", "location": "Site",
-            "invoice": "Invoice", "revenue_label": "Revenue Booked",
-            "appointment": "Service Call", "session": "Visit",
+            "contact": "Referral",
+            "contact_plural": "Referrals",
+            "job": "Case",
+            "job_plural": "Cases",
+            "staff": "Case Manager",
+            "location": "Campus",
+            "invoice": "Funding Draw",
+            "revenue_label": "Funds Deployed",
+            "appointment": "Case Review",
+            "session": "Check-in"
         },
-        "kanban_stages": ["Requested", "Dispatched", "On-Site", "Completed"],
+        "kanban_stages": [
+            "Referred",
+            "Intake",
+            "In Program",
+            "Self-Sufficient"
+        ],
         "activity_verbs": {
-            "created":   "Dispatched tech to",
-            "paid":      "Payment captured for",
-            "scheduled": "Booked service call with",
-            "updated":   "Job status advanced for",
-            "uploaded":  "Filed job photo for",
+            "created": "Accepted referral for",
+            "paid": "Grant draw posted for",
+            "scheduled": "Scheduled case review with",
+            "updated": "Advanced program phase for",
+            "uploaded": "Filed compliance report for"
         },
         "sample_customers": [
-            {"name": "Delgado Refrigeration",  "business": "Cold Storage Warehouse"},
-            {"name": "Marcus Boyle",           "business": "Boyle & Sons Plumbing"},
-            {"name": "Ridgeline HVAC Co.",     "business": "Multi-family Portfolio"},
-            {"name": "Anna Petrov",            "business": "Restaurant Group (4 loc)"},
-            {"name": "TX Highway Contractors", "business": "Fleet Maintenance"},
+            {
+                "name": "County Re-Entry Office",
+                "business": "12 referrals this quarter"
+            },
+            {
+                "name": "State Workforce Board",
+                "business": "Job placement grant"
+            },
+            {
+                "name": "Housing Authority",
+                "business": "Transitional housing vouchers"
+            },
+            {
+                "name": "Probation District 9",
+                "business": "Supervised residents"
+            },
+            {
+                "name": "City Human Services",
+                "business": "Homeless prevention fund"
+            }
         ],
         "sample_services": [
-            {"name": "HVAC Diagnostic",     "price": 189},
-            {"name": "Emergency Repair",    "price": 425},
-            {"name": "Preventive Tune-Up",  "price": 149},
-            {"name": "Install (Unit 3-ton)","price": 4850},
+            {
+                "name": "Resident Bed-Night",
+                "price": 45
+            },
+            {
+                "name": "Case Management (week)",
+                "price": 120
+            },
+            {
+                "name": "Job Readiness Track",
+                "price": 850
+            },
+            {
+                "name": "90-Day Outcome Report",
+                "price": 0
+            }
         ],
         "kpi_labels": {
-            "revenue":  "Revenue Booked",
-            "pipeline": "Open Jobs",
-            "active":   "Techs Dispatched",
-            "avg":      "Avg Ticket",
-        },
+            "revenue": "Funds Deployed",
+            "pipeline": "Active Cases",
+            "active": "Residents In Program",
+            "avg": "Cost per Outcome"
+        }
     },
-    "legal_finance": {
-        "label": "Legal, Financial & Administrative",
-        "tagline": "Law Firms · Accounting · Consulting",
+    "faith_nonprofit": {
+        "label": "Churches & Nonprofits",
+        "tagline": "Ministries \u00b7 Food Banks \u00b7 Recovery \u00b7 Mentoring",
         "accent": "gold",
         "terminology": {
-            "contact": "Client", "contact_plural": "Clients",
-            "job": "Case", "job_plural": "Cases",
-            "staff": "Associate", "location": "Practice",
-            "invoice": "Bill", "revenue_label": "Fees Billed",
-            "appointment": "Consultation", "session": "Meeting",
+            "contact": "Partner",
+            "contact_plural": "Partners",
+            "job": "Commitment",
+            "job_plural": "Commitments",
+            "staff": "Volunteer",
+            "location": "Ministry",
+            "invoice": "Pledge",
+            "revenue_label": "Gifts & In-Kind",
+            "appointment": "Mentoring Session",
+            "session": "Visit"
         },
-        "kanban_stages": ["Intake", "Discovery", "Under Review", "Closed"],
+        "kanban_stages": [
+            "Interested",
+            "Matched",
+            "Serving",
+            "Sustaining"
+        ],
         "activity_verbs": {
-            "created":   "Opened case for",
-            "paid":      "Retainer received from",
-            "scheduled": "Scheduled consult with",
-            "updated":   "Case stage advanced for",
-            "uploaded":  "Filed brief for",
+            "created": "Matched a mentor with",
+            "paid": "Gift received from",
+            "scheduled": "Booked mentoring for",
+            "updated": "Advanced commitment for",
+            "uploaded": "Shared impact story for"
         },
         "sample_customers": [
-            {"name": "Whitfield Holdings",  "business": "Real Estate Portfolio"},
-            {"name": "Dr. Elena Vasquez",   "business": "Vasquez Family Trust"},
-            {"name": "Aurora Ventures LLC", "business": "Series-B Startup"},
-            {"name": "James Callahan",      "business": "Estate Planning"},
-            {"name": "Redwood Foods Inc.",  "business": "Franchise Litigation"},
+            {
+                "name": "Grace Fellowship Church",
+                "business": "Mentors + Sunday meals"
+            },
+            {
+                "name": "Harbor Food Bank",
+                "business": "Weekly groceries"
+            },
+            {
+                "name": "New Hope Recovery",
+                "business": "Recovery meetings"
+            },
+            {
+                "name": "Women of Purpose",
+                "business": "Life skills classes"
+            },
+            {
+                "name": "Lowcountry Rotary",
+                "business": "Scholarship fund"
+            }
         ],
         "sample_services": [
-            {"name": "Initial Consultation", "price": 400},
-            {"name": "Contract Review",      "price": 1250},
-            {"name": "Retainer (Monthly)",   "price": 5000},
-            {"name": "Litigation Filing",    "price": 3450},
+            {
+                "name": "Sponsor a Resident (month)",
+                "price": 350
+            },
+            {
+                "name": "Mentor Hour",
+                "price": 0
+            },
+            {
+                "name": "Meal Night",
+                "price": 200
+            },
+            {
+                "name": "Life Skills Class",
+                "price": 150
+            }
         ],
         "kpi_labels": {
-            "revenue":  "Fees Billed",
-            "pipeline": "Open Cases",
-            "active":   "Associates on Deck",
-            "avg":      "Avg Matter Value",
-        },
+            "revenue": "Gifts & In-Kind",
+            "pipeline": "Open Commitments",
+            "active": "Volunteers Serving",
+            "avg": "Avg Gift"
+        }
     },
-    "health_wellness": {
-        "label": "Health, Wellness & Care",
-        "tagline": "Physical Therapy · MedSpas · Clinics",
+    "business": {
+        "label": "Businesses & Employers",
+        "tagline": "Second-Chance Hiring \u00b7 Sponsorships \u00b7 In-Kind",
         "accent": "gold",
         "terminology": {
-            "contact": "Patient", "contact_plural": "Patients",
-            "job": "Treatment Plan", "job_plural": "Treatment Plans",
-            "staff": "Practitioner", "location": "Clinic",
-            "invoice": "Statement", "revenue_label": "Collections",
-            "appointment": "Session", "session": "Visit",
+            "contact": "Employer",
+            "contact_plural": "Employers",
+            "job": "Opening",
+            "job_plural": "Openings",
+            "staff": "Job Coach",
+            "location": "Worksite",
+            "invoice": "Sponsorship",
+            "revenue_label": "Wages Earned",
+            "appointment": "Interview",
+            "session": "Shift"
         },
-        "kanban_stages": ["Intake", "In Treatment", "Follow-Up", "Discharged"],
+        "kanban_stages": [
+            "Opening Posted",
+            "Matched",
+            "Hired",
+            "90-Day Retained"
+        ],
         "activity_verbs": {
-            "created":   "Registered new patient",
-            "paid":      "Payment collected from",
-            "scheduled": "Booked session for",
-            "updated":   "Treatment stage updated for",
-            "uploaded":  "Filed record for",
+            "created": "Posted an opening from",
+            "paid": "Sponsorship received from",
+            "scheduled": "Booked an interview with",
+            "updated": "Advanced hire for",
+            "uploaded": "Filed paystub for"
         },
         "sample_customers": [
-            {"name": "Riley Nakamura",       "business": "Post-Op ACL Recovery"},
-            {"name": "Sofia Alvarez",        "business": "Chronic Pain Program"},
-            {"name": "David Chen",           "business": "Sports Medicine · Runner"},
-            {"name": "Grace Whitmore",       "business": "MedSpa · Skincare Plan"},
-            {"name": "Marcus Freeman",       "business": "Cardiac Rehab · Phase II"},
+            {
+                "name": "Coastal Logistics",
+                "business": "Warehouse \u00b7 6 openings"
+            },
+            {
+                "name": "Palmetto Builders",
+                "business": "Construction apprentices"
+            },
+            {
+                "name": "Marsh Hospitality Group",
+                "business": "Kitchen & front desk"
+            },
+            {
+                "name": "Charleston Auto Works",
+                "business": "Shop helpers"
+            },
+            {
+                "name": "Bright Path Credit Union",
+                "business": "Financial literacy sponsor"
+            }
         ],
         "sample_services": [
-            {"name": "Initial Evaluation",  "price": 250},
-            {"name": "Standard Session",    "price": 175},
-            {"name": "Deep Tissue Therapy", "price": 220},
-            {"name": "Recovery Package (10)","price": 1500},
+            {
+                "name": "Sponsor a Job Seat",
+                "price": 500
+            },
+            {
+                "name": "Work Opportunity Tax Credit",
+                "price": 2400
+            },
+            {
+                "name": "Uniform & Tools Kit",
+                "price": 180
+            },
+            {
+                "name": "Corporate Sponsorship (yr)",
+                "price": 10000
+            }
         ],
         "kpi_labels": {
-            "revenue":  "Collections",
-            "pipeline": "Active Plans",
-            "active":   "Practitioners On-Duty",
-            "avg":      "Avg Visit Value",
-        },
-    },
+            "revenue": "Wages Earned",
+            "pipeline": "Open Positions",
+            "active": "Residents Employed",
+            "avg": "Avg Starting Wage"
+        }
+    }
 }
 
 
@@ -158,7 +269,7 @@ INDUSTRIES = {
 # INPUT MODELS
 # ============================================================
 class SessionCreateIn(BaseModel):
-    industry: Optional[str] = "field_services"
+    industry: Optional[str] = "government"
 
 
 class SessionSwitchIn(BaseModel):
@@ -285,7 +396,7 @@ def build_sandbox_router(*, db, get_current_user):
     @router.post("/session")
     async def create_session(payload: SessionCreateIn,
                              authorization: Optional[str] = Header(None)):
-        industry = payload.industry or "field_services"
+        industry = payload.industry or "government"
         if industry not in INDUSTRIES:
             raise HTTPException(400, f"Unknown industry. Choose one of: {list(INDUSTRIES)}")
         now = datetime.now(timezone.utc)

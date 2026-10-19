@@ -83,7 +83,7 @@ const FOUNDERS = {
   rob: {
     key: "rob",
     image: IMAGES.founderRob,
-    alt: "Rob Hatch — NEX · Partner & Strategic Growth Leader",
+    alt: "Rob Hatch — Partner & Strategic Growth Leader",
     caption: "The Exchange Alliance · Partner & Strategic Growth Leader",
     kicker: "// The Strategist",
     headline: (
@@ -122,7 +122,7 @@ const FOUNDERS = {
   william: {
     key: "william",
     image: IMAGES.founder,
-    alt: "William O. Smith — NEX · Custom Business Development Initiative",
+    alt: "William O. Smith — Founder · The Exchange Alliance",
     caption: "LIFE LLC · Life Foundation · Founder & President",
     kicker: "// The Architect",
     headline: (

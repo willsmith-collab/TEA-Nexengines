@@ -48,7 +48,7 @@ const PrivacyPage = () => (
       <div className="card-industrial corner-tick p-6 mb-10 grid md:grid-cols-2 gap-x-8 gap-y-2 text-sm">
         <MetaRow label="Organization"       value="Learning Institute for Empowerment, LLC" />
         <MetaRow label="Document Ref"       value="POL-PRV-2026-001" />
-        <MetaRow label="Platform Engine"    value="NEXENGINES Custom ERP Platform" />
+        <MetaRow label="Platform Engine"    value="The Exchange Alliance Platform" />
         <MetaRow label="Effective Date"     value="August 26, 2026" />
         <MetaRow label="Application Scope"  value="LIFE Financial & Trade Empowerment App" />
         <MetaRow label="Plaid Integration"  value="Plaid Link Integration Suite" />
@@ -91,7 +91,7 @@ const PolicyBody = () => (
   <>
     <H2>1. Introduction &amp; Overview</H2>
     <P>
-      The Learning Institute for Empowerment, LLC (LIFE LLC), operating on the NEXENGINES technical platform, respects your privacy and is committed to protecting your personal and financial information. This Privacy Policy explains how we collect, use, store, and safeguard your data when you use our mobile and web applications (the &ldquo;Application&rdquo;), including when you interact with financial account aggregation tools powered by Plaid Inc. (&ldquo;Plaid&rdquo;).
+      The Learning Institute for Empowerment, LLC (LIFE LLC), operating The Exchange Alliance platform, respects your privacy and is committed to protecting your personal and financial information. This Privacy Policy explains how we collect, use, store, and safeguard your data when you use our mobile and web applications (the &ldquo;Application&rdquo;), including when you interact with financial account aggregation tools powered by Plaid Inc. (&ldquo;Plaid&rdquo;).
     </P>
 
     <H2>2. Information We Collect</H2>
@@ -99,7 +99,7 @@ const PolicyBody = () => (
     <List>
       <Li><strong className="text-nex-silver">Account &amp; Profile Information:</strong> Full name, contact details (email address, phone number), mailing address, user credentials, and multi-factor authentication (MFA) tokens.</Li>
       <Li><strong className="text-nex-silver">Financial Account Information via Plaid Link:</strong> When you connect your bank account using Plaid Link, we collect financial institution identifiers, account balances, routing/account numbers, and historical transaction records provided directly by your financial institution through Plaid.</Li>
-      <Li><strong className="text-nex-silver">Technical &amp; Usage Data:</strong> Device identifiers, IP addresses, log files, system activity, and interaction timestamps captured via the NEXENGINES operational ledger.</Li>
+      <Li><strong className="text-nex-silver">Technical &amp; Usage Data:</strong> Device identifiers, IP addresses, log files, system activity, and interaction timestamps captured via The Exchange Alliance operational ledger.</Li>
     </List>
     <Callout>
       <strong className="text-nex-gold uppercase mono-body text-[10px] tracking-widest">Plaid Data Integration Safeguard: </strong>
@@ -121,7 +121,7 @@ const PolicyBody = () => (
     </P>
 
     <H2>5. Data Security &amp; Storage Standards</H2>
-    <P>We implement robust, industry-standard security controls engineered directly into the NEXENGINES platform:</P>
+    <P>We implement robust, industry-standard security controls engineered directly into The Exchange Alliance platform:</P>
     <List>
       <Li><strong className="text-nex-silver">Data Encryption:</strong> All data stored at rest is encrypted using AES-256 bit encryption. All data in transit across networks or APIs is protected via TLS 1.3 protocol.</Li>
       <Li><strong className="text-nex-silver">Access Controls:</strong> System access is governed by strict Role-Based Access Control (RBAC) and the Principle of Least Privilege. Only authorized personnel with an operational need can access system data.</Li>
@@ -131,7 +131,7 @@ const PolicyBody = () => (
     <H2>6. Information Sharing &amp; Disclosure</H2>
     <P>LIFE LLC does not sell, rent, or trade your personal or financial information to third parties or advertisers. We share your data only in the following limited circumstances:</P>
     <List>
-      <Li><strong className="text-nex-silver">Service Providers:</strong> Trusted technology partners (e.g., Plaid Inc. for financial connections, Stripe for payment processing, NEXENGINES for ERP infrastructure) operating under strict confidentiality and security mandates.</Li>
+      <Li><strong className="text-nex-silver">Service Providers:</strong> Trusted technology partners (e.g., Plaid Inc. for financial connections, Stripe for payment processing, Next Engines for technology infrastructure) operating under strict confidentiality and security mandates.</Li>
       <Li><strong className="text-nex-silver">Legal &amp; Regulatory Obligations:</strong> When required by law, court order, regulatory audit, or to enforce our contractual terms and protect user safety.</Li>
     </List>
 
@@ -152,7 +152,7 @@ const PolicyBody = () => (
       <div className="text-nex-chrome text-sm">Phone: (843) 424-2655</div>
     </div>
     <P className="mono-body text-[11px] text-nex-muted">
-      Technical Infrastructure Partner: NEXENGINES (theexchangealliance.org)
+      Technology by Next Engines
     </P>
   </>
 );

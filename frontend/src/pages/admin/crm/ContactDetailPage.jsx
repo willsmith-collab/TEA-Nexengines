@@ -51,7 +51,7 @@ const ContactDetailPage = () => {
   ]);
   // Action-link form
   const [showLink, setShowLink] = useState(false);
-  const [lTitle, setLTitle] = useState("Your NEX Onboarding");
+  const [lTitle, setLTitle] = useState("Your Exchange Alliance Onboarding");
   const [lSubtitle, setLSubtitle] = useState("Complete these steps to activate your engine");
   const [lVideo, setLVideo] = useState("");
   const [lBody, setLBody] = useState("");

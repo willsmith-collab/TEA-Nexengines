@@ -355,7 +355,7 @@ class SmsNotificationEngine:
 def template_new_lead_alert(*, business_name: str, friction_score: int, engine: str, contact_name: str) -> str:
     """SMS body for a fresh Engine Brief landing in the admin console."""
     return (
-        f"NEX Alert: New Engine Brief from {business_name} "
+        f"TEA Alert: New partner brief from {business_name} "
         f"({contact_name}). Friction {friction_score}/100 · Recommended: {engine}. "
         f"Review at theexchangealliance.org/admin"
     )

@@ -31,7 +31,7 @@ const CaseStudy = () => {
           </h2>
 
           <p className="text-nex-chrome text-lg leading-relaxed mb-8 max-w-2xl">
-            The Exchange Alliance is the first NEX Engine developed for The Life Foundation — a purpose-built operational surface that replaced fragmented county paperwork, disparate spreadsheets, and manual reporting with a single audited system.
+            The Exchange Alliance is the operating platform built for The Life Foundation — a purpose-built operational surface that replaced fragmented county paperwork, disparate spreadsheets, and manual reporting with a single audited system.
           </p>
 
           <p className="text-nex-silver text-lg leading-relaxed mb-10 max-w-2xl">

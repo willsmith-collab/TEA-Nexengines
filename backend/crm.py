@@ -183,7 +183,7 @@ class BroadcastSmsIn(BaseModel):
     contact_ids: List[str] = Field(..., min_length=1, max_length=500)
     message: str = Field(..., min_length=1, max_length=1500)
     generate_link: bool = False
-    link_title: Optional[str] = "Your NEX update"
+    link_title: Optional[str] = "Your Exchange Alliance update"
 
 
 class ResponseLinkCreate(BaseModel):
@@ -562,7 +562,7 @@ def build_crm_router(*, db, get_current_user, sms_engine=None, send_email_safe=N
                         "id": str(uuid.uuid4()),
                         "token": link_token,
                         "contact_id": c["id"],
-                        "title": payload.link_title or "Your NEX update",
+                        "title": payload.link_title or "Your Exchange Alliance update",
                         "subtitle": "",
                         "kind": "broadcast",
                         "steps": [{"title": "Acknowledge", "kind": "confirm", "completed_at": None}],
@@ -576,7 +576,7 @@ def build_crm_router(*, db, get_current_user, sms_engine=None, send_email_safe=N
                     })
                     link_url = f"https://theexchangealliance.org/c/{link_token}"
                     await log_timeline_event(db, c["id"], kind="link_created",
-                                             payload={"token": link_token, "title": payload.link_title or "Your NEX update", "kind": "broadcast"},
+                                             payload={"token": link_token, "title": payload.link_title or "Your Exchange Alliance update", "kind": "broadcast"},
                                              actor=current["email"])
 
             body = (payload.message
@@ -964,7 +964,7 @@ def build_response_router(*, db, get_current_user, sms_engine=None, send_email_s
         contact_name = contact.get("full_name") or "Contact"
 
         if send_email_safe:
-            subject = f"[NEX] {contact_name} responded — {response_label}"
+            subject = f"[TEA] {contact_name} responded — {response_label}"
             html = f"""
             <div style="font-family:Georgia,serif;background:#0B0F19;color:#E2E8F0;padding:32px;max-width:520px;margin:0 auto">
               <div style="font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:3px;color:#D4AF37;text-transform:uppercase;">
@@ -995,7 +995,7 @@ def build_response_router(*, db, get_current_user, sms_engine=None, send_email_s
                         recipient_name=staff.get("name"),
                         recipient_user_id=staff["id"],
                         recipient_kind="admin",
-                        message_body=f"Lead {contact_name} has responded from NEXENGINES: {response_summary[:200]}",
+                        message_body=f"Lead {contact_name} has responded to The Exchange Alliance: {response_summary[:200]}",
                         category="response_relay",
                         sms_alerts_enabled=True,
                     )

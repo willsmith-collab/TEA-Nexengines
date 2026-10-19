@@ -61,7 +61,7 @@ const ResponsePage = () => {
   );
   if (error) return (
     <div className="min-h-screen bg-[#0B0F19] flex flex-col items-center justify-center px-6 text-center">
-      <div className="mono-body text-[13px] tracking-[0.5em] uppercase text-nex-gold font-bold mb-4">NEXENGINES</div>
+      <div className="mono-body text-[13px] tracking-[0.5em] uppercase text-nex-gold font-bold mb-4">THE EXCHANGE ALLIANCE</div>
       <div className="mono-label !text-red-300 mb-2">// LINK ERROR</div>
       <p className="text-nex-chrome max-w-md">{error}</p>
     </div>
@@ -80,7 +80,7 @@ const ResponsePage = () => {
             </div>
             <div>
               <div className="mono-body text-[13px] tracking-[0.5em] uppercase text-nex-gold font-bold leading-none">
-                NEXENGINES
+                THE EXCHANGE ALLIANCE
               </div>
               <div className="mono-body text-[8px] tracking-[0.3em] uppercase text-nex-chrome mt-1">
                 Custom Business Engines
@@ -106,7 +106,7 @@ const ResponsePage = () => {
             <p className="text-nex-chrome text-sm">
               {done.moved
                 ? "Your callback request has been flagged — William or Robert will reach out shortly."
-                : "Your NEX team has been notified via email and text."}
+                : "The Exchange Alliance team has been notified by email and text."}
             </p>
           </div>
         ) : (

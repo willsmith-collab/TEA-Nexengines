@@ -87,7 +87,7 @@ const CheckoutSuccess = () => {
                   </a>
                 </div>
               ) : null}
-              <Link to="/" data-testid="checkout-home" className="tick-btn-secondary inline-flex">← Back to NEX</Link>
+              <Link to="/" data-testid="checkout-home" className="tick-btn-secondary inline-flex">← Back to The Exchange Alliance</Link>
             </>
           )}
           {failed && (
@@ -98,7 +98,7 @@ const CheckoutSuccess = () => {
               <p className="text-nex-chrome text-sm mb-6">
                 Your payment may still be processing. If you were charged, don&apos;t worry — William will reach out within a business day.
               </p>
-              <Link to="/" className="tick-btn-secondary inline-flex">← Back to NEX</Link>
+              <Link to="/" className="tick-btn-secondary inline-flex">← Back to The Exchange Alliance</Link>
             </>
           )}
         </div>

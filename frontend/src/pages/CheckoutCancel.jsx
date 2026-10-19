@@ -19,7 +19,7 @@ const CheckoutCancel = () => (
         <p className="text-nex-chrome leading-relaxed mb-8">
           Your consultation fee payment was cancelled. Your Engine Brief is still on file — you can pick this up whenever you&apos;re ready by clicking the link William sent you.
         </p>
-        <Link to="/" data-testid="checkout-cancel-home" className="tick-btn-secondary inline-flex">← Back to NEX</Link>
+        <Link to="/" data-testid="checkout-cancel-home" className="tick-btn-secondary inline-flex">← Back to The Exchange Alliance</Link>
       </div>
     </div>
   </div>

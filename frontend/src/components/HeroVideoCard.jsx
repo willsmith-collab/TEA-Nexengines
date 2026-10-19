@@ -55,7 +55,7 @@ const HeroVideoCard = () => {
           type="button"
           onClick={toggleMute}
           data-testid="hero-video-mute-toggle"
-          aria-label={muted ? "Unmute NEX intro video" : "Mute NEX intro video"}
+          aria-label={muted ? "Unmute intro video" : "Mute intro video"}
           aria-pressed={!muted}
           className="absolute bottom-3 right-3 flex items-center gap-1.5 px-2.5 py-1.5 bg-black/70 hover:bg-black/90 border border-nex-gold/50 hover:border-nex-gold text-nex-gold transition-all backdrop-blur-sm group"
         >

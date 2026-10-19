@@ -12,10 +12,10 @@ const OPT_OUT_KEY = "nex_tutorial_optout";
 const SEEN_KEY_FN = (k) => `nex_tutorial_seen__${k}`;
 
 const DEFAULT_TITLES = {
-  "main.overview":            "NEX · Platform Welcome",
-  "field_services.overview":  "Field Services · Industry Overview",
-  "legal_finance.overview":   "Legal & Finance · Industry Overview",
-  "health_wellness.overview": "Health & Wellness · Industry Overview",
+  "main.overview":            "The Exchange Alliance · Partner Demo Welcome",
+  "government.overview":  "Government · Partnership Overview",
+  "faith_nonprofit.overview":   "Churches & Nonprofits · Partnership Overview",
+  "business.overview": "Businesses · Partnership Overview",
 };
 
 let _manifest = null;
@@ -51,7 +51,7 @@ export function optOutAllTutorials()  { localStorage.setItem(OPT_OUT_KEY, "1"); 
 export function resetAllTutorials() {
   localStorage.removeItem(OPT_OUT_KEY);
   localStorage.removeItem(SEEN_KEY_FN("main.overview"));
-  const industries = ["field_services", "legal_finance", "health_wellness"];
+  const industries = ["government", "faith_nonprofit", "business"];
   for (const ind of industries) {
     localStorage.removeItem(SEEN_KEY_FN(`${ind}.overview`));
     for (let n = 1; n <= 10; n++) {

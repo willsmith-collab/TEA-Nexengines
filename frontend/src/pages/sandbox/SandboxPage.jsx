@@ -22,20 +22,20 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
    Keyed by drawer.key — every interactive card carries one.
    ============================================================ */
 const SCORE10_MAP = {
-  crm:       { title: "10/10 Customer Intake & Pipeline", body: "To score a 10, eliminate friction points during initial contact. An automated, zero-wait intake portal captures job details and photos up front, sending instant SMS confirmations so the customer knows help is on the way." },
-  intake:    { title: "10/10 Zero-Touch Job Prep",         body: "To score a 10, capture equipment models and photo attachments automatically at initial intake to eliminate back-and-forth phone calls and pre-stage field inventory." },
-  pay:       { title: "10/10 Immediate Cash Flow",         body: "To score a 10, collect payment before leaving the driveway. Mobile tap-to-pay and automated text payment links drop average collection times down to zero days." },
-  inv:       { title: "10/10 Instant Digital Billing",     body: "To score a 10, convert signed estimates into itemized digital invoices automatically the second work is completed, eliminating back-office entry delays." },
-  kanban:    { title: "10/10 Smart Route Dispatching",     body: "To score a 10, use location-aware routing and real-time job status tracking to cut transit costs, maximize technician billable hours, and update clients automatically." },
-  analytics: { title: "10/10 Live General Ledger Sync",    body: "To score a 10, sync captured payments instantly to the general ledger, giving management complete visibility into exact daily gross margins and available working capital." },
-  sched:     { title: "10/10 Arrival-Window Precision",    body: "To score a 10, commit to a 30-minute arrival window with live GPS tracking texts. Customers stop calling for updates and NPS scores jump 20+ points." },
-  wf:        { title: "10/10 Zero-Touch Automation",       body: "To score a 10, replace every manual handoff with a rule: job closed → CSAT SMS → 6-month reminder → auto-quote. The platform runs 24/7 while you sleep." },
-  docs:      { title: "10/10 Bulletproof Legal Cover",     body: "To score a 10, capture before/after photos and signed digital forms on every job. Disputes evaporate and insurance claims are pre-documented." },
-  notify:    { title: "10/10 Automated Follow-Through",    body: "To score a 10, trigger email + SMS on every status change. Customers feel served, no one falls through the cracks, and rebooking rates spike." },
+  crm:       { title: "10/10 Partner Pipeline",        body: "Every agency, church and employer partner is tracked from first conversation to active partnership, so no offer of help is ever lost." },
+  intake:    { title: "10/10 Same-Day Intake",         body: "Referrals become residents with a bed, a case manager and a start date the same day." },
+  pay:       { title: "10/10 Every Dollar Tracked",    body: "Grants, gifts, sponsorships and resident savings are tracked to the dollar with receipts and statements." },
+  inv:       { title: "10/10 Transparent Funding",     body: "Funding draws, pledges and sponsorships are itemized so every partner sees exactly where support went." },
+  kanban:    { title: "10/10 Visible Progress",        body: "Each resident moves through measured steps, and partners see exactly where their referral, mentee or hire stands." },
+  analytics: { title: "10/10 Live Outcomes",           body: "Housing, employment, savings and retention outcomes update live — ready for grant reports and board meetings." },
+  sched:     { title: "10/10 Never Miss A Session",    body: "Check-ins, mentoring, classes and interviews share one calendar with automatic reminders." },
+  wf:        { title: "10/10 Nothing Falls Through",   body: "Rules follow up automatically — a missed check-in alerts staff, a new hire triggers 90-day coaching." },
+  docs:      { title: "10/10 Private & Compliant",     body: "Consents, IDs and records are signed digitally and stored encrypted; partners only see what residents agree to share." },
+  notify:    { title: "10/10 Partners Kept In The Loop", body: "Partners get updates and quarterly impact reports by email and text without anyone having to write them." },
 };
 
 /* ============================================================
-   FIELD SERVICES · 10-STEP REVENUE FLOW
+   PARTNERSHIP · IMPACT FLOW
    Numbered coaching deck that replaces the generic tile grid.
    Each step maps to (existing) drawer body + its own coaching card.
    ============================================================ */
@@ -46,71 +46,47 @@ const SCORE10_MAP = {
    drawer body via `key`.
    ============================================================ */
 const INDUSTRY_FLOWS = {
-  field_services: [
-    { step: 1,  key: "intake",   Icon: PhoneCall,       title: "Inbound Service Request",       stat: "Zero-friction intake",   drawerTitle: "Automated Intake Portal",
-      score: { title: "10/10 Inbound Intake",           body: "Eliminate every friction point during initial contact. Use an automated, zero-wait intake portal that captures job details, equipment models, and photos up front. Send instant SMS confirmations so the customer knows help is on the way." } },
-    { step: 2,  key: "kanban",   Icon: MapPin,          title: "Dispatch & Route Scheduling",   stat: "GPS-aware routing",      drawerTitle: "Dispatch & Route Board",
-      score: { title: "10/10 Automated Dispatch",       body: "Replace manual scheduling with intelligent location-aware dispatching. Use real-time GPS tracking to route the closest tech with the right parts, cutting transit costs. Send customers automated updates with exact arrival windows and live route tracking." } },
-    { step: 3,  key: "docs",     Icon: ClipboardCheck,  title: "On-Site Inspection",            stat: "Digital checklist",      drawerTitle: "Inspection Checklist & Photos",
-      score: { title: "10/10 On-Site Diagnostic",       body: "Standardize digital mobile checklists instead of paper notes. Technicians must conduct visual inspections, capture 'before' photos, and log findings directly into the job file to protect the business legally and build customer transparency." } },
-    { step: 4,  key: "inv",      Icon: FileText,        title: "Digital Estimate · Sign-Off",   stat: "Good / Better / Best",   drawerTitle: "Tiered Estimate & E-Signature",
-      score: { title: "10/10 Instant Estimate",         body: "Offer flexible 'Good/Better/Best' tiered pricing options right on tablet screens. Present transparent line items without pressure, and secure an electronic signature on the spot to lock in job approvals instantly." } },
-    { step: 5,  key: "kanban",   Icon: Wrench,          title: "Job Execution · Parts Tracking",stat: "Live labor + inventory", drawerTitle: "Job Board · Advance stage",
-      score: { title: "10/10 Job Execution",            body: "Integrate real-time inventory and labor tracking directly into the technician's mobile workflow. Log every part pulled from truck stock alongside live timers to capture every billable minute accurately and prevent cost overruns." } },
-    { step: 6,  key: "docs",     Icon: Camera,          title: "Customer Sign-Off · After-Photos", stat: "Digital signature",    drawerTitle: "Completion Photos & Sign-Off",
-      score: { title: "10/10 Customer Sign-Off",        body: "Eliminate post-job disputes by capturing high-resolution 'after' photos showing completed work. Demonstrate the repair to the customer and secure a final digital sign-off before leaving the driveway." } },
-    { step: 7,  key: "inv",      Icon: Receipt,         title: "On-Site Invoice Generation",    stat: "Auto quote → invoice",   drawerTitle: "Instant Itemized Invoice",
-      score: { title: "10/10 Real-Time Invoice",        body: "Eliminate back-office data entry delays by converting signed estimates into final itemized invoices automatically. Compile parts, labor, warranties, and taxes into a clean digital bill immediately upon job completion." } },
-    { step: 8,  key: "pay",      Icon: CreditCard,      title: "Immediate Payment Capture",     stat: "Stripe · Tap · Link",    drawerTitle: "Stripe Terminal · Tap to Pay",
-      score: { title: "10/10 Zero-Day Collection",      body: "Collect payment before the service vehicle leaves the job site. Equip techs with mobile terminals for credit cards, tap-to-pay, or instant SMS payment links to drop average collection times to zero." } },
-    { step: 9,  key: "analytics",Icon: TrendingUp,      title: "Deposit · Ledger · GL Sync",    stat: "Real-time books",        drawerTitle: "Live Ledger + Accounting Sync",
-      score: { title: "10/10 Automated Bookkeeping",    body: "Automate bookkeeping instantly. Captured payments must automatically post to the general ledger, update daily revenue counters, and sync with accounting software to give management real-time margin visibility." } },
-    { step: 10, key: "notify",   Icon: BadgeCheck,      title: "Closeout · Review · Recurring", stat: "Auto CSAT + Rebook",     drawerTitle: "Closeout · Review · Maintenance Plan",
-      score: { title: "10/10 Lifetime Recurring Revenue", body: "Turn one-off repairs into lifetime recurring revenue. Automatically send a text review link immediately after the job, and auto-enroll the client into a 6-month service plan to lock in future business." } },
+  government: [
+    { step: 1, key: "intake", Icon: PhoneCall, title: "Agency Referral", stat: "Referral to intake in 24h", drawerTitle: "Referral Intake Portal",
+      score: { title: "10/10 Warm Hand-Off", body: "Probation, courts and housing offices refer a person in one form. TEA confirms a bed, a case manager and a start date the same day — no one waits on a list." } },
+    { step: 2, key: "docs", Icon: ShieldCheck, title: "Intake · Consent · Records", stat: "Encrypted private records", drawerTitle: "Secure Intake & Consent Vault",
+      score: { title: "10/10 Compliant From Day One", body: "IDs, consents and court paperwork are signed digitally and stored encrypted. Agencies get only what the resident has consented to share." } },
+    { step: 3, key: "sched", Icon: Calendar, title: "Weekly Case Reviews", stat: "Never a missed check-in", drawerTitle: "Case Review Calendar",
+      score: { title: "10/10 Accountability", body: "Every resident has a weekly check-in and case review on the calendar. Missed sessions alert staff and the referring officer automatically." } },
+    { step: 4, key: "kanban", Icon: ClipboardCheck, title: "10-Step Impact Flow", stat: "From crisis to stable", drawerTitle: "Program Phase Board",
+      score: { title: "10/10 Visible Progress", body: "Each resident moves through 10 measured steps — housing, sobriety, job readiness, savings. Agencies see exactly where each referral stands." } },
+    { step: 5, key: "analytics", Icon: TrendingUp, title: "Outcome Reporting", stat: "Grant-ready numbers", drawerTitle: "Live Outcomes Dashboard",
+      score: { title: "10/10 Audit-Ready Outcomes", body: "Placement, retention and recidivism numbers update live. Quarterly reports for grants and contracts generate in one click." } },
+    { step: 6, key: "notify", Icon: BadgeCheck, title: "Self-Sufficiency Graduation", stat: "Housed · Employed · Saving", drawerTitle: "Graduation & Follow-Up",
+      score: { title: "10/10 Lasting Results", body: "Graduates leave with a job, savings and a lease. TEA follows up at 30, 90 and 180 days so agencies can report lasting outcomes." } },
   ],
-  legal_finance: [
-    { step: 1,  key: "intake",   Icon: PhoneCall,       title: "New Matter · Inquiry Intake",   stat: "Prospect qualified in 60s", drawerTitle: "New Client Inquiry Portal",
-      score: { title: "10/10 First Contact",             body: "Capture every inquiry with a smart intake form that pre-qualifies matter type, urgency, and budget before it ever hits a paralegal's desk. Auto-route hot leads to the right associate within minutes." } },
-    { step: 2,  key: "docs",     Icon: ShieldCheck,     title: "Conflict Check · KYC",          stat: "Ethics compliant",          drawerTitle: "Automated Conflict Search",
-      score: { title: "10/10 Bar-Compliant Onboarding",  body: "Run automated conflict-of-interest searches against every existing matter before you sign a retainer. Fail-safe compliance protects your bar license and your book of business." } },
-    { step: 3,  key: "inv",      Icon: FileText,        title: "Engagement Letter · Retainer",  stat: "E-sign in-portal",          drawerTitle: "Engagement Letter Builder",
-      score: { title: "10/10 Retainer Locked",           body: "Convert a signed proposal into an engagement letter and trust-account retainer invoice in one click. Clients sign on any device and the retainer clears before day-one work begins." } },
-    { step: 4,  key: "kanban",   Icon: ClipboardCheck,  title: "Discovery · Case Prep",         stat: "Matter pipeline",           drawerTitle: "Matter Board · Advance stage",
-      score: { title: "10/10 Discovery Pipeline",        body: "Track every matter through Intake → Discovery → Review → Closed on a single board. Deadlines auto-alert the associate the moment status changes, so nothing slips past a statute of limitations." } },
-    { step: 5,  key: "docs",     Icon: Camera,          title: "Evidence · Brief Filing",       stat: "Version-controlled",        drawerTitle: "Legal Document Vault",
-      score: { title: "10/10 Bulletproof Records",       body: "Store every brief, exhibit, and filing in a version-controlled vault with automatic redaction and privileged-doc flags. Discovery response goes from weeks to hours." } },
-    { step: 6,  key: "sched",    Icon: Calendar,        title: "Court Dates · Client Meetings", stat: "Auto-remind clients",       drawerTitle: "Consultation & Docket Calendar",
-      score: { title: "10/10 Never a Missed Date",       body: "Sync every court date, deposition, and client meeting to associates + clients with automated reminders 72h and 24h out. Missed appearances drop to zero." } },
-    { step: 7,  key: "analytics",Icon: Timer,           title: "Billable Time · Expense Capture", stat: "Live timers",             drawerTitle: "Billable Hour Tracking",
-      score: { title: "10/10 Every Minute Captured",     body: "Live timers on every matter capture billable minutes as they happen. Expense receipts photograph straight to the file. Associates recover 3–6 hidden hours per week." } },
-    { step: 8,  key: "inv",      Icon: Receipt,         title: "Trust Draw · Bill Generation",  stat: "Trust-compliant",           drawerTitle: "Bill Builder · Trust Account",
-      score: { title: "10/10 Trust-Compliant Billing",   body: "Draw against trust and issue itemized bills in one motion. Every entry references its time slip so bills are audit-proof and clients pay without pushback." } },
-    { step: 9,  key: "pay",      Icon: CreditCard,      title: "Payment · Retainer Refill",     stat: "ACH · Card · Link",         drawerTitle: "Payments & Retainer Refill",
-      score: { title: "10/10 Fast Collections",          body: "Accept card, ACH, and payment-link retainer refills straight from the bill email. Aged AR shrinks from 90 days to under 15." } },
-    { step: 10, key: "notify",   Icon: BadgeCheck,      title: "Matter Closure · Client Retention", stat: "Referral loop",         drawerTitle: "Closeout · Referral · Follow-up",
-      score: { title: "10/10 Lifetime Client Value",     body: "On matter close, auto-request a review, mail a thank-you, and add the client to a quarterly check-in cadence. Referrals compound and cost-per-acquisition trends toward zero." } },
+  faith_nonprofit: [
+    { step: 1, key: "intake", Icon: PhoneCall, title: "Ministry Sign-Up", stat: "Join in two minutes", drawerTitle: "Partner Sign-Up",
+      score: { title: "10/10 Easy Yes", body: "Churches and nonprofits pick how they want to serve — mentors, meals, classes, giving — in one short form." } },
+    { step: 2, key: "kanban", Icon: Wrench, title: "Matched To Real Needs", stat: "Right people, right need", drawerTitle: "Commitment Board",
+      score: { title: "10/10 Meaningful Service", body: "TEA matches your volunteers to residents' actual needs so every hour and every gift lands where it counts." } },
+    { step: 3, key: "sched", Icon: Calendar, title: "Mentoring & Classes", stat: "Shared calendar", drawerTitle: "Volunteer Calendar",
+      score: { title: "10/10 Show Up Ready", body: "Mentoring sessions and life-skills classes go on one calendar with reminders for volunteers and residents." } },
+    { step: 4, key: "pay", Icon: CreditCard, title: "Gifts & In-Kind", stat: "Card · ACH · Goods", drawerTitle: "Giving & In-Kind Ledger",
+      score: { title: "10/10 Every Gift Counted", body: "Monetary gifts and in-kind donations are logged and receipted, with year-end statements for your givers." } },
+    { step: 5, key: "docs", Icon: Camera, title: "Impact Stories", stat: "With resident consent", drawerTitle: "Impact Story Library",
+      score: { title: "10/10 Stories That Inspire", body: "Share consented progress stories with your congregation or donors — real lives changed by your ministry." } },
+    { step: 6, key: "notify", Icon: BadgeCheck, title: "Sustaining Partnership", stat: "Quarterly impact report", drawerTitle: "Impact Report & Renewal",
+      score: { title: "10/10 Partners For Life", body: "Every quarter you receive a report of hours served, residents reached and milestones reached, making renewal an easy decision." } },
   ],
-  health_wellness: [
-    { step: 1,  key: "intake",   Icon: PhoneCall,       title: "Patient Referral · Inquiry",    stat: "Zero-wait intake",       drawerTitle: "Patient Intake Portal",
-      score: { title: "10/10 Frictionless Referral",     body: "Convert every referral fax, web form, or phone call into a digital record in under 60 seconds. Insurance card and ID photo capture at intake means the front desk never chases paperwork again." } },
-    { step: 2,  key: "docs",     Icon: ShieldCheck,     title: "Insurance Verification · HIPAA",stat: "Auto eligibility check", drawerTitle: "Insurance & HIPAA Vault",
-      score: { title: "10/10 Verified Before Visit",     body: "Auto-verify insurance eligibility the moment a patient books. HIPAA-secure document vault stores signed consents so denials from missing paperwork drop to zero." } },
-    { step: 3,  key: "sched",    Icon: Calendar,        title: "Session Scheduling",            stat: "Self-serve booking",     drawerTitle: "Appointment Booking",
-      score: { title: "10/10 Full Book of Business",     body: "Let patients self-schedule from a portal with real-time practitioner availability. Automated reminders 48h and 2h out slash no-show rates below 5%." } },
-    { step: 4,  key: "inv",      Icon: ClipboardCheck,  title: "Evaluation · Treatment Plan",   stat: "Sign-off on tablet",     drawerTitle: "Treatment Plan Builder",
-      score: { title: "10/10 Plan Adherence",            body: "Present a visual, tiered treatment plan on the tablet at initial eval. Patients see the arc of care, sign off, and commit — plan completion rates jump 30%." } },
-    { step: 5,  key: "kanban",   Icon: Wrench,          title: "Session Delivery · Progress Notes", stat: "Charting in seconds", drawerTitle: "Treatment Board · Advance stage",
-      score: { title: "10/10 Documented Care",           body: "Practitioners chart via templated SOAP notes tied to the treatment plan. Every session auto-advances the patient on the care board so no one gets lost between visits." } },
-    { step: 6,  key: "docs",     Icon: Camera,          title: "Progress Photos · Outcome Logs",stat: "Visual proof of care",   drawerTitle: "Progress Photos & Outcomes",
-      score: { title: "10/10 Outcome-Driven Care",       body: "Capture before/after photos, ROM measurements, and pain scores at every visit. Visual proof drives patient buy-in and gives insurers audit-proof outcomes for authorization renewals." } },
-    { step: 7,  key: "inv",      Icon: Receipt,         title: "Superbill · Charge Capture",    stat: "Auto CPT codes",         drawerTitle: "Superbill Generator",
-      score: { title: "10/10 Clean Claims",              body: "Auto-generate CPT-coded superbills from session notes the moment charting is done. Front-office rejection rates fall and cash flows in 15 days instead of 45." } },
-    { step: 8,  key: "pay",      Icon: CreditCard,      title: "Copay · Claim Submission",      stat: "Card · HSA · Payer",     drawerTitle: "Copay & Insurance Claim",
-      score: { title: "10/10 Point-of-Care Collection",  body: "Collect the copay before the patient walks out — card, HSA, or tap-to-pay. Claims file to the payer automatically the same night. Aged AR essentially disappears." } },
-    { step: 9,  key: "analytics",Icon: TrendingUp,      title: "Revenue Cycle · Posting",       stat: "Live collections",       drawerTitle: "Revenue Cycle Dashboard",
-      score: { title: "10/10 Real-Time RCM",             body: "Every payment posts to the ledger the moment it lands. Owners see collections, days-in-AR, and payer mix live — no more month-end surprises." } },
-    { step: 10, key: "notify",   Icon: BadgeCheck,      title: "Discharge · Wellness Plan",     stat: "Auto follow-up cadence", drawerTitle: "Discharge · Reviews · Wellness Plan",
-      score: { title: "10/10 Lifetime Wellness Program", body: "On discharge, auto-request a review, mail a thank-you, and enroll the patient in a maintenance-visit cadence. One-time patients become lifetime wellness clients." } },
+  business: [
+    { step: 1, key: "intake", Icon: PhoneCall, title: "Post An Opening", stat: "Job-ready candidates", drawerTitle: "Employer Opening Portal",
+      score: { title: "10/10 Fast Fill", body: "Post a position once. TEA matches residents who have finished job readiness and pass your requirements." } },
+    { step: 2, key: "docs", Icon: ShieldCheck, title: "Screened & Supported", stat: "Background · ID · Readiness", drawerTitle: "Candidate Readiness File",
+      score: { title: "10/10 Hire With Confidence", body: "Every candidate arrives with ID, readiness training and a job coach. You know who you're hiring." } },
+    { step: 3, key: "sched", Icon: Calendar, title: "Interviews", stat: "Booked for you", drawerTitle: "Interview Scheduler",
+      score: { title: "10/10 No-Show Free", body: "Interviews are scheduled and residents get reminders and transportation planning so they arrive on time." } },
+    { step: 4, key: "kanban", Icon: Wrench, title: "Hire & Retain", stat: "90-day coaching", drawerTitle: "Hiring Board · Retention",
+      score: { title: "10/10 Retention", body: "Job coaches check in through the first 90 days to keep new hires on track — lower turnover for you." } },
+    { step: 5, key: "inv", Icon: Receipt, title: "Tax Credits & Sponsorships", stat: "WOTC · Sponsorships", drawerTitle: "Sponsorship & Credits",
+      score: { title: "10/10 Good Business", body: "Second-chance hiring can qualify for the Work Opportunity Tax Credit. Sponsor job seats, uniforms or tools and get recognized for it." } },
+    { step: 6, key: "analytics", Icon: TrendingUp, title: "Community Impact", stat: "Wages earned · Lives changed", drawerTitle: "Employer Impact Dashboard",
+      score: { title: "10/10 Measurable Good", body: "See wages your hires have earned, retention rates and the community impact of your partnership." } },
   ],
 };
 
@@ -118,26 +94,26 @@ const INDUSTRY_FLOWS = {
    Per-industry accent palette — the whole page re-themes to match
    ============================================================ */
 const INDUSTRY_THEME = {
-  field_services: {
+  government: {
     primary:  "#1E40AF",  // electric indigo
     primarySoft: "#DBEAFE",
     accent:   "#0891B2",  // cyan
-    label:    "Field Services",
-    short:    "Field",
+    label:    "Government",
+    short:    "Gov",
   },
-  legal_finance: {
+  faith_nonprofit: {
     primary:  "#6D28D9",  // deep violet
     primarySoft: "#EDE9FE",
     accent:   "#B45309",  // amber
-    label:    "Legal & Finance",
-    short:    "Legal",
+    label:    "Churches & Nonprofits",
+    short:    "Faith",
   },
-  health_wellness: {
+  business: {
     primary:  "#059669",  // emerald
     primarySoft: "#D1FAE5",
     accent:   "#0891B2",  // teal
-    label:    "Health & Wellness",
-    short:    "Health",
+    label:    "Businesses",
+    short:    "Business",
   },
 };
 
@@ -189,7 +165,7 @@ const SandboxPage = ({ isPresenter = false }) => {
   const [drawer, setDrawer] = useState(null);           // { key, title, body }
   const [ripple, setRipple] = useState(null);           // { x, y, key }
 
-  const theme = INDUSTRY_THEME[session?.industry] || INDUSTRY_THEME.field_services;
+  const theme = INDUSTRY_THEME[session?.industry] || INDUSTRY_THEME.government;
 
   const refresh = useCallback(async (sid) => {
     if (!sid) return;
@@ -218,7 +194,7 @@ const SandboxPage = ({ isPresenter = false }) => {
       } catch { /* ignore */ }
       let sid = urlSessionId || localStorage.getItem("nex_sandbox_session");
       if (!sid) {
-        const { data } = await axios.post(`${API}/sandbox/session`, { industry: "field_services" });
+        const { data } = await axios.post(`${API}/sandbox/session`, { industry: "government" });
         sid = data.session.id;
         localStorage.setItem("nex_sandbox_session", sid);
       }
@@ -327,9 +303,9 @@ const SandboxPage = ({ isPresenter = false }) => {
               <Sparkles size={18} className="text-white" />
             </div>
             <div className="min-w-0">
-              <div className="font-bold text-slate-900 tracking-tight text-lg leading-tight">NEXENGINES</div>
+              <div className="font-bold text-slate-900 tracking-tight text-lg leading-tight">The Exchange Alliance</div>
               <div className="text-[10px] uppercase tracking-[0.3em] font-semibold" style={{ color: theme.primary }}>
-                Sandbox{isPresenter ? " · Presenter" : ""}
+                Partnership Demo{isPresenter ? " · Presenter" : ""}
               </div>
             </div>
             {/* Live pulse */}
@@ -446,7 +422,7 @@ const SandboxPage = ({ isPresenter = false }) => {
               Full Platform Roadmap · 20 Capabilities
             </div>
             <div className="text-sm text-slate-600 mt-1">
-              The 10 steps above are the sequence — these 20 are every operational surface we deploy for your business.
+              The steps above are the journey — these are the tools behind it, live in this demo.
             </div>
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -458,13 +434,13 @@ const SandboxPage = ({ isPresenter = false }) => {
               onClick={(e) => { fireRipple(e); setDrawer({ key: "intake", title: "Dynamic Intake Form", body: <IntakeBody preset={preset} session={session} refresh={refresh} close={() => setDrawer(null)} />, score: SCORE10_MAP.intake }); }}
               stat="Form → CRM in 0s"
             />
-            <InteractiveCard testid="card-payments" Icon={CreditCard} title="Stripe Payments" theme={theme}
+            <InteractiveCard testid="card-payments" Icon={CreditCard} title="Giving & Payments" theme={theme}
               onClick={(e) => { fireRipple(e); setDrawer({ key: "pay", title: "Simulated Stripe Terminal", body: <PaymentsBody preset={preset} invoices={invoices} onPay={(inv) => { setPayModal(inv); setDrawer(null); }} />, score: SCORE10_MAP.pay }); }}
               stat={`${invoices.filter(i => i.data.status !== "paid").length} open`}
             />
             <InteractiveCard testid="card-invoicing" Icon={DollarSign} title={`Automated ${t.invoice}`} theme={theme}
               onClick={(e) => { fireRipple(e); setDrawer({ key: "inv", title: `Issue ${t.invoice}`, body: <InvoicingBody preset={preset} session={session} refresh={refresh} contacts={contacts} close={() => setDrawer(null)} />, score: SCORE10_MAP.inv }); }}
-              stat="Quote → paid link"
+              stat="Pledge → paid link"
             />
             <InteractiveCard testid="card-kanban" Icon={KanbanSquare} title={`${t.job} Board`} theme={theme}
               onClick={(e) => { fireRipple(e); setDrawer({ key: "kanban", title: `${t.job} Board · Drag to advance`, body: <KanbanBody preset={preset} session={session} refresh={refresh} jobs={jobs} />, score: SCORE10_MAP.kanban }); }}
@@ -594,16 +570,14 @@ const PreviewCard = ({ Icon, label, desc, theme }) => (
 );
 
 const PREVIEW_TILES = [
-  { Icon: Sparkles,    label: "Natural-Language UI Mods",     desc: "Prompt the platform to add a column, hide a field, or re-brand a button — live." },
-  { Icon: UserSquare,  label: "Client / Patient Portals",     desc: "External surfaces for prospects to review jobs, approve quotes, upload files." },
-  { Icon: ShieldCheck, label: "Role-Based Access (RBAC)",     desc: "Distinct views for Admin, Field Staff, and Client — enforced end-to-end." },
-  { Icon: Database,    label: "Custom Schema on the Fly",     desc: "Add fields, tables, and relations without a migration or a developer." },
-  { Icon: Lock,        label: "Native Auth · SSO · OTP",      desc: "Google, magic link, PIN, or hardware key — all first-class." },
-  { Icon: Timer,       label: "Staff Time & Activity Logs",   desc: "Clock-in, job timers, billable-hour reconciliation." },
-  { Icon: Package,     label: "Inventory & Service Catalog",  desc: "Stock levels, service packages, dynamic pricing tiers." },
-  { Icon: Bug,         label: "Instant Logic Debugging",      desc: "Change business rules live — no dev push, no downtime." },
-  { Icon: Building2,   label: "Multi-Location · Multi-Tenant",desc: "Branches, franchises, and divisions from one login." },
-  { Icon: Cable,       label: "API & Legacy Connectivity",    desc: "Bridge to old databases, POS systems, and vendor APIs." },
+  { Icon: UserSquare,  label: "Resident Life Pass Portal",  desc: "Residents see their plan, homework, savings and schedule on their phone." },
+  { Icon: ShieldCheck, label: "Consent-Based Sharing",      desc: "Partners see only what each resident agrees to share — enforced end-to-end." },
+  { Icon: Building2,   label: "Partner Portals",            desc: "Agencies, churches and employers each get their own login and view." },
+  { Icon: Timer,       label: "Weekly Check-Ins",           desc: "Structured weekly reviews with case managers, logged and scored." },
+  { Icon: Package,     label: "In-Kind Giving Ledger",      desc: "Track donated goods, meals and services alongside monetary gifts." },
+  { Icon: Database,    label: "Outcome Reporting",          desc: "Grant-ready reports on housing, jobs, savings and retention." },
+  { Icon: Lock,        label: "Encrypted Private Records",  desc: "Health and legal records are encrypted at the field level." },
+  { Icon: Sparkles,    label: "AI Homework & Coaching",     desc: "Life-skills lessons with spoken audio and AI-assisted grading." },
 ];
 
 /* ============================================================
@@ -701,7 +675,7 @@ const IndustryFlow = ({ steps, theme, onOpen }) => (
           <TrendingUp size={16} />
         </div>
         <div>
-          <div className="text-[10px] uppercase font-bold tracking-[0.25em]" style={{ color: theme.primary }}>10-Step Revenue Flow</div>
+          <div className="text-[10px] uppercase font-bold tracking-[0.25em]" style={{ color: theme.primary }}>Partnership Impact Flow</div>
           <div className="text-sm font-semibold text-slate-800">From first contact to lifetime customer — click any step for a Score 10 coaching card.</div>
         </div>
       </div>
@@ -896,7 +870,7 @@ const KanbanBody = ({ preset, session, refresh, jobs }) => {
 };
 
 const AnalyticsBody = ({ preset, kpis, activity }) => {
-  const theme = INDUSTRY_THEME[preset.terminology === preset.terminology ? "field_services" : "field_services"];
+  const theme = INDUSTRY_THEME[preset.terminology === preset.terminology ? "government" : "government"];
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3">
@@ -1144,7 +1118,7 @@ const PayModal = ({ invoice, onClose, session, preset, refresh, theme }) => {
                 <div className="flex justify-between mt-4 text-[11px] uppercase font-semibold">
                   <div>
                     <div className="opacity-60">Card holder</div>
-                    <div>Nex Sandbox</div>
+                    <div>TEA Partnership Demo</div>
                   </div>
                   <div>
                     <div className="opacity-60">Expires</div>

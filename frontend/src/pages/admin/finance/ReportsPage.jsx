@@ -5,9 +5,9 @@ import { FileText, Download, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 const REPORTS = [
-  { key: "pl",          title: "Profit & Loss",         subtitle: "Year-to-date income vs. approved expenses, categorized",   path: "/finance/reports/pl.pdf",           file: "NEX-PL.pdf" },
-  { key: "k1",          title: "K-1 Summary",           subtitle: "CPA-ready member share summary (not IRS-filed)",           path: "/finance/reports/k1-summary.pdf",   file: "NEX-K1-Summary.pdf" },
-  { key: "tax-package", title: "Full Tax Package",      subtitle: "P&L + K-1 summary + cover letter for your CPA",            path: "/finance/reports/tax-package.pdf",  file: "NEX-Tax-Package.pdf" },
+  { key: "pl",          title: "Profit & Loss",         subtitle: "Year-to-date income vs. approved expenses, categorized",   path: "/finance/reports/pl.pdf",           file: "TEA-PL.pdf" },
+  { key: "k1",          title: "K-1 Summary",           subtitle: "CPA-ready member share summary (not IRS-filed)",           path: "/finance/reports/k1-summary.pdf",   file: "TEA-K1-Summary.pdf" },
+  { key: "tax-package", title: "Full Tax Package",      subtitle: "P&L + K-1 summary + cover letter for your CPA",            path: "/finance/reports/tax-package.pdf",  file: "TEA-Tax-Package.pdf" },
 ];
 
 const ReportsPage = () => {

@@ -55,7 +55,7 @@ const PreviewPublic = () => {
           <Shield size={40} className="mx-auto text-red-400 mb-4" />
           <h1 className="serif-head text-3xl mb-3">Preview Unavailable</h1>
           <p className="text-nex-chrome mb-8">{error}</p>
-          <Link to="/" className="tick-btn-secondary inline-flex">← Back to NEX</Link>
+          <Link to="/" className="tick-btn-secondary inline-flex">← Back to The Exchange Alliance</Link>
         </div>
       </div>
     );
@@ -163,7 +163,7 @@ const PreviewPublic = () => {
         )}
 
         <div className="mono-body text-[10px] text-nex-muted text-center pt-4">
-          A NEX prototype preview · Learning Institute For Empowerment LLC
+          A TEA preview · Learning Institute For Empowerment LLC
         </div>
       </div>
     </div>

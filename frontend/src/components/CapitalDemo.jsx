@@ -81,7 +81,7 @@ const CapitalDemo = () => {
             {[
               { k: "AR Outstanding", v: `$${stats.outstanding.toLocaleString()}`, sub: "across 4 invoices" },
               { k: "Overdue Count", v: stats.overdue, sub: "auto-escalated", warn: stats.overdue > 0 },
-              { k: "Avg DSO", v: "18d", sub: "was 34d pre-NEX", good: true },
+              { k: "Avg DSO", v: "18d", sub: "was 34d before TEA", good: true },
             ].map((kpi, i) => (
               <div key={i} data-testid={`cd-kpi-${i}`} className={`p-6 ${i > 0 ? "border-l border-white/10" : ""}`}>
                 <div className="mono-label mb-2">{kpi.k}</div>

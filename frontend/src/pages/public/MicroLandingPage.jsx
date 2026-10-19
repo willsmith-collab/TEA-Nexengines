@@ -95,7 +95,7 @@ const MicroLandingPage = () => {
             <div className="mb-6 border border-nex-border overflow-hidden aspect-video bg-black" data-testid="video-embed">
               <iframe
                 src={video}
-                title="NEX greeting"
+                title="The Exchange Alliance greeting"
                 allowFullScreen
                 allow="autoplay; encrypted-media; fullscreen"
                 className="w-full h-full"
@@ -219,7 +219,7 @@ const MicroLandingPage = () => {
             <div className="mt-6 border border-emerald-500/40 bg-emerald-500/5 p-4 text-center" data-testid="all-done">
               <Sparkles className="text-emerald-300 mx-auto mb-2" size={20} />
               <div className="text-emerald-300 font-medium mb-1">You&apos;re all set.</div>
-              <div className="text-nex-chrome text-sm">Your NEX team will reach out with next steps.</div>
+              <div className="text-nex-chrome text-sm">The Exchange Alliance team will reach out with next steps.</div>
             </div>
           )}
         </div>

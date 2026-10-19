@@ -32,9 +32,9 @@ const ContactsListPage = () => {
   // Selection + broadcast
   const [selected, setSelected] = useState(new Set());
   const [showBcast, setShowBcast] = useState(false);
-  const [bcastMsg, setBcastMsg] = useState("Hi {first_name}, quick update from NEX. Reply YES to schedule a call.");
+  const [bcastMsg, setBcastMsg] = useState("Hi {first_name}, quick update from The Exchange Alliance. Reply YES to schedule a call.");
   const [bcastGenLink, setBcastGenLink] = useState(false);
-  const [bcastTitle, setBcastTitle] = useState("Your NEX update");
+  const [bcastTitle, setBcastTitle] = useState("Your Exchange Alliance update");
   const [bcastSending, setBcastSending] = useState(false);
   // add form
   const [name, setName] = useState("");

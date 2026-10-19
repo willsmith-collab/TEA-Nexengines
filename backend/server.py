@@ -1752,7 +1752,7 @@ async def sms_test_send(payload: SmsTestSendIn, current=Depends(get_current_user
     (enabled flag, credentials, E.164) applies."""
     normalized = normalize_e164(payload.phone) or payload.phone
     body = (payload.message or "").strip() or (
-        f"NEX SMS test · {datetime.now(timezone.utc).strftime('%b %d %H:%M UTC')} · "
+        f"TEA SMS test · {datetime.now(timezone.utc).strftime('%b %d %H:%M UTC')} · "
         f"sent by {current.get('email')}"
     )
     kind = (payload.recipient_kind or "admin").lower()
@@ -1796,7 +1796,7 @@ async def sandbox_share(payload: SandboxShareIn, current=Depends(get_current_use
         html = f"""
         <div style="font-family:Inter,Arial,sans-serif;color:#0f172a;line-height:1.6;">
           <p>Hi {name},</p>
-          <p>{sender} put together a live, interactive walkthrough of what our platform can do for your business.</p>
+          <p>{sender} put together a live, interactive walkthrough of how we move residents from crisis to self-sufficiency — and how your organization can partner with us.</p>
           <p style="margin:24px 0;">
             <a href="{url}" style="background:linear-gradient(135deg,#1E40AF,#0891B2);color:#fff;padding:14px 24px;
                border-radius:10px;text-decoration:none;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;
@@ -1807,13 +1807,13 @@ async def sandbox_share(payload: SandboxShareIn, current=Depends(get_current_use
           <p style="color:#94a3b8;font-size:12px;margin-top:32px;">— {sender}<br/>{url}</p>
         </div>
         """
-        email_id = await send_email_safe(to, f"{sender} · Live Sandbox Walkthrough", html)
+        email_id = await send_email_safe(to, f"{sender} · Partnership Walkthrough", html)
         return {"success": bool(email_id), "channel": "email", "provider_id": email_id}
 
     # SMS path
     normalized = normalize_e164(to) or to
     body = (
-        f"Hi {name}, {sender} put together a live sandbox of our platform for your business. "
+        f"Hi {name}, {sender} put together a live walkthrough of how you can partner with us. "
         f"Walk through it here: {url} (48h session · test card 4242 4242 4242 4242)"
     )
     result = await sms_engine.send(
@@ -1835,10 +1835,10 @@ async def sandbox_share(payload: SandboxShareIn, current=Depends(get_current_use
 # by /documents; metadata lives in the sandbox tutorial_videos collection.
 # ============================================================
 TUTORIAL_KEYS = {"main.overview"} | {
-    f"{industry}.overview" for industry in ("field_services", "legal_finance", "health_wellness")
+    f"{industry}.overview" for industry in ("government", "faith_nonprofit", "business")
 } | {
     f"{industry}.step_{n}"
-    for industry in ("field_services", "legal_finance", "health_wellness")
+    for industry in ("government", "faith_nonprofit", "business")
     for n in range(1, 11)
 }
 

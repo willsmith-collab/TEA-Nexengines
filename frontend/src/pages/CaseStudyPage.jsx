@@ -7,7 +7,7 @@ const CaseStudyPage = () => (
     <CaseStudy />
     <PageCTA
       heading="Your engine. Your outcome. Documented like this."
-      sub="Every NEX engine ships with an audit-ready reporting layer — so when the results come, they're defensible."
+      sub="Every Exchange Alliance program ships with an audit-ready reporting layer — so when the results come, they're defensible."
       secondary={{ to: "/program", label: "See the 3-Phase Program" }}
     />
   </div>

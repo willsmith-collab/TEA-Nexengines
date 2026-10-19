@@ -16,15 +16,15 @@ const PHASES = [
     icon: Cpu,
     kicker: "The Engine",
     title: "Empowerment Infrastructure",
-    body: "We deploy your custom NEX Engine — automating inventory, tracking, scheduling and communication bottlenecks in weeks, not quarters.",
-    tag: "NEX Deploy",
+    body: "We bring you onto The Exchange Alliance platform — automating inventory, tracking, scheduling and communication bottlenecks in weeks, not quarters.",
+    tag: "TEA Onboard",
   },
   {
     n: "03",
     icon: TrendingUp,
     kicker: "The LLC Core",
     title: "Business Development",
-    body: "We use live data from your NEX Engine to help you scale revenue, defend margin, and make the next hire, purchase, or pivot with proof.",
+    body: "We use live data from The Exchange Alliance to help you scale revenue, defend margin, and make the next hire, purchase, or pivot with proof.",
     tag: "Scale · Retain",
   },
 ];
@@ -42,7 +42,7 @@ const EmpowermentTimeline = () => {
             One framework. <span className="italic text-nex-gold">Three phases.</span> Every client.
           </h2>
           <p className="text-nex-chrome text-lg leading-relaxed">
-            NEX doesn't sell software. LIFE doesn't sell consulting. Together they deliver a single, elite empowerment program that stacks training, infrastructure, and revenue development into one thread of accountability.
+            TEA doesn't sell software. LIFE doesn't sell consulting. Together they deliver a single, elite empowerment program that stacks training, infrastructure, and revenue development into one thread of accountability.
           </p>
         </div>
 

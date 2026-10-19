@@ -162,15 +162,15 @@ const AppRoutes = () => {
           {/* The Exchange Alliance OS — universal core layout */}
           <Route path="/os" element={<ProtectedRoute><OsPage /></ProtectedRoute>} />
           {/* Public NDS-1 prospect demo — same layout as /os, sandboxed writes */}
-          <Route path="/demo" element={<DemoPage />} />
+          <Route path="/demo" element={<Navigate to="/sandbox" replace />} />
           {/* Client Demo Directory — public list → unlock → client page */}
-          <Route path="/demos" element={<DemoDirectoryPage />} />
+          <Route path="/demos" element={<Navigate to="/sandbox" replace />} />
           <Route path="/demos/:slug/unlock" element={<DemoUnlockPage />} />
           <Route path="/demos/:slug" element={<ClientDemoPage />} />
           <Route path="/d/:token" element={<ShareLinkPage />} />
           <Route path="/demo/:slug/preview" element={<DemoPreviewPage />} />
           {/* Client preview */}
-          <Route path="/new-brief" element={<NewBriefPage />} />
+          <Route path="/new-brief" element={<Navigate to="/sandbox" replace />} />
           <Route path="/preview/:slug" element={<PreviewPublic />} />
           <Route path="/login" element={<PortalLoginPage />} />
           <Route path="/portal/resident" element={<ResidentPortalPage />} />
@@ -189,11 +189,11 @@ const AppRoutes = () => {
         <PublicShell bare={pathname === "/"}>
           <Routes>
             <Route path="/" element={<HomePage />} />
-            <Route path="/engines" element={<EnginesPage />} />
+            <Route path="/engines" element={<Navigate to="/sandbox" replace />} />
             <Route path="/case-study" element={<CaseStudyPage />} />
-            <Route path="/program" element={<ProgramPage />} />
-            <Route path="/pricing" element={<PricingPage />} />
-            <Route path="/founder" element={<FounderPage />} />
+            <Route path="/program" element={<Navigate to="/sandbox" replace />} />
+            <Route path="/pricing" element={<Navigate to="/sandbox" replace />} />
+            <Route path="/founder" element={<Navigate to="/sandbox" replace />} />
           </Routes>
         </PublicShell>
       )}
