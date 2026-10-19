@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the TEA rebrand and partnership demo. Backend: 9/9 pytest passed. Sandbox session defaults to 'government'. The 3 presets (government/faith_nonprofit/business) have TEA terms (referral/case/case manager; partner/commitment/volunteer; employer/opening/job coach) and no HVAC/patient/legal/NexEngines words. Old keys are rejected with 400 on create and switch. /industries lists only the 3 new keys. QA SA finance reports return PDFs named TEA-PL-*, TEA-K1-Summary-*, TEA-Tax-Package-*. Frontend: /sandbox header reads 'The Exchange Alliance · PARTNERSHIP DEMO' with no NEXENGINES. The 3 chips re-theme the page (blue/purple/green) and KPIs. The Impact Flow shows 6 TEA steps per partner and all 6 drawers open with 10/10 coaching text (checked for government and business; faith_nonprofit step 1 checked). No banned wording in the page body for any partner. Phone (390px) has no horizontal overflow. All 7 redirects (/demo /demos /new-brief /engines /program /pricing /founder) go to /sandbox. /case-study loads with TEA wording. Home: nav 'Partner Demo', hero-demo-cta and footer-demo-link point to /sandbox with no target (same tab), and the hero click stayed in the same tab. footer-tech-credit = 'Technology by Next Engines'. No nexengines.com in the home HTML. /privacy has no NEXENGINES and shows the TEA platform plus the tech credit. Checkout success/cancel and /preview/:slug show '← Back to The Exchange Alliance'. /r/<invalid> shows THE EXCHANGE ALLIANCE. One real bug: the sandbox share email text is not updated (see backend_issues). No email or SMS was sent.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST sandbox share (backend/server.py ~1811)", "issue": "The email subject now says 'Partnership Walkthrough', but the body still reads: \"You'll be able to pick your industry (Field Services, Legal, or Health) and every screen will re-theme to your world.\" It should name Government, Churches & Nonprofits, or Businesses. The CTA button also still says 'Open the Sandbox' (could be 'Open the Partnership Demo'). The SMS body is fine."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/sandbox", "issues": [
+        "Leftover sales copy: heading 'Every operation your business runs — in one platform' and Impact Flow subtitle 'From first contact to lifetime customer' (SandboxPage.jsx lines 387 and 679). These read oddly for Government and Church partners. Consider wording per partner type.",
+        "Step drawer intake form uses generic placeholder 'e.g. Acme Corp' and label 'Business / Notes' for every partner type (e.g. 'Referral name' with 'e.g. Acme Corp').",
+        "Phone: the 'Re-skinned to …' toast covers the header and drawer title for a few seconds after switching partner type."
+      ]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_tea_rebrand_sandbox.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "In backend/server.py sandbox share email (~line 1811), replace '(Field Services, Legal, or Health)' with '(Government, Churches & Nonprofits, or Businesses)'. Optionally rename the 'Open the Sandbox' button.",
+    "Optional: make the generic sandbox heading/subtitle and the drawer placeholder 'e.g. Acme Corp' / 'Business / Notes' partner-aware.",
+    "Optional cleanup: unrouted legacy files still say NEXENGINES (legacy/components/Hero.jsx, legacy/pages/VerifiedPartnershipsPage.jsx, legacy/pages/SecurityCompliance.jsx). DemoPreviewPage.jsx PREVIEW_DEMOS still lists 'nexengines.com'."
+  ],
+  "critical_code_review_comments": [
+    "The share email body was missed in the rebrand; the subject was updated but not the industry list in the body.",
+    "Legacy NEXENGINES strings are only in unrouted legacy/ files. They are not visible to users now but could come back if those files are reused."
+  ],
+  "updated_files": ["/app/backend/tests/test_tea_rebrand_sandbox.py"],
+  "success_rate": {"backend": "100% (9/9); the share email copy bug was found by code review", "frontend": "~97% (all requested flows pass; minor copy/design notes only)"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / QaSuper2026!x worked for the finance report endpoints.",
+  "seed_data_creation": "Only throwaway sandbox sessions (48h TTL). No email or SMS was sent.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sandbox API: POST /api/sandbox/session {industry?}, POST /api/sandbox/session/{id}/switch {industry}, GET /api/sandbox/industries. Steps use data-testid step-1..6, the drawer is data-testid drawer / drawer-close, and the coaching card is score10-overlay. Leave about 1s after closing a drawer before clicking the next step. Never call the sandbox share endpoint (it sends live email/SMS). Brute-force lockout was not tested, to avoid locking the QA account."
+}

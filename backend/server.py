@@ -1800,10 +1800,9 @@ async def sandbox_share(payload: SandboxShareIn, current=Depends(get_current_use
           <p style="margin:24px 0;">
             <a href="{url}" style="background:linear-gradient(135deg,#1E40AF,#0891B2);color:#fff;padding:14px 24px;
                border-radius:10px;text-decoration:none;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;
-               font-size:13px;display:inline-block;">Open the Sandbox &rarr;</a>
+               font-size:13px;display:inline-block;">Open the Partnership Demo &rarr;</a>
           </p>
-          <p style="color:#64748b;font-size:13px;">You'll be able to pick your industry (Field Services, Legal, or Health) and every screen will
-          re-theme to your world. Test-mode payments accept card <strong>4242 4242 4242 4242</strong>. Your session stays active for 48 hours.</p>
+          <p style="color:#64748b;font-size:13px;">Pick how you'd partner with us (Government, Churches &amp; Nonprofits, or Businesses) and every screen re-themes to show the impact you'd make. Your demo stays open for 48 hours.</p>
           <p style="color:#94a3b8;font-size:12px;margin-top:32px;">— {sender}<br/>{url}</p>
         </div>
         """

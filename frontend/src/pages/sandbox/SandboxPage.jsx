@@ -215,7 +215,7 @@ const SandboxPage = ({ isPresenter = false }) => {
     await axios.post(`${API}/sandbox/session/${session.id}/switch`, { industry: key });
     await refresh(session.id);
     setLoading(false);
-    toast.success(`Re-skinned to ${INDUSTRY_THEME[key]?.label}`);
+    toast.success(`Showing ${INDUSTRY_THEME[key]?.label}`, { position: "bottom-center", duration: 1500 });
   };
 
   const purge = async () => {
@@ -384,7 +384,7 @@ const SandboxPage = ({ isPresenter = false }) => {
                 20 · Capabilities Showcase
               </div>
               <h2 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">
-                Every operation your business runs — in one platform
+                Everything behind the partnership — in one platform
               </h2>
             </div>
             <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400">
@@ -676,7 +676,7 @@ const IndustryFlow = ({ steps, theme, onOpen }) => (
         </div>
         <div>
           <div className="text-[10px] uppercase font-bold tracking-[0.25em]" style={{ color: theme.primary }}>Partnership Impact Flow</div>
-          <div className="text-sm font-semibold text-slate-800">From first contact to lifetime customer — click any step for a Score 10 coaching card.</div>
+          <div className="text-sm font-semibold text-slate-800">From first contact to lasting impact — click any step for a Score 10 coaching card.</div>
         </div>
       </div>
     </div>
@@ -768,10 +768,10 @@ const IntakeBody = ({ preset, session, refresh, close }) => {
     <div className="space-y-3">
       <div>
         <label className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1 block">{t.contact} name</label>
-        <input value={name} onChange={e=>setName(e.target.value)} className={inputCls} placeholder={`e.g. Acme Corp`} data-testid="intake-name" />
+        <input value={name} onChange={e=>setName(e.target.value)} className={inputCls} placeholder={`e.g. ${preset?.sample_customers?.[0]?.name || "Grace Fellowship Church"}`} data-testid="intake-name" />
       </div>
       <div>
-        <label className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1 block">Business / notes</label>
+        <label className="text-[10px] uppercase font-bold tracking-wider text-slate-500 mb-1 block">Organization / notes</label>
         <input value={busi} onChange={e=>setBusi(e.target.value)} className={inputCls} placeholder="Optional detail" data-testid="intake-busi" />
       </div>
       <button data-testid="intake-submit" onClick={submit} disabled={busy} {...btnPrimary(theme)}>
