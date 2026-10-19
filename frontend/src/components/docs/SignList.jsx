@@ -34,7 +34,7 @@ function SignOne({ api, base, doc, onDone, onBack, prefix }) {
         <button type="button" onClick={() => setWizard(true)} data-testid={`${prefix}-submit`} className={`${btn} w-full sm:w-auto bg-[#d4a017] text-black`}>
           <PenLine className="h-4 w-4" /> {read ? "Acknowledge" : blanks.length ? "Fill in & sign" : "Sign"}</button>)}
       {err && <p data-testid={`${prefix}-error`} className="text-sm text-red-300">{err}</p>}
-      <SignWizard api={api} base={base} docs={wizardDocs} seed={fills} open={wizard} onClose={() => setWizard(false)} onDone={onDone} prefix={`${prefix}-wizard`} />
+      <SignWizard api={api} base={base} docs={wizardDocs} seed={fills} open={wizard} onClose={(signed) => { setWizard(false); if (signed) onDone(); }} prefix={`${prefix}-wizard`} />
     </div>
   );
 }
@@ -60,7 +60,7 @@ export function SignList({ api, base, prefix = "my-docs", onCount }) {
   if (!rows.length) return <p data-testid={`${prefix}-empty`} className="text-sm text-white/60">No documents for you right now.</p>;
   const waiting = rows.filter((x) => x.status === "pending");
   return (<>
-      <SignWizard api={api} base={base} docs={waitingDocs} open={wizard} onClose={() => { setWizard(false); load(); }} onDone={load} prefix={`${prefix}-wizard`} />
+      <SignWizard api={api} base={base} docs={waitingDocs} open={wizard} onClose={() => { setWizard(false); load(); }} prefix={`${prefix}-wizard`} />
     <div data-testid={prefix} className="space-y-3">
       <p data-testid={`${prefix}-summary`} className={`text-sm ${waiting.length ? "text-[#d4a017]" : "text-emerald-300"}`}>
         {waiting.length ? `You have ${waiting.length} document${waiting.length > 1 ? "s" : ""} to sign. Each one takes about a minute.` : "All done. Everything is signed."}</p>

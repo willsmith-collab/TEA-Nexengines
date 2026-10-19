@@ -1,0 +1,42 @@
+{
+  "summary": "Tested the resident-portal signing pop-up (SignWizard/SignList, prefix portal-docs) and the signed-PDF output. I seeded 3 TESTSIGN doc_requests for Z-WILL directly in Mongo: Emergency Medical, Clinical HIPAA, and TESTSIGN_LIB, a temporary copy of the Media Release with no pmc_* fields plus an extra 'fill' blank that shares a label with Emergency Medical, so the shared-blank de-dupe and the PMC fallback could both be checked. Working: ProfileStep confirm, then the pop-up opens by itself; 'Start signing' opens it for all pending docs; the questions go one at a time ('Question 1 of N'); a blank with the same label in two docs is asked once (label match ignores case and extra spaces, 'Used in' lists both titles); Next stays disabled until a required blank is filled; Back keeps the answer; Enter moves on; the Great Vibes script preview works and the font loads; submit stays disabled until a name is typed and the box is ticked; 'Adopt & sign all N' signs every doc; the single-doc 'Fill in & sign' passes the yellow-box value into the pop-up and signs; mobile 390px fits (dialog 374px wide, no horizontal overflow). Signed PDFs: the certificate page has the resident's script signature; docs with PMC fields have all three PMC script names on the sign-off line; the no-PMC doc's certificate has a 'Program Management Committee' block with William Smith, Heather Alexander and Andrew McDonald; blank answers and the signature/date are stamped in the boxes. BUG: the 'All signed' done screen (wizard-done) never appears, in either the all-docs pop-up or the single-doc pop-up. The documents do get signed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "do_sign / layout.stamp", "issue": "Cosmetic: on the 'PMC ACCEPTANCE & EXECUTION SIGN-OFF' line, the PMC script names are so big that their tops touch the heading rule above (Emergency Medical page 2)."},
+      {"endpoint": "library source PDFs", "issue": "Already in the source files: the 3-page library PDFs (e.g. Emergency Medical) break pages oddly. The footer 'Page 1 of 2' sits at the top of PDF page 2, and PDF page 3 holds only the 'Page 2 of 2' footer."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SignWizard (from SignList, all pending docs)", "issue": "After 'Adopt & sign all N' succeeds, the done screen does not appear. Instead the dialog drops back to 'Adopt your signature · 0 document' with the name still filled in, the agree box cleared, and an 'Adopt & sign' button. RCA: SignList passes onDone={load}, so load() refreshes the list and waitingDocs becomes []. The docs prop changes, and the reset useEffect([open, docs]) clears forms and done; with docs.length===0, 'finished' is false. Fix: freeze the docs list when the pop-up opens (e.g. a useState/useRef snapshot set when open turns true), or only reload the list on Close (onClose already calls load). Also fix the grammar: '0 document'.", "selector": "[data-testid=portal-docs-wizard-done]", "priority": "HIGH"},
+      {"component": "SignOne single-doc pop-up", "issue": "The done screen does not appear here either. onDone -> nextUp -> load().then(setOpen(null)) unmounts SignOne and its pop-up right away, so the resident gets no confirmation; the list just reappears with the row showing 'Done'. Fix: wait for Close before calling nextUp, or show a toast.", "selector": "[data-testid=portal-docs-doc-wizard-done]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Discoverability of the pop-up", "issue": "SignList only appears in the resident portal's 'More' tab, so the pop-up opens only after the resident goes there. The Home tab has no banner or badge for pending documents, so a resident who was just sent documents never sees the pop-up unless they open More. Consider auto-opening on Home or adding a 'You have N documents to sign' banner there.", "affected_selectors": ["portal-toptab-more", "portal-tab-more", "tab-home"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_doc_sign_wizard.py", "/app/backend/tests/_seed_testsign.py", "/app/test_reports/pytest/pytest_doc_sign_wizard.xml"],
+  "action_items": [
+    "HIGH: SignWizard must keep the doc list it opened with. Right now load() on onDone changes the docs prop, resets the wizard, and leaves it on 'Adopt your signature · 0 document' instead of the 'All signed' screen.",
+    "MEDIUM: Single-doc pop-up: delay nextUp/setOpen(null) until the user clicks Close so the done screen shows.",
+    "LOW: Show pending documents (banner or auto-open) on the resident Home tab, not only under More.",
+    "LOW: Pluralise '0 document' / 'document(s)' correctly in the SignWizard description.",
+    "LOW (cosmetic): Shrink the PMC script stamp size a little so it doesn't touch the heading rule."
+  ],
+  "critical_code_review_comments": [
+    "SignWizard useEffect([open, docs]) re-runs whenever the parent hands it a new docs array (any list reload), wiping progress. Make the docs a snapshot taken when the pop-up opens.",
+    "SignWizard.signAll calls onDone even when docs is empty (0 docs -> nothing signed -> onDone).",
+    "Blank de-dupe in the frontend uses keyOf(label); the backend requires every editable 'fill' to be filled. Consistent, but two blanks with the same label on ONE doc will always get the same answer. Acceptable by design.",
+    "The SignList auto-open ref resets on every remount (tab switch), so the pop-up reopens each time the resident comes back to More while docs are pending. Probably intended, but it could annoy users."
+  ],
+  "updated_files": ["/app/backend/tests/test_doc_sign_wizard.py", "/app/backend/tests/_seed_testsign.py"],
+  "success_rate": {"backend": "100% (5/5 pytest)", "frontend": "85% (all steps work; done screen never appears in either pop-up)"},
+  "seed_data_creation": "Created TESTSIGN_1..3 doc_requests and the temporary doc_library TESTSIGN_LIB with tests/_seed_testsign.py, then deleted them all with 'cleanup' (verified 0 left). Signed PDFs remain in object storage at docs/signed/TESTSIGN_n.pdf. Z-WILL's doc_profiles record now has completed_at set because the ProfileStep confirm was clicked. program_agreement_signed_at on Z-WILL was not changed.",
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x; resident portal via POST /api/re/residents/{rid}/portal-session",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To retest: python /app/backend/tests/_seed_testsign.py seed (needs Z-WILL's profile confirmed; it already is), get a portal token, open /portal/resident?token=..., click More (portal-toptab-more on desktop, portal-tab-more on mobile). Sign through the pop-up using answers 'TESTSIGN Peanut allergy' (Emergency + TESTSIGN_LIB shared label) and 'TESTSIGN Dr Clinic' (HIPAA), name 'Z-Will Smith'. Then run REACT_APP_BACKEND_URL=... pytest tests/test_doc_sign_wizard.py, and finally python tests/_seed_testsign.py cleanup. Check that portal-docs-wizard-done and portal-docs-doc-wizard-done appear after signing.",
+  "rca of the issue": "Done screen missing: SignList.jsx line 63 passes onDone={load} to SignWizard. load() replaces data, so waitingDocs (a useMemo on data) becomes a new empty array. SignWizard.jsx lines 19-24 have useEffect([open, docs]) that resets forms/step/done, so finished = done.length===docs.length && docs.length>0 is false. The dialog stays open showing the adopt step for 0 docs. Reproduce: seed 2 pending docs, More tab, answer the blanks, adopt & sign all 2: both rows show Done, but the dialog shows 'Adopt your signature · 0 document'. Mitigation: snapshot the docs when the pop-up opens (const [list,setList]=useState([]); useEffect(()=>{if(open) setList(docs)},[open])) and use that list everywhere, or move load() to onClose only."
+}

@@ -127,7 +127,7 @@ def stamp(pdf: bytes, fields: list, values: dict) -> bytes:
                 text = str(values[f["id"]]).strip()
                 x, top, w, h = f["x"] * pw, ph - f["y"] * ph, f["w"] * pw, f["h"] * ph
                 font = SCRIPT_FONT if f["key"] in SCRIPT else "Helvetica"
-                size = _fit(c, text, font, min(h * (0.95 if font == SCRIPT_FONT else 0.72), 26 if font == SCRIPT_FONT else 11), w - 4)
+                size = _fit(c, text, font, min(h * (0.8 if font == SCRIPT_FONT else 0.72), 22 if font == SCRIPT_FONT else 11), w - 4)
                 c.setFillColor(HexColor("#0b1f4d"))
                 c.setFont(font, size)
                 c.drawString(x + 2, top - h + max(2, (h - size) / 2 + 1), text)

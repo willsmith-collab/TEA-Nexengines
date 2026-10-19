@@ -3,13 +3,24 @@ import { TeaWordmark } from "@/components/TeaWordmark";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { RESIDENT_TOKEN_KEY } from "@/pages/PortalLoginPage";
 import axios from "axios";
-import { Loader2, CheckCircle2, LogOut, PlayCircle, Home, Wallet, CalendarDays, CalendarPlus, MessageSquare, Target, Menu } from "lucide-react";
+import { Loader2, CheckCircle2, LogOut, PlayCircle, Home, Wallet, CalendarDays, CalendarPlus, MessageSquare, Target, Menu, PenLine } from "lucide-react";
 import { PortalScreen, Tile } from "@/components/portal/lp/PortalScreen";
 import LessonGate from "@/components/portal/lp/LessonGate";
 import MoneyTab from "@/components/portal/lp/MoneyTab";
 import CalendarTab from "@/components/portal/lp/CalendarTab";
 import ProgramTab from "@/components/portal/lp/ProgramTab";
 import { LifePassCard, ProfileCard, RoomReadyCard } from "@/components/portal/lp/HomeCards";
+
+function DocsWaitingBanner({ token, onOpen }) {
+  const [n, setN] = useState(0);
+  useEffect(() => { residentDocsApi(token).get("/resident").then((d) => setN(d.waiting || 0)).catch(() => {}); }, [token]);
+  if (!n) return null;
+  return (
+    <button type="button" onClick={onOpen} data-testid="home-docs-banner" className="w-full flex items-center gap-3 rounded-xl border border-[#d4a017]/60 bg-[#d4a017]/10 p-4 text-left">
+      <PenLine className="h-6 w-6 text-[#d4a017]" /><span><span className="block font-medium">You have {n} document{n === 1 ? "" : "s"} to sign</span><span className="text-xs text-white/60">Tap to fill in the blanks and adopt your signature</span></span>
+    </button>
+  );
+}
 
 const TABS = [["home", "Home", Home], ["money", "Money", Wallet], ["calendar", "Calendar", CalendarDays], ["program", "Program", Target], ["more", "More", Menu]];
 import { PillarProgress } from "@/components/nds/windows/pillar/PillarProgress";
@@ -146,6 +157,7 @@ export default function ResidentPortalPage() {
                 <h1 data-testid="portal-greeting" className="text-4xl sm:text-5xl font-semibold">Hi {data.resident.first_name}.</h1>
                 <p className="text-white/60 text-sm">Phase {data.resident.current_phase} · Day {data.participant_state.program_day_current} · {data.participant_state.completion_pct}% of the program complete</p>
                 <AddToHomeScreen />
+                <DocsWaitingBanner token={token} onOpen={() => go("more")} />
                 <WeeklyQuestions token={token} />
                 <LifePassCard token={token} />
                 <RoomReadyCard token={token} />

@@ -7,7 +7,8 @@ const btn = "inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.
 const keyOf = (f) => f.label.trim().toLowerCase().replace(/\s+/g, " ");
 
 /** Pop-up: answer each blank once (shared across every document), adopt a script signature once, sign them all. */
-export function SignWizard({ api, base, docs, seed = {}, open, onClose, onDone, prefix = "sign-wizard" }) {
+export function SignWizard({ api, base, docs: liveDocs, seed = {}, open, onClose, prefix = "sign-wizard" }) {
+  const [docs, setDocs] = useState([]);
   const [forms, setForms] = useState(null);
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -18,10 +19,11 @@ export function SignWizard({ api, base, docs, seed = {}, open, onClose, onDone, 
   const [errors, setErrors] = useState([]);
   useEffect(() => {
     if (!open) return;
-    setForms(null); setStep(0); setDone([]); setErrors([]); setAgree(false);
+    const docs = liveDocs;
+    setDocs(docs); setForms(null); setStep(0); setDone([]); setErrors([]); setAgree(false);
     Promise.all(docs.map((d) => api.get(`${base}/${d.id}/form`).then((f) => [d.id, f]).catch(() => [d.id, { fields: [] }])))
       .then((rows) => setForms(Object.fromEntries(rows)));
-  }, [open, docs, api, base]);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const blanks = useMemo(() => {
     const m = new Map();
     docs.forEach((d) => (forms?.[d.id]?.fields || []).filter((f) => f.editable).forEach((f) => {
@@ -51,22 +53,21 @@ export function SignWizard({ api, base, docs, seed = {}, open, onClose, onDone, 
       try { await api.post(`${base}/${d.id}/sign`, { typed_name: name, agree, fills }); ok.push(d.id); } catch (e) { bad.push(`${d.title}: ${docsErr(e)}`); }
     }
     setDone(ok); setErrors(bad); setBusy(false);
-    if (!bad.length) onDone?.();
   };
   const finished = done.length === docs.length && docs.length > 0;
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose(done.length > 0)}>
       <DialogContent data-testid={prefix} className="bg-[#0b0f17] border-white/10 text-white max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle data-testid={`${prefix}-title`}>{finished ? "All signed" : step < adoptStep ? "Fill in the blanks" : "Adopt your signature"}</DialogTitle>
           <DialogDescription className="text-white/60">
-            {docs.length} document{docs.length > 1 ? "s" : ""} · {finished ? "nothing left to do" : step < adoptStep ? `Question ${step + 1} of ${blanks.length} · you answer each one once, it fills every document` : "your signature goes on every document below"}
+            {docs.length} document{docs.length === 1 ? "" : "s"} · {finished ? "nothing left to do" : step < adoptStep ? `Question ${step + 1} of ${blanks.length} · you answer each one once, it fills every document` : "your signature goes on every document below"}
           </DialogDescription>
         </DialogHeader>
         {!forms ? <div className="py-8 flex justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div> : finished ? (
           <div className="space-y-4" data-testid={`${prefix}-done`}>
             <p className="text-emerald-300 flex items-center gap-2"><CheckCircle2 className="h-5 w-5" /> You signed {docs.length} document{docs.length > 1 ? "s" : ""}.</p>
-            <button type="button" onClick={onClose} data-testid={`${prefix}-close`} className={`${btn} w-full bg-[#d4a017] text-black`}>Close</button>
+            <button type="button" onClick={() => onClose(true)} data-testid={`${prefix}-close`} className={`${btn} w-full bg-[#d4a017] text-black`}>Close</button>
           </div>
         ) : step < adoptStep ? (
           <div className="space-y-4">
