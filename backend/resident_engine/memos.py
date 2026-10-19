@@ -43,6 +43,15 @@ def portal_reply(res: dict, text: str) -> dict:
 
 
 _reply_from_portal = portal_reply
+_HOOKS = {}
+
+
+async def notify_staff_of_reply(m: dict, res: dict, rep: dict) -> None:
+    """Text the staff member on a memo thread when the resident (not staff viewing-as) replies."""
+    if rep["by_kind"] == "resident" and _HOOKS.get("text_staff"):
+        staff_id = (m.get("to_staff") or {}).get("id") or (m.get("author") or {}).get("id")
+        name = res.get("preferred_name") or res.get("first_name") or "A resident"
+        await _HOOKS["text_staff"](staff_id, f"TEA: {name} replied to \"{m['subject'][:60]}\" · open their Memo Board to read it.")
 
 
 def build(db, get_user, send_sms=None) -> APIRouter:
@@ -79,6 +88,8 @@ def build(db, get_user, send_sms=None) -> APIRouter:
             return {"status": (out or {}).get("status", "sent") if isinstance(out, dict) else "sent"}
         except Exception as e:  # noqa: BLE001
             return {"status": "error", "error": str(e)[:200]}
+
+    _HOOKS["text_staff"] = _text_staff
 
     @r.get("/memos")
     async def list_memos(resident_id: str, include_archived: bool = False, user=Depends(get_user)):
@@ -133,7 +144,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
     @r.post("/portal/memos", status_code=201)
     async def portal_new_memo(body: ResidentMemoIn, token: str):
         res = await resident_for_token(db, token)
-        to = await db.users.find_one({"id": body.staff_id, "email": {"$nin": list(TEST_EMAILS)}}, {"_id": 0, "id": 1, "name": 1})
+        to = await db.users.find_one({"id": body.staff_id, "email": {"$nin": list(TEST_EMAILS)}, "role": {"$in": ["staff", "super_admin", "admin"]}, "disabled": {"$ne": True}}, {"_id": 0, "id": 1, "name": 1})
         if not to:
             raise HTTPException(status_code=404, detail="Pick a staff member")
         first = _reply_from_portal(res, body.body)
@@ -155,10 +166,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
             raise HTTPException(status_code=409, detail="Memo is archived")
         rep = _reply_from_portal(res, body.body)
         await M.update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": rep["by_kind"]}})
-        if rep["by_kind"] == "resident":
-            staff_id = (m.get("to_staff") or {}).get("id") or (m.get("author") or {}).get("id")
-            name = res.get("preferred_name") or res.get("first_name") or "A resident"
-            await _text_staff(staff_id, f"TEA: {name} replied to \"{m['subject'][:60]}\" · open their Memo Board to read it.")
+        await notify_staff_of_reply(m, res, rep)
         return {"ok": True, "reply": rep}
 
     return r

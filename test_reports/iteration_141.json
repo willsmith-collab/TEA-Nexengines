@@ -1,0 +1,39 @@
+{
+  "summary": "Tested resident->staff memos (API + portal UI), the Tier 3 'Fix here' inline panels for all 17 fixable cards, Incidents (no Fix here), Open Resident, the Recent Activity position, and mobile 390. Backend pytest: 9/9 passed. Frontend: almost everything works. One gap: the Memos 'Fix here' panel is read-only, so staff can't reply from inside the sheet. Before sending anything, staff mobile numbers were moved to _bak_mobile and no SMS went out. Afterwards they were restored (verified: all 3 have mobile_phone_number, no _bak_mobile), and all ZTEST memos were deleted (0 left).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/re/portal/memos", "issue": "staff_id is only checked against TEST_EMAILS. It is not checked for role in (staff, admin, super_admin) or disabled!=true, which the memo-staff dropdown does check. A crafted request can send a memo to a disabled user."},
+      {"endpoint": "POST /api/lp/.../portal/resident/memos/{mid}/reply (lifepass_portal.py memo_reply)", "issue": "This second resident reply path never calls _text_staff, so replies sent through the Life Pass PIN app API don't text staff. Only /api/re/portal/memos/{mid}/replies texts staff."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ResidentFixPanel memos -> MemoBoardTab", "issue": "The Memos Fix here panel renders MemoBoardTab without manage, so it shows 'Read-only · post and reply on the Memo Board card'. There is no reply box or post form, so the memo can't be fixed in place. Fix: render <MemoBoardTab resident manage /> for the memos key in ResidentFixPanel.", "selector": "[data-testid=rd-fix-panel-<id>] [data-testid=memo-readonly-note]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Portal new memo", "issue": "The success message always says 'Sent. They'll get a text.', even when sms.status is no_phone, sms_not_configured or error. The API removes sms from the response, so the UI can't tell. Minor.", "affected_selectors": ["portal-memo-new-msg"]}
+    ],
+    "design_issues": [
+      {"screen": "rd-sheet at mobile 390", "issues": ["The sheet bounding box was 374x776 in an 844px-tall viewport, and dashboard cards show below the sheet in the screenshot. Likely a height/inset issue, low priority. No horizontal overflow (scrollWidth == clientWidth == 373)."]},
+      {"screen": "Staff Memo Board for resident-authored memos", "issues": ["It shows 'no phone on file', but that status is the staff member's phone, not the resident's. Ambiguous wording."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_portal_resident_memos.py", "/app/test_reports/pytest/pytest_portal_memos.xml"],
+  "action_items": [
+    "In ResidentFixPanel, pass manage to MemoBoardTab for the 'memos' card so staff can reply or archive inside the sheet",
+    "(minor) In portal_new_memo, check the staff role and disabled flag the same way portal_staff does",
+    "(minor) Add _text_staff to the lifepass_portal memo_reply path, or route it through memos.portal_reply",
+    "(minor) Make the 'They'll get a text' message conditional, or reword it"
+  ],
+  "critical_code_review_comments": [
+    "ResidentFixPanel maps pillar_verification and pillar_assignment to PILLAR_1_INNER every time. If the item that needs verifying or assigning is on pillar 2, 3 or 4, the panel opens the wrong pillar. Use the pillar id from the dashboard row if one is available.",
+    "Run test_portal_resident_memos.py with -n0. issue_token revokes earlier tokens, so xdist workers invalidate each other's tokens."
+  ],
+  "updated_files": ["/app/backend/tests/test_portal_resident_memos.py"],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "~94% (17 of 18 fix panels fully actionable; memos panel is read-only)"},
+  "seed_data_creation": "Temporary ZTEST memos on Z-WILL SMITH, all deleted. Minted resident tokens with issue_token (this revokes Z-WILL's older magic links).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Before sending any memo: python /tmp/phones.py bak (renames users.mobile_phone_number to _bak_mobile). When done: python /tmp/phones.py restore. Recreate the script if /tmp was cleared. pytest tests/test_portal_resident_memos.py -n0 refuses to run if any staff phone is present. Verified: memo-staff lists Andrew, Heather and William (not QA); the send button stays disabled until all 3 fields are filled; resident view shows 'You → Heather Alexander'; staff viewing-as shows 'QA Super Admin (staff, for Z-WILL)'; replies work; the memo shows up in the Tier 3 Memos card. DOM check: ops-activity-panel comes after Tier 4 'Modular Capabilities'. All pillar panels have no pillar-detail-back. The sheet widens from 512 to 768px when a panel is open. Clicking the name toggles the panel. Incidents has 0 Fix here buttons and has rd-go-engine. open-resident-<id> closes the sheet and opens the Campus Residents window."
+}

@@ -34,5 +34,5 @@ export function FixPanel({ cardKey, residentId, residentName, onChanged }) {
     return p ? <PillarResidentDetail residentId={residentId} residentName={residentName} pillar={p} pillars={pillars} onChanged={onChanged} onBack={null} /> : <Loader2 className="h-4 w-4 animate-spin" />;
   }
   const Tab = TAB[cardKey];
-  return resident ? <Tab resident={resident} onChanged={changed} /> : <Loader2 className="h-4 w-4 animate-spin" />;
+  return resident ? <Tab resident={resident} onChanged={changed} manage /> : <Loader2 className="h-4 w-4 animate-spin" />;
 }

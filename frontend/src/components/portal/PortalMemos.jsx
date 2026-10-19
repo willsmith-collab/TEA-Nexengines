@@ -45,7 +45,7 @@ function NewMemo({ token, onSent }) {
   useEffect(() => { axios.get(`${API}/portal/memo-staff`, { params: { token } }).then((r) => setStaff(r.data.staff)).catch(() => {}); }, [token]);
   const send = async () => {
     setBusy(true); setMsg(null);
-    try { await axios.post(`${API}/portal/memos`, f, { params: { token } }); setF({ staff_id: "", subject: "", body: "" }); setMsg({ ok: true, t: "Sent. They'll get a text." }); onSent(); }
+    try { await axios.post(`${API}/portal/memos`, f, { params: { token } }); setF({ staff_id: "", subject: "", body: "" }); setMsg({ ok: true, t: "Sent. Your staff member has been notified." }); onSent(); }
     catch (e) { setMsg({ ok: false, t: e?.response?.data?.detail || "Couldn't send. Please try again." }); }
     finally { setBusy(false); }
   };
