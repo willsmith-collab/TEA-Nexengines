@@ -18,6 +18,8 @@ import { ArchivePanel } from "./ArchivePanel";
 import ResidentArchiveTab from "./ResidentArchiveTab";
 import { LifePassPin } from "@/components/nds/windows/pillar/LifePassPin";
 import ResidentWeekWidget from "@/components/nds/windows/sch/ResidentWeekWidget";
+import ResidentCards from "@/components/nds/windows/resident/ResidentCards";
+import { useCompactLayout } from "@/lib/compactLayout";
 
 const TABS = [
   ["profile", "Profile", ProfileTab],
@@ -38,7 +40,8 @@ const TABS = [
 export default function ResidentDetail({ residentId, onBack, onChanged, focus }) {
   const [resident, setResident] = useState(null);
   const [error, setError] = useState(null);
-  const [tab, setTab] = useState(focus?.tab || "profile");
+  const { compact } = useCompactLayout();
+  const [tab, setTab] = useState(focus?.tab || (compact ? null : "profile"));
 
   const [docCount, setDocCount] = useState(null);
   const load = () => {
@@ -48,7 +51,8 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
   useEffect(() => { load(); }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = () => { load(); onChanged?.(); };
-  const Active = TABS.find(([id]) => id === tab)[2];
+  const [, tabLabel, Active] = TABS.find(([id]) => id === (tab || "profile"));
+  const cards = compact && !tab;
 
   return (
     <div data-testid="resident-detail" className="flex flex-col h-full" style={{ minHeight: "520px" }}>
@@ -79,7 +83,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
         {resident && <ArchivePanel resident={resident} onChanged={refresh} />}
         {resident && tab === "profile" && resident.status !== "archived" && <div className="mt-3"><LifePassPin residentId={resident.id} /></div>}
         {resident && <ResidentWeekWidget residentId={residentId} />}
-        <div role="tablist" className="mt-3 flex flex-wrap gap-1">
+        {!compact && <div role="tablist" className="mt-3 flex flex-wrap gap-1">
           {TABS.map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
               data-testid={`resident-tab-${id}`}
@@ -88,12 +92,21 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
               {label}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
       <div className="flex-1 overflow-y-auto p-5">
         {error ? <p className="text-red-300 text-sm">{error}</p>
           : !resident ? <div className="flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
-          : <Active resident={resident} onChanged={refresh} focus={focus} />}
+          : cards ? <ResidentCards residentId={residentId} tabs={TABS} onOpen={setTab} />
+          : <>
+            {compact && (
+              <button type="button" onClick={() => setTab(null)} data-testid="resident-cards-back"
+                className="mb-4 inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">
+                <ArrowLeft className="h-3.5 w-3.5" /> All cards · <span className="text-nex-silver">{tabLabel}</span>
+              </button>
+            )}
+            <Active resident={resident} onChanged={refresh} focus={focus} />
+          </>}
       </div>
     </div>
   );

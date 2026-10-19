@@ -1,0 +1,60 @@
+import React, { useEffect, useState } from "react";
+import { Archive, BookOpen, CalendarDays, ChevronRight, ClipboardCheck, FileText, Flag, GraduationCap, MessagesSquare, NotebookPen, Route, Star, User2, Wallet, Briefcase } from "lucide-react";
+import { reApi } from "@/lib/residentApi";
+
+// Same look as the home-screen engine cards: colour bar, icon, title, short line, live status.
+const TONES = {
+  people: { bar: "from-rose-500 to-pink-300", icon: "text-rose-400" },
+  ops: { bar: "from-cyan-500 to-cyan-300", icon: "text-cyan-400" },
+  data: { bar: "from-violet-500 to-fuchsia-400", icon: "text-violet-400" },
+  financial: { bar: "from-emerald-500 to-emerald-300", icon: "text-emerald-400" },
+  comms: { bar: "from-amber-500 to-yellow-300", icon: "text-amber-400" },
+  content: { bar: "from-sky-500 to-indigo-300", icon: "text-sky-400" },
+  system: { bar: "from-brand-blue to-brand-cyan", icon: "text-brand-cyan" },
+};
+
+const META = {
+  profile: [User2, "people", "Personal details, contacts, housing and intake"],
+  vocation: [Briefcase, "ops", "Employer, trade track, readiness and job placements"],
+  roadmap: [Route, "data", "C2C baseline roadmap — where they are and where they're going"],
+  calendar: [CalendarDays, "ops", "Upcoming and past sessions on their schedule"],
+  lifeskills: [GraduationCap, "data", "Life skills chapters, lessons and homework"],
+  financial: [Wallet, "financial", "Balances, paychecks, savings, expenses and ledger"],
+  notes: [NotebookPen, "comms", "Case notes written by staff"],
+  memos: [MessagesSquare, "comms", "Campus memo threads with the resident"],
+  checkins: [ClipboardCheck, "ops", "Room ready, schedule and wellness check-ins"],
+  phase: [Flag, "people", "Program phase and phase change history"],
+  documents: [FileText, "content", "Signed forms, IDs and uploaded files"],
+  reviews: [Star, "content", "Weekly and AI-drafted progress reviews"],
+  archive: [Archive, "system", "Archived records for this resident"],
+};
+
+export default function ResidentCards({ residentId, tabs, onOpen }) {
+  const [live, setLive] = useState({});
+  useEffect(() => { reApi.get(`/residents/${residentId}/cards`).then(setLive).catch(() => setLive({})); }, [residentId]);
+  return (
+    <div data-testid="resident-cards" className="flex flex-col gap-3">
+      {tabs.map(([id, label]) => {
+        const [Icon, tone, desc] = META[id] || [BookOpen, "system", ""];
+        const t = TONES[tone];
+        const s = live[id];
+        return (
+          <button key={id} type="button" onClick={() => onOpen(id)} data-testid={`resident-card-${id}`}
+            className="nds-cap-tile relative overflow-hidden bg-[rgba(17,26,46,0.75)] border border-white/[0.08] shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] text-left pt-4 pb-3 px-4 flex flex-col gap-2 active:scale-[0.99] transition-transform">
+            <span className={`absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r ${t.bar}`} />
+            <div className="flex items-start justify-between gap-2">
+              <div className={`w-8 h-8 grid place-items-center rounded-lg border border-slate-800 bg-navy-950 ${t.icon}`}><Icon className="w-3.5 h-3.5" strokeWidth={1.8} /></div>
+              <ChevronRight className="h-4 w-4 text-slate-500" />
+            </div>
+            <div className="font-serif text-[0.95rem] font-bold text-slate-100 leading-tight">{label}</div>
+            <p className="text-xs text-slate-400 leading-snug">{desc}</p>
+            <div data-testid={`resident-card-${id}-live`} className="border-t border-white/5 pt-2 flex items-baseline gap-2 min-w-0">
+              <span className={`font-mono text-sm ${s?.alert ? "text-amber-300" : "text-slate-100"} shrink-0`}>{s ? s.stat : "…"}</span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500 truncate">{s?.note || ""}</span>
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
