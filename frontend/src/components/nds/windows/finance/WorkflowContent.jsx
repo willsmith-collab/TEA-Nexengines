@@ -6,6 +6,7 @@ import { DocAttach, HistoryList, RefLedger } from "@/components/nds/windows/fina
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { WorkflowActions, WorkflowForm } from "@/components/nds/windows/finance/WorkflowParts";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
+import { BulkBar } from "@/components/nds/windows/finance/WorkflowBulk";
 
 function Detail({ cfg, id, onBack }) {
   const [tab, setTab] = useState("details");
@@ -58,6 +59,7 @@ export default function WorkflowContent({ cfg, initial }) {
   const [adding, setAdding] = useState(!!initial?.adding);
   const [selected, setSelected] = useState(initial?.open || null);
   const [picked, setPicked] = useState(initial?.resident || null);
+  const [checked, setChecked] = useState([]);
   const setStatus = (v) => { pref.set(`${cfg.key}_status`, v); setStatusState(v); };
   const api = cfg.client || finApi;
   const [state, load] = useLoad(() => Promise.all([api.get(cfg.api), api.get(`${cfg.api}/summary`)])
@@ -71,6 +73,10 @@ export default function WorkflowContent({ cfg, initial }) {
   const counts = { all: records.length };
   records.forEach((r) => { counts[r.status] = (counts[r.status] || 0) + 1; });
   const list = status === "all" ? records : records.filter((r) => r.status === status);
+  const bulk = cfg.actions?.some((a) => a.bulk) && isSuper;
+  const pickable = list.filter((r) => cfg.actions.some((a) => a.bulk && a.from.includes(r.status)));
+  const allOn = pickable.length > 0 && pickable.every((r) => checked.includes(r.id));
+  const tick = (id) => setChecked((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   return (
     <div data-testid={`${cfg.testid}-content`} className="flex flex-col h-full">
       <div className="px-5 py-3 border-b border-white/10 space-y-2">
@@ -83,6 +89,13 @@ export default function WorkflowContent({ cfg, initial }) {
         <StatusFilter prefix={cfg.testid} chips={cfg.chips} value={status} onChange={setStatus} counts={counts} />
       </div>
       {adding && <div className="px-5 pt-3">{React.createElement(cfg.CreateForm || WorkflowForm, { cfg, initial: initial?.resident, onPick: setPicked, onCancel: () => { setAdding(false); setPicked(null); }, onDone: () => { setAdding(false); load(); } })}</div>}
+      {bulk && <BulkBar cfg={cfg} records={records} picked={checked} setPicked={setChecked} onDone={load} />}
+      {bulk && pickable.length > 0 && (
+        <label className="px-5 pt-2 flex items-center gap-2 text-xs text-nex-muted cursor-pointer">
+          <input type="checkbox" checked={allOn} onChange={() => setChecked(allOn ? [] : pickable.map((r) => r.id))} data-testid={`${cfg.testid}-select-all`} className="accent-[#d4a017]" />
+          Select all {pickable.length} shown
+        </label>
+      )}
       {list.length ? (
         <ul data-testid={`${cfg.testid}-list`} className="flex-1 overflow-y-auto divide-y divide-white/5">
           {list.map((r) => {
@@ -90,6 +103,8 @@ export default function WorkflowContent({ cfg, initial }) {
             return (
               <li key={r.id} data-testid={`${cfg.testid}-row-${r.id}`} onClick={() => setSelected(r.id)} className="px-5 py-3 space-y-2 cursor-pointer hover:bg-nex-gold/5 transition-colors">
                 <div className="flex flex-wrap items-center gap-3">
+                  {bulk && <input type="checkbox" checked={checked.includes(r.id)} disabled={!pickable.includes(r)} onClick={(e) => e.stopPropagation()} onChange={() => tick(r.id)}
+                    data-testid={`${cfg.testid}-check-${r.id}`} aria-label="Select" className="accent-[#d4a017] h-4 w-4 disabled:opacity-20" />}
                   {cfg.row(r)}
                   {cfg.residentLink !== false && <OpenResidentButton residentId={r.resident_id} name={r.resident_name} testid={`open-resident-${cfg.testid}-${r.id}`} />}
                   <Chip tone={tone} data-testid={`${cfg.testid}-status-${r.id}`}>{l}</Chip>

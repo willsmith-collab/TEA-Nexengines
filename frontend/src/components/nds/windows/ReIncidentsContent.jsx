@@ -43,9 +43,9 @@ const CFG = {
   chips: { open: ["red", "Open"], resolved: ["blue", "Resolved"], escalated: ["orange", "Escalated"], closed: ["grey", "Closed"] },
   form: [],
   actions: [
-    { name: "resolve", label: "Resolve", from: ["open", "escalated"], sa: true, tone: "blue", note: true, placeholder: "Resolution notes (required)" },
+    { name: "resolve", label: "Resolve", bulk: true, from: ["open", "escalated"], sa: true, tone: "blue", note: true, placeholder: "Resolution notes (required)" },
     { name: "escalate", label: "Escalate", from: ["open", "resolved"], sa: true, tone: "red", note: true, placeholder: "Why escalate (required)" },
-    { name: "close", label: "Close", from: ["open", "resolved", "escalated"], sa: true, tone: "green", note: true, optionalNote: true, placeholder: "Closing notes (optional)" },
+    { name: "close", label: "Close", bulk: true, from: ["open", "resolved", "escalated"], sa: true, tone: "green", note: true, optionalNote: true, placeholder: "Closing notes (optional)" },
   ],
   row: (r) => <><span className="text-nex-silver font-medium">{pretty(r.incident_type)}</span><span className="text-xs text-nex-muted">{r.property_name} · {r.incident_date}</span><span className="text-xs text-nex-muted truncate max-w-[220px]">{r.description}</span></>,
   amount: (r) => <span data-testid={`re-inc-sms-${r.id}`} className={`font-mono text-[10px] uppercase ${r.sms_sent ? "text-emerald-300" : "text-yellow-300"}`}>{r.sms_sent ? "SMS sent" : "SMS not sent"}</span>,
