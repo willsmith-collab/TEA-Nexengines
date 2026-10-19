@@ -83,14 +83,14 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                   </Section>
                 )}
 
-                {!demoMode && <RecentActivityPanel />}
-
                 {/* Tier 4 — 20-Capability Roadmap */}
                 <Section scope="nds_root" id="tier_3_capabilities">
                   <AccordionSection id="caps" kicker={demoMode ? "// TIER 3" : "// TIER 4"} title="Modular Capabilities · 20-card roadmap">
                     <CapabilityRoadmap />
                   </AccordionSection>
                 </Section>
+
+                {!demoMode && <RecentActivityPanel />}
 
                 <footer className="border-t border-white/8 pt-6 mt-4 flex items-center justify-between text-[0.7rem] font-mono tracking-[0.2em] text-nex-muted uppercase">
                   <span>The Exchange Alliance · NDS-1 · Universal Template · v1{demoMode ? " · Sandbox" : ""}</span>

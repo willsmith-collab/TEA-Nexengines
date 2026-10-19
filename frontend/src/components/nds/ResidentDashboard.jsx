@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, ChevronRight, Move } from "lucide-react";
 import ArrangeGrid from "@/components/nds/ArrangeGrid";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
+import { FixPanel, canFixHere } from "@/components/nds/ResidentFixPanel";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { reApi } from "@/lib/residentApi";
 
@@ -34,12 +35,14 @@ function PillCard({ c, onOpen }) {
 
 function CardSheet({ c, onClose }) {
   const [tab, setTab] = useState("need");
+  const [fixing, setFixing] = useState(null);
   const { openWindow } = useFloatingWindows();
-  useEffect(() => setTab("need"), [c?.key]);
+  useEffect(() => { setTab("need"); setFixing(null); }, [c?.key]);
+  const fixable = c && canFixHere(c.key);
   const list = c ? c[tab] : [];
   return (
     <Sheet open={!!c} onOpenChange={(o) => !o && onClose()}>
-      <SheetContent className="bg-[#0b0f1f] text-slate-100 border-white/10 w-full sm:max-w-lg overflow-y-auto" data-testid="rd-sheet">
+      <SheetContent className={`bg-[#0b0f1f] text-slate-100 border-white/10 w-full overflow-y-auto ${fixing ? "sm:max-w-3xl" : "sm:max-w-lg"}`} data-testid="rd-sheet">
         {c && <>
           <SheetHeader><SheetTitle className="text-slate-100 font-serif">{c.label}</SheetTitle>
             <SheetDescription className="text-slate-400">{c.engine} Engine · {c.need_count} need action · {c.done_count} done</SheetDescription></SheetHeader>
@@ -51,10 +54,18 @@ function CardSheet({ c, onClose }) {
           </div>
           <ul className="mt-3 divide-y divide-white/10">
             {list.map((p) => (
-              <li key={p.id} className="py-2.5 flex items-start gap-3" data-testid={`rd-person-${p.id}`}>
-                <div className="flex-1 min-w-0"><div className="font-medium truncate">{p.name}</div><div className={`text-xs ${tab === "need" ? "text-red-200/80" : "text-slate-400"}`}>{p.text}</div>
-                  {tab === "need" && <div className="text-[10px] text-slate-500">Needs Help score {p.score}</div>}</div>
-                <OpenResidentButton residentId={p.id} name={p.name} onOpened={onClose} />
+              <li key={p.id} className="py-2.5" data-testid={`rd-person-${p.id}`}>
+                <div className="flex items-start gap-3">
+                  <button type="button" disabled={!fixable} onClick={() => setFixing(fixing === p.id ? null : p.id)} data-testid={`rd-fix-${p.id}`}
+                    className="flex-1 min-w-0 text-left disabled:cursor-default"><div className="font-medium truncate">{p.name}</div><div className={`text-xs ${tab === "need" ? "text-red-200/80" : "text-slate-400"}`}>{p.text}</div>
+                    {tab === "need" && <div className="text-[10px] text-slate-500">Needs Help score {p.score}</div>}</button>
+                  {fixable && <button type="button" onClick={() => setFixing(fixing === p.id ? null : p.id)} data-testid={`rd-fix-btn-${p.id}`}
+                    className={`px-2.5 py-1 border rounded-sm font-mono text-[10px] uppercase tracking-[0.14em] ${fixing === p.id ? "border-nex-gold text-nex-gold" : "border-white/20 text-slate-200 hover:border-nex-gold"}`}>{fixing === p.id ? "Close" : "Fix here"}</button>}
+                  <OpenResidentButton residentId={p.id} name={p.name} onOpened={onClose} />
+                </div>
+                {fixing === p.id && <div className="mt-3 border border-nex-gold/30 rounded-sm bg-black/20 p-2" data-testid={`rd-fix-panel-${p.id}`}>
+                  <FixPanel cardKey={c.key} residentId={p.id} residentName={p.name} />
+                </div>}
               </li>
             ))}
             {!list.length && <li className="py-6 text-sm text-slate-400" data-testid="rd-empty">{tab === "need" ? "Nobody needs action here." : "Nobody is done yet."}</li>}

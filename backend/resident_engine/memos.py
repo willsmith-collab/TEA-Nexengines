@@ -6,12 +6,20 @@ from .access import resident_for
 from .common import C, actor, decrypt, new_id, now
 from .portal import acting_staff, resident_for_token
 
+TEST_EMAILS = {"qa.sa@theexchangealliance.org"}
+
 
 class MemoIn(BaseModel):
     resident_id: str
     subject: str = Field(..., min_length=1, max_length=200)
     body: str = Field(..., min_length=1, max_length=5000)
     send_text: bool = True
+
+
+class ResidentMemoIn(BaseModel):
+    staff_id: str
+    subject: str = Field(..., min_length=1, max_length=200)
+    body: str = Field(..., min_length=1, max_length=5000)
 
 
 class ReplyIn(BaseModel):
@@ -34,6 +42,9 @@ def portal_reply(res: dict, text: str) -> dict:
     return {"id": new_id(), "at": now(), "by_kind": "staff" if staff else "resident", "author": author, "body": text.strip()}
 
 
+_reply_from_portal = portal_reply
+
+
 def build(db, get_user, send_sms=None) -> APIRouter:
     r = APIRouter(prefix="/re", tags=["resident-engine"])
     M = db[C["memos"]]
@@ -52,6 +63,19 @@ def build(db, get_user, send_sms=None) -> APIRouter:
             return {"status": "sms_not_configured"}
         try:
             out = await send_sms(phone, f"TEA memo: {subject[:80]} · open your resident portal to read and reply.", res["id"])
+            return {"status": (out or {}).get("status", "sent") if isinstance(out, dict) else "sent"}
+        except Exception as e:  # noqa: BLE001
+            return {"status": "error", "error": str(e)[:200]}
+
+    async def _text_staff(staff_id, msg: str) -> dict:
+        u = await db.users.find_one({"id": staff_id}, {"_id": 0, "mobile_phone_number": 1}) if staff_id else None
+        phone = (u or {}).get("mobile_phone_number")
+        if not phone:
+            return {"status": "no_phone"}
+        if not send_sms:
+            return {"status": "sms_not_configured"}
+        try:
+            out = await send_sms(phone, msg[:300], staff_id)
             return {"status": (out or {}).get("status", "sent") if isinstance(out, dict) else "sent"}
         except Exception as e:  # noqa: BLE001
             return {"status": "error", "error": str(e)[:200]}
@@ -99,6 +123,28 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         rows = await M.find({"resident_id": res["id"], "status": "open"}, {"_id": 0, "sms": 0, "author.email": 0}).sort("created_at", -1).to_list(100)
         return {"memos": rows}
 
+    @r.get("/portal/memo-staff")
+    async def portal_staff(token: str):
+        await resident_for_token(db, token)
+        rows = await db.users.find({"role": {"$in": ["staff", "super_admin", "admin"]}, "email": {"$nin": list(TEST_EMAILS)}, "disabled": {"$ne": True}},
+                                   {"_id": 0, "id": 1, "name": 1, "title": 1}).sort("name", 1).to_list(200)
+        return {"staff": rows}
+
+    @r.post("/portal/memos", status_code=201)
+    async def portal_new_memo(body: ResidentMemoIn, token: str):
+        res = await resident_for_token(db, token)
+        to = await db.users.find_one({"id": body.staff_id, "email": {"$nin": list(TEST_EMAILS)}}, {"_id": 0, "id": 1, "name": 1})
+        if not to:
+            raise HTTPException(status_code=404, detail="Pick a staff member")
+        first = _reply_from_portal(res, body.body)
+        doc = {"id": new_id(), "resident_id": res["id"], "subject": body.subject.strip(), "body": body.body.strip(),
+               "author": first["author"], "from_kind": first["by_kind"], "to_staff": to, "status": "open", "replies": [],
+               "created_at": now(), "last_reply_at": None, "last_reply_by_kind": first["by_kind"]}
+        name = res.get("preferred_name") or res.get("first_name") or "A resident"
+        doc["sms"] = await _text_staff(to["id"], f"TEA memo from {name}: {doc['subject'][:80]} · open their Memo Board to read and reply.")
+        await M.insert_one(dict(doc))
+        return {k: v for k, v in _clean(doc).items() if k != "sms"}
+
     @r.post("/portal/memos/{mid}/replies", status_code=201)
     async def portal_reply(mid: str, body: ReplyIn, token: str):
         res = await resident_for_token(db, token)
@@ -107,8 +153,12 @@ def build(db, get_user, send_sms=None) -> APIRouter:
             raise HTTPException(status_code=404, detail="Memo not found")
         if m["status"] != "open":
             raise HTTPException(status_code=409, detail="Memo is archived")
-        rep = portal_reply(res, body.body)
+        rep = _reply_from_portal(res, body.body)
         await M.update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": rep["by_kind"]}})
+        if rep["by_kind"] == "resident":
+            staff_id = (m.get("to_staff") or {}).get("id") or (m.get("author") or {}).get("id")
+            name = res.get("preferred_name") or res.get("first_name") or "A resident"
+            await _text_staff(staff_id, f"TEA: {name} replied to \"{m['subject'][:60]}\" · open their Memo Board to read it.")
         return {"ok": True, "reply": rep}
 
     return r

@@ -134,10 +134,10 @@ export default function PillarResidentDetail({ residentId, residentName, pillar,
   return (
     <div data-testid="pillar-resident-detail" className="flex flex-col h-full">
       <div className="px-5 pt-3 pb-3 border-b border-white/10">
-        <button type="button" onClick={onBack} data-testid="pillar-detail-back"
+        {onBack && <button type="button" onClick={onBack} data-testid="pillar-detail-back"
           className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold hover:text-nex-goldbright">
           <ArrowLeft className="h-3.5 w-3.5" /> All pillars
-        </button>
+        </button>}
         <div className="mt-2 flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full" style={{ background: pillarDot(pillar.color_hex) }} />
           <h3 data-testid="pillar-detail-name" className="text-lg font-semibold text-nex-silver">{residentName}</h3>
