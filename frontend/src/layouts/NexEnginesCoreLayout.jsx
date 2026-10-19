@@ -9,6 +9,7 @@ import NdsHeader from "@/components/nds/NdsHeader";
 import VerticalSelector from "@/components/nds/VerticalSelector";
 import KpiPulseBar from "@/components/nds/KpiPulseBar";
 import OpsKpiBar from "@/components/nds/OpsKpiBar";
+import DemoClicksCard from "@/components/nds/DemoClicksCard";
 import LiveSystemFeed from "@/components/nds/LiveSystemFeed";
 import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
 import ImpactFlow from "@/components/nds/ImpactFlow";
@@ -54,6 +55,7 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                         <LiveSystemFeed />
                       </div>
                       <OpsKpiBar />
+                      <DemoClicksCard />
                     </div>
                   </AccordionSection>
                 </Section>

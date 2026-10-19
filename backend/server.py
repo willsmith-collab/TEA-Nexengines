@@ -3140,6 +3140,38 @@ async def startup():
             await seed_admin(e, p, n)
 
 
+DEMO_CLICK_SOURCES = {"menu", "hero", "footer"}
+
+
+class DemoClickIn(BaseModel):
+    source: str
+
+
+@api.post("/track/demo-click")
+async def track_demo_click(payload: DemoClickIn):
+    if payload.source not in DEMO_CLICK_SOURCES:
+        raise HTTPException(400, "unknown source")
+    await db.demo_clicks.insert_one({"source": payload.source, "at": datetime.now(timezone.utc)})
+    return {"ok": True}
+
+
+@api.get("/admin/demo-clicks/stats")
+async def demo_click_stats(_=Depends(get_current_user)):
+    now = datetime.now(timezone.utc)
+    week_start = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    last_start = week_start - timedelta(days=7)
+    rows = await db.demo_clicks.aggregate([
+        {"$match": {"at": {"$gte": last_start}}},
+        {"$group": {"_id": {"week": {"$cond": [{"$gte": ["$at", week_start]}, "this", "last"]}, "source": "$source"}, "n": {"$sum": 1}}},
+    ]).to_list(20)
+    out = {"this_week": 0, "last_week": 0, "by_source": {k: 0 for k in DEMO_CLICK_SOURCES}}
+    for r in rows:
+        out[f"{r['_id']['week']}_week"] += r["n"]
+        if r["_id"]["week"] == "this":
+            out["by_source"][r["_id"]["source"]] += r["n"]
+    return out
+
+
 @app.on_event("shutdown")
 async def shutdown():
     client.close()

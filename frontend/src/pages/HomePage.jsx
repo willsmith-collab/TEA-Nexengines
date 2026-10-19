@@ -48,6 +48,9 @@ const PAGE_CSS = `
 // HEADER
 // ===================================================
 const DEMO_URL = "https://nexengines.com/demo/exchange-alliance/preview";
+const trackDemo = (source) => navigator.sendBeacon?.(
+  `${process.env.REACT_APP_BACKEND_URL}/api/track/demo-click`,
+  new Blob([JSON.stringify({ source })], { type: "application/json" }));
 const NAV = [
   { label: "Home", href: "#top" },
   { label: "Impact", href: "#impact" },
@@ -75,7 +78,7 @@ const Header = () => {
 
         <nav className="hidden xl:flex items-center gap-7 ml-8 flex-1" aria-label="Primary">
           {NAV.map((n) => (
-            <a key={n.label} href={n.href} {...(n.external ? { target: "_blank", rel: "noopener" } : {})}
+            <a key={n.label} href={n.href} {...(n.external ? { target: "_blank", rel: "noopener", onClick: () => trackDemo("menu") } : {})}
               data-testid={`tea-nav-${n.label.replace(/\s+/g, "-").toLowerCase()}`}
               className="tea-mono text-[10px] tracking-[0.22em] uppercase text-[#F4D88A] hover:text-white transition whitespace-nowrap">
               {n.label}
@@ -99,7 +102,7 @@ const Header = () => {
       {open && (
         <div className="xl:hidden border-t border-white/15 bg-[color:var(--teal,#1E6F70)] px-5 py-4 flex flex-col gap-3" style={{"--teal":C.teal}}>
           {NAV.map((n) => (
-            <a key={n.label} href={n.href} {...(n.external ? { target: "_blank", rel: "noopener" } : {})} onClick={() => setOpen(false)} className="tea-mono text-[11px] tracking-[0.2em] uppercase text-[#F4D88A]">{n.label}</a>
+            <a key={n.label} href={n.href} {...(n.external ? { target: "_blank", rel: "noopener" } : {})} onClick={() => { if (n.external) trackDemo("menu"); setOpen(false); }} className="tea-mono text-[11px] tracking-[0.2em] uppercase text-[#F4D88A]">{n.label}</a>
           ))}
           <Link to="/login" data-testid="tea-mobile-portal" className="tea-mono text-[11px] tracking-[0.2em] uppercase text-[color:var(--gold,#D4AF37)]" style={{"--gold":C.goldLight}}>Portal Login</Link>
         </div>
@@ -155,7 +158,7 @@ const Hero = () => (
             className="group inline-flex items-center gap-2.5 bg-transparent border border-white/30 hover:bg-white/10 hover:border-white/50 text-white px-8 py-4 rounded-full font-semibold tracking-tight text-base backdrop-blur-sm transition-all">
             Partner With Us · Donate <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </a>
-          <a href={DEMO_URL} target="_blank" rel="noopener" data-testid="hero-demo-cta"
+          <a href={DEMO_URL} target="_blank" rel="noopener" onClick={() => trackDemo("hero")} data-testid="hero-demo-cta"
             className="group inline-flex items-center gap-2.5 px-8 py-4 rounded-full font-semibold tracking-tight text-base transition-all shadow-lg hover:scale-[1.02]"
             style={{ background: C.gold, color: C.ink, boxShadow: `0 10px 30px ${C.gold}4D` }}>
             <Play className="h-4 w-4 fill-current" /> See it live <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -739,7 +742,7 @@ const Footer = () => (
           <li><a href="#assist" className="hover:text-white">Get Assistance</a></li>
           <li><a href="#assist" className="hover:text-white">Partner With Us</a></li>
           <li><a href="#assist" className="hover:text-white">Donate</a></li>
-          <li><a href={DEMO_URL} target="_blank" rel="noopener" data-testid="footer-demo-link" className="hover:text-white">See it Live</a></li>
+          <li><a href={DEMO_URL} target="_blank" rel="noopener" onClick={() => trackDemo("footer")} data-testid="footer-demo-link" className="hover:text-white">See it Live</a></li>
         </ul>
       </div>
     </div>

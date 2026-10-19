@@ -1548,7 +1548,7 @@ def _build_tax_package_pdf(year: int, income: dict, expense: dict, dist: dict) -
     story.append(Spacer(1, 20))
     story.append(Paragraph(
         f"Net distributable: ${dist['net_distributable']:,.2f} · "
-        f"50/50 split · Per-partner share: ${dist['per_partner_share']:,.2f}",
+        f"Per-partner share: ${dist['per_partner_share']:,.2f}",
         styles["NexMono"],
     ))
     story.append(PageBreak())
@@ -1557,7 +1557,6 @@ def _build_tax_package_pdf(year: int, income: dict, expense: dict, dist: dict) -
     story.append(Paragraph(
         f"To whom it may concern: enclosed is the {year} tax package for "
         f"Learning Institute For Empowerment LLC (dba The Exchange Alliance). "
-        f"The partnership is a two-member LLC taxed as a partnership. Ownership is 50% / 50%. "
         f"This package includes the Profit &amp; Loss statement, member share summary (K-1 inputs), "
         f"and distributions paid year-to-date. Please prepare official Schedule K-1s using these figures.",
         styles["NexMono"],
