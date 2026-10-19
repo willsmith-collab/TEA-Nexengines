@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, formatApiError } from "@/lib/auth";
@@ -96,8 +97,11 @@ export default function CardConfigContent({ win }) {
   const cap = win.payload.cap;
   const saved = cards[cap.id] || {};
   const [cfg, setCfg] = useState({ link_href: "", link_target: "new", forms: [], label: "", description: "", status: "", counter: "none", counter_form: null, ...saved });
-  const [tab, setTab] = useState("link");
-  const [busy, setBusy] = useState(false);
+  const ct = useCardTabs("link");
+  const tab = ct.tab;
+  const setTab = ct.open;
+  const NAME = { link: "Link", forms: "Quick forms", display: "Display" };
+  const DESC = { link: "Where the card goes when you tap Pop or Full", forms: "Forms attached to this card", display: "Label, description, status and live counter" };  const [busy, setBusy] = useState(false);
   const set = (p) => setCfg((c) => ({ ...c, ...p }));
   const save = async () => {
     setBusy(true);
@@ -109,8 +113,10 @@ export default function CardConfigContent({ win }) {
     finally { setBusy(false); }
   };
   return (
-    <div data-testid="card-config">
-      <div className="flex gap-1 mb-4">
+    <div ref={ct.ref} data-testid="card-config">
+      {ct.deck && <CardDeck testid="card-config-cards" items={TABS.map((t) => ({ id: t, label: NAME[t], desc: DESC[t] }))} onOpen={setTab} />}
+      {ct.compact && !ct.deck && <CardsBack testid="card-config-cards-back" label={NAME[tab]} onClick={ct.close} />}
+      <div className={`flex gap-1 mb-4 ${ct.compact ? "hidden" : ""}`}>
         {TABS.map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)} data-testid={`card-config-tab-${t}`}
             className={`px-3 py-1.5 rounded-md font-mono text-[0.6rem] tracking-[0.14em] uppercase border transition-colors ${tab === t ? "border-brand-cyan/60 bg-brand-cyan/10 text-brand-cyan" : "border-slate-700 text-slate-400 hover:text-slate-200"}`}>
@@ -118,13 +124,13 @@ export default function CardConfigContent({ win }) {
           </button>
         ))}
       </div>
-      {tab === "link" && <LinkTab cfg={cfg} set={set} cap={cap} />}
-      {tab === "forms" && <FormsTab cfg={cfg} set={set} />}
-      {tab === "display" && <DisplayTab cfg={cfg} set={set} cap={cap} />}
-      <button type="button" onClick={save} disabled={busy} data-testid="card-config-save"
+      {!ct.deck && tab === "link" && <LinkTab cfg={cfg} set={set} cap={cap} />}
+      {!ct.deck && tab === "forms" && <FormsTab cfg={cfg} set={set} />}
+      {!ct.deck && tab === "display" && <DisplayTab cfg={cfg} set={set} cap={cap} />}
+      {!ct.deck && <button type="button" onClick={save} disabled={busy} data-testid="card-config-save"
         className="mt-5 w-full px-4 py-2.5 rounded-md bg-gradient-to-r from-brand-blue to-brand-cyan text-navy-950 font-mono text-[0.65rem] font-bold tracking-[0.16em] uppercase hover:brightness-110 disabled:opacity-60">
         {busy ? "Saving…" : "Save card"}
-      </button>
+      </button>}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 import { Plus, Send } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { ASG_CHIP, docApi, docPref, isPmc, isSa } from "@/lib/docApi";
@@ -49,11 +50,15 @@ const TABS = [["all", "All assignments"], ["mine", "My Documents"]];
 
 export default function DocAssignmentsContent() {
   const { user } = useAuth();
-  const [tab, setTabState] = useState(() => docPref.get("asg_tab", "all"));
-  const setTab = (v) => { docPref.set("asg_tab", v); setTabState(v); };
+  const ct = useCardTabs(docPref.get("asg_tab", "all"), (v) => docPref.set("asg_tab", v));
+  const tab = ct.tab;
+  const setTab = ct.open;
+  const items = [{ id: "all", label: "All assignments", tone: "ops", desc: "Every document sent out and who still has to sign" }, { id: "mine", label: "My Documents", tone: "comms", desc: "Documents assigned to you" }];
+  if (ct.deck) return <div ref={ct.ref} data-testid="doc-asg" className="p-5"><CardDeck testid="doc-asg-cards" items={items} onOpen={setTab} /></div>;
   return (
-    <div data-testid="doc-asg" className="flex flex-col h-full">
-      <div className="px-5 pt-3 flex gap-4 border-b border-white/10">
+    <div ref={ct.ref} data-testid="doc-asg" className="flex flex-col h-full">
+      {ct.compact && <div className="px-5 pt-4"><CardsBack testid="doc-asg-cards-back" className="mb-2" label={TABS.find(([k]) => k === tab)[1]} onClick={ct.close} /></div>}
+      <div className={`px-5 pt-3 flex gap-4 border-b border-white/10 ${ct.compact ? "hidden" : ""}`}>
         <Send className="h-4 w-4 text-nex-gold" />
         {TABS.map(([k, l]) => (
           <button key={k} type="button" onClick={() => setTab(k)} data-testid={`doc-asg-tab-${k}`} aria-pressed={tab === k}

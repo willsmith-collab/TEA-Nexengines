@@ -6,6 +6,8 @@ import { AssignmentCard, MagicLink, NewAssignment } from "./parts";
 import { LifePassPin } from "./LifePassPin";
 import { LessonResults } from "./LessonResults";
 import { PillarProgress, STATUS_TONE } from "./PillarProgress";
+import { BookOpen, ClipboardList, Handshake, TrendingUp } from "lucide-react";
+import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 
 function AssignmentsTab({ resident, onChanged }) {
   const { summary, pillar } = resident;
@@ -112,13 +114,23 @@ const TAB_KEY = "tea_pillar_detail_tab";
 export default function PillarResidentDetail({ residentId, residentName, pillar, pillars, onBack, onChanged }) {
   const [summary, setSummary] = useState(null);
   const [error, setError] = useState(null);
-  const [tab, setTab] = useState(() => localStorage.getItem(TAB_KEY) || "assignments");
+  const ct = useCardTabs(localStorage.getItem(TAB_KEY) || "assignments", (id) => { try { localStorage.setItem(TAB_KEY, id); } catch { /* storage unavailable */ } });
+  const tab = ct.tab;
   const load = () => pillarApi.get(`/residents/${residentId}/pillar-summary`).then(setSummary).catch((e) => setError(pillarErr(e)));
   useEffect(() => { load(); }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pick = (id) => { setTab(id); try { localStorage.setItem(TAB_KEY, id); } catch { /* storage unavailable */ } };
+  const pick = ct.open;
   const refresh = () => { load(); onChanged?.(); };
   const Active = (TABS.find(([id]) => id === tab) || TABS[0])[2];
   const resident = summary && { id: residentId, name: residentName, pillar, pillars, summary };
+  const mine = (xs) => (xs || []).filter((x) => x.pillar_id === pillar.id);
+  const st = summary?.participant_state;
+  const hwOpen = mine(summary?.homework).filter((h) => h.status !== "verified").length;
+  const cards = [
+    { id: "assignments", icon: ClipboardList, tone: "ops", desc: "Assigned questions for this pillar and the resident's answers", stat: summary ? mine(summary.assignments).length : null, note: "assignments" },
+    { id: "homework", icon: BookOpen, tone: "data", desc: "Homework tasks, submissions and verification", stat: summary ? hwOpen : null, note: "open homework", alert: hwOpen > 0 },
+    { id: "touchpoints", icon: Handshake, tone: "comms", desc: "Touchpoint sessions logged with the resident", stat: summary ? mine(summary.touchpoints).length : null, note: "touchpoints" },
+    { id: "progress", icon: TrendingUp, tone: "financial", desc: "Pace, expected week, Life Pass PIN and lesson results", stat: st ? `${st.completion_pct}%` : null, note: st ? `day ${st.program_day_current} · ${label(st.pace_status)}` : "", alert: st?.pace_status === "BEHIND" },
+  ].map((c) => ({ ...c, label: TABS.find(([id]) => id === c.id)[1] }));
   return (
     <div data-testid="pillar-resident-detail" className="flex flex-col h-full">
       <div className="px-5 pt-3 pb-3 border-b border-white/10">
@@ -137,18 +149,19 @@ export default function PillarResidentDetail({ residentId, residentName, pillar,
             {summary.pillar_leads[pillar.id].email && <span className="text-nex-muted"> · {summary.pillar_leads[pillar.id].email}</span>}
           </div>
         )}
-        <div role="tablist" className="mt-3 flex gap-1">
+        {!ct.compact && <div role="tablist" className="mt-3 flex gap-1">
           {TABS.map(([id, text]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => pick(id)} data-testid={`pillar-tab-${id}`}
               className={`px-3 py-1.5 font-mono text-[10px] tracking-[0.18em] uppercase border-b-2 transition-colors ${
                 tab === id ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>{text}</button>
           ))}
-        </div>
+        </div>}
       </div>
-      <div className="flex-1 overflow-y-auto p-5">
+      <div ref={ct.ref} className="flex-1 overflow-y-auto p-5">
         {error ? <p data-testid="pillar-detail-error" className="text-red-300 text-sm">{error}</p>
           : !resident ? <div className="flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
-          : <Active resident={resident} onChanged={refresh} />}
+          : ct.deck ? <CardDeck testid="pillar-cards" items={cards} onOpen={pick} />
+          : <>{ct.compact && <CardsBack testid="pillar-cards-back" label={(TABS.find(([id]) => id === tab) || TABS[0])[1]} onClick={ct.close} />}<Active resident={resident} onChanged={refresh} /></>}
       </div>
     </div>
   );

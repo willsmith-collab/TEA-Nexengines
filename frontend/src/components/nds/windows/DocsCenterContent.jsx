@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 import { Eye, Search } from "lucide-react";
 import { toast } from "sonner";
 import { AUD_LABEL, docsApi, docsErr } from "@/lib/docsApi";
@@ -40,18 +41,24 @@ export default function DocsCenterContent() {
   const { user } = useAuth();
   const canEdit = user?.role === "super_admin" || (user?.staff_permissions || []).includes("pmc");
   const [mine, setMine] = useState(null);
-  const [tab, setTab] = useState(canEdit ? "grid" : "mine");
+  const ct = useCardTabs(canEdit ? "grid" : "mine");
+  const tab = ct.tab;
+  const setTab = ct.open;
+  const DESC = { mine: "Documents waiting for your signature", grid: "Which residents are missing which documents", library: "Every template and form in the library", signed: "Signed copies you can view and download" };
+  const items = TABS.filter(([k]) => canEdit || k === "mine").map(([k, v]) => ({ id: k, label: v, desc: DESC[k], ...(k === "mine" && mine != null ? { stat: mine, note: "to sign", alert: mine > 0 } : {}) }));
   return (
-    <div className="p-5 space-y-5" data-testid="docs-center">
-      <div className="flex flex-wrap gap-2" role="tablist">
+    <div ref={ct.ref} className="p-5 space-y-5" data-testid="docs-center">
+      {ct.deck && <CardDeck testid="docs-cards" items={items} onOpen={setTab} />}
+      {ct.compact && !ct.deck && <CardsBack testid="docs-cards-back" className="" label={TABS.find(([k]) => k === tab)[1]} onClick={ct.close} />}
+      {!ct.compact && <div className="flex flex-wrap gap-2" role="tablist">
         {TABS.filter(([k]) => canEdit || k === "mine").map(([k, v]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`docs-tab-${k}`}
           className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] tracking-[0.18em] uppercase ${tab === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>
           {v}{k === "mine" && mine ? ` (${mine})` : ""}</button>)}
-      </div>
-      <div className={tab === "mine" ? "" : "hidden"}><SignList api={docsApi} base="/me" prefix="docs-mine" onCount={setMine} /></div>
-      {tab === "grid" && <GridTab />}
-      {tab === "library" && <LibraryTab canEdit={canEdit} />}
-      {tab === "signed" && <SignedTab />}
+      </div>}
+      <div className={tab === "mine" && !ct.deck ? "" : "hidden"}><SignList api={docsApi} base="/me" prefix="docs-mine" onCount={setMine} /></div>
+      {!ct.deck && tab === "grid" && <GridTab />}
+      {!ct.deck && tab === "library" && <LibraryTab canEdit={canEdit} />}
+      {!ct.deck && tab === "signed" && <SignedTab />}
     </div>
   );
 }

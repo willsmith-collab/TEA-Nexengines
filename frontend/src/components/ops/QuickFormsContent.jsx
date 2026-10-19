@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 import { CheckCircle2, Loader2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, formatApiError } from "@/lib/auth";
@@ -89,13 +90,17 @@ function QuickForm({ form }) {
 export default function QuickFormsContent({ win }) {
   const { formById } = useOps();
   const forms = (win.payload?.forms || []).map(formById).filter(Boolean);
-  const [tab, setTab] = useState(forms[0]?.id || "");
-  const active = forms.find((f) => f.id === tab) || forms[0];
   const [view, setView] = useState("entry");
+  const ct = useCardTabs(forms[0]?.id || "", () => setView("entry"));
+  const tab = ct.tab;
+  const setTab = ct.open;
+  const active = forms.find((f) => f.id === tab) || forms[0];
   if (!active) return <p className="text-sm text-slate-400">No forms attached to this card yet.</p>;
+  if (ct.deck && forms.length > 1) return <div ref={ct.ref} data-testid="ops-quick-forms"><CardDeck testid="ops-quick-cards" items={forms.map((f) => ({ id: f.id, label: f.name, desc: f.description || (f.kind === "custom" ? "New entry or past records" : "Fill in and submit") }))} onOpen={setTab} /></div>;
   return (
-    <div data-testid="ops-quick-forms">
-      {forms.length > 1 && (
+    <div ref={ct.ref} data-testid="ops-quick-forms">
+      {ct.compact && forms.length > 1 && <CardsBack testid="ops-quick-cards-back" label={active.name} onClick={ct.close} />}
+      {forms.length > 1 && !ct.compact && (
         <div className="flex flex-wrap gap-1 mb-4" role="tablist">
           {forms.map((f) => (
             <button key={f.id} type="button" onClick={() => { setTab(f.id); setView("entry"); }} data-testid={`ops-quick-tab-${f.id.replace(":", "-")}`}

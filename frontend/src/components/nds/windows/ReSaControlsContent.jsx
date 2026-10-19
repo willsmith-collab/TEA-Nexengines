@@ -6,12 +6,14 @@ import { AuditRow, ResidentControls, StaffAccess, STATUS_TONE } from "@/componen
 import { HowToFix } from "@/components/nds/HowToFix";
 import { ArchiveViewChips, countViews, inView, normView } from "@/components/nds/ArchiveView";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
+import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 
 const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"]];
 
 export default function ReSaControlsContent() {
   const isSuper = useIsSuper();
-  const [tab, setTabS] = useState(() => rePref.get("sa_tab", "residents"));
+  const ct = useCardTabs(rePref.get("sa_tab", "residents"), (v) => rePref.set("sa_tab", v));
+  const tab = ct.tab;
   const [intake, setIntake] = useState(() => rePref.get("sa_intake", "all"));
   const [data, setData] = useState(null);
   const [staff, setStaff] = useState([]);
@@ -23,17 +25,28 @@ export default function ReSaControlsContent() {
   useEffect(() => { if (isSuper) load(); }, [isSuper]);
   useEffect(() => { if (isSuper && tab === "residents") reApi.get("/sa/staff").then((d) => setStaff(d.staff)).catch(() => {}); }, [isSuper, tab]);
   if (!isSuper) return <Empty testId="sa-forbidden">SA Controls are for Super Admins only.</Empty>;
-  const setTab = (v) => { rePref.set("sa_tab", v); setTabS(v); };
+  const setTab = ct.open;
   const setI = (v) => { rePref.set("sa_intake", v); setIntake(v); };
   const all = data?.residents || [];
   const rows = all.filter((r) => inView(r, view));
+  const unsigned = rows.filter((r) => !r.agreement_signed).length;
+  const notDone = rows.filter((r) => r.intake_status !== "complete").length;
+  const cards = [
+    { id: "residents", tone: "people", desc: "Status, phase, case manager and resident controls", stat: data ? rows.length : null, note: "residents" },
+    { id: "agreement", tone: "comms", desc: "Who has and hasn't signed the program agreement", stat: data ? unsigned : null, note: "unsigned", alert: unsigned > 0 },
+    { id: "intake", tone: "data", desc: "Intake progress across residents", stat: data ? notDone : null, note: "intake not complete", alert: notDone > 0 },
+    { id: "staff", tone: "system", desc: "Staff roles and what they can open" },
+  ].map((c) => ({ ...c, label: TABS.find(([k]) => k === c.id)[1] }));
   return (
     <div data-testid="sa-controls-content" className="flex flex-col h-full">
-      <div role="tablist" className="px-5 pt-3 flex flex-wrap gap-1 border-b border-white/10">
+      {!ct.compact && <div role="tablist" className="px-5 pt-3 flex flex-wrap gap-1 border-b border-white/10">
         {TABS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`sa-tab-${k}`} className={`px-3 py-2 font-mono text-[10px] tracking-[0.18em] uppercase border-b-2 whitespace-nowrap transition-colors ${tab === k ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>{l}</button>)}
-      </div>
-      <div className="flex-1 overflow-y-auto p-5 space-y-3">
+      </div>}
+      <div ref={ct.ref} className="flex-1 overflow-y-auto p-5 space-y-3">
         <ErrorLine testId="sa-error">{error}</ErrorLine>
+        {ct.deck && <CardDeck testid="sa-cards" items={cards} onOpen={setTab} />}
+        {ct.compact && !ct.deck && <CardsBack testid="sa-cards-back" className="" label={TABS.find(([k]) => k === tab)[1]} onClick={ct.close} />}
+        {!ct.deck && <>
         {tab !== "staff" && <ArchiveViewChips prefix="sa-residents" view={view} setView={setView} counts={countViews(all)} size="sm" />}
         {tab === "residents" && (
           <ul data-testid="sa-residents" className="divide-y divide-white/5 border border-white/5 rounded-sm">
@@ -62,6 +75,7 @@ export default function ReSaControlsContent() {
             <AuditRow key={r.id} r={r}><Pill tone={INTAKE_TONE[r.intake_status]} data-testid={`sa-intake-${r.id}`}>{INTAKE_LABEL[r.intake_status]}</Pill></AuditRow>))}</ul>
         </>)}
         {tab === "staff" && <StaffAccess />}
+        </>}
       </div>
     </div>
   );

@@ -8,6 +8,7 @@ import { StaffTab } from "@/components/console/StaffTab";
 import { PartnersTab } from "@/components/console/PartnersTab";
 import { ResidentsTab } from "@/components/console/ResidentsTab";
 import { AuditTab } from "@/components/console/AuditTab";
+import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 
 const TABS = [["staff", "Staff & admins", StaffTab], ["partners", "Partner portal", PartnersTab],
   ["residents", "Resident portal", ResidentsTab], ["audit", "Audit log", AuditTab]];
@@ -16,6 +17,9 @@ export default function ConsoleAccountsPage() {
   const { user } = useAuth();
   const [meta, setMeta] = useState(null);
   const sa = user?.role === "super_admin";
+  const ct = useCardTabs("staff");
+  const DESC = { staff: "TEA staff and admin logins, roles and access", partners: "Partner portal accounts", residents: "Resident portal and Life Pass accounts", audit: "Every account change, who made it and when" };
+  const Cur = TABS.find(([k]) => k === ct.tab)[2];
   useEffect(() => { if (sa) apiClient.get("/console/meta").then(({ data }) => setMeta(data)).catch((e) => toast.error(formatApiError(e))); }, [sa]);
   return (
     <div className="min-h-screen bg-[#0B0F19] p-6 md:p-10 text-white">
@@ -26,6 +30,11 @@ export default function ConsoleAccountsPage() {
         <p className="text-nex-chrome mt-2 text-sm md:text-base max-w-2xl">Edit every TEA staff, partner portal and resident portal account. Each change is written to the audit log.</p>
         {!sa ? (
           <div data-testid="console-sa-only" className="mt-10 p-6 border border-white/10 flex items-center gap-3 text-white/70"><Lock size={16} className="text-nex-gold" /> Only a Super Admin can manage accounts.</div>
+        ) : meta && ct.compact ? (
+          <div ref={ct.ref} className="mt-8">
+            {ct.deck ? <CardDeck testid="console-cards" items={TABS.map(([k, l]) => ({ id: k, label: l, desc: DESC[k] }))} onOpen={ct.open} />
+              : <><CardsBack testid="console-cards-back" label={TABS.find(([k]) => k === ct.tab)[1]} onClick={ct.close} /><Cur meta={meta} /></>}
+          </div>
         ) : meta && (
           <Tabs defaultValue="staff" className="mt-8">
             <TabsList className="bg-white/5 border border-white/10 rounded-sm flex-wrap h-auto">

@@ -4,8 +4,8 @@ import SavingsBalanceTab from "@/components/nds/windows/finance/SavingsBalanceTa
 import SavingsRequestsTab from "@/components/nds/windows/finance/SavingsRequestsTab";
 
 const TABS = [
-  { id: "balance", label: "Balance", Tab: SavingsBalanceTab },
-  { id: "requests", label: "Requests", Tab: SavingsRequestsTab },
+  { id: "balance", label: "Balance", Tab: SavingsBalanceTab, tone: "financial", desc: "Savings balance and recent movements" },
+  { id: "requests", label: "Requests", Tab: SavingsRequestsTab, tone: "comms", desc: "Withdrawal requests and their approvals" },
 ];
 
 export default function FinSavingsDetail({ resident, onBack }) {

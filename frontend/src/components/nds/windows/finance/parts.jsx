@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Loader2, RotateCw } from "lucide-react";
 import { finErr, finPref } from "@/lib/financeApi";
 import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
+import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 
 export const field = "[color-scheme:dark] bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver text-sm px-3 py-2 rounded-sm";
 export const btn = "px-3 py-1.5 rounded-sm border font-mono text-[10px] tracking-[0.18em] uppercase transition-colors disabled:opacity-40";
@@ -83,8 +84,11 @@ export const useView = (key) => {
 
 /** In-place detail shell with a static TABS array: [{ id, label, Tab }]. */
 export function DetailShell({ prefix, tabs, resident, title, backLabel = "All residents", onBack, tabProps }) {
-  const [tab, setTab] = useState(tabs[0].id);
-  const { Tab } = tabs.find((t) => t.id === tab);
+  const ct = useCardTabs(tabs[0].id);
+  const tab = ct.tab;
+  const setTab = ct.open;
+  const cur = tabs.find((t) => t.id === tab) || tabs[0];
+  const { Tab } = cur;
   return (
     <div data-testid={`${prefix}-detail`} className="flex flex-col h-full">
       <div className="px-5 pt-4 space-y-3 border-b border-white/10">
@@ -92,16 +96,19 @@ export function DetailShell({ prefix, tabs, resident, title, backLabel = "All re
           <ArrowLeft className="h-3 w-3" /> {backLabel}
         </button>
         <div className="flex items-center gap-3"><h3 data-testid={`${prefix}-detail-name`} className="text-lg text-nex-silver font-semibold">{title ?? `${resident.first_name} ${resident.last_name}`}</h3>{resident && <OpenResidentButton residentId={resident.id} name={`${resident.first_name} ${resident.last_name}`} testid={`open-resident-${prefix}-detail`} />}</div>
-        <div className="flex gap-4">
+        {ct.compact ? <div className="pb-3" /> : <div className="flex gap-4">
           {tabs.map((t) => (
             <button key={t.id} type="button" onClick={() => setTab(t.id)} data-testid={`${prefix}-tab-${t.id}`} aria-pressed={tab === t.id}
               className={`pb-2 font-mono text-[10px] tracking-[0.2em] uppercase border-b-2 transition-colors ${tab === t.id ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>
               {t.label}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
-      <div className="flex-1 overflow-y-auto"><Tab resident={resident} {...tabProps} /></div>
+      <div ref={ct.ref} className="flex-1 overflow-y-auto">
+        {ct.deck ? <div className="p-5"><CardDeck testid={`${prefix}-cards`} items={tabs} onOpen={setTab} /></div>
+          : <>{ct.compact && <CardsBack testid={`${prefix}-cards-back`} className="mx-5 mt-4" label={cur.label} onClick={ct.close} />}<Tab resident={resident} {...tabProps} /></>}
+      </div>
     </div>
   );
 }

@@ -6,13 +6,13 @@ import VendorInvoicesTab from "@/components/nds/windows/finance/VendorInvoicesTa
 import { LandlordEscrowTab, LandlordReimbursablesTab } from "@/components/nds/windows/finance/LandlordHistoryTabs";
 
 const TABS = [
-  { id: "profile", label: "Profile", Tab: VendorProfileTab },
-  { id: "invoices", label: "Invoices", Tab: VendorInvoicesTab },
+  { id: "profile", label: "Profile", Tab: VendorProfileTab, tone: "people", desc: "Contact, payment and tax details" },
+  { id: "invoices", label: "Invoices", Tab: VendorInvoicesTab, tone: "financial", desc: "Every invoice from this vendor" },
 ];
 const LANDLORD_TABS = [
   ...TABS,
-  { id: "escrow", label: "Escrow", Tab: LandlordEscrowTab },
-  { id: "reimbursables", label: "Reimbursables", Tab: LandlordReimbursablesTab },
+  { id: "escrow", label: "Escrow", Tab: LandlordEscrowTab, tone: "data", desc: "Rent escrow held for this landlord" },
+  { id: "reimbursables", label: "Reimbursables", Tab: LandlordReimbursablesTab, tone: "comms", desc: "Costs to be reimbursed to the landlord" },
 ];
 
 export default function FinVendorDetail({ vendorId, onBack, onOpenInvoice }) {

@@ -4,6 +4,7 @@ import { finApi, money } from "@/lib/financeApi";
 import { Chip, ErrorBox, Loading, PAYOUT_CHIP, useLoad, when } from "@/components/nds/windows/finance/parts";
 import { DocAttach, HistoryList, RefLedger } from "@/components/nds/windows/finance/recordParts";
 import PayoutActions from "@/components/nds/windows/finance/PayoutActions";
+import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 
 function DetailsTab({ p, reload }) {
   const F = ({ l, v, t }) => <div className="space-y-0.5"><div className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">{l}</div><div data-testid={t} className="text-sm text-nex-silver">{v || "—"}</div></div>;
@@ -35,7 +36,9 @@ const TABS = [
 ];
 
 export default function FinPayoutDetail({ payoutId, onBack }) {
-  const [tab, setTab] = React.useState("details");
+  const ct = useCardTabs("details");
+  const tab = ct.tab;
+  const setTab = ct.open;
   const [state, load] = useLoad(() => finApi.get(`/session-payouts/${payoutId}`), [payoutId]);
   const back = <button type="button" onClick={onBack} data-testid="fin-payout-back" className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold"><ArrowLeft className="h-3 w-3" /> All payouts</button>;
   if (state.loading && !state.data) return <div className="p-5">{back}<Loading testid="fin-payout-detail-loading" /></div>;
@@ -43,19 +46,27 @@ export default function FinPayoutDetail({ payoutId, onBack }) {
   const p = state.data;
   const [tone, l] = PAYOUT_CHIP[p.status];
   const Tab = TABS.find((t) => t[0] === tab)[2];
+  const cards = [
+    { id: "details", label: "Details", tone: "financial", desc: "Amount, staff member, session and actions", stat: money(p.gross_amount || 0), note: l },
+    { id: "history", label: "History", tone: "system", desc: "Every status change on this payout", stat: (p.history || []).length, note: "events" },
+    { id: "ledger", label: "Ledger", tone: "data", desc: "Ledger lines posted by this payout" },
+  ];
   return (
     <div data-testid="fin-payout-detail" className="flex flex-col h-full">
       <div className="px-5 pt-4 space-y-3 border-b border-white/10">
         {back}
         <div className="flex items-center gap-3"><h3 className="text-lg text-nex-silver font-semibold">{p.staff_name} · {p.session_date}</h3><Chip tone={tone} data-testid="fin-payout-detail-status">{l}</Chip></div>
-        <div className="flex gap-4">
+        {ct.compact ? <div className="pb-3" /> : <div className="flex gap-4">
           {TABS.map(([id, label]) => (
             <button key={id} type="button" onClick={() => setTab(id)} data-testid={`fin-payout-tab-${id}`} aria-pressed={tab === id}
               className={`pb-2 font-mono text-[10px] tracking-[0.2em] uppercase border-b-2 transition-colors ${tab === id ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>{label}</button>
           ))}
-        </div>
+        </div>}
       </div>
-      <div className="flex-1 overflow-y-auto"><Tab p={p} reload={load} /></div>
+      <div ref={ct.ref} className="flex-1 overflow-y-auto">
+        {ct.deck ? <div className="p-5"><CardDeck testid="fin-payout-cards" items={cards} onOpen={setTab} /></div>
+          : <>{ct.compact && <CardsBack testid="fin-payout-cards-back" className="mx-5 mt-4" label={TABS.find((t) => t[0] === tab)[1]} onClick={ct.close} />}<Tab p={p} reload={load} /></>}
+      </div>
     </div>
   );
 }
