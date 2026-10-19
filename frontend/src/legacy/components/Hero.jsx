@@ -64,10 +64,10 @@ export default function Hero() {
 
           {/* 🥇 PATCH-500 · Name first, metallic lettering: gold THE · teal EXCHANGE · gold ALLIANCE. */}
           <h1
-            className="font-display text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.02] text-center sm:text-left"
+            className="font-display text-[clamp(1.25rem,7.2vw,2.25rem)] sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.02] whitespace-nowrap text-center sm:text-left"
             data-testid="hero-headline"
           >
-            <MetalWordmark stackMobile testId="hero-wordmark" />
+            <MetalWordmark testId="hero-wordmark" />
           </h1>
 
           <div className="mt-5 w-fit max-w-full" data-testid="hero-tagline-block">
