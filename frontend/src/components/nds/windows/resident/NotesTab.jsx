@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Plus, Archive, Gavel } from "lucide-react";
+import { Plus, Archive, Gavel, Pencil } from "lucide-react";
 import { reApi, errMsg, fmtDateTime, pretty } from "@/lib/residentApi";
 import { useFloatingWindows } from "@/lib/floatingWindows";
-import { inputCls, GoldButton, Pill, Empty, ErrorLine } from "./ui";
+import { inputCls, GoldButton, GhostButton, Pill, Empty, ErrorLine, EditToggle } from "./ui";
 
 const AddNote = ({ rid, categories, onDone }) => {
   const [body, setBody] = useState("");
@@ -40,13 +40,39 @@ const ArchiveNote = ({ n, onDone }) => {
   );
 };
 
-const Note = ({ n, manage, onDone, openConduct }) => (
+function EditNote({ n, categories, onDone, onCancel }) {
+  const [body, setBody] = useState(n.body || "");
+  const [category, setCategory] = useState(n.category);
+  const [error, setError] = useState(null);
+  const save = async () => {
+    setError(null);
+    try { await reApi.patch(`/case-notes/${n.id}`, { body, category }); onDone(); } catch (e) { setError(errMsg(e)); }
+  };
+  return (
+    <li data-testid={`note-edit-${n.id}`} className="p-3 border border-nex-gold/40 rounded-sm space-y-2">
+      <textarea data-testid={`note-edit-body-${n.id}`} rows={4} value={body} onChange={(e) => setBody(e.target.value)} className={inputCls} />
+      <div className="flex flex-wrap items-center gap-2">
+        <select data-testid={`note-edit-category-${n.id}`} value={category} onChange={(e) => setCategory(e.target.value)} className={`${inputCls} !w-auto`}>
+          {[...new Set([...categories, n.category])].map((c) => <option key={c} value={c}>{pretty(c)}</option>)}
+        </select>
+        <span className="text-[11px] text-nex-muted">The original wording is kept in the note's history.</span>
+        <GhostButton data-testid={`note-edit-cancel-${n.id}`} onClick={onCancel} className="ml-auto">Cancel</GhostButton>
+        <GoldButton data-testid={`note-edit-save-${n.id}`} onClick={save} disabled={!body.trim()}>Save</GoldButton>
+      </div>
+      <ErrorLine testId={`note-edit-error-${n.id}`}>{error}</ErrorLine>
+    </li>
+  );
+}
+
+const Note = ({ n, manage, onDone, openConduct, editing, onEdit }) => (
   <li data-testid={`note-${n.id}`} className={`p-3 border border-white/5 bg-white/[0.02] rounded-sm ${n.archived ? "opacity-50" : ""}`}>
     <div className="flex flex-wrap items-center gap-2 mb-1.5">
       <Pill>{pretty(n.category)}</Pill>
       {n.label && <span className="font-mono text-[9px] uppercase tracking-wider text-nex-muted">{n.label}</span>}
       <span className="text-[11px] text-nex-muted">{n.author?.name || n.author?.email || "—"} · {fmtDateTime(n.created_at)}{n.archived ? ` · archived: ${n.archive_reason}` : ""}</span>
       {n.incident_id && <button type="button" onClick={openConduct} data-testid={`note-incident-link-${n.id}`} className="inline-flex items-center gap-1 text-[11px] text-nex-gold"><Gavel className="h-3 w-3" /> Incident on Conduct card</button>}
+      {n.edited_at && <span className="text-[10px] text-nex-muted">· edited {fmtDateTime(n.edited_at)}</span>}
+      {editing && !n.archived && <button type="button" onClick={onEdit} data-testid={`note-edit-open-${n.id}`} className="ml-auto inline-flex items-center gap-1 text-[11px] text-nex-gold"><Pencil className="h-3 w-3" /> Edit</button>}
     </div>
     <p className="text-sm text-nex-silver/90 whitespace-pre-wrap">{n.body}</p>
     {(n.follow_ups || []).map((f, i) => (
@@ -62,6 +88,8 @@ export default function NotesTab({ resident, manage = false }) {
   const [q, setQ] = useState("");
   const [archived, setArchived] = useState(false);
   const [error, setError] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [editId, setEditId] = useState(null);
   const load = () => reApi.get("/case-notes", { resident_id: resident.id, include_archived: archived }).then(setData).catch((e) => setError(errMsg(e)));
   useEffect(() => { load(); }, [resident.id, archived]); // eslint-disable-line react-hooks/exhaustive-deps
   const all = data.notes || [];
@@ -77,8 +105,9 @@ export default function NotesTab({ resident, manage = false }) {
   );
   return (
     <div data-testid="notes-tab" className="space-y-4">
+      {!manage && <EditToggle editing={editing} setEditing={(v) => { setEditing(v); setEditId(null); }} label="Edit notes" testId="notes" />}
       {manage ? <AddNote rid={resident.id} categories={data.categories} onDone={load} />
-        : <p data-testid="notes-readonly-note" className="text-[11px] text-nex-muted">Read-only · add and archive notes on the Case Notes card</p>}
+        : <p data-testid="notes-readonly-note" className="text-[11px] text-nex-muted">{editing ? "Tap Edit on any note to fix its wording or type." : "Add and archive notes on the Case Notes card"}</p>}
       <ErrorLine testId="notes-error">{error}</ErrorLine>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes by word or author…" data-testid="notes-search" className={inputCls} />
       {words.length > 0 && <p data-testid="notes-search-count" className="text-[11px] text-nex-muted">{notes.length} matching note{notes.length === 1 ? "" : "s"}</p>}
@@ -88,7 +117,9 @@ export default function NotesTab({ resident, manage = false }) {
         <label className="ml-auto text-[11px] text-nex-muted inline-flex items-center gap-1.5"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} data-testid="notes-show-archived" /> Show archived</label>
       </div>
       {data.notes && !notes.length ? <Empty testId="notes-empty">{words.length ? "No notes match your search." : "No case notes yet."}</Empty> : (
-        <ul className="space-y-2" data-testid="notes-list">{notes.map((n) => <Note key={n.id} n={n} manage={manage} onDone={load} openConduct={openConduct} />)}</ul>
+        <ul className="space-y-2" data-testid="notes-list">{notes.map((n) => (editId === n.id
+          ? <EditNote key={n.id} n={n} categories={data.categories} onCancel={() => setEditId(null)} onDone={() => { setEditId(null); load(); }} />
+          : <Note key={n.id} n={n} manage={manage} onDone={load} openConduct={openConduct} editing={editing} onEdit={() => setEditId(n.id)} />))}</ul>
       )}
     </div>
   );

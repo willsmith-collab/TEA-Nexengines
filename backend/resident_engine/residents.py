@@ -94,6 +94,33 @@ async def create_resident(db, body: ResidentIn, user: dict) -> dict:
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re/residents", tags=["resident-engine"])
 
+    class VocationEdit(BaseModel):
+        employer: Optional[str] = None
+        trade_track: Optional[str] = None
+        certifications: Optional[list[str]] = None
+        verified_career_placement: Optional[bool] = None
+        readiness_status: Optional[str] = None
+        readiness_notes: Optional[str] = None
+
+    @r.patch("/{rid}/vocation")
+    async def edit_vocation(rid: str, body: VocationEdit, user=Depends(get_user)):
+        from .access import resident_for  # noqa: PLC0415
+        res = await resident_for(db, user, rid)
+        v = dict(res.get("vocation") or {})
+        who = actor(user)
+        b = body.model_dump(exclude_none=True)
+        upd = {k: (b[k].strip() if isinstance(b[k], str) else [c.strip() for c in b[k] if c.strip()] if isinstance(b[k], list) else b[k])
+               for k in ("employer", "trade_track", "certifications", "verified_career_placement") if k in b}
+        if "readiness_status" in b or "readiness_notes" in b:
+            r0 = v.get("readiness") or {}
+            upd["readiness"] = {**r0, "status": b.get("readiness_status", r0.get("status")), "notes": b.get("readiness_notes", r0.get("notes")),
+                                "updated_by": who.get("name"), "updated_at": now()}
+        changes = {k: {"from": v.get(k), "to": x} for k, x in upd.items() if v.get(k) != x}
+        if changes:
+            await db.re_residents.update_one({"id": rid}, {"$set": {**{f"vocation.{k}": x for k, x in upd.items()}, "vocation.edited_at": now(), "vocation.edited_by": who},
+                                                           "$push": {"vocation.edits": {"at": now(), "by": who, "changes": changes}}})
+        return {"ok": True, "vocation": (await db.re_residents.find_one({"id": rid}, {"_id": 0, "vocation": 1})).get("vocation")}
+
     @r.get("")
     async def list_residents(status: str = Query("all"), q: str = "", user=Depends(get_user)):  # noqa: ARG001
         flt = {} if status == "all" else {"status": {"$ne": "active"}} if status == "inactive" else {"status": status}

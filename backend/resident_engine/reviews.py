@@ -6,6 +6,8 @@ import os
 import uuid
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
@@ -146,6 +148,24 @@ def build(db, get_user) -> APIRouter:
                "reviewed_by": actor(user), "reviewed_at": now(), "model": MODEL[1]}
         await db[REVIEWS].insert_one(dict(doc))
         return doc
+
+    class ReviewEdit(BaseModel):
+        summary: Optional[str] = None
+        note: Optional[str] = None
+
+    @r.patch("/residents/{rid}/reviews/{review_id}")
+    async def edit(rid: str, review_id: str, body: ReviewEdit, user=Depends(get_user)):
+        doc = await db[REVIEWS].find_one({"id": review_id, "resident_id": rid}, {"_id": 0})
+        if not doc:
+            raise HTTPException(status_code=404, detail="Review not found")
+        upd = {k: v.strip() for k, v in body.model_dump().items() if v is not None}
+        if "summary" in upd and not upd["summary"]:
+            raise HTTPException(status_code=422, detail="The summary can't be empty")
+        changes = {k: {"from": doc.get(k), "to": v} for k, v in upd.items() if doc.get(k) != v}
+        if changes:
+            await db[REVIEWS].update_one({"id": review_id}, {"$set": {**upd, "edited_at": now(), "edited_by": actor(user)},
+                                                             "$push": {"history": {"at": now(), "actor": actor(user), "action": "edited", "changes": changes}}})
+        return await db[REVIEWS].find_one({"id": review_id}, {"_id": 0})
 
     @r.get("/residents/{rid}/reviews")
     async def history(rid: str, user=Depends(get_user)):  # noqa: ARG001

@@ -1,5 +1,45 @@
 import React, { useState } from "react";
+import { Save, X } from "lucide-react";
+import { reApi, errMsg } from "@/lib/residentApi";
 import { Row } from "./ProfileTab";
+import { EditToggle, ErrorLine, GhostButton, GoldButton, inputCls, labelCls as fieldLabel } from "./ui";
+
+const READINESS = ["not_ready", "vocational_prep", "job_searching", "work_ready", "employed"];
+const toForm = (v) => ({ employer: v.employer || "", trade_track: v.trade_track || "", certifications: (v.certifications || []).join(", "),
+  verified_career_placement: !!v.verified_career_placement, readiness_status: v.readiness?.status || "", readiness_notes: v.readiness?.notes || "" });
+
+function VocationForm({ resident, v, onDone, onCancel }) {
+  const [f, setF] = useState(toForm(v));
+  const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+  const save = async () => {
+    setBusy(true); setErr(null);
+    try { await reApi.patch(`/residents/${resident.id}/vocation`, { ...f, certifications: f.certifications.split(",") }); onDone(); } catch (e) { setErr(errMsg(e)); }
+    setBusy(false);
+  };
+  const opts = [...new Set([...READINESS, f.readiness_status].filter(Boolean))];
+  return (
+    <div data-testid="vocation-form" className="space-y-3">
+      <div className="flex justify-end gap-2">
+        <GhostButton data-testid="vocation-cancel" onClick={onCancel}><X className="h-3 w-3" /> Cancel</GhostButton>
+        <GoldButton data-testid="vocation-save" onClick={save} disabled={busy}><Save className="h-3 w-3" /> Save</GoldButton>
+      </div>
+      <ErrorLine testId="vocation-error">{err}</ErrorLine>
+      <div className="grid sm:grid-cols-2 gap-3">
+        <label><span className={fieldLabel}>Employer</span><input data-testid="vocation-input-employer" className={inputCls} value={f.employer} onChange={set("employer")} /></label>
+        <label><span className={fieldLabel}>Trade track</span><input data-testid="vocation-input-track" className={inputCls} value={f.trade_track} onChange={set("trade_track")} /></label>
+        <label className="sm:col-span-2"><span className={fieldLabel}>Certifications (comma separated)</span><input data-testid="vocation-input-certs" className={inputCls} value={f.certifications} onChange={set("certifications")} /></label>
+        <label><span className={fieldLabel}>Readiness</span>
+          <select data-testid="vocation-input-readiness" className={inputCls} value={f.readiness_status} onChange={set("readiness_status")}>
+            <option value="">—</option>{opts.map((o) => <option key={o} value={o}>{o.replace(/_/g, " ")}</option>)}
+          </select></label>
+        <label><span className={fieldLabel}>Readiness notes</span><input data-testid="vocation-input-readiness-notes" className={inputCls} value={f.readiness_notes} onChange={set("readiness_notes")} /></label>
+        <label className="flex items-center gap-2 text-sm text-nex-silver"><input type="checkbox" data-testid="vocation-input-verified" checked={f.verified_career_placement} onChange={set("verified_career_placement")} /> Verified career placement</label>
+      </div>
+    </div>
+  );
+}
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
 const words = (s) => (s ? String(s).replace(/_/g, " ") : "—");
@@ -54,12 +94,15 @@ const Schedules = ({ weeks, count }) => {
   );
 };
 
-export default function VocationTab({ resident }) {
-  const v = resident.vocation;
-  if (!v) return <p data-testid="vocation-empty" className="text-sm text-nex-muted">No vocation record yet.</p>;
+export default function VocationTab({ resident, onChanged }) {
+  const [editing, setEditing] = useState(false);
+  const v = resident.vocation || {};
+  if (editing) return <VocationForm resident={resident} v={v} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged?.(); }} />;
+  if (!resident.vocation) return <div className="space-y-3"><EditToggle editing={false} setEditing={setEditing} label="Edit vocation" testId="vocation" /><p data-testid="vocation-empty" className="text-sm text-nex-muted">No vocation record yet.</p></div>;
   return (
     <div data-testid="vocation-tab" className="space-y-5">
-      <p className="text-[11px] text-nex-muted">Read-only · imported from the old platform {fmt(v.imported_at)}</p>
+      <EditToggle editing={false} setEditing={setEditing} label="Edit vocation" testId="vocation" />
+      <p className="text-[11px] text-nex-muted">{v.imported_at ? `Imported from the old platform ${fmt(v.imported_at)}` : ""}{v.edited_at ? ` · last edited ${fmt(v.edited_at)} by ${v.edited_by?.name || "—"}` : ""}</p>
       <div className="grid sm:grid-cols-2 gap-3">
         <Row label="Trade track" testId="vocation-track">{words(v.trade_track)}</Row>
         <Row label="Employer" testId="vocation-employer">{v.employer}</Row>

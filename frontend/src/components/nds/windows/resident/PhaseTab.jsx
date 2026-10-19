@@ -1,29 +1,31 @@
 import React, { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { reApi, errMsg, fmtDateTime } from "@/lib/residentApi";
-import { inputCls, labelCls, GoldButton, Pill, ErrorLine } from "./ui";
+import { inputCls, labelCls, GoldButton, Pill, ErrorLine, EditToggle } from "./ui";
 
 export default function PhaseTab({ resident, onChanged }) {
   const [data, setData] = useState({ history: [], phases: [] });
   const [toPhase, setToPhase] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState(null);
+  const [editing, setEditing] = useState(false);
 
   const load = () => reApi.get("/phase-history", { resident_id: resident.id }).then(setData).catch((e) => setError(errMsg(e)));
   useEffect(() => { load(); }, [resident.id, resident.current_phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const move = async () => {
     setError(null);
-    try { await reApi.post("/phase-history", { resident_id: resident.id, to_phase: toPhase, reason: reason || null }); setReason(""); setToPhase(""); onChanged(); }
+    try { await reApi.post("/phase-history", { resident_id: resident.id, to_phase: toPhase, reason: reason || null }); setReason(""); setToPhase(""); setEditing(false); onChanged(); }
     catch (e) { setError(errMsg(e)); }
   };
   const others = data.phases.filter((p) => p !== resident.current_phase);
 
   return (
     <div data-testid="phase-tab" className="space-y-5">
+      <EditToggle editing={editing} setEditing={setEditing} label="Edit phase" testId="phase" />
       <div className="p-3 border border-white/10 rounded-sm space-y-2">
         <div className={labelCls}>Current phase · <span data-testid="phase-current" className="text-nex-gold">Phase {resident.current_phase}</span></div>
-        <div className="grid sm:grid-cols-[160px_1fr_auto] gap-2">
+        {editing && <><div className="grid sm:grid-cols-[160px_1fr_auto] gap-2">
           <select data-testid="phase-input-to" value={toPhase} onChange={(e) => setToPhase(e.target.value)} className={inputCls}>
             <option value="">Move to…</option>
             {others.map((p) => <option key={p} value={p}>{`Phase ${p}`}</option>)}
@@ -32,7 +34,7 @@ export default function PhaseTab({ resident, onChanged }) {
           <GoldButton data-testid="phase-submit" onClick={move} disabled={!toPhase}>Record transition</GoldButton>
         </div>
         <ErrorLine testId="phase-error">{error}</ErrorLine>
-        <p className="text-[11px] text-nex-muted">Phase history is append-only. Phase rules will come from the Pillar Engine.</p>
+        <p className="text-[11px] text-nex-muted">Every phase change is kept in the history below.</p></>}
       </div>
       <ol className="relative border-l border-nex-gold/30 ml-2 space-y-4">
         {data.history.map((h) => (

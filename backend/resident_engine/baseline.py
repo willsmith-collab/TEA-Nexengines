@@ -127,6 +127,45 @@ def build(db, get_user) -> APIRouter:
                                                                      "roadmap.source": (res.get("roadmap") or {}).get("source") or "tea"}})
         return {"ok": True, "record": rec}
 
+    class StaffAnswer(BaseModel):
+        question_no: int = Field(ge=1, le=30)
+        current: int = Field(ge=1, le=10)
+        target: int = Field(ge=1, le=10)
+
+    class StaffAnswersIn(BaseModel):
+        answers: list[StaffAnswer] = Field(max_length=30)
+
+    @r.patch("/residents/{rid}/baseline/answers")
+    async def staff_edit(rid: str, body: StaffAnswersIn, user=Depends(get_user)):
+        rec = await current(db, rid)
+        legacy = None
+        if not rec:
+            legacy = ((await db.re_residents.find_one({"id": rid}, {"_id": 0, "roadmap.baseline": 1})) or {}).get("roadmap", {}).get("baseline")
+            if not legacy:
+                raise HTTPException(status_code=404, detail="This resident hasn't completed the baseline yet")
+            rec = legacy
+        by_no = {a.question_no: a for a in body.answers}
+        who = {"id": user.get("id"), "name": user.get("name") or user.get("email"), "email": user.get("email"), "kind": "staff"}
+        changes, answers = [], []
+        for a in rec["answers"]:
+            e = by_no.get(a["question_no"])
+            if e and (e.current != a["current"] or e.target != a["target"]):
+                changes.append({"question_no": a["question_no"], "from": {"current": a["current"], "target": a["target"]}, "to": {"current": e.current, "target": e.target}})
+                a = {**a, "current": e.current, "target": e.target, "gap": e.target - e.current}
+            answers.append(a)
+        if changes and legacy:
+            ts = datetime.now(timezone.utc).isoformat()
+            await db.re_residents.update_one({"id": rid}, {"$set": {"roadmap.baseline.answers": answers, "roadmap.baseline.pillar_summary": summarize(answers) if all("pillar" in x for x in answers) else legacy.get("pillar_summary"),
+                                                                    "roadmap.baseline.edited_at": ts, "roadmap.baseline.edited_by": who},
+                                                           "$push": {"roadmap.baseline.edits": {"at": ts, "by": who, "changes": changes}}})
+            return {"ok": True, "changed": len(changes), "record": None}
+        if changes:
+            ts = datetime.now(timezone.utc).isoformat()
+            await db[REC].update_one({"id": rec["id"]} if rec.get("id") else {"resident_id": rid, "completed_at": rec["completed_at"]},
+                                     {"$set": {"answers": answers, "pillar_summary": summarize(answers), "edited_at": ts, "edited_by": who},
+                                      "$push": {"edits": {"at": ts, "by": who, "changes": changes}}})
+        return {"ok": True, "changed": len(changes), "record": await current(db, rid)}
+
     @r.get("/residents/{rid}/baseline")
     async def staff_view(rid: str, user=Depends(get_user)):  # noqa: ARG001
         if not await db.re_residents.find_one({"id": rid}, {"_id": 1}):

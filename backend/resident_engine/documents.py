@@ -1,6 +1,7 @@
 import asyncio
 from typing import Optional
 
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 
@@ -93,6 +94,29 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail=f"Document is {doc.get('status')}")
         await col.update_one({"id": document_id}, {"$set": {"status": to, f"{to}_at": now(), f"{to}_by": actor(user)},
                                                    "$push": {"history": _hist(user, frm, to, note)}})
+        return await col.find_one({"id": document_id}, HIDE)
+
+    class DocEdit(BaseModel):
+        label: Optional[str] = None
+        document_type: Optional[str] = None
+        is_phi: Optional[bool] = None
+
+    @r.patch("/{document_id}")
+    async def edit(document_id: str, body: DocEdit, user=Depends(get_user)):
+        doc = await _load(document_id, user)
+        upd = {k: v for k, v in body.model_dump().items() if v is not None}
+        if "label" in upd:
+            upd["label"] = upd["label"].strip() or doc.get("label")
+        if upd.get("document_type") and upd["document_type"] not in DOC_TYPES:
+            raise HTTPException(status_code=422, detail=f"document_type must be one of {list(DOC_TYPES)}")
+        if upd.get("document_type") in PHI_TYPES:
+            upd["is_phi"] = True
+        if (upd.get("is_phi") or upd.get("document_type") in PHI_TYPES) and not can_phi(user):
+            raise HTTPException(status_code=403, detail="view_resident_phi is required for medical and legal documents")
+        changes = {k: {"from": doc.get(k), "to": v} for k, v in upd.items() if doc.get(k) != v}
+        if changes:
+            await col.update_one({"id": document_id}, {"$set": {**upd, "edited_at": now(), "edited_by": actor(user)},
+                                                       "$push": {"history": {"at": now(), "actor": actor(user), "action": "edited", "changes": changes}}})
         return await col.find_one({"id": document_id}, HIDE)
 
     @r.patch("/{document_id}/archive")

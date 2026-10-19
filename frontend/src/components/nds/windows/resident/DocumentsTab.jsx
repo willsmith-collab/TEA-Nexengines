@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Archive, ExternalLink, FileText, Loader2, RotateCcw, ShieldAlert, Upload } from "lucide-react";
+import { Archive, ExternalLink, FileText, Loader2, Pencil, RotateCcw, ShieldAlert, Upload } from "lucide-react";
 import { reApi, errMsg, fmtDateTime, pretty } from "@/lib/residentApi";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
-import { inputCls, GoldButton, GhostButton, Pill, Empty, ErrorLine } from "./ui";
+import { inputCls, GoldButton, GhostButton, Pill, Empty, ErrorLine, EditToggle } from "./ui";
 
 export default function DocumentsTab({ resident, manage = false }) {
   const isSuper = useIsSuper();
@@ -27,6 +27,12 @@ export default function DocumentsTab({ resident, manage = false }) {
     finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
   };
   const open = async (d) => window.open(URL.createObjectURL(await reApi.fileBlob(d.id)), "_blank", "noopener");
+  const [editing, setEditing] = useState(false);
+  const [edit, setEdit] = useState(null);
+  const saveEdit = async () => {
+    setError(null);
+    try { await reApi.patch(`/documents/${edit.id}`, { label: edit.label, document_type: edit.document_type, is_phi: edit.is_phi }); setEdit(null); load(); } catch (e) { setError(errMsg(e)); }
+  };
   const move = async (d, action) => { try { await reApi.patch(`/documents/${d.id}/${action}`); load(); } catch (e) { setError(errMsg(e)); } };
   const types = data.types.filter((t) => data.can_view_phi || !data.phi_types.includes(t));
   const visible = (data.documents || []).filter((d) => showArchived || d.status !== "archived");
@@ -41,6 +47,7 @@ export default function DocumentsTab({ resident, manage = false }) {
 
   return (
     <div data-testid="documents-tab" className="space-y-4">
+      {!manage && <EditToggle editing={editing} setEditing={(v) => { setEditing(v); setEdit(null); }} label="Edit documents" testId="documents" />}
       {!manage && (
         <div className="flex items-center gap-2">
           <p data-testid="documents-readonly-note" className="text-[11px] text-nex-muted">Read-only · upload in Document Engine → Resident Files · archive from Campus Residents → Archive tab · {data.active_count} active</p>
@@ -69,7 +76,17 @@ export default function DocumentsTab({ resident, manage = false }) {
       )}
       {data.documents && !docs.length ? <Empty testId="documents-empty">No documents yet.</Empty> : (
         <ul className="divide-y divide-white/5 border border-white/5 rounded-sm">
-          {docs.map((d) => (
+          {docs.map((d) => (edit?.id === d.id ? (
+            <li key={d.id} data-testid={`document-edit-${d.id}`} className="px-3 py-2 flex flex-wrap items-center gap-2 text-sm bg-nex-gold/5">
+              <input data-testid={`document-edit-label-${d.id}`} value={edit.label} onChange={(e) => setEdit({ ...edit, label: e.target.value })} placeholder="Name" className={`${inputCls} flex-1 min-w-[10rem]`} />
+              <select data-testid={`document-edit-type-${d.id}`} value={edit.document_type} onChange={(e) => setEdit({ ...edit, document_type: e.target.value })} className={`${inputCls} !w-auto`}>
+                {[...new Set([...types, d.document_type])].map((k) => <option key={k} value={k}>{pretty(k)}{data.phi_types.includes(k) ? " (PHI)" : ""}</option>)}
+              </select>
+              <label className="inline-flex items-center gap-1.5 text-[11px] text-nex-muted"><input type="checkbox" data-testid={`document-edit-phi-${d.id}`} checked={edit.is_phi || data.phi_types.includes(edit.document_type)} disabled={data.phi_types.includes(edit.document_type) || !data.can_view_phi} onChange={(e) => setEdit({ ...edit, is_phi: e.target.checked })} /> Private health (PHI)</label>
+              <GhostButton data-testid={`document-edit-cancel-${d.id}`} onClick={() => setEdit(null)}>Cancel</GhostButton>
+              <GoldButton data-testid={`document-edit-save-${d.id}`} onClick={saveEdit} disabled={!edit.label.trim()}>Save</GoldButton>
+            </li>
+          ) : (
             <li key={d.id} data-testid={`document-${d.id}`} className="px-3 py-2 flex items-center gap-3 text-sm">
               <FileText className="h-4 w-4 text-nex-gold shrink-0" />
               <span className="truncate flex-1 text-nex-silver">{d.label || d.file_name}</span>
@@ -77,9 +94,10 @@ export default function DocumentsTab({ resident, manage = false }) {
               <Pill tone="dim">{pretty(d.document_type)}</Pill>
               <Pill tone={d.status === "archived" ? "dim" : "green"} data-testid={`document-status-${d.id}`}>{d.status}</Pill>
               <span className="text-[11px] text-nex-muted whitespace-nowrap hidden sm:inline">{fmtDateTime(d.uploaded_at)}</span>
+              {editing && <GhostButton data-testid={`document-edit-open-${d.id}`} onClick={() => setEdit({ id: d.id, label: d.label || d.file_name || "", document_type: d.document_type, is_phi: !!d.is_phi })} className="!px-1.5" aria-label="Edit document"><Pencil className="h-3 w-3" /></GhostButton>}
               <GhostButton data-testid={`document-open-${d.id}`} onClick={() => open(d)} className="!px-1.5" aria-label="Open document"><ExternalLink className="h-3 w-3" /></GhostButton>
             </li>
-          ))}
+          )))}
         </ul>
       )}
     </div>

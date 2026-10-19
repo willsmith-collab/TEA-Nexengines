@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { reApi } from "@/lib/residentApi";
+import { reApi, errMsg } from "@/lib/residentApi";
+import { EditToggle } from "./ui";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Row } from "./ProfileTab";
 
@@ -55,6 +56,40 @@ const Milestone = ({ m, i }) => {
   );
 };
 
+function EditScores({ rid, answers, onDone, onCancel }) {
+  const [rows, setRows] = useState(answers.map((a) => ({ ...a })));
+  const [err, setErr] = useState(null);
+  const set = (i, k, v) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: Number(v) } : r)));
+  const save = async () => {
+    setErr(null);
+    try { await reApi.patch(`/residents/${rid}/baseline/answers`, { answers: rows.map(({ question_no, current, target }) => ({ question_no, current, target })) }); onDone(); }
+    catch (e) { setErr(errMsg(e)); }
+  };
+  const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  return (
+    <div data-testid="roadmap-edit-scores" className="space-y-2">
+      <p className="text-[11px] text-nex-muted">Correct any score (1–10). Each change is kept in the baseline's edit history.</p>
+      <div className="grid sm:grid-cols-2 gap-x-4">
+        {rows.map((a, i) => (
+          <div key={a.question_no} className="flex items-center gap-2 text-xs text-nex-silver py-1 border-b border-white/5">
+            <span className="text-nex-muted w-6">{a.question_no}</span><span className="flex-1 min-w-0 truncate">{a.title}</span>
+            {["current", "target"].map((k) => (
+              <select key={k} aria-label={`${a.title} ${k}`} data-testid={`roadmap-edit-${k}-${a.question_no}`} value={a[k] || ""} onChange={(e) => set(i, k, e.target.value)} className="bg-black/40 border border-white/10 rounded-sm px-1 py-0.5 text-nex-silver">
+                {nums.map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            ))}
+          </div>
+        ))}
+      </div>
+      {err && <p data-testid="roadmap-edit-error" className="text-xs text-red-300">{err}</p>}
+      <div className="flex justify-end gap-2">
+        <button type="button" onClick={onCancel} data-testid="roadmap-edit-cancel" className="px-3 py-1.5 border border-white/10 text-nex-muted font-mono text-[10px] uppercase tracking-[0.18em] rounded-sm">Cancel</button>
+        <button type="button" onClick={save} data-testid="roadmap-edit-save" className="px-3 py-1.5 bg-nex-gold text-black font-mono text-[10px] uppercase tracking-[0.18em] rounded-sm">Save scores</button>
+      </div>
+    </div>
+  );
+}
+
 const Baseline = ({ b }) => (
   <>
     <div className="text-xs text-nex-muted">Completed {fmt(b.completed_at)} by {b.completed_by || "—"} · {b.version}</div>
@@ -82,14 +117,22 @@ function BaselineProgress({ rid }) {
   return <p data-testid="roadmap-baseline-progress" className="text-sm text-amber-200">Baseline in progress: {p.answered} of {p.of} answered{p.updated_at ? ` · last saved ${fmt(p.updated_at)}` : ""}. Their portal stays locked until it's done.</p>;
 }
 
-export default function RoadmapTab({ resident }) {
+export default function RoadmapTab({ resident, onChanged }) {
   const r = resident.roadmap;
+  const [editing, setEditing] = useState(false);
+  const [c2c, setC2c] = useState(undefined);
+  useEffect(() => { reApi.get(`/residents/${resident.id}/baseline`).then((d) => setC2c(d.current)).catch(() => setC2c(null)); }, [resident.id, editing]);
+  const answers = c2c?.answers || r?.baseline?.answers || [];
+  const editor = editing && <EditScores rid={resident.id} answers={answers} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged?.(); }} />;
+  const toggle = answers.length > 0 && <EditToggle editing={editing} setEditing={setEditing} label="Edit roadmap answers" testId="roadmap" />;
   if (!r || !r.baseline && !(r.milestones || []).length) return (
-    <div className="space-y-2"><BaselineProgress rid={resident.id} />
+    <div className="space-y-2">{toggle}{editor}<BaselineProgress rid={resident.id} />
       <p data-testid="roadmap-empty" className="text-sm text-nex-muted">No baseline yet. The resident completes their 30-question baseline the first time they open their portal.</p></div>);
   const phases = [...new Set((r.milestones || []).map((m) => m.phase_id))];
   return (
     <div data-testid="roadmap-tab" className="space-y-6">
+      {toggle}
+      {editor}
       {r.imported_at && <p className="text-[11px] text-nex-muted">Milestones & stabilization imported from the old platform {fmt(r.imported_at)}</p>}
       <Section title="Milestones" testId="roadmap-milestones">
         {phases.length ? phases.map((p) => (

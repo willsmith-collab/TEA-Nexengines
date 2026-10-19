@@ -17,7 +17,6 @@ import ReviewsTab from "./ReviewsTab";
 import { ArchivePanel } from "./ArchivePanel";
 import ResidentArchiveTab from "./ResidentArchiveTab";
 import { LifePassPin } from "@/components/nds/windows/pillar/LifePassPin";
-import ResidentWeekWidget from "@/components/nds/windows/sch/ResidentWeekWidget";
 import ResidentCards from "@/components/nds/windows/resident/ResidentCards";
 import { useCompactLayout } from "@/lib/compactLayout";
 
@@ -90,7 +89,6 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
         )}
         {resident && <ArchivePanel resident={resident} onChanged={refresh} />}
         {resident && tab === "profile" && resident.status !== "archived" && <div className="mt-3"><LifePassPin residentId={resident.id} /></div>}
-        {resident && <ResidentWeekWidget residentId={residentId} />}
         {!compact && <div role="tablist" className="mt-3 flex flex-wrap gap-1">
           {TABS.map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
