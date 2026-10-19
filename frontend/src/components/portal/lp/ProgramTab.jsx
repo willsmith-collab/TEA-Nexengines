@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { Flag, NotebookPen, Target } from "lucide-react";
+import axios from "axios";
+import { BookOpenCheck, Briefcase, Flag, NotebookPen, Target } from "lucide-react";
+import VocationTrackPicker, { TrackPhases } from "@/components/portal/lp/VocationTrack";
 import { PortalScreen, Tile } from "@/components/portal/lp/PortalScreen";
 import { lpApi, card, h2 } from "@/components/portal/lp/lpApi";
 
@@ -25,6 +27,10 @@ export default function ProgramTab({ token, progress, tasks, taskCount, lessons,
   const api = lpApi(token);
   const [screen, setScreen] = useState(null);
   const close = () => setScreen(null);
+  const vtUrl = `${process.env.REACT_APP_BACKEND_URL}/api/re/portal/resident/vocation-track`;
+  const [vt, setVt] = useState(null);
+  useEffect(() => { axios.get(vtUrl, { params: { token } }).then((r) => setVt(r.data)).catch(() => setVt(null)); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickTrack = async (track_id) => setVt((await axios.post(vtUrl, { track_id }, { params: { token } })).data);
   return (
     <div className="space-y-4" data-testid="tab-program">
       <div className="grid grid-cols-1 gap-2">
@@ -32,11 +38,17 @@ export default function ProgramTab({ token, progress, tasks, taskCount, lessons,
         <div className="grid grid-cols-2 gap-2">
           <Tile icon={Target} label="Pillar tasks" sub={`${taskCount} open`} onClick={() => setScreen("tasks")} testid="program-tile-tasks" />
           <Tile icon={NotebookPen} label="Homework" sub={lessonCount ? `${lessonCount} lesson${lessonCount > 1 ? "s" : ""} to do` : "All done"} onClick={() => setScreen("homework")} testid="program-tile-homework" />
+          <Tile icon={Briefcase} label="Vocation Track" sub={vt?.selected ? `${vt.completed}/4 phases · ${vt.selected.name.split(" (")[0]}` : "Pick your career"} onClick={() => setScreen("vocation")} testid="program-tile-vocation" />
+          <Tile icon={BookOpenCheck} label="Study Work" sub={vt?.selected ? "Coming soon for your track" : "Pick a track first"} onClick={() => setScreen("study")} testid="program-tile-study" />
         </div>
       </div>
       {screen === "tasks" && <PortalScreen title="Pillar tasks" onBack={close} testid="program-screen-tasks">{tasks}</PortalScreen>}
       {screen === "homework" && <PortalScreen title="Homework" onBack={close} testid="program-screen-homework">{typeof lessons === "function" ? lessons(() => setScreen("tasks")) : lessons}</PortalScreen>}
-      {screen === "roadmap" && <PortalScreen title="My Roadmap" onBack={close} testid="program-screen-roadmap">{progress}<Roadmap api={api} empty /></PortalScreen>}
+      {screen === "roadmap" && <PortalScreen title="My Roadmap" onBack={close} testid="program-screen-roadmap">{progress}{vt?.selected && <TrackPhases d={vt} testid="roadmap-vt" />}<Roadmap api={api} empty /></PortalScreen>}
+      {screen === "vocation" && <PortalScreen title="Vocation Track" onBack={close} testid="program-screen-vocation">{vt ? <VocationTrackPicker d={vt} onPick={pickTrack} /> : <p className="text-sm text-white/60">Loading…</p>}</PortalScreen>}
+      {screen === "study" && <PortalScreen title="Study Work" onBack={close} testid="program-screen-study">
+        <p data-testid="study-empty" className="text-sm text-white/60">{vt?.selected ? `Study work for ${vt.selected.name} is being prepared. It will show up here.` : "Pick your Vocation Track first. Your study work will follow that track."}</p>
+      </PortalScreen>}
     </div>
   );
 }

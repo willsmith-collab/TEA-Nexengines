@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Save, X } from "lucide-react";
 import { reApi, errMsg } from "@/lib/residentApi";
 import { Row } from "./ProfileTab";
+import VocationTrackPanel from "./VocationTrackPanel";
 import { EditToggle, ErrorLine, GhostButton, GoldButton, inputCls, labelCls as fieldLabel } from "./ui";
 
 const READINESS = ["not_ready", "vocational_prep", "job_searching", "work_ready", "employed"];
@@ -98,10 +99,11 @@ export default function VocationTab({ resident, onChanged }) {
   const [editing, setEditing] = useState(false);
   const v = resident.vocation || {};
   if (editing) return <VocationForm resident={resident} v={v} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged?.(); }} />;
-  if (!resident.vocation) return <div className="space-y-3"><EditToggle editing={false} setEditing={setEditing} label="Edit vocation" testId="vocation" /><p data-testid="vocation-empty" className="text-sm text-nex-muted">No vocation record yet.</p></div>;
+  if (!resident.vocation) return <div className="space-y-3"><EditToggle editing={false} setEditing={setEditing} label="Edit vocation" testId="vocation" /><VocationTrackPanel residentId={resident.id} onChanged={onChanged} /><p data-testid="vocation-empty" className="text-sm text-nex-muted">No vocation record yet.</p></div>;
   return (
     <div data-testid="vocation-tab" className="space-y-5">
       <EditToggle editing={false} setEditing={setEditing} label="Edit vocation" testId="vocation" />
+      <VocationTrackPanel residentId={resident.id} onChanged={onChanged} />
       <p className="text-[11px] text-nex-muted">{v.imported_at ? `Imported from the old platform ${fmt(v.imported_at)}` : ""}{v.edited_at ? ` · last edited ${fmt(v.edited_at)} by ${v.edited_by?.name || "—"}` : ""}</p>
       <div className="grid sm:grid-cols-2 gap-3">
         <Row label="Trade track" testId="vocation-track">{words(v.trade_track)}</Row>
