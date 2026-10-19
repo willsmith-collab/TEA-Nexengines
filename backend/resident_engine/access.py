@@ -12,6 +12,7 @@ STAFF_PERMS = {
     "cao": "CAO — sees all properties, rooms and incidents; gets incident SMS",
     "pmc": "PMC lead — edit, finalize and assign any Document Engine document",
     "archive_records": "Archive & unarchive records — residents and their information",
+    "view_resident_pin": "See resident Life Pass PINs — to remind a resident who forgot theirs",
 }
 
 

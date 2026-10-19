@@ -202,7 +202,7 @@ def build_db_router(*, db, get_current_user):
     async def raw_row(collection: str, doc_id: str):
         if collection not in COLLECTIONS:
             raise HTTPException(status_code=404, detail="Unknown collection")
-        doc = await db[collection].find_one({"id": doc_id}, {"_id": 0, "password_hash": 0, "pin_hash": 0})
+        doc = await db[collection].find_one({"id": doc_id}, {"_id": 0, "password_hash": 0, "pin_hash": 0, "pin_enc": 0})
         if not doc:
             raise HTTPException(status_code=404, detail="Row not found")
         return {"row": doc, "locked_fields": sorted(LOCKED_FIELDS)}
@@ -226,7 +226,7 @@ def build_db_router(*, db, get_current_user):
             "id": str(uuid.uuid4()), "at": ts, "actor": {"id": user.get("id"), "name": user.get("name"), "email": user.get("email")},
             "target_kind": f"db:{collection}", "target_id": doc_id, "target_label": COLLECTIONS[collection]["label"],
             "action": "record_edited", "changes": changes})
-        return {"row": await db[collection].find_one({"id": doc_id}, {"_id": 0, "password_hash": 0, "pin_hash": 0})}
+        return {"row": await db[collection].find_one({"id": doc_id}, {"_id": 0, "password_hash": 0, "pin_hash": 0, "pin_enc": 0})}
 
     @r.post("/collections/{collection}/bulk-archive")
     async def bulk_archive(collection: str, payload: BulkOp, user=Depends(get_current_user)):

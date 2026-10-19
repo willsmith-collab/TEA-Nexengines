@@ -39,6 +39,13 @@ export function LifePassPin({ residentId }) {
       <p data-testid="lifepass-pin-phone" className="text-xs text-nex-muted">
         Signs in with phone {s.phone_last4 ? `ending ${s.phone_last4}` : "— none on file yet"}{s.pin_set_at ? ` · PIN set ${pillarDate(s.pin_set_at)} by ${s.pin_set_by?.name || "—"}` : ""}
       </p>
+      {s.has_pin && s.can_view_pin && (
+        <p data-testid="lifepass-pin-current" className="text-xs text-nex-muted">
+          Current PIN: {s.pin
+            ? <span data-testid="lifepass-pin-value" className="font-mono text-sm text-nex-goldbright tracking-[0.3em]">{s.pin}</span>
+            : <span data-testid="lifepass-pin-unknown">set before PINs could be shown — reset it to see it here</span>}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <input data-testid="lifepass-pin-phone-input" value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls + " !w-auto flex-1 min-w-[160px]"}
           placeholder={s.has_phone ? "New mobile number (optional)" : "Mobile number"} inputMode="tel" />

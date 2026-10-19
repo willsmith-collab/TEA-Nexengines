@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .access import require_cm, resident_for, resident_scope
+from .access import has, require_cm, resident_for, resident_scope
 from .common import C, actor, decrypt, encrypt, now
 from .portal import _hash
 
@@ -79,7 +79,9 @@ def build(db, get_user, hash_password, verify_password, create_access_token, use
         if res.get("mobile_phone_hash"):
             doc = await db[ATTEMPTS].find_one({"key": f"phone:{res['mobile_phone_hash']}"}, {"_id": 0}) or {}
             lock = doc.get("locked_until") if doc.get("locked_until") and doc["locked_until"] > now() else None
-        return {"has_pin": bool(res.get("pin_hash")), "phone_last4": res.get("mobile_phone_last4"), "has_phone": bool(res.get("mobile_phone_hash")),
+        can_see = has(user, "view_resident_pin")
+        pin = decrypt(res["pin_enc"]) if can_see and res.get("pin_hash") and res.get("pin_enc") else None
+        return {"has_pin": bool(res.get("pin_hash")), "can_view_pin": can_see, "pin": pin, "phone_last4": res.get("mobile_phone_last4"), "has_phone": bool(res.get("mobile_phone_hash")),
                 "pin_set_at": res.get("pin_set_at"), "pin_set_by": res.get("pin_set_by"), "locked_until": lock,
                 "reset_requested_at": req["created_at"] if req else None}
 
@@ -88,7 +90,7 @@ def build(db, get_user, hash_password, verify_password, create_access_token, use
         res = await resident_for(db, user, rid)
         if not (body.pin.isdigit() and len(body.pin) == 6):
             raise HTTPException(status_code=422, detail="PIN must be exactly 6 digits")
-        upd = {"pin_hash": hash_password(body.pin), "pin_set_at": now(), "pin_set_by": actor(user)}
+        upd = {"pin_hash": hash_password(body.pin), "pin_enc": encrypt(body.pin), "pin_set_at": now(), "pin_set_by": actor(user)}
         if body.phone.strip():
             ph = e164(body.phone)
             h = phone_hash(ph)
@@ -106,7 +108,7 @@ def build(db, get_user, hash_password, verify_password, create_access_token, use
     @r.delete("/re/residents/{rid}/lifepass-pin")
     async def remove_pin(rid: str, user=Depends(get_user)):
         await resident_for(db, user, rid)
-        await R.update_one({"id": rid}, {"$unset": {"pin_hash": "", "pin_set_at": "", "pin_set_by": ""}})
+        await R.update_one({"id": rid}, {"$unset": {"pin_hash": "", "pin_enc": "", "pin_set_at": "", "pin_set_by": ""}})
         await _revoke_pin_sessions(rid, actor(user))
         return await pin_status(rid, user)
 
