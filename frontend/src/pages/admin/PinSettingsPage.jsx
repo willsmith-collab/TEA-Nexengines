@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiClient, useAuth, formatApiError } from "@/lib/auth";
+import SnapshotImportCard from "@/components/admin/SnapshotImportCard";
 import { KeyRound, Loader2, ShieldCheck, Trash2, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { ChangePasswordCard } from "@/components/console/ChangePasswordCard";
@@ -65,6 +66,7 @@ const PinSettingsPage = () => {
           <ArrowLeft size={14} /> Back to Console
         </Link>
 
+        {user?.role === "super_admin" && <SnapshotImportCard />}
         <ChangePasswordCard />
 
         <div className="card-industrial corner-tick p-8 md:p-10">

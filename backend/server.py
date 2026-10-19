@@ -3254,6 +3254,8 @@ api.include_router(build_roi_router(db=db, get_current_user=get_current_user))  
 from db_manager import build_db_router
 api.include_router(build_db_router(db=db, get_current_user=get_current_user))   # /api/admin/db/*
 from sms_engine import is_valid_e164
+from data_import import build as build_snapshot_router  # noqa: E402
+api.include_router(build_snapshot_router(db, get_current_user))  # /api/admin/snapshot
 from console_admin import build as build_console_router
 api.include_router(build_console_router(db, get_current_user, hash_password, lambda raw: (lambda e: e if e and is_valid_e164(e) else None)(normalize_e164(raw)), ADMIN_EMAIL.lower(), send_email_safe))  # /api/console/*
 
