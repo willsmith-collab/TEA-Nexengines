@@ -104,7 +104,7 @@ def build(db, get_user) -> APIRouter:  # noqa: ARG001
         res = await resident_for_token(db, token)
         if not _locks.get("warming"):
             _locks["warming"] = asyncio.create_task(warm())
-        return {"seen": bool(res.get("welcome_seen_at")), "seen_at": res.get("welcome_seen_at"), "first_name": res.get("preferred_name") or res.get("first_name"),
+        return {"seen": bool(res.get("welcome_seen_at")) or bool(acting_staff()), "seen_at": res.get("welcome_seen_at"), "first_name": res.get("preferred_name") or res.get("first_name"),
                 "version": VERSION, "steps": STEPS}
 
     @r.get("/audio/{i}")
