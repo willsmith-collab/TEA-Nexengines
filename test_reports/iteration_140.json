@@ -1,0 +1,33 @@
+{
+  "summary": "Tested the read-only weekly check-in and the new 'read before sign' step. Both work end to end on desktop 1920 and mobile 390. (1) Weekly check-in, Home: the wq-open subtitle reads 'Read them before your check-in · your staff member records your answers'. The wq-screen shows 10 fieldsets with no radio inputs and no wq-submit (the only button is Back), and wq-readonly-note is visible. With a temporary TEST_WQ answer record (since removed), wq-last shows 'Highlighted: your answers from …', only the picked options are highlighted (1b, 3d, 4a), and the subtitle changes to 'Answered this week · next ones open …'. (2) Backend, pytest 4/4: a real resident token (issue_token) gets 200 on GET; POST with a valid 10-answer payload returns 403 'Your staff member records these answers…'. A staff-created portal-session token (POST /residents/{rid}/portal-session) passes the 403 gate, as expected for staff 'viewing as': an invalid payload returned 409/422 and nothing was written. /api/re/checkin-board returns 200 with tiles, rows and 10 questions. (3) SignWizard, portal-docs-wizard, with 3 TESTSIGN docs: after the blanks, each doc gets a 'Read: <title>' step ('Document n of 3 · scroll to the end to continue') showing the pages with the answers filled in. read-next stays disabled and read-hint stays visible until the box is scrolled to the end; a partial scroll keeps it disabled. Back works: read→blanks, adopt→last read, and read→previous read (that doc stays marked as read). 'Adopt your signature' only appears after all 3 reads. Signing shows 'You signed 3 documents.', and after Close the list says 'All done'. (4) The single-doc pop-up (portal-docs-doc-wizard, HIPAA) does blank → Read → Adopt → 'You signed 1 document.', then '2 documents to sign' remain. (5) Mobile 390: the dialog is 374x694, the scroll box is 324x464 with no horizontal overflow, the read-next button is fully visible (y=702), wheel scrolling enables the button, and both single and multi signing completed. One bug found: the scroll position carries over to the next document.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SignWizard read step", "issue": "MEDIUM: going from one read step to the next keeps the scroll position. Document 2 and 3 open already scrolled to the bottom (scrollTop=1340 desktop / 884 mobile), showing blank page space instead of the title. The button stays disabled because no scroll event fires, so the user must scroll up and back down. A script that only sets scrollTop to scrollHeight could not enable it at all. Cause: the same <div data-testid=portal-docs-wizard-read-scroll> element is reused for each doc. Fix: add key={reading.id} to the scroll div (or reset scrollTop=0 when the step changes).", "selector": "[data-testid=portal-docs-wizard-read-scroll]", "priority": "MEDIUM"},
+      {"component": "SignWizard read step", "issue": "MEDIUM (not triggered yet): readOk is set only in onScroll. If a document is shorter than the box (max-h 55vh ≈ 592px on desktop; one A4 page renders at about 530px), the box can never scroll, so 'I've read this document' stays disabled forever and the resident is stuck. All 22 current library docs are 3 pages, so this does not happen today, but any 1-page upload would trigger it. Fix: after the pages render or resize, if scrollHeight <= clientHeight + 40, mark the doc as read (or watch an end-of-content sentinel with IntersectionObserver).", "selector": "[data-testid=portal-docs-wizard-read-next]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "SignWizard read step (mobile 390)", "issues": ["The pages are drawn about 322px wide, so the body text is too small to read. That works against the goal of making sure they read it. Consider an 'Open full screen' link (like SignOne has) or pinch-zoom / a wider page view in the read step."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_weekly_readonly.py", "/app/test_reports/pytest/pytest_weekly_readonly.xml", "/app/backend/tests/_seed_testsign.py"],
+  "action_items": [
+    "SignWizard.jsx line 86: add key={reading.id} to the read-scroll div (or reset scrollTop on step change) so each doc starts at the top.",
+    "SignWizard.jsx: auto-mark a doc as read when its content does not overflow the scroll box, so a 1-page doc cannot lock the resident out.",
+    "Optional: make the read step readable on mobile (full-screen link or zoom)."
+  ],
+  "critical_code_review_comments": [
+    "checkin_board.answer(): the gate is `if not staff_stamp()`, so staff portal sessions can still POST via the resident endpoint, and those answers are stamped entered_by_staff. This matches the spec's 'staff viewing as' note. The main staff path is still weekly_checkins → save_staff_answers.",
+    "WeeklyQuestions.jsx: the read-only rendering is clean. Note that `load` swallows errors and returns null, so the card silently disappears on API failure (acceptable).",
+    "SignWizard: readOk is declared after the useEffect that calls setReadOk. This works but hurts readability; move the useState up next to the others.",
+    "SignWizard onScroll uses a 40px tolerance, which is fine. The page boxes have a fixed aspect ratio (scrollHeight is stable before images load), so the end cannot be reached early."
+  ],
+  "updated_files": ["/app/backend/tests/test_weekly_readonly.py (new)"],
+  "success_rate": {"backend": "100% (4/4)", "frontend": "90% (all flows pass; 1 MEDIUM UX bug + 1 latent MEDIUM bug)"},
+  "seed_data_creation": "Seeded TESTSIGN_1..3 + TESTSIGN_LIB twice (desktop multi-sign, then mobile single + multi), then cleaned up (show lists no TESTSIGN rows). Temporary re_checkin_answers id TEST_WQ for Z-WILL, now deleted. Z-WILL's 10 real library requests were ALREADY signed ('William O Smith') when testing began, not pending as the handoff said; they were not touched. A few rp_ portal tokens were issued for Z-WILL via issue_token.",
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x; resident token via resident_engine.portal.issue_token(db, 'a142a15d-3913-4c9c-820c-ed389613c8d9', {...})",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "To retest the read step: python tests/_seed_testsign.py seed -> /portal/resident?token=<rp_ token> -> home-docs-banner opens portal-docs-wizard. On the read step, check scrollTop==0 on entry for docs 2 and 3, and that the button enables after scrolling. For a short-doc check, seed a TESTSIGN lib with a 1-page PDF, or run at a tall viewport. Cleanup: python tests/_seed_testsign.py cleanup. pytest tests/test_weekly_readonly.py covers the 403 gate and the board."
+}

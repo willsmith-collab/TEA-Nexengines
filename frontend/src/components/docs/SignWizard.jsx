@@ -50,10 +50,20 @@ export function SignWizard({ api, base, docs: liveDocs, seed = {}, open, onClose
     ...forms[reading.id],
     fields: forms[reading.id].fields.map((f) => (f.editable ? { ...f, editable: false, value: answers[keyOf(f)] || "" } : f)),
   };
-  const onScroll = (e) => {
-    const el = e.currentTarget;
-    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 40) setReadOk((r) => ({ ...r, [reading.id]: true }));
-  };
+  const boxRef = React.useRef(null);
+  const endRef = React.useRef(null);
+  useEffect(() => {
+    if (!reading || !boxRef.current || !endRef.current) return undefined;
+    const id = reading.id;
+    const box = boxRef.current;
+    const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && setReadOk((r) => ({ ...r, [id]: true })), { root: box, threshold: 0.5 });
+    const need = readForm.pages.length;
+    const t = setInterval(() => {
+      const imgs = [...box.querySelectorAll("img")];
+      if (imgs.length >= need && imgs.every((i) => i.complete && i.naturalHeight > 0)) { clearInterval(t); io.observe(endRef.current); }
+    }, 300);
+    return () => { clearInterval(t); io.disconnect(); };
+  }, [reading?.id, readForm ? 1 : 0]); // eslint-disable-line react-hooks/exhaustive-deps
   const b = blanks[step];
   const val = b ? answers[b.key] || "" : "";
   const signAll = async () => {
@@ -69,7 +79,7 @@ export function SignWizard({ api, base, docs: liveDocs, seed = {}, open, onClose
   const finished = done.length === docs.length && docs.length > 0;
   return (
     <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose(done.length > 0)}>
-      <DialogContent data-testid={prefix} className="bg-[#0b0f17] border-white/10 text-white max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent data-testid={prefix} className="bg-[#0b0f17] border-white/10 text-white max-w-2xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle data-testid={`${prefix}-title`}>{finished ? "All signed" : step < readStart ? "Fill in the blanks" : reading ? `Read: ${reading.title}` : "Adopt your signature"}</DialogTitle>
           <DialogDescription className="text-white/60">
@@ -83,8 +93,9 @@ export function SignWizard({ api, base, docs: liveDocs, seed = {}, open, onClose
           </div>
         ) : reading ? (
           <div className="space-y-3" data-testid={`${prefix}-read`}>
-            <div onScroll={onScroll} data-testid={`${prefix}-read-scroll`} className="max-h-[55vh] overflow-y-auto rounded-md border border-white/10 bg-slate-200 p-2">
+            <div key={reading.id} ref={boxRef} data-testid={`${prefix}-read-scroll`} className="max-h-[55vh] overflow-y-auto rounded-md border border-white/10 bg-slate-200 p-2">
               {readForm && <FilledPages api={api} base={base} qid={reading.id} form={readForm} fills={{}} setFills={() => {}} typedName="" prefix={`${prefix}-read`} />}
+              {readForm && <div ref={endRef} data-testid={`${prefix}-read-end`} className="h-6 mt-2 text-center text-[11px] text-slate-500">End of document</div>}
             </div>
             {!readOk[reading.id] && <p className="text-xs text-amber-300" data-testid={`${prefix}-read-hint`}>Scroll through the whole document to continue.</p>}
             <div className="flex gap-2">
