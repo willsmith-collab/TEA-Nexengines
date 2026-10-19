@@ -53,6 +53,14 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
   const refresh = () => { load(); onChanged?.(); };
   const [, tabLabel, Active] = TABS.find(([id]) => id === (tab || "profile"));
   const cards = compact && !tab;
+  const scroller = React.useRef(null);
+  const lastTop = React.useRef(0);
+  const box = () => {
+    for (let el = scroller.current; el; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
+    return document.scrollingElement;
+  };
+  const openTab = (id) => { const el = box(); if (el) lastTop.current = el.scrollTop; setTab(id); };
+  React.useLayoutEffect(() => { const el = box(); if (el && compact) el.scrollTop = cards ? lastTop.current : 0; }, [cards]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div data-testid="resident-detail" className="flex flex-col h-full" style={{ minHeight: "520px" }}>
@@ -71,7 +79,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
                 {resident.first_name} {resident.last_name}
                 {resident.preferred_name && <span className="text-nex-muted text-sm font-normal"> “{resident.preferred_name}”</span>}
               </h3>
-              <div className="flex gap-2 mt-1">
+              <div className="flex flex-wrap gap-2 mt-1">
                 <Pill tone={resident.status === "active" ? "green" : resident.status === "archived" ? "yellow" : "dim"} data-testid="resident-detail-status">{resident.status}</Pill>
                 <Pill data-testid="resident-detail-phase">Phase {resident.current_phase}</Pill>
                 <Pill tone={INTAKE_TONE[resident.intake_status || "not_started"]} data-testid="resident-detail-intake">Intake · {INTAKE_LABEL[resident.intake_status || "not_started"]}</Pill>
@@ -94,10 +102,10 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
           ))}
         </div>}
       </div>
-      <div className="flex-1 overflow-y-auto p-5">
+      <div ref={scroller} className="flex-1 overflow-y-auto p-5">
         {error ? <p className="text-red-300 text-sm">{error}</p>
           : !resident ? <div className="flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
-          : cards ? <ResidentCards residentId={residentId} tabs={TABS} onOpen={setTab} />
+          : cards ? <ResidentCards residentId={residentId} tabs={TABS} onOpen={openTab} />
           : <>
             {compact && (
               <button type="button" onClick={() => setTab(null)} data-testid="resident-cards-back"

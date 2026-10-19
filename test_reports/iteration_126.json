@@ -1,0 +1,45 @@
+{
+  "summary": "Tested the phone/tablet resident card layout (backend + frontend) on PRODUCTION data, read-only, signed in as QA SA. Found 1 CRITICAL backend bug and fixed it: GET /api/re/residents/{rid}/cards returned 500 for Z-WILL SMITH (and any resident with a check-in time saved without a timezone: 1001 re_check_ins rows across 21 residents). When that happened, every card's live line stayed stuck on '…'. After the fix, 7 of 7 backend tests pass. Every frontend check passes on phone 390x844, tablet 820x1180 and desktop 1920x800.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/re/residents/{rid}/cards", "issue": "FIXED by testing agent. _ago() subtracted a timezone-naive datetime (re_check_ins.occurred_at like '2026-12-01T09:00' from the datetime-local input) from an aware now(), which raised TypeError and returned 500. Fix in card_summary.py: if the parsed time has no tzinfo, treat it as UTC.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/re/residents/{rid}/cards", "issue": "No resident scope check. It uses plain find_one plus get_user, not access.resident_for(), so any signed-in staff member (for example a case manager) can read summaries (balances, note counts) for residents not assigned to them. The other resident endpoints use require_cm + resident_scope. Suggest using `res = await resident_for(db, user, rid)`."},
+      {"endpoint": "GET /api/re/residents/{rid}/cards (checkins)", "issue": "A future-dated check-in counts as 'today' because _ago clamps d<=0. Z-WILL has occurred_at 2026-12-01 (today is 2026-10-19) and shows 'today'. Ignore future rows (occurred_at <= now) or show the date."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Phone resident cards", "issues": ["Tapping 'All cards' goes back to the top of the card list, not to the card you opened. After opening Reviews (13th card), the user has to scroll down again. Consider saving and restoring scrollTop.", "The first card (Profile) sometimes shows the nds-cap-tile hover glow on load or tap (sticky :hover on touch). Cosmetic only.", "Header pills ('Intake · Not started', '1 active doc') wrap onto 2 to 3 lines inside the pill at 390px. This was there before."]}
+    ]
+  },
+  "passed_tests": [
+    "API returns all 13 ids with string stat/note and boolean alert. Notes, memos (with alert), documents, reviews, life skills, profile status and phase match the DB for Amy Cook and Z-WILL. Documents count matches /api/re/documents active_count. 404 for an unknown rid, 401 without a token.",
+    "Phone 390x844: no role=tablist. resident-cards has 13 buttons, each with a 3px gradient bar, an svg icon, a title, a description and a live line. All live lines loaded (none stuck on '…'). scrollWidth=390, no element sticks out past the screen edge.",
+    "Opening the financial, notes, checkins, documents, profile, memos, archive and reviews cards each shows the existing tab content, with 'All cards · {Tab}' at the top and the content scrolled to the top. Back returns to the cards. No position:fixed overlays (count stayed 0). Life Pass PIN box shows only when Profile is open.",
+    "Focus tab via the popout payload {focus:{residentId,tab:'financial'|'notes'}} opens that tab directly on phone. Back goes to the cards. Without a tab, the cards show.",
+    "Tablet 820x1180: 13 cards in a single column, no tablist, live lines loaded, no overflow, card tap works.",
+    "Desktop 1920x800: tablist with 13 tabs, Profile selected by default, no cards and no back link, PIN box shown. Switching tabs works."
+  ],
+  "test_report_links": ["/app/backend/tests/test_resident_cards.py", "/app/test_reports/pytest/pytest_resident_cards.xml"],
+  "action_items": [
+    "Review and keep the testing agent's fix in resident_engine/card_summary.py _ago() (naive datetime treated as UTC).",
+    "Add a resident scope check to /cards (resident_for) so a case manager can't read summaries for residents not assigned to them.",
+    "Optional: ignore future-dated check-ins in the checkins card, and restore the cards list scroll position after 'All cards'."
+  ],
+  "critical_code_review_comments": [
+    "card_summary.py runs about 17 sequential Mongo queries per card view (the archive count is 4 sequential awaits inside sum()). Consider asyncio.gather.",
+    "ResidentDetail: `compact` is only read for the initial tab state. If the layout changes from desktop to compact while a resident is open (rotate or resize), tab stays 'profile', so no cards show until the resident is reopened. Edge case.",
+    "ResidentCards swallows fetch errors (catch => {}), so a failed /cards call leaves every card on '…' with no error message. That is how the 500 went unnoticed. Show a fallback like '—' or an error line."
+  ],
+  "updated_files": ["/app/backend/resident_engine/card_summary.py", "/app/backend/tests/test_resident_cards.py"],
+  "success_rate": {"backend": "100% after fix (3/7 failed before the fix)", "frontend": "100%"},
+  "seed_data_creation": "None. Read-only. Only localStorage popout keys were set in the test browser.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: cd /app/backend && python -m pytest tests/test_resident_cards.py -n0 -v (pytest.ini adds -n). Focus-tab opening can be tested by setting localStorage nex_popout_<k> = {kind:'campus_residents',payload:{focus:{residentId,tab}}} and opening /admin/w/campus_residents?k=<k>. Server date is 2026-10-19.",
+  "rca of the issue": "Repro: GET /api/re/residents/a142a15d-3913-4c9c-820c-ed389613c8d9/cards returned 500, with 'TypeError: can't subtract offset-naive and offset-aware datetimes' at card_summary.py _ago (line 19). Cause: re_check_ins.occurred_at saved without an offset. Mitigation: normalise naive times to UTC in _ago (applied)."
+}

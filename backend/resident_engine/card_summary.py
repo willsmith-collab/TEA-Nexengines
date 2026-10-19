@@ -1,10 +1,11 @@
 """One-line live status per resident-file card (phone/tablet card layout)."""
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
 from finance_engine.common import derive_balances
 
+from .access import resident_for
 from .baseline import DRAFT, REC
 
 
@@ -16,7 +17,8 @@ def _ago(iso):
     if not iso:
         return None
     try:
-        d = (datetime.now(timezone.utc) - datetime.fromisoformat(str(iso).replace("Z", "+00:00"))).days
+        t = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+        d = (datetime.now(timezone.utc) - (t if t.tzinfo else t.replace(tzinfo=timezone.utc))).days
     except ValueError:
         return _day(iso)
     return "today" if d <= 0 else "1 day ago" if d == 1 else f"{d} days ago"
@@ -26,10 +28,8 @@ def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re/residents", tags=["resident-engine"])
 
     @r.get("/{rid}/cards")
-    async def cards(rid: str, user=Depends(get_user)):  # noqa: ARG001
-        res = await db.re_residents.find_one({"id": rid}, {"_id": 0})
-        if not res:
-            raise HTTPException(status_code=404, detail="Resident not found")
+    async def cards(rid: str, user=Depends(get_user)):
+        res = await resident_for(db, user, rid)
         q = {"resident_id": rid}
         now = datetime.now(timezone.utc)
         voc = res.get("vocation") or {}
@@ -43,8 +43,8 @@ def build(db, get_user) -> APIRouter:
         notes = await db.re_case_notes.count_documents({**q, "archived": {"$ne": True}})
         last_note = await db.re_case_notes.find_one({**q, "archived": {"$ne": True}}, {"_id": 0, "created_at": 1}, sort=[("created_at", -1)])
         memos = await db.re_memos.count_documents({**q, "status": "open"})
-        ck = await db.re_check_ins.find_one({**q, "archived": {"$ne": True}}, {"_id": 0, "occurred_at": 1}, sort=[("occurred_at", -1)])
-        wk = await db.re_checkins.find_one(q, {"_id": 0, "checkin_date": 1}, sort=[("checkin_date", -1)])
+        ck = await db.re_check_ins.find_one({**q, "archived": {"$ne": True}, "occurred_at": {"$lte": now.isoformat()}}, {"_id": 0, "occurred_at": 1}, sort=[("occurred_at", -1)])
+        wk = await db.re_checkins.find_one({**q, "checkin_date": {"$lte": now.date().isoformat()}}, {"_id": 0, "checkin_date": 1}, sort=[("checkin_date", -1)])
         last_ck = max([x for x in [(ck or {}).get("occurred_at"), (wk or {}).get("checkin_date")] if x], default=None)
         ph = await db.re_phase_history.find_one(q, {"_id": 0, "changed_at": 1}, sort=[("changed_at", -1)])
         docs = await db.re_documents.count_documents({**q, "status": "active"})
