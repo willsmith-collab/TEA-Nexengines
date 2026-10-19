@@ -1,0 +1,28 @@
+{
+  "summary": "Backend-only check of live SMS (SMSGate cloud) and email (Resend) after the .env key update. 7/7 pytest pass. SMS: SmsNotificationEngine(db).provider == 'smsgate_cloud', has_credentials() True, enabled True. GET /api/admin/sms/config reports enabled/smsgate_cloud/has_credentials=true and leaks no secrets. Audit row 64488ecb-8a9b-459c-aa9b-6f0e11fe45b1 exists with status 'sent', provider smsgate_cloud, phone +18434242655, error null. /admin/sms/summary shows sent>=1. NO SMS was sent by the tester. Email: POST /api/admin/sandbox/share (channel=email, to=will.s@theexchangealliance.com) returned 200 {success:true, provider_id:'01a15365-d337-7291-9d14-276a026799d6'}, so Resend ACCEPTED a send from notifications@theexchangealliance.com. The domain appears verified now, or at least sending already works. No 'Resend failed' line was logged for this send. The unverified-domain path was checked directly with the resend SDK using a fake sender domain (nothing was delivered). It raises ResendError 'The unverified-qa-iter133.com domain is not verified', which is an Exception subclass. send_email_safe_sync catches it, logs 'Resend failed to [...]', and returns None, so the calling routes degrade gracefully (sandbox share returns success:false with 200). Z-WILL SMITH (a142a15d) has no email on file, and packs remind skips email for residents, so no resident email route can actually send for that resident. The sandbox share route sending to the owner was used instead. Secrets: RESEND_API_KEY, SMSGATE_USERNAME and SMSGATE_PASSWORD values grep-clean across /app code (py/js/jsx/json/md, excluding node_modules). Keys are only in backend/.env.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "server.py SENDER_EMAIL", "issue": "Hard-coded fallback default 'hello@theexchangealliance.org' (a different, .org domain). If the env var is ever missing, mail would go out from an unverified domain. Prefer failing fast or a clear log."},
+      {"endpoint": "backend/.env ADMIN_ALERT_EMAILS", "issue": "Still set to will.smith@hoh2life.com. Confirm with the owner that this is still the intended recipient for admin alert emails now that real email is live."},
+      {"endpoint": "send_email_safe_sync", "issue": "Logs full recipient addresses on failure (PII in logs). Acceptable, but note for compliance."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_live_notifications_iter133.py", "/app/test_reports/pytest/pytest_iter133.xml"],
+  "action_items": [
+    "None blocking. Optional: tell the owner that the Resend send from notifications@theexchangealliance.com already succeeded (id 01a15365-d337-7291-9d14-276a026799d6). They can check will.s@ inbox for the 'Live Sandbox Walkthrough' email to confirm delivery.",
+    "Optional: review the ADMIN_ALERT_EMAILS recipient and the SENDER_EMAIL hard-coded fallback."
+  ],
+  "critical_code_review_comments": [
+    "send_email_safe_sync has a broad except that catches all ResendError types (403 unverified domain, 401 invalid key) and returns None. Callers treat None as not sent. No 500s.",
+    "The Resend key is restricted to sending only: Domains.list and Emails.get return 'restricted to only send emails'. The app cannot query delivery status with this key, which is fine for now.",
+    "Old log lines 'Resend failed ... API key is invalid' (2026-10-18) come from before the key swap. None appear after the restart."
+  ],
+  "updated_files": ["/app/backend/tests/test_live_notifications_iter133.py"],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "not tested (backend-only request)"},
+  "seed_data_creation": "None. 1 real email sent to will.s@theexchangealliance.com via sandbox share. 0 SMS sent.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && export $(grep REACT_APP_BACKEND_URL /app/frontend/.env) && python -m pytest tests/test_live_notifications_iter133.py -n0 -s. NOTE: test_sandbox_share_email_graceful sends ONE real email to the owner on every run. The file sends no SMS. The playbook auth checks (lockout etc.) were not run, to avoid locking prod accounts."
+}
