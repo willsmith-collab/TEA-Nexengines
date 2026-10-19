@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .common import C, actor, get_or_404, new_id, now
-from .portal import resident_for_token
+from .portal import acting_staff, resident_for_token, staff_stamp
 
 ROOM = "re_room_ready"
 WEEKLY = "re_weekly_checkins"
@@ -50,7 +50,7 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail="Room ready already sent today")
         row = {"id": new_id(), "resident_id": res["id"], "resident_name": f"{res.get('first_name', '')} {res.get('last_name', '')}".strip(),
                "date_et": _today(), "property_id": (res.get("housing") or {}).get("property_id"), "created_at": now(), "missed": False,
-               "result": None, "result_at": None, "result_by_name": None, "result_note": None, "source": "life_pass_app"}
+               "result": None, "result_at": None, "result_by_name": None, "result_note": None, "source": "life_pass_app", **staff_stamp()}
         await db[ROOM].insert_one(dict(row))
         return {"ok": True, "checkin": row}
 

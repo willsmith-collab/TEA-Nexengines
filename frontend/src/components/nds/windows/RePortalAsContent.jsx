@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Eye, Loader2, LogOut, Search, Smartphone } from "lucide-react";
 import { errMsg, reApi } from "@/lib/residentApi";
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
 const nameOf = (r) => `${r.preferred_name || r.first_name || ""} ${r.last_name || ""}`.trim();
 
@@ -22,15 +24,36 @@ export default function RePortalAsContent() {
     const s = session; setSession(null);
     try { await reApi.del(`/portal-session?token=${encodeURIComponent(s.token)}`); } catch { /* session also expires on its own */ }
   };
-  useEffect(() => () => { if (session) reApi.del(`/portal-session?token=${encodeURIComponent(session.token)}`).catch(() => {}); }, [session]);
+  useEffect(() => {
+    if (!session) return undefined;
+    const end = () => fetch(`${API}/re/portal-session?token=${encodeURIComponent(session.token)}`, { method: "DELETE", keepalive: true, headers: { Authorization: `Bearer ${localStorage.getItem("nex_token") || ""}` } }).catch(() => {});
+    window.addEventListener("pagehide", end);
+    return () => { window.removeEventListener("pagehide", end); end(); };
+  }, [session]);
+  const box = useRef(null);
+  const [h, setH] = useState(640);
+  useLayoutEffect(() => {
+    if (!session) return undefined;
+    const fit = () => {
+      const el = box.current;
+      if (!el) return;
+      let p = el.parentElement;
+      while (p && !/auto|scroll/.test(getComputedStyle(p).overflowY)) p = p.parentElement;
+      const bottom = p && p !== document.body && p !== document.documentElement ? p.getBoundingClientRect().bottom : window.innerHeight;
+      setH(Math.max(420, Math.floor(bottom - el.getBoundingClientRect().top)));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [session]);
 
   if (session) {
     return (
-      <div data-testid="re-portal-as-session" className="flex flex-col h-full min-h-[600px]">
+      <div ref={box} data-testid="re-portal-as-session" className="flex flex-col" style={{ height: h }}>
         <div data-testid="re-portal-as-bar" className="flex items-center gap-2 px-3 py-1.5 bg-nex-gold text-black">
           <Eye className="h-3.5 w-3.5 shrink-0" />
           <span className="flex-1 min-w-0 truncate text-xs font-semibold">Viewing as {session.resident.name} · changes are recorded as you</span>
-          <button type="button" onClick={exit} data-testid="re-portal-as-exit" className="inline-flex items-center gap-1 px-2 py-0.5 border border-black/40 rounded-sm font-mono text-[10px] uppercase tracking-[0.16em] hover:bg-black/10">
+          <button type="button" onClick={exit} data-testid="re-portal-as-exit" className="inline-flex items-center gap-1 px-3 h-9 border border-black/40 rounded-sm font-mono text-[10px] uppercase tracking-[0.16em] hover:bg-black/10">
             <LogOut className="h-3 w-3" /> Exit
           </button>
         </div>

@@ -24,6 +24,12 @@ def acting_staff() -> Optional[dict]:
     return h.get("staff") if h else None
 
 
+def staff_stamp() -> dict:
+    """{'entered_by_staff': staff} when staff are working inside the resident's portal, else {}."""
+    s = acting_staff()
+    return {"entered_by_staff": s} if s else {}
+
+
 async def resident_for_token(db, token: str) -> dict:
     rec = await db[C["portal_tokens"]].find_one({"token_hash": _hash(token), "revoked_at": None})
     if not rec:
@@ -112,8 +118,9 @@ def build(db, get_user) -> APIRouter:
         from .pillars import mark_overdue  # noqa: PLC0415
         res = await resident_for_token(db, token)
         await mark_overdue(db, {"resident_id": res["id"]})
-        await db[C["homework_tasks"]].update_many({"resident_id": res["id"], "status": "assigned"},
-                                                  {"$set": {"status": "pending_resident_response", "updated_at": now()}})
+        if not acting_staff():
+            await db[C["homework_tasks"]].update_many({"resident_id": res["id"], "status": "assigned"},
+                                                      {"$set": {"status": "pending_resident_response", "updated_at": now()}})
         open_a = await db[C["pillar_assignments"]].find(
             {"resident_id": res["id"], "status": {"$in": ["pending", "resident_submitted"]}},
             {"_id": 0, "staff_response": 0, "staff_response_by": 0, "assigned_by": 0}).sort("assigned_at", 1).to_list(20)

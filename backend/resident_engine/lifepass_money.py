@@ -14,6 +14,7 @@ from finance_engine.savings import build as build_savings
 
 from .common import C, new_id, now
 from .lp_common import ep, resident_actor, staff_resident, token_resident
+from .portal import staff_stamp
 
 EXPENSES = "fin_resident_expenses"
 EXPENSE_CATEGORIES = ("food", "transportation", "phone", "clothing", "hygiene", "medical", "debt", "family", "entertainment", "other")
@@ -130,7 +131,7 @@ def build(db, get_user) -> APIRouter:
         except ValueError as e:
             raise HTTPException(status_code=422, detail="spent_on must be a date like 2026-06-14") from e
         doc = {"id": new_id(), "resident_id": res["id"], "amount": round(body.amount, 2), "category": body.category, "note": body.note.strip(),
-               "spent_on": spent, "source": "life_pass_app", "created_at": now()}
+               "spent_on": spent, "source": "life_pass_app", "created_at": now(), **staff_stamp()}
         await db[EXPENSES].insert_one(dict(doc))
         return {"ok": True, "expense": doc}
 

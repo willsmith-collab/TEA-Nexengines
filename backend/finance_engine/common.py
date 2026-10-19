@@ -59,7 +59,8 @@ def new_id() -> str:
 
 
 def actor(user: dict) -> dict:
-    return {"id": user.get("id"), "name": user.get("name") or user.get("email"), "email": user.get("email")}
+    out = {"id": user.get("id"), "name": user.get("name") or user.get("email"), "email": user.get("email")}
+    return {**out, "kind": user["kind"], "on_behalf_of": user["on_behalf_of"]} if user.get("on_behalf_of") else out
 
 
 def pay_friday(period_end: str, self_reported: bool) -> str:

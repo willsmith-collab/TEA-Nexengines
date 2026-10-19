@@ -1,0 +1,45 @@
+{
+  "summary": "Tested the Resident Portal card that lets staff use a resident's portal, on backend and frontend, as QA SA with test resident Z-WILL SMITH. Backend pytest: 11 of 15 passed. Session lifecycle works: rs_ token, 401/404/400 errors, magic link left active, magic-link reissue keeps the staff session working, DELETE ends the session, expired session gives 401 'staff view has expired'. The audit row in re_portal_staff_actions is written for every staff-session write, with correct staff, method, path and status. No audit row is written for a resident token. Problem: only writes that use resident_actor/portal_who carry the staff identity, and even those lose kind and on_behalf_of. Memo replies, Life Pass leave/return and expenses are still saved as the resident. Frontend works end to end on desktop and phone: card, list, search, gold bar, live iframe, all 5 tabs, a real Life Pass leave/return done in the UI, and Exit revokes the token. No sideways overflow at 390px. The iframe has a fixed 567px height and does not fill the window.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/lp/portal/resident/memos/{mid}/reply (and POST /api/re/portal/memos/{mid}/replies)", "issue": "A reply made with a staff session is saved as by_kind 'resident', author {id: resident, name 'Z-WILL'} and last_reply_by_kind 'resident'. Staff see it as written by the resident. It is not recorded as '<Staff> (staff, for <Resident>)'. Only the audit row shows the truth.", "priority": "HIGH"},
+      {"endpoint": "POST /api/lp/portal/resident/leaving-campus + /return-to-campus", "issue": "With a staff session, the checkout row has no staff actor. returned_by_id and returned_by_name are the resident's ('Z-WILL SMITH'). leaving-campus stores no actor field at all.", "priority": "HIGH"},
+      {"endpoint": "POST /api/lp/portal/resident/financials/paychecks and /portal/savings/request-withdrawal", "issue": "portal_who builds the correct actor, but submit_paycheck and submit_request pass it through finance_engine.common.actor(), which keeps only id, name and email. The stored self_reported_by is {id: staff id, name 'QA Super Admin (staff, for Z-WILL SMITH)', email}, without kind 'staff' and without on_behalf_of. The name is correct, but there is no structured on-behalf-of link.", "priority": "MEDIUM"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/lp/portal/resident/financials/expenses, /room-ready, /re/portal/resident/weekly-questions, /portal/lessons/{aid}/answer", "issue": "These rows have no actor field, so nothing in the record shows that staff made the entry. Only re_portal_staff_actions shows it. Found by code review; only expenses was confirmed by a live test."},
+      {"endpoint": "GET /api/re/portal + POST /portal/resident/welcome/seen", "issue": "When staff open the portal, it has the same side effects as a resident visit. Homework moves from 'assigned' to 'pending_resident_response', and the welcome tour can be marked as seen for the resident. Consider skipping these when acting_staff() is set."},
+      {"endpoint": "Staff session lifetime", "issue": "If staff close the tab or browser without pressing Exit, the session stays active for up to 4h. The React unmount DELETE does not run on page unload. 2 of the 4 sessions created during testing were left active. Use fetch keepalive or sendBeacon on pagehide."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident Portal window (/admin/w/re_portal_as) desktop 1920x1080 and phone 390x844", "issues": ["The iframe's box height is a fixed 567px: re-portal-as-session uses h-full min-h-[600px], but its parent has no height. On desktop, about half the window below the portal is empty and the portal scrolls inside a short box. On phone, about 180px at the bottom is empty, and the portal's bottom tab bar sits mid-screen instead of at the bottom. Give the session container the full window height (e.g. h-[calc(100dvh-<header>)] or flex-1 in a flex column).", "The Exit button on phone is only 21px tall, which is too small to tap reliably. Aim for at least 32-40px."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_portal_as_staff.py", "/app/test_reports/pytest/pytest_results_iter129.xml"],
+  "action_items": [
+    "Use the staff actor for memo replies in lifepass_portal.memo_reply and memos.portal_reply. When acting_staff() is set, use by_kind 'staff' and author from portal_who.",
+    "Record the staff actor on Life Pass leaving-campus (created_by/by) and return-to-campus (returned_by_*) when acting_staff() is set.",
+    "Keep kind and on_behalf_of when finance submit_paycheck and submit_request store the actor (finance_engine.common.actor strips them). Do the same for sch audit and doc signing if they use actor().",
+    "Add a portal_who actor to expense, room-ready, weekly-questions and lesson-answer writes.",
+    "Make the iframe fill the window height on desktop and phone.",
+    "Optional: on pagehide, revoke the staff session with fetch keepalive. Skip resident-only GET side effects (homework view status, welcome seen) for staff sessions."
+  ],
+  "critical_code_review_comments": [
+    "lp_common.portal_who is the only place staff attribution happens. Any portal write that builds its own resident dict (memos x2, lifepass checkouts, expenses, room-ready, weekly questions, lessons) skips it. Consider one helper that every portal write uses.",
+    "finance_engine/common.actor and resident_engine/common.actor drop every field except id, name and email. This removes the 'kind' and 'on_behalf_of' that portal_who returns.",
+    "Sessions are not limited to the staff member's caseload. All staff can open any active resident, which matches the user's choice 'all staff can use it'.",
+    "The middleware audit (_portal_staff_audit) works correctly with BaseHTTPMiddleware, because the holder dict is shared with the endpoint's context."
+  ],
+  "updated_files": ["/app/backend/tests/test_portal_as_staff.py"],
+  "success_rate": {"backend": "73% (11/15)", "frontend": "95%"},
+  "seed_data_creation": "None left behind. During tests I created: a QA rp_ token (inserted directly so Z-WILL's real magic link was not revoked), rs_ sessions, 2 TEST_QA paychecks, a TEST_QA expense, 2 Life Pass checkouts (API + UI), a memo reply and audit rows. All were removed. Z-WILL's original magic link (created 2026-10-18T22:54) is still the active one; after the reissue test it was un-revoked again.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / QaSuper2026!x",
+  "context_for_next_testing_agent": "Run with: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_portal_as_staff.py -n0. -n0 is required: pytest.ini uses xdist, and parallel cleanup deletes audit rows across workers. Life Pass portal endpoints are under /api/lp (not /api/re). Login: POST /api/auth/login, then localStorage nex_token; go straight to /admin/w/re_portal_as. The card's FULL button opens a new tab and POP opens a floating window. Clean up: re_portal_tokens with source staff_session and created_by.email qa.sa, re_portal_staff_actions for Z-WILL, re_campus_checkouts and fin_* rows with TEST_QA.",
+  "rca of the issue": "The staff identity is set per request in the ACTING contextvar and applied only through lp_common.portal_who/resident_actor. Memo replies, Life Pass checkouts and other portal writes still build the resident actor inline. Finance submits then pass the actor through actor(), which keeps only id, name and email."
+}

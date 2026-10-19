@@ -8,7 +8,7 @@ from fastapi.responses import Response
 
 from .common import now
 from .lesson_voice import speak_as
-from .portal import resident_for_token
+from .portal import acting_staff, resident_for_token
 
 log = logging.getLogger("welcome")
 VOICE, BACKUP = "openai_hd:coral", "openai:coral"
@@ -122,7 +122,8 @@ def build(db, get_user) -> APIRouter:  # noqa: ARG001
     async def seen(token: str = Query(...)):
         res = await resident_for_token(db, token)
         ts = res.get("welcome_seen_at") or now()
-        await db.re_residents.update_one({"id": res["id"]}, {"$set": {"welcome_seen_at": ts}})
+        if not acting_staff():
+            await db.re_residents.update_one({"id": res["id"]}, {"$set": {"welcome_seen_at": ts}})
         return {"ok": True, "seen_at": ts}
 
     return r

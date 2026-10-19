@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field
 
 from .access import resident_for
 from .common import C, actor, decrypt, new_id, now
-from .portal import resident_for_token
+from .portal import acting_staff, resident_for_token
 
 
 class MemoIn(BaseModel):
@@ -100,8 +100,11 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         if m["status"] != "open":
             raise HTTPException(status_code=409, detail="Memo is archived")
         name = res.get("preferred_name") or res.get("first_name")
-        rep = {"id": new_id(), "at": now(), "by_kind": "resident", "author": {"id": res["id"], "name": name}, "body": body.body.strip()}
-        await M.update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": "resident"}})
+        staff = acting_staff()
+        kind = "staff" if staff else "resident"
+        author = {**staff, "name": f"{staff.get('name')} (staff, for {name})", "on_behalf_of": {"id": res["id"], "name": name}} if staff else {"id": res["id"], "name": name}
+        rep = {"id": new_id(), "at": now(), "by_kind": kind, "author": author, "body": body.body.strip()}
+        await M.update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": kind}})
         return {"ok": True, "reply": rep}
 
     return r

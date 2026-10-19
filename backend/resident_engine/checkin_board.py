@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .common import new_id, now
-from .portal import resident_for_token
+from .portal import acting_staff, resident_for_token, staff_stamp
 
 ANS = "re_checkin_answers"
 GROUPS = [("inner", "Inner Strength"), ("vocation", "Vocation & Life Skills"), ("spiritual", "Spiritual"), ("touchpoint", "Daily Touchpoint"), ("trajectory", "Trajectory")]
@@ -88,7 +88,7 @@ def build(db, get_user) -> APIRouter:
         if last and date.today() < date.fromisoformat(last["submitted_at"][:10]) + timedelta(days=7):
             raise HTTPException(status_code=409, detail="You've already answered this week's questions. New ones open 7 days after your last answers.")
         rows = normalize(body.answers)
-        doc = {"id": new_id(), "resident_id": res["id"], "answers": rows, "score": score(rows), "submitted_at": now()}
+        doc = {"id": new_id(), "resident_id": res["id"], "answers": rows, "score": score(rows), "submitted_at": now(), **staff_stamp()}
         await db[ANS].insert_one(dict(doc))
         doc.pop("_id", None)
         return doc

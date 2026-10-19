@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from .archive import archived_ids, not_archived
 from .common import C, actor, new_id, now
-from .portal import resident_for_token
+from .portal import acting_staff, resident_for_token, staff_stamp
 
 CHECKOUTS = "re_campus_checkouts"
 TZ = ZoneInfo("America/New_York")
@@ -103,7 +103,7 @@ def build(db, get_user) -> APIRouter:
                "left_at_local": _local(ts), "departed_at": ts, "returned_at": None, "source": "life_pass_app", "created_at": ts,
                "lat": body.lat, "lng": body.lng, "geo_accuracy": body.geo_accuracy, "distance_m": dist,
                "geofence_status": "no_coords" if not has_geo else ("inside" if dist <= GEOFENCE["radius_m"] else "outside"),
-               "geofence_snapshot": GEOFENCE}
+               "geofence_snapshot": GEOFENCE, **staff_stamp()}
         await db[CHECKOUTS].insert_one(dict(row))
         return {"ok": True, "checkout": row, **_status(row)}
 
@@ -116,6 +116,8 @@ def build(db, get_user) -> APIRouter:
         ts = now()
         upd = {"returned_at": ts, "returned_at_local": _local(ts), "returned_source": "life_pass_app",
                "returned_by_id": res["id"], "returned_by_name": row["resident_name"]}
+        if acting_staff():
+            upd.update({"returned_by_id": acting_staff()["id"], "returned_by_name": f"{acting_staff()['name']} (staff, for {row['resident_name']})", **staff_stamp()})
         await db[CHECKOUTS].update_one({"id": row["id"]}, {"$set": upd})
         return {"ok": True, "checkout": {**row, **upd}, **_status(None)}
 
