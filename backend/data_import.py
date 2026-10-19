@@ -41,6 +41,10 @@ def build(db, get_current_user) -> APIRouter:
                     raise
                 await asyncio.sleep(3 * (attempt + 1))
 
+    async def unique_keys(c):
+        idx = await db[c].index_information()
+        return [[f for f, _ in v["key"]] for n, v in idx.items() if n != "_id_" and v.get("unique")]
+
     async def merge_users(docs, out):
         for u in docs:
             if (u.get("email") or "").lower() in TEST_EMAILS:
@@ -66,9 +70,21 @@ def build(db, get_current_user) -> APIRouter:
                 if c == "users":
                     await merge_users(docs, out)
                     continue
+                keys = await unique_keys(c)
                 for d in docs:
-                    await db[c].replace_one({"_id": d["_id"]}, d, upsert=True)
-                out[c] = out.get(c, 0) + len(docs)
+                    try:
+                        for k in keys:
+                            if all(f in d for f in k):
+                                hit = await db[c].find_one({f: d[f] for f in k}, {"_id": 1})
+                                if hit:
+                                    d["_id"] = hit["_id"]
+                                    break
+                        await db[c].replace_one({"_id": d["_id"]}, d, upsert=True)
+                        out[c] = out.get(c, 0) + 1
+                    except Exception as e:  # noqa: BLE001
+                        out["skipped"] = out.get("skipped", 0) + 1
+                        if len(out.setdefault("skip_notes", [])) < 5:
+                            out["skip_notes"].append(f"{c}: {str(e)[:120]}")
             status = "done"
         except Exception as e:  # noqa: BLE001
             out["error"] = str(e)[:300]
