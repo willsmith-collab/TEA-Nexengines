@@ -45,7 +45,7 @@ def _to_pdf(name: str, data: bytes) -> bytes:
     raise HTTPException(status_code=422, detail="Upload a PDF or a Word (.docx) file")
 
 
-def _certificate(title: str, version: int, req: dict, sig: dict) -> bytes:
+def _certificate(title: str, version: int, req: dict, sig: dict, pmc_missing: tuple = ()) -> bytes:
     from reportlab.lib.pagesizes import letter  # noqa: PLC0415
     from reportlab.pdfgen import canvas  # noqa: PLC0415
     from .pdf import GOLD, NAVY, SCRIPT_FONT  # noqa: PLC0415
@@ -64,6 +64,14 @@ def _certificate(title: str, version: int, req: dict, sig: dict) -> bytes:
     c.setFont(SCRIPT_FONT, 34); c.drawString(60, y - 50, sig["typed_name"])
     c.line(60, y - 58, 360, y - 58)
     c.setFont("Helvetica", 9); c.drawString(60, y - 72, "Typed name adopted as electronic signature (E-SIGN Act / UETA).")
+    if pmc_missing:
+        y -= 120
+        c.setFillColor(NAVY); c.setFont("Helvetica-Bold", 10); c.drawString(60, y, "Program Management Committee")
+        for name in pmc_missing:
+            y -= 56
+            c.setFont(SCRIPT_FONT, 28); c.drawString(60, y, name)
+            c.line(60, y - 8, 360, y - 8)
+            c.setFont("Helvetica", 9); c.drawString(60, y - 20, f"{name} · PMC · {sig['signed_at_local'][:12].strip()}")
     c.showPage(); c.save()
     return buf.getvalue()
 
@@ -531,7 +539,9 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         if fields:
             vals = {**auto, "signature": typed, "date_signed": sig["signed_at_local"][:12].strip()}
             original = await asyncio.to_thread(layout.stamp, original, fields, {f["id"]: fills[f["id"]] if f["id"] in fills else vals.get(f["key"], "") for f in fields})
-        pdf = await asyncio.to_thread(_merge, original, _certificate(d["title"], d["version"], q, sig))
+        have = {f["key"] for f in fields}
+        pmc_missing = tuple(n for k, (n, _) in layout.PMC.items() if k not in have)
+        pdf = await asyncio.to_thread(_merge, original, _certificate(d["title"], d["version"], q, sig, pmc_missing))
         path = f"{APP_NAME}/docs/signed/{q['id']}.pdf"
         await asyncio.to_thread(put_object, path, pdf, "application/pdf")
         upd = {"status": "signed", **sig, "version": d["version"], "signed_path": path, "signed_sha256": _sha(pdf),
