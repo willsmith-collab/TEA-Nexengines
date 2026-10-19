@@ -551,22 +551,3 @@ body {
   .nds-compact-body input[type="date"], .nds-compact-body input[type="datetime-local"], .nds-compact-body input[type="time"] { width: 100%; display: block; }
   .phone-screen input[type="date"], .phone-screen input[type="datetime-local"], .phone-screen input[type="time"] { width: 100%; display: block; }
 }
-
-/* Phones: tables become stacked cards (labels set by lib/phoneTables.js) */
-@media (max-width: 767px) {
-  table[data-phone-cards] { display: block; width: 100% !important; min-width: 0 !important; }
-  table[data-phone-cards] > thead { display: none; }
-  table[data-phone-cards] > tbody { display: block; }
-  table[data-phone-cards] > tbody > tr { display: block; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; margin: 0 0 8px; padding: 8px 12px; }
-  table[data-phone-cards] > tbody > tr > td { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; padding: 3px 0 !important; border: 0 !important; white-space: normal !important; text-align: right; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-  table[data-phone-cards] > tbody > tr > td::before { content: attr(data-label); flex-shrink: 0; max-width: 45%; text-align: left; font-family: ui-monospace, monospace; font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; color: #8b93a7; padding-top: 3px; }
-  table[data-phone-cards] > tbody > tr > td[data-label=""]::before, table[data-phone-cards] > tbody > tr > td:first-child::before { display: none; }
-  table[data-phone-cards] > tbody > tr > td:first-child { justify-content: flex-start; flex-wrap: wrap; text-align: left; font-weight: 600; }
-  table[data-phone-cards] > tbody > tr > td { width: auto !important; }
-  table[data-phone-cards] > tbody > tr > td[data-label=""] { justify-content: flex-start; text-align: left; }
-  table[data-phone-cards] > tbody > tr > td > * { min-width: 0; max-width: 100%; }
-  table[data-phone-cards] > tbody > tr:not([data-open]) > td[data-extra="1"] { display: none; }
-  table[data-phone-cards] > tbody > tr:not([data-extras="0"])::after { content: "More \25BE"; display: block; margin-top: 6px; padding: 8px 0 2px; border-top: 1px dashed rgba(255,255,255,0.1); font-family: ui-monospace, monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: #d4a017; cursor: pointer; }
-  table[data-phone-cards] > tbody > tr[data-open]::after { content: "Less \25B4"; }
-  table[data-phone-cards] > tbody > tr[data-extras="0"]::after { content: none; }
-}

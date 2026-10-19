@@ -6,8 +6,6 @@ import ConflictPrompt from "@/components/nds/windows/sch/ConflictPrompt";
 import RecurrenceBuilder from "@/components/nds/windows/sch/RecurrenceBuilder";
 import PeoplePicker from "@/components/nds/windows/sch/PeoplePicker";
 import AvailabilityStrip from "@/components/nds/windows/sch/AvailabilityStrip";
-import { usePhone } from "@/lib/compactLayout";
-import { PhoneSections } from "@/components/nds/SubScreen";
 
 const blank = (start) => {
   const s = start || new Date(Math.ceil(Date.now() / 3600000) * 3600000);
@@ -41,14 +39,6 @@ export default function EventForm({ meta, rec, startAt, onClose, onSaved }) {
     } finally { setBusy(false); }
   };
   const types = Object.entries(meta.event_types);
-  const phone = usePhone();
-  const picked = (ids, list) => (ids.length ? list.filter((p) => ids.includes(p.id)).map((p) => p.name).join(", ") : "None picked");
-  const residents = <PeoplePicker label="Residents" testid="sch-form-residents" people={meta.residents} value={f.assigned_resident_ids} onChange={(v) => set("assigned_resident_ids", v)} />;
-  const staff = <PeoplePicker label="Staff" testid="sch-form-staff" people={meta.staff} value={f.assigned_staff_ids} onChange={(v) => set("assigned_staff_ids", v)} />;
-  const avail = <AvailabilityStrip residentIds={f.assigned_resident_ids} staffIds={f.assigned_staff_ids} start={f.start} end={f.end} excludeId={rec?.id}
-    onPick={(st, en) => { setF((x) => ({ ...x, start: st, end: en })); setConflict(null); }} />;
-  const repeat = !rec && <RecurrenceBuilder value={f.recurring} onChange={(v) => set("recurring", v)} />;
-  const notes = <textarea data-testid="sch-form-notes" rows={phone ? 6 : 2} className={`${field} w-full`} placeholder="Notes" value={f.notes} onChange={(e) => set("notes", e.target.value)} />;
   return (
     <div data-testid="sch-form" className="p-4 text-white">
         <div className="space-y-3">
@@ -73,22 +63,19 @@ export default function EventForm({ meta, rec, startAt, onClose, onSaved }) {
             <label className="flex items-center gap-2 text-sm text-nex-silver"><input type="checkbox" data-testid="sch-form-mandatory" checked={f.is_mandatory} onChange={(e) => set("is_mandatory", e.target.checked)} /> Mandatory</label>
             <label className="flex items-center gap-2 text-sm text-nex-silver"><input type="checkbox" data-testid="sch-form-shared" checked={!!f.shared_program} onChange={(e) => set("shared_program", e.target.checked)} /> Shared program calendar (all partners)</label>
           </div>
-          {phone ? <PhoneSections testid="sch-form-phone" sections={[
-            { id: "residents", label: `Residents · ${f.assigned_resident_ids.length} picked`, sub: picked(f.assigned_resident_ids, meta.residents), node: residents, complete: true },
-            { id: "staff", label: `Staff · ${f.assigned_staff_ids.length} picked`, sub: picked(f.assigned_staff_ids, meta.staff), node: staff, complete: true },
-            { id: "availability", label: "Find a free time", sub: "See who's free and pick a slot", node: avail, complete: true },
-            ...(rec ? [] : [{ id: "repeat", label: "Repeat", sub: f.recurring.enabled ? `Repeats ${f.recurring.freq}${f.recurring.until ? ` until ${f.recurring.until}` : ""}` : "Does not repeat", node: repeat, complete: true }]),
-            { id: "notes", label: "Notes", sub: f.notes || "None", node: notes, complete: true },
-          ]} /> : <>
-          <div className="grid sm:grid-cols-2 gap-2">{residents}{staff}</div>
-          {avail}
-          {repeat}</>}
+          <div className="grid sm:grid-cols-2 gap-2">
+            <PeoplePicker label="Residents" testid="sch-form-residents" people={meta.residents} value={f.assigned_resident_ids} onChange={(v) => set("assigned_resident_ids", v)} />
+            <PeoplePicker label="Staff" testid="sch-form-staff" people={meta.staff} value={f.assigned_staff_ids} onChange={(v) => set("assigned_staff_ids", v)} />
+          </div>
+          <AvailabilityStrip residentIds={f.assigned_resident_ids} staffIds={f.assigned_staff_ids} start={f.start} end={f.end} excludeId={rec?.id}
+            onPick={(st, en) => { setF((x) => ({ ...x, start: st, end: en })); setConflict(null); }} />
+          {!rec && <RecurrenceBuilder value={f.recurring} onChange={(v) => set("recurring", v)} />}
           {rec?.series_id && (
             <select data-testid="sch-form-apply-to" className={field} value={applyTo} onChange={(e) => setApplyTo(e.target.value)}>
               <option value="this">Only this occurrence</option><option value="future">This and all following</option>
             </select>
           )}
-          {!phone && notes}
+          <textarea data-testid="sch-form-notes" rows={2} className={`${field} w-full`} placeholder="Notes" value={f.notes} onChange={(e) => set("notes", e.target.value)} />
           {conflict && <ConflictPrompt detail={conflict} onCancel={() => setConflict(null)} onResolve={(x) => save(x)} />}
           {!conflict && (
             <div className="flex gap-2">

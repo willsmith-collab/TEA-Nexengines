@@ -5,8 +5,6 @@ import { btnGold, Chip, Empty, ErrorBox, INVOICE_CHIP, Loading, useLoad } from "
 import { applyFilters, InvoiceFilters, STATUS_TABS, StatusTabs } from "@/components/nds/windows/finance/InvoiceTabs";
 import InvoiceActions from "@/components/nds/windows/finance/InvoiceActions";
 import InvoiceForm from "@/components/nds/windows/finance/InvoiceForm";
-import { usePhone } from "@/lib/compactLayout";
-import { PhoneMenu, SubScreen } from "@/components/nds/SubScreen";
 
 export const FLOW_CHIP = { receivable: ["orange", "Billed by TEA"], payable: ["blue", "Rent to landlord"] };
 
@@ -49,25 +47,16 @@ export default function InvoicesView({ onOpen }) {
   const [state, load] = useLoad(() => finApi.get("/invoices"), []);
   const filtered = applyFilters(state.data?.invoices || [], f);
   const list = filtered.filter(STATUS_TABS.find(([id]) => id === tab)[2]);
-  const phone = usePhone();
-  const [filtering, setFiltering] = useState(false);
-  const active = [STATUS_TABS.find(([id]) => id === tab)[1], f.flow, f.cycle, f.q && `“${f.q}”`].filter(Boolean).join(" · ");
   return (
     <div className="flex flex-col flex-1 min-h-0">
       <div className="px-5 py-3 flex flex-wrap items-center gap-2 border-b border-white/5">
         {!adding && <button type="button" onClick={() => setAdding(true)} data-testid="fin-inv-new" className={`${btnGold} inline-flex items-center gap-1.5`}><Plus className="h-3 w-3" /> New invoice</button>}
-        {!phone && <InvoiceFilters invoices={state.data?.invoices || []} f={f} setF={setF} />}
+        <InvoiceFilters invoices={state.data?.invoices || []} f={f} setF={setF} />
         <span data-testid="fin-inv-count" className="font-mono text-[10px] text-nex-muted">{list.length} shown</span>
         <button type="button" onClick={load} data-testid="fin-inv-refresh" aria-label="Refresh" className="ml-auto p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>
-      {state.data && !phone && <div className="px-5 py-3 border-b border-white/5"><StatusTabs invoices={filtered} tab={tab} setTab={setTab} /></div>}
-      {state.data && phone && <div className="px-5 py-3 border-b border-white/5"><PhoneMenu testid="fin-inv-phone" onPick={() => setFiltering(true)} items={[{ id: "filters", label: "Filter & status", sub: active }]} /></div>}
-      {filtering && <SubScreen testid="fin-inv-filter-screen" title="Filter invoices" onBack={() => setFiltering(false)} onComplete={() => setFiltering(false)} completeLabel={`Show ${list.length} invoice${list.length === 1 ? "" : "s"}`}>
-        <div className="flex flex-wrap gap-2"><InvoiceFilters invoices={state.data?.invoices || []} f={f} setF={setF} /></div>
-        <StatusTabs invoices={filtered} tab={tab} setTab={setTab} />
-      </SubScreen>}
-      {adding && !phone && <div className="px-5 pt-3"><InvoiceForm onCancel={() => setAdding(false)} onDone={(id) => { setAdding(false); onOpen(id); }} /></div>}
-      {adding && phone && <SubScreen testid="fin-inv-new-screen" title="New invoice" onBack={() => setAdding(false)}><InvoiceForm onCancel={() => setAdding(false)} onDone={(id) => { setAdding(false); onOpen(id); }} /></SubScreen>}
+      {state.data && <div className="px-5 py-3 border-b border-white/5"><StatusTabs invoices={filtered} tab={tab} setTab={setTab} /></div>}
+      {adding && <div className="px-5 pt-3"><InvoiceForm onCancel={() => setAdding(false)} onDone={(id) => { setAdding(false); onOpen(id); }} /></div>}
       {state.loading && !state.data ? <Loading testid="fin-inv-loading" label="Loading invoices…" />
         : state.error ? <ErrorBox testid="fin-inv-error" error={state.error} onRetry={load} />
         : list.length ? (

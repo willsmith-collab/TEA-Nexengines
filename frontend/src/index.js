@@ -3,9 +3,6 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import "@/index.css";
 import App from "@/App";
-import { installPhoneTables } from "@/lib/phoneTables";
-
-installPhoneTables();
 
 const queryClient = new QueryClient({
   defaultOptions: {

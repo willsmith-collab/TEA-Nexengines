@@ -8,12 +8,9 @@ import ReviewPanel from "@/components/nds/windows/pillar/ReviewPanel";
 import { Sparkles } from "lucide-react";
 import CheckinBoard from "@/components/nds/windows/checkin/CheckinBoard";
 import CheckinQuestions from "@/components/nds/windows/checkin/CheckinQuestions";
-import { usePhone } from "@/lib/compactLayout";
-import { SubScreen } from "@/components/nds/SubScreen";
 
 function CheckinReview({ resident }) {
   const [open, setOpen] = useState(false);
-  const phone = usePhone();
   const on = !!resident;
   return (
     <>
@@ -21,8 +18,7 @@ function CheckinReview({ resident }) {
         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border font-mono text-[10px] tracking-[0.2em] uppercase transition-colors ${on ? "border-violet-400/70 text-violet-200 bg-violet-400/10 hover:bg-violet-400/20 shadow-[0_0_14px_rgba(167,139,250,0.35)]" : "border-white/10 text-nex-muted opacity-50 cursor-not-allowed"}`}>
         <Sparkles className="h-3 w-3" /> Review{on ? ` · ${resident.name}` : ""}
       </button>
-      {open && on && phone && <SubScreen testid="re-ck-review-screen" title={`Weekly review · ${resident.name}`} onBack={() => setOpen(false)}><ReviewPanel hideClose resident={resident} onClose={() => setOpen(false)} onSaved={() => window.dispatchEvent(new Event("checkin-review-saved"))} /></SubScreen>}
-      {open && on && !phone && <div className="basis-full"><ReviewPanel resident={resident} onClose={() => setOpen(false)} onSaved={() => window.dispatchEvent(new Event("checkin-review-saved"))} /></div>}
+      {open && on && <div className="basis-full"><ReviewPanel resident={resident} onClose={() => setOpen(false)} onSaved={() => window.dispatchEvent(new Event("checkin-review-saved"))} /></div>}
     </>
   );
 }

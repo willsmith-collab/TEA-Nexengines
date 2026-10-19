@@ -5,8 +5,6 @@ import { Chip, ErrorBox, INVOICE_CHIP, Loading, useLoad } from "@/components/nds
 import InvoiceDetailsTab from "@/components/nds/windows/finance/InvoiceDetailsTab";
 import InvoiceLinesTab from "@/components/nds/windows/finance/InvoiceLinesTab";
 import InvoiceHistoryTab from "@/components/nds/windows/finance/InvoiceHistoryTab";
-import { usePhone } from "@/lib/compactLayout";
-import { PhoneSections } from "@/components/nds/SubScreen";
 
 const TABS = [
   { id: "details", label: "Details", Tab: InvoiceDetailsTab },
@@ -16,7 +14,6 @@ const TABS = [
 
 export default function FinInvoiceDetail({ invoiceId, onBack }) {
   const [tab, setTab] = React.useState("details");
-  const phone = usePhone();
   const [state, load] = useLoad(() => finApi.get(`/invoices/${invoiceId}`), [invoiceId]);
   const back = (
     <button type="button" onClick={onBack} data-testid="fin-inv-back" className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">
@@ -36,17 +33,16 @@ export default function FinInvoiceDetail({ invoiceId, onBack }) {
           <h3 data-testid="fin-inv-detail-title" className="text-lg text-nex-silver font-semibold">{inv.vendor_name} · {inv.invoice_number}</h3>
           <Chip tone={tone} data-testid="fin-inv-detail-status">{label}</Chip>
         </div>
-        {phone ? <div className="pb-3"><PhoneSections testid="fin-inv-detail-phone" sections={TABS.map((t) => ({ id: t.id, label: t.label, node: <t.Tab inv={inv} reload={load} /> }))} /></div>
-        : <div className="flex gap-4">
+        <div className="flex gap-4">
           {TABS.map((t) => (
             <button key={t.id} type="button" onClick={() => setTab(t.id)} data-testid={`fin-inv-tab-${t.id}`} aria-pressed={tab === t.id}
               className={`pb-2 font-mono text-[10px] tracking-[0.2em] uppercase border-b-2 transition-colors ${tab === t.id ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>
               {t.label}
             </button>
           ))}
-        </div>}
+        </div>
       </div>
-      {!phone && <div className="flex-1 overflow-y-auto"><Tab inv={inv} reload={load} /></div>}
+      <div className="flex-1 overflow-y-auto"><Tab inv={inv} reload={load} /></div>
     </div>
   );
 }

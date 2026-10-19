@@ -8,8 +8,6 @@ import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { reApi } from "@/lib/residentApi";
 import { BulkBar, RowTools } from "@/components/nds/windows/resident/RowTools";
-import { usePhone } from "@/lib/compactLayout";
-import { PhoneSections } from "@/components/nds/SubScreen";
 
 const Tools = ({ on, kind, row, onChanged, children, sel }) => (on
   ? <RowTools kind={kind} row={row} onChanged={onChanged} checked={sel?.[kind]?.includes(row.id)} onCheck={sel?.toggle(kind)}>{children}</RowTools> : children);
@@ -30,8 +28,8 @@ const Line = ({ testId, main, sub, right }) => (
   </div>
 );
 
-const Collapsible = ({ label, testId, children, defaultOpen = false }) => {
-  const [open, setOpen] = useState(defaultOpen);
+const Collapsible = ({ label, testId, children }) => {
+  const [open, setOpen] = useState(false);
   return (
     <div>
       <button data-testid={`${testId}-toggle`} onClick={() => setOpen((o) => !o)} className="text-sm text-nex-silver hover:text-white transition-colors">
@@ -99,7 +97,6 @@ export default function FinancialTab({ resident, focus }) {
   const [d, setD] = useState(null);
   const [tick, setTick] = useState(0);
   const sa = useIsSuper();
-  const phone = usePhone();
   const [views, setViews] = useState({ ledger: "active", savings: "active", expense: "active" });
   const setView = (k) => (v) => setViews((x) => ({ ...x, [k]: v }));
   const bump = () => setTick((n) => n + 1);
@@ -122,59 +119,6 @@ export default function FinancialTab({ resident, focus }) {
   if (!d) return <p data-testid="financial-loading" className="text-sm text-nex-muted">Loading…</p>;
   const rows = d.ledger?.items || d.ledger?.rows || d.ledger?.transactions || [];
   const payouts = d.legacy?.session_payouts || [];
-  const paychecksNode = <PaycheckList resident={resident} hideId={focus?.paycheckId} onMoney={() => setTick((n) => n + 1)} />;
-  const savingsNode = (
-      <Section title={`Savings requests · ${d.requests.length}`} testId="financial-savings-requests">
-        {sa && <ArchiveViewChips prefix="financial-savings" view={views.savings} setView={setView("savings")} size="sm" />}
-        {bulk("savings", d.requests)}
-        {d.requests.length ? d.requests.map((r) => (
-          <Tools key={r.id} sel={sel} on={sa} kind="savings" row={r} onChanged={bump}><Line testId={`financial-savings-request-${r.id}`} right={money(r.amount)}
-            main={`${words(r.request_type)} · ${r.status}`} sub={`${r.reason} · requested ${fmt(r.requested_at)} · reviewed ${fmt(r.reviewed_at)} by ${r.reviewed_by?.name || "—"}`} /></Tools>
-        )) : <Empty>No savings requests.</Empty>}
-      </Section>);
-  const expensesNode = (
-      <Section title={`Expenses logged in Life Pass · ${money(d.expenses.this_month_total || 0)} this month`} testId="financial-app-expenses">
-        {sa && <ArchiveViewChips prefix="financial-expenses" view={views.expense} setView={setView("expense")} size="sm" />}
-        {d.expenses.expenses.length ? (
-          <Collapsible defaultOpen={phone} label={`${d.expenses.expenses.length} expenses`} testId="financial-app-expenses">
-            {bulk("expense", d.expenses.expenses)}
-            {d.expenses.expenses.map((x) => (
-              <Tools key={x.id} sel={sel} on={sa} kind="expense" row={x} onChanged={bump}><Line testId={`financial-app-expense-${x.id}`} right={money(x.amount)} main={`${words(x.category)} · ${fmt(`${x.spent_on}T12:00:00`)}`} sub={x.note || "—"} /></Tools>
-            ))}
-          </Collapsible>
-        ) : <Empty>No expenses logged in the app.</Empty>}
-      </Section>);
-  const ledgerNode = (
-      <Section title="Ledger" testId="financial-ledger">
-        {sa && <ArchiveViewChips prefix="financial-ledger" view={views.ledger} setView={setView("ledger")} size="sm" />}
-        {rows.length ? (
-          <Collapsible defaultOpen={phone} label={rows.length < (d.ledger.total || 0) ? `Latest ${rows.length} of ${d.ledger.total} entries` : `${rows.length} entries`} testId="financial-ledger">
-            {bulk("ledger", rows)}
-            {rows.map((t) => (
-              <Tools key={t.id} sel={sel} on={sa} kind="ledger" row={t} onChanged={bump}><Line testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
-                main={`${words(t.bucket)} · ${words(t.type)}`} sub={`${fmt(t.created_at)} · balance after ${money(t.balance_after ?? 0)}${t.description ? ` · ${t.description}` : ""}`} /></Tools>
-            ))}
-          </Collapsible>
-        ) : <Empty>No ledger entries.</Empty>}
-      </Section>);
-  const payoutsNode = (
-      <Section title="Staff session payouts · old platform history" testId="financial-legacy-payouts">
-        {payouts.length ? (
-          <Collapsible defaultOpen={phone} label={`${payouts.length} records · ${money(payouts.reduce((a, p) => a + (p.amount || 0), 0))} · history only, not payable`} testId="financial-legacy-payouts">
-            {payouts.map((p) => (
-              <Line key={p.id} testId={`financial-legacy-payout-${p.id}`} right={money(p.amount)}
-                main={`${words(p.source)} · ${p.case_manager_name || "—"}`} sub={`${fmt(p.session_date)} · ${p.week_key || ""} · was ${p.legacy_status}${p.amount_resident ? ` · resident share ${money(p.amount_resident)}` : ""}`} />
-            ))}
-          </Collapsible>
-        ) : <Empty>None.</Empty>}
-      </Section>);
-  const sections = [
-    { id: "paychecks", label: "Paychecks", sub: `${d.paychecks.length} on file`, node: paychecksNode },
-    { id: "savings", label: "Savings requests", sub: `${d.requests.length} ${views.savings === "active" ? "" : views.savings}`.trim(), node: savingsNode },
-    { id: "expenses", label: "Life Pass expenses", sub: `${money(d.expenses.this_month_total || 0)} this month`, node: expensesNode },
-    { id: "ledger", label: "Ledger", sub: `${d.ledger?.total ?? rows.length} entries`, node: ledgerNode },
-    { id: "payouts", label: "Staff session payouts", sub: `${payouts.length} old platform records`, node: payoutsNode },
-  ];
   return (
     <div data-testid="financial-tab" className="space-y-6">
       {sa && <p className="text-[11px] text-nex-muted">Super admins can edit, archive or permanently delete any money line here. Archiving takes it out of balances; unarchiving puts it back.</p>}
@@ -194,7 +138,48 @@ export default function FinancialTab({ resident, focus }) {
         </Section>
       )}
       {d.legacy?.summary && <Gap s={d.legacy.summary} />}
-      {phone ? <PhoneSections testid="financial-phone" sections={sections} /> : <>{paychecksNode}{savingsNode}{expensesNode}{ledgerNode}{payoutsNode}</>}
+      <PaycheckList resident={resident} hideId={focus?.paycheckId} onMoney={() => setTick((n) => n + 1)} />
+      <Section title={`Savings requests · ${d.requests.length}`} testId="financial-savings-requests">
+        {sa && <ArchiveViewChips prefix="financial-savings" view={views.savings} setView={setView("savings")} size="sm" />}
+        {bulk("savings", d.requests)}
+        {d.requests.length ? d.requests.map((r) => (
+          <Tools key={r.id} sel={sel} on={sa} kind="savings" row={r} onChanged={bump}><Line testId={`financial-savings-request-${r.id}`} right={money(r.amount)}
+            main={`${words(r.request_type)} · ${r.status}`} sub={`${r.reason} · requested ${fmt(r.requested_at)} · reviewed ${fmt(r.reviewed_at)} by ${r.reviewed_by?.name || "—"}`} /></Tools>
+        )) : <Empty>No savings requests.</Empty>}
+      </Section>
+      <Section title={`Expenses logged in Life Pass · ${money(d.expenses.this_month_total || 0)} this month`} testId="financial-app-expenses">
+        {sa && <ArchiveViewChips prefix="financial-expenses" view={views.expense} setView={setView("expense")} size="sm" />}
+        {d.expenses.expenses.length ? (
+          <Collapsible label={`${d.expenses.expenses.length} expenses`} testId="financial-app-expenses">
+            {bulk("expense", d.expenses.expenses)}
+            {d.expenses.expenses.map((x) => (
+              <Tools key={x.id} sel={sel} on={sa} kind="expense" row={x} onChanged={bump}><Line testId={`financial-app-expense-${x.id}`} right={money(x.amount)} main={`${words(x.category)} · ${fmt(`${x.spent_on}T12:00:00`)}`} sub={x.note || "—"} /></Tools>
+            ))}
+          </Collapsible>
+        ) : <Empty>No expenses logged in the app.</Empty>}
+      </Section>
+      <Section title="Ledger" testId="financial-ledger">
+        {sa && <ArchiveViewChips prefix="financial-ledger" view={views.ledger} setView={setView("ledger")} size="sm" />}
+        {rows.length ? (
+          <Collapsible label={rows.length < (d.ledger.total || 0) ? `Latest ${rows.length} of ${d.ledger.total} entries` : `${rows.length} entries`} testId="financial-ledger">
+            {bulk("ledger", rows)}
+            {rows.map((t) => (
+              <Tools key={t.id} sel={sel} on={sa} kind="ledger" row={t} onChanged={bump}><Line testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
+                main={`${words(t.bucket)} · ${words(t.type)}`} sub={`${fmt(t.created_at)} · balance after ${money(t.balance_after ?? 0)}${t.description ? ` · ${t.description}` : ""}`} /></Tools>
+            ))}
+          </Collapsible>
+        ) : <Empty>No ledger entries.</Empty>}
+      </Section>
+      <Section title="Staff session payouts · old platform history" testId="financial-legacy-payouts">
+        {payouts.length ? (
+          <Collapsible label={`${payouts.length} records · ${money(payouts.reduce((a, p) => a + (p.amount || 0), 0))} · history only, not payable`} testId="financial-legacy-payouts">
+            {payouts.map((p) => (
+              <Line key={p.id} testId={`financial-legacy-payout-${p.id}`} right={money(p.amount)}
+                main={`${words(p.source)} · ${p.case_manager_name || "—"}`} sub={`${fmt(p.session_date)} · ${p.week_key || ""} · was ${p.legacy_status}${p.amount_resident ? ` · resident share ${money(p.amount_resident)}` : ""}`} />
+            ))}
+          </Collapsible>
+        ) : <Empty>None.</Empty>}
+      </Section>
     </div>
   );
 }

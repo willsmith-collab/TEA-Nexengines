@@ -18,8 +18,6 @@ import { ArchivePanel } from "./ArchivePanel";
 import ResidentArchiveTab from "./ResidentArchiveTab";
 import { LifePassPin } from "@/components/nds/windows/pillar/LifePassPin";
 import ResidentWeekWidget from "@/components/nds/windows/sch/ResidentWeekWidget";
-import { usePhone } from "@/lib/compactLayout";
-import { PhoneMenu, SubScreen } from "@/components/nds/SubScreen";
 
 const TABS = [
   ["profile", "Profile", ProfileTab],
@@ -40,8 +38,7 @@ const TABS = [
 export default function ResidentDetail({ residentId, onBack, onChanged, focus }) {
   const [resident, setResident] = useState(null);
   const [error, setError] = useState(null);
-  const phone = usePhone();
-  const [tab, setTab] = useState(focus?.tab || (phone ? null : "profile"));
+  const [tab, setTab] = useState(focus?.tab || "profile");
 
   const [docCount, setDocCount] = useState(null);
   const load = () => {
@@ -51,10 +48,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
   useEffect(() => { load(); }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = () => { load(); onChanged?.(); };
-  const [, label, Active] = TABS.find(([id]) => id === (tab || "profile"));
-  const body = error ? <p className="text-red-300 text-sm">{error}</p>
-    : !resident ? <div className="flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
-    : <>{phone && tab === "profile" && resident.status !== "archived" && <div className="mb-4"><LifePassPin residentId={resident.id} /></div>}<Active resident={resident} onChanged={refresh} focus={focus} /></>;
+  const Active = TABS.find(([id]) => id === tab)[2];
 
   return (
     <div data-testid="resident-detail" className="flex flex-col h-full" style={{ minHeight: "520px" }}>
@@ -73,7 +67,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
                 {resident.first_name} {resident.last_name}
                 {resident.preferred_name && <span className="text-nex-muted text-sm font-normal"> “{resident.preferred_name}”</span>}
               </h3>
-              <div className="flex flex-wrap gap-2 mt-1">
+              <div className="flex gap-2 mt-1">
                 <Pill tone={resident.status === "active" ? "green" : resident.status === "archived" ? "yellow" : "dim"} data-testid="resident-detail-status">{resident.status}</Pill>
                 <Pill data-testid="resident-detail-phase">Phase {resident.current_phase}</Pill>
                 <Pill tone={INTAKE_TONE[resident.intake_status || "not_started"]} data-testid="resident-detail-intake">Intake · {INTAKE_LABEL[resident.intake_status || "not_started"]}</Pill>
@@ -83,11 +77,9 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
           </div>
         )}
         {resident && <ArchivePanel resident={resident} onChanged={refresh} />}
-        {resident && tab === "profile" && !phone && resident.status !== "archived" && <div className="mt-3"><LifePassPin residentId={resident.id} /></div>}
+        {resident && tab === "profile" && resident.status !== "archived" && <div className="mt-3"><LifePassPin residentId={resident.id} /></div>}
         {resident && <ResidentWeekWidget residentId={residentId} />}
-        {phone ? (
-          <div className="mt-3"><PhoneMenu testid="resident-phone-menu" onPick={setTab} items={TABS.map(([id, l]) => ({ id, label: l, sub: id === "documents" && docCount != null ? `${docCount} active` : "" }))} /></div>
-        ) : <div role="tablist" className="mt-3 flex flex-wrap gap-1">
+        <div role="tablist" className="mt-3 flex flex-wrap gap-1">
           {TABS.map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
               data-testid={`resident-tab-${id}`}
@@ -96,10 +88,13 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
               {label}
             </button>
           ))}
-        </div>}
+        </div>
       </div>
-      {phone ? (tab && <SubScreen testid="resident-tab-screen" title={`${resident ? `${resident.first_name} · ` : ""}${label}`} onBack={() => setTab(null)}>{body}</SubScreen>)
-        : <div className="flex-1 overflow-y-auto p-5">{body}</div>}
+      <div className="flex-1 overflow-y-auto p-5">
+        {error ? <p className="text-red-300 text-sm">{error}</p>
+          : !resident ? <div className="flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
+          : <Active resident={resident} onChanged={refresh} focus={focus} />}
+      </div>
     </div>
   );
 }
