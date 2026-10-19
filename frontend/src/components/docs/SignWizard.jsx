@@ -29,7 +29,7 @@ export function SignWizard({ api, base, docs: liveDocs, seed = {}, open, onClose
     docs.forEach((d) => (forms?.[d.id]?.fields || []).filter((f) => f.editable).forEach((f) => {
       const k = keyOf(f);
       const b = m.get(k) || { key: k, label: f.label, required: false, titles: [] };
-      b.required = b.required || f.required;
+      b.required = (b.required || f.required) && !/\(if [^)]*\)/i.test(f.label);
       if (!b.titles.includes(d.title)) b.titles.push(d.title);
       m.set(k, b);
     }));

@@ -101,7 +101,7 @@ async def people(db, aud: str, pid: Optional[str] = None) -> list:
 
 async def ensure(db, aud: str, pid: Optional[str] = None) -> int:
     """Auto-send: every required, active library doc gets a pending request for every active person in its audience."""
-    docs = await db[LIB].find({"audience": aud, "required": True, "status": "active", "ready": {"$ne": False}}, {"_id": 0}).to_list(200)
+    docs = await db[LIB].find({"audience": aud, "required": True, "status": "active"}, {"_id": 0}).to_list(200)
     if not docs:
         return 0
     ppl = await people(db, aud, pid)
@@ -121,7 +121,7 @@ async def ensure(db, aud: str, pid: Optional[str] = None) -> int:
 
 
 async def required_ids(db, aud: str) -> list:
-    return [d["id"] async for d in db[LIB].find({"audience": aud, "required": True, "status": "active", "ready": {"$ne": False}}, {"_id": 0, "id": 1})]
+    return [d["id"] async for d in db[LIB].find({"audience": aud, "required": True, "status": "active"}, {"_id": 0, "id": 1})]
 
 
 async def resident_pending(db) -> dict:
@@ -395,8 +395,6 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         d = await lib_or_404(body.library_id)
         if d["status"] != "active":
             raise HTTPException(status_code=409, detail="This document is archived")
-        if d.get("ready") is False:
-            raise HTTPException(status_code=409, detail="Check the blanks on this document and press Save before sending it")
         p = next(iter(await people(db, d["audience"], body.person_id)), None)
         if not p:
             raise HTTPException(status_code=404, detail="Person not found")
