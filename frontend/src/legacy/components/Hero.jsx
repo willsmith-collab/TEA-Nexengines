@@ -53,7 +53,7 @@ export default function Hero() {
         <div className="max-w-3xl py-20 lg:py-24">
           {/* Eyebrow */}
           <div
-            className="inline-flex items-center gap-2.5 mb-8 px-4 py-1.5 bg-white/10 backdrop-blur-md rounded-full border border-white/20"
+            className="flex w-fit mx-auto sm:mx-0 sm:inline-flex items-center gap-2.5 mb-8 px-4 py-1.5 bg-white/10 backdrop-blur-md rounded-full border border-white/20"
             data-testid="hero-eyebrow"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-[#D4AF37]" />
@@ -88,7 +88,7 @@ export default function Hero() {
 
           {/* Mission paragraph */}
           <p
-            className="mt-8 text-base md:text-lg text-white/75 leading-relaxed max-w-xl"
+            className="mt-8 text-base md:text-lg text-white/75 leading-relaxed max-w-xl mx-auto sm:mx-0 text-center sm:text-left"
             data-testid="hero-mission"
           >
             Our Commitment to Career is how we live out that mandate: three phases —{" "}
@@ -102,7 +102,7 @@ export default function Hero() {
           </p>
 
           {/* CTAs */}
-          <div className="mt-10 flex flex-wrap items-center gap-4" data-testid="hero-ctas">
+          <div className="mt-10 flex flex-wrap items-center justify-center sm:justify-start gap-4" data-testid="hero-ctas">
             <Link
               to="/intake"
               data-testid="hero-primary-cta"
@@ -164,7 +164,7 @@ export default function Hero() {
           </div>
 
           {/* Mini tag row — keeps the brand's three-color signature */}
-          <div className="mt-10 flex flex-wrap items-center gap-x-7 gap-y-3 font-mono text-[10px] tracking-[0.25em] uppercase text-white/70" data-testid="hero-tag-row">
+          <div className="mt-10 flex flex-wrap items-center justify-center sm:justify-start gap-x-7 gap-y-3 font-mono text-[10px] tracking-[0.25em] uppercase text-white/70" data-testid="hero-tag-row">
             <span className="inline-flex items-center gap-2">
               <span className="h-1.5 w-1.5 bg-[#1B4332]" /> Triage &amp; Stabilization
             </span>
