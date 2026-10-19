@@ -26,6 +26,14 @@ def _clean(m: dict) -> dict:
     return {k: v for k, v in m.items() if k != "_id"}
 
 
+def portal_reply(res: dict, text: str) -> dict:
+    """A reply posted from the resident portal — recorded as the staff member when staff are working inside it."""
+    name = res.get("preferred_name") or res.get("first_name")
+    staff = acting_staff()
+    author = {"id": staff.get("id"), "name": f"{staff.get('name')} (staff, for {name})", "on_behalf_of": {"id": res["id"], "name": name}} if staff else {"id": res["id"], "name": name}
+    return {"id": new_id(), "at": now(), "by_kind": "staff" if staff else "resident", "author": author, "body": text.strip()}
+
+
 def build(db, get_user, send_sms=None) -> APIRouter:
     r = APIRouter(prefix="/re", tags=["resident-engine"])
     M = db[C["memos"]]
@@ -99,12 +107,8 @@ def build(db, get_user, send_sms=None) -> APIRouter:
             raise HTTPException(status_code=404, detail="Memo not found")
         if m["status"] != "open":
             raise HTTPException(status_code=409, detail="Memo is archived")
-        name = res.get("preferred_name") or res.get("first_name")
-        staff = acting_staff()
-        kind = "staff" if staff else "resident"
-        author = {**staff, "name": f"{staff.get('name')} (staff, for {name})", "on_behalf_of": {"id": res["id"], "name": name}} if staff else {"id": res["id"], "name": name}
-        rep = {"id": new_id(), "at": now(), "by_kind": kind, "author": author, "body": body.body.strip()}
-        await M.update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": kind}})
+        rep = portal_reply(res, body.body)
+        await M.update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": rep["by_kind"]}})
         return {"ok": True, "reply": rep}
 
     return r

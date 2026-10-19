@@ -88,10 +88,9 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=404, detail="Memo not found")
         if m["status"] != "open" or not body.body.strip():
             raise HTTPException(status_code=409, detail="Memo is archived" if m["status"] != "open" else "Reply is empty")
-        from .common import new_id
-        rep = {"id": new_id(), "at": now(), "by_kind": "resident", "author": {"id": res["id"], "name": res.get("preferred_name") or res.get("first_name")},
-               "body": body.body.strip()}
-        await db[C["memos"]].update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": "resident"}})
+        from .memos import portal_reply  # noqa: PLC0415
+        rep = portal_reply(res, body.body)
+        await db[C["memos"]].update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": rep["by_kind"]}})
         return {"ok": True, "reply": rep}
 
     @r.get("/portal/resident/roadmap")
