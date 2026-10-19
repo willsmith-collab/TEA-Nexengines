@@ -1770,63 +1770,6 @@ async def sms_test_send(payload: SmsTestSendIn, current=Depends(get_current_user
     return result
 
 
-class SandboxShareIn(BaseModel):
-    channel: str                              # "email" | "sms"
-    to: str                                   # email address or phone
-    to_name: Optional[str] = ""
-    public_url: str                           # e.g. https://theexchangealliance.org/sandbox
-    from_name: Optional[str] = "The Exchange Alliance"
-
-
-@api.post("/admin/sandbox/share")
-async def sandbox_share(payload: SandboxShareIn, current=Depends(get_current_user)):
-    """Send the public sandbox link to a prospect via email or SMS.
-    Reuses Resend (email) and the SMSGate Cloud dispatcher (SMS)."""
-    channel = payload.channel.lower()
-    if channel not in {"email", "sms"}:
-        raise HTTPException(400, "channel must be 'email' or 'sms'")
-    to = (payload.to or "").strip()
-    if not to:
-        raise HTTPException(400, "'to' is required")
-    name = (payload.to_name or "").strip() or "there"
-    url  = payload.public_url.strip()
-    sender = (payload.from_name or "The Exchange Alliance").strip()
-
-    if channel == "email":
-        html = f"""
-        <div style="font-family:Inter,Arial,sans-serif;color:#0f172a;line-height:1.6;">
-          <p>Hi {name},</p>
-          <p>{sender} put together a live, interactive walkthrough of how we move residents from crisis to self-sufficiency — and how your organization can partner with us.</p>
-          <p style="margin:24px 0;">
-            <a href="{url}" style="background:linear-gradient(135deg,#1E40AF,#0891B2);color:#fff;padding:14px 24px;
-               border-radius:10px;text-decoration:none;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;
-               font-size:13px;display:inline-block;">Open the Partnership Demo &rarr;</a>
-          </p>
-          <p style="color:#64748b;font-size:13px;">Pick how you'd partner with us (Government, Churches &amp; Nonprofits, or Businesses) and every screen re-themes to show the impact you'd make. Your demo stays open for 48 hours.</p>
-          <p style="color:#94a3b8;font-size:12px;margin-top:32px;">— {sender}<br/>{url}</p>
-        </div>
-        """
-        email_id = await send_email_safe(to, f"{sender} · Partnership Walkthrough", html)
-        return {"success": bool(email_id), "channel": "email", "provider_id": email_id}
-
-    # SMS path
-    normalized = normalize_e164(to) or to
-    body = (
-        f"Hi {name}, {sender} put together a live walkthrough of how you can partner with us. "
-        f"Walk through it here: {url} (48h session · test card 4242 4242 4242 4242)"
-    )
-    result = await sms_engine.send(
-        recipient_phone=normalized,
-        recipient_name=payload.to_name or "Prospect",
-        recipient_kind="contact",
-        message_body=body,
-        category="sandbox_share",
-        sms_alerts_enabled=True,
-        actor_email=current.get("email"),
-    )
-    return result
-
-
 # ============================================================
 # TUTORIAL VIDEOS — 15-sec capability walkthroughs
 # Public read (frontend renders popup), admin write (upload/delete).
@@ -3246,9 +3189,6 @@ api.include_router(build_documents_router(
     db=db, get_current_user=get_current_user, log_timeline_event=log_timeline_event,
 ))
 
-# Mount Sandbox router (live demo mode · isolated sandbox_* collections + TTL)
-from sandbox import build_sandbox_router, ensure_sandbox_ttl_index
-api.include_router(build_sandbox_router(db=db, get_current_user=get_current_user))
 from archive_center import build as build_archive_center  # noqa: E402
 api.include_router(build_archive_center(db, get_current_user))  # /api/archive/*
 from fix_help import build as build_fix_help  # noqa: E402
@@ -3349,7 +3289,6 @@ async def _finance_engine_startup():
 
 @app.on_event("startup")
 async def _sandbox_startup():
-    await ensure_sandbox_ttl_index(db)
     try:
         await seed_client_demos()
     except Exception as e:

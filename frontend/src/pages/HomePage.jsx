@@ -47,7 +47,7 @@ const PAGE_CSS = `
 // ===================================================
 // HEADER
 // ===================================================
-const DEMO_URL = "/sandbox";
+const DEMO_URL = "https://nexengines.com/demo/exchange-alliance/preview";
 const NAV = [
   { label: "Home", href: "#top" },
   { label: "Impact", href: "#impact" },
@@ -55,7 +55,7 @@ const NAV = [
   { label: "Non-Profit Alliances", href: "#alliances-anchor" },
   { label: "Universal Case Management", href: "#ucms-anchor" },
   { label: "Supporters", href: "#partners" },
-  { label: "Partner Demo", href: DEMO_URL },
+  { label: "Live Demo", href: DEMO_URL, external: true },
 ];
 
 const Header = () => {
@@ -155,7 +155,7 @@ const Hero = () => (
             className="group inline-flex items-center gap-2.5 bg-transparent border border-white/30 hover:bg-white/10 hover:border-white/50 text-white px-8 py-4 rounded-full font-semibold tracking-tight text-base backdrop-blur-sm transition-all">
             Partner With Us · Donate <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </a>
-          <a href={DEMO_URL} data-testid="hero-demo-cta"
+          <a href={DEMO_URL} target="_blank" rel="noopener" data-testid="hero-demo-cta"
             className="group inline-flex items-center gap-2.5 px-8 py-4 rounded-full font-semibold tracking-tight text-base transition-all shadow-lg hover:scale-[1.02]"
             style={{ background: C.gold, color: C.ink, boxShadow: `0 10px 30px ${C.gold}4D` }}>
             <Play className="h-4 w-4 fill-current" /> See it live <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -739,7 +739,7 @@ const Footer = () => (
           <li><a href="#assist" className="hover:text-white">Get Assistance</a></li>
           <li><a href="#assist" className="hover:text-white">Partner With Us</a></li>
           <li><a href="#assist" className="hover:text-white">Donate</a></li>
-          <li><a href={DEMO_URL} data-testid="footer-demo-link" className="hover:text-white">Partner Demo</a></li>
+          <li><a href={DEMO_URL} target="_blank" rel="noopener" data-testid="footer-demo-link" className="hover:text-white">See it Live</a></li>
         </ul>
       </div>
     </div>

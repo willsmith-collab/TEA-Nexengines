@@ -19,7 +19,6 @@ const CONSOLE_LINKS = [
   ["/admin/previews", "link", "Client Micro-Landings", "Preview slots + access codes"],
   ["/admin/demos", "building-2", "Demo Directory", "Business demos & 5-digit access codes"],
   ["/admin/tutorials", "graduation-cap", "Tutorials Manager", "Onboarding walk-throughs"],
-  ["/admin/sandbox", "play-circle", "Presenter Sandbox", "Demo mode for pitches"],
   ["/admin/nds", "layers", "Schema Editor", "Full NDS-1 JSON editor"],
   ["/admin/layout", "workflow", "Layout Rules", "Section visibility + workflow logic"],
   ["/admin/labels", "tag", "Labels Editor", "Every UI string in one place"],

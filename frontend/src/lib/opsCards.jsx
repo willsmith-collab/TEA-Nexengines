@@ -14,7 +14,7 @@ export const SYSTEM_PAGES = [
   ["/admin/finance/reports", "Finance · Reports"], ["/admin/contacts", "CRM Contacts"], ["/admin/briefs", "Engine Briefs"],
   ["/admin/documents", "Document Vault"], ["/admin/sms", "SMS console"], ["/admin/demos", "Client Demos"],
   ["/admin/pilot-requests", "Pilot Requests"], ["/admin/previews", "Micro-landings"], ["/admin/users", "Users & roles"],
-  ["/admin/forms", "Form Builder"], ["/admin/sandbox", "Sandbox"], ["/admin/tutorials", "Tutorials"],
+  ["/admin/forms", "Form Builder"], ["/admin/tutorials", "Tutorials"],
   ["/admin/nds", "Schema editor"], ["/admin/settings", "Settings"], ["/new-brief", "New brief (public)"],
 ];
 
