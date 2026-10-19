@@ -30,7 +30,7 @@ Public surface (all routes prefixed /api/finance, JWT-protected):
   Reports (PDF):
     GET   /reports/pl.pdf             — Profit & Loss for a period
     GET   /reports/k1-summary.pdf     — CPA-ready K-1 summary per partner
-    GET   /reports/tax-package.pdf    — bundled tax package (P&L + K-1s + distributions)
+    GET   /reports/tax-package.pdf    — bundled tax package (P&L + distributions, Form 1120 inputs)
 """
 from __future__ import annotations
 
@@ -1538,27 +1538,24 @@ def _build_tax_package_pdf(year: int, income: dict, expense: dict, dist: dict) -
     story: List[Any] = []
     styles = _pdf_style()
 
-    _pdf_header(story, f"Tax Package · {year}", "P&amp;L + Partner K-1 Summary + Distributions Ledger")
+    _pdf_header(story, f"Tax Package · {year}", "P&amp;L + Distributions Ledger · Form 1120 inputs")
     story.append(Paragraph("Section 1 · Profit &amp; Loss", styles["NexH2"]))
     story.append(_pl_table(income, expense))
     story.append(PageBreak())
 
-    _pdf_header(story, f"Section 2 · K-1 Summary · {year}", "CPA-ready member share summary")
+    _pdf_header(story, f"Section 2 · Distributions · {year}", "Distributions paid year-to-date")
     story.append(_distributions_table(dist))
     story.append(Spacer(1, 20))
-    story.append(Paragraph(
-        f"Net distributable: ${dist['net_distributable']:,.2f} · "
-        f"Per-partner share: ${dist['per_partner_share']:,.2f}",
-        styles["NexMono"],
-    ))
+    story.append(Paragraph(f"Net distributable: ${dist['net_distributable']:,.2f}", styles["NexMono"]))
     story.append(PageBreak())
 
     _pdf_header(story, f"Section 3 · Cover Letter", "For your CPA")
     story.append(Paragraph(
-        f"To whom it may concern: enclosed is the {year} tax package for "
-        f"Learning Institute For Empowerment LLC (dba The Exchange Alliance). "
-        f"This package includes the Profit &amp; Loss statement, member share summary (K-1 inputs), "
-        f"and distributions paid year-to-date. Please prepare official Schedule K-1s using these figures.",
+        f"To whom it may concern: enclosed is the {year} tax package for The Exchange Alliance "
+        f"(EIN 43-2209994), 7433 Springside Drive, Myrtle Beach, SC 29588. "
+        f"The Exchange Alliance is a corporation with a Form 1120 filing requirement. "
+        f"This package includes the Profit &amp; Loss statement and distributions paid year-to-date. "
+        f"Please prepare the Form 1120 return using these figures.",
         styles["NexMono"],
     ))
     doc.build(story)

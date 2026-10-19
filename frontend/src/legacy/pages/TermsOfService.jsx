@@ -164,7 +164,7 @@ export default function TermsOfService() {
         <li>General inquiries: <a href="mailto:info@theexchangealliance.org">info@theexchangealliance.org</a></li>
         <li>Legal: <a href="mailto:legal@theexchangealliance.org">legal@theexchangealliance.org</a></li>
         <li>Security: <a href="mailto:security@theexchangealliance.org">security@theexchangealliance.org</a></li>
-        <li>Mailing Address: <code>[Registered mailing address — Horry County, SC — to be finalized before live deployment]</code></li>
+        <li>Mailing Address: 7433 Springside Drive, Myrtle Beach, SC 29588</li>
       </ul>
     </LegalPageShell>
   );

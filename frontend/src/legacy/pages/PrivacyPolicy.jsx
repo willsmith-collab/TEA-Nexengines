@@ -223,8 +223,8 @@ export default function PrivacyPolicy() {
         <li>Privacy Officer: <a href="mailto:privacy@theexchangealliance.org">privacy@theexchangealliance.org</a></li>
         <li>Compliance Officer: <a href="mailto:compliance@theexchangealliance.org">compliance@theexchangealliance.org</a></li>
         <li>Executive Director: William Smith · <a href="mailto:william@theexchangealliance.org">william@theexchangealliance.org</a></li>
-        <li>Mailing Address: <code>[Registered mailing address — Horry County, SC — to be finalized before live deployment]</code></li>
-        <li>EIN: <code>[XX-XXXXXXX — to be finalized before live deployment]</code></li>
+        <li>Mailing Address: 7433 Springside Drive, Myrtle Beach, SC 29588</li>
+        <li>EIN: 43-2209994</li>
       </ul>
     </LegalPageShell>
   );

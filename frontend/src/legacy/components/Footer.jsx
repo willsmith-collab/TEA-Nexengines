@@ -131,11 +131,7 @@ export default function Footer() {
               operating brand of a 501(c)(3) non-profit collaborative chartered by The Life Foundation.
             </p>
             <p className="mt-2">
-              Registered address: [Horry County, SC — to be finalized before live deployment] ·
-              EIN available on written request to{" "}
-              <a href="mailto:compliance@theexchangealliance.org" className="text-[#D4AF37]/85 hover:text-[#D4AF37] underline underline-offset-2">
-                compliance@theexchangealliance.org
-              </a>.
+              Registered address: 7433 Springside Drive, Myrtle Beach, SC 29588 · EIN 43-2209994.
               Contributions are tax-deductible to the fullest extent allowed by law.
             </p>
           </div>

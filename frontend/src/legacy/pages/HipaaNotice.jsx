@@ -73,7 +73,7 @@ export default function HipaaNotice() {
       <p>Send all requests to our HIPAA Privacy Officer:</p>
       <ul>
         <li>Email: <a href="mailto:privacy@theexchangealliance.org">privacy@theexchangealliance.org</a></li>
-        <li>Mail: <code>[Registered mailing address — Horry County, SC — to be finalized before live deployment]</code>, ATTN: HIPAA Privacy Officer</li>
+        <li>Mail: 7433 Springside Drive, Myrtle Beach, SC 29588, ATTN: HIPAA Privacy Officer</li>
       </ul>
       <p>We will respond within 30 days.</p>
 

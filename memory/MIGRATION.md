@@ -39,3 +39,8 @@
 - invoice_precedence dry run shows 3 duplicates (Quashawn, Robert Smith Jr., Dustin Culberth) — NOT applied; review before cutover.
 - CUTOVER ORDER (PROD): legacy_refresh.py → legacy_bulk_residents.py all → legacy_landlord.py → purge_test_data --apply → invoice_precedence (review, then --apply) → remove qa.sa@ login.
 - 2026-10-18 (2nd pass): purge_test_data.py rewritten — deep scan of every collection for test markers (TEST_, QA test, please ignore, example.com, Stripe cs_test_, "SA test", etc.), everything created by the QA super admin, rows referencing removed rows, and orphans of deleted residents; rebuilds fin_transactions balance_after. Removed 549 records. Re-scan = 0. Keep running it after every legacy refresh and at cutover.
+
+## 2026-10-19 · Final pre-publish refresh (PREVIEW DB)
+- legacy_refresh.py (+7 raw residents incl. 4 deleted TEST_, +55 fin txns, +57 case sessions, +60 calendar events, +10 vault docs, +12 signatures...), legacy_bulk_residents.py all (124, 0 errors, 0 new re_residents), legacy_landlord.py (nothing new), purge_test_data --apply (207 test rows removed, verified samples were TEST_/SA test/CAO test/sync test), invoice_precedence --apply (3 hand-typed duplicates archived: Quashawn Burgess, Robert J. Smith Jr., Dustin Culberth). Re-run = 0 duplicates.
+- Old staff with no account on new site: tim.b@hoh2life.com, rfh75@yahoo.com, bruce@alexanderinsuranceassociates.com.
+- Prod: first deploy copies preview DB once; later redeploys do NOT copy data (use Replace + New DB if a deploy already exists).
