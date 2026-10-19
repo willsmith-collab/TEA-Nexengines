@@ -99,19 +99,19 @@ export default function UCMS() {
 
           <div className="bg-white border border-[#E8E5DA] shadow-sm" data-testid="ucms-wireframe">
             {/* Mock chrome */}
-            <div className="border-b border-[#E8E5DA] px-5 py-3 flex items-center gap-2 bg-[#FAFAF7]">
+            <div className="border-b border-[#E8E5DA] px-5 py-3 flex flex-wrap items-center gap-2 bg-[#FAFAF7]">
               <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]"/>
               <span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]"/>
               <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]"/>
-              <span className="ml-3 font-mono text-[10px] tracking-[0.22em] uppercase text-[#6B6F76]">theexchangealliance.com/admin/audit-mode</span>
+              <span className="ml-3 min-w-0 break-all font-mono text-[10px] tracking-[0.22em] uppercase text-[#6B6F76]">theexchangealliance.com/admin/audit-mode</span>
               <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[9px] tracking-[0.22em] uppercase text-[#15803D]">
                 <ShieldCheck className="h-3 w-3"/> {snap ? "Live · Read-only audit lens" : "Loading…"}
               </span>
             </div>
 
-            <div className="grid lg:grid-cols-12 gap-px bg-[#E8E5DA]">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-px bg-[#E8E5DA]">
               {/* Stats column — visible to auditors */}
-              <div className="lg:col-span-7 bg-white p-6 sm:p-8">
+              <div className="lg:col-span-7 min-w-0 bg-white p-6 sm:p-8">
                 <div className="font-mono text-[9px] tracking-[0.22em] uppercase text-[#15803D] mb-4 inline-flex items-center gap-1.5"><Eye className="h-3 w-3"/> Visible · Aggregate · Real-time</div>
                 <div className="grid grid-cols-2 gap-3">
                   {stats.map((s) => (
@@ -140,7 +140,7 @@ export default function UCMS() {
               </div>
 
               {/* Resident grid — encrypted column (visual only, no PII) */}
-              <div className="lg:col-span-5 bg-[#0A0612] text-white p-6 sm:p-8">
+              <div className="lg:col-span-5 min-w-0 bg-[#0A0612] text-white p-6 sm:p-8">
                 <div className="font-mono text-[9px] tracking-[0.22em] uppercase text-[#DC2626] mb-4 inline-flex items-center gap-1.5"><EyeOff className="h-3 w-3"/> Encrypted · PII · Locked</div>
                 <div className="space-y-2.5" data-testid="ucms-encrypted-rows">
                   {Array.from({ length: rowCount }).map((_, i) => (

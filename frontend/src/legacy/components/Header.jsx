@@ -56,7 +56,7 @@ export default function Header() {
         scrolled ? "bg-[#1E6F70]/95 backdrop-blur-xl border-b border-[#D4AF37]/50 shadow-[0_1px_0_rgba(212,175,55,0.15)]" : "bg-[#1E6F70]/90 backdrop-blur-md border-b border-[#D4AF37]/35"
       }`}
     >
-      <div className="mx-auto max-w-7xl px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div className="mx-auto max-w-[1440px] px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         <Link to="/" data-testid="logo-link" className="flex items-center gap-3 group shrink-0">
           {/* Master logo — full medallion, transparent BG, uncropped. Matches
               the master spec: object-contain, no border-radius, no slicing. */}
@@ -67,14 +67,14 @@ export default function Header() {
           </div>
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-7">
+        <nav className="hidden xl:flex items-center gap-5 2xl:gap-7">
           {NAV.map((n) => (
             <NavItem key={n.label} item={n}
-              className="font-mono text-[11px] tracking-[0.18em] uppercase text-[#F4D88A] hover:text-white transition-colors" />
+              className="font-mono text-[11px] tracking-[0.18em] uppercase text-[#F4D88A] hover:text-white transition-colors whitespace-nowrap" />
           ))}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-3 shrink-0">
+        <div className="hidden xl:flex items-center gap-3 shrink-0">
           {/* 🩹 PATCH-351 · Gold pill visible only when events exist. */}
           <MajorEventsPill />
           <Button asChild
@@ -86,7 +86,7 @@ export default function Header() {
           <TeaLogo size={48} testid="header-logo-right" />
         </div>
 
-        <div className="lg:hidden flex items-center gap-3">
+        <div className="xl:hidden flex items-center gap-3">
           <TeaLogo size={40} testid="header-logo-right-mobile" />
           <button onClick={() => setOpen(!open)} data-testid="mobile-menu-btn"
             className="h-10 w-10 grid place-items-center text-[#F4D88A] border border-[#F4D88A]/50">
@@ -96,7 +96,7 @@ export default function Header() {
       </div>
 
       {open && (
-        <div className="lg:hidden bg-[#1E6F70] border-t border-[#D4AF37]/40" data-testid="mobile-nav-panel">
+        <div className="xl:hidden bg-[#1E6F70] border-t border-[#D4AF37]/40" data-testid="mobile-nav-panel">
           <div className="px-6 py-4 space-y-3">
             {NAV.map((n) => (
               <NavItem key={n.label} item={n} onClick={() => setOpen(false)}

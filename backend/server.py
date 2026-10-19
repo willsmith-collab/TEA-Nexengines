@@ -3148,10 +3148,14 @@ class DemoClickIn(BaseModel):
 
 
 @api.post("/track/demo-click")
-async def track_demo_click(payload: DemoClickIn):
+async def track_demo_click(payload: DemoClickIn, request: Request):
     if payload.source not in DEMO_CLICK_SOURCES:
         raise HTTPException(400, "unknown source")
-    await db.demo_clicks.insert_one({"source": payload.source, "at": datetime.now(timezone.utc)})
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
+    now = datetime.now(timezone.utc)
+    if await db.demo_clicks.find_one({"ip": ip, "at": {"$gte": now - timedelta(seconds=30)}}):
+        return {"ok": True, "counted": False}
+    await db.demo_clicks.insert_one({"source": payload.source, "ip": ip, "at": now})
     return {"ok": True}
 
 

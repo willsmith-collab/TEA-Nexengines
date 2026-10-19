@@ -1,0 +1,41 @@
+{
+  "summary": "Tested the legacy public site rebuild and demo-click tracking end to end. Backend: 9/9 pytest pass (demo-click accepts menu/hero/footer, 400 for unknown source, 422 for missing source, stats return 401 without a token and 200 with one, counts go up by one per click, all /api/site GET endpoints return non-5xx). Frontend: all 22 public pages load inside legacy-site with no JS errors and no API 4xx/5xx. No hoh2life, NEXENGINES, Next Engines or Rob Hatch text appears on any page. Header nav labels, hrefs, Live Demo target=_blank, logo -> / and Portal Login -> /admin/login are correct. Hero wordmark is tri-colour and the header wordmark is all gold. Header Live Demo and hero 'See it live' both open the nexengines URL in a new tab and send a beacon that gets 200. /admin demo-clicks-card shows 7 this week (menu 3, hero 3, footer 1, which matches the clicks I made) with all 3 source pills. Home section order matches the spec. All 4 inquiry emails are shown. The intake page shows heather.a@. The /alliances/verified governance list is correct with no Rob Hatch line. Footer anchors (#journey, #alliance, #partners, #assist) scroll correctly on home and from /employers and /impact. /home, /sandbox and /sandbox/anything redirect to /. Labor calculator defaults give $4,800 vs $7,040 (save $2,240, 32%) and the Skilled tier updates the numbers. Intake step 1 has all 5 fields. All 3 forms (home inquiry, /alliances, /employers) return 200 and show a success toast or panel. Spec copy matched on every page checked (the only differences are <br/> line breaks). Mobile menu works at 390px, and no page scrolls sideways (scrollWidth 390) at 390px. 2 layout issues found: the UCMS audit panel is clipped on mobile, and the desktop header is crowded at 1024-1280px.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/track/demo-click", "issue": "Anyone can call it without auth and there is no rate limit, so a script can inflate the dashboard count. Consider a per-IP throttle."},
+      {"endpoint": "GET /api/admin/demo-clicks/stats", "issue": "Only checks get_current_user (any logged-in user), not a staff/SA role. Low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "UCMS audit panel (mobile 390px)", "issue": "Panel content is clipped on the right. The page itself does not scroll sideways, but the panel is wider than the screen: the 'LIVE · READ-ONLY AUDIT LENS' badge goes to x=437, the stats grid to x=406 and the phase % labels are cut off. Cause: the chrome row at frontend/src/legacy/pages/UCMS.jsx:102 is a flex row that does not wrap, holding a long uppercase URL (line 106) plus a ml-auto badge (line 107); the grid child at line 114 also has no min-w-0. Fix: add flex-wrap to line 102, add min-w-0 to the line 114 grid child, and/or let the URL span break or truncate.", "selector": "[data-testid=ucms-wireframe]", "priority": "MEDIUM"},
+      {"component": "Header nav (desktop 1024-1280px)", "issue": "At 1024px the Portal Login button and the right-hand medallion are cut off past the viewport edge. At every desktop width up to 1920, 'Non-Profit Alliances' and 'Universal Case Management' wrap onto 3 lines (50px tall). Header.jsx:70 uses gap-7 and the labels have no whitespace-nowrap; the header container is max-w-7xl. Fix: add whitespace-nowrap and reduce the gap or font size below 1280px, or switch to the hamburger menu below about 1280px (xl) instead of lg.", "selector": "[data-testid=site-header] nav", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/employers featured event", "issues": ["The spec says only the word 'Construction' is gold. In Employers.jsx:74, 'Construction Apprenticeship' is champagne (#F4D88A). Very minor."]},
+      {"screen": "Mobile header", "issues": ["Below the sm breakpoint the header shows two medallions (left and right) and no wordmark. It looks repetitive; consider hiding header-logo-right-mobile."]},
+      {"screen": "Home footer anchors", "issues": ["Sections land at top=0 under the fixed 64px header because there is no scroll-margin-top. The sections' top padding currently hides this, but adding scroll-mt-16 would be safer."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_public_site_legacy.py", "/app/test_reports/pytest/pytest_results_iter135.xml"],
+  "action_items": [
+    "Fix UCMS audit panel clipping on mobile (UCMS.jsx:102-114: flex-wrap and min-w-0)",
+    "Fix desktop header crowding at 1024-1280px (Portal Login cut off at 1024; nav labels wrap onto 3 lines) in Header.jsx:70-87",
+    "Optional: throttle POST /api/track/demo-click; note that the footer source has no matching footer Live Demo link in the UI (the spec footer has none either)"
+  ],
+  "critical_code_review_comments": [
+    "Footer.jsx:193 reads window.location.pathname during render. This works because Footer is rendered per page, but useLocation() would be the cleaner way.",
+    "Footer 'Donate' (#donate) scrolls to the inquiry form but does not set inquiry_type to donate.",
+    "Landing.jsx:65-70: the hash-scroll effect runs only on mount ([] deps). Footer links from other pages use a full page load via <a>, so this works, but a SPA <Link> to '/#x' would not scroll.",
+    "Public pages /alliances/verified and /legal/* use the default document title (no useDocumentMeta). The spec does not list titles for these, so this is optional SEO polish."
+  ],
+  "updated_files": ["/app/backend/tests/test_public_site_legacy.py"],
+  "success_rate": {"backend": "100%", "frontend": "92% (2 layout issues, all functional flows pass)"},
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x via /admin/login worked",
+  "seed_data_creation": "5 demo_clicks docs from pytest and 2 from UI clicks were left in place, as the request said. 3 site_inquiries with qa+test@example.com were created and then deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Legacy site lives in frontend/src/legacy. Regression file: backend/tests/test_public_site_legacy.py. Demo-click stats: GET /api/admin/demo-clicks/stats. Forms post to /api/site/inquiries (site_inquiries collection); clean up qa+test@example.com afterwards. After the main agent fixes them, verify the UCMS mobile panel and the 1024px header."
+}

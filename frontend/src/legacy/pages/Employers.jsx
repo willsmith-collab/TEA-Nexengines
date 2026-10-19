@@ -71,7 +71,7 @@ export default function Employers() {
               </div>
               <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-white leading-tight">
                 Earn &amp; Learn<br/>
-                <span className="text-[#F4D88A]">Construction Apprenticeship</span>
+                <span className="text-[#F4D88A]">Construction</span> Apprenticeship
               </h2>
               <p className="text-white/70 mt-4 text-base sm:text-lg leading-relaxed max-w-md">
                 On-site interviews with pre-certified Alliance candidates. Verified OSHA-10, real-world ready,
