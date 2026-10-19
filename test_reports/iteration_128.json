@@ -1,0 +1,29 @@
+{
+  "summary": "Frontend-only test of the Calendar card deck on phone (390x844) and tablet (820x1180), plus a desktop check (1920x800), logged in as QA SA. Every requested flow passed. Phone and tablet open on sch-cards with 7 cards (5 category cards, My schedule, My calendar); the tablet shows them in 2 columns. Each type card shows '{n} this week' and 'All N types · tap to choose which to show'. A TEMP fitness event for QA SA today raised Pillar from 0 to 1 and My calendar from '0 today · 0 this week' to '1 today · 1 this week'. Type card: 5 pillar checkboxes. Ticking recreation showed 0 events; ticking recreation + fitness showed 1 event. The card text changed to '1 of 5' / '2 of 5 types shown on the calendar', and unticking both brought back 'All 5 types'. My schedule card: the 'My schedule' chip is there by default, plus staff/resident selects, 'Any location', From/To date inputs, Show cancelled and 'Reset to just me'. Adding William O. Smith and James Shaw changed the card to '3 · ME, WILLIAM O. SMITH, JAMES SHAW'. A TEMP house_meeting for resident Z-WILL SMITH tomorrow: adding that resident raised Mandatory Group from 0 to 1. Show cancelled made the cancelled temp event count again. Reset put the chips and counts back to the start. My calendar card: Today, prev/next, month/week/day and New task/New event all work; there is no sch-filters sidebar and no sch-toggle-filters. sch-cards-back returns to the deck. The New task form (sch-task-form) and New event form (sch-form) open and Cancel closes them back to the calendar. Desktop: no cards, and the sidebar and toggle work as before. No horizontal overflow at 390 or 820.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SchCalendarContent My calendar card 'today' count", "issue": "The today count compares (e.start_time).slice(0,10) — a UTC ISO date — with format(new Date(),'yyyy-MM-dd'), which is the local date. Outside UTC (e.g. US time zones) evening events are left out of today, events from late the previous UTC day are counted, and around midnight the count is wrong. Testing ran in UTC so this did not show up. Fix: compare format(new Date(e.start_time),'yyyy-MM-dd') === today, or check overlap with the local [startOfDay, endOfDay].", "selector": "[data-testid='sch-cards-calendar_open-live']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "My schedule card / filters", "issues": ["From/To use the browser's native date input (input type=date) instead of the shadcn Calendar/Popover; the same goes for the native <select> pickers. This works but does not match the design system.", "If the week fetch fails, the cards show '…' forever with no error or retry (week.error is never handled)."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix the My calendar 'today' count to compare local dates: format(new Date(e.start_time),'yyyy-MM-dd')",
+    "Optional: handle week.error on the card deck (show '—' or a retry) instead of '…' forever",
+    "Optional: use the shadcn date picker for From/To"
+  ],
+  "critical_code_review_comments": [
+    "In compact deck mode the main evs and tasks queries still run even though the deck does not use them. These are extra requests on every filter change; consider skipping them while ct.deck is true.",
+    "Category 'this week' counts deliberately ignore the type filter (event_type is left out of wq). That is good, since the counts show the full category, but the counts do follow the location/from/to filters. That is fine; just document it."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100% of requested flows (1 latent timezone bug from code review)"},
+  "seed_data_creation": "2 TEMP_QA events (fitness today for QA SA; house_meeting tomorrow for Z-WILL SMITH) were created through POST /api/sch/events, cancelled through the API, then hard-deleted from sch_events (2) along with their sch_audit_log rows (4). Nothing left behind.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: POST /api/auth/login, then localStorage nex_token=<token>, then /admin/w/sch_calendar. On compact viewports the card deck is sch-cards-{id}, and live text is sch-cards-{id}-live. There is no DELETE endpoint for events, so cancel through POST /api/sch/events/{id}/cancel, then remove TEMP_QA docs from sch_events and sch_audit_log. Use override:true, confirm_warnings:true when creating to skip conflict 409s. Z-WILL SMITH a142a15d-3913-4c9c-820c-ed389613c8d9 is a safe test resident."
+}

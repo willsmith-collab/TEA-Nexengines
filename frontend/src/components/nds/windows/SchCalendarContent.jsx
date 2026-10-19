@@ -70,15 +70,16 @@ export default function SchCalendarContent() {
         const all = Object.entries(meta.data.event_types).filter(([, t]) => t.category === ck).map(([k]) => k);
         const on = all.filter((k) => picked.includes(k)).length;
         return { id: ck, label: cl, icon: ICON[ck], tone: TONE[ck], desc: on ? `${on} of ${all.length} types shown on the calendar` : `All ${all.length} types · tap to choose which to show`,
-          stat: week.data ? wk.filter((e) => e.category === ck).length : "…", note: "this week" };
+          stat: week.data ? wk.filter((e) => e.category === ck).length : week.error ? "—" : "…", note: "this week" };
       }),
       { id: "schedule", label: "My schedule", icon: UserSearch, tone: "system", desc: "Add staff or residents, pick a location and a date range", stat: who.length ? who.length : "Me", note: who.join(", ") || "just my schedule" },
       { id: "calendar_open", label: "My calendar", icon: CalendarRange, tone: "financial", desc: "Day, week and month views with New event and New task",
-        stat: week.data ? wk.filter((e) => (e.start_time || "").slice(0, 10) === today).length : "…", note: `today · ${wk.length} this week` },
+        stat: week.data ? wk.filter((e) => e.start_time && format(new Date(e.start_time), "yyyy-MM-dd") === today).length : "…", note: `today · ${wk.length} this week` },
     ];
     const cur = cards.find((c) => c.id === ct.tab);
     return (
       <div ref={ct.ref} data-testid="sch-calendar" className="p-5 space-y-3 text-xs">
+        {week.error && <ErrorBox testid="sch-cards-error" error={week.error} onRetry={reloadWeek} />}
         {ct.deck ? <CardDeck testid="sch-cards" items={cards} onOpen={(id) => ct.open(id === "calendar_open" ? "calendar" : id)} />
           : <>
             <CardsBack testid="sch-cards-back" label={cur?.label} onClick={ct.close} />
