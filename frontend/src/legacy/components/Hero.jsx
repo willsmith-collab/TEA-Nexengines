@@ -70,18 +70,20 @@ export default function Hero() {
             <MetalWordmark testId="hero-wordmark" />
           </h1>
 
-          <p
-            className="mt-5 font-display text-xl md:text-2xl lg:text-3xl font-bold tracking-tight leading-snug text-white/95"
-            data-testid="hero-subline"
-          >
-            {TAGLINE_LINE_1}:{" "}
-            <span className="text-[#F4D88A] whitespace-nowrap">{TAGLINE_LINE_2}</span>
-          </p>
-          <div
-            className="mt-3 font-mono text-[10px] tracking-[0.25em] uppercase text-white/60"
-            data-testid="hero-scripture"
-          >
-            {TAGLINE_SCRIPTURE}
+          <div className="mt-5 w-fit max-w-full" data-testid="hero-tagline-block">
+            <p
+              className="font-display text-xl md:text-2xl lg:text-3xl font-bold tracking-tight leading-snug text-white/95"
+              data-testid="hero-subline"
+            >
+              <span className="block">{TAGLINE_LINE_1}:</span>
+              <span className="block text-center text-[#F4D88A]" data-testid="hero-subline-mandate">{TAGLINE_LINE_2}</span>
+            </p>
+            <div
+              className="mt-3 text-center font-mono text-[10px] tracking-[0.25em] uppercase text-white/60"
+              data-testid="hero-scripture"
+            >
+              {TAGLINE_SCRIPTURE}
+            </div>
           </div>
 
           {/* Mission paragraph */}
