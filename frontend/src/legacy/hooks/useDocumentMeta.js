@@ -48,7 +48,7 @@ export default function useDocumentMeta({ title, description, keywords, canonica
     const prevTitle = document.title;
     if (title) document.title = title;
 
-    const finalCanonical = canonical || `https://hoh2life.com${window.location.pathname}`;
+    const finalCanonical = canonical || `https://theexchangealliance.com${window.location.pathname}`;
     const tracked = [
       upsert(KEY_TO_SELECTOR.description, "content", description),
       upsert(KEY_TO_SELECTOR.keywords,    "content", keywords),

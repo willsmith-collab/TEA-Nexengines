@@ -20,7 +20,7 @@ export default function UCMS() {
     title:       "Universal Case Management System (UCMS) · Encrypted Care Coordination | The Exchange Alliance",
     description: "UCMS is the encrypted operating system behind the Exchange Alliance: HIPAA-grade resident phase tracking, secure document vault, live weekly spending ledger, and multi-agency expense allocation.",
     keywords:    "Universal Case Management System, UCMS, HIPAA case management software, encrypted resident records, transitional workforce housing tracking, organizational care synchronization",
-    canonical:   "https://hoh2life.com/universal-case-management",
+    canonical:   "https://theexchangealliance.com/universal-case-management",
   });
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
@@ -103,7 +103,7 @@ export default function UCMS() {
               <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]"/>
               <span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]"/>
               <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]"/>
-              <span className="ml-3 font-mono text-[10px] tracking-[0.22em] uppercase text-[#6B6F76]">portal.hoh2life.com/admin/audit-mode</span>
+              <span className="ml-3 font-mono text-[10px] tracking-[0.22em] uppercase text-[#6B6F76]">theexchangealliance.com/admin/audit-mode</span>
               <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[9px] tracking-[0.22em] uppercase text-[#15803D]">
                 <ShieldCheck className="h-3 w-3"/> {snap ? "Live · Read-only audit lens" : "Loading…"}
               </span>

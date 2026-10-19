@@ -368,7 +368,7 @@ export default function SmsSubscribe() {
             </button>
 
             <Link
-              to="/home"
+              to="/"
               data-testid="sms-subscribe-cancel"
               style={{
                 color: "#a1a1aa",

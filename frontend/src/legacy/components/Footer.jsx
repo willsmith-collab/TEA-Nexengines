@@ -89,7 +89,7 @@ export default function Footer() {
         <FooterCol title="Engage" links={[
           ["Get Assistance", "#assist"],
           ["Donate", "#donate"],
-          ["Become an Employer", "#assist"],
+          ["Become an Employer", "/employers"],
         ]}/>
 
         {/* 🩹 PATCH-350 · Legal + compliance column so every page is
@@ -190,7 +190,7 @@ function FooterCol({ title, links }) {
           return (
             <li key={label}>
               {isAnchor ? (
-                <a href={href} className="text-sm text-white/85 hover:text-[#D4AF37] transition-colors">{label}</a>
+                <a href={window.location.pathname === "/" ? href : `/${href}`} className="text-sm text-white/85 hover:text-[#D4AF37] transition-colors">{label}</a>
               ) : (
                 <Link to={href} className="text-sm text-white/85 hover:text-[#D4AF37] transition-colors">{label}</Link>
               )}

@@ -7,11 +7,14 @@ import { MetalWordmark } from "./MetalWordmark";
 import { TeaLogo } from "../../components/TeaLogo";
 import { TAGLINE_SHORT } from "../brand";
 
-export const DEMO_URL = "https://www.theexchangealliance.com/demo/exchange-alliance/preview";
+export const DEMO_URL = "https://nexengines.com/demo/exchange-alliance/preview";
+export const trackDemo = (source) => navigator.sendBeacon?.(
+  `${process.env.REACT_APP_BACKEND_URL}/api/track/demo-click`,
+  new Blob([JSON.stringify({ source })], { type: "application/json" }));
 
 // Hash links (#anchor) jump within the Home page. Path links route to sub-pages.
 const NAV = [
-  { to: "/home",                     label: "Home" },
+  { to: "/",                         label: "Home" },
   { to: "/impact",                   label: "Impact" },
   { to: "/employers",                label: "Employers" },
   { to: "/alliances",                label: "Non-Profit Alliances" },
@@ -26,7 +29,7 @@ function NavItem({ item, className, onClick }) {
   if (item.href) {
     return (
       <a href={item.href} target="_blank" rel="noopener noreferrer" data-testid={navId(item.label)}
-         onClick={onClick} className={`${className} whitespace-nowrap`}>
+         onClick={() => { trackDemo("menu"); onClick?.(); }} className={`${className} whitespace-nowrap`}>
         {item.label}
       </a>
     );
@@ -54,7 +57,7 @@ export default function Header() {
       }`}
     >
       <div className="mx-auto max-w-7xl px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        <Link to="/home" data-testid="logo-link" className="flex items-center gap-3 group shrink-0">
+        <Link to="/" data-testid="logo-link" className="flex items-center gap-3 group shrink-0">
           {/* Master logo — full medallion, transparent BG, uncropped. Matches
               the master spec: object-contain, no border-radius, no slicing. */}
           <TeaLogo size={48} testid="header-logo-left" className="shrink-0" />

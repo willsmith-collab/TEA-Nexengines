@@ -28,7 +28,7 @@ import SmsSubscribe from "./pages/sms/SmsSubscribe";
 export const LEGACY_PREFIXES = ["/home", "/alliances", "/employers", "/universal-case-management", "/impact", "/labor",
   "/intake", "/roadmap", "/four-pillars", "/donate", "/legal/", "/events", "/life-empowerment", "/supporters", "/sms/"];
 
-export const isLegacyPath = (p) => LEGACY_PREFIXES.some((x) => p === x || p.startsWith(x.endsWith("/") ? x : `${x}/`));
+export const isLegacyPath = (p) => p === "/" || LEGACY_PREFIXES.some((x) => p === x || p.startsWith(x.endsWith("/") ? x : `${x}/`));
 
 const FONTS = [
   "https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@500,700,800,900&display=swap",
@@ -50,7 +50,8 @@ export default function LegacySite() {
   return (
     <div className="tea-legacy" data-testid="legacy-site">
       <Routes>
-        <Route path="/home" element={<Landing />} />
+        <Route path="/" element={<Landing />} />
+        <Route path="/home" element={<Navigate to="/" replace />} />
         <Route path="/alliances" element={<Alliances />} />
         <Route path="/alliances/verified" element={<VerifiedPartnershipsPage />} />
         <Route path="/employers" element={<Employers />} />

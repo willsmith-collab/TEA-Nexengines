@@ -131,7 +131,6 @@ export default function VerifiedPartnershipsPage() {
         <li>Program Management Committee (PMC) Chair: William Smith</li>
         <li>Ministry &amp; Facility Director (Life Foundation): <strong>Andrew McDonald</strong></li>
         <li>Vocational Placement Director (C2C): <strong>Heather Alexander</strong></li>
-        <li>Lead Technical Architect (NEXENGINES): <strong>Rob Hatch</strong></li>
       </ul>
     </LegalPageShell>
   );

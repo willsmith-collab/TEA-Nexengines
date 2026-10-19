@@ -35,7 +35,7 @@ export default function FourPillars() {
     title:       "The Four Pillars of Commitment to Career | Streets to Stability | The Exchange Alliance",
     description: "Explore the four-pillar model — Inner Strength, Vocation, Christ-Centered Counseling, and Daily Touchpoint — driving our 24-month Streets to Stability Road Map.",
     keywords:    "four pillars, streets to stability, transformation road map, sts homework, inner strength, vocation, spiritual counseling, daily touchpoint, workforce reentry",
-    canonical:   "https://hoh2life.com/four-pillars",
+    canonical:   "https://theexchangealliance.com/four-pillars",
   });
   useEffect(() => { window.scrollTo(0, 0); }, []);
 

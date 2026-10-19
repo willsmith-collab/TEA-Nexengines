@@ -86,7 +86,7 @@ export default function Donate() {
   useDocumentMeta({
     title:       "Donate | The Exchange Alliance",
     description: "Three preset gift levels that map cleanly to a resident's 24-month path. Every dollar routes into program cost — housing, case management, and industry certification.",
-    canonical:   "https://hoh2life.com/donate",
+    canonical:   "https://theexchangealliance.com/donate",
   });
   useEffect(() => { window.scrollTo(0, 0); }, []);
 

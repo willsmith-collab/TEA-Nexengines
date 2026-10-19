@@ -9,8 +9,8 @@ export default function Employers() {
   useDocumentMeta({
     title:       "Employer Partnerships · Hire Pre-Certified Workforce | The Exchange Alliance",
     description: "Hire pre-certified, case-managed graduates from the Exchange Alliance workforce pipeline. OSHA-10, ServSafe, and trade credentials verified. 92% six-month retention. WOTC tax credits filed.",
-    keywords:    "alliance-friendly employer, transitional workforce hiring, second-chance employer partner, WOTC, vocational pipeline, pre-certified workforce, hoh2life",
-    canonical:   "https://hoh2life.com/employers",
+    keywords:    "alliance-friendly employer, transitional workforce hiring, second-chance employer partner, WOTC, vocational pipeline, pre-certified workforce, the exchange alliance",
+    canonical:   "https://theexchangealliance.com/employers",
   });
   useEffect(() => { window.scrollTo(0, 0); }, []);
 

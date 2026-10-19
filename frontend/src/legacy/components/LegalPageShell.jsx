@@ -41,7 +41,7 @@ export default function LegalPageShell({
       <section className="pt-24 pb-16 border-b border-black/5">
         <div className="mx-auto max-w-4xl px-6 lg:px-8">
           <Link
-            to="/home"
+            to="/"
             data-testid={`legal-back-${slug}`}
             className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-[#6B6F76] hover:text-[#0A0612] mb-8"
           >

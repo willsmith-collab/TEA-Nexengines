@@ -15,12 +15,12 @@ export default function TermsOfService() {
       slug="terms"
       eyebrow="Legal · Terms"
       title="Terms of Service"
-      subtitle="The rules of the road for using the hoh2life.com Platform and any related portal."
+      subtitle="The rules of the road for using the theexchangealliance.com Platform and any related portal."
       lastUpdated="2026-02-25"
     >
       <div className="callout">
         <strong>Acceptance</strong>
-        By accessing hoh2life.com, the Universal Case Management System, the
+        By accessing theexchangealliance.com, the Universal Case Management System, the
         Resident Portal, Vendor Portal, Landlord Portal, Employer Portal, or any
         other surface operated by <em>The Learning Institute for Empowerment, LLC</em>
         {" "}("LIFE LLC"), you accept these Terms.
@@ -28,7 +28,7 @@ export default function TermsOfService() {
 
       <h2>1. Definitions</h2>
       <ul>
-        <li><strong>Platform</strong> — hoh2life.com and every branded portal and API operated by LIFE LLC.</li>
+        <li><strong>Platform</strong> — theexchangealliance.com and every branded portal and API operated by LIFE LLC.</li>
         <li><strong>User</strong> — any person or organization accessing the Platform.</li>
         <li><strong>Resident</strong> — a program participant enrolled in The Exchange Alliance's housing / vocational program.</li>
         <li><strong>Partner</strong> — an employer, landlord, service vendor, or governmental partner integrated with the Platform.</li>
@@ -86,7 +86,7 @@ export default function TermsOfService() {
       <h2>7. Intellectual Property</h2>
       <p>
         The Platform, including UCMS software, brand marks (LIFE LLC, The Exchange
-        Alliance, hoh2life), the Program Management Committee methodology, and
+        Alliance, theexchangealliance.com), the Program Management Committee methodology, and
         all supporting content, is the property of LIFE LLC and its chartering
         non-profit. Nothing in these Terms transfers ownership.
       </p>

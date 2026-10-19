@@ -16,7 +16,7 @@
  */
 import { Link } from "react-router-dom";
 import { ArrowRight, HeartHandshake, Play } from "lucide-react";
-import { DEMO_URL } from "./Header";
+import { DEMO_URL, trackDemo } from "./Header";
 import { MetalWordmark } from "./MetalWordmark";
 import { TAGLINE_LINE_1, TAGLINE_LINE_2, TAGLINE_SCRIPTURE } from "../brand";
 
@@ -67,7 +67,7 @@ export default function Hero() {
             className="font-display text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.02]"
             data-testid="hero-headline"
           >
-            <MetalWordmark allGold testId="hero-wordmark" />
+            <MetalWordmark testId="hero-wordmark" />
           </h1>
 
           <p
@@ -137,11 +137,12 @@ export default function Hero() {
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
 
-            {/* 🔗 PATCH-496 · Gold "See it live" → Nexengines demo, new tab. */}
+            
             <a
               href={DEMO_URL}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => trackDemo("hero")}
               data-testid="hero-demo-cta"
               className="
                 group inline-flex items-center gap-2.5

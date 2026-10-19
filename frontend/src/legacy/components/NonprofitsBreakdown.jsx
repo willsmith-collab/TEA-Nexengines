@@ -69,6 +69,7 @@ const PHASES = [
 export default function NonprofitsBreakdown() {
   return (
     <section
+      id="alliance"
       className="bg-[#FAFAF7] py-24 lg:py-28 border-t border-[#0A0612]/5"
       data-testid="nonprofits-breakdown"
     >

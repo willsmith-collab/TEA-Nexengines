@@ -47,7 +47,7 @@ export default function PublicEventsPage() {
   useDocumentMeta({
     title:       "Major Events · The Exchange Alliance",
     description: "Upcoming galas, community forums, workforce workshops, and partner events hosted or co-hosted by The Exchange Alliance.",
-    canonical:   "https://hoh2life.com/events",
+    canonical:   "https://theexchangealliance.com/events",
   });
 
   const [events,  setEvents]  = useState([]);
@@ -69,7 +69,7 @@ export default function PublicEventsPage() {
       <section className="pt-24 pb-14 border-b border-black/5">
         <div className="mx-auto max-w-6xl px-6 lg:px-8">
           <Link
-            to="/home"
+            to="/"
             className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-[#6B6F76] hover:text-[#0A0612] mb-6"
           >
             <ChevronLeft className="h-3 w-3" /> Back to home

@@ -28,7 +28,7 @@ export default function LaborCalculator() {
   useDocumentMeta({
     title:       "Employer Labor Calculator | The Exchange Alliance",
     description: "Estimate your labor cost with vetted, program-supported workers. Interactive tool with live TEA vs. market comparison. Save 25-40% while investing in workforce reentry.",
-    canonical:   "https://hoh2life.com/labor",
+    canonical:   "https://theexchangealliance.com/labor",
   });
   useEffect(() => { window.scrollTo(0, 0); }, []);
 

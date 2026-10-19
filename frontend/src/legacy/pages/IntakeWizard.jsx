@@ -26,7 +26,7 @@ export default function IntakeWizard() {
   useDocumentMeta({
     title:       "Request Housing Support | The Exchange Alliance",
     description: "Start your intake with The Exchange Alliance. A short, confidential form to request placement, case management, and workforce support.",
-    canonical:   "https://hoh2life.com/intake",
+    canonical:   "https://theexchangealliance.com/intake",
   });
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
@@ -162,7 +162,7 @@ export default function IntakeWizard() {
               A confirmation just landed in your inbox. Our intake team will review your submission and reach out within one business day.
             </p>
             <a
-              href="/home"
+              href="/"
               className="inline-flex items-center gap-2 border border-[#0A0612] px-6 py-3 font-mono text-[11px] tracking-[0.18em] uppercase hover:bg-[#0A0612] hover:text-[#F4D88A] transition-colors"
               data-testid="intake-return-home"
             >
@@ -288,7 +288,7 @@ export default function IntakeWizard() {
             </div>
 
             <p className="mt-6 text-xs text-[#0A0612]/40 leading-relaxed text-center max-w-xl mx-auto">
-              Your progress is auto-saved to this browser. Zero information is shared publicly. If you need to talk to a human right away, email <a href="mailto:heather.a@hoh2life.com" className="underline">heather.a@hoh2life.com</a>.
+              Your progress is auto-saved to this browser. Zero information is shared publicly. If you need to talk to a human right away, email <a href="mailto:heather.a@theexchangealliance.com" className="underline">heather.a@theexchangealliance.com</a>.
             </p>
           </div>
         </section>

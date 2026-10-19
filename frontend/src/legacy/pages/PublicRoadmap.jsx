@@ -32,7 +32,7 @@ export default function PublicRoadmap() {
   useDocumentMeta({
     title:       "24-Month Roadmap | The Exchange Alliance",
     description: "The public path from stabilization to graduation — 8 checkpoints across 24 months, anchored in real program data.",
-    canonical:   "https://hoh2life.com/roadmap",
+    canonical:   "https://theexchangealliance.com/roadmap",
   });
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
@@ -124,6 +124,7 @@ export function RoadmapPreview() {
   }, []);
   return (
     <section
+      id="journey"
       className="bg-[#0A0612] text-white py-14 md:py-20 border-y border-[#F4D88A]/20"
       data-testid="roadmap-preview"
     >

@@ -25,7 +25,7 @@ export default function SecurityCompliance() {
     >
       <div className="callout">
         <strong>Honest positioning</strong>
-        The Exchange Alliance / NEXENGINES platform is <strong>architected around
+        The Exchange Alliance platform is <strong>architected around
         SOC 2 Trust Services Criteria</strong> (Security, Confidentiality,
         Availability). AES-256 encryption at rest, TLS 1.3 in transit, native
         Multi-Factor Authentication (MFA), and immutable role-based audit logging

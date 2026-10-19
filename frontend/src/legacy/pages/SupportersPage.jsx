@@ -27,7 +27,7 @@ export default function SupportersPage() {
   useDocumentMeta({
     title:       "Our Sponsors, Donors & Supporters | The Exchange Alliance",
             description: "The organisations, donors, residents, and staff who make it possible for The Exchange Alliance to serve the Last, the Least and the Lost.",
-    canonical:   "https://hoh2life.com/supporters",
+    canonical:   "https://theexchangealliance.com/supporters",
   });
 
   const [state,  setState]  = useState({ status: "loading" });

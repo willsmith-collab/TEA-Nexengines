@@ -62,10 +62,10 @@ export default function AssistanceAndDonate() {
             </p>
 
             <div className="space-y-5">
-              <ContactBlock label="Resident Intake · Bridge Pipeline"   line="heather.a@hoh2life.com" />
-              <ContactBlock label="Partnerships · Municipalities"        line="tea.info.help@hoh2life.com" />
-              <ContactBlock label="Employer Workforce Pipeline"          line="will.smith@hoh2life.com" />
-              <ContactBlock label="Development · Donors"                 line="andrew.m@hoh2life.com" />
+              <ContactBlock label="Resident Intake · Bridge Pipeline"   line="heather.a@theexchangealliance.com" />
+              <ContactBlock label="Partnerships · Municipalities"        line="tea.info.help@theexchangealliance.com" />
+              <ContactBlock label="Employer Workforce Pipeline"          line="will.s@theexchangealliance.com" />
+              <ContactBlock label="Development · Donors"                 line="andrew.m@theexchangealliance.com" />
             </div>
           </div>
 

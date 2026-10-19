@@ -101,7 +101,7 @@ export default function PublicImpact() {
   useDocumentMeta({
     title: "Community Impact & Savings | The Exchange Alliance",
     description: "Live, verified metrics from The Exchange Alliance operations — cost avoidance, workforce placement, and program velocity since May 1, 2026.",
-    canonical: "https://hoh2life.com/impact",
+    canonical: "https://theexchangealliance.com/impact",
   });
   useEffect(() => { window.scrollTo(0, 0); }, []);
 

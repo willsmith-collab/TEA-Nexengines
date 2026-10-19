@@ -11,7 +11,7 @@ export default function Alliances() {
     title:       "Non-Profit Alliance Network · Coordinated Care | The Exchange Alliance",
     description: "Join the Exchange Alliance non-profit network. Regional housing, mental health, substance support, and food-security agencies share one credentialed Universal Case Management System for coordinated client care.",
     keywords:    "non-profit alliance network, coordinated care, regional non-profit partnership, alliance recruitment, UCMS partner, shared case management",
-    canonical:   "https://hoh2life.com/alliances",
+    canonical:   "https://theexchangealliance.com/alliances",
   });
   useEffect(() => { window.scrollTo(0, 0); }, []);
 

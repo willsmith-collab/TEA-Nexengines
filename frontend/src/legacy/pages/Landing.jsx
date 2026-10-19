@@ -59,10 +59,15 @@ export default function Landing() {
   useDocumentMeta({
     title:       "Serving the Last, the Least and the Lost: HIS Mission, HIS Mandate | The Exchange Alliance",
     description: "The Exchange Alliance serves the Last, the Least and the Lost — coordinating regional non-profit partnerships and employer networks through our Universal Case Management System (UCMS) to move people from the streets to stable housing and careers.",
-    keywords:    "Universal Case Management System, UCMS, non-profit alliance network, transitional workforce housing tracking, organizational care synchronization, hoh2life, serving the last the least and the lost",
-    canonical:   "https://hoh2life.com/",
+    keywords:    "Universal Case Management System, UCMS, non-profit alliance network, transitional workforce housing tracking, organizational care synchronization, the exchange alliance, serving the last the least and the lost",
+    canonical:   "https://theexchangealliance.com/",
   });
-  useEffect(() => { window.scrollTo(0, 0); }, []);
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id) { window.scrollTo(0, 0); return; }
+    const t = setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }), 600);
+    return () => clearTimeout(t);
+  }, []);
 
   return (
     <main data-testid="landing-root" className="bg-[#FAFAF7] text-[#0A0612] font-sans">
