@@ -1,0 +1,41 @@
+{
+  "summary": "Tested the Vocation Track feature end to end. Backend: 12/12 pytest pass (catalog 25 tracks in 7 groups of 8/5/3/3/2/3/1, 4 phases, portal GET/POST, staff GET/POST/PATCH, 422 for an unknown track, 409 for a phase before a track is picked, 404 for an unknown phase, 401 without a portal token or with a bad one, 401/403 for staff calls without auth, picking the same track again changes nothing, switching resets phases, a pick made through a staff 'viewing as' portal session stores entered_by_staff on vocation.edits, a staff pick has no entered_by_staff). Frontend (390px and 1920px): Program tab shows Pillar tasks | Homework, then Vocation Track | Study Work. Vocation sub shows 'Pick your career' with no track and 'N/4 phases · <track>' once picked. The picker lists 25 options; picking shows the check and the vt-phases box; switching asks for confirmation; dismissing it keeps the current track. Study Work shows both messages correctly. The My Roadmap screen shows roadmap-vt above the milestones. Staff resident file -> Vocation tab: the Trade track row updates to the track name; vt-staff-select has 26 options (placeholder + 25) in 7 optgroups; ticking phases updates the vt-staff-status pill and shows 'done <date> by QA Super Admin'; switching tracks asks for confirmation and resets phases. Phases ticked by staff show as done in the portal. Page width at 390px is 390 (no horizontal overflow).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/re/residents/{rid}/vocation-track/phases/{n}", "issue": "If no track is picked, an unknown phase (e.g. 9) returns 409 instead of 404, because the 'track picked' check runs first. This is harmless."},
+      {"endpoint": "PUT/PATCH resident vocation (residents.py:99-113, 'Edit vocation' form)", "issue": "Staff can still type over trade_track by hand without changing vocation.track_id. The Trade track row and the Vocation Track panel can then show different careers."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ProgramTab Roadmap (My Roadmap screen milestones)", "issue": "Milestones showed only numbers with no titles: the API returns milestone_title but the UI read m.title || m.name. FIXED by the testing agent: added m.milestone_title.", "selector": "[data-testid='program-roadmap']", "priority": "MEDIUM (fixed)"}
+    ],
+    "integration_issues": [
+      {"flow": "Portal Vocation Track screen", "issue": "If GET /re/portal/resident/vocation-track fails, the error is swallowed (catch -> setVt(null)). The screen then shows 'Loading…' forever with no error or retry.", "affected_selectors": ["[data-testid='program-screen-vocation']"]}
+    ],
+    "design_issues": [
+      {"screen": "Portal Vocation picker", "issues": ["After the resident picks a track lower in the list (e.g. Barber), the vt-phases box appears at the top, out of view. The only feedback in view is the small check mark. Consider scrolling to the top or showing a toast.", "At 390px the Vocation tile sub is cut off ('2/4 phases · Welder & M…')."]},
+      {"screen": "Phase details (content)", "issues": ["Phase 1 detail 'NCCER Core / OSHA-10 / Basic Tools' and Phase 4 'Journeyman / Lead' are construction terms, but they show for every track, including CNA, Barber, CDL and Peer Support. Confirm with the user or make the text depend on the track once the roadmaps are built."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_vocation_track.py", "/app/test_reports/pytest/vocation_track.xml"],
+  "action_items": [
+    "Add an error/retry state to the portal Vocation Track screen when the vocation-track GET fails, instead of an endless 'Loading…'.",
+    "Keep trade_track and track_id in sync: either lock the free-text Trade track field once a track is picked, or clear track_id when staff edit it by hand.",
+    "Optional UX: after a pick, scroll to the phases box or show a success toast.",
+    "Confirm the phase 1/4 detail wording for non-construction tracks."
+  ],
+  "critical_code_review_comments": [
+    "vocation_track.py: clean and small, with Pydantic bodies and proper 401/404/409/422 codes; _id is excluded from the find_one projections.",
+    "ProgramTab.jsx: calls the vocation-track API with a hardcoded axios URL instead of lpApi. That is OK because the path is under /api/re, not /api/lp, but there is no error handling on the GET.",
+    "Phase PATCH writes only to history and never to vocation.edits. Inside a 'viewing as' session phases can only be ticked by staff, so this is consistent.",
+    "VocationTrackPanel checkboxes are controlled and only change after the API responds. Playwright .check() therefore reports 'did not change state'; tests should use click() plus a wait. This is not a user-facing bug."
+  ],
+  "updated_files": ["/app/frontend/src/components/portal/lp/ProgramTab.jsx (milestone title fallback m.milestone_title)", "/app/backend/tests/test_vocation_track.py (new)"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "100% of requested flows (1 pre-existing milestone title bug fixed)"},
+  "seed_data_creation": "None kept. CLEANUP DONE: Z-WILL SMITH (a142a15d...): the whole vocation subdoc was restored to the snapshot taken before testing (trade_track='other', no track_id/track_phases/track_selected_at, edits=[]), and history was trimmed back to its original 10 entries. Z-Tim (74490b99...): unset vocation.track_id, vocation.track_phases, vocation.track_selected_at; set vocation.trade_track=null (the value before main agent's curl test, according to the edit's 'from': null). Main agent's vocation.edits entry and history entries on Z-Tim were LEFT as they were. Several staff portal-session tokens (rs_...) were created for Z-WILL; they expire on their own.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Staff UI path: /admin/login -> type 'Campus' in nds-cap-search -> nds-cap-pop-cap_00 -> campus-residents-search 'Z-WILL' -> campus-resident-row-<rid> -> resident-tab-vocation -> vt-staff. Portal: POST /api/re/residents/{rid}/portal-session returns 201 with {token}. Run pytest with -n 0, because pytest.ini uses xdist loadscope and the tests depend on order. Milestones API is /api/lp/portal/resident/milestones (field milestone_title). The snapshot/restore script pattern is in /tmp/save.py and /tmp/restore.py (may be gone)."
+}

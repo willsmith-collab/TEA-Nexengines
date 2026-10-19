@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { toast } from "sonner";
 import { BookOpenCheck, Briefcase, Flag, NotebookPen, Target } from "lucide-react";
 import VocationTrackPicker, { TrackPhases } from "@/components/portal/lp/VocationTrack";
 import { PortalScreen, Tile } from "@/components/portal/lp/PortalScreen";
@@ -16,7 +17,7 @@ function Roadmap({ api, empty }) {
       <ol className="space-y-1.5 text-sm">
         {d.milestones.map((m, i) => {
           const done = ["completed", "done", "verified"].includes(m.status);
-          return <li key={m.id || i} className={`flex gap-2 ${done ? "text-white/40 line-through" : ""}`}><span className={done ? "text-emerald-300" : "text-[#d4a017]"}>{done ? "✓" : `${i + 1}.`}</span>{m.title || m.name}</li>;
+          return <li key={m.id || i} className={`flex gap-2 ${done ? "text-white/40 line-through" : ""}`}><span className={done ? "text-emerald-300" : "text-[#d4a017]"}>{done ? "✓" : `${i + 1}.`}</span>{m.title || m.milestone_title || m.name}</li>;
         })}
       </ol>
     </section>
@@ -29,8 +30,14 @@ export default function ProgramTab({ token, progress, tasks, taskCount, lessons,
   const close = () => setScreen(null);
   const vtUrl = `${process.env.REACT_APP_BACKEND_URL}/api/re/portal/resident/vocation-track`;
   const [vt, setVt] = useState(null);
-  useEffect(() => { axios.get(vtUrl, { params: { token } }).then((r) => setVt(r.data)).catch(() => setVt(null)); }, [token]); // eslint-disable-line react-hooks/exhaustive-deps
-  const pickTrack = async (track_id) => setVt((await axios.post(vtUrl, { track_id }, { params: { token } })).data);
+  const [vtErr, setVtErr] = useState(false);
+  const loadVt = () => { setVtErr(false); axios.get(vtUrl, { params: { token } }).then((r) => setVt(r.data)).catch(() => setVtErr(true)); };
+  useEffect(loadVt, [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickTrack = async (track_id) => {
+    setVt((await axios.post(vtUrl, { track_id }, { params: { token } })).data);
+    toast.success("Vocation Track saved");
+    document.querySelector('[data-testid="vt-picker"]')?.scrollIntoView({ behavior: "smooth" });
+  };
   return (
     <div className="space-y-4" data-testid="tab-program">
       <div className="grid grid-cols-1 gap-2">
@@ -45,7 +52,9 @@ export default function ProgramTab({ token, progress, tasks, taskCount, lessons,
       {screen === "tasks" && <PortalScreen title="Pillar tasks" onBack={close} testid="program-screen-tasks">{tasks}</PortalScreen>}
       {screen === "homework" && <PortalScreen title="Homework" onBack={close} testid="program-screen-homework">{typeof lessons === "function" ? lessons(() => setScreen("tasks")) : lessons}</PortalScreen>}
       {screen === "roadmap" && <PortalScreen title="My Roadmap" onBack={close} testid="program-screen-roadmap">{progress}{vt?.selected && <TrackPhases d={vt} testid="roadmap-vt" />}<Roadmap api={api} empty /></PortalScreen>}
-      {screen === "vocation" && <PortalScreen title="Vocation Track" onBack={close} testid="program-screen-vocation">{vt ? <VocationTrackPicker d={vt} onPick={pickTrack} /> : <p className="text-sm text-white/60">Loading…</p>}</PortalScreen>}
+      {screen === "vocation" && <PortalScreen title="Vocation Track" onBack={close} testid="program-screen-vocation">{vt ? <VocationTrackPicker d={vt} onPick={pickTrack} /> : vtErr
+          ? <p data-testid="vt-load-error" className="text-sm text-red-300">Couldn't load your Vocation Track. <button type="button" onClick={loadVt} data-testid="vt-retry" className="underline">Try again</button></p>
+          : <p className="text-sm text-white/60">Loading…</p>}</PortalScreen>}
       {screen === "study" && <PortalScreen title="Study Work" onBack={close} testid="program-screen-study">
         <p data-testid="study-empty" className="text-sm text-white/60">{vt?.selected ? `Study work for ${vt.selected.name} is being prepared. It will show up here.` : "Pick your Vocation Track first. Your study work will follow that track."}</p>
       </PortalScreen>}

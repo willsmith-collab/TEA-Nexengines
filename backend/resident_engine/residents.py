@@ -118,6 +118,10 @@ def build(db, get_user) -> APIRouter:
         blank = lambda x: x in (None, "", [], False)  # noqa: E731
         upd = {k: x for k, x in upd.items() if not (blank(v.get(k)) and blank(x)) and v.get(k) != x}
         changes = {k: {"from": v.get(k), "to": x} for k, x in upd.items() if k != "readiness"} | ({"readiness": {"from": {"status": r0.get("status"), "notes": r0.get("notes")}, "to": {"status": upd["readiness"]["status"], "notes": upd["readiness"]["notes"]}}} if "readiness" in upd else {})
+        if "trade_track" in upd and v.get("track_id"):
+            from .vocation_track import BY_ID  # noqa: PLC0415
+            if BY_ID.get(v["track_id"], ("",))[0] != upd["trade_track"]:
+                upd.update(track_id=None, track_phases=[], track_selected_at=None)
         if changes:
             await db.re_residents.update_one({"id": rid}, {"$set": {**{f"vocation.{k}": x for k, x in upd.items()}, "vocation.edited_at": now(), "vocation.edited_by": who},
                                                            "$push": {"vocation.edits": {"at": now(), "by": who, "changes": changes}}})
