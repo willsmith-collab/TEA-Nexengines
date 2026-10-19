@@ -1,0 +1,28 @@
+{
+  "summary": "Tested the Tier 3 Resident Dashboard pillar cards on both backend and UI. Backend: all 6 pytest checks pass. Pillar Verification need list = 4 residents, all with text 'N pillar(s) answered · needs your reply'. Done list = 'All answers verified'. Pillar Assignment need texts are only '4 unassigned' (10) and '4 verified over 14d ago · assign next week' (4). Per-pillar cards (case_mgmt, life_skills, spiritual, checkin_pillar) never show 'Pending response'; every Overdue item is more than 7 days old (seen: 10d). UI: found a CRITICAL crash. Clicking Fix here on the Pillar Verification card threw 'Objects are not valid as a React child (keys id, letter, text)' and took down the whole page, because PillarFixPanel rendered a.selected_option, which is an object. I fixed the render line. After the fix, Z-WILL SMITH's panel showed only the 3 resident_submitted pillars, with 3 Verify buttons and 0 Assign. The Verify button stayed disabled until 250 characters were typed. I verified one pillar on Z-WILL SMITH and the sheet refreshed live without closing: 3 to 2 answered, panel rows 3 to 2, Case Mgmt card 19 to 18. Pillar Assignment: all 14 need-tab residents showed only Assign rows (4 each: unassigned or stale over 14d) with 0 Verify. Done-tab Fix here showed pfix-none 'Nothing left to do here.'. No page errors after the fix.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PillarFixPanel Row (verify action)", "issue": "Rendered {a.selected_option || '—'}, but selected_option is an object {id, letter, text}. This caused an uncaught React runtime error that crashed the whole admin page whenever Fix here was opened for a resident with a submitted pillar. FIXED by tester: the line now renders 'letter. text', with a fallback for string values.", "selector": "[data-testid^=pfix-answer-]", "priority": "CRITICAL (fixed)"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_rd_pillar_cards.py", "/app/test_reports/pytest/rd_pillar_cards.xml"],
+  "action_items": [
+    "Review the tester fix in PillarFixPanel.jsx line 32 (selected_option object rendering) and keep it.",
+    "Minor: the 14-day stale threshold differs between the two sides. The backend uses whole days (age <= 14 means fresh). PillarFixPanel SHOW.pillar_assignment and Row use milliseconds (> 14*864e5). A pillar verified 14.x days ago is hidden on the card but shows Assign in the panel, or the reverse. Use the same Math.floor day comparison in both places.",
+    "Product check: per-pillar cards (Case Mgmt etc.) still list stale verified pillars ('Verified · verified 25d ago') and 'Unassigned · never verified' as need. This is fine if intended; the spec only said pending must be hidden or shown as Overdue."
+  ],
+  "critical_code_review_comments": [
+    "PillarFixPanel: selected_option shape was not handled (now fixed). parts.jsx already renders .letter/.text correctly, so a shared formatter would avoid this drift.",
+    "Stale-threshold logic is duplicated between the backend and the frontend with different rounding."
+  ],
+  "updated_files": ["/app/frontend/src/components/nds/PillarFixPanel.jsx", "/app/backend/tests/test_rd_pillar_cards.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% after fix (0% before: Fix here crashed the page)"},
+  "seed_data_creation": "Verified 1 pillar (PILLAR_1_INNER, week 2) on Z-WILL SMITH (a142a15d-3913-4c9c-820c-ed389613c8d9) with a QA response text ('Z- QA test verification response...'). Z-WILL now has 2 resident_submitted pillars left. No non-Z data was changed, and nothing was assigned.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Card keys: pillar_verification, pillar_assignment, case_mgmt, life_skills, spiritual, checkin_pillar (not 'checkin'). Open Tier 3 with nds-accordion-toggle-flow_b if rd-card-* is not visible. Login: qa.sa. The rd-sheet tabs are the 'Need action · N' and 'Done · N' text buttons. Done-tab rows also have Fix here, which shows pfix-none. Z-WILL SMITH still has 2 submitted pillars (VOCATION and SPIRIT) available for verify tests.",
+  "rca of the issue": "Repro: log in, open Tier 3, click Pillar Verification, then click Fix here on any resident. The page crashes with 'Objects are not valid as a React child'. Cause: re_pillar_assignments.selected_option is stored as {id, letter, text}, and the JSX rendered it directly. Mitigation: render `${letter}. ${text}`."
+}

@@ -29,7 +29,7 @@ function Row({ p, a, residentId, onDone }) {
       </>}
       {action === "verify" && <>
         <div className="text-xs bg-white/5 border border-white/10 p-2 rounded-sm" data-testid={`pfix-answer-${p.id}`}>
-          <div className="text-nex-muted">Resident's answer: <span className="text-nex-silver">{a.selected_option || "—"}</span></div>
+          <div className="text-nex-muted">Resident's answer: <span className="text-nex-silver">{typeof a.selected_option === "object" && a.selected_option ? `${a.selected_option.letter ? `${a.selected_option.letter}. ` : ""}${a.selected_option.text || ""}` : a.selected_option || "—"}</span></div>
           {a.resident_reason && <p className="mt-1 text-nex-chrome whitespace-pre-wrap">{a.resident_reason}</p>}
         </div>
         <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} data-testid={`pfix-response-${p.id}`} placeholder="Your response to the resident (what you saw, what's next)…"
