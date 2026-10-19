@@ -70,12 +70,12 @@ export default function Hero() {
             <MetalWordmark testId="hero-wordmark" />
           </h1>
 
-          <div className="mt-5 w-fit max-w-full" data-testid="hero-tagline-block">
+          <div className="mt-5 w-fit max-w-full mx-auto sm:mx-0" data-testid="hero-tagline-block">
             <p
               className="font-display text-xl md:text-2xl lg:text-3xl font-bold tracking-tight leading-snug text-white/95"
               data-testid="hero-subline"
             >
-              <span className="block">{TAGLINE_LINE_1}:</span>
+              <span className="block text-center sm:text-left">{TAGLINE_LINE_1}:</span>
               <span className="block text-center text-[#F4D88A]" data-testid="hero-subline-mandate">{TAGLINE_LINE_2}</span>
             </p>
             <div
