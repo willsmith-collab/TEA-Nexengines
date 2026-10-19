@@ -26,7 +26,7 @@ export function FixPanel({ cardKey, residentId, residentName, onChanged }) {
   const changed = () => { if (TAB[cardKey]) load(); onChanged?.(); };
   if (error) return <p className="text-xs text-red-300" data-testid="rd-fix-error">{error}</p>;
   if (cardKey === "portal") return <LifePassPin residentId={residentId} />;
-  if (cardKey in PILLAR) return <PillarFixPanel residentId={residentId} only={PILLAR[cardKey]} onChanged={onChanged} />;
+  if (cardKey in PILLAR) return <PillarFixPanel residentId={residentId} only={PILLAR[cardKey]} mode={cardKey} onChanged={onChanged} />;
   const Tab = TAB[cardKey];
   return resident ? <Tab resident={resident} onChanged={changed} manage /> : <Loader2 className="h-4 w-4 animate-spin" />;
 }

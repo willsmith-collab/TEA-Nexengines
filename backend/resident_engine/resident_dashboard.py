@@ -80,7 +80,7 @@ def build(db, get_user) -> APIRouter:
             rid = x["id"]
             name = f"{x.get('preferred_name') or x.get('first_name', '')} {x.get('last_name', '')}".strip()
             pills = {}
-            states, fresh, overdue = [], [], []
+            states, fresh = [], []
             for pid, key, _ in PILLARS:
                 a = pa.get((rid, pid))
                 st = a["status"] if a else "unassigned"
@@ -91,21 +91,16 @@ def build(db, get_user) -> APIRouter:
                 if st == "pending":  # with the resident: hidden until they answer, back as a problem after day 7
                     waited = _age(a.get("assigned_at"), today) or 0
                     late = waited > WAIT_DAYS
-                    overdue.append(late)
                     pills[key] = (True, f"Overdue · no answer in {waited}d") if late else (None, "")
                     continue
                 pills[key] = (not good, f"{STATE.get(st, 'Unassigned')} · {'never verified' if age is None else f'verified {age}d ago'}")
-            worst = next((s for s in ("unassigned", "resident_submitted") if s in states), None)
-            if worst:
-                pills["pillar_verification"] = (True, {"unassigned": "Unassigned", "resident_submitted": "Needs verification"}[worst])
-            elif any(overdue):
-                pills["pillar_verification"] = (True, f"Overdue · {sum(overdue)} pillar(s) unanswered after {WAIT_DAYS} days")
-            elif "pending" in states:
-                pills["pillar_verification"] = (None, "")
-            else:
-                pills["pillar_verification"] = (not all(fresh), "Verified, but a pillar is over 14 days old" if not all(fresh) else "Verified · all 4 fresh")
+            sub = states.count("resident_submitted")
+            done_v = "staff_assessed" in states
+            pills["pillar_verification"] = (True, f"{sub} pillar(s) answered · needs your reply") if sub else (False, "All answers verified") if done_v else (None, "")
             un = states.count("unassigned")
-            pills["pillar_assignment"] = (un > 0, f"{un} unassigned" if un else "All 4 assigned")
+            stale = sum(1 for st, ok in zip(states, fresh) if st == "staff_assessed" and not ok)
+            todo = ", ".join(t for t in (f"{un} unassigned" if un else "", f"{stale} verified over 14d ago · assign next week" if stale else "") if t)
+            pills["pillar_assignment"] = (bool(todo), todo or "All 4 assigned")
             rv = _age(reviews.get(rid), today)
             pills["review"] = (rv is None or rv >= 8, "Never reviewed" if rv is None else f"Reviewed {rv}d ago")
             owed = sum(rent.get(rid, []))

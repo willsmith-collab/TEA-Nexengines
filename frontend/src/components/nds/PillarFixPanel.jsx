@@ -46,7 +46,13 @@ function Row({ p, a, residentId, onDone }) {
 }
 
 /** Clear next step per pillar: assign the next week, wait for the resident, or verify their answer. */
-export default function PillarFixPanel({ residentId, only, onChanged }) {
+const STALE_MS = 14 * 864e5;
+const SHOW = {
+  pillar_verification: (a) => a?.status === "resident_submitted",
+  pillar_assignment: (a) => !a || (a.status === "staff_assessed" && Date.now() - new Date(a.staff_response_at || 0) > STALE_MS),
+};
+
+export default function PillarFixPanel({ residentId, only, mode, onChanged }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
   const load = () => Promise.all([pillarApi.get("/pillars"), pillarApi.get("/pillar-assignments", { resident_id: residentId })])
@@ -55,9 +61,10 @@ export default function PillarFixPanel({ residentId, only, onChanged }) {
   useEffect(() => { load(); }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (err) return <p className="text-xs text-red-300">{err}</p>;
   if (!d) return <Loader2 className="h-4 w-4 animate-spin" />;
-  const rows = d.pillars.filter((p) => !only || p.id === only);
+  const rows = d.pillars.filter((p) => (!only || p.id === only) && (!SHOW[mode] || SHOW[mode](d.latest[p.id])));
   return (
     <ul className="divide-y divide-white/10" data-testid="pillar-fix-panel">
+      {!rows.length && <li className="py-3 text-xs text-slate-400" data-testid="pfix-none">Nothing left to do here.</li>}
       {rows.map((p) => <Row key={p.id} p={p} a={d.latest[p.id]} residentId={residentId} onDone={() => { load(); onChanged?.(); }} />)}
     </ul>
   );
