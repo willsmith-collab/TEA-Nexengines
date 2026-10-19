@@ -17,8 +17,8 @@ const fromEvent = (e) => ({ ...blank(), ...e, start: toLocalInput(e.start_time),
   recurring: { enabled: false, freq: "weekly", interval: 1, days: [], until: null } });
 
 /** Create / edit modal with every data-model field, recurrence builder and the 409 conflict/override loop. */
-export default function EventForm({ meta, rec, startAt, onClose, onSaved }) {
-  const [f, setF] = useState(() => (rec ? fromEvent(rec) : blank(startAt)));
+export default function EventForm({ meta, rec, startAt, residentIds, onClose, onSaved }) {
+  const [f, setF] = useState(() => (rec ? fromEvent(rec) : { ...blank(startAt), assigned_resident_ids: residentIds || [] }));
   const [applyTo, setApplyTo] = useState("this");
   const [conflict, setConflict] = useState(null);
   const [busy, setBusy] = useState(false);

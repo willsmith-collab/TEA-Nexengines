@@ -37,8 +37,8 @@ function withMeta(Inner) {
   };
 }
 
-export const openEventForm = (openWindow, { rec, startAt } = {}) =>
-  openWindow("sch_event_form", { title: rec ? `Edit · ${rec.title}` : "New event", rec, startAt: startAt ? new Date(startAt).toISOString() : null });
+export const openEventForm = (openWindow, { rec, startAt, residentIds } = {}) =>
+  openWindow("sch_event_form", { title: rec ? `Edit · ${rec.title}` : "New event", rec, residentIds, startAt: startAt ? new Date(startAt).toISOString() : null });
 
 export const openEventDetail = (openWindow, ev) => openWindow("sch_event_detail", { title: ev.title || "Event", id: ev.id });
 
@@ -46,8 +46,8 @@ export const openTaskForm = (openWindow, { task, date } = {}) => openWindow("sch
 
 export const SchEventFormWindow = withMeta(({ win, meta }) => {
   const { closeWindow } = useFloatingWindows();
-  const { rec, startAt } = win.payload || {};
-  return <EventForm meta={meta} rec={rec} startAt={startAt ? new Date(startAt) : null} onClose={() => finish(win, closeWindow)}
+  const { rec, startAt, residentIds } = win.payload || {};
+  return <EventForm meta={meta} rec={rec} residentIds={residentIds} startAt={startAt ? new Date(startAt) : null} onClose={() => finish(win, closeWindow)}
     onSaved={() => { schChanged(); finish(win, closeWindow); }} />;
 });
 
