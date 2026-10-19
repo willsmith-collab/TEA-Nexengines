@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, LayoutGrid } from "lucide-react";
+import { ArrowLeft, ChevronRight, BarChart3, BookOpen, ClipboardList, FileSignature, FileText, FolderOpen, History, LayoutGrid, Link2, ListChecks, Palette, PiggyBank, Receipt, ScrollText, Send, ShieldCheck, SplitSquareHorizontal, User2, Users, Wallet, Building2, Gavel } from "lucide-react";
 import { useCompactLayout } from "@/lib/compactLayout";
 
 // Phones & tablets: a screen's section tabs become home-style colour cards; tapping one shows that tab as-is.
@@ -11,6 +11,13 @@ export const TONES = {
   comms: { bar: "from-amber-500 to-yellow-300", icon: "text-amber-400" },
   content: { bar: "from-sky-500 to-indigo-300", icon: "text-sky-400" },
   system: { bar: "from-brand-blue to-brand-cyan", icon: "text-brand-cyan" },
+};
+const ICONS = {
+  details: Receipt, lines: ListChecks, history: History, ledger: ScrollText, balances: Wallet, balance: PiggyBank, requests: Send,
+  penalties: Gavel, paychecks: Wallet, split: SplitSquareHorizontal, outside_income: BarChart3, profile: User2, invoices: Receipt,
+  escrow: Building2, reimbursables: Receipt, residents: Users, agreement: FileSignature, intake: ClipboardList, staff: ShieldCheck,
+  mine: FileSignature, grid: LayoutGrid, library: FolderOpen, signed: FileText, all: Send, partners: Users, audit: History,
+  link: Link2, forms: BookOpen, display: Palette,
 };
 const ROTATE = ["ops", "data", "financial", "comms", "people", "content", "system"];
 
@@ -34,10 +41,10 @@ export function useCardTabs(defaultTab, onPick) {
 /** items: [{ id, label, desc, icon, tone, stat, note, alert }] */
 export function CardDeck({ items, onOpen, testid = "tab-cards" }) {
   return (
-    <div data-testid={testid} className="flex flex-col gap-3">
+    <div data-testid={testid} className="grid grid-cols-1 md:grid-cols-2 gap-3">
       {items.map((it, i) => {
         const t = TONES[it.tone] || TONES[ROTATE[i % ROTATE.length]];
-        const Icon = it.icon || LayoutGrid;
+        const Icon = it.icon || ICONS[it.id] || ClipboardList;
         const live = it.stat != null || it.note;
         return (
           <button key={it.id} type="button" onClick={() => onOpen(it.id)} data-testid={`${testid}-${it.id}`}

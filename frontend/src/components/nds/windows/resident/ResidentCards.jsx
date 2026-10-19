@@ -33,7 +33,7 @@ export default function ResidentCards({ residentId, tabs, onOpen }) {
   const [live, setLive] = useState({});
   useEffect(() => { reApi.get(`/residents/${residentId}/cards`).then(setLive).catch(() => setLive({})); }, [residentId]);
   return (
-    <div data-testid="resident-cards" className="flex flex-col gap-3">
+    <div data-testid="resident-cards" className="grid grid-cols-1 md:grid-cols-2 gap-3">
       {tabs.map(([id, label]) => {
         const [Icon, tone, desc] = META[id] || [BookOpen, "system", ""];
         const t = TONES[tone];

@@ -97,9 +97,10 @@ export default function SinglePillarContent({ pillarId, focus }) {
     .then(([p, a]) => setState({ loading: false, pillars: p.pillars, assignments: a.assignments, error: null }))
     .catch((e) => setState((s) => ({ ...s, loading: false, error: pillarErr(e) }))), []);
   useEffect(() => { load(); }, [load]);
+  const focusDone = React.useRef(null);
   useEffect(() => {
-    const p = focus && state.pillars.find((x) => x.id === pillarId);
-    if (p) setSelected({ residentId: focus.residentId, residentName: focus.residentName, pillar: p });
+    const p = focus && focusDone.current !== focus && state.pillars.find((x) => x.id === pillarId);
+    if (p) { focusDone.current = focus; setSelected({ residentId: focus.residentId, residentName: focus.residentName, pillar: p }); }
   }, [focus, pillarId, state.pillars]);
   useEffect(() => { pillarApi.get("/residents", { status: "active" }).then((d) => setResidents(d.residents)).catch(() => {}); }, []);
 

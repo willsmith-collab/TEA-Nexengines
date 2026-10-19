@@ -48,7 +48,7 @@ export default function FinPayoutDetail({ payoutId, onBack }) {
   const Tab = TABS.find((t) => t[0] === tab)[2];
   const cards = [
     { id: "details", label: "Details", tone: "financial", desc: "Amount, staff member, session and actions", stat: money(p.gross_amount || 0), note: l },
-    { id: "history", label: "History", tone: "system", desc: "Every status change on this payout", stat: (p.history || []).length, note: "events" },
+    { id: "history", label: "History", tone: "system", desc: "Every status change on this payout", stat: (p.history || []).length, note: (p.history || []).length === 1 ? "event" : "events" },
     { id: "ledger", label: "Ledger", tone: "data", desc: "Ledger lines posted by this payout" },
   ];
   return (

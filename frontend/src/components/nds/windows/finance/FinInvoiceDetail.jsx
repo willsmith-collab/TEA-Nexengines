@@ -31,8 +31,8 @@ export default function FinInvoiceDetail({ invoiceId, onBack }) {
   const [tone, label] = INVOICE_CHIP[inv.status];
   const cards = [
     { id: "details", label: "Details", tone: "financial", desc: "Vendor, dates, residents and invoice actions", stat: money(inv.total_amount || 0), note: label },
-    { id: "lines", label: "Lines", tone: "data", desc: "Line items on this invoice", stat: (inv.lines || []).length, note: "lines" },
-    { id: "history", label: "History", tone: "system", desc: "Every change made to this invoice", stat: (inv.history || []).length, note: "events" },
+    { id: "lines", label: "Lines", tone: "data", desc: "Line items on this invoice", stat: (inv.lines || []).length, note: (inv.lines || []).length === 1 ? "line" : "lines" },
+    { id: "history", label: "History", tone: "system", desc: "Every change made to this invoice", stat: (inv.history || []).length, note: (inv.history || []).length === 1 ? "event" : "events" },
   ];
   return (
     <div data-testid="fin-inv-detail" className="flex flex-col h-full">

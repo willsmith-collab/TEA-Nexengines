@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only test of the phone/tablet tab-to-card decks on PRODUCTION data, read-only, signed in as QA SA. Phone 390x844: every screen in scope hides its tab strip and shows a card deck instead: Pillar resident (Z-WILL SMITH), finance ledger, paycheck, savings, penalties, vendor (labor = 2 cards, landlord = 4 cards), payout, invoice, Documents Center, Document assignments, SA Controls, /admin/users, Card settings and Quick forms (2 forms). Each card has a colour bar, icon, title and description. Tapping a card opens that tab's normal content with 'All cards · {Tab}' at the top. The back link returns to the deck and restores the scroll position (checked: 322px on Pillar, 183px on SA). There is no horizontal overflow anywhere, no page errors and no overlays. Live lines are correct: Pillar shows 2 assignments, 1 open homework, 0 touchpoints and 0.96% · day 59 · behind. Invoice shows $2,351.53 PAID, 6 lines, 0 events. Payout shows $15.00 DRAFT and 1 events. Docs shows 0 to sign. SA shows 38 residents / 38 unsigned / 38 intake not complete; I checked this against /api/re/sa/residents: 38 active residents, all with agreement_signed=false and intake not_started. Card settings: the Save button is hidden on the deck and shows inside each tab. The invoice list status filter tabs are unchanged. Tablet 820x1180: decks show for Pillar, SA, Docs and Console. Desktop 1920x800: every screen keeps its original tab strip and default tab, and shows no cards or back links. I found one bug from earlier code (not caused by the cards) in Pillar 'All pillars'.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SinglePillarContent (Pillar window opened from the Pillar Board / focus payload)", "issue": "'All pillars' (pillar-detail-back) immediately reopens the same resident, so the user can't get back to the pillar list. Cause: the useEffect at SinglePillarContent.jsx ~L100 calls setSelected(focus) and depends on [focus, pillarId, state.pillars]. onBack calls load(), which replaces state.pillars, so the effect runs again and re-selects the focused resident. This also happens on desktop. It comes from earlier code, not the card work. Opening a resident from the pillar list instead of the board works, and 'All pillars' then works. Fix: apply focus only once, e.g. with a useRef flag or by depending on state.pillars.length/loaded instead of the array.", "selector": "[data-testid=pillar-detail-back]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Docs Center, Doc assignments, SA Controls, Console accounts, Card settings, Quick forms, Finance decks", "issues": ["No icon is set for these cards, so they all show the default LayoutGrid icon. Pillar and Resident decks have meaningful icons, so these screens look generic next to them."]},
+      {"screen": "Payout and invoice history cards", "issues": ["The live line says '1 EVENTS'; it should be singular ('1 event')."]},
+      {"screen": "Tablet 820x1180", "issues": ["The decks are one full-width column of wide, short cards. A 2-column grid at md and up would match the home layout better (optional)."]},
+      {"screen": "/admin/w/cardConfig and /admin/w/quickForms in page mode", "issues": ["The content runs edge to edge with no horizontal padding; the form fields and the Save button touch the screen edges on a phone."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix SinglePillarContent focus effect so 'All pillars' works when the window was opened from the Pillar Board with a focus payload",
+    "Optional: add specific icons to the Docs/SA/Console/DocAsg/Finance/CardConfig cards; make 'events' singular when the count is 1; add padding in page mode for cardConfig/quickForms"
+  ],
+  "critical_code_review_comments": [
+    "FinRoster rows: OpenResidentButton sits in the middle of the row's open button. A tap in the row's centre on a phone (e.g. savings) opens the Campus resident window instead of the finance detail. Consider stopPropagation, or place the button so the name area is the main tap target.",
+    "useCardTabs reads compact once in useState. If the viewport goes from desktop to compact mid-session, picked is already set, so no deck appears until close. This is acceptable."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "97% (one bug from earlier code in the Pillar back flow from the board)"},
+  "seed_data_creation": "None. Read-only. Card config was opened but never saved.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: qa.sa@theexchangealliance.org / QaSuper2026!x at /admin/login. Window pages: /admin/w/{kind} (pillar_1_inner, fin_ledger, fin_paychecks, fin_savings, fin_penalties, fin_invoicing, fin_session_payouts, docs_center, doc_assignments, re_sa_controls, cardConfig, quickForms). Payloads: localStorage nex_popout_<k> = {kind, payload} then ?k=<k>. Pillar focus payload {focus:{residentId,residentName}}. cardConfig payload {cap:{id:'cap_25',label,description:'',href:'',status:''}}. quickForms payload {forms:['builtin:credit_usage','builtin:credit_topup']}. Click FinRoster rows at position x=40 to avoid the Open resident button."
+}
