@@ -1,6 +1,8 @@
 """Magic-link resident portal: tokens live until staff revoke them; residents can submit, never verify."""
+import contextvars
 import hashlib
 import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,10 +14,26 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+# Per-request holder: filled when the portal is being used by staff on a resident's behalf ("View as resident").
+ACTING = contextvars.ContextVar("portal_acting", default=None)
+STAFF_SESSION = "staff_session"
+
+
+def acting_staff() -> Optional[dict]:
+    h = ACTING.get()
+    return h.get("staff") if h else None
+
+
 async def resident_for_token(db, token: str) -> dict:
     rec = await db[C["portal_tokens"]].find_one({"token_hash": _hash(token), "revoked_at": None})
     if not rec:
         raise HTTPException(status_code=401, detail="This link is invalid or has been revoked. Ask staff for a new one.")
+    if rec.get("source") == STAFF_SESSION:
+        if (rec.get("expires_at") or "") < now():
+            raise HTTPException(status_code=401, detail="This staff view has expired. Open the resident again from the Resident Portal card.")
+        h = ACTING.get()
+        if h is not None:
+            h.update({"staff": rec["created_by"], "resident_id": rec["resident_id"]})
     res = await db[C["residents"]].find_one({"id": rec["resident_id"], "status": "active"}, {"_id": 0})
     if not res:
         raise HTTPException(status_code=401, detail="This link is no longer active.")
@@ -25,7 +43,7 @@ async def resident_for_token(db, token: str) -> dict:
 
 async def issue_token(db, rid: str, who: dict) -> dict:
     """Mint a new rp_ resident portal token; every previous active magic link is revoked (Life Pass PIN sessions stay signed in)."""
-    await db[C["portal_tokens"]].update_many({"resident_id": rid, "revoked_at": None, "source": {"$ne": "pin_login"}},
+    await db[C["portal_tokens"]].update_many({"resident_id": rid, "revoked_at": None, "source": {"$nin": ["pin_login", STAFF_SESSION]}},
                                              {"$set": {"revoked_at": now(), "revoked_by": who}})
     token = f"rp_{secrets.token_urlsafe(32)}"
     await db[C["portal_tokens"]].insert_one({"resident_id": rid, "token_hash": _hash(token), "created_by": who,
@@ -51,9 +69,29 @@ def build(db, get_user) -> APIRouter:
                                                        {"$set": {"revoked_at": now(), "revoked_by": who}})
         return res.modified_count
 
+    @r.post("/residents/{rid}/portal-session", status_code=201)
+    async def staff_session(rid: str, user=Depends(get_user)):
+        """Any staff member opens this resident's live portal; every change made is recorded as theirs."""
+        res = await get_or_404(db, "residents", rid, "Resident")
+        if res.get("status") != "active":
+            raise HTTPException(status_code=400, detail="Only active residents have a portal.")
+        token = f"rs_{secrets.token_urlsafe(32)}"
+        who = actor(user)
+        await db[C["portal_tokens"]].insert_one({"resident_id": rid, "token_hash": _hash(token), "created_by": who, "created_at": now(),
+                                                 "source": STAFF_SESSION, "revoked_at": None, "last_used_at": None,
+                                                 "expires_at": (datetime.now(timezone.utc) + timedelta(hours=4)).isoformat()})
+        name = f"{res.get('preferred_name') or res.get('first_name', '')} {res.get('last_name', '')}".strip()
+        return {"token": token, "path": f"/portal/resident?token={token}", "resident": {"id": rid, "name": name}}
+
+    @r.delete("/portal-session")
+    async def end_staff_session(token: str, user=Depends(get_user)):
+        out = await db[C["portal_tokens"]].update_one({"token_hash": _hash(token), "source": STAFF_SESSION, "revoked_at": None},
+                                                      {"$set": {"revoked_at": now(), "revoked_by": actor(user)}})
+        return {"ended": out.modified_count}
+
     @r.get("/residents/{rid}/portal-token")
     async def token_status(rid: str, user=Depends(get_user)):  # noqa: ARG001
-        rec = await db[C["portal_tokens"]].find_one({"resident_id": rid, "revoked_at": None, "source": {"$ne": "pin_login"}},
+        rec = await db[C["portal_tokens"]].find_one({"resident_id": rid, "revoked_at": None, "source": {"$nin": ["pin_login", STAFF_SESSION]}},
                                                     {"_id": 0, "token_hash": 0})
         return {"active": bool(rec), "token": rec}
 

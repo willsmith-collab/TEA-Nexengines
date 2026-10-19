@@ -70,7 +70,8 @@ def build(db, get_user) -> APIRouter:
     @r.post("/portal/resident/sts-assignments/{aid}/submit")
     async def sts_submit(aid: str, body: StsIn, token: Optional[str] = None):
         res = await resident(token)
-        who = {"id": res["id"], "name": res.get("preferred_name") or res.get("first_name"), "email": None, "kind": "resident"}
+        from .lp_common import portal_who  # noqa: PLC0415
+        who = portal_who(res, {"id": res["id"], "name": res.get("preferred_name") or res.get("first_name"), "email": None, "kind": "resident"})
         return await submit_assignment(db, res["id"], aid, SubmitIn(option_id=body.selected_option_id, reason=body.reason), who)
 
     @r.get("/portal/resident/memos")

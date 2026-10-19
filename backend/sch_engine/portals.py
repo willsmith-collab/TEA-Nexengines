@@ -85,8 +85,9 @@ def build(db, get_partner, send_email) -> APIRouter:
 
     # ── Resident self-scheduling (magic-link token) ──────────────
     def _res_actor(res: dict) -> dict:
-        return {"id": res["id"], "name": f"{res.get('preferred_name') or res.get('first_name', '')} {res.get('last_name', '')}".strip(),
-                "email": None, "kind": "resident"}
+        from resident_engine.lp_common import portal_who  # noqa: PLC0415
+        return portal_who(res, {"id": res["id"], "name": f"{res.get('preferred_name') or res.get('first_name', '')} {res.get('last_name', '')}".strip(),
+                                "email": None, "kind": "resident"})
 
     def _open_q(rid: str) -> dict:
         return {"status": "active", "is_mandatory": False, "visibility": "internal", "event_type": {"$nin": list(INDIVIDUAL_TYPES)},

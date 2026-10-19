@@ -3437,6 +3437,23 @@ _STATIC_DIR.mkdir(parents=True, exist_ok=True)
 (_STATIC_DIR / "audio").mkdir(parents=True, exist_ok=True)
 app.mount("/api/static", StaticFiles(directory=str(_STATIC_DIR)), name="static")
 
+@app.middleware("http")
+async def _portal_staff_audit(request, call_next):
+    """Staff working inside a resident's portal: every change is logged as theirs."""
+    from resident_engine.portal import ACTING  # noqa: PLC0415
+    holder = {}
+    tok = ACTING.set(holder)
+    try:
+        response = await call_next(request)
+    finally:
+        ACTING.reset(tok)
+    if holder.get("staff") and request.method not in ("GET", "HEAD", "OPTIONS"):
+        await db.re_portal_staff_actions.insert_one({"id": str(uuid.uuid4()), "resident_id": holder["resident_id"], "staff": holder["staff"],
+                                                     "method": request.method, "path": request.url.path, "status_code": response.status_code,
+                                                     "at": datetime.now(timezone.utc).isoformat()})
+    return response
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,

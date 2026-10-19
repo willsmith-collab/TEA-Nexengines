@@ -149,7 +149,8 @@ def build(db, get_user) -> APIRouter:
             res = await resident_for_token(db, token)
             if res["id"] != rid:
                 raise HTTPException(status_code=403, detail="This link belongs to a different resident")
-            who = {"id": rid, "name": "resident (portal)", "email": None, "kind": "resident"}
+            from .lp_common import portal_who  # noqa: PLC0415
+            who = portal_who(res, {"id": rid, "name": "resident (portal)", "email": None, "kind": "resident"})
         else:
             who = actor(await get_user(authorization))
         return await submit_assignment(db, rid, aid, body, who)

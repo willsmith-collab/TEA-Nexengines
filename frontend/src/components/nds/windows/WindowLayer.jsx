@@ -20,6 +20,7 @@ import {
   OpenModuleContent,
 } from "@/components/nds/windows/ActionContent";
 import CampusResidentContent from "@/components/nds/windows/CampusResidentContent";
+import RePortalAsContent from "@/components/nds/windows/RePortalAsContent";
 import ResidentIntakeContent from "@/components/nds/windows/ResidentIntakeContent";
 import Pillar1InnerContent from "@/components/nds/windows/Pillar1InnerContent";
 import Pillar2VocationContent from "@/components/nds/windows/Pillar2VocationContent";
@@ -86,6 +87,7 @@ export const KIND_MAP = {
   quickForms:        { Content: QuickFormsContent,    kicker: "// QUICK ENTRY" },
   cardConfig:        { Content: CardConfigContent,    kicker: "// CONFIGURE CARD" },
   campus_residents:  { Content: CampusResidentContent, kicker: "// CAMPUS · RESIDENT ROSTER" },
+  re_portal_as:      { Content: RePortalAsContent, kicker: "// RESIDENT ENGINE · RESIDENT PORTAL" },
   resident_intake:   { Content: ResidentIntakeContent, kicker: "// RESIDENT ENGINE · INTAKE" },
   pillar_board:      { Content: PillarBoardContent,     kicker: "// PILLAR ENGINE · BOARD" },
   pillar_1_inner:    { Content: Pillar1InnerContent,    kicker: "// PILLAR 1 · INNER STRENGTH" },

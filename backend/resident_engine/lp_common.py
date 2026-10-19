@@ -3,7 +3,13 @@ from typing import Optional
 
 from fastapi import HTTPException
 
-from .portal import resident_for_token
+from .portal import acting_staff, resident_for_token
+
+
+def portal_who(res: dict, who: dict) -> dict:
+    """The resident actor, or 'Staff X for resident' when staff are working inside the resident's portal."""
+    staff = acting_staff()
+    return {**staff, "kind": "staff", "on_behalf_of": {"id": res["id"], "name": who.get("name")}, "name": f"{staff.get('name')} (staff, for {who.get('name')})"} if staff else who
 
 
 def ep(router, name: str):
@@ -13,7 +19,7 @@ def ep(router, name: str):
 
 def resident_actor(res: dict) -> dict:
     name = f"{res.get('preferred_name') or res.get('first_name', '')} {res.get('last_name', '')}".strip()
-    return {"id": res["id"], "name": name, "email": None, "kind": "resident", "role": "resident"}
+    return portal_who(res, {"id": res["id"], "name": name, "email": None, "kind": "resident", "role": "resident"})
 
 
 async def token_resident(db, token: Optional[str]) -> dict:

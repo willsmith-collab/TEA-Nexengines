@@ -118,10 +118,15 @@ async def sign(db, a: dict, typed_name: str, adopted: bool, request: Request) ->
            "signature_font": "script", "signed_at": signed_at, "ip_address": ip,
            "user_agent": request.headers.get("user-agent"), "adopted": True, "pdf_signed_url": None, "created_at": now(),
            "history": [history_entry(signer(a), None, "adopted", "Signature adopted and signed PDF generated")]}
+    from resident_engine.portal import acting_staff  # noqa: PLC0415
+    staff = acting_staff()
+    if staff:
+        sig["signed_on_behalf_by"] = staff
+        sig["history"].append(history_entry(staff, None, "staff_assisted", f"Entered by staff member {staff.get('name')} inside the resident's portal"))
     data = render_signed(doc["title"], doc["final_content"], doc.get("org_header", True), sig)
     sig["pdf_signed_url"] = await store_pdf(f"{APP_NAME}/doc/signed/{doc['id']}/{sig['id']}.pdf", data)
     await db[C["signatures"]].insert_one(dict(sig))
-    await transition(db, "assignments", a, "signed", signer(a), f"Signed as '{typed}'",
+    await transition(db, "assignments", a, "signed", staff or signer(a), f"Signed as '{typed}'" + (f" — entered by staff member {staff.get('name')}" if staff else ""),
                      {"signed_at": signed_at, "token_used_at": now()})
     await _maybe_mark_doc_signed(db, doc)
     asyncio.create_task(email_signed_copy(db, a, doc["title"], sig, data))

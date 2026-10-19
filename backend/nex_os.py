@@ -293,6 +293,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_re_intake", "Intake Form",      "LIVE",             "live",   "clipboard-check", "Structured intake: personal, housing, employment, PHI health & legal, program agreement", "re_intake_form", "/admin", 1, 0),
         ("cap_re_checkin", "Weekly Check-In", "LIVE",             "live",   "calendar-check",  "One weekly check-in per resident — case managers submit, Super Admin reviews", "re_checkins", "/admin",            1, 0),
         ("cap_re_notes",  "Case Notes",       "LIVE",             "live",   "notebook-pen",    "Write and archive case notes per resident; notes are never erased", "re_case_notes", "/admin", 1, 0),
+        ("cap_re_portal_as", "Resident Portal", "LIVE",           "live",   "smartphone",      "Pick a resident and use their portal exactly as they see it — every change is recorded as yours", "re_portal_as", "/admin", 1, 0),
         ("cap_re_lifepass", "Life Pass",      "LIVE",             "live",   "footprints",     "Off-property check-outs from the Life Pass app — who is out right now, where, and since when", "re_lifepass", "/admin", 1, 0),
         ("cap_re_memos",  "Memo Board",       "LIVE",             "live",   "messages-square", "Post memos to a resident's portal with an optional text; residents reply in the portal", "re_memos", "/admin", 1, 0),
         ("cap_re_conduct", "Conduct",         "LIVE",             "live",   "gavel",           "Demerit notices, conduct score (100-point scale) and incident history per resident", "re_conduct", "/admin", 1, 0),
@@ -371,7 +372,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         for (cap_id, lbl, st, tone, icon, desc, mk, hf, tier, credits) in rows
     ]
     vertical_of = {
-        **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_notes", "cap_re_memos", "cap_re_lifepass", "cap_re_conduct", "cap_ops_problems", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], "resident_engine"),
+        **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_notes", "cap_re_memos", "cap_re_lifepass", "cap_re_portal_as", "cap_re_conduct", "cap_ops_problems", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], "resident_engine"),
         **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_review", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05"], "partner_engine"),

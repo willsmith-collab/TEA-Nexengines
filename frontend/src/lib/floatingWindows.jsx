@@ -29,6 +29,7 @@ const DEFAULT_SIZE = {
   cardConfig:    { w: 520, h: 640 },
   resident_intake: { w: 640, h: 720 },
   campus_residents: { w: 760, h: 720 },
+  re_portal_as: { w: 480, h: 860 },
   pillar_board:      { w: 1180, h: 760 },
   pillar_1_inner:    { w: 640, h: 720 },
   pillar_2_vocation: { w: 640, h: 720 },

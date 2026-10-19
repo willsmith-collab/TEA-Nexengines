@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from .portal import resident_for_token
+from .lp_common import portal_who as _portal_who
 
 VERSION = "c2c-v1"
 REC, DRAFT = "c2c_baseline_records", "c2c_baseline_drafts"
@@ -117,7 +118,7 @@ def build(db, get_user) -> APIRouter:
                     "target": got[q["question_no"]].target, "gap": got[q["question_no"]].target - got[q["question_no"]].current,
                     "narrative": " ".join(got[q["question_no"]].narrative.split())} for q in QUESTIONS]
         rec = {"id": __import__("uuid").uuid4().hex, "version": VERSION, "resident_id": res["id"], "completed_at": ts.isoformat(), "completion_date": ts.date().isoformat(),
-               "completed_by": {"kind": "resident", "id": res["id"], "email": res.get("email")}, "answers": answers, "pillar_summary": summarize(answers),
+               "completed_by": _portal_who(res, {"kind": "resident", "id": res["id"], "email": res.get("email")}), "answers": answers, "pillar_summary": summarize(answers),
                "data_points": 90, "superseded_at": None}
         await db[REC].insert_one(dict(rec))
         await db[DRAFT].delete_one({"resident_id": res["id"]})
