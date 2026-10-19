@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Loader2, PenLine } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { docsErr } from "@/lib/docsApi";
+import { FilledPages } from "@/components/docs/FilledPages";
 
 const btn = "inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium disabled:opacity-40";
 const keyOf = (f) => f.label.trim().toLowerCase().replace(/\s+/g, " ");
@@ -20,7 +21,7 @@ export function SignWizard({ api, base, docs: liveDocs, seed = {}, open, onClose
   useEffect(() => {
     if (!open) return;
     const docs = liveDocs;
-    setDocs(docs); setForms(null); setStep(0); setDone([]); setErrors([]); setAgree(false);
+    setDocs(docs); setForms(null); setStep(0); setDone([]); setErrors([]); setAgree(false); setReadOk({});
     Promise.all(docs.map((d) => api.get(`${base}/${d.id}/form`).then((f) => [d.id, f]).catch(() => [d.id, { fields: [] }])))
       .then((rows) => setForms(Object.fromEntries(rows)));
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -41,7 +42,18 @@ export function SignWizard({ api, base, docs: liveDocs, seed = {}, open, onClose
     docs.forEach((d) => (forms[d.id]?.fields || []).forEach((f) => { if (f.editable && seed[f.id]) a[keyOf(f)] = seed[f.id]; }));
     setAnswers(a);
   }, [forms]); // eslint-disable-line react-hooks/exhaustive-deps
-  const adoptStep = blanks.length;
+  const readStart = blanks.length;
+  const adoptStep = blanks.length + docs.length;
+  const [readOk, setReadOk] = useState({});
+  const reading = step >= readStart && step < adoptStep ? docs[step - readStart] : null;
+  const readForm = reading && forms?.[reading.id] && {
+    ...forms[reading.id],
+    fields: forms[reading.id].fields.map((f) => (f.editable ? { ...f, editable: false, value: answers[keyOf(f)] || "" } : f)),
+  };
+  const onScroll = (e) => {
+    const el = e.currentTarget;
+    if (el.scrollTop + el.clientHeight >= el.scrollHeight - 40) setReadOk((r) => ({ ...r, [reading.id]: true }));
+  };
   const b = blanks[step];
   const val = b ? answers[b.key] || "" : "";
   const signAll = async () => {
@@ -59,9 +71,9 @@ export function SignWizard({ api, base, docs: liveDocs, seed = {}, open, onClose
     <Dialog open={open} onOpenChange={(v) => !v && !busy && onClose(done.length > 0)}>
       <DialogContent data-testid={prefix} className="bg-[#0b0f17] border-white/10 text-white max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle data-testid={`${prefix}-title`}>{finished ? "All signed" : step < adoptStep ? "Fill in the blanks" : "Adopt your signature"}</DialogTitle>
+          <DialogTitle data-testid={`${prefix}-title`}>{finished ? "All signed" : step < readStart ? "Fill in the blanks" : reading ? `Read: ${reading.title}` : "Adopt your signature"}</DialogTitle>
           <DialogDescription className="text-white/60">
-            {docs.length} document{docs.length === 1 ? "" : "s"} · {finished ? "nothing left to do" : step < adoptStep ? `Question ${step + 1} of ${blanks.length}${docs.length > 1 ? " · you answer each one once, it fills every document" : ""}` : docs.length > 1 ? "your signature goes on every document below" : "your signature goes on this document"}
+            {docs.length} document{docs.length === 1 ? "" : "s"} · {finished ? "nothing left to do" : reading ? `Document ${step - readStart + 1} of ${docs.length} · scroll to the end to continue` : step < readStart ? `Question ${step + 1} of ${blanks.length}${docs.length > 1 ? " · you answer each one once, it fills every document" : ""}` : docs.length > 1 ? "your signature goes on every document below" : "your signature goes on this document"}
           </DialogDescription>
         </DialogHeader>
         {!forms ? <div className="py-8 flex justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div> : finished ? (
@@ -69,7 +81,18 @@ export function SignWizard({ api, base, docs: liveDocs, seed = {}, open, onClose
             <p className="text-emerald-300 flex items-center gap-2"><CheckCircle2 className="h-5 w-5" /> You signed {docs.length} document{docs.length > 1 ? "s" : ""}.</p>
             <button type="button" onClick={() => onClose(true)} data-testid={`${prefix}-close`} className={`${btn} w-full bg-[#d4a017] text-black`}>Close</button>
           </div>
-        ) : step < adoptStep ? (
+        ) : reading ? (
+          <div className="space-y-3" data-testid={`${prefix}-read`}>
+            <div onScroll={onScroll} data-testid={`${prefix}-read-scroll`} className="max-h-[55vh] overflow-y-auto rounded-md border border-white/10 bg-slate-200 p-2">
+              {readForm && <FilledPages api={api} base={base} qid={reading.id} form={readForm} fills={{}} setFills={() => {}} typedName="" prefix={`${prefix}-read`} />}
+            </div>
+            {!readOk[reading.id] && <p className="text-xs text-amber-300" data-testid={`${prefix}-read-hint`}>Scroll through the whole document to continue.</p>}
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setStep(step - 1)} disabled={step === 0} data-testid={`${prefix}-read-back`} className={`${btn} border border-white/15`}>Back</button>
+              <button type="button" disabled={!readOk[reading.id]} onClick={() => setStep(step + 1)} data-testid={`${prefix}-read-next`} className={`${btn} flex-1 bg-[#d4a017] text-black`}>I've read this document</button>
+            </div>
+          </div>
+        ) : step < readStart ? (
           <div className="space-y-4">
             <div className="h-1 rounded bg-white/10"><div className="h-1 rounded bg-[#d4a017]" style={{ width: `${((step + 1) / (blanks.length + 1)) * 100}%` }} /></div>
             <label className="block space-y-1.5"><span className="text-base text-white">{b.label}{b.required && <span className="text-amber-300"> *</span>}</span>
@@ -93,7 +116,7 @@ export function SignWizard({ api, base, docs: liveDocs, seed = {}, open, onClose
               I have read these documents and agree to them. I adopt this as my signature, and my typed name is my legal signature on each one.</label>
             {errors.length > 0 && <ul data-testid={`${prefix}-errors`} className="text-sm text-red-300 space-y-1">{errors.map((x) => <li key={x}>{x}</li>)}</ul>}
             <div className="flex gap-2">
-              {blanks.length > 0 && <button type="button" disabled={busy} onClick={() => setStep(step - 1)} data-testid={`${prefix}-back`} className={`${btn} border border-white/15`}>Back</button>}
+              {adoptStep > 0 && <button type="button" disabled={busy} onClick={() => setStep(step - 1)} data-testid={`${prefix}-back`} className={`${btn} border border-white/15`}>Back</button>}
               <button type="button" disabled={busy || !agree || name.trim().length < 2} onClick={signAll} data-testid={`${prefix}-submit`} className={`${btn} flex-1 bg-[#d4a017] text-black`}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PenLine className="h-4 w-4" />} Adopt & sign {docs.length > 1 ? `all ${docs.length}` : ""}</button>
             </div>

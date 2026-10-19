@@ -84,6 +84,8 @@ def build(db, get_user) -> APIRouter:
     @r.post("/portal/resident/weekly-questions")
     async def answer(body: AnswersIn, token: str = Query(...)):
         res = await resident_for_token(db, token)
+        if not staff_stamp():
+            raise HTTPException(status_code=403, detail="Your staff member records these answers with you during your check-in.")
         last = (await _latest(res["id"]) or [None])[0]
         if last and date.today() < date.fromisoformat(last["submitted_at"][:10]) + timedelta(days=7):
             raise HTTPException(status_code=409, detail="You've already answered this week's questions. New ones open 7 days after your last answers.")
