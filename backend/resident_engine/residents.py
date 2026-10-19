@@ -111,11 +111,13 @@ def build(db, get_user) -> APIRouter:
         b = body.model_dump(exclude_none=True)
         upd = {k: (b[k].strip() if isinstance(b[k], str) else [c.strip() for c in b[k] if c.strip()] if isinstance(b[k], list) else b[k])
                for k in ("employer", "trade_track", "certifications", "verified_career_placement") if k in b}
-        if "readiness_status" in b or "readiness_notes" in b:
-            r0 = v.get("readiness") or {}
+        r0 = v.get("readiness") or {}
+        if (b.get("readiness_status", r0.get("status")) or None) != (r0.get("status") or None) or (b.get("readiness_notes", r0.get("notes")) or None) != (r0.get("notes") or None):
             upd["readiness"] = {**r0, "status": b.get("readiness_status", r0.get("status")), "notes": b.get("readiness_notes", r0.get("notes")),
                                 "updated_by": who.get("name"), "updated_at": now()}
-        changes = {k: {"from": v.get(k), "to": x} for k, x in upd.items() if v.get(k) != x}
+        blank = lambda x: x in (None, "", [], False)  # noqa: E731
+        upd = {k: x for k, x in upd.items() if not (blank(v.get(k)) and blank(x)) and v.get(k) != x}
+        changes = {k: {"from": v.get(k), "to": x} for k, x in upd.items() if k != "readiness"} | ({"readiness": {"from": {"status": r0.get("status"), "notes": r0.get("notes")}, "to": {"status": upd["readiness"]["status"], "notes": upd["readiness"]["notes"]}}} if "readiness" in upd else {})
         if changes:
             await db.re_residents.update_one({"id": rid}, {"$set": {**{f"vocation.{k}": x for k, x in upd.items()}, "vocation.edited_at": now(), "vocation.edited_by": who},
                                                            "$push": {"vocation.edits": {"at": now(), "by": who, "changes": changes}}})

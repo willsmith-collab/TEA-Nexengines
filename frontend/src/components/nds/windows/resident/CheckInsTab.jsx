@@ -62,12 +62,12 @@ export default function CheckInsTab({ resident }) {
               <select data-testid={`checkin-edit-status-${c.id}`} value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value })} className={`${inputCls} !w-auto`}>
                 {(data.types[c.type] || [c.status]).map((s) => <option key={s} value={s}>{pretty(s)}</option>)}
               </select>
-              <input data-testid={`checkin-edit-notes-${c.id}`} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} placeholder="Notes" className={`${inputCls} flex-1 min-w-[10rem]`} />
+              <input data-testid={`checkin-edit-notes-${c.id}`} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} placeholder="Notes" className={`${inputCls} basis-full sm:basis-auto sm:flex-1 sm:min-w-[10rem]`} />
               <GhostButton data-testid={`checkin-edit-cancel-${c.id}`} onClick={() => setEdit(null)}>Cancel</GhostButton>
               <GoldButton data-testid={`checkin-edit-save-${c.id}`} onClick={saveEdit}>Save</GoldButton>
             </li>
           ) : (
-            <li key={c.id} data-testid={`checkin-${c.id}`} className="px-3 py-2 flex items-center gap-3 text-sm">
+            <li key={c.id} data-testid={`checkin-${c.id}`} className="px-3 py-2 flex flex-wrap sm:flex-nowrap items-center gap-2 sm:gap-3 text-sm min-w-0">
               <Pill tone="dim">{pretty(c.type)}</Pill>
               <Pill tone={TONE[c.status] || "gold"}>{pretty(c.status)}</Pill>
               <span className="text-nex-silver/80 truncate flex-1">{c.notes || c.data?.label || ""}</span>

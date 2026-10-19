@@ -71,8 +71,8 @@ function EditScores({ rid, answers, onDone, onCancel }) {
       <p className="text-[11px] text-nex-muted">Correct any score (1–10). Each change is kept in the baseline's edit history.</p>
       <div className="grid sm:grid-cols-2 gap-x-4">
         {rows.map((a, i) => (
-          <div key={a.question_no} className="flex items-center gap-2 text-xs text-nex-silver py-1 border-b border-white/5">
-            <span className="text-nex-muted w-6">{a.question_no}</span><span className="flex-1 min-w-0 truncate">{a.title}</span>
+          <div key={a.question_no} className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto_auto] items-center gap-2 text-xs text-nex-silver py-1 border-b border-white/5">
+            <span className="text-nex-muted">{a.question_no}</span><span className="min-w-0 break-words">{a.title}</span>
             {["current", "target"].map((k) => (
               <select key={k} aria-label={`${a.title} ${k}`} data-testid={`roadmap-edit-${k}-${a.question_no}`} value={a[k] || ""} onChange={(e) => set(i, k, e.target.value)} className="bg-black/40 border border-white/10 rounded-sm px-1 py-0.5 text-nex-silver">
                 {nums.map((n) => <option key={n} value={n}>{n}</option>)}

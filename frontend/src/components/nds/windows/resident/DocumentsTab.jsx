@@ -78,7 +78,7 @@ export default function DocumentsTab({ resident, manage = false }) {
         <ul className="divide-y divide-white/5 border border-white/5 rounded-sm">
           {docs.map((d) => (edit?.id === d.id ? (
             <li key={d.id} data-testid={`document-edit-${d.id}`} className="px-3 py-2 flex flex-wrap items-center gap-2 text-sm bg-nex-gold/5">
-              <input data-testid={`document-edit-label-${d.id}`} value={edit.label} onChange={(e) => setEdit({ ...edit, label: e.target.value })} placeholder="Name" className={`${inputCls} flex-1 min-w-[10rem]`} />
+              <input data-testid={`document-edit-label-${d.id}`} value={edit.label} onChange={(e) => setEdit({ ...edit, label: e.target.value })} placeholder="Name" className={`${inputCls} basis-full sm:basis-auto sm:flex-1 sm:min-w-[10rem]`} />
               <select data-testid={`document-edit-type-${d.id}`} value={edit.document_type} onChange={(e) => setEdit({ ...edit, document_type: e.target.value })} className={`${inputCls} !w-auto`}>
                 {[...new Set([...types, d.document_type])].map((k) => <option key={k} value={k}>{pretty(k)}{data.phi_types.includes(k) ? " (PHI)" : ""}</option>)}
               </select>

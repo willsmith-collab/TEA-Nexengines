@@ -1,0 +1,44 @@
+{
+  "summary": "Tested the Campus Resident card Edit buttons on Z-WILL SMITH (backend pytest, 9 tests: 6 pass, 3 fail; UI at 1920 desktop and 390x844 phone). Working: the 'Next 7 days' banner is gone on desktop and phone (ResidentWeekWidget is no longer imported anywhere). Edit buttons show on exactly Profile, Vocation, Roadmap, Notes, Check-ins, Phase, Documents and Reviews; none on Calendar, Life Skills, Financial, Memo Board or Archive. Vocation edit, cancel and save work and the new values show. Phase form is hidden by default, appears on Edit, and hides again after Record transition. Note edit shows '· edited' and the history keeps the old body. Check-in status and notes edit save and the row is deleted. Review summary and note edit saves, the history is kept and an empty summary gives 422 (the UI Save button is disabled). Document label and type edit works, medical_record forces PHI and a bad type gives 422. Baseline PATCH updates the C2C record's gap, pillar_summary and edits. Main bug: after saving roadmap answers, the Roadmap tab still shows the old scores. All Z-WILL data was restored exactly from Mongo snapshots and all temp records were removed.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PATCH /api/re/residents/{rid}/baseline/answers", "issue": "When a C2C record exists, only c2c_baseline_records is updated. The re_residents.roadmap.baseline snapshot, which the Roadmap tab displays, is not updated (submit() writes this snapshot, staff_edit does not). Saved scores therefore never appear in the 'Starting self-assessment' section. Verified on Z-WILL: q1 set to 6, C2C record = 6 (gap 2), display still '3 → 8 (gap 5)'.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "PATCH /api/re/residents/{rid}/vocation", "issue": "The form always sends readiness_status and readiness_notes, and the backend always rebuilds readiness with a new updated_at and updated_by. So any save, even with no changes, logs a spurious 'readiness' entry in vocation.edits and overwrites readiness.updated_by. Fix: compare only status and notes before writing. Also, None→'' and None→false values (employer, verified) get logged as changes."},
+      {"endpoint": "PATCH /api/re/documents/{id}", "issue": "Sending {is_phi:false} without document_type on a medical_record or court_order document un-flags PHI. The PHI-type check only looks at upd.document_type and should also check doc.document_type. Only reachable through the API, because the UI always sends the type."},
+      {"endpoint": "PATCH /api/re/residents/{rid}/baseline/answers", "issue": "Staff can set target < current. The resident submit rejects this. Decide if that is intended."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "RoadmapTab EditScores (phone 390)", "issue": "The target select is cut off past the right edge (right=424px > 390) and cannot be reached by scrolling. Target scores can't be edited on a phone. Fix: let the title wrap or stack, or use grid-cols-[auto_1fr_auto_auto] with min-w-0.", "selector": "[data-testid^='roadmap-edit-target-']", "priority": "HIGH"},
+      {"component": "RoadmapTab after save", "issue": "Shows stale scores (see the backend critical issue). onChanged reloads the resident, but resident.roadmap.baseline is never updated.", "selector": "[data-testid='roadmap-baseline-scores']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Check-ins edit mode (phone)", "issues": ["The notes input in the edit row is squeezed to about 1 character wide next to the status select and Cancel button", "With the extra pencil, the trash buttons go 1–5px past the 390px edge (checkin-delete-*)"]},
+      {"screen": "Documents edit row (phone)", "issues": ["The label input is narrow (~120px) and the long label is cut off. Consider making it full width (basis-full) on mobile."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_resident_card_edits_iter131.py", "/app/test_reports/pytest/pytest_results_iter131.xml"],
+  "action_items": [
+    "baseline.staff_edit: after updating the C2C record, also $set re_residents.roadmap.baseline.answers and pillar_summary (or make RoadmapTab render c2c.current when present)",
+    "RoadmapTab EditScores: fix the phone layout so both the current and target selects are visible at 390px",
+    "vocation edit: don't rewrite readiness or log an edit when status and notes are unchanged; skip None→''/false noise",
+    "documents edit: keep is_phi true when the existing document_type is a PHI type",
+    "CheckInsTab edit row: on phone, wrap the notes input to full width"
+  ],
+  "critical_code_review_comments": [
+    "baseline.py staff_edit: the legacy and C2C branches diverge. The C2C branch never syncs the roadmap.baseline snapshot that the UI reads",
+    "residents.py edit_vocation: readiness_status is not validated against an allowed list; any string is accepted",
+    "reviews.py edit: archived reviews can still be edited (no archived check, unlike notes, which return 409)",
+    "case_notes update_note pushes a history entry even when changes is empty (pre-existing)"
+  ],
+  "updated_files": ["/app/backend/tests/test_resident_card_edits_iter131.py", "/app/backend/tests/_snap_iter131.py"],
+  "success_rate": {"backend": "67% (6/9; the 3 failures are the bugs above)", "frontend": "~85% (all desktop flows pass; roadmap display is stale and the roadmap edit doesn't fit on phone)"},
+  "seed_data_creation": "None kept. Temp review TEST_UIREVIEW_iter131 and temp check-ins were deleted. TEMP notes were archived. Z-WILL's re_residents doc, document 09eb1ecc and C2C records were restored from Mongo snapshots, and test phase_history rows were removed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_resident_card_edits_iter131.py -n0 (loads backend/.env and restores in finally). For UI tests: python tests/_snap_iter131.py snap before, then restore after (review_add inserts a temp review for the UI). For the UI: log in through the API, set localStorage nex_token, go to /admin/w/campus_residents and click campus-resident-row-{rid}. On phone, open cards with resident-card-{id} and go back with resident-cards-back. The phone 'Next 7 days' text match comes from the Calendar card summary ('events in the next 7 days'), not the removed banner."
+}

@@ -109,7 +109,7 @@ def build(db, get_user) -> APIRouter:
             upd["label"] = upd["label"].strip() or doc.get("label")
         if upd.get("document_type") and upd["document_type"] not in DOC_TYPES:
             raise HTTPException(status_code=422, detail=f"document_type must be one of {list(DOC_TYPES)}")
-        if upd.get("document_type") in PHI_TYPES:
+        if upd.get("document_type", doc.get("document_type")) in PHI_TYPES:
             upd["is_phi"] = True
         if (upd.get("is_phi") or upd.get("document_type") in PHI_TYPES) and not can_phi(user):
             raise HTTPException(status_code=403, detail="view_resident_phi is required for medical and legal documents")

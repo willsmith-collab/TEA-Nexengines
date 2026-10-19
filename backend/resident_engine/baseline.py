@@ -164,6 +164,9 @@ def build(db, get_user) -> APIRouter:
             await db[REC].update_one({"id": rec["id"]} if rec.get("id") else {"resident_id": rid, "completed_at": rec["completed_at"]},
                                      {"$set": {"answers": answers, "pillar_summary": summarize(answers), "edited_at": ts, "edited_by": who},
                                       "$push": {"edits": {"at": ts, "by": who, "changes": changes}}})
+            await db.re_residents.update_one({"id": rid, "roadmap.baseline.completed_at": rec["completed_at"]},
+                                             {"$set": {"roadmap.baseline.answers": answers, "roadmap.baseline.pillar_summary": summarize(answers),
+                                                       "roadmap.baseline.edited_at": ts, "roadmap.baseline.edited_by": who}})
         return {"ok": True, "changed": len(changes), "record": await current(db, rid)}
 
     @r.get("/residents/{rid}/baseline")
