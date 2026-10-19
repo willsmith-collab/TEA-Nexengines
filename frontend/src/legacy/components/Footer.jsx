@@ -110,7 +110,7 @@ export default function Footer() {
             <li><span className="inline-block h-1.5 w-1.5 bg-[#D4AF37] mr-2"></span>Residential Sanctuary</li>
             <li><span className="inline-block h-1.5 w-1.5 bg-[#0F766E] mr-2"></span>Career &amp; Independence</li>
           </ul>
-          <a href="/admin/login" data-testid="footer-partner-gateway"
+          <a href="/login" data-testid="footer-partner-gateway"
             className="mt-6 inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.22em] uppercase text-[#D4AF37] hover:text-[#F4D88A] border-b border-[#D4AF37]/40 pb-1">
             Partner Gateway Access →
           </a>

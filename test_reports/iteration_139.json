@@ -1,0 +1,27 @@
+{
+  "summary": "Retest of the signing pop-up fixes for resident Z-WILL, using TESTSIGN_1..3 seeded in Mongo (Send flow not used), on desktop 1920 and mobile 390. All fixes pass. (1) HIGH fixed: after 'Adopt & sign all 3' (desktop) and 'Adopt & sign all 2' (mobile), portal-docs-wizard-done shows 'All signed · You signed N documents.' with Close, and it stays up (no reset). After Close the list reloads, every row shows Done, and the summary reads 'All done. Everything is signed.' (2) MEDIUM fixed: single-doc pop-up (row -> portal-docs-doc-submit -> 'Adopt & sign') shows portal-docs-doc-wizard-done 'You signed 1 document.' Close returns to the list with that row Done and '2 documents to sign' left; the all-docs pop-up does not reopen by itself. (3) NEW: home-docs-banner shows 'You have 3 documents to sign' on Home (desktop and mobile). Tapping it goes to More and the pop-up opens by itself. The banner is gone after everything is signed. (4) Wording is right: '1 document' / '2 documents' / '3 documents' in the description and done text. (5) Regression OK: a blank shared across docs is asked once (label match ignores case and spaces; 'Used in' lists Emergency Medical + TESTSIGN No-PMC); the Great Vibes preview works; the mobile dialog is 374px with no horizontal overflow; pytest 5/5 on the signed PDFs (answers, signature, PMC names stamped, PMC fallback block on the no-PMC doc).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "SignWizard single-doc", "issues": ["Cosmetic copy: the single-doc pop-up still says 'you answer each one once, it fills every document' and 'your signature goes on every document below' even when there is only 1 document."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_doc_sign_wizard.py", "/app/backend/tests/_seed_testsign.py", "/app/test_reports/pytest/pytest_doc_sign_wizard.xml"],
+  "action_items": ["Optional LOW: change the SignWizard description copy when docs.length === 1."],
+  "critical_code_review_comments": [
+    "SignWizard now takes a snapshot of the docs when open turns true (useEffect [open]). Correct fix; reloading the list no longer wipes the wizard.",
+    "SignOne now calls onDone only from onClose(signed), so the done screen shows before the list reloads. Correct.",
+    "Behind the done screen the list still shows 'To sign' until Close, because it reloads on Close. This is by design and fine.",
+    "DocsWaitingBanner swallows fetch errors silently (no banner). Acceptable for a hint banner.",
+    "Not checked visually: PMC script stamp size (max now 22pt / 0.8h). The text is confirmed in the PDF but no PDF renderer (pdftoppm/fitz) is available to check how it sits against the heading rule."
+  ],
+  "updated_files": ["/app/backend/tests/_seed_testsign.py (seed now adds the shared 'fill' blank to TESTSIGN_LIB so the de-dupe and stamp tests on TESTSIGN_3 are reproducible)"],
+  "success_rate": {"backend": "100% (5/5 pytest)", "frontend": "100%"},
+  "seed_data_creation": "Seeded TESTSIGN_1..3 + TESTSIGN_LIB twice with tests/_seed_testsign.py, then removed them with cleanup (3 requests + 1 lib deleted; show returns none). Signed PDFs remain in object storage at docs/signed/TESTSIGN_n.pdf.",
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x; resident portal via POST /api/re/residents/a142a15d-3913-4c9c-820c-ed389613c8d9/portal-session",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Flow: python tests/_seed_testsign.py seed -> portal token -> /portal/resident?token=... -> home-docs-banner -> the pop-up opens in More. Answers: 'TESTSIGN Peanut allergy' (shared Emergency + No-PMC), 'TESTSIGN Dr Clinic' (HIPAA), name 'Z-Will Smith'. Then run pytest tests/test_doc_sign_wizard.py, then python tests/_seed_testsign.py cleanup."
+}

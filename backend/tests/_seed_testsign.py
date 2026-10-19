@@ -15,6 +15,10 @@ async def seed():
     tmp = {**src, "id": "TESTSIGN_LIB", "title": "TESTSIGN No-PMC Media Release",
            "fields": [f for f in src.get("fields", []) if not f["key"].startswith("pmc_")]}
     tmp.pop("required", None)
+    # extra 'fill' blank sharing its label with Emergency Medical (tests shared-blank de-dupe across docs)
+    em = await db.doc_library.find_one({"id": LIBS[0]}, {"_id": 0, "fields": 1})
+    shared = next(f for f in em["fields"] if f["key"] == "fill")
+    tmp["fields"].append({**shared, "id": "testsignfil", "label": "  known allergies /  MEDICAL conditions ", "page": 0})
     await db.doc_library.replace_one({"id": "TESTSIGN_LIB"}, tmp, upsert=True)
     for i, lid in enumerate(LIBS, 1):
         d = await db.doc_library.find_one({"id": lid}, {"_id": 0})

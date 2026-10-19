@@ -181,7 +181,7 @@ export default function UCMS() {
             <Link to="/alliances#apply" data-testid="ucms-cta-apply" className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#D4AF37] hover:bg-[#F4D88A] text-[#0A0612] font-mono text-[11px] tracking-[0.22em] uppercase">
               Apply for Alliance Partnership <ArrowUpRight className="h-4 w-4"/>
             </Link>
-            <a href="/admin/login" data-testid="ucms-cta-portal" className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-transparent border border-white/30 hover:border-white text-white font-mono text-[11px] tracking-[0.22em] uppercase">
+            <a href="/login" data-testid="ucms-cta-portal" className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-transparent border border-white/30 hover:border-white text-white font-mono text-[11px] tracking-[0.22em] uppercase">
               <Lock className="h-3.5 w-3.5"/> Existing Staff · Portal Login
             </a>
           </div>

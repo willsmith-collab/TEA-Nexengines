@@ -61,7 +61,7 @@ export function SignWizard({ api, base, docs: liveDocs, seed = {}, open, onClose
         <DialogHeader>
           <DialogTitle data-testid={`${prefix}-title`}>{finished ? "All signed" : step < adoptStep ? "Fill in the blanks" : "Adopt your signature"}</DialogTitle>
           <DialogDescription className="text-white/60">
-            {docs.length} document{docs.length === 1 ? "" : "s"} · {finished ? "nothing left to do" : step < adoptStep ? `Question ${step + 1} of ${blanks.length} · you answer each one once, it fills every document` : "your signature goes on every document below"}
+            {docs.length} document{docs.length === 1 ? "" : "s"} · {finished ? "nothing left to do" : step < adoptStep ? `Question ${step + 1} of ${blanks.length}${docs.length > 1 ? " · you answer each one once, it fills every document" : ""}` : docs.length > 1 ? "your signature goes on every document below" : "your signature goes on this document"}
           </DialogDescription>
         </DialogHeader>
         {!forms ? <div className="py-8 flex justify-center"><Loader2 className="h-5 w-5 animate-spin" /></div> : finished ? (

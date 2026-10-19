@@ -79,7 +79,7 @@ export default function Header() {
           <MajorEventsPill />
           <Button asChild
             className="rounded-none bg-[#D4AF37] hover:bg-[#F4D88A] text-[#0A0612] font-mono text-[11px] tracking-[0.18em] uppercase h-9 px-4">
-            <a href="/admin/login" data-testid="header-portal-login">
+            <a href="/login" data-testid="header-portal-login">
               <Lock className="h-3.5 w-3.5 mr-2"/> Portal Login
             </a>
           </Button>
@@ -105,7 +105,7 @@ export default function Header() {
             <div className="pt-3 border-t border-[#D4AF37]/40 flex items-center gap-3 flex-wrap">
               {/* 🩹 PATCH-351 · Also surface the events pill on mobile. */}
               <MajorEventsPill compact />
-              <a href="/admin/login" className="inline-flex items-center gap-2 font-mono text-xs tracking-[0.18em] uppercase text-[#0A0612] bg-[#D4AF37] hover:bg-[#F4D88A] px-4 py-2">
+              <a href="/login" className="inline-flex items-center gap-2 font-mono text-xs tracking-[0.18em] uppercase text-[#0A0612] bg-[#D4AF37] hover:bg-[#F4D88A] px-4 py-2">
                 <Lock className="h-3.5 w-3.5"/> Portal Login
               </a>
             </div>
