@@ -26,11 +26,36 @@ function PeoplePick({ label, testid, list, picked, me, onChange, empty }) {
   );
 }
 
+/** Event-type checkboxes for one category. */
+export function TypeChecklist({ meta, category, value, onChange, big }) {
+  const types = value.types || [];
+  const toggle = (k) => onChange({ ...value, types: types.includes(k) ? types.filter((x) => x !== k) : [...types, k] });
+  return Object.entries(meta.event_types).filter(([, t]) => t.category === category).map(([k, t]) => (
+    <label key={k} className={`flex items-center gap-1.5 text-white/80 cursor-pointer ${big ? "py-2 text-sm gap-3" : "pl-3"}`}>
+      <input type="checkbox" data-testid={`sch-filter-type-${k}`} checked={types.includes(k)} onChange={() => toggle(k)} />{t.label}
+    </label>
+  ));
+}
+
+/** Whose schedules (staff / residents), location, date range, cancelled. */
+export function ScheduleFields({ meta, value, onChange, me }) {
+  const set = (k, v) => onChange({ ...value, [k]: v });
+  return (
+    <>
+      <PeoplePick label="Staff" testid="staff" list={meta.staff} picked={value.staff_ids || []} me={me} empty={!(value.resident_ids || []).length} onChange={(v) => set("staff_ids", v)} />
+      <PeoplePick label="Residents" testid="resident" list={meta.residents} picked={value.resident_ids || []} onChange={(v) => set("resident_ids", v)} />
+      <select data-testid="sch-filter-location" className={`${field} w-full`} value={value.location || ""} onChange={(e) => set("location", e.target.value)}>
+        <option value="">Any location</option>{meta.locations.map((l) => <option key={l}>{l}</option>)}
+      </select>
+      <label className="block text-nex-muted">From<input type="date" data-testid="sch-filter-from" className={`${field} w-full mt-1`} value={value.from || ""} onChange={(e) => set("from", e.target.value)} /></label>
+      <label className="block text-nex-muted">To<input type="date" data-testid="sch-filter-to" className={`${field} w-full mt-1`} value={value.to || ""} onChange={(e) => set("to", e.target.value)} /></label>
+      <label className="flex items-center gap-1.5 text-white/80"><input type="checkbox" data-testid="sch-filter-show-cancelled" checked={!!value.show_cancelled} onChange={(e) => set("show_cancelled", e.target.checked)} /> Show cancelled</label>
+    </>
+  );
+}
+
 /** Sidebar filters: event type (by category), whose schedules (staff / residents), location, date range. */
 export default function Filters({ meta, value, onChange, me, onClear }) {
-  const set = (k, v) => onChange({ ...value, [k]: v });
-  const types = value.types || [];
-  const toggle = (k) => set("types", types.includes(k) ? types.filter((x) => x !== k) : [...types, k]);
   return (
     <aside data-testid="sch-filters" className="w-full md:w-56 shrink-0 border-r border-white/10 overflow-y-auto p-3 space-y-3 text-xs">
       <div className="flex justify-between items-center">
@@ -40,21 +65,10 @@ export default function Filters({ meta, value, onChange, me, onClear }) {
       {Object.entries(meta.categories).map(([ck, cl]) => (
         <div key={ck} className="space-y-0.5">
           <div className="flex items-center gap-1.5 text-[10px] text-nex-muted uppercase tracking-wider"><span className="h-2 w-2 rounded-full" style={{ background: colorOf({ category: ck }) }} />{cl}</div>
-          {Object.entries(meta.event_types).filter(([, t]) => t.category === ck).map(([k, t]) => (
-            <label key={k} className="flex items-center gap-1.5 text-white/80 cursor-pointer pl-3">
-              <input type="checkbox" data-testid={`sch-filter-type-${k}`} checked={types.includes(k)} onChange={() => toggle(k)} />{t.label}
-            </label>
-          ))}
+          <TypeChecklist meta={meta} category={ck} value={value} onChange={onChange} />
         </div>
       ))}
-      <PeoplePick label="Staff" testid="staff" list={meta.staff} picked={value.staff_ids || []} me={me} empty={!(value.resident_ids || []).length} onChange={(v) => set("staff_ids", v)} />
-      <PeoplePick label="Residents" testid="resident" list={meta.residents} picked={value.resident_ids || []} onChange={(v) => set("resident_ids", v)} />
-      <select data-testid="sch-filter-location" className={`${field} w-full`} value={value.location || ""} onChange={(e) => set("location", e.target.value)}>
-        <option value="">Any location</option>{meta.locations.map((l) => <option key={l}>{l}</option>)}
-      </select>
-      <label className="block text-nex-muted">From<input type="date" data-testid="sch-filter-from" className={`${field} w-full mt-1`} value={value.from || ""} onChange={(e) => set("from", e.target.value)} /></label>
-      <label className="block text-nex-muted">To<input type="date" data-testid="sch-filter-to" className={`${field} w-full mt-1`} value={value.to || ""} onChange={(e) => set("to", e.target.value)} /></label>
-      <label className="flex items-center gap-1.5 text-white/80"><input type="checkbox" data-testid="sch-filter-show-cancelled" checked={!!value.show_cancelled} onChange={(e) => set("show_cancelled", e.target.checked)} /> Show cancelled</label>
+      <ScheduleFields meta={meta} value={value} onChange={onChange} me={me} />
     </aside>
   );
 }

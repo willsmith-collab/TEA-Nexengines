@@ -6,7 +6,9 @@ import { ErrorBox, Loading, btnGold, useLoad } from "@/components/nds/windows/fi
 import { Legend } from "@/components/nds/windows/sch/parts";
 import MonthView, { monthRange } from "@/components/nds/windows/sch/MonthView";
 import TimeGridView, { dayRange, weekRange } from "@/components/nds/windows/sch/TimeGridView";
-import Filters from "@/components/nds/windows/sch/Filters";
+import Filters, { ScheduleFields, TypeChecklist } from "@/components/nds/windows/sch/Filters";
+import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
+import { Briefcase, Building2, CalendarRange, Sparkles, User2, Users, UserSearch } from "lucide-react";
 import TasksBar from "@/components/nds/windows/sch/TasksBar";
 import { openEventDetail, openEventForm, openTaskForm, useSchChanged } from "@/components/nds/windows/sch/SchWindows";
 import { useFloatingWindows } from "@/lib/floatingWindows";
@@ -38,6 +40,7 @@ export default function SchCalendarContent() {
   const setFilters = (v) => { const { staff_ids, resident_ids, ...rest } = v; schPref.set("filters", rest); setFiltersState(v); }; // eslint-disable-line no-unused-vars
   const clearFilters = () => setFilters({ staff_ids: [me], resident_ids: [] });
   const [showFilters, setShowFilters] = useState(true);
+  const ct = useCardTabs("calendar");
   const { openWindow } = useFloatingWindows();
   const q = query(view, anchor, filters, me);
   const [meta, reloadMeta] = useLoad(() => schApi.get("/meta"), []);
@@ -45,7 +48,9 @@ export default function SchCalendarContent() {
   const [lo, hi] = RANGE[view](anchor);
   const tq = { start: format(lo, "yyyy-MM-dd"), end: format(addDays(hi, -1), "yyyy-MM-dd"), ...(q.staff_id || me ? { staff_id: q.staff_id || me } : {}) };
   const [tasks, reloadTasks] = useLoad(() => schApi.get("/tasks", tq), [JSON.stringify(tq)]);
-  useSchChanged(useCallback(() => { reload(); reloadTasks(); reloadMeta(); }, [reload, reloadTasks, reloadMeta]));
+  const { event_type, ...wq } = query("week", new Date(), filters, me); // eslint-disable-line no-unused-vars
+  const [week, reloadWeek] = useLoad(() => (ct.compact ? schApi.get("/events", wq) : Promise.resolve(null)), [ct.compact, JSON.stringify(wq)]);
+  useSchChanged(useCallback(() => { reload(); reloadTasks(); reloadMeta(); reloadWeek(); }, [reload, reloadTasks, reloadMeta, reloadWeek]));
   const newEvent = (startAt) => openEventForm(openWindow, { startAt: startAt || (view === "day" ? new Date(new Date(anchor).setHours(9, 0, 0, 0)) : null) });
   const showEvent = (e) => openEventDetail(openWindow, e);
   if (meta.loading && !meta.data) return <Loading testid="sch-loading" />;
@@ -53,11 +58,44 @@ export default function SchCalendarContent() {
   const events = evs.data?.events || [];
   const title = view === "month" ? format(anchor, "MMMM yyyy") : view === "week" ? `Week of ${format(weekRange(anchor)[0], "MMM d, yyyy")}` : format(anchor, "EEEE, MMM d, yyyy");
   const names = Object.fromEntries([...meta.data.staff, ...meta.data.partners].map((p) => [p.id, p.name]));
+  if (ct.compact && (ct.deck || ct.tab !== "calendar")) {
+    const wk = week.data?.events || [];
+    const picked = (filters.types || []);
+    const today = format(new Date(), "yyyy-MM-dd");
+    const ICON = { mandatory_individual: User2, mandatory_group: Users, work: Briefcase, pillar: Sparkles, public_partner: Building2 };
+    const TONE = { mandatory_individual: "people", mandatory_group: "comms", work: "ops", pillar: "data", public_partner: "content" };
+    const who = [...(filters.staff_ids || []).map((id) => (id === me ? "Me" : names[id])), ...(filters.resident_ids || []).map((id) => meta.data.residents.find((r) => r.id === id)?.name)].filter(Boolean);
+    const cards = [
+      ...Object.entries(meta.data.categories).map(([ck, cl]) => {
+        const all = Object.entries(meta.data.event_types).filter(([, t]) => t.category === ck).map(([k]) => k);
+        const on = all.filter((k) => picked.includes(k)).length;
+        return { id: ck, label: cl, icon: ICON[ck], tone: TONE[ck], desc: on ? `${on} of ${all.length} types shown on the calendar` : `All ${all.length} types · tap to choose which to show`,
+          stat: week.data ? wk.filter((e) => e.category === ck).length : "…", note: "this week" };
+      }),
+      { id: "schedule", label: "My schedule", icon: UserSearch, tone: "system", desc: "Add staff or residents, pick a location and a date range", stat: who.length ? who.length : "Me", note: who.join(", ") || "just my schedule" },
+      { id: "calendar_open", label: "My calendar", icon: CalendarRange, tone: "financial", desc: "Day, week and month views with New event and New task",
+        stat: week.data ? wk.filter((e) => (e.start_time || "").slice(0, 10) === today).length : "…", note: `today · ${wk.length} this week` },
+    ];
+    const cur = cards.find((c) => c.id === ct.tab);
+    return (
+      <div ref={ct.ref} data-testid="sch-calendar" className="p-5 space-y-3 text-xs">
+        {ct.deck ? <CardDeck testid="sch-cards" items={cards} onOpen={(id) => ct.open(id === "calendar_open" ? "calendar" : id)} />
+          : <>
+            <CardsBack testid="sch-cards-back" label={cur?.label} onClick={ct.close} />
+            {ct.tab === "schedule" ? <div data-testid="sch-cards-schedule" className="space-y-3"><ScheduleFields meta={meta.data} value={filters} onChange={setFilters} me={me} />
+              <button type="button" onClick={clearFilters} data-testid="sch-filters-clear" className="text-nex-gold text-[10px] font-mono uppercase tracking-[0.18em]">Reset to just me</button></div>
+              : <div data-testid={`sch-cards-types-${ct.tab}`} className="divide-y divide-white/5"><TypeChecklist big meta={meta.data} category={ct.tab} value={filters} onChange={setFilters} /></div>}
+            <button type="button" onClick={() => ct.open("calendar")} data-testid="sch-cards-view-calendar" className={`${btnGold} w-full py-2.5 mt-2`}>View my calendar</button>
+          </>}
+      </div>
+    );
+  }
   return (
     <div data-testid="sch-calendar" className="flex flex-col h-full min-h-0">
+      {ct.compact && <div className="px-4 pt-3"><CardsBack testid="sch-cards-back" className="" label="My calendar" onClick={ct.close} /></div>}
       <div className="px-4 py-2.5 border-b border-white/10 flex flex-wrap items-center gap-2">
         <CalendarDays className="h-4 w-4 text-nex-gold" />
-        <button type="button" onClick={() => setShowFilters((v) => !v)} data-testid="sch-toggle-filters" className="p-1.5 text-nex-muted hover:text-nex-gold"><SlidersHorizontal className="h-4 w-4" /></button>
+        {!ct.compact && <button type="button" onClick={() => setShowFilters((v) => !v)} data-testid="sch-toggle-filters" className="p-1.5 text-nex-muted hover:text-nex-gold"><SlidersHorizontal className="h-4 w-4" /></button>}
         <button type="button" onClick={() => setAnchor(new Date())} data-testid="sch-today" className={btnGold}>Today</button>
         <button type="button" onClick={() => setAnchor((a) => STEP[view](a, -1))} data-testid="sch-prev" className="p-1 text-nex-silver"><ChevronLeft className="h-4 w-4" /></button>
         <button type="button" onClick={() => setAnchor((a) => STEP[view](a, 1))} data-testid="sch-next" className="p-1 text-nex-silver"><ChevronRight className="h-4 w-4" /></button>
@@ -74,7 +112,7 @@ export default function SchCalendarContent() {
       </div>
       <div className="px-4 py-1.5 border-b border-white/10"><Legend meta={meta.data} /></div>
       <div className="flex flex-1 min-h-0 flex-col md:flex-row">
-        {showFilters && <Filters meta={meta.data} value={filters} onChange={setFilters} me={me} onClear={clearFilters} />}
+        {showFilters && !ct.compact && <Filters meta={meta.data} value={filters} onChange={setFilters} me={me} onClear={clearFilters} />}
         <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
           <TasksBar view={view} anchor={anchor} data={tasks.data} names={names} onChanged={reloadTasks} onAdd={(d) => openTaskForm(openWindow, { date: d })} onEdit={(t) => openTaskForm(openWindow, { task: t })} />
           {evs.error ? <ErrorBox testid="sch-events-error" error={evs.error} onRetry={reload} />
