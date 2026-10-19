@@ -1,0 +1,36 @@
+{
+  "summary": "Retested the iteration_131 fixes on Z-WILL SMITH. Backend: 16/16 pytest pass (7 new iter132 tests plus the 9 iter131 regression tests, including the 3 that failed before). UI checked at 1920 desktop and 390x844 phone. Roadmap: setting q1 current to 6 and q2 target to 10 in the UI now shows '6 → 8 (gap 2)' and '4 → 10 (gap 6)' in roadmap-baseline-scores, and the pillar summary updates too. At 390px all 60 roadmap selects stay inside the viewport (furthest right edge 370). Vocation: a no-op save from the UI and from the API logs no edit and leaves readiness unchanged. Changing only the employer logs only 'employer'. None→''/[]/false is not logged. Documents: PATCH {is_phi:false} on medical_record and court_order documents keeps is_phi true. Phone: the check-in edit notes input is full width (324px, on its own line). All 114 check-in pencil/trash buttons end by 357px. The document edit name input is full width. Page scrollWidth is 390. Regression: Edit toggles show on Profile, Vocation, Roadmap, Notes, Check-ins, Phase, Documents and Reviews and on none of Calendar, Life Skills, Financial, Memo Board or Archive. Note edit, review edit and document edit (with the PHI checkbox forced and locked for medical_record) save in the UI. The phase form is hidden until Edit is clicked. The check-in edit row opens and cancels. No 'Next 7 days' banner. All Z-WILL data was restored from the Mongo snapshot (resident, document and C2C records verified equal). The temp review and the TEMP case notes (including leftovers from iter131) were hard-deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/re/residents/{rid}/baseline/answers", "issue": "The sync copies the full C2C answers into re_residents.roadmap.baseline.answers, including 'narrative' and 'narrative_source', which the old snapshot didn't have. After any staff edit, the Roadmap tab starts showing the resident's narrative quotes under every score. Confirm this is intended; if not, copy only question_no/pillar/title/current/target/gap."},
+      {"endpoint": "PATCH /api/re/residents/{rid}/baseline/answers", "issue": "Still open from iteration_131: staff can save target < current (the resident submit rejects this)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Roadmap milestones after score edit", "issue": "Milestone rows show their own imported current_score→target_score (e.g., 'Physical Fitness & Stamina 3→8'), so after editing a baseline score the milestone header disagrees with the self-assessment (6 → 8). Low priority; they're imported old-platform milestones.", "affected_selectors": ["[data-testid^='roadmap-milestone-toggle-']"]}
+    ],
+    "design_issues": [
+      {"screen": "Documents tab", "issues": ["The helper text still says 'Read-only · upload in Document Engine…' even though an Edit toggle now exists. Update the copy."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_resident_card_edits_iter132.py", "/app/backend/tests/test_resident_card_edits_iter131.py", "/app/test_reports/pytest/pytest_results_iter132.xml"],
+  "action_items": [
+    "Optional: decide whether narratives should appear in roadmap.baseline after a staff edit (they currently do because the full C2C answers are copied)",
+    "Optional: change the Documents 'Read-only' helper text now that editing exists",
+    "Optional: decide whether staff edits may set target < current"
+  ],
+  "critical_code_review_comments": [
+    "baseline.py staff_edit: roadmap.baseline sync is guarded by completed_at, which is good. The C2C branch doesn't push to roadmap.baseline.edits (the legacy branch does), so edit history lives only on the C2C record. That's fine, but it's inconsistent",
+    "residents.py edit_vocation: the readiness compare and the blank filter are correct; the one-line dict comprehensions are hard to read and could be split for maintainability",
+    "documents.py edit: the PHI lock now uses the existing type (upd.get('document_type', doc.get('document_type')))"
+  ],
+  "updated_files": ["/app/backend/tests/test_resident_card_edits_iter132.py"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "100% of requested checks"},
+  "seed_data_creation": "Temp only: review TEST_UIREVIEW_iter131 and TEMP_iter132 note (both removed). Z-WILL resident, document 09eb1ecc and C2C records restored from snapshot and verified equal.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_resident_card_edits_iter132.py tests/test_resident_card_edits_iter131.py -n0 (restores in finally). For UI: python tests/_snap_iter131.py snap → review_add → UI tests → restore. Note: restore deletes the temp review, so re-run review_add if you need it again. Login through the API, set localStorage nex_token, go to /admin/w/campus_residents and click campus-resident-row-{rid}. Edit toggles are {tab}-edit / {tab}-done. On phone, use resident-card-{tab} and resident-cards-back."
+}

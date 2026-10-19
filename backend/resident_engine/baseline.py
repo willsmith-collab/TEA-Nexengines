@@ -165,7 +165,7 @@ def build(db, get_user) -> APIRouter:
                                      {"$set": {"answers": answers, "pillar_summary": summarize(answers), "edited_at": ts, "edited_by": who},
                                       "$push": {"edits": {"at": ts, "by": who, "changes": changes}}})
             await db.re_residents.update_one({"id": rid, "roadmap.baseline.completed_at": rec["completed_at"]},
-                                             {"$set": {"roadmap.baseline.answers": answers, "roadmap.baseline.pillar_summary": summarize(answers),
+                                             {"$set": {"roadmap.baseline.answers": [{k: v for k, v in a.items() if not k.startswith("narrative")} for a in answers], "roadmap.baseline.pillar_summary": summarize(answers),
                                                        "roadmap.baseline.edited_at": ts, "roadmap.baseline.edited_by": who}})
         return {"ok": True, "changed": len(changes), "record": await current(db, rid)}
 

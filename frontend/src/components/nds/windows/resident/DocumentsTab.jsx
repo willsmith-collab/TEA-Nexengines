@@ -50,7 +50,7 @@ export default function DocumentsTab({ resident, manage = false }) {
       {!manage && <EditToggle editing={editing} setEditing={(v) => { setEditing(v); setEdit(null); }} label="Edit documents" testId="documents" />}
       {!manage && (
         <div className="flex items-center gap-2">
-          <p data-testid="documents-readonly-note" className="text-[11px] text-nex-muted">Read-only · upload in Document Engine → Resident Files · archive from Campus Residents → Archive tab · {data.active_count} active</p>
+          <p data-testid="documents-readonly-note" className="text-[11px] text-nex-muted">Upload in Document Engine → Resident Files · archive from the Archive card · {data.active_count} active</p>
           <label className="ml-auto text-[11px] text-nex-muted inline-flex items-center gap-1.5"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} data-testid="documents-show-archived" /> Show archived</label>
         </div>
       )}
