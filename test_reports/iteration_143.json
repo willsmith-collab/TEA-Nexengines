@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of the AI review now inside the dashboard Fix panel (PillarFixPanel). I logged in as qa.sa, opened the Pillar Verification card, and clicked Fix here for Z-WILL SMITH. Both answered rows (PILLAR_2_VOCATION, PILLAR_3_SPIRIT) show the AI review box above the textarea: relevance chip (On topic 96/100 and 94/100), integrity chip ('Looks genuine'), summary, reason, and 5 style choices (Pastoral, Mentor, Tough Love, Brotherly Advice, Congratulatory). The draft fills the textarea on its own (1398 and 1390 chars, both at least 250) and Verify pillar is enabled. I picked Tough Love and clicked 'Redraft in this style'. That gave toast 'New draft · Tough Love', replaced the text (249 words before, 279 after, 1552 chars), and the relevance and summary refreshed. A manual edit stayed in place after waiting 15s. Fix panels for 2 non-Z residents (Amber Furr, Kelsea Housand) also loaded ready AI reviews and drafts. I saw no page errors or crashes. I did NOT click Verify on anyone.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PillarFixPanel / AIReview style picker", "issues": ["Picking a style chip only selects it. Nothing redrafts until the user also clicks 'Redraft in this style'. This is a 2-step flow. If the user expects one click to redraft, think about starting the redraft when the chip is clicked, or add a hint."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional UX: start the redraft on style-chip click, or add a hint that the user must press 'Redraft in this style'. Today, picking a chip alone does not change the text.",
+    "Minor: the stored Mentor draft for Z-WILL VOCATION was 249 words, just under the 250-300 word target. Consider making the word target stricter in the prompt."
+  ],
+  "critical_code_review_comments": [
+    "AIReview polls only while status is pending, and onDraft(text, false) respects edited.current. Manual edits are safe from the poll. A redraft (force=true) overwrites edits, which is intended.",
+    "The redraft POST runs the LLM synchronously, with up to 2 attempts of 90s each. Slow model responses can hit ingress timeouts. Consider moving to background run plus polling, as the initial review does.",
+    "GET /ai-review on any resident_submitted assignment with no review starts an LLM job. Just opening a Fix panel costs LLM credits. This is acceptable, but be aware of it."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "None. The ai_review for Z-WILL SMITH VOCATION (aid c73685f2-4fa6-4c6a-b160-1bf41248264a) was redrafted, so its tone is now tough_love.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: qa.sa at /admin/login (login-email, login-password, Enter). Click rd-card-pillar_verification, then rd-fix-btn-a142a15d-3913-4c9c-820c-ed389613c8d9 (Z-WILL SMITH). Rows: pfix-PILLAR_2_VOCATION (aid c73685f2-...) and pfix-PILLAR_3_SPIRIT (aid ce2f412e-...). The AI testids use the assignment id: ai-review-{aid}, ai-tone-{key}-{aid}, ai-redraft-{aid}, ai-summary-{aid}. Both Z-WILL pillars are still unverified."
+}

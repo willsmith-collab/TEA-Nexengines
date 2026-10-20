@@ -658,3 +658,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Pending (assigned, awaiting resident) pillars are hidden from Pillar Verification and per-pillar cards; resurface as "Overdue" after 7 days (WAIT_DAYS in resident_dashboard.py). Resident submissions return to Need Action for staff review.
 - Dashboard card sheet now refreshes live after a Fix Panel action.
 - Pillar Verification card = only resident_submitted (awaiting staff reply); stale >14d moved to Pillar Assignment; overdue only on per-pillar cards. PillarFixPanel filters rows by card mode. selected_option object render crash fixed (iteration_142).
+- Dashboard PillarFixPanel verify rows now include AIReview (5 styles, auto draft, redraft) — tested iteration_143.
