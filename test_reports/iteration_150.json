@@ -1,0 +1,23 @@
+{
+  "summary": "Weekly Check-In 'Fix here' rework verified end to end. Backend: GET /api/re/checkins/areas-preview returns 10 areas in order + latest + draft_id; 401 unauth / 404 bad resident / 422 missing param; draft_id/latest update after POST; duplicate-week POST -> 409; employment/mood PATCH persists (6/6 pytest). UI (desktop 1920 + mobile 390): Z-Andrew without draft shows wk-fix-latest ('No weekly check-in on file yet.'), wk-fix-start, wk-fix-preview (5 to-do + '4 areas complete'). Start -> 'Check-in started' toast, draft for 2026-10-20 (ET) Week 2 opens immediately in panel with employment/mood selects (save on change, persisted), 10 questions + Save answers, Still to do list with Complete it + note inputs, Submit for review rendered AFTER the list. Reopening Fix here goes straight to draft detail (no Start button). Full submit with notes works (counted, $30 program cost) - also works when typing notes and clicking Submit directly (flush). Card updates after closing the sheet (36->35 need, 2->3 done, Andrew row 'Last counted 2026-10-20'). Z-Tim (already has week 2 check-in) Start -> toast 'Week 2 already has a check-in for this resident', stays on preview. Mobile 390: no horizontal overflow in preview, draft or submitted states.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "WeeklyCheckinFix -> WorkflowContent", "issue": "After Submit for review inside the panel, the resident's row text in the still-open sheet stays stale ('saved as draft, not submitted') and the row stays under Need action until the whole sheet is closed. WorkflowContent's submit action never calls the dashboard's onChanged (only Start does). Low priority: it refreshes once the sheet is closed.", "selector": "rd-person-{id}", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_checkin_fix_preview.py", "/app/test_reports/pytest/checkin_fix_150.xml", "/app/tests/ck149_setup.py"],
+  "action_items": ["Optional: pass onChanged into WorkflowContent (or listen for status changes) from WeeklyCheckinFix so the sheet row/counts refresh right after submit, not only when the sheet closes"],
+  "critical_code_review_comments": [
+    "areas_preview relies on resident_for for auth/scope and does not call require_cm like the other check-in routes. Check this matches the intended roles.",
+    "WeeklyCheckinFix computes the ET date on the client (etToday) while areas_preview uses the server's ET date. These are the same today, but they could differ if the client clock is wrong."
+  ],
+  "updated_files": ["/app/backend/tests/test_checkin_fix_preview.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% (1 low-priority staleness issue)"},
+  "seed_data_creation": "None left behind. Z-Andrew drafts/submits were created during tests and removed via tests/ck149_setup.py cleanup (checkins, answers, payouts, transactions).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Today (server) = 2026-10-20 ET. Z-Andrew (deca1816...) and Z-Heather have no check-ins (use them for Start). Z-Tim and Z-WILL already have submitted check-ins for the current program week, so use them to test the 409. Clean up with: REACT_APP_BACKEND_URL=... python3 /app/tests/ck149_setup.py cleanup (Andrew only). Submit testid: re-ck-{cid}-submit; question options: [data-testid=re-ck-q-{n}] button."
+}
