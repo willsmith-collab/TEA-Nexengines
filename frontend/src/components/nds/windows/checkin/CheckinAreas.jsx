@@ -38,7 +38,7 @@ export default function CheckinAreas({ rec, reload }) {
             </div>
             {!a.ok && (d.locked ? <div className="text-xs text-nex-silver pl-6">Note: {a.note || "—"}</div>
               : <input value={notes[a.key] || ""} onChange={(e) => setNotes((x) => ({ ...x, [a.key]: e.target.value }))} placeholder="Why isn't this complete? (required)"
-                data-testid={`re-ck-area-note-${a.key}`} className={`${field} w-full ml-6 max-w-[calc(100%-1.5rem)]`} />)}
+                data-testid={`re-ck-area-note-${a.key}`} className={`${field} block w-[calc(100%-1.5rem)] ml-6 box-border`} />)}
           </li>
         ))}
       </ul>

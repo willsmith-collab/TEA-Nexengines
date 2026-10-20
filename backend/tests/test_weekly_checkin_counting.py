@@ -66,6 +66,18 @@ def _review(s, rid, *days):
     return r.json()
 
 
+def _cover(s, cid, note="TEST_ area note"):
+    """New rule: every not-ok profile area needs a >=5 char note before submit."""
+    bad = [a["key"] for a in s.get(f"{API}/re/checkins/{cid}/areas", timeout=30).json()["areas"] if not a["ok"]]
+    if bad:
+        assert s.patch(f"{API}/re/checkins/{cid}/area-notes", json={"notes": {k: note for k in bad}}, timeout=30).status_code == 200
+
+
+def _submit(s, cid):
+    _cover(s, cid)
+    return s.patch(f"{API}/re/checkins/{cid}/submit", timeout=30)
+
+
 # --- prefill ---
 def test_prefill_latest_non_voided(s):
     db = _db()
@@ -100,13 +112,13 @@ def test_prefill_no_auth():
     assert requests.get(f"{API}/re/checkins/prefill", params={"resident_id": TIM}, timeout=30).status_code in (401, 403)
 
 
-# --- review gate ---
+# --- review gate (review is now one of the 9 profile areas; a note can cover it) ---
 def test_submit_blocked_without_review(s):
     c = _ck(s, HEATHER, "2026-10-10")
     STATE["heather_ck"] = c["id"]
     r = s.patch(f"{API}/re/checkins/{c['id']}/submit", timeout=30)
     assert r.status_code == 422
-    assert "weekly review" in r.json()["detail"].lower()
+    assert "Weekly Review" in r.json()["detail"] and "Review every area" in r.json()["detail"]
     assert s.get(f"{API}/re/checkins/{c['id']}", timeout=30).json()["status"] == "draft"
 
 
@@ -123,7 +135,9 @@ def test_submit_ok_with_inserted_review(s):
                                        "reviewed_by": {"id": "x", "name": "TEST"}, "summary": "TEST_ok"})
     p = s.get(f"{API}/re/checkins/prefill", params={"resident_id": HEATHER, "checkin_date": "2026-10-10"}, timeout=30).json()
     assert p["review"]["reviewed_at"].startswith("2026-10-05")
-    r = s.patch(f"{API}/re/checkins/{STATE['heather_ck']}/submit", timeout=30)
+    rv = next(a for a in s.get(f"{API}/re/checkins/{STATE['heather_ck']}/areas", timeout=30).json()["areas"] if a["key"] == "review")
+    assert rv["ok"] is True
+    r = _submit(s, STATE['heather_ck'])
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "submitted" and r.json()["counted"] is True
 
@@ -132,7 +146,7 @@ def test_submit_ok_with_inserted_review(s):
 def test_first_checkin_counted_with_payout(s):
     _review(s, TIM, "2026-10-10", "2026-10-16", "2026-10-24")
     c = _ck(s, TIM, "2026-10-10", income_this_week=400, savings_contribution=50)
-    r = s.patch(f"{API}/re/checkins/{c['id']}/submit", timeout=30)
+    r = _submit(s, c['id'])
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["counted"] is True and d["program_cost"] == 30 and d["payout_amount"] == 15 and d["in_kind_amount"] == 15
@@ -153,7 +167,7 @@ def test_prefill_after_counted(s):
 
 def test_second_checkin_under_7_days_not_counted(s):
     c = _ck(s, TIM, "2026-10-16")
-    d = s.patch(f"{API}/re/checkins/{c['id']}/submit", timeout=30).json()
+    d = _submit(s, c['id']).json()
     assert d["status"] == "submitted" and d["counted"] is False
     assert d["program_cost"] == 0 and d["payout_amount"] == 0 and d.get("payout_id") is None
     assert "6 days" in d["not_counted_reason"] and "2026-10-10" in d["not_counted_reason"]
@@ -162,15 +176,15 @@ def test_second_checkin_under_7_days_not_counted(s):
 
 def test_third_checkin_after_7_days_counted(s):
     c = _ck(s, TIM, "2026-10-24")
-    d = s.patch(f"{API}/re/checkins/{c['id']}/submit", timeout=30).json()
+    d = _submit(s, c['id']).json()
     assert d["counted"] is True and d["payout_id"]
     assert _db().fin_session_payouts.count_documents({"checkin_id": c["id"], "status": "draft"}) == 1
 
 
 def test_exactly_7_days_counted(s):
     _review(s, ANDREW, "2026-10-10", "2026-10-17")
-    a = s.patch(f"{API}/re/checkins/{_ck(s, ANDREW, '2026-10-10')['id']}/submit", timeout=30).json()
-    b = s.patch(f"{API}/re/checkins/{_ck(s, ANDREW, '2026-10-17')['id']}/submit", timeout=30).json()
+    a = _submit(s, _ck(s, ANDREW, '2026-10-10')['id']).json()
+    b = _submit(s, _ck(s, ANDREW, '2026-10-17')['id']).json()
     assert a["counted"] is True and b["counted"] is True
 
 

@@ -1,0 +1,40 @@
+{
+  "summary": "Weekly check-in profile-area gate + Resident Dashboard weekly_checkin/money texts. Backend: new tests/test_checkin_areas.py 12/12 pass. Updated the obsolete tests/test_weekly_checkin_counting.py: added _cover/_submit helpers that note every not-ok area, and the review-gate test now expects 'Review every area ... Weekly Review'. It passes 17/17. Verified: the card texts 'Never checked in', 'Last counted 2026-10-20 (0d ago)', 'Last check-in D · saved as draft, not submitted · Never counted' and 'Last check-in 2026-10-18 · submitted, not counted (Only 4 days from the counted check-in on 2026-10-14 ...) · Last counted 2026-10-14 (Nd ago)'. Money card texts match the new format for all residents. /areas returns the 9 keys in order with {key,label,ok,text,note}, plus ready and locked flags. area-notes ignores unknown keys. A 4-char note does not cover an area. Submit returns 422 listing exactly the uncovered labels, and a partial cover still leaves the rest listed. With all notes it submits, and area_review is stored. After submit: /areas returns locked:true, area-notes returns 409, and resubmit returns 409. /areas returns 404 for an unknown id and 401/403 without auth. GET /api/fin/paychecks-owed works (owed_rows refactor). UI at 1920 on Z-Heather: Weekly Check-In card -> Fix here -> rd-fix-weekly-checkin shows only her check-ins (0), and New check-in has the resident prefilled. Created a draft and opened it. The Profile areas list showed 5/9 covered with note inputs only on the not-ok areas. Submit for review was blocked with the toast 'Review every area before submitting... Weekly Review, Next-week schedule, Rent paid, Incidents'. A 4-char note still showed 5/9 covered. With full notes it showed 9/9, Save gave 'All areas covered · ready to submit', Submit worked (status SUBMITTED, Counted Yes), and the list switched to the locked view showing the notes. The dashboard row showed the draft text before submit. The re_checkins window list -> draft detail also shows the list (4/9 for Z-Andrew). The Paycheck Review owed tab loads ('Owed from invoices · 36'). Mobile 390: document scrollWidth 390 and sheet scrollWidth equals clientWidth (no horizontal scroll). However, the note inputs overflow the Profile areas card border visually.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/re/checkins/{id}/areas", "issue": "Submitted or reviewed check-ins made before this feature have no area_review, so the endpoint returns areas:[] with locked:true and the UI shows '0/0 covered · recorded at submit'. Hide the list or show 'Not recorded (submitted before area review)'."},
+      {"endpoint": "_areas (weekly_checkins.py)", "issue": "Pillars text joins per-pillar texts without the pillar name, e.g. 'Overdue · no answer in 11d · Overdue · no answer in 11d · ...' (4x). Prefix each with the pillar label (Case Mgmt/Life Skills/Spiritual/Check-In)."},
+      {"endpoint": "_areas", "issue": "There is no guard if the resident doc is missing: res=None -> TypeError (500). This is an edge case for an archived or deleted resident."},
+      {"endpoint": "PATCH /area-notes", "issue": "str(v) on a null value stores the text 'None' (5 chars), which counts as a valid note. Reject or skip non-string values."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CheckinAreas note input", "issue": "Note inputs use 'w-full ml-6 max-w-[calc(100%-1.5rem)]'. The max-w is not taking effect (input width = li width = 273px), so the input is shifted 24px and overflows the li and the card border. Measured at 390: card right 357, input right 364. Use a wrapper with pl-6 plus a w-full input, or w-[calc(100%-1.5rem)].", "selector": "[data-testid^='re-ck-area-note-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Fix panel (rd-fix-weekly-checkin)", "issues": ["The '1 AWAITING REVIEW' chip is the global count, not this resident's, which is misleading inside a single-resident panel.", "The header 'Review' button is disabled in the list view even though the resident is known (prefill it from initial.resident).", "Check-in date uses the native <input type=date> picker (pre-existing).", "The check-in detail shows 'Created — · date' (created_by is missing on check-ins; it uses completed_by)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_checkin_areas.py", "/app/backend/tests/test_weekly_checkin_counting.py", "/app/test_reports/pytest/checkin_areas.xml", "/app/test_reports/pytest/weekly_checkin_counting.xml"],
+  "action_items": [
+    "LOW: fix the note input overflow in CheckinAreas.jsx.",
+    "LOW: label each pillar in the Pillars area text.",
+    "LOW: handle old submitted check-ins with no area_review (empty 0/0 list).",
+    "LOW: validate note values (skip null/non-string) in area-notes.",
+    "Stale tests unrelated to this change are now failing; update them. test_resident_dashboard_tier3 (test_18_cards, test_active_only) and test_dashboard_memos_card: need+done==active no longer holds because the pillar_verification pill is now hidden (None) for pending residents. test_dashboard_memos_card expects '1 open thread(s)' but Z-WILL has 2 memos. test_checkin_board TestPortalAnswer gets 403 because portal answers are now staff-recorded. IMPORTANT: test_checkin_board.py and test_weekly_checkin_counting.py cleanup deletes ALL re_checkins for Z-Tim/Z-Andrew/Z-Heather, including Z-Tim's counted 2026-10-18 check-in. I backed it up and restored it."
+  ],
+  "critical_code_review_comments": [
+    "The submit gate uses live dashboard pills (current state), not state as of checkin_date. Backdated check-ins are judged on today's data. This is acceptable but worth knowing.",
+    "compute_pills runs the full owed_rows + every collection scan per /areas call, for a single resident. It's fine at the current scale.",
+    "_checkin_text only considers the latest check-in by checkin_date. A draft dated earlier than the last counted one won't surface on the card."
+  ],
+  "updated_files": ["/app/backend/tests/test_checkin_areas.py", "/app/backend/tests/test_weekly_checkin_counting.py"],
+  "success_rate": {"backend": "100% (29/29 feature tests)", "frontend": "95% (one minor CSS overflow)"},
+  "seed_data_creation": "None left behind. Test check-ins/payouts for Z-Andrew and Z-Heather were deleted from Mongo (no DELETE endpoint exists). Z-Tim's 2026-10-18 counted check-in and payout were restored after the destructive old tests ran. Z-WILL's 2026-10-20 check-in was untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login is qa.sa@theexchangealliance.org / QaSuper2026!x at /admin/login. The dashboard is at /admin (rd-card-weekly_checkin -> rd-fix-btn-{rid} -> rd-fix-weekly-checkin). The window is at /admin/w/re_checkins (tab re-ck-tab-list). The submit button is re-ck-{id}-submit. pytest.ini uses xdist, so pass -n0 for stateful files. Back up Z-Tim's check-ins before running test_checkin_board.py or test_weekly_checkin_counting.py (their cleanup wipes them). The server date is 2026-10-20."
+}
