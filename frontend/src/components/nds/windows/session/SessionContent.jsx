@@ -66,7 +66,7 @@ function SubmitStep({ areas, notes, onSubmit, busy, result, basics }) {
       <ul className="space-y-1">{ordered.map((a) => (
         <li key={a.key} className="flex items-start gap-2 text-sm" data-testid={`ss-sum-${a.key}`}>
           {a.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" /> : covered(a, notes) ? <AlertTriangle className="h-4 w-4 text-sky-300 shrink-0" /> : <AlertTriangle className="h-4 w-4 text-yellow-300 shrink-0" />}
-          <span className="text-nex-silver">{a.label}</span><span className="text-xs text-nex-muted break-words min-w-0">{a.ok ? "complete" : notes[a.key] ? `noted: ${notes[a.key]}` : "needs a fix or a note"}</span>
+          <span className="text-nex-silver">{a.label}</span><span className="text-xs text-nex-muted break-words min-w-0">{a.ok ? "complete" : covered(a, notes) ? `noted: ${notes[a.key]}` : notes[a.key] ? "note too short (5+ letters)" : "needs a fix or a note"}</span>
         </li>))}</ul>
       <button type="button" disabled={busy || missing.length > 0} onClick={onSubmit} data-testid="ss-submit" className={`${btnGold} inline-flex items-center gap-1.5`}>
         {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Send className="h-3 w-3" />} Submit check-in</button>

@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend-only retest of the Sit-Down Session fixes from iteration_151, as QA SA. Desktop 1920 with Z-Andrew; mobile 390 with Z-Heather. All 5 fixes pass. (1) A first-time session start under React StrictMode never showed ss-error. The backend log shows exactly 1 areas-preview call and 1 POST /api/re/checkins (201, no 409) per resident, and the DB has exactly 1 re_checkins record per resident. (2) With employment and mood unset: the Conversation chip is not green (no check icon), ss-submit is disabled, and ss-missing reads 'Still open: Employment & mood (Conversation step), ...'. After every area was given a note, it read only 'Still open: Employment & mood (Conversation step)'. With employment set but mood still empty, the chip stays not-done. With both set, the chip turns green with a check icon, ss-submit enables and ss-missing goes away. (3) After submit, only ss-done shows. ss-steps, ss-back, ss-next, ss-submit, ss-note-* and ss-fix-* are all gone. The only toast is 'Check-in submitted', and the backend log has 0 409 responses. (4) The header shows 'Weekly check-in 2026-10-20 · Week 2', matching week_number=2 in the DB. (5) The ss-sum order is questions, paychecks, rent, schedule, pillars, incidents, memos, room, intake, review. Regression: chip and ss-next navigation work, notes save on blur, and the DB record is status=submitted, counted=true, with employment, mood and area_notes saved. Mobile 390 has no horizontal overflow on any step and the done screen renders cleanly. Test check-ins were cleaned up afterwards.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Submit step", "issues": ["Still there from iteration_151 (low): a note shorter than 5 characters shows as 'noted: abc' but still counts as missing. Show 'note too short' instead."]}
+    ]
+  },
+  "test_report_links": ["/app/tests/ss151_state.py", "/app/tests/ss151_cleanup.py"],
+  "action_items": ["Optional: show 'note too short' in the ss-sum row when a note is shorter than 5 characters"],
+  "critical_code_review_comments": [
+    "openDraft caches its promise per resident for 2s, including a rejected one. Reopening within 2s after a real error reuses that error. Harmless, but you could delete the cache entry right away when it rejects.",
+    "The active step chip always uses the gold style, so the Conversation chip only turns green once you leave that step. This is expected, just noting it for testers."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "Created and submitted check-ins for Z-Andrew and Z-Heather, then removed them with /app/tests/ss151_cleanup.py",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Z-Andrew (deca1816-...) and Z-Heather (988b98c4-...) have no check-ins again after cleanup. To check the state run python3 /app/tests/ss151_state.py; to clean up run python3 /app/tests/ss151_cleanup.py. To open a session: /admin/login → rd-card-weekly_checkin → [data-testid=rd-sheet] [data-testid=start-session-{id}]. Selects: re-ck-draft-employment / re-ck-draft-mood. Check the Conversation chip's green state from another step (the active chip is gold)."
+}
