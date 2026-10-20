@@ -1,0 +1,30 @@
+{
+  "summary": "Tested Paychecks Owed (backend + UI). Backend: 7/7 pytest pass (tests/test_paychecks_owed.py). GET returns {owed,count,total}. The default split is right on every row (rent min 175, CM min 125, rest checking). Only active residents and non-voided invoices are listed, and lines are only listed if they have no paycheck or a voided one. POST creates a pending_verification paycheck (gross, employer, period, source_info.kind=invoice/line_id/invoice_short_id all correct) and the line leaves the list. A second POST returns 409, an unbalanced split returns 422, and voiding puts the line back (prev_paycheck_id set), after which it can be created again. Dismiss with an empty note returns 422. Dismiss with a note hides the line, and a later create or dismiss returns 409. Bulk create with 2 ids plus a duplicate id plus a bad id gives created=2 and skipped=[bad]. A missing line returns 409 and no auth returns 401/403. UI at 1920: default tab 'Owed from invoices · 40', 'Old platform' chips on 36 legacy rows, Edit split shows 5 inputs. The balance text changes from 'Split balanced' to '$200.00 left to split' and Create is disabled when unbalanced. Already paid needs a note before Clear line is enabled. Create with a custom split (CM 100 / savings 25) gave a toast, removed the row, lowered the count, and the split was saved in the DB. Clear line removed the row. Create all opened a confirm ('Create 39 paychecks ($16,491.33)...'), it was dismissed and nothing changed. The Duplicates (0) and All flagged (6) tabs work. Mobile 390: scrollWidth 390, no overflow. FOUND A REAL BUG in old-platform (legacy) matching: creating a paycheck for one legacy line also hides other legacy lines of the same resident. Reproduced: Q Burgess has 2 legacy lines of $546.88 (C095028E and 33872B0A). Creating 1 paycheck took the count from 40 to 38.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/fin/paychecks-owed (_owed legacy matcher) + POST /bulk/create-all", "issue": "The legacy match pool `pcs` includes paychecks that were just created from other invoice lines (source_info.kind='invoice'). After one paycheck is created for legacy line A, that new paycheck 'matches' legacy line B of the same resident (same amount within 30 days, or overlapping week), so B disappears from Owed with no paycheck. Repro: tests/check_legacy_cascade.py (Q Burgess C095028E/33872B0A, count 40 -> 38 after creating 1). Create all is worse: each _make recomputes _owed, so lines hidden this way are put in 'skipped' and never get a paycheck. 36 of the 40 owed lines are legacy, so this would quietly drop real paychecks residents are owed.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/fin/paychecks-owed", "issue": "Sorted with reverse=True on (period_start, resident_name), so names inside a week are Z->A (Tina before Timothy). Probably meant newest week first and names A->Z."},
+      {"endpoint": "all /fin/paychecks-owed routes", "issue": "Only get_current_user is required, with no finance/admin role check. Confirm this matches the other fin routes."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_paychecks_owed.py", "/app/backend/tests/check_legacy_cascade.py", "/app/test_reports/pytest/pytest_paychecks_owed.xml"],
+  "action_items": [
+    "Fix the legacy matcher in paychecks_owed._owed: leave out of `pcs` any paycheck linked to an invoice line (source_info.kind=='invoice' with a line_id, or any id in fin_invoice_lines.paycheck_id). Better still, only match against legacy-migration or self-reported paychecks. Also put paycheck ids already linked to lines into `used` first. Then re-run tests/check_legacy_cascade.py: the count should drop by exactly 1.",
+    "Optional: sort names A->Z within each period."
+  ],
+  "critical_code_review_comments": [
+    "paychecks_owed.py: the legacy match pool is not limited to paychecks with no link to a line, which causes the cascade hiding bug above.",
+    "_overlap uses date.fromisoformat on full strings while _days slices [:10]. A datetime-style pay_period_start would give a 500. There are 0 such rows in preview now, but slicing both would be more consistent.",
+    "create_all calls _owed() once per line (O(n) full scans each time). That's fine at around 40 lines but grows as O(n^2)."
+  ],
+  "updated_files": ["/app/backend/tests/test_paychecks_owed.py", "/app/backend/tests/check_legacy_cascade.py"],
+  "success_rate": {"backend": "90% (7/7 pytest pass; 1 logic bug found by extra repro)", "frontend": "100%"},
+  "seed_data_creation": "None. Every paycheck created was voided (ef797a2d, a4e84945, plus the ones pytest and the repro made). The dismissed line fdca43de was unset in Mongo. Final state: 0 live QA invoice paychecks, 0 dismissed lines, owed count back to 40.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "UI: /admin/login then /admin/w/fin_paycheck_review. Run pytest tests/test_paychecks_owed.py (it cleans up after itself). Run tests/check_legacy_cascade.py to check the legacy cascade fix (it voids what it creates). Never confirm Create all on real data.",
+  "rca of the issue": "_owed builds pcs from all non-voided paychecks of the residents, including ones created by POST /paychecks-owed. Lines with a paycheck_id are filtered out, but their paychecks stay in the pool. The legacy branch then matches them to sibling legacy lines (same amount within 30 days, or 4+ days of overlap), so those siblings are hidden."
+}

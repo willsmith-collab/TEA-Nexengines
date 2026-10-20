@@ -54,7 +54,8 @@ def build(db, get_user) -> APIRouter:
         pcs = {}
         async for p in db[pc_c].find({"resident_id": {"$in": list({ln["resident_id"] for ln in lines})}, "status": {"$ne": "voided"}},
                                      {"_id": 0, "id": 1, "resident_id": 1, "pay_period_start": 1, "pay_period_end": 1, "gross_amount": 1, "source_info": 1}):
-            pcs.setdefault(p["resident_id"], []).append(p)
+            if not (p.get("source_info") or {}).get("line_id"):  # line-linked paychecks belong to their own line only
+                pcs.setdefault(p["resident_id"], []).append(p)
         used, out = set(), []
         for ln in sorted(lines, key=lambda x: x["created_at"]):
             inv = invs.get(ln["invoice_id"])
