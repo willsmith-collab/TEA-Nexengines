@@ -112,7 +112,7 @@ def test_prefill_no_auth():
     assert requests.get(f"{API}/re/checkins/prefill", params={"resident_id": TIM}, timeout=30).status_code in (401, 403)
 
 
-# --- review gate (review is now one of the 9 profile areas; a note can cover it) ---
+# --- review gate (review is now one of the 10 check-in areas; a note can cover it) ---
 def test_submit_blocked_without_review(s):
     c = _ck(s, HEATHER, "2026-10-10")
     STATE["heather_ck"] = c["id"]

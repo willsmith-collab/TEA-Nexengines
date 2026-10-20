@@ -16,7 +16,7 @@ export function WorkflowActions({ cfg, rec, onChanged }) {
   const run = async (a, val) => {
     setBusy(true);
     const body = a.amount ? (val ? { amount: Number(val) } : {}) : { note: val || "" };
-    try { await (cfg.client || finApi).patch(`${cfg.api}/${rec.id}/${a.name}`, body); toast.success(`${a.label} · done`); setMode(null); onChanged(); }
+    try { if (a.before) await a.before(rec); await (cfg.client || finApi).patch(`${cfg.api}/${rec.id}/${a.name}`, body); toast.success(`${a.label} · done`); setMode(null); onChanged(); }
     catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
   };
   const avail = cfg.actions.filter((a) => a.from.includes(rec.status) && (!a.sa || isSuper));

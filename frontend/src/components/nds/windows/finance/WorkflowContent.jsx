@@ -35,6 +35,7 @@ function Detail({ cfg, id, onBack }) {
           <div data-testid={`${cfg.testid}-details-tab`} className="p-5 space-y-4">
             {cfg.actionsLast && Extra && <Extra rec={rec} reload={load} cfg={cfg} />}
             <WorkflowActions cfg={cfg} rec={rec} onChanged={load} />
+            {cfg.After && <cfg.After rec={rec} reload={load} />}
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               {[...cfg.fields(rec), ["Created", `${rec.created_by?.name || "—"} · ${when(rec.created_at)}`], ...(rec.void_reason ? [["Void reason", rec.void_reason]] : [])].map(([k, v]) => (
                 <div key={k} className="space-y-0.5"><div className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">{k}</div><div className="text-sm text-nex-silver break-words">{v || "—"}</div></div>

@@ -8,7 +8,7 @@ import ReviewPanel from "@/components/nds/windows/pillar/ReviewPanel";
 import { Sparkles } from "lucide-react";
 import CheckinBoard from "@/components/nds/windows/checkin/CheckinBoard";
 import CheckinQuestions from "@/components/nds/windows/checkin/CheckinQuestions";
-import CheckinAreas from "@/components/nds/windows/checkin/CheckinAreas";
+import CheckinAreas, { flushAreaNotes } from "@/components/nds/windows/checkin/CheckinAreas";
 
 function CheckinReview({ resident }) {
   const [open, setOpen] = useState(false);
@@ -35,7 +35,7 @@ function DraftQuestions({ rec, reload }) {
   };
   return (
     <div className="space-y-2" data-testid="re-ck-draft-questions">
-      <CheckinQuestions key={rec.id} seed={rec.answers?.length ? { answers: rec.answers, source: "staff", submitted_at: rec.created_at } : null} onChange={(x) => setAns(x.answers ? x : null)} />
+      <CheckinQuestions key={rec.id} seed={rec.answers?.length ? { answers: rec.answers, source: "staff", submitted_at: rec.created_at } : null} onChange={(x) => setAns(x.answers && JSON.stringify(x.answers.map((a) => [a.no, a.option])) !== JSON.stringify((rec.answers || []).map((a) => [a.no, a.option])) ? x : null)} />
       <div className="flex justify-end"><button type="button" disabled={busy || !ans} onClick={save} data-testid="re-ck-questions-save" className={btnGold}>{busy ? "Saving…" : "Save answers"}</button></div>
     </div>
   );
@@ -75,7 +75,7 @@ export const CHECKIN_CFG = {
     { k: "rent_paid", label: "Rent paid", type: "number", optional: true }, { k: "case_management_paid", label: "Case management paid", type: "number", optional: true },
     { k: "mood_rating", label: "Mood (1–5)", type: "select", options: [1, 2, 3, 4, 5].map((n) => [String(n), String(n)]) }, { k: "general_notes", label: "Notes", type: "text", optional: true, wide: true }],
   actions: [
-    { name: "submit", label: "Submit for review", from: ["draft"], tone: "green" },
+    { name: "submit", label: "Submit for review", from: ["draft"], tone: "green", before: (rec) => flushAreaNotes(rec.id) },
     { name: "review", label: "Mark reviewed", from: ["submitted"], sa: true, tone: "green", note: true, optionalNote: true, placeholder: "Review notes (optional)" },
   ],
   row: (r) => <><span className="text-nex-silver font-medium">{r.resident_name}</span><span className="font-mono text-[10px] text-nex-muted">Week {r.week_number} · {r.checkin_date}</span><span className="text-xs text-nex-muted">mood {r.mood_rating ?? "—"}</span></>,
@@ -102,8 +102,8 @@ export const CHECKIN_CFG = {
   Extra: ({ rec, reload }) => (<>
     <DraftQuestions rec={rec} reload={reload} />
     <CheckinAreas rec={rec} reload={reload} />
-    <DraftExtras key={`${rec.id}-${rec.history.length}`} rec={rec} reload={reload} />
   </>),
+  After: ({ rec, reload }) => <DraftExtras key={`${rec.id}-${rec.history.length}`} rec={rec} reload={reload} />,
 };
 export default function ReCheckinsContent() {
   const [tab, setTab] = useState("board");

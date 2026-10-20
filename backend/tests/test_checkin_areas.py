@@ -1,4 +1,4 @@
-"""Weekly check-in profile-area gate (9 areas, note >=5 chars) + Resident Dashboard weekly_checkin/money card texts. Uses Z-Andrew only."""
+"""Weekly check-in profile-area gate (10 areas incl. check-in questions, note >=5 chars) + Resident Dashboard weekly_checkin/money card texts. Uses Z-Andrew only."""
 import os
 import re
 
@@ -10,7 +10,7 @@ BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
 API = f"{BASE_URL}/api"
 ANDREW = "deca1816-c1e9-46b7-8105-fec506831842"
 WILL = "a142a15d-3913-4c9c-820c-ed389613c8d9"
-KEYS = ["pillars", "review", "schedule", "paychecks", "rent", "incidents", "memos", "room", "intake"]
+KEYS = ["questions", "pillars", "review", "schedule", "paychecks", "rent", "incidents", "memos", "room", "intake"]
 ST = {}
 
 
@@ -24,6 +24,7 @@ def _cleanup(db):
     po = [p["id"] for p in db.fin_session_payouts.find({"$or": [{"checkin_id": {"$in": ck}}, {"resident_ids": ANDREW, "source": "weekly_checkin"}]}, {"id": 1})]
     db.fin_transactions.delete_many({"reference_id": {"$in": po}})
     db.fin_session_payouts.delete_many({"id": {"$in": po}})
+    db.re_checkin_answers.delete_many({"checkin_id": {"$in": ck}})
     db.re_checkins.delete_many({"resident_id": ANDREW})
 
 
@@ -76,6 +77,8 @@ def test_areas_shape(s):
     assert [a["key"] for a in d["areas"]] == KEYS
     for a in d["areas"]:
         assert set(a) == {"key", "label", "ok", "text", "note"} and isinstance(a["ok"], bool) and a["note"] == ""
+    q = d["areas"][0]
+    assert q["label"] == "Check-in questions" and q["ok"] is False and q["text"] == "0/10 answered"
     ST["bad"] = [a for a in d["areas"] if not a["ok"]]
     assert ST["bad"], "expected at least one incomplete area for Z-Andrew (review never saved)"
     assert d["ready"] is False
@@ -88,6 +91,45 @@ def test_submit_blocked_lists_areas(s):
     assert "Review every area" in det
     for a in ST["bad"]:
         assert a["label"] in det
+
+
+def test_submit_lists_questions_when_unanswered(s):
+    r = s.patch(f"{API}/re/checkins/{ST['ck1']}/submit", timeout=30)
+    assert r.status_code == 422 and "Check-in questions" in r.json()["detail"]
+
+
+# --- questions area: saving 10 answers turns it ok ---
+ANS10 = [{"no": n, "option": "a"} for n in range(1, 11)]
+
+
+def test_answers_make_questions_ok(s):
+    r = s.post(f"{API}/re/checkins", json={"resident_id": ANDREW, "checkin_date": "2026-10-28", "employment_status": "seeking", "mood_rating": 3}, timeout=30)
+    assert r.status_code == 201, r.text
+    cid = r.json()["id"]
+    q = s.get(f"{API}/re/checkins/{cid}/areas", timeout=30).json()["areas"][0]
+    assert q["key"] == "questions" and q["ok"] is False
+    assert s.patch(f"{API}/re/checkins/{cid}", json={"answers": ANS10[:9]}, timeout=30).status_code == 422
+    r = s.patch(f"{API}/re/checkins/{cid}", json={"answers": ANS10}, timeout=30)
+    assert r.status_code == 200, r.text
+    q = s.get(f"{API}/re/checkins/{cid}/areas", timeout=30).json()["areas"][0]
+    assert q["ok"] is True and q["text"] == "10/10 answered"
+    sub = s.patch(f"{API}/re/checkins/{cid}/submit", timeout=30)
+    assert sub.status_code == 422 and "Check-in questions" not in sub.json()["detail"]
+    _db().re_checkins.delete_one({"id": cid})
+
+
+def test_questions_note_covers(s):
+    r = s.post(f"{API}/re/checkins", json={"resident_id": ANDREW, "checkin_date": "2026-11-05", "employment_status": "seeking", "mood_rating": 3}, timeout=30)
+    assert r.status_code == 201, r.text
+    cid = r.json()["id"]
+    bad = [a["key"] for a in s.get(f"{API}/re/checkins/{cid}/areas", timeout=30).json()["areas"] if not a["ok"]]
+    assert "questions" in bad
+    s.patch(f"{API}/re/checkins/{cid}/area-notes", json={"notes": {k: "TEST_ why not" for k in bad if k != "questions"}}, timeout=30)
+    r = s.patch(f"{API}/re/checkins/{cid}/submit", timeout=30)
+    assert r.status_code == 422 and r.json()["detail"].endswith("Check-in questions"), r.json()
+    d = s.patch(f"{API}/re/checkins/{cid}/area-notes", json={"notes": {"questions": "Resident declined"}}, timeout=30).json()
+    assert d["ready"] is True
+    _db().re_checkins.delete_one({"id": cid})
 
 
 def test_short_note_not_enough(s):

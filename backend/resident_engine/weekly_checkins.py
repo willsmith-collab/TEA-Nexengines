@@ -56,6 +56,8 @@ AREAS = [  # (area, label, dashboard pill keys)
     ("rent", "Rent paid", ("rent",)), ("incidents", "Incidents", ("incidents",)), ("memos", "Memos", ("memos",)),
     ("room", "Room assigned", ("room",)), ("intake", "Intake", ("intake",))]
 MIN_NOTE = 5
+PILL_LABEL = {"pillar_verification": "Verification", "pillar_assignment": "Assignment", "case_mgmt": "Case Mgmt", "life_skills": "Life Skills",
+              "spiritual": "Spiritual", "checkin_pillar": "Check-In"}
 
 
 def week_number(intake_date: Optional[str], checkin_date: str) -> int:
@@ -166,7 +168,7 @@ def build(db, get_user) -> APIRouter:
             elif key == "review":
                 ok, text = bool(rv), f"Saved {rv['reviewed_at'][:10]}" if rv else f"No review saved in the {GAP_DAYS} days before {rec['checkin_date']}"
             else:
-                bad = [pills[k][1] for k in pk if pills.get(k, (None,))[0]]
+                bad = [f"{PILL_LABEL[k]}: {pills[k][1]}" if key == "pillars" else pills[k][1] for k in pk if pills.get(k, (None,))[0]]
                 ok, text = not bad, " · ".join(bad) if bad else next((pills[k][1] for k in pk if pills.get(k, (None,))[0] is False), "Up to date")
             out.append({"key": key, "label": label, "ok": ok, "text": text, "note": notes.get(key, "")})
         return out
@@ -185,7 +187,7 @@ def build(db, get_user) -> APIRouter:
         if rec["status"] != "draft":
             raise HTTPException(status_code=409, detail="Area notes are locked once the check-in is submitted")
         keys = {k for k, *_ in AREAS}
-        notes = {**(rec.get("area_notes") or {}), **{k: str(v).strip()[:1000] for k, v in body.notes.items() if k in keys}}
+        notes = {**(rec.get("area_notes") or {}), **{k: str(v).strip()[:1000] for k, v in body.notes.items() if k in keys and isinstance(v, str)}}
         await col.update_one({"id": cid}, {"$set": {"area_notes": notes}})
         return await areas(cid, user)
 

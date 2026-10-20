@@ -1,0 +1,45 @@
+{
+  "summary": "Tested the 10-area check-in to-do list (questions first) and the inline fixes. BACKEND: updated tests/test_checkin_areas.py for 10 keys and added 3 questions tests. It passes 15/15. test_weekly_checkin_counting.py passes 17/17 (its _cover helper already notes every not-ok area). Z-Tim's counted check-in was backed up and restored. Verified: /areas returns 'questions' first with text '0/10 answered' and ok=false. PATCH with 9 answers returns 422; with 10 answers the area becomes ok with '10/10 answered'. Submit 422 lists 'Check-in questions' until answered or noted, and a >=5 char note on questions makes ready=true. FRONTEND at 1920 (re_checkins list -> Z-Heather draft): order is questions block (y238) -> 'Still to do for Z-Heather Alexander' (y1287) -> DraftExtras (y1964) -> Submit (y2154) -> detail fields. Save answers stays disabled at 9 picks and is enabled at 10. Saving moved questions to done (5/10 -> 6/10). Only incomplete areas are listed. Questions has no 'Complete it' button (correct). '5 areas complete' toggle expands. Each done row expands on its own (Room assigned -> 'Room and bed assigned'). Fix panels open and close for review (ReviewPanel), schedule (calendar), rent (financial tab), incidents (9 of her incidents, filtered by resident), pillars (assignment/verify list) and memos (Z-WILL memo board). Re-check works. One real fix on Z-Heather: ran the AI review in the inline panel and saved it, and the Weekly Review area moved to complete (7/10). Submit with a 4-char note was blocked with a toast listing only 'Next-week schedule'. After Save notes, Submit worked (SUBMITTED, counted). The locked view shows the notes with no inputs or fix buttons. Dashboard path at mobile 390: rd-card-weekly_checkin -> rd-fix-btn -> rd-fix-weekly-checkin -> Z-Andrew draft works. scrollWidth is 390. Note inputs are inside the card (input 91-340 vs card 50-357), so the iteration_147 overflow is fixed. Not opened in the UI because no Z- resident had these areas incomplete: paychecks (ResidentOwed), room and intake (ProfileTab). Their code paths were reviewed only.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "_areas pillars text", "issue": "Still not labeled per pillar, e.g. 'Overdue · no answer in 11d · Overdue · ...' (4x) (carried over from iteration_147)."},
+      {"endpoint": "PATCH /area-notes", "issue": "str(None) -> 'None' still counts as a valid 4+1 char note (carried over)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CheckinAreas Submit", "issue": "Notes typed but not saved are ignored by Submit. Typing a valid note and pressing Submit gives the 'Review every area' toast, so the user must click 'Save notes' first. Auto-save dirty notes before submit, or show 'unsaved notes' near Submit.", "selector": "[data-testid='re-ck-{id}-submit']", "priority": "MEDIUM"},
+      {"component": "AreaFix review panel", "issue": "The ReviewPanel X (review-panel-close) inside the fix panel only reloads areas. It does not close the fix panel; onClose should also setFix(false).", "selector": "[data-testid='re-ck-area-fixpanel-review'] [data-testid='review-panel-close']", "priority": "LOW"},
+      {"component": "DraftQuestions", "issue": "On reopening a draft that already has 10 saved answers, 'Save answers' is enabled even with no changes. CheckinQuestions fires onChange with the seed on mount.", "selector": "[data-testid='re-ck-questions-save']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Check-in draft detail", "issues": [
+        "DraftExtras (sessions/fee/violations card) sits between the to-do list and Submit. The requested layout was Questions -> to-do list -> Submit. Consider rendering DraftExtras after the actions, or Submit directly under the list.",
+        "Locked/submitted view still has the heading 'Still to do for <name>'. Use something like 'Areas at submit' instead.",
+        "Incidents fix panel header chip shows the global '313 OPEN · 0 ESCALATED', not this resident's 9.",
+        "Mobile 390: the questions note placeholder is truncated ('Answer the questions above, o'). The incidents fix panel has a 4px internal overflow (scrollWidth 251 vs 247).",
+        "Calendar, Financial and Memo fix panels don't call onChanged, so the user must press Re-check after fixing there. That's acceptable, but a hint would help."
+      ]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_checkin_areas.py", "/app/backend/tests/test_weekly_checkin_counting.py", "/app/test_reports/pytest/checkin_areas.xml", "/app/test_reports/pytest/weekly_checkin_counting.xml"],
+  "action_items": [
+    "MEDIUM: on Submit, save dirty area notes first (or block with 'Save notes first').",
+    "LOW: close the fix panel when ReviewPanel X is clicked.",
+    "LOW: move DraftExtras below Submit, or Submit directly under the to-do list, to match the requested order.",
+    "LOW: rename the locked-view heading; scope the incidents summary chip to the resident; label pillar texts; reject null notes."
+  ],
+  "critical_code_review_comments": [
+    "CheckinAreas.load merges local notes over server notes for any non-empty local value. After a successful inline fix plus Re-check this is fine, but stale local notes for now-ok areas persist in state and are sent on the next save (harmless, since only keys in AREAS are stored).",
+    "AreaFix incidents mounts a full WorkflowContent that fetches all incidents and filters client-side (initial.only). This is fine at current scale.",
+    "compute_pills runs on every /areas call and after every inline fix reload. It's OK at current scale."
+  ],
+  "updated_files": ["/app/backend/tests/test_checkin_areas.py", "/app/backend/tests/test_weekly_checkin_counting.py"],
+  "success_rate": {"backend": "100% (32/32)", "frontend": "92% (core flow works; 1 medium UX + minor issues)"},
+  "seed_data_creation": "None left behind. The UI-test check-ins were deleted from Mongo: Z-Heather submitted 2026-10-20 plus its payout and staff answers, the Z-Andrew draft and the Z-WILL 2026-10-28 draft. The Z-Heather TEST_ weekly review was also deleted. Z-Tim's 2026-10-18 check-in and payout were restored after the counting tests.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login is qa.sa@theexchangealliance.org / QaSuper2026!x. Run pytest with -n0 and export REACT_APP_BACKEND_URL from frontend/.env. Back up Z-Tim's re_checkins and payouts before test_weekly_checkin_counting.py (its cleanup wipes them). The question options are ids a-d per question no 1-10 (re-ck-q-{n}-{opt}). Z-WILL is the only Z- resident with an incomplete memos area. No Z- resident has incomplete paychecks, room or intake areas."
+}

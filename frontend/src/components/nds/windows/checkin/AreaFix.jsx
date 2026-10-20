@@ -31,9 +31,9 @@ function ResidentTab({ Tab, residentId, onChanged }) {
 }
 
 /** The fix for one check-in area, opened right under it. */
-export default function AreaFix({ area, residentId, residentName, onChanged }) {
+export default function AreaFix({ area, residentId, residentName, onChanged, onClose }) {
   if (area === "pillars") return <PillarFixPanel residentId={residentId} onChanged={onChanged} />;
-  if (area === "review") return <ReviewPanel resident={{ resident_id: residentId, name: residentName }} onClose={onChanged} onSaved={onChanged} />;
+  if (area === "review") return <ReviewPanel resident={{ resident_id: residentId, name: residentName }} onClose={onClose} onSaved={onChanged} />;
   if (area === "paychecks") return <ResidentOwed residentId={residentId} onChanged={onChanged} />;
   if (area === "incidents") return <div className="-mx-4"><WorkflowContent cfg={INCIDENT_CFG} initial={{ only: residentId }} /></div>;
   if (TAB[area]) return <ResidentTab Tab={TAB[area]} residentId={residentId} onChanged={onChanged} />;
