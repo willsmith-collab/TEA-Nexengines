@@ -1,0 +1,39 @@
+{
+  "summary": "Tested draft delete vs void and the per-line pay/bill labor invoice, backend and UI. Backend: 19/19 pytest pass (run with -n0). Prefill returns bill 14 / pay 12.5 and no residents. 40 reg + 2 OT @ pay 12.5 / bill 14 gives line_bill 602, line_pay 537.5, overhead 64.5, invoice total_amount 602, total_pay 537.5, agency_margin 64.5, and these are saved (checked with GET). Two lines at different rates add up correctly. Pay or bill rate 0, -1 or missing returns 422, and the old invoice-level bill_rate body returns 422. PDF text has 602.00 and 14.00 and does not contain 12.50, 537.50, 64.50 or 'Pay rate'. DELETE: draft returns {deleted:true,id}, then GET returns 404, and no orphan lines are left in the DB. Submitted, approved, voided and legacy invoices return 409. Missing id returns 404, no auth returns 401/403. Voiding a draft returns 409 'Drafts are deleted, not voided'; voiding a submitted invoice works (200). Vendor PATCH of pay_rate/bill_rate works; -1 returns 422. UI (1920): every list row checked - drafts show Submit + Delete and no Void, non-drafts show Void and no Delete (0 rows break the rule). Delete from the list opens a confirm dialog, then a 'Draft deleted' toast and the row is gone. Delete from the detail view goes back to the list. Labor form: no resident picker until a vendor is chosen. After picking Core Linen, labor-empty shows with 0 rows. Adding a resident creates one row with pay 12.5 / bill 14 pre-filled and removes that resident from the picker. Submit stays disabled with no rows, no hours, empty pay, empty bill, or a second line with no hours. Line shows 'Bill to vendor $602.00' and 'Resident pay $537.50 · not on invoice'. Totals show $602.00 / $537.50 / Agency keeps $64.50. Remove works. Submit gives toast '#BFABA749 created · $602.00' and opens the detail (APPROVED, Pay + Void). Lines tab shows 'billed $602.00 · paid resident $537.50 · overhead $64.50'. The PDF of the UI-created invoice does not show pay. Vendor profile shows Bill rate 14 and Pay rate 12.5, and the Edit form has both fields. Mobile 390: scrollWidth is 390, so no horizontal overflow.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/fin/invoices/{id}", "issue": "There is no role or owner check. Any user who can reach the finance API can delete any draft, including drafts other staff created. Decide if this is intended."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LaborInvoiceForm LaborLine", "issue": "Duplicate data-testid: the pay-rate input and the 'Resident pay' text span were both labor-pay-{id}. FIXED by tester: the span is now labor-pay-amt-{id} and the input keeps labor-pay-{id}.", "selector": "[data-testid=labor-pay-amt-{id}]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Labor form (mobile 390)", "issues": ["The 'Pay period start' label wraps onto 2 lines, so its input sits lower than the Vendor select next to it", "Uses the browser's native date pickers instead of the shadcn calendar"]},
+      {"screen": "Labor form", "issues": ["The resident name on a line uses first_name + last_name, but the backend line uses preferred_name when it exists. The name in the form can differ from the saved line and the PDF."]},
+      {"screen": "Vendor edit", "issues": ["The Bill rate / Pay rate inputs are plain text, not type=number"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_labor_invoice.py", "/app/test_reports/pytest/pytest_labor_145.xml"],
+  "action_items": [
+    "Optional: limit who can DELETE a draft (creator or super admin)",
+    "Optional: use preferred_name in the LaborInvoiceForm row name so it matches the saved line",
+    "Optional: stop the mobile date label wrapping; consider shadcn date pickers"
+  ],
+  "critical_code_review_comments": [
+    "invoices.delete_draft runs _require(draft) and then a conditional delete_one on status=draft, so it is race-safe. Lines are removed after the invoice is deleted. OK.",
+    "The void guard order is right: legacy, then voided, then draft (409).",
+    "labor_invoice.create stores the first line's rates on the vendor only when the vendor has none. Core Linen keeps 14 / 12.5.",
+    "test_labor_invoice.py uses module-level CREATED lists, so run it with -n0. Under xdist, the per-worker globals make test_delete_approved_labor_409 order-dependent."
+  ],
+  "updated_files": ["/app/backend/tests/test_labor_invoice.py", "/app/frontend/src/components/nds/windows/finance/LaborInvoiceForm.jsx (testid labor-pay-{id} span -> labor-pay-amt-{id})"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x",
+  "seed_data_creation": "Created drafts TEST-DEL-1 and TEST-DEL-2, deleted via the UI. TEST-DEL-3 was submitted, then voided. Every labor invoice created in this run, including the pytest runs and UI-created BFABA749, was voided with reason 'qa test'. One pytest draft was deleted. Core Linen is still bill 14 / pay 12.5. Not touched: the owner's draft INV-20261020-DAB4 and the owner's approved labor invoice E694E994.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login at /admin/login, then go to /admin/w/fin_invoicing. Core Linen vendor id ef7a3519-0916-496c-a8f2-35897b324b44. Legacy invoice a22c1bd0-9cba-461e-8587-892b3203026e is used for the legacy 409 test. Run pytest with -n0. To test delete, create drafts via POST /api/fin/invoices. The resident-pay span testid is now labor-pay-amt-{id}."
+}

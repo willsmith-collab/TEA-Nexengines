@@ -21,7 +21,7 @@ function LaborLine({ r, onChange, onRemove }) {
       </div>
       <div className="flex flex-wrap gap-x-4 font-mono text-[11px]">
         <span className="text-nex-gold" data-testid={`labor-line-${r.id}`}>Bill to vendor {money(amt(r, r.bill))}</span>
-        <span className="text-sky-200" data-testid={`labor-pay-${r.id}`}>Resident pay {money(amt(r, r.pay))} · not on invoice</span>
+        <span className="text-sky-200" data-testid={`labor-pay-amt-${r.id}`}>Resident pay {money(amt(r, r.pay))} · not on invoice</span>
       </div>
     </li>
   );
