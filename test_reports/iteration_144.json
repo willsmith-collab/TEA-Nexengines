@@ -1,0 +1,38 @@
+{
+  "summary": "Resident Labor Invoice feature tested end-to-end. Backend: 12/12 pytest pass (prefill rate=14 + 6 active residents; create -> approved/receivable/resident_labor, 8-char uppercase hex number, line_bill reg*rate + ot*rate*1.5 (40r+5ot@14 = $665), total, due = invoice_date+15, cycle 'January 2026', GET persisted; PDF is application/pdf, 2 pages, text checked (header #NUM, BILLED BY EIN/email/phone/William Oscar Smith, BILLED TO Core Linen + email + Attn AP + address split + Tax ID 84-1747655, table, TOTAL; page 2 AMOUNT DUE, NET 15, REMITTANCE & TAX DETAILS, Generated + Tamper-Seal); page 1 rendered and looked at, layout clean, the arrow glyph renders. Validation: no hours 422, duplicate resident 422, start>end 422, bad vendor 404, bad resident 422, bad date 422, rate 0 422, no auth 401/403. Vendor PATCH bill_rate number OK, '' ignored, -1 422, tax_id saved and read back, then restored). UI (1920): fin-inv-new-labor and fin-inv-new buttons exist; labor form defaults to last Sun-Sat; submit disabled until vendor/rate/hours; picking Core Linen Services fills rate 14 and 6 resident rows; live line bill and total update correctly ($665 / $140 / $805); removing a row and adding it back works; submit -> 201, toast 'Invoice #45CC40C7 created · $693.00', invoice detail opens (APPROVED, Billed by TEA); document link GET returns 200 application/pdf and opens a blob in a new tab. Vendor Profile Edit form shows Tax ID 84-1747655 and Bill rate 14. Mobile 390: resident name sits on its own line above the hour inputs, no horizontal overflow (scrollWidth 390). All 3 invoices created in this run (CBEF9421, 6EBCB55F, 45CC40C7) are voided with reason 'qa test'. Core Linen bill_rate is still 14 and tax_id is unchanged.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/labor-invoices", "issue": "Invoice number is the first 8 hex chars of a uuid with no uniqueness check against existing invoice_number (small collision risk)."},
+      {"endpoint": "PATCH /api/fin/vendors/{id}", "issue": "bill_rate '' -> None -> dropped, so a saved bill rate cannot be cleared once set (by design per request, but note it)."},
+      {"endpoint": "POST /api/fin/labor-invoices", "issue": "When the vendor has no bill_rate, the first invoice silently saves the entered rate onto the vendor. Intended behavior is unclear; no UI message tells the user."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Labor invoice form (desktop)", "issues": ["80px hour inputs cut off the placeholder ('Reg hr' instead of 'Reg hrs')", "Header 'OT HRS (1.5×)' wraps to 2 lines in the 80px column"]},
+      {"screen": "Labor vendor dropdown", "issues": ["Duplicate names in the labor vendor list ('Pizza Hut' x2, 'Taco Bell' x2) are hard to tell apart. Non-employer entries such as 'SC Medicaid Office' and 'RESIDENT JOB INTERVIEW' are typed labor (data issue)"]},
+      {"screen": "Invoice detail (voided)", "issues": ["A voided invoice still shows BALANCE DUE $693.00. Existing behavior, not specific to labor invoices"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_labor_invoice.py", "/app/backend/tests/labor_inv_check.py", "/app/test_reports/pytest/labor_invoice.xml"],
+  "action_items": [
+    "Optional: widen the hour inputs or shorten the placeholder ('Reg'/'OT') so it is not cut off",
+    "Optional: check uniqueness of invoice_number at creation",
+    "Optional: LaborInvoiceForm.addRes builds the name from first_name/last_name while prefill uses preferred_name. Make them match",
+    "FYI: an existing $0 DRAFT 'INV-20261020-DAB4' for Core Linen (2026-10-11 to 2026-10-17) is in the list. Not created by this run; check whether it is leftover test data"
+  ],
+  "critical_code_review_comments": [
+    "lastWeek() in LaborInvoiceForm finds the dates in local time but formats them with toISOString (UTC). Late in the evening in US timezones the default dates can shift by a day",
+    "Every labor-invoice endpoint only uses get_user (any logged-in staff can create receivable invoices). This matches the other finance endpoints, but confirm the permission scope is intended",
+    "If a page break happens in the rows loop, the TOTAL box can land near the footer (no check before the total box is drawn). Only matters for very long resident lists (~25+ rows)"
+  ],
+  "updated_files": ["/app/backend/tests/test_labor_invoice.py", "/app/backend/tests/labor_inv_check.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created and voided labor invoices CBEF9421, 6EBCB55F, 45CC40C7 (void_reason 'qa test'). Vendor bill_rate was temporarily set to 15.5, then restored to 14; tax_id was restored.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login qa.sa@theexchangealliance.org / QaSuper2026!x at /admin/login, then go to /admin/w/fin_invoicing. Core Linen Services vendor id ef7a3519-0916-496c-a8f2-35897b324b44 (rate 14, tax 84-1747655). Run the pytest with -n0 to see PDF text output. The test fixture voids the invoices it creates and restores the rate to 14."
+}

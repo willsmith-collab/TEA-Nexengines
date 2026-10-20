@@ -659,3 +659,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Dashboard card sheet now refreshes live after a Fix Panel action.
 - Pillar Verification card = only resident_submitted (awaiting staff reply); stale >14d moved to Pillar Assignment; overdue only on per-pillar cards. PillarFixPanel filters rows by card mode. selected_option object render crash fixed (iteration_142).
 - Dashboard PillarFixPanel verify rows now include AIReview (5 styles, auto draft, redraft) — tested iteration_143.
+
+## 2026-10-20 Resident Labor Invoice (old-platform parity)
+- backend/finance_engine/labor_invoice.py: GET /api/fin/labor-invoices/prefill?vendor_id (vendor bill_rate or last line rate + suggested residents), POST /api/fin/labor-invoices (reg/OT hrs per resident, OT 1.5x, status approved, flow receivable, kind resident_labor, 8-hex number, due +15d, reportlab 2-page PDF matching #90B32E31 incl. fixed Billed-by block, tamper seal) stored as invoice document. Invoice only (no paychecks), no email.
+- Vendors: bill_rate + tax_id fields (editable in Vendor profile). Core Linen rate auto-saved 14 on first invoice.
+- UI: Invoices list "Resident labor invoice" button -> LaborInvoiceForm.jsx. Tested iteration_144.
