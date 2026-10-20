@@ -24,6 +24,23 @@ function CheckinReview({ resident }) {
   );
 }
 
+function DraftQuestions({ rec, reload }) {
+  const [ans, setAns] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (rec.status !== "draft") return null;
+  const save = async () => {
+    setBusy(true);
+    try { await reApi.patch(`/checkins/${rec.id}`, ans); toast.success("Check-in answers saved"); setAns(null); reload(); }
+    catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="space-y-2" data-testid="re-ck-draft-questions">
+      <CheckinQuestions key={rec.id} seed={rec.answers?.length ? { answers: rec.answers, source: "staff", submitted_at: rec.created_at } : null} onChange={(x) => setAns(x.answers ? x : null)} />
+      <div className="flex justify-end"><button type="button" disabled={busy || !ans} onClick={save} data-testid="re-ck-questions-save" className={btnGold}>{busy ? "Saving…" : "Save answers"}</button></div>
+    </div>
+  );
+}
+
 const EMP = [["employed_full_time", "Employed full-time"], ["employed_part_time", "Employed part-time"], ["seeking", "Seeking work"], ["unemployed", "Unemployed"], ["unable_to_work", "Unable to work"]];
 const SESSIONS = ["case_management", "life_skills", "financial_literacy", "employment_readiness", "group", "faith", "recovery", "other"];
 
@@ -81,11 +98,9 @@ export const CHECKIN_CFG = {
       p.counts_from ? `Last counted check-in ${p.last_counted} · the next one counts from ${p.counts_from}.` : "First counted check-in for this resident.",
     ],
   })),
+  actionsLast: true,
   Extra: ({ rec, reload }) => (<>
-    {rec.status === "draft" && <div className="flex flex-wrap items-center gap-3 border border-violet-400/30 rounded-sm p-3" data-testid="re-ck-detail-review">
-      <span className="text-xs text-nex-muted">Save this week's review for {rec.resident_name} (or note why not below).</span>
-      <CheckinReview resident={{ resident_id: rec.resident_id, name: rec.resident_name }} />
-    </div>}
+    <DraftQuestions rec={rec} reload={reload} />
     <CheckinAreas rec={rec} reload={reload} />
     <DraftExtras key={`${rec.id}-${rec.history.length}`} rec={rec} reload={reload} />
   </>),

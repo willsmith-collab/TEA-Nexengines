@@ -37,7 +37,7 @@ function IncidentForm({ onDone, onCancel }) {
   );
 }
 
-const CFG = {
+export const INCIDENT_CFG = {
   key: "incidents", api: "/sanctuary/incidents", client: reWorkflowClient, pref: rePref, testid: "re-inc", label: "Incident", plural: "incidents", noLedger: true, noDocs: true, CreateForm: IncidentForm,
   summaryTone: "red", summaryText: (s) => `${s.open} open · ${s.escalated} escalated`,
   chips: { open: ["red", "Open"], resolved: ["blue", "Resolved"], escalated: ["orange", "Escalated"], closed: ["grey", "Closed"] },
@@ -54,4 +54,4 @@ const CFG = {
     ["Reported by", r.reported_by?.name], ["SMS", r.sms_sent ? `Sent (${r.sms_attempts.length} recipients)` : `Not sent${r.sms_attempts.length ? ` — ${r.sms_attempts.map((a) => a.status).join(", ")}` : " — no recipients"}`],
     ["Resolution notes", r.resolution_notes], ["Resolved", r.resolved_at && `${r.resolved_by?.name} · ${r.resolved_at.slice(0, 10)}`]],
 };
-export default function ReIncidentsContent() { return <WorkflowContent cfg={CFG} />; }
+export default function ReIncidentsContent() { return <WorkflowContent cfg={INCIDENT_CFG} />; }

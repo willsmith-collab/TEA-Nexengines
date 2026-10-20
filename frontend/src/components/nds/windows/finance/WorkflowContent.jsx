@@ -33,13 +33,14 @@ function Detail({ cfg, id, onBack }) {
       <div className="flex-1 overflow-y-auto">
         {tab === "details" && (
           <div data-testid={`${cfg.testid}-details-tab`} className="p-5 space-y-4">
+            {cfg.actionsLast && Extra && <Extra rec={rec} reload={load} cfg={cfg} />}
             <WorkflowActions cfg={cfg} rec={rec} onChanged={load} />
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               {[...cfg.fields(rec), ["Created", `${rec.created_by?.name || "—"} · ${when(rec.created_at)}`], ...(rec.void_reason ? [["Void reason", rec.void_reason]] : [])].map(([k, v]) => (
                 <div key={k} className="space-y-0.5"><div className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">{k}</div><div className="text-sm text-nex-silver break-words">{v || "—"}</div></div>
               ))}
             </div>
-            {Extra && <Extra rec={rec} reload={load} cfg={cfg} />}
+            {!cfg.actionsLast && Extra && <Extra rec={rec} reload={load} cfg={cfg} />}
             {!cfg.noDocs && <DocAttach client={api} prefix={cfg.api} rec={{ ...rec, document_url: rec[cfg.docField || "document_url"] }} onChanged={load} testid={cfg.testid} locked={cfg.docLocked?.includes(rec.status)} />}
           </div>
         )}
@@ -70,7 +71,7 @@ export default function WorkflowContent({ cfg, initial }) {
   if (state.loading && !state.data) return <Loading testid={`${cfg.testid}-loading`} label={`Loading ${cfg.plural}…`} />;
   if (state.error) return <ErrorBox testid={`${cfg.testid}-error`} error={state.error} onRetry={load} />;
   const { records, summary } = state.data;
-  const mine = initial?.only ? records.filter((r) => r.resident_id === initial.only) : records;
+  const mine = initial?.only ? records.filter((r) => r.resident_id === initial.only || r.resident_ids?.includes(initial.only)) : records;
   const counts = { all: mine.length };
   mine.forEach((r) => { counts[r.status] = (counts[r.status] || 0) + 1; });
   const list = status === "all" ? mine : mine.filter((r) => r.status === status);

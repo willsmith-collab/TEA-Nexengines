@@ -50,6 +50,7 @@ class AreaNotesIn(BaseModel):
 
 
 AREAS = [  # (area, label, dashboard pill keys)
+    ("questions", "Check-in questions", ()),
     ("pillars", "Pillars", ("pillar_verification", "pillar_assignment", "case_mgmt", "life_skills", "spiritual", "checkin_pillar")),
     ("review", "Weekly Review", ()), ("schedule", "Next-week schedule", ("schedule",)), ("paychecks", "Paychecks logged", ("money",)),
     ("rent", "Rent paid", ("rent",)), ("incidents", "Incidents", ("incidents",)), ("memos", "Memos", ("memos",)),
@@ -159,7 +160,10 @@ def build(db, get_user) -> APIRouter:
         notes = rec.get("area_notes") or {}
         out = []
         for key, label, pk in AREAS:
-            if key == "review":
+            if key == "questions":
+                n = len(rec.get("answers") or [])
+                ok, text = n >= 10, f"{n}/10 answered"
+            elif key == "review":
                 ok, text = bool(rv), f"Saved {rv['reviewed_at'][:10]}" if rv else f"No review saved in the {GAP_DAYS} days before {rec['checkin_date']}"
             else:
                 bad = [pills[k][1] for k in pk if pills.get(k, (None,))[0]]
