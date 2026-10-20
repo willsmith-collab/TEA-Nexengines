@@ -1,5 +1,6 @@
 """re_checkins — weekly check-ins: draft → submitted → reviewed (read-only). One per resident per program week."""
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -172,6 +173,14 @@ def build(db, get_user) -> APIRouter:
                 ok, text = not bad, (" | " if key == "pillars" else " · ").join(bad) if bad else next((pills[k][1] for k in pk if pills.get(k, (None,))[0] is False), "Up to date")
             out.append({"key": key, "label": label, "ok": ok, "text": text, "note": notes.get(key, "")})
         return out
+
+    @r.get("/areas-preview")
+    async def areas_preview(resident_id: str, user=Depends(get_user)):
+        await resident_for(db, user, resident_id)
+        latest = await col.find_one({"resident_id": resident_id}, {"_id": 0, "id": 1, "checkin_date": 1, "status": 1, "counted": 1, "not_counted_reason": 1}, sort=[("checkin_date", -1)])
+        draft = await col.find_one({"resident_id": resident_id, "status": "draft"}, {"_id": 0, "id": 1}, sort=[("checkin_date", -1)])
+        rows = await _areas({"resident_id": resident_id, "checkin_date": datetime.now(ZoneInfo("America/New_York")).date().isoformat(), "answers": []})
+        return {"areas": rows, "latest": latest, "draft_id": draft and draft["id"]}
 
     @r.get("/{cid}/areas")
     async def areas(cid: str, user=Depends(get_user)):

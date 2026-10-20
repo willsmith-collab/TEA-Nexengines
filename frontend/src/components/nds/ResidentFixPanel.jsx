@@ -3,8 +3,7 @@ import { Loader2 } from "lucide-react";
 import { reApi, errMsg } from "@/lib/residentApi";
 import ProfileTab from "@/components/nds/windows/resident/ProfileTab";
 import MemoBoardTab from "@/components/nds/windows/resident/MemoBoardTab";
-import WorkflowContent from "@/components/nds/windows/finance/WorkflowContent";
-import { CHECKIN_CFG } from "@/components/nds/windows/ReCheckinsContent";
+import WeeklyCheckinFix from "@/components/nds/windows/checkin/WeeklyCheckinFix";
 import CalendarTab from "@/components/nds/windows/resident/CalendarTab";
 import FinancialTab from "@/components/nds/windows/resident/FinancialTab";
 import ReviewsTab from "@/components/nds/windows/resident/ReviewsTab";
@@ -27,7 +26,7 @@ export function FixPanel({ cardKey, residentId, residentName, onChanged }) {
   const changed = () => { if (TAB[cardKey]) load(); onChanged?.(); };
   if (error) return <p className="text-xs text-red-300" data-testid="rd-fix-error">{error}</p>;
   if (cardKey === "portal") return <LifePassPin residentId={residentId} />;
-  if (cardKey === "weekly_checkin") return <div data-testid="rd-fix-weekly-checkin" className="-mx-5"><WorkflowContent cfg={CHECKIN_CFG} initial={{ only: residentId, resident: { resident_id: residentId, name: residentName } }} /></div>;
+  if (cardKey === "weekly_checkin") return <WeeklyCheckinFix residentId={residentId} residentName={residentName} onChanged={onChanged} />;
   if (cardKey in PILLAR) return <PillarFixPanel residentId={residentId} only={PILLAR[cardKey]} mode={cardKey} onChanged={onChanged} />;
   const Tab = TAB[cardKey];
   return resident ? <Tab resident={resident} onChanged={changed} manage /> : <Loader2 className="h-4 w-4 animate-spin" />;

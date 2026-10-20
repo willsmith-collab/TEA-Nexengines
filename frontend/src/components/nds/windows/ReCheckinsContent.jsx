@@ -33,8 +33,19 @@ function DraftQuestions({ rec, reload }) {
     try { await reApi.patch(`/checkins/${rec.id}`, ans); toast.success("Check-in answers saved"); setAns(null); reload(); }
     catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
+  const basics = async (k, v) => {
+    try { await reApi.patch(`/checkins/${rec.id}`, { [k]: k === "mood_rating" ? Number(v) : v }); reload(); } catch (e) { toast.error(errMsg(e)); }
+  };
   return (
     <div className="space-y-2" data-testid="re-ck-draft-questions">
+      <div className="grid grid-cols-2 gap-2">
+        <label className="space-y-1 block"><span className="nds-label-dim text-[9px]">Employment status</span>
+          <select value={rec.employment_status || ""} onChange={(e) => basics("employment_status", e.target.value)} data-testid="re-ck-draft-employment" className={`${field} w-full`}>
+            <option value="">Select…</option>{EMP.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        <label className="space-y-1 block"><span className="nds-label-dim text-[9px]">Mood (1–5)</span>
+          <select value={rec.mood_rating ?? ""} onChange={(e) => basics("mood_rating", e.target.value)} data-testid="re-ck-draft-mood" className={`${field} w-full`}>
+            <option value="">Select…</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+      </div>
       <CheckinQuestions key={rec.id} seed={rec.answers?.length ? { answers: rec.answers, source: "staff", submitted_at: rec.created_at } : null} onChange={(x) => setAns(x.answers && JSON.stringify(x.answers.map((a) => [a.no, a.option])) !== JSON.stringify((rec.answers || []).map((a) => [a.no, a.option])) ? x : null)} />
       <div className="flex justify-end"><button type="button" disabled={busy || !ans} onClick={save} data-testid="re-ck-questions-save" className={btnGold}>{busy ? "Saving…" : "Save answers"}</button></div>
     </div>
