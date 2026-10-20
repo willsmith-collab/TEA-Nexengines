@@ -2,7 +2,7 @@
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from .common import C, ENGINE, RESIDENTS, get_or_404, new_id, now
 
@@ -21,6 +21,13 @@ class VendorIn(BaseModel):
     bank_last4: str = ""
     notes: str = ""
     active: bool = True
+    tax_id: str = ""
+    bill_rate: Optional[float] = Field(default=None, gt=0, le=500)
+
+    @field_validator("bill_rate", mode="before")
+    @classmethod
+    def _blank_rate(cls, v):
+        return None if v in ("", None) else v
 
 
 class VendorPatch(BaseModel):
@@ -34,6 +41,13 @@ class VendorPatch(BaseModel):
     bank_last4: Optional[str] = None
     notes: Optional[str] = None
     active: Optional[bool] = None
+    tax_id: Optional[str] = None
+    bill_rate: Optional[float] = Field(default=None, gt=0, le=500)
+
+    @field_validator("bill_rate", mode="before")
+    @classmethod
+    def _blank_rate(cls, v):
+        return None if v in ("", None) else v
 
 
 def _validate(d: dict) -> None:

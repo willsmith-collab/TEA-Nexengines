@@ -39,7 +39,7 @@ export default function VendorProfileTab({ vendor, reload }) {
       </div>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         {[...VENDOR_FIELDS, ["payment_method", "Payment method"], ["notes", "Notes"],
-          ...(vendor.legacy_import ? [["tax_id", "Tax ID"], ["pay_period_frequency", "Pay schedule"], ["pay_period_anchor", "Pay period anchor"]] : [])].map(([k, l]) => (
+          ...(vendor.legacy_import ? [["pay_period_frequency", "Pay schedule"], ["pay_period_anchor", "Pay period anchor"]] : [])].map(([k, l]) => (
           <div key={k} className="space-y-0.5">
             <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">{l}</div>
             <div data-testid={`fin-vendor-profile-${k}`} className="text-sm text-nex-silver break-words">{(k === "bank_last4" && vendor[k] ? `•••• ${vendor[k]}` : vendor[k]) || "—"}</div>
