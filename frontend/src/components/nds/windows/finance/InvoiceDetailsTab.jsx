@@ -15,7 +15,7 @@ const Field = ({ label, children, testid }) => (
 );
 const who = (a, t) => (a ? `${a.name} · ${when(t)}` : null);
 
-export default function InvoiceDetailsTab({ inv, reload }) {
+export default function InvoiceDetailsTab({ inv, reload, onDeleted }) {
   const isSuper = useIsSuper();
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -43,7 +43,7 @@ export default function InvoiceDetailsTab({ inv, reload }) {
           <Field label="Balance due" testid="fin-inv-detail-balance">{money(inv.balance_due)}</Field>
         </div>
       </div>
-      <InvoiceActions inv={inv} onChanged={reload} />
+      <InvoiceActions inv={inv} onChanged={reload} onDeleted={onDeleted} />
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <Field label="Vendor">{inv.vendor_name} ({inv.vendor_type})</Field>
         <Field label="Invoice #">{inv.invoice_number}</Field>

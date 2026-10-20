@@ -10,7 +10,7 @@ export const useIsSuper = () => {
 };
 
 /** Submit (staff, draft) · Approve (super, submitted) · Pay (super, approved) · Void (super, any non-voided). */
-export default function InvoiceActions({ inv, onChanged }) {
+export default function InvoiceActions({ inv, onChanged, onDeleted }) {
   const isSuper = useIsSuper();
   const [mode, setMode] = useState(null);
   const [val, setVal] = useState("");
@@ -19,6 +19,12 @@ export default function InvoiceActions({ inv, onChanged }) {
   const act = async (path, body, msg) => {
     setBusy(true);
     try { await finApi.patch(`/invoices/${inv.id}/${path}`, body); toast.success(msg); setMode(null); setVal(""); onChanged(); }
+    catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
+  };
+  const del = async () => {
+    if (!window.confirm(`Delete draft invoice ${inv.invoice_number}? This can't be undone.`)) return;
+    setBusy(true);
+    try { await finApi.del(`/invoices/${inv.id}`); toast.success("Draft deleted"); (onDeleted || onChanged)(); }
     catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
   };
   if (inv.status === "voided" || inv.legacy_import) return null;
@@ -43,7 +49,8 @@ export default function InvoiceActions({ inv, onChanged }) {
       {inv.status === "draft" && <button type="button" disabled={busy} onClick={stop(() => act("submit", undefined, "Invoice submitted"))} data-testid={`fin-inv-submit-${inv.id}`} className={btnGold}>Submit</button>}
       {isSuper && inv.status === "submitted" && <button type="button" disabled={busy} onClick={stop(() => act("approve", undefined, "Invoice approved"))} data-testid={`fin-inv-approve-${inv.id}`} className={`${btn} border-sky-400/40 text-sky-300 hover:bg-sky-500/10`}>Approve</button>}
       {isSuper && inv.status === "approved" && <button type="button" onClick={stop(() => setMode("pay"))} data-testid={`fin-inv-pay-${inv.id}`} className={btnGreen}>Pay</button>}
-      {isSuper && <button type="button" onClick={stop(() => setMode("void"))} data-testid={`fin-inv-void-${inv.id}`} className={btnRed}>Void</button>}
+      {inv.status === "draft" && <button type="button" disabled={busy} onClick={stop(del)} data-testid={`fin-inv-delete-${inv.id}`} className={btnRed}>Delete</button>}
+      {isSuper && inv.status !== "draft" && <button type="button" onClick={stop(() => setMode("void"))} data-testid={`fin-inv-void-${inv.id}`} className={btnRed}>Void</button>}
     </div>
   );
 }

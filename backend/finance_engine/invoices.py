@@ -319,6 +319,14 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail="Invoice changed — reload and try again")
         return _view(await get_or_404(db, "invoices", iid, "Invoice"))
 
+    @r.delete("/{iid}")
+    async def delete_draft(iid: str, user=Depends(get_user)):  # noqa: ARG001
+        inv = await _require(iid, "draft")
+        if (await db[inv_c].delete_one({"id": iid, "status": "draft"})).deleted_count != 1:
+            raise HTTPException(status_code=409, detail="Invoice changed — reload and try again")
+        await db[line_c].delete_many({"invoice_id": iid})
+        return {"deleted": True, "id": inv["id"]}
+
     @r.patch("/{iid}/void")
     async def void_invoice(iid: str, body: VoidIn, user=Depends(get_user)):
         require_super(user, "void invoices")
@@ -330,6 +338,8 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail="Imported from the old platform · read-only")
         if inv["status"] == "voided":
             raise HTTPException(status_code=409, detail="Invoice is already voided")
+        if inv["status"] == "draft":
+            raise HTTPException(status_code=409, detail="Drafts are deleted, not voided")
         inv = await _move(inv, inv["status"], "voided", {"voided": True, "void_reason": reason,
                                                          "voided_by": actor(user), "voided_at": now()})
         async for txn in db[C["transactions"]].find({"reference_type": REF, "reference_id": iid, "type": "payment",

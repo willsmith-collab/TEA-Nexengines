@@ -23,8 +23,9 @@ class VendorIn(BaseModel):
     active: bool = True
     tax_id: str = ""
     bill_rate: Optional[float] = Field(default=None, gt=0, le=500)
+    pay_rate: Optional[float] = Field(default=None, gt=0, le=500)
 
-    @field_validator("bill_rate", mode="before")
+    @field_validator("bill_rate", "pay_rate", mode="before")
     @classmethod
     def _blank_rate(cls, v):
         return None if v in ("", None) else v
@@ -43,8 +44,9 @@ class VendorPatch(BaseModel):
     active: Optional[bool] = None
     tax_id: Optional[str] = None
     bill_rate: Optional[float] = Field(default=None, gt=0, le=500)
+    pay_rate: Optional[float] = Field(default=None, gt=0, le=500)
 
-    @field_validator("bill_rate", mode="before")
+    @field_validator("bill_rate", "pay_rate", mode="before")
     @classmethod
     def _blank_rate(cls, v):
         return None if v in ("", None) else v

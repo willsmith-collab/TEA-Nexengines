@@ -53,7 +53,7 @@ export default function FinInvoiceDetail({ invoiceId, onBack }) {
       </div>
       <div ref={ct.ref} className="flex-1 overflow-y-auto">
         {ct.deck ? <div className="p-5"><CardDeck testid="fin-inv-cards" items={cards} onOpen={setTab} /></div>
-          : <>{ct.compact && <CardsBack testid="fin-inv-cards-back" className="mx-5 mt-4" label={TABS.find((t) => t.id === tab).label} onClick={ct.close} />}<Tab inv={inv} reload={load} /></>}
+          : <>{ct.compact && <CardsBack testid="fin-inv-cards-back" className="mx-5 mt-4" label={TABS.find((t) => t.id === tab).label} onClick={ct.close} />}<Tab inv={inv} reload={load} onDeleted={onBack} /></>}
       </div>
     </div>
   );

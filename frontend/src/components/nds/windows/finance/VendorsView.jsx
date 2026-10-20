@@ -5,7 +5,7 @@ import { finApi, finErr } from "@/lib/financeApi";
 import { btnGold, Chip, Empty, ErrorBox, field, Loading, useLoad, VENDOR_TYPE_CHIP } from "@/components/nds/windows/finance/parts";
 
 export const VENDOR_FIELDS = [
-  ["name", "Name"], ["contact_name", "Contact"], ["email", "Email"], ["phone", "Phone"], ["address", "Address"], ["tax_id", "Tax ID"], ["bill_rate", "Bill rate $/hr"], ["bank_last4", "Bank last 4"],
+  ["name", "Name"], ["contact_name", "Contact"], ["email", "Email"], ["phone", "Phone"], ["address", "Address"], ["tax_id", "Tax ID"], ["bill_rate", "Bill rate $/hr"], ["pay_rate", "Pay rate $/hr"], ["bank_last4", "Bank last 4"],
 ];
 export const blankVendor = () => ({ name: "", type: "landlord", contact_name: "", email: "", phone: "", address: "", payment_method: "check", bank_last4: "", notes: "", active: true });
 

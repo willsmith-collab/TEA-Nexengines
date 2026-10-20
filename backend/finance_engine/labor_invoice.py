@@ -32,6 +32,8 @@ class HoursIn(BaseModel):
     resident_id: str
     reg_hours: float = Field(ge=0, le=168)
     ot_hours: float = Field(default=0, ge=0, le=168)
+    pay_rate: float = Field(gt=0, le=500)
+    bill_rate: float = Field(gt=0, le=500)
 
 
 class LaborInvoiceIn(BaseModel):
@@ -39,7 +41,6 @@ class LaborInvoiceIn(BaseModel):
     period_start: str
     period_end: str
     invoice_date: str
-    bill_rate: float = Field(gt=0, le=500)
     lines: List[HoursIn]
 
 
@@ -153,20 +154,15 @@ def _pdf(inv: dict, vendor: dict, lines: List[dict], seal: str, generated: str) 
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/labor-invoices", tags=["finance-engine"])
 
+    async def _last_rate(vendor_id: str):
+        inv = await db[C["invoices"]].find_one({"vendor_id": vendor_id, "status": {"$ne": "voided"}}, {"_id": 0, "id": 1}, sort=[("invoice_date", -1)])
+        ln = inv and await db[C["invoice_lines"]].find_one({"invoice_id": inv["id"], "bill_rate": {"$gt": 0}}, {"_id": 0, "bill_rate": 1})
+        return (ln or {}).get("bill_rate")
+
     @r.get("/prefill")
     async def prefill(vendor_id: str, user=Depends(get_user)):  # noqa: ARG001
         v = await get_or_404(db, "vendors", vendor_id, "Vendor")
-        recent = await db[C["invoices"]].find({"vendor_id": vendor_id, "status": {"$ne": "voided"}}, {"_id": 0, "id": 1, "resident_ids": 1}
-                                               ).sort("invoice_date", -1).to_list(3)
-        rate = v.get("bill_rate")
-        if not rate and recent:
-            ln = await db[C["invoice_lines"]].find_one({"invoice_id": recent[0]["id"], "bill_rate": {"$gt": 0}}, {"_id": 0, "bill_rate": 1})
-            rate = (ln or {}).get("bill_rate")
-        since = (datetime.now(timezone.utc) - timedelta(days=60)).isoformat()
-        ids = {i for x in recent for i in x.get("resident_ids") or []}
-        ids |= set(await db[C["paychecks"]].distinct("resident_id", {"employer": v["name"], "created_at": {"$gte": since}}))
-        res = await db[RESIDENTS].find({"id": {"$in": list(ids)}, "status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1}).to_list(200)
-        return {"vendor": v, "bill_rate": rate, "residents": sorted(({"id": x["id"], "name": _name(x)} for x in res), key=lambda x: x["name"])}
+        return {"vendor": v, "bill_rate": v.get("bill_rate") or await _last_rate(vendor_id), "pay_rate": v.get("pay_rate")}
 
     @r.post("", status_code=201)
     async def create(body: LaborInvoiceIn, user=Depends(get_user)):
@@ -186,22 +182,25 @@ def build(db, get_user) -> APIRouter:
         res = {x["id"]: x async for x in db[RESIDENTS].find({"id": {"$in": rids}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})}
         if len(res) != len(rids):
             raise HTTPException(status_code=422, detail="One or more residents were not found")
-        rate = round(body.bill_rate, 2)
         ts, iid = now(), new_id()
         num = new_id().replace("-", "")[:8].upper()
         lines = []
         for x in rows:
             nm = _name(res[x.resident_id])
+            rate, pay_rate = round(x.bill_rate, 2), round(x.pay_rate, 2)
             bill = round(x.reg_hours * rate + x.ot_hours * rate * OT_X, 2)
+            pay = round(x.reg_hours * pay_rate + x.ot_hours * pay_rate * OT_X, 2)
             desc = f"{nm} · {x.reg_hours:g} hrs" + (f" (+{x.ot_hours:g} OT)" if x.ot_hours else "")
             lines.append({"id": new_id(), "invoice_id": iid, "resident_id": x.resident_id, "resident_name": nm, "description": desc,
                           "quantity": 1, "unit_amount": bill, "line_total": bill, "bucket": "payroll", "bill_rate": rate,
-                          "reg_hours": x.reg_hours, "ot_hours": x.ot_hours, "line_bill": bill, "engine_recommendation": ENGINE, "created_at": ts})
+                          "reg_hours": x.reg_hours, "ot_hours": x.ot_hours, "line_bill": bill,
+                          "pay_rate": pay_rate, "line_pay": pay, "agency_overhead": round(bill - pay, 2), "engine_recommendation": ENGINE, "created_at": ts})
         total = round(sum(ln["line_bill"] for ln in lines), 2)
+        total_pay = round(sum(ln["line_pay"] for ln in lines), 2)
         inv = {"id": iid, "vendor_id": v["id"], "flow": "receivable", "kind": "resident_labor", "cycle": idt.strftime("%B %Y"),
                "resident_ids": rids, "invoice_number": num, "invoice_date": body.invoice_date, "period_start": body.period_start,
                "period_end": body.period_end, "due_date": (idt + timedelta(days=15)).isoformat(), "pay_date": pay_friday(body.period_end, False),
-               "self_reported": False, "status": "approved", "voided": False, "total_amount": total, "paid_amount": 0.0, "payments": [],
+               "self_reported": False, "status": "approved", "voided": False, "total_amount": total, "total_pay": total_pay, "agency_margin": round(total - total_pay, 2), "paid_amount": 0.0, "payments": [],
                "memo": "", "submitted_by": actor(user), "submitted_at": ts, "approved_by": actor(user), "approved_at": ts,
                "paid_by": None, "paid_at": None, "void_reason": None, "voided_by": None, "voided_at": None,
                "created_by": actor(user), "engine_recommendation": ENGINE, "created_at": ts, "updated_at": ts}
@@ -216,8 +215,9 @@ def build(db, get_user) -> APIRouter:
                     "document_name": f"{slug}-{body.invoice_date}-{num.lower()}.pdf", "document_content_type": "application/pdf"})
         await db[C["invoices"]].insert_one(dict(inv))
         await db[C["invoice_lines"]].insert_many([dict(ln) for ln in lines])
-        if not v.get("bill_rate"):
-            await db[C["vendors"]].update_one({"id": v["id"]}, {"$set": {"bill_rate": rate, "updated_at": ts}})
+        keep = {k: lines[0][k] for k in ("bill_rate", "pay_rate") if not v.get(k)}
+        if keep:
+            await db[C["vendors"]].update_one({"id": v["id"]}, {"$set": {**keep, "updated_at": ts}})
         inv.pop("document_path")
         return {**inv, "balance_due": total, "lines": lines}
 
