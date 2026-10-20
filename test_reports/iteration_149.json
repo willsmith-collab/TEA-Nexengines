@@ -1,0 +1,23 @@
+{
+  "summary": "Retested all 7 fixes from iteration_148 and re-ran the submit gate. All pass. BACKEND: test_checkin_areas.py passes 17/17. It has 2 new tests: a PATCH /area-notes with {rent: null, room: 12} stores nothing (no 'None' in the response or in Mongo), and the pillars text is labeled per pillar ('Case Mgmt: Overdue · no answer in 11d · Life Skills: ... · Spiritual: ... · Check-In: ...'). FRONTEND at 1920, using the Dashboard path (rd-card-weekly_checkin -> rd-fix-btn -> re-ck-row) on a Z-Andrew draft that had 10 saved answers and 4 of 5 to-do areas noted. (3) On reopen, Save answers is disabled. It enables after changing an answer and disables again after reverting. (2) review-panel-close inside the review fix panel closes the panel. Gate regression: a 4-char note plus Submit gives the 'Review every area... Incidents' toast and the record stays DRAFT. (1) Typing a valid note and pressing Tab saves it with no Save notes click (confirmed in the DB). The toast reads 'All areas covered · ready to submit' and Save notes becomes disabled. Typing a different valid note and clicking Submit directly saved the new note and submitted (SUBMITTED, DB note = the new text). (5) The locked heading is 'Areas at submit', shows '10/10 COVERED · RECORDED AT SUBMIT', and has 0 inputs. (4) Order is questions save (y1874) -> areas (y1918) -> Submit (y2619) -> DraftExtras fee checkbox (y2752). Mobile 390: scrollWidth is 390, the same order holds, and the 'Or note why not' placeholder fits in the 247px input with no truncation.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "PATCH /area-notes", "issue": "A null value is ignored, so it cannot clear an existing note. Sending an empty string is the only way to clear one. Acceptable."},
+    {"endpoint": "_areas pillars text", "issue": "' · ' separates both the parts inside one pillar and the pillars from each other. Labels make it readable, but a different separator between pillars (e.g. ' | ' or ';') would be clearer."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Check-in draft DraftExtras at mobile 390", "issues": ["Violation row: the 'House rule' input is w-36 and the 'Add violation' button takes the remaining room, so the 'What happened' input is squeezed to about 25px. Stack these on small screens (flex-wrap, or w-full sm:w-36)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_checkin_areas.py", "/app/test_reports/pytest/checkin_areas_149.xml", "/app/tests/ck149_setup.py"],
+  "action_items": ["LOW: let the DraftExtras violation inputs wrap at mobile widths.", "LOW (optional): use a clearer separator between pillars in the pillars area text."],
+  "critical_code_review_comments": ["CheckinAreas: clicking Submit can send the same notes PATCH twice, once from onBlur save(true) and again from flushAreaNotes, because pending[] is only refreshed on re-render. This is harmless because the PATCH is idempotent.", "The module-level 'pending' map in CheckinAreas is never cleared on unmount. The leak is small; an effect cleanup would remove it."],
+  "updated_files": ["/app/backend/tests/test_checkin_areas.py", "/app/tests/ck149_setup.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None left behind. The UI-test Z-Andrew drafts (including the submitted one) were removed with 'python tests/ck149_setup.py cleanup', and the pytest module cleans up its own data.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run tests/ck149_setup.py with REACT_APP_BACKEND_URL exported. It creates a Z-Andrew draft with 10 answers and every to-do area noted except the last ('incidents'), and prints the check-in id. Run it with the 'cleanup' argument to remove it. UI path: /admin -> rd-card-weekly_checkin -> rd-fix-btn-{andrewId} -> click the 're-ck-row-{cid}' name text -> detail. Submit button testid: re-ck-{cid}-submit."
+}

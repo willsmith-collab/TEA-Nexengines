@@ -169,7 +169,7 @@ def build(db, get_user) -> APIRouter:
                 ok, text = bool(rv), f"Saved {rv['reviewed_at'][:10]}" if rv else f"No review saved in the {GAP_DAYS} days before {rec['checkin_date']}"
             else:
                 bad = [f"{PILL_LABEL[k]}: {pills[k][1]}" if key == "pillars" else pills[k][1] for k in pk if pills.get(k, (None,))[0]]
-                ok, text = not bad, " · ".join(bad) if bad else next((pills[k][1] for k in pk if pills.get(k, (None,))[0] is False), "Up to date")
+                ok, text = not bad, (" | " if key == "pillars" else " · ").join(bad) if bad else next((pills[k][1] for k in pk if pills.get(k, (None,))[0] is False), "Up to date")
             out.append({"key": key, "label": label, "ok": ok, "text": text, "note": notes.get(key, "")})
         return out
 

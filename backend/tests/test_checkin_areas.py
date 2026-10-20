@@ -84,6 +84,25 @@ def test_areas_shape(s):
     assert d["ready"] is False
 
 
+# --- iteration_149 retests: null note not stored as 'None'; pillars text labeled per pillar ---
+def test_null_note_not_stored(s):
+    r = s.patch(f"{API}/re/checkins/{ST['ck1']}/area-notes", json={"notes": {"rent": None, "room": 12}}, timeout=30)
+    assert r.status_code == 200, r.text
+    rent = next(a for a in r.json()["areas"] if a["key"] == "rent")
+    assert rent["note"] == "" and "None" not in rent["note"]
+    assert "rent" not in (_db().re_checkins.find_one({"id": ST["ck1"]}).get("area_notes") or {})
+
+
+def test_pillars_text_labeled(s):
+    p = next(a for a in s.get(f"{API}/re/checkins/{ST['ck1']}/areas", timeout=30).json()["areas"] if a["key"] == "pillars")
+    if not p["ok"]:
+        parts = p["text"].split(" · ")
+        labels = ("Verification", "Assignment", "Case Mgmt", "Life Skills")
+        assert any(p["text"].startswith(l + ":") for l in labels), p["text"]
+        print("pillars text:", p["text"])
+
+
+
 def test_submit_blocked_lists_areas(s):
     r = s.patch(f"{API}/re/checkins/{ST['ck1']}/submit", timeout=30)
     assert r.status_code == 422
