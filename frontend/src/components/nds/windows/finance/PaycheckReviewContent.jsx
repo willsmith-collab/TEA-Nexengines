@@ -4,13 +4,18 @@ import { useFloatingWindows } from "@/lib/floatingWindows";
 import { finApi, finErr } from "@/lib/financeApi";
 import { btnGold } from "@/components/nds/windows/finance/parts";
 import { PaycheckRow } from "@/components/nds/windows/finance/PaychecksTab";
+import { OwedPaychecks } from "@/components/nds/windows/finance/OwedPaychecks";
 
 export default function PaycheckReviewContent() {
   const [rows, setRows] = useState(null);
   const [names, setNames] = useState({});
-  const [only, setOnly] = useState("dupes");
+  const [only, setOnly] = useState("owed");
+  const [owed, setOwed] = useState(null);
   const [error, setError] = useState(null);
-  const load = () => finApi.get("/paychecks", { status: "flagged" }).then((d) => setRows(d.paychecks)).catch((e) => setError(finErr(e)));
+  const load = () => {
+    finApi.get("/paychecks-owed").then(setOwed).catch((e) => setError(finErr(e)));
+    return finApi.get("/paychecks", { status: "flagged" }).then((d) => setRows(d.paychecks)).catch((e) => setError(finErr(e)));
+  };
   const { openWindow } = useFloatingWindows();
   const logFor = (rid) => openWindow("fin_paycheck_form", rid ? { title: `Log paycheck · ${names[rid] || "Resident"}`, residentId: rid } : { title: "Log paycheck" });
   useEffect(() => {
@@ -27,15 +32,16 @@ export default function PaycheckReviewContent() {
   return (
     <div data-testid="paycheck-review-content" className="h-full overflow-y-auto p-5 space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {[["dupes", `Likely duplicates · ${dupes.length}`], ["all", `All flagged · ${(rows || []).length}`]].map(([id, label]) => (
+        {[["owed", `Owed from invoices · ${owed ? owed.count : "…"}`], ["dupes", `Likely duplicates · ${dupes.length}`], ["all", `All flagged · ${(rows || []).length}`]].map(([id, label]) => (
           <button key={id} type="button" onClick={() => setOnly(id)} data-testid={`paycheck-review-filter-${id}`}
             className={`font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full border transition-colors ${only === id ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{label}</button>
         ))}
         <button type="button" onClick={() => logFor()} data-testid="paycheck-review-log" className={`${btnGold} inline-flex items-center gap-1.5`}><Plus className="h-3 w-3" /> Log paycheck</button>
-        <span data-testid="paycheck-review-summary" className="ml-auto text-[11px] text-nex-muted">{shown.length} paychecks · {people} residents</span>
+        {only !== "owed" && <span data-testid="paycheck-review-summary" className="ml-auto text-[11px] text-nex-muted">{shown.length} paychecks · {people} residents</span>}
       </div>
       {error && <p data-testid="paycheck-review-error" className="text-sm text-red-300">{error}</p>}
-      {!rows ? <p className="text-sm text-nex-muted">Loading…</p> : !shown.length ? (
+      {only === "owed" ? (owed ? <OwedPaychecks data={owed} reload={load} /> : <p className="text-sm text-nex-muted">Loading…</p>)
+        : !rows ? <p className="text-sm text-nex-muted">Loading…</p> : !shown.length ? (
         <p data-testid="paycheck-review-empty" className="text-sm text-nex-muted">Nothing waiting for review.</p>
       ) : shown.map((pc) => (
         <div key={pc.id} data-testid={`paycheck-review-item-${pc.id}`} className="space-y-1">
