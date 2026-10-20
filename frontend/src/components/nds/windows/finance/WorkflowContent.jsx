@@ -70,9 +70,10 @@ export default function WorkflowContent({ cfg, initial }) {
   if (state.loading && !state.data) return <Loading testid={`${cfg.testid}-loading`} label={`Loading ${cfg.plural}…`} />;
   if (state.error) return <ErrorBox testid={`${cfg.testid}-error`} error={state.error} onRetry={load} />;
   const { records, summary } = state.data;
-  const counts = { all: records.length };
-  records.forEach((r) => { counts[r.status] = (counts[r.status] || 0) + 1; });
-  const list = status === "all" ? records : records.filter((r) => r.status === status);
+  const mine = initial?.only ? records.filter((r) => r.resident_id === initial.only) : records;
+  const counts = { all: mine.length };
+  mine.forEach((r) => { counts[r.status] = (counts[r.status] || 0) + 1; });
+  const list = status === "all" ? mine : mine.filter((r) => r.status === status);
   const bulk = cfg.actions?.some((a) => a.bulk) && isSuper;
   const pickable = list.filter((r) => cfg.actions.some((a) => a.bulk && a.from.includes(r.status)));
   const allOn = pickable.length > 0 && pickable.every((r) => checked.includes(r.id));

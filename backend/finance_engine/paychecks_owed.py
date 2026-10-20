@@ -37,44 +37,50 @@ def _overlap(a1: str, a2: str, b1: str, b2: str) -> int:
     return (min(date.fromisoformat(a2), date.fromisoformat(b2)) - max(date.fromisoformat(a1), date.fromisoformat(b1))).days + 1
 
 
+async def owed_rows(db, resident_ids: Optional[List[str]] = None) -> List[dict]:
+    lines_c, inv_c, pc_c = C["invoice_lines"], C["invoices"], C["paychecks"]
+    rq = {"status": "active", **({"id": {"$in": resident_ids}} if resident_ids is not None else {})}
+    active = {x["id"]: x async for x in db[RESIDENTS].find(rq, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})}
+    lines = await db[lines_c].find({"line_pay": {"$gt": 0}, "resident_id": {"$in": list(active)}, "paycheck_dismissed": {"$ne": True}},
+                                   {"_id": 0}).to_list(5000)
+    linked = [ln["paycheck_id"] for ln in lines if ln.get("paycheck_id")]
+    voided = set(await db[pc_c].distinct("id", {"id": {"$in": linked}, "status": "voided"})) if linked else set()
+    lines = [ln for ln in lines if not ln.get("paycheck_id") or ln["paycheck_id"] in voided]
+    invs = {i["id"]: i async for i in db[inv_c].find({"id": {"$in": list({ln["invoice_id"] for ln in lines})}, "status": {"$ne": "voided"}},
+                                                      {"_id": 0, "id": 1, "invoice_number": 1, "period_start": 1, "period_end": 1, "vendor_id": 1, "legacy_import": 1})}
+    vendors = {v["id"]: v["name"] async for v in db[C["vendors"]].find({}, {"_id": 0, "id": 1, "name": 1})}
+    pcs = {}
+    async for p in db[pc_c].find({"resident_id": {"$in": list({ln["resident_id"] for ln in lines})}, "status": {"$ne": "voided"}},
+                                 {"_id": 0, "id": 1, "resident_id": 1, "pay_period_start": 1, "pay_period_end": 1, "gross_amount": 1, "source_info": 1}):
+        if not (p.get("source_info") or {}).get("line_id"):  # line-linked paychecks belong to their own line only
+            pcs.setdefault(p["resident_id"], []).append(p)
+    used, out = set(), []
+    for ln in sorted(lines, key=lambda x: x["created_at"]):
+        inv = invs.get(ln["invoice_id"])
+        if not inv:
+            continue
+        if inv.get("legacy_import"):  # old platform: match an existing paycheck by invoice #, amount near the week, or overlapping week
+            hit = next((p for p in pcs.get(ln["resident_id"], []) if p["id"] not in used and (
+                (p.get("source_info") or {}).get("invoice_short_id") == inv["invoice_number"]
+                or (abs(p["gross_amount"] - ln["line_pay"]) < 0.01 and _days(p["pay_period_start"], inv["period_start"]) <= 30)
+                or _overlap(p["pay_period_start"], p["pay_period_end"], inv["period_start"], inv["period_end"]) >= 4)), None)
+            if hit:
+                used.add(hit["id"])
+                continue
+        res = active[ln["resident_id"]]
+        out.append({"line_id": ln["id"], "prev_paycheck_id": ln.get("paycheck_id"), "invoice_id": inv["id"], "invoice_number": inv["invoice_number"], "vendor_name": vendors.get(inv["vendor_id"], "—"),
+                    "resident_id": ln["resident_id"], "resident_name": f"{res.get('preferred_name') or res.get('first_name', '')} {res.get('last_name', '')}".strip(),
+                    "period_start": inv["period_start"], "period_end": inv["period_end"], "reg_hours": ln.get("reg_hours"), "ot_hours": ln.get("ot_hours"),
+                    "pay_rate": ln.get("pay_rate"), "line_pay": ln["line_pay"], "legacy": bool(inv.get("legacy_import")), "split": default_split(ln["line_pay"])})
+    return sorted(out, key=lambda x: (x["period_start"], x["resident_name"]), reverse=True)
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/paychecks-owed", tags=["finance-engine"])
     lines_c, inv_c, pc_c = C["invoice_lines"], C["invoices"], C["paychecks"]
 
     async def _owed() -> List[dict]:
-        active = {x["id"]: x async for x in db[RESIDENTS].find({"status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})}
-        lines = await db[lines_c].find({"line_pay": {"$gt": 0}, "resident_id": {"$in": list(active)}, "paycheck_dismissed": {"$ne": True}},
-                                       {"_id": 0}).to_list(5000)
-        linked = [ln["paycheck_id"] for ln in lines if ln.get("paycheck_id")]
-        voided = set(await db[pc_c].distinct("id", {"id": {"$in": linked}, "status": "voided"})) if linked else set()
-        lines = [ln for ln in lines if not ln.get("paycheck_id") or ln["paycheck_id"] in voided]
-        invs = {i["id"]: i async for i in db[inv_c].find({"id": {"$in": list({ln["invoice_id"] for ln in lines})}, "status": {"$ne": "voided"}},
-                                                          {"_id": 0, "id": 1, "invoice_number": 1, "period_start": 1, "period_end": 1, "vendor_id": 1, "legacy_import": 1})}
-        vendors = {v["id"]: v["name"] async for v in db[C["vendors"]].find({}, {"_id": 0, "id": 1, "name": 1})}
-        pcs = {}
-        async for p in db[pc_c].find({"resident_id": {"$in": list({ln["resident_id"] for ln in lines})}, "status": {"$ne": "voided"}},
-                                     {"_id": 0, "id": 1, "resident_id": 1, "pay_period_start": 1, "pay_period_end": 1, "gross_amount": 1, "source_info": 1}):
-            if not (p.get("source_info") or {}).get("line_id"):  # line-linked paychecks belong to their own line only
-                pcs.setdefault(p["resident_id"], []).append(p)
-        used, out = set(), []
-        for ln in sorted(lines, key=lambda x: x["created_at"]):
-            inv = invs.get(ln["invoice_id"])
-            if not inv:
-                continue
-            if inv.get("legacy_import"):  # old platform: match an existing paycheck by invoice #, amount near the week, or overlapping week
-                hit = next((p for p in pcs.get(ln["resident_id"], []) if p["id"] not in used and (
-                    (p.get("source_info") or {}).get("invoice_short_id") == inv["invoice_number"]
-                    or (abs(p["gross_amount"] - ln["line_pay"]) < 0.01 and _days(p["pay_period_start"], inv["period_start"]) <= 30)
-                    or _overlap(p["pay_period_start"], p["pay_period_end"], inv["period_start"], inv["period_end"]) >= 4)), None)
-                if hit:
-                    used.add(hit["id"])
-                    continue
-            res = active[ln["resident_id"]]
-            out.append({"line_id": ln["id"], "prev_paycheck_id": ln.get("paycheck_id"), "invoice_id": inv["id"], "invoice_number": inv["invoice_number"], "vendor_name": vendors.get(inv["vendor_id"], "—"),
-                        "resident_id": ln["resident_id"], "resident_name": f"{res.get('preferred_name') or res.get('first_name', '')} {res.get('last_name', '')}".strip(),
-                        "period_start": inv["period_start"], "period_end": inv["period_end"], "reg_hours": ln.get("reg_hours"), "ot_hours": ln.get("ot_hours"),
-                        "pay_rate": ln.get("pay_rate"), "line_pay": ln["line_pay"], "legacy": bool(inv.get("legacy_import")), "split": default_split(ln["line_pay"])})
-        return sorted(out, key=lambda x: (x["period_start"], x["resident_name"]), reverse=True)
+        return await owed_rows(db)
 
     async def _make(line_id: str, split: Optional[dict], user) -> dict:
         row = next((x for x in await _owed() if x["line_id"] == line_id), None)

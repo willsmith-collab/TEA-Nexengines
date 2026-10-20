@@ -8,6 +8,7 @@ import ReviewPanel from "@/components/nds/windows/pillar/ReviewPanel";
 import { Sparkles } from "lucide-react";
 import CheckinBoard from "@/components/nds/windows/checkin/CheckinBoard";
 import CheckinQuestions from "@/components/nds/windows/checkin/CheckinQuestions";
+import CheckinAreas from "@/components/nds/windows/checkin/CheckinAreas";
 
 function CheckinReview({ resident }) {
   const [open, setOpen] = useState(false);
@@ -47,7 +48,7 @@ function DraftExtras({ rec, reload }) {
   );
 }
 
-const CFG = {
+export const CHECKIN_CFG = {
   key: "checkins", api: "/checkins", client: reWorkflowClient, residentClient: reApi, pref: rePref, testid: "re-ck", label: "Check-in", plural: "check-ins", noLedger: true, noDocs: true,
   summaryTone: "yellow", summaryText: (s) => `${s.count} awaiting review`,
   chips: { draft: ["grey", "Draft"], submitted: ["yellow", "Submitted"], reviewed: ["green", "Reviewed"] },
@@ -75,15 +76,17 @@ const CFG = {
     seed: p.answers,
     hint: [
       p.paycheck ? `Income, savings, rent and case management filled from the paycheck ending ${p.paycheck.pay_period_end}${p.paycheck.employer ? ` · ${p.paycheck.employer}` : ""}. Hours are yours to fill in.` : "No paycheck on file — enter income and savings by hand.",
-      p.review ? `Weekly review saved ${p.review.reviewed_at.slice(0, 10)} — ready to submit.` : "!No weekly review in the last 7 days — click Review at the top and save one before submitting.",
+      p.review ? `Weekly review saved ${p.review.reviewed_at.slice(0, 10)}.` : "!No weekly review in the last 7 days — save one with Review at the top, or note why not before submitting.",
+      "After saving the draft, every profile area must be complete or noted before Submit works.",
       p.counts_from ? `Last counted check-in ${p.last_counted} · the next one counts from ${p.counts_from}.` : "First counted check-in for this resident.",
     ],
   })),
   Extra: ({ rec, reload }) => (<>
     {rec.status === "draft" && <div className="flex flex-wrap items-center gap-3 border border-violet-400/30 rounded-sm p-3" data-testid="re-ck-detail-review">
-      <span className="text-xs text-nex-muted">Step 1 before submitting: save this week's review for {rec.resident_name}.</span>
+      <span className="text-xs text-nex-muted">Save this week's review for {rec.resident_name} (or note why not below).</span>
       <CheckinReview resident={{ resident_id: rec.resident_id, name: rec.resident_name }} />
     </div>}
+    <CheckinAreas rec={rec} reload={reload} />
     <DraftExtras key={`${rec.id}-${rec.history.length}`} rec={rec} reload={reload} />
   </>),
 };
@@ -96,7 +99,7 @@ export default function ReCheckinsContent() {
   return (
     <div className="flex flex-col h-full">
       <div className="px-5 pt-3 flex gap-5 border-b border-white/10">{tabBtn("board", "Board")}{tabBtn("list", "Check-ins")}</div>
-      <div className="flex-1 min-h-0 overflow-y-auto">{tab === "board" ? <CheckinBoard onCheckIn={checkIn} /> : <WorkflowContent key={JSON.stringify(initial)} cfg={CFG} initial={initial} />}</div>
+      <div className="flex-1 min-h-0 overflow-y-auto">{tab === "board" ? <CheckinBoard onCheckIn={checkIn} /> : <WorkflowContent key={JSON.stringify(initial)} cfg={CHECKIN_CFG} initial={initial} />}</div>
     </div>
   );
 }

@@ -45,6 +45,18 @@ class ReviewIn(BaseModel):
     note: str = ""
 
 
+class AreaNotesIn(BaseModel):
+    notes: dict
+
+
+AREAS = [  # (area, label, dashboard pill keys)
+    ("pillars", "Pillars", ("pillar_verification", "pillar_assignment", "case_mgmt", "life_skills", "spiritual", "checkin_pillar")),
+    ("review", "Weekly Review", ()), ("schedule", "Next-week schedule", ("schedule",)), ("paychecks", "Paychecks logged", ("money",)),
+    ("rent", "Rent paid", ("rent",)), ("incidents", "Incidents", ("incidents",)), ("memos", "Memos", ("memos",)),
+    ("room", "Room assigned", ("room",)), ("intake", "Intake", ("intake",))]
+MIN_NOTE = 5
+
+
 def week_number(intake_date: Optional[str], checkin_date: str) -> int:
     try:
         d = date.fromisoformat(checkin_date)
@@ -139,6 +151,40 @@ def build(db, get_user) -> APIRouter:
                 "rent_paid": pc and sp.get("rent"), "case_management_paid": pc and sp.get("case_management"), "answers": mine,
                 "paycheck": pc, "review": await _review_ok(resident_id, day), "last_counted": last and last["checkin_date"], "counts_from": counts_from}
 
+    async def _areas(rec: dict) -> List[dict]:
+        from .resident_dashboard import compute_pills  # noqa: PLC0415
+        res = await db[C["residents"]].find_one({"id": rec["resident_id"]}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})
+        pills = (await compute_pills(db, [res]))[0][res["id"]]
+        rv = await _review_ok(rec["resident_id"], rec["checkin_date"])
+        notes = rec.get("area_notes") or {}
+        out = []
+        for key, label, pk in AREAS:
+            if key == "review":
+                ok, text = bool(rv), f"Saved {rv['reviewed_at'][:10]}" if rv else f"No review saved in the {GAP_DAYS} days before {rec['checkin_date']}"
+            else:
+                bad = [pills[k][1] for k in pk if pills.get(k, (None,))[0]]
+                ok, text = not bad, " · ".join(bad) if bad else next((pills[k][1] for k in pk if pills.get(k, (None,))[0] is False), "Up to date")
+            out.append({"key": key, "label": label, "ok": ok, "text": text, "note": notes.get(key, "")})
+        return out
+
+    @r.get("/{cid}/areas")
+    async def areas(cid: str, user=Depends(get_user)):
+        rec = await _load(cid, user)
+        if rec["status"] != "draft":
+            return {"areas": rec.get("area_review") or [], "locked": True}
+        rows = await _areas(rec)
+        return {"areas": rows, "locked": False, "ready": all(a["ok"] or len(a["note"].strip()) >= MIN_NOTE for a in rows)}
+
+    @r.patch("/{cid}/area-notes")
+    async def area_notes(cid: str, body: AreaNotesIn, user=Depends(get_user)):
+        rec = await _load(cid, user)
+        if rec["status"] != "draft":
+            raise HTTPException(status_code=409, detail="Area notes are locked once the check-in is submitted")
+        keys = {k for k, *_ in AREAS}
+        notes = {**(rec.get("area_notes") or {}), **{k: str(v).strip()[:1000] for k, v in body.notes.items() if k in keys}}
+        await col.update_one({"id": cid}, {"$set": {"area_notes": notes}})
+        return await areas(cid, user)
+
     @r.get("/{cid}")
     async def get_checkin(cid: str, user=Depends(get_user)):
         return (await _names([await _load(cid, user)]))[0]
@@ -193,14 +239,16 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail=f"Check-in is {rec['status']}")
         if not rec.get("employment_status") or rec.get("mood_rating") is None:
             raise HTTPException(status_code=422, detail="Employment status and mood rating are required to submit")
-        if not await _review_ok(rec["resident_id"], rec["checkin_date"]):
-            raise HTTPException(status_code=422, detail="Save this resident's weekly review first: click the purple Review button on this check-in, pick 7 days, run the review, then press Save. After that, submit again.")
+        rows = await _areas(rec)
+        missing = [a["label"] for a in rows if not a["ok"] and len(a["note"].strip()) < MIN_NOTE]
+        if missing:
+            raise HTTPException(status_code=422, detail=f"Review every area before submitting. Fix these or write why they're not complete: {', '.join(missing)}")
         last = await _last_counted(rec["resident_id"], cid, rec["checkin_date"])
         gap = last and abs((date.fromisoformat(rec["checkin_date"]) - date.fromisoformat(last["checkin_date"])).days)
         counted = not last
         extra = {"counted": counted, "program_cost": PROGRAM_COST if counted else 0, "payout_amount": PAYOUT if counted else 0, "in_kind_amount": IN_KIND if counted else 0,
                  "not_counted_reason": None if counted else f"Only {gap} day{'s' if gap != 1 else ''} from the counted check-in on {last['checkin_date']} — {GAP_DAYS} must pass"}
-        moved = await col.update_one({"id": cid, "status": "draft"}, {"$set": {"status": "submitted", "submitted_at": now(), **extra},
+        moved = await col.update_one({"id": cid, "status": "draft"}, {"$set": {"status": "submitted", "submitted_at": now(), "area_review": rows, **extra},
                                                                       "$push": {"history": _hist(user, "draft", "submitted", "counted" if counted else extra["not_counted_reason"])}})
         if counted and moved.modified_count:
             from finance_engine.session_payouts import checkin_payout  # noqa: PLC0415
