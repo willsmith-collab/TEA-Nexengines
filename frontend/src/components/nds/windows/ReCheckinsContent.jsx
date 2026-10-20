@@ -24,7 +24,7 @@ function CheckinReview({ resident }) {
   );
 }
 
-function DraftQuestions({ rec, reload }) {
+export function DraftQuestions({ rec, reload }) {
   const [ans, setAns] = useState(null);
   const [busy, setBusy] = useState(false);
   if (rec.status !== "draft") return null;

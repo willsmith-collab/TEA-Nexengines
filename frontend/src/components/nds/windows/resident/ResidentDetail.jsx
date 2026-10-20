@@ -18,6 +18,7 @@ import { ArchivePanel } from "./ArchivePanel";
 import ResidentArchiveTab from "./ResidentArchiveTab";
 import { LifePassPin } from "@/components/nds/windows/pillar/LifePassPin";
 import ResidentCards from "@/components/nds/windows/resident/ResidentCards";
+import { StartSessionButton } from "@/components/nds/StartSessionButton";
 import { useCompactLayout } from "@/lib/compactLayout";
 
 const TABS = [
@@ -85,6 +86,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
                 {docCount != null && <Pill tone="dim" data-testid="resident-detail-doc-count">{docCount} active doc{docCount === 1 ? "" : "s"}</Pill>}
               </div>
             </div>
+            {resident.status === "active" && <StartSessionButton residentId={resident.id} name={`${resident.first_name} ${resident.last_name}`} />}
           </div>
         )}
         {resident && <ArchivePanel resident={resident} onChanged={refresh} />}

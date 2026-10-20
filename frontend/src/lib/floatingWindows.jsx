@@ -55,6 +55,7 @@ const DEFAULT_SIZE = {
   par_directory: { w: 960, h: 760 },
   re_intake_form: { w: 980, h: 800 },
   re_checkins: { w: 1320, h: 800 },
+  re_session: { w: 920, h: 820 },
   re_documents: { w: 900, h: 720 },
   re_conduct: { w: 900, h: 760 },
   re_case_notes: { w: 900, h: 760 },

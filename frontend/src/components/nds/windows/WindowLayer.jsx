@@ -76,6 +76,7 @@ import FixGuidedContent from "@/components/nds/windows/FixGuidedContent";
 import DocsCenterContent from "@/components/nds/windows/DocsCenterContent";
 import DocsFieldsContent from "@/components/nds/windows/DocsFieldsContent";
 import SchAuditContent from "@/components/nds/windows/SchAuditContent";
+import SessionContent from "@/components/nds/windows/session/SessionContent";
 
 export const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -115,6 +116,7 @@ export const KIND_MAP = {
   par_directory: { Content: ParDirectoryContent, kicker: "// PARTNER · DIRECTORY" },
   re_intake_form: { Content: ReIntakeFormContent, kicker: "// RESIDENT · INTAKE FORM" },
   re_checkins: { Content: ReCheckinsContent, kicker: "// RESIDENT · WEEKLY CHECK-IN" },
+  re_session: { Content: SessionContent, kicker: "// RESIDENT · SIT-DOWN SESSION" },
   re_documents: { Content: ReDocumentsContent, kicker: "// DOCUMENT · RESIDENT FILES" },
   re_conduct: { Content: ReConductContent, kicker: "// RESIDENT · CONDUCT" },
   re_case_notes: { Content: ReCaseNotesContent, kicker: "// RESIDENT · CASE NOTES" },

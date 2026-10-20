@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, ChevronRight, Move } from "lucide-react";
 import ArrangeGrid from "@/components/nds/ArrangeGrid";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
+import { StartSessionButton } from "@/components/nds/StartSessionButton";
 import { FixPanel, canFixHere } from "@/components/nds/ResidentFixPanel";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { reApi } from "@/lib/residentApi";
@@ -61,6 +62,7 @@ function CardSheet({ c, onClose, onChanged }) {
                     {tab === "need" && <div className="text-[10px] text-slate-500">Needs Help score {p.score}</div>}</button>
                   {fixable && <button type="button" onClick={() => setFixing(fixing === p.id ? null : p.id)} data-testid={`rd-fix-btn-${p.id}`}
                     className={`px-2.5 py-1 border rounded-sm font-mono text-[10px] uppercase tracking-[0.14em] ${fixing === p.id ? "border-nex-gold text-nex-gold" : "border-white/20 text-slate-200 hover:border-nex-gold"}`}>{fixing === p.id ? "Close" : "Fix here"}</button>}
+                  <StartSessionButton residentId={p.id} name={p.name} onOpened={onClose} />
                   <OpenResidentButton residentId={p.id} name={p.name} onOpened={onClose} />
                 </div>
                 {fixing === p.id && <div className="mt-3 border border-nex-gold/30 rounded-sm bg-black/20 p-2" data-testid={`rd-fix-panel-${p.id}`}>

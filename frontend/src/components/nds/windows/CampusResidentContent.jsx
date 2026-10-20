@@ -4,6 +4,7 @@ import { reApi, errMsg } from "@/lib/residentApi";
 import ResidentDetail from "@/components/nds/windows/resident/ResidentDetail";
 import { ArchiveViewChips, countViews, inView, normView } from "@/components/nds/ArchiveView";
 import { BulkArchiveBar } from "@/components/nds/BulkArchiveBar";
+import { StartSessionButton } from "@/components/nds/StartSessionButton";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 
 const fullName = (r) => `${r.first_name} ${r.last_name}`;
@@ -70,6 +71,7 @@ function ResidentRow({ r, onOpen, checked, onCheck }) {
           r.status === "active" ? "border-emerald-400/40 text-emerald-300" : r.status === "archived" ? "border-amber-400/40 text-amber-300" : "border-white/15 text-nex-muted"}`}>{r.status}</span>
         <ArrowRight className="h-3.5 w-3.5 text-nex-muted" />
       </button>
+      {r.status === "active" && <StartSessionButton residentId={r.id} name={fullName(r)} className="mr-4" />}
     </li>
   );
 }
