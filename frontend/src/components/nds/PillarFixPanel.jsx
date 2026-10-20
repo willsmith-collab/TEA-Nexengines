@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { pillarApi, pillarErr } from "@/lib/pillarApi";
+import { AIReview } from "@/components/nds/windows/pillar/AIReview";
 
 const MIN = 250;
 const days = (iso) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null);
@@ -9,6 +10,8 @@ function Row({ p, a, residentId, onDone }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
+  const edited = useRef(false);
+  const onDraft = useCallback((t, force) => { if (force || !edited.current) { setText(t); edited.current = false; } }, []);
   const run = async (fn) => { setBusy(true); setErr(null); try { await fn(); onDone(); } catch (e) { setErr(pillarErr(e)); } finally { setBusy(false); } };
   const assign = () => run(() => pillarApi.post(`/residents/${residentId}/pillar-assignments`, { pillar_id: p.id }));
   const verify = () => run(() => pillarApi.post(`/pillar-assignments/${a.id}/staff-response`, { response: text }));
@@ -32,7 +35,8 @@ function Row({ p, a, residentId, onDone }) {
           <div className="text-nex-muted">Resident's answer: <span className="text-nex-silver">{typeof a.selected_option === "object" && a.selected_option ? `${a.selected_option.letter ? `${a.selected_option.letter}. ` : ""}${a.selected_option.text || ""}` : a.selected_option || "—"}</span></div>
           {a.resident_reason && <p className="mt-1 text-nex-chrome whitespace-pre-wrap">{a.resident_reason}</p>}
         </div>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} data-testid={`pfix-response-${p.id}`} placeholder="Your response to the resident (what you saw, what's next)…"
+        <AIReview assignment={a} onDraft={onDraft} />
+        <textarea value={text} onChange={(e) => { edited.current = true; setText(e.target.value); }} rows={text.length > 300 ? 10 : 4} data-testid={`pfix-response-${p.id}`} placeholder="The AI draft appears here in the style you pick; edit it before you verify…"
           className="w-full bg-black/40 border border-white/15 px-2 py-1.5 text-sm text-white rounded-sm" />
         <div className="flex items-center gap-2">
           <button type="button" disabled={busy || text.trim().length < MIN} onClick={verify} data-testid={`pfix-verify-${p.id}`} className="px-3 py-1.5 bg-nex-gold text-black text-xs font-semibold rounded-sm disabled:opacity-40">
