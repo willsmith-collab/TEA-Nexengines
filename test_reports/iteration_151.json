@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend-only test of the Sit-Down Session (re_session) as QA SA at desktop 1920 and mobile 390. WORKS: the Start session button (start-session-{id}) shows on Resident Dashboard sheet rows (next to Fix here / Open resident; the sheet closes when you click it), on Campus Residents list rows (38/38 active rows, none inactive) and in the resident profile header. The window is titled 'Sit-Down Session · Name'. Z-WILL (already has a week-9 check-in) shows ss-error 'Week 9 already has a check-in for this resident'. All 7 step chips are always shown. Clicking a chip jumps to that step, and ss-next / ss-back move between steps. Conversation step: the employment and mood selects persist, the 10 questions save with re-ck-questions-save (toast shown) and the chip turns green. Money: paychecks complete (collapsed), rent incomplete (expanded, finance tab fix and a note box). Work: calendar fix. Pillars: per-pillar fix. Life: incidents list fix; room expands to the profile tab; intake's fix is hidden (shares the profile tab). Review: review panel. Notes save on blur and turn the chip green. Submit step lists all 10 ss-sum-* rows. ss-submit stays disabled while an area is open, and ss-missing lists it ('Still open: Weekly Review'). Submit shows ss-done 'Counted for this week'. Checked in the DB: status submitted, counted, area_notes saved, employment and mood saved. Mobile 390: full-screen window with vertical scroll and no horizontal overflow on any of the 7 steps. BUGS FOUND: (1) intermittent race on first start that shows an error even though the check-in was created; (2) Submit is enabled without employment/mood and then fails with a 422; (3) after submitting, any navigation shows a 409 'Area notes are locked' toast; (4) the header always said 'Week —' because it read the wrong field (I fixed this one).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SessionContent init useEffect", "issue": "Race when starting a session for a resident with no draft. The effect can run twice (React StrictMode / remount). Both runs call areas-preview, both see draft_id=null, and both POST /checkins: one gets 201, the other 409. setErr from the 409 then hides the session behind ss-error 'Week 2 already has a check-in for this resident', even though the draft was just created. Reproduced on Z-Andrew (backend log: 2x areas-preview, POST 201 + POST 409). Intermittent: Z-Heather happened to run in sequence and worked. Reopening the window works because the draft now exists.", "selector": "[data-testid=ss-error]", "priority": "HIGH"},
+      {"component": "SessionContent SubmitStep / Conversation chip", "issue": "Employment status and mood are required by PATCH /submit, but the session doesn't check them. With every area complete or noted and no employment/mood set, the Conversation chip is green, ss-submit is enabled and ss-missing is hidden. Clicking Submit then fails with a 422 toast 'Employment status and mood rating are required to submit'.", "selector": "[data-testid=ss-submit]", "priority": "MEDIUM"},
+      {"component": "SessionContent after submit", "issue": "After ss-done, the Back button and step chips stay active. go() calls saveNotes, which PATCHes area-notes on a submitted check-in, so every navigation shows the error toast 'Area notes are locked once the check-in is submitted'. The note inputs and fix panels also stay editable on the submitted check-in.", "selector": "[data-testid=ss-back], [data-testid^=ss-step-]", "priority": "MEDIUM"},
+      {"component": "SessionContent header", "issue": "Header read rec.program_week, but the field in the record is week_number, so it always showed 'Week —'. FIXED by tester: now reads rec.week_number ?? rec.program_week. Verified it shows 'Week 2'.", "selector": "[data-testid=ss-root]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Resident Dashboard after a session is submitted", "issue": "Dashboard card counts don't refresh after a submit from the session window. They stay stale until 'Refresh counts' or a reload. Minor.", "affected_selectors": ["[data-testid=rd-card-weekly_checkin]"]}
+    ],
+    "design_issues": [
+      {"screen": "Resident Dashboard sheet rows", "issues": ["With 3 action buttons (Fix here / Start session / Open resident) the resident name is cut off: 'Kelsea Housa…' and 'Claudia Lamo…' at desktop. At mobile 390 it is unreadable ('David …', 'James …'). Consider moving the buttons to a second row, at least on mobile."]},
+      {"screen": "Submit step", "issues": ["A note shorter than 5 characters shows as 'noted: abc' with a yellow icon but still counts as missing, which is inconsistent. Show 'note too short' instead.", "The ss-sum list follows backend area order (questions, pillars, review, schedule, paychecks…) rather than the step order (money → work → pillars → life → review)."]},
+      {"screen": "Life on campus > Incidents fix", "issues": ["The badge shows the global '313 OPEN · 0 ESCALATED' while the list is filtered to this resident (9). This is confusing in a single-resident session."]}
+    ]
+  },
+  "test_report_links": ["/app/tests/ss151_state.py", "/app/tests/ss151_cleanup.py"],
+  "action_items": [
+    "Make the session init idempotent. Options: a module-level in-flight promise keyed by residentId; on a 409 from POST /checkins, re-query areas-preview and use draft_id; and/or clear err once rec loads, with an alive flag in the effect cleanup.",
+    "Count employment_status and mood_rating as required in the Conversation step and the Submit step: chip not green, ss-missing lists them, ss-submit disabled.",
+    "After submit (result set), skip saveNotes in go() and make the session read-only: hide note inputs, or disable Back/chips and show only ss-done.",
+    "Optional: refresh Resident Dashboard counts when a session submits; fix name truncation in rd-sheet rows; handle the short-note label; order ss-sum rows by step."
+  ],
+  "critical_code_review_comments": [
+    "SessionContent useEffect has no cancellation or guard and POSTs a check-in as a side effect. This is unsafe under StrictMode (root cause of bug 1).",
+    "covered() (5 characters minimum) and the SubmitStep label (any truthy note) disagree.",
+    "saveNotes runs on every step change, even when notes haven't changed, which adds extra PATCHes; it also runs after submit (409).",
+    "The stepState submit check uses only result, so a reopened submitted check-in can't happen (ss-error instead). Fine, but after submit the UI should lock."
+  ],
+  "updated_files": ["/app/frontend/src/components/nds/windows/session/SessionContent.jsx (header week: rec.week_number)", "/app/tests/ss151_state.py", "/app/tests/ss151_cleanup.py"],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "~85% (all listed features work; 3 bugs: init race, employment/mood gate, post-submit lock)"},
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x (works)",
+  "seed_data_creation": "Created and submitted week-2 check-ins for Z-Andrew and Z-Heather through the UI, then removed them (plus payouts, transactions and answers) with /app/tests/ss151_cleanup.py. Both are free again.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Today (server) 2026-10-20 ET. Z-Andrew (deca1816-...) and Z-Heather (988b98c4-...) have no check-ins, so use them to start a session. Z-WILL (week 9) and Z-Tim already have submitted check-ins, so they give ss-error. State: python3 /app/tests/ss151_state.py. Cleanup: python3 /app/tests/ss151_cleanup.py. Navigation: /admin/login → rd-card-weekly_checkin → [data-testid=rd-sheet] [data-testid=start-session-{id}]. To retest bug 1, watch the backend log for a double POST /api/re/checkins (201+409) on the first start. Employment/mood selects: re-ck-draft-employment / re-ck-draft-mood (native select).",
+  "rca of the issue": "Bug 1: SessionContent's effect runs twice (StrictMode double-invoke / remount). Both runs see no draft and POST, one gets a 409, and setErr wins because err is checked first in render. Bug 2: covered() only looks at the 10 areas; the backend submit also needs employment_status and mood_rating. Bug 3: go() always calls saveNotes, and the backend returns 409 for non-draft check-ins."
+}
