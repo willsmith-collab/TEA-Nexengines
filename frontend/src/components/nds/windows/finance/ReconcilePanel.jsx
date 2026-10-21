@@ -18,6 +18,7 @@ export default function ReconcilePanel({ residentId, onChanged }) {
   const load = () => finApi.get(`/residents/${residentId}/reconcile`).then(setD).catch(() => setD({ has_legacy: false }));
   useEffect(() => { load(); }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!d?.has_legacy || d.matches) return null;
+  const gross = d.rows.find((r) => r.key === "gross")?.diff || 0;
   const changed = () => { load(); setSteps(null); onChanged?.(); };
   const walk = async () => {
     setBusy(true);
@@ -45,7 +46,7 @@ export default function ReconcilePanel({ residentId, onChanged }) {
         <ul className="divide-y divide-white/10">{d.duplicates.map((x) => <PaycheckRow key={x.extra.id} pc={x.extra} onChanged={changed} inCampus />)}</ul></Sec>}
       {d.pending.length > 0 && <Sec title={`Waiting for verification · ${d.pending.length}`} testid="reconcile-pending">
         <ul className="divide-y divide-white/10">{d.pending.map((p) => <PaycheckRow key={p.id} pc={p} onChanged={changed} inCampus />)}</ul></Sec>}
-      {d.rows[0].diff < 0 && <Sec title={`Gross is ${money(-d.rows[0].diff)} short — add the missing old-portal paycheck(s)`} testid="reconcile-missing">
+      {gross < 0 && <Sec title={`Gross is ${money(-gross)} short — add the missing old-portal paycheck(s)`} testid="reconcile-missing">
         <StaffLogPaycheck residentId={residentId} backfill label="Log missing paycheck" onDone={changed} /></Sec>}
       <Sec title={`Paychecks in the comparison · ${d.count} — edit a split if rent or case management is off`} testid="reconcile-all">
         <button type="button" onClick={() => setShowAll(!showAll)} data-testid="reconcile-all-toggle" className="text-nex-silver underline underline-offset-2">{showAll ? "Hide" : "Show"} paychecks</button>

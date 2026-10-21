@@ -38,7 +38,7 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
       </div>
       <div className="space-y-2 p-3 border border-white/10 rounded-sm">
         <div className="flex justify-between text-sm"><span className="text-nex-silver">Where every dollar goes</span>
-          <span data-testid="ss-pc-left" className={left === 0 ? "text-emerald-300" : "text-yellow-300"}>{!(Number(f.gross_amount) > 0) ? "Enter the take-home first" : left === 0 ? "All placed" : left > 0 ? `${money(left)} left to place` : `${money(-left)} over — take some back`}</span></div>
+          <span data-testid="ss-pc-left" className={!(Number(f.gross_amount) > 0) ? "text-nex-muted" : left === 0 ? "text-emerald-300" : "text-yellow-300"}>{!(Number(f.gross_amount) > 0) ? "Enter the take-home first" : left === 0 ? "All placed" : left > 0 ? `${money(left)} left to place` : `${money(-left)} over — take some back`}</span></div>
         {SPLIT_KEYS.map(([k, label]) => (
           <label key={k} className="flex items-center gap-3 text-sm"><span className="flex-1 text-nex-silver">{label}</span>
             <input type="number" min="0" step="0.01" placeholder="0.00" value={f.split[k]} onChange={(e) => setF({ ...f, split: { ...f.split, [k]: e.target.value } })} data-testid={`ss-pc-split-${k}`} className={`${field} w-32 text-right`} /></label>))}

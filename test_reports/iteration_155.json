@@ -1,0 +1,41 @@
+{
+  "summary": "Tested the live 'Reconcile with me' panel on the backend and frontend. Backend: 6 of 7 pytest pass. GET /reconcile returns the right shape and math. All 124 legacy residents load with no 5xx. 404 and unauth work. /explain returns 4-5 AI steps that name exact paychecks. A legacy_backfill paycheck is counted even though it was created after the snapshot, and its ledger rows are counted once verified. The Z- end-to-end flow works: gross -100 and savings -100, then Log missing paycheck ($100 to savings, auto-verified), then all rows show $0.00 and the panel disappears. Frontend: on resident 83712329 the panel shows the table, Walk me through it (steps render), Likely duplicates with Void, Waiting for verification, and the Show/Hide paychecks toggle (22 items). The old static yellow box is gone. At 390px there is no horizontal overflow (panel 350px, doc scrollWidth 390). CRITICAL LOGIC BUG: 94 of the 124 fin_legacy_summaries have old_portal with every value null, because only 30 residents are in legacy_cache/old_portal_balances.json. reconcile() treats null as $0, so 46 of the 64 current 'mismatches' are false. Example: Z-Tim Boatright shows 'Loan balance old $0.00 vs now $40.00' when the old portal has no figure at all.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/fin/residents/{rid}/reconcile", "issue": "old_portal values that are null (no old-portal record) are compared as $0.00. 94 summaries have all-null old_portal. 46 of them show a false mismatch (usually the loan row, e.g. Z-Tim 74490b99 shows loan $0 vs $40), and staff are told to reach $0.00 against a figure that does not exist. Fix: return has_legacy:false (or matches) when every old_portal value is null, and skip/mark rows whose old value is null. After the fix the mismatch count should drop from 64 to about 18.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /reconcile duplicates", "issue": "For each pair, 'extra' is always the later item in pay_period_end order, whatever its status. If the later copy is the verified or invoice-backed one, the UI tells staff to void the real paycheck. Pick extra as the non-verified, non-invoice-backed one. Also, 3 or more copies produce several pairs that share the same extra, which means repeated rows and duplicate React keys (key=x.extra.id)."},
+      {"endpoint": "GET /reconcile duplicates", "issue": "The match uses only gross equality and a pay_period_end within 3 days. On 83712329 it flags two invoice-backed paychecks with different invoices (52B0AF2C for work 10-02→10-09, 284726D5 for work 10-09→10-15) as duplicates. Consider excluding pairs with different invoice ids."},
+      {"endpoint": "POST /reconcile/explain", "issue": "There is no try/except around ask_json, so an LLM failure or invalid JSON returns a 500 instead of a friendly error. In 1 of 3 runs the AI suggested 'Log missing paycheck' although that form is hidden when gross is over (the prompt says the form is always on the panel)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "StaffLogPaycheck", "issue": "'Enter the take-home first' shows in emerald (success) colour, because left===0 when gross is empty", "selector": "[data-testid=ss-pc-left]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Financial tab > reconcile-panel", "issues": ["The same paycheck can appear in both Likely duplicates and Waiting for verification (the 10-17→10-23 $500 flagged copy is shown twice), which adds clutter when the user asked for something simpler", "Each PaycheckRow inside the panel still has its own 'How to fix' toggle and long source text, so the panel is very long", "Log missing paycheck uses the browser's native date inputs (type=date) instead of the shadcn calendar"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_reconcile.py", "/app/test_reports/pytest/pytest_reconcile.xml"],
+  "action_items": [
+    "reconcile(): treat an all-null old_portal as no legacy data (has_legacy false) and do not coerce null to 0. This removes 46 false mismatches.",
+    "Duplicate pairs: choose 'extra' by status (keep verified or invoice-backed), dedupe extras for 3+ copies, and consider skipping pairs with different invoice ids",
+    "Wrap the explain LLM call in try/except and return a 502/503 with a clear message. Tell the prompt which sections are actually present (missing form only when gross is short)",
+    "Optional UX: do not repeat a duplicate's extra copy in the pending section. Fix the ss-pc-left colour when gross is empty."
+  ],
+  "critical_code_review_comments": [
+    "reconcile.py: `round(old.get(ok) or 0, 2)` hides missing data. This is the root cause of the false mismatches.",
+    "reconcile.py: legacy paychecks are always included even when their pay_period_end is after the snapshot date (e.g. 10-17→10-23 against snapshot 2026-10-14). This may be intended because they were imported from the old portal, but check it.",
+    "StaffLogPaycheck: if verify fails after the create succeeds, the paycheck stays pending and the toast shows only the error. Acceptable, because the pending section shows it."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_reconcile.py"],
+  "success_rate": {"backend": "86% (6/7, the failure is the null-old-portal bug)", "frontend": "95%"},
+  "seed_data_creation": "Temporary fin_legacy_summaries doc and TEST_ paychecks/ledger rows for Z-Tim Boatright (74490b99) were all removed. NOTE: Z-Tim's original summary (all-null old_portal, source 'legacy exchange-landing') was accidentally deleted during the first run and was restored with the same values plus the field restored_by. The total is back to 124.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login QA SA at /admin/login. Open a resident: localStorage nex_popout_{k}={payload:{focus:{residentId}}} then /admin/w/campus_residents?k={k}, then click resident-tab-financial (desktop) or resident-card-financial (mobile). Run pytest with -n 0. Z-Tim 74490b99 has an all-null legacy summary. The backfill test saves and restores it. After the null fix, Z-Tim should show no panel and test_resident_without_old_portal_figures_not_flagged should pass.",
+  "rca of the issue": "scripts/legacy_resident_financial.py writes old_portal = {k: old.get(k)} where old = PORTAL['balances'].get(rid) or {}. Only 30 residents exist in the cache, so 94 get all-null values. reconcile() then does `old.get(ok) or 0`, which turns 'unknown' into $0.00, and any non-zero loan or savings balance shows as a mismatch."
+}

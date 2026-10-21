@@ -8,9 +8,8 @@ from .common import C, resident_or_404
 ROWS = [("gross", "Gross pay", "gross_earnings_all_time"), ("rent", "Rent paid", "rent_paid_all_time"),
         ("case_management", "Case management paid", "case_mgt_paid_all_time"), ("loan", "Loan balance", "loan_balance_current"),
         ("savings", "Savings balance", "savings_bucket_balance")]
-EXPLAIN_SYS = ("You walk TEA staff through reconciling one resident's money with the old portal, on ONE panel that already shows: a table of old vs now "
-               "(gross, rent, case management, loan, savings), likely duplicate paychecks (each with Void), pending/flagged paychecks (Edit, Verify), "
-               "every paycheck with Edit/Correct, and a Log missing paycheck form. The gap must reach exactly $0.00. Reply ONLY with JSON "
+EXPLAIN_SYS = ("You walk TEA staff through reconciling one resident's money with the old portal, on ONE panel. Only the sections listed in "
+               "sections_on_panel exist; never mention any other. The gap must reach exactly $0.00. Reply ONLY with JSON "
                "{\"steps\": [\"...\"]}: 2-5 short steps naming the exact paycheck (dates and amount) and button to press, using only the data given.")
 
 
@@ -19,6 +18,8 @@ async def reconcile(db, rid: str) -> dict:
     if not s:
         return {"has_legacy": False}
     old = s.get("old_portal") or {}
+    if all(v is None for v in old.values()):  # this resident wasn't in the old-portal balance export
+        return {"has_legacy": False}
     cut = s.get("portal_fetched_at") or "9999"
     alln = await db[C["paychecks"]].find({"resident_id": rid, "status": {"$ne": "voided"}, "archived": {"$ne": True}}, {"_id": 0}).sort("pay_period_end", 1).to_list(2000)
     # the old portal is a snapshot: compare only what existed then (imported or logged before it was taken)
@@ -32,16 +33,24 @@ async def reconcile(db, rid: str) -> dict:
            "case_management": sum((p.get("split") or {}).get("case_management") or 0 for p in pcs), "loan": -bal.get("loan", 0), "savings": bal.get("savings", 0)}
     rows = []
     for key, label, ok in ROWS:
-        o, n = round(old.get(ok) or 0, 2), round(now[key], 2)
+        if old.get(ok) is None:
+            continue
+        o, n = round(old[ok], 2), round(now[key], 2)
         rows.append({"key": key, "label": label, "old": o, "now": n, "diff": round(n - o, 2)})
-    dupes = []
+    rank = {"verified": 0, "flagged": 1, "pending_verification": 2}
+    dupes, extra_ids = [], set()
     for i, a in enumerate(pcs):
         for b in pcs[i + 1:]:
+            ia, ib = (a.get("source_info") or {}).get("invoice_id"), (b.get("source_info") or {}).get("invoice_id")
+            if a["id"] in extra_ids or b["id"] in extra_ids or (ia and ib and ia != ib):
+                continue
             if abs((a.get("gross_amount") or 0) - (b.get("gross_amount") or 0)) < 0.01 and \
                abs((date.fromisoformat(a["pay_period_end"]) - date.fromisoformat(b["pay_period_end"])).days) <= 3:
-                dupes.append({"keep": a, "extra": b})
-    pending = [p for p in pcs if p["status"] in ("pending_verification", "flagged")]
-    return {"has_legacy": True, "rows": rows, "matches": all(r["diff"] == 0 for r in rows), "gap": rows[0]["diff"],
+                keep, extra = sorted((a, b), key=lambda p: (rank.get(p["status"], 3), not (p.get("source_info") or {}).get("invoice_id")))
+                extra_ids.add(extra["id"])
+                dupes.append({"keep": keep, "extra": extra})
+    pending = [p for p in pcs if p["status"] in ("pending_verification", "flagged") and p["id"] not in extra_ids]
+    return {"has_legacy": True, "rows": rows, "matches": all(r["diff"] == 0 for r in rows), "gap": next((x["diff"] for x in rows if x["key"] == "gross"), 0),
             "duplicates": dupes, "pending": pending, "paychecks": pcs[::-1], "count": len(pcs), "snapshot_at": cut[:10],
             "after_snapshot": len(alln) - len(pcs)}
 
@@ -60,7 +69,11 @@ def build(db, get_user) -> APIRouter:
         from resident_engine.session_help import ask_json  # noqa: PLC0415
         await resident_or_404(db, rid)
         d = await reconcile(db, rid)
-        slim = {"table": d.get("rows"), "duplicates": [{k: {f: x[k].get(f) for f in ("pay_period_start", "pay_period_end", "gross_amount", "status")} for k in ("keep", "extra")} for x in d.get("duplicates", [])],
+        if not d.get("has_legacy"):
+            return {"steps": ["There's no old-portal figure to compare for this resident."]}
+        gross = next((x["diff"] for x in d["rows"] if x["key"] == "gross"), 0)
+        slim = {"sections_on_panel": ["table", "every paycheck (Edit/Correct)"] + (["likely duplicates (Void)"] if d["duplicates"] else [])
+                + (["pending/flagged (Edit, Verify)"] if d["pending"] else []) + (["Log missing paycheck form"] if gross < 0 else []), "table": d.get("rows"), "duplicates": [{k: {f: x[k].get(f) for f in ("pay_period_start", "pay_period_end", "gross_amount", "status")} for k in ("keep", "extra")} for x in d.get("duplicates", [])],
                 "pending": [{f: p.get(f) for f in ("pay_period_start", "pay_period_end", "gross_amount", "status")} for p in d.get("pending", [])],
                 "paychecks": [{f: p.get(f) for f in ("pay_period_start", "pay_period_end", "gross_amount", "status")} | {"split": p.get("split")} for p in d.get("paychecks", [])[:40]]}
         out = await ask_json(EXPLAIN_SYS, json.dumps(slim, default=str)[:7000])
