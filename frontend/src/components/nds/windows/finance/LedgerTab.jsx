@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { finApi, finErr, money, BUCKETS, BUCKET_LABEL } from "@/lib/financeApi";
+import { finApi, finErr, money, LEDGER_BUCKETS, BUCKET_LABEL } from "@/lib/financeApi";
 
 const PAGE_SIZE = 25;
 const field = "[color-scheme:dark] bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver font-mono text-[11px] px-2 py-1.5 rounded-sm";
@@ -41,7 +41,7 @@ export default function LedgerTab({ resident }) {
       <div className="flex flex-wrap items-center gap-2">
         <select value={f.bucket} onChange={set("bucket")} data-testid="fin-ledger-filter-bucket" aria-label="Bucket" className={field}>
           <option value="">All buckets</option>
-          {BUCKETS.map((b) => <option key={b} value={b}>{BUCKET_LABEL[b]}</option>)}
+          {LEDGER_BUCKETS.map((b) => <option key={b} value={b}>{BUCKET_LABEL[b]}</option>)}
         </select>
         <input type="date" value={f.date_from} onChange={set("date_from")} data-testid="fin-ledger-filter-from" aria-label="From date" className={field} />
         <span className="text-nex-muted text-xs">to</span>

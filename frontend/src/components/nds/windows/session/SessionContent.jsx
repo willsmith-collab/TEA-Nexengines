@@ -5,6 +5,7 @@ import { reApi, errMsg } from "@/lib/residentApi";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import AreaFix from "@/components/nds/windows/checkin/AreaFix";
 import { DraftQuestions } from "@/components/nds/windows/ReCheckinsContent";
+import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
 
 const MIN = 5;
 const etToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -128,6 +129,7 @@ export default function SessionContent({ win }) {
       </ol>
       <div className="space-y-3" data-testid={`ss-body-${S.key}`}>
         {S.key === "talk" && <DraftQuestions rec={rec} reload={reload} />}
+        {S.key === "money" && <StaffLogPaycheck residentId={rec.resident_id} onDone={reload} />}
         {S.key === "submit" ? <SubmitStep areas={areas} notes={notes} onSubmit={submit} busy={busy} basics={basics} />
           : S.areas.map((k) => byKey[k] && <AreaBlock key={`${k}-${rec.id}`} a={byKey[k]} rec={rec} note={notes[k]} setNote={(v) => setNotes((x) => ({ ...x, [k]: v }))}
             onFixed={reload} saveNotes={saveNotes} hideFix={FIX_ONCE[k] && S.areas.includes(FIX_ONCE[k])} />)}

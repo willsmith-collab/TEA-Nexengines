@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { finApi, finErr, money, BUCKETS, BUCKET_LABEL } from "@/lib/financeApi";
+import { finApi, finErr, money, LEDGER_BUCKETS, BUCKET_LABEL } from "@/lib/financeApi";
 
 export default function BalancesTab({ resident }) {
   const [state, setState] = useState({ loading: true, balances: null, total: 0, error: null });
@@ -15,7 +15,7 @@ export default function BalancesTab({ resident }) {
   return (
     <div data-testid="fin-balances-tab" className="p-5 space-y-4">
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        {BUCKETS.map((b) => {
+        {LEDGER_BUCKETS.map((b) => {
           const v = state.balances[b];
           return (
             <div key={b} className="p-4 border border-white/10 rounded-sm bg-white/[0.02]">

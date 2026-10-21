@@ -15,7 +15,7 @@ const Tools = ({ on, kind, row, onChanged, children, sel }) => (on
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
 const words = (s) => (s ? String(s).replace(/_/g, " ") : "—");
 const labelCls = "font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted mb-2";
-const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Loan"], ["escrow", "Housing escrow"], ["program_fee", "Program fee"]];
+const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Loan"], ["escrow", "Rent"], ["program_fee", "Case Management"]];
 
 const Section = ({ title, testId, children }) => (
   <div data-testid={testId} className="space-y-2"><div className={labelCls}>{title}</div>{children}</div>

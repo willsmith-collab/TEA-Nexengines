@@ -28,7 +28,9 @@ export const finApi = {
 };
 
 export const BUCKETS = ["checking", "savings", "loan", "escrow", "program_fee", "payout", "penalty", "payroll", "overhead"];
-export const BUCKET_LABEL = { checking: "Cash in Hand", savings: "Savings", loan: "Loan", escrow: "Escrow", program_fee: "Program Fee", payout: "Payout", penalty: "Penalty", payroll: "Payroll", overhead: "Overhead" };
+export const BUCKET_LABEL = { checking: "Cash in Hand", savings: "Savings", loan: "Loan", escrow: "Rent", program_fee: "Case Management", payout: "Payout", penalty: "NCN", payroll: "Payroll", overhead: "Overhead" };
+/** What the Resident Ledger shows: payroll, rent, case management, loan, cash in hand, savings and NCN (non-compliance notices). */
+export const LEDGER_BUCKETS = ["payroll", "escrow", "program_fee", "loan", "checking", "savings", "penalty"];
 
 export const finErr = (e) => {
   const d = e?.response?.data?.detail;

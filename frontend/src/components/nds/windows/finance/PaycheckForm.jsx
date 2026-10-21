@@ -4,7 +4,7 @@ import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 
 export const SPLIT_KEYS = [
-  ["tithe", "Tithe", "Recorded only"], ["rent", "Rent", "→ Escrow"], ["case_management", "Case management", "→ Program fee"],
+  ["tithe", "Tithe", "Recorded only"], ["rent", "Rent", "→ Rent"], ["case_management", "Case management", "→ Case Management"],
   ["savings", "Savings", "→ Savings"], ["checking", "Cash in Hand", "Kept by resident"],
 ];
 const today = () => new Date().toISOString().slice(0, 10);
