@@ -66,7 +66,7 @@ function CardSheet({ c, onClose, onChanged }) {
                   <StartSessionButton residentId={p.id} name={p.name} onOpened={onClose} />
                   <OpenResidentButton residentId={p.id} name={p.name} onOpened={onClose} />
                 </div>
-                {tab === "need" && <div className="mt-2" data-testid={`rd-clear-wrap-${p.id}`}><ClearMistake residentId={p.id} alertKey={c.key} onCleared={onChanged} testid={`rd-clear-${p.id}`} /></div>}
+                {(tab === "need" || p.text.startsWith("Cleared as mistake")) && <div className="mt-2" data-testid={`rd-clear-wrap-${p.id}`}><ClearMistake residentId={p.id} alertKey={c.key} onCleared={onChanged} testid={`rd-clear-${p.id}`} /></div>}
                 {fixing === p.id && <div className="mt-3 border border-nex-gold/30 rounded-sm bg-black/20 p-2" data-testid={`rd-fix-panel-${p.id}`}>
                   <FixPanel cardKey={c.key} residentId={p.id} residentName={p.name} onChanged={onChanged} />
                 </div>}

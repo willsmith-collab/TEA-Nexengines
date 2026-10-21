@@ -66,6 +66,7 @@ export function ClearedMistakesList() {
   const sa = useIsSuperAdmin();
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const load = () => reApi.get("/mistakes").then((d) => setRows(d.clears)).catch(() => setRows([]));
   React.useEffect(() => { if (sa) load(); }, [sa]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!sa || !rows) return null;
@@ -73,12 +74,14 @@ export function ClearedMistakesList() {
     setBusy(true);
     try { await reApi.post(`/mistakes/clears/${id}/restore`); toast.success("Restored"); await load(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
   };
+  const list = showAll ? rows : rows.filter((c) => !c.restored_at);
   return (
     <section className="space-y-2" data-testid="cleared-mistakes">
-      <h2 className="text-base md:text-lg font-semibold">Cleared mistakes</h2>
+      <div className="flex items-center gap-3"><h2 className="text-base md:text-lg font-semibold">Cleared mistakes</h2>
+        <label className="ml-auto flex items-center gap-1.5 text-xs text-white/60"><input type="checkbox" checked={showAll} onChange={() => setShowAll(!showAll)} data-testid="cleared-mistakes-show-restored" /> Show restored</label></div>
       <p className="text-xs text-white/50">Records a super admin voided as a mistake (or alerts cleared for 7 days). Restore puts them back exactly as they were.</p>
-      {!rows.length ? <p className="text-sm text-white/50" data-testid="cleared-mistakes-empty">Nothing cleared yet.</p> : (
-        <ul className="border border-white/10 rounded-sm divide-y divide-white/5">{rows.map((c) => (
+      {!list.length ? <p className="text-sm text-white/50" data-testid="cleared-mistakes-empty">Nothing cleared yet.</p> : (
+        <ul className="border border-white/10 rounded-sm divide-y divide-white/5">{list.map((c) => (
           <li key={c.id} className="px-3 py-2 text-sm flex items-start gap-3" data-testid={`cleared-mistake-${c.id}`}>
             <div className="flex-1 min-w-0"><div className="text-white/90">{c.resident_name} · {c.key.replace(/_/g, " ")} · {c.override ? "alert cleared" : `${c.records.length} record(s) voided`}</div>
               <div className="text-xs text-white/50 break-words">{c.at.slice(0, 10)} · {c.by?.name} · “{c.reason}”{c.records.length ? ` · ${c.records.map((r) => r.title).join("; ")}` : ""}</div></div>

@@ -11,9 +11,7 @@ from .access import require_sa
 from .common import actor, new_id, now
 from .weekly_checkins import AREAS
 
-PILLAR_OF = {"case_mgmt": "PILLAR_1_INNER", "life_skills": "PILLAR_2_VOCATION", "spiritual": "PILLAR_3_SPIRIT", "checkin_pillar": "PILLAR_4_DAILY"}
-PILLAR_KEYS = {"pillars", "pillar_verification", "pillar_assignment", *PILLAR_OF}
-OPEN_RENT = ["overdue", "unpaid", "partial", "open", "current"]
+OPEN_RENT = ["overdue", "unpaid", "partial", "open"]
 COLL = {"rent_roll": "fin_rent_roll", "pillar_work": "re_pillar_assignments", "incidents": "re_incidents", "memos": "re_memos", "intake": "intake_flows"}
 OVERRIDE_DAYS = 7
 MIN_REASON = 5
@@ -52,10 +50,6 @@ async def records(db, rid: str, key: str) -> List[dict]:
     if key in ("money", "paychecks"):
         return [{"kind": "owed_line", "id": o["line_id"], "title": f"Invoice {o.get('invoice_number') or '—'} · {o.get('period_start')} → {o.get('period_end')} · ${o.get('line_pay', 0):,.2f} owed"}
                 for o in await owed_rows(db, [rid])]
-    if key in PILLAR_KEYS:
-        f = {**q, **({"pillar_id": PILLAR_OF[key]} if key in PILLAR_OF else {})}
-        return [{"kind": "pillar_work", "id": x["id"], "title": f"{x['pillar_id']} · week {x.get('week_number') or x.get('program_week') or '—'} · {x['status'].replace('_', ' ')}"}
-                async for x in db.re_pillar_assignments.find(f, {"_id": 0})]
     if key == "incidents":
         return [{"kind": "incidents", "id": x["id"], "title": f"{x.get('title') or x.get('incident_type') or 'Incident'} · {x['status']}"}
                 async for x in db.re_incidents.find({"resident_ids": rid, "archived": {"$ne": True}, "status": {"$in": ["open", "in_progress"]}}, {"_id": 0})]

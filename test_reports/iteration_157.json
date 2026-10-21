@@ -1,0 +1,38 @@
+{
+  "summary": "Clear-as-mistake feature tested end to end. Backend: 20 pytest cases (/app/backend/tests/test_clear_mistakes.py), 19 pass. Covered: list, migration (38 pre-move-in rent rows voided, rent card need_count=0), Amber's row voided, 422/409/404/401, non-SA 403 (checked with a real temporary staff user that was deleted afterwards), 7-day override round trip for schedule/room/review/portal/weekly_checkin, record voids for incidents/memos/money/intake, restore, second restore returns 404, and session /checkins/{cid}/areas overrides for questions and schedule. One logic bug found in pillar clears. Frontend: Resident Dashboard Need tab Clear-as-mistake panel (reason gate, submit, person moves to Done with 'Cleared as mistake · reason'), Sit-Down Session clear chips (questions, incidents, review; questions area turns ok right away) and Archive Center 'Cleared mistakes' Restore all work. All TEST_ clears were restored. The 38 migration clears plus Amber's 'Moved in Aug 5' clear are still active, and none of them was touched.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/re/mistakes/{rid}/case_mgmt|pillars|life_skills|spiritual|checkin_pillar (with ids)", "issue": "Voiding pillar assignments makes things worse. compute_pills then treats that pillar as 'unassigned', so a NEW red alert appears. Repro: Z-Heather Alexander (988b98c4) had a pending PILLAR_1_INNER assignment, with case_mgmt hidden and pillar_assignment 'All 4 assigned'. After the clear, case_mgmt showed 'Unassigned · never verified' (need) and pillar_assignment showed '1 unassigned' (need). Restore puts it back correctly.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "mistakes.records rent", "issue": "OPEN_RENT includes 'current' but the dashboard rent pill only counts overdue/unpaid/partial/open. The preview can list rows that never caused the alert (harmless but inconsistent)."},
+      {"endpoint": "override questions", "issue": "The override is per resident for 7 days, not per check-in. Clearing 'questions' in one session also marks questions ok in any other check-in created in that window (and in areas-preview)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident Dashboard sheet", "issues": ["The Clear/Restore panel only shows in the Need tab. Once a person moves to Done with 'Cleared as mistake', there is no Restore there; you have to go to Archive Center. Consider showing ClearMistake history/Restore in the Done tab for rows whose text starts with 'Cleared as mistake'."]},
+      {"screen": "Archive Center Cleared mistakes", "issues": ["Restored entries stay in the list forever (54 rows already, mostly 'Restored'), with no filter or limit beyond 300. Consider hiding restored rows or adding a toggle."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_clear_mistakes.py", "/app/test_reports/pytest/pytest_clear_mistakes.xml"],
+  "action_items": [
+    "Fix pillar clears. compute_pills should treat a pillar whose only assignment was cleared as a mistake as not-needed: either filter archived rows but skip the 'unassigned' red for pillars with a cleared_as_mistake assignment, or for pillar keys also write an override for scope(key) with the same reason.",
+    "Optional: align OPEN_RENT with the dashboard rent statuses.",
+    "Optional: scope the 'questions' override to the checkin id."
+  ],
+  "critical_code_review_comments": [
+    "mistakes.py clear(): void_records runs before insert_one. If void_records throws partway through (for example money_out), the records are archived with cleared_as_mistake=cid but there is no clear doc to restore them from. Insert the doc first, or wrap the void so it can roll back.",
+    "do_clear does not check for an existing active override on the same key, so repeated clicks stack duplicate overrides. Harmless, but it clutters the history.",
+    "require_sa is applied on every route. Verified live: a non-SA user gets 403 on list, preview, clear and restore."
+  ],
+  "updated_files": ["/app/backend/tests/test_clear_mistakes.py"],
+  "success_rate": {"backend": "95% (19/20)", "frontend": "100% of tested flows"},
+  "seed_data_creation": "None kept. Temporary non-SA user test_nonsa_mistakes@example.com was created and deleted. Every TEST_ clear was restored.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: set -a; . /app/backend/.env; . /app/frontend/.env; set +a; pytest /app/backend/tests/test_clear_mistakes.py -n0. The tests restore their own clears; the module fixture has a safety net. test_pillars_records is the known failure. Expected state: GET /api/re/mistakes has 38 non-restored clears (37 migration rows plus Amber 'Moved in Aug 5'), 38 records total. The dashboard is at /admin after login (rd-card-{key} -> rd-sheet). Start session from the sheet via start-session-{rid}; Z-Heather 988b98c4 has the draft check-in 9b8a786d. Archive Center route is /admin/archive-center.",
+  "rca of the issue": "resident_dashboard.compute_pills builds pa from re_pillar_assignments with archived != True. Voiding the only assignment for a pillar removes it from pa, so st='unassigned' and the pill becomes (True, 'Unassigned · never verified'). pillar_assignment also counts it as unassigned. The mistake overrides only apply to record-less clears, so nothing suppresses this new alert."
+}
