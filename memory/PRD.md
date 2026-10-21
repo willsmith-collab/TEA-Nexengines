@@ -693,3 +693,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 · Loan lines on paychecks
 - Loans added or repaid from a paycheck (in a session) store `paycheck_id` and push a money-trail entry. GET /api/fin/paychecks returns `loan_lines`, and each card shows "Loan +$X added · note · who · date".
 - Startup link: 19 legacy "Paycheck arrears · pay period X" loan rows are tied to the paycheck whose period ends on X. Tested: iteration_162.
+
+## 2026-06 · No staff sign-in lockout
+- POST /api/auth/login no longer locks accounts after wrong passwords (the user asked for no lockout at all). A correct password always works. Disabled accounts are still blocked.
+- A successful password reset (email link) now clears any old lock record. All existing lock records were cleared.
+- The 4-digit quick-PIN sign-in still has its 5-try / 15-minute limit. It never blocks password sign-in.

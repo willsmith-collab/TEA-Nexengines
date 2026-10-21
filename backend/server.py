@@ -678,10 +678,8 @@ async def reset_login_attempts(email: str) -> None:
 @api.post("/auth/login")
 async def login(payload: LoginIn):
     email = payload.email.lower()
-    await check_lockout(email)
-    user = await db.users.find_one({"email": email})
+    user = await db.users.find_one({"email": email})  # no lockout on password sign-in — staff must never be locked out
     if not user or not verify_password(payload.password, user["password_hash"]):
-        await record_failed_login(email)
         raise HTTPException(status_code=401, detail="Invalid credentials")
     assert_enabled(user)
     await reset_login_attempts(email)
@@ -784,6 +782,7 @@ async def reset_password(payload: ResetPasswordIn):
         {"token": payload.token},
         {"$set": {"used_at": datetime.now(timezone.utc).isoformat()}},
     )
+    await reset_login_attempts(doc["email"])
     logger.info(f"Password reset completed for user {doc['user_id']}")
     return {"success": True, "message": "Password updated. You can now log in."}
 
