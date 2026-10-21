@@ -47,7 +47,7 @@ def build(db, get_user) -> APIRouter:
     async def pillar_board(view: str = "active", user=Depends(get_user)):  # noqa: ARG001
         from .archive import view_filter  # noqa: PLC0415
         await db[C["homework_tasks"]].update_many(
-            {"status": {"$in": ["assigned", "pending_resident_response"]}, "due_at": {"$lt": datetime.now(timezone.utc).isoformat()}},
+            {"archived": {"$ne": True}, "status": {"$in": ["assigned", "pending_resident_response"]}, "due_at": {"$lt": datetime.now(timezone.utc).isoformat()}},
             {"$set": {"status": "overdue", "updated_at": datetime.now(timezone.utc).isoformat()}})
         view_counts = {v: await db[C["residents"]].count_documents(view_filter(v)) for v in ("active", "archived", "all")}
         residents = await db[C["residents"]].find(view_filter(view), {"_id": 0, "id": 1, "first_name": 1, "last_name": 1,

@@ -424,7 +424,7 @@ async def _pillar_kpis(db) -> List[Dict[str, Any]]:
     """Pillar Engine KPIs read live from re_pillar_assignments + re_participant_state."""
     from resident_engine.archive import archived_ids, not_archived  # noqa: PLC0415
     pa = db["re_pillar_assignments"]
-    live = not_archived(await archived_ids(db))
+    live = {**not_archived(await archived_ids(db)), "archived": {"$ne": True}}
     month = datetime.now(timezone.utc).strftime("%Y-%m")
     states = await db["re_participant_state"].find(live, {"completion_pct": 1}).to_list(5000)
     avg = round(sum(s.get("completion_pct") or 0 for s in states) / len(states), 1) if states else 0
@@ -869,7 +869,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         fin_inv_open   = await safe_count(db.fin_invoices, {"status": {"$in": ["submitted", "approved"]}})
         _active_ids    = await db.re_residents.distinct("id", {"status": "active"})
         lp_out         = await safe_count(db.re_campus_checkouts, {"returned_at": None, "left_at": {"$gte": (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()}})
-        pillar_review  = await safe_count(db.re_pillar_assignments, {"status": "resident_submitted", "resident_id": {"$in": _active_ids}})
+        pillar_review  = await safe_count(db.re_pillar_assignments, {"status": "resident_submitted", "archived": {"$ne": True}, "resident_id": {"$in": _active_ids}})
         from finance_engine.obligations import summarize_obligations
         from finance_engine.session_payouts import payout_summary
         fin_po   = await payout_summary(db)

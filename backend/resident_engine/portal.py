@@ -119,7 +119,7 @@ def build(db, get_user) -> APIRouter:
         res = await resident_for_token(db, token)
         await mark_overdue(db, {"resident_id": res["id"]})
         if not acting_staff():
-            await db[C["homework_tasks"]].update_many({"resident_id": res["id"], "status": "assigned"},
+            await db[C["homework_tasks"]].update_many({"resident_id": res["id"], "archived": {"$ne": True}, "status": "assigned"},
                                                       {"$set": {"status": "pending_resident_response", "updated_at": now()}})
         open_a = await db[C["pillar_assignments"]].find(
             {"resident_id": res["id"], "archived": {"$ne": True}, "status": {"$in": ["pending", "resident_submitted"]}},

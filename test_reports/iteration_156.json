@@ -1,0 +1,42 @@
+{
+  "summary": "Tested the new pillar structure: the legacy reset migration, legacy items hidden from live views, Week-1 single assign, assign-all (API and UI) and mobile layout. Backend: 19 of 23 pytest pass. The migration ran once: 557 assignments and 913 homework tasks are archived:true, legacy:true, archive_reason legacy_pillars. All 38 active residents are at last_week 0, and restarting the backend does not re-run it (sys_migrations count stays 1). Legacy items are hidden from pillar-summary, Pillar Board, Problems Inbox, the Resident Dashboard pillar cards, LP homework / sts-assignments, /re/portal and card summary. Single assign gives week 1. assign-all creates 4 week-1 assignments, returns 409 listing the open pillar names, 404 for an unknown resident and 401 without auth. UI: on Z-Heather the Pillars step shows ss-assign-all disabled with '4 pillars are still open'. On Z-Andrew (none open) clicking it showed the toast 'All 4 pillars assigned · Week 1', and the pillars area updated to 'All 4 assigned · Week 1 assigned 0d ago' for every pillar. The button then disables. At 390px there is no overflow. FAILURES: 3 views still count legacy items (pillar-health, the Nex OS pillar_engine KPIs, the Nex OS capability tile), and the Archive UI never labels the items Legacy.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/re/pillar-health", "issue": "Counts include legacy archived assignments and homework: pending 52, resident_submitted 5, staff_assessed 322. The filter only uses not_archived(archived resident ids) and never adds archived:{$ne:true} on the assignment or homework rows. Also mark_overdue(db,{}) flips the status of archived homework.", "priority": "HIGH"},
+      {"endpoint": "GET /api/nex-os/kpis?vertical=pillar_engine (nex_os._pillar_kpis)", "issue": "Shows legacy data: OPEN PILLAR TASKS 52, AWAITING STAFF 5, ASSESSED THIS MONTH 85. Same cause: the `live` filter only excludes archived residents. Add archived:{$ne:true}.", "priority": "HIGH"},
+      {"endpoint": "GET /api/nex-os/capability-metrics (nex_os.py:872 pillar_review)", "issue": "cap_pillar_board shows '5 TO REVIEW'. These are legacy resident_submitted assignments. The count query is missing archived:{$ne:true}.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/archive/items/{pillar_work|homework}", "issue": "The response has no legacy flag and no archive_note ('Legacy pillar structure — archived…'). Only archived_by ('System · legacy pillar reset') hints at it, and the UI does not render that field. The user asked for these items to be labeled Legacy."},
+      {"endpoint": "submit_assignment / POST /api/re/pillar-assignments/{aid}/staff-response / LP homework submit", "issue": "None of these reject archived legacy items. A staff member can verify a legacy resident_submitted assignment by id. That posts revenue and runs recompute_state and maybe_advance_phase on legacy work. A resident can still submit a legacy pending assignment or homework by id. Add an archived guard (409)."},
+      {"endpoint": "resident_engine/pillars.py mark_overdue, portal.py:122, pillar_board.py:49", "issue": "The update_many calls that set overdue / pending_resident_response have no archived filter, so they keep changing the status of legacy archived homework."},
+      {"endpoint": "POST /api/re/residents/{rid}/pillar-assignments/assign-all", "issue": "Not atomic. It loops create_assignment 4 times, so if a later pillar fails (e.g. a week beyond expected_week once pillars are at different weeks, or a race with a double-click) the earlier pillars stay assigned. It also skips the resident active check up front; create_assignment does that check on the first call."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Resident -> Archive tab -> Pillar assignments / Homework tasks", "issue": "The legacy items appear (Angelia Glover: 11 assignments and 13 homework, all archived), but no 'Legacy' badge or note is shown. Each row only shows 'ARCHIVED 2026-10-21'. The Archive Center page (/admin/archive-center) does not list these kinds at all, because it is limited to non-resident records by design.", "affected_selectors": ["resident-archive-kind-pillar_work", "resident-archive-kind-homework", "archive-item-{id}"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_legacy_pillar_reset.py", "/app/backend/tests/_dbcheck_legacy.py", "/app/test_reports/pytest/pytest_legacy_pillars.xml"],
+  "action_items": [
+    "Add archived:{$ne:true} to the assignment and homework queries in pillars.py pillar_health, nex_os._pillar_kpis and nex_os.py:872 pillar_review",
+    "Show a Legacy label in the Archive list: return legacy and archive_note from archive_center items(), then render a 'Legacy' badge and the note in the Items rows",
+    "Reject submit and verify on archived assignments and homework (submit_assignment, staff_response, LP homework submit)",
+    "Add archived:{$ne:true} to the mark_overdue, pillar_board and portal update_many filters",
+    "Optional: make assign-all validate every pillar (week <= expected_week) before inserting anything"
+  ],
+  "critical_code_review_comments": [
+    "nex_os/pillar-health use not_archived(), which filters on archived residents, not archived rows. The pattern is easy to misuse, so consider a helper that adds both filters.",
+    "Unarchiving a legacy item from the Archive tab would bring old week-N work back into live views next to the new week-1 work. Consider blocking unarchive when archive_reason is legacy_pillars.",
+    "The AssignAllPillars toast uses r.assignments[0]?.program_week. If the pillars are ever at different weeks, the toast will be misleading."
+  ],
+  "updated_files": ["/app/backend/tests/test_legacy_pillar_reset.py", "/app/backend/tests/_dbcheck_legacy.py"],
+  "success_rate": {"backend": "83% (19/23)", "frontend": "90% (session assign-all flow fully works; legacy label missing in Archive UI)"},
+  "seed_data_creation": "None kept. The test fixture removes non-archived assignments and homework on Z-Andrew (deca1816) and Z-WILL (a142a15d), including the 4 created by the UI click. Z-Heather's 4 week-1 assignments are untouched. Starting the sit-down session UI on Z-Heather and Z-Andrew may have created week-2 check-in drafts. Z-Tim (74490b99) cannot start a session: 'Week 2 already has a check-in for this resident'.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_legacy_pillar_reset.py -n 0 (it must be -n 0, because the per-worker cleanup fixture races under xdist). python tests/_dbcheck_legacy.py prints the migration state. Session UI: log in as QA SA, set localStorage nex_popout_{k}={payload:{focus:{residentId}}}, open /admin/w/campus_residents?k={k}, click start-session-{rid}, then ss-step-pillars. Use Z-Andrew deca1816 for the none-open path; the fixture cleans it up. The legacy Archive list is under the resident's Archive tab (resident-tab-archive), not /admin/archive-center. The old tests test_rd_pillar_cards, test_problems_inbox, test_archived_hidden_lists and test_resident_archive all still pass."
+}

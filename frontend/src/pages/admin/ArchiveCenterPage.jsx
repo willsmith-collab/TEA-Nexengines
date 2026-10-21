@@ -66,6 +66,7 @@ export function Items({ kind, meta, onChanged, residentId = "" }) {
                 <div className="flex-1 min-w-0">
                   <div className="text-white/90 truncate">{x.title}{x.resident && !residentId && <span className="text-white/50"> · {x.resident}</span>}</div>
                   {x.subtitle && <div className="text-xs text-white/50 truncate">{x.subtitle}</div>}
+                  {x.legacy && <div className="text-xs text-amber-200/80 truncate" data-testid={`archive-legacy-${x.id}`}><span className="mr-1.5 px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-200 font-mono text-[9px] uppercase tracking-wider">Legacy</span>{x.note}</div>}
                 </div>
                 {x.archived && <span data-testid={`archive-item-archived-${x.id}`} className="px-2 py-0.5 rounded-full border border-amber-400/40 text-amber-300 font-mono text-[9px] tracking-[0.18em] uppercase">Archived {when(x.archived_at)}</span>}
                 <span className="font-mono text-[10px] text-white/40 whitespace-nowrap">{when(x.date)}</span>

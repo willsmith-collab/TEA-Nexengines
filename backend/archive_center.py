@@ -184,7 +184,7 @@ def build(db, get_user) -> APIRouter:
                 x["current_phase"] = f"Phase {x['current_phase']}" if x.get("current_phase") else None
         out = [{"id": x.get("id"), "title": (" ".join(filter(None, (x.get(f) for f in tf))) if mode == "resident" else _txt(x, tf)) or "(untitled)", "subtitle": _txt(x, sf), "date": x.get(df),
                 "resident": names.get(x.get("resident_id")), "archived": is_arch(mode, x),
-                "archived_at": x.get("archived_at"), "archived_by": (x.get("archived_by") or {}).get("name") if isinstance(x.get("archived_by"), dict) else x.get("archived_by")}
+                "archived_at": x.get("archived_at"), "legacy": bool(x.get("legacy")), "note": x.get("archive_note"), "archived_by": (x.get("archived_by") or {}).get("name") if isinstance(x.get("archived_by"), dict) else x.get("archived_by")}
                for x in rows]
         return {"items": out, "total": total, "kind": kind, "label": label}
 

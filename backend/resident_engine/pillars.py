@@ -34,7 +34,7 @@ class BudgetPatch(BaseModel):
 
 async def mark_overdue(db, flt: dict) -> None:
     await db[C["homework_tasks"]].update_many(
-        {**flt, "status": {"$in": ["assigned", "pending_resident_response"]}, "due_at": {"$lt": now()}},
+        {**flt, "archived": {"$ne": True}, "status": {"$in": ["assigned", "pending_resident_response"]}, "due_at": {"$lt": now()}},
         {"$set": {"status": "overdue", "updated_at": now()}})
 
 
@@ -45,6 +45,8 @@ async def _profile_slice(db, resident: dict) -> dict:
 
 async def submit_assignment(db, resident_id: str, assignment_id: str, body: SubmitIn, who: dict) -> dict:
     a = await get_or_404(db, "pillar_assignments", assignment_id, "Assignment")
+    if a.get("archived"):
+        raise HTTPException(status_code=409, detail="This is an archived legacy pillar and can't be answered")
     if a["resident_id"] != resident_id:
         raise HTTPException(status_code=404, detail="Assignment not found")
     from .lessons import locked  # noqa: PLC0415
@@ -149,6 +151,11 @@ def build(db, get_user) -> APIRouter:
         if busy:
             names = {p["id"]: p["name"] async for p in db[C["pillars"]].find({"id": {"$in": busy}}, {"_id": 0, "id": 1, "name": 1})}
             raise HTTPException(status_code=409, detail=f"Assign all 4 only works when every pillar is free. Still open: {', '.join(names.get(b, b) for b in busy)}")
+        res = await get_or_404(db, "residents", rid, "Resident")
+        state = await recompute_state(db, res)
+        ahead = [pid for pid in PILLAR_IDS if state["pillar_progress"][pid]["last_week"] + 1 > state["expected_week"]]
+        if ahead:
+            raise HTTPException(status_code=422, detail=f"Some pillars are already caught up to Week {state['expected_week']} — assign them one at a time next week")
         out = []
         for pid in PILLAR_IDS:
             out.append((await create_assignment(rid, AssignIn(pillar_id=pid), user))["assignment"])
@@ -170,6 +177,8 @@ def build(db, get_user) -> APIRouter:
     @r.post("/pillar-assignments/{aid}/staff-response")
     async def staff_response(aid: str, body: StaffResponseIn, user=Depends(get_user)):
         a = await get_or_404(db, "pillar_assignments", aid, "Assignment")
+        if a.get("archived"):
+            raise HTTPException(status_code=409, detail="This is an archived legacy pillar and can't be verified")
         if a["status"] != "resident_submitted":
             raise HTTPException(status_code=409, detail="Only submitted assignments can be verified")
         if len(body.response.strip()) < MIN_STAFF:
@@ -249,7 +258,7 @@ def build(db, get_user) -> APIRouter:
         live = not_archived(await archived_ids(db))
         per = []
         for p in await db[C["pillars"]].find({}, {"_id": 0}).sort("order", 1).to_list(10):
-            f = {"pillar_id": p["id"], **live}
+            f = {"pillar_id": p["id"], "archived": {"$ne": True}, **live}
             per.append({**{k: p[k] for k in ("id", "name", "color_hex", "icon_key")},
                         "pending": await pa.count_documents({**f, "status": "pending"}),
                         "resident_submitted": await pa.count_documents({**f, "status": "resident_submitted"}),
