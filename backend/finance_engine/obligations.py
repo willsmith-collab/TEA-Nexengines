@@ -57,7 +57,7 @@ def derive(rec: dict, paid: float) -> dict:
 
 async def summarize_obligations(db, coll: str, ref_type: str, txn_type: str) -> dict:
     """Read-only roll-up: open = current/partial/overdue; overdue includes anything past period_end with a balance."""
-    recs = await db[C[coll]].find({"status": {"$in": list(OPEN)}}, {"_id": 0}).to_list(20000)
+    recs = await db[C[coll]].find({"status": {"$in": list(OPEN)}, "archived": {"$ne": True}}, {"_id": 0}).to_list(20000)
     paid = await paid_map(db, ref_type, txn_type, [x["id"] for x in recs])
     today = date.today().isoformat()
     rows = [derive(x, paid.get(x["id"], 0.0)) for x in recs]
@@ -119,7 +119,7 @@ def build_obligation_router(db, get_user, *, coll: str, prefix: str, ref_type: s
             raise HTTPException(status_code=422, detail=f"{type_field} must be one of {list(type_values)}")
         key = {"period_start": body.period_start, "period_end": body.period_end,
                **({type_field: body.fee_type} if type_field else {})}
-        residents = await db[RESIDENTS].find({"status": "active"}, {"_id": 0, "id": 1}).to_list(10000)
+        residents = await db[RESIDENTS].find({"status": "active", "intake_date": {"$not": {"$gt": body.period_end}}}, {"_id": 0, "id": 1}).to_list(10000)  # not before move-in
         existing = set(await db[col].distinct("resident_id", key))
         ts, docs_ = now(), []
         for res in residents:

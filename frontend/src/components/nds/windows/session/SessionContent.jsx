@@ -7,6 +7,7 @@ import AreaFix from "@/components/nds/windows/checkin/AreaFix";
 import { DraftQuestions } from "@/components/nds/windows/ReCheckinsContent";
 import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
 import SessionHelp from "@/components/nds/windows/session/SessionHelp";
+import { ClearMistake } from "@/components/nds/ClearMistake";
 import AssignAllPillars from "@/components/nds/windows/session/AssignAllPillars";
 import WorkWeekEditor from "@/components/portal/lp/WorkWeekEditor";
 import axios from "axios";
@@ -53,7 +54,8 @@ function AreaBlock({ a, rec, note, setNote, onFixed, saveNotes, hideFix }) {
         {open ? <ChevronDown className="h-3.5 w-3.5 text-nex-muted" /> : <ChevronRight className="h-3.5 w-3.5 text-nex-muted" />}
       </button>
       {open && <div className="px-3 pb-3 space-y-2">
-        {a.key !== "questions" && <SessionHelp cid={rec.id} area={a} />}
+        {a.key !== "questions" && <SessionHelp cid={rec.id} area={a} residentId={rec.resident_id} onChanged={onFixed} />}
+        {a.key === "questions" && !a.ok && <ClearMistake residentId={rec.resident_id} alertKey="questions" onCleared={onFixed} testid="ss-clear-questions" />}
         {!hideFix && a.key !== "questions" && <div className="p-3 border border-white/5 rounded-sm bg-black/20" data-testid={`ss-fix-${a.key}`}>
           <AreaFix area={a.key} residentId={rec.resident_id} residentName={rec.resident_name} onChanged={onFixed} onClose={onFixed} /></div>}
         {!a.ok && <input value={note || ""} onChange={(e) => setNote(e.target.value)} onBlur={saveNotes} placeholder="Not done today? Note why (required to submit)"

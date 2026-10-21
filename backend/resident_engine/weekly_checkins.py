@@ -162,8 +162,13 @@ def build(db, get_user) -> APIRouter:
         pills = (await compute_pills(db, [res]))[0][res["id"]]
         rv = await _review_ok(rec["resident_id"], rec["checkin_date"])
         notes = rec.get("area_notes") or {}
+        from .mistakes import active_overrides  # noqa: PLC0415
+        cleared = (await active_overrides(db, [rec["resident_id"]])).get(rec["resident_id"], {})
         out = []
         for key, label, pk in AREAS:
+            if key in ("questions", "review") and key in cleared:
+                out.append({"key": key, "label": label, "ok": True, "text": f"Cleared as mistake · {cleared[key]}", "note": notes.get(key, "")})
+                continue
             if key == "questions":
                 n = len(rec.get("answers") or [])
                 ok, text = n >= 10, f"{n}/10 answered"

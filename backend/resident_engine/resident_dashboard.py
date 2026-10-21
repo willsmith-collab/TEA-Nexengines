@@ -59,7 +59,7 @@ async def compute_pills(db, res: list) -> tuple:
         async for v in db[coll].find(q, {"_id": 0, "resident_id": 1, "reviewed_at": 1}):
             reviews[v["resident_id"]] = max(reviews.get(v["resident_id"], ""), v.get("reviewed_at") or "")
     rent = {}
-    async for x in db.fin_rent_roll.find({**q, "status": {"$in": ["overdue", "unpaid", "partial", "open"]}}, {"_id": 0, "resident_id": 1, "amount_due": 1}):
+    async for x in db.fin_rent_roll.find({**q, "archived": {"$ne": True}, "status": {"$in": ["overdue", "unpaid", "partial", "open"]}}, {"_id": 0, "resident_id": 1, "amount_due": 1}):
         rent.setdefault(x["resident_id"], []).append(x.get("amount_due") or 0)
     sched = {s["resident_id"]: s async for s in db.resident_employment_schedules.find({**q, "week_identifier": next_mon}, {"_id": 0, "resident_id": 1, "weekly_template": 1})}
     async for w in db.re_work_weeks.find({**q, "week_start": next_mon}, {"_id": 0, "resident_id": 1, "days": 1}):  # weeks saved in the new system
@@ -73,10 +73,10 @@ async def compute_pills(db, res: list) -> tuple:
     off = {c["resident_id"]: c for c in await db.re_campus_checkouts.find({**q, "returned_at": None}, {"_id": 0, "resident_id": 1, "destination": 1, "left_at": 1}).to_list(None)}
     rr = {x["resident_id"]: x for x in await db.re_room_ready.find({**q, "date_et": et_today}, {"_id": 0}).to_list(None)}
     intake = {}
-    async for f in db.intake_flows.find({**q, "status": {"$in": ["sent", "in_progress", "awaiting_staff"]}}, {"_id": 0, "resident_id": 1, "status": 1, "title": 1}):
+    async for f in db.intake_flows.find({**q, "archived": {"$ne": True}, "status": {"$in": ["sent", "in_progress", "awaiting_staff"]}}, {"_id": 0, "resident_id": 1, "status": 1, "title": 1}):
         intake.setdefault(f["resident_id"], []).append(f)
     inc = {}
-    async for i in db.re_incidents.find({"resident_ids": {"$in": ids}, "status": {"$in": ["open", "in_progress"]}}, {"_id": 0, "resident_ids": 1}):
+    async for i in db.re_incidents.find({"resident_ids": {"$in": ids}, "archived": {"$ne": True}, "status": {"$in": ["open", "in_progress"]}}, {"_id": 0, "resident_ids": 1}):
         for rid in i["resident_ids"]:
             inc[rid] = inc.get(rid, 0) + 1
     memos = {}
@@ -87,6 +87,8 @@ async def compute_pills(db, res: list) -> tuple:
         async for t in db[coll].find({**q, "last_used_at": {"$ne": None}}, {"_id": 0, "resident_id": 1, "last_used_at": 1}):
             seen[t["resident_id"]] = max(seen.get(t["resident_id"], ""), t["last_used_at"])
 
+    from .mistakes import active_overrides  # noqa: PLC0415
+    cleared = await active_overrides(db, ids)
     out = {}
     for x in res:
         rid = x["id"]
@@ -135,6 +137,9 @@ async def compute_pills(db, res: list) -> tuple:
         pills["memos"] = (memos.get(rid, 0) > 0, f"{memos.get(rid, 0)} open thread(s)")
         hrs = int((now_utc - datetime.fromisoformat(seen[rid])).total_seconds() // 3600) if seen.get(rid) else None
         pills["portal"] = (hrs is None or hrs > 72, "Never opened" if hrs is None else f"Last opened {hrs}h ago")
+        for k, why in cleared.get(rid, {}).items():
+            if pills.get(k, (None,))[0]:
+                pills[k] = (False, f"Cleared as mistake · {why}")
         out[rid] = pills
     return out, rent, inc
 

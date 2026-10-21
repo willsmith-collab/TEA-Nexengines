@@ -50,21 +50,21 @@ async def evidence(db, rec: dict, area: dict) -> dict:
         out["owed_from_invoices"] = _slim(await owed_rows(db, [rid]), ["invoice_number", "period_start", "period_end", "line_pay", "legacy"])
         out["recent_paychecks"] = _slim(await db.fin_paychecks.find(q, {"_id": 0}).sort("created_at", -1).to_list(5), ["pay_period_start", "pay_period_end", "gross_amount", "status", "employer"])
     elif key == "rent":
-        out["open_rent_rows"] = _slim(await db.fin_rent_roll.find({**q, "status": {"$in": ["overdue", "unpaid", "partial", "open"]}}, {"_id": 0}).to_list(10),
+        out["open_rent_rows"] = _slim(await db.fin_rent_roll.find({**q, "archived": {"$ne": True}, "status": {"$in": ["overdue", "unpaid", "partial", "open"]}}, {"_id": 0}).to_list(10),
                                       ["week_start", "period_start", "amount_due", "amount_paid", "status"])
         bal = {}
         async for t in db.fin_transactions.find({**q, "bucket": "escrow"}, {"_id": 0, "amount": 1, "direction": 1}):
             bal["escrow"] = round(bal.get("escrow", 0) + (t["amount"] if t["direction"] == "credit" else -t["amount"]), 2)
         out["rent_bucket_balance"] = bal.get("escrow", 0)
     elif key == "incidents":
-        out["open_incidents"] = _slim(await db.re_incidents.find({"resident_ids": rid, "status": {"$in": ["open", "in_progress"]}}, {"_id": 0}).to_list(10),
+        out["open_incidents"] = _slim(await db.re_incidents.find({"resident_ids": rid, "archived": {"$ne": True}, "status": {"$in": ["open", "in_progress"]}}, {"_id": 0}).to_list(10),
                                       ["incident_type", "status", "occurred_at", "created_at", "summary", "title"])
     elif key == "memos":
         out["open_memos"] = _slim(await db.re_memos.find({**q, "status": "open"}, {"_id": 0}).to_list(10), ["subject", "created_at", "from_resident", "status"])
     elif key == "room":
         out["active_room_assignments"] = _slim(await db.re_room_assignments.find({**q, "status": "active"}, {"_id": 0}).to_list(3), ["room_label", "property_id", "start_date", "status"])
     elif key == "intake":
-        out["open_intake_flows"] = _slim(await db.intake_flows.find({**q, "status": {"$in": ["sent", "in_progress", "awaiting_staff"]}}, {"_id": 0}).to_list(5), ["title", "status", "created_at"])
+        out["open_intake_flows"] = _slim(await db.intake_flows.find({**q, "archived": {"$ne": True}, "status": {"$in": ["sent", "in_progress", "awaiting_staff"]}}, {"_id": 0}).to_list(5), ["title", "status", "created_at"])
     elif key == "pillars":
         out["pillar_assignments"] = _slim(await db.re_pillar_assignments.find({**q, "archived": {"$ne": True}}, {"_id": 0}).sort("assigned_at", -1).to_list(8),
                                           ["pillar_id", "week_number", "status", "assigned_at", "staff_response_at"])

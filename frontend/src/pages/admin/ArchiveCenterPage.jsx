@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, Loader2, Search } from "lucide-react";
 import { ArchiveViewChips } from "@/components/nds/ArchiveView";
 import { BulkArchiveBar, archiveApi } from "@/components/nds/BulkArchiveBar";
+import { ClearedMistakesList } from "@/components/nds/ClearMistake";
 
 const when = (v) => (v ? String(v).slice(0, 10) : "");
 
@@ -110,6 +111,7 @@ export default function ArchiveCenterPage() {
             <Items key={kind} kind={kind} meta={meta} onChanged={loadMeta} />
           </div>
         )}
+        <ClearedMistakesList />
       </div>
     </main>
   );
