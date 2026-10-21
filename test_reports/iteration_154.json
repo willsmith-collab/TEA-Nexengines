@@ -1,0 +1,52 @@
+{
+  "summary": "Backend and frontend testing of (1) the tap/drag half-hour TimeRangePicker in the Scheduler New event form, the Sit-Down Session Work schedule step (staff WorkWeekEditor for next week) and the resident Life Pass work week, and (2) the session 'Fix with me' and 'Is this a glitch?' features with the Problems Inbox glitch flow. All requested flows work on desktop (1920) and mobile (390, with real CDP touch events). Backend: 10/10 pytest pass. One logic issue: 'Is this a glitch?' on an item that is ALREADY COMPLETE gets the verdict 'glitch' every time (3/3) and logs a false system_glitch problem. The feature also exposed a real ET/UTC bug in the Weekly Review area: two open glitch reports were created by William O. Smith, not by QA.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/re/checkins/{id}/areas/{key}/diagnose", "issue": "False-positive glitch on completed items. On the 'schedule' area with ok=true ('Week of 2026-10-26: submitted'), the verdict was 'glitch' 3 out of 3 times ('already submitted… nothing for the resident to fix'), and each call wrote a sys_glitch_reports doc to the Problems Inbox. RCA: DIAG_SYS defines a glitch as 'the records show it is actually done', so a complete card whose records agree matches that definition. Fix: if area['ok'] is true, either skip the LLM and return verdict 'real'/'ok', or change the prompt so a glitch means the card status and the records DISAGREE (card says not done but the records show done, or the reverse). Also consider hiding 'Is this a glitch?' on items that are already complete.", "priority": "HIGH"},
+      {"endpoint": "weekly_checkins._review_ok (Weekly Review area)", "issue": "ET/UTC boundary bug, found through two real open glitch reports (4902ee84fc72 and 6983b8ac3231, resident 1cfca123…, reported by William O. Smith). checkin_date is an ET date (2026-10-20) but reviewed_at is a UTC ISO string. until=(d+1).isoformat() is compared as a string, so reviews saved between 8pm and midnight ET (00:00–04:00Z the next day) are excluded and the card says 'No review saved'. Fix: compute since/until as ET midnights converted to UTC ISO before querying. The same pattern may exist in other day-window checks.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "PUT /api/lp/residents/{rid}/work-schedule", "issue": "When some days conflict, the other days are still saved as events, but the re_work_weeks marker is not written. The week then reads as not submitted even though most shifts exist. This is acceptable if intended."},
+      {"endpoint": "POST /areas/{key}/help", "issue": "The LLM step 1 is often 'Open the Money step…' even when staff are already on that step. Add the current step to the prompt."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TimeRangePicker grid on mobile", "issue": "The grid has the class touch-none (touch-action:none), so a finger swipe that starts on the boxes can't scroll the page and starts a selection instead. In the session work week and the event form the grid is about 270–400px tall at 390px width, so users scrolling past it will often change times by accident. Consider touch-action: pan-y with a long-press-to-drag, or only block scrolling once a drag has started on a box.", "selector": "[data-testid=sch-time] .touch-none", "priority": "MEDIUM"},
+      {"component": "Problems Inbox Mark resolved", "issue": "After 'Mark resolved', the row stays in the list with 'Marked resolved. Refresh the inbox.' and the count doesn't change until a manual reload. Call the inbox reload after a successful resolve.", "selector": "[data-testid^=problem-fix-system_glitch-][data-testid$=-resolve]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Scheduler New event form", "issues": ["Start/End still use the native datetime-local inputs (the browser's default picker) next to the new box picker. This is acceptable, but a shadcn date picker would be more consistent.", "The default start is the next hour of the current time (01:00 at 00:26 ET), which is outside the 6AM–10PM grid, so no box is highlighted at first."]}
+    ]
+  },
+  "passed_checks": [
+    "Event form: the sch-availability grid (32 boxes, 6AM–9:30PM) shows with nobody picked and has no summary. Tapping 0800 then 1000 gives 08:00–10:30, the 5 boxes turn gold, sch-form-start/end update, and the hint reads '8AM – 10:30AM'. A 3rd tap starts over ('Start 1PM · now tap the last box'). A mouse drag 0800→1000 gives 08:00–10:30.",
+    "Event form with Z-Heather picked on 2026-10-26: boxes 0800–1000 are red with badge 1 and the title 'busy: Z-Heather Alexander'. The summary reads 'Busy at your chosen time: Z-Heather Alexander' and switches to 'Everyone picked is free' for 2PM–3:30PM.",
+    "Session Work schedule step: ss-work-week shows Oct 26 – Nov 1 (next week, Mon–Sun) with no title field. Turning Tue on opens work-day-picker; tap-tap gives '8AM – 10:30AM'. Save shows the toast 'Work week saved' and the area reads 'Week of 2026-10-26: submitted' (ok).",
+    "Life Pass portal (Z-WILL, 390px): Set my work week opens the editor for the current week. A touch drag across rows (8AM→10AM) gives 8AM–10:30AM and touch tap-tap gives 12PM–3:30PM. Save shows 'Work week saved' and the card shows Sat 3.5. Restored to an empty week afterwards.",
+    "Fix with me (rent): 5 steps, 'Say to the resident' and an Ask AI follow-up that answers using the records. Is this a glitch? (rent) gives 'Real issue' with a reason and 4 evidence items. No Fix with me on the questions item.",
+    "Glitch verdict shows the toast 'Logged as a possible system glitch in the Problems Inbox'. The Problems Inbox shows a 'Possible system glitch · Next-week schedule' row, and the How to fix panel's Mark resolved closes it (gone after reload).",
+    "Mobile 390: no horizontal overflow on the session work step or the event form (scrollWidth 390). Touch drag and tap work in both."
+  ],
+  "test_report_links": ["/app/backend/tests/test_session_help_workweek.py", "/app/test_reports/pytest/pytest_session_help.xml"],
+  "action_items": [
+    "Fix the diagnose false positive: an item that is already complete must not be called a glitch (short-circuit when area.ok, or reword DIAG_SYS so a glitch means the card and the records disagree)",
+    "Fix _review_ok in weekly_checkins.py to use ET-midnight→UTC bounds (reviews saved 8pm–midnight ET are missed); then resolve open glitch reports 4902ee84fc72 and 6983b8ac3231",
+    "Reconsider touch-action:none on the TimeRangePicker grid so the page can still scroll on phones",
+    "Problems Inbox: reload the list after Mark resolved"
+  ],
+  "critical_code_review_comments": [
+    "TimeRangePicker e0 = findIndex(toMin(s.t)+30 >= toMin(end)). If end is past the last box (after 10PM) or the shift runs overnight (end < start), nothing is highlighted. Clamp it to the last box.",
+    "AvailabilityStrip clashes use string comparison x.t < en. For an overnight end it is empty and shows a false 'Everyone picked is free'.",
+    "SessionHelp has no busy state on the Ask AI box when help is re-run: help is replaced but history is kept from the previous answer. Minor.",
+    "session_help.evidence queries several collections without indexes on resident_id/status. Fine for now."
+  ],
+  "updated_files": ["/app/backend/tests/test_session_help_workweek.py"],
+  "success_rate": {"backend": "100% (10/10); diagnose logic issue reported separately", "frontend": "95%"},
+  "seed_data_creation": "Z-Heather (988b98c4…) next week (2026-10-26) now has work shifts Mon 8–10:30, Tue 8–10:30, Wed 9–17 (re_work_weeks marker present). Z-WILL's current week was saved and then restored to empty. All 3 glitch reports created by QA (e010d4cc5753, f4f91d444679, e95599f8753d) are resolved. No events were created in the scheduler.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: QA SA at /admin/login. Open a session with localStorage nex_popout_{k}={payload:{residentId,name}} then /admin/w/re_session?k={k}. On mobile the scheduler opens as a card deck: click [data-testid=sch-cards-calendar_open] to reach the form. For touch, use a CDP session: Emulation.setTouchEmulationEnabled, then Input.dispatchTouchEvent touchStart/touchMove/touchEnd (locator.tap fails because there is no hasTouch). Portal token: python3 /app/tests/pc153_token.py a142a15d-3913-4c9c-820c-ed389613c8d9. Run pytest with -n 0 to see prints (pytest.ini forces xdist).",
+  "rca of the issue": "1) Diagnose false glitch: the prompt counts 'records show it is actually done' as a glitch without requiring the card to say not done. Reproduce: POST /api/re/checkins/{draft}/areas/schedule/diagnose for Z-Heather after saving a work week, and the verdict is glitch. 2) Review window: _review_ok compares UTC ISO timestamps to ET date strings; a review at 2026-10-21T00:20Z (Oct 20, 8:20pm ET) is outside [.., '2026-10-21')."
+}

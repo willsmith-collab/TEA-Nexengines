@@ -128,8 +128,9 @@ def build(db, get_user) -> APIRouter:
                                                     **({} if ids is None else {"resident_id": {"$in": ids}})})}
 
     async def _review_ok(rid: str, day: str) -> Optional[dict]:
-        d = date.fromisoformat(day)
-        since, until = (d - timedelta(days=GAP_DAYS - 1)).isoformat(), (d + timedelta(days=1)).isoformat()
+        d, et = date.fromisoformat(day), ZoneInfo("America/New_York")
+        utc = lambda x: datetime.combine(x, datetime.min.time(), et).astimezone(ZoneInfo("UTC")).isoformat()  # noqa: E731  ET days, stored UTC
+        since, until = utc(d - timedelta(days=GAP_DAYS - 1)), utc(d + timedelta(days=1))
         return await db["re_resident_reviews"].find_one({"resident_id": rid, "reviewed_at": {"$gte": since, "$lt": until}}, {"_id": 0, "reviewed_at": 1, "reviewed_by": 1},
                                                         sort=[("reviewed_at", -1)])
 

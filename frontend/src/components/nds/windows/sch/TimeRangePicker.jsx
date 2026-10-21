@@ -28,7 +28,7 @@ export default function TimeRangePicker({ slots = halfHours(), start, end, onCha
   const hint = pending != null ? `Start ${label12(slots[pending].t)} · now tap the last box` : start && end ? `${label12(start)} – ${label12(end)}` : "Tap a start time, then tap the end (or drag across)";
   return (
     <div className="space-y-1.5" data-testid={testid}>
-      <div className="grid gap-0.5 select-none touch-none" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(44px, 1fr))" }}
+      <div className="grid gap-0.5 select-none touch-pan-y" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(44px, 1fr))" }}
         onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={(e) => down.current != null && e.buttons === 0 && onUp(e)}>
         {slots.map((s, i) => {
           const on = i >= s0 && i <= e0 && s0 >= 0;

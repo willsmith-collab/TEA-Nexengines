@@ -29,7 +29,7 @@ export default function SessionHelp({ cid, area }) {
       </div>
       {diag && <div data-testid={`ss-glitch-result-${area.key}`} className={`p-3 rounded-sm border text-sm space-y-1 ${diag.verdict === "glitch" ? "border-amber-400/50 bg-amber-400/5" : "border-emerald-400/40 bg-emerald-400/5"}`}>
         <div className={diag.verdict === "glitch" ? "text-amber-200 font-medium" : "text-emerald-300 font-medium"}>
-          {diag.verdict === "glitch" ? "Looks like a system glitch — don't change the resident's records for this. It's been logged for a fix." : "Real issue — the records agree. Fix it or note why not."}</div>
+          {diag.verdict === "glitch" ? "Looks like a system glitch — don't change the resident's records for this. It's been logged for a fix." : diag.complete ? "Already complete — nothing to fix here." : "Real issue — the records agree. Fix it or note why not."}</div>
         <p className="text-xs text-nex-silver">{diag.reason}</p>
         <ul className="text-[11px] text-nex-muted list-disc pl-4">{diag.evidence.map((e, i) => <li key={i}>{e}</li>)}</ul>
       </div>}

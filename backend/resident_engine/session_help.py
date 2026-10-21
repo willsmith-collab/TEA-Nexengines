@@ -90,6 +90,8 @@ async def help_steps(db, rec: dict, area: dict) -> dict:
 
 async def diagnose(db, rec: dict, area: dict, user: dict) -> dict:
     ev = await evidence(db, rec, area)
+    if area["ok"]:
+        return {"verdict": "real", "reason": "This item is already complete — nothing to fix.", "evidence": [area["text"]], "records": ev, "complete": True}
     out = await ask_json(DIAG_SYS, json.dumps(ev, default=str)[:6000])
     verdict = "glitch" if str(out.get("verdict")).lower() == "glitch" else "real"
     res = {"verdict": verdict, "reason": str(out.get("reason") or ""), "evidence": [str(x) for x in out.get("evidence") or []][:6], "records": ev}
