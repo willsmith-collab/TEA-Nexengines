@@ -684,3 +684,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Ledger correction on verified paychecks opens inline in the same form as Edit (dates, employer, gross, split). Only the bucket differences post as correction rows (`POST /api/fin/paychecks/{id}/correct-split`, SA only, verified only).
 - Loans (`finance_engine/loans.py`, `/api/fin/loans/{rid}`): add to the loan or record a repayment with a note, ONLY inside an open sit-down session (draft check-in id required). SA, or staff given the new `manage_loans` permission on the permissions board. The loan row sits in the correction form (SA); staff with the permission get a "Loan" button on verified paycheck cards. There's no loan history in the session.
 - The Financial tab loan tile shows "$X owed". Tested: iterations 158–160.
+
+## 2026-06 · Session ledger = money that moves
+- `/api/fin/residents/{rid}/ledger?scope=` session|ledger|fees|all. Session ledger shows only paycheck splits, savings, loan and penalties (no program-fee breakdown rows, nothing excluded from balances). The Financial tab outside a session has a separate "Program fees" section.
+- Penalties to verify (Session Money step): penalty-bucket charges get added to the loan (or waived) with a note, inside a session (`/api/fin/loans/{rid}/pending`). Needs manage_loans or SA.
+- Migration `purge_legacy_deleted_v1` deleted 1,574 rows the old platform had already deleted. `scripts/legacy_fin_import.py` now skips deleted docs. Tested: iteration_161.

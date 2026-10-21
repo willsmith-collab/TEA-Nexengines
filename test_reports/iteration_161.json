@@ -1,0 +1,33 @@
+{
+  "summary": "Iter161: tested the ledger scopes, the purge_legacy_deleted_v1 migration, and pending penalties being verified into the loan (backend and frontend, desktop only). Backend: new file test_ledger_scope_pending.py, 12/12 pass. It covers scope=all (unchanged), ledger (no program_fee/fee rows; excluded and payroll rows still listed), session (only checking/savings/loan/escrow/program_fee/penalty buckets, no excluded rows, no fee rows) and fees (only the fee row). Migration: no rows with exclusion_reason deleted_on_legacy are left, and sys_migrations has {key: purge_legacy_deleted_v1, deleted: 1574}. Pending: GET lists both penalty debits. 'add' with a blank note gives 422; a bad checkin gives 409. 'add' raises the loan owed by +40, the penalty bucket offsets by +40, to_loan has 2 txn_ids, and fin_penalties becomes 'paid'. A second verify gives 409. 'waive' leaves the loan unchanged, adds 1 txn, sets the penalty bucket to 0 and the penalty status to 'waived'. Staff without manage_loans get 403 on GET and POST. Regression test_loans_correct_split.py: 24 pass, 1 skip. Frontend with the temp resident ztest-ui-pending: Session > Money shows ss-pending-charges 'Penalties to verify · 2'. The Add and Waive buttons stay disabled until a note is entered. Add shows the toast 'Added to loan' and the row disappears; Waive shows 'Charge waived' and the section disappears. The Rent fix panel shows the ledger title 'Ledger · paychecks, savings, loan and penalties', calls scope=session, has no program-fees section, and the Loan tile shows $40.00 owed. Outside a session (Campus Residents > Financial): the ledger calls scope=ledger and lists 9 rows with no fee rows. The new financial-program-fees section ('Program fees · $31.25') shows financial-fee-row-TEST_feeui_1. In the DB the penalties are paid/waived and the loan_taken row references the draft session. All temp data was deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/loans/{rid}/pending/{tid}", "issue": "Not atomic. It does find_one, then post_row (1 or 2 rows), then sets to_loan with an unconditional update_one. Two requests at the same time (double click, two tabs) can both pass the check and post the loan_taken twice. Claim the row first with find_one_and_update({...pending_q, id: tid}, {$set: {to_loan: {...pending}}}), then post the rows."},
+      {"endpoint": "GET /api/fin/residents/{rid}/ledger?scope=session", "issue": "flt.setdefault('bucket', ...) lets a caller-supplied bucket (e.g. bucket=payroll) override the session bucket whitelist. The UI does not pass bucket, so impact is low."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Financial tab Collapsible", "issues": ["Says '1 entries' (should be '1 entry')", "The Program fees header total includes rows marked 'not counted' (excluded_from_balance). Consider labelling it, e.g. 'attributed', so it is not read as money owed."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ledger_scope_pending.py", "/app/backend/tests/ui_pending_fixture.py", "/app/test_reports/pytest/iter161.xml"],
+  "action_items": [
+    "Data: Amber Furr (1cfca123-...) still has 2 'Auto-savings deposit — paycheck d15026ac · $200.33' rows (dd536905..., created 2026-10-12, and 65d21f23..., created 2026-10-18). Both have the same source_id paycheck:d15026ac, legacy deleted_at=None and excluded_from_balance=False, so both count toward savings. The purge correctly kept them (they were not deleted on legacy), but this looks like a double import of the same paycheck fan-out, which is what the user complained about. Confirm with the owner and remove or exclude one of them.",
+    "Make verify_pending atomic (claim the row with find_one_and_update before posting the correction and loan rows)."
+  ],
+  "critical_code_review_comments": [
+    "loans.verify_pending: race condition, see backend minor issue #1.",
+    "Session scope bucket whitelist can be bypassed by the bucket query param.",
+    "When run in the same pytest invocation as test_ledger_scope_pending.py, test_loans_correct_split.py::test_noperm_403 got a 401 once (the temp staff login). It passes when run alone. This is probably login rate-limiting or interference between the two temp-user tests, not a product bug."
+  ],
+  "updated_files": ["/app/backend/tests/test_ledger_scope_pending.py (new)", "/app/backend/tests/ui_pending_fixture.py (new)"],
+  "success_rate": {"backend": "100% (12/12 new, 24/24+1 skip regression)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Temp residents ztest-<uuid> (pytest) and ztest-ui-pending (UI fixture) with paychecks, penalties, a fee row and a draft check-in. All removed in teardown. Real residents (Amber Furr's pending charges) were not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Load env first: set -a; . /app/backend/.env; . /app/frontend/.env; set +a. To set up the UI test, run `python /app/backend/tests/ui_pending_fixture.py setup` (it prints the penalty txn ids). UI path: /admin/login > rd-card-review > start-session-ztest-ui-pending > ss-step-money > ss-pending-charges / ss-area-toggle-rent. Outside a session: rd-card-review > open-resident-ztest-ui-pending > resident-tab-financial. Run teardown afterwards."
+}

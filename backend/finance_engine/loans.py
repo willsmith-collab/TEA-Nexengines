@@ -64,7 +64,7 @@ def build(db, get_user) -> APIRouter:
         _need(user)
         note = require_note(body.note, "verify a charge")
         await _session(rid, body.checkin_id)
-        t = await db[C["transactions"]].find_one({**pending_q(rid), "id": tid}, {"_id": 0})
+        t = await db[C["transactions"]].find_one_and_update({**pending_q(rid), "id": tid}, {"$set": {"to_loan": {"action": "claiming"}}}, projection={"_id": 0})
         if not t:
             raise HTTPException(status_code=409, detail="That charge was already verified — reload")
         what = t.get("description") or "Penalty"

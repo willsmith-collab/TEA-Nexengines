@@ -71,7 +71,8 @@ def build(db, get_user) -> APIRouter:
             flt["$nor"] = [fee]
         if scope == "session":
             flt["excluded_from_balance"] = {"$ne": True}
-            flt.setdefault("bucket", {"$in": ["checking", "savings", "loan", "escrow", "program_fee", "penalty"]})
+            money = ["checking", "savings", "loan", "escrow", "program_fee", "penalty"]
+            flt["bucket"] = bucket if bucket in money else {"$in": money}
         return await _page(db, flt, page, page_size)
 
     @r.get("/residents/{rid}/legacy")

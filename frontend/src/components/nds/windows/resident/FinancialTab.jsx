@@ -90,9 +90,9 @@ function PaycheckList({ resident, onMoney, hideId }) {
 function FeeRows({ fees }) {
   const rows = fees?.items || [];
   return (
-    <Section title={`Program fees · ${money(rows.reduce((a, t) => a + (t.direction === "credit" ? t.amount : -t.amount), 0))}`} testId="financial-program-fees">
+    <Section title={`Program fees · ${money(rows.filter((t) => !t.excluded_from_balance).reduce((a, t) => a + (t.direction === "credit" ? t.amount : -t.amount), 0))} attributed`} testId="financial-program-fees">
       {rows.length ? (
-        <Collapsible label={rows.length < (fees.total || 0) ? `Latest ${rows.length} of ${fees.total} entries` : `${rows.length} entries`} testId="financial-program-fees">
+        <Collapsible label={rows.length < (fees.total || 0) ? `Latest ${rows.length} of ${fees.total} entries` : `${rows.length} ${rows.length === 1 ? "entry" : "entries"}`} testId="financial-program-fees">
           {rows.map((t) => <Line key={t.id} testId={`financial-fee-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
             main="Program fee" sub={`${fmt(t.created_at)}${t.description ? ` · ${t.description}` : ""}${t.excluded_from_balance ? " · not counted" : ""}`} />)}
         </Collapsible>
@@ -171,7 +171,7 @@ export default function FinancialTab({ resident, focus }) {
       <Section title={inSession ? "Ledger · paychecks, savings, loan and penalties" : "Ledger"} testId="financial-ledger">
         {sa && <ArchiveViewChips prefix="financial-ledger" view={views.ledger} setView={setView("ledger")} size="sm" />}
         {rows.length ? (
-          <Collapsible label={rows.length < (d.ledger.total || 0) ? `Latest ${rows.length} of ${d.ledger.total} entries` : `${rows.length} entries`} testId="financial-ledger">
+          <Collapsible label={rows.length < (d.ledger.total || 0) ? `Latest ${rows.length} of ${d.ledger.total} entries` : `${rows.length} ${rows.length === 1 ? "entry" : "entries"}`} testId="financial-ledger">
             {bulk("ledger", rows)}
             {rows.map((t) => (
               <Tools key={t.id} sel={sel} on={sa} kind="ledger" row={t} onChanged={bump}><Line testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
