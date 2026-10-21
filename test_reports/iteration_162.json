@@ -1,0 +1,20 @@
+{
+  "summary": "Loan lines on paychecks: backend 9/9 pytest pass (loan_lines on GET /fin/paychecks per-resident and global; POST /fin/loans/{rid} with paycheck_id stores paycheck_id + pushes 'Loan +$X added · note' / 'Loan −$X repaid · note' to paycheck history; cross-resident or unknown paycheck_id -> 404 with no txn written; no paycheck_id -> no line; no open session -> 409; all 19 legacy 'Paycheck arrears' rows linked to the paycheck whose pay_period_end matches). UI: SA in Sit-Down Session (Money > Rent paid > Financial) used Ledger correction loan row (+$25, reason only, no split change) -> line 'Loan +$25.00 added · TEST UI bus pass · QA Super Admin · date' appeared on that card, and the money trail entry showed up; loan balance went from $0 to $25 owed. Staff with manage_loans+case_manager (no SA): no Ledger correction button, Loan button shown; repay over balance shows the warning and disables Save; repay $5 -> 'Loan −$5.00 repaid' line + money trail entry, balance $20. Amber Furr (read-only) Financial tab shows the 3 legacy lines with the arrears prefix removed (+$200.00 / +$258.44 / +$175.00).",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/fin/loans/{rid}", "issue": "paycheck_id lookup doesn't filter status, so the API lets you tie a loan to a voided or archived paycheck. The UI only offers verified paychecks, but archived ones won't show the line (loan_lines leaves out archived txns only, not archived paychecks)."},
+    {"endpoint": "GET /api/fin/paychecks/{pid}", "issue": "Single-paycheck GET returns no loan_lines, unlike the list. Only matters if a client starts using it."}
+  ]},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": [
+    {"screen": "PaycheckEdit correction with loan only", "issues": ["Success toast is lowercase 'added to loan' when there's no split change (comes from join of [changed && ..., 'added to loan']). Capitalize it."]},
+    {"screen": "Legacy arrears paychecks", "issues": ["The legacy arrears loan line shows on the card but not in 'Show money trail' (no history entry was added during the migration). The request only asked for card lines on legacy paychecks, so this may be fine."]}
+  ]},
+  "test_report_links": ["/app/backend/tests/test_paycheck_loan_lines.py", "/app/test_reports/pytest/iter162.xml"],
+  "action_items": ["Optional: reject paycheck_id when the paycheck is voided or archived in change_loan", "Optional: capitalize the loan-only toast in PaycheckEdit"],
+  "critical_code_review_comments": ["link_arrears_to_paychecks runs on every boot but only touches rows with no paycheck_id, and unmatched rows are set to null, so it's idempotent. If a matching paycheck is imported later, a row already set to null is never relinked.", "list_paychecks runs one extra $in query over all paycheck ids (up to 5000). Fine now; add an index on fin_transactions {bucket, paycheck_id}."],
+  "updated_files": ["/app/backend/tests/test_paycheck_loan_lines.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary Z-TEST residents (pytest) and ztest-ui-pending (ui_pending_fixture.py) plus temp staff user test_loanstaff@example.com (manage_loans+case_manager, assigned as case_manager_id). All deleted afterwards.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Load env: set -a; . backend/.env; . frontend/.env; set +a. Run pytest backend/tests/test_paycheck_loan_lines.py (it cleans up after itself). For the UI, run python backend/tests/ui_pending_fixture.py setup. Path: rd-card-review > start-session-ztest-ui-pending > ss-step-money > ss-area-toggle-rent > fin-paycheck-correction-{pc} (SA) or fin-loan-open-{pc} (staff). Staff need case_manager + manage_loans AND re_residents.case_manager_id = their id to open a session. Amber: rd-card-review > open-resident-1cfca123-... > resident-tab-financial (read-only). Run teardown afterwards."
+}

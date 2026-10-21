@@ -26,7 +26,7 @@ export function PaycheckEdit({ pc, onDone, onCancel, correct = false }) {
       if (!correct) await finApi.patch(`/paychecks/${pc.id}`, body);
       else if (changed) await finApi.post(`/paychecks/${pc.id}/correct-split`, body);
       if (loanAmt > 0) { await postLoan(pc.resident_id, lo.checkinId, loan, f.reason.trim(), pc.id); lo.reload(); }
-      toast.success(!correct ? "Paycheck updated · change recorded" : [changed && "Ledger correction posted", loanAmt > 0 && (loan.kind === "add" ? "added to loan" : "loan repayment recorded")].filter(Boolean).join(" · "));
+      toast.success(!correct ? "Paycheck updated · change recorded" : [changed && "Ledger correction posted", loanAmt > 0 && (loan.kind === "add" ? "added to loan" : "loan repayment recorded")].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase()));
       onDone();
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };

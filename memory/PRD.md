@@ -689,3 +689,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - `/api/fin/residents/{rid}/ledger?scope=` session|ledger|fees|all. Session ledger shows only paycheck splits, savings, loan and penalties (no program-fee breakdown rows, nothing excluded from balances). The Financial tab outside a session has a separate "Program fees" section.
 - Penalties to verify (Session Money step): penalty-bucket charges get added to the loan (or waived) with a note, inside a session (`/api/fin/loans/{rid}/pending`). Needs manage_loans or SA.
 - Migration `purge_legacy_deleted_v1` deleted 1,574 rows the old platform had already deleted. `scripts/legacy_fin_import.py` now skips deleted docs. Tested: iteration_161.
+
+## 2026-06 · Loan lines on paychecks
+- Loans added or repaid from a paycheck (in a session) store `paycheck_id` and push a money-trail entry. GET /api/fin/paychecks returns `loan_lines`, and each card shows "Loan +$X added · note · who · date".
+- Startup link: 19 legacy "Paycheck arrears · pay period X" loan rows are tied to the paycheck whose period ends on X. Tested: iteration_162.

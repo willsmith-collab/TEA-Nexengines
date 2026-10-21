@@ -91,7 +91,7 @@ def build(db, get_user) -> APIRouter:
         await resident_or_404(db, rid)
         await _session(rid, body.checkin_id)
         amount = round(body.amount, 2)
-        pc = body.paycheck_id and await db[C["paychecks"]].find_one({"id": body.paycheck_id, "resident_id": rid}, {"_id": 0, "id": 1, "status": 1})
+        pc = body.paycheck_id and await db[C["paychecks"]].find_one({"id": body.paycheck_id, "resident_id": rid, "status": {"$ne": "voided"}, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "status": 1})
         if body.paycheck_id and not pc:
             raise HTTPException(status_code=404, detail="Paycheck not found for this resident")
         if body.kind == "repay":
