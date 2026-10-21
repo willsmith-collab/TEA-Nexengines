@@ -19,6 +19,16 @@ async def startup(db) -> None:
     await migrate_legacy_collections(db)
     await ensure_indexes(db)
     await purge_legacy_deleted(db)
+    await link_arrears_to_paychecks(db)
+
+
+async def link_arrears_to_paychecks(db) -> None:
+    """Old-platform 'Paycheck arrears · pay period YYYY-MM-DD' loan rows get tied to the paycheck whose period ends that day."""
+    import re  # noqa: PLC0415
+    async for t in db.fin_transactions.find({"bucket": "loan", "paycheck_id": {"$exists": False}, "description": {"$regex": "^Paycheck arrears · pay period "}}, {"_id": 0}):
+        day = re.search(r"pay period (\d{4}-\d{2}-\d{2})", t["description"])
+        pc = day and await db.fin_paychecks.find_one({"resident_id": t["resident_id"], "pay_period_end": day.group(1), "status": {"$ne": "voided"}}, {"_id": 0, "id": 1})
+        await db.fin_transactions.update_one({"id": t["id"]}, {"$set": {"paycheck_id": pc["id"] if pc else None}})
 
 
 async def purge_legacy_deleted(db) -> None:

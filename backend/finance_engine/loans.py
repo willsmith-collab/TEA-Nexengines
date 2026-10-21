@@ -1,12 +1,12 @@
 """Resident loans: add to a resident's loan balance or record a repayment, with a note. Only inside an open sit-down session,
 only for super admins or staff given 'manage_loans' on the permissions board. Loan balance owed = −(loan bucket)."""
-from typing import Literal
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from resident_engine.access import has
-from .common import C, actor, derive_balances, now, post_row, require_note, resident_or_404
+from .common import C, actor, derive_balances, history_entry, now, post_row, require_note, resident_or_404
 
 PERM = "manage_loans"
 
@@ -16,6 +16,7 @@ class LoanIn(BaseModel):
     amount: float = Field(gt=0)
     note: str
     checkin_id: str
+    paycheck_id: Optional[str] = None
 
 
 class PendingIn(BaseModel):
@@ -90,13 +91,19 @@ def build(db, get_user) -> APIRouter:
         await resident_or_404(db, rid)
         await _session(rid, body.checkin_id)
         amount = round(body.amount, 2)
+        pc = body.paycheck_id and await db[C["paychecks"]].find_one({"id": body.paycheck_id, "resident_id": rid}, {"_id": 0, "id": 1, "status": 1})
+        if body.paycheck_id and not pc:
+            raise HTTPException(status_code=404, detail="Paycheck not found for this resident")
         if body.kind == "repay":
             owed = (await _view(rid))["balance"]
             if amount > owed + 0.005:
                 raise HTTPException(status_code=422, detail=f"Repayment is more than the loan balance (${owed:,.2f})")
         await post_row(db, user, resident_id=rid, type="loan_taken" if body.kind == "add" else "loan_repaid", bucket="loan", amount=amount,
                        direction="debit" if body.kind == "add" else "credit", description=("Loan added" if body.kind == "add" else "Loan repayment") + f" · {note}",
-                       reason=note, reference_id=body.checkin_id, reference_type="sit_down_session")
+                       reason=note, reference_id=body.checkin_id, reference_type="sit_down_session", **({"paycheck_id": pc["id"]} if pc else {}))
+        if pc:
+            what = f"Loan {'+' if body.kind == 'add' else '−'}${amount:,.2f} {'added' if body.kind == 'add' else 'repaid'} · {note}"
+            await db[C["paychecks"]].update_one({"id": pc["id"]}, {"$push": {"history": history_entry(user, pc["status"], pc["status"], what)}})
         return await _view(rid)
 
     return r

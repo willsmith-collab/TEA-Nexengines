@@ -16,7 +16,7 @@ export function useLoan(residentId) {
   return { checkinId, balance, reload: load };
 }
 
-export const postLoan = (residentId, checkinId, loan, note) => finApi.post(`/loans/${residentId}`, { kind: loan.kind, amount: Number(loan.amount), note, checkin_id: checkinId });
+export const postLoan = (residentId, checkinId, loan, note, paycheckId) => finApi.post(`/loans/${residentId}`, { kind: loan.kind, amount: Number(loan.amount), note, checkin_id: checkinId, paycheck_id: paycheckId || null });
 
 /** Loan row inside the paycheck correction form: add to the loan or record a repayment; the form's reason is the note. */
 export function LoanFields({ id, balance, loan, setLoan }) {
@@ -48,7 +48,7 @@ export function LoanOnly({ pc, onChanged }) {
   const save = async (e) => {
     e.preventDefault();
     setBusy(true);
-    try { await postLoan(pc.resident_id, lo.checkinId, loan, note.trim()); toast.success(loan.kind === "add" ? "Added to loan" : "Loan repayment recorded"); setLoan({ kind: loan.kind, amount: "" }); setNote(""); setOpen(false); lo.reload(); onChanged?.(); }
+    try { await postLoan(pc.resident_id, lo.checkinId, loan, note.trim(), pc.id); toast.success(loan.kind === "add" ? "Added to loan" : "Loan repayment recorded"); setLoan({ kind: loan.kind, amount: "" }); setNote(""); setOpen(false); lo.reload(); onChanged?.(); }
     catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
   if (!open) return <button type="button" onClick={() => setOpen(true)} data-testid={`fin-loan-open-${pc.id}`} className={btnGold}>Loan</button>;

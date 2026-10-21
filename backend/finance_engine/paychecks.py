@@ -107,7 +107,12 @@ def build(db, get_user) -> APIRouter:
         if not resident_id and view != "archived":
             from resident_engine.archive import archived_ids, not_archived  # noqa: PLC0415
             flt.update(not_archived(await archived_ids(db)))
-        return {"paychecks": await db[C["paychecks"]].find(flt, {"_id": 0}).sort("created_at", -1).to_list(limit)}
+        pcs = await db[C["paychecks"]].find(flt, {"_id": 0}).sort("created_at", -1).to_list(limit)
+        lines = {}
+        async for t in db[C["transactions"]].find({"bucket": "loan", "paycheck_id": {"$in": [p["id"] for p in pcs]}, "excluded_from_balance": {"$ne": True}, "archived": {"$ne": True}},
+                                                  {"_id": 0, "id": 1, "paycheck_id": 1, "amount": 1, "direction": 1, "reason": 1, "description": 1, "created_by": 1, "created_at": 1}).sort("created_at", 1):
+            lines.setdefault(t["paycheck_id"], []).append(t)
+        return {"paychecks": [{**p, "loan_lines": lines.get(p["id"], [])} for p in pcs]}
 
     @r.get("/{pid}")
     async def get_paycheck(pid: str, user=Depends(get_user)):  # noqa: ARG001

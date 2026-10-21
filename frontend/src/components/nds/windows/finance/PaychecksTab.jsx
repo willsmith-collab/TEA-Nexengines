@@ -47,6 +47,10 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-nex-muted">
         {SPLIT_KEYS.map(([k, l]) => <span key={k}>{l} {money(pc.split[k] || 0)}</span>)}
       </div>
+      {(pc.loan_lines || []).map((t) => (
+        <div key={t.id} data-testid={`fin-paycheck-loan-${t.id}`} className="text-[11px] text-amber-200/90 break-words">
+          Loan {t.direction === "debit" ? "+" : "−"}{money(t.amount)} {t.direction === "debit" ? "added" : "repaid"} · {(t.reason || t.description || "").replace(/^Paycheck arrears · pay period \d{4}-\d{2}-\d{2} · /, "")} · {t.created_by?.name || "—"} · {when(t.created_at)}
+        </div>))}
       {pc.source_info && <div data-testid={`fin-paycheck-source-${pc.id}`} className="text-[11px] text-nex-silver/80">Source: {pc.source_info.label}</div>}
       <div className="text-[11px] text-nex-muted">
         Reported {when(pc.self_reported_at)} by {pc.self_reported_by?.name || "—"}
