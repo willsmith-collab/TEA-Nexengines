@@ -63,3 +63,35 @@ export function LoanOnly({ pc, onChanged }) {
     </form>
   );
 }
+
+/** Money step: penalties / restitution charges waiting to be verified — add each to the loan or waive it, with a note. */
+export function PendingCharges({ residentId, onChanged }) {
+  const checkinId = useSessionCheckin();
+  const [rows, setRows] = useState(null);
+  const [notes, setNotes] = useState({});
+  const [busy, setBusy] = useState(null);
+  const load = () => finApi.get(`/loans/${residentId}/pending`).then((d) => setRows(d.rows)).catch(() => setRows(false));
+  useEffect(() => { load(); }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!rows || !rows.length) return null;
+  const act = async (t, action) => {
+    setBusy(t.id);
+    try { const r = await finApi.post(`/loans/${residentId}/pending/${t.id}`, { action, note: notes[t.id] || "", checkin_id: checkinId }); setRows(r.pending.rows); toast.success(action === "add" ? "Added to loan" : "Charge waived"); onChanged?.(); }
+    catch (e) { toast.error(finErr(e)); } finally { setBusy(null); }
+  };
+  return (
+    <section className="p-3 border border-amber-400/30 rounded-sm space-y-2" data-testid="ss-pending-charges">
+      <div className="text-sm text-amber-100 font-medium">Penalties to verify · {rows.length}</div>
+      <p className="text-[11px] text-nex-muted">Verified charges are added to the loan balance. Waive any that shouldn't stand.</p>
+      <ul className="space-y-2">{rows.map((t) => (
+        <li key={t.id} className="space-y-1" data-testid={`ss-charge-${t.id}`}>
+          <div className="flex items-start gap-2 text-xs"><span className="flex-1 min-w-0 text-nex-silver line-clamp-2">{new Date(t.created_at).toLocaleDateString()} · {t.description || "Penalty"}</span>
+            <span className="font-mono text-nex-gold">{money(t.amount)}</span></div>
+          <div className="flex flex-wrap gap-2">
+            <input value={notes[t.id] || ""} onChange={(e) => setNotes((n) => ({ ...n, [t.id]: e.target.value }))} placeholder="Note (required)" data-testid={`ss-charge-note-${t.id}`} className={`${field} flex-1 min-w-[160px] !py-1`} />
+            <button type="button" disabled={!!busy || !(notes[t.id] || "").trim()} onClick={() => act(t, "add")} data-testid={`ss-charge-add-${t.id}`} className={btnGold}>Add to loan</button>
+            <button type="button" disabled={!!busy || !(notes[t.id] || "").trim()} onClick={() => act(t, "waive")} data-testid={`ss-charge-waive-${t.id}`} className="font-mono text-[10px] uppercase text-nex-muted hover:text-nex-silver disabled:opacity-40">Waive</button>
+          </div>
+        </li>))}</ul>
+    </section>
+  );
+}

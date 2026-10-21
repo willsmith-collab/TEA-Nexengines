@@ -18,3 +18,13 @@ def build_finance_engine(db, get_current_user) -> list[APIRouter]:
 async def startup(db) -> None:
     await migrate_legacy_collections(db)
     await ensure_indexes(db)
+    await purge_legacy_deleted(db)
+
+
+async def purge_legacy_deleted(db) -> None:
+    """One time: rows the old platform had already deleted (never in any balance) are removed for good."""
+    key = "purge_legacy_deleted_v1"
+    if await db.sys_migrations.find_one({"key": key}):
+        return
+    res = await db.fin_transactions.delete_many({"exclusion_reason": "deleted_on_legacy", "excluded_from_balance": True})
+    await db.sys_migrations.insert_one({"key": key, "deleted": res.deleted_count})

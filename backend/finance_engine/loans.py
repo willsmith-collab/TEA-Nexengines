@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from resident_engine.access import has
-from .common import C, derive_balances, post_row, require_note, resident_or_404
+from .common import C, actor, derive_balances, now, post_row, require_note, resident_or_404
 
 PERM = "manage_loans"
 
@@ -16,6 +16,18 @@ class LoanIn(BaseModel):
     amount: float = Field(gt=0)
     note: str
     checkin_id: str
+
+
+class PendingIn(BaseModel):
+    action: Literal["add", "waive"]
+    note: str
+    checkin_id: str
+
+
+def pending_q(rid: str) -> dict:
+    """Penalties / restitution charges still sitting in the penalty bucket, waiting to be verified into the loan at a session."""
+    return {"resident_id": rid, "bucket": "penalty", "type": "penalty", "direction": "debit", "voided": {"$ne": True},
+            "excluded_from_balance": {"$ne": True}, "archived": {"$ne": True}, "to_loan": {"$exists": False}}
 
 
 def _need(user: dict) -> None:
@@ -38,13 +50,45 @@ def build(db, get_user) -> APIRouter:
         await resident_or_404(db, rid)
         return await _view(rid)
 
+    async def _session(rid: str, cid: str) -> None:
+        if not await db.re_checkins.find_one({"id": cid, "resident_id": rid, "status": "draft"}, {"_id": 1}):
+            raise HTTPException(status_code=409, detail="Loans can only be changed inside an open sit-down session for this resident")
+
+    @r.get("/{rid}/pending")
+    async def pending(rid: str, user=Depends(get_user)):
+        _need(user)
+        return {"rows": await db[C["transactions"]].find(pending_q(rid), {"_id": 0, "legacy": 0}).sort("created_at", 1).to_list(200)}
+
+    @r.post("/{rid}/pending/{tid}")
+    async def verify_pending(rid: str, tid: str, body: PendingIn, user=Depends(get_user)):
+        _need(user)
+        note = require_note(body.note, "verify a charge")
+        await _session(rid, body.checkin_id)
+        t = await db[C["transactions"]].find_one({**pending_q(rid), "id": tid}, {"_id": 0})
+        if not t:
+            raise HTTPException(status_code=409, detail="That charge was already verified — reload")
+        what = t.get("description") or "Penalty"
+        out = await post_row(db, user, resident_id=rid, type="correction", bucket="penalty", amount=t["amount"], direction="credit",
+                             description=f"{'Moved to loan' if body.action == 'add' else 'Waived in session'} · {what}", reason=note,
+                             original_txn_id=tid, reference_id=tid, reference_type="penalty_verify")
+        ids = [out["id"]]
+        if body.action == "add":
+            ids.append((await post_row(db, user, resident_id=rid, type="loan_taken", bucket="loan", amount=t["amount"], direction="debit",
+                                       description=f"Penalty added to loan · {what}", reason=note, reference_id=body.checkin_id,
+                                       reference_type="sit_down_session", original_txn_id=tid))["id"])
+        await db[C["transactions"]].update_one({"id": tid}, {"$set": {"to_loan": {"action": body.action, "note": note, "by": actor(user), "at": now(), "txn_ids": ids}}})
+        if t.get("reference_type") == "fin_penalties" and t.get("reference_id"):
+            await db[C["penalties"]].update_one({"id": t["reference_id"], "status": "issued"}, {"$set": {
+                "status": "paid" if body.action == "add" else "waived", "reviewed_by": actor(user), "reviewed_at": now(),
+                "review_notes": f"{'Added to loan' if body.action == 'add' else 'Waived'} in session · {note}"}})
+        return {"pending": await pending(rid, user), "loan": await _view(rid)}
+
     @r.post("/{rid}", status_code=201)
     async def change_loan(rid: str, body: LoanIn, user=Depends(get_user)):
         _need(user)
         note = require_note(body.note, "change a loan balance")
         await resident_or_404(db, rid)
-        if not await db.re_checkins.find_one({"id": body.checkin_id, "resident_id": rid, "status": "draft"}, {"_id": 1}):
-            raise HTTPException(status_code=409, detail="Loans can only be changed inside an open sit-down session for this resident")
+        await _session(rid, body.checkin_id)
         amount = round(body.amount, 2)
         if body.kind == "repay":
             owed = (await _view(rid))["balance"]

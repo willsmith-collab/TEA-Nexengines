@@ -1,3 +1,4 @@
+import { useSessionCheckin } from "@/components/nds/windows/session/SessionLoan";
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { finApi, money } from "@/lib/financeApi";
@@ -85,10 +86,26 @@ function PaycheckList({ resident, onMoney, hideId }) {
   );
 }
 
+/** Program fee breakdown ($31.25 slices of case management per verified homework) — kept apart from the money ledger. */
+function FeeRows({ fees }) {
+  const rows = fees?.items || [];
+  return (
+    <Section title={`Program fees · ${money(rows.reduce((a, t) => a + (t.direction === "credit" ? t.amount : -t.amount), 0))}`} testId="financial-program-fees">
+      {rows.length ? (
+        <Collapsible label={rows.length < (fees.total || 0) ? `Latest ${rows.length} of ${fees.total} entries` : `${rows.length} entries`} testId="financial-program-fees">
+          {rows.map((t) => <Line key={t.id} testId={`financial-fee-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
+            main="Program fee" sub={`${fmt(t.created_at)}${t.description ? ` · ${t.description}` : ""}${t.excluded_from_balance ? " · not counted" : ""}`} />)}
+        </Collapsible>
+      ) : <Empty>No program fee entries.</Empty>}
+    </Section>
+  );
+}
+
 export default function FinancialTab({ resident, focus }) {
   const [d, setD] = useState(null);
   const [tick, setTick] = useState(0);
   const sa = useIsSuper();
+  const inSession = !!useSessionCheckin();
   const [views, setViews] = useState({ ledger: "active", savings: "active", expense: "active" });
   const setView = (k) => (v) => setViews((x) => ({ ...x, [k]: v }));
   const bump = () => setTick((n) => n + 1);
@@ -100,14 +117,15 @@ export default function FinancialTab({ resident, focus }) {
     const rid = resident.id;
     Promise.all([
       finApi.get(`/residents/${rid}/balances`).catch(() => null),
-      finApi.get(`/residents/${rid}/ledger`, { page_size: 200, view: views.ledger }).catch(() => null),
+      finApi.get(`/residents/${rid}/ledger`, { page_size: 200, view: views.ledger, scope: inSession ? "session" : "ledger" }).catch(() => null),
       finApi.get("/paychecks", { resident_id: rid }).catch(() => ({ paychecks: [] })),
       finApi.get("/savings/requests", { resident_id: rid, view: views.savings }).catch(() => ({ requests: [] })),
       finApi.get(`/residents/${rid}/legacy`).catch(() => ({})),
       axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/lp/residents/${rid}/financial/expenses`,
         { params: { view: views.expense }, headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } }).then((r) => r.data).catch(() => ({ expenses: [] })),
-    ]).then(([b, l, p, s, g, x]) => setD({ balances: b?.balances || {}, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x }));
-  }, [resident.id, tick, views]);
+      inSession ? Promise.resolve(null) : finApi.get(`/residents/${rid}/ledger`, { page_size: 200, scope: "fees" }).catch(() => null),
+    ]).then(([b, l, p, s, g, x, f]) => setD({ balances: b?.balances || {}, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x, fees: f }));
+  }, [resident.id, tick, views, inSession]);
   if (!d) return <p data-testid="financial-loading" className="text-sm text-nex-muted">Loading…</p>;
   const rows = d.ledger?.items || d.ledger?.rows || d.ledger?.transactions || [];
   const payouts = d.legacy?.session_payouts || [];
@@ -150,7 +168,7 @@ export default function FinancialTab({ resident, focus }) {
           </Collapsible>
         ) : <Empty>No expenses logged in the app.</Empty>}
       </Section>
-      <Section title="Ledger" testId="financial-ledger">
+      <Section title={inSession ? "Ledger · paychecks, savings, loan and penalties" : "Ledger"} testId="financial-ledger">
         {sa && <ArchiveViewChips prefix="financial-ledger" view={views.ledger} setView={setView("ledger")} size="sm" />}
         {rows.length ? (
           <Collapsible label={rows.length < (d.ledger.total || 0) ? `Latest ${rows.length} of ${d.ledger.total} entries` : `${rows.length} entries`} testId="financial-ledger">
@@ -162,6 +180,7 @@ export default function FinancialTab({ resident, focus }) {
           </Collapsible>
         ) : <Empty>No ledger entries.</Empty>}
       </Section>
+      {!inSession && <FeeRows fees={d.fees} />}
       <Section title="Staff session payouts · old platform history" testId="financial-legacy-payouts">
         {payouts.length ? (
           <Collapsible label={`${payouts.length} records · ${money(payouts.reduce((a, p) => a + (p.amount || 0), 0))} · history only, not payable`} testId="financial-legacy-payouts">

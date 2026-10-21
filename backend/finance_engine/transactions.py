@@ -56,13 +56,22 @@ def build(db, get_user) -> APIRouter:
     async def resident_ledger(rid: str, bucket: Optional[str] = None, type: Optional[str] = None,  # noqa: A002
                               date_from: Optional[str] = None, date_to: Optional[str] = None,
                               page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=200), view: str = "active",
-                              user=Depends(get_user)):  # noqa: ARG001
+                              scope: str = "all", user=Depends(get_user)):  # noqa: ARG001
+        """scope: all · ledger (no program-fee breakdown rows) · session (only money that moves: paychecks, savings, loan, penalties) · fees (only the breakdown)."""
         await resident_or_404(db, rid)
         flt = _filters(rid, bucket, type, date_from, date_to)
         if view != "active":
             flt.pop("archived")
             if view == "archived":
                 flt["archived"] = True
+        fee = {"bucket": "program_fee", "type": "fee"}
+        if scope == "fees":
+            flt.update(fee)
+        elif scope in ("ledger", "session"):
+            flt["$nor"] = [fee]
+        if scope == "session":
+            flt["excluded_from_balance"] = {"$ne": True}
+            flt.setdefault("bucket", {"$in": ["checking", "savings", "loan", "escrow", "program_fee", "penalty"]})
         return await _page(db, flt, page, page_size)
 
     @r.get("/residents/{rid}/legacy")

@@ -112,6 +112,8 @@ def main():
         if d["id"] in existing:
             skipped.append({"doc_id": d["id"], "reason": "id_already_exists"})
             continue
+        if d.get("deleted_at"):  # deleted on the old platform: never imported
+            continue
         f = to_fin(d)
         if f["resident_id"] not in re_ids:
             unmatched.append({"doc_id": d["id"], "resident_id": f["resident_id"]})
