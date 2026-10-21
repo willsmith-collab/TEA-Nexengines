@@ -36,7 +36,7 @@ def build(db, get_user) -> APIRouter:
     @r.get("/portal/resident/homework")
     async def homework(token: Optional[str] = None):
         res = await resident(token)
-        rows = await db[C["homework_tasks"]].find({"resident_id": res["id"], "status": {"$ne": "archived"}}, {"_id": 0}).sort("assigned_at", -1).to_list(500)
+        rows = await db[C["homework_tasks"]].find({"resident_id": res["id"], "archived": {"$ne": True}, "status": {"$ne": "archived"}}, {"_id": 0}).sort("assigned_at", -1).to_list(500)
         groups = {}
         for h in rows:
             groups.setdefault(h.get("pillar_id") or "OTHER", []).append(h)
@@ -64,7 +64,7 @@ def build(db, get_user) -> APIRouter:
     async def sts(token: Optional[str] = None):
         res = await resident(token)
         from .portal import _gate  # noqa: PLC0415
-        rows = await db[C["pillar_assignments"]].find({"resident_id": res["id"]}, {"_id": 0}).sort("assigned_at", -1).to_list(500)
+        rows = await db[C["pillar_assignments"]].find({"resident_id": res["id"], "archived": {"$ne": True}}, {"_id": 0}).sort("assigned_at", -1).to_list(500)
         return {"rows": [_gate(x) for x in rows]}
 
     @r.post("/portal/resident/sts-assignments/{aid}/submit")

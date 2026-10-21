@@ -54,11 +54,11 @@ def build(db, get_user) -> APIRouter:
                                                                         "intake_date": 1, "pillar_leads": 1, "status": 1}).to_list(2000)
         ids = [x["id"] for x in residents]
         by = {}
-        async for a in db[C["pillar_assignments"]].find({"resident_id": {"$in": ids}}, {"_id": 0, "resident_id": 1, "pillar_id": 1,
+        async for a in db[C["pillar_assignments"]].find({"resident_id": {"$in": ids}, "archived": {"$ne": True}}, {"_id": 0, "resident_id": 1, "pillar_id": 1,
                                                         "program_week": 1, "status": 1, "assigned_at": 1, "submitted_at": 1}):
             by.setdefault((a["resident_id"], a["pillar_id"]), []).append(a)
         hw = {}
-        async for h in db[C["homework_tasks"]].find({"resident_id": {"$in": ids}, "status": "overdue"},
+        async for h in db[C["homework_tasks"]].find({"resident_id": {"$in": ids}, "status": "overdue", "archived": {"$ne": True}},
                                                     {"_id": 0, "resident_id": 1, "pillar_id": 1, "status": 1, "due_at": 1, "assigned_at": 1}):
             hw.setdefault((h["resident_id"], h.get("pillar_id")), []).append(h)
         last_tp = {}

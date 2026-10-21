@@ -38,7 +38,7 @@ def build(db, get_user) -> APIRouter:
         events = await db.sch_events.count_documents({"assigned_resident_ids": rid, "status": "active",
                                                       "start_time": {"$gte": now.isoformat(), "$lt": (now + timedelta(days=7)).isoformat()}})
         ls_done = await db.re_life_skills_progress.count_documents({**q, "status": "complete"})
-        hw_open = await db.re_homework_tasks.count_documents({**q, "status": {"$in": ["pending_resident_response", "overdue", "awaiting_verification", "flagged"]}})
+        hw_open = await db.re_homework_tasks.count_documents({**q, "archived": {"$ne": True}, "status": {"$in": ["pending_resident_response", "overdue", "awaiting_verification", "flagged"]}})
         bal = await derive_balances(rid, db)
         notes = await db.re_case_notes.count_documents({**q, "archived": {"$ne": True}})
         last_note = await db.re_case_notes.find_one({**q, "archived": {"$ne": True}}, {"_id": 0, "created_at": 1}, sort=[("created_at", -1)])

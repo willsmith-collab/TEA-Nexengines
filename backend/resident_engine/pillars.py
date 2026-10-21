@@ -113,14 +113,14 @@ def build(db, get_user) -> APIRouter:
         if not pillar:
             raise HTTPException(status_code=422, detail="Unknown pillar")
         if await db[C["pillar_assignments"]].find_one(
-                {"resident_id": rid, "pillar_id": body.pillar_id, "status": {"$ne": "staff_assessed"}}):
+                {"resident_id": rid, "pillar_id": body.pillar_id, "archived": {"$ne": True}, "status": {"$ne": "staff_assessed"}}):
             raise HTTPException(status_code=409, detail="This pillar already has an open task for the resident")
         state = await recompute_state(db, res)
         week = body.program_week or state["pillar_progress"][body.pillar_id]["last_week"] + 1
         if not 1 <= week <= state["expected_week"]:
             raise HTTPException(status_code=422, detail=f"Week {week} is beyond the resident's expected week "
                                                         f"({state['expected_week']})")
-        if await db[C["pillar_assignments"]].find_one({"resident_id": rid, "pillar_id": body.pillar_id,
+        if await db[C["pillar_assignments"]].find_one({"resident_id": rid, "pillar_id": body.pillar_id, "archived": {"$ne": True},
                                                        "program_week": week}):
             raise HTTPException(status_code=409, detail=f"Week {week} is already assigned for this pillar")
         node = await get_node(db, pillar, week, {"pace_status": state["pace_status"]})
@@ -141,6 +141,18 @@ def build(db, get_user) -> APIRouter:
         from .lessons import warm  # noqa: PLC0415
         warm(db, a)
         return {"assignment": a, "homework_task": hw}
+
+    @r.post("/residents/{rid}/pillar-assignments/assign-all", status_code=201)
+    async def assign_all(rid: str, user=Depends(get_user)):
+        """Assign the next week of all 4 pillars at once — only when none of the 4 has an open task."""
+        busy = await db[C["pillar_assignments"]].distinct("pillar_id", {"resident_id": rid, "archived": {"$ne": True}, "status": {"$ne": "staff_assessed"}})
+        if busy:
+            names = {p["id"]: p["name"] async for p in db[C["pillars"]].find({"id": {"$in": busy}}, {"_id": 0, "id": 1, "name": 1})}
+            raise HTTPException(status_code=409, detail=f"Assign all 4 only works when every pillar is free. Still open: {', '.join(names.get(b, b) for b in busy)}")
+        out = []
+        for pid in PILLAR_IDS:
+            out.append((await create_assignment(rid, AssignIn(pillar_id=pid), user))["assignment"])
+        return {"assignments": out}
 
     @r.post("/residents/{rid}/pillar-assignments/{aid}/submit")
     async def submit(rid: str, aid: str, body: SubmitIn, token: Optional[str] = Query(None),
@@ -198,9 +210,9 @@ def build(db, get_user) -> APIRouter:
         return {
             "participant_state": await recompute_state(db, res),
             "pillar_leads": res.get("pillar_leads") or {},
-            "assignments": await db[C["pillar_assignments"]].find({"resident_id": rid}, {"_id": 0})
+            "assignments": await db[C["pillar_assignments"]].find({"resident_id": rid, "archived": {"$ne": True}}, {"_id": 0})
             .sort("assigned_at", -1).to_list(500),
-            "homework": await db[C["homework_tasks"]].find({"resident_id": rid}, {"_id": 0})
+            "homework": await db[C["homework_tasks"]].find({"resident_id": rid, "archived": {"$ne": True}}, {"_id": 0})
             .sort("assigned_at", -1).to_list(500),
             "touchpoints": await db["re_touchpoint_sessions"].find({"resident_id": rid}, {"_id": 0})
             .sort("started_at", -1).to_list(500),

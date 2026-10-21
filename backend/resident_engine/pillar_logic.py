@@ -22,7 +22,7 @@ def program_clock(intake_date) -> tuple:
 async def recompute_state(db, resident: dict) -> dict:
     enrollment, day, expected = program_clock(resident.get("intake_date"))
     done = await db[C["pillar_assignments"]].find(
-        {"resident_id": resident["id"], "status": "staff_assessed"}, {"pillar_id": 1, "program_week": 1}).to_list(5000)
+        {"resident_id": resident["id"], "archived": {"$ne": True}, "status": "staff_assessed"}, {"pillar_id": 1, "program_week": 1}).to_list(5000)
     progress = {}
     for pid in PILLAR_IDS:
         weeks = sorted({a["program_week"] for a in done if a["pillar_id"] == pid})
@@ -39,7 +39,7 @@ async def recompute_state(db, resident: dict) -> dict:
 
 async def maybe_advance_phase(db, resident: dict, week: int, actor: dict) -> dict | None:
     assessed = await db[C["pillar_assignments"]].distinct(
-        "pillar_id", {"resident_id": resident["id"], "program_week": week, "status": "staff_assessed"})
+        "pillar_id", {"resident_id": resident["id"], "archived": {"$ne": True}, "program_week": week, "status": "staff_assessed"})
     if set(assessed) != set(PILLAR_IDS):
         return None
     if await db[C["phase_history"]].find_one({"resident_id": resident["id"], "reason": "pillar_completion",

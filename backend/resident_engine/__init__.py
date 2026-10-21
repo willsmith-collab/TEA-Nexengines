@@ -22,6 +22,24 @@ async def startup(db) -> None:
     await ensure_indexes(db)
     await lifepass_pin.backfill(db)
     await migrate_round2(db)
+    await reset_legacy_pillars(db)
+
+
+async def reset_legacy_pillars(db) -> None:
+    """One time: the new pillar structure starts everyone at Week 1. All old pillar work is archived and tagged legacy."""
+    from .common import now  # noqa: PLC0415
+    from .pillar_logic import recompute_state  # noqa: PLC0415
+    key = "legacy_pillars_reset_v1"
+    if await db.sys_migrations.find_one({"key": key}):
+        return
+    ts = now()
+    tag = {"archived": True, "legacy": True, "archive_reason": "legacy_pillars", "archive_note": "Legacy pillar structure — archived when the new pillars started",
+           "archived_at": ts, "archived_by": {"name": "System · legacy pillar reset"}}
+    a = await db.re_pillar_assignments.update_many({"archived": {"$ne": True}}, {"$set": tag})
+    h = await db.re_homework_tasks.update_many({"archived": {"$ne": True}, "pillar_id": {"$exists": True}}, {"$set": tag})
+    async for r in db.re_residents.find({"status": "active"}, {"_id": 0}):
+        await recompute_state(db, r)
+    await db.sys_migrations.insert_one({"key": key, "at": ts, "assignments": a.modified_count, "homework": h.modified_count})
 
 
 async def migrate_round2(db) -> None:

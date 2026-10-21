@@ -122,7 +122,7 @@ def build(db, get_user) -> APIRouter:
             await db[C["homework_tasks"]].update_many({"resident_id": res["id"], "status": "assigned"},
                                                       {"$set": {"status": "pending_resident_response", "updated_at": now()}})
         open_a = await db[C["pillar_assignments"]].find(
-            {"resident_id": res["id"], "status": {"$in": ["pending", "resident_submitted"]}},
+            {"resident_id": res["id"], "archived": {"$ne": True}, "status": {"$in": ["pending", "resident_submitted"]}},
             {"_id": 0, "staff_response": 0, "staff_response_by": 0, "assigned_by": 0}).sort("assigned_at", 1).to_list(20)
         hw = {h["id"]: h for h in await db[C["homework_tasks"]].find(
             {"id": {"$in": [a["homework_task_id"] for a in open_a]}},
