@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the Ledger Correction (Edit layout) and Loans features end to end, using temporary Z-TEST residents that were deleted afterwards. No real resident was touched. Backend: 24 pytest cases in /app/backend/tests/test_loans_correct_split.py, 23 pass. correct-split works: changing a split posts only the differences (rent +10 → escrow credit 10, checking −10 → debit 10). Tithe-only or gross-only changes post no rows. Also checked: unbalanced split 422, no change 422, blank reason 422, voided paycheck 409, non-SA staff 403, history.changes and correction_txn_ids, ledger_corrected=true. Loans works: GET {balance, rows}, add = loan_taken debit and repay = loan_repaid credit, rounding, blank note 422, amount 0 or negative and bad kind 422, overpay 422, check-in of another resident or a bogus/submitted check-in 409, no-permission staff 403, staff with manage_loans 201, unknown resident 404. manage_loans appears in both GET /api/re/sa/staff and GET /api/console/meta. Frontend: the Session Money step Loan section works (balance, add, repay, live over-repay warning, Save disabled until amount and note are filled, history rows). The resident Financial tab Ledger correction works: the form opens prefilled, shows the live diff 'Will post: Rent +$10.00 · Cash in Hand −$10.00', the button reads 'Post correction', Save stays disabled until a reason is given, a toast shows, the card updates, and the ledger was confirmed in the DB. One backend bug found, and one routing gap: the Sit-Down Session paychecks fix panel does not show verified paychecks.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/fin/paychecks/{pid}/correct-split", "issue": "It accepts paychecks that are pending_verification or flagged and posts correction rows to the ledger. A later PATCH /verify then posts the full new split again, so the money is counted twice. Repro: create pending paycheck (rent 40, checking 20), correct-split to rent 50 and checking 10, then verify. Balances come out escrow 60 and checking 0, but should be escrow 50 and checking 10. The frontend hides the button in this case, but the API should enforce the rule too.", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Sit-Down Session → Money step → paychecks fix panel", "issue": "The review request says the Ledger correction can be reached here, but it cannot. AreaFix area 'paychecks' only renders ResidentOwed/OwedPaychecks (owed invoice lines). Verified paycheck cards (PaycheckRow) are not shown, so fin-paycheck-correction-{id} never appears in the session. It does work in Resident file → Financial tab.", "affected_selectors": ["ss-fix-paychecks", "fin-paycheck-correction-{id}"]}
+    ],
+    "design_issues": [
+      {"screen": "PaycheckEdit (Edit and Correction)", "issues": ["Pay period inputs use the browser's native date picker (input type=date) instead of the shadcn Calendar.", "The 'CASE MANAGEMENT' label wraps to two lines in the 5-column grid, so its input sits lower than the other four."]},
+      {"screen": "Loan balance display", "issues": ["Resident Financial tab Balances shows the loan as '-$15.00'. The Session Loan section shows '$15.00 owed' for the same balance. Use one sign convention."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_loans_correct_split.py", "/app/backend/tests/ui_loan_fixture.py", "/app/test_reports/pytest/pytest_loans.xml"],
+  "action_items": [
+    "In correct_split, reject paychecks that are not verified and not ledger_already_posted with 409 (mirror the frontend canCorrect rule: status=='verified' or ledger_already_posted).",
+    "Either show the resident's verified paychecks (PaycheckRow with Ledger correction) in the Session Money step paychecks fix panel, or correct the docs. Today it is only reachable from the resident Financial tab.",
+    "Optional: replace the native date inputs in PaycheckEdit with the shadcn Calendar, and make the Loan sign display consistent."
+  ],
+  "critical_code_review_comments": [
+    "paychecks.correct_split: no status guard except voided/archived (see the critical issue above). It also does not use a conditional update on status/version, so two concurrent corrections could both compute diffs from the same old split and double-post. Consider filtering the update_one on the old split, or using a version field.",
+    "loans.change_loan: the overpay check followed by post_row is not atomic. Two concurrent repays could take the balance below 0. Low risk.",
+    "SessionLoan: any non-403 load error (e.g. 500 or network) also hides the section silently (data=null). Consider showing an error state.",
+    "correct-split body ignores 'notes' (excluded). That is fine, but PaycheckEdit still sends it; harmless."
+  ],
+  "updated_files": ["/app/backend/tests/test_loans_correct_split.py", "/app/backend/tests/ui_loan_fixture.py"],
+  "success_rate": {"backend": "96% (23/24)", "frontend": "90% (loan section and Financial-tab correction pass; session-path correction not reachable)"},
+  "seed_data_creation": "None kept. Temporary residents ztest-* and ztest-ui-loanqa, their paychecks, fin_transactions and draft check-ins were all deleted. Temporary staff test_loans_noperm@example.com and test_loans_perm@example.com were deleted. Amber Furr and other real residents were not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: set -a; . /app/backend/.env; . /app/frontend/.env; set +a; pytest /app/backend/tests/test_loans_correct_split.py -n0. It inserts its own Z-TEST residents and cleans them up. Temporary staff are created through POST /api/console/users (returns temporary_password; /api/admin/users needs a password). The known failure is test_pending_paycheck_should_not_post. For UI: python /app/backend/tests/ui_loan_fixture.py setup creates resident ztest-ui-loanqa with a verified paycheck and a draft check-in. In the UI go /admin → rd-card-review → start-session-ztest-ui-loanqa (session) or open-resident-ztest-ui-loanqa → resident-tab-financial. Run teardown afterwards.",
+  "rca of the issue": "correct_split only checks status == 'voided' or archived. For a pending paycheck it posts diff rows and updates the split. verify_paycheck then credits every split bucket in full (it ignores ledger_corrected/correction_txn_ids), so the diff rows are counted on top of the full split."
+}

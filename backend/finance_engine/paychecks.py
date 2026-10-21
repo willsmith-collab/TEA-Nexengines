@@ -221,8 +221,8 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=403, detail="Only a super admin can post ledger corrections")
         reason = require_note(body.reason, "post a ledger correction")
         pc = await get_or_404(db, "paychecks", pid, "Paycheck")
-        if pc["status"] == "voided" or pc.get("archived"):
-            raise HTTPException(status_code=409, detail="Paycheck is voided or archived")
+        if pc["status"] != "verified" or pc.get("archived"):
+            raise HTTPException(status_code=409, detail="Only a verified paycheck can get a ledger correction — edit it before approving")
         new = {k: v for k, v in body.model_dump(exclude={"reason", "notes"}, exclude_none=True).items()}
         if "split" in new:
             new["split"] = {k: round(v, 2) for k, v in new["split"].items()}

@@ -119,7 +119,7 @@ export default function FinancialTab({ resident, focus }) {
           {BUCKETS.map(([k, l]) => (
             <div key={k} data-testid={`financial-balance-${k}`} className="border border-white/10 p-2">
               <div className="font-mono text-[9px] uppercase text-nex-muted">{l}</div>
-              <div className="font-mono text-sm text-nex-gold">{money(d.balances[k] || 0)}</div>
+              <div className="font-mono text-sm text-nex-gold">{k === "loan" ? `${money(-(d.balances.loan || 0))} owed` : money(d.balances[k] || 0)}</div>
             </div>
           ))}
         </div>

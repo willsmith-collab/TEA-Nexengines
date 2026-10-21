@@ -6,7 +6,7 @@ import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import AreaFix from "@/components/nds/windows/checkin/AreaFix";
 import { DraftQuestions } from "@/components/nds/windows/ReCheckinsContent";
 import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
-import SessionLoan from "@/components/nds/windows/session/SessionLoan";
+import { SessionCtx } from "@/components/nds/windows/session/SessionLoan";
 import SessionHelp from "@/components/nds/windows/session/SessionHelp";
 import { ClearMistake } from "@/components/nds/ClearMistake";
 import AssignAllPillars from "@/components/nds/windows/session/AssignAllPillars";
@@ -140,16 +140,15 @@ export default function SessionContent({ win }) {
             className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-mono text-[10px] uppercase tracking-[0.12em] ${i === step ? "border-nex-gold text-nex-gold bg-nex-gold/10" : stepState(s) === "done" ? "border-emerald-400/40 text-emerald-300" : "border-white/15 text-nex-muted"}`}>
             {stepState(s) === "done" ? <CheckCircle2 className="h-3 w-3" /> : <span>{i + 1}</span>} {s.label}</button></li>))}
       </ol>
-      <div className="space-y-3" data-testid={`ss-body-${S.key}`}>
+      <SessionCtx.Provider value={rec.id}><div className="space-y-3" data-testid={`ss-body-${S.key}`}>
         {S.key === "talk" && <DraftQuestions rec={rec} reload={reload} />}
         {S.key === "work" && <div className="p-3 border border-nex-gold/30 rounded-sm" data-testid="ss-work-week"><WorkWeekEditor staff api={lpStaff} rid={rec.resident_id} onSaved={reload} /></div>}
         {S.key === "pillars" && <AssignAllPillars key={`aa-${bump}`} residentId={rec.resident_id} onDone={() => { setBump((b) => b + 1); reload(); }} />}
         {S.key === "money" && <StaffLogPaycheck residentId={rec.resident_id} onDone={() => { setBump((b) => b + 1); reload(); }} />}
-        {S.key === "money" && <SessionLoan residentId={rec.resident_id} checkinId={rec.id} />}
         {S.key === "submit" ? <SubmitStep areas={areas} notes={notes} onSubmit={submit} busy={busy} basics={basics} />
           : S.areas.map((k) => byKey[k] && <AreaBlock key={`${k}-${rec.id}-${bump}`} a={byKey[k]} rec={rec} note={notes[k]} setNote={(v) => setNotes((x) => ({ ...x, [k]: v }))}
             onFixed={reload} saveNotes={saveNotes} hideFix={k === "schedule" || (FIX_ONCE[k] && S.areas.includes(FIX_ONCE[k]))} />)}
-      </div>
+      </div></SessionCtx.Provider>
       <div className="flex items-center gap-2 pt-2 border-t border-white/10">
         {step > 0 && <button type="button" onClick={() => go(step - 1)} data-testid="ss-back" className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.16em] text-nex-muted hover:text-nex-silver"><ArrowLeft className="h-3 w-3" /> Back</button>}
         {step < STEPS.length - 1 && <button type="button" onClick={() => go(step + 1)} data-testid="ss-next" className={`${btnGold} ml-auto inline-flex items-center gap-1`}>Next: {STEPS[step + 1].label} <ArrowRight className="h-3 w-3" /></button>}
