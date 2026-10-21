@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend retest of the iteration_159 fixes, desktop only. Setup: a temp non-SA staff user (case_manager + manage_loans, test_loans_ui_staff@example.com) assigned to a temp Z-TEST resident (ztest-ui-loanstaff), with 1 verified paycheck and 1 flagged paycheck that has ledger_already_posted=true. All of it was deleted afterwards; no real residents were touched. Fix (1): as SA in a session, the Ledger correction button shows on the verified paycheck and not on the flagged posted one, which only shows Keep. PASS. Fix (2): staff with manage_loans, Session > Money > Rent fix: the verified paycheck shows fin-loan-open; the flagged one has no Loan button and no correction button. The form fin-loan-form opens with add/repay toggles, amount, 'Balance $0.00 owed' and the note field. Save is disabled until there is an amount and a note. Add 25 shows the toast 'Added to loan' and the form closes. Reopening shows 'Balance $25.00 owed'. Repay 30 shows fin-loan-over and disables Save. Repay 10 shows the toast 'Loan repayment recorded' and the balance becomes $15.00 owed. In the DB there are 2 loan rows, both with reference_type sit_down_session, the draft checkin_id, and created_by the staff user. PASS. Same staff without manage_loans: GET /fin/loans returns 403 and there is no Loan button. PASS. Staff with manage_loans outside a session (resident file > Financial): no Loan button and no /fin/loans request. PASS. SA regression: SA sees no fin-loan-open; the correction form still shows fin-loan-fields with 'Balance $15.00 owed'. PASS. One minor bug: after a LoanOnly save, the Loan balance tile (financial-balance-loan) in the same panel still shows the old value ($0.00 owed) until the panel reloads.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LoanOnly (SessionLoan.jsx)", "issue": "After saving a loan, only LoanOnly's own balance reloads (lo.reload). The parent FinancialTab's Balances tile (financial-balance-loan) is not refreshed and keeps showing $0.00 owed after the $25 add and the $10 repay; it showed the correct $15.00 only after a remount. Fix: pass PaycheckRow's onChanged into LoanOnly and call it after a successful save (`<LoanOnly pc={pc} onChanged={onChanged} />`).", "selector": "financial-balance-loan", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/ui_loan_staff_fixture.py"],
+  "action_items": ["LoanOnly: call the parent onChanged after a successful save so the Loan balance tile (and the ledger list) refresh."],
+  "critical_code_review_comments": [
+    "PaycheckRow renders LoanOnly with `!isSuper && status==='verified'`. Every non-SA viewer of a verified paycheck inside a session fires GET /fin/loans/{rid}. Staff without the permission get a 403 (seen twice per render), which is silently treated as hidden. That is harmless but adds noise; it could be gated on a client-side permission check (user.staff_permissions includes manage_loans).",
+    "useLoan still hides the loan UI the same way on a 500 or network error as on a 403 (carried over from iteration_159)."
+  ],
+  "updated_files": ["/app/backend/tests/ui_loan_staff_fixture.py (new)"],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "100% of requested flows (1 low-priority stale-tile bug)"},
+  "seed_data_creation": "Temp staff user test_loans_ui_staff@example.com and temp resident ztest-ui-loanstaff with 2 paychecks, 1 checkin and the loan transactions. All removed via `python ui_loan_staff_fixture.py teardown`.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Load env first: set -a; . /app/backend/.env; . /app/frontend/.env; set +a. Then run `python /app/backend/tests/ui_loan_staff_fixture.py setup` (it prints the verified pc and flagged pc2 ids; the staff password is StaffLoanQa2026!x). `... perms case_manager` removes manage_loans and `... perms case_manager,manage_loans` restores it. UI path: /admin/login > rd-card-review > start-session-ztest-ui-loanstaff > ss-step-money > ss-area-toggle-rent > fin-loan-open-{pc}. Outside a session: open-resident-ztest-ui-loanstaff > resident-tab-financial. Always run teardown afterwards."
+}

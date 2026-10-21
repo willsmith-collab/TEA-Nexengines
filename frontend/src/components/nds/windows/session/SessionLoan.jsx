@@ -36,7 +36,7 @@ export function LoanFields({ id, balance, loan, setLoan }) {
 }
 
 /** For staff with the Loans permission but no ledger-correction rights: the same loan row on a verified paycheck, with a note. */
-export function LoanOnly({ pc }) {
+export function LoanOnly({ pc, onChanged }) {
   const lo = useLoan(pc.resident_id);
   const [open, setOpen] = useState(false);
   const [loan, setLoan] = useState({ kind: "add", amount: "" });
@@ -48,7 +48,7 @@ export function LoanOnly({ pc }) {
   const save = async (e) => {
     e.preventDefault();
     setBusy(true);
-    try { await postLoan(pc.resident_id, lo.checkinId, loan, note.trim()); toast.success(loan.kind === "add" ? "Added to loan" : "Loan repayment recorded"); setLoan({ kind: loan.kind, amount: "" }); setNote(""); setOpen(false); lo.reload(); }
+    try { await postLoan(pc.resident_id, lo.checkinId, loan, note.trim()); toast.success(loan.kind === "add" ? "Added to loan" : "Loan repayment recorded"); setLoan({ kind: loan.kind, amount: "" }); setNote(""); setOpen(false); lo.reload(); onChanged?.(); }
     catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
   if (!open) return <button type="button" onClick={() => setOpen(true)} data-testid={`fin-loan-open-${pc.id}`} className={btnGold}>Loan</button>;

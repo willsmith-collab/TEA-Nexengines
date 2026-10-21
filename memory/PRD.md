@@ -679,3 +679,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - `resident_engine/mistakes.py` + `/api/re/mistakes*`: SA-only "Clear as mistake" on every alert (Resident Dashboard Need/Done rows, every Sit-Down Session area). Voids the records behind it (rent rows archived + out of balances, owed invoice lines dismissed, incidents/memos/intake archived) with a required reason; record-less alerts (and pillars) get a 7-day override. All clears are logged in `re_mistake_clears` and restorable (panel history + Archive Center "Cleared mistakes").
 - Migration `pre_movein_rent_clear_v1`: voided all 38 rent rows whose period started before the resident's move-in date (the 2026-05-01 batch). Rent generation now skips residents who move in after the period ends.
 - Tested: iteration_157 (backend 19/20 → pillar bug fixed: pillar clears now use the override, not archiving assignments).
+
+## 2026-06 · Ledger correction (Edit layout) + session Loans
+- Ledger correction on verified paychecks opens inline in the same form as Edit (dates, employer, gross, split). Only the bucket differences post as correction rows (`POST /api/fin/paychecks/{id}/correct-split`, SA only, verified only).
+- Loans (`finance_engine/loans.py`, `/api/fin/loans/{rid}`): add to the loan or record a repayment with a note, ONLY inside an open sit-down session (draft check-in id required). SA, or staff given the new `manage_loans` permission on the permissions board. The loan row sits in the correction form (SA); staff with the permission get a "Loan" button on verified paycheck cards. There's no loan history in the session.
+- The Financial tab loan tile shows "$X owed". Tested: iterations 158–160.

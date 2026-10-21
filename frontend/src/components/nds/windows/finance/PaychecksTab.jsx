@@ -63,7 +63,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       )}
       <PaycheckHistory pc={pc} />
       {canCorrect && !correcting && <div><CorrectionButton pc={pc} onClick={() => setCorrecting(true)} /></div>}
-      {!isSuper && !pc.archived && pc.status === "verified" && <LoanOnly pc={pc} />}
+      {!isSuper && !pc.archived && pc.status === "verified" && <LoanOnly pc={pc} onChanged={onChanged} />}
       {correcting && <PaycheckEdit correct pc={pc} onCancel={() => setCorrecting(false)} onDone={() => { setCorrecting(false); onChanged(); }} />}
       {editing && <PaycheckEdit pc={pc} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged(); }} />}
       {!pc.archived && ["pending_verification", "flagged"].includes(pc.status) && !editing && (
