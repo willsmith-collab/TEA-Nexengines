@@ -8,7 +8,7 @@ import { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
 const blank = () => ({ pay_period_start: "", pay_period_end: "", employer: "", gross_amount: "", split: Object.fromEntries(SPLIT_KEYS.map(([k]) => [k, ""])) });
 
 /** Staff fill the same paycheck screen the resident uses, with the resident beside them. Counts right away (verified). */
-export default function StaffLogPaycheck({ residentId, onDone }) {
+export default function StaffLogPaycheck({ residentId, onDone, backfill = false, label = "Log paycheck with the resident" }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
@@ -18,14 +18,14 @@ export default function StaffLogPaycheck({ residentId, onDone }) {
     e.preventDefault(); setBusy(true);
     try {
       const split = Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0]));
-      const pc = await finApi.post("/paychecks", { ...f, resident_id: residentId, gross_amount: Number(f.gross_amount), split, notes: "Logged by staff in a sit-down session" });
+      const pc = await finApi.post("/paychecks", { ...f, resident_id: residentId, gross_amount: Number(f.gross_amount), split, notes: backfill ? "Missing old-portal paycheck added while reconciling" : "Logged by staff in a sit-down session", legacy_backfill: backfill });
       await finApi.patch(`/paychecks/${pc.id}/verify`);
       toast.success(`Paycheck ${money(pc.gross_amount)} logged and posted to the ledger`); setF(blank()); setOpen(false); onDone?.();
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
   if (!open) return (
     <button type="button" onClick={() => setOpen(true)} data-testid="ss-log-paycheck-open" className={`${btnGold} inline-flex items-center gap-1.5`}>
-      <Banknote className="h-3.5 w-3.5" /> Log paycheck with the resident</button>);
+      <Banknote className="h-3.5 w-3.5" /> {label}</button>);
   const L = (label, el) => <label className="space-y-1 block"><span className="nds-label-dim text-[9px]">{label}</span>{el}</label>;
   return (
     <form onSubmit={send} className="p-4 border border-nex-gold/40 rounded-sm space-y-3" data-testid="ss-log-paycheck-form">

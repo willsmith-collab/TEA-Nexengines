@@ -5,7 +5,7 @@ import { PaycheckRow } from "@/components/nds/windows/finance/PaychecksTab";
 import { ArchiveViewChips } from "@/components/nds/ArchiveView";
 import { BulkArchiveBar } from "@/components/nds/BulkArchiveBar";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
-import { HowToFix } from "@/components/nds/HowToFix";
+import ReconcilePanel from "@/components/nds/windows/finance/ReconcilePanel";
 import { reApi } from "@/lib/residentApi";
 import { BulkBar, RowTools } from "@/components/nds/windows/resident/RowTools";
 
@@ -40,14 +40,6 @@ const Collapsible = ({ label, testId, children }) => {
   );
 };
 
-const Gap = ({ s }) => (
-  <div data-testid="financial-gross-gap" className="border border-yellow-400/30 bg-yellow-400/[0.04] p-3 space-y-1 text-xs">
-    <div className="text-sm text-yellow-200">Gross-pay gap with the old portal: {money(s.gross_gap)}</div>
-    <div className="text-nex-muted">Live paychecks ({s.live_paychecks.count}): {money(s.live_paychecks.gross)} gross · rent {money(s.live_paychecks.rent)} · case management {money(s.live_paychecks.case_management)}</div>
-    <div className="text-nex-muted">Old portal all-time: {money(s.old_portal.gross_earnings_all_time)} gross · rent {money(s.old_portal.rent_paid_all_time)} · case management {money(s.old_portal.case_mgt_paid_all_time)}</div>
-    <HowToFix code="gross_gap" testid="fix-gross-gap" details={`gap ${s.gross_gap}; live ${JSON.stringify(s.live_paychecks)}; old ${JSON.stringify(s.old_portal)}`} />
-  </div>
-);
 
 /** Resident paychecks: Active / Archived / All, edit in place, group archive / unarchive, SA permanent delete. */
 function PaycheckList({ resident, onMoney, hideId }) {
@@ -137,8 +129,8 @@ export default function FinancialTab({ resident, focus }) {
           <ul className="border border-nex-gold/40 rounded-sm"><PaycheckRow pc={d.paychecks.find((p) => p.id === focus.paycheckId)} inCampus startEditing onChanged={() => { setTick((n) => n + 1); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); }} /></ul>
         </Section>
       )}
-      {d.legacy?.summary && <Gap s={d.legacy.summary} />}
-      <PaycheckList resident={resident} hideId={focus?.paycheckId} onMoney={() => setTick((n) => n + 1)} />
+      <ReconcilePanel key={`rc-${tick}`} residentId={resident.id} onChanged={bump} />
+      <PaycheckList key={`pl-${tick}`} resident={resident} hideId={focus?.paycheckId} onMoney={() => setTick((n) => n + 1)} />
       <Section title={`Savings requests · ${d.requests.length}`} testId="financial-savings-requests">
         {sa && <ArchiveViewChips prefix="financial-savings" view={views.savings} setView={setView("savings")} size="sm" />}
         {bulk("savings", d.requests)}

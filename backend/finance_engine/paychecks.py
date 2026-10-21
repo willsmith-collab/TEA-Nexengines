@@ -30,6 +30,7 @@ class PaycheckIn(BaseModel):
     source: str = "employer_paycheck"
     split: Split
     notes: str = ""
+    legacy_backfill: bool = False  # a missing old-portal paycheck added while reconciling
 
 
 class FlagIn(BaseModel):
