@@ -44,6 +44,14 @@ class AssignIn(BaseModel):
     bed_id: Optional[str] = None
 
 
+NCN_AMOUNT = 10.0
+
+
+class NcnIn(BaseModel):
+    resident_ids: List[str]
+    reason: str
+
+
 class IncidentIn(BaseModel):
     property_id: str
     resident_ids: List[str] = []
@@ -285,6 +293,28 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         if not inc:
             raise HTTPException(status_code=404, detail="Incident not found")
         return inc
+
+    @r.post("/incidents/{iid}/ncn", status_code=201)
+    async def assign_ncn(iid: str, body: NcnIn, user=Depends(get_user)):
+        """Non Compliance Notice: $10 restitution per resident, waits in 'Penalties to verify' until a session adds it to the loan."""
+        from finance_engine.penalties import PenaltyIn, issue  # noqa: PLC0415
+        if not (is_sa(user) or has(user, "case_manager")):
+            raise HTTPException(status_code=403, detail="Only Super Admins and case managers can assign NCNs")
+        reason = _note(body.reason, "A reason")
+        inc = await I.find_one({"id": iid}, {"_id": 0})
+        if not inc:
+            raise HTTPException(status_code=404, detail="Incident not found")
+        if not body.resident_ids or any(x not in inc["resident_ids"] for x in body.resident_ids):
+            raise HTTPException(status_code=422, detail="Pick residents involved in this incident")
+        label = f"NCN · {inc['incident_type'].replace('_', ' ')} {inc['incident_date']} · {reason}"
+        ncns = []
+        for rid in dict.fromkeys(body.resident_ids):
+            pen = await issue(db, user, PenaltyIn(resident_id=rid, penalty_type="restitution", amount=NCN_AMOUNT, reason=label,
+                                                  reference_id=iid, reference_type="re_incidents"))
+            ncns.append({"id": new_id(), "resident_id": rid, "penalty_id": pen["id"], "amount": NCN_AMOUNT, "reason": reason, "by": actor(user), "at": now()})
+        await I.update_one({"id": iid}, {"$push": {"ncns": {"$each": ncns},
+                                                   "history": _hist(user, inc["status"], inc["status"], f"{len(ncns)} NCN(s) · ${NCN_AMOUNT * len(ncns):,.2f} restitution · {reason}")}})
+        return await I.find_one({"id": iid}, {"_id": 0})
 
     @r.post("/incidents", status_code=201)
     async def file_incident(body: IncidentIn, user=Depends(get_user)):

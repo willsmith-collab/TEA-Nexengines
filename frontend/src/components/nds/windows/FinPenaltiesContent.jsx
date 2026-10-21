@@ -21,7 +21,7 @@ export default function FinPenaltiesContent() {
         : state.error ? <ErrorBox testid="fin-penalties-error" error={state.error} onRetry={load} />
         : (
           <FinRoster prefix="fin-penalties" icon={Gavel} view={view} setView={setView} counts={state.data.counts}
-            residents={state.data.residents} onOpen={setSelected} onRefresh={load}
+            residents={state.data.residents} onOpen={setSelected} onRefresh={load} owedOf={(r) => Math.max(-(r.balances?.penalty || 0), 0)}
             renderRight={(r) => {
               const owed = Math.max(-r.balances.penalty, 0);
               const n = state.data.open[r.id] || 0;

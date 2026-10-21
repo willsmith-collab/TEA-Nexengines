@@ -7,6 +7,9 @@ import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import ObligationActions from "@/components/nds/windows/finance/ObligationActions";
 import ObligationDetail from "@/components/nds/windows/finance/ObligationDetail";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
+import { ListTools, sortRows } from "@/components/nds/ListTools";
+
+const OGET = { name: (r) => r.resident_name, date: (r) => r.period_start, owed: (r) => r.balance_due };
 
 function GenerateForm({ cfg, onDone, onCancel }) {
   const [f, setF] = useState({ period_start: "", period_end: "", amount_due: "", fee_type: cfg.feeTypes?.[0]?.[0] });
@@ -47,6 +50,8 @@ export default function ObligationContent({ cfg }) {
   const [period, setPeriodState] = useState(() => finPref.get(`${cfg.key}_period`, ""));
   const [generating, setGenerating] = useState(false);
   const [selected, setSelected] = useState(null);
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState("urgent");
   const setStatus = (v) => { finPref.set(`${cfg.key}_status`, v); setStatusState(v); };
   const setPeriod = (v) => { finPref.set(`${cfg.key}_period`, v); setPeriodState(v); };
   const [state, load] = useLoad(() => Promise.all([finApi.get(cfg.api), finApi.get(`${cfg.api}/summary`)])
@@ -59,7 +64,7 @@ export default function ObligationContent({ cfg }) {
   const inPeriod = state.data.records.filter((r) => !period || r.period_start === period);
   const counts = { all: inPeriod.length };
   inPeriod.forEach((r) => { counts[r.status] = (counts[r.status] || 0) + 1; });
-  const list = status === "all" ? inPeriod : inPeriod.filter((r) => r.status === status);
+  const list = sortRows(status === "all" ? inPeriod : inPeriod.filter((r) => r.status === status), OGET, sort, q);
 
   return (
     <div data-testid={`${cfg.testid}-content`} className="flex flex-col h-full">
@@ -74,6 +79,7 @@ export default function ObligationContent({ cfg }) {
           <button type="button" onClick={load} data-testid={`${cfg.testid}-refresh`} aria-label="Refresh" className="p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
         </div>
         <StatusFilter prefix={cfg.testid} chips={OBLIGATION_CHIP} value={status} onChange={setStatus} counts={counts} />
+        <ListTools prefix={cfg.testid} q={q} setQ={setQ} sort={sort} setSort={setSort} get={OGET} />
       </div>
       {generating && <div className="px-5 pt-3"><GenerateForm cfg={cfg} onCancel={() => setGenerating(false)} onDone={(p) => { setGenerating(false); setPeriod(p); load(); }} /></div>}
       {list.length ? (

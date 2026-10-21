@@ -24,6 +24,21 @@ class ReviewIn(BaseModel):
     review_notes: str = ""
 
 
+async def issue(db, user, body: "PenaltyIn") -> dict:
+    """Post the penalty-bucket debit and the fin_penalties doc (also used by incident NCNs)."""
+    ts, pid = now(), new_id()
+    row = await post_row(db, user, resident_id=body.resident_id, type="penalty", bucket="penalty",
+                         amount=body.amount, direction="debit",
+                         description=f"{body.penalty_type.replace('_', ' ').title()} · {body.reason.strip()}",
+                         reference_id=pid, reference_type=REF)
+    doc = {"id": pid, **body.model_dump(), "amount": round(body.amount, 2), "reason": body.reason.strip(),
+           "status": "issued", "voided": False, "issued_by": actor(user), "issued_at": ts, "reviewed_by": None,
+           "reviewed_at": None, "review_notes": None, "ledger_txn_id": row["id"], "engine_recommendation": ENGINE,
+           "created_at": ts}
+    await db[C["penalties"]].insert_one(dict(doc))
+    return doc
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/penalties", tags=["finance-engine"])
 
@@ -64,17 +79,7 @@ def build(db, get_user) -> APIRouter:
         if not body.reason.strip():
             raise HTTPException(status_code=422, detail="A reason is required")
         await resident_or_404(db, body.resident_id)
-        ts, pid = now(), new_id()
-        row = await post_row(db, user, resident_id=body.resident_id, type="penalty", bucket="penalty",
-                             amount=body.amount, direction="debit",
-                             description=f"{body.penalty_type.replace('_', ' ').title()} · {body.reason.strip()}",
-                             reference_id=pid, reference_type=REF)
-        doc = {"id": pid, **body.model_dump(), "amount": round(body.amount, 2), "reason": body.reason.strip(),
-               "status": "issued", "voided": False, "issued_by": actor(user), "issued_at": ts, "reviewed_by": None,
-               "reviewed_at": None, "review_notes": None, "ledger_txn_id": row["id"], "engine_recommendation": ENGINE,
-               "created_at": ts}
-        await db[C["penalties"]].insert_one(dict(doc))
-        return doc
+        return await issue(db, user, body)
 
     @r.get("")
     async def list_penalties(resident_id: Optional[str] = None, penalty_type: Optional[str] = None,

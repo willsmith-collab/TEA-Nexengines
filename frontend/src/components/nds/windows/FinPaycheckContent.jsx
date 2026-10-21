@@ -25,7 +25,7 @@ export default function FinPaycheckContent() {
         : state.error ? <ErrorBox testid="fin-paycheck-error" error={state.error} onRetry={load} />
         : (
           <FinRoster prefix="fin-paycheck" icon={Wallet} view={view} setView={setView} counts={state.data.counts}
-            residents={state.data.residents} onOpen={setSelected} onRefresh={load}
+            residents={state.data.residents} onOpen={setSelected} onRefresh={load} dateOf={(r) => state.data.latest[r.id]?.pay_period_end}
             rowAction={(r) => (
               <button type="button" data-testid={`fin-paycheck-log-${r.id}`}
                 onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}`, residentId: r.id })}

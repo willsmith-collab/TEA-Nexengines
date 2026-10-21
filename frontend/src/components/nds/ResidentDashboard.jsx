@@ -8,6 +8,7 @@ import { FixPanel, canFixHere } from "@/components/nds/ResidentFixPanel";
 import { ClearMistake } from "@/components/nds/ClearMistake";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { reApi } from "@/lib/residentApi";
+import { ListTools, sortRows } from "@/components/nds/ListTools";
 
 const usd = (n) => `$${Math.round(n || 0).toLocaleString()}`;
 const ENGINE_TONE = { Pillars: "text-violet-300", Finance: "text-emerald-300", Schedule: "text-sky-300", Campus: "text-amber-300" };
@@ -38,10 +39,14 @@ function PillCard({ c, onOpen }) {
 function CardSheet({ c, onClose, onChanged }) {
   const [tab, setTab] = useState("need");
   const [fixing, setFixing] = useState(null);
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState("urgent");
   const { openWindow } = useFloatingWindows();
-  useEffect(() => { setTab("need"); setFixing(null); }, [c?.key]);
+  useEffect(() => { setTab("need"); setFixing(null); setQ(""); setSort("urgent"); }, [c?.key]);
   const fixable = c && canFixHere(c.key);
-  const list = c ? c[tab] : [];
+  const owedOf = (p) => Number((p.text.match(/\$([\d,]+(?:\.\d+)?)/) || [])[1]?.replace(/,/g, "")) || 0;
+  const get = { name: (p) => p.name, ...(c && ["rent", "money"].includes(c.key) ? { owed: owedOf } : {}) };
+  const list = c ? sortRows(c[tab], get, sort, q) : [];
   return (
     <Sheet open={!!c} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className={`bg-[#0b0f1f] text-slate-100 border-white/10 w-full overflow-y-auto ${fixing ? "sm:max-w-3xl" : "sm:max-w-lg"}`} data-testid="rd-sheet">
@@ -54,6 +59,7 @@ function CardSheet({ c, onClose, onChanged }) {
             <button type="button" onClick={() => { openWindow(c.window, {}); onClose(); }} data-testid="rd-go-engine"
               className="ml-auto inline-flex items-center gap-1 px-3 py-1 border border-sky-400/50 text-sky-200 rounded-sm font-mono text-[10px] uppercase tracking-[0.16em]">Go to {c.engine} <ArrowUpRight className="h-3 w-3" /></button>
           </div>
+          <ListTools prefix="rd" q={q} setQ={setQ} sort={sort} setSort={setSort} get={get} className="mt-3" />
           <ul className="mt-3 divide-y divide-white/10">
             {list.map((p) => (
               <li key={p.id} className="py-2.5" data-testid={`rd-person-${p.id}`}>
@@ -72,7 +78,7 @@ function CardSheet({ c, onClose, onChanged }) {
                 </div>}
               </li>
             ))}
-            {!list.length && <li className="py-6 text-sm text-slate-400" data-testid="rd-empty">{tab === "need" ? "Nobody needs action here." : "Nobody is done yet."}</li>}
+            {!list.length && <li className="py-6 text-sm text-slate-400" data-testid="rd-empty">{q ? "Nobody matches that name." : tab === "need" ? "Nobody needs action here." : "Nobody is done yet."}</li>}
           </ul>
         </>}
       </SheetContent>

@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Loader2, RotateCw } from "lucide-react";
 import { finErr, finPref } from "@/lib/financeApi";
 import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
+import { ListTools, sortRows } from "@/components/nds/ListTools";
 import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 
 export const field = "[color-scheme:dark] bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver text-sm px-3 py-2 rounded-sm";
@@ -45,15 +46,16 @@ export function useLoad(fetcher, deps) {
 }
 
 /** Resident roster shared by finance cards: search + Active/Archived/All + right-side slot per row. */
-export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents, renderRight, onOpen, onRefresh, rowAction }) {
+export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents, renderRight, onOpen, onRefresh, rowAction, dateOf, owedOf }) {
   const [q, setQ] = useState("");
-  const list = residents.filter((r) => `${r.first_name} ${r.last_name}`.toLowerCase().includes(q.toLowerCase()));
+  const [sort, setSort] = useState("urgent");
+  const get = { name: (r) => `${r.first_name} ${r.last_name}`, ...(dateOf ? { date: dateOf } : {}), ...(owedOf ? { owed: owedOf } : {}) };
+  const list = sortRows(residents, get, sort, q);
   return (
     <>
       <div className="px-5 py-3 border-b border-white/10 flex flex-wrap items-center gap-2">
         {Icon && <Icon className="h-4 w-4 text-nex-gold" />}
-        <input data-testid={`${prefix}-search`} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search residents…"
-          className="flex-1 min-w-[160px] px-3 py-1.5 bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver text-sm rounded-sm" />
+        <ListTools prefix={prefix} q={q} setQ={setQ} sort={sort} setSort={setSort} get={get} className="flex-1" />
         <ArchiveViewChips prefix={prefix} view={view} setView={setView} counts={counts} />
         <button type="button" onClick={onRefresh} data-testid={`${prefix}-refresh`} aria-label="Refresh" className="p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>

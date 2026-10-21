@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { Loader2, RotateCw, Search } from "lucide-react";
+import { Loader2, RotateCw } from "lucide-react";
 import { reApi } from "@/lib/residentApi";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
+import { ListTools, sortRows } from "@/components/nds/ListTools";
+
+const GET = { name: (r) => r.name, date: (r) => r.last_checkin?.checkin_date };
 
 const TILES = [
   ["never", "Never checked in", "border-red-400/50 bg-red-400/10 text-red-200"],
@@ -33,12 +36,13 @@ export default function CheckinBoard({ onCheckIn }) {
   const [d, setD] = useState(null);
   const [filter, setFilter] = useState(null);
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState("urgent");
   const load = () => reApi.get("/checkin-board").then(setD).catch(() => setD({ error: true }));
   useEffect(() => { load(); }, []);
   if (!d) return <div className="p-6 flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading board…</div>;
   if (d.error) return <p data-testid="ck-board-error" className="p-6 text-red-300">Couldn't load the check-in board.</p>;
   const qs = Object.fromEntries(d.questions.map((x) => [x.no, x]));
-  const rows = d.rows.filter((r) => (!filter || filter === "payouts" || (filter === "draft" ? r.draft : r[filter])) && r.name.toLowerCase().includes(q.toLowerCase()));
+  const rows = sortRows(d.rows.filter((r) => !filter || filter === "payouts" || (filter === "draft" ? r.draft : r[filter])), GET, sort, q);
   return (
     <div data-testid="ck-board" className="p-5 space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2">
@@ -50,10 +54,9 @@ export default function CheckinBoard({ onCheckIn }) {
         ))}
       </div>
       <div className="flex items-center gap-3">
-        <label className="flex items-center gap-2 border border-white/10 rounded-sm px-3 py-1.5 w-64"><Search className="h-3.5 w-3.5 text-nex-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a resident" data-testid="ck-board-search" className="bg-transparent outline-none text-sm text-nex-silver w-full" /></label>
+        <ListTools prefix="ck-board" q={q} setQ={setQ} sort={sort} setSort={setSort} get={GET} />
         {filter && <button type="button" onClick={() => setFilter(null)} data-testid="ck-board-clear" className="font-mono text-[10px] tracking-[0.18em] uppercase text-nex-gold">Clear filter</button>}
-        <span data-testid="ck-board-count" className="font-mono text-[10px] text-nex-muted">{rows.length} of {d.rows.length} residents · most overdue first</span>
+        <span data-testid="ck-board-count" className="font-mono text-[10px] text-nex-muted">{rows.length} of {d.rows.length} residents</span>
         <button type="button" onClick={load} data-testid="ck-board-refresh" aria-label="Refresh" className="ml-auto p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>
       <div className="overflow-x-auto border border-white/10 rounded-sm">

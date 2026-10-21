@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Loader2, RotateCw, Search } from "lucide-react";
+import { Loader2, RotateCw } from "lucide-react";
+import { ListTools, sortRows } from "@/components/nds/ListTools";
 import { pillarApi, pillarErr, pillarDot } from "@/lib/pillarApi";
 import { useAuth } from "@/lib/auth";
 import { useFloatingWindows } from "@/lib/floatingWindows";
@@ -18,6 +19,8 @@ function rowMatches(r, queue, mine, q) {
   return r.cells.some((c) => c.state === queue && (!mine || c.mine));
 }
 
+const PGET = { name: (r) => r.name, date: (r) => r.last_touchpoint };
+
 export default function PillarBoardContent({ win }) {
   const { user } = useAuth();
   const { openWindow } = useFloatingWindows();
@@ -26,6 +29,7 @@ export default function PillarBoardContent({ win }) {
   const [queue, setQueue] = useState(win?.payload?.queue || null);
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState("");
+  const [sort, setSort] = useState("urgent");
   const [view, setViewRaw] = useState(() => normView(localStorage.getItem("tea_pillar_board_view")));
   const setView = (v) => { localStorage.setItem("tea_pillar_board_view", v); setViewRaw(v); };
   const load = useCallback(() => Promise.all([pillarApi.get("/pillar-board", { view }), pillarApi.get("/pillars")])
@@ -36,7 +40,7 @@ export default function PillarBoardContent({ win }) {
   if (!data) return <div data-testid="pillar-board-loading" className="p-10 flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading board…</div>;
   const me = (user?.email || "").toLowerCase();
   const rows = data.rows.map((r) => ({ ...r, cells: r.cells.map((c) => ({ ...c, mine: (c.lead?.email || "").toLowerCase() === me })) }));
-  const shown = rows.filter((r) => rowMatches(r, queue, mine, q.trim().toLowerCase()));
+  const shown = sortRows(rows.filter((r) => rowMatches(r, queue, mine, "")), PGET, sort, q);
   const open = (r, c) => openWindow(KIND[c.pillar_id], {
     title: data.pillars.find((p) => p.id === c.pillar_id)?.name, description: r.name,
     focus: { residentId: r.resident_id, residentName: r.name },
@@ -49,18 +53,14 @@ export default function PillarBoardContent({ win }) {
         <HowToFix key={queue} code={{ overdue: "pillar_overdue", review: "pillar_review", touchpoint_due: "touchpoint_due" }[queue]} testid="fix-pillar-queue" />
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <label className="relative">
-          <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-nex-muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a resident" data-testid="pillar-board-search"
-            className="pl-7 pr-2 py-1.5 w-48 bg-white/[0.03] border border-white/10 rounded-sm text-sm text-nex-silver focus:outline-none focus:border-nex-gold/60" />
-        </label>
+        <ListTools prefix="pillar-board" q={q} setQ={setQ} sort={sort} setSort={setSort} get={PGET} />
         <ArchiveViewChips prefix="pillar-board" view={view} setView={setView} counts={data.view_counts} />
         <button type="button" onClick={() => setMine((m) => !m)} data-testid="pillar-board-mine" aria-pressed={mine}
           className={`px-3 py-1.5 border rounded-sm font-mono text-[10px] tracking-[0.18em] uppercase transition-colors ${mine ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
           My residents
         </button>
         {queue && <button type="button" onClick={() => setQueue(null)} data-testid="pillar-board-clear" className="font-mono text-[10px] tracking-[0.18em] uppercase text-nex-gold">Clear filter</button>}
-        <span data-testid="pillar-board-count" className="font-mono text-[10px] text-nex-muted">{shown.length} of {rows.length} residents · most behind first</span>
+        <span data-testid="pillar-board-count" className="font-mono text-[10px] text-nex-muted">{shown.length} of {rows.length} residents</span>
         <button type="button" onClick={load} data-testid="pillar-board-refresh" aria-label="Refresh" className="ml-auto p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>
       <div className="overflow-x-auto border border-white/10 rounded-sm">

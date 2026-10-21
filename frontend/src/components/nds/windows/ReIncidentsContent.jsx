@@ -37,7 +37,45 @@ function IncidentForm({ onDone, onCancel }) {
   );
 }
 
+/** Incident report: assign Non Compliance Notices — $10.00 restitution per resident per NCN, verified into the loan at the next session. */
+function NcnPanel({ rec, reload }) {
+  const [names, setNames] = useState({});
+  const [sel, setSel] = useState([]);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { reApi.get("/residents", { status: "all" }).then((d) => setNames(Object.fromEntries(d.residents.map((r) => [r.id, `${r.preferred_name || r.first_name} ${r.last_name}`])))).catch(() => {}); }, []);
+  const ncns = rec.ncns || [];
+  if (!rec.resident_ids.length) return null;
+  const toggle = (id) => setSel((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
+  const submit = async () => {
+    setBusy(true);
+    try { await reApi.post(`/sanctuary/incidents/${rec.id}/ncn`, { resident_ids: sel, reason }); toast.success(`${sel.length} NCN(s) assigned · $${(sel.length * 10).toFixed(2)} restitution`); setSel([]); setReason(""); reload(); }
+    catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); }
+  };
+  return (
+    <section className="p-3 border border-red-400/30 rounded-sm space-y-2" data-testid="re-inc-ncn">
+      <div className="text-sm text-red-100 font-medium">Non Compliance Notice (NCN) · $10.00 restitution each</div>
+      <p className="text-[11px] text-nex-muted">Each NCN waits in "Penalties to verify" and is added to the resident's loan at their next session.</p>
+      <div className="flex flex-wrap gap-2">{rec.resident_ids.map((id) => {
+        const n = ncns.filter((x) => x.resident_id === id).length;
+        return (
+          <button key={id} type="button" onClick={() => toggle(id)} aria-pressed={sel.includes(id)} data-testid={`re-inc-ncn-res-${id}`}
+            className={`px-2.5 py-1 border rounded-sm text-xs ${sel.includes(id) ? "border-red-300 text-red-100 bg-red-400/10" : "border-white/15 text-nex-silver"}`}>
+            {names[id] || "Resident"}{n ? ` · ${n} NCN` : ""}</button>);
+      })}</div>
+      <div className="flex flex-wrap gap-2">
+        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for the NCN (required)" data-testid="re-inc-ncn-reason" className={`${field} flex-1 min-w-[200px]`} />
+        <button type="button" disabled={busy || !sel.length || !reason.trim()} onClick={submit} data-testid="re-inc-ncn-submit" className={btnGold}>
+          Assign {sel.length || ""} NCN{sel.length === 1 ? "" : "s"}{sel.length ? ` · $${(sel.length * 10).toFixed(2)}` : ""}</button>
+      </div>
+      {ncns.length > 0 && <ul className="pt-2 border-t border-white/10 space-y-1" data-testid="re-inc-ncn-list">{ncns.map((x) => (
+        <li key={x.id} className="text-[11px] text-nex-muted" data-testid={`re-inc-ncn-${x.id}`}>{x.at.slice(0, 10)} · {names[x.resident_id] || "Resident"} · ${x.amount.toFixed(2)} · {x.reason} · {x.by?.name}</li>))}</ul>}
+    </section>
+  );
+}
+
 export const INCIDENT_CFG = {
+  After: NcnPanel,
   key: "incidents", api: "/sanctuary/incidents", client: reWorkflowClient, pref: rePref, testid: "re-inc", label: "Incident", plural: "incidents", noLedger: true, noDocs: true, CreateForm: IncidentForm,
   summaryTone: "red", summaryText: (s) => `${s.open} open · ${s.escalated} escalated`,
   chips: { open: ["red", "Open"], resolved: ["blue", "Resolved"], escalated: ["orange", "Escalated"], closed: ["grey", "Closed"] },
@@ -50,7 +88,7 @@ export const INCIDENT_CFG = {
   row: (r) => <><span className="text-nex-silver font-medium">{pretty(r.incident_type)}</span><span className="text-xs text-nex-muted">{r.property_name} · {r.incident_date}</span><span className="text-xs text-nex-muted truncate max-w-[220px]">{r.description}</span></>,
   amount: (r) => <span data-testid={`re-inc-sms-${r.id}`} className={`font-mono text-[10px] uppercase ${r.sms_sent ? "text-emerald-300" : "text-yellow-300"}`}>{r.sms_sent ? "SMS sent" : "SMS not sent"}</span>,
   title: (r) => `${pretty(r.incident_type)} · ${r.property_name}`,
-  fields: (r) => [["Date", r.incident_date], ["Property", r.property_name], ["Residents involved", r.resident_ids.length], ["Description", r.description], ["Action taken", r.action_taken],
+  fields: (r) => [["Date", r.incident_date], ["Property", r.property_name], ["Residents involved", r.resident_ids.length], ["NCNs", (r.ncns || []).length ? `${r.ncns.length} · $${(r.ncns.length * 10).toFixed(2)} restitution` : "None"], ["Description", r.description], ["Action taken", r.action_taken],
     ["Reported by", r.reported_by?.name], ["SMS", r.sms_sent ? `Sent (${r.sms_attempts.length} recipients)` : `Not sent${r.sms_attempts.length ? ` — ${r.sms_attempts.map((a) => a.status).join(", ")}` : " — no recipients"}`],
     ["Resolution notes", r.resolution_notes], ["Resolved", r.resolved_at && `${r.resolved_by?.name} · ${r.resolved_at.slice(0, 10)}`]],
 };
