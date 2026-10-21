@@ -5,7 +5,7 @@ import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, btnGreen, btnRed, Chip, Empty, ErrorBox, field, Loading, PAYCHECK_CHIP, useLoad, when } from "@/components/nds/windows/finance/parts";
 import PaycheckForm, { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
 import { PaycheckEdit, PaycheckHistory } from "@/components/nds/windows/finance/PaycheckEdit";
-import { CorrectionButton, PaycheckCorrection } from "@/components/nds/windows/finance/PaycheckCorrection";
+import { CorrectionButton } from "@/components/nds/windows/finance/PaycheckCorrection";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { useFloatingWindows } from "@/lib/floatingWindows";
@@ -62,7 +62,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       )}
       <PaycheckHistory pc={pc} />
       {canCorrect && !correcting && <div><CorrectionButton pc={pc} onClick={() => setCorrecting(true)} /></div>}
-      {correcting && <PaycheckCorrection pc={pc} onCancel={() => setCorrecting(false)} onDone={() => { setCorrecting(false); onChanged(); }} />}
+      {correcting && <PaycheckEdit correct pc={pc} onCancel={() => setCorrecting(false)} onDone={() => { setCorrecting(false); onChanged(); }} />}
       {editing && <PaycheckEdit pc={pc} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged(); }} />}
       {!pc.archived && ["pending_verification", "flagged"].includes(pc.status) && !editing && (
         <div className="flex flex-wrap items-center gap-2">

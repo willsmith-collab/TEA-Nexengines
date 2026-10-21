@@ -6,6 +6,7 @@ import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import AreaFix from "@/components/nds/windows/checkin/AreaFix";
 import { DraftQuestions } from "@/components/nds/windows/ReCheckinsContent";
 import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
+import SessionLoan from "@/components/nds/windows/session/SessionLoan";
 import SessionHelp from "@/components/nds/windows/session/SessionHelp";
 import { ClearMistake } from "@/components/nds/ClearMistake";
 import AssignAllPillars from "@/components/nds/windows/session/AssignAllPillars";
@@ -144,6 +145,7 @@ export default function SessionContent({ win }) {
         {S.key === "work" && <div className="p-3 border border-nex-gold/30 rounded-sm" data-testid="ss-work-week"><WorkWeekEditor staff api={lpStaff} rid={rec.resident_id} onSaved={reload} /></div>}
         {S.key === "pillars" && <AssignAllPillars key={`aa-${bump}`} residentId={rec.resident_id} onDone={() => { setBump((b) => b + 1); reload(); }} />}
         {S.key === "money" && <StaffLogPaycheck residentId={rec.resident_id} onDone={() => { setBump((b) => b + 1); reload(); }} />}
+        {S.key === "money" && <SessionLoan residentId={rec.resident_id} checkinId={rec.id} />}
         {S.key === "submit" ? <SubmitStep areas={areas} notes={notes} onSubmit={submit} busy={busy} basics={basics} />
           : S.areas.map((k) => byKey[k] && <AreaBlock key={`${k}-${rec.id}-${bump}`} a={byKey[k]} rec={rec} note={notes[k]} setNote={(v) => setNotes((x) => ({ ...x, [k]: v }))}
             onFixed={reload} saveNotes={saveNotes} hideFix={k === "schedule" || (FIX_ONCE[k] && S.areas.includes(FIX_ONCE[k]))} />)}

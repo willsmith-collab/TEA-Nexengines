@@ -13,6 +13,7 @@ STAFF_PERMS = {
     "pmc": "PMC lead — edit, finalize and assign any Document Engine document",
     "archive_records": "Archive & unarchive records — residents and their information",
     "view_resident_pin": "See resident Life Pass PINs — to remind a resident who forgot theirs",
+    "manage_loans": "Loans — add to a resident's loan balance and record repayments (in a sit-down session)",
 }
 
 

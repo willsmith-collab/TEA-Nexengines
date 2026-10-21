@@ -4,7 +4,7 @@ import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
 
-export function PaycheckEdit({ pc, onDone, onCancel }) {
+export function PaycheckEdit({ pc, onDone, onCancel, correct = false }) {
   const [f, setF] = useState({ pay_period_start: pc.pay_period_start, pay_period_end: pc.pay_period_end, employer: pc.employer || "",
     gross_amount: pc.gross_amount, split: { ...pc.split }, reason: "" });
   const [busy, setBusy] = useState(false);
@@ -16,15 +16,18 @@ export function PaycheckEdit({ pc, onDone, onCancel }) {
     e.preventDefault();
     setBusy(true);
     try {
-      await finApi.patch(`/paychecks/${pc.id}`, { ...f, gross_amount: Number(f.gross_amount),
-        split: Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0])) });
-      toast.success("Paycheck updated · change recorded");
+      const body = { ...f, gross_amount: Number(f.gross_amount), split: Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0])) };
+      if (correct) await finApi.post(`/paychecks/${pc.id}/correct-split`, body);
+      else await finApi.patch(`/paychecks/${pc.id}`, body);
+      toast.success(correct ? "Ledger correction posted · only the differences moved" : "Paycheck updated · change recorded");
       onDone();
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
   const id = pc.id;
+  const diffs = correct ? SPLIT_KEYS.filter(([k]) => k !== "tithe").map(([k, l]) => [l, Math.round(((Number(f.split[k]) || 0) - (pc.split[k] || 0)) * 100) / 100]).filter(([, d]) => d) : [];
   return (
-    <form onSubmit={save} data-testid={`fin-paycheck-edit-form-${id}`} className="p-3 border border-nex-gold/30 rounded-sm space-y-2 bg-white/[0.02]">
+    <form onSubmit={save} data-testid={`fin-paycheck-${correct ? "correction" : "edit"}-form-${id}`} className={`p-3 border rounded-sm space-y-2 ${correct ? "border-red-400/30 bg-red-400/[0.03]" : "border-nex-gold/30 bg-white/[0.02]"}`}>
+      {correct && <div className="text-[11px] text-nex-muted">Ledger correction · change the numbers below. Only the differences post to the ledger, recorded in the money trail. Super admin only.</div>}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <input type="date" value={f.pay_period_start} onChange={set("pay_period_start")} data-testid={`fin-paycheck-edit-start-${id}`} className={field} />
         <input type="date" value={f.pay_period_end} onChange={set("pay_period_end")} data-testid={`fin-paycheck-edit-end-${id}`} className={field} />
@@ -37,13 +40,14 @@ export function PaycheckEdit({ pc, onDone, onCancel }) {
             <input type="number" min="0" step="0.01" value={f.split[k]} onChange={setSplit(k)} data-testid={`fin-paycheck-edit-split-${k}-${id}`} className={`${field} w-full`} /></label>
         ))}
       </div>
+      {correct && <div data-testid={`fin-correction-diff-${id}`} className="font-mono text-[10px] text-nex-silver">{diffs.length ? `Will post: ${diffs.map(([l, d]) => `${l} ${d > 0 ? "+" : "−"}${money(Math.abs(d))}`).join(" · ")}` : "No bucket changes yet"}</div>}
       <input value={f.reason} onChange={set("reason")} placeholder="Reason for the change (required)" data-testid={`fin-paycheck-edit-reason-${id}`} className={`${field} w-full`} />
       <div className="flex items-center gap-2">
         <span data-testid={`fin-paycheck-edit-remaining-${id}`} className={`font-mono text-[11px] ${remaining === 0 ? "text-emerald-300" : "text-yellow-300"}`}>
           {remaining === 0 ? "Split balanced" : `${money(remaining)} left to split`}
         </span>
         <button type="button" onClick={onCancel} data-testid={`fin-paycheck-edit-cancel-${id}`} className="ml-auto font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
-        <button type="submit" disabled={busy || remaining !== 0 || !f.reason.trim()} data-testid={`fin-paycheck-edit-save-${id}`} className={btnGold}>Save changes</button>
+        <button type="submit" disabled={busy || remaining !== 0 || !f.reason.trim()} data-testid={`fin-paycheck-edit-save-${id}`} className={btnGold}>{correct ? "Post correction" : "Save changes"}</button>
       </div>
     </form>
   );
