@@ -129,17 +129,30 @@ class TestCorrectSplit:
         r = s.post(f"{API}/fin/paychecks/{pid}/correct-split", json={"split": {**SPLIT, "rent": 50, "checking": 10}, "reason": "TEST_ v"}, timeout=30)
         assert r.status_code == 409
 
-    def test_pending_paycheck_should_not_post(self, s):
-        """Spec: correction is for verified paychecks. A pending one posting corrections then verify would double-post."""
+    def test_pending_paycheck_409_no_double_post(self, s):
+        """Correction is only for verified paychecks: pending -> 409, nothing posted; verify then posts the split once."""
         r = s.post(f"{API}/fin/paychecks", json={"resident_id": RID2, "pay_period_start": "2026-01-08", "pay_period_end": "2026-01-14",
                                                   "gross_amount": 100, "split": SPLIT}, timeout=30)
         pid = r.json()["id"]
+        ST["pend_pid"] = pid
         r = s.post(f"{API}/fin/paychecks/{pid}/correct-split", json={"split": {**SPLIT, "rent": 50, "checking": 10}, "reason": "TEST_ pend"}, timeout=30)
-        if r.status_code == 201:
-            s.patch(f"{API}/fin/paychecks/{pid}/verify", timeout=30)
-            b = _bal(RID2)
-            pytest.fail(f"pending paycheck accepted correct-split; after verify balances {b} (expected escrow 50, checking 10)")
-        assert r.status_code in (409, 422)
+        assert r.status_code == 409, r.text
+        assert "verified" in r.json()["detail"]
+        assert _bal(RID2) == {}
+        assert s.patch(f"{API}/fin/paychecks/{pid}/verify", timeout=30).status_code == 200
+        assert _bal(RID2) == {"escrow": 40, "program_fee": 10, "savings": 20, "checking": 20}
+
+    def test_flagged_paycheck_409(self, s):
+        r = s.post(f"{API}/fin/paychecks", json={"resident_id": RID2, "pay_period_start": "2026-01-15", "pay_period_end": "2026-01-21",
+                                                  "gross_amount": 100, "split": SPLIT}, timeout=30)
+        pid = r.json()["id"]
+        f = s.patch(f"{API}/fin/paychecks/{pid}/flag", json={"notes": "TEST_ flag"}, timeout=30)
+        if f.status_code != 200:
+            pytest.skip(f"flag route differs {f.status_code} {f.text[:150]}")
+        before = _bal(RID2)
+        r = s.post(f"{API}/fin/paychecks/{pid}/correct-split", json={"split": {**SPLIT, "rent": 50, "checking": 10}, "reason": "TEST_ fl"}, timeout=30)
+        assert r.status_code == 409, r.text
+        assert _bal(RID2) == before
 
 
 # ---- loans ----

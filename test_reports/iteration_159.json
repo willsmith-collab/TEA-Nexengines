@@ -1,0 +1,32 @@
+{
+  "summary": "Retested the loan row inside the session Ledger correction form, the correct-split 409 guard, and the loan tile. Used temp Z-TEST residents (ztest-ui-loanqa plus the pytest ones), all deleted afterwards; no real residents touched. Backend: 25/25 pytest pass. Pending and flagged paychecks now return 409 on correct-split, nothing is posted, and a later verify posts the split exactly once, so the double-count bug is fixed. Frontend (SA, desktop): the standalone ss-loan section is gone from the Money step and there is no loan history in the session. Session > Money > Rent fix > verified paycheck > Ledger correction shows fin-loan-fields with add/repay toggles, amount, 'Balance $X owed', and the reason placeholder 'Reason / loan note (required)'. Loan-only submit sends only POST /api/fin/loans/{rid} with the session checkin_id; the toast reads 'added to loan' and the tile changes $0.00 owed -> $25.00 owed. Split change plus repay 10 sends correct-split, then the loan POST; the toast reads 'Ledger correction posted · loan repayment recorded'; tiles: Rent $50, Cash $10, Loan $15.00 owed. Repaying 30 against a $25 balance shows fin-loan-over and disables Save. Save is disabled with no split change and no loan, and when the split is unbalanced. In the DB, the loan rows have reference_type sit_down_session and reference_id equal to the draft check-in id. Outside a session (resident file > Financial tab) there is no loan row, the normal placeholder shows, no /fin/loans request is made, and a correction posts fine. The 'Case mgmt' label sits on one line and the 5 split inputs line up.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/fin/paychecks/{pid}/correct-split", "issue": "The backend now needs status=='verified', but the frontend's canCorrect (PaychecksTab.jsx:30) also shows the button when ledger_already_posted is true on a non-verified paycheck. The DB has 1 such paycheck (flagged, ledger_already_posted=True, a legacy import). Clicking Post correction there returns 409. Either let backend correct_split also accept ledger_already_posted, or drop that case from canCorrect (the user can Verify first, which posts nothing for these)."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Loans for staff with the manage_loans permission", "issue": "The loan row now only exists inside the Ledger correction form. That button only shows for super admins (canCorrect = isSuper && ...). So a staff user who has manage_loans but is not SA has no way in the UI to add or repay a loan, even though the backend allows it (201). This breaks the earlier choice 'SA or staff with manage_loans'.", "affected_selectors": ["fin-paycheck-correction-{id}", "fin-loan-fields-{id}"]},
+      {"flow": "Loan for a resident with no verified paycheck", "issue": "The loan row only shows on a verified paycheck's correction form. A resident with no verified paycheck (new resident, or only pending/flagged ones) cannot get a loan or repayment in the session. This may be acceptable, but confirm with the user.", "affected_selectors": ["fin-loan-fields-{id}"]}
+    ],
+    "design_issues": [
+      {"screen": "PaycheckEdit", "issues": ["Pay period fields still use the browser's native date input (type=date) instead of the shadcn Calendar (carried over from iteration_158)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_loans_correct_split.py", "/app/backend/tests/ui_loan_fixture.py", "/app/test_reports/pytest/pytest_loans_159.xml"],
+  "action_items": [
+    "Decide how a non-SA staff user with manage_loans reaches the loan row. Today the Ledger correction button is SA-only, so they can't. Options: show the loan row or a 'Loan' button on verified paychecks for users with manage_loans even when they're not SA, or render the correction form in a loan-only mode for them.",
+    "Align canCorrect (ledger_already_posted on non-verified paychecks) with the backend's 409 rule in correct_split."
+  ],
+  "critical_code_review_comments": [
+    "PaycheckEdit.save runs correct-split and then the loan POST in sequence. If the loan POST fails (for example the session was submitted in another tab and returns 409), the correction is already posted, but onDone isn't called, so the form stays open with the stale pc. A retry then gets 422 'Nothing changed' and the loan is never posted. Consider calling onDone/refresh after correct-split succeeds, or reporting the partial success clearly.",
+    "useLoan treats any load error (500 or network) the same as 'no permission' and silently hides the loan row.",
+    "useLoan fires GET /fin/loans for every PaycheckEdit, including non-correction edits inside a session (it only gets hidden when correct=false). Harmless, but it's an extra request; it could be gated on `correct`."
+  ],
+  "updated_files": ["/app/backend/tests/test_loans_correct_split.py"],
+  "success_rate": {"backend": "100% (25/25)", "frontend": "100% of requested flows (SA)"},
+  "seed_data_creation": "Temp Z-TEST residents only, all torn down (ui_loan_fixture.py teardown + pytest teardown).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: set -a; . /app/backend/.env; . /app/frontend/.env; set +a; pytest /app/backend/tests/test_loans_correct_split.py -n0. For the UI: python /app/backend/tests/ui_loan_fixture.py setup (it prints the paycheck id), then /admin/login > rd-card-review > start-session-ztest-ui-loanqa > ss-step-money > ss-area-toggle-rent > fin-paycheck-correction-{pid}. Outside a session: open-resident-ztest-ui-loanqa > resident-tab-financial. Run teardown afterwards. Not tested in the UI: a non-SA staff user with manage_loans (no UI path exists)."
+}

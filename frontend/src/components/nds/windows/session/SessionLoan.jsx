@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { finApi, money } from "@/lib/financeApi";
-import { field } from "@/components/nds/windows/finance/parts";
+import { toast } from "sonner";
+import { finApi, finErr, money } from "@/lib/financeApi";
+import { btnGold, field } from "@/components/nds/windows/finance/parts";
 
 /** The open sit-down session (check-in id); loans can only be changed while one is open. */
 export const SessionCtx = createContext(null);
@@ -31,5 +32,34 @@ export function LoanFields({ id, balance, loan, setLoan }) {
       <span className="font-mono text-[10px] text-nex-muted" data-testid={`fin-loan-balance-${id}`}>Balance {money(balance)} owed</span>
       {over && <span className="text-[11px] text-amber-200" data-testid={`fin-loan-over-${id}`}>More than the balance owed</span>}
     </div>
+  );
+}
+
+/** For staff with the Loans permission but no ledger-correction rights: the same loan row on a verified paycheck, with a note. */
+export function LoanOnly({ pc }) {
+  const lo = useLoan(pc.resident_id);
+  const [open, setOpen] = useState(false);
+  const [loan, setLoan] = useState({ kind: "add", amount: "" });
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (lo.balance === false) return null;
+  const amt = Number(loan.amount) || 0;
+  const ok = amt > 0 && note.trim() && !(loan.kind === "repay" && amt > lo.balance);
+  const save = async (e) => {
+    e.preventDefault();
+    setBusy(true);
+    try { await postLoan(pc.resident_id, lo.checkinId, loan, note.trim()); toast.success(loan.kind === "add" ? "Added to loan" : "Loan repayment recorded"); setLoan({ kind: loan.kind, amount: "" }); setNote(""); setOpen(false); lo.reload(); }
+    catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
+  };
+  if (!open) return <button type="button" onClick={() => setOpen(true)} data-testid={`fin-loan-open-${pc.id}`} className={btnGold}>Loan</button>;
+  return (
+    <form onSubmit={save} data-testid={`fin-loan-form-${pc.id}`} className="p-3 border border-nex-gold/30 rounded-sm space-y-2">
+      <LoanFields id={pc.id} balance={lo.balance} loan={loan} setLoan={setLoan} />
+      <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Loan note (required)" data-testid={`fin-loan-note-${pc.id}`} className={`${field} w-full`} />
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setOpen(false)} data-testid={`fin-loan-cancel-${pc.id}`} className="ml-auto font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
+        <button type="submit" disabled={busy || !ok} data-testid={`fin-loan-save-${pc.id}`} className={btnGold}>Save loan</button>
+      </div>
+    </form>
   );
 }

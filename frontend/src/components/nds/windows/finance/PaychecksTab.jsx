@@ -6,6 +6,7 @@ import { btnGold, btnGreen, btnRed, Chip, Empty, ErrorBox, field, Loading, PAYCH
 import PaycheckForm, { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
 import { PaycheckEdit, PaycheckHistory } from "@/components/nds/windows/finance/PaycheckEdit";
 import { CorrectionButton } from "@/components/nds/windows/finance/PaycheckCorrection";
+import { LoanOnly } from "@/components/nds/windows/session/SessionLoan";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { useFloatingWindows } from "@/lib/floatingWindows";
@@ -27,7 +28,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
   };
   const [tone, label] = PAYCHECK_CHIP[pc.status];
   const posted = !!pc.ledger_already_posted && !pc.ledger_corrected;
-  const canCorrect = isSuper && !pc.archived && pc.status !== "voided" && (pc.ledger_already_posted || pc.status === "verified");
+  const canCorrect = isSuper && !pc.archived && pc.status === "verified";
   return (
     <li data-testid={`fin-paycheck-item-${pc.id}`} className="p-4 space-y-2">
       <div className="flex flex-wrap items-center gap-3">
@@ -62,6 +63,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       )}
       <PaycheckHistory pc={pc} />
       {canCorrect && !correcting && <div><CorrectionButton pc={pc} onClick={() => setCorrecting(true)} /></div>}
+      {!isSuper && !pc.archived && pc.status === "verified" && <LoanOnly pc={pc} />}
       {correcting && <PaycheckEdit correct pc={pc} onCancel={() => setCorrecting(false)} onDone={() => { setCorrecting(false); onChanged(); }} />}
       {editing && <PaycheckEdit pc={pc} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged(); }} />}
       {!pc.archived && ["pending_verification", "flagged"].includes(pc.status) && !editing && (
