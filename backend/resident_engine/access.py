@@ -40,8 +40,8 @@ def require_cm(user: dict) -> None:
 
 
 def resident_scope(user: dict) -> dict:
-    """Mongo filter on re_residents: SA sees all; a case manager sees only residents assigned to them."""
-    return {} if is_sa(user) else {"case_manager_id": user.get("id")}
+    """Mongo filter on re_residents: all staff see all residents (owner decision, 2026-06)."""
+    return {}
 
 
 async def resident_for(db, user: dict, rid: str) -> dict:
@@ -54,7 +54,7 @@ async def resident_for(db, user: dict, rid: str) -> dict:
 
 
 async def scoped_ids(db, user: dict) -> Optional[list]:
-    return None if is_sa(user) else await db[C["residents"]].distinct("id", resident_scope(user))
+    return None
 
 
 def history_entry(user: Optional[dict], kind: str, frm, to, reason: str = "") -> dict:

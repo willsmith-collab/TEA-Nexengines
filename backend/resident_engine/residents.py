@@ -130,8 +130,6 @@ def build(db, get_user) -> APIRouter:
     @r.get("")
     async def list_residents(status: str = Query("all"), q: str = "", user=Depends(get_user)):  # noqa: ARG001
         flt = {} if status == "all" else {"status": {"$ne": "active"}} if status == "inactive" else {"status": status}
-        if user.get("role") != "super_admin" and "case_manager" in (user.get("staff_permissions") or []):
-            flt["case_manager_id"] = user.get("id")
         docs = await db[C["residents"]].find(flt, {"_id": 0}).sort("last_name", 1).to_list(2000)
         props = {p["id"]: p for p in await db[C["properties"]].find({}, {"_id": 0}).to_list(500)}
         out = []

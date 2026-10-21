@@ -698,3 +698,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - POST /api/auth/login no longer locks accounts after wrong passwords (the user asked for no lockout at all). A correct password always works. Disabled accounts are still blocked.
 - A successful password reset (email link) now clears any old lock record. All existing lock records were cleared.
 - The 4-digit quick-PIN sign-in still has its 5-try / 15-minute limit. It never blocks password sign-in.
+
+## 2026-06 · All staff see all residents
+- Owner decision: staff with the case_manager permission see every resident, not just ones assigned to them. Before this, 0 of 126 residents had a case manager assigned, so Heather and Andrew saw an empty list. `resident_scope` returns {}, `scoped_ids` returns None, and the list_residents / staff_resident filters were removed.
