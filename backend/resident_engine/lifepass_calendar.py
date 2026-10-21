@@ -182,7 +182,16 @@ def build(db, get_user) -> APIRouter:
     @r.put("/portal/work-schedule")
     async def save_work_week(body: WorkWeekIn, token: Optional[str] = None):
         res = await token_resident(db, token)
-        rid, who = res["id"], resident_actor(res)
+        return await _save_week(res["id"], resident_actor(res), body, by_resident=True)
+
+    @r.put("/residents/{rid}/work-schedule")
+    async def staff_save_work_week(rid: str, body: WorkWeekIn, user=Depends(get_user)):
+        """Staff set the resident's whole next week (e.g. in a sit-down session). Replaces that week's work shifts."""
+        if not await db.re_residents.find_one({"id": rid}, {"_id": 1}):
+            raise HTTPException(status_code=404, detail="Resident not found")
+        return await _save_week(rid, user, body, by_resident=False)
+
+    async def _save_week(rid: str, who: dict, body: WorkWeekIn, by_resident: bool):
         tz = ZoneInfo("America/New_York")
         try:
             start = date.fromisoformat(body.week_start[:10])
@@ -196,7 +205,8 @@ def build(db, get_user) -> APIRouter:
         wanted = {d.date: d for d in body.days}
         lo = datetime.combine(start, datetime.min.time(), tz).astimezone(timezone.utc).isoformat()
         hi = datetime.combine(start + timedelta(days=7), datetime.min.time(), tz).astimezone(timezone.utc).isoformat()
-        mine = await db[EV].find({"assigned_resident_ids": rid, "created_by_resident_id": rid, "category": "work", "status": "active",
+        own = {"created_by_resident_id": rid} if by_resident else {}
+        mine = await db[EV].find({"assigned_resident_ids": rid, **own, "category": "work", "status": "active",
                                   "start_time": {"$gte": lo, "$lt": hi}}, {"_id": 0}).to_list(100)
         by_day = {}
         for ev in mine:
@@ -225,13 +235,18 @@ def build(db, get_user) -> APIRouter:
                         await cancel(eid=extra["id"], body=CancelIn(reason="Replaced in my work week"), user=who)
                 else:
                     out = await create(body=ev_in, user=who)
-                    await db[EV].update_one({"id": out["events"][0]["id"]}, {"$set": {"source": "life_pass_app", "created_by_resident_id": rid}})
+                    if by_resident:
+                        await db[EV].update_one({"id": out["events"][0]["id"]}, {"$set": {"source": "life_pass_app", "created_by_resident_id": rid}})
                 saved.append(d)
             except HTTPException as e:
                 det = e.detail if isinstance(e.detail, dict) else {"message": str(e.detail)}
                 items = det.get("blocks", []) + det.get("warnings", [])
                 msg = (items[0].get("message") if items else det.get("message")) or "That time clashes"
                 conflicts.append({"date": d, "message": msg.replace(f"{who['name']} is already booked for ", "You already have ")})
+        if not conflicts:
+            await db.re_work_weeks.update_one({"resident_id": rid, "week_start": week[0]}, {"$set": {
+                "days": [d.model_dump() for d in body.days], "submitted_by": who.get("name") or who.get("email"), "by_resident": by_resident,
+                "submitted_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
         return {"ok": not conflicts, "saved": saved, "cleared": sorted(set(cleared)), "conflicts": conflicts}
 
     @r.patch("/residents/{rid}/calendar-events/{eid}")

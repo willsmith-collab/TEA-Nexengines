@@ -59,10 +59,12 @@ async def collect(db) -> list:
             add("agreement_unsigned", rid, "Program agreement not signed", "No signed agreement on file", rid, r.get("created_at"))
         if not r.get("pin_hash"):
             add("no_pin", rid, "No Life Pass PIN", "Resident can't sign in to Life Pass with a PIN", rid, r.get("created_at"))
+    async for g in db.sys_glitch_reports.find({"status": "open"}, {"_id": 0}):
+        add("system_glitch", g["id"], f"Possible system glitch · {g['area_label']}", g["reason"][:300], g.get("resident_id"), g["at"])
     return out
 
 
-ORDER = ["checkout_overdue", "paycheck_flagged", "paycheck_duplicate", "invoice_overpaid", "clearinghouse_flagged", "pillar_review",
+ORDER = ["system_glitch", "checkout_overdue", "paycheck_flagged", "paycheck_duplicate", "invoice_overpaid", "clearinghouse_flagged", "pillar_review",
          "pillar_overdue", "conduct_low", "agreement_unsigned", "no_pin"]
 _count = {}
 
@@ -77,6 +79,16 @@ async def open_count(db) -> int:
 
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/problems", tags=["problems"])
+
+    @r.post("/glitch/{gid}/resolve")
+    async def resolve_glitch(gid: str, user=Depends(get_user)):
+        from datetime import datetime, timezone  # noqa: PLC0415
+        res = await db.sys_glitch_reports.update_one({"id": gid, "status": "open"}, {"$set": {"status": "resolved", "resolved_by": user.get("name") or user.get("email"),
+                                                                                             "resolved_at": datetime.now(timezone.utc).isoformat()}})
+        if not res.matched_count:
+            from fastapi import HTTPException  # noqa: PLC0415
+            raise HTTPException(status_code=404, detail="Glitch report not found or already resolved")
+        return {"ok": True}
 
     @r.get("")
     async def problems(user=Depends(get_user)):  # noqa: ARG001

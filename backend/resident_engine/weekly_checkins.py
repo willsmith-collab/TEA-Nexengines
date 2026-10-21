@@ -182,6 +182,25 @@ def build(db, get_user) -> APIRouter:
         rows = await _areas({"resident_id": resident_id, "checkin_date": datetime.now(ZoneInfo("America/New_York")).date().isoformat(), "answers": []})
         return {"areas": rows, "latest": latest, "draft_id": draft and draft["id"]}
 
+    async def _area(cid: str, key: str, user) -> tuple:
+        rec = await _load(cid, user)
+        area = next((x for x in await _areas(rec) if x["key"] == key), None)
+        if not area:
+            raise HTTPException(status_code=404, detail="Unknown check-in area")
+        return rec, area
+
+    @r.post("/{cid}/areas/{key}/help")
+    async def area_help(cid: str, key: str, user=Depends(get_user)):
+        from .session_help import help_steps  # noqa: PLC0415
+        rec, area = await _area(cid, key, user)
+        return await help_steps(db, rec, area)
+
+    @r.post("/{cid}/areas/{key}/diagnose")
+    async def area_diagnose(cid: str, key: str, user=Depends(get_user)):
+        from .session_help import diagnose  # noqa: PLC0415
+        rec, area = await _area(cid, key, user)
+        return await diagnose(db, rec, area, user)
+
     @r.get("/{cid}/areas")
     async def areas(cid: str, user=Depends(get_user)):
         rec = await _load(cid, user)

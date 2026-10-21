@@ -62,6 +62,14 @@ export const FIX_GUIDES = {
     ],
     go: () => ["docs_center", { title: "Documents" }],
   },
+  system_glitch: {
+    title: "Possible system glitch (from a sit-down session)",
+    steps: [
+      "Read the reason and evidence: the AI found the records say one thing and the card says another.",
+      "Don't change the resident's records to make the card go away.",
+      "Send this to the platform developer to fix the card or data rule; it clears once it's resolved.",
+    ],
+  },
   no_pin: {
     title: "Resident has no Life Pass PIN",
     steps: [

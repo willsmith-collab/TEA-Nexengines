@@ -62,6 +62,8 @@ async def compute_pills(db, res: list) -> tuple:
     async for x in db.fin_rent_roll.find({**q, "status": {"$in": ["overdue", "unpaid", "partial", "open"]}}, {"_id": 0, "resident_id": 1, "amount_due": 1}):
         rent.setdefault(x["resident_id"], []).append(x.get("amount_due") or 0)
     sched = {s["resident_id"]: s async for s in db.resident_employment_schedules.find({**q, "week_identifier": next_mon}, {"_id": 0, "resident_id": 1, "weekly_template": 1})}
+    async for w in db.re_work_weeks.find({**q, "week_start": next_mon}, {"_id": 0, "resident_id": 1, "days": 1}):  # weeks saved in the new system
+        sched[w["resident_id"]] = {"weekly_template": {d["date"]: {"scheduled": True} for d in w.get("days") or []}}
     counted = {c["resident_id"]: c["checkin_date"] async for c in db.re_checkins.find({**q, "counted": True}, {"_id": 0, "resident_id": 1, "checkin_date": 1}).sort("checkin_date", 1)}
     latest = {c["resident_id"]: c async for c in db.re_checkins.find(q, {"_id": 0, "resident_id": 1, "checkin_date": 1, "status": 1, "counted": 1, "not_counted_reason": 1}).sort("checkin_date", 1)}
     owed = {}

@@ -6,6 +6,13 @@ import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import AreaFix from "@/components/nds/windows/checkin/AreaFix";
 import { DraftQuestions } from "@/components/nds/windows/ReCheckinsContent";
 import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
+import SessionHelp from "@/components/nds/windows/session/SessionHelp";
+import WorkWeekEditor from "@/components/portal/lp/WorkWeekEditor";
+import axios from "axios";
+
+const LP = `${process.env.REACT_APP_BACKEND_URL}/api/lp`;
+const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
+const lpStaff = { get: (p, params) => axios.get(`${LP}${p}`, { ...auth(), params }).then((x) => x.data), put: (p, b) => axios.put(`${LP}${p}`, b, auth()).then((x) => x.data) };
 
 const MIN = 5;
 const etToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
@@ -45,6 +52,7 @@ function AreaBlock({ a, rec, note, setNote, onFixed, saveNotes, hideFix }) {
         {open ? <ChevronDown className="h-3.5 w-3.5 text-nex-muted" /> : <ChevronRight className="h-3.5 w-3.5 text-nex-muted" />}
       </button>
       {open && <div className="px-3 pb-3 space-y-2">
+        {a.key !== "questions" && <SessionHelp cid={rec.id} area={a} />}
         {!hideFix && a.key !== "questions" && <div className="p-3 border border-white/5 rounded-sm bg-black/20" data-testid={`ss-fix-${a.key}`}>
           <AreaFix area={a.key} residentId={rec.resident_id} residentName={rec.resident_name} onChanged={onFixed} onClose={onFixed} /></div>}
         {!a.ok && <input value={note || ""} onChange={(e) => setNote(e.target.value)} onBlur={saveNotes} placeholder="Not done today? Note why (required to submit)"
@@ -130,10 +138,11 @@ export default function SessionContent({ win }) {
       </ol>
       <div className="space-y-3" data-testid={`ss-body-${S.key}`}>
         {S.key === "talk" && <DraftQuestions rec={rec} reload={reload} />}
+        {S.key === "work" && <div className="p-3 border border-nex-gold/30 rounded-sm" data-testid="ss-work-week"><WorkWeekEditor staff api={lpStaff} rid={rec.resident_id} onSaved={reload} /></div>}
         {S.key === "money" && <StaffLogPaycheck residentId={rec.resident_id} onDone={() => { setBump((b) => b + 1); reload(); }} />}
         {S.key === "submit" ? <SubmitStep areas={areas} notes={notes} onSubmit={submit} busy={busy} basics={basics} />
           : S.areas.map((k) => byKey[k] && <AreaBlock key={`${k}-${rec.id}-${bump}`} a={byKey[k]} rec={rec} note={notes[k]} setNote={(v) => setNotes((x) => ({ ...x, [k]: v }))}
-            onFixed={reload} saveNotes={saveNotes} hideFix={FIX_ONCE[k] && S.areas.includes(FIX_ONCE[k])} />)}
+            onFixed={reload} saveNotes={saveNotes} hideFix={k === "schedule" || (FIX_ONCE[k] && S.areas.includes(FIX_ONCE[k]))} />)}
       </div>
       <div className="flex items-center gap-2 pt-2 border-t border-white/10">
         {step > 0 && <button type="button" onClick={() => go(step - 1)} data-testid="ss-back" className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-[0.16em] text-nex-muted hover:text-nex-silver"><ArrowLeft className="h-3 w-3" /> Back</button>}
