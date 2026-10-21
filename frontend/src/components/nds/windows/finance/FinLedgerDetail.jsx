@@ -7,7 +7,7 @@ import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 
 const TABS = [
   { id: "ledger", label: "Ledger", Tab: LedgerTab, tone: "data", desc: "Every money line for this resident" },
-  { id: "balances", label: "Balances", Tab: BalancesTab, tone: "financial", desc: "Cash, savings, loan, escrow and program fee balances" },
+  { id: "balances", label: "Balances", Tab: BalancesTab, tone: "financial", desc: "Payroll, rent, case management, loan, cash in hand, savings and NCN" },
 ];
 
 export default function FinLedgerDetail({ resident, onBack }) {

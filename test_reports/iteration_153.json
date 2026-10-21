@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend-only test as QA SA of (1) the staff 'Log paycheck' screen on the Sit-Down Session Money step and (2) the Resident Ledger trimmed to 7 buckets, using Z-Andrew McDonald. Both features work. (1) ss-log-paycheck-open opens the form. ss-pc-submit stays disabled while gross is empty, while money is left to place ($500 → $200 left) and while the split is over ('$100.00 over — take some back'; the rest-in-Cash-in-Hand button is hidden). 'Put the rest in Cash in Hand' filled checking with the exact $200, the indicator turned to 'All placed' and submit enabled. Submit showed the toast 'Paycheck $500.00 logged and posted to the ledger' and the form closed. In the DB the fin_paycheck is status=verified with 4 ledger_txn_ids: escrow 150, program_fee 25, savings 75, checking 200 (tithe 50 was recorded only). (2) The ledger list row has exactly 7 fin-ledger-bal columns: Payroll, Rent, Case Management, Loan, Cash in Hand, Savings, NCN, with no Payout or Overhead anywhere in the window. The detail Balances tab shows the same 7, and the net is $35, which is correct. The bucket filter offers All plus the same 7; filtering by Rent shows 1 row. The session/profile FinancialTab labels read Rent and Case Management. The resident portal Money tab (Z-WILL) shows CASH IN HAND/SAVINGS/LOAN/RENT with no 'Escrow'. Mobile 390: no horizontal overflow on the session Money step (form open and closed), the ledger list or the balances view, but the ledger list cells are unreadable (see ui_bugs). Cleanup: PATCH /void on the verified paycheck returns 409 'A verified paycheck is locked — post a ledger correction instead', so voiding does NOT reverse the ledger. The test paycheck, its 4 ledger rows and the session check-in were removed directly in the DB.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "PATCH /api/fin/paychecks/{id}/void", "issue": "A verified paycheck cannot be voided (409, EDITABLE = pending_verification/flagged). Staff paychecks from the session are verified right away, so a mistake there can only be fixed by a super admin ledger correction. If staff must be able to undo, add a void-with-reversal for verified paychecks (post opposite rows for ledger_txn_ids)."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Session Money step – embedded FinancialTab (Rent paid / Paychecks panel)", "issue": "Does not refresh after logging a paycheck. Right after submit the panel still showed Cash in Hand/Savings/Rent/Case Management $0.00 and 'Paychecks · 0'; the new values only appeared after closing and reopening the session. StaffLogPaycheck onDone=reload only reloads rec and areas, and FinancialTab fetches only on mount/[resident.id, tick, views]. Fix: bump a key or tick on FinancialTab when a paycheck is logged.", "selector": "[data-testid^=financial-balance-]", "priority": "MEDIUM"},
+      {"component": "FinLedgerContent ResidentRow at 390px", "issue": "The grid-cols-7 balance cells are about 11px wide and both labels and amounts show as '$…' / 'P…'. There is no overflow, but the row is unreadable on mobile. Stack the columns (e.g. grid-cols-4 or 2 rows) below sm, or show the name row above the balances.", "selector": "[data-testid^=fin-ledger-bal-]", "priority": "MEDIUM"},
+      {"component": "StaffLogPaycheck left indicator", "issue": "ss-pc-left shows a green 'All placed' when the take-home is empty or 0. Submit is correctly disabled, but the label is misleading. Show 'Enter the take-home' when gross is 0.", "selector": "[data-testid=ss-pc-left]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident Ledger detail", "issues": [
+        "The fin-balance-net-note text still says 'Program Fee, Payroll and Overhead are running totals'. It should say 'Case Management and Payroll' (Overhead is no longer shown).",
+        "The mobile fin-ledger-cards-balances subtitle still says 'Cash, savings, loan, escrow and program fee balances'. Rename to Rent / Case Management / NCN.",
+        "Desktop row label 'CASE MANAGEMENT' is cut off to 'CASE MANAGEM…' at 900px window width."
+      ]},
+      {"screen": "Session Money step", "issues": ["After a $500 verified paycheck, the gross-pay gap box still reads 'Live paychecks (0): $0.00 gross' even after reopening. Check whether it should count staff/session paychecks. 'Rent paid' still says 'Owes $100 · 1 wk' after $150 went to the Rent bucket; confirm the paycheck's rent split is meant to stay separate from the rent roll."]}
+    ]
+  },
+  "test_report_links": ["/app/tests/pc153_state.py", "/app/tests/pc153_cleanup.py", "/app/tests/pc153_token.py"],
+  "action_items": [
+    "Refresh the embedded FinancialTab on the session Money step after StaffLogPaycheck onDone (e.g. a key bump)",
+    "Make the Resident Ledger list rows readable at 390px (stack the 7 balance cells)",
+    "Decide on voiding verified (staff-logged) paychecks: allow void-with-reversal, or document that it needs an SA ledger correction",
+    "Update the stale copy: the BalancesTab net note (Program Fee/Overhead) and the mobile Balances card subtitle (escrow/program fee)",
+    "Optional: ss-pc-left should not say 'All placed' when gross is empty"
+  ],
+  "critical_code_review_comments": [
+    "StaffLogPaycheck makes two separate calls, POST /paychecks and then PATCH /verify. If verify fails, a pending_verification paycheck is left behind and the form stays filled, so a retry creates a duplicate. Use a single backend call (POST with verify=true for staff) or pass the created id into the retry.",
+    "The source field is not sent, so it relies on the backend default (employer_paycheck). Fine, but make it explicit for clarity.",
+    "BUCKET_LABEL still maps payout and overhead. That is fine for the ledger tx rows, but the copy in the BalancesTab note is stale."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "90% (core flows pass; 2 medium UI issues)"},
+  "seed_data_creation": "Created 1 verified paycheck ($500, employer 'QA Test Employer') for Z-Andrew, plus the session check-in. Both were removed with /app/tests/pc153_cleanup.py because void returns 409.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Z-Andrew (deca1816-c1e9-46b7-8105-fec506831842) is clean again (no paychecks or check-ins; loan −$390 from demerits is pre-existing). Open the ledger: [data-testid=nds-cap-cap_fin_01] → its 'Pop' button. On mobile, the detail uses fin-ledger-cards-balances instead of fin-ledger-tab-balances. For a resident portal token run python3 /app/tests/pc153_token.py <rid>; Z-Andrew is stuck behind the welcome tour, so use Z-WILL (a142a15d-...). Run pc153_cleanup.py after any session paycheck test."
+}

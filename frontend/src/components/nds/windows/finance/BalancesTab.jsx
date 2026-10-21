@@ -29,7 +29,7 @@ export default function BalancesTab({ resident }) {
         <span className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">Net across buckets</span>
         <span data-testid="fin-balance-total" className="font-mono text-lg text-nex-silver">{money(state.total)}</span>
       </div>
-      <p data-testid="fin-balance-net-note" className="text-[11px] text-nex-muted">Balances are derived live from the append-only ledger. Nothing is stored on the resident. Program Fee, Payroll and Overhead are running totals and are left out of the net.</p>
+      <p data-testid="fin-balance-net-note" className="text-[11px] text-nex-muted">Balances are derived live from the append-only ledger. Nothing is stored on the resident. Case Management and Payroll are running totals and are left out of the net.</p>
     </div>
   );
 }

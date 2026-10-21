@@ -10,14 +10,14 @@ function ResidentRow({ r, onOpen }) {
   return (
     <li>
       <button type="button" onClick={() => onOpen(r)} data-testid={`fin-ledger-row-${r.id}`}
-        className="w-full text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
-        <div className="w-44 shrink-0 min-w-0">
+        className="w-full text-left px-5 py-3 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 hover:bg-nex-gold/5 transition-colors">
+        <div className="sm:w-44 shrink-0 min-w-0">
           <div className="text-nex-silver font-medium truncate">{r.first_name} {r.last_name}</div>
           <OpenResidentButton residentId={r.id} name={`${r.first_name} ${r.last_name}`} className="mt-1 mr-1" />
           <span className={`inline-flex mt-1 px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-[0.2em] uppercase ${
             r.status === "active" ? "border-emerald-400/40 text-emerald-300" : r.status === "archived" ? "border-amber-400/40 text-amber-300" : "border-white/15 text-nex-muted"}`}>{r.status}</span>
         </div>
-        <div className="flex-1 grid grid-cols-7 gap-2">
+        <div className="flex-1 w-full grid grid-cols-4 sm:grid-cols-7 gap-2">
           {LEDGER_BUCKETS.map((b) => (
             <div key={b} className="min-w-0">
               <div className="font-mono text-[8px] tracking-[0.16em] uppercase text-nex-muted truncate">{BUCKET_LABEL[b]}</div>
@@ -25,7 +25,7 @@ function ResidentRow({ r, onOpen }) {
             </div>
           ))}
         </div>
-        <ArrowRight className="h-3.5 w-3.5 text-nex-muted shrink-0" />
+        <ArrowRight className="hidden sm:block h-3.5 w-3.5 text-nex-muted shrink-0" />
       </button>
     </li>
   );

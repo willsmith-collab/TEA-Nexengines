@@ -86,6 +86,7 @@ export default function SessionContent({ win }) {
   const [err, setErr] = useState(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const [bump, setBump] = useState(0);
   const loadAreas = (id) => reApi.get(`/checkins/${id}/areas`).then((x) => {
     setAreas(x.areas);
     setNotes((n) => ({ ...Object.fromEntries(x.areas.map((a) => [a.key, a.note || ""])), ...Object.fromEntries(Object.entries(n).filter(([, v]) => v)) }));
@@ -129,9 +130,9 @@ export default function SessionContent({ win }) {
       </ol>
       <div className="space-y-3" data-testid={`ss-body-${S.key}`}>
         {S.key === "talk" && <DraftQuestions rec={rec} reload={reload} />}
-        {S.key === "money" && <StaffLogPaycheck residentId={rec.resident_id} onDone={reload} />}
+        {S.key === "money" && <StaffLogPaycheck residentId={rec.resident_id} onDone={() => { setBump((b) => b + 1); reload(); }} />}
         {S.key === "submit" ? <SubmitStep areas={areas} notes={notes} onSubmit={submit} busy={busy} basics={basics} />
-          : S.areas.map((k) => byKey[k] && <AreaBlock key={`${k}-${rec.id}`} a={byKey[k]} rec={rec} note={notes[k]} setNote={(v) => setNotes((x) => ({ ...x, [k]: v }))}
+          : S.areas.map((k) => byKey[k] && <AreaBlock key={`${k}-${rec.id}-${bump}`} a={byKey[k]} rec={rec} note={notes[k]} setNote={(v) => setNotes((x) => ({ ...x, [k]: v }))}
             onFixed={reload} saveNotes={saveNotes} hideFix={FIX_ONCE[k] && S.areas.includes(FIX_ONCE[k])} />)}
       </div>
       <div className="flex items-center gap-2 pt-2 border-t border-white/10">
