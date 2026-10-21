@@ -1,4 +1,4 @@
-"""fin_penalties — demerit, breach, restitution and forfeiture charges posted to the penalty bucket."""
+"""fin_penalties — NCN (stored as demerit), breach, restitution and forfeiture charges posted to the penalty bucket."""
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query

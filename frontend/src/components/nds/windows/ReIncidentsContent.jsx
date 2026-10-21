@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { reApi, errMsg, rePref, reWorkflowClient, pretty } from "@/lib/residentApi";
+import { useAuth } from "@/lib/auth";
 import WorkflowContent from "@/components/nds/windows/finance/WorkflowContent";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 
@@ -37,15 +38,18 @@ function IncidentForm({ onDone, onCancel }) {
   );
 }
 
+const useCanNcn = () => { const { user } = useAuth(); return user?.role === "super_admin" || (user?.staff_permissions || []).includes("case_manager"); };
+
 /** Incident report: assign Non Compliance Notices — $10.00 restitution per resident per NCN, verified into the loan at the next session. */
 function NcnPanel({ rec, reload }) {
+  const can = useCanNcn();
   const [names, setNames] = useState({});
   const [sel, setSel] = useState([]);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { reApi.get("/residents", { status: "all" }).then((d) => setNames(Object.fromEntries(d.residents.map((r) => [r.id, `${r.preferred_name || r.first_name} ${r.last_name}`])))).catch(() => {}); }, []);
   const ncns = rec.ncns || [];
-  if (!rec.resident_ids.length) return null;
+  if (!rec.resident_ids.length || (!can && !ncns.length)) return null;
   const toggle = (id) => setSel((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
   const submit = async () => {
     setBusy(true);
@@ -56,7 +60,7 @@ function NcnPanel({ rec, reload }) {
     <section className="p-3 border border-red-400/30 rounded-sm space-y-2" data-testid="re-inc-ncn">
       <div className="text-sm text-red-100 font-medium">Non Compliance Notice (NCN) · $10.00 restitution each</div>
       <p className="text-[11px] text-nex-muted">Each NCN waits in "Penalties to verify" and is added to the resident's loan at their next session.</p>
-      <div className="flex flex-wrap gap-2">{rec.resident_ids.map((id) => {
+      {can && <><div className="flex flex-wrap gap-2">{rec.resident_ids.map((id) => {
         const n = ncns.filter((x) => x.resident_id === id).length;
         return (
           <button key={id} type="button" onClick={() => toggle(id)} aria-pressed={sel.includes(id)} data-testid={`re-inc-ncn-res-${id}`}
@@ -67,7 +71,7 @@ function NcnPanel({ rec, reload }) {
         <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for the NCN (required)" data-testid="re-inc-ncn-reason" className={`${field} flex-1 min-w-[200px]`} />
         <button type="button" disabled={busy || !sel.length || !reason.trim()} onClick={submit} data-testid="re-inc-ncn-submit" className={btnGold}>
           Assign {sel.length || ""} NCN{sel.length === 1 ? "" : "s"}{sel.length ? ` · $${(sel.length * 10).toFixed(2)}` : ""}</button>
-      </div>
+      </div></>}
       {ncns.length > 0 && <ul className="pt-2 border-t border-white/10 space-y-1" data-testid="re-inc-ncn-list">{ncns.map((x) => (
         <li key={x.id} className="text-[11px] text-nex-muted" data-testid={`re-inc-ncn-${x.id}`}>{x.at.slice(0, 10)} · {names[x.resident_id] || "Resident"} · ${x.amount.toFixed(2)} · {x.reason} · {x.by?.name}</li>))}</ul>}
     </section>

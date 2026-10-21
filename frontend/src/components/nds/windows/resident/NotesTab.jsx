@@ -98,7 +98,7 @@ export default function NotesTab({ resident, manage = false }) {
   const matches = (n) => words.every((w) => hay(n).includes(w));
   const counts = all.filter((n) => matches(n)).reduce((a, n) => ({ ...a, [n.category]: (a[n.category] || 0) + 1 }), {});
   const notes = all.filter((n) => (filter === "all" || n.category === filter) && matches(n));
-  const openConduct = () => openWindow("re_conduct", { title: "Conduct", description: "Demerit notices, conduct score (100-point scale) and incident history per resident", resident });
+  const openConduct = () => openWindow("re_conduct", { title: "Conduct", description: "NCN notices, conduct score (100-point scale) and incident history per resident", resident });
   const chip = (id, text, n) => (
     <button key={id} type="button" onClick={() => setFilter(id)} data-testid={`notes-filter-${id}`}
       className={`font-mono text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-full border transition-colors ${filter === id ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{text} · {n}</button>

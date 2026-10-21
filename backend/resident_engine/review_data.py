@@ -118,7 +118,7 @@ async def gather(db, rid: str, days: int) -> tuple[dict, str, list]:
     L += ["SAVINGS REQUESTS:"] + [f"- {s['requested_at'][:10]} {s['request_type']} {_money(s['amount'])} · {s.get('status')} · {_clip(s.get('reason'), 80)}" for s in savings_req]
     L += ["CHECK-INS (room ready, curfew etc.):"] + [f"- {c['occurred_at'][:10]} {c.get('type')} · {c.get('status')} {_clip(c.get('notes'), 80)}" for c in checkins]
     L += ["CASE NOTES:"] + [f"- {n['created_at'][:10]} [{n.get('category')}] {(n.get('author') or {}).get('name', '')}: {_clip(n.get('body'))}" for n in notes]
-    L += ["DEMERITS:"] + [f"- {c['incident_at'][:10]} {c.get('infraction_label')} · {c.get('points')} pts{' · VOIDED' if c.get('voided') else ''} · "
+    L += ["NCNs (Non Compliance Notices):"] + [f"- {c['incident_at'][:10]} {c.get('infraction_label')} · {c.get('points')} pts{' · VOIDED' if c.get('voided') else ''} · "
                           f"{_clip(c.get('notes'), 200)}" for c in conduct]
     L += ["INCIDENTS:"] + [f"- {i['incident_date']} {i.get('incident_type')} ({i.get('severity') or 'n/a'}): {_clip(i.get('summary') or i.get('description'))}"
                            for i in incidents]

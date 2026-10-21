@@ -82,10 +82,10 @@ export const FIX_GUIDES = {
   conduct_low: {
     title: "Conduct score is low",
     steps: [
-      "Open the resident's demerits and read the last few entries.",
+      "Open the resident's NCNs and read the last few entries.",
       "Book a one-on-one with the resident in the Scheduler to go over them.",
       "Write a corrective plan in a case note (Campus Residents → Notes).",
-      "Make sure any unsigned demerits get the resident's signature.",
+      "Make sure any unsigned NCNs get the resident's signature.",
     ],
     go: (c) => campus(c.residentId, "notes"),
   },

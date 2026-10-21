@@ -18,7 +18,7 @@ const RecordForm = ({ rid, onDone }) => {
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const save = async (e) => {
     e.preventDefault(); setErr(null);
-    try { await reApi.post("/conduct", { ...f, resident_id: rid, points: Number(f.points) }); toast.success("Demerit recorded"); onDone(); }
+    try { await reApi.post("/conduct", { ...f, resident_id: rid, points: Number(f.points) }); toast.success("NCN recorded · $10.00 restitution added to Penalties to verify"); onDone(); }
     catch (x) { setErr(errMsg(x)); }
   };
   return (
@@ -32,7 +32,7 @@ const RecordForm = ({ rid, onDone }) => {
           <option value="pending">Awaiting signature</option><option value="signed">Signed</option><option value="not_required">Not required</option>
         </select></label>
       <label className="col-span-2 md:col-span-3"><span className={labelCls}>Notes</span><input value={f.notes} onChange={set("notes")} data-testid="conduct-notes" className={inputCls} /></label>
-      <GoldButton type="submit" disabled={!f.infraction_label.trim()} data-testid="conduct-record-submit">Record demerit</GoldButton>
+      <GoldButton type="submit" disabled={!f.infraction_label.trim()} data-testid="conduct-record-submit">Record NCN · $10.00</GoldButton>
       <div className="col-span-full"><ErrorLine testId="conduct-record-error">{err}</ErrorLine></div>
     </form>
   );
@@ -42,7 +42,7 @@ const Entry = ({ x, isSuper, onDone }) => {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
   const voidIt = async () => {
-    try { await reApi.patch(`/conduct/${x.id}/void`, { reason }); toast.success("Demerit voided"); onDone(); } catch (e) { toast.error(errMsg(e)); }
+    try { await reApi.patch(`/conduct/${x.id}/void`, { reason }); toast.success("NCN voided"); onDone(); } catch (e) { toast.error(errMsg(e)); }
   };
   return (
     <li data-testid={`conduct-entry-${x.id}`} className={`px-3 py-2 text-sm ${x.voided ? "opacity-50" : ""}`}>
@@ -86,9 +86,9 @@ function ConductView({ resident }) {
       </div>
       <RecordForm rid={resident.id} onDone={load} />
       <div>
-        <div className={labelCls}>Demerit notices · newest first</div>
+        <div className={labelCls}>NCN notices · newest first</div>
         {d.entries.length ? <ul className="divide-y divide-white/5 border border-white/5 rounded-sm">{d.entries.map((x) => <Entry key={x.id} x={x} isSuper={isSuper} onDone={load} />)}</ul>
-          : <Empty testId="conduct-empty">No demerits.</Empty>}
+          : <Empty testId="conduct-empty">No NCNs.</Empty>}
       </div>
       <div data-testid="conduct-incidents">
         <div className={labelCls}>Incident reports · {d.incidents.length}</div>

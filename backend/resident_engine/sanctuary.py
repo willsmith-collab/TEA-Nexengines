@@ -301,7 +301,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         if not (is_sa(user) or has(user, "case_manager")):
             raise HTTPException(status_code=403, detail="Only Super Admins and case managers can assign NCNs")
         reason = _note(body.reason, "A reason")
-        inc = await I.find_one({"id": iid}, {"_id": 0})
+        inc = await I.find_one({**(await inc_scope(user)), "id": iid}, {"_id": 0})
         if not inc:
             raise HTTPException(status_code=404, detail="Incident not found")
         if not body.resident_ids or any(x not in inc["resident_ids"] for x in body.resident_ids):

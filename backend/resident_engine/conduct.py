@@ -1,4 +1,4 @@
-"""Conduct ledger — demerit notices per resident with a 100-point conduct score. Standalone Resident Engine card."""
+"""Conduct ledger — NCN (Non Compliance Notice) entries per resident, each with a $10 restitution, with a 100-point conduct score. Standalone Resident Engine card."""
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,6 +8,7 @@ from .access import require_cm, require_sa, resident_for
 from .common import C, actor, new_id, now
 
 START_SCORE = 100
+NCN_AMOUNT = 10.0
 SIGNATURE = ("signed", "pending", "not_required")
 
 
@@ -44,6 +45,15 @@ def build(db, get_user) -> APIRouter:
         live = [x for x in rows if not x.get("voided")]
         return {"start_score": START_SCORE, "score": score, "points": sum(x["points"] for x in live), "count": len(live), "entries": rows[::-1]}
 
+    async def _void_restitution(d: dict, user, reason: str) -> None:
+        """The NCN's $10 comes off too — unless a session already added it to the loan (then fix it on the loan)."""
+        from finance_engine.common import reverse_row  # noqa: PLC0415
+        pen = d.get("penalty_id") and await db.fin_penalties.find_one({"id": d["penalty_id"], "status": "issued"}, {"_id": 0})
+        txn = pen and await db.fin_transactions.find_one({"id": pen["ledger_txn_id"], "voided": {"$ne": True}, "to_loan": {"$exists": False}}, {"_id": 0})
+        if txn:
+            await reverse_row(db, user, txn, reason, "NCN voided · restitution removed")
+            await db.fin_penalties.update_one({"id": pen["id"]}, {"$set": {"status": "voided", "voided": True, "reviewed_by": actor(user), "reviewed_at": now(), "review_notes": reason}})
+
     @r.get("/residents/{rid}")
     async def resident_conduct(rid: str, user=Depends(get_user)):
         await resident_for(db, user, rid)
@@ -61,23 +71,28 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail=f"signature_status must be one of {list(SIGNATURE)}")
         if not body.infraction_label.strip():
             raise HTTPException(status_code=422, detail="An infraction is required")
-        doc = {"id": new_id(), **body.model_dump(), "recorded_by": actor(user), "voided": False, "created_at": now(),
-               "history": [_hist(user, None, "recorded", body.notes.strip())]}
+        from finance_engine.penalties import PenaltyIn, issue  # noqa: PLC0415
+        did = new_id()
+        pen = await issue(db, user, PenaltyIn(resident_id=body.resident_id, penalty_type="restitution", amount=NCN_AMOUNT,
+                                              reason=f"NCN · {body.infraction_label.strip()}", reference_id=did, reference_type="re_conduct_ledger"))
+        doc = {"id": did, **body.model_dump(), "recorded_by": actor(user), "voided": False, "created_at": now(), "penalty_id": pen["id"],
+               "restitution": NCN_AMOUNT, "history": [_hist(user, None, "recorded", body.notes.strip())]}
         await L.insert_one(dict(doc))
         return doc
 
     @r.patch("/{did}/void")
     async def void(did: str, body: VoidIn, user=Depends(get_user)):
-        require_sa(user, "void demerits")
+        require_sa(user, "void NCNs")
         if not body.reason.strip():
-            raise HTTPException(status_code=422, detail="A reason is required to void a demerit")
+            raise HTTPException(status_code=422, detail="A reason is required to void an NCN")
         d: Optional[dict] = await L.find_one({"id": did}, {"_id": 0})
         if not d:
-            raise HTTPException(status_code=404, detail="Demerit not found")
+            raise HTTPException(status_code=404, detail="NCN not found")
         if d.get("voided"):
-            raise HTTPException(status_code=409, detail="Demerit is already voided")
+            raise HTTPException(status_code=409, detail="NCN is already voided")
         await L.update_one({"id": did, "voided": False}, {"$set": {"voided": True, "voided_by": actor(user), "voided_at": now()},
                                                          "$push": {"history": _hist(user, "recorded", "voided", body.reason.strip())}})
+        await _void_restitution(d, user, body.reason.strip())
         return await L.find_one({"id": did}, {"_id": 0})
 
     return r

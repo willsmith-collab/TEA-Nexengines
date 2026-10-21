@@ -23,7 +23,7 @@ TYPES = {
     "loan_repaid": "Loan repayment",
     "savings_deposit": "Into custody savings",
     "savings_withdrawal": "Out of custody savings",
-    "penalty": "Demerit restitution, portal breach charge, forfeiture",
+    "penalty": "NCN restitution, portal breach charge, forfeiture",
     "paycheck_split": "Gross paycheck intake, splits into bucket rows",
     "outside_income": "Self-reported outside income",
     "recoupment": "Agency or foundation recoupment",

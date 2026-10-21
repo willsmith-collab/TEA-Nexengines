@@ -121,7 +121,7 @@ export const PAYCHECK_CHIP = {
   pending_verification: ["yellow", "Pending"], verified: ["green", "Verified"], flagged: ["red", "Flagged"], voided: ["grey", "Voided"], none: ["grey", "None"],
 };
 export const REQUEST_CHIP = { pending: ["yellow", "Pending"], approved: ["green", "Approved"], denied: ["red", "Denied"], voided: ["grey", "Voided"] };
-export const PENALTY_TYPE_CHIP = { demerit: ["orange", "Demerit"], portal_breach: ["red", "Portal breach"], restitution: ["purple", "Restitution"], forfeiture: ["darkred", "Forfeiture"] };
+export const PENALTY_TYPE_CHIP = { demerit: ["orange", "NCN"], portal_breach: ["red", "Portal breach"], restitution: ["purple", "Restitution"], forfeiture: ["darkred", "Forfeiture"] };
 export const PENALTY_STATUS_CHIP = { issued: ["yellow", "Issued"], paid: ["green", "Paid"], waived: ["blue", "Waived"], voided: ["grey", "Voided"] };
 export const INVOICE_CHIP = { draft: ["grey", "Draft"], submitted: ["yellow", "Submitted"], approved: ["blue", "Approved"], paid: ["green", "Paid"], voided: ["darkgrey", "Voided"] };
 export const VENDOR_TYPE_CHIP = { landlord: ["blue", "Landlord"], labor: ["orange", "Labor"], vendor: ["grey", "Vendor"] };

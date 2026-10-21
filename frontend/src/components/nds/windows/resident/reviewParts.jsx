@@ -1,7 +1,7 @@
 import React from "react";
 import { Pill } from "@/components/nds/windows/resident/ui";
 
-const COUNT_LABELS = [["notes", "Notes"], ["demerits", "Demerits"], ["demerit_points", "Points"], ["incidents", "Incidents"],
+const COUNT_LABELS = [["notes", "Notes"], ["demerits", "NCNs"], ["demerit_points", "Points"], ["incidents", "Incidents"],
   ["incident_notes", "Incident notes"], ["pillar_answers", "Pillar answers"], ["homework_verified", "Homework verified"],
   ["homework_overdue", "Homework overdue"], ["restitution", "Restitution $"], ["memos", "Memos"], ["shifts_scheduled", "Shifts"],
   ["paychecks", "Paychecks"], ["gross_income", "Gross $"], ["savings_change", "Savings change $"], ["savings_balance", "Savings $"],

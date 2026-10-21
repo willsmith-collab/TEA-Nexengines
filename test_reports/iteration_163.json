@@ -1,0 +1,38 @@
+{
+  "summary": "Tested list search + sort tabs (ListTools) and incident NCN. Backend: 5/5 pytest pass in test_incident_ncn.py. It checks: plain user and house manager get 403; unknown incident gives 404; blank reason, empty resident_ids, a resident not on the incident, or a mix of valid and invalid residents give 422, and nothing is written; SA assigns 2 NCNs (a repeated id is only charged once), which creates 2 fin_penalties rows (restitution, $10, reference_type re_incidents, status issued, reason starts with 'NCN') plus 2 penalty-bucket debits; incident.ncns and history show '2 NCN(s) · $20.00'; the charge appears in GET /fin/loans/{rid}/pending; a case manager can add a 2nd NCN. UI (SA, 1920px): Incidents > Z-TEST incident > NCN panel: submit is disabled until a resident and a reason are chosen; the label reads 'Assign 2 NCNs · $20.00'; after submit the toast shows, the list has 2 rows, the field reads 'NCNs 2 · $20.00 restitution', the buttons read '· 1 NCN', and the selection resets. ListTools checked on rd (Review, Rent, Money), ck-board, pillar-board, problems, fin-paycheck, fin-savings, fin-penalties and fin-rent. The right tabs show per list (rd: urgent/az/za, plus owed on rent/money; date lists add new/old; savings: name only; penalties: owed; rent/fee: all 6). A–Z, Z–A, Newest, Oldest, Most owed and search all work; switching back to Most urgent restores the original order; 'Nobody matches that name.' shows; reopening the rd sheet resets the search and Most urgent. Rent Roll was checked with 3 seeded Z-TEST rows: name sort, period date sort, balance_due sort and search are all correct. At 390px the sort tabs wrap onto 2 lines with no horizontal overflow (rd sheet, fin-rent). One issue found: Most owed on the Money Dashboard card does nothing.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/re/sanctuary/incidents/{iid}/ncn", "issue": "Skips the incident visibility scope (inc_scope). A case manager can only see incidents they reported (GET /incidents/{iid} is scoped), but can assign NCNs on ANY incident by id. Confirmed in a test: the CM added an NCN to an incident the SA filed. Use find_one({**await inc_scope(user), 'id': iid}) for non-SA users."},
+      {"endpoint": "POST /api/re/sanctuary/incidents/{iid}/ncn", "issue": "NCNs can be added to closed or resolved incidents, and there is no undo/void path from the incident (the penalty must be voided separately in Penalties, and incident.ncns stays stale). Product decision; flagging only."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ResidentDashboard CardSheet: Money card 'Most owed'", "issue": "owedOf reads '$' from the row text, but Money card rows say '12 paycheck(s) owed from invoices · not logged' with no '$' amount. Every row gets owed=0, so Most owed leaves the Most urgent order (James 12, Joseph 2, Holly 1, Angelia 1, Kenneth 10, Dustin 8). Either send a numeric owed field in the dashboard payload for each person (best), or parse the paycheck count, or hide Most owed on money. The Rent card had 0 people needing action, so its owed sort could not be checked on live data.", "selector": "[data-testid='rd-sort-owed']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Incident detail NCN panel", "issues": ["The panel shows for anyone who can open an incident (incl. house_manager), but only SA/case_manager can submit. A house manager gets a 403 toast. Hide the panel or make it read-only for users who can't assign.", "Resident buttons show 'Resident' until the full /residents?status=all list loads. That fetch runs every time an incident is opened just to get 1-3 names."]},
+      {"screen": "Mobile 390px rd sheet", "issues": ["Names are cut off hard ('James …', 'Josep…') because Fix here / Start session / Open resident sit on the same line. This is not new and not caused by ListTools."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_incident_ncn.py", "/app/backend/tests/ui_ncn_fixture.py", "/app/backend/tests/ui_rentroll_fixture.py", "/app/test_reports/pytest/pytest_ncn.xml"],
+  "action_items": [
+    "Fix Most owed on the Money Dashboard card (no '$' in the row text, so the sort does nothing). Give each person a numeric owed field from the backend, or drop the tab for money.",
+    "Apply inc_scope in assign_ncn for non-SA users (a case manager can add NCNs to incidents they can't see).",
+    "Hide the NCN panel (or make it read-only) for users who are not SA or case manager."
+  ],
+  "critical_code_review_comments": [
+    "assign_ncn is not atomic: issue() runs per resident, then $push. If a later issue() fails, earlier penalties exist without being recorded in incident.ncns.",
+    "NcnPanel hardcodes $10 (sel.length * 10 and the fields text); the backend has NCN_AMOUNT. Return the amount from the API, or add it to the incident payload, so they can't drift.",
+    "ListTools 'old' comparator: (ts||Infinity)-(ts||Infinity) gives NaN when both rows have no date. Engines treat NaN as 0, so this is harmless, but explicit handling is cleaner.",
+    "Filing an incident sends real SMS fan-out (sms_sent: 3 recipients) even for Z-TEST fixtures. Test fixtures that create incidents send real texts to SAs/CAOs."
+  ],
+  "updated_files": ["/app/backend/tests/test_incident_ncn.py", "/app/backend/tests/ui_ncn_fixture.py", "/app/backend/tests/ui_rentroll_fixture.py"],
+  "success_rate": {"backend": "100% (5/5)", "frontend": "~95% (all ListTools lists and the NCN UI work; Money card Most owed does nothing)"},
+  "seed_data_creation": "Temporary only, all removed: Z-TEST-ncn* users/property/residents/incident/penalties/txns (pytest self-cleans); Z-TEST-ncnui fixture (teardown run: 1 incident, 2 penalties, 2 txns, 2 residents, 1 property removed); Z-TEST-rr rent roll fixture (3 rows + 3 residents removed). Verified 0 leftovers.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Load env: set -a; . backend/.env; . frontend/.env; set +a. Run pytest backend/tests/test_incident_ncn.py (it cleans up after itself; it creates an incident, which sends a real SMS fan-out). For the UI: python backend/tests/ui_ncn_fixture.py setup prints iid/rids; then /admin/login > nds-cap-pop-cap_re_incidents > re-inc-row-{iid} > re-inc-ncn. Run teardown afterwards. Windows open via nds-cap-pop-{cap}: cap_re_checkin (ck-board), cap_pillar_board, cap_ops_problems (problems), cap_fin_02 paychecks, cap_fin_03 savings, cap_fin_04 penalties, cap_fin_07 rent roll (prefix fin-rent), cap_fin_08 program fees (prefix fin-fee). The live DB has 0 non-archived rent-roll / program-fee rows; use ui_rentroll_fixture.py setup/teardown (residents must be status active, or the list hides them)."
+}

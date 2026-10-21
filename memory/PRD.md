@@ -701,3 +701,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 · All staff see all residents
 - Owner decision: staff with the case_manager permission see every resident, not just ones assigned to them. Before this, 0 of 126 residents had a case manager assigned, so Heather and Andrew saw an empty list. `resident_scope` returns {}, `scoped_ids` returns None, and the list_residents / staff_resident filters were removed.
+
+## 2026-06 · Search/sort on resident lists + NCN
+- `components/nds/ListTools.jsx`: name search and sort tabs (Most urgent default, Name A–Z/Z–A, Newest/Oldest when the list has dates, Most owed on money lists). Used on Resident Dashboard sheets, Check-ins board, Pillar board, finance rosters, Rent roll / Program fees, and the Problems inbox. Each list always opens on Most urgent.
+- NCN on incident reports: `POST /api/re/sanctuary/incidents/{iid}/ncn` charges a $10 restitution per resident. The charge waits in "Penalties to verify", then goes to the loan at the next session. Scoped by inc_scope; the panel only shows for SA or case managers.
+- "Demerit" is renamed "NCN" everywhere staff see it (the data key stays `demerit`). Recording an NCN in Conduct also charges $10 restitution; voiding it removes the $10 if it hasn't reached the loan yet. Tested: iteration_163 plus a curl check.

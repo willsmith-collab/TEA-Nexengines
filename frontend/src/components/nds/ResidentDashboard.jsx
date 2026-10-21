@@ -45,7 +45,7 @@ function CardSheet({ c, onClose, onChanged }) {
   useEffect(() => { setTab("need"); setFixing(null); setQ(""); setSort("urgent"); }, [c?.key]);
   const fixable = c && canFixHere(c.key);
   const owedOf = (p) => Number((p.text.match(/\$([\d,]+(?:\.\d+)?)/) || [])[1]?.replace(/,/g, "")) || 0;
-  const get = { name: (p) => p.name, ...(c && ["rent", "money"].includes(c.key) ? { owed: owedOf } : {}) };
+  const get = { name: (p) => p.name, ...(c && c.key === "rent" ? { owed: owedOf } : {}) };
   const list = c ? sortRows(c[tab], get, sort, q) : [];
   return (
     <Sheet open={!!c} onOpenChange={(o) => !o && onClose()}>
