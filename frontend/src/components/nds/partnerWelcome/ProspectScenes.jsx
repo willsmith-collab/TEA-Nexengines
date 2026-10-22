@@ -96,11 +96,11 @@ const EXPECT = [["$300 / week program fee", "$175 housing + $125 case management
   ["NCN accountability", "$10 restitution each · repeated NCNs → PMC review", AlertTriangle], ["Unannounced testing", "Drug & alcohol tests at any time", FlaskConical],
   ["Records consent", "Shared with the agencies working for you", ShieldCheck]];
 const Expect = () => (
-  <div className="h-full flex flex-col justify-center gap-1.5">
+  <div className="h-full flex flex-col justify-center gap-1 sm:gap-1.5 pt-3">
     <motion.div {...up(0)} className="text-[10px] uppercase tracking-[0.25em] text-[#d4a017] pb-1">Know before you say yes</motion.div>
     {EXPECT.map(([t, s, Icon], n) => (
-      <motion.div key={t} {...up(0.15 + n * 0.25)} className="flex items-start gap-2.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2">
-        <Icon className="h-4 w-4 text-[#d4a017] mt-0.5 shrink-0" /><div className="min-w-0"><div className="text-sm font-semibold leading-tight">{t}</div><div className="text-[11px] text-white/55 leading-snug">{s}</div></div>
+      <motion.div key={t} {...up(0.15 + n * 0.25)} className="flex items-start gap-2.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 sm:py-2">
+        <Icon className="h-4 w-4 text-[#d4a017] mt-0.5 shrink-0" /><div className="min-w-0"><div className="text-sm font-semibold leading-tight">{t}</div><div className="hidden sm:block text-[11px] text-white/55 leading-snug">{s}</div></div>
       </motion.div>))}
   </div>
 );
@@ -112,7 +112,7 @@ export function ProspectScene({ step, name }) {
   const Comp = MAP[step.scene];
   return (
     <div data-testid={`rw-scene-${step.scene}`} className="relative h-full overflow-y-auto overflow-x-hidden rounded-3xl border border-white/10 bg-[#0b0814]/80 p-5 sm:p-7 shadow-2xl">
-      <span className="absolute right-4 top-3 z-20 text-[9px] uppercase tracking-[0.25em] text-white/30">The Exchange Alliance</span>
+      {step.scene !== "expect" && <span className="absolute right-4 top-3 z-20 text-[9px] uppercase tracking-[0.25em] text-white/30">The Exchange Alliance</span>}
       {step.scene === "cover" || step.scene === "finale" ? <Cover name={name} finale={step.scene === "finale"} kicker="Your fresh start" finaleKicker="Welcome home" /> : <Comp />}
     </div>
   );
@@ -120,6 +120,6 @@ export function ProspectScene({ step, name }) {
 
 export const PROSPECT_COPY = {
   kicker: "Your welcome", title: (d) => <>Welcome{d.first_name && d.first_name !== "there" ? <>, <span className="bg-gradient-to-r from-[#f0d27a] to-[#d4a017] bg-clip-text text-transparent">{d.first_name}</span></> : ""}. This is your reset.</>,
-  replayTitle: "Resident welcome", text: "In about six minutes you'll see who we are, how the C2C journey works, and exactly what we expect, so you can make an informed decision.",
+  replayTitle: "Resident welcome", text: "In a few minutes you'll see who we are, how the C2C journey works, and exactly what we expect, so you can make an informed decision.",
   finish: "I've watched it",
 };

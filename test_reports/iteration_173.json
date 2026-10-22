@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the prospective-resident welcome end to end. Backend: 17/17 new pytest pass (test_prospect_welcome.py), plus 26/26 regression pass (referral questionnaire and partner welcome). Covered: GET /api/prospect-welcome returns 401 without auth and, for both partner and SA, 14 steps including the 'expect' scene with every commitment phrase, NCN wording and no Demerit/100-Point; desk and public audio return audio/mpeg; audio index 14 or -1 returns 404; welcome-link returns 422 without a phone and 404 on another partner's questionnaire (welcome-watched too); welcome-link returns {link: BASE/welcome/<token>, sms_status=gateway_error}; GET questionnaire has no welcome_link or token_hash, only welcome_link_sent_at; public GET returns first_name and 14 steps with watched=false; a bad token returns 404 on GET, audio and watched; public watched sets via own_phone, then the questionnaire, the public watched flag and the list row 'watched' all update; in-person watched sets via in_person; resending the link invalidates the old token. Frontend at 1920 (QA partner): the q-welcome-preview replay works (free Next, pw-close). WelcomeBar: Text link shows q-welcome-link plus a 'Welcome link sent · gateway_error' toast, and the button changes to 'Text link again'. Play for applicant opens must-listen mode: Next stays disabled until the narration finishes, and pw-close-start and pw-close are both there. It auto-advanced through all 14 steps at 16x audio speed. pw-finish 'I've watched it' records the watch, and the status changes to 'Applicant watched the welcome with you · <date>'. Public /welcome/<token> at 390: the start screen says 'Welcome, Test. This is your reset.', has no close button and no horizontal overflow (scrollWidth 390). All 14 rw-scene-* scenes rendered, and the expect scene lists all commitments. Finishing shows rw-done 'Thanks for watching.', the questionnaire then shows 'on their phone', and the list row shows a 'WATCHED WELCOME' chip. Regression: nds-partner-welcome-replay opens partner-welcome in replay mode (12 steps, Next works, close works). No page errors.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/par/questionnaires/{qid}/welcome-link", "issue": "The link origin comes from the client Origin/Referer header, so a crafted request could SMS a link to an attacker's domain. Use a configured public base URL (env) instead."},
+    {"endpoint": "POST /api/prospect-welcome/public/{token}/watched", "issue": "Tokens never expire and the endpoint has no rate limit. Low risk, but consider a TTL (e.g. 30 days)."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Public /welcome/<bad token>", "issue": "Shows the generic 'Couldn't load your welcome. Refresh to try again.' instead of the backend 404 detail ('This link isn't valid anymore. Ask your referring agent to resend it.'). Refreshing won't help the applicant.", "affected_selectors": ["[data-testid='pw-error']"]}
+    ],
+    "design_issues": [
+      {"screen": "Public welcome, 'expect' scene at 390x844", "issues": ["The 7-item commitment list is taller than the scene card (48vh/min 340px). The 'Records consent' row is clipped and needs an inner scroll, and the 'THE EXCHANGE ALLIANCE' watermark overlaps the first row. Consider a compact list on mobile or a taller scene for 'expect'."]},
+      {"screen": "Prospect welcome start screen", "issues": ["Copy says 'In about six minutes…' but the computed meta line says 'About 5 minutes'. Make them match."]},
+      {"screen": "WelcomeBar", "issues": ["The 'Text link again' ghost button looks faded/disabled after a link is sent (low contrast). It's still clickable."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_prospect_welcome.py", "/app/test_reports/pytest/pytest_prospect_welcome.xml"],
+  "action_items": [
+    "Fix the mobile clipping and watermark overlap in the 'expect' scene (ProspectScenes.jsx)",
+    "Show the backend detail (invalid/expired link) on the public page when the token is bad",
+    "Align '~six minutes' copy with the computed minutes",
+    "Build the welcome link from a configured base URL, not the request Origin header"
+  ],
+  "critical_code_review_comments": [
+    "prospect_welcome.text_link trusts the Origin/Referer header for the SMS link (link-spoofing risk)",
+    "own_q only scopes partner_user. Any other authenticated user (any staff) can mark any questionnaire watched or text the link. This matches the existing questionnaire load(), so it may be intended.",
+    "_kick_warm stores one task forever. If narration fails, it never retries warming until restart (minor)."
+  ],
+  "updated_files": ["/app/backend/tests/test_prospect_welcome.py"],
+  "success_rate": {"backend": "100% (17/17 + 26/26 regression)", "frontend": "100% of functional flows; 3 minor design/UX issues"},
+  "seed_data_creation": "The test creates and deletes temporary questionnaires (applicant TESTRosa). On QA questionnaire f15d3c92 I unset welcome_watched/welcome_link before the UI test. It now has welcome_watched via own_phone and a welcome_link (token -RolvwOh-_qPB7EXuBL342OO4OFSvYyA).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sign in by POSTing /api/auth/sign-in, set localStorage nex_token, go to /admin, then click nds-cap-pop-cap_re_intake. Speed up must-listen tours with an add_init_script that overrides HTMLMediaElement.prototype.play to set muted and playbackRate=16; the full 14-step tour then finishes in about 30s. SMS to the fake number returns gateway_error, which is expected."
+}

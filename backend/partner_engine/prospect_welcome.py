@@ -132,6 +132,9 @@ def build(db, get_user, send_sms) -> APIRouter:
 
     async def by_token(token: str) -> dict:
         q = await db[COL].find_one({"welcome_link.token_hash": _sha(token)}, {"_id": 0})
+        from datetime import datetime, timedelta, timezone  # noqa: PLC0415
+        if q and datetime.fromisoformat(q["welcome_link"]["sent_at"]) < datetime.now(timezone.utc) - timedelta(days=30):
+            q = None
         if not q:
             raise HTTPException(status_code=404, detail="This link isn't valid anymore. Ask your referring agent to resend it.")
         return q

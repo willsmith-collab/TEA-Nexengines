@@ -746,3 +746,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Submit creates/updates par_referrals; referring official types signature; applicant gets SMS link -> public /consent/:token (14-day TTL). Section 8: 3 PMC leads approve/reject with typed signature + final notes (SA/PMC).
 - Convert referral -> resident copies answers into re_intake v2 (personal + encrypted health), links questionnaire.
 - Tested iteration_172 (backend 17/17; consent route fix by tester). Post-test: value validation, token TTL, mobile step select, status labels.
+
+## 2026-06 — Prospective-resident welcome (partner desk)
+- 14-step narrated tour (partner_engine/prospect_welcome.py, OpenAI TTS nova cached) from user's script; 100-Point -> NCN; added "What we expect" step (fees, savings, One-Hour Rule, 6-to-10, NCN $10, testing, records consent).
+- Frontend: generic NarratedTour (PartnerWelcome.jsx), ProspectScenes.jsx, ProspectWelcome.jsx; questionnaire WelcomeBar (Play for applicant -> records in_person; Text link -> SMS /welcome/:token public page, 30-day TTL, records own_phone); list "Resident welcome" preview + "Watched welcome" chip.
+- Tested iteration_173 (100%). Post-test fixes: bad-link message, compact expect scene on mobile, copy.
+- Known: SMS/consent links built from request Origin (CORS is "*"); consider PUBLIC_APP_URL env at deploy.

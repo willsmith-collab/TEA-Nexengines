@@ -50,7 +50,7 @@ export function NarratedTour({ load = () => apiClient.get("/partner-welcome"), a
   const audio = useRef(null);
   const fallback = useRef();
   const narration = useNarration(d?.steps, audioPath);
-  useEffect(() => { load().then((r) => setD(r.data)).catch(() => setError("Couldn't load your welcome. Refresh to try again.")); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load().then((r) => setD(r.data)).catch((e) => setError(e?.response?.status === 404 && typeof e.response.data?.detail === "string" ? e.response.data.detail : "Couldn't load your welcome. Refresh to try again.")); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const last = d ? d.steps.length - 1 : 0;
   const markHeard = (n) => setHeard((h) => ({ ...h, [n]: true }));
   const failed = () => { setLoading(false); clearTimeout(fallback.current); fallback.current = setTimeout(() => markHeard(i), Math.max(6000, d.steps[i].text.length * 55)); };
