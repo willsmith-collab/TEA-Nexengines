@@ -1,5 +1,6 @@
 """One sign-in for everyone: email (or resident mobile) + 6-digit PIN, or Google. No passwords.
 First-time / forgotten PIN: email a 6-digit code (and text it if a phone is on file), then choose a PIN."""
+from typing import Optional
 from datetime import datetime, timedelta, timezone
 import hashlib
 import re
@@ -20,6 +21,7 @@ MAX_FAILS, WAIT_MINUTES, CODE_MINUTES = 5, 1, 15
 class SignInIn(BaseModel):
     identifier: str
     pin: str
+    group: Optional[str] = None  # staff | partner | resident — the choice picked on the sign-in page
 
 
 class CodeIn(BaseModel):
@@ -99,6 +101,8 @@ def build(db, create_access_token, user_public, hash_password, verify_password, 
             ph = ident
             cands = [("resident", x) async for x in db.re_residents.find({"mobile_phone_hash": phone_hash(ph), "status": "active", "pin_hash": {"$exists": True}}, {"_id": 0})]
             cands += [("staff", u) async for u in db.users.find({"mobile_phone_number": ph, "pin_hash": {"$nin": [None, ""]}, "status": {"$ne": "disabled"}}, {"_id": 0})]
+        if body.group in ("staff", "partner", "resident"):
+            cands = [(k, d) for k, d in cands if k == body.group]
         for kind, d in cands:
             if verify_password(body.pin, d["pin_hash"]):
                 await db[ATTEMPTS].delete_one({"key": key})

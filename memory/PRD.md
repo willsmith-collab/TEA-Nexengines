@@ -752,3 +752,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Frontend: generic NarratedTour (PartnerWelcome.jsx), ProspectScenes.jsx, ProspectWelcome.jsx; questionnaire WelcomeBar (Play for applicant -> records in_person; Text link -> SMS /welcome/:token public page, 30-day TTL, records own_phone); list "Resident welcome" preview + "Watched welcome" chip.
 - Tested iteration_173 (100%). Post-test fixes: bad-link message, compact expect scene on mobile, copy.
 - Known: SMS/consent links built from request Origin (CORS is "*"); consider PUBLIC_APP_URL env at deploy.
+
+## 2026-06 — Sign-in opens on 3 choices
+- /login, /admin/login, /partner/login all start on Staff · Partner/Referring agency · Resident. Staff/Partner: email + PIN or Google; Resident: mobile number + PIN (+ email code, + resident-help link). Backend /api/auth/sign-in takes optional `group` and only matches that account type.
