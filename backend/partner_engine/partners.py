@@ -54,7 +54,8 @@ async def _summary(db, scope: dict) -> dict:
 
 def _invite_html(p: dict, url: str) -> str:
     return (f"<p>Hi {p['first_name']},</p><p>You've been invited to The Exchange Alliance partner portal.</p>"
-            f"<p><a href=\"{url}\">Set your password</a> (link expires in 72 hours).</p>")
+            f"<p><a href=\"{url}\">Set your 6-digit PIN</a> (link expires in 72 hours).</p>"
+            f"<p>After that, sign in at the TEA sign-in page: choose <b>Partner / Referring agency</b>, then your email and PIN (or Google).</p>")
 
 
 def build(db, get_user, send_email) -> APIRouter:

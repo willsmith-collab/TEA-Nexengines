@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import { btn, btnGold, btnRed, Chip, Empty, ErrorBox, field, Loading, useLoad, when } from "@/components/nds/windows/finance/parts";
 
-/** Send (or resend) the set-password invite; always shows the copyable one-time link (email may not deliver). */
+/** Send (or resend) the set-PIN invite; always shows the copyable one-time link (email may not deliver). */
 export function InviteBox({ rec, reload }) {
   const [inv, setInv] = useState(null);
   const [busy, setBusy] = useState(false);

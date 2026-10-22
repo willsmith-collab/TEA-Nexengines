@@ -31,7 +31,7 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
       if (isNew) {
         const { data } = await apiClient.post("/console/users", { name: f.name, email: f.email, role: f.role, title: f.title, mobile_phone_number: f.mobile_phone_number, staff_permissions });
         setSecret(data.temporary_password); setSent(data.email_sent ? f.email : "");
-        toast.success(data.email_sent ? `User created · sign-in details emailed to ${f.email}` : "User created · email not sent, share the password below");
+        toast.success(data.email_sent ? `User created · PIN setup steps emailed to ${f.email}` : "User created · email not sent. They can tap 'Get a code by email' on the sign-in page to set their PIN.");
       } else {
         const body = Object.fromEntries(FIELDS.filter((k) => (f[k] ?? "") !== (user[k] ?? "")).map((k) => [k, f[k]]));
         if (staff_permissions.sort().join() !== [...(user.staff_permissions || [])].sort().join()) body.staff_permissions = staff_permissions;
@@ -46,7 +46,7 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
   const resetPw = () => act(async () => {
     const { data } = await apiClient.post(`/console/users/${user.id}/reset-password`, { send_email: true });
     setSecret(data.temporary_password); setSent(data.email_sent ? user.email : "");
-  }, "Temporary password created");
+  }, "PIN cleared · setup email sent");
   const clearPin = () => window.confirm("Clear this user's PIN?") && act(() => apiClient.delete(`/console/users/${user.id}/pin`), "PIN cleared");
   const remove = () => window.confirm(`Remove ${user.name}? They lose all access immediately.`) &&
     act(async () => { await apiClient.delete(`/console/users/${user.id}`); onClose(); }, "User removed");
@@ -80,7 +80,7 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
         )}
         <div className="flex flex-wrap gap-2 justify-between pt-2">
           <div className="flex gap-2">
-            {!isNew && <Btn tone="muted" data-testid="staff-reset-password" onClick={resetPw}><KeyRound size={12} /> Reset &amp; email access</Btn>}
+            {!isNew && <Btn tone="muted" data-testid="staff-reset-password" onClick={resetPw}><KeyRound size={12} /> Reset PIN &amp; email setup</Btn>}
             {!isNew && user.has_pin && <Btn tone="red" data-testid="staff-clear-pin" onClick={clearPin}><ShieldOff size={12} /> Clear PIN</Btn>}
             {!isNew && !locked && <Btn tone="red" data-testid="staff-remove" onClick={remove}><Trash2 size={12} /> Remove</Btn>}
           </div>

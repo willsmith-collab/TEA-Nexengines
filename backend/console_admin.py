@@ -1,6 +1,5 @@
 """System Console · Accounts (Super Admin only): edit staff users, partner portal and resident portal accounts.
 Every change is appended to sys_console_audit (insert-only; secrets are never recorded)."""
-import secrets
 import uuid
 from datetime import datetime, timezone
 from typing import Callable, List, Optional
@@ -78,17 +77,6 @@ def staff_row(u: dict) -> dict:
             "staff_permissions": u.get("staff_permissions") or [], "created_at": u.get("created_at"),
             "must_change_password": bool(u.get("must_change_password")),
             "is_owner": False}
-
-
-def access_email_html(name: str, email: str, temp: str, login_url: str) -> str:
-    return f"""<div style="font-family:Georgia,serif;background:#0B0F19;color:#E2E8F0;padding:40px;max-width:560px;margin:0 auto">
-<h1 style="color:#D4AF37;font-size:22px;margin:0 0 20px">The Exchange Alliance · Your access</h1>
-<p style="line-height:1.6">Hi {name or 'there'},</p>
-<p style="line-height:1.6">An account has been set up for you. Sign in with the details below — you'll be asked to choose your own password right away.</p>
-<table style="margin:20px 0;font-size:15px"><tr><td style="color:#94A3B8;padding-right:16px">Login email</td><td><b>{email}</b></td></tr>
-<tr><td style="color:#94A3B8;padding-right:16px">Temporary password</td><td><b style="font-family:monospace;color:#F4D88A">{temp}</b></td></tr></table>
-<p style="margin:28px 0"><a href="{login_url}" style="background:#D4AF37;color:#0B0F19;padding:14px 28px;text-decoration:none;font-weight:bold">SIGN IN</a></p>
-<p style="font-size:12px;color:#94A3B8">If you weren't expecting this, you can ignore this email.</p></div>"""
 
 
 class AccessIn(BaseModel):
@@ -173,17 +161,16 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
             raise HTTPException(status_code=422, detail=f"Role must be one of {list(ROLES)}")
         if await db.users.find_one({"email": email}, {"_id": 1}):
             raise HTTPException(status_code=409, detail=f"A user with email {email} already exists")
-        temp = secrets.token_urlsafe(10)
         doc = {"id": str(uuid.uuid4()), "email": email, "name": body.name.strip(), "role": body.role,
                "title": (body.title or "").strip() or None, "status": "active",
                "mobile_phone_number": clean_phone(body.mobile_phone_number or ""), "sms_alerts_enabled": False,
-               "staff_permissions": clean_perms(body.staff_permissions), "password_hash": hash_password(temp),
-               "must_change_password": True, "created_at": now(), "created_by": who(user)}
+               "staff_permissions": clean_perms(body.staff_permissions), "password_hash": None,
+               "must_change_password": False, "created_at": now(), "created_by": who(user)}
         await db.users.insert_one(dict(doc))
         await audit(user, "staff", doc["id"], email, "created",
                     {k: {"from": None, "to": doc[k]} for k in ("name", "email", "role", "title", "staff_permissions")})
-        sent = await deliver_access(doc, temp, request, body.send_email)
-        return {"user": staff_row(doc), "temporary_password": temp, "email_sent": sent}
+        sent = await deliver_access(doc, "", request, body.send_email)
+        return {"user": staff_row(doc), "temporary_password": None, "email_sent": sent}
 
     @r.patch("/users/{uid}")
     async def edit_user(uid: str, body: StaffPatch, user=Depends(require_sa)):
@@ -346,10 +333,10 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
     async def partner_reset(pid: str, request: Request, user=Depends(require_sa)):
         p = await load_partner(pid)
         if p["status"] == "inactive":
-            raise HTTPException(status_code=409, detail="Activate the partner before sending a set-password link")
+            raise HTTPException(status_code=409, detail="Activate the partner before sending a PIN setup link")
         origin = request.headers.get("Origin") or request.headers.get("Referer") or str(request.base_url)
         inv = await make_invite(db, p, origin.split("/admin")[0])
-        await audit(user, "partner", pid, p["email"], "password_link_issued", {"set_password_link": {"from": None, "to": "issued (72h)"}})
+        await audit(user, "partner", pid, p["email"], "pin_link_issued", {"set_pin_link": {"from": None, "to": "issued (72h)"}})
         return inv
 
     # ---------- resident portal accounts ----------

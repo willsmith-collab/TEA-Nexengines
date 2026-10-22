@@ -1,6 +1,6 @@
 """Partner-only auth: own password hash in par_partners, own JWT type ('partner_access') that staff endpoints reject.
 
-Invite → one-time set-password token (sha256-hashed, 72h, single use) → partner sets password → active.
+Invite → one-time set-PIN token (sha256-hashed, 72h, single use) → partner sets a 6-digit PIN → active; then signs in on the TEA sign-in page.
 Brute force: 5 failed logins per account email → 15 minute lockout (ingress IPs vary, so email is the key).
 """
 import hashlib
@@ -61,7 +61,7 @@ async def make_invite(db, partner: dict, origin: str) -> dict:
     exp = (datetime.now(timezone.utc) + timedelta(hours=INVITE_HOURS)).isoformat()
     await db[C["invite_tokens"]].insert_one({"id": new_id(), "partner_id": partner["id"], "token_hash": _sha(token),
                                              "expires_at": exp, "used_at": None, "created_at": now()})
-    return {"invite_url": f"{origin.rstrip('/')}/partner/set-password?token={token}", "expires_at": exp}
+    return {"invite_url": f"{origin.rstrip('/')}/partner/set-pin?token={token}", "expires_at": exp}
 
 
 def build_dependency(db):
@@ -88,9 +88,9 @@ class LoginIn(BaseModel):
     password: str
 
 
-class SetPasswordIn(BaseModel):
+class SetPinIn(BaseModel):
     token: str
-    password: str
+    pin: str
 
 
 async def _invite_row(db, token: str) -> dict:
@@ -131,22 +131,21 @@ def build(db, get_partner) -> APIRouter:
         p = await db[C["partners"]].find_one({"id": row["partner_id"]}, {"_id": 0, "email": 1, "first_name": 1})
         return {"email": p["email"], "first_name": p["first_name"], "expires_at": row["expires_at"]}
 
-    @r.post("/set-password")
-    async def set_password(body: SetPasswordIn):
-        if len(body.password) < 8:
-            raise HTTPException(status_code=422, detail="Password must be at least 8 characters")
+    @r.post("/set-pin")
+    async def set_pin(body: SetPinIn):
+        if not (body.pin.isdigit() and len(body.pin) == 6):
+            raise HTTPException(status_code=422, detail="Your PIN must be exactly 6 digits")
         row = await _invite_row(db, body.token)
-        res = await db[C["invite_tokens"]].update_one({"id": row["id"], "used_at": None}, {"$set": {"used_at": now()}})
-        if not res.modified_count:
-            raise HTTPException(status_code=400, detail="This invite link is invalid or has expired")
         p = await db[C["partners"]].find_one({"id": row["partner_id"]}, PUBLIC_EXCLUDE)
         if p["status"] == "inactive":
             raise HTTPException(status_code=403, detail="Your partner account is not active")
-        upd = {"password_hash": hash_pw(body.password), "password_set_at": now(), "last_login_at": now()}
-        entry = {**history_entry(None, p["status"], "active", "Password set from invite"), "actor": system_actor(p)}
-        await db[C["partners"]].update_one({"id": p["id"]}, {"$set": {**upd, "status": "active"},
+        res = await db[C["invite_tokens"]].update_one({"id": row["id"], "used_at": None}, {"$set": {"used_at": now()}})
+        if not res.modified_count:
+            raise HTTPException(status_code=400, detail="This invite link is invalid or has expired")
+        entry = {**history_entry(None, p["status"], "active", "PIN set from invite"), "actor": system_actor(p)}
+        await db[C["partners"]].update_one({"id": p["id"]}, {"$set": {"pin_hash": hash_pw(body.pin), "pin_updated_at": now(), "status": "active"},
                                                             "$push": {"history": entry}})
-        return {"token": partner_token(p["id"]), "partner": {**p, "status": "active"}}
+        return {"ok": True, "email": p["email"]}
 
     @r.get("/me")
     async def me(partner=Depends(get_partner)):

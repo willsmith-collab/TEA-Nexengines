@@ -46,7 +46,7 @@ export default function PartnerLoginPage() {
         {error && <p data-testid="partner-login-error" className="text-sm text-red-300">{error}</p>}
         <button type="submit" disabled={busy} data-testid="partner-login-submit" className={goldBtn}>{busy && <Loader2 className="h-4 w-4 animate-spin" />} Sign in</button>
       </form>
-      <p className="text-sm text-white/50">First time here? Use the set-password link from your invite email. Staff sign in at <a href="/admin/login" className="text-[#d4a017] hover:underline">/admin/login</a>.</p>
+      <p className="text-sm text-white/50">First time here? Use the set-PIN link from your invite email. Staff sign in at <a href="/admin/login" className="text-[#d4a017] hover:underline">/admin/login</a>.</p>
     </PortalShell>
   );
 }

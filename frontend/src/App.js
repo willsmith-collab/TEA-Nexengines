@@ -54,7 +54,7 @@ import ResidentPortalPage from "@/pages/ResidentPortalPage";
 import PortalLoginPage from "@/pages/PortalLoginPage";
 import DocSignPage from "@/pages/DocSignPage";
 import PublicSchedulePage, { PublicScheduleCancelPage } from "@/pages/PublicSchedulePage";
-import PartnerSetPasswordPage from "@/pages/partner/PartnerSetPasswordPage";
+import PartnerSetPinPage from "@/pages/partner/PartnerSetPinPage";
 import OsPage from "@/pages/OsPage";
 import WindowTabPage from "@/pages/WindowTabPage";
 import NewBriefPage from "@/pages/NewBriefPage";
@@ -175,7 +175,8 @@ const AppRoutes = () => {
           <Route path="/partner/login" element={<SignInPage />} />
           <Route path="/consent/:token" element={<ConsentPage />} />
           <Route path="/welcome/:token" element={<ProspectWelcomePage />} />
-          <Route path="/partner/set-password" element={<PartnerSetPasswordPage />} />
+          <Route path="/partner/set-pin" element={<PartnerSetPinPage />} />
+          <Route path="/partner/set-password" element={<PartnerSetPinPage />} />
           <Route path="/partner" element={<Navigate to="/admin" replace />} />
           <Route path="/doc/sign" element={<DocSignPage />} />
           <Route path="/schedule" element={<PublicSchedulePage />} />

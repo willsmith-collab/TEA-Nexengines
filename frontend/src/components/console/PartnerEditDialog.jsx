@@ -31,7 +31,7 @@ export const PartnerEditDialog = ({ partnerId, meta, onClose, onSaved }) => {
     catch (e) { toast.error(formatApiError(e)); }
   };
   const issueLink = async () => {
-    try { setLink((await apiClient.post(`/console/partners/${partnerId}/reset-access`)).data.invite_url); toast.success("Set-password link issued"); }
+    try { setLink((await apiClient.post(`/console/partners/${partnerId}/reset-access`)).data.invite_url); toast.success("PIN setup link issued"); }
     catch (e) { toast.error(formatApiError(e)); }
   };
 
@@ -57,9 +57,9 @@ export const PartnerEditDialog = ({ partnerId, meta, onClose, onSaved }) => {
             </div>
           ))}
         </div>
-        {link && <SecretBox label="Set-password link (72h)" value={link} testId="partner-reset-link" />}
+        {link && <SecretBox label="PIN setup link (72h)" value={link} testId="partner-reset-link" />}
         <div className="flex justify-between gap-2 pt-2">
-          <Btn tone="muted" data-testid="partner-reset-access" onClick={issueLink}><Link2 size={12} /> Password reset link</Btn>
+          <Btn tone="muted" data-testid="partner-reset-access" onClick={issueLink}><Link2 size={12} /> PIN reset link</Btn>
           <Btn data-testid="partner-save" onClick={save}><Save size={12} /> Save changes</Btn>
         </div>
       </div>

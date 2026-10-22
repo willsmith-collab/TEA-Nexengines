@@ -755,3 +755,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 — Sign-in opens on 3 choices
 - /login, /admin/login, /partner/login all start on Staff · Partner/Referring agency · Resident. Staff/Partner: email + PIN or Google; Resident: mobile number + PIN (+ email code, + resident-help link). Backend /api/auth/sign-in takes optional `group` and only matches that account type.
+
+## 2026-06 — Invites use PIN (no passwords)
+- Partner invite / reset links -> /partner/set-pin?token= (old /partner/set-password links also open it). POST /api/par/auth/set-pin {token, pin} sets pin_hash + activates; page then signs in via /api/auth/sign-in (group partner) to /admin. Email copy updated.
+- Staff create no longer makes a temporary password; email explains Get-a-code PIN setup. Console labels changed to PIN.
