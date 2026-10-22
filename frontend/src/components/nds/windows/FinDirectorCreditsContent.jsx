@@ -2,7 +2,7 @@ import React from "react";
 import { money } from "@/lib/financeApi";
 import WorkflowContent from "@/components/nds/windows/finance/WorkflowContent";
 
-const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["escrow", "Escrow"], ["program_fee", "Program fee"], ["case_management", "Case management"], ["loan", "Loan"]];
+const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["escrow", "Escrow"], ["program_fee", "Program fee"], ["case_management", "Case management"], ["loan", "Line of Credit"]];
 const LBL = Object.fromEntries(BUCKETS);
 const CFG = {
   key: "director_credits", api: "/director-credits", testid: "fin-dc", label: "Credit", plural: "director credits", refType: "director_credit", saOnly: true,

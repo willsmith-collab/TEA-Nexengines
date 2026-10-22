@@ -59,7 +59,7 @@ function NcnPanel({ rec, reload }) {
   return (
     <section className="p-3 border border-red-400/30 rounded-sm space-y-2" data-testid="re-inc-ncn">
       <div className="text-sm text-red-100 font-medium">Non Compliance Notice (NCN) · $10.00 restitution each</div>
-      <p className="text-[11px] text-nex-muted">Each NCN waits in "Penalties to verify" and is added to the resident's loan at their next session.</p>
+      <p className="text-[11px] text-nex-muted">Each NCN waits in "Penalties to verify" and is added to the resident's line of credit at their next session.</p>
       {can && <><div className="flex flex-wrap gap-2">{rec.resident_ids.map((id) => {
         const n = ncns.filter((x) => x.resident_id === id).length;
         return (

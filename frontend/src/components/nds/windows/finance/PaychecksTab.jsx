@@ -51,7 +51,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       </div>
       {(pc.loan_lines || []).map((t) => (
         <div key={t.id} data-testid={`fin-paycheck-loan-${t.id}`} className="text-[11px] text-amber-200/90 break-words">
-          Loan {t.direction === "debit" ? "+" : "−"}{money(t.amount)} {t.direction === "debit" ? "added" : "repaid"} · {(t.reason || t.description || "").replace(/^Paycheck arrears · pay period \d{4}-\d{2}-\d{2} · /, "")} · {t.created_by?.name || "—"} · {when(t.created_at)}
+          Line of credit {t.direction === "debit" ? "+" : "−"}{money(t.amount)} {t.direction === "debit" ? "added" : "repaid"} · {(t.reason || t.description || "").replace(/^Paycheck (arrears|line of credit) · pay period \d{4}-\d{2}-\d{2} · /, "")} · {t.created_by?.name || "—"} · {when(t.created_at)}
         </div>))}
       {pc.source_info && <div data-testid={`fin-paycheck-source-${pc.id}`} className="text-[11px] text-nex-silver/80">Source: {pc.source_info.label}</div>}
       <div className="text-[11px] text-nex-muted">

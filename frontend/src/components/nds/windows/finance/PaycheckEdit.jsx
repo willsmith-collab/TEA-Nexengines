@@ -26,7 +26,7 @@ export function PaycheckEdit({ pc, onDone, onCancel, correct = false }) {
       if (!correct) await finApi.patch(`/paychecks/${pc.id}`, body);
       else if (changed) await finApi.post(`/paychecks/${pc.id}/correct-split`, body);
       if (loanAmt > 0) { await postLoan(pc.resident_id, lo.checkinId, loan, f.reason.trim(), pc.id); lo.reload(); }
-      toast.success(!correct ? "Paycheck updated · change recorded" : [changed && "Ledger correction posted", loanAmt > 0 && (loan.kind === "add" ? "added to loan" : "loan repayment recorded")].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase()));
+      toast.success(!correct ? "Paycheck updated · change recorded" : [changed && "Ledger correction posted", loanAmt > 0 && (loan.kind === "add" ? "added to line of credit" : "line of credit repayment recorded")].filter(Boolean).join(" · ").replace(/^./, (c) => c.toUpperCase()));
       onDone();
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
@@ -51,7 +51,7 @@ export function PaycheckEdit({ pc, onDone, onCancel, correct = false }) {
       </div>
       {correct && <div data-testid={`fin-correction-diff-${id}`} className="font-mono text-[10px] text-nex-silver">{diffs.length ? `Will post: ${diffs.map(([l, d]) => `${l} ${d > 0 ? "+" : "−"}${money(Math.abs(d))}`).join(" · ")}` : "No bucket changes yet"}</div>}
       {showLoan && <LoanFields id={id} balance={lo.balance} loan={loan} setLoan={setLoan} />}
-      <input value={f.reason} onChange={set("reason")} placeholder={showLoan ? "Reason / loan note (required)" : "Reason for the change (required)"} data-testid={`fin-paycheck-edit-reason-${id}`} className={`${field} w-full`} />
+      <input value={f.reason} onChange={set("reason")} placeholder={showLoan ? "Reason / line of credit note (required)" : "Reason for the change (required)"} data-testid={`fin-paycheck-edit-reason-${id}`} className={`${field} w-full`} />
       <div className="flex items-center gap-2">
         <span data-testid={`fin-paycheck-edit-remaining-${id}`} className={`font-mono text-[11px] ${remaining === 0 ? "text-emerald-300" : "text-yellow-300"}`}>
           {remaining === 0 ? "Split balanced" : `${money(remaining)} left to split`}

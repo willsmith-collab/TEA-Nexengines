@@ -58,6 +58,9 @@ def _fri(d):
 
 
 def _recv(p):
+    # legacy imports use pay_period_end (mirrors flow.received_on)
+    if p.get("legacy_import") and p.get("pay_period_end"):
+        return _d(p["pay_period_end"])
     ts = p.get("self_reported_at") or p.get("created_at")
     try:
         return datetime.fromisoformat(ts).astimezone(ET).date()

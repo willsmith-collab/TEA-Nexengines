@@ -85,7 +85,7 @@ def build(db, get_user) -> APIRouter:
                                        description=f"Savings {req['request_type']} · {req['reason']}", **ref))
         if shortfall > 0:
             rows.append(await post_row(db, user, resident_id=rid, type="loan_taken", bucket="loan", amount=shortfall,
-                                       direction="debit", description="Savings shortfall carried to loan", **ref))
+                                       direction="debit", description="Savings shortfall carried to line of credit", **ref))
         if req["request_type"] == "transfer":
             rows.append(await post_row(db, user, resident_id=rid, type="transfer", bucket="checking", amount=amt,
                                        direction="credit", description=f"Transfer from savings · {req['reason']}",

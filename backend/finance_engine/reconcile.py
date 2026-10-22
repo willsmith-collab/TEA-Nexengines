@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from .common import C, resident_or_404
 
 ROWS = [("gross", "Gross pay", "gross_earnings_all_time"), ("rent", "Rent paid", "rent_paid_all_time"),
-        ("case_management", "Case management paid", "case_mgt_paid_all_time"), ("loan", "Loan balance", "loan_balance_current"),
+        ("case_management", "Case management paid", "case_mgt_paid_all_time"), ("loan", "Line of credit balance", "loan_balance_current"),
         ("savings", "Savings balance", "savings_bucket_balance")]
 EXPLAIN_SYS = ("You walk TEA staff through reconciling one resident's money with the old portal, on ONE panel. Only the sections listed in "
                "sections_on_panel exist; never mention any other. The gap must reach exactly $0.00. Reply ONLY with JSON "

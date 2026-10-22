@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the landlord-owed change (backend and UI) as QA SA. New file test_fin_dues_landlord.py: 6 of 6 pass. For October, to_date shows rent_collected 38286.67, landlord_paid 24471.06 and owed_to_landlord 13815.61, with 13 checks. Each check has id, date, amount, notes and a boolean legacy flag, and the list is sorted newest first. The check amounts add up to 24471.06, which also matches a direct Mongo sum of the fin_landlord_escrow debits. Running balance: month 2026-08 gives 11 checks and 16846.06; week 2026-09-18 gives 11 checks; week 2026-09-25 gives 12 (it picks up the Sep 21 check of 4775). In every case owed = rent_collected − landlord_paid. Partners get 403. In the UI, the flow-dues-landlord box shows $13,815.61 and 'Rent collected $38,286.67 − checks to Kingston Hilton $24,471.06'. The toggle shows 13 rows, all labelled 'Old portal' (every escrow debit in the DB has legacy_import=True), and hides them again. The home card flow-open-dues 'Owed to landlord' also shows $13,815.61. Switching to August updates the box to $8,562.18 (25,408.24 − 16,846.06, 11 checks). At 390px there is no horizontal overflow (scrollWidth 390), and no dues element sits off screen. Existing test_fin_dues.py: 18 of 19 pass after I fixed a stale test helper. The 1 failure is a hardcoded count, not a landlord bug.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/flow/dues", "issue": "The check cutoff compares the UTC occurred_at string with t+1 days, but paycheck weeks use the ET date. A check recorded on the evening of the last day of a period (ET), after midnight UTC, falls into the next period. Edge case only."},
+      {"endpoint": "GET /api/fin/flow/dues", "issue": "Landlord checks are not filtered by vendor; every debit in fin_landlord_escrow counts. That is fine with one landlord, but the UI text is hardcoded to 'Kingston Hilton'. landlord_tracked is returned but the UI does not use it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance Report pop-out window (desktop, 4-column dues grid)", "issues": ["The landlord box is narrow, so check rows cut the label off as 'Old por…' when the amount is wide (e.g. $2,850.00). Consider col-span-2 when open, or a smaller date column.", "Every check is labelled 'Old portal' because all escrow debits have legacy_import=True, including the Sep 21 and Oct 6 'Landlord disbursement debited against re…' entries, whose notes are hidden. Consider showing the notes, or the check number, alongside the 'Old portal' tag."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_dues_landlord.py", "/app/backend/tests/test_fin_dues.py", "/app/test_reports/pytest/pytest_dues_landlord.xml"],
+  "action_items": [
+    "Optional: stop the 'Old portal' label being cut off in the narrow pop-out landlord box, and show the check notes for legacy checks.",
+    "Optional: cut landlord checks off by ET date to match the dues weeks.",
+    "Update the hardcoded counts in test_fin_dues.py::TestPayAsYouEarn::test_counts_any_shortfall (now rent_unpaid 14 / cm_unpaid 8). They changed after the legacy received-date fix in flow.received_on."
+  ],
+  "critical_code_review_comments": [
+    "dues.py: _paid() runs a full scan of paychecks on every request, and resident_weeks runs _residents plus a full _paid scan for one resident. It works but does not scale.",
+    "dues.py: landlord_ids is computed only to set landlord_tracked; the checks themselves are not linked to a vendor."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_dues_landlord.py", "/app/backend/tests/test_fin_dues.py (_recv helper now mirrors flow.received_on legacy rule)"],
+  "success_rate": {"backend": "100% landlord tests (6/6); 24/25 including the older dues suite (1 stale hardcoded count)", "frontend": "100%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810; QA partner qa.partner@theexchangealliance.org PIN 123456",
+  "seed_data_creation": "None. Read-only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "fin_landlord_escrow has 13 debits totalling 24471.06, all legacy_import=True. Today in the env is 2026-10-22. UI: set localStorage nex_token, open /admin, click nds-cap-pop-cap_fin_15, then flow-open-dues; flow-month-prev changes the period. Run pytest with -n 0.",
+  "rca of the issue": "n/a: the feature works as specified."
+}

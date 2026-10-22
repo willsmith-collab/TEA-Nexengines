@@ -17,7 +17,8 @@ STAFF_PERMS = {
     "clear_mistakes": "Clear as mistake — void the records behind any alert",
     "void_ncn": "Void NCNs — remove an NCN and its $10 restitution",
     "move_people": "Move people — add a staff member, partner or resident as another type (both records stay linked)",
-    "manage_loans": "Loans — add to a resident's loan balance and record repayments (in a sit-down session)",
+    "defer_dues": "Defer dues — see weekly rent & case management and defer a week off a resident's total",
+    "manage_loans": "Line of Credit — add to a resident's line of credit and record repayments (in a sit-down session)",
 }
 
 

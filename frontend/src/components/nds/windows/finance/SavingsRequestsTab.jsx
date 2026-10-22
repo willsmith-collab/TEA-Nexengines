@@ -77,7 +77,7 @@ export default function SavingsRequestsTab({ resident }) {
       {!adding ? (
         <button type="button" onClick={() => setAdding(true)} data-testid="fin-savings-new" className={`${btnGold} inline-flex items-center gap-1.5`}><Plus className="h-3 w-3" /> New request</button>
       ) : <RequestForm residentId={resident.id} onCancel={() => setAdding(false)} onDone={() => { setAdding(false); load(); }} />}
-      <p className="text-[11px] text-nex-muted">If savings can't cover an approved amount, savings stops at $0.00 and the shortfall is carried to the loan bucket.</p>
+      <p className="text-[11px] text-nex-muted">If savings can't cover an approved amount, savings stops at $0.00 and the shortfall is carried to the resident's line of credit.</p>
       {state.loading && !state.data ? <Loading testid="fin-savings-requests-loading" />
         : state.error ? <ErrorBox testid="fin-savings-requests-error" error={state.error} onRetry={load} />
         : state.data.requests.length ? (

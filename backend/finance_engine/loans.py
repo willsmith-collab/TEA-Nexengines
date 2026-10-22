@@ -33,7 +33,7 @@ def pending_q(rid: str) -> dict:
 
 def _need(user: dict) -> None:
     if not has(user, PERM):
-        raise HTTPException(status_code=403, detail="Only a super admin or staff with the Loans permission can change loan balances")
+        raise HTTPException(status_code=403, detail="Only a super admin or staff with the Line of Credit permission can change line of credit balances")
 
 
 def build(db, get_user) -> APIRouter:
@@ -53,7 +53,7 @@ def build(db, get_user) -> APIRouter:
 
     async def _session(rid: str, cid: str) -> None:
         if not await db.re_checkins.find_one({"id": cid, "resident_id": rid, "status": "draft"}, {"_id": 1}):
-            raise HTTPException(status_code=409, detail="Loans can only be changed inside an open sit-down session for this resident")
+            raise HTTPException(status_code=409, detail="The line of credit can only be changed inside an open sit-down session for this resident")
 
     @r.get("/{rid}/pending")
     async def pending(rid: str, user=Depends(get_user)):
@@ -70,24 +70,24 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail="That charge was already verified — reload")
         what = t.get("description") or "Penalty"
         out = await post_row(db, user, resident_id=rid, type="correction", bucket="penalty", amount=t["amount"], direction="credit",
-                             description=f"{'Moved to loan' if body.action == 'add' else 'Waived in session'} · {what}", reason=note,
+                             description=f"{'Moved to line of credit' if body.action == 'add' else 'Waived in session'} · {what}", reason=note,
                              original_txn_id=tid, reference_id=tid, reference_type="penalty_verify")
         ids = [out["id"]]
         if body.action == "add":
             ids.append((await post_row(db, user, resident_id=rid, type="loan_taken", bucket="loan", amount=t["amount"], direction="debit",
-                                       description=f"Penalty added to loan · {what}", reason=note, reference_id=body.checkin_id,
+                                       description=f"Penalty added to line of credit · {what}", reason=note, reference_id=body.checkin_id,
                                        reference_type="sit_down_session", original_txn_id=tid))["id"])
         await db[C["transactions"]].update_one({"id": tid}, {"$set": {"to_loan": {"action": body.action, "note": note, "by": actor(user), "at": now(), "txn_ids": ids}}})
         if t.get("reference_type") == "fin_penalties" and t.get("reference_id"):
             await db[C["penalties"]].update_one({"id": t["reference_id"], "status": "issued"}, {"$set": {
                 "status": "paid" if body.action == "add" else "waived", "reviewed_by": actor(user), "reviewed_at": now(),
-                "review_notes": f"{'Added to loan' if body.action == 'add' else 'Waived'} in session · {note}"}})
+                "review_notes": f"{'Added to line of credit' if body.action == 'add' else 'Waived'} in session · {note}"}})
         return {"pending": await pending(rid, user), "loan": await _view(rid)}
 
     @r.post("/{rid}", status_code=201)
     async def change_loan(rid: str, body: LoanIn, user=Depends(get_user)):
         _need(user)
-        note = require_note(body.note, "change a loan balance")
+        note = require_note(body.note, "change a line of credit balance")
         await resident_or_404(db, rid)
         await _session(rid, body.checkin_id)
         amount = round(body.amount, 2)
@@ -97,12 +97,12 @@ def build(db, get_user) -> APIRouter:
         if body.kind == "repay":
             owed = (await _view(rid))["balance"]
             if amount > owed + 0.005:
-                raise HTTPException(status_code=422, detail=f"Repayment is more than the loan balance (${owed:,.2f})")
+                raise HTTPException(status_code=422, detail=f"Repayment is more than the line of credit balance (${owed:,.2f})")
         await post_row(db, user, resident_id=rid, type="loan_taken" if body.kind == "add" else "loan_repaid", bucket="loan", amount=amount,
-                       direction="debit" if body.kind == "add" else "credit", description=("Loan added" if body.kind == "add" else "Loan repayment") + f" · {note}",
+                       direction="debit" if body.kind == "add" else "credit", description=("Line of credit added" if body.kind == "add" else "Line of credit repayment") + f" · {note}",
                        reason=note, reference_id=body.checkin_id, reference_type="sit_down_session", **({"paycheck_id": pc["id"]} if pc else {}))
         if pc:
-            what = f"Loan {'+' if body.kind == 'add' else '−'}${amount:,.2f} {'added' if body.kind == 'add' else 'repaid'} · {note}"
+            what = f"Line of credit {'+' if body.kind == 'add' else '−'}${amount:,.2f} {'added' if body.kind == 'add' else 'repaid'} · {note}"
             await db[C["paychecks"]].update_one({"id": pc["id"]}, {"$push": {"history": history_entry(user, pc["status"], pc["status"], what)}})
         return await _view(rid)
 

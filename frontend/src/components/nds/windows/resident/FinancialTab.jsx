@@ -1,4 +1,5 @@
 import { useSessionCheckin } from "@/components/nds/windows/session/SessionLoan";
+import { useAuth } from "@/lib/auth";
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { finApi, money } from "@/lib/financeApi";
@@ -7,6 +8,7 @@ import { ArchiveViewChips } from "@/components/nds/ArchiveView";
 import { BulkArchiveBar } from "@/components/nds/BulkArchiveBar";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import ReconcilePanel from "@/components/nds/windows/finance/ReconcilePanel";
+import { DuesResident } from "@/components/nds/windows/finance/flow/Dues";
 import { reApi } from "@/lib/residentApi";
 import { BulkBar, RowTools } from "@/components/nds/windows/resident/RowTools";
 
@@ -16,7 +18,7 @@ const Tools = ({ on, kind, row, onChanged, children, sel }) => (on
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
 const words = (s) => (s ? String(s).replace(/_/g, " ") : "—");
 const labelCls = "font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted mb-2";
-const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Loan"], ["escrow", "Rent"], ["program_fee", "Case Management"]];
+const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Line of Credit"], ["escrow", "Rent"], ["program_fee", "Case Management"]];
 
 const Section = ({ title, testId, children }) => (
   <div data-testid={testId} className="space-y-2"><div className={labelCls}>{title}</div>{children}</div>
@@ -105,6 +107,8 @@ export default function FinancialTab({ resident, focus }) {
   const [d, setD] = useState(null);
   const [tick, setTick] = useState(0);
   const sa = useIsSuper();
+  const { user } = useAuth();
+  const canDefer = sa || (user?.staff_permissions || []).includes("defer_dues");
   const inSession = !!useSessionCheckin();
   const [views, setViews] = useState({ ledger: "active", savings: "active", expense: "active" });
   const setView = (k) => (v) => setViews((x) => ({ ...x, [k]: v }));
@@ -147,6 +151,9 @@ export default function FinancialTab({ resident, focus }) {
           <ul className="border border-nex-gold/40 rounded-sm"><PaycheckRow pc={d.paychecks.find((p) => p.id === focus.paycheckId)} inCampus startEditing onChanged={() => { setTick((n) => n + 1); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); }} /></ul>
         </Section>
       )}
+      {canDefer && <Section title="Rent & case management · weekly Line of Credit" testId="financial-weekly-dues">
+        <Collapsible label="Every week of the stay" testId="financial-weekly-dues"><DuesResident rid={resident.id} quiet /></Collapsible>
+      </Section>}
       <ReconcilePanel key={`rc-${tick}`} residentId={resident.id} onChanged={bump} />
       <PaycheckList key={`pl-${tick}`} resident={resident} hideId={focus?.paycheckId} onMoney={() => setTick((n) => n + 1)} />
       <Section title={`Savings requests · ${d.requests.length}`} testId="financial-savings-requests">
@@ -168,7 +175,7 @@ export default function FinancialTab({ resident, focus }) {
           </Collapsible>
         ) : <Empty>No expenses logged in the app.</Empty>}
       </Section>
-      <Section title={inSession ? "Ledger · paychecks, savings, loan and penalties" : "Ledger"} testId="financial-ledger">
+      <Section title={inSession ? "Ledger · paychecks, savings, line of credit and penalties" : "Ledger"} testId="financial-ledger">
         {sa && <ArchiveViewChips prefix="financial-ledger" view={views.ledger} setView={setView("ledger")} size="sm" />}
         {rows.length ? (
           <Collapsible label={rows.length < (d.ledger.total || 0) ? `Latest ${rows.length} of ${d.ledger.total} entries` : `${rows.length} ${rows.length === 1 ? "entry" : "entries"}`} testId="financial-ledger">

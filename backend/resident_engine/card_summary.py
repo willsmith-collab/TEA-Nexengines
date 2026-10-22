@@ -59,7 +59,7 @@ def build(db, get_user) -> APIRouter:
             "roadmap": {"stat": "Baseline done" if rec else f"{answered}/30" if draft else "Not started", "note": f"Completed {_day(rec.get('completed_at'))}" if rec else "C2C baseline"},
             "calendar": {"stat": str(events), "note": "events in the next 7 days"},
             "lifeskills": {"stat": str(ls_done), "note": f"chapters done · {hw_open} homework open"},
-            "financial": {"stat": money(bal.get("savings", 0)), "note": f"savings · loan {money(abs(bal.get('loan', 0)))}", "alert": bal.get("loan", 0) != 0},
+            "financial": {"stat": money(bal.get("savings", 0)), "note": f"savings · line of credit {money(abs(bal.get('loan', 0)))}", "alert": bal.get("loan", 0) != 0},
             "notes": {"stat": str(notes), "note": f"last {_ago(last_note['created_at'])}" if last_note else "no notes yet"},
             "memos": {"stat": str(memos), "note": "open threads", "alert": memos > 0},
             "checkins": {"stat": _ago(last_ck) or "None", "note": "last check-in"},

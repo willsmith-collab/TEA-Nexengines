@@ -17,7 +17,7 @@ CATS = [
     ("paychecks", "Paychecks", "Earned", "Taken back", "Gross pay reported from residents' paychecks"),
     ("fees", "Program fees", "Charged", "Credited back", "Rent / case management / overhead charged from pay"),
     ("savings", "Savings", "Saved", "Withdrawn", "Residents' protected savings"),
-    ("loans", "Loans", "Repaid", "Lent", "Loans given to residents and their repayments"),
+    ("loans", "Line of Credit", "Repaid", "Extended", "Line of credit extended to residents and their repayments"),
     ("penalties", "NCN & penalties", "Cleared", "Charged", "Non-Compliance Notices and other charges"),
     ("accounts", "Cash & rent escrow", "In", "Out", "Cash in hand and rent escrow"),
     ("payouts", "Payouts", "In", "Out", "Session payouts and disbursements"),
@@ -31,7 +31,7 @@ SOURCES = [("paychecks", "Paycheck"), ("penalties", "Penalty / NCN"), ("rent_rol
            ("director_credits", "Director credit"), ("fund_requests", "Fund request"), ("session_payouts", "Session payout"), ("payroll", "Payroll run"), ("invoices", "Invoice")]
 LIVE = {"excluded_from_balance": {"$ne": True}}
 SHORT = {"deposit": "Deposit", "withdrawal": "Cash out", "transfer": "Transfer", "fee": "Program fee", "payment": "Payment", "disbursement": "Disbursement",
-         "adjustment": "Adjustment", "correction": "Correction", "loan_taken": "Loan given", "loan_repaid": "Loan repaid", "savings_deposit": "Saved",
+         "adjustment": "Adjustment", "correction": "Correction", "loan_taken": "Line of credit extended", "loan_repaid": "Line of credit repaid", "savings_deposit": "Saved",
          "savings_withdrawal": "Savings withdrawn", "penalty": "NCN / penalty", "paycheck_split": "Paycheck", "outside_income": "Outside income",
          "recoupment": "Recoupment", "archive_sweep": "Archive sweep", "archive_return": "Archive return", "archive_redirect": "Archive redirect"}
 ET = ZoneInfo("America/New_York")
