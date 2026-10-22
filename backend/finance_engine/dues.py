@@ -126,6 +126,7 @@ async def _paid(db, rid: str | None = None) -> dict:
         k = "rent" if o["column"] == "rent_collected" else "cm"
         v = out[o["resident_id"]][_iso_friday(o["iso_week"])]
         v[k], v[f"{k}_pending"], v["override"] = o["value"], 0.0, True
+        v["source"] = v["source"] or "override"
     return out
 
 

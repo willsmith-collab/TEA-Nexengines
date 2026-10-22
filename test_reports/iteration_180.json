@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the invoice-first dues model (finance_engine/dues.py), the old-site override migration and the Dues UI (Finance Report > Rent & case management, the resident drill-down, and the resident profile Financial tab weekly section), on desktop and at 390px. Backend: 56/56 pass. The new file test_fin_dues_invoices.py has 19 tests. It recomputes the invoice, paycheck and override allocation from Mongo for several residents, including ones with positive overrides, and it matches the API week by week. The three older dues suites had 7 stale tests; I updated them to the new rules. Dustin matches the old site exactly: 14 weeks; CM $400 settled + $725 pending; rent $526.74 settled + $875 pending; $525 rent and $375 CM deferred; other_credit -52.6; line_of_credit 720.66. The Jul 24, Jul 31 and Aug 7 weeks are deferred for both kinds. Sep 4: CM 25 settled + 100 pending, rent 164.24. Aug 28: CM 125, rent 12.5. Aug 14 and Aug 21 have no source. The migration marker shows imported=169, and fin_dues_deferrals holds 169 rows with source old_site_override, all inside each resident's stay. The list is sorted by line_of_credit. owed_to_landlord is 17145.10 and equals rent_collected 41616.16 minus landlord_paid 24471.06. The UI shows every requested value. One gap: the resident list cards do not show a Line of Credit total.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/flow/dues/{rid}", "issue": "Some weeks are covered only by a positive old-site override (no invoice or paycheck). These keep source=None and paycheck=false, so paid_weeks leaves them out, and if the week is short the UI chip says 'No pay · on credit' even though the old site recorded a payment. Example: a rent_collected override of 36.25 shows source None."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Dues ResCard (resident list)", "issue": "The request says resident cards show the Line of Credit total, but the card only shows rent and case mgmt line of credit. Dustin's card shows $523.26 · 3 wk and $250.00 · 2 wk, with no $720.66 total and no other_credit. The list is sorted by line_of_credit, so the order looks wrong from what the card shows. For example, Kathy is listed first at $3,660 because her other_credit is $60.", "selector": "[data-testid^='flow-dues-res-']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dues resident week cards", "issues": ["Fully deferred weeks ($0 owed, e.g. Jul 24) show a green 'Covered' chip. A 'Deferred' chip would be clearer.", "In the Finance Report popup at 1920px, the resident card name truncates ('Dustin Culbe...') because the meta text takes up the row."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_dues_invoices.py", "/app/backend/tests/test_fin_dues.py", "/app/backend/tests/test_fin_dues_loc.py", "/app/backend/tests/test_fin_dues_landlord.py", "/app/test_reports/pytest/pytest_results_iter180.xml"],
+  "action_items": [
+    "Add the Line of Credit total (line_of_credit, which includes other_credit) to the Dues ResCard. The list is sorted by it.",
+    "Optional: in _paid, set the source (e.g. 'override') for weeks covered only by an old-site override, so paid_weeks counts them and the chip doesn't say 'No pay'.",
+    "Optional: show a 'Deferred' chip instead of 'Covered' for fully deferred weeks."
+  ],
+  "critical_code_review_comments": [
+    "dues.py _paid: invoice line_pay beyond $300 in a week is discarded (no carry-forward to unpaid weeks). This matches the stated rule, but it is worth confirming with the user.",
+    "dues.py _line counts every deferral row for the resident, without checking that the week is in r['weeks']. The current data is fine (all 169 are inside the stay), but an archived resident's deferrals after archive would still reduce rent_owed.",
+    "Month totals add up paid amounts from every resident key in _paid (including archived ones and lines whose resident_id is not in re_residents), while the per-resident lines cover active residents only. This is intentional for landlord to_date, but note it."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_dues_invoices.py", "/app/backend/tests/test_fin_dues.py", "/app/backend/tests/test_fin_dues_loc.py", "/app/backend/tests/test_fin_dues_landlord.py"],
+  "success_rate": {"backend": "100%", "frontend": "95%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810",
+  "seed_data_creation": "None. The UI and API defer toggle on Dustin Aug 14 rent was undone; fin_dues_deferrals is still 169.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Today in the env is 2026-10-22. pytest.ini uses xdist; run normally (not -p no:xdist). Expected deferral count is 169 (from the old-site migration); do not delete them. UI: set localStorage nex_token, go to /admin, then nds-cap-pop-cap_fin_15 > flow-open-dues > flow-dues-search 'Dustin' > flow-dues-res-bf5c9736-.... Profile: nds-cap-pop-cap_00 > campus-resident-row-{id} > resident-tab-financial > financial-weekly-dues-toggle."
+}

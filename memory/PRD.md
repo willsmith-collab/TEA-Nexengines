@@ -786,3 +786,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Weekly dues + defer toggles also on the resident profile Financial tab.
 - "Loan/arrears/behind" renamed "Line of Credit" in UI and new ledger descriptions (old stored row descriptions unchanged). Ledger loan bucket labelled "Line of Credit · ledger"; dues-based total "Rent & CM Line of Credit".
 - Tested: iteration_178, iteration_179.
+
+## 2026-10-22 — Dues match old Invoice-Driven Ledger
+- Dues source: employer labor invoices first (Friday after work week = friday(period_end+7); CM $125 first then rent $175, biggest line first; paid=settled else pending). Verified paychecks fill only weeks with no invoice and outside invoiced work periods. Non-zero old-site overrides set that week's amount.
+- 169 old-site $0 overrides imported as deferrals (sys_migrations dues_overrides_as_deferrals_v1, source old_site_override) = 85 resident-weeks.
+- Line of Credit = unpaid weeks (excl. pending/deferred) + loan-ledger rows other than arrears/reconciliation rows. Dustin Culberth = $720.66 (matches old site).
+- Owed to landlord now uses settled rent from this model: $17,145.10 (was $13,815.61 on paycheck rent).
+- Tested: iteration_180 (backend 56/56).

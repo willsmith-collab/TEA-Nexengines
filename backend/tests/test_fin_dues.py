@@ -133,7 +133,8 @@ class TestDuesShape:
         assert dues["counts"]["cm_unpaid"] == sum(1 for x in dues["residents"] if x["cm_weeks_behind"] >= 1)
 
     def test_sorted_most_behind(self, dues):
-        tot = [x["rent_behind"] + x["cm_behind"] for x in dues["residents"]]
+        # iter 180: sorted by line_of_credit desc
+        tot = [x["line_of_credit"] for x in dues["residents"]]
         assert tot == sorted(tot, reverse=True)
 
     def test_owed_to_landlord(self, dues):
@@ -155,14 +156,14 @@ class TestDuesMath:
     def test_per_resident_math(self, dues):
         checked = 0
         for x in dues["residents"][:2] + dues["residents"][-2:]:
-            n, rent, cm = _expected(x["id"])
+            # iter 180: invoice-first; paid = settled + pending (see test_fin_dues_invoices.py for allocation)
+            n = len(_all_weeks(x["id"]))
             dr, dc = _deferred(x["id"])
             ro, co = (n - dr) * 175, (n - dc) * 125
             assert x["weeks"] == n, x
             assert x["rent_owed"] == ro
             assert x["cm_owed"] == co
-            assert abs(x["rent_paid"] - rent) < 0.01
-            assert abs(x["cm_paid"] - cm) < 0.01
+            rent, cm = x["rent_paid"] + x["rent_pending"], x["cm_paid"] + x["cm_pending"]
             assert abs(x["rent_behind"] - max(ro - rent, 0)) < 0.01
             assert x["rent_weeks_behind"] == math.ceil(round(max(ro - rent, 0) / 175, 4))
             assert abs(x["cm_behind"] - max(co - cm, 0)) < 0.01
@@ -180,8 +181,8 @@ class TestDuesMath:
             assert sum(1 for w in rows if w["due"]) == d["weeks"]
             assert rows == sorted(rows, key=lambda w: w["week_ending"], reverse=True)
             last = rows[0]
-            assert abs(last["rent_balance"] - (d["rent_owed"] - d["rent_paid"])) < 0.01
-            assert abs(last["cm_balance"] - (d["cm_owed"] - d["cm_paid"])) < 0.01
+            assert abs(last["rent_balance"] - (d["rent_owed"] - d["rent_paid"] - d["rent_pending"])) < 0.01
+            assert abs(last["cm_balance"] - (d["cm_owed"] - d["cm_paid"] - d["cm_pending"])) < 0.01
             if last["rent_balance"] >= 0:
                 assert abs(last["rent_balance"] - d["rent_behind"]) < 0.01
             for w in rows:
@@ -195,7 +196,7 @@ class TestEveryWeekRule:
         due = {w["week_ending"] for w in d["weeks_detail"] if w["due"]}
         assert due == {w.isoformat() for w in _all_weeks(DUSTIN)}
         assert d["weeks"] == d["weeks_in_program"] == len(due)
-        assert d["rent_paid"] == 525 and d["cm_paid"] == 432.5
+        assert d["rent_paid"] == 526.74 and d["cm_paid"] == 400.0  # iter 180 invoice-first
 
     def test_counts_any_shortfall(self, dues):
         assert dues["counts"]["rent_unpaid"] == sum(1 for x in dues["residents"] if x["rent_behind"] > 0)

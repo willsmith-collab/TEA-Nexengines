@@ -34,7 +34,8 @@ const Credit = ({ amt, wk }) => (amt ? <div className="font-mono text-amber-200"
 function ResCard({ x, onOpen }) {
   return (
     <button type="button" onClick={() => onOpen(x)} data-testid={`flow-dues-res-${x.id}`} className="w-full min-w-0 text-left p-4 rounded-md border border-white/10 bg-white/[0.02] hover:border-nex-gold/40 transition-colors space-y-2">
-      <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1 truncate">{x.name}</span><span className="text-[10px] font-mono text-nex-muted">since {day(x.move_in)} · {x.weeks} wk · {x.paid_weeks} paid</span></div>
+      <div><div className="text-nex-silver font-medium truncate">{x.name}</div><div className="text-[10px] font-mono text-nex-muted">since {day(x.move_in)} · {x.weeks} wk · {x.paid_weeks} paid</div></div>
+      <div className="text-xs text-nex-muted">Line of Credit <span className="font-mono text-amber-200" data-testid={`flow-dues-res-loc-${x.id}`}>{money(x.line_of_credit)}</span></div>
       <div className="grid grid-cols-2 gap-2 text-sm">
         <div><div className="nds-label-dim text-[9px] flex items-center gap-1"><Home className="h-3 w-3" />Rent · line of credit</div><Credit amt={x.rent_behind} wk={x.rent_weeks_behind} /></div>
         <div><div className="nds-label-dim text-[9px] flex items-center gap-1"><Briefcase className="h-3 w-3" />Case mgmt · line of credit</div><Credit amt={x.cm_behind} wk={x.cm_weeks_behind} /></div>
@@ -113,12 +114,12 @@ function WeekCard({ w, busy, onDefer }) {
   return (
     <div data-testid={`flow-duesr-week-${w.week_ending}`} className={`p-3 rounded-md border text-sm space-y-1.5 ${short ? "border-amber-400/30 bg-amber-500/[0.04]" : "border-white/10"}`}>
       <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1">Week ending {day(w.week_ending)}</span>
-        {!w.due ? <Chip tone="grey">Outside stay</Chip> : short ? <Chip tone="yellow">{w.paycheck ? "Short" : "No pay"} · on credit</Chip> : pending ? <Chip tone="blue">Awaiting employer</Chip> : <Chip tone="green">Covered</Chip>}</div>
+        {!w.due ? <Chip tone="grey">Outside stay</Chip> : w.rent_deferred && w.cm_deferred ? <Chip tone="blue">Deferred</Chip> : short ? <Chip tone="yellow">{w.paycheck ? "Short" : "No pay"} · on credit</Chip> : pending ? <Chip tone="blue">Awaiting employer</Chip> : <Chip tone="green">Covered</Chip>}</div>
       <div className="grid grid-cols-2 gap-2 text-xs text-nex-muted"><span>Rent settled <span className="font-mono text-nex-silver">{money(w.rent_paid)}</span>{w.rent_pending > 0 && <span className="text-sky-300"> + {money(w.rent_pending)} pending</span>}</span>
         <span>Case mgmt settled <span className="font-mono text-nex-silver">{money(w.cm_paid)}</span>{w.cm_pending > 0 && <span className="text-sky-300"> + {money(w.cm_pending)} pending</span>}</span>
         {w.due && <><span>Rent credit to date <span className={`font-mono ${w.rent_balance > 0 ? "text-amber-200" : "text-emerald-300"}`}>{money(w.rent_balance)}</span></span><span>CM credit to date <span className={`font-mono ${w.cm_balance > 0 ? "text-amber-200" : "text-emerald-300"}`}>{money(w.cm_balance)}</span></span></>}</div>
       {(w.invoices?.length > 0 || w.source === "paycheck" || w.override) && <div className="text-[10px] font-mono text-nex-muted break-words" data-testid={`flow-duesr-source-${w.week_ending}`}>
-        {w.source === "paycheck" ? "From logged paycheck" : w.invoices.map((i) => `#${i.number} ${money(i.amount)}${i.settled ? "" : " (pending)"}`).join(" · ")}{w.override ? " · old-site amount" : ""}</div>}
+        {w.source === "paycheck" ? "From logged paycheck" : w.source === "override" ? "Old-site amount" : w.invoices.map((i) => `#${i.number} ${money(i.amount)}${i.settled ? "" : " (pending)"}`).join(" · ")}{w.override && w.source !== "override" ? " · old-site amount" : ""}</div>}
       {w.due && <div className="flex gap-4 pt-1 border-t border-white/5">
         <DeferBox on={w.rent_deferred} label="rent" busy={busy} onToggle={() => onDefer(w, "rent", !w.rent_deferred)} testid={`flow-duesr-defer-rent-${w.week_ending}`} />
         <DeferBox on={w.cm_deferred} label="case mgmt" busy={busy} onToggle={() => onDefer(w, "cm", !w.cm_deferred)} testid={`flow-duesr-defer-cm-${w.week_ending}`} /></div>}
