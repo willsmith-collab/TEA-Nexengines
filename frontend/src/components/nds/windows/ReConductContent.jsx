@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { reApi, errMsg, fmtDateTime, pretty } from "@/lib/residentApi";
-import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { useHasPerm } from "@/lib/placement";
 import { ResidentPicker } from "@/components/nds/windows/resident/ResidentPicker";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { inputCls, labelCls, GoldButton, Pill, Empty, ErrorLine } from "@/components/nds/windows/resident/ui";
@@ -70,7 +70,7 @@ const Entry = ({ x, isSuper, onDone }) => {
 };
 
 function ConductView({ resident }) {
-  const isSuper = useIsSuper();
+  const isSuper = useHasPerm("void_ncn");
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
   const load = () => reApi.get(`/conduct/residents/${resident.id}`).then(setD).catch((e) => setErr(errMsg(e)));

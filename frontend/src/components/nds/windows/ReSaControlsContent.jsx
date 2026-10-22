@@ -4,11 +4,12 @@ import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { Pill, Empty, ErrorLine } from "@/components/nds/windows/resident/ui";
 import { AuditRow, ResidentControls, StaffAccess, STATUS_TONE } from "@/components/nds/windows/resident/SaParts";
 import { HowToFix } from "@/components/nds/HowToFix";
+import { RolesBoard } from "@/components/nds/windows/resident/RolesBoard";
 import { ArchiveViewChips, countViews, inView, normView } from "@/components/nds/ArchiveView";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 
-const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"]];
+const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"], ["roles", "Roles"]];
 
 export default function ReSaControlsContent() {
   const isSuper = useIsSuper();
@@ -36,6 +37,7 @@ export default function ReSaControlsContent() {
     { id: "agreement", tone: "comms", desc: "Who has and hasn't signed the program agreement", stat: data ? unsigned : null, note: "unsigned", alert: unsigned > 0 },
     { id: "intake", tone: "data", desc: "Intake progress across residents", stat: data ? notDone : null, note: "intake not complete", alert: notDone > 0 },
     { id: "staff", tone: "system", desc: "Staff roles and what they can open" },
+    { id: "roles", tone: "system", desc: "Create roles like Leadership, pick what they can do and see, assign people" },
   ].map((c) => ({ ...c, label: TABS.find(([k]) => k === c.id)[1] }));
   return (
     <div data-testid="sa-controls-content" className="flex flex-col h-full">
@@ -47,7 +49,7 @@ export default function ReSaControlsContent() {
         {ct.deck && <CardDeck testid="sa-cards" items={cards} onOpen={setTab} />}
         {ct.compact && !ct.deck && <CardsBack testid="sa-cards-back" className="" label={TABS.find(([k]) => k === tab)[1]} onClick={ct.close} />}
         {!ct.deck && <>
-        {tab !== "staff" && <ArchiveViewChips prefix="sa-residents" view={view} setView={setView} counts={countViews(all)} size="sm" />}
+        {tab !== "staff" && tab !== "roles" && <ArchiveViewChips prefix="sa-residents" view={view} setView={setView} counts={countViews(all)} size="sm" />}
         {tab === "residents" && (
           <ul data-testid="sa-residents" className="divide-y divide-white/5 border border-white/5 rounded-sm">
             {rows.map((r) => (
@@ -75,6 +77,7 @@ export default function ReSaControlsContent() {
             <AuditRow key={r.id} r={r}><Pill tone={INTAKE_TONE[r.intake_status]} data-testid={`sa-intake-${r.id}`}>{INTAKE_LABEL[r.intake_status]}</Pill></AuditRow>))}</ul>
         </>)}
         {tab === "staff" && <StaffAccess />}
+        {tab === "roles" && <RolesBoard />}
         </>}
       </div>
     </div>

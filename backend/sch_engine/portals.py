@@ -49,6 +49,8 @@ def _range(start: Optional[str], end: Optional[str]) -> dict:
 
 
 def build(db, get_partner, send_email) -> APIRouter:
+    from partner_engine.common import perm_dep  # noqa: PLC0415
+    raw_partner, get_partner = get_partner, perm_dep(db, get_partner, "view_schedule")
     r = APIRouter(prefix="/sch", tags=["scheduler-portals"])
     E = db[C["events"]]
 
@@ -249,7 +251,7 @@ def build(db, get_partner, send_email) -> APIRouter:
                     before=ev, after=after or ev, note=f"Public booking {bk['id']} cancelled")
         return {"success": True}
 
-    r.include_router(build_partner_tasks(db, get_partner))
+    r.include_router(build_partner_tasks(db, raw_partner))
     return r
 
 

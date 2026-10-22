@@ -133,6 +133,8 @@ def build(db, get_user) -> APIRouter:
 
 
 def build_partner(db, get_partner) -> APIRouter:
+    from partner_engine.common import perm_dep  # noqa: PLC0415
+    get_partner = perm_dep(db, get_partner, "view_tasks")
     """Partners see and check off only tasks assigned to them."""
     r = APIRouter()
 

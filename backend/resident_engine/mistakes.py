@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from finance_engine.paychecks_owed import owed_rows
-from .access import require_sa
+from .access import has
 from .common import actor, new_id, now
 from .weekly_checkins import AREAS
 
@@ -123,6 +123,11 @@ async def clear_pre_movein_rent(db) -> None:
     await db.sys_migrations.insert_one({"key": key, "at": now(), "rows": n})
 
 
+def require_clear(user: dict, what: str) -> None:
+    if not has(user, "clear_mistakes"):
+        raise HTTPException(status_code=403, detail=f"Only a super admin or someone with the Clear as mistake permission can {what}")
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re/mistakes", tags=["resident-mistakes"])
 
@@ -133,12 +138,12 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("")
     async def list_clears(user=Depends(get_user)):
-        require_sa(user, "see cleared mistakes")
+        require_clear(user, "see cleared mistakes")
         return {"clears": await _names(await db.re_mistake_clears.find({}, {"_id": 0}).sort("at", -1).to_list(300))}
 
     @r.post("/clears/{cid}/restore")
     async def restore(cid: str, user=Depends(get_user)):
-        require_sa(user, "restore a cleared mistake")
+        require_clear(user, "restore a cleared mistake")
         c = await db.re_mistake_clears.find_one({"id": cid, "restored_at": None}, {"_id": 0})
         if not c:
             raise HTTPException(status_code=404, detail="Nothing to restore — it was already restored or doesn't exist")
@@ -148,13 +153,13 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/{rid}/{key}")
     async def preview(rid: str, key: str, user=Depends(get_user)):
-        require_sa(user, "clear mistakes")
+        require_clear(user, "clear mistakes")
         hist = await db.re_mistake_clears.find({"resident_id": rid, "keys": key}, {"_id": 0}).sort("at", -1).to_list(20)
         return {"records": await records(db, rid, key), "history": hist, "override_days": OVERRIDE_DAYS}
 
     @r.post("/{rid}/{key}")
     async def do_clear(rid: str, key: str, body: ClearIn, user=Depends(get_user)):
-        require_sa(user, "clear mistakes")
+        require_clear(user, "clear mistakes")
         reason = body.reason.strip()
         if len(reason) < MIN_REASON:
             raise HTTPException(status_code=422, detail="Write a short reason (5+ letters) so the history shows why this was cleared")

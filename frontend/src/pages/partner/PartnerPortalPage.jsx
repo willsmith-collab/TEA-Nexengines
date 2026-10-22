@@ -25,7 +25,7 @@ function PortalStats() {
 
 const SECTIONS = [["residents", "Residents", "view_resident_profile", PortalResidents], ["agency", "Agency distributions", "view_agency_distributions", PortalAgency],
   ["referrals", "Referrals", "submit_referrals", PortalReferrals], ["sponsorships", "Sponsorships", "manage_sponsorships", PortalSponsorships],
-  ["stats", "Program stats", "view_program_stats", PortalStats], ["schedule", "Schedule", null, PartnerSchedule], ["documents", "Documents", null, PortalDocuments]];
+  ["stats", "Program stats", "view_program_stats", PortalStats], ["schedule", "Schedule", "view_schedule", PartnerSchedule], ["documents", "Documents", "view_documents", PortalDocuments]];
 
 export default function PartnerPortalPage() {
   const nav = useNavigate();
@@ -56,8 +56,8 @@ export default function PartnerPortalPage() {
           ))}
         </nav>
         <main data-testid={`portal-section-${active?.[0] || "none"}`} className="space-y-5">
-          {active?.[0] !== "schedule" && <PartnerUpcoming onOpen={() => setSection("schedule")} />}
-          <PartnerTasks />
+          {me.permissions.view_schedule?.granted && active?.[0] !== "schedule" && <PartnerUpcoming onOpen={() => setSection("schedule")} />}
+          {me.permissions.view_tasks?.granted && <PartnerTasks />}
           {active ? React.createElement(active[3], { perms: me.permissions }) : <p data-testid="portal-no-access" className="text-white/60">Your account doesn't have any views enabled yet. Your Exchange Alliance contact can update your access.</p>}
         </main>
       </div>

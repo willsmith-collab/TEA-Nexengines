@@ -46,16 +46,18 @@ export const capAction = (cap, cfg) => {
 export function usePlacedItems() {
   const { schema } = useNexOs();
   const ops = useOps();
+  const { user } = useAuth();
+  const vis = isSuperAdminUser(user) ? null : user?.visible_cards;
   return useMemo(() => {
     const all = [...(schema?.capabilities_template || []), ...CONSOLE_CAPS];
     return all
-      .filter((c) => !ops.cards[c.id]?.deleted_at)
+      .filter((c) => !ops.cards[c.id]?.deleted_at && (!vis || vis.includes(c.id)))
       .map((c) => {
         const cfg = ops.cards[c.id];
         return cfg?.vertical_id ? { ...c, vertical_id: cfg.vertical_id, placed_at: cfg.placed_at } : c;
       })
       .sort((a, b) => (a.placed_at || "").localeCompare(b.placed_at || ""));
-  }, [schema, ops.cards]);
+  }, [schema, ops.cards, vis]);
 }
 
 export const capsForVertical = (items, vid) => (vid === "all_engines"
@@ -63,6 +65,8 @@ export const capsForVertical = (items, vid) => (vid === "all_engines"
   : items.filter((c) => c.vertical_id === vid));
 
 export const useIsSuperAdmin = () => isSuperAdminUser(useAuth().user);
+/** Super admins have every permission; everyone else via their own permissions plus their role's. */
+export const useHasPerm = (key) => { const u = useAuth().user; return isSuperAdminUser(u) || (u?.staff_permissions || []).includes(key); };
 
 export const moveItem = (id, target) => apiClient.put(`/admin/ops/placement/${id}`, { target });
 export const deleteConsoleItem = (id) => apiClient.delete(`/admin/ops/placement/${id}`);

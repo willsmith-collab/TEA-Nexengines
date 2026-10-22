@@ -193,8 +193,9 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("/{pid}/corrections", status_code=201)
     async def post_correction(pid: str, body: CorrectionIn, user=Depends(get_user)):
-        if user.get("role") != "super_admin":
-            raise HTTPException(status_code=403, detail="Only a super admin can post ledger corrections")
+        from resident_engine.access import has  # noqa: PLC0415
+        if not has(user, "ledger_corrections"):
+            raise HTTPException(status_code=403, detail="Only a super admin or someone with the Ledger corrections permission can post ledger corrections")
         reason = require_note(body.reason, "post a ledger correction")
         pc = await get_or_404(db, "paychecks", pid, "Paycheck")
         if pc["status"] == "voided":
@@ -222,8 +223,9 @@ def build(db, get_user) -> APIRouter:
     @r.post("/{pid}/correct-split", status_code=201)
     async def correct_split(pid: str, body: PaycheckPatch, user=Depends(get_user)):
         """Ledger correction in the Edit layout: change the numbers, and only the differences post to the ledger."""
-        if user.get("role") != "super_admin":
-            raise HTTPException(status_code=403, detail="Only a super admin can post ledger corrections")
+        from resident_engine.access import has  # noqa: PLC0415
+        if not has(user, "ledger_corrections"):
+            raise HTTPException(status_code=403, detail="Only a super admin or someone with the Ledger corrections permission can post ledger corrections")
         reason = require_note(body.reason, "post a ledger correction")
         pc = await get_or_404(db, "paychecks", pid, "Paycheck")
         if pc["status"] != "verified" or pc.get("archived"):

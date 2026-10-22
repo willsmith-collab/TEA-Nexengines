@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .access import require_cm, require_sa, resident_for
+from .access import has, require_cm, resident_for
 from .common import C, actor, new_id, now
 
 START_SCORE = 100
@@ -82,7 +82,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.patch("/{did}/void")
     async def void(did: str, body: VoidIn, user=Depends(get_user)):
-        require_sa(user, "void NCNs")
+        if not has(user, "void_ncn"):
+            raise HTTPException(status_code=403, detail="Only a super admin or someone with the Void NCNs permission can void an NCN")
         if not body.reason.strip():
             raise HTTPException(status_code=422, detail="A reason is required to void an NCN")
         d: Optional[dict] = await L.find_one({"id": did}, {"_id": 0})

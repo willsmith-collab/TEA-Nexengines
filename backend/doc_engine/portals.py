@@ -9,6 +9,8 @@ from .common import C
 
 
 def build(db, get_partner) -> APIRouter:
+    from partner_engine.common import perm_dep  # noqa: PLC0415
+    get_partner = perm_dep(db, get_partner, "view_documents")
     r = APIRouter(prefix="/doc", tags=["doc-portals"])
 
     # ── Public one-time link: works until signed/acknowledged or 72h ──

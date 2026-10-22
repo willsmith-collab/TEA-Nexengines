@@ -19,25 +19,31 @@ PERMISSIONS = {
     "manage_sponsorships": "View their own sponsorships",
     "access_all_residents": "Resident access beyond their assignments",
     "book_resident_sessions": "Book their assigned residents into partner-visible scheduler sessions",
+    "view_schedule": "Schedule and upcoming sessions shared with them",
+    "view_tasks": "Their task list",
+    "view_documents": "Documents to read and sign",
 }
+PORTAL_BASICS = {"view_schedule", "view_tasks", "view_documents"}
 TYPE_DEFAULTS = {
-    "volunteer_mentor": {"view_resident_profile", "view_resident_pillar"},
+    "volunteer_mentor": {"view_resident_profile", "view_resident_pillar", *PORTAL_BASICS},
     "agency_caseworker": {"view_resident_profile", "view_resident_pillar", "view_resident_phi",
-                          "view_agency_distributions", "book_resident_sessions"},
-    "org_ambassador": {"view_program_stats", "submit_referrals", "manage_sponsorships"},
+                          "view_agency_distributions", "book_resident_sessions", *PORTAL_BASICS},
+    "org_ambassador": {"view_program_stats", "submit_referrals", "manage_sponsorships", *PORTAL_BASICS},
 }
 
 
 async def effective_permissions(db, partner: dict) -> dict:
-    """{key: {granted, source, default}} — an SA override (par_permissions row) beats the type default."""
-    defaults = TYPE_DEFAULTS.get(partner["type"], set())
+    """{key: {granted, source, default}} — an SA override (par_permissions row) beats the role, which beats the type default."""
+    from roles import partner_role_defaults  # noqa: PLC0415
+    role = await partner_role_defaults(db, partner)
+    defaults = role if role is not None else TYPE_DEFAULTS.get(partner["type"], set())
     overrides = {o["key"]: o async for o in db[C["permissions"]].find({"partner_id": partner["id"]}, {"_id": 0})}
     out = {}
     for key, label in PERMISSIONS.items():
         o = overrides.get(key)
         out[key] = {"label": label, "default": key in defaults,
                     "granted": o["granted"] if o else key in defaults,
-                    "source": "override" if o else "type_default",
+                    "source": "override" if o else ("role" if role is not None else "type_default"),
                     "set_by": o.get("set_by") if o else None, "set_at": o.get("set_at") if o else None}
     return out
 
@@ -49,6 +55,16 @@ async def has_perm(db, partner: dict, key: str) -> bool:
 async def require_perm(db, partner: dict, key: str) -> None:
     if not await has_perm(db, partner, key):
         raise HTTPException(status_code=403, detail=f"Missing permission: {key}")
+
+
+def perm_dep(db, get_partner, key: str):
+    """get_partner that also requires a portal permission (403 otherwise)."""
+    from fastapi import Depends  # noqa: PLC0415
+
+    async def dep(p=Depends(get_partner)):
+        await require_perm(db, p, key)
+        return p
+    return dep
 
 
 def partner_name(p: dict) -> str:

@@ -135,7 +135,8 @@ async def get_current_user(authorization: Optional[str] = Header(None)) -> dict:
         pw_ts = user.get("password_updated_at")
         if pw_ts and payload.get("iat", 0) < int(datetime.fromisoformat(pw_ts).timestamp()):
             raise HTTPException(status_code=401, detail="Your password was changed. Please sign in again.")
-        return user
+        from roles import apply_staff_role  # noqa: PLC0415
+        return await apply_staff_role(db, user)
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError:
@@ -1118,6 +1119,9 @@ def _user_public(u: dict) -> dict:
         "mobile_phone_number": u.get("mobile_phone_number", ""),
         "sms_alerts_enabled": bool(u.get("sms_alerts_enabled", False)),
         "staff_permissions": u.get("staff_permissions") or [],
+        "role_id": u.get("role_id"),
+        "role_title": u.get("role_title"),
+        "visible_cards": u.get("visible_cards"),
         "title": u.get("title"),
         "status": u.get("status") or "active",
         "created_at": u.get("created_at"),
@@ -3043,6 +3047,8 @@ async def stripe_webhook(request: Request):
 # ============================================================
 @app.on_event("startup")
 async def startup():
+    from roles import seed_leadership  # noqa: PLC0415
+    await seed_leadership(db)
     # Indexes
     try:
         await db.users.create_index("email", unique=True)
@@ -3225,6 +3231,8 @@ api.include_router(build_documents_router(
 ))
 
 from archive_center import build as build_archive_center  # noqa: E402
+from roles import build as build_roles  # noqa: E402
+api.include_router(build_roles(db, require_super_admin))  # /api/roles
 api.include_router(build_archive_center(db, get_current_user))  # /api/archive/*
 from fix_help import build as build_fix_help  # noqa: E402
 api.include_router(build_fix_help(db, get_current_user))  # /api/fix/explain

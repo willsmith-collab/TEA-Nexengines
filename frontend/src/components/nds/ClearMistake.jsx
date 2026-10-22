@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { toast } from "sonner";
 import { Eraser, Loader2, RotateCcw } from "lucide-react";
 import { reApi, errMsg } from "@/lib/residentApi";
-import { useIsSuperAdmin } from "@/lib/placement";
+import { useHasPerm } from "@/lib/placement";
 
 const chip = "inline-flex items-center gap-1 px-2 py-1 border rounded-sm font-mono text-[9px] uppercase tracking-[0.14em]";
 
@@ -22,7 +22,7 @@ function History({ rows, onRestore, busy, testid }) {
 
 /** Super admin only: void the records behind an alert as a mistake (kept in history, restorable), or clear the alert for 7 days. */
 export function ClearMistake({ residentId, alertKey, onCleared, testid = `clear-mistake-${alertKey}` }) {
-  const sa = useIsSuperAdmin();
+  const sa = useHasPerm("clear_mistakes");
   const [data, setData] = useState(null);
   const [sel, setSel] = useState([]);
   const [reason, setReason] = useState("");
@@ -63,7 +63,7 @@ export function ClearMistake({ residentId, alertKey, onCleared, testid = `clear-
 
 /** Archive Center: every cleared mistake across residents, with Restore. */
 export function ClearedMistakesList() {
-  const sa = useIsSuperAdmin();
+  const sa = useHasPerm("clear_mistakes");
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(false);
   const [showAll, setShowAll] = useState(false);

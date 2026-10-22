@@ -594,6 +594,7 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         return await resident_for_token(db, token)
 
     recipient_routes("me", "staff", get_user)
-    recipient_routes("partner", "partner", get_partner)
+    from partner_engine.common import perm_dep  # noqa: PLC0415
+    recipient_routes("partner", "partner", perm_dep(db, get_partner, "view_documents"))
     recipient_routes("resident", "resident", resident_dep)
     return r
