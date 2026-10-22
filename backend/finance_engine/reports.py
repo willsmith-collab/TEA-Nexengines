@@ -210,7 +210,26 @@ async def clearinghouse_log(db, f, t, **_):
                                      "total_variance": _r2(sum(r["total_variance"] for r in live))}}
 
 
+async def category_detail(db, f, t, category: Optional[str] = None, **_):
+    from .flow import BUCKET_CAT, CATS, cat_of  # noqa: PLC0415
+    if category not in BUCKET_CAT.values() and category != "archive":
+        raise HTTPException(status_code=422, detail="Pick a category for this report")
+    rows = [x async for x in db[C["transactions"]].find({"created_at": _range(f, t), "excluded_from_balance": {"$ne": True}}, {"_id": 0}).sort("created_at", 1)
+            if cat_of(x) == category]
+    names = await _resident_names(db, {x["resident_id"] for x in rows})
+    out = [{"date": x["created_at"][:10], "resident": names.get(x["resident_id"], "—"), "type": x["type"], "bucket": x["bucket"],
+            "description": x.get("description") or "", "in": x["amount"] if x["direction"] == "credit" else None,
+            "out": x["amount"] if x["direction"] == "debit" else None, "status": "voided" if x.get("voided") else ("correction" if x.get("void_of") else ""),
+            **({"_tone": "red"} if x.get("voided") else {})} for x in rows]
+    tin, tout = sum(r["in"] or 0 for r in out), sum(r["out"] or 0 for r in out)
+    return {"columns": _cols(("date", "Date"), ("resident", "Resident"), ("type", "Type"), ("bucket", "Bucket"), ("description", "Description"),
+                             ("in", "In"), ("out", "Out"), ("status", "Status")),
+            "rows": out, "totals": {"in": _r2(tin), "out": _r2(tout), "status": f"net {_r2(tin - tout)}"},
+            "title_extra": dict((c[0], c[1]) for c in CATS)[category]}
+
+
 REPORTS = {
+    "category": category_detail,
     "period_summary": period_summary, "resident_ledger": resident_ledger, "staff_payroll": staff_payroll,
     "penalties": penalty_report, "invoice_aging": invoice_aging,
     "rent_roll": _obligation_report("rent_roll", "rent_roll", "payment", False),
@@ -232,10 +251,42 @@ def to_csv(report: dict) -> str:
     return buf.getvalue()
 
 
+TITLES = {"category": "Category detail", "period_summary": "Month summary", "resident_ledger": "Resident statement", "staff_payroll": "Staff payroll",
+          "penalties": "Penalties", "invoice_aging": "Invoice aging", "rent_roll": "Rent roll status", "program_fees": "Program fee status",
+          "agency_distributions": "Agency distributions", "clearinghouse": "Clearinghouse variance"}
+
+
+def to_pdf(report: dict, subtitle: str) -> bytes:
+    from reportlab.lib import colors  # noqa: PLC0415
+    from reportlab.lib.pagesizes import landscape, letter  # noqa: PLC0415
+    from reportlab.lib.styles import getSampleStyleSheet  # noqa: PLC0415
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle  # noqa: PLC0415
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=landscape(letter), leftMargin=36, rightMargin=36, topMargin=36, bottomMargin=36)
+    st = getSampleStyleSheet()
+    small = st["BodyText"].clone("s", fontSize=7.5, leading=9)
+    cols = report["columns"]
+    fmt = lambda v: "" if v is None else (f"{v:,.2f}" if isinstance(v, float) else str(v))  # noqa: E731
+    data = [[c["label"] for c in cols]] + [[Paragraph(fmt(r.get(c["key"])), small) for c in cols] for r in report["rows"]]
+    if report.get("totals"):
+        data.append(["TOTAL"] + [fmt(report["totals"].get(c["key"])) for c in cols[1:]])
+    tbl = Table(data, repeatRows=1)
+    style = [("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0b0f19")), ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#d4a017")),
+             ("FONTSIZE", (0, 0), (-1, -1), 7.5), ("GRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#cbd5e1")), ("VALIGN", (0, 0), (-1, -1), "TOP")]
+    for i, r in enumerate(report["rows"], start=1):
+        if r.get("_subtotal"):
+            style.append(("BACKGROUND", (0, i), (-1, i), colors.HexColor("#f1f5f9")))
+    if report.get("totals"):
+        style.append(("BACKGROUND", (0, len(data) - 1), (-1, len(data) - 1), colors.HexColor("#fef3c7")))
+    tbl.setStyle(TableStyle(style))
+    doc.build([Paragraph("The Exchange Alliance · Finance report", st["Title"]), Paragraph(subtitle, st["Normal"]), Spacer(1, 12), tbl])
+    return buf.getvalue()
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/reports", tags=["finance-engine"])
 
-    async def _run(name: str, date_from: str, date_to: str, resident_id: Optional[str], user: dict) -> dict:
+    async def _run(name: str, date_from: str, date_to: str, resident_id: Optional[str], user: dict, category: Optional[str] = None) -> dict:
         require_super(user, "view finance reports")
         if name not in REPORTS:
             raise HTTPException(status_code=404, detail="Unknown report")
@@ -247,7 +298,7 @@ def build(db, get_user) -> APIRouter:
         if date_from > date_to:
             raise HTTPException(status_code=422, detail="date_from must be on or before date_to")
         return {"report": name, "date_from": date_from, "date_to": date_to,
-                **await REPORTS[name](db, date_from, date_to, resident_id=resident_id)}
+                **await REPORTS[name](db, date_from, date_to, resident_id=resident_id, category=category)}
 
     @r.get("")
     async def list_reports(user=Depends(get_user)):
@@ -255,14 +306,26 @@ def build(db, get_user) -> APIRouter:
         return {"reports": list(REPORTS)}
 
     @r.get("/{name}")
-    async def run_report(name: str, date_from: str, date_to: str, resident_id: Optional[str] = None,
+    async def run_report(name: str, date_from: str, date_to: str, resident_id: Optional[str] = None, category: Optional[str] = None,
                          user=Depends(get_user)):
-        return await _run(name, date_from, date_to, resident_id, user)
+        return await _run(name, date_from, date_to, resident_id, user, category)
+
+    @r.get("/{name}/pdf")
+    async def export_pdf(name: str, date_from: str, date_to: str, resident_id: Optional[str] = None, category: Optional[str] = None,
+                         user=Depends(get_user)):
+        rep = await _run(name, date_from, date_to, resident_id, user, category)
+        who = ""
+        if resident_id:
+            x = await db[RESIDENTS].find_one({"id": resident_id}, {"_id": 0, "first_name": 1, "last_name": 1}) or {}
+            who = f" · {x.get('first_name', '')} {x.get('last_name', '')}"
+        sub = f"{TITLES.get(name, name)}{' · ' + rep['title_extra'] if rep.get('title_extra') else ''}{who} · {date_from} → {date_to}"
+        return Response(content=to_pdf(rep, sub), media_type="application/pdf", headers={
+            "Content-Disposition": f'attachment; filename="tea_{name}_{date_from}_{date_to}.pdf"'})
 
     @r.get("/{name}/csv")
-    async def export_csv(name: str, date_from: str, date_to: str, resident_id: Optional[str] = None,
+    async def export_csv(name: str, date_from: str, date_to: str, resident_id: Optional[str] = None, category: Optional[str] = None,
                          user=Depends(get_user)):
-        rep = await _run(name, date_from, date_to, resident_id, user)
+        rep = await _run(name, date_from, date_to, resident_id, user, category)
         return Response(content=to_csv(rep), media_type="text/csv", headers={
             "Content-Disposition": f'attachment; filename="tea_{name}_{date_from}_{date_to}.csv"'})
 

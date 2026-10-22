@@ -1,0 +1,43 @@
+import React from "react";
+import { ArrowDownLeft, ArrowUpRight, Ban, GitBranch, MoveRight, Pencil } from "lucide-react";
+import { money } from "@/lib/financeApi";
+import { Chip } from "@/components/nds/windows/finance/parts";
+
+export const monthLabel = (m) => new Date(`${m}-15T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+export const day = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+/** Flags for a ledger row: voided, reversal, fixed, moved, legacy. */
+export function TxnFlags({ t }) {
+  return (
+    <span className="flex flex-wrap gap-1">
+      {t.voided && <Chip tone="grey"><Ban className="inline h-2.5 w-2.5 mr-0.5" />Voided</Chip>}
+      {t.void_of && <Chip tone="blue">Reversal</Chip>}
+      {t.corrected_from && <Chip tone="purple"><Pencil className="inline h-2.5 w-2.5 mr-0.5" />Fixed</Chip>}
+      {t.moved_from && <Chip tone="purple"><MoveRight className="inline h-2.5 w-2.5 mr-0.5" />Moved in</Chip>}
+      {t.legacy_import && <Chip tone="grey">Old platform</Chip>}
+    </span>
+  );
+}
+
+/** One ledger row as a card. */
+export function TxnCard({ t, onOpen }) {
+  const credit = t.direction === "credit";
+  const Icon = credit ? ArrowDownLeft : ArrowUpRight;
+  return (
+    <button type="button" onClick={() => onOpen(t.id)} data-testid={`flow-txn-${t.id}`}
+      className={`group text-left p-4 rounded-md border bg-white/[0.02] hover:bg-white/[0.05] hover:border-nex-gold/40 transition-colors space-y-2 ${t.voided ? "border-white/5 opacity-60" : "border-white/10"}`}>
+      <div className="flex items-start gap-3">
+        <span className={`grid place-items-center h-8 w-8 rounded-full shrink-0 ${credit ? "bg-emerald-500/10 text-emerald-300" : "bg-red-500/10 text-red-300"}`}><Icon className="h-4 w-4" /></span>
+        <div className="flex-1 min-w-0">
+          <div className="text-nex-silver font-medium truncate">{t.resident_name}</div>
+          <div className="text-xs text-nex-muted truncate">{t.description || t.type_label}</div>
+        </div>
+        <div className={`font-mono text-sm tabular-nums ${t.voided ? "line-through text-nex-muted" : credit ? "text-emerald-300" : "text-red-300"}`}>{credit ? "+" : "−"}{money(t.amount).replace("−", "")}</div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-nex-muted">
+        <span>{day(t.created_at)}</span><span>·</span><span>{t.type_label}</span><TxnFlags t={t} />
+        {(t.original_txn_id || t.void_of) && <GitBranch className="h-3 w-3" />}
+      </div>
+    </button>
+  );
+}
