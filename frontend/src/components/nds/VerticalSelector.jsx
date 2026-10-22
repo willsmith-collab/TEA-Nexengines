@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNexOs } from "@/lib/nexOs";
 import { useLabel } from "@/lib/dynamicEngine";
+import { useAuth } from "@/lib/auth";
+import { isSuperAdminUser, usePlacedItems } from "@/lib/placement";
 
 /**
  * Tier 0 — Master Vertical Selector.
@@ -9,7 +11,10 @@ import { useLabel } from "@/lib/dynamicEngine";
 export default function VerticalSelector() {
   const { schema, vertical, setVertical } = useNexOs();
   const kicker = useLabel("nds.selector.kicker", "// SELECT INDUSTRY VERTICAL");
-  const items = schema?.verticals || [];
+  const { user } = useAuth();
+  const placed = usePlacedItems();
+  const limited = !isSuperAdminUser(user) && Array.isArray(user?.visible_cards);
+  const items = (schema?.verticals || []).filter((v) => !limited || v.id === "all_engines" || placed.some((c) => c.vertical_id === v.id));
   const ref = useRef(null);
   const [slim, setSlim] = useState(null);
   useEffect(() => {

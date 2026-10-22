@@ -685,20 +685,8 @@ async def login(payload: LoginIn):
     assert_enabled(user)
     await reset_login_attempts(email)
     token = create_access_token(user["id"], user["email"])
-    return {
-        "token": token,
-        "user": {
-            "id": user["id"],
-            "email": user["email"],
-            "name": user.get("name", "Owner"),
-            "role": user.get("role", "staff"),
-            "is_partner": user.get("role") in ("partner", "super_admin"),
-            "is_super_admin": user.get("role") == "super_admin",
-            "must_change_password": bool(user.get("must_change_password")),
-            "has_pin": bool(user.get("pin_hash")),
-            "staff_permissions": user.get("staff_permissions") or [],
-        },
-    }
+    from roles import apply_staff_role  # noqa: PLC0415
+    return {"token": token, "user": _user_public(await apply_staff_role(db, user))}
 
 
 api.post("/lp/auth/login")(login)
@@ -851,19 +839,8 @@ async def pin_login(payload: PinLoginIn):
     assert_enabled(user)
     await reset_login_attempts(email)
     token = create_access_token(user["id"], user["email"])
-    return {
-        "token": token,
-        "user": {
-            "id": user["id"],
-            "email": user["email"],
-            "name": user.get("name", "Owner"),
-            "role": user.get("role", "staff"),
-            "is_partner": user.get("role") in ("partner", "super_admin"),
-            "is_super_admin": user.get("role") == "super_admin",
-            "must_change_password": bool(user.get("must_change_password")),
-            "has_pin": True,
-        },
-    }
+    from roles import apply_staff_role  # noqa: PLC0415
+    return {"token": token, "user": _user_public(await apply_staff_role(db, user))}
 
 
 # REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
@@ -917,20 +894,8 @@ async def google_exchange(x_session_id: Optional[str] = Header(None, alias="X-Se
 
     await reset_login_attempts(email)
     token = create_access_token(user["id"], user["email"])
-    return {
-        "token": token,
-        "user": {
-            "id": user["id"],
-            "email": user["email"],
-            "name": user.get("name", email),
-            "role": user.get("role", "staff"),
-            "is_partner": user.get("role") in ("partner", "super_admin"),
-            "is_super_admin": user.get("role") == "super_admin",
-            "must_change_password": bool(user.get("must_change_password")),
-            "has_pin": bool(user.get("pin_hash")),
-            "picture": user.get("picture"),
-        },
-    }
+    from roles import apply_staff_role  # noqa: PLC0415
+    return {"token": token, "user": _user_public(await apply_staff_role(db, user))}
 
 
 # ============================================================

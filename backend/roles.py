@@ -2,6 +2,7 @@
 Staff roles add to the user's permissions and decide which cards they see; partner roles replace the partner-type defaults."""
 from datetime import datetime, timezone
 from typing import List, Literal, Optional
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -86,7 +87,7 @@ def build(db, require_sa) -> APIRouter:
         title = body.title.strip()
         if not title:
             raise HTTPException(status_code=422, detail="Give the role a title")
-        if await db[COLL].find_one({"title": {"$regex": f"^{title}$", "$options": "i"}, "audience": body.audience}):
+        if await db[COLL].find_one({"title": {"$regex": f"^{re.escape(title)}$", "$options": "i"}, "audience": body.audience}):
             raise HTTPException(status_code=409, detail="A role with that title already exists")
         _check(body.audience, body.permissions)
         doc = {"id": str(uuid.uuid4()), **body.model_dump(), "title": title, "cards": body.cards if body.audience == "staff" else None,
@@ -102,8 +103,12 @@ def build(db, require_sa) -> APIRouter:
             _check(role["audience"], upd["permissions"])
         if body.all_cards:
             upd["cards"] = None
-        if "title" in upd and not upd["title"].strip():
-            raise HTTPException(status_code=422, detail="Give the role a title")
+        if "title" in upd:
+            upd["title"] = upd["title"].strip()
+            if not upd["title"]:
+                raise HTTPException(status_code=422, detail="Give the role a title")
+            if await db[COLL].find_one({"id": {"$ne": rid}, "audience": role["audience"], "title": {"$regex": f"^{re.escape(upd['title'])}$", "$options": "i"}}):
+                raise HTTPException(status_code=409, detail="A role with that title already exists")
         await db[COLL].update_one({"id": rid}, {"$set": {**upd, "updated_at": _now()}})
         return await _get(rid)
 

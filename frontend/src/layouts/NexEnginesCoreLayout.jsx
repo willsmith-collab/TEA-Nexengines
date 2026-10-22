@@ -8,6 +8,8 @@ import { DemoModeProvider } from "@/lib/demoMode";
 import NdsHeader from "@/components/nds/NdsHeader";
 import VerticalSelector from "@/components/nds/VerticalSelector";
 import KpiPulseBar from "@/components/nds/KpiPulseBar";
+import { useAuth } from "@/lib/auth";
+import { isSuperAdminUser } from "@/lib/placement";
 import OpsKpiBar from "@/components/nds/OpsKpiBar";
 import DemoClicksCard from "@/components/nds/DemoClicksCard";
 import LiveSystemFeed from "@/components/nds/LiveSystemFeed";
@@ -35,6 +37,8 @@ import { Section } from "@/lib/dynamicEngine";
  * and /admin/labels.
  */
 export default function NexEnginesCoreLayout({ children, demoMode = false }) {
+  const { user } = useAuth();
+  const limited = !isSuperAdminUser(user) && Array.isArray(user?.visible_cards);  // role limits which cards they see: skip the money-wide KPIs too
   return (
     <DemoModeProvider value={demoMode}>
       <NexOsProvider>
@@ -47,7 +51,7 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
 
               <main className="w-full max-w-[1920px] mx-auto px-6 lg:px-10 py-6 flex flex-col gap-4">
                 {/* Tier 1 — KPI stack (real-time pulse + platform ops) inside one accordion */}
-                <Section scope="nds_root" id="tier_1_kpi_feed">
+                {!limited && <Section scope="nds_root" id="tier_1_kpi_feed">
                   <AccordionSection id="kpi" kicker="// TIER 1" title="Live KPIs · Real-time pulse + Platform ops">
                     <div className="flex flex-col gap-6">
                       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
@@ -58,7 +62,7 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                       <DemoClicksCard />
                     </div>
                   </AccordionSection>
-                </Section>
+                </Section>}
 
                 {/* Tier 2 — 10-Step Revenue Flow */}
                 <Section scope="nds_root" id="tier_2_ten_step">

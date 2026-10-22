@@ -1,0 +1,42 @@
+{
+  "summary": "Tested custom Roles (SA) end-to-end. Backend: new pytest suite (7 tests, all pass after 1 fix) covering /api/roles GET/POST/PATCH/DELETE/assign/unassign, 403 for staff, 422/409 validation, Leadership seed, staff role effect on /auth/me (staff_permissions union, role_title, visible_cards) and the new gated endpoints (clear_mistakes, void_ncn, ledger_corrections: 403 without, allowed with role), partner role replacing type defaults and 403 on schedule/tasks/documents routes. Frontend: Roles board (create partner role, toggle permission, assign member, staff role card chips, All-cards switch, rename, delete) all work; Partner Portal with a view_resident_profile-only role shows only 'Residents' nav, no Upcoming/Tasks boxes, no access-denied text; default volunteer_mentor shows Residents/Schedule/Documents + Upcoming + My tasks. ONE BUG: a staff user's card filter does NOT apply right after login (sees all ~68 cards) — only after a page reload, because POST /api/auth/login's user payload doesn't include the role merge.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/auth/login (server.py ~line 690, also /api/lp/auth/login which reuses it)", "issue": "Login response 'user' is built from the raw DB user without apply_staff_role: visible_cards/role_title missing and staff_permissions lack the role's permissions. Frontend auth.jsx login() does setUser(data.user), so right after signing in a role-restricted staff user sees EVERY desktop card (verified: 68 cards instead of 2) and useHasPerm is false for role permissions until they reload the page (/auth/me then returns the correct data and only 2 cards show).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/roles", "issue": "FIXED by tester: duplicate-title check used an unescaped $regex — title 'Z-TEST [bad' returned 500 and duplicates with regex chars like 'X (Lead+)' were allowed (201). Now uses re.escape(title)."},
+      {"endpoint": "PATCH /api/roles/{id}", "issue": "Renaming doesn't check duplicate titles (create returns 409, rename lets you make two roles with the same title). Title isn't stripped on PATCH either."},
+      {"endpoint": "GET /api/sch/portal/partner/tasks", "issue": "Requires start & end query params (422 without). Not a bug, just noting it for tests."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Auth/login → OS desktop (usePlacedItems)", "issue": "A role-restricted staff user sees all cards right after login until a reload (root cause is in the backend login payload, see above).", "selector": "[data-testid^=nds-cap-pop-]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "OS desktop for role-restricted staff", "issues": ["Every engine tab (Partner/Document/Scheduler Engine) still shows even when the user has 0 cards in it (Partner Engine was empty). This goes against the owner's 'hide anything a person can't use' request.", "The KPI pulse, Platform Ops (Cash on hand $14,751) and Live System Feed (ledger/paycheck entries) still show to a staff user limited to 2 cards.", "The Export Audit header button still lists every capability."]},
+      {"screen": "Roles board", "issues": ["Delete role uses the browser's native window.confirm instead of the app's dialog component.", "Switching 'All cards' off saves a copy of every current card id (79), so any card added later is hidden from that role. This may be intended, but it isn't obvious to the SA."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_roles_permissions.py", "/app/test_reports/pytest/pytest_roles.xml"],
+  "action_items": [
+    "In server.py login(): run `user = await apply_staff_role(db, user)` before building the response and add role_title + visible_cards to the user payload (or have the frontend login() call /auth/me after a successful login). Check the other login paths (PIN login /lp/auth/login, google callback) too.",
+    "Optional: hide engine tabs with no visible cards, and hide the KPI/ops/feed panels, for role-restricted staff.",
+    "Optional: check for duplicate titles on PATCH /api/roles/{id} and strip the title."
+  ],
+  "critical_code_review_comments": [
+    "roles.py create_role: the regex title match wasn't escaped (fixed with re.escape).",
+    "apply_staff_role runs on every authenticated request (one extra find_one on sys_roles per request). Fine at this scale, but consider caching.",
+    "PartnerPortalPage: a stale portal_section pref falls back to the first allowed section correctly. When no section is allowed, portal-no-access shows a friendly message (not an error).",
+    "effective_permissions: when a role exists it fully replaces the type defaults, including PORTAL_BASICS. This matches the spec, but the SA has to remember to tick schedule/tasks/documents on each partner role."
+  ],
+  "updated_files": ["/app/backend/roles.py (re.escape in duplicate-title regex)", "/app/backend/tests/test_roles_permissions.py (new)"],
+  "success_rate": {"backend": "100% (7/7 after fix; 1 HIGH bug found in the login payload)", "frontend": "~85% (Roles board + Partner Portal pass; staff card filter fails until reload)"},
+  "seed_data_creation": "Temporary: Z-TEST staff users (z.test.*@example.com), roles 'Z-TEST *'. All deleted. Per instructions the Z-TEST partner (z-partner-test) was also deleted at the end. Leadership role left unchanged (11 perms, all cards). No users have role_id.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: export REACT_APP_BACKEND_URL=...; pytest backend/tests/test_roles_permissions.py. The partner tests need the partner z-partner-test (z.partner@example.com / Zpartner123!, volunteer_mentor), which was DELETED at the end of this run, so recreate it first. The SA Roles board opens via /admin/login (qa.sa) > nds-cap-pop-cap_re_sa > sa-tab-roles. role-delete uses window.confirm (accept the dialog in playwright). To verify the login bug fix: log in as a staff user assigned to a role with cards [cap_re_checkin, cap_fin_02] and count [data-testid^=nds-cap-pop-] WITHOUT reloading; expected 2.",
+  "rca of the issue": "Login bug: get_current_user (used by /auth/me) wraps the user with roles.apply_staff_role, but the login endpoint builds its 'user' dict straight from the DB document. frontend/src/lib/auth.jsx login() does setUser(data.user), so the in-memory user has no visible_cards (undefined means all cards) and lacks the role permissions until the next /auth/me call on reload. Repro: assign a staff user to a role with 2 cards, sign in at /admin/login, and the desktop shows every card; reload and it shows 2. Fix: apply the role in the login response (or re-fetch /auth/me after login)."
+}
