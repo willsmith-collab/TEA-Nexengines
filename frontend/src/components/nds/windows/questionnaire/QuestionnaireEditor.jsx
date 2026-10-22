@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { inputCls, labelCls, GoldButton, GhostButton } from "@/components/nds/windows/resident/ui";
 import { QField } from "@/components/nds/windows/questionnaire/QField";
 import { PmcSignoff } from "@/components/nds/windows/questionnaire/PmcSignoff";
+import { WelcomeBar } from "@/components/nds/windows/questionnaire/WelcomeBar";
 
 const shown = (f, vals) => !f.show_if || vals[f.show_if[0]] === f.show_if[1];
 
@@ -88,6 +89,7 @@ export function QuestionnaireEditor({ id, schema, onBack }) {
         <span className="font-mono text-[10px] uppercase text-nex-muted" data-testid="q-status">{q.status === "draft" ? "Draft" : { submitted: "Submitted", reviewing: "Under review", accepted: "Accepted", declined: "Declined", withdrawn: "Withdrawn" }[q.referral_status] || "Submitted"}</span>
         {!q.editable && <span className="inline-flex items-center gap-1 text-xs text-yellow-300"><Lock className="h-3 w-3" /> Locked · under review</span>}
       </div>
+      <WelcomeBar q={q} onWatched={(rec) => setQ((x) => ({ ...x, welcome_watched: rec }))} />
       <select value={step} onChange={(e) => go(Number(e.target.value))} data-testid="q-step-select" aria-label="Section" className={`${inputCls} sm:hidden`}>
         {steps.map(([k, l], n) => <option key={k} value={n}>{l}</option>)}</select>
       <div className="hidden sm:flex flex-wrap gap-1.5" role="tablist">{steps.map(([k, l], n) => (

@@ -4,10 +4,10 @@ import { BadgeCheck, Briefcase, Building2, CheckCircle2, Gavel, HardHat, HeartPu
 import { TeaLogo } from "@/components/TeaLogo";
 
 const GOLD = "#d4a017";
-const up = (d = 0) => ({ initial: { opacity: 0, y: 24 }, animate: { opacity: 1, y: 0 }, transition: { delay: d, duration: 0.6, ease: [0.22, 1, 0.36, 1] } });
-const pop = (d = 0) => ({ initial: { opacity: 0, scale: 0.6 }, animate: { opacity: 1, scale: 1 }, transition: { delay: d, type: "spring", stiffness: 220, damping: 16 } });
+export const up = (d = 0) => ({ initial: { opacity: 0, y: 24 }, animate: { opacity: 1, y: 0 }, transition: { delay: d, duration: 0.6, ease: [0.22, 1, 0.36, 1] } });
+export const pop = (d = 0) => ({ initial: { opacity: 0, scale: 0.6 }, animate: { opacity: 1, scale: 1 }, transition: { delay: d, type: "spring", stiffness: 220, damping: 16 } });
 
-function CountUp({ to, suffix = "", prefix = "" }) {
+export function CountUp({ to, suffix = "", prefix = "" }) {
   const [v, setV] = useState(0);
   useEffect(() => {
     let raf; const t0 = performance.now();
@@ -18,11 +18,12 @@ function CountUp({ to, suffix = "", prefix = "" }) {
   return <>{prefix}{v.toLocaleString()}{suffix}</>;
 }
 
-const Glow = ({ children, className = "" }) => (
+export const Glow = ({ children, className = "" }) => (
   <div className={`rounded-2xl border border-white/10 bg-white/[0.04] backdrop-blur-xl shadow-[0_0_40px_rgba(212,160,23,0.08)] ${className}`}>{children}</div>
 );
 
-function Cover({ name, finale }) {
+export function Cover({ name, finale, kicker = "Partner welcome", finaleKicker = "You're in" }) {
+  const named = name && name !== "there";
   return (
     <div className="h-full grid place-items-center text-center relative">
       {finale && Array.from({ length: 18 }, (_, n) => (
@@ -35,14 +36,14 @@ function Cover({ name, finale }) {
           <span className="absolute -inset-10 rounded-full bg-[#d4a017]/10 blur-2xl" />
           <TeaLogo size={88} testid="pw-cover-logo" />
         </motion.div>
-        <motion.div {...up(0.4)} className="text-[11px] uppercase tracking-[0.35em] text-[#d4a017]">{finale ? "You're in" : "Partner welcome"}</motion.div>
-        <motion.div {...up(0.6)} className="text-3xl sm:text-4xl font-semibold leading-tight">{finale ? <>Welcome to the Alliance,<br /><span className="text-[#f0d27a]">{name}</span>.</> : <>Hello, <span className="text-[#f0d27a]">{name}</span>.</>}</motion.div>
+        <motion.div {...up(0.4)} className="text-[11px] uppercase tracking-[0.35em] text-[#d4a017]">{finale ? finaleKicker : kicker}</motion.div>
+        <motion.div {...up(0.6)} className="text-3xl sm:text-4xl font-semibold leading-tight">{finale ? (named ? <>Welcome to the Alliance,<br /><span className="text-[#f0d27a]">{name}</span>.</> : <>Welcome to<br /><span className="text-[#f0d27a]">The Exchange Alliance</span>.</>) : named ? <>Hello, <span className="text-[#f0d27a]">{name}</span>.</> : <>Welcome to<br /><span className="text-[#f0d27a]">your reset</span>.</>}</motion.div>
       </div>
     </div>
   );
 }
 
-const Mission = () => (
+export const Mission = () => (
   <div className="h-full flex flex-col justify-center gap-3 px-2">
     {["The Last", "The Least", "The Lost"].map((w, n) => (
       <motion.div key={w} {...up(0.25 + n * 0.45)} className="text-4xl sm:text-5xl font-bold tracking-tight" style={{ color: n === 1 ? GOLD : "white" }}>{w}.</motion.div>))}

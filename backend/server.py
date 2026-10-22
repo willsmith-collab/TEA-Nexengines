@@ -3276,6 +3276,8 @@ async def _consent_sms(phone: str, body: str, qid: str) -> dict:
     return await sms_engine.send(recipient_phone=normalize_e164(phone), recipient_name=None, recipient_user_id=None, recipient_kind="applicant",
                                  message_body=body, category="consent", related_entity={"type": "questionnaire", "id": qid}, sms_alerts_enabled=True)
 api.include_router(_par_q.build(db, get_current_user, _consent_sms))  # /api/par/questionnaires, /api/consent/{token}
+from partner_engine import prospect_welcome as _par_pw  # noqa: E402
+api.include_router(_par_pw.build(db, get_current_user, _consent_sms))  # /api/prospect-welcome
 from resident_engine import lifepass_pin as _lp_pin  # noqa: E402
 api.include_router(_lp_pin.build(db, get_current_user, hash_password, verify_password, create_access_token, _user_public, _incident_sms))  # /api/lp/auth/login-pin
 

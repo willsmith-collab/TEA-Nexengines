@@ -107,7 +107,8 @@ def build(db, get_user, send_sms) -> APIRouter:
             ans = {s: {k: ("•••" if v not in (None, "", []) and is_phi(s, k) else v) for k, v in vals.items()} for s, vals in ans.items()}
         sign = q.get("applicant_sign") or {}
         pmc = q.get("pmc") or {}
-        out = {**{k: v for k, v in q.items() if k not in ("answers", "applicant_sign", "pmc")}, "answers": ans, "phi_hidden": not phi,
+        out = {**{k: v for k, v in q.items() if k not in ("answers", "applicant_sign", "pmc", "welcome_link")}, "answers": ans, "phi_hidden": not phi,
+               "welcome_link_sent_at": (q.get("welcome_link") or {}).get("sent_at"),
                "referral_status": rs, "editable": q["status"] == "draft" or rs == "submitted",
                "applicant_sign": {k: v for k, v in sign.items() if k in ("status", "sent_at", "signed_at", "signed_at_local", "typed_name", "sms_status")},
                "consent_text": [t.format(name=f"{ans.get('referral', {}).get('applicant_first_name', '')} {ans.get('referral', {}).get('applicant_last_name', '')}".strip() or "________") for t in CONSENT]}
@@ -122,7 +123,8 @@ def build(db, get_user, send_sms) -> APIRouter:
                 "applicant": f"{ref.get('applicant_first_name', '')} {ref.get('applicant_last_name', '')}".strip() or "Unnamed applicant",
                 "agency": label("referral", "agency", ref.get("agency")) if ref.get("agency") else "", "updated_at": q.get("updated_at"),
                 "submitted_at": q.get("submitted_at"), "consent": (q.get("applicant_sign") or {}).get("status", "not_sent"),
-                "pmc_done": sum(1 for v in (q.get("pmc") or {}).values() if v.get("decision")), "resident_id": q.get("resident_id")}
+                "pmc_done": sum(1 for v in (q.get("pmc") or {}).values() if v.get("decision")), "resident_id": q.get("resident_id"),
+                "watched": bool((q.get("welcome_watched") or {}).get("at"))}
 
     @r.get("/par/questionnaires/schema")
     async def schema(user=Depends(get_user)):

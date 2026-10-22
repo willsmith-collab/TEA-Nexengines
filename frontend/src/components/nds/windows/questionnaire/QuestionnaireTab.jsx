@@ -6,6 +6,9 @@ import { useAuth } from "@/lib/auth";
 import { inputCls, GoldButton } from "@/components/nds/windows/resident/ui";
 import { Chip } from "@/components/nds/windows/finance/parts";
 import { QuestionnaireEditor } from "@/components/nds/windows/questionnaire/QuestionnaireEditor";
+import { ProspectWelcome } from "@/components/nds/partnerWelcome/ProspectWelcome";
+import { PlayCircle } from "lucide-react";
+import { GhostButton } from "@/components/nds/windows/resident/ui";
 
 const REF = { submitted: ["yellow", "Submitted"], reviewing: ["blue", "Under review"], accepted: ["green", "Accepted"], declined: ["red", "Declined"], withdrawn: ["grey", "Withdrawn"] };
 const CONSENT = { signed: ["green", "Applicant signed"], sent: ["yellow", "Awaiting applicant"], not_sent: ["grey", "Consent not sent"] };
@@ -18,6 +21,7 @@ export default function QuestionnaireTab() {
   const [rows, setRows] = useState(null);
   const [open, setOpen] = useState(null);
   const [q, setQ] = useState("");
+  const [play, setPlay] = useState(false);
   const load = () => parApi.get("/questionnaires").then((d) => setRows(d.questionnaires)).catch((e) => toast.error(parErr(e)));
   useEffect(() => { parApi.get("/questionnaires/schema").then(setSchema); load(); }, []);
   const create = async () => { try { const d = await parApi.post("/questionnaires", {}); setOpen(d.id); } catch (e) { toast.error(parErr(e)); } };
@@ -29,8 +33,10 @@ export default function QuestionnaireTab() {
     <div data-testid="q-list" className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="text-sm text-nex-muted flex-1 min-w-[200px]">{staff ? "Every referral questionnaire from partners. Accepted referrals carry their answers into the resident's intake." : "Refer someone by completing the intake & referral questionnaire. You can save a draft and edit until TEA starts reviewing."}</p>
+        <GhostButton data-testid="q-welcome-preview" onClick={() => setPlay(true)}><PlayCircle className="h-3 w-3" /> Resident welcome</GhostButton>
         <GoldButton data-testid="q-new" onClick={create}><Plus className="h-3 w-3" /> New questionnaire</GoldButton>
       </div>
+      {play && <ProspectWelcome replay onDone={() => setPlay(false)} onClose={() => setPlay(false)} />}
       <div className="relative"><Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-nex-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search applicant, partner or agency" data-testid="q-search" className={`${inputCls} pl-8`} /></div>
       {!list.length ? <p data-testid="q-empty" className="py-8 text-center text-sm text-nex-muted">No questionnaires yet.</p> : (
         <ul className="divide-y divide-white/5 border border-white/10 rounded-sm">{list.map((r) => {
@@ -43,6 +49,7 @@ export default function QuestionnaireTab() {
               <Chip tone={rt}>{rl}</Chip>
               {r.status === "submitted" && <Chip tone={ct}>{cl}</Chip>}
               {staff && r.status === "submitted" && <Chip tone={r.pmc_done === 3 ? "green" : "grey"}>PMC {r.pmc_done}/3</Chip>}
+              {r.watched && <Chip tone="blue">Watched welcome</Chip>}
               {r.resident_id && <Chip tone="green">Resident</Chip>}
             </button></li>);
         })}</ul>)}

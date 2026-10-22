@@ -17,6 +17,7 @@ import FounderPage from "@/pages/FounderPage";
 
 import SignInPage from "@/pages/SignInPage";
 import ConsentPage from "@/pages/ConsentPage";
+import ProspectWelcomePage from "@/pages/ProspectWelcomePage";
 import ForgotPasswordPage from "@/pages/admin/ForgotPasswordPage";
 import ResetPasswordPage from "@/pages/admin/ResetPasswordPage";
 import AuthCallback from "@/pages/admin/AuthCallback";
@@ -104,6 +105,7 @@ const AppRoutes = () => {
     pathname.startsWith("/partner") ||
     pathname.startsWith("/doc/") ||
     pathname.startsWith("/consent/") ||
+    pathname.startsWith("/welcome/") ||
     pathname.startsWith("/schedule") ||
     pathname === "/privacy" ||
     pathname === "/login";
@@ -172,6 +174,7 @@ const AppRoutes = () => {
           <Route path="/portal/resident" element={<ResidentPortalPage />} />
           <Route path="/partner/login" element={<SignInPage />} />
           <Route path="/consent/:token" element={<ConsentPage />} />
+          <Route path="/welcome/:token" element={<ProspectWelcomePage />} />
           <Route path="/partner/set-password" element={<PartnerSetPasswordPage />} />
           <Route path="/partner" element={<Navigate to="/admin" replace />} />
           <Route path="/doc/sign" element={<DocSignPage />} />
