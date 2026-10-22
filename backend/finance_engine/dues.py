@@ -4,7 +4,7 @@ week it was received (reported date, Eastern time). Weeks with no paycheck aren'
 Rent collected is held for the landlord; case management is the program's."""
 import math
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,17 +12,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from .common import C, RESIDENTS, require_super
 from typing import Optional
 
-from .flow import period
+from .flow import period, received_on
 
 RENT, CM = 175.0, 125.0
 ET = ZoneInfo("America/New_York")
 
 
 def received(p: dict) -> date | None:
-    ts = p.get("self_reported_at") or p.get("created_at")
     try:
-        return datetime.fromisoformat(ts).astimezone(ET).date()
-    except (TypeError, ValueError):
+        return received_on(p)
+    except (TypeError, ValueError, KeyError):
         return _d(p.get("pay_period_end"))
 
 
@@ -59,7 +58,7 @@ async def _residents(db) -> list:
 async def _paid(db) -> dict:
     """resident_id → week Friday → {rent, cm}"""
     out = defaultdict(lambda: defaultdict(lambda: {"rent": 0.0, "cm": 0.0}))
-    async for p in db[C["paychecks"]].find({"status": "verified", "archived": {"$ne": True}}, {"_id": 0, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1}):
+    async for p in db[C["paychecks"]].find({"status": "verified", "archived": {"$ne": True}}, {"_id": 0, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1}):
         s, d = p.get("split") or {}, received(p)
         if d:
             w = out[p["resident_id"]][friday(d)]

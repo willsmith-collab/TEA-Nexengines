@@ -1,0 +1,43 @@
+{
+  "summary": "Tested the Finance Report Week mode, backend and frontend, as QA SA. New file test_fin_flow_week.py (25 tests) plus the existing test_fin_flow.py and test_fin_dues.py: 69 of 70 pass. What works: /months returns weeks as consecutive Fridays up to the current Friday. ?week= returns kind 'week'; week 2026-10-16 covers 10-10 to 10-16, any date in the week maps to its Friday, and 'previous' equals the prior week. A bad or missing month/week returns 422 on all 4 endpoints. Partners get 403. Every week category's in/out/count matches its rows, and every row's effective_date is inside the week. Paycheck rows' effective_date equals the paycheck's self_reported_at in ET. A separate Mongo recomputation of week 10-16 paychecks matches. type_label is short ('Paycheck'). Weeks inside October add up to the month for paychecks, fees and savings. Attention count matches the overview. Dues ?week= month_totals match a Mongo recomputation, and the 5 October weeks add up to the October dues. Month mode passes all 45 earlier tests. CRITICAL REGRESSION: legacy-imported paycheck ledger rows (payroll, savings, fees and others) disappear from every period. In month mode, May, June and July 2026 Paychecks now show $0 and 0 entries (they were $11,826.70, $10,328.19 and $26,034.09 by created_at). August is inflated to $33,225 instead of $24,358. 119 payroll rows, and 416 rows / $68,368 across all buckets, are in no week; 331 rows / $53,322 are in no month. Frontend: the Month/Week toggle works. The select lists 'Week ending …' newest first. Prev/next work. Stat cards say 'vs last week'. Category cards, Needs attention count and the Rent & case management card ('· WEEK') update per week. The Paychecks view shows dates for the week the paycheck came in, with the short PAYCHECK label. Changing the period while in Rent & case management or Needs attention keeps that view and reloads it. The mode and week are still set after a reload. Entry detail and the fixes panel (flow-fix-void/fix/move) render; no fixes were submitted. At 390 wide there is no horizontal overflow on home, category or dues.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/fin/flow, /flow/category/*, /flow/attention (finance_engine/flow.py received_map + rows_in)", "issue": "Legacy-imported paychecks (326 of 344, legacy_import=True) have self_reported_at = import time (e.g. 159 at 2026-08-21T09:41), while their ledger rows have created_at = the real pay date (May–Aug). eff_date() moves those rows to the import date. rows_in then prefilters on created_at between date_from − 21 days and date_to + 22 days, so a row whose created_at is more than about 3 weeks from its effective date is never fetched for any period. Result: May, June and July 2026 Paychecks show $0, August is inflated, and 416 live rows ($68,368) are in no week and 331 ($53,322) in no month. Month mode is affected too.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/fin/flow/attention", "issue": "Response returns only 'month' (null in week mode) and no 'week' field. The 'negative' item detail still says 'Month-end … balance' in week mode."},
+      {"endpoint": "GET /api/fin/flow/category/{key}", "issue": "'week' echoes the raw query value (e.g. 2026-10-12), not the normalized Friday that the overview and dues return."},
+      {"endpoint": "GET /api/fin/flow/dues?week=", "issue": "rent_collected can be higher than rent_expected: week 10-16 shows $2,100 of $1,925 because Amber Furr has 2 verified paychecks that week, each paying $175 rent, but the week is charged once. Not a regression, but the over-collection is not shown or explained."},
+      {"endpoint": "dues.py received()", "issue": "Uses self_reported_at in the same way, so legacy paychecks imported 2026-08-21 count as paid in week 2026-08-21 rather than their real pay week. Not raised in iteration 176, but this has the same root cause as the critical issue."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance Report header (desktop pop-out window)", "issues": ["The select is limited to max-w-[15rem], so 'Week ending Oct 16, 2026' is cut off ('… Oct 16, 20'). Widen the select in week mode."]},
+      {"screen": "Finance Report home in Week mode", "issues": ["The 'Held for residents' hint says 'Month-end savings …' and 'Loans outstanding' says 'at month end' in week mode. It should say 'week-end' or 'end of period'. The Pull a report card says 'or the whole month'."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_flow_week.py", "/app/backend/tests/test_fin_flow.py", "/app/backend/tests/test_fin_dues.py", "/app/test_reports/pytest/pytest_flow_week.xml"],
+  "action_items": [
+    "CRITICAL: Fix the effective date and fetch logic in flow.py. (1) For legacy_import paychecks, don't use self_reported_at as the received date, since it is the import timestamp. Use the ledger row's created_at, or the legacy pay date / pay_period_end. Alternatively, have received_map skip legacy_import paychecks. (2) Remove the ±21/22-day created_at prefilter in rows_in, or replace it with a query that also fetches rows by reference_id for paychecks received in the period. Also check dues.py received() for the same legacy problem. After fixing, test_fin_flow_week.py::TestNoRowsLost must pass, and May–July 2026 paychecks must be non-zero again.",
+    "Return 'week' from /flow/attention, and normalize 'week' to the Friday in /flow/category.",
+    "Week-mode copy: change 'Month-end' and 'at month end' to period-neutral wording, and widen the week select so the year is not cut off."
+  ],
+  "critical_code_review_comments": [
+    "flow.py rows_in: the created_at window prefilter is a performance shortcut that silently drops data whenever the received date and the posting date are far apart (legacy imports; verification that happens more than 3 weeks after reporting). It needs a correctness-safe query.",
+    "flow.py held_at and attention 'negative' balances still use UTC created_at <= date_to, while the in/out figures use the ET effective date. Held and loans can therefore disagree slightly with the in/out figures around period edges.",
+    "flow.py overview recomputes received_map, which loads every paycheck, for each call. The attention_items → rows_in path loads it again because recv is not passed through. That is 3 full paycheck scans per overview request.",
+    "flow.py months(): weeks start at friday(first of the first data month), so they can include empty weeks before the first data. date.today() is the server date (UTC), not ET.",
+    "FinFlowContent: changing the period from a category view resets to home. This matches the spec, but the user loses the category; consider keeping 'cat' too, since the categories are keyed per period."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_flow_week.py"],
+  "success_rate": {"backend": "98.6% (69/70) — the 1 failure is the critical lost-rows regression", "frontend": "100% of week-mode UI flows; design nits only"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810 (staff); QA partner qa.partner@theexchangealliance.org PIN 123456",
+  "seed_data_creation": "None. Read-only, except the existing test_fin_flow.py tests, which create and clean up their own QA Flowtest residents.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Today in the env is 2026-10-22, and the current week is 2026-10-23, which has no paychecks, so flow-cat-paychecks is disabled; click flow-month-prev first. Week 2026-10-16 has 12 paycheck entries ($5,130.87), dues collected $2,100 of $1,925 and $1,500 of $1,375. Run pytest with '-n 0' if needed (pytest.ini adds xdist args). test_fin_flow_week.py::TestNoRowsLost is the regression check for the legacy self_reported_at / window bug. UI: set localStorage nex_token, open /admin, click [data-testid=nds-cap-pop-cap_fin_15]. Mode and period persist across reloads (finPref) but not across fresh browser contexts.",
+  "rca of the issue": "Reproduce: GET /api/fin/flow?month=2026-06 gives Paychecks in 0 and count 0, while fin_transactions has $10,328 of payroll credits with created_at in June. Cause: those rows reference legacy paychecks whose self_reported_at/created_at is 2026-08-21 (the import date). eff_date gives 2026-08-21, so June excludes them. For August, rows_in only fetches created_at between 2026-07-11 and 2026-09-22, so rows created in May–early July are never fetched. They land in no period. Fix: base the legacy paycheck date on the real pay date (or the row's created_at), and stop prefiltering by a fixed created_at window."
+}

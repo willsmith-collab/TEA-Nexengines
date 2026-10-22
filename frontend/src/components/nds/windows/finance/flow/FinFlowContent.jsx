@@ -44,8 +44,8 @@ function Home({ d, go, params }) {
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
         <Stat per={d.kind} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} Icon={TrendingUp} tone="text-emerald-300" hint="Paychecks earned, deposits and loan repayments" />
         <Stat per={d.kind} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} Icon={TrendingDown} tone="text-red-300" hint="Loans given, savings withdrawn, cash and payouts" />
-        <Stat per={d.kind} testid="flow-stat-held" label="Held for residents" value={s.held} prev={p.held} Icon={PiggyBank} tone="text-nex-gold" hint={`Month-end savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
-        <Stat per={d.kind} testid="flow-stat-loans" label="Loans outstanding" value={s.loans_out} prev={p.loans_out} Icon={Landmark} tone="text-sky-300" hint="What residents still owe on loans at month end" />
+        <Stat per={d.kind} testid="flow-stat-held" label="Held for residents" value={s.held} prev={p.held} Icon={PiggyBank} tone="text-nex-gold" hint={`End-of-${d.kind} savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
+        <Stat per={d.kind} testid="flow-stat-loans" label="Loans outstanding" value={s.loans_out} prev={p.loans_out} Icon={Landmark} tone="text-sky-300" hint={`What residents still owe on loans at the end of the ${d.kind}`} />
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         <button type="button" onClick={() => go({ v: "attention" })} data-testid="flow-open-attention"
@@ -56,7 +56,7 @@ function Home({ d, go, params }) {
         </button>
         <button type="button" onClick={() => go({ v: "report" })} data-testid="flow-open-report" className="text-left p-5 rounded-md border border-nex-gold/30 bg-nex-gold/[0.04] hover:bg-nex-gold/10 transition-colors flex items-center gap-4">
           <FileBarChart className="h-6 w-6 text-nex-gold" />
-          <div className="flex-1"><div className="text-nex-silver font-semibold">Pull a report</div><div className="text-xs text-nex-muted">One resident, staff payroll, a category or the whole month, as PDF or spreadsheet</div></div>
+          <div className="flex-1"><div className="text-nex-silver font-semibold">Pull a report</div><div className="text-xs text-nex-muted">One resident, staff payroll, a category, a week or a month, as PDF or spreadsheet</div></div>
           <ArrowRight className="h-4 w-4 text-nex-gold" />
         </button>
       </div>
@@ -80,7 +80,7 @@ function PeriodBar({ mode, setMode, items, value, setValue }) {
         <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)} data-testid={`flow-mode-${k}`}
           className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] ${mode === k ? "bg-nex-gold/15 text-nex-gold" : "text-nex-muted hover:text-nex-silver"}`}>{l}</button>))}</div>
       <button type="button" disabled={i <= 0} onClick={() => setValue(items[i - 1])} data-testid="flow-month-prev" aria-label="Previous" className="p-2 rounded-sm border border-white/10 text-nex-muted hover:text-nex-gold disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
-      <select value={value} onChange={(e) => setValue(e.target.value)} data-testid="flow-month-select" className="bg-transparent text-base sm:text-xl font-semibold text-nex-silver outline-none cursor-pointer [color-scheme:dark] max-w-[15rem]">
+      <select value={value} onChange={(e) => setValue(e.target.value)} data-testid="flow-month-select" className="bg-transparent text-base sm:text-xl font-semibold text-nex-silver outline-none cursor-pointer [color-scheme:dark] max-w-[19rem]">
         {[...items].reverse().map((m) => <option key={m} value={m} className="bg-black text-base">{label(m)}</option>)}</select>
       <button type="button" disabled={i >= items.length - 1} onClick={() => setValue(items[i + 1])} data-testid="flow-month-next" aria-label="Next" className="p-2 rounded-sm border border-white/10 text-nex-muted hover:text-nex-gold disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
     </div>

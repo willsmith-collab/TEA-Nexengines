@@ -79,7 +79,14 @@ def _et(ts: str) -> date:
 
 async def received_map(db) -> dict:
     """paycheck id → the ET date it came in (self-reported), so paycheck entries land in the week they were received."""
-    return {p["id"]: _et(p.get("self_reported_at") or p["created_at"]) async for p in db[C["paychecks"]].find({}, {"_id": 0, "id": 1, "self_reported_at": 1, "created_at": 1})}
+    return {p["id"]: received_on(p) async for p in db[C["paychecks"]].find({}, {"_id": 0, "id": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1, "pay_period_end": 1})}
+
+
+def received_on(p: dict) -> date:
+    """Old-platform imports carry the import time as their report date, so use their pay period end instead."""
+    if p.get("legacy_import") and p.get("pay_period_end"):
+        return date.fromisoformat(p["pay_period_end"][:10])
+    return _et(p.get("self_reported_at") or p["created_at"])
 
 
 def eff_date(t: dict, recv: dict) -> date:
@@ -131,10 +138,11 @@ def build(db, get_user) -> APIRouter:
 
     async def rows_in(f: str, t: str, flt: dict, proj: Optional[dict] = None, recv: Optional[dict] = None) -> list:
         recv = recv if recv is not None else await received_map(db)
-        lo, hi = (date.fromisoformat(f) - timedelta(days=21)).isoformat(), (date.fromisoformat(t) + timedelta(days=22)).isoformat()
         fd, td = date.fromisoformat(f), date.fromisoformat(t)
+        lo, hi = (fd - timedelta(days=1)).isoformat(), (td + timedelta(days=2)).isoformat()
+        pids = [k for k, d in recv.items() if fd <= d <= td]
         out = []
-        async for x in T.find({**LIVE, **flt, "created_at": {"$gte": lo, "$lte": hi}}, proj or {"_id": 0}):
+        async for x in T.find({**LIVE, **flt, "$or": [{"created_at": {"$gte": lo, "$lte": hi}}, {"reference_id": {"$in": pids}}]}, proj or {"_id": 0}):
             d = eff_date(x, recv)
             if fd <= d <= td:
                 x["effective_date"] = d.isoformat()
@@ -202,7 +210,7 @@ def build(db, get_user) -> APIRouter:
             flt["bucket"] = {"$in": [b for b, c in BUCKET_CAT.items() if c == key]}
             flt["type"] = {"$not": {"$regex": "^archive_"}}
         rows = sorted(await rows_in(f, t, flt), key=lambda x: (x["effective_date"], x["created_at"]), reverse=True)
-        return {"category": key, "month": month, "week": week, "transactions": await rows_view(rows)}
+        return {"category": key, "month": month, "week": week and t, "transactions": await rows_view(rows)}
 
     async def txn_or_404(tid: str) -> dict:
         t = await T.find_one({"id": tid}, {"_id": 0})
@@ -317,7 +325,7 @@ def build(db, get_user) -> APIRouter:
                 bal[(g["_id"]["r"], g["_id"]["b"])] = g["s"]
         nb = await names([k[0] for k in bal])
         for (rid, b), v in bal.items():
-            items.append({"key": f"neg:{rid}:{b}:{t}", "kind": "negative", "title": f"Balance below $0 · {b} {v:,.2f}", "detail": f"Month-end {b} balance is negative",
+            items.append({"key": f"neg:{rid}:{b}:{t}", "kind": "negative", "title": f"Balance below $0 · {b} {v:,.2f}", "detail": f"{b.title()} balance is negative at the end of this period ({t})",
                           "amount": _r(v), "resident_id": rid, "resident_name": nb.get(rid, {}).get("name", "—"), "bucket": b})
         async for p in db[C["paychecks"]].find({"status": {"$ne": "voided"}, "legacy_import": {"$ne": True}, "pay_period_end": {"$gte": f, "$lte": t}}, {"_id": 0}):
             s = sum((p.get("split") or {}).values())
@@ -356,7 +364,7 @@ def build(db, get_user) -> APIRouter:
         f, t, *_ = period(month, week)
         items = await attention_items(f, t)
         order = {"duplicate": 0, "split": 1, "negative": 2, "archived": 3, "clearinghouse": 4, "overdue": 5}
-        return {"month": month, "items": sorted(items, key=lambda x: (order[x["kind"]], -abs(x.get("amount") or 0)))}
+        return {"month": month, "week": week and t, "items": sorted(items, key=lambda x: (order[x["kind"]], -abs(x.get("amount") or 0)))}
 
     @r.post("/review")
     async def review(body: ReviewIn, user=Depends(get_user)):

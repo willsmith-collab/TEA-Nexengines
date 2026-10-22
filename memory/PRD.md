@@ -772,3 +772,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Frontend Dues.jsx: home DuesCard, DuesView (totals, counts behind, resident cards, filters), DuesResident weekly cards. Tested iteration_175 (100% backend; minor UI fixes applied after).
 - 2026-06: Org ambassadors can now also be assigned individual residents (backend restriction removed; Assignments tab shows "Assign residents" for every type plus "Assign program-wide" for ambassadors).
 - 2026-06: Dues rule changed to pay-as-you-earn: only weeks with a verified (non-archived) paycheck are charged $175 + $125; paycheck counts in week received (self_reported_at ET → Friday). Any shortfall = behind (ceil weeks). Weeks with no paycheck show "No paycheck · not charged". Fixed date display off-by-one (day() parses YYYY-MM-DD as local). Tested iteration_176.
+
+## 2026-06 — Finance Report Month / Week switch
+- /api/fin/flow, /category, /attention, /dues accept ?month=YYYY-MM or ?week=<any date> (Sat→Fri week). /months also returns weeks (Fridays).
+- Entries placed by effective date: paycheck rows → paycheck received date (self_reported_at ET; legacy imports use pay_period_end); others → created_at ET. Same rule in dues. Verified every live row lands in exactly one month and one week (1,749 rows).
+- Frontend PeriodBar Month/Week toggle (persisted), "vs last week", short type labels (SHORT map), cards show effective date. Tested iteration_177 (critical lost-rows bug fixed after; coverage self-verified).

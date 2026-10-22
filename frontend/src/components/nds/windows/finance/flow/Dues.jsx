@@ -54,7 +54,7 @@ export function DuesView({ params, onResident }) {
   return (
     <div className="space-y-5" data-testid="flow-dues">
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
-        <Box testid="flow-dues-rent-month" label={`Rent collected this ${per}`} value={money(d.month_totals.rent_collected)} sub={`Expected ${money(d.month_totals.rent_expected)} · $175 / week`} tone="text-sky-200" />
+        <Box testid="flow-dues-rent-month" label={`Rent collected this ${per}`} value={money(d.month_totals.rent_collected)} sub={`Expected ${money(d.month_totals.rent_expected)} · $175 / paycheck week${d.month_totals.rent_collected > d.month_totals.rent_expected ? " · extra = more than one paycheck in a week" : ""}`} tone="text-sky-200" />
         <Box testid="flow-dues-landlord" label="Rent owed to landlord (to date)" value={money(d.to_date.owed_to_landlord)} sub={`Collected ${money(d.to_date.rent_collected)} − paid to landlord ${money(d.to_date.landlord_paid)}`} tone="text-orange-200" />
         <Box testid="flow-dues-cm-month" label={`Case mgmt collected this ${per}`} value={money(d.month_totals.cm_collected)} sub={`Expected ${money(d.month_totals.cm_expected)} · $125 / week`} tone="text-emerald-300" />
         <Box testid="flow-dues-cm-total" label="Case mgmt collected (to date)" value={money(d.to_date.cm_collected)} tone="text-emerald-300" />
