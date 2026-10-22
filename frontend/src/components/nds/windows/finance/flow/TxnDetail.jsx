@@ -4,6 +4,7 @@ import { useFloatingWindows } from "@/lib/floatingWindows";
 import { btnGold, ErrorBox, Loading, useLoad, when } from "@/components/nds/windows/finance/parts";
 import { TxnCard, TxnFlags } from "@/components/nds/windows/finance/flow/TxnCard";
 import { FixPanel } from "@/components/nds/windows/finance/flow/FixPanel";
+import { PaycheckInline } from "@/components/nds/windows/finance/flow/PaycheckInline";
 
 export const SOURCE_WINDOW = { paychecks: "fin_paychecks", penalties: "fin_penalties", rent_roll: "fin_rent_roll", program_fees: "fin_program_fees", savings_requests: "fin_savings",
   director_credits: "fin_director_credits", fund_requests: "fin_fund_requests", session_payouts: "fin_session_payouts", payroll: "fin_payroll", invoices: "fin_invoicing", clearinghouse: "fin_clearinghouse" };
@@ -44,6 +45,7 @@ export function TxnDetail({ id, onOpen, onChanged }) {
             <div className="flex flex-wrap items-center gap-2"><span className="text-nex-silver font-medium">{d.source.label}</span>
               {SOURCE_WINDOW[d.source.collection] && <button type="button" onClick={() => openWindow(SOURCE_WINDOW[d.source.collection])} data-testid="flow-source-open" className={`${btnGold} ml-auto`}>Open {d.source.label}</button>}</div>
             <div className="grid gap-3 grid-cols-2 sm:grid-cols-3">{Object.entries(d.source).filter(([k]) => !["collection", "label", "id"].includes(k)).map(([k, v]) => <Fact key={k} label={k.replace(/_/g, " ")}>{fmt(k, v)}</Fact>)}</div>
+            {d.source.collection === "paychecks" && d.source.id && <PaycheckInline pid={d.source.id} onDone={() => { load(); onChanged(); }} />}
           </div>
         ) : <p className="text-sm text-nex-muted">{t.legacy_import ? "Imported from the old platform. There's no separate source record." : "Entered directly on the ledger."}</p>}
       </section>

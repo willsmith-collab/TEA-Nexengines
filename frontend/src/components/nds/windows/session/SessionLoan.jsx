@@ -8,11 +8,11 @@ export const SessionCtx = createContext(null);
 export const useSessionCheckin = () => useContext(SessionCtx);
 
 /** Loan balance owed, or false when there's no open session / no Loans permission. */
-export function useLoan(residentId) {
+export function useLoan(residentId, anywhere = false) {
   const checkinId = useSessionCheckin();
   const [balance, setBalance] = useState(false);
-  const load = () => (checkinId ? finApi.get(`/loans/${residentId}`).then((d) => setBalance(d.balance)).catch(() => setBalance(false)) : setBalance(false));
-  useEffect(() => { load(); }, [residentId, checkinId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const load = () => (checkinId || anywhere ? finApi.get(`/loans/${residentId}`).then((d) => setBalance(d.balance)).catch(() => setBalance(false)) : setBalance(false));
+  useEffect(() => { load(); }, [residentId, checkinId, anywhere]); // eslint-disable-line react-hooks/exhaustive-deps
   return { checkinId, balance, reload: load };
 }
 

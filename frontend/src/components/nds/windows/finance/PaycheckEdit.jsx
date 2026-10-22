@@ -5,12 +5,12 @@ import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
 import { LoanFields, postLoan, useLoan } from "@/components/nds/windows/session/SessionLoan";
 
-export function PaycheckEdit({ pc, onDone, onCancel, correct = false }) {
+export function PaycheckEdit({ pc, onDone, onCancel, correct = false, anywhere = false }) {
   const [f, setF] = useState({ pay_period_start: pc.pay_period_start, pay_period_end: pc.pay_period_end, employer: pc.employer || "",
     gross_amount: pc.gross_amount, split: { ...pc.split }, reason: "" });
   const [busy, setBusy] = useState(false);
   const [loan, setLoan] = useState({ kind: "add", amount: "" });
-  const lo = useLoan(pc.resident_id);
+  const lo = useLoan(pc.resident_id, anywhere);
   const showLoan = correct && lo.balance !== false;
   const loanAmt = showLoan ? Number(loan.amount) || 0 : 0;
   const loanBad = loanAmt < 0 || (loan.kind === "repay" && loanAmt > lo.balance);

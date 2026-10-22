@@ -327,7 +327,7 @@ def build(db, get_user) -> APIRouter:
         for (rid, b), v in bal.items():
             items.append({"key": f"neg:{rid}:{b}:{t}", "kind": "negative", "title": f"Balance below $0 · {b} {v:,.2f}", "detail": f"{b.title()} balance is negative at the end of this period ({t})",
                           "amount": _r(v), "resident_id": rid, "resident_name": nb.get(rid, {}).get("name", "—"), "bucket": b})
-        async for p in db[C["paychecks"]].find({"status": {"$ne": "voided"}, "legacy_import": {"$ne": True}, "pay_period_end": {"$gte": f, "$lte": t}}, {"_id": 0}):
+        async for p in db[C["paychecks"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}, "legacy_import": {"$ne": True}, "pay_period_end": {"$gte": f, "$lte": t}}, {"_id": 0}):
             s = sum((p.get("split") or {}).values())
             if abs(s - p["gross_amount"]) > 0.01:
                 items.append({"key": f"split:{p['id']}", "kind": "split", "title": f"Paycheck split doesn't add up · ${s:,.2f} of ${p['gross_amount']:,.2f}",
@@ -340,8 +340,8 @@ def build(db, get_user) -> APIRouter:
                 items.append({"key": f"ch:{c['id']}", "kind": "clearinghouse", "title": f"Clearinghouse mismatch · {c['total_variance']:+,.2f}",
                               "detail": f"{c.get('label') or 'Period'} · expected ${c['total_expected']:,.2f}, received ${c['total_received']:,.2f}",
                               "amount": c["total_variance"], "source": {"collection": "clearinghouse", "id": c["id"]}})
-        for coll, ref, ttype, label in (("rent_roll", "rent_roll", "payment", "Rent"), ("program_fees", "program_fee", "fee", "Program fee")):
-            recs = await db[C[coll]].find({"period_start": {"$lte": t}, "period_end": {"$gte": f}}, {"_id": 0}).to_list(20000)
+        for coll, ref, ttype, label in (("program_fees", "program_fee", "fee", "Program fee"),):
+            recs = await db[C[coll]].find({"period_start": {"$lte": t}, "period_end": {"$gte": f}, "archived": {"$ne": True}}, {"_id": 0}).to_list(20000)
             paid = await paid_map(db, ref, ttype, [x["id"] for x in recs])
             over = [x for x in (obligation_derive(x, paid.get(x["id"], 0.0)) for x in recs) if x["status"] == "overdue"]
             no = await names([x["resident_id"] for x in over])
@@ -349,7 +349,7 @@ def build(db, get_user) -> APIRouter:
                        "amount": x["balance_due"], "resident_id": x["resident_id"], "resident_name": no.get(x["resident_id"], {}).get("name", "—"),
                        "source": {"collection": coll, "id": x["id"]}} for x in over]
         today = date.today()
-        async for i in db[C["invoices"]].find({"status": {"$in": ["submitted", "approved"]}, "invoice_date": {"$lte": t}}, {"_id": 0}):
+        async for i in db[C["invoices"]].find({"status": {"$in": ["submitted", "approved"]}, "archived": {"$ne": True}, "invoice_date": {"$lte": t}}, {"_id": 0}):
             days = (today - date.fromisoformat((i.get("submitted_at") or i["invoice_date"])[:10])).days
             if days > 30:
                 items.append({"key": f"inv:{i['id']}", "kind": "overdue", "title": f"Invoice {i['invoice_number']} unpaid {days} days",

@@ -1,10 +1,17 @@
 import React, { useState } from "react";
-import { AlertTriangle, CheckCircle2, Copy, Landmark, Scale, TrendingDown, UserX } from "lucide-react";
+import axios from "axios";
+import { AlertTriangle, Archive, CheckCircle2, Copy, Landmark, Pencil, Scale, Trash2, TrendingDown, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { btnGold, btnGreen, Chip, Empty, ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { SOURCE_WINDOW } from "@/components/nds/windows/finance/flow/TxnDetail";
+import { PaycheckInline } from "@/components/nds/windows/finance/flow/PaycheckInline";
+
+const ARCHIVE_KIND = { paychecks: "paychecks", rent_roll: "rent_roll", invoices: "invoices" };
+const arc = (kind, action, body) => axios.post(`${process.env.REACT_APP_BACKEND_URL}/api/archive/items/${kind}/${action}`, body, { headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
+/** What an alert's Archive / Delete act on: its ledger lines, or its source record. */
+const target = (x) => (x.txn_ids?.length ? ["ledger", x.txn_ids] : x.source && ARCHIVE_KIND[x.source.collection] ? [ARCHIVE_KIND[x.source.collection], [x.source.id]] : null);
 
 const KIND = { duplicate: ["Possible duplicate", Copy, "orange"], split: ["Split doesn't add up", Scale, "yellow"], negative: ["Below $0", TrendingDown, "red"],
   archived: ["Archived resident", UserX, "purple"], clearinghouse: ["Clearinghouse", Landmark, "blue"], overdue: ["Overdue", AlertTriangle, "red"] };
@@ -19,6 +26,22 @@ function Item({ x, onOpen, onReviewed }) {
     setBusy(true);
     try { await finApi.post("/flow/review", { key: x.key, note }); toast.success("Marked as reviewed"); onReviewed(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
   };
+  const [editing, setEditing] = useState(false);
+  const tg = target(x);
+  const what = tg ? (tg[0] === "ledger" ? `${tg[1].length} ledger line${tg[1].length > 1 ? "s" : ""}` : `this ${tg[0].replace("_", " ").replace(/s$/, "")} record`) : "";
+  const doArchive = async () => {
+    const note = window.prompt(`Archive ${what}? It comes out of balances and this alert goes away. Reason (optional):`, "");
+    if (note === null) return;
+    setBusy(true);
+    try { await arc(tg[0], "archive", { ids: tg[1], notes: note || "Archived from Needs attention" }); toast.success("Archived"); onReviewed(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
+  };
+  const doDelete = async () => {
+    if (window.prompt(`Permanently delete ${what}? Type DELETE to confirm.`, "") !== "DELETE") return;
+    setBusy(true);
+    try { await arc(tg[0], "archive", { ids: tg[1], notes: "Deleted from Needs attention" }); await arc(tg[0], "delete", { ids: tg[1] }); toast.success("Deleted"); onReviewed(); }
+    catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
+  };
+  const canEdit = x.source?.collection === "paychecks" || x.txn_ids?.length;
   return (
     <div data-testid={`flow-att-${x.kind}`} className="p-4 rounded-md border border-white/10 bg-white/[0.02] space-y-3">
       <div className="flex items-start gap-3">
@@ -29,8 +52,12 @@ function Item({ x, onOpen, onReviewed }) {
       <div className="flex flex-wrap gap-2">
         {(x.txn_ids || []).map((id, n) => <button key={id} type="button" onClick={() => onOpen(id)} data-testid={`flow-att-open-${id}`} className={btnGold}>{x.txn_ids.length > 1 ? `Entry ${n + 1}` : "See where it came from"}</button>)}
         {x.source && SOURCE_WINDOW[x.source.collection] && <button type="button" onClick={() => openWindow(SOURCE_WINDOW[x.source.collection])} data-testid="flow-att-source" className={btnGold}>Open record</button>}
+        {canEdit && <button type="button" disabled={busy} onClick={() => (x.source?.collection === "paychecks" ? setEditing(!editing) : onOpen(x.txn_ids[0]))} data-testid="flow-att-edit" className={`${btnGold} inline-flex items-center gap-1`}><Pencil className="h-3 w-3" /> Edit</button>}
+        {tg && <button type="button" disabled={busy} onClick={doArchive} data-testid="flow-att-archive" className={`${btnGold} inline-flex items-center gap-1`}><Archive className="h-3 w-3" /> Archive</button>}
+        {tg && <button type="button" disabled={busy} onClick={doDelete} data-testid="flow-att-delete" className="px-3 py-1.5 rounded-sm border border-red-400/40 text-red-300 font-mono text-[10px] uppercase tracking-[0.14em] inline-flex items-center gap-1 hover:bg-red-500/10"><Trash2 className="h-3 w-3" /> Delete</button>}
         <button type="button" disabled={busy} onClick={review} data-testid="flow-att-review" className={`${btnGreen} ml-auto inline-flex items-center gap-1`}><CheckCircle2 className="h-3 w-3" /> It's fine</button>
       </div>
+      {editing && <PaycheckInline pid={x.source.id} startOpen onDone={() => { setEditing(false); onReviewed(); }} />}
     </div>
   );
 }

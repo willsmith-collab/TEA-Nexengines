@@ -5,7 +5,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from resident_engine.access import has
+from resident_engine.access import has, is_sa
 from .common import C, actor, derive_balances, history_entry, now, post_row, require_note, resident_or_404
 
 PERM = "manage_loans"
@@ -15,7 +15,7 @@ class LoanIn(BaseModel):
     kind: Literal["add", "repay"]
     amount: float = Field(gt=0)
     note: str
-    checkin_id: str
+    checkin_id: Optional[str] = None
     paycheck_id: Optional[str] = None
 
 
@@ -89,7 +89,8 @@ def build(db, get_user) -> APIRouter:
         _need(user)
         note = require_note(body.note, "change a line of credit balance")
         await resident_or_404(db, rid)
-        await _session(rid, body.checkin_id)
+        if body.checkin_id or not is_sa(user):
+            await _session(rid, body.checkin_id or "")
         amount = round(body.amount, 2)
         pc = body.paycheck_id and await db[C["paychecks"]].find_one({"id": body.paycheck_id, "resident_id": rid, "status": {"$ne": "voided"}, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "status": 1})
         if body.paycheck_id and not pc:
@@ -100,7 +101,7 @@ def build(db, get_user) -> APIRouter:
                 raise HTTPException(status_code=422, detail=f"Repayment is more than the line of credit balance (${owed:,.2f})")
         await post_row(db, user, resident_id=rid, type="loan_taken" if body.kind == "add" else "loan_repaid", bucket="loan", amount=amount,
                        direction="debit" if body.kind == "add" else "credit", description=("Line of credit added" if body.kind == "add" else "Line of credit repayment") + f" · {note}",
-                       reason=note, reference_id=body.checkin_id, reference_type="sit_down_session", **({"paycheck_id": pc["id"]} if pc else {}))
+                       reason=note, reference_id=body.checkin_id, reference_type="sit_down_session" if body.checkin_id else "super_admin_edit", **({"paycheck_id": pc["id"]} if pc else {}))
         if pc:
             what = f"Line of credit {'+' if body.kind == 'add' else '−'}${amount:,.2f} {'added' if body.kind == 'add' else 'repaid'} · {note}"
             await db[C["paychecks"]].update_one({"id": pc["id"]}, {"$push": {"history": history_entry(user, pc["status"], pc["status"], what)}})
