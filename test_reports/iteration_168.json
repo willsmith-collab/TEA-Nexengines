@@ -1,0 +1,44 @@
+{
+  "summary": "Retest of iteration_167 partner-desk fixes. Backend: test_partner_desk.py extended to 59 cases (57 pass, 2 fail), plus GET sweeps over openapi to find leaked resident names and SA staff-list checks. Frontend: Playwright partner and SA flows. FIXED and verified: (1) partner capability grid shows exactly 3 cards (cap_00, cap_doc_center, cap_sch_01); GET /api/admin/ops/cards|layout|forms|counters return 200 for partners; ops/activity and billing/summary return 403 and the partner UI no longer calls them. (2) Generic resident guard: /api/re/residents/{other}, /api/lp/residents/{other}, /cards, /baseline, /reviews, /lifepass-pin, /portal-token, /api/re/conduct/residents/{other}, PUT work-schedule and PATCH resident all return 404; the assigned resident returns 200; POST /api/re/residents returns 404. (3) resident-dashboard (active=1), checkin-board, pillar-board, impact-flow and lp/calendar/people are scoped to James Shaw; SA still gets the full lists. (4) /api/re/sanctuary/properties no longer hits the partner block (it now returns the endpoint's own 403 'Super Admin, CAO or house manager access required'). (5) Shadow user is not in /api/console/users or /api/people/move-options. Regression: SA desktop shows 68 cards, Export Audit, Problems and System; the partner header hides all three; the Campus Resident pop-up lists only the assigned resident. STILL BROKEN (CRITICAL): resident scope bypass on calendar-events and body-based writes caused by a dict-key overwrite bug, and the partner Calendar window plus several other GET lists still leak other residents' names.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "resident_engine/access.py:55 resident_for and lp_common.py:34 staff_resident", "issue": "{'id': rid, **resident_scope(user)} — the scope dict also has the key 'id' ({'id': {'$in': allowed}}), so it overwrites 'id': rid. The query becomes 'any assigned resident' and never 404s for partners. Verified in-process: staff_resident(partner, other_rid) did not raise. Fix: {'$and': [{'id': rid}, resident_scope(user)]}, or check rid in allowed_resident_ids.", "priority": "CRITICAL"},
+      {"endpoint": "GET/POST/PATCH/DELETE /api/lp/residents/{rid}/calendar-events", "issue": "Returns 200 for a not-assigned resident (the openapi sweep found it). These routes call get_user(authorization) directly via lp_common.caller, so request=None and get_current_user skips both the partner path guard and the resident guard. They then rely on staff_resident, which has the bug above. A partner can read, add, edit and delete events on any resident's calendar. pillars.py:174 has the same direct get_user(authorization) pattern.", "priority": "CRITICAL"},
+      {"endpoint": "POST /api/re/case-notes (resident_id in body)", "issue": "Verified 201: the partner created a case note on a not-assigned resident (deleted afterwards). partner_resident_ok only checks the path and resident* query params, not JSON bodies. case_notes.create_note uses get_or_404 with no scope. conduct.py:69, memos.py:102 and weekly_checkins.py:234 use resident_for(body.resident_id), which is also a no-op for partners because of the bug above. PATCH /api/re/case-notes/{note_id} and other by-entity-id routes (note, event, doc ids) are not checked against the resident either.", "priority": "CRITICAL"},
+      {"endpoint": "GET /api/sch/meta, /api/sch/events, /api/sch/audit", "issue": "Not scoped for partners. sch/meta lists 32 other residents, and the partner Calendar window (cap_sch_01 POP) shows them in the UI (Justin Oneil Baker, Kenneth Brown, ...). sch/events and sch/audit also expose other residents' names.", "priority": "HIGH"},
+      {"endpoint": "GET /api/re/properties, /api/re/intake, /api/lp/admin/campus-checkout/recent, /api/lp/admin/campus-checkout/history, /api/lp/admin/savings-withdrawal-requests, /api/problems", "issue": "Return other residents' names to the partner desk token. Counts: properties 28, problems 33, checkout history 20, recent 13, savings 5, intake 3. /api/problems is open even though the header hides Problems. /api/lp/admin/* is money data. Add these to PARTNER_BLOCKED or scope them.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/admin/users", "issue": "Still returns the shadow user par-<id> (role partner_user). The frontend does not seem to call this route. Filter it there too for consistency."},
+      {"endpoint": "GET /api/admin/demo-clicks/stats", "issue": "The partner desktop still calls it twice and gets 403 (console noise)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Calendar window (partner)", "issue": "Residents/staff filter data from /api/sch/meta lists every resident, so other residents' names show in the partner UI.", "selector": "[data-testid='nds-cap-cap_sch_01']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Partner desktop", "issues": ["Card counters are org-wide ('607 waiting to sign' on Documents, '6 in next 7 days' on Calendar), but the partner's own Documents window says 'No documents for you right now'.", "Tier 4 heading still says '20-card roadmap / 20 capabilities' while showing 3 cards. The category chips show 'System (2)' with no system cards visible.", "Card pencil/pin icons and the 'Right-click to edit' chip are still shown to partners."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_partner_desk.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix the resident_scope merge in access.resident_for and lp_common.staff_resident: use {'$and':[{'id':rid}, resident_scope(user)]}. Grep for other {'id': x, **resident_scope(...)} patterns.",
+    "lp_common.caller and pillars.py:174 call get_user(authorization) without a request, so the partner guards are skipped. Pass the Request, or run partner_path_ok/partner_resident_ok inside caller.",
+    "Scope body-based writes for partners: POST /api/re/case-notes (get_or_404 → resident_for), conduct, memos, weekly_checkins, sch events with assigned_resident_ids. Also scope by-entity-id routes (case-notes/{id}, calendar-events/{eid}) by the owning resident.",
+    "Scope or block for partner_user: /api/sch/meta (residents list), /api/sch/events, /api/sch/audit, /api/re/properties, /api/re/intake, /api/lp/admin/*, /api/problems.",
+    "Optional: filter partner_user from /api/admin/users; skip the demo-clicks/stats call for partners."
+  ],
+  "critical_code_review_comments": [
+    "The generic guard in get_current_user only runs when FastAPI injects Request. Any route that calls get_user manually loses it. Making the check a dependency or middleware would close this class of bypass.",
+    "partner_resident_ok cannot see JSON bodies. Write endpoints that take resident_id or assigned_resident_ids in the body need their own resident_for scope check, and resident_for itself is currently broken for scoped users."
+  ],
+  "updated_files": ["/app/backend/tests/test_partner_desk.py"],
+  "success_rate": {"backend": "57/59 pytest pass (97%); sweeps found 9 more leaking GET lists plus 1 confirmed write leak", "frontend": "~85% (cards, header, Campus Resident and Documents OK; Calendar window leaks names)"},
+  "seed_data_creation": "Used the existing z-partner-test, z-asg and par-z-partner-test (seeded by main agent). Created 1 case note 'TEST_partner_leak' on TEST_ArchBuddy and deleted it. All seed records were deleted at the end as requested.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Re-seed par_partners z-partner-test (z.partner@example.com / Zpartner123!, volunteer_mentor, active) and par_assignments z-asg → ab858666-bdfe-4aba-bad9-601994d201ba (James Shaw) before running tests/test_partner_desk.py. Failing now: TestFixes168::test_query_param_guard and TestScope::test_rid_endpoints_sweep, both on calendar-events. A useful extra check: for every no-param GET in openapi, call it with the partner desk token and grep the response for the other residents' names from the SA /api/re/residents list.",
+  "rca of the issue": "1) {'id': rid, **{'id': {'$in': allowed}}}: the later key wins, so the scoped lookup returns any assigned resident instead of rid → resident_for/staff_resident never 404 for partners. 2) lp_common.caller calls get_current_user(authorization) with request=None → `if ... and request is not None` skips the partner guards. Together, calendar-events and body-based writes are open. Repro: partner desk token → GET /api/lp/residents/{non_assigned}/calendar-events → 200; POST /api/re/case-notes {resident_id: non_assigned, body:'x'} → 201."
+}

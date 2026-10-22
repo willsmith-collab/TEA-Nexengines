@@ -124,7 +124,8 @@ def build(db, get_user) -> APIRouter:
     # ── Read ──────────────────────────────────────────────
     @r.get("/meta")
     async def meta(_=Depends(get_user)):
-        res = await db.re_residents.find({"status": {"$in": ["active", "on_leave"]}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1}).to_list(2000)
+        from resident_engine.access import resident_scope  # noqa: PLC0415
+        res = await db.re_residents.find({"status": {"$in": ["active", "on_leave"]}, **resident_scope(_)}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1}).to_list(2000)
         staff = await db.users.find({"role": {"$ne": "partner_user"}}, {"_id": 0, "id": 1, "name": 1, "email": 1, "role": 1}).to_list(2000)
         partners = await db.par_partners.find({"status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "organization": 1}).to_list(2000)
         return {"categories": CATEGORIES, "event_types": {k: {"label": v[0], "category": v[1], "group": is_group(k)} for k, v in EVENT_TYPES.items()},
@@ -138,6 +139,8 @@ def build(db, get_user) -> APIRouter:
                           resident_id: Optional[str] = None, staff_id: Optional[str] = None, location: Optional[str] = None,
                           status: Optional[str] = None, conflicts_only: bool = False, _=Depends(get_user)):
         q = {}
+        if _.get("allowed_resident_ids") is not None:  # partners on the desk: only events for their residents
+            q["assigned_resident_ids"] = {"$in": _["allowed_resident_ids"]}
         if start:
             q["end_time"] = {"$gt": to_utc(start)}
         if end:

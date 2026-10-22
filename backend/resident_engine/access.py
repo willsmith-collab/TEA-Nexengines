@@ -46,7 +46,7 @@ def require_cm(user: dict) -> None:
 def resident_scope(user: dict) -> dict:
     """Mongo filter on re_residents: all staff see all residents (owner decision, 2026-06); partners on the desk only their assigned ones."""
     ids = user.get("allowed_resident_ids")
-    return {} if ids is None else {"id": {"$in": ids}}
+    return {} if ids is None else {"$and": [{"id": {"$in": ids}}]}  # $and so it never overwrites an {"id": rid} filter
 
 
 async def resident_for(db, user: dict, rid: str) -> dict:

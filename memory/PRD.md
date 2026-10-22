@@ -716,3 +716,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - A "Leadership" staff role is seeded with all staff permissions. New staff permissions: ledger_corrections, clear_mistakes, void_ncn (previously SA only).
 - Partner portal: new permissions view_schedule, view_tasks, view_documents (on by default) gate the Schedule, Upcoming, Tasks and Documents sections and their endpoints (perm_dep).
 - UI: SA Controls window → Roles tab (RolesBoard.jsx). Tested: iterations 164–165.
+
+## 2026-06 · People moves + partners on the TEA desktop
+- `people_moves.py` (/api/people): "Move to…" adds a staff member, partner or resident as another type. Both records stay active and linked (linked_accounts is transitive). Staff and partners get an SA-typed temp password (staff must change it); residents get a mobile number and a 6-digit PIN. Allowed for SA or the move_people permission. The Roles board can assign many people at once.
+- Partner desk: /partner/login → POST /api/auth/partner-desk swaps the partner token for a desktop JWT on a shadow users doc `par-<id>` (role partner_user), then routes to /admin. The old /partner portal now redirects to /admin.
+- Partner cards = partner role cards (default cap_00, cap_sch_01, cap_doc_center) + per-partner extra_cards (Console Partners → "Cards"). view_resident_profile → case_manager; access is limited to assigned residents (par_assignments).
+- Enforcement in get_current_user: partner_path_ok blocks admin/money/problems/intake/properties APIs (finance only with a cap_fin card). partner_resident_ok rejects any unassigned resident id in the path, query or JSON body. resident_scope now uses $and. Resident lists, the dashboard, check-in board, pillar board, impact flow, scheduler meta/events and calendar people are scoped.
+- Known: entity-id routes (e.g. a note id) aren't cross-checked against the resident. Card counters and Tier 1 are org-wide. Tested: iterations 166–168.

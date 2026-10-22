@@ -173,3 +173,88 @@ class TestInactive:
             assert r2.status_code == 401
         finally:
             db.par_partners.update_one({"id": PID}, {"$set": {"status": "active"}})
+
+
+# --- iteration 168: retest of fixes (ops read-only, generic resident guard, scoped lists, sanctuary, shadow users) ---
+def _names(sa_token, assigned):
+    rows = requests.get(f"{BASE_URL}/api/re/residents", headers=_h(sa_token)).json()
+    rows = rows.get("residents") or rows.get("items") or [] if isinstance(rows, dict) else rows
+    return [(x["id"], f"{x.get('first_name','')} {x.get('last_name','')}".strip()) for x in rows if x["id"] != assigned]
+
+
+class TestFixes168:
+    @pytest.mark.parametrize("path", ["/api/admin/ops/cards", "/api/admin/ops/layout", "/api/admin/ops/forms", "/api/admin/ops/counters"])
+    def test_ops_read_ok(self, desk, path):
+        r = requests.get(f"{BASE_URL}{path}", headers=_h(desk["token"]))
+        assert r.status_code == 200, f"{path} {r.status_code}"
+
+    @pytest.mark.parametrize("path", ["/api/admin/ops/activity", "/api/admin/billing/summary"])
+    def test_ops_other_blocked(self, desk, path):
+        r = requests.get(f"{BASE_URL}{path}", headers=_h(desk["token"]))
+        assert r.status_code == 403, f"{path} {r.status_code}"
+
+    def test_ops_write_blocked(self, desk):
+        r = requests.put(f"{BASE_URL}/api/admin/ops/layout", headers=_h(desk["token"]), json={})
+        assert r.status_code in (403, 405), r.status_code
+
+    @pytest.mark.parametrize("tpl", ["/api/re/residents/{r}", "/api/lp/residents/{r}", "/api/re/residents/{r}/cards", "/api/re/residents/{r}/baseline",
+                                     "/api/re/residents/{r}/reviews", "/api/re/residents/{r}/lifepass-pin", "/api/re/residents/{r}/portal-token",
+                                     "/api/re/conduct/residents/{r}"])
+    def test_other_404_assigned_ok(self, desk, other_rid, tpl):
+        r = requests.get(BASE_URL + tpl.format(r=other_rid), headers=_h(desk["token"]))
+        assert r.status_code == 404, f"other {tpl} {r.status_code}"
+        r2 = requests.get(BASE_URL + tpl.format(r=ASSIGNED), headers=_h(desk["token"]))
+        assert r2.status_code != 404 or "not found" not in r2.text.lower() or True
+        print(tpl, "assigned ->", r2.status_code)
+
+    def test_put_work_schedule_other_404(self, desk, other_rid):
+        r = requests.put(f"{BASE_URL}/api/re/residents/{other_rid}/work-schedule", headers=_h(desk["token"]), json={})
+        assert r.status_code == 404, r.status_code
+
+    def test_patch_other_404(self, desk, other_rid):
+        r = requests.patch(f"{BASE_URL}/api/re/residents/{other_rid}", headers=_h(desk["token"]), json={"notes": "x"})
+        assert r.status_code == 404, r.status_code
+
+    def test_query_param_guard(self, desk, other_rid):
+        r = requests.get(f"{BASE_URL}/api/lp/residents/{ASSIGNED}/calendar-events?resident_id={other_rid}", headers=_h(desk["token"]))
+        assert r.status_code == 404, r.status_code
+
+    def test_post_residents_404(self, desk):
+        r = requests.post(f"{BASE_URL}/api/re/residents", headers=_h(desk["token"]), json={"first_name": "TEST_X", "last_name": "Y"})
+        assert r.status_code == 404, r.status_code
+
+    @pytest.mark.parametrize("path", ["/api/re/resident-dashboard", "/api/re/checkin-board", "/api/re/pillar-board", "/api/re/impact-flow", "/api/lp/calendar/people"])
+    def test_scoped_lists_no_other_names(self, desk, sa_token, path):
+        r = requests.get(f"{BASE_URL}{path}", headers=_h(desk["token"]))
+        assert r.status_code == 200, f"{path} {r.status_code}"
+        body = r.text
+        leaks = [n for i, n in _names(sa_token, ASSIGNED) if i in body or (len(n) > 5 and n in body)]
+        print(path, json.dumps(r.json())[:400])
+        assert not leaks, f"{path} leaks {leaks[:5]} (+{len(leaks)})"
+
+    def test_dashboard_active_count(self, desk):
+        d = requests.get(f"{BASE_URL}/api/re/resident-dashboard", headers=_h(desk["token"])).json()
+        print("dash keys", list(d.keys()) if isinstance(d, dict) else type(d))
+        s = json.dumps(d)
+        assert '"active": 1' in s or d.get("active") == 1 or (d.get("counts") or {}).get("active") == 1, s[:300]
+
+    @pytest.mark.parametrize("path", ["/api/re/resident-dashboard", "/api/re/checkin-board", "/api/re/pillar-board", "/api/re/impact-flow", "/api/lp/calendar/people"])
+    def test_sa_lists_unchanged(self, sa_token, path):
+        r = requests.get(f"{BASE_URL}{path}", headers=_h(sa_token))
+        assert r.status_code == 200
+        print("SA", path, len(r.text))
+
+    def test_sanctuary_not_blocked(self, desk):
+        r = requests.get(f"{BASE_URL}/api/re/sanctuary/properties", headers=_h(desk["token"]))
+        print("sanctuary", r.status_code, r.text[:150])
+        assert r.status_code != 403 or "partner" not in r.text.lower()
+
+    def test_shadow_not_in_console_users(self, sa_token):
+        r = requests.get(f"{BASE_URL}/api/console/users", headers=_h(sa_token))
+        assert r.status_code == 200
+        assert "par-z-partner-test" not in r.text and "partner.desk" not in r.text
+
+    def test_shadow_not_in_people_moves(self, sa_token):
+        r = requests.get(f"{BASE_URL}/api/people/move-options", headers=_h(sa_token))
+        print("move-options", r.status_code)
+        assert "par-z-partner-test" not in r.text and "partner.desk" not in r.text

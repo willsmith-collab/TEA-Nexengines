@@ -148,7 +148,8 @@ async def seed_leadership(db) -> None:
                                "created_at": _now(), "updated_at": _now()})
 
 
-PARTNER_BLOCKED = ("/api/console", "/api/admin", "/api/roles", "/api/people", "/api/re/sa/", "/api/re/mistakes", "/api/fin")
+PARTNER_BLOCKED = ("/api/console", "/api/admin", "/api/roles", "/api/people", "/api/re/sa/", "/api/re/mistakes", "/api/fin",
+                   "/api/lp/admin", "/api/problems", "/api/re/intake", "/api/re/properties", "/api/sch/audit")
 PARTNER_READ_OK = ("/api/admin/ops/cards", "/api/admin/ops/layout", "/api/admin/ops/forms", "/api/admin/ops/counters")
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
@@ -159,6 +160,15 @@ async def partner_resident_ok(db, request, user: dict) -> bool:
         return False
     allowed = set(user.get("allowed_resident_ids") or [])
     cand = [s for s in request.url.path.split("/") if UUID.match(s)] + [v for k, v in request.query_params.items() if "resident" in k and UUID.match(v or "")]
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and "json" in (request.headers.get("content-type") or ""):
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if isinstance(body, dict):
+            for k, v in body.items():
+                if "resident" in k:
+                    cand += [x for x in (v if isinstance(v, list) else [v]) if isinstance(x, str) and UUID.match(x)]
     cand = [c for c in cand if c not in allowed]
     return not cand or not await db.re_residents.count_documents({"id": {"$in": cand}})
 

@@ -1115,7 +1115,7 @@ class UserProfileIn(BaseModel):
 
 @api.get("/admin/users")
 async def list_users(current=Depends(get_current_user)):
-    docs = await db.users.find({}, {"_id": 0, "password_hash": 0}).sort("created_at", 1).to_list(length=200)
+    docs = await db.users.find({"role": {"$ne": "partner_user"}}, {"_id": 0, "password_hash": 0}).sort("created_at", 1).to_list(length=200)
     return {"users": [_user_public(d) for d in docs]}
 
 
