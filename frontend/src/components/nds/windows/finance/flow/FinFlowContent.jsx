@@ -8,6 +8,7 @@ import { CategoryList } from "@/components/nds/windows/finance/flow/CategoryList
 import { TxnDetail } from "@/components/nds/windows/finance/flow/TxnDetail";
 import { AttentionList } from "@/components/nds/windows/finance/flow/AttentionList";
 import { PullReport } from "@/components/nds/windows/finance/flow/PullReport";
+import { DuesCard, DuesResident, DuesView } from "@/components/nds/windows/finance/flow/Dues";
 
 function Stat({ label, value, prev, hint, Icon, tone, testid }) {
   const diff = value - prev;
@@ -35,7 +36,7 @@ function CatCard({ c, onOpen }) {
   );
 }
 
-function Home({ d, go }) {
+function Home({ d, go, month }) {
   const s = d.summary;
   const p = d.previous;
   return (
@@ -59,6 +60,7 @@ function Home({ d, go }) {
           <ArrowRight className="h-4 w-4 text-nex-gold" />
         </button>
       </div>
+      <DuesCard month={month} onOpen={() => go({ v: "dues" })} />
       <section className="space-y-3">
         <h3 className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">Where the money moved · tap a card to see every entry</h3>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{d.categories.map((c) => <CatCard key={c.key} c={c} onOpen={() => go({ v: "cat", cat: c })} />)}</div>
@@ -79,7 +81,7 @@ function MonthBar({ months, month, setMonth }) {
   );
 }
 
-const TITLE = { attention: "Needs attention", report: "Pull a report", txn: "Entry detail" };
+const TITLE = { attention: "Needs attention", report: "Pull a report", txn: "Entry detail", dues: "Rent & case management" };
 
 /** Finance Report — one month at a time, as cards: in / out / held, categories, needs attention, fixes, reports. */
 export default function FinFlowContent() {
@@ -105,11 +107,13 @@ export default function FinFlowContent() {
       <div className="px-5 py-3 border-b border-white/10 flex flex-wrap items-center gap-3">
         {top ? <button type="button" onClick={() => setStack((s) => s.slice(0, -1))} data-testid="flow-back" className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold"><ArrowLeft className="h-3.5 w-3.5" /> Back</button>
           : <Wallet className="h-4 w-4 text-nex-gold" />}
-        {top && <span className="text-nex-silver font-semibold" data-testid="flow-view-title">{top.v === "cat" ? top.cat.label : TITLE[top.v]}</span>}
+        {top && <span className="text-nex-silver font-semibold" data-testid="flow-view-title">{top.v === "cat" ? top.cat.label : top.v === "dues_res" ? top.name : TITLE[top.v]}</span>}
         <div className="ml-auto"><MonthBar months={months} month={month} setMonth={setMonth} /></div>
       </div>
       <div className="flex-1 overflow-y-auto p-5">
-        {!top && <Home d={ov.data} go={go} />}
+        {!top && <Home d={ov.data} go={go} month={month} />}
+        {top?.v === "dues" && <DuesView month={month} onResident={(x) => go({ v: "dues_res", id: x.id, name: x.name })} />}
+        {top?.v === "dues_res" && <DuesResident rid={top.id} />}
         {top?.v === "cat" && <CategoryList key={nonce} cat={ov.data.categories.find((c) => c.key === top.cat.key) || top.cat} month={month} onOpen={openTxn} />}
         {top?.v === "txn" && <TxnDetail id={top.id} onOpen={openTxn} onChanged={changed} />}
         {top?.v === "attention" && <AttentionList key={nonce} month={month} onOpen={openTxn} onChanged={changed} />}

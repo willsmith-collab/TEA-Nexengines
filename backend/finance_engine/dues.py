@@ -1,0 +1,112 @@
+"""Rent & case management dues. Every resident owes $175 rent + $125 case management per week (weeks end Friday),
+from move-in (intake_date) until today or archive. Payments = rent / case_management splits of verified paychecks.
+Rent collected is held for the landlord; case management is the program's."""
+from collections import defaultdict
+from datetime import date, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException
+
+from .common import C, RESIDENTS, require_super
+from .flow import month_range
+
+RENT, CM = 175.0, 125.0
+
+
+def friday(d: date) -> date:
+    return d + timedelta(days=(4 - d.weekday()) % 7)
+
+
+def _d(v) -> date | None:
+    try:
+        return date.fromisoformat(str(v)[:10]) if v else None
+    except ValueError:
+        return None
+
+
+def weeks(start: date, end: date) -> list:
+    out, f = [], friday(start)
+    while f <= end:
+        out.append(f)
+        f += timedelta(days=7)
+    return out
+
+
+async def _residents(db) -> list:
+    rows = await db[RESIDENTS].find({}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "intake_date": 1, "created_at": 1, "archived_at": 1}).to_list(5000)
+    today = date.today()
+    for r in rows:
+        r["name"] = f"{r.get('first_name', '')} {r.get('last_name', '')}".strip()
+        r["move_in"] = _d(r.get("intake_date")) or _d(r.get("created_at")) or today
+        r["until"] = min(today, _d(r.get("archived_at")) or today) if r.get("status") == "archived" else today
+        r["weeks"] = weeks(r["move_in"], r["until"])
+    return rows
+
+
+async def _paid(db) -> dict:
+    """resident_id → week Friday → {rent, cm}"""
+    out = defaultdict(lambda: defaultdict(lambda: {"rent": 0.0, "cm": 0.0}))
+    async for p in db[C["paychecks"]].find({"status": "verified", "archived": {"$ne": True}}, {"_id": 0, "resident_id": 1, "split": 1, "pay_period_end": 1}):
+        s, d = p.get("split") or {}, _d(p.get("pay_period_end"))
+        if d:
+            w = out[p["resident_id"]][friday(d)]
+            w["rent"] += s.get("rent", 0) or 0
+            w["cm"] += s.get("case_management", 0) or 0
+    return out
+
+
+def _line(r: dict, paid: dict) -> dict:
+    n = len(r["weeks"])
+    pr = sum(v["rent"] for v in paid.values())
+    pc = sum(v["cm"] for v in paid.values())
+    br, bc = round(n * RENT - pr, 2), round(n * CM - pc, 2)
+    return {"id": r["id"], "name": r["name"], "status": r["status"], "move_in": r["move_in"].isoformat(), "weeks": n,
+            "rent_owed": n * RENT, "rent_paid": round(pr, 2), "rent_behind": max(br, 0), "rent_weeks_behind": int(max(br, 0) // RENT),
+            "cm_owed": n * CM, "cm_paid": round(pc, 2), "cm_behind": max(bc, 0), "cm_weeks_behind": int(max(bc, 0) // CM)}
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/fin/flow/dues", tags=["finance-flow"])
+
+    @r.get("")
+    async def dues(month: str, user=Depends(get_user)):
+        require_super(user, "view rent and case management dues")
+        f, t = (date.fromisoformat(x) for x in month_range(month))
+        res, paid = await _residents(db), await _paid(db)
+        m = {"rent_expected": 0.0, "rent_collected": 0.0, "cm_expected": 0.0, "cm_collected": 0.0}
+        for x in res:
+            n = sum(1 for w in x["weeks"] if f <= w <= t)
+            m["rent_expected"] += n * RENT
+            m["cm_expected"] += n * CM
+        for weeks_paid in paid.values():
+            for w, v in weeks_paid.items():
+                if f <= w <= t:
+                    m["rent_collected"] += v["rent"]
+                    m["cm_collected"] += v["cm"]
+        rent_all = sum(v["rent"] for wp in paid.values() for w, v in wp.items() if w <= t)
+        cm_all = sum(v["cm"] for wp in paid.values() for w, v in wp.items() if w <= t)
+        landlord_ids = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
+        landlord_paid = sum([i.get("paid_amount") or 0 async for i in db[C["invoices"]].find({"vendor_id": {"$in": landlord_ids}, "voided": {"$ne": True}, "invoice_date": {"$lte": t.isoformat()}}, {"_id": 0, "paid_amount": 1})])
+        lines = [_line(x, paid.get(x["id"], {})) for x in res if x["status"] == "active"]
+        return {"month": month, "rates": {"rent": RENT, "cm": CM}, "month_totals": {k: round(v, 2) for k, v in m.items()},
+                "to_date": {"rent_collected": round(rent_all, 2), "landlord_paid": round(landlord_paid, 2), "owed_to_landlord": round(rent_all - landlord_paid, 2),
+                            "landlord_tracked": bool(landlord_ids), "cm_collected": round(cm_all, 2)},
+                "counts": {"active": len(lines), "rent_unpaid": sum(1 for x in lines if x["rent_weeks_behind"] >= 1), "cm_unpaid": sum(1 for x in lines if x["cm_weeks_behind"] >= 1)},
+                "residents": sorted(lines, key=lambda x: -(x["rent_behind"] + x["cm_behind"]))}
+
+    @r.get("/{rid}")
+    async def resident_weeks(rid: str, user=Depends(get_user)):
+        require_super(user, "view rent and case management dues")
+        x = next((y for y in await _residents(db) if y["id"] == rid), None)
+        if not x:
+            raise HTTPException(status_code=404, detail="Resident not found")
+        paid = (await _paid(db)).get(rid, {})
+        rows, br, bc = [], 0.0, 0.0
+        for w in sorted(set(x["weeks"]) | set(paid)):
+            due = w in x["weeks"]
+            v = paid.get(w, {"rent": 0.0, "cm": 0.0})
+            br += (RENT if due else 0) - v["rent"]
+            bc += (CM if due else 0) - v["cm"]
+            rows.append({"week_ending": w.isoformat(), "due": due, "rent_paid": round(v["rent"], 2), "cm_paid": round(v["cm"], 2), "rent_balance": round(br, 2), "cm_balance": round(bc, 2)})
+        return {**_line(x, paid), "weeks_detail": rows[::-1]}
+
+    return r
