@@ -4,7 +4,7 @@ import { money } from "@/lib/financeApi";
 import { Chip } from "@/components/nds/windows/finance/parts";
 
 export const monthLabel = (m) => new Date(`${m}-15T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" });
-export const day = (iso) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+export const day = (iso) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T12:00:00` : iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 /** Flags for a ledger row: voided, reversal, fixed, moved, legacy. */
 export function TxnFlags({ t }) {

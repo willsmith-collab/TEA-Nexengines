@@ -1,8 +1,11 @@
-"""Rent & case management dues. Every resident owes $175 rent + $125 case management per week (weeks end Friday),
-from move-in (intake_date) until today or archive. Payments = rent / case_management splits of verified paychecks.
+"""Rent & case management dues. Pay-as-you-earn: every week (ending Friday) in which a resident gets a verified paycheck
+owes $175 rent + $125 case management, paid from that paycheck's rent / case_management split. A paycheck counts in the
+week it was received (reported date, Eastern time). Weeks with no paycheck aren't charged.
 Rent collected is held for the landlord; case management is the program's."""
+import math
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -10,6 +13,15 @@ from .common import C, RESIDENTS, require_super
 from .flow import month_range
 
 RENT, CM = 175.0, 125.0
+ET = ZoneInfo("America/New_York")
+
+
+def received(p: dict) -> date | None:
+    ts = p.get("self_reported_at") or p.get("created_at")
+    try:
+        return datetime.fromisoformat(ts).astimezone(ET).date()
+    except (TypeError, ValueError):
+        return _d(p.get("pay_period_end"))
 
 
 def friday(d: date) -> date:
@@ -45,8 +57,8 @@ async def _residents(db) -> list:
 async def _paid(db) -> dict:
     """resident_id → week Friday → {rent, cm}"""
     out = defaultdict(lambda: defaultdict(lambda: {"rent": 0.0, "cm": 0.0}))
-    async for p in db[C["paychecks"]].find({"status": "verified", "archived": {"$ne": True}}, {"_id": 0, "resident_id": 1, "split": 1, "pay_period_end": 1}):
-        s, d = p.get("split") or {}, _d(p.get("pay_period_end"))
+    async for p in db[C["paychecks"]].find({"status": "verified", "archived": {"$ne": True}}, {"_id": 0, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1}):
+        s, d = p.get("split") or {}, received(p)
         if d:
             w = out[p["resident_id"]][friday(d)]
             w["rent"] += s.get("rent", 0) or 0
@@ -54,14 +66,18 @@ async def _paid(db) -> dict:
     return out
 
 
+def charged(r: dict, paid: dict) -> list:
+    return sorted(w for w in paid if w <= friday(r["until"]))
+
+
 def _line(r: dict, paid: dict) -> dict:
-    n = len(r["weeks"])
+    n = len(charged(r, paid))
     pr = sum(v["rent"] for v in paid.values())
     pc = sum(v["cm"] for v in paid.values())
     br, bc = round(n * RENT - pr, 2), round(n * CM - pc, 2)
     return {"id": r["id"], "name": r["name"], "status": r["status"], "move_in": r["move_in"].isoformat(), "weeks": n,
-            "rent_owed": n * RENT, "rent_paid": round(pr, 2), "rent_behind": max(br, 0), "rent_weeks_behind": int(max(br, 0) // RENT),
-            "cm_owed": n * CM, "cm_paid": round(pc, 2), "cm_behind": max(bc, 0), "cm_weeks_behind": int(max(bc, 0) // CM)}
+            "rent_owed": n * RENT, "rent_paid": round(pr, 2), "weeks_in_program": len(r["weeks"]), "rent_behind": max(br, 0), "rent_weeks_behind": math.ceil(round(max(br, 0) / RENT, 4)),
+            "cm_owed": n * CM, "cm_paid": round(pc, 2), "cm_behind": max(bc, 0), "cm_weeks_behind": math.ceil(round(max(bc, 0) / CM, 4))}
 
 
 def build(db, get_user) -> APIRouter:
@@ -74,7 +90,7 @@ def build(db, get_user) -> APIRouter:
         res, paid = await _residents(db), await _paid(db)
         m = {"rent_expected": 0.0, "rent_collected": 0.0, "cm_expected": 0.0, "cm_collected": 0.0}
         for x in res:
-            n = sum(1 for w in x["weeks"] if f <= w <= t)
+            n = sum(1 for w in charged(x, paid.get(x["id"], {})) if f <= w <= t)
             m["rent_expected"] += n * RENT
             m["cm_expected"] += n * CM
         for weeks_paid in paid.values():
@@ -101,8 +117,9 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=404, detail="Resident not found")
         paid = (await _paid(db)).get(rid, {})
         rows, br, bc = [], 0.0, 0.0
-        for w in sorted(set(x["weeks"]) | set(paid)):
-            due = w in x["weeks"]
+        owed = set(charged(x, paid))
+        for w in sorted(set(x["weeks"]) | owed):
+            due = w in owed
             v = paid.get(w, {"rent": 0.0, "cm": 0.0})
             br += (RENT if due else 0) - v["rent"]
             bc += (CM if due else 0) - v["cm"]

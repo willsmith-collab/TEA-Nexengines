@@ -31,7 +31,7 @@ export function DuesCard({ month, onOpen }) {
 function ResCard({ x, onOpen }) {
   return (
     <button type="button" onClick={() => onOpen(x)} data-testid={`flow-dues-res-${x.id}`} className="w-full min-w-0 text-left p-4 rounded-md border border-white/10 bg-white/[0.02] hover:border-nex-gold/40 transition-colors space-y-2">
-      <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1 truncate">{x.name}</span><span className="text-[10px] font-mono text-nex-muted">since {day(x.move_in)} · {x.weeks} wk</span></div>
+      <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1 truncate">{x.name}</span><span className="text-[10px] font-mono text-nex-muted">since {day(x.move_in)} · {x.weeks} paid wk</span></div>
       <div className="grid grid-cols-2 gap-2 text-sm">
         <div><div className="nds-label-dim text-[9px] flex items-center gap-1"><Home className="h-3 w-3" />Rent</div>{x.rent_weeks_behind ? <div className="font-mono text-red-300">{money(x.rent_behind)} <span className="text-xs">· {x.rent_weeks_behind} wk</span></div> : <Chip tone="green">Paid up</Chip>}</div>
         <div><div className="nds-label-dim text-[9px] flex items-center gap-1"><Briefcase className="h-3 w-3" />Case mgmt</div>{x.cm_weeks_behind ? <div className="font-mono text-red-300">{money(x.cm_behind)} <span className="text-xs">· {x.cm_weeks_behind} wk</span></div> : <Chip tone="green">Paid up</Chip>}</div>
@@ -63,7 +63,7 @@ export function DuesView({ month, onResident }) {
         <Box testid="flow-dues-count-cm" label="Not paid up on case mgmt" value={`${d.counts.cm_unpaid} of ${d.counts.active}`} tone="text-red-300" />
         <Box testid="flow-dues-total-behind" label="Total behind" value={money(d.residents.reduce((a, x) => a + x.rent_behind + x.cm_behind, 0))} tone="text-red-300" />
       </div>
-      <p className="text-xs text-nex-muted">Owed = $175 rent + $125 case management for every week (ending Friday) since move-in. Paid = the rent and case management parts of each verified paycheck. Active residents only.</p>
+      <p className="text-xs text-nex-muted">Pay-as-you-earn: each week (ending Friday) a resident gets a verified paycheck, they owe $175 rent + $125 case management from it. A paycheck counts in the week it came in. Weeks with no paycheck aren't charged. Active residents only.</p>
       <div className="flex flex-wrap gap-2">
         <div className="relative flex-1 min-w-[200px]"><Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-nex-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search resident" data-testid="flow-dues-search" className={`${field} w-full pl-8`} /></div>
         {[["behind", "Behind"], ["rent", "Rent"], ["cm", "Case mgmt"], ["all", "Everyone"]].map(([k, l]) => (
@@ -83,16 +83,16 @@ export function DuesResident({ rid }) {
   return (
     <div className="space-y-4" data-testid="flow-dues-resident">
       <div className="grid gap-3 grid-cols-2">
-        <Box label="Rent" value={d.rent_weeks_behind ? `${money(d.rent_behind)} behind` : "Paid up"} sub={`Paid ${money(d.rent_paid)} of ${money(d.rent_owed)} · ${d.weeks} weeks`} tone={d.rent_weeks_behind ? "text-red-300" : "text-emerald-300"} testid="flow-duesr-rent" />
+        <Box label="Rent" value={d.rent_weeks_behind ? `${money(d.rent_behind)} behind` : "Paid up"} sub={`Paid ${money(d.rent_paid)} of ${money(d.rent_owed)} · ${d.weeks} paycheck weeks of ${d.weeks_in_program}`} tone={d.rent_weeks_behind ? "text-red-300" : "text-emerald-300"} testid="flow-duesr-rent" />
         <Box label="Case management" value={d.cm_weeks_behind ? `${money(d.cm_behind)} behind` : "Paid up"} sub={`Paid ${money(d.cm_paid)} of ${money(d.cm_owed)}`} tone={d.cm_weeks_behind ? "text-red-300" : "text-emerald-300"} testid="flow-duesr-cm" />
       </div>
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{d.weeks_detail.map((w) => {
         const missed = w.due && (w.rent_paid < 175 || w.cm_paid < 125);
         return (
           <div key={w.week_ending} data-testid={`flow-duesr-week-${w.week_ending}`} className={`p-3 rounded-md border text-sm space-y-1 ${missed ? "border-red-400/30 bg-red-500/[0.04]" : "border-white/10"}`}>
-            <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1">Week ending {day(w.week_ending)}</span>{!w.due ? <Chip tone="blue">{new Date(`${w.week_ending}T12:00:00`) > new Date() ? "This week" : "Paid ahead"}</Chip> : missed ? <Chip tone="red">Short</Chip> : <Chip tone="green">Paid</Chip>}</div>
+            <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1">Week ending {day(w.week_ending)}</span>{!w.due ? <Chip tone="grey">No paycheck · not charged</Chip> : missed ? <Chip tone="red">Short</Chip> : <Chip tone="green">Paid</Chip>}</div>
             <div className="grid grid-cols-2 gap-2 text-xs text-nex-muted"><span>Rent <span className="font-mono text-nex-silver">{money(w.rent_paid)}</span></span><span>Case mgmt <span className="font-mono text-nex-silver">{money(w.cm_paid)}</span></span>
-              <span>Rent balance <span className={`font-mono ${w.rent_balance > 0 ? "text-red-300" : "text-emerald-300"}`}>{money(w.rent_balance)}</span></span><span>CM balance <span className={`font-mono ${w.cm_balance > 0 ? "text-red-300" : "text-emerald-300"}`}>{money(w.cm_balance)}</span></span></div>
+              {w.due && <><span>Rent balance <span className={`font-mono ${w.rent_balance > 0 ? "text-red-300" : "text-emerald-300"}`}>{money(w.rent_balance)}</span></span><span>CM balance <span className={`font-mono ${w.cm_balance > 0 ? "text-red-300" : "text-emerald-300"}`}>{money(w.cm_balance)}</span></span></>}</div>
           </div>);
       })}</div>
     </div>
