@@ -729,3 +729,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Google exchange now also signs in partners and residents (emails already on file only).
 - 410 for /auth/login, /par/auth/login, /auth/forgot-password, /auth/reset-password, /auth/pin/login. Console "reset" clears the PIN and emails set-up instructions; new-staff invites explain the PIN set-up. People moves no longer need a temp password.
 - UI: SignInPage on /login, /admin/login, /partner/login. Removed the must_change_password redirect and ChangePasswordCard. Tested: iteration_169 + curl re-check of the phone-format fix.
+
+## 2026-06 — Partner assignments + Partner Welcome
+- Partner Directory > Assignments tab: "Assign residents" (search + multi-select picker of unassigned active residents), "Unassign" per active row, "Assign program-wide" for org ambassadors. Uses /api/par/assignments (POST, PATCH /{id}/end).
+- Partner Welcome: 12-step narrated (OpenAI TTS nova, cached in object storage) sales-style tour from user's script (Demerit -> NCN). Backend partner_engine/welcome.py (/api/partner-welcome, /audio/{i}, /seen -> par_partners.welcome_seen_at). Frontend components/nds/partnerWelcome/*; blocking gate in NexEnginesCoreLayout for partner_user on first sign-in (must hear every step); replay via header "Welcome" button.
+- Tested: iteration_170 (100%).
+- Pending: partner counters program-wide, hide card edit tools for partners, ID-based scoping leaks, Partner Preview for SA, assign from resident profile, partners currently see Tier-1 Live KPIs/LIVE-SANDBOX toggle (confirm intended).

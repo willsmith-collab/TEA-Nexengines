@@ -1,0 +1,28 @@
+{
+  "summary": "Tested the partner welcome tour (/api/partner-welcome + PartnerWelcome overlay/gate + header replay) and the Partner Directory > Assignments tab (assign picker, unassign, program-wide for ambassadors) on backend and frontend, desktop 1920 and mobile 390. Everything requested passed. Backend: 9/9 pytest. Frontend: I played the whole 12-step first-run tour end to end (audio sped up 16x in the browser), and each step only moved on after its narration ended. Then 'Enter the platform' sent POST /seen (200), the overlay did not come back after reload, and replay mode worked.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Partner TEA desktop (mobile 390)", "issues": ["Not part of this round: the partner_user desktop still shows the LIVE/SANDBOX toggle and the Tier-1 'Live KPIs' (Revenue Booked $0, New Briefs) to partners. Worth checking that this is intended for partners."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_partner_welcome_assign.py", "/app/test_reports/pytest/pytest_partner_welcome.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "PartnerWelcome.ended(): the auto-advance setTimeout(900ms) is never cleared. If the user presses Back or Next in that window, the guard (n === i) mostly stops a double advance, but the timer should still be cleared on unmount or step change.",
+    "PartnerWelcome first-run: audio.play() runs after an async blob fetch (~10s cold), so the browser can block autoplay. The code handles this with setPaused(true) and the user taps Play, but there is no visible hint to tap Play other than the button label. Consider a 'Tap play to hear the narration' hint.",
+    "PartnerWelcome failed(): if TTS fails, the step counts as heard after text.length*55ms, so the 'must watch' gate falls back to a timer. That is acceptable, but it is a silent fallback with no error shown.",
+    "PartnerWelcomeGate: onDone uses .finally(), so the overlay closes even if POST /seen fails. The partner will then see the tour again on the next sign-in (acceptable, but no error toast).",
+    "AssignPicker posts one request per resident in sequence (fine for a few). There is no bulk endpoint, so a partial failure gives mixed toasts."
+  ],
+  "updated_files": ["/app/backend/tests/test_partner_welcome_assign.py", "/app/memory/test_credentials.md"],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "100%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810. Test partner qa.partner@theexchangealliance.org / PIN 123456 (agency_caseworker, active, id 327abddd-b35e-4ee8-b520-c01962ff7bc4). Test ambassador qa.ambassador@theexchangealliance.org (org_ambassador, pending, no PIN, id 1ebf00e3-...). Recorded in /app/memory/test_credentials.md.",
+  "seed_data_creation": "Created partners QA Partner (activated, PIN set via the pin-code overwrite method) and QA Ambassador (pending). I assigned real residents Adam Watts, Amber Furr and James Shaw to QA Partner, plus one program-wide assignment for the ambassador. I then ENDED all of them, so none remain active, but the ended rows still appear in the history list. For the resident welcome regression I inserted a temporary re_portal_tokens row (source pin_login) and deleted it afterwards, so no real magic links were revoked. Partner Smith was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Partner Directory opens from the capability card POP button data-testid nds-cap-pop-cap_par_01; rows are par-dir-row-{id}, tabs are par-dir-tab-assignments. Partner sign-in at /partner/login lands on /admin. To re-trigger the first-run welcome, $unset par_partners.welcome_seen_at for the qa.partner email. To walk the full tour quickly, set audio.playbackRate=16 on [data-testid=pw-audio]. On mobile the replay button sits inside nds-mobile-menu-toggle. The test file unsets welcome_seen_at at the end of TestPartnerWelcomePartner.",
+  "rca of the issue": "N/A - no failures"
+}
