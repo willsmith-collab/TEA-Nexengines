@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { MovePersonButton } from "@/components/nds/MovePerson";
 import { ArrowLeft, Loader2, User2 } from "lucide-react";
 import { reApi, errMsg, INTAKE_LABEL, INTAKE_TONE } from "@/lib/residentApi";
 import { Pill } from "./ui";
@@ -86,6 +87,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
                 {docCount != null && <Pill tone="dim" data-testid="resident-detail-doc-count">{docCount} active doc{docCount === 1 ? "" : "s"}</Pill>}
               </div>
             </div>
+            <MovePersonButton kind="resident" id={resident.id} onDone={refresh} />
             {resident.status === "active" && <StartSessionButton residentId={resident.id} name={`${resident.first_name} ${resident.last_name}`} />}
           </div>
         )}

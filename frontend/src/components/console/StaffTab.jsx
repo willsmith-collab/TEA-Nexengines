@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { MovePersonButton } from "@/components/nds/MovePerson";
 import { Pencil, ShieldCheck, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, formatApiError, useAuth } from "@/lib/auth";
@@ -31,7 +32,7 @@ export const StaffTab = ({ meta }) => {
                 <td className="p-3"><Pill v={u.status} testId={`staff-status-${u.id}`} /></td>
                 <td className="p-3 text-[11px] text-white/60 font-mono max-w-[220px]">{u.role === "super_admin" ? "all" : u.staff_permissions.join(", ") || "—"}</td>
                 <td className="p-3">{u.has_pin ? <ShieldCheck size={14} className="text-[#d4a017]" /> : <span className="text-white/30">—</span>}</td>
-                <td className="p-3 text-right"><Btn tone="muted" data-testid={`staff-edit-${u.id}`} onClick={() => setEdit(u)}><Pencil size={12} /> Edit</Btn></td>
+                <td className="p-3 text-right whitespace-nowrap"><MovePersonButton kind="staff" id={u.id} onDone={load} className="mr-2" /><Btn tone="muted" data-testid={`staff-edit-${u.id}`} onClick={() => setEdit(u)}><Pencil size={12} /> Edit</Btn></td>
               </tr>
             ))}
           </tbody>

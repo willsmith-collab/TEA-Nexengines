@@ -136,8 +136,9 @@ def build(db, require_sa) -> APIRouter:
 
 async def seed_leadership(db) -> None:
     """Starting point the owner asked for: a 'Leadership' staff role (edit or delete it on the Roles board)."""
-    if await db[COLL].find_one({"title": "Leadership", "audience": "staff"}):
+    if await db[COLL].find_one({"title": {"$regex": "^leadership$", "$options": "i"}, "audience": "staff"}) or await db.sys_migrations.find_one({"key": "seed_leadership_v1"}):
         return
+    await db.sys_migrations.insert_one({"key": "seed_leadership_v1", "at": _now()})
     await db[COLL].insert_one({"id": str(uuid.uuid4()), "title": "Leadership", "audience": "staff", "description": "Above staff — higher permissions",
                                "permissions": sorted(_catalog()["staff"]), "cards": None, "created_by": {"id": None, "name": "System"},
                                "created_at": _now(), "updated_at": _now()})

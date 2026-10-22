@@ -16,6 +16,7 @@ STAFF_PERMS = {
     "ledger_corrections": "Ledger corrections — post corrections on verified paychecks",
     "clear_mistakes": "Clear as mistake — void the records behind any alert",
     "void_ncn": "Void NCNs — remove an NCN and its $10 restitution",
+    "move_people": "Move people — add a staff member, partner or resident as another type (both records stay linked)",
     "manage_loans": "Loans — add to a resident's loan balance and record repayments (in a sit-down session)",
 }
 

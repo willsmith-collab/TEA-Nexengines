@@ -3197,6 +3197,8 @@ api.include_router(build_documents_router(
 
 from archive_center import build as build_archive_center  # noqa: E402
 from roles import build as build_roles  # noqa: E402
+from people_moves import build as build_people_moves  # noqa: E402
+api.include_router(build_people_moves(db, get_current_user, hash_password))  # /api/people
 api.include_router(build_roles(db, require_super_admin))  # /api/roles
 api.include_router(build_archive_center(db, get_current_user))  # /api/archive/*
 from fix_help import build as build_fix_help  # noqa: E402

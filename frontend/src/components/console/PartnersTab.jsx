@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { MovePersonButton } from "@/components/nds/MovePerson";
 import { Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, formatApiError } from "@/lib/auth";
@@ -26,7 +27,7 @@ export const PartnersTab = ({ meta }) => {
                 <td className="p-3 font-mono text-[11px] text-white/70">{p.type.replace(/_/g, " ")}</td>
                 <td className="p-3"><Pill v={p.status} testId={`partner-status-${p.id}`} /></td>
                 <td className="p-3 text-[11px] text-white/50">{when(p.last_login_at)}</td>
-                <td className="p-3 text-right"><Btn tone="muted" data-testid={`partner-edit-${p.id}`} onClick={() => setEdit(p.id)}><Pencil size={12} /> Edit</Btn></td>
+                <td className="p-3 text-right whitespace-nowrap"><MovePersonButton kind="partner" id={p.id} onDone={load} className="mr-2" /><Btn tone="muted" data-testid={`partner-edit-${p.id}`} onClick={() => setEdit(p.id)}><Pencil size={12} /> Edit</Btn></td>
               </tr>
             ))}
             {!rows.length && <tr><td colSpan={5} className="p-6 text-center text-white/40">No partner accounts yet</td></tr>}
