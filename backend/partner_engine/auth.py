@@ -105,6 +105,7 @@ def build(db, get_partner) -> APIRouter:
 
     @r.post("/login")
     async def login(body: LoginIn):
+        raise HTTPException(status_code=410, detail="Passwords are retired. Sign in with your email and 6-digit PIN, or with Google.")
         email = body.email.strip().lower()
         ident = f"email:{email}"
         att = await db[C["login_attempts"]].find_one({"identifier": ident}, {"_id": 0}) or {}

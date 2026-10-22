@@ -45,7 +45,7 @@ function MoveForm({ kind, id, onDone }) {
           className={`px-3 py-1.5 border rounded-sm text-xs disabled:opacity-30 ${f.to_kind === k ? "border-[#d4a017] text-[#d4a017] bg-[#d4a017]/10" : "border-white/15 text-white/70"}`}>{LABEL[k]}{taken(k) ? " · linked" : ""}</button>))}</div>
       {f.to_kind && f.to_kind !== "resident" && <>
         <input value={f.email} onChange={set("email")} placeholder="Email (their sign-in)" data-testid="move-email" className={input} />
-        <input value={f.temp_password} onChange={set("temp_password")} placeholder="Temporary password (8+ characters) — share it with them" data-testid="move-temp-password" className={input} />
+        <p className="text-xs text-white/50" data-testid="move-pin-note">They sign in with this email: on the sign-in page they tap "Get a code by email" and choose their own 6-digit PIN (or use Google).</p>
       </>}
       {f.to_kind === "resident" && <>
         <input value={f.phone} onChange={set("phone")} placeholder="Mobile number (their Life Pass sign-in)" data-testid="move-phone" className={input} />

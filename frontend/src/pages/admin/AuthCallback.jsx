@@ -28,10 +28,11 @@ const AuthCallback = () => {
     (async () => {
       try {
         const user = await googleExchange(sessionId);
+        const dest = user.kind === "resident" ? "/portal/resident" : "/admin";
         // Wipe the fragment so a refresh doesn't retry the exchange
-        window.history.replaceState({}, "", "/admin");
-        toast.success(`Welcome, ${(user.name || user.email).split(" ")[0]}.`);
-        navigate("/admin", { replace: true });
+        window.history.replaceState({}, "", dest);
+        toast.success(`Welcome, ${(user.preferred_name || user.first_name || user.name || user.email || "").split(" ")[0]}.`);
+        navigate(dest, { replace: true });
       } catch (err) {
         toast.error(formatApiError(err));
         navigate("/admin/login", { replace: true });

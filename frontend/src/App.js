@@ -15,7 +15,7 @@ import ProgramPage from "@/pages/ProgramPage";
 import PricingPage from "@/pages/PricingPage";
 import FounderPage from "@/pages/FounderPage";
 
-import LoginPage from "@/pages/admin/LoginPage";
+import SignInPage from "@/pages/SignInPage";
 import ForgotPasswordPage from "@/pages/admin/ForgotPasswordPage";
 import ResetPasswordPage from "@/pages/admin/ResetPasswordPage";
 import AuthCallback from "@/pages/admin/AuthCallback";
@@ -52,7 +52,6 @@ import ResidentPortalPage from "@/pages/ResidentPortalPage";
 import PortalLoginPage from "@/pages/PortalLoginPage";
 import DocSignPage from "@/pages/DocSignPage";
 import PublicSchedulePage, { PublicScheduleCancelPage } from "@/pages/PublicSchedulePage";
-import PartnerLoginPage from "@/pages/partner/PartnerLoginPage";
 import PartnerSetPasswordPage from "@/pages/partner/PartnerSetPasswordPage";
 import OsPage from "@/pages/OsPage";
 import WindowTabPage from "@/pages/WindowTabPage";
@@ -114,7 +113,7 @@ const AppRoutes = () => {
       ) : bareRoute ? (
         <Routes>
           {/* Admin */}
-          <Route path="/admin/login" element={<LoginPage />} />
+          <Route path="/admin/login" element={<SignInPage />} />
           <Route path="/admin/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/admin/reset-password" element={<ResetPasswordPage />} />
           <Route path="/admin/auth/callback" element={<AuthCallback />} />
@@ -166,9 +165,10 @@ const AppRoutes = () => {
           {/* Client preview */}
           <Route path="/new-brief" element={<Navigate to="/" replace />} />
           <Route path="/preview/:slug" element={<PreviewPublic />} />
-          <Route path="/login" element={<PortalLoginPage />} />
+          <Route path="/login" element={<SignInPage />} />
+          <Route path="/login/resident-help" element={<PortalLoginPage />} />
           <Route path="/portal/resident" element={<ResidentPortalPage />} />
-          <Route path="/partner/login" element={<PartnerLoginPage />} />
+          <Route path="/partner/login" element={<SignInPage />} />
           <Route path="/partner/set-password" element={<PartnerSetPasswordPage />} />
           <Route path="/partner" element={<Navigate to="/admin" replace />} />
           <Route path="/doc/sign" element={<DocSignPage />} />

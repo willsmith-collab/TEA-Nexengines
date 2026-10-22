@@ -68,6 +68,7 @@ export const AuthProvider = ({ children }) => {
       null,
       { headers: { "X-Session-ID": sessionId } }
     );
+    if (data.kind === "resident") { localStorage.setItem("tea_resident_token", data.token); return { kind: "resident", ...data.resident }; }
     localStorage.setItem(TOKEN_KEY, data.token);
     setUser(data.user);
     return data.user;
@@ -99,7 +100,6 @@ export const ProtectedRoute = ({ children }) => {
     );
   }
   if (!user) return <Navigate to="/admin/login" state={{ from: location }} replace />;
-  if (user.must_change_password && location.pathname !== "/admin/settings") return <Navigate to="/admin/settings" replace />;
   return children;
 };
 

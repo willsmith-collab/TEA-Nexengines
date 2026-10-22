@@ -98,8 +98,6 @@ def build(db, get_user, hash_password) -> APIRouter:
         if body.to_kind in ("staff", "partner"):
             if "@" not in email:
                 raise HTTPException(status_code=422, detail="An email is needed to sign in")
-            if len(body.temp_password or "") < 8:
-                raise HTTPException(status_code=422, detail="Temporary password must be at least 8 characters")
         if body.to_kind == "staff":
             if await db.users.find_one({"email": email}):
                 raise HTTPException(status_code=409, detail="A staff account with that email already exists")
@@ -107,7 +105,7 @@ def build(db, get_user, hash_password) -> APIRouter:
             if body.role_id and not role:
                 raise HTTPException(status_code=404, detail="Staff role not found")
             await db.users.insert_one({"id": nid, "email": email, "name": name or email, "role": "staff", "status": "active",
-                                       "password_hash": hash_password(body.temp_password), "must_change_password": True,
+                                       "password_hash": None,
                                        "staff_permissions": [], **({"role_id": body.role_id} if body.role_id else {}),
                                        "mobile_phone_number": p["phone"] or None, "linked_accounts": link_back, "created_at": ts, "created_by": by})
         elif body.to_kind == "partner":
@@ -120,7 +118,7 @@ def build(db, get_user, hash_password) -> APIRouter:
                 raise HTTPException(status_code=404, detail="Partner role not found")
             await db.par_partners.insert_one({"id": nid, "first_name": p["first_name"], "last_name": p["last_name"], "email": email, "phone": p["phone"],
                                               "type": body.partner_type, "organization": "", "notes": "", "status": "active",
-                                              "password_hash": hash_password(body.temp_password), "invite_sent_at": None, "last_login_at": None,
+                                              "password_hash": None, "invite_sent_at": None, "last_login_at": None,
                                               **({"role_id": body.role_id} if body.role_id else {}), "linked_accounts": link_back,
                                               "history": [{"at": ts, "by": by, "from": None, "to": "active", "note": f"Moved from {body.from_kind}"}],
                                               "created_by": by, "created_at": ts, "updated_at": ts})

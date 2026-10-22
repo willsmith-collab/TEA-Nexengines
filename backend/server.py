@@ -685,6 +685,7 @@ async def reset_login_attempts(email: str) -> None:
 # ============================================================
 @api.post("/auth/login")
 async def login(payload: LoginIn):
+    raise HTTPException(status_code=410, detail="Passwords are retired. Sign in with your email and 6-digit PIN, or with Google.")
     email = payload.email.lower()
     user = await db.users.find_one({"email": email})  # no lockout on password sign-in — staff must never be locked out
     if not user or not verify_password(payload.password, user["password_hash"]):
@@ -693,7 +694,7 @@ async def login(payload: LoginIn):
     await reset_login_attempts(email)
     token = create_access_token(user["id"], user["email"])
     from roles import apply_staff_role  # noqa: PLC0415
-    return {"token": token, "user": _user_public(await apply_staff_role(db, user))}
+    return {"kind": "staff", "token": token, "user": _user_public(await apply_staff_role(db, user))}
 
 
 api.post("/lp/auth/login")(login)
@@ -708,6 +709,7 @@ async def me(current=Depends(get_current_user)):
 
 @api.post("/auth/forgot-password")
 async def forgot_password(payload: ForgotPasswordIn, request: Request):
+    raise HTTPException(status_code=410, detail="Passwords are retired. Use 'Get a code' on the sign-in page to set your PIN.")
     """Generate a reset token and email a reset link. Always returns success
     to avoid leaking whether an email is registered."""
     email = payload.email.lower()
@@ -755,6 +757,7 @@ async def forgot_password(payload: ForgotPasswordIn, request: Request):
 
 @api.post("/auth/reset-password")
 async def reset_password(payload: ResetPasswordIn):
+    raise HTTPException(status_code=410, detail="Passwords are retired. Use 'Get a code' on the sign-in page to set your PIN.")
     if len(payload.new_password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
     doc = await db.password_reset_tokens.find_one({"token": payload.token})
@@ -876,9 +879,12 @@ async def google_exchange(x_session_id: Optional[str] = Header(None, alias="X-Se
     if not email:
         raise HTTPException(status_code=401, detail="Google session missing email")
 
-    # STRICT allowlist: pre-approved admins only
-    user = await db.users.find_one({"email": email})
+    # STRICT allowlist: only emails already in the system (staff first, then partner, then resident)
+    user = await db.users.find_one({"email": email, "role": {"$ne": "partner_user"}})
     if not user:
+        others = [a for a in await pin_auth_router.accounts(email) if a[0] != "staff"]
+        if others:
+            return await pin_auth_router.session_for(*others[0])
         logger.info(f"Google login denied — not in allowlist: {email}")
         raise HTTPException(
             status_code=403,
@@ -3206,6 +3212,9 @@ api.include_router(build_documents_router(
 ))
 
 from archive_center import build as build_archive_center  # noqa: E402
+from pin_auth import build as build_pin_auth  # noqa: E402
+pin_auth_router = build_pin_auth(db, create_access_token, _user_public, hash_password, verify_password, send_email_safe, sms_engine)
+api.include_router(pin_auth_router)  # /api/auth/sign-in, /api/auth/pin-code/*
 from roles import build as build_roles  # noqa: E402
 from people_moves import build as build_people_moves  # noqa: E402
 api.include_router(build_people_moves(db, get_current_user, hash_password))  # /api/people
