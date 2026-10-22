@@ -5,6 +5,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from .access import resident_scope
 from .common import actor, is_super_admin, now
 
 STEPS = [
@@ -88,7 +89,7 @@ def build(db, get_user) -> APIRouter:
     async def flow(user=Depends(get_user)):
         cfg = await db.app_settings.find_one({"key": SETTING}, {"_id": 0}) or {}
         daily = cfg.get("daily_cost")
-        res = await db.re_residents.find({"$or": [{"status": "active"}, {"status": "archived", "archive_reason": "program_graduation"}]},
+        res = await db.re_residents.find({"$or": [{"status": "active"}, {"status": "archived", "archive_reason": "program_graduation"}], **resident_scope(user)},
                                          {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "status": 1, "current_phase": 1, "housing": 1,
                                           "welcome_seen_at": 1, "intake_date": 1, "job_signoff": 1, "career_ready": 1, "moving_out": 1, "created_at": 1, "archived_at": 1}).to_list(None)
         ids = [x["id"] for x in res]

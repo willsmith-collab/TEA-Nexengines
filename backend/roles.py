@@ -75,7 +75,7 @@ def build(db, require_sa) -> APIRouter:
     async def _people(audience: str) -> list:
         if audience == "staff":
             return [{"id": u["id"], "name": u.get("name") or u["email"], "email": u["email"], "role_id": u.get("role_id"), "is_super_admin": u.get("role") == "super_admin"}
-                    async for u in db.users.find({"status": {"$ne": "disabled"}}, {"_id": 0, "id": 1, "name": 1, "email": 1, "role_id": 1, "role": 1})]
+                    async for u in db.users.find({"status": {"$ne": "disabled"}, "role": {"$ne": "partner_user"}}, {"_id": 0, "id": 1, "name": 1, "email": 1, "role_id": 1, "role": 1})]
         return [{"id": p["id"], "name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip(), "email": p.get("email"), "role_id": p.get("role_id"), "type": p.get("type")}
                 async for p in db.par_partners.find({"status": {"$ne": "voided"}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "email": 1, "role_id": 1, "type": 1})]
 
@@ -148,11 +148,25 @@ async def seed_leadership(db) -> None:
                                "created_at": _now(), "updated_at": _now()})
 
 
-PARTNER_BLOCKED = ("/api/console", "/api/admin", "/api/roles", "/api/people", "/api/sms", "/api/re/sa", "/api/re/mistakes", "/api/fin")
+PARTNER_BLOCKED = ("/api/console", "/api/admin", "/api/roles", "/api/people", "/api/re/sa/", "/api/re/mistakes", "/api/fin")
+PARTNER_READ_OK = ("/api/admin/ops/cards", "/api/admin/ops/layout", "/api/admin/ops/forms", "/api/admin/ops/counters")
+UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
-def partner_path_ok(path: str, user: dict) -> bool:
+async def partner_resident_ok(db, request, user: dict) -> bool:
+    """Any resident id in the path or query must be one of the partner's assigned residents; partners can't create residents."""
+    if request.method == "POST" and request.url.path.rstrip("/") == "/api/re/residents":
+        return False
+    allowed = set(user.get("allowed_resident_ids") or [])
+    cand = [s for s in request.url.path.split("/") if UUID.match(s)] + [v for k, v in request.query_params.items() if "resident" in k and UUID.match(v or "")]
+    cand = [c for c in cand if c not in allowed]
+    return not cand or not await db.re_residents.count_documents({"id": {"$in": cand}})
+
+
+def partner_path_ok(path: str, user: dict, method: str = "GET") -> bool:
     """Partners on the desk can't reach admin/money APIs — money only if the SA gave them a Finance card."""
+    if method == "GET" and path.startswith(PARTNER_READ_OK):
+        return True
     cards = user.get("visible_cards")
     if path.startswith("/api/fin") and (cards is None or any(c.startswith("cap_fin") for c in cards)):
         return True

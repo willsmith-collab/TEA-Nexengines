@@ -1,0 +1,50 @@
+{
+  "summary": "Partner-on-TEA-desktop tested (backend pytest 26 cases + Playwright partner/SA flows). Working: partner-desk token swap (shape, default cards, extra cards merge, staff token 401, no token 401, inactive 403 and existing desk token then 401), GET /api/re/residents list scoped to the 1 assigned resident, path guard 403 on /api/console, /api/admin, /api/roles, /api/people, /api/re/sa, /api/re/mistakes, /api/finance (opens when a cap_fin card is added), PATCH /api/roles/partners/{pid}/cards (SA only, 404 for unknown id), new partner roles default to the 3 cards, /partner/login lands on /admin, /partner redirects to /admin, Campus Resident window lists only the assigned resident, header hides Export Audit, Problems and System for partners, engine tabs reduced to Resident/Document/Scheduler, SA Partners tab Cards dialog saves and the next sign-in shows the extra card, Roles board shows the card editor for partner roles, SA desktop unchanged, people-moves regression 23/23 pass. NOT working (CRITICAL): (1) on the partner desktop the capability grid shows all 68 cards; (2) the Tier 3 Resident Dashboard and several resident APIs are not resident-scoped, so partners can read and even write data for residents they are not assigned to.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/re/resident-dashboard", "issue": "Not scoped. resident_dashboard.py:152 queries re_residents {status:active} without resident_scope(user). The partner gets active=38 plus the names of every resident and rent owed amounts.", "priority": "CRITICAL"},
+      {"endpoint": "GET/PATCH /api/re/residents/{resident_id}", "issue": "residents.py:149-173 use get_or_404 with no scope. A partner can read any resident, including government_ids, case manager and housing (verified 200 on a resident they are not assigned to), and can PATCH any resident. POST /api/re/residents is also open to partners (they can create residents).", "priority": "CRITICAL"},
+      {"endpoint": "GET /api/re/residents/{rid}/portal-token, /lifepass-pin and others", "issue": "The {rid} sweep with a not-assigned resident returned 200 on 21 GET routes: /api/lp/residents/{rid}, /notes, /demerits, /api/lp/schedules/employment/{rid}, /api/re/residents/{rid}/cards, /baseline, /queue, /pillar-summary, /life-skills, /reviews, /lesson-results, /portal-token, /intake-form, /vocation-track, /lifepass-pin, /api/re/conduct/residents/{rid}, /api/lp/residents/{rid}/calendar-events, /financial/expenses, /ambassador-checkins, /spiritual-checkins. Write routes that check only existence are likely open too, e.g. PUT /api/re/residents/{rid}/work-schedule (lifepass_calendar.py:190) and PATCH /baseline/answers. Fix: add one scope check for partner_user on every {rid} route, for example a dependency or a middleware that checks allowed_resident_ids, or call staff_resident/resident_for everywhere.", "priority": "CRITICAL"},
+      {"endpoint": "GET /api/re/impact-flow, /api/re/pillar-board, /api/re/checkin-board, /api/lp/calendar/people", "issue": "Return every resident to partners. impact-flow steps list the people by name (31 in Documents & Portal). pillar-board and checkin-board list all rows. calendar/people lists 38 residents and 5 staff (this is the known Calendar limit).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "roles.partner_path_ok", "issue": "Prefix '/api/re/sa' also matches '/api/re/sanctuary/*' (properties, room-assignments), so those return 403 for partners even when the SA grants the Properties or Room Assignments card. '/api/fin' matches '/api/finance' (probably intended). '/api/sms' has no routes; SMS lives at /api/admin/sms (already blocked)."},
+      {"endpoint": "shadow users par-<id>", "issue": "The desk user shows up as a staff account: /admin/users Staff & Admins list ('Z-TEST Partner · PARTNER USER', counted in '5 TEA staff'), the Roles staff people list and people move options. Filter role=partner_user out of the staff lists."},
+      {"endpoint": "GET /api/nex-os/live-feed, /ops-kpis, /capability-metrics", "issue": "Partners see org-wide money in Tier 1: Cash on hand $14,751, ledger, payroll and invoice events in the Live System Feed, and global metrics on cards ('230 active docs'). Confirm with the owner whether partners should see Tier 1 money data."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CapabilityRoadmap (partner desktop)", "issue": "The partner sees all 68 capability cards (fin, SA Controls, Problems Inbox, etc.) instead of the 3 allowed. RCA: OpsProvider (lib/opsCards.jsx:29-32) calls /api/admin/ops/cards, forms, counters, activity and layout. These return 403 for partner_user, so Promise.all is caught, ops.ready stays false, and CapabilityRoadmap.jsx:110-111 falls back to currentVertical.capabilities, which is not filtered by visible_cards. Fix: filter the fallback by user.visible_cards, and/or allow read-only GETs on /api/admin/ops/cards|layout for partners (or skip those calls for partners).", "selector": "[data-testid^='nds-cap-cap_']", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [
+      {"flow": "Partner Tier 3 Resident Dashboard", "issue": "Shows 38 active residents and every name, because of the backend dashboard scope bug.", "affected_selectors": ["[data-testid='resident-dashboard']", "[data-testid^='rd-card-']"]},
+      {"flow": "Partner desktop console noise", "issue": "14 calls return 403 on load (/api/admin/ops/*, /api/admin/billing/summary, /api/admin/demo-clicks/stats). The partner should not make these calls.", "affected_selectors": []}
+    ],
+    "design_issues": [
+      {"screen": "Partner desktop", "issues": ["'Right-click to edit' header chip and card pencil/pin icons are shown to partners; check whether these should be hidden for partners.", "The extra cards dialog offers cards the partner already has (Campus Resident, Calendar, Documents) as not selected. It also offers SA Controls and Problems Inbox, whose APIs are always 403 for partners."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_partner_desk.py", "/app/test_reports/pytest/partner_desk.xml"],
+  "action_items": [
+    "CRITICAL: Scope every resident-keyed route for partner_user (GET/PATCH/POST /api/re/residents/*, the 21 {rid} GET routes listed, and {rid} write routes like work-schedule and baseline answers). Best done centrally, e.g. a check in get_current_user for partner_user that rejects any {rid}/{resident_id} path param not in allowed_resident_ids, plus blocking POST /api/re/residents.",
+    "CRITICAL: Scope /api/re/resident-dashboard (add resident_scope(user) to the find at resident_dashboard.py:152), plus impact-flow people, pillar-board, checkin-board and calendar/people.",
+    "CRITICAL: Fix the partner capability grid showing all cards. Filter the CapabilityRoadmap fallback by visible_cards and stop OpsProvider's /api/admin/ops/* calls for partners (or allow read-only).",
+    "Fix the partner_path_ok '/api/re/sa' prefix so it does not also block '/api/re/sanctuary'.",
+    "Hide par-* shadow users from the staff lists (admin/users, roles people, move options).",
+    "Decide with the owner whether partners should see Tier 1 org money (cash on hand, ledger feed)."
+  ],
+  "critical_code_review_comments": [
+    "Resident scoping is opt-in per endpoint (resident_scope/staff_resident are used in only about 6 files). Most resident routes check only that the resident exists. A deny-by-default guard for partner_user is needed.",
+    "apply_partner_desk runs extra Mongo queries (partner, permissions, role, assignments) on every authenticated request for partners. That is fine for now but could be cached.",
+    "roles.py line 183-184: a partner role with cards=None (all cards) ignores extra_cards and opens /api/finance. This is intended but worth documenting."
+  ],
+  "updated_files": ["/app/backend/tests/test_partner_desk.py"],
+  "success_rate": {"backend": "65% (17/26 pytest pass on first run with correct paths, 24/26 after; the 2 failures are real scope leaks)", "frontend": "70%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / QaSuper2026!x; test partner z.partner@example.com / Zpartner123! (now deleted)",
+  "seed_data_creation": "Created and deleted TEST_PartnerRole and TEST_UI_PartnerRole. Extra cards on z-partner-test were set and reset. Cleanup done as requested: par_partners z-partner-test, par_assignments z-asg and users par-z-partner-test deleted. LEADERSHIP and REFERRING PARTNER were not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "test_partner_desk.py needs the partner z-partner-test (volunteer_mentor, password Zpartner123!) and par_assignments z-asg -> resident ab858666-bdfe-4aba-bad9-601994d201ba. Both were deleted after this run, so re-seed them before retesting. test_rid_endpoints_sweep enumerates localhost:8001/openapi.json and asserts no {rid} GET returns 200 for a not-assigned resident. Partner UI: /partner/login, then check the [data-testid^=nds-cap-cap_] count (expect 3).",
+  "rca of the issue": "Cards: the 403 on /api/admin/ops/* leaves ops.ready=false, and the CapabilityRoadmap fallback is unfiltered. Residents: allowed_resident_ids is honored only where resident_scope/staff_resident/resident_for is called. resident_dashboard.py:152, residents.py:149/157 (get_or_404) and most lp_*/re_* {rid} routes do not call it. Repro: sign in as a partner via /api/par/auth/login, then POST /api/auth/partner-desk, then GET /api/re/residents/<any other id> returns 200."
+}

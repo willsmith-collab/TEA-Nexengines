@@ -27,7 +27,8 @@ export function OpsProvider({ children }) {
     if (demo || !user) return;
     const [c, f, n, a, b, l] = await Promise.all([
       apiClient.get("/admin/ops/cards"), apiClient.get("/admin/ops/forms"), apiClient.get("/admin/ops/counters"),
-      apiClient.get("/admin/ops/activity?limit=15"), apiClient.get("/admin/billing/summary").catch(() => ({ data: {} })),
+      user.role === "partner_user" ? { data: { items: [] } } : apiClient.get("/admin/ops/activity?limit=15").catch(() => ({ data: { items: [] } })),
+      user.role === "partner_user" ? { data: {} } : apiClient.get("/admin/billing/summary").catch(() => ({ data: {} })),
       apiClient.get("/admin/ops/layout").catch(() => ({ data: { order: [], hidden: [] } })),
     ]).catch(() => []);
     if (!c) return;

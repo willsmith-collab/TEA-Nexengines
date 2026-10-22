@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import * as LucideIcons from "lucide-react";
@@ -107,9 +108,10 @@ export default function CapabilityRoadmap() {
   const placed = usePlacedItems();
   const isSA = useIsSuperAdmin();
   const [moving, setMoving] = useState(null);
+  const vis = useAuth().user?.visible_cards;
   const caps = useMemo(() => (demoMode || !ops.ready || !currentVertical
-    ? currentVertical?.capabilities || []
-    : capsForVertical(placed, currentVertical.id)), [demoMode, ops.ready, currentVertical, placed]);
+    ? (currentVertical?.capabilities || []).filter((c) => isSA || !Array.isArray(vis) || vis.includes(c.id))
+    : capsForVertical(placed, currentVertical.id)), [demoMode, ops.ready, currentVertical, placed, isSA, vis]);
   // A card placed after the user's last saved arrangement drops to the bottom.
   const freshPlaced = (c) => c.placed_at && (!ops.layout.updated_at || c.placed_at > ops.layout.updated_at);
 

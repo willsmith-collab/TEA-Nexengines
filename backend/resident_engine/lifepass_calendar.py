@@ -127,7 +127,8 @@ def build(db, get_user) -> APIRouter:
     @r.get("/calendar/people")
     async def people(user=Depends(get_user)):
         m = await meta(_=user)
-        return {"residents": m["residents"], "staff": m["staff"], "event_types": {k: v["label"] for k, v in m["event_types"].items()},
+        ids = user.get("allowed_resident_ids")
+        return {"residents": m["residents"] if ids is None else [x for x in m["residents"] if x.get("id") in ids], "staff": m["staff"], "event_types": {k: v["label"] for k, v in m["event_types"].items()},
                 "aliases": sorted(ALIASES)}
 
     @r.get("/calendar/availability")

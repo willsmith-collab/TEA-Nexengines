@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 
 from finance_engine.paychecks_owed import owed_rows
 
+from .access import resident_scope
 from .common import C
 
 PILLARS = [("PILLAR_1_INNER", "case_mgmt", "Case Mgmt"), ("PILLAR_2_VOCATION", "life_skills", "Life Skills"),
@@ -148,8 +149,8 @@ def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re", tags=["resident-dashboard"])
 
     @r.get("/resident-dashboard")
-    async def dashboard(user=Depends(get_user)):  # noqa: ARG001
-        res = await db.re_residents.find({"status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "current_phase": 1}).to_list(2000)
+    async def dashboard(user=Depends(get_user)):
+        res = await db.re_residents.find({"status": "active", **resident_scope(user)}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "current_phase": 1}).to_list(2000)
         all_pills, rent, inc = await compute_pills(db, res)
         cards = {k: {"need": [], "done": []} for k, *_ in CARDS}
         people = []

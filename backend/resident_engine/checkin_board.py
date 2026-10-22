@@ -6,6 +6,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from .access import resident_scope
 from .common import new_id, now
 from .portal import acting_staff, resident_for_token, staff_stamp
 
@@ -100,8 +101,8 @@ def build(db, get_user) -> APIRouter:
         return {"questions": QUESTIONS, "groups": dict(GROUPS)}
 
     @r.get("/checkin-board")
-    async def board(user=Depends(get_user)):  # noqa: ARG001
-        res = await db.re_residents.find({"status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "intake_date": 1}).to_list(2000)
+    async def board(user=Depends(get_user)):
+        res = await db.re_residents.find({"status": "active", **resident_scope(user)}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "intake_date": 1}).to_list(2000)
         ids = [x["id"] for x in res]
         cks, answers = {}, {}
         async for c in db.re_checkins.find({"resident_id": {"$in": ids}}, {"_id": 0, "id": 1, "resident_id": 1, "checkin_date": 1, "status": 1, "counted": 1,

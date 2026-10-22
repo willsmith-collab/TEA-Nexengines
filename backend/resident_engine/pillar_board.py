@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 
+from .access import resident_scope
 from .common import C
 from .pillar_logic import program_clock
 from .pillar_seed import PILLAR_IDS
@@ -49,8 +50,9 @@ def build(db, get_user) -> APIRouter:
         await db[C["homework_tasks"]].update_many(
             {"archived": {"$ne": True}, "status": {"$in": ["assigned", "pending_resident_response"]}, "due_at": {"$lt": datetime.now(timezone.utc).isoformat()}},
             {"$set": {"status": "overdue", "updated_at": datetime.now(timezone.utc).isoformat()}})
-        view_counts = {v: await db[C["residents"]].count_documents(view_filter(v)) for v in ("active", "archived", "all")}
-        residents = await db[C["residents"]].find(view_filter(view), {"_id": 0, "id": 1, "first_name": 1, "last_name": 1,
+        sc = resident_scope(user)
+        view_counts = {v: await db[C["residents"]].count_documents({**view_filter(v), **sc}) for v in ("active", "archived", "all")}
+        residents = await db[C["residents"]].find({**view_filter(view), **sc}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1,
                                                                         "intake_date": 1, "pillar_leads": 1, "status": 1}).to_list(2000)
         ids = [x["id"] for x in residents]
         by = {}

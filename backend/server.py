@@ -137,8 +137,12 @@ async def get_current_user(authorization: Optional[str] = Header(None), request:
             raise HTTPException(status_code=401, detail="Your password was changed. Please sign in again.")
         from roles import apply_staff_role, partner_path_ok  # noqa: PLC0415
         user = await apply_staff_role(db, user)
-        if user.get("role") == "partner_user" and request is not None and not partner_path_ok(request.url.path, user):
-            raise HTTPException(status_code=403, detail="Not available for partner accounts")
+        if user.get("role") == "partner_user" and request is not None:
+            from roles import partner_resident_ok  # noqa: PLC0415
+            if not partner_path_ok(request.url.path, user, request.method):
+                raise HTTPException(status_code=403, detail="Not available for partner accounts")
+            if user.get("allowed_resident_ids") is not None and not await partner_resident_ok(db, request, user):
+                raise HTTPException(status_code=404, detail="Resident not found")
         return user
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")

@@ -159,7 +159,7 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
 
     @r.get("/users")
     async def list_users():
-        rows = await db.users.find({}, {"_id": 0, "password_hash": 0}).sort("created_at", 1).to_list(2000)
+        rows = await db.users.find({"role": {"$ne": "partner_user"}}, {"_id": 0, "password_hash": 0}).sort("created_at", 1).to_list(2000)
         return {"users": [{**staff_row(u), "is_owner": (u.get("email") or "").lower() == owner_email}
                           for u in rows]}
 
