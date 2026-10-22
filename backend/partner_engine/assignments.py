@@ -1,4 +1,4 @@
-"""par_assignments — partner ↔ resident (mentor / caseworker) or program-wide (ambassador). active → ended."""
+"""par_assignments — partner ↔ resident (mentor / caseworker) or program-wide (ambassadors may also take individual residents). active → ended."""
 from datetime import date
 from typing import Optional
 
@@ -29,8 +29,6 @@ async def _create(db, body: AssignmentIn, user: dict) -> dict:
     rid = body.resident_id or None
     if p["type"] in RESIDENT_TYPES and not rid:
         raise HTTPException(status_code=422, detail="Mentors and caseworkers must be assigned to a specific resident")
-    if p["type"] == "org_ambassador" and rid:
-        raise HTTPException(status_code=422, detail="Org ambassadors can only be assigned program-wide")
     if rid:
         await resident_or_404(db, rid)
     if await db[C["assignments"]].find_one({"partner_id": body.partner_id, "resident_id": rid, "status": "active"},

@@ -84,13 +84,19 @@ export function PartnerAssignmentsTab({ rec }) {
     setEnding(a.id);
     try { await parApi.patch(`/assignments/${a.id}/end`, {}); toast.success("Assignment ended"); load(); } catch (e) { toast.error(parErr(e)); } finally { setEnding(null); }
   };
-  const canAssign = rec.status !== "inactive" && !(programWide && active.length);
+  const canAssign = rec.status !== "inactive";
+  const hasWide = active.some((a) => !a.resident_id);
   return (
     <div className="p-5 space-y-4">
       {canAssign && !open && (
-        <button type="button" onClick={() => (programWide ? assign([null]) : setOpen(true))} data-testid="par-asg-open" className={`${btnGold} inline-flex items-center gap-1.5`}>
-          <UserPlus className="h-3 w-3" /> {programWide ? "Assign program-wide" : "Assign residents"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setOpen(true)} data-testid="par-asg-open" className={`${btnGold} inline-flex items-center gap-1.5`}>
+            <UserPlus className="h-3 w-3" /> Assign residents
+          </button>
+          {programWide && !hasWide && (
+            <button type="button" onClick={() => assign([null])} data-testid="par-asg-program-wide" className={`${btnGold} inline-flex items-center gap-1.5`}>Assign program-wide</button>
+          )}
+        </div>
       )}
       {open && <AssignPicker taken={new Set(active.map((a) => a.resident_id))} onSave={assign} onCancel={() => setOpen(false)} />}
       {!rows.length ? <Empty testid="par-dir-asg-empty">No residents assigned yet.</Empty> : (

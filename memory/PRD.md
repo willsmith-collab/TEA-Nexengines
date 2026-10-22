@@ -770,3 +770,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Rent & case management dues (Finance Report card)
 - finance_engine/dues.py: /api/fin/flow/dues?month= and /dues/{rid}. Owed = $175 rent + $125 CM per Friday-ending week from intake_date (to today/archive); paid = verified non-archived paycheck split.rent / split.case_management. Owed to landlord = rent collected − landlord-vendor invoice payments.
 - Frontend Dues.jsx: home DuesCard, DuesView (totals, counts behind, resident cards, filters), DuesResident weekly cards. Tested iteration_175 (100% backend; minor UI fixes applied after).
+- 2026-06: Org ambassadors can now also be assigned individual residents (backend restriction removed; Assignments tab shows "Assign residents" for every type plus "Assign program-wide" for ambassadors).
