@@ -140,7 +140,8 @@ def build(db, get_user, hash_password, verify_password, create_access_token, use
         if user and verify_password(body.pin, user["pin_hash"]):
             await db[ATTEMPTS].delete_one({"key": key})
             user.pop("password_hash", None)
-            return {"kind": "staff", "token": create_access_token(user["id"], user["email"]), "user": user_public(user)}
+            from roles import apply_staff_role  # noqa: PLC0415
+            return {"kind": "staff", "token": create_access_token(user["id"], user["email"]), "user": user_public(await apply_staff_role(db, user))}
         await _fail(key)
 
     # ── Forgot PIN: resident asks; case manager sees it in the Admin OS (and gets a text) ──

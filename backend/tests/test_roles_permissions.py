@@ -182,3 +182,63 @@ def test_partner_role_effect(sa_tok, created):
     assert rs.status_code == 200, rs.text
     # Staff member ids can't be assigned to partner role
     assert requests.post(f"{BASE_URL}/roles/{role['id']}/assign", json={"member_ids": ["nonexistent"]}, headers=hdr(sa_tok)).json()["assigned"] == 0
+
+
+# --- iteration_165: login payloads carry the role merge + PATCH rename duplicate check ---
+def test_login_variants_include_role(sa_tok, staff, created):
+    r = requests.post(f"{BASE_URL}/roles", json={"title": "Z-TEST Login Role", "audience": "staff",
+                                                 "permissions": ["clear_mistakes"], "cards": ["cap_re_checkin", "cap_fin_02"]}, headers=hdr(sa_tok))
+    assert r.status_code == 201, r.text
+    role = r.json()
+    created.append(role["id"])
+    assert requests.post(f"{BASE_URL}/roles/{role['id']}/assign", json={"member_ids": [staff["id"]]}, headers=hdr(sa_tok)).json()["assigned"] == 1
+
+    def check(u, label):
+        assert u["role_id"] == role["id"], label
+        assert u["role_title"] == "Z-TEST Login Role", label
+        assert u["visible_cards"] == ["cap_re_checkin", "cap_fin_02"], label
+        assert "clear_mistakes" in u["staff_permissions"], label
+        assert "pin_hash" not in u and "password_hash" not in u, label
+
+    lg = requests.post(f"{BASE_URL}/auth/login", json={"email": STAFF_EMAIL, "password": STAFF_PW})
+    assert lg.status_code == 200
+    check(lg.json()["user"], "/auth/login")
+    lp = requests.post(f"{BASE_URL}/lp/auth/login", json={"email": STAFF_EMAIL, "password": STAFF_PW})
+    assert lp.status_code == 200
+    check(lp.json()["user"], "/lp/auth/login")
+
+    tok = lg.json()["token"]
+    ps = requests.post(f"{BASE_URL}/auth/pin/set", json={"pin": "482917"}, headers=hdr(tok))
+    assert ps.status_code == 200, ps.text
+    pl = requests.post(f"{BASE_URL}/auth/pin/login", json={"email": STAFF_EMAIL, "pin": "482917"})
+    assert pl.status_code == 200, pl.text
+    check(pl.json()["user"], "/auth/pin/login")
+    lpp = requests.post(f"{BASE_URL}/lp/auth/login-pin", json={"identifier": STAFF_EMAIL, "pin": "482917"})
+    assert lpp.status_code == 200, lpp.text
+    assert lpp.json()["kind"] == "staff"
+    check(lpp.json()["user"], "/lp/auth/login-pin")
+
+
+def test_login_sa_no_card_restriction(sa_tok):
+    u = requests.post(f"{BASE_URL}/auth/login", json=SA).json()["user"]
+    assert u["is_super_admin"] is True
+    assert u.get("visible_cards") is None
+
+
+def test_patch_rename_duplicate_409(sa_tok, created):
+    a = requests.post(f"{BASE_URL}/roles", json={"title": "Z-TEST Rename A", "audience": "staff"}, headers=hdr(sa_tok)).json()
+    b = requests.post(f"{BASE_URL}/roles", json={"title": "Z-TEST Rename B", "audience": "staff"}, headers=hdr(sa_tok)).json()
+    pa = requests.post(f"{BASE_URL}/roles", json={"title": "Z-TEST Rename P", "audience": "partner"}, headers=hdr(sa_tok)).json()
+    created.extend([a["id"], b["id"], pa["id"]])
+    assert requests.patch(f"{BASE_URL}/roles/{b['id']}", json={"title": "z-test rename a"}, headers=hdr(sa_tok)).status_code == 409
+    assert requests.patch(f"{BASE_URL}/roles/{b['id']}", json={"title": "LEADERSHIP"}, headers=hdr(sa_tok)).status_code == 409
+    # same title as itself (case change) is allowed
+    s = requests.patch(f"{BASE_URL}/roles/{b['id']}", json={"title": "  Z-TEST rename b  "}, headers=hdr(sa_tok))
+    assert s.status_code == 200 and s.json()["title"] == "Z-TEST rename b"
+    # other audience: same title is fine
+    o = requests.patch(f"{BASE_URL}/roles/{pa['id']}", json={"title": "Z-TEST Rename A"}, headers=hdr(sa_tok))
+    assert o.status_code == 200, o.text
+    got = [x for x in requests.get(f"{BASE_URL}/roles", headers=hdr(sa_tok)).json()["roles"] if x["id"] == b["id"]][0]
+    assert got["title"] == "Z-TEST rename b"
+    lead = [x for x in requests.get(f"{BASE_URL}/roles", headers=hdr(sa_tok)).json()["roles"] if x["title"] == "Leadership"]
+    assert len(lead) == 1

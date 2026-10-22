@@ -66,7 +66,7 @@ function Members({ role, people, reload }) {
 }
 
 function RoleEditor({ role, d, reload }) {
-  const save = (b) => api.patch(`/${role.id}`, b).then(reload).catch((e) => toast.error(errMsg(e)));
+  const save = (b) => api.patch(`/${role.id}`, b).then(reload).catch((e) => { toast.error(errMsg(e)); if (b.title) document.querySelector(`[data-testid="role-title-${role.id}"]`).value = role.title; });
   const remove = () => window.confirm(`Delete the role "${role.title}"? People in it go back to their own permissions.`) && api.del(`/${role.id}`).then(() => { toast.success("Role deleted"); reload(); });
   return (
     <div className="space-y-3" data-testid={`role-editor-${role.id}`}>

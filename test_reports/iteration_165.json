@@ -1,0 +1,33 @@
+{
+  "summary": "Retest of iteration_164 fixes for custom Roles. FIX 1 VERIFIED: /api/auth/login, /api/lp/auth/login and /api/auth/pin/login now return role_id, role_title, visible_cards and merged staff_permissions. In the UI, a staff user with a role limited to [cap_re_checkin, cap_fin_02] sees exactly 2 cards right after logging in, with no reload. FIX 2 VERIFIED: that user only gets the ALL ENGINES, RESIDENT ENGINE and FINANCE ENGINE tabs (each engine tab shows 1 card), and the Tier 1 'Live KPIs' accordion and Live System Feed are hidden. FIX 3 VERIFIED: PATCH /api/roles/{id} returns 409 when renaming to another role's title in any letter case (including 'LEADERSHIP'). It strips the title, allows a case-only rename of the same role, and allows a partner role to share a staff role's title. The Roles board shows the toast 'A role with that title already exists'. Regression: SA still sees 68 cards, all 7 tabs and the KPIs. The Roles board works. The default partner portal shows Residents/Schedule/Documents, and the partner role tests pass. One gap left: the staff branch of /api/lp/auth/login-pin does not apply the role merge.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/lp/auth/login-pin (resident_engine/lifepass_pin.py line ~143, staff branch)", "issue": "Returns user_public(user) without apply_staff_role, so role_title, visible_cards and role_id are missing and the role's permissions are not merged. It has little impact today because PortalLoginPage turns away kind='staff'. Fix it for consistency: `from roles import apply_staff_role; user = await apply_staff_role(db, user)` before user_public."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Roles board, role title input", "issues": ["After a rejected rename (409), the uncontrolled input still shows the rejected text (e.g. 'leadership') while the saved title stays 'Z-TEST UI Role'. Reset the input to role.title on error."]},
+      {"screen": "OS desktop for role-restricted staff", "issues": ["Tier 2 '10-Step Impact Flow' (Residents Earned $68,617, Saved, etc.) and Tier 3 Resident Dashboard still show to a user limited to 2 cards. This may be intended; it was not part of FIX 2 scope.", "The header buttons (Export Audit, '96 Problems', Website, System) still show for limited staff."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_roles_permissions.py", "/app/test_reports/pytest/pytest_roles.xml"],
+  "action_items": [
+    "Optional: apply apply_staff_role in the staff branch of /api/lp/auth/login-pin.",
+    "Optional: reset the role title input to role.title when the PATCH fails."
+  ],
+  "critical_code_review_comments": [
+    "VerticalSelector hides empty tabs, but if the saved vertical is one the user can't see, no tab is highlighted. Not seen in testing, since the persisted vertical was a visible one.",
+    "The `limited` check (non-SA + Array visible_cards) is copied in VerticalSelector, NexEnginesCoreLayout and placement.jsx. Consider a single useCardLimit() hook in placement.jsx."
+  ],
+  "updated_files": ["/app/backend/tests/test_roles_permissions.py (added test_login_variants_include_role, test_login_sa_no_card_restriction, test_patch_rename_duplicate_409)"],
+  "success_rate": {"backend": "90% (9/10 tests; the only failure is the lp login-pin staff branch, a minor gap)", "frontend": "100%"},
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x (SA). Temporary partner z.partner@example.com / Zpartner123! (id z-partner-test), inserted directly into par_partners as active with a bcrypt hash and deleted at the end.",
+  "seed_data_creation": "Temporary: the z-partner-test partner, Z-TEST staff users (z.test.*@example.com) and roles 'Z-TEST *'. All deleted, and the matching login_attempts were cleared. The Leadership role was not changed (11 perms, all cards). No users or partners have a role_id.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Before running pytest backend/tests/test_roles_permissions.py, recreate the partner z-partner-test (status active, password_hash = bcrypt of Zpartner123!, type volunteer_mentor). test_login_variants_include_role fails only on /lp/auth/login-pin until lifepass_pin.py applies apply_staff_role. UI check: the staff login count of [data-testid^=nds-cap-pop-] should be 2 and the tabs nds-vertical-tab-{all_engines,resident_engine,finance_engine}."
+}

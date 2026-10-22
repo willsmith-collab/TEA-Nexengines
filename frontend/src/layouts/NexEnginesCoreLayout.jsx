@@ -65,11 +65,11 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                 </Section>}
 
                 {/* Tier 2 — 10-Step Revenue Flow */}
-                <Section scope="nds_root" id="tier_2_ten_step">
+                {!limited && <Section scope="nds_root" id="tier_2_ten_step">
                   <AccordionSection id="flow" kicker="// TIER 2" title={demoMode ? "10-Step Revenue Flow · Universal lifecycle" : "10-Step Impact Flow · Resident lifecycle"}>
                     {demoMode ? <TenStepRevenueFlow /> : <ImpactFlow />}
                   </AccordionSection>
-                </Section>
+                </Section>}
 
                 {/* Tier 3 — Resident Dashboard (Sanctuary pills totaled by engine) */}
                 {!demoMode && (

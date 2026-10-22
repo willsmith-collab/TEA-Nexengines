@@ -710,3 +710,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 · Reconcile snapshot fix + savings repair
 - reconcile.py: compares only paychecks created on or before the old-portal snapshot, plus legacy_backfill ones. Before this, legacy paychecks imported after the snapshot were counted in gross/rent/CM but not in savings or loan.
 - Migration `savings_repair_v1` (runs on startup): reverses repeated legacy auto-savings fanout deposits created after each resident's snapshot (12 in preview), and posts missing split savings for post-snapshot legacy paychecks (1 in preview, Jeffrey Childers +$60).
+
+## 2026-06 · Custom roles + partner portal gating
+- `backend/roles.py` + `/api/roles` (SA only): create a role (title, for staff or partners), pick its permissions (and, for staff, which desktop cards they see), and assign people. Staff role permissions merge into staff_permissions in get_current_user and every login payload; visible_cards filters usePlacedItems. Restricted users also lose empty engine tabs and the Tier 1/Tier 2 money KPIs. Partner roles replace the partner-type defaults (SA overrides still win).
+- A "Leadership" staff role is seeded with all staff permissions. New staff permissions: ledger_corrections, clear_mistakes, void_ncn (previously SA only).
+- Partner portal: new permissions view_schedule, view_tasks, view_documents (on by default) gate the Schedule, Upcoming, Tasks and Documents sections and their endpoints (perm_dep).
+- UI: SA Controls window → Roles tab (RolesBoard.jsx). Tested: iterations 164–165.
