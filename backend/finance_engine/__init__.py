@@ -21,6 +21,7 @@ async def startup(db) -> None:
     await purge_legacy_deleted(db)
     await link_arrears_to_paychecks(db)
     await repair_savings(db)
+    await dues.import_overrides(db)
 
 
 async def repair_savings(db) -> None:

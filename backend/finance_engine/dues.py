@@ -72,16 +72,84 @@ async def _residents(db) -> list:
     return rows
 
 
-async def _paid(db) -> dict:
-    """resident_id → week Friday → {rent, cm}"""
-    out = defaultdict(lambda: defaultdict(lambda: {"rent": 0.0, "cm": 0.0}))
-    async for p in db[C["paychecks"]].find({"status": "verified", "archived": {"$ne": True}}, {"_id": 0, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1}):
-        s, d = p.get("split") or {}, received(p)
-        if d:
-            w = out[p["resident_id"]][friday(d)]
-            w["rent"] += s.get("rent", 0) or 0
-            w["cm"] += s.get("case_management", 0) or 0
+ARREARS_ROWS = r"^(Auto-arrears|Partial arrears|Paycheck arrears|Accrued weekly arrears|Legacy balance reconciliation)"
+OVR = "resident_weekly_column_overrides"
+
+
+def _iso_friday(iso_week: str) -> date:
+    y, w = iso_week.split("-W")
+    return date.fromisocalendar(int(y), int(w), 5)
+
+
+def _blank():
+    return {"rent": 0.0, "cm": 0.0, "rent_pending": 0.0, "cm_pending": 0.0, "source": None, "invoices": []}
+
+
+async def _paid(db, rid: str | None = None) -> dict:
+    """resident_id → week Friday → {rent, cm settled, rent/cm pending, source}. Employer labor invoices first (paid the Friday
+    after the work week; case management first, then rent, biggest line first); a verified paycheck fills weeks with no invoice;
+    old-site SA amounts override a column."""
+    q = {"resident_id": rid} if rid else {}
+    out = defaultdict(lambda: defaultdict(_blank))
+    lines = await db["fin_invoice_lines"].find(q or {"resident_id": {"$ne": None}}, {"_id": 0, "resident_id": 1, "invoice_id": 1, "line_pay": 1}).to_list(20000)
+    inv = {i["id"]: i async for i in db[C["invoices"]].find({"id": {"$in": list({x["invoice_id"] for x in lines})}, "flow": "receivable", "voided": {"$ne": True}, "status": {"$ne": "voided"}},
+                                                              {"_id": 0, "id": 1, "status": 1, "period_start": 1, "period_end": 1, "pay_date": 1, "invoice_date": 1, "invoice_number": 1})}
+    groups, worked = defaultdict(list), defaultdict(list)
+    for x in lines:
+        i = inv.get(x["invoice_id"])
+        end = i and (_d(i.get("period_end")) or _d(i.get("invoice_date")))
+        if end:
+            worked[x["resident_id"]].append((_d(i.get("period_start")) or end, end))
+            groups[(x["resident_id"], friday(end + timedelta(days=7)))].append((x.get("line_pay") or 0, i))
+    for (r, w), items in groups.items():
+        v, need = out[r][w], {"cm": CM, "rent": RENT}
+        v["source"] = "invoice"
+        for amt, i in sorted(items, key=lambda z: -z[0]):
+            left, done = amt, i["status"] == "paid"
+            for k in ("cm", "rent"):
+                take = min(left, need[k])
+                need[k] -= take
+                left -= take
+                v[k if done else f"{k}_pending"] += take
+            v["invoices"].append({"number": i.get("invoice_number"), "amount": round(amt, 2), "settled": done})
+    async for p in db[C["paychecks"]].find({**q, "status": "verified", "archived": {"$ne": True}}, {"_id": 0, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1}):
+        sp, d = p.get("split") or {}, received(p)
+        pe = _d(p.get("pay_period_end"))
+        if pe and any(a <= pe <= b for a, b in worked.get(p["resident_id"], [])):
+            continue
+        if d and out[p["resident_id"]][friday(d)]["source"] in (None, "paycheck"):
+            v = out[p["resident_id"]][friday(d)]
+            v["source"] = "paycheck"
+            v["rent"] += sp.get("rent", 0) or 0
+            v["cm"] += sp.get("case_management", 0) or 0
+    async for o in db[OVR].find({**q, "deleted_at": None, "column": {"$in": ["rent_collected", "cm_collected"]}, "value": {"$gt": 0}}, {"_id": 0}):
+        k = "rent" if o["column"] == "rent_collected" else "cm"
+        v = out[o["resident_id"]][_iso_friday(o["iso_week"])]
+        v[k], v[f"{k}_pending"], v["override"] = o["value"], 0.0, True
     return out
+
+
+async def _other_credit(db, rid: str | None = None) -> dict:
+    """resident_id → loan-ledger balance from everything except the weekly-arrears rows (weeks are counted directly)."""
+    out = defaultdict(float)
+    async for t in db[C["transactions"]].find({**({"resident_id": rid} if rid else {}), "bucket": "loan", "excluded_from_balance": {"$ne": True}, "voided": {"$ne": True},
+                                                "description": {"$not": {"$regex": ARREARS_ROWS}}}, {"_id": 0, "resident_id": 1, "amount": 1, "direction": 1}):
+        out[t["resident_id"]] += (t.get("amount") or 0) * (1 if t.get("direction") == "debit" else -1)
+    return out
+
+
+async def import_overrides(db) -> None:
+    """One-time: old-site weeks where an SA set rent or case management to $0 become deferred weeks."""
+    key = "dues_overrides_as_deferrals_v1"
+    if await db.sys_migrations.find_one({"key": key}):
+        return
+    n = 0
+    async for o in db[OVR].find({"deleted_at": None, "column": {"$in": ["rent_collected", "cm_collected"]}, "value": 0}, {"_id": 0}):
+        k = {"resident_id": o["resident_id"], "week": _iso_friday(o["iso_week"]).isoformat(), "kind": "rent" if o["column"] == "rent_collected" else "cm"}
+        res = await db[DEFER].update_one(k, {"$setOnInsert": {**k, "by": {"id": o.get("locked_by_id"), "name": o.get("locked_by_name"), "email": o.get("locked_by_email")},
+                                                              "at": o.get("locked_at"), "source": "old_site_override"}}, upsert=True)
+        n += bool(res.upserted_id)
+    await db.sys_migrations.insert_one({"key": key, "imported": n, "at": now()})
 
 
 async def _deferred(db, rid: str | None = None) -> dict:
@@ -92,17 +160,19 @@ async def _deferred(db, rid: str | None = None) -> dict:
     return out
 
 
-def _line(r: dict, paid: dict, dfr: set) -> dict:
+def _line(r: dict, paid: dict, dfr: set, other: float = 0.0) -> dict:
     n = len(r["weeks"])
     dr, dc = sum(1 for _, k in dfr if k == "rent"), sum(1 for _, k in dfr if k == "cm")
-    pr = sum(v["rent"] for v in paid.values())
-    pc = sum(v["cm"] for v in paid.values())
+    tot = {k: sum(v[k] for w, v in paid.items() if w in r["weeks"]) for k in ("rent", "cm", "rent_pending", "cm_pending")}
     ro, co = (n - dr) * RENT, (n - dc) * CM
-    br, bc = round(ro - pr, 2), round(co - pc, 2)
-    return {"id": r["id"], "name": r["name"], "status": r["status"], "move_in": r["move_in"].isoformat(), "weeks": n, "paid_weeks": len(paid),
-            "rent_owed": ro, "rent_paid": round(pr, 2), "rent_deferred": dr * RENT, "weeks_in_program": n, "rent_behind": max(br, 0), "rent_weeks_behind": math.ceil(round(max(br, 0) / RENT, 4)),
-            "cm_owed": co, "cm_paid": round(pc, 2), "cm_deferred": dc * CM, "cm_behind": max(bc, 0), "cm_weeks_behind": math.ceil(round(max(bc, 0) / CM, 4)),
-            "line_of_credit": round(max(br, 0) + max(bc, 0), 2)}
+    br, bc = round(ro - tot["rent"] - tot["rent_pending"], 2), round(co - tot["cm"] - tot["cm_pending"], 2)
+    return {"id": r["id"], "name": r["name"], "status": r["status"], "move_in": r["move_in"].isoformat(), "weeks": n,
+            "paid_weeks": sum(1 for w, v in paid.items() if w in r["weeks"] and v["source"]),
+            "rent_owed": ro, "rent_paid": round(tot["rent"], 2), "rent_pending": round(tot["rent_pending"], 2), "rent_deferred": dr * RENT, "weeks_in_program": n,
+            "rent_behind": max(br, 0), "rent_weeks_behind": math.ceil(round(max(br, 0) / RENT, 4)),
+            "cm_owed": co, "cm_paid": round(tot["cm"], 2), "cm_pending": round(tot["cm_pending"], 2), "cm_deferred": dc * CM,
+            "cm_behind": max(bc, 0), "cm_weeks_behind": math.ceil(round(max(bc, 0) / CM, 4)),
+            "other_credit": round(other, 2), "line_of_credit": round(max(br, 0) + max(bc, 0) + other, 2)}
 
 
 def build(db, get_user) -> APIRouter:
@@ -112,8 +182,8 @@ def build(db, get_user) -> APIRouter:
     async def dues(month: Optional[str] = None, week: Optional[str] = None, user=Depends(get_user)):
         _need(user)
         f, t = (date.fromisoformat(x) for x in period(month, week)[:2])
-        res, paid, dfr = await _residents(db), await _paid(db), await _deferred(db)
-        m = {"rent_expected": 0.0, "rent_collected": 0.0, "cm_expected": 0.0, "cm_collected": 0.0, "rent_deferred": 0.0, "cm_deferred": 0.0}
+        res, paid, dfr, oth = await _residents(db), await _paid(db), await _deferred(db), await _other_credit(db)
+        m = {"rent_expected": 0.0, "rent_collected": 0.0, "cm_expected": 0.0, "cm_collected": 0.0, "rent_deferred": 0.0, "cm_deferred": 0.0, "rent_pending": 0.0, "cm_pending": 0.0}
         for x in res:
             ws, dx = [w for w in x["weeks"] if f <= w <= t], dfr.get(x["id"], set())
             for k, rate in (("rent", RENT), ("cm", CM)):
@@ -125,34 +195,40 @@ def build(db, get_user) -> APIRouter:
                 if f <= w <= t:
                     m["rent_collected"] += v["rent"]
                     m["cm_collected"] += v["cm"]
+                    m["rent_pending"] += v["rent_pending"]
+                    m["cm_pending"] += v["cm_pending"]
         rent_all = sum(v["rent"] for wp in paid.values() for w, v in wp.items() if w <= t)
         cm_all = sum(v["cm"] for wp in paid.values() for w, v in wp.items() if w <= t)
         landlord_ids = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
         checks = [{"id": e["id"], "date": e["occurred_at"][:10], "amount": round(e.get("amount") or 0, 2), "notes": e.get("notes") or "", "legacy": bool(e.get("legacy_import"))}
                   async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "occurred_at": {"$lt": (t + timedelta(days=1)).isoformat()}}, {"_id": 0}).sort("occurred_at", -1)]
         landlord_paid = sum(c["amount"] for c in checks)
-        lines = [_line(x, paid.get(x["id"], {}), dfr.get(x["id"], set())) for x in res if x["status"] == "active"]
+        lines = [_line(x, paid.get(x["id"], {}), dfr.get(x["id"], set()), oth.get(x["id"], 0.0)) for x in res if x["status"] == "active"]
         return {"month": month, "week": week and t.isoformat(), "rates": {"rent": RENT, "cm": CM}, "month_totals": {k: round(v, 2) for k, v in m.items()},
                 "to_date": {"rent_collected": round(rent_all, 2), "landlord_paid": round(landlord_paid, 2), "owed_to_landlord": round(rent_all - landlord_paid, 2),
                             "landlord_tracked": bool(landlord_ids), "landlord_checks": checks, "cm_collected": round(cm_all, 2)},
                 "counts": {"active": len(lines), "rent_unpaid": sum(1 for x in lines if x["rent_weeks_behind"] >= 1), "cm_unpaid": sum(1 for x in lines if x["cm_weeks_behind"] >= 1)}, "line_of_credit": round(sum(x["line_of_credit"] for x in lines), 2),
-                "residents": sorted(lines, key=lambda x: -(x["rent_behind"] + x["cm_behind"]))}
+                "residents": sorted(lines, key=lambda x: -x["line_of_credit"])}
 
     async def _weeks(rid: str) -> dict:
         x = next((y for y in await _residents(db) if y["id"] == rid), None)
         if not x:
             raise HTTPException(status_code=404, detail="Resident not found")
-        paid, dfr = (await _paid(db)).get(rid, {}), (await _deferred(db, rid)).get(rid, set())
+        paid, dfr = (await _paid(db, rid)).get(rid, {}), (await _deferred(db, rid)).get(rid, set())
+        other = (await _other_credit(db, rid)).get(rid, 0.0)
         rows, br, bc = [], 0.0, 0.0
-        for w in sorted(set(x["weeks"]) | set(paid)):
+        for w in sorted(set(x["weeks"]) | {w for w, v in paid.items() if v["source"]}):
             due = w in x["weeks"]
             dr, dc = (w, "rent") in dfr, (w, "cm") in dfr
-            v = paid.get(w, {"rent": 0.0, "cm": 0.0})
-            br += (RENT if due and not dr else 0) - v["rent"]
-            bc += (CM if due and not dc else 0) - v["cm"]
-            rows.append({"week_ending": w.isoformat(), "due": due, "paycheck": w in paid, "rent_deferred": dr, "cm_deferred": dc,
-                         "rent_paid": round(v["rent"], 2), "cm_paid": round(v["cm"], 2), "rent_balance": round(br, 2), "cm_balance": round(bc, 2)})
-        return {**_line(x, paid, dfr), "weeks_detail": rows[::-1]}
+            v = paid.get(w) or _blank()
+            if due:
+                br += (0 if dr else RENT) - v["rent"] - v["rent_pending"]
+                bc += (0 if dc else CM) - v["cm"] - v["cm_pending"]
+            rows.append({"week_ending": w.isoformat(), "due": due, "paycheck": bool(v["source"]), "source": v["source"], "override": bool(v.get("override")),
+                         "invoices": v["invoices"], "rent_deferred": dr, "cm_deferred": dc,
+                         "rent_paid": round(v["rent"], 2), "cm_paid": round(v["cm"], 2), "rent_pending": round(v["rent_pending"], 2), "cm_pending": round(v["cm_pending"], 2),
+                         "rent_balance": round(br, 2), "cm_balance": round(bc, 2)})
+        return {**_line(x, paid, dfr, other), "weeks_detail": rows[::-1]}
 
     @r.get("/{rid}")
     async def resident_weeks(rid: str, user=Depends(get_user)):
