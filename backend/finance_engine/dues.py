@@ -102,11 +102,13 @@ def build(db, get_user) -> APIRouter:
         rent_all = sum(v["rent"] for wp in paid.values() for w, v in wp.items() if w <= t)
         cm_all = sum(v["cm"] for wp in paid.values() for w, v in wp.items() if w <= t)
         landlord_ids = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
-        landlord_paid = sum([i.get("paid_amount") or 0 async for i in db[C["invoices"]].find({"vendor_id": {"$in": landlord_ids}, "voided": {"$ne": True}, "invoice_date": {"$lte": t.isoformat()}}, {"_id": 0, "paid_amount": 1})])
+        checks = [{"id": e["id"], "date": e["occurred_at"][:10], "amount": round(e.get("amount") or 0, 2), "notes": e.get("notes") or "", "legacy": bool(e.get("legacy_import"))}
+                  async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "occurred_at": {"$lt": (t + timedelta(days=1)).isoformat()}}, {"_id": 0}).sort("occurred_at", -1)]
+        landlord_paid = sum(c["amount"] for c in checks)
         lines = [_line(x, paid.get(x["id"], {})) for x in res if x["status"] == "active"]
         return {"month": month, "week": week and t.isoformat(), "rates": {"rent": RENT, "cm": CM}, "month_totals": {k: round(v, 2) for k, v in m.items()},
                 "to_date": {"rent_collected": round(rent_all, 2), "landlord_paid": round(landlord_paid, 2), "owed_to_landlord": round(rent_all - landlord_paid, 2),
-                            "landlord_tracked": bool(landlord_ids), "cm_collected": round(cm_all, 2)},
+                            "landlord_tracked": bool(landlord_ids), "landlord_checks": checks, "cm_collected": round(cm_all, 2)},
                 "counts": {"active": len(lines), "rent_unpaid": sum(1 for x in lines if x["rent_weeks_behind"] >= 1), "cm_unpaid": sum(1 for x in lines if x["cm_weeks_behind"] >= 1)},
                 "residents": sorted(lines, key=lambda x: -(x["rent_behind"] + x["cm_behind"]))}
 

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Home, Search, Briefcase } from "lucide-react";
+import { Home, Search, Briefcase, ChevronDown, ChevronUp } from "lucide-react";
 import { finApi, money } from "@/lib/financeApi";
 import { Chip, Empty, ErrorBox, field, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { day } from "@/components/nds/windows/finance/flow/TxnCard";
@@ -40,6 +40,28 @@ function ResCard({ x, onOpen }) {
   );
 }
 
+/** Rent collected from residents minus every check recorded to the landlord; expands to the check list. */
+function LandlordBox({ d }) {
+  const [open, setOpen] = useState(false);
+  const checks = d.landlord_checks || [];
+  return (
+    <div data-testid="flow-dues-landlord" className="p-4 rounded-md border border-white/10 bg-white/[0.03] col-span-2 xl:col-span-1">
+      <div className="nds-label-dim text-[9px]">Rent owed to landlord (to date)</div>
+      <div className="font-mono text-xl tabular-nums text-orange-200" data-testid="flow-dues-landlord-owed">{money(d.owed_to_landlord)}</div>
+      <div className="text-[11px] text-nex-muted mt-0.5">Rent collected {money(d.rent_collected)} − checks to Kingston Hilton {money(d.landlord_paid)}</div>
+      <button type="button" onClick={() => setOpen(!open)} data-testid="flow-dues-landlord-toggle" className="mt-2 flex items-center gap-1 text-[11px] text-nex-gold hover:underline">
+        {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}{open ? "Hide" : "Show"} {checks.length} checks</button>
+      {open && <div className="mt-2 max-h-64 overflow-y-auto space-y-1" data-testid="flow-dues-landlord-checks">
+        {checks.length ? checks.map((c) => (
+          <div key={c.id} data-testid={`flow-dues-landlord-check-${c.id}`} className="flex items-center gap-2 text-xs border-t border-white/5 pt-1">
+            <span className="font-mono text-nex-muted w-20 shrink-0">{day(c.date)}</span>
+            <span className="flex-1 truncate text-nex-muted">{c.legacy ? "Old portal" : c.notes || "Landlord check"}</span>
+            <span className="font-mono text-nex-silver">{money(c.amount)}</span></div>)) : <div className="text-xs text-nex-muted">No checks recorded yet.</div>}
+      </div>}
+    </div>
+  );
+}
+
 /** Who owes what: totals plus every active resident as a card, behind first. */
 export function DuesView({ params, onResident }) {
   const [s, load] = useLoad(() => finApi.get("/flow/dues", params), []);
@@ -55,7 +77,7 @@ export function DuesView({ params, onResident }) {
     <div className="space-y-5" data-testid="flow-dues">
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
         <Box testid="flow-dues-rent-month" label={`Rent collected this ${per}`} value={money(d.month_totals.rent_collected)} sub={`Expected ${money(d.month_totals.rent_expected)} · $175 / paycheck week${d.month_totals.rent_collected > d.month_totals.rent_expected ? " · extra = more than one paycheck in a week" : ""}`} tone="text-sky-200" />
-        <Box testid="flow-dues-landlord" label="Rent owed to landlord (to date)" value={money(d.to_date.owed_to_landlord)} sub={`Collected ${money(d.to_date.rent_collected)} − paid to landlord ${money(d.to_date.landlord_paid)}`} tone="text-orange-200" />
+        <LandlordBox d={d.to_date} />
         <Box testid="flow-dues-cm-month" label={`Case mgmt collected this ${per}`} value={money(d.month_totals.cm_collected)} sub={`Expected ${money(d.month_totals.cm_expected)} · $125 / week`} tone="text-emerald-300" />
         <Box testid="flow-dues-cm-total" label="Case mgmt collected (to date)" value={money(d.to_date.cm_collected)} tone="text-emerald-300" />
       </div>
