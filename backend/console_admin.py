@@ -128,8 +128,9 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
         if not wanted:
             return False
         origin = (request.headers.get("Origin") or str(request.base_url)).rstrip("/")
-        msg_id = await send_email(u["email"], "The Exchange Alliance · Your sign-in details",
-                                  access_email_html(u.get("name"), u["email"], temp, f"{origin}/admin/login"))
+        msg_id = await send_email(u["email"], "The Exchange Alliance · Set up your sign-in",  # passwords retired: PIN via emailed code
+                                  f"<p>Hi {u.get('name') or ''},</p><p>You have a TEA account for <b>{u['email']}</b>.</p>"
+                                  f"<p>Go to <a href='{origin}/login'>{origin}/login</a>, tap <b>Get a code by email</b>, and choose your 6-digit PIN. You can also sign in with Google.</p>")
         return bool(msg_id)
 
     # ---------- staff users ----------
@@ -248,13 +249,12 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
     @r.post("/users/{uid}/reset-password")
     async def reset_password(uid: str, request: Request, body: AccessIn = AccessIn(), user=Depends(require_sa)):
         cur = await load_user(uid)
-        temp = secrets.token_urlsafe(10)
-        await db.users.update_one({"id": uid}, {"$set": {"password_hash": hash_password(temp), "must_change_password": True,
-                                                         "password_updated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat()}})
-        await db.login_attempts.delete_one({"email": cur["email"]})
-        await audit(user, "staff", uid, cur["email"], "password_reset", {"password": {"from": "***", "to": "***"}})
-        sent = await deliver_access(cur, temp, request, body.send_email)
-        return {"temporary_password": temp, "email_sent": sent}
+        await db.users.update_one({"id": uid}, {"$unset": {"pin_hash": "", "pin_updated_at": ""}})  # passwords retired: reset = new PIN via emailed code
+        await audit(user, "staff", uid, cur["email"], "pin_reset", {"pin": {"from": "set", "to": None}})
+        origin = request.headers.get("origin") or ""
+        sent = bool(body.send_email) and bool(await send_email(cur["email"], "Set your TEA PIN",
+            f"<p>Your TEA sign-in was reset.</p><p>Go to <a href='{origin}/login'>{origin}/login</a>, tap <b>Get a code by email</b>, and choose a new 6-digit PIN. You can also sign in with Google.</p>"))
+        return {"temporary_password": None, "email_sent": sent}
 
     @r.delete("/users/{uid}/pin")
     async def clear_pin(uid: str, user=Depends(require_sa)):

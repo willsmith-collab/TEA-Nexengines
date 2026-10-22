@@ -836,6 +836,7 @@ async def pin_status(current=Depends(get_current_user)):
 
 @api.post("/auth/pin/login")
 async def pin_login(payload: PinLoginIn):
+    raise HTTPException(status_code=410, detail="Use the sign-in page: email + 6-digit PIN, or Google.")
     email = payload.email.lower()
     await check_lockout(email)
     if not (payload.pin.isdigit() and len(payload.pin) == 6):

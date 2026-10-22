@@ -2,12 +2,13 @@
 First-time / forgotten PIN: email a 6-digit code (and text it if a phone is on file), then choose a PIN."""
 from datetime import datetime, timedelta, timezone
 import hashlib
+import re
 import secrets
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from resident_engine.common import encrypt
+from resident_engine.common import decrypt, encrypt
 from resident_engine.lifepass_pin import e164, phone_hash
 from resident_engine.portal import _hash
 
@@ -74,7 +75,7 @@ def build(db, create_access_token, user_public, hash_password, verify_password, 
         """Every account (staff, partner, resident) that uses this email — one person can be several types."""
         out = [("staff", u) async for u in db.users.find({"email": email, "status": {"$ne": "disabled"}, "role": {"$ne": "partner_user"}}, {"_id": 0})]
         out += [("partner", p) async for p in db.par_partners.find({"email": email, "status": "active"}, {"_id": 0})]
-        out += [("resident", x) async for x in db.re_residents.find({"email": {"$regex": f"^{email.replace('.', '[.]').replace('+', '[+]')}$", "$options": "i"}, "status": "active"}, {"_id": 0})]
+        out += [("resident", x) async for x in db.re_residents.find({"email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}, "status": "active"}, {"_id": 0})]
         return out
 
     async def session_for(kind: str, doc: dict) -> dict:
@@ -83,6 +84,11 @@ def build(db, create_access_token, user_public, hash_password, verify_password, 
     @r.post("/sign-in")
     async def sign_in(body: SignInIn):
         ident = body.identifier.strip().lower()
+        if "@" not in ident:
+            try:
+                ident = e164(ident)
+            except HTTPException:
+                raise HTTPException(status_code=401, detail="That email/number and PIN don't match")
         key = f"pin:{ident}"
         await _wait(key)
         if not (body.pin.isdigit() and len(body.pin) == 6):
@@ -90,7 +96,7 @@ def build(db, create_access_token, user_public, hash_password, verify_password, 
         if "@" in ident:
             cands = [(k, d) for k, d in await accounts(ident) if d.get("pin_hash")]
         else:
-            ph = e164(ident)
+            ph = ident
             cands = [("resident", x) async for x in db.re_residents.find({"mobile_phone_hash": phone_hash(ph), "status": "active", "pin_hash": {"$exists": True}}, {"_id": 0})]
             cands += [("staff", u) async for u in db.users.find({"mobile_phone_number": ph, "pin_hash": {"$nin": [None, ""]}, "status": {"$ne": "disabled"}}, {"_id": 0})]
         for kind, d in cands:
@@ -106,11 +112,15 @@ def build(db, create_access_token, user_public, hash_password, verify_password, 
         accs = await accounts(email)
         if not accs:
             return ok
+        prev = await db[CODES].find_one({"email": email}, {"_id": 0, "sent_at": 1})
+        if prev and prev.get("sent_at") and datetime.fromisoformat(prev["sent_at"]) > _ts() - timedelta(seconds=60):
+            raise HTTPException(status_code=429, detail="A code was just sent. Wait a minute before asking again.")
         code = f"{secrets.randbelow(10**6):06d}"
-        await db[CODES].update_one({"email": email}, {"$set": {"code_hash": hashlib.sha256(code.encode()).hexdigest(), "tries": 0,
+        await db[CODES].update_one({"email": email}, {"$set": {"code_hash": hashlib.sha256(code.encode()).hexdigest(), "tries": 0, "sent_at": _ts().isoformat(),
                                                                 "expires_at": (_ts() + timedelta(minutes=CODE_MINUTES)).isoformat()}}, upsert=True)
         await send_email(email, "Your TEA sign-in code", f"<p>Your code to set your TEA PIN is <b style='font-size:20px'>{code}</b>.</p><p>It works for 15 minutes. If you didn't ask for it, ignore this email.</p>")
-        phone = next((d.get("mobile_phone_number") or d.get("phone") for _, d in accs if d.get("mobile_phone_number") or d.get("phone")), None)
+        phones = [d.get("mobile_phone_number") or d.get("phone") or (decrypt(d["mobile_phone_enc"]) if d.get("mobile_phone_enc") else None) for _, d in accs]
+        phone = next((p for p in phones if p), None)
         if phone:
             try:
                 await sms.send(recipient_phone=e164(phone), recipient_name=email, message_body=f"TEA: your code to set your PIN is {code} (15 min).",

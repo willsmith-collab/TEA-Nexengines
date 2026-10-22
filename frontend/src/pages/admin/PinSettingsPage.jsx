@@ -4,7 +4,6 @@ import { apiClient, useAuth, formatApiError } from "@/lib/auth";
 import SnapshotImportCard from "@/components/admin/SnapshotImportCard";
 import { KeyRound, Loader2, ShieldCheck, Trash2, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
-import { ChangePasswordCard } from "@/components/console/ChangePasswordCard";
 
 const PinSettingsPage = () => {
   const { user } = useAuth();
@@ -67,7 +66,6 @@ const PinSettingsPage = () => {
         </Link>
 
         {user?.role === "super_admin" && <SnapshotImportCard />}
-        <ChangePasswordCard />
 
         <div className="card-industrial corner-tick p-8 md:p-10">
           <div className="flex items-center gap-3 mb-2">

@@ -723,3 +723,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Partner cards = partner role cards (default cap_00, cap_sch_01, cap_doc_center) + per-partner extra_cards (Console Partners → "Cards"). view_resident_profile → case_manager; access is limited to assigned residents (par_assignments).
 - Enforcement in get_current_user: partner_path_ok blocks admin/money/problems/intake/properties APIs (finance only with a cap_fin card). partner_resident_ok rejects any unassigned resident id in the path, query or JSON body. resident_scope now uses $and. Resident lists, the dashboard, check-in board, pillar board, impact flow, scheduler meta/events and calendar people are scoped.
 - Known: entity-id routes (e.g. a note id) aren't cross-checked against the resident. Card counters and Tier 1 are org-wide. Tested: iterations 166–168.
+
+## 2026-06 · Passwords retired → email/phone + 6-digit PIN or Google
+- `pin_auth.py`: POST /api/auth/sign-in (email → staff → partner desk → resident; mobile → resident → staff) with a 1-minute wait after 5 wrong PINs. Keys use the normalized number. POST /api/auth/pin-code/request|verify sets the PIN on every account with that email (60s resend limit; SMS to resident phones too).
+- Google exchange now also signs in partners and residents (emails already on file only).
+- 410 for /auth/login, /par/auth/login, /auth/forgot-password, /auth/reset-password, /auth/pin/login. Console "reset" clears the PIN and emails set-up instructions; new-staff invites explain the PIN set-up. People moves no longer need a temp password.
+- UI: SignInPage on /login, /admin/login, /partner/login. Removed the must_change_password redirect and ChangePasswordCard. Tested: iteration_169 + curl re-check of the phone-format fix.

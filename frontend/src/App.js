@@ -114,8 +114,8 @@ const AppRoutes = () => {
         <Routes>
           {/* Admin */}
           <Route path="/admin/login" element={<SignInPage />} />
-          <Route path="/admin/forgot-password" element={<ForgotPasswordPage />} />
-          <Route path="/admin/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/admin/forgot-password" element={<Navigate to="/login" replace />} />
+          <Route path="/admin/reset-password" element={<Navigate to="/login" replace />} />
           <Route path="/admin/auth/callback" element={<AuthCallback />} />
           <Route path="/admin/settings" element={<ProtectedRoute><PinSettingsPage /></ProtectedRoute>} />
           <Route path="/admin/billing" element={<ProtectedRoute><BillingPage /></ProtectedRoute>} />

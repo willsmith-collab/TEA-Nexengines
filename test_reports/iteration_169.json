@@ -1,0 +1,43 @@
+{
+  "summary": "Tested the PIN-only sign-in change end to end. Backend: 16/16 pytest cases pass (/app/backend/tests/test_pin_signin.py), plus a Google exchange unit test with mocked Emergent session-data (staff / partner / resident / unknown 403), which passes. What passed: the 410 responses for /auth/login, /par/auth/login, /auth/forgot-password and /auth/reset-password; staff sign-in by email (case-insensitive) and by mobile; partner sign-in (desk token, role partner_user, /auth/me works); resident sign-in by email (stored in uppercase, matched case-insensitively) and by mobile, with the rp_ token working on /api/re/portal; the wait rule (5 wrong PINs give 401, the 6th gives 429 'Wait 1 minute', and the correct PIN works again after 62s); pin-code request returning ok for unknown emails without storing anything; pin-code verify errors (wrong code 400 with tries counted, 5 tries 400, expired 400, bad PIN 422); one email shared by a partner and a resident gets the PIN on both and returns the partner session first; /people/move to partner works without temp_password. Frontend: /login, /admin/login and /partner/login all show signin-page; the only masked field is the PIN; Sign in stays disabled until 6 digits are entered and letters are stripped; a wrong PIN shows a toast; QA SA lands on /admin; the code flow (email carried over, 'Email me a code', then code + new PIN, 'Set PIN and sign in', resend, back) works; a resident lands on /portal/resident by email-code and by mobile + PIN; the Move dialog shows move-pin-note with no password field. One security bug found: the wait rule can be bypassed for mobile-number sign-ins.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/auth/sign-in (mobile identifier)", "issue": "Bypass of the wrong-PIN wait. The lockout key is f'pin:{identifier.strip().lower()}' built from the raw text the user typed, not the normalized E.164 number. Writing the same number in other formats ('5559871234', '555-987-1234', '(555) 987-1234', '+1 555 987 1234', ...) gives a fresh counter every time. Reproduced: 8 wrong PINs in 8 formats all returned 401 (never 429), then the correct PIN returned 200. Someone can guess any resident's or staff member's PIN with no rate limit. Fix: for non-email identifiers, normalize with e164() first and use key f'pin:{ph}'.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/auth/pin/login (legacy, server.py:837)", "issue": "The old email + PIN sign-in still works. It uses the old 15-minute lockout (check_lockout/record_failed_login), which goes against the 'never a full lockout' choice. It also gives an attacker a second, separate pool of guesses. Remove it or make it return 410 (lib/auth.jsx pinLogin still calls it)."},
+      {"endpoint": "POST /api/console/users/{uid}/reset-password and /api/admin/users/{id}/reset-password, /api/auth/change-password", "issue": "Password tools are still live: 'Reset & email access' (StaffEditDialog, data-testid staff-reset-password) still creates and emails a temporary password and sets must_change_password. Since password sign-in returns 410, those emails are useless and confusing. Change it to clear the PIN or send a PIN code."},
+      {"endpoint": "POST /api/auth/pin-code/request", "issue": "Residents never get the code by text. The phone lookup only reads d['mobile_phone_number'] or d['phone'], but residents store their number as mobile_phone_enc. Decrypt mobile_phone_enc for residents."},
+      {"endpoint": "pin_auth.accounts()", "issue": "The resident email regex escapes only '.' and '+'. Other regex characters in the email are not escaped (regex injection / ReDoS risk). Use re.escape(email)."},
+      {"endpoint": "POST /api/auth/pin-code/request", "issue": "No rate limit on sending codes. Anyone can make the app send repeated emails and texts to a known address. Add a cooldown, e.g. 1 request per 60s per email."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Legacy password pages", "issue": "/admin/forgot-password and /admin/reset-password are still routed (App.js:117-118) and call endpoints that now return 410. ChangePasswordCard is still shown on PinSettingsPage, and PartnerSetPasswordPage still exists. Remove them or redirect to the sign-in page.", "affected_selectors": ["staff-reset-password"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_pin_signin.py", "/app/backend/tests/test_google_exchange_unit.py", "/app/backend/tests/_ui_seed_pin.py", "/app/test_reports/pytest/pytest_pin_signin.xml"],
+  "action_items": [
+    "HIGH: in pin_auth.sign_in, normalize mobile identifiers to E.164 before building the attempts key, so format variants can't get around the 5-try / 1-minute wait.",
+    "Retire /api/auth/pin/login (still live, with a 15-minute lockout) and the pinLogin helper.",
+    "Change 'Reset & email access' (console reset-password) so it no longer issues temporary passwords. Remove the ChangePasswordCard and forgot/reset-password routes.",
+    "pin-code/request: text residents using the decrypted mobile_phone_enc, and add a resend cooldown.",
+    "Use re.escape for the resident email regex in accounts()."
+  ],
+  "critical_code_review_comments": [
+    "pin_auth.py: the lockout key comes from the raw identifier; the mobile path must use the e164-normalized value (bypass confirmed).",
+    "pin_auth.py: e164() raises 422 for a bad mobile string before _fail runs, so malformed numbers are not counted as attempts. Fine, just noting.",
+    "server.py google_exchange: if a staff account exists but is disabled, assert_enabled raises and the code never falls back to a partner/resident account with the same email. Acceptable, but worth knowing.",
+    "lib/auth.jsx googleExchange for a resident stores the resident token but leaves any old staff TOKEN_KEY in place. Consider clearing it."
+  ],
+  "updated_files": ["/app/backend/tests/test_pin_signin.py", "/app/backend/tests/test_google_exchange_unit.py", "/app/backend/tests/_ui_seed_pin.py"],
+  "success_rate": {"backend": "100% of feature tests pass (17/17); 1 HIGH security bug found by probe", "frontend": "100%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810 (unchanged, verified 200 at the end). will.s was not touched.",
+  "seed_data_creation": "Created Z-TEST partners, residents and staff (@example.com) plus the par-<id> shadow users, then deleted them all, along with their auth_pin_codes, auth_pin_attempts and portal tokens. Checked afterwards: 0 ztest rows remain.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: pytest /app/backend/tests/test_pin_signin.py -n 0 (it must run serially; the lockout test sleeps 62s). The Google exchange unit test imports server.py and mocks httpx.AsyncClient. UI seed helper: python /app/backend/tests/_ui_seed_pin.py seed|code <email>|clean. To check the bypass fix: insert a staff user with mobile_phone_number +1555..., send wrong PINs using different number formats, and expect 429 on the 6th."
+}
