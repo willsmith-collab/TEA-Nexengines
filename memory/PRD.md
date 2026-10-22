@@ -793,3 +793,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Line of Credit = unpaid weeks (excl. pending/deferred) + loan-ledger rows other than arrears/reconciliation rows. Dustin Culberth = $720.66 (matches old site).
 - Owed to landlord now uses settled rent from this model: $17,145.10 (was $13,815.61 on paycheck rent).
 - Tested: iteration_180 (backend 56/56).
+
+## 2026-10-22 — Inline paycheck edit + Needs-attention tools
+- Entry detail paycheck card: "Edit paycheck" opens inline split editor (tithe, rent, CM, savings, cash) + Line of Credit add/repay; SA can change line of credit without an open session.
+- Legacy paychecks whose old split never matched gross can be corrected as long as the unsplit leftover is unchanged.
+- Needs attention: Edit / Archive / Delete on alerts (ledger lines, paychecks, invoices via archive center); old rent-roll "Rent overdue" alerts removed; archived records skipped.
+- Tested: iteration_181 (+ follow-up fixes self-tested via curl).

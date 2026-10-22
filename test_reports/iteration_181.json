@@ -1,0 +1,40 @@
+{
+  "summary": "I tested the inline paycheck edit on the Finance Report Entry detail, the removal of the rent_roll alerts from Needs attention, and the Edit, Archive and Delete actions on attention cards. I tested by API (16 tests: 14 pass, 1 fails on a real bug, 1 skipped) and by UI at 1920 and 390. Inline edit works. 'Edit paycheck' (flow-paycheck-edit-open-{pid}) opens flow-paycheck-inline-{pid} with the split fields for tithe, rent, case mgmt, savings and cash, the Line of Credit fields (fin-loan-fields-{pid}, add/repay plus balance) and the reason field, for the SA with no session open. A UI save on Tina Mills' paycheck d1d0df4a (move $8.12 cash to savings, plus a $0.50 line of credit add) gave the toast 'Ledger correction posted · added to line of credit'. The split and loan balance were updated, and I reverted both by API. GET /attention for weeks 2026-05-01, 05-08, 08-14 and 10-23 and months 2026-05, 08, 09 and 10 returns no 'od:rent_roll:' keys. In a sweep of every month of 2025 and 2026 there were 0 rent_roll items. On duplicate cards, Edit, Archive and Delete work: Edit opens Entry detail, Archive makes the alert disappear, unarchive brings it back, and Delete (typing DELETE) removes the TEST rows. Invoice overdue archive/unarchive works. Two problems remain. (1) Archive and Delete on 'Money on an archived resident' alerts do nothing on the server, but the UI still shows the 'Archived' or 'Deleted' toast. (2) 224 of 301 verified paychecks (all legacy imports) have a split that doesn't add up to the gross, so the inline form can't save, not even a line of credit change alone, unless the user moves the leftover into a bucket.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/archive/items/ledger/archive|delete (from Needs attention 'archived' kind)", "issue": "not_on_archived_resident() filters out every ledger line whose resident is archived, so the response is {archived:0, skipped:1}. Every 'Money on an archived resident' alert (17 in Oct 2026) can't be archived or deleted, which is exactly where the user wants it. Repro: archive txn_ids of key arch:e71ffb2c-... (Sep 2026) returns archived 0, and the alert stays."},
+      {"endpoint": "Needs attention overdue program_fees items", "issue": "Overdue items for program fees (od:program_fees:*) have source.collection program_fees, which is not in ARCHIVE_KIND and has no txn_ids. They get no Archive, Delete or Edit, only 'It's fine'. No such items exist right now (all 12 overdue items are invoices)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AttentionList Item doArchive/doDelete", "issue": "The toast always says 'Archived' or 'Deleted' even when the API reports archived 0 or deleted 0. On 'Money on an archived resident' cards the alert stays, and the user is told it worked. The code should check res.data.archived and res.data.deleted, and show the skipped reason.", "selector": "[data-testid='flow-att-archived'] [data-testid='flow-att-archive'|'flow-att-delete']", "priority": "HIGH"},
+      {"component": "PaycheckEdit (inline, correct mode)", "issue": "Save requires remaining === 0. 224 of 301 verified legacy paychecks have a split that doesn't add up to the gross. Example: Angelia Glover, 447.75 gross, 300 split, '$147.75 left to split'. On these, the SA can't post a line of credit change, or a single bucket change, without also moving the leftover into a bucket, which posts real ledger money. Allow a loan-only save without the split balance check, or treat the legacy leftover as already accounted for.", "selector": "[data-testid^='fin-paycheck-edit-save-']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Entry detail inline paycheck form at 390px", "issues": ["The split row stays at grid-cols-5 on mobile, so the inputs are about 45px wide. Values are cut off ('17', '12', '8.') and labels are truncated ('CASE…', 'SAVI…'). Use grid-cols-2 or grid-cols-3 below sm. There is no horizontal overflow."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_flow_attention_edit.py", "/app/test_reports/pytest/pytest_results_iter181.xml"],
+  "action_items": [
+    "Make Archive and Delete work for 'Money on an archived resident' alerts. Either allow kind=ledger lines on archived residents to be archived and deleted (bypass not_on_archived_resident for ledger when called by an SA), or hide the Archive and Delete buttons on those cards.",
+    "AttentionList: check the archive and delete responses (archived, deleted, skipped counts) before showing the success toast. Show an error when the count is 0.",
+    "PaycheckEdit correct mode: allow saving a line-of-credit-only change (when nothing else changed) without the split adding up to the gross. Or handle the legacy unsplit leftover in the check, so the 224 legacy paychecks can be edited.",
+    "Optional: give overdue program fee alerts an Archive option (program_fees is not an archive kind)."
+  ],
+  "critical_code_review_comments": [
+    "AttentionList doDelete calls archive, then delete. If the archive is skipped (archived resident), delete finds nothing, but the toast says 'Deleted'.",
+    "loans.change_loan: the SA bypass is correct (if checkin_id or not SA, require a session). If a non-SA has no checkin_id, _session(rid, '') raises 409. I checked this by reading the code. The API test was skipped because the QA partner sign-in failed.",
+    "PaycheckInline shows for paychecks of archived residents too (e.g. George Jordan D Jr., archived). Posting corrections or line of credit changes for an archived resident may conflict with the Archived Funds sweep. Consider hiding it or warning.",
+    "Delete on invoice overdue alerts permanently removes the invoice and its archive_excluded ledger rows. It is gated behind typing DELETE, which is fine, but there is no undo."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_flow_attention_edit.py"],
+  "success_rate": {"backend": "93% (14/15 executed)", "frontend": "85%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810",
+  "seed_data_creation": "None left behind. I created TEST line of credit rows ($1.37 x2) on Tina Mills 9423e474 to raise a duplicate alert, then archived, unarchived and hard-deleted them. Her loan balance is back to 300.00. I reverted the paycheck corrections on 19ff38b9 and d1d0df4a with opposite corrections (the offsetting correction rows remain in the ledger). I repaid the $0.50 line of credit add. The invoice archive was unarchived. The archived-resident archive probes did nothing (archived 0).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Today is 2026-10-22. Run pytest with -n 0 (the suite mutates state). UI: set localStorage nex_token, go to /admin, then nds-cap-pop-cap_fin_15 > flow-cat-paychecks > flow-txn-abff5905-06b5-4888-b74e-3cb0ff1bb14c (Tina Mills, balanced paycheck d1d0df4a) > flow-paycheck-edit-open-d1d0df4a-.... For Needs attention: flow-open-attention. window.prompt dialogs are handled through page.on('dialog'). There are no 'split' attention items in the data (legacy paychecks are excluded), so the PaycheckInline-from-attention path was not exercised in the UI."
+}

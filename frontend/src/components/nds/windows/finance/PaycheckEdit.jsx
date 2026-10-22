@@ -18,6 +18,8 @@ export function PaycheckEdit({ pc, onDone, onCancel, correct = false, anywhere =
   const setSplit = (k) => (e) => setF((x) => ({ ...x, split: { ...x.split, [k]: e.target.value } }));
   const total = Object.values(f.split).reduce((a, v) => a + (Number(v) || 0), 0);
   const remaining = Math.round(((Number(f.gross_amount) || 0) - total) * 100) / 100;
+  const legacyLeft = correct && pc.legacy_import ? Math.round((pc.gross_amount - Object.values(pc.split).reduce((x, v) => x + (Number(v) || 0), 0)) * 100) / 100 : 0;
+  const balanced = remaining === 0 || (legacyLeft !== 0 && remaining === legacyLeft);
   const save = async (e) => {
     e.preventDefault();
     setBusy(true);
@@ -43,7 +45,7 @@ export function PaycheckEdit({ pc, onDone, onCancel, correct = false, anywhere =
         <input value={f.employer} onChange={set("employer")} placeholder="Employer" data-testid={`fin-paycheck-edit-employer-${id}`} className={field} />
         <input type="number" min="0.01" step="0.01" value={f.gross_amount} onChange={set("gross_amount")} data-testid={`fin-paycheck-edit-gross-${id}`} className={field} />
       </div>
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         {SPLIT_KEYS.map(([k, label]) => (
           <label key={k} className="space-y-1"><span className="nds-label-dim text-[9px] block truncate" title={label}>{label === "Case management" ? "Case mgmt" : label}</span>
             <input type="number" min="0" step="0.01" value={f.split[k]} onChange={setSplit(k)} data-testid={`fin-paycheck-edit-split-${k}-${id}`} className={`${field} w-full`} /></label>
@@ -53,11 +55,11 @@ export function PaycheckEdit({ pc, onDone, onCancel, correct = false, anywhere =
       {showLoan && <LoanFields id={id} balance={lo.balance} loan={loan} setLoan={setLoan} />}
       <input value={f.reason} onChange={set("reason")} placeholder={showLoan ? "Reason / line of credit note (required)" : "Reason for the change (required)"} data-testid={`fin-paycheck-edit-reason-${id}`} className={`${field} w-full`} />
       <div className="flex items-center gap-2">
-        <span data-testid={`fin-paycheck-edit-remaining-${id}`} className={`font-mono text-[11px] ${remaining === 0 ? "text-emerald-300" : "text-yellow-300"}`}>
-          {remaining === 0 ? "Split balanced" : `${money(remaining)} left to split`}
+        <span data-testid={`fin-paycheck-edit-remaining-${id}`} className={`font-mono text-[11px] ${balanced ? "text-emerald-300" : "text-yellow-300"}`}>
+          {remaining === 0 ? "Split balanced" : balanced ? `${money(remaining)} unsplit on the old platform · left as is` : `${money(remaining)} left to split`}
         </span>
         <button type="button" onClick={onCancel} data-testid={`fin-paycheck-edit-cancel-${id}`} className="ml-auto font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
-        <button type="submit" disabled={busy || remaining !== 0 || !f.reason.trim() || (correct && (loanBad || (!changed && !loanAmt)))} data-testid={`fin-paycheck-edit-save-${id}`} className={btnGold}>{correct ? "Post correction" : "Save changes"}</button>
+        <button type="submit" disabled={busy || !balanced || !f.reason.trim() || (correct && (loanBad || (!changed && !loanAmt)))} data-testid={`fin-paycheck-edit-save-${id}`} className={btnGold}>{correct ? "Post correction" : "Save changes"}</button>
       </div>
     </form>
   );

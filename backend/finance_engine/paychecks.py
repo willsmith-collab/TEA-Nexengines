@@ -238,7 +238,9 @@ def build(db, get_user) -> APIRouter:
         merged = {**pc, **new}
         if merged["pay_period_start"] > merged["pay_period_end"]:
             raise HTTPException(status_code=422, detail="Pay period start must be on or before the end")
-        _balanced(merged["split"], merged["gross_amount"])
+        left = lambda p: round(p["gross_amount"] - sum((p.get("split") or {}).values()), 2)  # noqa: E731
+        if not (pc.get("legacy_import") and left(pc) == left(merged)):
+            _balanced(merged["split"], merged["gross_amount"])
         changes = {k: {"from": pc.get(k), "to": v} for k, v in new.items() if pc.get(k) != v}
         if not changes:
             raise HTTPException(status_code=422, detail="Nothing changed")
