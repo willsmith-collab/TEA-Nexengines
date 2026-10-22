@@ -6,6 +6,7 @@ import { useLabel } from "@/lib/dynamicEngine";
 import { useNexOs } from "@/lib/nexOs";
 import { useDemoMode } from "@/lib/demoMode";
 import { MousePointerClick, PlayCircle, Download, Globe, Home, MoreHorizontal } from "lucide-react";
+import { openPartnerWelcome } from "@/components/nds/partnerWelcome/PartnerWelcome";
 import { TeaLogo } from "@/components/TeaLogo";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
@@ -173,6 +174,12 @@ export default function NdsHeader() {
               >
                 <Globe className="w-3.5 h-3.5" /> Website
               </a>
+              {isPartner && (
+                <button type="button" onClick={openPartnerWelcome} data-testid="nds-partner-welcome-replay" title="Replay your partner welcome"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#d4a017]/10 hover:bg-[#d4a017]/20 text-[#f0d27a] border border-[#d4a017]/40 text-[0.65rem] md:text-xs font-mono font-medium tracking-[0.14em] uppercase transition-colors">
+                  <PlayCircle className="w-3.5 h-3.5" /> Welcome
+                </button>
+              )}
               {!demoMode && !isPartner && <ProblemsBadge />}
               {!isPartner && <SystemConsoleMenu />}
             </>

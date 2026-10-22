@@ -1,9 +1,11 @@
 import React, { useState } from "react";
-import { Copy, Mail, RotateCcw } from "lucide-react";
+import { Copy, Mail, RotateCcw, Search, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { parApi, parErr } from "@/lib/partnerApi";
+import { finApi } from "@/lib/financeApi";
 import { Switch } from "@/components/ui/switch";
-import { btnGold, Chip, Empty, ErrorBox, Loading, useLoad, when } from "@/components/nds/windows/finance/parts";
+import { Checkbox } from "@/components/ui/checkbox";
+import { btn, btnGold, btnRed, Chip, Empty, ErrorBox, field, Loading, useLoad, when } from "@/components/nds/windows/finance/parts";
 
 /** Send (or resend) the set-password invite; always shows the copyable one-time link (email may not deliver). */
 export function InviteBox({ rec, reload }) {
@@ -33,22 +35,77 @@ export function InviteBox({ rec, reload }) {
   );
 }
 
+function AssignPicker({ taken, onSave, onCancel }) {
+  const [res, setRes] = useState(null);
+  const [q, setQ] = useState("");
+  const [pick, setPick] = useState([]);
+  const [busy, setBusy] = useState(false);
+  React.useEffect(() => { finApi.get("/residents", { status: "active" }).then((d) => setRes(d.residents)).catch(() => setRes([])); }, []);
+  if (!res) return <Loading testid="par-asg-pick-loading" />;
+  const list = res.filter((r) => !taken.has(r.id) && `${r.first_name} ${r.last_name}`.toLowerCase().includes(q.toLowerCase()));
+  const flip = (id) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const save = async () => { setBusy(true); await onSave(pick); setBusy(false); };
+  return (
+    <div data-testid="par-asg-picker" className="p-4 border border-nex-gold/30 rounded-sm space-y-3">
+      <div className="relative"><Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-nex-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search residents" data-testid="par-asg-search" className={`${field} w-full pl-8`} /></div>
+      <div className="max-h-60 overflow-y-auto space-y-0.5">
+        {list.length ? list.map((r) => (
+          <label key={r.id} data-testid={`par-asg-opt-${r.id}`} className="flex items-center gap-2.5 px-2 py-1.5 rounded-sm hover:bg-white/5 cursor-pointer text-sm text-nex-silver">
+            <Checkbox checked={pick.includes(r.id)} onCheckedChange={() => flip(r.id)} data-testid={`par-asg-check-${r.id}`} />{r.first_name} {r.last_name}
+          </label>)) : <p className="text-xs text-nex-muted px-2 py-3">No unassigned residents match.</p>}
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="font-mono text-[10px] text-nex-muted uppercase">{pick.length} selected</span>
+        <button type="button" onClick={onCancel} data-testid="par-asg-cancel" className={`${btn} ml-auto border-white/15 text-nex-muted`}>Cancel</button>
+        <button type="button" disabled={!pick.length || busy} onClick={save} data-testid="par-asg-save" className={btnGold}>{busy ? "Assigning…" : `Assign ${pick.length || ""}`}</button>
+      </div>
+    </div>
+  );
+}
+
 export function PartnerAssignmentsTab({ rec }) {
   const [state, load] = useLoad(() => parApi.get("/assignments", { partner_id: rec.id }), [rec.id]);
+  const [open, setOpen] = useState(false);
+  const [ending, setEnding] = useState(null);
   if (state.loading && !state.data) return <Loading testid="par-dir-asg-loading" />;
   if (state.error) return <ErrorBox testid="par-dir-asg-error" error={state.error} onRetry={load} />;
   const rows = state.data.records;
-  if (!rows.length) return <Empty testid="par-dir-asg-empty">No assignments yet — add one from the Assignments card.</Empty>;
+  const active = rows.filter((a) => a.status === "active");
+  const programWide = rec.type === "org_ambassador";
+  const assign = async (ids) => {
+    let ok = 0;
+    for (const rid of ids) {
+      try { await parApi.post("/assignments", { partner_id: rec.id, resident_id: rid }); ok += 1; } catch (e) { toast.error(parErr(e)); }
+    }
+    if (ok) toast.success(ok === 1 ? "Resident assigned" : `${ok} residents assigned`);
+    setOpen(false); load();
+  };
+  const end = async (a) => {
+    setEnding(a.id);
+    try { await parApi.patch(`/assignments/${a.id}/end`, {}); toast.success("Assignment ended"); load(); } catch (e) { toast.error(parErr(e)); } finally { setEnding(null); }
+  };
+  const canAssign = rec.status !== "inactive" && !(programWide && active.length);
   return (
-    <ul data-testid="par-dir-asg-list" className="p-5 space-y-2">
-      {rows.map((a) => (
-        <li key={a.id} data-testid={`par-dir-asg-${a.id}`} className="flex items-center gap-3 text-sm">
-          <span className="text-nex-silver">{a.resident_id ? a.resident_name : "Program-wide"}</span>
-          <Chip tone={a.status === "active" ? "green" : "grey"}>{a.status}</Chip>
-          <span className="font-mono text-[10px] text-nex-muted">since {a.assigned_at.slice(0, 10)}{a.end_date ? ` · ends ${a.end_date}` : ""}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="p-5 space-y-4">
+      {canAssign && !open && (
+        <button type="button" onClick={() => (programWide ? assign([null]) : setOpen(true))} data-testid="par-asg-open" className={`${btnGold} inline-flex items-center gap-1.5`}>
+          <UserPlus className="h-3 w-3" /> {programWide ? "Assign program-wide" : "Assign residents"}
+        </button>
+      )}
+      {open && <AssignPicker taken={new Set(active.map((a) => a.resident_id))} onSave={assign} onCancel={() => setOpen(false)} />}
+      {!rows.length ? <Empty testid="par-dir-asg-empty">No residents assigned yet.</Empty> : (
+        <ul data-testid="par-dir-asg-list" className="space-y-2">
+          {rows.map((a) => (
+            <li key={a.id} data-testid={`par-dir-asg-${a.id}`} className="flex items-center gap-3 text-sm">
+              <span className="text-nex-silver">{a.resident_id ? a.resident_name : "Program-wide"}</span>
+              <Chip tone={a.status === "active" ? "green" : "grey"}>{a.status}</Chip>
+              <span className="font-mono text-[10px] text-nex-muted">since {a.assigned_at.slice(0, 10)}{a.end_date ? ` · ends ${a.end_date}` : ""}</span>
+              {a.status === "active" && <button type="button" disabled={ending === a.id} onClick={() => end(a)} data-testid={`par-asg-end-${a.id}`} className={`${btnRed} ml-auto`}>Unassign</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

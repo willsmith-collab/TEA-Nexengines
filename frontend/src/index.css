@@ -551,3 +551,9 @@ body {
   .nds-compact-body input[type="date"], .nds-compact-body input[type="datetime-local"], .nds-compact-body input[type="time"] { width: 100%; display: block; }
   .phone-screen input[type="date"], .phone-screen input[type="datetime-local"], .phone-screen input[type="time"] { width: 100%; display: block; }
 }
+
+@keyframes tea-aurora { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(60px,40px) scale(1.15); } }
+.tea-aurora { animation: tea-aurora 14s ease-in-out infinite; }
+.tea-aurora-b { animation-duration: 18s; animation-direction: reverse; }
+@keyframes tea-spin { to { transform: rotate(360deg); } }
+.tea-spin-slow { animation: tea-spin 24s linear infinite; }

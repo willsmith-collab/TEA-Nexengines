@@ -71,21 +71,25 @@ def _path(i: int) -> str:
     return f"nex-engines/welcome/{VERSION}/{i}-{hashlib.sha1((VOICE + STEPS[i]['text']).encode()).hexdigest()[:12]}.mp3"
 
 
-async def audio(i: int) -> bytes:
+async def narrate(path: str, voice: str, backup: str, text: str) -> bytes:
+    """Narration mp3 from object storage, recorded (and cached) on first use."""
     from documents import get_object, put_object  # noqa: PLC0415
-    path = _path(i)
     async with _locks.setdefault(path, asyncio.Lock()):
         try:
             return (await asyncio.to_thread(get_object, path))[0]
         except Exception:  # noqa: BLE001
             pass
         try:
-            data = await speak_as(VOICE, STEPS[i]["text"])
+            data = await speak_as(voice, text)
         except Exception as e:  # noqa: BLE001
-            log.warning("welcome step %s in %s failed, using backup: %s", i, VOICE, e)
-            return await speak_as(BACKUP, STEPS[i]["text"])
+            log.warning("narration %s in %s failed, using backup: %s", path, voice, e)
+            return await speak_as(backup, text)
         await asyncio.to_thread(put_object, path, data, "audio/mpeg")
         return data
+
+
+async def audio(i: int) -> bytes:
+    return await narrate(_path(i), VOICE, BACKUP, STEPS[i]["text"])
 
 
 async def warm() -> None:

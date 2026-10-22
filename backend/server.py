@@ -3222,6 +3222,8 @@ api.include_router(build_people_moves(db, get_current_user, hash_password))  # /
 api.include_router(build_roles(db, require_super_admin))  # /api/roles
 from roles import build_desk as build_partner_desk  # noqa: E402
 api.include_router(build_partner_desk(db, create_access_token, _user_public, require_super_admin))
+from partner_engine.welcome import build as build_partner_welcome  # noqa: E402
+api.include_router(build_partner_welcome(db, get_current_user))  # /api/partner-welcome
 api.include_router(build_archive_center(db, get_current_user))  # /api/archive/*
 from fix_help import build as build_fix_help  # noqa: E402
 api.include_router(build_fix_help(db, get_current_user))  # /api/fix/explain

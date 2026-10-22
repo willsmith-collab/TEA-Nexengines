@@ -20,6 +20,7 @@ import CapabilityRoadmap from "@/components/nds/CapabilityRoadmap";
 import AccordionSection from "@/components/nds/AccordionSection";
 import WindowLayer from "@/components/nds/windows/WindowLayer";
 import { Section } from "@/lib/dynamicEngine";
+import { PartnerWelcomeGate } from "@/components/nds/partnerWelcome/PartnerWelcome";
 
 /**
  * NexEnginesCoreLayout — the LOCKED universal template (NDS-1).
@@ -104,6 +105,7 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
 
               {/* Floating multi-window layer — non-blocking. */}
               <WindowLayer />
+              {!demoMode && <PartnerWelcomeGate user={user} />}
             </div>
           </OpsProvider>
           </NdsEditorProvider>
