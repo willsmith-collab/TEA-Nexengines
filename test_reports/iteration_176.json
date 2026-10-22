@@ -1,0 +1,19 @@
+{
+  "summary": "Retested Rent & case management dues under the new pay-as-you-earn rules. A week is charged only if a verified, non-archived paycheck came in that week. The received date is self_reported_at, falling back to created_at, converted to Eastern time and moved to the Friday on or after. Backend: test_fin_dues.py was updated to these rules and has 19 tests; all 19 pass. Dustin Culberth: weeks=4, weeks_in_program=13, rent paid 525 of 700 (behind 175), case mgmt paid 432.5 of 500 (behind 67.5). His charged weeks are exactly the paycheck weeks (Aug 28, Oct 2, Oct 9, Oct 16), and balances do not change on uncharged weeks. October: rent_expected 6300 and cm_expected 4500, which equals 36 charged weeks x 175 / 125 and matches a separate Mongo recomputation. Counts: rent_unpaid 6 and cm_unpaid 3, i.e. every resident with any shortfall above $0; weeks behind is rounded up. Every active resident's detail page is consistent with the list. Frontend (QA SA, 1920 wide): the dues view shows 6 of 38 behind on rent, 3 of 38 on case mgmt, total behind $1,222.75, and the pay-as-you-earn explanation. Filters: behind 6, rent 6, case mgmt 3, everyone 38. Searching for Dustin and opening his page works. Week cards show the correct Fridays ('Week ending Oct 16', 'Oct 9', 'Aug 28', 'Jul 24'), so the timezone fix in day() works. Paid weeks show PAID; Aug 28 (rent $0, case mgmt $57.50) shows SHORT with balances; weeks without a paycheck show 'NO PAYCHECK · NOT CHARGED' and no balances. Mobile 390: no horizontal overflow on the dues list or the resident page, and no week card overflows.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_fin_dues.py", "/app/test_reports/pytest/pytest_dues.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "dues.py _line: rent_paid and cm_paid add up all paid weeks, but n only counts weeks up to friday(until). For an archived resident with a paycheck received after archived_at, that payment counts as paid while its week is not charged, and it is also missing from weeks_detail. This only affects the per-resident endpoint for archived residents, since the list shows active residents only.",
+    "dues.py _paid still uses p['resident_id'] directly; .get() would be safer (carried over from iteration 175).",
+    "Not changed since iteration 175: changing the month inside the dues view resets the stack to the Finance Report home. Not retested in this iteration."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_dues.py"],
+  "success_rate": {"backend": "100% (19/19)", "frontend": "100%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810 (staff); QA partner qa.partner@theexchangealliance.org PIN 123456",
+  "seed_data_creation": "None (read-only)",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Today in the env is 2026-10-22. test_fin_dues.py now recomputes charged weeks from fin_paychecks by received date (ET, Friday on or after). It hardcodes Dustin's numbers (4 weeks, 525/175, 432.5/67.5) and counts 6/3, so update those if paychecks change. UI path: set localStorage nex_token, go to /admin, click [data-testid=nds-cap-pop-cap_fin_15], then [data-testid=flow-open-dues], then [data-testid=flow-dues-res-{id}]. Resizing the viewport mid-flow remounts the window back to the home view, so start mobile tests at 390."
+}
