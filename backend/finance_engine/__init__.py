@@ -20,6 +20,40 @@ async def startup(db) -> None:
     await ensure_indexes(db)
     await purge_legacy_deleted(db)
     await link_arrears_to_paychecks(db)
+    await repair_savings(db)
+
+
+async def repair_savings(db) -> None:
+    """One time, per resident after their old-portal snapshot: reverse repeated legacy auto-savings deposits, and post the savings
+    of legacy paychecks imported after the snapshot that never reached the savings bucket. Every change lands in the money trail."""
+    from collections import defaultdict  # noqa: PLC0415
+    from .common import post_row, reverse_row  # noqa: PLC0415
+    key = "savings_repair_v1"
+    if await db.sys_migrations.find_one({"key": key}):
+        return
+    sysu = {"id": None, "name": "System · savings repair"}
+    cuts = {s["resident_id"]: s["portal_fetched_at"] async for s in db.fin_legacy_summaries.find({"portal_fetched_at": {"$nin": [None, ""]}}, {"_id": 0})}
+    groups, removed, posted = defaultdict(list), 0, 0
+    async for t in db.fin_transactions.find({"bucket": "savings", "reference_type": "legacy:paycheck_savings_fanout", "voided": {"$ne": True},
+                                             "excluded_from_balance": {"$ne": True}}, {"_id": 0}).sort("created_at", 1):
+        groups[(t["resident_id"], t["reference_id"], t["amount"])].append(t)
+    for (rid, _, _), rows in groups.items():
+        for t in rows[1:]:
+            if rid in cuts and t["created_at"] > cuts[rid]:
+                await reverse_row(db, sysu, t, "Repeated auto-savings deposit (same paycheck, same amount)", f"Removed repeat · {t['description']}")
+                removed += 1
+    async for p in db.fin_paychecks.find({"legacy": {"$ne": None}, "status": "verified", "split.savings": {"$gt": 0}, "archived": {"$ne": True}}, {"_id": 0}):
+        cut = cuts.get(p["resident_id"])
+        if not cut or p["created_at"] <= cut:
+            continue
+        refs = [p["id"], f"paycheck:{(p.get('legacy') or {}).get('source_id', '')}"]
+        if await db.fin_transactions.count_documents({"bucket": "savings", "reference_id": {"$in": refs}, "voided": {"$ne": True}}):
+            continue
+        await post_row(db, sysu, resident_id=p["resident_id"], type="savings_deposit", bucket="savings", amount=p["split"]["savings"], direction="credit",
+                       description=f"Paycheck savings · {p['pay_period_start']} → {p['pay_period_end']} · was missing from the ledger",
+                       reference_id=p["id"], reference_type="paycheck_savings_repair", reason="Paycheck split savings never posted", paycheck_id=p["id"])
+        posted += 1
+    await db.sys_migrations.insert_one({"key": key, "removed": removed, "posted": posted})
 
 
 async def link_arrears_to_paychecks(db) -> None:

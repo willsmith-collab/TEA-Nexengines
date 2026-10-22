@@ -23,7 +23,7 @@ async def reconcile(db, rid: str) -> dict:
     cut = s.get("portal_fetched_at") or "9999"
     alln = await db[C["paychecks"]].find({"resident_id": rid, "status": {"$ne": "voided"}, "archived": {"$ne": True}}, {"_id": 0}).sort("pay_period_end", 1).to_list(2000)
     # the old portal is a snapshot: compare only what existed then (imported or logged before it was taken)
-    pcs = [p for p in alln if p.get("legacy") or p.get("legacy_backfill") or (p.get("created_at") or "") <= cut]
+    pcs = [p for p in alln if p.get("legacy_backfill") or (p.get("created_at") or "") <= cut]
     back = [t for p in pcs if p.get("legacy_backfill") for t in p.get("ledger_txn_ids") or []]
     bal = {}
     async for t in db[C["transactions"]].find({"resident_id": rid, "excluded_from_balance": {"$ne": True}, "$or": [{"created_at": {"$lte": cut}}, {"id": {"$in": back}}]},

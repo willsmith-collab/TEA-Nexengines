@@ -706,3 +706,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - `components/nds/ListTools.jsx`: name search and sort tabs (Most urgent default, Name A–Z/Z–A, Newest/Oldest when the list has dates, Most owed on money lists). Used on Resident Dashboard sheets, Check-ins board, Pillar board, finance rosters, Rent roll / Program fees, and the Problems inbox. Each list always opens on Most urgent.
 - NCN on incident reports: `POST /api/re/sanctuary/incidents/{iid}/ncn` charges a $10 restitution per resident. The charge waits in "Penalties to verify", then goes to the loan at the next session. Scoped by inc_scope; the panel only shows for SA or case managers.
 - "Demerit" is renamed "NCN" everywhere staff see it (the data key stays `demerit`). Recording an NCN in Conduct also charges $10 restitution; voiding it removes the $10 if it hasn't reached the loan yet. Tested: iteration_163 plus a curl check.
+
+## 2026-06 · Reconcile snapshot fix + savings repair
+- reconcile.py: compares only paychecks created on or before the old-portal snapshot, plus legacy_backfill ones. Before this, legacy paychecks imported after the snapshot were counted in gross/rent/CM but not in savings or loan.
+- Migration `savings_repair_v1` (runs on startup): reverses repeated legacy auto-savings fanout deposits created after each resident's snapshot (12 in preview), and posts missing split savings for post-snapshot legacy paychecks (1 in preview, Jeffrey Childers +$60).
