@@ -8,6 +8,7 @@ import { btnGold, Chip, Empty, ErrorBox, field, Loading, useLoad } from "@/compo
 import { SignList } from "@/components/docs/SignList";
 import { LibraryTab } from "@/components/docs/LibraryTab";
 import { GridTab } from "@/components/docs/GridTab";
+import { PartnerLibrary } from "@/components/docs/PartnerLibrary";
 
 function SignedTab() {
   const [q, setQ] = useState("");
@@ -34,24 +35,26 @@ function SignedTab() {
   );
 }
 
-const TABS = [["mine", "To sign"], ["grid", "Who's missing what"], ["library", "Library"], ["signed", "Signed copies"]];
+const TABS = [["mine", "To sign"], ["plib", "Document library"], ["grid", "Who's missing what"], ["library", "Library"], ["signed", "Signed copies"]];
 
 /** The one Documents card: my documents to sign, who's missing what, the library, and signed copies. */
 export default function DocsCenterContent() {
   const { user } = useAuth();
   const canEdit = user?.role === "super_admin" || (user?.staff_permissions || []).includes("pmc");
+  const isPartner = user?.role === "partner_user";
+  const show = ([k]) => (k === "plib" ? isPartner : canEdit || k === "mine");
   const [mine, setMine] = useState(null);
   const ct = useCardTabs(canEdit ? "grid" : "mine");
   const tab = ct.tab;
   const setTab = ct.open;
-  const DESC = { mine: "Documents waiting for your signature", grid: "Which residents are missing which documents", library: "Every template and form in the library", signed: "Signed copies you can view and download" };
-  const items = TABS.filter(([k]) => canEdit || k === "mine").map(([k, v]) => ({ id: k, label: v, desc: DESC[k], ...(k === "mine" && mine != null ? { stat: mine, note: "to sign", alert: mine > 0 } : {}) }));
+  const DESC = { mine: "Documents waiting for your signature", grid: "Which residents are missing which documents", library: "Every template and form in the library", signed: "Signed copies you can view and download", plib: "What you signed, and your residents' documents" };
+  const items = TABS.filter(show).map(([k, v]) => ({ id: k, label: v, desc: DESC[k], ...(k === "mine" && mine != null ? { stat: mine, note: "to sign", alert: mine > 0 } : {}) }));
   return (
     <div ref={ct.ref} className="p-5 space-y-5" data-testid="docs-center">
       {ct.deck && <CardDeck testid="docs-cards" items={items} onOpen={setTab} />}
       {ct.compact && !ct.deck && <CardsBack testid="docs-cards-back" className="" label={TABS.find(([k]) => k === tab)[1]} onClick={ct.close} />}
       {!ct.compact && <div className="flex flex-wrap gap-2" role="tablist">
-        {TABS.filter(([k]) => canEdit || k === "mine").map(([k, v]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`docs-tab-${k}`}
+        {TABS.filter(show).map(([k, v]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`docs-tab-${k}`}
           className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] tracking-[0.18em] uppercase ${tab === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>
           {v}{k === "mine" && mine ? ` (${mine})` : ""}</button>)}
       </div>}
@@ -59,6 +62,7 @@ export default function DocsCenterContent() {
       {!ct.deck && tab === "grid" && <GridTab />}
       {!ct.deck && tab === "library" && <LibraryTab canEdit={canEdit} />}
       {!ct.deck && tab === "signed" && <SignedTab />}
+      {!ct.deck && tab === "plib" && <PartnerLibrary />}
     </div>
   );
 }

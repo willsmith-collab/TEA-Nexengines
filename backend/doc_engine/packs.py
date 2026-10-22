@@ -553,22 +553,25 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
                                              {"$set": {"program_agreement_signed_at": ts.isoformat(), "program_agreement_source": {"kind": "documents", "at": ts.isoformat()}}})
         return {"ok": True, "signed_at_local": sig["signed_at_local"], "title": q["title"]}
 
-    def recipient_routes(prefix: str, kind: str, who):
+    def recipient_routes(prefix: str, base_kind: str, who):
+        def kp(me):  # partners on the TEA desk sign as their partner record
+            return ("partner", me["partner_id"]) if me.get("role") == "partner_user" else (base_kind, me["id"])
+
         @r.get(f"/{prefix}")
         async def _list(me=Depends(who)):
-            return await mine(kind, me["id"])
+            return await mine(*kp(me))
 
         @r.get(f"/{prefix}/{{qid}}/file")
         async def _file(qid: str, me=Depends(who)):
-            return await mine_file(await mine_one(kind, me["id"], qid))
+            return await mine_file(await mine_one(*kp(me), qid))
 
         @r.get(f"/{prefix}/{{qid}}/form")
         async def _form(qid: str, me=Depends(who)):
-            return await form(await mine_one(kind, me["id"], qid))
+            return await form(await mine_one(*kp(me), qid))
 
         @r.get(f"/{prefix}/{{qid}}/page/{{n}}")
         async def _page(qid: str, n: int, me=Depends(who)):
-            q = await mine_one(kind, me["id"], qid)
+            q = await mine_one(*kp(me), qid)
             try:
                 return png(await asyncio.to_thread(layout.render_page, await lib_pdf(await lib_or_404(q["library_id"])), n))
             except IndexError as e:
@@ -576,19 +579,47 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
 
         @r.get(f"/{prefix}-profile")
         async def _prof(me=Depends(who)):
-            return await get_profile(db, kind, me["id"])
+            return await get_profile(db, *kp(me))
 
         @r.put(f"/{prefix}-profile")
         async def _save_prof(body: ProfileIn, me=Depends(who)):
-            return await save_profile(db, kind, me["id"], body.values, {"id": me["id"], "name": me.get("name") or me.get("first_name"), "self": True})
+            return await save_profile(db, *kp(me), body.values, {"id": me["id"], "name": me.get("name") or me.get("first_name"), "self": True})
 
-        _form.__name__, _page.__name__, _prof.__name__, _save_prof.__name__ = f"{kind}_doc_form", f"{kind}_doc_page", f"{kind}_profile", f"{kind}_profile_save"
+        _form.__name__, _page.__name__, _prof.__name__, _save_prof.__name__ = f"{base_kind}_doc_form", f"{base_kind}_doc_page", f"{base_kind}_profile", f"{base_kind}_profile_save"
 
         @r.post(f"/{prefix}/{{qid}}/sign")
         async def _sign(qid: str, body: SignIn, request: Request, me=Depends(who)):
-            return await do_sign(await mine_one(kind, me["id"], qid), body, request)
+            return await do_sign(await mine_one(*kp(me), qid), body, request)
 
-        _list.__name__, _file.__name__, _sign.__name__ = f"{kind}_docs", f"{kind}_doc_file", f"{kind}_doc_sign"
+        _list.__name__, _file.__name__, _sign.__name__ = f"{base_kind}_docs", f"{base_kind}_doc_file", f"{base_kind}_doc_sign"
+
+    # ── Partner library on the TEA desk: documents of residents assigned to or referred by the partner ──
+    async def desk_partner_scope(user: dict) -> dict:
+        if user.get("role") != "partner_user":
+            raise HTTPException(status_code=403, detail="Partners only")
+        referred = {x for x in await db.par_referrals.distinct("resident_id", {"submitted_by": user["partner_id"]}) if x and x != "pending"}
+        allowed = user.get("allowed_resident_ids")
+        ids = None if allowed is None else set(allowed) | referred
+        return {"ids": ids, "referred": referred, "assigned": set(allowed or [])}
+
+    @r.get("/partner-desk/residents")
+    async def partner_resident_docs(user=Depends(get_user)):
+        sc = await desk_partner_scope(user)
+        flt = {"person_type": "resident", "status": {"$in": ["pending", "signed"]}, **({"person_id": {"$in": list(sc["ids"])}} if sc["ids"] is not None else {})}
+        rows = await db[REQ].find(flt, {"_id": 0, "reminders": 0, "signed_path": 0, "person_email": 0, "fills_enc": 0, "ip": 0, "user_agent": 0, "nonce": 0}).sort("sent_at", -1).to_list(2000)
+        for x in rows:
+            x["via"] = "referred" if x["person_id"] in sc["referred"] else "assigned"
+        return {"documents": rows, "signed": sum(1 for x in rows if x["status"] == "signed"), "waiting": sum(1 for x in rows if x["status"] == "pending")}
+
+    @r.get("/partner-desk/residents/{qid}/file")
+    async def partner_resident_doc_file(qid: str, user=Depends(get_user)):
+        sc = await desk_partner_scope(user)
+        q = await db[REQ].find_one({"id": qid, "person_type": "resident"}, {"_id": 0})
+        if not q or (sc["ids"] is not None and q["person_id"] not in sc["ids"]):
+            raise HTTPException(status_code=404, detail="Document not found")
+        if q["status"] != "signed":
+            raise HTTPException(status_code=409, detail="Not signed yet")
+        return await signed_pdf(q)
 
     async def resident_dep(token: str = ""):
         return await resident_for_token(db, token)
