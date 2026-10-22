@@ -79,11 +79,27 @@ def _paid_weeks(rid):
     return out
 
 
-def _expected(rid):
+def _all_weeks(rid):
+    # iter 179 rule: every Friday-ending week from move-in through this week
+    r = db.re_residents.find_one({"id": rid}, {"_id": 0})
     today = date.today()
+    mi = _d(r.get("intake_date")) or _d(r.get("created_at")) or today
+    until = min(today, _d(r.get("archived_at")) or today) if r.get("status") == "archived" else today
+    out, f = [], _fri(mi)
+    while f <= _fri(until):
+        out.append(f)
+        f += timedelta(days=7)
+    return out
+
+
+def _deferred(rid):
+    ks = [d["kind"] for d in db.fin_dues_deferrals.find({"resident_id": rid}, {"_id": 0, "kind": 1})]
+    return ks.count("rent"), ks.count("cm")
+
+
+def _expected(rid):
     pw = _paid_weeks(rid)
-    n = sum(1 for w in pw if w <= _fri(today))
-    return n, sum(v["rent"] for v in pw.values()), sum(v["cm"] for v in pw.values())
+    return len(_all_weeks(rid)), sum(v["rent"] for v in pw.values()), sum(v["cm"] for v in pw.values())
 
 
 class TestDuesAccess:
@@ -127,7 +143,7 @@ class TestDuesShape:
     def test_month_expected_multiple_of_rates(self, dues):
         m = dues["month_totals"]
         assert m["rent_expected"] % 175 == 0 and m["cm_expected"] % 125 == 0
-        assert m["rent_expected"] / 175 == m["cm_expected"] / 125
+        assert (m["rent_expected"] + m["rent_deferred"]) / 175 == (m["cm_expected"] + m["cm_deferred"]) / 125
 
     def test_month_switch_changes(self, sa, dues):
         r = sa.get(f"{BASE_URL}/api/fin/flow/dues", params={"month": "2026-09"})
@@ -140,15 +156,17 @@ class TestDuesMath:
         checked = 0
         for x in dues["residents"][:2] + dues["residents"][-2:]:
             n, rent, cm = _expected(x["id"])
+            dr, dc = _deferred(x["id"])
+            ro, co = (n - dr) * 175, (n - dc) * 125
             assert x["weeks"] == n, x
-            assert x["rent_owed"] == n * 175
-            assert x["cm_owed"] == n * 125
+            assert x["rent_owed"] == ro
+            assert x["cm_owed"] == co
             assert abs(x["rent_paid"] - rent) < 0.01
             assert abs(x["cm_paid"] - cm) < 0.01
-            assert abs(x["rent_behind"] - max(n * 175 - rent, 0)) < 0.01
-            assert x["rent_weeks_behind"] == math.ceil(round(max(n * 175 - rent, 0) / 175, 4))
-            assert abs(x["cm_behind"] - max(n * 125 - cm, 0)) < 0.01
-            assert x["cm_weeks_behind"] == math.ceil(round(max(n * 125 - cm, 0) / 125, 4))
+            assert abs(x["rent_behind"] - max(ro - rent, 0)) < 0.01
+            assert x["rent_weeks_behind"] == math.ceil(round(max(ro - rent, 0) / 175, 4))
+            assert abs(x["cm_behind"] - max(co - cm, 0)) < 0.01
+            assert x["cm_weeks_behind"] == math.ceil(round(max(co - cm, 0) / 125, 4))
             checked += 1
         assert checked >= 2
 
@@ -170,44 +188,28 @@ class TestDuesMath:
                 assert date.fromisoformat(w["week_ending"]).weekday() == 4
 
 
-class TestPayAsYouEarn:
-    def test_dustin_numbers(self, sa):
+class TestEveryWeekRule:
+    # iter 179: rent/cm charged every week from move-in regardless of paycheck (replaces old pay-as-you-earn tests)
+    def test_dustin_every_week_due(self, sa):
         d = sa.get(f"{BASE_URL}/api/fin/flow/dues/{DUSTIN}").json()
-        assert d["weeks"] == 4 and d["weeks_in_program"] == 13
-        assert d["rent_paid"] == 525 and d["rent_behind"] == 175
-        assert d["cm_paid"] == 432.5 and d["cm_behind"] == 67.5
-        assert d["rent_owed"] == 700 and d["cm_owed"] == 500
-
-    def test_dustin_due_only_paycheck_weeks(self, sa):
-        d = sa.get(f"{BASE_URL}/api/fin/flow/dues/{DUSTIN}").json()
-        pw = _paid_weeks(DUSTIN)
         due = {w["week_ending"] for w in d["weeks_detail"] if w["due"]}
-        assert due == {w.isoformat() for w in pw}
-        rows = d["weeks_detail"][::-1]
-        prev_r = prev_c = 0.0
-        for w in rows:
-            if not w["due"]:
-                assert w["rent_paid"] == 0 and w["cm_paid"] == 0
-                assert w["rent_balance"] == prev_r and w["cm_balance"] == prev_c
-            prev_r, prev_c = w["rent_balance"], w["cm_balance"]
+        assert due == {w.isoformat() for w in _all_weeks(DUSTIN)}
+        assert d["weeks"] == d["weeks_in_program"] == len(due)
+        assert d["rent_paid"] == 525 and d["cm_paid"] == 432.5
 
     def test_counts_any_shortfall(self, dues):
         assert dues["counts"]["rent_unpaid"] == sum(1 for x in dues["residents"] if x["rent_behind"] > 0)
         assert dues["counts"]["cm_unpaid"] == sum(1 for x in dues["residents"] if x["cm_behind"] > 0)
-        assert dues["counts"]["rent_unpaid"] == 6 and dues["counts"]["cm_unpaid"] == 3
 
-    def test_month_expected_equals_charged_weeks(self, dues):
+    def test_month_expected_equals_all_weeks(self, dues):
         f, t = date(2026, 10, 1), date(2026, 10, 31)
-        today = date.today()
-        n = 0
-        for r in db.re_residents.find({}, {"_id": 0, "id": 1, "status": 1, "archived_at": 1}):
-            until = min(today, _d(r.get("archived_at")) or today) if r.get("status") == "archived" else today
-            n += sum(1 for w in _paid_weeks(r["id"]) if w <= _fri(until) and f <= w <= t)
-        assert dues["month_totals"]["rent_expected"] == n * 175
-        assert dues["month_totals"]["cm_expected"] == n * 125
+        n = sum(1 for r in db.re_residents.find({}, {"_id": 0, "id": 1}) for w in _all_weeks(r["id"]) if f <= w <= t)
+        m = dues["month_totals"]
+        assert m["rent_expected"] + m["rent_deferred"] == n * 175
+        assert m["cm_expected"] + m["cm_deferred"] == n * 125
 
     def test_all_residents_detail_consistent(self, sa, dues):
         for x in dues["residents"]:
             d = sa.get(f"{BASE_URL}/api/fin/flow/dues/{x['id']}").json()
             assert sum(1 for w in d["weeks_detail"] if w["due"]) == d["weeks"] == x["weeks"]
-            assert d["weeks_in_program"] >= 0
+            assert d["line_of_credit"] == x["line_of_credit"]

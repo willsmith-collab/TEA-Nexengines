@@ -23,7 +23,7 @@ export function DuesCard({ params, onOpen }) {
           <div><div className="nds-label-dim text-[9px]">Rent collected · {d.week ? "week" : "month"}</div><div className="font-mono text-sky-200">{money(d.month_totals.rent_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.rent_expected)}</span></div></div>
           <div><div className="nds-label-dim text-[9px]">Owed to landlord</div><div className="font-mono text-orange-200">{money(d.to_date.owed_to_landlord)}</div></div>
           <div><div className="nds-label-dim text-[9px]">Case mgmt collected · {d.week ? "week" : "month"}</div><div className="font-mono text-emerald-300">{money(d.month_totals.cm_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.cm_expected)}</span></div></div>
-          <div><div className="nds-label-dim text-[9px]">Line of Credit · residents</div><div className="font-mono text-amber-200" data-testid="flow-dues-card-loc">{money(d.line_of_credit)}</div></div>
+          <div><div className="nds-label-dim text-[9px]">Rent & CM Line of Credit</div><div className="font-mono text-amber-200" data-testid="flow-dues-card-loc">{money(d.line_of_credit)}</div></div>
         </div>)}
     </button>
   );
@@ -88,7 +88,7 @@ export function DuesView({ params, onResident }) {
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
         <Box testid="flow-dues-count-rent" label="Rent on Line of Credit" value={`${d.counts.rent_unpaid} of ${d.counts.active}`} tone="text-amber-200" />
         <Box testid="flow-dues-count-cm" label="Case mgmt on Line of Credit" value={`${d.counts.cm_unpaid} of ${d.counts.active}`} tone="text-amber-200" />
-        <Box testid="flow-dues-total-behind" label="Total Line of Credit" value={money(d.line_of_credit)} tone="text-amber-200" />
+        <Box testid="flow-dues-total-behind" label="Total Rent & CM Line of Credit" value={money(d.line_of_credit)} tone="text-amber-200" />
       </div>
       <p className="text-xs text-nex-muted">Every week (ending Friday) from move-in until a resident leaves owes $175 rent + $125 case management, paid from verified paychecks in the week they came in. Anything unpaid is the Line of Credit The Exchange Alliance extends to the resident. Leadership can defer a week's rent or case management to take it off the total. Active residents only.</p>
       <div className="flex flex-wrap gap-2">
@@ -114,7 +114,7 @@ function WeekCard({ w, busy, onDefer }) {
       <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1">Week ending {day(w.week_ending)}</span>
         {!w.due ? <Chip tone="grey">Outside stay</Chip> : short ? <Chip tone="yellow">{w.paycheck ? "Short" : "No paycheck"} · on credit</Chip> : <Chip tone="green">Covered</Chip>}</div>
       <div className="grid grid-cols-2 gap-2 text-xs text-nex-muted"><span>Rent paid <span className="font-mono text-nex-silver">{money(w.rent_paid)}</span></span><span>Case mgmt paid <span className="font-mono text-nex-silver">{money(w.cm_paid)}</span></span>
-        {w.due && <><span>Rent credit <span className={`font-mono ${w.rent_balance > 0 ? "text-amber-200" : "text-emerald-300"}`}>{money(w.rent_balance)}</span></span><span>CM credit <span className={`font-mono ${w.cm_balance > 0 ? "text-amber-200" : "text-emerald-300"}`}>{money(w.cm_balance)}</span></span></>}</div>
+        {w.due && <><span>Rent credit to date <span className={`font-mono ${w.rent_balance > 0 ? "text-amber-200" : "text-emerald-300"}`}>{money(w.rent_balance)}</span></span><span>CM credit to date <span className={`font-mono ${w.cm_balance > 0 ? "text-amber-200" : "text-emerald-300"}`}>{money(w.cm_balance)}</span></span></>}</div>
       {w.due && <div className="flex gap-4 pt-1 border-t border-white/5">
         <DeferBox on={w.rent_deferred} label="rent" busy={busy} onToggle={() => onDefer(w, "rent", !w.rent_deferred)} testid={`flow-duesr-defer-rent-${w.week_ending}`} />
         <DeferBox on={w.cm_deferred} label="case mgmt" busy={busy} onToggle={() => onDefer(w, "cm", !w.cm_deferred)} testid={`flow-duesr-defer-cm-${w.week_ending}`} /></div>}
@@ -141,7 +141,7 @@ export function DuesResident({ rid, quiet }) {
         <Box label="Rent · line of credit" value={d.rent_weeks_behind ? money(d.rent_behind) : "Paid up"} sub={`Paid ${money(d.rent_paid)} of ${money(d.rent_owed)} · ${d.weeks} weeks${d.rent_deferred ? ` · ${money(d.rent_deferred)} deferred` : ""}`} tone={d.rent_weeks_behind ? "text-amber-200" : "text-emerald-300"} testid="flow-duesr-rent" />
         <Box label="Case mgmt · line of credit" value={d.cm_weeks_behind ? money(d.cm_behind) : "Paid up"} sub={`Paid ${money(d.cm_paid)} of ${money(d.cm_owed)}${d.cm_deferred ? ` · ${money(d.cm_deferred)} deferred` : ""}`} tone={d.cm_weeks_behind ? "text-amber-200" : "text-emerald-300"} testid="flow-duesr-cm" />
       </div>
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">{d.weeks_detail.map((w) => <WeekCard key={w.week_ending} w={w} busy={busy} onDefer={onDefer} />)}</div>
+      <div className={`grid gap-2 ${quiet ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>{d.weeks_detail.map((w) => <WeekCard key={w.week_ending} w={w} busy={busy} onDefer={onDefer} />)}</div>
     </div>
   );
 }

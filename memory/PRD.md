@@ -777,3 +777,12 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - /api/fin/flow, /category, /attention, /dues accept ?month=YYYY-MM or ?week=<any date> (Sat→Fri week). /months also returns weeks (Fridays).
 - Entries placed by effective date: paycheck rows → paycheck received date (self_reported_at ET; legacy imports use pay_period_end); others → created_at ET. Same rule in dues. Verified every live row lands in exactly one month and one week (1,749 rows).
 - Frontend PeriodBar Month/Week toggle (persisted), "vs last week", short type labels (SHORT map), cards show effective date. Tested iteration_177 (critical lost-rows bug fixed after; coverage self-verified).
+
+
+## 2026-10-22 — Landlord owed fix + weekly dues / Line of Credit
+- Owed to landlord = rent collected from verified paychecks − all landlord checks (fin_landlord_escrow debits, incl. old portal), running balance to period end; expandable check list.
+- Dues: rent $175 + CM $125 charged EVERY week from move-in to leave (incl. current week), regardless of paycheck.
+- Deferrals: fin_dues_deferrals {resident_id, week, kind rent|cm}; POST /api/fin/flow/dues/{rid}/defer. Access: super admin or staff perm `defer_dues` (Roles builder).
+- Weekly dues + defer toggles also on the resident profile Financial tab.
+- "Loan/arrears/behind" renamed "Line of Credit" in UI and new ledger descriptions (old stored row descriptions unchanged). Ledger loan bucket labelled "Line of Credit · ledger"; dues-based total "Rent & CM Line of Credit".
+- Tested: iteration_178, iteration_179.

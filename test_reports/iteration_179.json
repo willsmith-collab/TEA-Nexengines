@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the 'every week' dues rule, leadership deferrals and the Line of Credit rename, backend and UI, as QA SA plus a temporary TEST staff user. Backend: the new file test_fin_dues_loc.py passes 12 of 13. The one failure: an invalid week string returns 500 instead of 422. I updated the stale test_fin_dues.py to the new rule; it and the landlord suite pass 24 of 24. Confirmed: weeks = every Friday from move-in through the current week. rent_owed = (weeks − deferred) × 175, and cm likewise × 125. line_of_credit = rent_behind + cm_behind, and the top-level total is the sum. month_totals include rent_deferred and cm_deferred, with expected + deferred = all weeks × rate. owed_to_landlord is still 13815.61. weeks_detail has paycheck, rent_deferred and cm_deferred flags, and no-paycheck weeks add 175/125 to the running balance. Defer and undefer change owed and line_of_credit by the right amounts, and repeating the same defer changes nothing. A non-Friday week gives 422 and a week outside the stay gives 404. Staff without defer_dues get 403 on all three endpoints. Staff with it get 200 and can defer, whether it comes from staff_permissions or a custom role, and the 'by' actor is recorded. defer_dues is in the /api/roles catalog. UI: the Rent & case management view shows 'Rent on Line of Credit 38 of 38', 'Case mgmt on Line of Credit 38 of 38', 'Total Line of Credit $62,592.91' and the 'On credit' filter. No Loan/arrears/behind words appear. Landlord checks show the 'Old portal' chip plus the notes. Resident drill-down (Kenneth Brown, 23 week cards): Defer rent took rent from $3,150 to $2,975, Defer case mgmt took cm from $2,190 to $2,065, and undo put both back. On the resident profile Financial tab, financial-weekly-dues-toggle shows the week cards and the defer toggle updates totals. The Balances box says 'Line of Credit $380.00 owed'. The flow stat reads 'Line of credit outstanding'. At 390px there is no horizontal overflow (scrollWidth 390) on the dues list or the resident view. All test deferrals, the TEST user and the TEST role were cleaned up (fin_dues_deferrals count 0).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/flow/dues/{rid}/defer", "issue": "A week that is not a valid date (e.g. 'notadate') returns 500. date.fromisoformat raises ValueError, which nothing catches. Wrap it and raise a 422."},
+      {"endpoint": "GET /api/fin/flow/dues", "issue": "_line counts every stored deferral for the resident without checking it is still inside their weeks. If intake_date changes later, a deferral outside the stay still comes off owed."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance Report and the resident Financial tab", "issues": ["There are now two different 'Line of Credit' numbers. The flow stat 'Line of credit outstanding' ($25,707.55) and Balances 'Line of Credit $380 owed' come from the loan ledger bucket. 'Total Line of Credit' ($62,592.91) and the weekly box ($900 for the same resident) come from the computed dues. Staff and residents will see the two disagree. Clarify the labels (e.g. 'Line of Credit · ledger' vs 'Rent & CM Line of Credit'), or reconcile them."]},
+      {"screen": "Resident Financial tab inside the narrow Campus Resident pop-out", "issues": ["The 3-column week grid is cramped. 'Week ending Oct 23' wraps onto 3 lines next to the 'NO PAYCHECK · ON CREDIT' chip. Use 1–2 columns in that narrow container."]},
+      {"screen": "Week cards", "issues": ["'Rent credit' and 'CM credit' are running cumulative balances, but they read like that week's amount. Consider 'Rent credit to date'."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_dues_loc.py", "/app/backend/tests/test_fin_dues.py", "/app/backend/tests/test_fin_dues_landlord.py", "/app/test_reports/pytest/pytest_dues_loc.xml"],
+  "action_items": [
+    "Return 422 rather than 500 for an invalid week string in POST /api/fin/flow/dues/{rid}/defer.",
+    "Decide how the two Line of Credit figures (loan bucket vs computed weekly dues) relate, and label them so they are not confused. 381 legacy loan-bucket rows, e.g. 'Auto-arrears · 2026-W22 · $175 rent + $125 CM', look like the same weekly rent/CM already counted in the dues. Possible double counting from a resident's point of view.",
+    "Optional: 381 fin_transactions descriptions still say 'arrears'/'Loan' ('Auto-arrears…', 'paid-to-loan', 'Payback Loan'). Ledger data was meant to stay unchanged, but these appear in ledger lists. Consider relabelling them at display time.",
+    "Optional: in _line, ignore deferrals outside the resident's weeks; use 1–2 columns for the week grid in narrow containers."
+  ],
+  "critical_code_review_comments": [
+    "dues.py defer(): date.fromisoformat(body.week) is not caught, so a bad week gives a 500.",
+    "dues.py: _weeks() and defer() each load every resident and run a full paycheck scan to serve one resident. Filter by rid instead.",
+    "Dues.jsx DuesResident keeps the post-defer result in local state d0. It is never reset when rid changes, so reusing the component for a different resident would show stale data. Key it by rid or reset d0 in an effect.",
+    "FinancialTab.jsx: the Section and the Collapsible both use testId 'financial-weekly-dues'. Section renders data-testid='financial-weekly-dues' and Collapsible adds the -toggle/-list suffixes, so there is no clash. Fine."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_dues_loc.py (new)", "/app/backend/tests/test_fin_dues.py (pay-as-you-earn tests replaced with every-week rule tests; per-resident math now accounts for deferrals)"],
+  "success_rate": {"backend": "97% (36/37 across the 3 dues suites; 1 failure = 500 on an invalid date)", "frontend": "100% of tested flows"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810. The test inserts a temporary staff user test_dues_staff@theexchangealliance.org (PIN 135791, bcrypt pin_hash) and deletes it on teardown.",
+  "seed_data_creation": "Temporary only: a TEST staff user, a TEST_Dues Leader role and test deferrals. All removed (fin_dues_deferrals is back to 0).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Today in the env is 2026-10-22. Run pytest with -n 0. UI: set localStorage nex_token, open /admin, click nds-cap-pop-cap_fin_15 then flow-open-dues, then the first flow-dues-res-*. Resident profile: nds-cap-pop-cap_00, then campus-resident-row-*, then resident-tab-financial, then financial-weekly-dues-toggle. Not exercised in the UI (code-reviewed only): SessionLoan, which needs a sit-down session; SavingsBalanceTab; and the resident Life Pass MoneyTab. All show 'Line of Credit' labels in code.",
+  "rca of the issue": "500 on defer: DeferIn.week is a plain str, and defer() calls date.fromisoformat without try/except. Repro: POST /api/fin/flow/dues/{rid}/defer {week:'notadate',kind:'rent',deferred:true}. Fix: catch ValueError and raise HTTPException(422), or type the field as datetime.date in Pydantic."
+}

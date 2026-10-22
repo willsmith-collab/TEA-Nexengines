@@ -162,7 +162,10 @@ def build(db, get_user) -> APIRouter:
     @r.post("/{rid}/defer")
     async def defer(rid: str, body: DeferIn, user=Depends(get_user)):
         _need(user)
-        w = date.fromisoformat(body.week)
+        try:
+            w = date.fromisoformat(body.week)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Week must be a date like 2026-10-16")
         if w != friday(w):
             raise HTTPException(status_code=422, detail="Week must be a week-ending Friday")
         x = next((y for y in await _residents(db) if y["id"] == rid), None)

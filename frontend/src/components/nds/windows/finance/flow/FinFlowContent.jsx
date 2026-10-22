@@ -45,7 +45,7 @@ function Home({ d, go, params }) {
         <Stat per={d.kind} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} Icon={TrendingUp} tone="text-emerald-300" hint="Paychecks earned, deposits and line of credit repayments" />
         <Stat per={d.kind} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} Icon={TrendingDown} tone="text-red-300" hint="Line of credit extended, savings withdrawn, cash and payouts" />
         <Stat per={d.kind} testid="flow-stat-held" label="Held for residents" value={s.held} prev={p.held} Icon={PiggyBank} tone="text-nex-gold" hint={`End-of-${d.kind} savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
-        <Stat per={d.kind} testid="flow-stat-loans" label="Line of credit outstanding" value={s.loans_out} prev={p.loans_out} Icon={Landmark} tone="text-sky-300" hint={`What residents still owe on their line of credit at the end of the ${d.kind}`} />
+        <Stat per={d.kind} testid="flow-stat-loans" label="Line of credit outstanding · ledger" value={s.loans_out} prev={p.loans_out} Icon={Landmark} tone="text-sky-300" hint={`What residents still owe on their line of credit at the end of the ${d.kind}`} />
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         <button type="button" onClick={() => go({ v: "attention" })} data-testid="flow-open-attention"
