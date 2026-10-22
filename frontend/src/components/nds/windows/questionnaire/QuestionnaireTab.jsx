@@ -22,7 +22,7 @@ export default function QuestionnaireTab() {
   useEffect(() => { parApi.get("/questionnaires/schema").then(setSchema); load(); }, []);
   const create = async () => { try { const d = await parApi.post("/questionnaires", {}); setOpen(d.id); } catch (e) { toast.error(parErr(e)); } };
   if (!schema || !rows) return <p className="text-sm text-nex-muted">Loading…</p>;
-  if (open) return <QuestionnaireEditor id={open} schema={schema} onBack={() => { setOpen(null); load(); }} />;
+  if (open) return <QuestionnaireEditor id={open} schema={schema} onBack={() => { setRows(null); setOpen(null); load(); }} />;
   const t = q.trim().toLowerCase();
   const list = rows.filter((r) => !t || `${r.applicant} ${r.partner_name || ""} ${r.agency}`.toLowerCase().includes(t));
   return (

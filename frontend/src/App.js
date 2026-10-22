@@ -103,6 +103,7 @@ const AppRoutes = () => {
     pathname.startsWith("/portal/") ||
     pathname.startsWith("/partner") ||
     pathname.startsWith("/doc/") ||
+    pathname.startsWith("/consent/") ||
     pathname.startsWith("/schedule") ||
     pathname === "/privacy" ||
     pathname === "/login";

@@ -85,10 +85,12 @@ export function QuestionnaireEditor({ id, schema, onBack }) {
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" onClick={async () => { if (q.editable) await save(true); onBack(); }} data-testid="q-back" className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold"><ArrowLeft className="h-3.5 w-3.5" /> Questionnaires</button>
         <span className="text-nex-silver font-medium" data-testid="q-applicant">{`${ans.referral?.applicant_first_name || ""} ${ans.referral?.applicant_last_name || ""}`.trim() || "New applicant"}</span>
-        <span className="font-mono text-[10px] uppercase text-nex-muted" data-testid="q-status">{q.status === "draft" ? "Draft" : `Submitted · ${q.referral_status || ""}`}</span>
+        <span className="font-mono text-[10px] uppercase text-nex-muted" data-testid="q-status">{q.status === "draft" ? "Draft" : { submitted: "Submitted", reviewing: "Under review", accepted: "Accepted", declined: "Declined", withdrawn: "Withdrawn" }[q.referral_status] || "Submitted"}</span>
         {!q.editable && <span className="inline-flex items-center gap-1 text-xs text-yellow-300"><Lock className="h-3 w-3" /> Locked · under review</span>}
       </div>
-      <div className="flex flex-wrap gap-1.5" role="tablist">{steps.map(([k, l], n) => (
+      <select value={step} onChange={(e) => go(Number(e.target.value))} data-testid="q-step-select" aria-label="Section" className={`${inputCls} sm:hidden`}>
+        {steps.map(([k, l], n) => <option key={k} value={n}>{l}</option>)}</select>
+      <div className="hidden sm:flex flex-wrap gap-1.5" role="tablist">{steps.map(([k, l], n) => (
         <button key={k} type="button" role="tab" aria-selected={n === step} onClick={() => go(n)} data-testid={`q-step-${k}`}
           className={`px-2.5 py-1.5 rounded-sm border font-mono text-[9px] tracking-[0.14em] uppercase ${n === step ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{l}</button>))}</div>
       {sec && (

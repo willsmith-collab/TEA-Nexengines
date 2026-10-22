@@ -61,6 +61,20 @@ def _dec(v):
     return v
 
 
+def _check(f: dict, v) -> None:
+    if v in (None, "", []):
+        return
+    opts = {o[0] for o in f["options"] or []}
+    ok = (all(x in opts for x in v) if isinstance(v, list) else False) if f["type"] == "multi" else v in opts if opts else isinstance(v, (str, int, float))
+    if ok and f["type"] == "date":
+        try:
+            date.fromisoformat(v)
+        except (TypeError, ValueError):
+            ok = False
+    if not ok:
+        raise HTTPException(status_code=422, detail=f"{f['label']}: that answer isn't valid")
+
+
 def plain(q: dict) -> dict:
     return {s: {k: _dec(v) for k, v in (vals or {}).items()} for s, vals in (q.get("answers") or {}).items()}
 
@@ -155,6 +169,8 @@ def build(db, get_user, send_sms) -> APIRouter:
         for sec, vals in body.answers.items():
             if sec not in FIELDS or set(vals) - set(FIELDS[sec]):
                 raise HTTPException(status_code=422, detail=f"Unknown fields in {sec}")
+            for k, v in vals.items():
+                _check(FIELDS[sec][k], v)
             ans[sec] = {**(ans.get(sec) or {}), **{k: _enc(sec, k, v.strip() if isinstance(v, str) else v) for k, v in vals.items()}}
         await db[COL].update_one({"id": qid}, {"$set": {"answers": ans, "updated_at": now(), "updated_by": actor(user)}})
         q = {**q, "answers": ans}
@@ -258,6 +274,9 @@ def build(db, get_user, send_sms) -> APIRouter:
     # ── Public consent (applicant, from the texted link) ──
     async def by_token(token: str) -> dict:
         q = await db[COL].find_one({"applicant_sign.token_hash": _sha(token)}, {"_id": 0})
+        from datetime import datetime, timedelta, timezone  # noqa: PLC0415
+        if q and q["applicant_sign"]["status"] != "signed" and datetime.fromisoformat(q["applicant_sign"]["sent_at"]) < datetime.now(timezone.utc) - timedelta(days=14):
+            q = None
         if not q:
             raise HTTPException(status_code=404, detail="This link isn't valid anymore. Ask your referring agent to resend it.")
         return q

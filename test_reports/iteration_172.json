@@ -1,0 +1,46 @@
+{
+  "summary": "Tested the Referral Questionnaire feature end to end. Backend: 17/17 pytest pass. Covered schema, partner draft with prefilled agent name/email, merging answers per section, 422 for unknown fields or sections, PHI stored encrypted with the 'phi:' prefix (legal/clinical/health sections plus ssn_last4 and license_number), decrypted for the owner partner and SA, shown as '•••' with phi_hidden=true for staff without view_resident_phi (temporary TEST_ staff user) and a 403 when that user tries to edit PHI, partner scoping (another partner's id returns 404), submit returning 422 for missing fields or a bad signature, submit success (par_referrals row is correct, consent_link returned, applicant_sign sent), edit after submit syncing to the referral, public consent GET/POST plus 409 on re-sign and 404 on a bad token, PMC PUT returning 403 for the SA, pmc-notes saving for the SA and returning 403 for the partner, review locking edits (409, editable=false), and accept + convert creating a v2 re_intake (personal fields + encrypted health) visible in /re/residents/{id}/intake-form with questionnaire.resident_id set. Frontend: partner flow at 1920 works through all 7 steps: no staff tabs, no PMC step, conditional violent_details, SSN limited to 4 digits, NCN wording, submit showing consent status + link, locked view after review. Staff flow works: both tabs, partner name + PMC 0/3 chip, PMC step with 3 rows showing 'Waiting' and no PMC form for the SA, final notes saved. CRITICAL bug found and fixed: /consent/:token sent the browser back to '/' because '/consent/' was missing from bareRoute in App.js. After the fix, the consent page signs correctly at 390px with no horizontal overflow.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/par/questionnaires/{id}", "issue": "Values are not checked against the schema: choice/yesno/multi fields accept any value (agency='NOT_AN_OPTION' returned 200), and date fields accept non-dates (dob='notadate' is accepted, then age is silently set to None)."},
+      {"endpoint": "POST /api/par/questionnaires/{id}/submit (consent SMS)", "issue": "SMSGate returned sms_status 'gateway_error' for the fake applicant phone +15555550123. Expected for a fake number, but confirm that real numbers get delivered."},
+      {"endpoint": "GET/POST /api/consent/{token}", "issue": "Consent tokens never expire and the endpoints have no rate limit. Consider a TTL, e.g. 14 days."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "App.js routing", "issue": "FIXED by testing agent: /consent/:token was missing from the bareRoute prefixes, so the public catch-all '*' route redirected to '/' and the applicant could never sign from the texted link.", "selector": "[data-testid=consent-page]", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [
+      {"flow": "Partner editor -> back to list", "issue": "When returning from the editor, the old rows show for a moment until load() finishes. Once, a row that had just been submitted was missing right after q-back. It appeared on the next open.", "affected_selectors": ["[data-testid=q-list]"]}
+    ],
+    "design_issues": [
+      {"screen": "Questionnaire editor (mobile 390)", "issues": ["The 7–8 step chips wrap into about 7 stacked rows and push the form below the fold. Consider a horizontally scrollable chip row or a compact step select on mobile."]},
+      {"screen": "Questionnaire editor", "issues": ["Date fields (dob, discharge_date, next_court_date, last_use_date, etc.) use the browser's native date picker instead of the shadcn Calendar/Popover.", "Status label is redundant: 'Submitted · submitted'."]},
+      {"screen": "Partner desktop Intake Form card", "issues": ["The card stat shows '38 INTAKES OPEN' to a partner_user. That is a staff-wide count and may not be appropriate for partners."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_referral_questionnaire.py", "/app/test_reports/pytest/pytest_results_172.xml"],
+  "action_items": [
+    "Review the App.js fix (added pathname.startsWith('/consent/') to bareRoute) and keep it.",
+    "Validate choice/multi values and ISO dates in the questionnaire PUT (return 422).",
+    "Consider an expiry for consent tokens.",
+    "Improve the mobile step navigation, and switch date inputs to the shadcn calendar if that is the design standard.",
+    "Hide or scope the Intake card's staff-wide stat for partner users."
+  ],
+  "critical_code_review_comments": [
+    "questionnaire.py submit: re-submitting while status is 'submitted' re-signs and syncs but never re-sends consent (first=False). This is fine, but the 'Resend text' button is the only way to send it again.",
+    "questionnaire.py view(): partner_user always gets PHI decrypted (own=True). This is correct for the owner because load() scopes by partner_id.",
+    "migrate(): probation_parole_status maps only 'probation_parole' to 'probation'. Other legal statuses map to 'none'.",
+    "Walk-in questionnaires created by staff have partner_id=None, so the referral's submitted_by is None. GET /par/referrals still returns 200."
+  ],
+  "updated_files": ["/app/frontend/src/App.js", "/app/backend/tests/test_referral_questionnaire.py"],
+  "success_rate": {"backend": "100% (17/17)", "frontend": "95% (consent route bug fixed; all flows pass after fix)"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810; QA partner qa.partner@theexchangealliance.org / 123456",
+  "seed_data_creation": "Test data was cleaned up: the pytest module deletes its questionnaire, referral, resident, re_intake and TEST_nophi user, and the UI-created 'QA Test UIApplicant' questionnaire and referral were deleted. The main agent's 'Test Applicant' draft was left untouched. A draft created by a different partner (Smith Will Partner, b11b13f4) appeared during testing; it was not created by the testing agent.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open the partner and staff Intake card via nds-cap-pop-cap_re_intake after setting localStorage nex_token from POST /api/auth/sign-in. test_referral_questionnaire.py mints a temporary no-PHI staff JWT with JWT_SECRET (iat must not be in the future). PMC approve was not tested because there are no PMC PINs.",
+  "rca of the issue": "Consent page redirect: App.js chooses between bare and public Routes trees using the bareRoute prefix list. The ConsentPage route was only in the bare tree, but '/consent/' was not in the prefix list, so the public tree rendered and its '*' route returned <Navigate to='/'>. Fix: add pathname.startsWith('/consent/')."
+}

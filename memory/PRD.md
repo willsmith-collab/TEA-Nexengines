@@ -739,3 +739,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Partner Document Library
 - Documents card for partner_user: new "Document library" tab (PartnerLibrary.jsx): partner's own signed docs (view/download) + resident docs (signed + awaiting) for assigned and referred residents (chips Assigned / Your referral / Program-wide access), sorted by resident, search.
 - Backend packs.py: /api/docs/me now maps partner_user -> partner-kind requests (partners can sign partner docs on the desk); new /api/docs/partner-desk/residents and /{qid}/file (scoped). Tested iteration_171 (100%).
+
+## 2026-06 — Referral Questionnaire (partner intake)
+- Intake Form card: tabs "Intake (staff)" + "Referral questionnaire" (partners see only the questionnaire; cap_re_intake added to DEFAULT_PARTNER_CARDS; agency_caseworker now has submit_referrals by default).
+- 8 sections from the user's PDF (partner_engine/questionnaire_schema.py); Demerit -> NCN. PHI (sections 2-4, SSN last4, license #) Fernet-encrypted. Drafts; editable until referral leaves "submitted".
+- Submit creates/updates par_referrals; referring official types signature; applicant gets SMS link -> public /consent/:token (14-day TTL). Section 8: 3 PMC leads approve/reject with typed signature + final notes (SA/PMC).
+- Convert referral -> resident copies answers into re_intake v2 (personal + encrypted health), links questionnaire.
+- Tested iteration_172 (backend 17/17; consent route fix by tester). Post-test: value validation, token TTL, mobile step select, status labels.
