@@ -27,7 +27,7 @@ PORTAL_BASICS = {"view_schedule", "view_tasks", "view_documents"}
 TYPE_DEFAULTS = {
     "volunteer_mentor": {"view_resident_profile", "view_resident_pillar", *PORTAL_BASICS},
     "agency_caseworker": {"view_resident_profile", "view_resident_pillar", "view_resident_phi",
-                          "view_agency_distributions", "book_resident_sessions", *PORTAL_BASICS},
+                          "view_agency_distributions", "book_resident_sessions", "submit_referrals", *PORTAL_BASICS},
     "org_ambassador": {"view_program_stats", "submit_referrals", "manage_sponsorships", *PORTAL_BASICS},
 }
 

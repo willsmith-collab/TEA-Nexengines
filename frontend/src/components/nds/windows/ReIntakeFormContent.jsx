@@ -6,6 +6,8 @@ import { ResidentPicker } from "@/components/nds/windows/resident/ResidentPicker
 import IntakeEditor from "@/components/nds/windows/resident/IntakeEditor";
 import { inputCls, GoldButton, GhostButton } from "@/components/nds/windows/resident/ui";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
+import { useAuth } from "@/lib/auth";
+import QuestionnaireTab from "@/components/nds/windows/questionnaire/QuestionnaireTab";
 
 function NewResident({ onCreated }) {
   const [f, setF] = useState(null);
@@ -26,11 +28,26 @@ function NewResident({ onCreated }) {
   );
 }
 
+const TABS = [["intake", "Intake (staff)"], ["questionnaire", "Referral questionnaire"]];
+
 export default function ReIntakeFormContent() {
+  const partner = useAuth().user?.role === "partner_user";
+  const [tab, setTab] = useState(partner ? "questionnaire" : "intake");
+  return (
+    <div data-testid="re-intake-content" className="h-full overflow-y-auto p-5 space-y-4">
+      {!partner && <div className="flex flex-wrap gap-2" role="tablist">{TABS.map(([k, l]) => (
+        <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={`re-intake-tab-${k}`}
+          className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] tracking-[0.18em] uppercase ${tab === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{l}</button>))}</div>}
+      {tab === "questionnaire" ? <QuestionnaireTab /> : <StaffIntake />}
+    </div>
+  );
+}
+
+function StaffIntake() {
   const [res, setRes] = useState(null);
   const [nonce, setNonce] = useState(0);
   return (
-    <div data-testid="re-intake-content" className="h-full overflow-y-auto p-5 space-y-4">
+    <>
       {res ? (
         <>
           <button type="button" onClick={() => { setRes(null); setNonce((n) => n + 1); }} data-testid="re-intake-back" className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold"><ArrowLeft className="h-3.5 w-3.5" /> Residents</button>
@@ -38,6 +55,6 @@ export default function ReIntakeFormContent() {
           <IntakeEditor resident={res} />
         </>
       ) : <ResidentPicker key={nonce} prefKey="intake" filterIntake onPick={setRes} testid="re-intake-picker" extra={<NewResident onCreated={setRes} />} />}
-    </div>
+    </>
   );
 }

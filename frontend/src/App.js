@@ -16,6 +16,7 @@ import PricingPage from "@/pages/PricingPage";
 import FounderPage from "@/pages/FounderPage";
 
 import SignInPage from "@/pages/SignInPage";
+import ConsentPage from "@/pages/ConsentPage";
 import ForgotPasswordPage from "@/pages/admin/ForgotPasswordPage";
 import ResetPasswordPage from "@/pages/admin/ResetPasswordPage";
 import AuthCallback from "@/pages/admin/AuthCallback";
@@ -169,6 +170,7 @@ const AppRoutes = () => {
           <Route path="/login/resident-help" element={<PortalLoginPage />} />
           <Route path="/portal/resident" element={<ResidentPortalPage />} />
           <Route path="/partner/login" element={<SignInPage />} />
+          <Route path="/consent/:token" element={<ConsentPage />} />
           <Route path="/partner/set-password" element={<PartnerSetPasswordPage />} />
           <Route path="/partner" element={<Navigate to="/admin" replace />} />
           <Route path="/doc/sign" element={<DocSignPage />} />

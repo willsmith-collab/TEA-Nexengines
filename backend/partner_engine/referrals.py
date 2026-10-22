@@ -87,6 +87,8 @@ def build(db, get_user) -> APIRouter:
             raise
         contact = {"phone": rec.get("phone") or None, "email": rec.get("email") or None}
         await db.re_residents.update_one({"id": res["id"]}, {"$set": {"contact": contact, "referral_id": rid}})
+        from .questionnaire import migrate  # noqa: PLC0415
+        await migrate(db, rid, res["id"], user)
         await db[C["referrals"]].update_one({"id": rid}, {
             "$set": {"resident_id": res["id"], "converted_at": now(), "converted_by": actor(user)},
             "$push": {"history": history_entry(user, "accepted", "accepted", f"Converted to resident {res['id']}")}})
