@@ -14,7 +14,7 @@ function Row({ x, path, who }) {
         <div className="text-nex-silver">{x.title} <span className="text-xs text-nex-muted">v{x.version}</span></div>
         <div className="text-xs text-nex-muted">{who}{signed ? ` · signed ${x.signed_at_local}` : " · awaiting signature"}</div>
       </div>
-      {x.via && <Chip tone={x.via === "referred" ? "purple" : "blue"}>{x.via === "referred" ? "Your referral" : "Assigned"}</Chip>}
+      {x.via && <Chip tone={x.via === "referred" ? "purple" : "blue"}>{{ referred: "Your referral", assigned: "Assigned", program: "Program-wide access" }[x.via]}</Chip>}
       {signed ? <button type="button" onClick={() => open(path)} data-testid={`pl-view-${x.id}`} className={`${btnGold} inline-flex items-center gap-1`}><Eye className="h-3 w-3" /> View · <Download className="h-3 w-3" /></button>
         : <Chip tone="yellow" data-testid={`pl-waiting-${x.id}`}>Awaiting signature</Chip>}
     </li>
@@ -47,7 +47,7 @@ export function PartnerLibrary() {
       <Section title={`Documents you signed · ${own.length}`} testid="pl-mine" empty="You haven't signed any documents yet.">
         {own.map((x) => <Row key={x.id} x={x} who="You" path={`/me/${x.id}/file`} />)}
       </Section>
-      <Section title={`Your residents' documents · ${res.data.signed} signed · ${res.data.waiting} waiting`} testid="pl-residents" empty="No documents yet for residents assigned to you or referred by you.">
+      <Section title={`Your residents' documents · ${docs.filter((x) => x.status === "signed").length} signed · ${docs.filter((x) => x.status === "pending").length} waiting`} testid="pl-residents" empty="No documents yet for residents assigned to you or referred by you.">
         {docs.map((x) => <Row key={x.id} x={x} who={x.person_name} path={`/partner-desk/residents/${x.id}/file`} />)}
       </Section>
     </div>

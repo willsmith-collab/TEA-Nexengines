@@ -735,3 +735,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Partner Welcome: 12-step narrated (OpenAI TTS nova, cached in object storage) sales-style tour from user's script (Demerit -> NCN). Backend partner_engine/welcome.py (/api/partner-welcome, /audio/{i}, /seen -> par_partners.welcome_seen_at). Frontend components/nds/partnerWelcome/*; blocking gate in NexEnginesCoreLayout for partner_user on first sign-in (must hear every step); replay via header "Welcome" button.
 - Tested: iteration_170 (100%).
 - Pending: partner counters program-wide, hide card edit tools for partners, ID-based scoping leaks, Partner Preview for SA, assign from resident profile, partners currently see Tier-1 Live KPIs/LIVE-SANDBOX toggle (confirm intended).
+
+## 2026-06 — Partner Document Library
+- Documents card for partner_user: new "Document library" tab (PartnerLibrary.jsx): partner's own signed docs (view/download) + resident docs (signed + awaiting) for assigned and referred residents (chips Assigned / Your referral / Program-wide access), sorted by resident, search.
+- Backend packs.py: /api/docs/me now maps partner_user -> partner-kind requests (partners can sign partner docs on the desk); new /api/docs/partner-desk/residents and /{qid}/file (scoped). Tested iteration_171 (100%).

@@ -1,0 +1,33 @@
+{
+  "summary": "Tested the partner Document library on the TEA desk, backend and frontend. Backend: 7/7 pytest passed. /api/docs/me returns partner-kind docs for partner_user and staff-kind docs for SA. A partner signed a document end to end (profile, form, page, file, sign, then signed PDF; a second sign attempt returns 409). A partner can't read a staff doc (404). /partner-desk/residents is scoped to assigned + referred residents only, with correct via values and counts and no sensitive fields; a referral with resident_id='pending' is excluded; SA gets 403. The /file endpoint returns a PDF (200) for in-scope signed rows, 409 for pending, 404 for out-of-scope or unknown ids, and 403 for SA. Frontend (desktop 1920 + mobile 390): as partner, Documents shows the To sign and Document library tabs (on mobile the card deck shows docs-cards-plib). The library lists 'Documents you signed' with View buttons; both View calls returned 200 from the file endpoints. Resident rows show Assigned / Your referral chips, and waiting rows show pl-waiting chips (not clickable). Search filters both sections and shows empty states. SA sees no Document library tab. Mobile has no horizontal overflow (scrollWidth 390).",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "/api/docs/partner-desk/residents", "issue": "When the partner role grants access_all_residents, allowed_resident_ids is None, so the endpoint returns every resident's documents and labels any row that isn't a referral 'assigned'. This may be intended, but the 'Assigned' label is wrong in that case."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PartnerLibrary", "issues": [
+        "The section header counts ('N signed · N waiting') and 'Documents you signed · N' come from the API totals and don't change when searching. With no matches the header still says '10 signed · 10 waiting' over an empty list.",
+        "Resident rows are sorted by sent_at, so different residents' documents are mixed together (Kelsea / Kevin / Kelsea ...). Grouping by resident or sorting by person_name then title would be easier to scan.",
+        "The desktop Documents capability card shows '658 WAITING TO SIGN' to a partner. That is the program-wide total, not the partner's own count. Probably pre-existing, but it is minor info leakage and confusing."
+      ]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_partner_doc_library.py", "/app/test_reports/pytest/pytest_partner_doc_library.xml"],
+  "action_items": [
+    "Optional: make the PartnerLibrary header counts reflect the search results, and group or sort resident rows by resident",
+    "Optional: decide what the library should show for partners with access_all_residents (currently every resident, all labelled 'Assigned')",
+    "Optional: scope the Documents card stat to the partner's own waiting count on the partner desk"
+  ],
+  "critical_code_review_comments": [
+    "packs.py desk_partner_scope: par_referrals.distinct runs on every request. That's fine at current scale, but an index on par_referrals.submitted_by would help.",
+    "SignList stays mounted (hidden) when the Document library tab is active, and its auto-open wizard fires once when the profile is complete. An automated click on docs-tab-plib straight after opening the card was swallowed by the wizard overlay until it was closed with Escape. A user opening the library first will see the wizard pop up."
+  ],
+  "updated_files": ["/app/backend/tests/test_partner_doc_library.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "The QA partner (327abddd...) now has a completed doc profile (legal_name 'QA Partner', organization 'TEST_QA Org', title 'Caseworker') and one signed partner doc, 'Ambassador Steering Committee Charter'. Each pytest run signs one more pending partner doc. The assignments and TEST_ referrals made for the tests were removed: 0 active assignments for the QA partner, par_referrals empty.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The Documents card opens via data-testid nds-cap-pop-cap_doc_center. Because the QA partner profile is complete, the signing wizard auto-opens on card open: press Escape and wait ~800ms before clicking docs-tab-plib. The test fixture assigns resident 337a37cc (the only resident with signed docs) and inserts a TEST_ referral to another resident in Mongo, then cleans both up. test_partner_sign_end_to_end uses up one pending partner doc per run (7 partner docs total, 1 signed now)."
+}

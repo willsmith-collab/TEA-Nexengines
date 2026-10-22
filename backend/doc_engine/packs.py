@@ -608,7 +608,8 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
         flt = {"person_type": "resident", "status": {"$in": ["pending", "signed"]}, **({"person_id": {"$in": list(sc["ids"])}} if sc["ids"] is not None else {})}
         rows = await db[REQ].find(flt, {"_id": 0, "reminders": 0, "signed_path": 0, "person_email": 0, "fills_enc": 0, "ip": 0, "user_agent": 0, "nonce": 0}).sort("sent_at", -1).to_list(2000)
         for x in rows:
-            x["via"] = "referred" if x["person_id"] in sc["referred"] else "assigned"
+            x["via"] = "referred" if x["person_id"] in sc["referred"] else "assigned" if x["person_id"] in sc["assigned"] else "program"
+        rows.sort(key=lambda x: ((x.get("person_name") or "").lower(), x["title"].lower()))
         return {"documents": rows, "signed": sum(1 for x in rows if x["status"] == "signed"), "waiting": sum(1 for x in rows if x["status"] == "pending")}
 
     @r.get("/partner-desk/residents/{qid}/file")
