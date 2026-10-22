@@ -52,14 +52,32 @@ function Cards({ role, save }) {
 }
 
 function Members({ role, people, reload }) {
-  const list = people[role.audience].filter((p) => !p.is_super_admin);
-  const set = (p, on) => api.post(`/${role.id}/${on ? "assign" : "unassign"}`, { member_ids: [p.id] }).then(() => { toast.success(on ? `${p.name} → ${role.title}` : `${p.name} removed`); reload(); }).catch((e) => toast.error(errMsg(e)));
+  const [sel, setSel] = useState([]);
+  const [q, setQ] = useState("");
+  const list = people[role.audience].filter((p) => !p.is_super_admin && `${p.name} ${p.email || ""}`.toLowerCase().includes(q.trim().toLowerCase()));
+  const call = (on, ids, msg) => api.post(`/${role.id}/${on ? "assign" : "unassign"}`, { member_ids: ids }).then(() => { toast.success(msg); setSel([]); reload(); }).catch((e) => toast.error(errMsg(e)));
+  const set = (p, on) => call(on, [p.id], on ? `${p.name} → ${role.title}` : `${p.name} removed`);
+  const pick = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+  const out = list.filter((p) => p.role_id !== role.id);
+  const inRole = list.filter((p) => p.role_id === role.id);
   return (
     <div className={box}><div className={head}>Who has this role</div>
-      {list.map((p) => (
+      <div className="flex flex-wrap items-center gap-2">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search people" data-testid={`role-member-search-${role.id}`} className={`${input} flex-1 min-w-[160px]`} />
+        <button type="button" onClick={() => setSel(out.map((p) => p.id))} data-testid={`role-member-select-all-${role.id}`} className="text-[11px] text-nex-muted hover:text-nex-silver">Select all</button>
+        <button type="button" disabled={!sel.length} onClick={() => call(true, sel, `${sel.length} assigned to ${role.title}`)} data-testid={`role-member-assign-selected-${role.id}`}
+          className="px-3 py-1.5 border border-nex-gold/60 text-nex-gold rounded-sm text-xs disabled:opacity-40">Assign {sel.length || ""} selected</button>
+        {inRole.length > 0 && <button type="button" onClick={() => call(false, inRole.map((p) => p.id), `Everyone removed from ${role.title}`)} data-testid={`role-member-remove-all-${role.id}`} className="text-[11px] text-red-300 hover:text-red-200">Remove all</button>}
+      </div>
+      {inRole.map((p) => (
         <label key={p.id} className="flex items-center gap-3 text-sm cursor-pointer">
-          <Switch checked={p.role_id === role.id} onCheckedChange={(v) => set(p, v)} data-testid={`role-member-${role.id}-${p.id}`} />
-          <span className="text-nex-silver">{p.name}</span><span className="text-[11px] text-nex-muted truncate">{p.email}{p.role_id && p.role_id !== role.id ? " · has another role" : ""}</span>
+          <Switch checked onCheckedChange={() => set(p, false)} data-testid={`role-member-${role.id}-${p.id}`} />
+          <span className="text-nex-silver">{p.name}</span><span className="text-[11px] text-nex-muted truncate">{p.email}</span>
+        </label>))}
+      {out.map((p) => (
+        <label key={p.id} className="flex items-center gap-3 text-sm cursor-pointer">
+          <input type="checkbox" checked={sel.includes(p.id)} onChange={() => pick(p.id)} data-testid={`role-member-pick-${role.id}-${p.id}`} className="h-4 w-4 accent-[#d4a017]" />
+          <span className="text-nex-muted">{p.name}</span><span className="text-[11px] text-nex-muted truncate">{p.email}{p.role_id ? " · has another role" : ""}</span>
         </label>))}
     </div>
   );
