@@ -759,3 +759,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Invites use PIN (no passwords)
 - Partner invite / reset links -> /partner/set-pin?token= (old /partner/set-password links also open it). POST /api/par/auth/set-pin {token, pin} sets pin_hash + activates; page then signs in via /api/auth/sign-in (group partner) to /admin. Email copy updated.
 - Staff create no longer makes a temporary password; email explains Get-a-code PIN setup. Console labels changed to PIN.
+
+## 2026-06 — Finance Report rebuilt as monthly card flow
+- fin_reports window -> FinFlowContent (components/nds/windows/finance/flow/*): month stepper May→now; stat cards Money in / out / Held / Loans outstanding (vs last month); Needs attention card; Pull a report card; 8 category cards (paychecks, fees, savings, loans, NCN, cash & escrow, payouts, archive) -> entry cards -> entry detail (where it came from: source record, linked entries) + SA fixes.
+- Backend finance_engine/flow.py (/api/fin/flow, /months, /category/{key}, /txn/{id}, /txn/{id}/void|fix|move, /attention, /review -> fin_flow_reviews). Fixes post reversal + replacement rows (corrected_from / moved_from); reversals and mirror rows not fixable; can't move to archived residents; type/bucket home check. Category totals exclude void pairs.
+- Reports: new "category" report + PDF export for every report (/fin/reports/{name}/pdf, reportlab).
+- nex_os migration fin_report_flow refreshes cap_fin_15 label. TYPES correction label -> "Correction / reversal".
+- Tested iteration_174 (backend 26/26, frontend after 2 tester fixes). Post-test fixes self-verified via curl.

@@ -9,11 +9,14 @@ export function CategoryList({ cat, month, onOpen }) {
   const [state, load] = useLoad(() => finApi.get(`/flow/category/${cat.key}`, { month }), [cat.key, month]);
   const [q, setQ] = useState("");
   const [dir, setDir] = useState("all");
+  const [showVoid, setShowVoid] = useState(false);
   if (state.loading && !state.data) return <Loading testid="flow-cat-loading" />;
   if (state.error) return <ErrorBox testid="flow-cat-error" error={state.error} onRetry={load} />;
   const t = q.trim().toLowerCase();
-  const rows = state.data.transactions.filter((x) => (dir === "all" || x.direction === dir) && (!t || `${x.resident_name} ${x.description} ${x.type_label} ${x.amount}`.toLowerCase().includes(t)));
-  const sum = (d) => rows.filter((x) => x.direction === d).reduce((s, x) => s + x.amount, 0);
+  const all = state.data.transactions;
+  const hidden = all.filter((x) => x.voided || x.void_of).length;
+  const rows = all.filter((x) => (showVoid || (!x.voided && !x.void_of)) && (dir === "all" || x.direction === dir) && (!t || `${x.resident_name} ${x.description} ${x.type_label} ${x.amount}`.toLowerCase().includes(t)));
+  const sum = (d) => rows.filter((x) => x.direction === d && !x.voided && !x.void_of).reduce((s, x) => s + x.amount, 0);
   return (
     <div className="space-y-4" data-testid="flow-category">
       <div className="grid grid-cols-2 gap-3">
@@ -25,6 +28,7 @@ export function CategoryList({ cat, month, onOpen }) {
         {[["all", "All"], ["credit", cat.in_label], ["debit", cat.out_label]].map(([k, l]) => (
           <button key={k} type="button" onClick={() => setDir(k)} data-testid={`flow-cat-dir-${k}`} className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] uppercase tracking-[0.14em] ${dir === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted"}`}>{l}</button>))}
       </div>
+      {!!hidden && <button type="button" onClick={() => setShowVoid(!showVoid)} data-testid="flow-cat-show-void" className="text-xs text-nex-muted hover:text-nex-gold">{showVoid ? "Hide" : "Show"} {hidden} voided {hidden === 1 ? "entry" : "entries"} and reversals</button>}
       {!rows.length ? <Empty testid="flow-cat-empty">No entries.</Empty> : <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{rows.map((x) => <TxnCard key={x.id} t={x} onOpen={onOpen} />)}</div>}
     </div>
   );

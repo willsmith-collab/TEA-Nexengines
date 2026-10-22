@@ -23,7 +23,7 @@ export function FixPanel({ d, onDone }) {
   const [residents, setResidents] = useState([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (mode === "move" && !residents.length) finApi.get("/residents", { status: "all" }).then((x) => setResidents(x.residents)).catch(() => {}); }, [mode, residents.length]);
-  if (!d.can_fix) return <p data-testid="flow-fix-locked" className="text-xs text-nex-muted">{t.voided ? "This row is already voided." : "This row is an automatic mirror or archive move, so it can't be fixed here. Fix the row it came from instead."}</p>;
+  if (!d.can_fix) return <p data-testid="flow-fix-locked" className="text-xs text-nex-muted">{t.voided ? "This row is already voided." : t.void_of ? "This is a reversal entry. Open the original under Linked entries to fix it." : "This row is an automatic mirror or archive move, so it can't be fixed here. Fix the row it came from instead."}</p>;
   const go = async () => {
     setBusy(true);
     try {

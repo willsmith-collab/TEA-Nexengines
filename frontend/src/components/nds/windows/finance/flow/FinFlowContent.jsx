@@ -93,8 +93,8 @@ export default function FinFlowContent() {
   const [ov, reload] = useLoad(() => (month ? finApi.get("/flow", { month }) : Promise.resolve(null)), [month, nonce]);
   if (!isSuper) return <Empty testid="flow-forbidden">Only a Super Admin can view the finance report.</Empty>;
   if (ms.error) return <ErrorBox testid="flow-error" error={ms.error} />;
-  if (!month || (ov.loading && !ov.data)) return <Loading testid="flow-loading" label="Building the month…" />;
   if (ov.error) return <ErrorBox testid="flow-error" error={ov.error} onRetry={reload} />;
+  if (!month || !ov.data) return <Loading testid="flow-loading" label="Building the month…" />;
   const setMonth = (m) => { finPref.set("flow_month", m); setPicked(m); setStack([]); };
   const go = (v) => setStack((s) => [...s, v]);
   const top = stack[stack.length - 1];

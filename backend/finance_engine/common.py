@@ -18,7 +18,7 @@ TYPES = {
     "payment": "Rent, escrow, landlord payment",
     "disbursement": "Case session payout, agency distribution",
     "adjustment": "Staff correction with reason",
-    "correction": "Super admin override with reason and original_txn_id reference",
+    "correction": "Correction / reversal",
     "loan_taken": "Loan issued to resident",
     "loan_repaid": "Loan repayment",
     "savings_deposit": "Into custody savings",

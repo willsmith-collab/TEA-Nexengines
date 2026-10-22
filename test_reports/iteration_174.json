@@ -1,0 +1,50 @@
+{
+  "summary": "Tested the new Finance Report (flow) end to end. Backend: 26/26 pytest pass in /app/backend/tests/test_fin_flow.py. Covered: SA-only access (partner gets 403 on months, overview, category, attention, review, fixes and pdf); months run 2026-05 to 2026-10; overview shape; each category's in/out/count matches the sum of GET /flow/category for 2026-09; bad month gives 422; unknown category and txn give 404; txn detail returns the paycheck source. Fixes were tested only on rows I created myself. void: reversal row created, a second void gives 409, a reason under 3 characters gives 422. fix: 'Nothing changed', a negative amount, a bad bucket and type=correction all give 422; a valid fix creates a replacement with corrected_from. move: same resident gives 422, an unknown resident gives 404, a valid move creates moved_from. Mirror rows give 409. Derived balances were correct after every fix. Attention for 2026-09 returned duplicate 21, negative 8, archived 24, overdue 50, and the overview count matches. Review hides the item, then I deleted it from fin_flow_reviews. A duplicate flag appears for 2 identical test rows and goes away once both are voided. Category report returns rows. PDFs (%PDF) work for period_summary, category, staff_payroll and resident_ledger; CSV works. Frontend: the window CRASHED on first open (fixed by me, see RCA). After the fix, I checked in the UI: stat cards, month prev/next/select from May to Oct with the ends disabled, category cards (payouts disabled at 0), the category view (totals, direction filter, search), entry detail (source, linked entries), void/fix/move through the UI (balances checked by API afterwards), back stack, attention filters, opening an entry from attention, 'It's fine' (cancelling the prompt changes nothing, accepting removes the item and lowers the count 103 to 102), report preview for summary, category, resident and payroll, and PDF + CSV downloads. Mobile 390px had horizontal overflow in the category view (fixed by me); after the fix the home, category, detail, attention and report views all have no overflow.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "nex_os capability seed (nex_os_schema in Mongo)", "issue": "The cap_fin_15 entry saved in Mongo still has label 'Finance Reports' and description 'Read-only period, resident, payroll, ... reports with CSV export'. The code template (nex_os.py:338) says 'Finance Report' with the new description, but no migration pushed it to the DB. Also nex_os.py:943 metric is still '9 REPORTS · CSV'. The desktop card and the window header show the stale copy."},
+      {"endpoint": "TYPES['correction'] label (common.py:21)", "issue": "Reversal rows show type_label 'Super admin override with reason and original_txn_id reference' in cards and detail. This is developer text and looks out of place. Use something like 'Correction / reversal'."},
+      {"endpoint": "POST /api/fin/flow/txn/{id}/fix", "issue": "No type/bucket compatibility check (e.g. type=deposit with bucket=loan is accepted). Direction can't be changed. A reversal (correction) row is itself fixable/voidable, so voiding a reversal re-applies the original amount, which may be unintended."},
+      {"endpoint": "POST /api/fin/flow/txn/{id}/move", "issue": "Moving to an archived resident is allowed. That immediately creates a new 'archived' attention item."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FinFlowContent", "issue": "FIXED by testing agent. Runtime crash 'Cannot read properties of null (reading summary)' on first open of the Finance Report.", "selector": "[data-testid=flow-content]", "priority": "CRITICAL"},
+      {"component": "TxnCard (mobile)", "issue": "FIXED by testing agent. Category view overflowed horizontally at 390px (scrollWidth 487 to 1788px) and amounts were clipped.", "selector": "[data-testid^=flow-txn-]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance Report window header / desktop card", "issues": ["Title is still 'Finance Reports' with the old 'Read-only ... CSV export' subtitle and '9 REPORTS · CSV' metric (stale seed, see backend minor)"]},
+      {"screen": "Pull a report", "issues": ["From/To use native <input type='date'> instead of the shadcn calendar/date picker"]},
+      {"screen": "Needs attention", "issues": ["Item detail text has no line clamp. NCN/penalty descriptions run 6+ lines and make the cards very tall."]},
+      {"screen": "Category totals semantics", "issues": ["Voided rows and their reversals both count in category In/Out. A voided $11.11 deposit shows as In $11.11 + Out $11.11. That's correct as a gross ledger but can confuse users. Consider showing net or hiding void pairs by default."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_flow.py", "/app/test_reports/pytest/pytest_fin_flow.xml"],
+  "action_items": [
+    "Add a nex_os schema migration so cap_fin_15 in Mongo gets label 'Finance Report' and the new description. Update the nex_os.py:943 metric from '9 REPORTS · CSV' to something like 'MONTHLY · PDF + CSV'.",
+    "Rename TYPES['correction'] display label to user-friendly text (e.g. 'Correction / reversal')",
+    "Replace native date inputs in PullReport with the shadcn date picker",
+    "Line-clamp attention item detail text (e.g. line-clamp-2)",
+    "Optional: block fixing/voiding correction rows, validate type/bucket pairs in /fix, warn/block move to archived residents"
+  ],
+  "critical_code_review_comments": [
+    "FinFlowContent guard bug: useLoad returns {loading:false,data:null} after the month-less first fetch. When the month arrives, the next render runs before the effect re-flags loading, so Home got d=null. Guard on !ov.data (applied).",
+    "The overview endpoint calls attention_items() on every month load. That is a full month scan plus aggregations plus obligations, which may get slow as data grows. Consider caching or a lighter count.",
+    "attention_items calls names() inside the split loop once per paycheck (N+1). Batch it.",
+    "AttentionList uses window.prompt for the review note. Works, but a small inline dialog would match the platform."
+  ],
+  "updated_files": [
+    "/app/frontend/src/components/nds/windows/finance/flow/FinFlowContent.jsx (null-data guard: error check first, then `if (!month || !ov.data) return <Loading/>`)",
+    "/app/frontend/src/components/nds/windows/finance/flow/TxnCard.jsx (button w-full min-w-0; type label break-all) for mobile overflow",
+    "/app/backend/tests/test_fin_flow.py (new)"
+  ],
+  "success_rate": {"backend": "100% (26/26)", "frontend": "100% after 2 fixes by testing agent (initially crashed)"},
+  "seed_data_creation": "Temporary QA residents (QA Flowtest/Flowtest2, QA FlowUI/FlowUI2) and their test rows were inserted for tests, then deleted from re_residents and fin_transactions (count back to 2902). fin_flow_reviews was restored to empty. No legacy rows were touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open the window: set localStorage nex_token from POST /api/auth/sign-in (QA SA), go to /admin, click [data-testid=nds-cap-pop-cap_fin_15]. Current date is Oct 2026, so months run 2026-05 to 2026-10. test_fin_flow.py creates and cleans up its own residents via Mongo. Use page.on('dialog') to handle the 'It's fine' prompt, and delete fin_flow_reviews entries afterwards.",
+  "rca of the issue": "Crash: FinFlowContent's ov=useLoad(month ? get : resolve(null), [month]). The first call (month undefined) resolves to data=null, loading=false. When months load, the render runs with month set but before the useLoad effect sets loading=true, so `ov.loading && !ov.data` was false and <Home d={null}> threw. Fix: guard on !ov.data. Mobile overflow: the TxnCard <button> is a CSS grid item with min-width:auto, and the `truncate` (nowrap) description forced its min-content width beyond the column. Fix: min-w-0 w-full on the card."
+}

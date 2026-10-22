@@ -786,6 +786,12 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             doc["capabilities_template"] = tpl
             doc["migrations"] = [*doc.get("migrations", []), "docs_simplify"]
             await db.nex_os_schema.update_one({"version": 1}, {"$set": {"capabilities_template": tpl, "migrations": doc["migrations"]}})
+        if "fin_report_flow" not in doc.get("migrations", []):
+            fresh = next(c for c in _default_schema()["capabilities_template"] if c["id"] == "cap_fin_15")
+            tpl = [fresh if c.get("id") == "cap_fin_15" else c for c in doc.get("capabilities_template", [])]
+            doc["capabilities_template"] = tpl
+            doc["migrations"] = [*doc.get("migrations", []), "fin_report_flow"]
+            await db.nex_os_schema.update_one({"version": 1}, {"$set": {"capabilities_template": tpl, "migrations": doc["migrations"]}})
         return doc
 
     async def _load_vertical(vertical_id: str) -> Tuple[Dict[str, Any], Dict[str, Any]]:
@@ -940,7 +946,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_sch_01": {"metric": f"{sst['upcoming_7d']} IN NEXT 7 DAYS", "is_live": True},
             "cap_sch_02": {"metric": f"{sst['with_conflicts']} WITH EXCEPTIONS", "is_live": True},
             "cap_sch_03": {"metric": f"{sst['audit_rows']} AUDIT ROWS", "is_live": True},
-            "cap_fin_15": {"metric": "9 REPORTS · CSV", "is_live": True},
+            "cap_fin_15": {"metric": "MONTHLY FLOW · PDF", "is_live": True},
             "cap_fin_16": {"metric": "LIVE SNAPSHOT", "is_live": True},
             "cap_fin_13": {"metric": f"{fin_ch_open} OPEN · {fin_ch_flag} FLAGGED", "is_live": True},
             "cap_fin_08": {"metric": f"{fin_fee['open_count']} OPEN · ${fin_fee['open_balance']:,.0f}", "is_live": True},

@@ -23,7 +23,7 @@ function Item({ x, onOpen, onReviewed }) {
     <div data-testid={`flow-att-${x.kind}`} className="p-4 rounded-md border border-white/10 bg-white/[0.02] space-y-3">
       <div className="flex items-start gap-3">
         <Icon className="h-4 w-4 mt-0.5 text-nex-gold shrink-0" />
-        <div className="flex-1 min-w-0"><div className="text-nex-silver font-medium">{x.title}</div><div className="text-xs text-nex-muted">{[x.resident_name, x.detail].filter(Boolean).join(" · ")}</div></div>
+        <div className="flex-1 min-w-0"><div className="text-nex-silver font-medium">{x.title}</div><div className="text-xs text-nex-muted line-clamp-2" title={x.detail}>{[x.resident_name, x.detail].filter(Boolean).join(" · ")}</div></div>
         <Chip tone={tone}>{label}</Chip>
       </div>
       <div className="flex flex-wrap gap-2">

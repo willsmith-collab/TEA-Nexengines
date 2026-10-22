@@ -29,6 +29,7 @@ HELD = ("savings", "escrow", "checking")
 SOURCES = [("paychecks", "Paycheck"), ("penalties", "Penalty / NCN"), ("rent_roll", "Rent roll"), ("program_fees", "Program fee"), ("savings_requests", "Savings request"),
            ("director_credits", "Director credit"), ("fund_requests", "Fund request"), ("session_payouts", "Session payout"), ("payroll", "Payroll run"), ("invoices", "Invoice")]
 LIVE = {"excluded_from_balance": {"$ne": True}}
+_TYPE_HOME = {"loan_taken": "loan", "loan_repaid": "loan", "savings_deposit": "savings", "savings_withdrawal": "savings", "penalty": "penalty", "paycheck_split": "payroll"}
 
 
 def cat_of(t: dict) -> str:
@@ -95,7 +96,7 @@ def build(db, get_user) -> APIRouter:
 
     async def month_cats(month: str) -> dict:
         agg = {k: {"in": 0.0, "out": 0.0, "count": 0} for k in CAT_KEYS}
-        async for t in T.find({**LIVE, "created_at": _in_month(month)}, {"_id": 0, "type": 1, "bucket": 1, "amount": 1, "direction": 1}):
+        async for t in T.find({**LIVE, "created_at": _in_month(month), "voided": {"$ne": True}, "void_of": None}, {"_id": 0, "type": 1, "bucket": 1, "amount": 1, "direction": 1}):
             g = agg[cat_of(t)]
             g["in" if t["direction"] == "credit" else "out"] += t["amount"]
             g["count"] += 1
@@ -174,7 +175,7 @@ def build(db, get_user) -> APIRouter:
                                         *([{"reference_id": t["reference_id"]}] if t.get("reference_id") else [])], "id": {"$ne": tid}}, {"_id": 0}).sort("created_at", 1).to_list(200)
         res = await db[RESIDENTS].find_one({"id": t["resident_id"]}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1})
         return {"transaction": (await rows_view([t]))[0], "resident": res, "source": source, "related": await rows_view(related),
-                "can_fix": not t.get("voided") and not t.get("excluded_from_balance") and not t["type"].startswith("archive_"),
+                "can_fix": not t.get("voided") and not t.get("void_of") and not t.get("excluded_from_balance") and not t["type"].startswith("archive_"),
                 "types": TYPES, "buckets": list(BUCKETS)}
 
     async def fixable(tid: str, reason: str) -> tuple:
@@ -184,6 +185,8 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Write a short reason for this fix")
         if t.get("voided"):
             raise HTTPException(status_code=409, detail="This row is already voided")
+        if t.get("void_of"):
+            raise HTTPException(status_code=409, detail="This is a reversal entry. Open the original entry to fix it")
         if t.get("excluded_from_balance") or t["type"].startswith("archive_"):
             raise HTTPException(status_code=409, detail="This row is a mirror or archive move and can't be fixed here")
         return t, reason
@@ -207,6 +210,11 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Pick a valid category type")
         if bucket not in BUCKETS:
             raise HTTPException(status_code=422, detail="Pick a valid bucket")
+        home = _TYPE_HOME.get(typ)
+        if home and body.bucket is None:
+            bucket = home
+        if home and bucket != home:
+            raise HTTPException(status_code=422, detail=f"{TYPES[typ]} entries belong in the {home.replace('_', ' ')} bucket")
         if (amount, typ, bucket) == (t["amount"], t["type"], t["bucket"]):
             raise HTTPException(status_code=422, detail="Nothing changed")
         rev = await reverse_row(db, user, t, reason, f"Fix · reversing {t.get('description') or t['type']}")
@@ -222,6 +230,8 @@ def build(db, get_user) -> APIRouter:
         if body.resident_id == t["resident_id"]:
             raise HTTPException(status_code=422, detail="That's the same resident")
         to = await resident_or_404(db, body.resident_id)
+        if to.get("status") == "archived":
+            raise HTTPException(status_code=422, detail="That resident is archived. Unarchive them first or pick another resident")
         rev = await reverse_row(db, user, t, reason, f"Moved to {to['first_name']} {to['last_name']} · {t.get('description') or t['type']}")
         new = await post_row(db, user, resident_id=to["id"], type=t["type"], bucket=t["bucket"], amount=t["amount"], direction=t["direction"],
                              description=t.get("description") or "", reference_id=t.get("reference_id"), reference_type=t.get("reference_type"),
