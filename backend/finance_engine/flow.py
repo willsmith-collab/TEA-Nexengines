@@ -2,8 +2,9 @@
 a 'needs attention' list, and super-admin fixes (void · fix amount/category · move resident · mark reviewed).
 Fixes never edit amounts: they post reversing + replacement rows through post_row / reverse_row."""
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -29,6 +30,11 @@ HELD = ("savings", "escrow", "checking")
 SOURCES = [("paychecks", "Paycheck"), ("penalties", "Penalty / NCN"), ("rent_roll", "Rent roll"), ("program_fees", "Program fee"), ("savings_requests", "Savings request"),
            ("director_credits", "Director credit"), ("fund_requests", "Fund request"), ("session_payouts", "Session payout"), ("payroll", "Payroll run"), ("invoices", "Invoice")]
 LIVE = {"excluded_from_balance": {"$ne": True}}
+SHORT = {"deposit": "Deposit", "withdrawal": "Cash out", "transfer": "Transfer", "fee": "Program fee", "payment": "Payment", "disbursement": "Disbursement",
+         "adjustment": "Adjustment", "correction": "Correction", "loan_taken": "Loan given", "loan_repaid": "Loan repaid", "savings_deposit": "Saved",
+         "savings_withdrawal": "Savings withdrawn", "penalty": "NCN / penalty", "paycheck_split": "Paycheck", "outside_income": "Outside income",
+         "recoupment": "Recoupment", "archive_sweep": "Archive sweep", "archive_return": "Archive return", "archive_redirect": "Archive redirect"}
+ET = ZoneInfo("America/New_York")
 _TYPE_HOME = {"loan_taken": "loan", "loan_repaid": "loan", "savings_deposit": "savings", "savings_withdrawal": "savings", "penalty": "penalty", "paycheck_split": "payroll"}
 
 
@@ -46,9 +52,38 @@ def month_range(month: str) -> tuple:
     return start.isoformat(), end.isoformat()
 
 
-def _in_month(month: str) -> dict:
+def friday(d: date) -> date:
+    return d + timedelta(days=(4 - d.weekday()) % 7)
+
+
+def period(month: Optional[str], week: Optional[str]) -> tuple:
+    """(from, to, label, prev_month, prev_week) for a month (YYYY-MM) or a Friday-ending week (any date in it)."""
+    if week:
+        try:
+            end = friday(date.fromisoformat(week))
+        except ValueError:
+            raise HTTPException(status_code=422, detail="week must be YYYY-MM-DD") from None
+        return (end - timedelta(days=6)).isoformat(), end.isoformat(), end.isoformat(), None, (end - timedelta(days=7)).isoformat()
+    if not month:
+        raise HTTPException(status_code=422, detail="Pick a month or a week")
     f, t = month_range(month)
-    return {"$gte": f, "$lte": f"{t}T23:59:59.999999+00:00"}
+    return f, t, month, (date.fromisoformat(f) - timedelta(days=1)).strftime("%Y-%m"), None
+
+
+def _et(ts: str) -> date:
+    try:
+        return datetime.fromisoformat(ts).astimezone(ET).date()
+    except (TypeError, ValueError):
+        return date.fromisoformat(ts[:10])
+
+
+async def received_map(db) -> dict:
+    """paycheck id → the ET date it came in (self-reported), so paycheck entries land in the week they were received."""
+    return {p["id"]: _et(p.get("self_reported_at") or p["created_at"]) async for p in db[C["paychecks"]].find({}, {"_id": 0, "id": 1, "self_reported_at": 1, "created_at": 1})}
+
+
+def eff_date(t: dict, recv: dict) -> date:
+    return recv.get(t.get("reference_id")) or _et(t["created_at"])
 
 
 def _r(v) -> float:
@@ -94,11 +129,23 @@ def build(db, get_user) -> APIRouter:
             out[g["_id"]] = _r(g["s"])
         return out
 
-    async def month_cats(month: str) -> dict:
+    async def rows_in(f: str, t: str, flt: dict, proj: Optional[dict] = None, recv: Optional[dict] = None) -> list:
+        recv = recv if recv is not None else await received_map(db)
+        lo, hi = (date.fromisoformat(f) - timedelta(days=21)).isoformat(), (date.fromisoformat(t) + timedelta(days=22)).isoformat()
+        fd, td = date.fromisoformat(f), date.fromisoformat(t)
+        out = []
+        async for x in T.find({**LIVE, **flt, "created_at": {"$gte": lo, "$lte": hi}}, proj or {"_id": 0}):
+            d = eff_date(x, recv)
+            if fd <= d <= td:
+                x["effective_date"] = d.isoformat()
+                out.append(x)
+        return out
+
+    async def month_cats(f: str, t: str, recv: dict) -> dict:
         agg = {k: {"in": 0.0, "out": 0.0, "count": 0} for k in CAT_KEYS}
-        async for t in T.find({**LIVE, "created_at": _in_month(month), "voided": {"$ne": True}, "void_of": None}, {"_id": 0, "type": 1, "bucket": 1, "amount": 1, "direction": 1}):
-            g = agg[cat_of(t)]
-            g["in" if t["direction"] == "credit" else "out"] += t["amount"]
+        for x in await rows_in(f, t, {"voided": {"$ne": True}, "void_of": None}, {"_id": 0, "type": 1, "bucket": 1, "amount": 1, "direction": 1, "reference_id": 1, "created_at": 1}, recv):
+            g = agg[cat_of(x)]
+            g["in" if x["direction"] == "credit" else "out"] += x["amount"]
             g["count"] += 1
         return agg
 
@@ -116,40 +163,46 @@ def build(db, get_user) -> APIRouter:
         while d <= today:
             out.append(d.strftime("%Y-%m"))
             d = (d + timedelta(days=32)).replace(day=1)
-        return {"months": out}
+        weeks, w = [], friday(start)
+        while w <= friday(date.today()):
+            weeks.append(w.isoformat())
+            w += timedelta(days=7)
+        return {"months": out, "weeks": weeks}
 
     @r.get("")
-    async def overview(month: str, user=Depends(get_user)):
+    async def overview(month: Optional[str] = None, week: Optional[str] = None, user=Depends(get_user)):
         sup(user)
-        f, t = month_range(month)
-        prev = (date.fromisoformat(f) - timedelta(days=1)).strftime("%Y-%m")
-        agg, pagg = await month_cats(month), await month_cats(prev)
-        held, pheld = await held_at(t), await held_at((date.fromisoformat(f) - timedelta(days=1)).isoformat())
+        f, t, label, pm, pw = period(month, week)
+        pf, pt, *_ = period(pm, pw)
+        recv = await received_map(db)
+        agg, pagg = await month_cats(f, t, recv), await month_cats(pf, pt, recv)
+        held, pheld = await held_at(t), await held_at(pt)
         cats = [{"key": k, "label": lbl, "in_label": il, "out_label": ol, "hint": h, "in": _r(agg[k]["in"]), "out": _r(agg[k]["out"]),
                  "net": _r(agg[k]["in"] - agg[k]["out"]), "count": agg[k]["count"]} for k, lbl, il, ol, h in CATS]
         hsum = lambda h: _r(sum(h.get(b, 0) for b in HELD))  # noqa: E731
-        return {"month": month, "date_from": f, "date_to": t, "categories": cats,
+        return {"month": month, "week": week and t, "kind": "week" if week else "month", "label": label, "date_from": f, "date_to": t, "categories": cats,
                 "summary": {**summary(agg), "held": hsum(held), "loans_out": _r(-held.get("loan", 0)), "held_by_bucket": {b: held.get(b, 0) for b in HELD}},
                 "previous": {**summary(pagg), "held": hsum(pheld), "loans_out": _r(-pheld.get("loan", 0))},
-                "attention": len(await attention_items(month))}
+                "attention": len(await attention_items(f, t))}
 
     async def rows_view(rows: list) -> list:
         nm = await names([x["resident_id"] for x in rows])
-        return [{**x, "category": cat_of(x), "resident_name": nm.get(x["resident_id"], {}).get("name", "—"), "type_label": TYPES.get(x["type"], x["type"])} for x in rows]
+        return [{**x, "category": cat_of(x), "resident_name": nm.get(x["resident_id"], {}).get("name", "—"), "type_label": SHORT.get(x["type"], x["type"])} for x in rows]
 
     @r.get("/category/{key}")
-    async def category(key: str, month: str, user=Depends(get_user)):
+    async def category(key: str, month: Optional[str] = None, week: Optional[str] = None, user=Depends(get_user)):
         sup(user)
         if key not in CAT_KEYS:
             raise HTTPException(status_code=404, detail="Unknown category")
-        flt = {**LIVE, "created_at": _in_month(month)}
+        f, t, *_ = period(month, week)
+        flt = {}
         if key == "archive":
             flt["type"] = {"$regex": "^archive_"}
         else:
             flt["bucket"] = {"$in": [b for b, c in BUCKET_CAT.items() if c == key]}
             flt["type"] = {"$not": {"$regex": "^archive_"}}
-        rows = await T.find(flt, {"_id": 0}).sort("created_at", -1).to_list(5000)
-        return {"category": key, "month": month, "transactions": await rows_view(rows)}
+        rows = sorted(await rows_in(f, t, flt), key=lambda x: (x["effective_date"], x["created_at"]), reverse=True)
+        return {"category": key, "month": month, "week": week, "transactions": await rows_view(rows)}
 
     async def txn_or_404(tid: str) -> dict:
         t = await T.find_one({"id": tid}, {"_id": 0})
@@ -239,11 +292,9 @@ def build(db, get_user) -> APIRouter:
         return {"ok": True, "reversal": rev, "replacement": new}
 
     # ── Needs attention ──
-    async def attention_items(month: str) -> list:
-        f, t = month_range(month)
-        rng = _in_month(month)
+    async def attention_items(f: str, t: str) -> list:
         items = []
-        rows = await T.find({**LIVE, "created_at": rng, "voided": {"$ne": True}, "void_of": None, "type": {"$nin": ["correction"]}}, {"_id": 0}).to_list(20000)
+        rows = await rows_in(f, t, {"voided": {"$ne": True}, "void_of": None, "type": {"$nin": ["correction"]}})
         nm = await names([x["resident_id"] for x in rows])
         groups = defaultdict(list)
         for x in rows:
@@ -266,7 +317,7 @@ def build(db, get_user) -> APIRouter:
                 bal[(g["_id"]["r"], g["_id"]["b"])] = g["s"]
         nb = await names([k[0] for k in bal])
         for (rid, b), v in bal.items():
-            items.append({"key": f"neg:{rid}:{b}:{month}", "kind": "negative", "title": f"Balance below $0 · {b} {v:,.2f}", "detail": f"Month-end {b} balance is negative",
+            items.append({"key": f"neg:{rid}:{b}:{t}", "kind": "negative", "title": f"Balance below $0 · {b} {v:,.2f}", "detail": f"Month-end {b} balance is negative",
                           "amount": _r(v), "resident_id": rid, "resident_name": nb.get(rid, {}).get("name", "—"), "bucket": b})
         async for p in db[C["paychecks"]].find({"status": {"$ne": "voided"}, "legacy_import": {"$ne": True}, "pay_period_end": {"$gte": f, "$lte": t}}, {"_id": 0}):
             s = sum((p.get("split") or {}).values())
@@ -300,9 +351,10 @@ def build(db, get_user) -> APIRouter:
         return [x for x in items if x["key"] not in reviewed]
 
     @r.get("/attention")
-    async def attention(month: str, user=Depends(get_user)):
+    async def attention(month: Optional[str] = None, week: Optional[str] = None, user=Depends(get_user)):
         sup(user)
-        items = await attention_items(month)
+        f, t, *_ = period(month, week)
+        items = await attention_items(f, t)
         order = {"duplicate": 0, "split": 1, "negative": 2, "archived": 3, "clearinghouse": 4, "overdue": 5}
         return {"month": month, "items": sorted(items, key=lambda x: (order[x["kind"]], -abs(x.get("amount") or 0)))}
 

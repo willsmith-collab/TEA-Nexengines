@@ -10,7 +10,9 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException
 
 from .common import C, RESIDENTS, require_super
-from .flow import month_range
+from typing import Optional
+
+from .flow import period
 
 RENT, CM = 175.0, 125.0
 ET = ZoneInfo("America/New_York")
@@ -84,9 +86,9 @@ def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/flow/dues", tags=["finance-flow"])
 
     @r.get("")
-    async def dues(month: str, user=Depends(get_user)):
+    async def dues(month: Optional[str] = None, week: Optional[str] = None, user=Depends(get_user)):
         require_super(user, "view rent and case management dues")
-        f, t = (date.fromisoformat(x) for x in month_range(month))
+        f, t = (date.fromisoformat(x) for x in period(month, week)[:2])
         res, paid = await _residents(db), await _paid(db)
         m = {"rent_expected": 0.0, "rent_collected": 0.0, "cm_expected": 0.0, "cm_collected": 0.0}
         for x in res:
@@ -103,7 +105,7 @@ def build(db, get_user) -> APIRouter:
         landlord_ids = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
         landlord_paid = sum([i.get("paid_amount") or 0 async for i in db[C["invoices"]].find({"vendor_id": {"$in": landlord_ids}, "voided": {"$ne": True}, "invoice_date": {"$lte": t.isoformat()}}, {"_id": 0, "paid_amount": 1})])
         lines = [_line(x, paid.get(x["id"], {})) for x in res if x["status"] == "active"]
-        return {"month": month, "rates": {"rent": RENT, "cm": CM}, "month_totals": {k: round(v, 2) for k, v in m.items()},
+        return {"month": month, "week": week and t.isoformat(), "rates": {"rent": RENT, "cm": CM}, "month_totals": {k: round(v, 2) for k, v in m.items()},
                 "to_date": {"rent_collected": round(rent_all, 2), "landlord_paid": round(landlord_paid, 2), "owed_to_landlord": round(rent_all - landlord_paid, 2),
                             "landlord_tracked": bool(landlord_ids), "cm_collected": round(cm_all, 2)},
                 "counts": {"active": len(lines), "rent_unpaid": sum(1 for x in lines if x["rent_weeks_behind"] >= 1), "cm_unpaid": sum(1 for x in lines if x["cm_weeks_behind"] >= 1)},

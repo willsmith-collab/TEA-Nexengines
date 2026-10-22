@@ -36,13 +36,13 @@ function Item({ x, onOpen, onReviewed }) {
 }
 
 /** Everything that looks out of place this month, with a way into each entry. */
-export function AttentionList({ month, onOpen, onChanged }) {
-  const [state, load] = useLoad(() => finApi.get("/flow/attention", { month }), [month]);
+export function AttentionList({ params, onOpen, onChanged }) {
+  const [state, load] = useLoad(() => finApi.get("/flow/attention", params), []);
   const [kind, setKind] = useState("all");
-  if (state.loading && !state.data) return <Loading testid="flow-att-loading" label="Checking the month…" />;
+  if (state.loading && !state.data) return <Loading testid="flow-att-loading" label="Checking…" />;
   if (state.error) return <ErrorBox testid="flow-att-error" error={state.error} onRetry={load} />;
   const items = state.data.items;
-  if (!items.length) return <Empty testid="flow-att-empty">Nothing looks out of place this month.</Empty>;
+  if (!items.length) return <Empty testid="flow-att-empty">Nothing looks out of place in this period.</Empty>;
   const counts = items.reduce((a, x) => ({ ...a, [x.kind]: (a[x.kind] || 0) + 1 }), {});
   const shown = kind === "all" ? items : items.filter((x) => x.kind === kind);
   const total = shown.reduce((s, x) => s + Math.abs(x.amount || 0), 0);

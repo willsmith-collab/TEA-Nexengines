@@ -10,13 +10,13 @@ import { AttentionList } from "@/components/nds/windows/finance/flow/AttentionLi
 import { PullReport } from "@/components/nds/windows/finance/flow/PullReport";
 import { DuesCard, DuesResident, DuesView } from "@/components/nds/windows/finance/flow/Dues";
 
-function Stat({ label, value, prev, hint, Icon, tone, testid }) {
+function Stat({ label, value, prev, hint, Icon, tone, testid, per }) {
   const diff = value - prev;
   return (
     <div data-testid={testid} className="p-4 rounded-md border border-white/10 bg-white/[0.03] space-y-1">
       <div className="flex items-center gap-2 nds-label-dim text-[9px]"><Icon className={`h-3.5 w-3.5 ${tone}`} />{label}</div>
       <div className={`font-mono text-xl sm:text-2xl tabular-nums ${tone}`}>{money(value)}</div>
-      <div className="text-[11px] text-nex-muted">{diff === 0 ? "Same as last month" : `${diff > 0 ? "▲" : "▼"} ${money(Math.abs(diff))} vs last month`}</div>
+      <div className="text-[11px] text-nex-muted">{diff === 0 ? `Same as last ${per}` : `${diff > 0 ? "▲" : "▼"} ${money(Math.abs(diff))} vs last ${per}`}</div>
       <div className="text-[10px] text-nex-muted/70 leading-snug">{hint}</div>
     </div>
   );
@@ -36,16 +36,16 @@ function CatCard({ c, onOpen }) {
   );
 }
 
-function Home({ d, go, month }) {
+function Home({ d, go, params }) {
   const s = d.summary;
   const p = d.previous;
   return (
     <div className="space-y-6" data-testid="flow-home">
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
-        <Stat testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} Icon={TrendingUp} tone="text-emerald-300" hint="Paychecks earned, deposits and loan repayments" />
-        <Stat testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} Icon={TrendingDown} tone="text-red-300" hint="Loans given, savings withdrawn, cash and payouts" />
-        <Stat testid="flow-stat-held" label="Held for residents" value={s.held} prev={p.held} Icon={PiggyBank} tone="text-nex-gold" hint={`Month-end savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
-        <Stat testid="flow-stat-loans" label="Loans outstanding" value={s.loans_out} prev={p.loans_out} Icon={Landmark} tone="text-sky-300" hint="What residents still owe on loans at month end" />
+        <Stat per={d.kind} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} Icon={TrendingUp} tone="text-emerald-300" hint="Paychecks earned, deposits and loan repayments" />
+        <Stat per={d.kind} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} Icon={TrendingDown} tone="text-red-300" hint="Loans given, savings withdrawn, cash and payouts" />
+        <Stat per={d.kind} testid="flow-stat-held" label="Held for residents" value={s.held} prev={p.held} Icon={PiggyBank} tone="text-nex-gold" hint={`Month-end savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
+        <Stat per={d.kind} testid="flow-stat-loans" label="Loans outstanding" value={s.loans_out} prev={p.loans_out} Icon={Landmark} tone="text-sky-300" hint="What residents still owe on loans at month end" />
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         <button type="button" onClick={() => go({ v: "attention" })} data-testid="flow-open-attention"
@@ -60,7 +60,7 @@ function Home({ d, go, month }) {
           <ArrowRight className="h-4 w-4 text-nex-gold" />
         </button>
       </div>
-      <DuesCard month={month} onOpen={() => go({ v: "dues" })} />
+      <DuesCard params={params} onOpen={() => go({ v: "dues" })} />
       <section className="space-y-3">
         <h3 className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">Where the money moved · tap a card to see every entry</h3>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{d.categories.map((c) => <CatCard key={c.key} c={c} onOpen={() => go({ v: "cat", cat: c })} />)}</div>
@@ -69,35 +69,46 @@ function Home({ d, go, month }) {
   );
 }
 
-function MonthBar({ months, month, setMonth }) {
-  const i = months.indexOf(month);
+const weekLabel = (w) => `Week ending ${new Date(`${w}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+
+function PeriodBar({ mode, setMode, items, value, setValue }) {
+  const i = items.indexOf(value);
+  const label = mode === "week" ? weekLabel : monthLabel;
   return (
-    <div className="flex items-center gap-2" data-testid="flow-month-bar">
-      <button type="button" disabled={i <= 0} onClick={() => setMonth(months[i - 1])} data-testid="flow-month-prev" aria-label="Previous month" className="p-2 rounded-sm border border-white/10 text-nex-muted hover:text-nex-gold disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
-      <select value={month} onChange={(e) => setMonth(e.target.value)} data-testid="flow-month-select" className="bg-transparent text-lg sm:text-xl font-semibold text-nex-silver outline-none cursor-pointer [color-scheme:dark]">
-        {months.map((m) => <option key={m} value={m} className="bg-black text-base">{monthLabel(m)}</option>)}</select>
-      <button type="button" disabled={i >= months.length - 1} onClick={() => setMonth(months[i + 1])} data-testid="flow-month-next" aria-label="Next month" className="p-2 rounded-sm border border-white/10 text-nex-muted hover:text-nex-gold disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
+    <div className="flex flex-wrap items-center gap-2" data-testid="flow-month-bar">
+      <div className="flex rounded-sm border border-white/10 overflow-hidden" role="tablist">{[["month", "Month"], ["week", "Week"]].map(([k, l]) => (
+        <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)} data-testid={`flow-mode-${k}`}
+          className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] ${mode === k ? "bg-nex-gold/15 text-nex-gold" : "text-nex-muted hover:text-nex-silver"}`}>{l}</button>))}</div>
+      <button type="button" disabled={i <= 0} onClick={() => setValue(items[i - 1])} data-testid="flow-month-prev" aria-label="Previous" className="p-2 rounded-sm border border-white/10 text-nex-muted hover:text-nex-gold disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
+      <select value={value} onChange={(e) => setValue(e.target.value)} data-testid="flow-month-select" className="bg-transparent text-base sm:text-xl font-semibold text-nex-silver outline-none cursor-pointer [color-scheme:dark] max-w-[15rem]">
+        {[...items].reverse().map((m) => <option key={m} value={m} className="bg-black text-base">{label(m)}</option>)}</select>
+      <button type="button" disabled={i >= items.length - 1} onClick={() => setValue(items[i + 1])} data-testid="flow-month-next" aria-label="Next" className="p-2 rounded-sm border border-white/10 text-nex-muted hover:text-nex-gold disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
     </div>
   );
 }
 
 const TITLE = { attention: "Needs attention", report: "Pull a report", txn: "Entry detail", dues: "Rent & case management" };
 
-/** Finance Report — one month at a time, as cards: in / out / held, categories, needs attention, fixes, reports. */
+/** Finance Report — one month or week at a time, as cards: in / out / held, categories, needs attention, fixes, reports. */
 export default function FinFlowContent() {
   const isSuper = useIsSuper();
   const [ms] = useLoad(() => (isSuper ? finApi.get("/flow/months") : Promise.resolve(null)), [isSuper]);
-  const [picked, setPicked] = useState(() => finPref.get("flow_month", ""));
-  const months = ms.data?.months || [];
-  const month = months.includes(picked) ? picked : months[months.length - 1];
+  const [mode, setModeRaw] = useState(() => finPref.get("flow_mode", "month"));
+  const [picked, setPicked] = useState(() => finPref.get(`flow_${finPref.get("flow_mode", "month")}`, ""));
+  const items = (mode === "week" ? ms.data?.weeks : ms.data?.months) || [];
+  const value = items.includes(picked) ? picked : items[items.length - 1];
+  const params = value ? { [mode]: value } : null;
+  const pkey = `${mode}:${value}`;
   const [stack, setStack] = useState([]);
   const [nonce, setNonce] = useState(0);
-  const [ov, reload] = useLoad(() => (month ? finApi.get("/flow", { month }) : Promise.resolve(null)), [month, nonce]);
+  const [ov, reload] = useLoad(() => (params ? finApi.get("/flow", params) : Promise.resolve(null)), [pkey, nonce]);
   if (!isSuper) return <Empty testid="flow-forbidden">Only a Super Admin can view the finance report.</Empty>;
   if (ms.error) return <ErrorBox testid="flow-error" error={ms.error} />;
   if (ov.error) return <ErrorBox testid="flow-error" error={ov.error} onRetry={reload} />;
-  if (!month || !ov.data) return <Loading testid="flow-loading" label="Building the month…" />;
-  const setMonth = (m) => { finPref.set("flow_month", m); setPicked(m); setStack((st) => (["dues", "dues_res", "report"].includes(st[st.length - 1]?.v) ? st : [])); };
+  if (!value || !ov.data) return <Loading testid="flow-loading" label={`Building the ${mode}…`} />;
+  const keep = (st) => (["dues", "dues_res", "report", "attention"].includes(st[st.length - 1]?.v) ? st : []);
+  const setValue = (m) => { finPref.set(`flow_${mode}`, m); setPicked(m); setStack(keep); };
+  const setMode = (m) => { finPref.set("flow_mode", m); setModeRaw(m); setPicked(finPref.get(`flow_${m}`, "")); setStack(keep); };
   const go = (v) => setStack((s) => [...s, v]);
   const top = stack[stack.length - 1];
   const openTxn = (id) => go({ v: "txn", id });
@@ -108,16 +119,16 @@ export default function FinFlowContent() {
         {top ? <button type="button" onClick={() => setStack((s) => s.slice(0, -1))} data-testid="flow-back" className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold"><ArrowLeft className="h-3.5 w-3.5" /> Back</button>
           : <Wallet className="h-4 w-4 text-nex-gold" />}
         {top && <span className="text-nex-silver font-semibold" data-testid="flow-view-title">{top.v === "cat" ? top.cat.label : top.v === "dues_res" ? top.name : TITLE[top.v]}</span>}
-        <div className="ml-auto"><MonthBar months={months} month={month} setMonth={setMonth} /></div>
+        <div className="ml-auto"><PeriodBar mode={mode} setMode={setMode} items={items} value={value} setValue={setValue} /></div>
       </div>
       <div className="flex-1 overflow-y-auto p-5">
-        {!top && <Home d={ov.data} go={go} month={month} />}
-        {top?.v === "dues" && <DuesView month={month} onResident={(x) => go({ v: "dues_res", id: x.id, name: x.name })} />}
+        {!top && <Home d={ov.data} go={go} params={params} />}
+        {top?.v === "dues" && <DuesView key={pkey} params={params} onResident={(x) => go({ v: "dues_res", id: x.id, name: x.name })} />}
         {top?.v === "dues_res" && <DuesResident rid={top.id} />}
-        {top?.v === "cat" && <CategoryList key={nonce} cat={ov.data.categories.find((c) => c.key === top.cat.key) || top.cat} month={month} onOpen={openTxn} />}
+        {top?.v === "cat" && <CategoryList key={`${pkey}:${nonce}`} cat={ov.data.categories.find((c) => c.key === top.cat.key) || top.cat} params={params} onOpen={openTxn} />}
         {top?.v === "txn" && <TxnDetail id={top.id} onOpen={openTxn} onChanged={changed} />}
-        {top?.v === "attention" && <AttentionList key={nonce} month={month} onOpen={openTxn} onChanged={changed} />}
-        {top?.v === "report" && <PullReport from={ov.data.date_from} to={ov.data.date_to} categories={ov.data.categories} />}
+        {top?.v === "attention" && <AttentionList key={`${pkey}:${nonce}`} params={params} onOpen={openTxn} onChanged={changed} />}
+        {top?.v === "report" && <PullReport key={pkey} from={ov.data.date_from} to={ov.data.date_to} categories={ov.data.categories} />}
       </div>
     </div>
   );

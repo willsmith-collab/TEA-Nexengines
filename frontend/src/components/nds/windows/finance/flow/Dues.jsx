@@ -10,8 +10,8 @@ const Box = ({ label, value, sub, tone = "text-nex-silver", testid }) => (
 );
 
 /** Home card: this month's rent + case management, and how many residents are behind. */
-export function DuesCard({ month, onOpen }) {
-  const [s] = useLoad(() => finApi.get("/flow/dues", { month }), [month]);
+export function DuesCard({ params, onOpen }) {
+  const [s] = useLoad(() => finApi.get("/flow/dues", params), [JSON.stringify(params)]);
   const d = s.data;
   return (
     <button type="button" onClick={onOpen} data-testid="flow-open-dues" className="w-full text-left p-5 rounded-md border border-sky-400/30 bg-sky-500/[0.05] hover:bg-sky-500/10 transition-colors space-y-3">
@@ -19,9 +19,9 @@ export function DuesCard({ month, onOpen }) {
         {d && <span className="text-xs text-nex-muted">{d.counts.rent_unpaid} behind on rent · {d.counts.cm_unpaid} behind on case mgmt</span>}</div>
       {!d ? <div className="text-xs text-nex-muted">Loading…</div> : (
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 text-sm">
-          <div><div className="nds-label-dim text-[9px]">Rent collected · month</div><div className="font-mono text-sky-200">{money(d.month_totals.rent_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.rent_expected)}</span></div></div>
+          <div><div className="nds-label-dim text-[9px]">Rent collected · {d.week ? "week" : "month"}</div><div className="font-mono text-sky-200">{money(d.month_totals.rent_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.rent_expected)}</span></div></div>
           <div><div className="nds-label-dim text-[9px]">Owed to landlord</div><div className="font-mono text-orange-200">{money(d.to_date.owed_to_landlord)}</div></div>
-          <div><div className="nds-label-dim text-[9px]">Case mgmt collected · month</div><div className="font-mono text-emerald-300">{money(d.month_totals.cm_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.cm_expected)}</span></div></div>
+          <div><div className="nds-label-dim text-[9px]">Case mgmt collected · {d.week ? "week" : "month"}</div><div className="font-mono text-emerald-300">{money(d.month_totals.cm_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.cm_expected)}</span></div></div>
           <div><div className="nds-label-dim text-[9px]">Case mgmt to date</div><div className="font-mono text-emerald-300">{money(d.to_date.cm_collected)}</div></div>
         </div>)}
     </button>
@@ -41,8 +41,9 @@ function ResCard({ x, onOpen }) {
 }
 
 /** Who owes what: totals plus every active resident as a card, behind first. */
-export function DuesView({ month, onResident }) {
-  const [s, load] = useLoad(() => finApi.get("/flow/dues", { month }), [month]);
+export function DuesView({ params, onResident }) {
+  const [s, load] = useLoad(() => finApi.get("/flow/dues", params), []);
+  const per = params.week ? "week" : "month";
   const [q, setQ] = useState("");
   const [only, setOnly] = useState("behind");
   if (s.loading && !s.data) return <Loading testid="flow-dues-loading" />;
@@ -53,9 +54,9 @@ export function DuesView({ month, onResident }) {
   return (
     <div className="space-y-5" data-testid="flow-dues">
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
-        <Box testid="flow-dues-rent-month" label="Rent collected this month" value={money(d.month_totals.rent_collected)} sub={`Expected ${money(d.month_totals.rent_expected)} · $175 / week`} tone="text-sky-200" />
+        <Box testid="flow-dues-rent-month" label={`Rent collected this ${per}`} value={money(d.month_totals.rent_collected)} sub={`Expected ${money(d.month_totals.rent_expected)} · $175 / week`} tone="text-sky-200" />
         <Box testid="flow-dues-landlord" label="Rent owed to landlord (to date)" value={money(d.to_date.owed_to_landlord)} sub={`Collected ${money(d.to_date.rent_collected)} − paid to landlord ${money(d.to_date.landlord_paid)}`} tone="text-orange-200" />
-        <Box testid="flow-dues-cm-month" label="Case mgmt collected this month" value={money(d.month_totals.cm_collected)} sub={`Expected ${money(d.month_totals.cm_expected)} · $125 / week`} tone="text-emerald-300" />
+        <Box testid="flow-dues-cm-month" label={`Case mgmt collected this ${per}`} value={money(d.month_totals.cm_collected)} sub={`Expected ${money(d.month_totals.cm_expected)} · $125 / week`} tone="text-emerald-300" />
         <Box testid="flow-dues-cm-total" label="Case mgmt collected (to date)" value={money(d.to_date.cm_collected)} tone="text-emerald-300" />
       </div>
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">

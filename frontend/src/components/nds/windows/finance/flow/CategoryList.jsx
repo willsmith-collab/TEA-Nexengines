@@ -5,8 +5,8 @@ import { Empty, ErrorBox, field, Loading, useLoad } from "@/components/nds/windo
 import { TxnCard } from "@/components/nds/windows/finance/flow/TxnCard";
 
 /** Every entry in one category for the month, as cards. */
-export function CategoryList({ cat, month, onOpen }) {
-  const [state, load] = useLoad(() => finApi.get(`/flow/category/${cat.key}`, { month }), [cat.key, month]);
+export function CategoryList({ cat, params, onOpen }) {
+  const [state, load] = useLoad(() => finApi.get(`/flow/category/${cat.key}`, params), [cat.key]);
   const [q, setQ] = useState("");
   const [dir, setDir] = useState("all");
   const [showVoid, setShowVoid] = useState(false);

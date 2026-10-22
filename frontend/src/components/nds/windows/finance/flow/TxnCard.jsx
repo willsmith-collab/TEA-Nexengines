@@ -35,7 +35,7 @@ export function TxnCard({ t, onOpen }) {
         <div className={`font-mono text-sm tabular-nums ${t.voided ? "line-through text-nex-muted" : credit ? "text-emerald-300" : "text-red-300"}`}>{credit ? "+" : "−"}{money(t.amount).replace("−", "")}</div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-nex-muted">
-        <span>{day(t.created_at)}</span><span>·</span><span className="break-all">{t.type_label}</span><TxnFlags t={t} />
+        <span>{day(t.effective_date || t.created_at)}</span><span>·</span><span className="break-all">{t.type_label}</span><TxnFlags t={t} />
         {(t.original_txn_id || t.void_of) && <GitBranch className="h-3 w-3" />}
       </div>
     </button>
