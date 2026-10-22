@@ -1,0 +1,154 @@
+# Finance Report: Rent & case management dues (iteration 175) — independent recomputation of math from Mongo
+import os
+from collections import defaultdict
+from datetime import date, timedelta
+
+import pytest
+import requests
+from dotenv import load_dotenv
+from pymongo import MongoClient
+
+load_dotenv("/app/frontend/.env")
+load_dotenv("/app/backend/.env")
+BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
+db = MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
+MONTH = "2026-10"
+
+
+def _sign(identifier, pin, group):
+    s = requests.Session()
+    r = s.post(f"{BASE_URL}/api/auth/sign-in", json={"identifier": identifier, "pin": pin, "group": group})
+    assert r.status_code == 200, r.text
+    tok = r.json().get("token") or r.json().get("access_token")
+    if tok:
+        s.headers["Authorization"] = f"Bearer {tok}"
+    return s
+
+
+@pytest.fixture(scope="module")
+def sa():
+    return _sign("qa.sa@theexchangealliance.org", "246810", "staff")
+
+
+@pytest.fixture(scope="module")
+def partner():
+    return _sign("qa.partner@theexchangealliance.org", "123456", "partner")
+
+
+@pytest.fixture(scope="module")
+def dues(sa):
+    r = sa.get(f"{BASE_URL}/api/fin/flow/dues", params={"month": MONTH})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _d(v):
+    try:
+        return date.fromisoformat(str(v)[:10]) if v else None
+    except ValueError:
+        return None
+
+
+def _fri(d):
+    return d + timedelta(days=(4 - d.weekday()) % 7)
+
+
+def _expected(rid):
+    r = db.re_residents.find_one({"id": rid}, {"_id": 0})
+    today = date.today()
+    mi = _d(r.get("intake_date")) or _d(r.get("created_at")) or today
+    f, n = _fri(mi), 0
+    while f <= today:
+        n += 1
+        f += timedelta(days=7)
+    rent = cm = 0.0
+    for p in db.fin_paychecks.find({"resident_id": rid, "status": "verified", "archived": {"$ne": True}}):
+        if _d(p.get("pay_period_end")):
+            s = p.get("split") or {}
+            rent += s.get("rent", 0) or 0
+            cm += s.get("case_management", 0) or 0
+    return n, rent, cm
+
+
+class TestDuesAccess:
+    def test_partner_forbidden(self, partner):
+        assert partner.get(f"{BASE_URL}/api/fin/flow/dues", params={"month": MONTH}).status_code == 403
+
+    def test_partner_forbidden_resident(self, partner, dues):
+        rid = dues["residents"][0]["id"]
+        assert partner.get(f"{BASE_URL}/api/fin/flow/dues/{rid}").status_code == 403
+
+    @pytest.mark.parametrize("m", ["abc", "2026-13", "2026"])
+    def test_bad_month(self, sa, m):
+        assert sa.get(f"{BASE_URL}/api/fin/flow/dues", params={"month": m}).status_code == 422
+
+    def test_unknown_resident_404(self, sa):
+        assert sa.get(f"{BASE_URL}/api/fin/flow/dues/nope-xyz").status_code == 404
+
+
+class TestDuesShape:
+    def test_structure(self, dues):
+        assert set(dues["month_totals"]) >= {"rent_expected", "rent_collected", "cm_expected", "cm_collected"}
+        assert set(dues["to_date"]) >= {"rent_collected", "landlord_paid", "owed_to_landlord", "cm_collected"}
+        assert set(dues["counts"]) >= {"active", "rent_unpaid", "cm_unpaid"}
+        assert dues["rates"] == {"rent": 175.0, "cm": 125.0}
+
+    def test_active_only_and_counts(self, dues):
+        active = db.re_residents.count_documents({"status": "active"})
+        assert dues["counts"]["active"] == len(dues["residents"]) == active
+        assert all(x["status"] == "active" for x in dues["residents"])
+        assert dues["counts"]["rent_unpaid"] == sum(1 for x in dues["residents"] if x["rent_weeks_behind"] >= 1)
+        assert dues["counts"]["cm_unpaid"] == sum(1 for x in dues["residents"] if x["cm_weeks_behind"] >= 1)
+
+    def test_sorted_most_behind(self, dues):
+        tot = [x["rent_behind"] + x["cm_behind"] for x in dues["residents"]]
+        assert tot == sorted(tot, reverse=True)
+
+    def test_owed_to_landlord(self, dues):
+        t = dues["to_date"]
+        assert round(t["rent_collected"] - t["landlord_paid"], 2) == t["owed_to_landlord"]
+
+    def test_month_expected_multiple_of_rates(self, dues):
+        m = dues["month_totals"]
+        assert m["rent_expected"] % 175 == 0 and m["cm_expected"] % 125 == 0
+        assert m["rent_expected"] / 175 == m["cm_expected"] / 125
+
+    def test_month_switch_changes(self, sa, dues):
+        r = sa.get(f"{BASE_URL}/api/fin/flow/dues", params={"month": "2026-09"})
+        assert r.status_code == 200
+        assert r.json()["counts"] == dues["counts"]  # to-date counts independent of month
+
+
+class TestDuesMath:
+    def test_per_resident_math(self, dues):
+        checked = 0
+        for x in dues["residents"][:2] + dues["residents"][-2:]:
+            n, rent, cm = _expected(x["id"])
+            assert x["weeks"] == n, x
+            assert x["rent_owed"] == n * 175
+            assert x["cm_owed"] == n * 125
+            assert abs(x["rent_paid"] - rent) < 0.01
+            assert abs(x["cm_paid"] - cm) < 0.01
+            assert abs(x["rent_behind"] - max(n * 175 - rent, 0)) < 0.01
+            assert x["rent_weeks_behind"] == int(max(n * 175 - rent, 0) // 175)
+            assert abs(x["cm_behind"] - max(n * 125 - cm, 0)) < 0.01
+            assert x["cm_weeks_behind"] == int(max(n * 125 - cm, 0) // 125)
+            checked += 1
+        assert checked >= 2
+
+    def test_resident_weekly_running_balance(self, sa, dues):
+        for x in dues["residents"][:2] + dues["residents"][-1:]:
+            r = sa.get(f"{BASE_URL}/api/fin/flow/dues/{x['id']}")
+            assert r.status_code == 200
+            d = r.json()
+            assert d["rent_behind"] == x["rent_behind"] and d["cm_behind"] == x["cm_behind"]
+            rows = d["weeks_detail"]
+            assert sum(1 for w in rows if w["due"]) == d["weeks"]
+            assert rows == sorted(rows, key=lambda w: w["week_ending"], reverse=True)
+            last = rows[0]
+            assert abs(last["rent_balance"] - (d["rent_owed"] - d["rent_paid"])) < 0.01
+            assert abs(last["cm_balance"] - (d["cm_owed"] - d["cm_paid"])) < 0.01
+            if last["rent_balance"] >= 0:
+                assert abs(last["rent_balance"] - d["rent_behind"]) < 0.01
+            for w in rows:
+                assert date.fromisoformat(w["week_ending"]).weekday() == 4

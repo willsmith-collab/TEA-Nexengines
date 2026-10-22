@@ -766,3 +766,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Reports: new "category" report + PDF export for every report (/fin/reports/{name}/pdf, reportlab).
 - nex_os migration fin_report_flow refreshes cap_fin_15 label. TYPES correction label -> "Correction / reversal".
 - Tested iteration_174 (backend 26/26, frontend after 2 tester fixes). Post-test fixes self-verified via curl.
+
+## 2026-06 — Rent & case management dues (Finance Report card)
+- finance_engine/dues.py: /api/fin/flow/dues?month= and /dues/{rid}. Owed = $175 rent + $125 CM per Friday-ending week from intake_date (to today/archive); paid = verified non-archived paycheck split.rent / split.case_management. Owed to landlord = rent collected − landlord-vendor invoice payments.
+- Frontend Dues.jsx: home DuesCard, DuesView (totals, counts behind, resident cards, filters), DuesResident weekly cards. Tested iteration_175 (100% backend; minor UI fixes applied after).

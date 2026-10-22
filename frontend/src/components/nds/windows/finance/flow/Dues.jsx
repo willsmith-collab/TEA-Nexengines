@@ -58,7 +58,7 @@ export function DuesView({ month, onResident }) {
         <Box testid="flow-dues-cm-month" label="Case mgmt collected this month" value={money(d.month_totals.cm_collected)} sub={`Expected ${money(d.month_totals.cm_expected)} · $125 / week`} tone="text-emerald-300" />
         <Box testid="flow-dues-cm-total" label="Case mgmt collected (to date)" value={money(d.to_date.cm_collected)} tone="text-emerald-300" />
       </div>
-      <div className="grid gap-3 grid-cols-3">
+      <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
         <Box testid="flow-dues-count-rent" label="Not paid up on rent" value={`${d.counts.rent_unpaid} of ${d.counts.active}`} tone="text-red-300" />
         <Box testid="flow-dues-count-cm" label="Not paid up on case mgmt" value={`${d.counts.cm_unpaid} of ${d.counts.active}`} tone="text-red-300" />
         <Box testid="flow-dues-total-behind" label="Total behind" value={money(d.residents.reduce((a, x) => a + x.rent_behind + x.cm_behind, 0))} tone="text-red-300" />
@@ -90,7 +90,7 @@ export function DuesResident({ rid }) {
         const missed = w.due && (w.rent_paid < 175 || w.cm_paid < 125);
         return (
           <div key={w.week_ending} data-testid={`flow-duesr-week-${w.week_ending}`} className={`p-3 rounded-md border text-sm space-y-1 ${missed ? "border-red-400/30 bg-red-500/[0.04]" : "border-white/10"}`}>
-            <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1">Week ending {day(w.week_ending)}</span>{!w.due ? <Chip tone="blue">Paid ahead</Chip> : missed ? <Chip tone="red">Short</Chip> : <Chip tone="green">Paid</Chip>}</div>
+            <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1">Week ending {day(w.week_ending)}</span>{!w.due ? <Chip tone="blue">{new Date(`${w.week_ending}T12:00:00`) > new Date() ? "This week" : "Paid ahead"}</Chip> : missed ? <Chip tone="red">Short</Chip> : <Chip tone="green">Paid</Chip>}</div>
             <div className="grid grid-cols-2 gap-2 text-xs text-nex-muted"><span>Rent <span className="font-mono text-nex-silver">{money(w.rent_paid)}</span></span><span>Case mgmt <span className="font-mono text-nex-silver">{money(w.cm_paid)}</span></span>
               <span>Rent balance <span className={`font-mono ${w.rent_balance > 0 ? "text-red-300" : "text-emerald-300"}`}>{money(w.rent_balance)}</span></span><span>CM balance <span className={`font-mono ${w.cm_balance > 0 ? "text-red-300" : "text-emerald-300"}`}>{money(w.cm_balance)}</span></span></div>
           </div>);

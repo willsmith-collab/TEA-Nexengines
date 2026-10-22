@@ -97,7 +97,7 @@ export default function FinFlowContent() {
   if (ms.error) return <ErrorBox testid="flow-error" error={ms.error} />;
   if (ov.error) return <ErrorBox testid="flow-error" error={ov.error} onRetry={reload} />;
   if (!month || !ov.data) return <Loading testid="flow-loading" label="Building the month…" />;
-  const setMonth = (m) => { finPref.set("flow_month", m); setPicked(m); setStack([]); };
+  const setMonth = (m) => { finPref.set("flow_month", m); setPicked(m); setStack((st) => (["dues", "dues_res", "report"].includes(st[st.length - 1]?.v) ? st : [])); };
   const go = (v) => setStack((s) => [...s, v]);
   const top = stack[stack.length - 1];
   const openTxn = (id) => go({ v: "txn", id });

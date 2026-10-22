@@ -1,0 +1,33 @@
+{
+  "summary": "Tested the Rent & case management dues feature on the Finance Report. Backend: new pytest suite test_fin_dues.py has 14 tests and all 14 pass. It covers partner 403 on both endpoints, 422 for bad months (abc, 2026-13, 2026) and 404 for an unknown resident id. It also recomputes the per-resident math straight from Mongo for 4 residents (2 most behind, 2 least behind): weeks, owed, paid, behind and weeks behind for rent and case management all match. Other checks that pass: owed_to_landlord = rent_collected - landlord_paid; counts match residents with weeks behind >= 1; list contains active residents only, sorted most behind first; weekly running balances end at owed - paid and equal rent_behind; every week_ending is a Friday. October month totals (rent 5475.30, case mgmt 4443.75) also match a separate Mongo recomputation. Frontend (QA SA, 1920 and 390 wide): the home card shows correct numbers (37/37 behind; $5,475.30 of $18,550; owed to landlord $32,134.89; case mgmt $4,443.75 of $13,250 this month and $33,343.74 to date). The dues view shows all 7 boxes. Filters work (behind 37 / rent 37 / cm 37 / all 38), search works, the empty state shows, and resident drill-down shows 23 weekly cards for Kenneth Brown with balances matching the backend. Back button works. Switching month updates totals (Sep: $7,403.13 of $24,850). Regression: the home stat cards, attention, pull report and 8 category cards still render. Mobile 390: no horizontal page overflow.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FinFlowContent MonthBar while in dues view", "issue": "Changing month from inside the dues view (or a resident's weekly view) runs setMonth, which calls setStack([]). The user is sent back to the Finance Report home and has to open the card again. The spec says month switching should update the totals inside the dues view.", "selector": "[data-testid=flow-month-prev]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dues view, mobile 390", "issues": ["The 'Total behind' box ($51,192.91) in the 3-column count row overflows or clips its box. The 'Not paid up on case mgmt' label wraps onto 4 lines. Suggest grid-cols-1 sm:grid-cols-3, or a smaller text size on mobile."]},
+      {"screen": "Resident weekly view", "issues": ["The current week, whose Friday is after today, shows a 'PAID AHEAD' chip when a paycheck for it already exists (Kenneth Brown, week ending Oct 23, today Oct 22). The math is consistent, because the week is not due yet, but the label may confuse staff. Consider 'This week' or counting the in-progress week as due."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_dues.py", "/app/test_reports/pytest/pytest_dues.xml"],
+  "action_items": [
+    "Keep the dues view or resident view when the month changes, e.g. only reset the stack for category, attention or txn views. Or accept and document the current behaviour.",
+    "Fix 'Total behind' overflowing on mobile 390 in the dues count row.",
+    "Optional: rename the 'Paid ahead' chip for the in-progress current week."
+  ],
+  "critical_code_review_comments": [
+    "dues.py _paid: p['resident_id'] raises KeyError if a verified paycheck has no resident_id. None exist today, but .get() would be safer.",
+    "dues.py: x['status'] is used directly. All residents currently have a status, but .get('status') would be more defensive.",
+    "dues.py: to_date sums count paychecks from all residents, including archived ones, while counts and the resident list are active only. That is correct for money owed to the landlord, but the UI sub-labels could make this clearer.",
+    "The whole fin_paychecks collection and all residents are scanned on every request (the card and the view each make a call). Fine at the current size of 38 residents."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_dues.py"],
+  "success_rate": {"backend": "100% (14/14)", "frontend": "95% (all flows work; 1 minor UX issue and 1 mobile design issue)"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810 (staff); QA partner qa.partner@theexchangealliance.org PIN 123456 (partner)",
+  "seed_data_creation": "None (read-only feature)",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Today in the env is 2026-10-22. Open the window: set localStorage nex_token from sign-in, go to /admin, click [data-testid=nds-cap-pop-cap_fin_15], then [data-testid=flow-open-dues]. test_fin_dues.py recomputes the math independently from Mongo (re_residents, fin_paychecks) and is read-only. Charisse Farris is the only paid-up active resident; Kenneth Brown is the most behind."
+}
