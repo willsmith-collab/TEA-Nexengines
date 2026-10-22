@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from .access import history_entry
+from .access import resident_scope, history_entry
 from .common import C, GOV_ID_KEYS, GOV_ID_STATUSES, PHASES, RESIDENT_STATUSES, actor, assert_bed_free, \
     encrypt, get_or_404, new_id, now, public_resident
 
@@ -130,6 +130,7 @@ def build(db, get_user) -> APIRouter:
     @r.get("")
     async def list_residents(status: str = Query("all"), q: str = "", user=Depends(get_user)):  # noqa: ARG001
         flt = {} if status == "all" else {"status": {"$ne": "active"}} if status == "inactive" else {"status": status}
+        flt.update(resident_scope(user))
         docs = await db[C["residents"]].find(flt, {"_id": 0}).sort("last_name", 1).to_list(2000)
         props = {p["id"]: p for p in await db[C["properties"]].find({}, {"_id": 0}).to_list(500)}
         out = []

@@ -1,3 +1,5 @@
+import axios from "axios";
+import { useAuth } from "@/lib/auth";
 import React, { useState } from "react";
 import { TeaWordmark } from "@/components/TeaWordmark";
 import { useNavigate } from "react-router-dom";
@@ -19,6 +21,7 @@ export const goldBtn = "w-full inline-flex items-center justify-center gap-2 rou
 
 export default function PartnerLoginPage() {
   const nav = useNavigate();
+  const { applySession } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -26,7 +29,13 @@ export default function PartnerLoginPage() {
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true); setError(null);
-    try { const d = await portalApi.post("/auth/login", { email, password }); localStorage.setItem(PARTNER_TOKEN_KEY, d.token); nav("/partner"); }
+    try {
+      const d = await portalApi.post("/auth/login", { email, password });
+      localStorage.setItem(PARTNER_TOKEN_KEY, d.token);
+      const desk = await axios.post(`${process.env.REACT_APP_BACKEND_URL}/api/auth/partner-desk`, null, { headers: { Authorization: `Bearer ${d.token}` } });
+      applySession(desk.data.token, desk.data.user);
+      nav("/admin");
+    }
     catch (err) { setError(parErr(err)); } finally { setBusy(false); }
   };
   return (

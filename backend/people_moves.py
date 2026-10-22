@@ -52,6 +52,18 @@ def build(db, get_user, hash_password) -> APIRouter:
             raise HTTPException(status_code=404, detail="Person not found")
         return d
 
+    async def _group(kind: str, d: dict) -> list:
+        """The source plus every record linked to it, following links of links."""
+        seen, todo = {(kind, d["id"])}, list(d.get("linked_accounts") or [])
+        while todo:
+            ln = todo.pop()
+            if (ln["kind"], ln["id"]) in seen:
+                continue
+            seen.add((ln["kind"], ln["id"]))
+            x = await db[COLL[ln["kind"]]].find_one({"id": ln["id"]}, {"_id": 0, "linked_accounts": 1})
+            todo += (x or {}).get("linked_accounts") or []
+        return [{"kind": k, "id": i} for k, i in seen]
+
     @r.get("/move-options")
     async def options(user=Depends(get_user)):
         _need(user)
@@ -59,7 +71,8 @@ def build(db, get_user, hash_password) -> APIRouter:
         return {"roles": await db.sys_roles.find({}, {"_id": 0, "id": 1, "title": 1, "audience": 1}).to_list(200), "partner_types": list(TYPES)}
 
     @r.get("/{kind}/{pid}/links")
-    async def links(kind: Kind, pid: str, user=Depends(get_user)):  # noqa: ARG001
+    async def links(kind: Kind, pid: str, user=Depends(get_user)):
+        _need(user)
         d = await _get(kind, pid)
         out = []
         for ln in d.get("linked_accounts") or []:
@@ -74,13 +87,14 @@ def build(db, get_user, hash_password) -> APIRouter:
         if body.from_kind == body.to_kind:
             raise HTTPException(status_code=422, detail="Pick a different type to move them to")
         src = await _get(body.from_kind, body.from_id)
-        if any(ln["kind"] == body.to_kind for ln in src.get("linked_accounts") or []):
+        group = await _group(body.from_kind, src)
+        if any(ln["kind"] == body.to_kind for ln in group):
             raise HTTPException(status_code=409, detail=f"They already have a linked {body.to_kind} record")
         p = _person(body.from_kind, src)
         email = (body.email or p["email"] or "").strip().lower()
         name = f"{p['first_name']} {p['last_name']}".strip()
         nid, ts, by = str(uuid.uuid4()), _now(), {"id": user.get("id"), "name": user.get("name"), "email": user.get("email")}
-        link_back = [{"kind": body.from_kind, "id": body.from_id}]
+        link_back = group
         if body.to_kind in ("staff", "partner"):
             if "@" not in email:
                 raise HTTPException(status_code=422, detail="An email is needed to sign in")
@@ -123,7 +137,8 @@ def build(db, get_user, hash_password) -> APIRouter:
                                               "mobile_phone_enc": encrypt(ph), "mobile_phone_hash": h, "mobile_phone_last4": ph[-4:],
                                               "linked_accounts": link_back, "created_by": by, "created_at": ts, "updated_at": ts,
                                               "history": [{"at": ts, "by": by, "from": None, "to": "active", "note": f"Moved from {body.from_kind}"}]})
-        await db[COLL[body.from_kind]].update_one({"id": body.from_id}, {"$push": {"linked_accounts": {"kind": body.to_kind, "id": nid}}})
+        for ln in group:  # everyone in the linked group points at the new record too
+            await db[COLL[ln["kind"]]].update_one({"id": ln["id"]}, {"$addToSet": {"linked_accounts": {"kind": body.to_kind, "id": nid}}})
         await db.sys_audit.insert_one({"id": str(uuid.uuid4()), "action": "person_moved", "from": {"kind": body.from_kind, "id": body.from_id},
                                        "to": {"kind": body.to_kind, "id": nid}, "by": by, "at": ts})
         return {"kind": body.to_kind, "id": nid, "name": name}

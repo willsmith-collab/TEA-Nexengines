@@ -5,7 +5,7 @@ from typing import List, Literal, Optional
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 
 COLL = "sys_roles"
@@ -43,6 +43,8 @@ def _catalog() -> dict:
 
 async def apply_staff_role(db, user: dict) -> dict:
     """Merge the user's role into their effective permissions and visible cards (super admins always see everything)."""
+    if user.get("role") == "partner_user":
+        return await apply_partner_desk(db, user)
     role = user.get("role_id") and await db[COLL].find_one({"id": user["role_id"], "audience": "staff"}, {"_id": 0})
     if not role:
         return user
@@ -79,7 +81,9 @@ def build(db, require_sa) -> APIRouter:
 
     @r.get("")
     async def list_roles():
-        return {"roles": await db[COLL].find({}, {"_id": 0}).sort("created_at", 1).to_list(200), "catalog": _catalog(),
+        sch = await db.nex_os_schema.find_one({}, {"_id": 0, "capabilities_template": 1}) or {}
+        cards = [{"id": c["id"], "label": c.get("title") or c.get("label") or c["id"], "vertical_id": c.get("vertical_id")} for c in sch.get("capabilities_template") or []]
+        return {"roles": await db[COLL].find({}, {"_id": 0}).sort("created_at", 1).to_list(200), "catalog": _catalog(), "cards": cards,
                 "people": {"staff": await _people("staff"), "partner": await _people("partner")}}
 
     @r.post("", status_code=201)
@@ -90,7 +94,7 @@ def build(db, require_sa) -> APIRouter:
         if await db[COLL].find_one({"title": {"$regex": f"^{re.escape(title)}$", "$options": "i"}, "audience": body.audience}):
             raise HTTPException(status_code=409, detail="A role with that title already exists")
         _check(body.audience, body.permissions)
-        doc = {"id": str(uuid.uuid4()), **body.model_dump(), "title": title, "cards": body.cards if body.audience == "staff" else None,
+        doc = {"id": str(uuid.uuid4()), **body.model_dump(), "title": title, "cards": body.cards if body.audience == "staff" or body.cards is not None else list(DEFAULT_PARTNER_CARDS),
                "created_by": {"id": user.get("id"), "name": user.get("name")}, "created_at": _now(), "updated_at": _now()}
         await db[COLL].insert_one(dict(doc))
         return doc
@@ -142,3 +146,77 @@ async def seed_leadership(db) -> None:
     await db[COLL].insert_one({"id": str(uuid.uuid4()), "title": "Leadership", "audience": "staff", "description": "Above staff — higher permissions",
                                "permissions": sorted(_catalog()["staff"]), "cards": None, "created_by": {"id": None, "name": "System"},
                                "created_at": _now(), "updated_at": _now()})
+
+
+PARTNER_BLOCKED = ("/api/console", "/api/admin", "/api/roles", "/api/people", "/api/sms", "/api/re/sa", "/api/re/mistakes", "/api/fin")
+
+
+def partner_path_ok(path: str, user: dict) -> bool:
+    """Partners on the desk can't reach admin/money APIs — money only if the SA gave them a Finance card."""
+    cards = user.get("visible_cards")
+    if path.startswith("/api/fin") and (cards is None or any(c.startswith("cap_fin") for c in cards)):
+        return True
+    return not path.startswith(PARTNER_BLOCKED)
+
+
+DEFAULT_PARTNER_CARDS = ["cap_00", "cap_sch_01", "cap_doc_center"]  # Campus Resident, Calendar, Documents
+
+
+async def partner_desk_user(db, partner: dict) -> dict:
+    """The TEA-desktop account behind a partner sign-in (no password of its own; only reachable via partner login)."""
+    uid = f"par-{partner['id']}"
+    await db.users.update_one({"id": uid}, {"$set": {"email": f"{partner['id']}@partner.desk", "name": f"{partner['first_name']} {partner['last_name']}".strip(),
+                                                    "role": "partner_user", "partner_id": partner["id"], "status": "active"},
+                                           "$setOnInsert": {"created_at": _now(), "password_hash": None, "staff_permissions": []}}, upsert=True)
+    return await db.users.find_one({"id": uid}, {"_id": 0, "password_hash": 0})
+
+
+async def apply_partner_desk(db, user: dict) -> dict:
+    """Partner on the TEA desktop: cards = partner role's cards (or the defaults) + extra cards the SA added for them;
+    residents = only the ones assigned to them; permissions map to read/work on those residents."""
+    from partner_engine.common import effective_permissions  # noqa: PLC0415
+    p = await db.par_partners.find_one({"id": user.get("partner_id")}, {"_id": 0})
+    if not p or p.get("status") != "active":
+        raise HTTPException(status_code=401, detail="Your partner account is not active")
+    granted = {k for k, v in (await effective_permissions(db, p)).items() if v["granted"]}
+    role = p.get("role_id") and await db[COLL].find_one({"id": p["role_id"], "audience": "partner"}, {"_id": 0})
+    base = (role.get("cards") if role and role.get("cards") is not None else None) if role else DEFAULT_PARTNER_CARDS
+    cards = None if base is None and role else sorted(set(base or []) | set(p.get("extra_cards") or []))
+    perms = [*(["case_manager"] if "view_resident_profile" in granted else []), *(["view_resident_phi"] if "view_resident_phi" in granted else [])]
+    allowed = None if "access_all_residents" in granted else await db.par_assignments.distinct("resident_id", {"partner_id": p["id"], "status": "active"})
+    return {**user, "staff_permissions": perms, "partner_permissions": sorted(granted), "visible_cards": cards,
+            "allowed_resident_ids": allowed, "role_title": role["title"] if role else "Partner", "role_id": p.get("role_id")}
+
+
+class CardsIn(BaseModel):
+    cards: List[str]
+
+
+def build_desk(db, create_access_token, user_public, require_sa) -> APIRouter:
+    r = APIRouter(tags=["partner-desk"])
+
+    @r.post("/auth/partner-desk")
+    async def partner_desk(authorization: Optional[str] = Header(None)):
+        """Swap a partner sign-in for a TEA desktop session."""
+        import jwt  # noqa: PLC0415
+        import os  # noqa: PLC0415
+        try:
+            payload = jwt.decode((authorization or "")[7:], os.environ["JWT_SECRET"], algorithms=["HS256"])
+        except jwt.InvalidTokenError:
+            raise HTTPException(status_code=401, detail="Sign in again")
+        if payload.get("type") != "partner_access":
+            raise HTTPException(status_code=401, detail="Sign in again")
+        p = await db.par_partners.find_one({"id": payload["sub"]}, {"_id": 0})
+        if not p or p.get("status") != "active":
+            raise HTTPException(status_code=403, detail="Your partner account is not active")
+        u = await partner_desk_user(db, p)
+        return {"token": create_access_token(u["id"], u["email"]), "user": user_public(await apply_partner_desk(db, u))}
+
+    @r.patch("/roles/partners/{pid}/cards", dependencies=[Depends(require_sa)])
+    async def partner_extra_cards(pid: str, body: CardsIn):
+        res = await db.par_partners.update_one({"id": pid}, {"$set": {"extra_cards": sorted(set(body.cards))}})
+        if not res.matched_count:
+            raise HTTPException(status_code=404, detail="Partner not found")
+        return {"extra_cards": sorted(set(body.cards))}
+
+    return r

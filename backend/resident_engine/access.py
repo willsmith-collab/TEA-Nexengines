@@ -44,8 +44,9 @@ def require_cm(user: dict) -> None:
 
 
 def resident_scope(user: dict) -> dict:
-    """Mongo filter on re_residents: all staff see all residents (owner decision, 2026-06)."""
-    return {}
+    """Mongo filter on re_residents: all staff see all residents (owner decision, 2026-06); partners on the desk only their assigned ones."""
+    ids = user.get("allowed_resident_ids")
+    return {} if ids is None else {"id": {"$in": ids}}
 
 
 async def resident_for(db, user: dict, rid: str) -> dict:
@@ -58,7 +59,8 @@ async def resident_for(db, user: dict, rid: str) -> dict:
 
 
 async def scoped_ids(db, user: dict) -> Optional[list]:
-    return None
+    ids = user.get("allowed_resident_ids")
+    return None if ids is None else list(ids)
 
 
 def history_entry(user: Optional[dict], kind: str, frm, to, reason: str = "") -> dict:

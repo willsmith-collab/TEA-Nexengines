@@ -119,7 +119,7 @@ def create_access_token(user_id: str, email: str) -> str:
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGO)
 
 
-async def get_current_user(authorization: Optional[str] = Header(None)) -> dict:
+async def get_current_user(authorization: Optional[str] = Header(None), request: Request = None) -> dict:
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Not authenticated")
     token = authorization[7:]
@@ -135,8 +135,11 @@ async def get_current_user(authorization: Optional[str] = Header(None)) -> dict:
         pw_ts = user.get("password_updated_at")
         if pw_ts and payload.get("iat", 0) < int(datetime.fromisoformat(pw_ts).timestamp()):
             raise HTTPException(status_code=401, detail="Your password was changed. Please sign in again.")
-        from roles import apply_staff_role  # noqa: PLC0415
-        return await apply_staff_role(db, user)
+        from roles import apply_staff_role, partner_path_ok  # noqa: PLC0415
+        user = await apply_staff_role(db, user)
+        if user.get("role") == "partner_user" and request is not None and not partner_path_ok(request.url.path, user):
+            raise HTTPException(status_code=403, detail="Not available for partner accounts")
+        return user
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
     except jwt.InvalidTokenError:
@@ -1087,6 +1090,9 @@ def _user_public(u: dict) -> dict:
         "role_id": u.get("role_id"),
         "role_title": u.get("role_title"),
         "visible_cards": u.get("visible_cards"),
+        "partner_id": u.get("partner_id"),
+        "partner_permissions": u.get("partner_permissions"),
+        "allowed_resident_ids": u.get("allowed_resident_ids"),
         "title": u.get("title"),
         "status": u.get("status") or "active",
         "created_at": u.get("created_at"),
@@ -3200,6 +3206,8 @@ from roles import build as build_roles  # noqa: E402
 from people_moves import build as build_people_moves  # noqa: E402
 api.include_router(build_people_moves(db, get_current_user, hash_password))  # /api/people
 api.include_router(build_roles(db, require_super_admin))  # /api/roles
+from roles import build_desk as build_partner_desk  # noqa: E402
+api.include_router(build_partner_desk(db, create_access_token, _user_public, require_super_admin))
 api.include_router(build_archive_center(db, get_current_user))  # /api/archive/*
 from fix_help import build as build_fix_help  # noqa: E402
 api.include_router(build_fix_help(db, get_current_user))  # /api/fix/explain

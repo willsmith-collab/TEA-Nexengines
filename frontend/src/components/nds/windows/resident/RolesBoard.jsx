@@ -67,7 +67,7 @@ function Members({ role, people, reload }) {
         <button type="button" onClick={() => setSel(out.map((p) => p.id))} data-testid={`role-member-select-all-${role.id}`} className="text-[11px] text-nex-muted hover:text-nex-silver">Select all</button>
         <button type="button" disabled={!sel.length} onClick={() => call(true, sel, `${sel.length} assigned to ${role.title}`)} data-testid={`role-member-assign-selected-${role.id}`}
           className="px-3 py-1.5 border border-nex-gold/60 text-nex-gold rounded-sm text-xs disabled:opacity-40">Assign {sel.length || ""} selected</button>
-        {inRole.length > 0 && <button type="button" onClick={() => call(false, inRole.map((p) => p.id), `Everyone removed from ${role.title}`)} data-testid={`role-member-remove-all-${role.id}`} className="text-[11px] text-red-300 hover:text-red-200">Remove all</button>}
+        {inRole.length > 0 && <button type="button" onClick={() => window.confirm(`Remove ${inRole.length} ${inRole.length === 1 ? "person" : "people"} from ${role.title}?`) && call(false, inRole.map((p) => p.id), `${inRole.length} removed from ${role.title}`)} data-testid={`role-member-remove-all-${role.id}`} className="text-[11px] text-red-300 hover:text-red-200">Remove {q ? "shown" : "all"}</button>}
       </div>
       {inRole.map((p) => (
         <label key={p.id} className="flex items-center gap-3 text-sm cursor-pointer">
@@ -93,7 +93,7 @@ function RoleEditor({ role, d, reload }) {
         <button type="button" onClick={remove} data-testid={`role-delete-${role.id}`} className="inline-flex items-center gap-1 text-xs text-red-300 hover:text-red-200"><Trash2 className="h-3.5 w-3.5" /> Delete role</button>
       </div>
       <Perms role={role} catalog={d.catalog} save={save} />
-      {role.audience === "staff" && <Cards role={role} save={save} />}
+      <Cards role={role} save={save} />
       <Members role={role} people={d.people} reload={reload} />
     </div>
   );
@@ -128,7 +128,7 @@ export function RolesBoard() {
             <button type="button" onClick={() => setOpen(open === r.id ? null : r.id)} data-testid={`role-open-${r.id}`} className="w-full px-3 py-2 flex items-center gap-3 text-left hover:bg-nex-gold/5 transition-colors">
               <span className="flex-1 text-nex-silver font-medium">{r.title}</span>
               <span className="font-mono text-[10px] text-nex-muted uppercase">{r.audience}</span>
-              <span className="text-[11px] text-nex-muted">{r.permissions.length} permission(s){r.audience === "staff" ? ` · ${r.cards == null ? "all cards" : `${r.cards.length} cards`}` : ""}</span>
+              <span className="text-[11px] text-nex-muted">{r.permissions.length} permission(s){` · ${r.cards == null ? "all cards" : `${r.cards.length} cards`}`}</span>
               <span className="inline-flex items-center gap-1 text-[11px] text-nex-gold"><Users className="h-3 w-3" />{n}</span>
             </button>
             {open === r.id && <div className="px-3 pb-3"><RoleEditor role={r} d={d} reload={load} /></div>}

@@ -3,7 +3,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import { ArrowRightLeft, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { useHasPerm } from "@/lib/placement";
+import { useHasPerm, useIsSuperAdmin } from "@/lib/placement";
 
 const BASE = `${process.env.REACT_APP_BACKEND_URL}/api/people`;
 const h = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
@@ -80,6 +80,34 @@ export function MovePersonButton({ kind, id, onDone, className = "" }) {
         <DialogContent className="bg-[#0b1220] border-white/10 text-white max-w-md" data-testid={`move-dialog-${id}`}>
           <DialogHeader><DialogTitle>Add as another type</DialogTitle></DialogHeader>
           {open && <MoveForm kind={kind} id={id} onDone={() => { setOpen(false); onDone?.(); }} />}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+/** SA: extra desktop cards for one partner, on top of what their partner role gives them. */
+export function PartnerCardsButton({ partner, onDone }) {
+  const can = useIsSuperAdmin();
+  const [items, setItems] = useState([]);
+  const [open, setOpen] = useState(false);
+  React.useEffect(() => { if (open && !items.length) axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/roles`, h()).then((r) => setItems(r.data.cards)).catch((e) => toast.error(err(e))); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [sel, setSel] = useState(partner.extra_cards || []);
+  if (!can) return null;
+  const save = () => axios.patch(`${process.env.REACT_APP_BACKEND_URL}/api/roles/partners/${partner.id}/cards`, { cards: sel }, h())
+    .then(() => { toast.success("Extra cards saved — they show next time the partner signs in"); setOpen(false); onDone?.(); }).catch((e) => toast.error(err(e)));
+  return (
+    <>
+      <button type="button" onClick={() => { setSel(partner.extra_cards || []); setOpen(true); }} data-testid={`partner-cards-${partner.id}`}
+        className="inline-flex items-center gap-1 px-2 py-1 border border-white/15 rounded-sm text-[11px] text-white/70 hover:text-[#d4a017] mr-2">Cards{(partner.extra_cards || []).length ? ` +${partner.extra_cards.length}` : ""}</button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="bg-[#0b1220] border-white/10 text-white max-w-lg max-h-[80vh] overflow-y-auto" data-testid={`partner-cards-dialog-${partner.id}`}>
+          <DialogHeader><DialogTitle>Extra cards for {partner.first_name}</DialogTitle></DialogHeader>
+          <p className="text-xs text-white/60">These are added to what their partner role already shows. They still only see their assigned residents.</p>
+          <div className="flex flex-wrap gap-1.5">{items.map((c) => (
+            <button key={c.id} type="button" onClick={() => setSel((s) => (s.includes(c.id) ? s.filter((x) => x !== c.id) : [...s, c.id]))} aria-pressed={sel.includes(c.id)}
+              data-testid={`partner-card-${partner.id}-${c.id}`} className={`px-2 py-1 border rounded-sm text-[11px] ${sel.includes(c.id) ? "border-[#d4a017] text-[#d4a017] bg-[#d4a017]/10" : "border-white/10 text-white/60"}`}>{c.label}</button>))}</div>
+          <button type="button" onClick={save} data-testid={`partner-cards-save-${partner.id}`} className="px-3 py-1.5 border border-[#d4a017]/60 text-[#d4a017] rounded-sm text-sm">Save {sel.length} extra card(s)</button>
         </DialogContent>
       </Dialog>
     </>

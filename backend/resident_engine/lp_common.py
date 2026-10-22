@@ -30,7 +30,8 @@ async def token_resident(db, token: Optional[str]) -> dict:
 
 async def staff_resident(db, user: dict, rid: str) -> None:
     """404 unless rid exists and is a resident — all staff see all residents."""
-    flt = {"id": rid}
+    from .access import resident_scope  # noqa: PLC0415
+    flt = {"id": rid, **resident_scope(user)}
     if not await db["re_residents"].find_one(flt, {"_id": 1}):
         raise HTTPException(status_code=404, detail="Resident not found")
 

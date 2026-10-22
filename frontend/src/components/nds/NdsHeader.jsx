@@ -1,3 +1,4 @@
+import { useAuth } from "@/lib/auth";
 import React, { useEffect, useState } from "react";
 import { TeaWordmark } from "@/components/TeaWordmark";
 import { Link } from "react-router-dom";
@@ -17,6 +18,7 @@ import { ProblemsBadge } from "@/components/nds/ProblemsBadge";
  * Brand anchor · LIVE indicator · LIVE/SANDBOX mode toggle · admin links.
  */
 export default function NdsHeader() {
+  const isPartner = useAuth().user?.role === "partner_user";
   const { schema, mode, setMode, vertical } = useNexOs();
   const demoMode = useDemoMode();
   const brand = schema?.brand || {};
@@ -130,7 +132,7 @@ export default function NdsHeader() {
           >
             ENV · {demoMode ? "DEMO" : envLabel}
           </div>
-          {!demoMode && (
+          {!demoMode && !isPartner && (
             <button
               type="button"
               onClick={onExport}
@@ -171,8 +173,8 @@ export default function NdsHeader() {
               >
                 <Globe className="w-3.5 h-3.5" /> Website
               </a>
-              {!demoMode && <ProblemsBadge />}
-              <SystemConsoleMenu />
+              {!demoMode && !isPartner && <ProblemsBadge />}
+              {!isPartner && <SystemConsoleMenu />}
             </>
           )}
 

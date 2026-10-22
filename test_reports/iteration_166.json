@@ -1,0 +1,40 @@
+{
+  "summary": "Tested People Moves (staff <-> partner <-> resident) and bulk role-member assignment, both backend and UI. Backend: the main agent's tests/test_people_moves.py passed 16/16 (validation codes 422/404/409, permission 403, created records, linked_accounts, staff login with must_change_password, partner login, resident PIN login). My new tests/test_people_moves_extra.py passed 5/7. Two gaps: (1) GET /api/people/{kind}/{id}/links has no move_people check, so any logged-in staff can read a person's email and decrypted phone. (2) Links are not transitive, so one person can end up with two resident (or staff/partner) records. UI: everything requested works. The Move to... button and dialog work on Console Staff rows, Console Partners rows and the Resident detail header. Linked types show disabled with ' · linked'. Error toasts appear for a short password, a bad PIN and a missing partner type. Success toasts appear and the new staff row shows up. The button is hidden for staff without the permission. On the Roles board, search, checkboxes, 'Select all', 'Assign N selected', removing a single member with its switch, and 'Remove all' all work. LEADERSHIP and REFERRING PARTNER memberships are unchanged (compared against a snapshot) and all Z-TEST data is cleaned up.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/people/{kind}/{pid}/links", "issue": "No _need(user) check. Any logged-in staff without move_people (verified with a plain staff token) gets 200 with the person's email and phone. For residents the phone is decrypted from mobile_phone_enc, which leaks PII/PHI. Add _need(user), or at least has(user,'move_people') or can_phi.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/people/move", "issue": "The 'already linked' check only looks at the source's own linked_accounts. Reproduced: staff S -> partner P, then S -> resident R1, then P -> resident is allowed (201) and creates a second resident R2 for the same person. With a different email, S -> partner -> staff can likewise create a second staff account. Fix: look across the whole linked group (source plus its links' links), or copy all links onto the new record and the other linked records."},
+      {"endpoint": "POST /api/people/move", "issue": "The new record's linked_accounts only points back to the source. Other records already linked to the source are not cross-linked, so the dialog for the new record shows only one link."},
+      {"endpoint": "POST /api/people/move", "issue": "Inserting the new record and pushing the link onto the source are separate writes with no rollback. A crash between them leaves a record with no link back from the source. Low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Roles board Members", "issues": ["'Remove all' has no confirmation even though it is destructive (one click empties a role such as LEADERSHIP).", "When a search filter is active, 'Remove all' only removes the filtered members, but the toast says 'Everyone removed from <role>', which is misleading."]},
+      {"screen": "Move dialog", "issues": ["The temporary password field is plain text (intended so the SA can share it, but it is visible on screen). Optional: add a show/hide toggle."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_people_moves.py", "/app/backend/tests/test_people_moves_extra.py", "/app/test_reports/pytest/pytest_people_moves.xml", "/app/test_reports/pytest/pytest_people_moves_extra.xml"],
+  "action_items": [
+    "Add the move_people (or PHI) permission check to GET /api/people/{kind}/{pid}/links",
+    "Block duplicate target kinds across the whole linked group (transitive), and cross-link new records with all existing links",
+    "Optional: add a confirm step to Roles 'Remove all' and fix its toast text when a filter is active"
+  ],
+  "critical_code_review_comments": [
+    "people_moves.links(): the user is unused (noqa ARG001), so the endpoint has no authorization beyond being logged in",
+    "move(): the 409 'already linked' check is source-only, not transitive",
+    "move() staff target: name falls back to the email when the source has no name. Fine.",
+    "RolesBoard Members: the 'Remove all' button acts on the filtered list"
+  ],
+  "updated_files": ["/app/backend/tests/test_people_moves_extra.py"],
+  "success_rate": {"backend": "91% (21/23)", "frontend": "100%"},
+  "test_credentials": "qa.sa@theexchangealliance.org / QaSuper2026!x (worked)",
+  "seed_data_creation": "Only Z-TEST data: ui_people_moves_fixture.py up/down, plus a temporary Z-TEST UiRole and test roles. All of it was deleted, including linked records and sys_audit person_moved rows. Note: par_partners d5b9413d (will.smith@lifefoundationrebuild.com), linked to staff 312e0598, was created at 08:20 by someone else (owner or main agent) before testing and was left untouched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with '-n 0' for test_people_moves_extra.py (pytest.ini uses xdist). The UI fixture is backend/tests/ui_people_moves_fixture.py up|down (ids in /tmp/ui_people_moves.json). Console page: /admin/users, tabs console-tab-staff/partners. Resident detail: nds-cap-pop-cap_00 -> campus-residents-search -> campus-resident-row-{id}. Roles board: nds-cap-pop-cap_re_sa -> sa-tab-roles -> role-open-{id}. Do not touch the LEADERSHIP or REFERRING PARTNER roles (both have audience=staff)."
+}
