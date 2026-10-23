@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, btnGreen, btnRed, Chip, Empty, ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { STATUS_CHIP } from "@/components/nds/windows/finance/flow/StatementList";
+import { SplitAdd } from "@/components/nds/windows/finance/flow/SplitAdd";
 
 const STATE = { diff: ["yellow", "Different"], pdf_only: ["blue", "Missing in app"], app_only: ["red", "Not in PDF"], match: ["green", "Matches"] };
 const TYPE = { paycheck: "Paycheck", move: "Resident money", landlord: "Landlord check", spend: "Program / staff spending" };
@@ -32,7 +33,7 @@ const addable = (it) => it.state === "pdf_only" && (it.type !== "paycheck" || it
 function BulkBar({ sel, rows, sid, onDone, onClear, onAll }) {
   const [busy, setBusy] = useState(false);
   const picked = rows.filter((it) => sel.has(it.key));
-  const groups = { use_pdf: picked.filter((it) => it.state === "diff"), add: picked.filter(addable), archive: picked.filter((it) => it.state === "app_only"), delete: picked.filter((it) => it.state === "app_only"), keep: picked };
+  const groups = { use_pdf: picked.filter((it) => it.state === "diff"), add: picked.filter((it) => addable(it) && !it.needs_pick), archive: picked.filter((it) => it.state === "app_only"), delete: picked.filter((it) => it.state === "app_only"), keep: picked };
   const run = async (action) => {
     const list = groups[action];
     let note = "";
@@ -67,8 +68,9 @@ function BulkBar({ sel, rows, sid, onDone, onClear, onAll }) {
   );
 }
 
-function Item({ it, sid, onDone, checked, onCheck }) {
+function Item({ it, sid, onDone, checked, onCheck, residents }) {
   const [busy, setBusy] = useState(false);
+  const [split, setSplit] = useState(false);
   const [tone, label] = STATE[it.state];
   const run = async (fn, ok) => { setBusy(true); try { await fn(); toast.success(ok); onDone(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); } };
   const act = (action, ok, note = "") => run(() => finApi.post(`/statements/${sid}/act`, { key: it.key, action, note }), ok);
@@ -90,12 +92,14 @@ function Item({ it, sid, onDone, checked, onCheck }) {
         {it.reference && <span className="text-[10px] font-mono text-nex-muted">#{it.reference}</span>}<span className="ml-auto text-[11px] font-mono text-nex-muted">{it.date || "—"}</span></div>
       <div className="text-sm text-nex-silver break-words">{it.resident && <span className="font-semibold">{it.resident} · </span>}{it.app?.label && it.state === "app_only" ? it.app.label : it.label}</div>
       {it.note && <div className="text-[11px] text-sky-200/80">{it.note}</div>}
+      {it.needs_pick && !it.resolved && <div className="text-[11px] text-orange-200/90" data-testid={`stmt-needs-pick-${it.key}`}>{it.suggest?.length > 1 ? `Names ${it.suggest.length} residents — split it between them` : it.suggest?.length ? `Not an exact name — check it's ${it.suggest[0].name}` : "No resident with this name — pick who it belongs to"}</div>}
       <Values it={it} />
       {it.resolved ? <div className="flex items-center gap-2 text-[11px] text-nex-muted">Kept as is by {it.resolved.by?.name || "—"}{it.resolved.note ? ` · ${it.resolved.note}` : ""}
         {b(btnGold, "stmt-reopen", <RotateCcw className="h-3 w-3" />, "Reopen", () => act("reopen", "Reopened"))}</div>
         : it.state !== "match" && <div className="flex flex-wrap gap-2 pt-1 border-t border-white/5">
           {it.state === "diff" && b(btnGreen, "stmt-use-pdf", <Wand2 className="h-3 w-3" />, "Use PDF amounts", () => act("use_pdf", "Updated to match the PDF"))}
-          {addable(it) && b(btnGreen, "stmt-add", <Plus className="h-3 w-3" />, "Add to app", () => act("add", "Added from the PDF"))}
+          {addable(it) && !split && b(btnGreen, "stmt-add", <Plus className="h-3 w-3" />, it.needs_pick ? "Add to app · pick resident" : "Add to app", () => (it.needs_pick ? setSplit(true) : act("add", "Added from the PDF")))}
+          {split && <SplitAdd it={it} sid={sid} residents={residents} onDone={onDone} onCancel={() => setSplit(false)} />}
           {it.state === "app_only" && b(btnGold, "stmt-archive", <Archive className="h-3 w-3" />, "Archive", archive)}
           {it.state === "app_only" && b(btnRed, "stmt-delete", <Trash2 className="h-3 w-3" />, "Delete", remove)}
           {b(btnGold, "stmt-keep", <Check className="h-3 w-3" />, "Keep as is", () => { const n = window.prompt("Why keep it as is? (optional)", ""); if (n !== null) act("keep", "Marked as reviewed", n); })}
@@ -171,7 +175,7 @@ export function StatementReview({ id, onReplaced, onDeleted }) {
       </div>
       {tab === "todo" && rows.length > 0 && <BulkBar sel={sel} rows={rows} sid={id} onDone={load} onClear={() => setSel(new Set())} onAll={() => setSel(new Set(rows.map((it) => it.key)))} />}
       {!rows.length ? <Empty testid="stmt-empty">{tab === "todo" ? "Nothing left to fix — the app matches this statement." : "Nothing here."}</Empty>
-        : <div className="grid gap-2.5 lg:grid-cols-2">{rows.map((it) => <Item key={it.key} it={it} sid={id} onDone={load} checked={sel.has(it.key)} onCheck={tab === "todo" ? toggle : null} />)}</div>}
+        : <div className="grid gap-2.5 lg:grid-cols-2">{rows.map((it) => <Item key={it.key} it={it} sid={id} residents={d.residents || []} onDone={load} checked={sel.has(it.key)} onCheck={tab === "todo" ? toggle : null} />)}</div>}
     </div>
   );
 }

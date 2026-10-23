@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+from typing import List, Optional
 import uuid
 from collections import defaultdict
 from datetime import date, timedelta
@@ -146,6 +147,20 @@ async def _residents(db) -> dict:
     return out
 
 
+def suggest(names: str | None, res: dict) -> list:
+    """Residents named in a PDF cell that may list several people ("A, B & C", last one cut short)."""
+    out = []
+    for part in re.split(r",|&|;|/|\band\b", names or ""):
+        n = _norm(part.strip(" .…"))
+        if not n:
+            continue
+        hit = res.get(n) or next((v for k, v in res.items() if k.startswith(n) and len(n) >= 5), None) \
+            or next((v for k, v in res.items() if k.split()[:1] == n.split()[:1] and k.split()[-1:] == n.split()[-1:]), None)
+        if hit and hit["id"] not in {x["resident_id"] for x in out}:
+            out.append({"resident_id": hit["id"], "name": hit["name"], "status": hit.get("status")})
+    return out
+
+
 def _near(a, b, days) -> bool:
     return bool(a and b) and abs((a - b).days) <= days
 
@@ -176,7 +191,18 @@ async def compare(db, st: dict) -> dict:
     for p in pcs:
         p["_refs"] = _refs(p["id"], (p.get("legacy") or {}).get("source_id"), (p.get("legacy") or {}).get("id")) | ({p["statement_ref"]} if p.get("statement_ref") else set())
     by_ref = {r: p for p in pcs for r in p["_refs"]}
-    used, items = set(), []
+    splits = st.get("splits") or {}
+    used, items = {x["id"] for sp in splits.values() for x in sp["parts"]}, []
+
+    def split_hit(it: dict) -> bool:
+        sp = splits.get(it["key"])
+        if not sp:
+            return False
+        used.update(x["id"] for x in sp["parts"])
+        it.update(state="match", diffs=[], app={"kind": "split", "id": None, **{k: round(sum(x["pdf"].get(k, 0) for x in sp["parts"]), 2) for k in it["pdf"]},
+                                               "label": "Split between " + ", ".join(name_of.get(x["resident_id"], "—") for x in sp["parts"])})
+        return True
+
     for key, g in groups.items():
         rid = rid_of(g["resident"])
         p = by_ref.get(g["ref"]) if g["ref"] else None
@@ -188,7 +214,9 @@ async def compare(db, st: dict) -> dict:
         it = {"key": f"pc:{key}", "type": "paycheck", "resident": g["resident"], "resident_id": rid, "date": g["earned"] or g["moved"], "lines": g["lines"],
               "label": g.get("description") or ("Resident payout (net wages)" if "gross" not in has else "Paycheck"), "employer": g.get("employer"), "reference": g["ref"], "pdf": pdf,
               **({"note": "Only the payout is in this statement — its paycheck was received in another month"} if "gross" not in has else {})}
-        if p:
+        if split_hit(it):
+            pass
+        elif p:
             used.add(p["id"])
             sp = p.get("split") or {}
             app = {"gross": p["gross_amount"], "rent": sp.get("rent", 0), "cm": sp.get("case_management", 0), "savings": sp.get("savings", 0), "payout": sp.get("checking", 0)}
@@ -251,6 +279,9 @@ async def compare(db, st: dict) -> dict:
                 hit = next((y for y in cands if y.get("date") == x["date_moved"] and abs(y["amount"] - x["amount"]) < 0.01 and y.get("category") == x["category"]), None)
         it = {"key": f"ln:{x['n']}", "type": typ, "kind": x["kind"], "resident": x["resident"], "resident_id": rid, "date": x["date_moved"] or x["date_earned"],
               "lines": x.get("_lines") or [x["n"]], "label": f"{x['category']} · {x['description']}".strip(" ·"), "reference": x["reference"], "pdf": {"amount": x["amount"]}, "section": x["section"]}
+        if split_hit(it):
+            items.append(it)
+            continue
         if hit:
             used.add(hit["id"])
             diffs = [{"field": "amount", "pdf": x["amount"], "app": hit["amount"]}] if abs(hit["amount"] - x["amount"]) > 0.005 else []
@@ -267,6 +298,9 @@ async def compare(db, st: dict) -> dict:
                 a = _app(typ, y)
                 items.append({"key": f"app:{typ}:{y['id']}", "type": typ, "kind": y.get("type"), "state": "app_only", "resident": name_of.get(y.get("resident_id")),
                               "resident_id": y.get("resident_id"), "date": a["date"], "label": a["label"], "app": a})
+    for it in items:
+        if it["state"] == "pdf_only" and it["type"] in ("paycheck", "move") and not it.get("resident_id"):
+            it["needs_pick"], it["suggest"] = True, suggest(it.get("resident"), res)
     rs = st.get("resolutions") or {}
     for it in items:
         if it["key"] in rs and it["state"] != "match":
@@ -385,13 +419,36 @@ class RemoveIn(BaseModel):
     note: str = ""
 
 
+class Alloc(BaseModel):
+    resident_id: str
+    amount: float
+
+
 class ActIn(BaseModel):
     key: str
     action: str  # add | use_pdf | archive | delete | keep | reopen
     note: str = ""
+    allocations: Optional[List[Alloc]] = None  # add: who the line belongs to when the PDF names nobody / several people
 
 
-async def _add(db, user: dict, st: dict, it: dict) -> None:
+def _split(it: dict, allocs: list, known: set) -> list:
+    """One copy of the line per resident; paycheck fields scale with each resident's share of the gross."""
+    if any(a.resident_id not in known for a in allocs) or len({a.resident_id for a in allocs}) != len(allocs) or any(a.amount <= 0 for a in allocs):
+        raise HTTPException(status_code=422, detail="Pick each resident once, with an amount above $0")
+    base = it["pdf"]["gross" if it["type"] == "paycheck" else "amount"]
+    if abs(sum(a.amount for a in allocs) - base) > 0.01:
+        raise HTTPException(status_code=422, detail=f"The split adds up to ${sum(a.amount for a in allocs):,.2f} — it must equal the PDF's ${base:,.2f}")
+    out, left = [], dict(it["pdf"])
+    for i, a in enumerate(allocs):
+        last = i == len(allocs) - 1
+        pdf = dict(left) if last else {k: round(v * a.amount / base, 2) for k, v in it["pdf"].items()}
+        if not last:
+            left = {k: round(left[k] - pdf[k], 2) for k in left}
+        out.append({**it, "resident_id": a.resident_id, "pdf": pdf})
+    return out
+
+
+async def _add(db, user: dict, st: dict, it: dict) -> str | None:
     lines = {x["n"]: x for x in st["lines"]}
     src = f"From uploaded statement {st['header']['month']}"
     if it["type"] == "paycheck":
@@ -418,7 +475,7 @@ async def _add(db, user: dict, st: dict, it: dict) -> None:
                                      description=f"{doc['employer'] or 'Paycheck'} · {key.replace('_', ' ')} · {doc['pay_period_start']}→{end}", reference_id=pid, reference_type="fin_paychecks")
                 ids.append(row["id"])
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"ledger_txn_ids": ids}})
-        return
+        return pid
     x = lines[it["lines"][0]]
     if it["type"] == "move" and it.get("restore"):
         await db[C["transactions"]].delete_many({"void_of": it["restore"]})
@@ -430,11 +487,12 @@ async def _add(db, user: dict, st: dict, it: dict) -> None:
             raise HTTPException(status_code=422, detail=f"No resident named \"{it['resident']}\" in the app — add them first")
         bk = BUCKET_OF.get(re.sub(r"^bucket\s*·\s*", "", x["from_to"].lower()).strip(), "loan" if "loan" in x["kind"] else "checking")
         dirn = {"loan_taken": "debit", "loan_repaid": "credit", "deposit": "credit", "withdrawal": "debit"}[x["kind"]]
-        row = await post_row(db, user, resident_id=it["resident_id"], type=x["kind"], bucket=bk, amount=x["amount"], direction=dirn,
+        row = await post_row(db, user, resident_id=it["resident_id"], type=x["kind"], bucket=bk, amount=it["pdf"]["amount"], direction=dirn,
                              description=x["description"], reference_type="statement_import", reference_id=st["id"], reason=src, statement_ref=x["reference"])
         if x["date_moved"]:
             await db[C["transactions"]].update_one({"id": row["id"]}, {"$set": {"created_at": f"{x['date_moved']}T12:00:00+00:00", "recorded_at": row["created_at"]}})
         await _settle(db, user, it["resident_id"])
+        return row["id"]
     elif it["type"] == "landlord":
         await db["fin_landlord_escrow"].insert_one({"id": new_id(), "kind": "debit", "amount": it["pdf"]["amount"], "occurred_at": f"{x['date_moved'] or st['header']['period_end']}T12:00:00+00:00",
                                                      "cycle": st["header"]["month"], "source": "statement_import", "notes": f"{x['description']} · {src}".strip(" ·"),
@@ -607,6 +665,7 @@ def build(db, get_user) -> APIRouter:
         out["line_count"] = len(st.get("lines") or [])
         if st["status"] == "ready":
             out.update(await compare(db, st))
+            out["residents"] = sorted(({"id": v["id"], "name": v["name"], "status": v.get("status")} for v in (await _residents(db)).values()), key=lambda v: v["name"].lower())
         return out
 
     @r.post("/{sid}/act")
@@ -616,7 +675,15 @@ def build(db, get_user) -> APIRouter:
         it = next((z for z in (await compare(db, st))["items"] if z["key"] == body.key), None)
         if not it:
             raise HTTPException(status_code=404, detail="That line changed — reload the review")
-        if body.action == "add" and it["state"] == "pdf_only":
+        if body.action == "add" and it["state"] == "pdf_only" and body.allocations:
+            if it["type"] not in ("paycheck", "move"):
+                raise HTTPException(status_code=422, detail="Only paychecks and resident money can be split between residents")
+            known = {v["id"] for v in (await _residents(db)).values()}
+            parts = [{"resident_id": p["resident_id"], "pdf": p["pdf"], "id": await _add(db, user, st, p)} for p in _split(it, body.allocations, known)]
+            await db[COLL].update_one({"id": sid}, {"$set": {f"splits.{body.key}": {"parts": parts, "by": actor(user), "at": now()}}})
+        elif body.action == "add" and it["state"] == "pdf_only" and it.get("needs_pick"):
+            raise HTTPException(status_code=422, detail=f"\"{it['resident'] or 'No resident'}\" isn't one resident in the app — open Add to app and pick who it belongs to")
+        elif body.action == "add" and it["state"] == "pdf_only":
             await _add(db, user, st, it)
         elif body.action == "use_pdf" and it["state"] == "diff":
             await _use_pdf(db, user, it)
