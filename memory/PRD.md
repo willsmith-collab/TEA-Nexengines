@@ -852,3 +852,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Line of Credit payback spot in the split (session + Financial board): posts a loan_repaid credit tied to the paycheck; can't exceed what's owed (422 + inline note).
 - Backend: PaycheckIn.pay_date, hours; Split.loan; SPLIT_BUCKET loan->loan.
 - Tested: iteration_195, iteration_196 (100%).
+
+## 2026-06 — Move money + uniform resident cards
+- Resident Financial page "Move money" (staff permission `move_money`, SA always): bucket transfers, pay down / add to Line of Credit, hand cash to resident (counts as Resident payouts in Money Out), pay a bill on the resident's behalf (debits their bucket or LOC AND writes fin_program_spend so it shows in TEA Program spending — no double entry). Reason required. API POST /api/fin/moves/{rid} (finance_engine/moves.py). Tested iteration_197.
+- Resident file always opens on the card grid (desktop + mobile), cards open full width with "All cards" back; tab bar removed; focused links also land on cards first.
+- Partners: cards filtered by partner permissions (PARTNER_CARD_PERM in resident_engine/access.py, mirrored in ResidentDetail.jsx); notes/memos/archive staff-only; /re/residents/{rid}/cards filtered server-side; read-only PartnerFinance via /re/residents/{rid}/partner-finance. Tested iteration_198/199.
+- Known: money moved into Rent/CM via transfer does not count toward weekly dues paid (dues read paycheck splits).

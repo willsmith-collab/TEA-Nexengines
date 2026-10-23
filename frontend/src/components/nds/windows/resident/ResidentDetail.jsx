@@ -84,7 +84,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
             <div className="h-11 w-11 rounded-full grid place-items-center bg-nex-gold/15 text-nex-gold border border-nex-gold/40">
               <User2 className="h-5 w-5" />
             </div>
-            <div className="min-w-[12rem] flex-1">
+            <div className="w-full sm:w-auto min-w-0 flex-1 basis-[calc(100%-3.5rem)] sm:basis-auto">
               <h3 data-testid="resident-detail-name" className="text-lg font-semibold text-nex-silver truncate">
                 {resident.first_name} {resident.last_name}
                 {resident.preferred_name && <span className="text-nex-muted text-sm font-normal"> “{resident.preferred_name}”</span>}

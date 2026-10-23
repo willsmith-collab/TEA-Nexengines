@@ -1,0 +1,30 @@
+{
+  "summary": "Retested the iteration_198 fixes. Every requested item passes. Backend: new pytest file with 9 tests, 9/9 pass. For partner_user, /cards returns only the keys allowed by the partner permissions. With type defaults that is profile, phase, calendar, checkins, documents, vocation, roadmap, lifeskills and reviews. Granting finance and denying profile gives pillar cards plus financial. Granting finance and denying both profile and pillar gives only financial. notes, memos and archive are never returned. A partner without view_resident_profile now gets 200 (filtered). An unassigned resident returns 404 on both /cards and /partner-finance. /partner-finance returns 200 {balances, recent} when the partner has view_resident_finance, and 403 without it. Its savings figure matches the SA Financial card stat. UI partner with finance granted: 10 cards, none of them notes, memos or archive. The Financial card opens partner-finance with real balances: Cash $402.63, Savings $486.41, Line of Credit $1,529.55 owed, Rent $40.00, Case Management $1,257.50. It lists 50 ledger rows and has no edit controls, and Back returns to the grid. When /cards is forced to return 500, the card live stats show '—'. SA regression at 1920px: all 13 cards, and each one opens and returns via resident-cards-back. Mobile at 390px: scrollWidth is 390 on the grid and on Financial, and 'James Shaw' is shown in full.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "GET /api/re/residents/{rid}/partner-finance", "issue": "The list is capped at 50 rows (to_list(50)) and the UI header says 'Recent ledger · 50', which reads like a total count. Label it 'last 50' or return a total."},
+    {"endpoint": "GET /api/re/residents/{rid}/partner-finance", "issue": "Super Admin gets 403, because the endpoint is partner-only via partner_resident's permission check. That's acceptable, but note it if SA tooling ever reuses it."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident header at 390px", "issues": ["The name is no longer truncated for 'James Shaw'. But 'Move to…' still sits on the name row (the name column min-w is 12rem, about 200px), and only Start session wraps. A longer name (about 20+ characters) would still be cut off. Consider w-full on the name column below sm, so all action buttons go to their own row."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_partner_resident_cards_iter199.py", "/app/backend/tests/ui_resident_cards_fixture.py", "/app/test_reports/pytest/pytest_iter199.xml"],
+  "action_items": [
+    "Optional: on mobile, give the resident header name column full width below sm, so Move to… goes onto the button row too.",
+    "Optional: change the partner-finance ledger header to 'last 50' (it's capped at 50)."
+  ],
+  "critical_code_review_comments": [
+    "PARTNER_CARD_PERM (backend access.py) and PARTNER_PERM (ResidentDetail.jsx) are still two copies of the same map. Keep them in one place, e.g. expose the allowed sections from the API.",
+    "/cards still runs every query (finance, notes, memos, archive counts) for partners and only filters afterwards. Skip the queries for keys that will be dropped, to save DB work."
+  ],
+  "updated_files": ["/app/backend/tests/test_partner_resident_cards_iter199.py"],
+  "success_rate": {"backend": "100% (9/9)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None kept. The fixture assignment test-cards-ui-assign and the TEST_cards_ui permission overrides were removed (show returns []).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the pytest file with the backend .env and frontend .env loaded. It calls ui_resident_cards_fixture.py itself (setup, grant/deny, clear, teardown). For UI: sign in via POST /api/auth/sign-in, put the token in localStorage nex_token, go to /admin > nds-cap-pop-cap_00 > campus-residents-search 'Shaw' > campus-resident-row-ab858666-bdfe-4aba-bad9-601994d201ba.",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810; QA Partner qa.partner@theexchangealliance.org / 123456"
+}

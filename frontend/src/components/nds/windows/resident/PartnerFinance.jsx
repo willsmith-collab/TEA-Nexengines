@@ -22,7 +22,7 @@ export default function PartnerFinance({ resident }) {
         ))}
       </div>
       <div>
-        <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted mb-2">Recent ledger · {d.recent.length}</div>
+        <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted mb-2">Recent ledger · last {d.recent.length}</div>
         {d.recent.length ? d.recent.map((t) => (
           <div key={t.id} data-testid={`partner-finance-row-${t.id}`} className="flex items-start gap-2 border-b border-white/5 py-1">
             <div className="flex-1 text-sm text-nex-silver">{String(t.bucket).replace(/_/g, " ")} · {String(t.type).replace(/_/g, " ")}
