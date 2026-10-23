@@ -157,7 +157,7 @@ def suggest(names: str | None, res: dict) -> list:
     """Residents named in a PDF cell that may list several people ("A, B & C", last one cut short)."""
     words = lambda nm: [w for w in re.split(r"\s+", (nm or "").lower().strip(" .…")) if w]  # noqa: E731
     out = []
-    for part in re.split(r",|&|;|/|\band\b", names or "", flags=re.I):
+    for part in re.split(r",|&|;|/|·|\band\b", names or "", flags=re.I):
         n, w = _norm(part.strip(" .…")), words(part)
         if not n:
             continue
@@ -168,12 +168,21 @@ def suggest(names: str | None, res: dict) -> list:
     return out
 
 
-async def invoice_split(db, ref: str | None, res: dict) -> list:
+async def invoice_split(db, ref: str | None, res: dict, amount: float = 0, names_text: str = "") -> list:
     """A combined line whose reference is a labor invoice: each resident's amount from that invoice's lines."""
     if not ref:
         return []
     inv = await db[C["invoices"]].find_one({"invoice_number": ref.upper(), "voided": {"$ne": True}, "status": {"$ne": "voided"}},
                                          {"_id": 0, "id": 1, "invoice_number": 1}, sort=[("created_at", -1)])
+    if not inv and amount:
+        # Same invoice under another number in the app: same total and the same residents named on the line.
+        named = {_norm(x) for x in re.split(r",|&|;|/|·", names_text or "")}
+        for c in await db[C["invoices"]].find({"flow": "receivable", "voided": {"$ne": True}, "status": {"$ne": "voided"}, "archived": {"$ne": True},
+                                               "total_amount": {"$gte": amount - 0.01, "$lte": amount + 0.01}}, {"_id": 0, "id": 1, "invoice_number": 1}).to_list(50):
+            got = {_norm(ln.get("resident_name")) async for ln in db[C["invoice_lines"]].find({"invoice_id": c["id"]}, {"_id": 0, "resident_name": 1})}
+            if got and got <= named:
+                inv = {**c, "invoice_number": f"{c['invoice_number']} (the PDF calls it #{ref.upper()})"}
+                break
     if not inv:
         return []
     names, per = {v["id"]: v for v in res.values()}, defaultdict(float)
@@ -182,6 +191,23 @@ async def invoice_split(db, ref: str | None, res: dict) -> list:
             per[ln["resident_id"]] += ln.get("line_total") or 0
     return [{"resident_id": k, "name": (names.get(k) or {}).get("name", "—"), "status": (names.get(k) or {}).get("status"), "amount": round(a, 2),
              "source": f"Labor invoice #{inv['invoice_number']}"} for k, a in per.items() if k in names]
+
+
+async def report_split(db, ref: str | None, res: dict) -> list:
+    """Invoice not in the app but in the latest employer invoice report: each resident's billed amount from the report."""
+    if not ref:
+        return []
+    rp = await db["fin_portal_reports"].find_one({"invoices.invoice_number": ref.upper()}, {"_id": 0, "invoices.$": 1}, sort=[("created_at", -1)])
+    if not rp:
+        return []
+    out = {}
+    for ln in rp["invoices"][0]["lines"]:
+        hit = res.get(_norm(ln["resident"])) or next(iter(suggest(ln["resident"], res)), None)
+        rid = (hit or {}).get("id") or (hit or {}).get("resident_id")
+        if rid:
+            x = out.setdefault(rid, {"resident_id": rid, "name": hit["name"], "status": hit.get("status"), "amount": 0.0, "source": "Employer invoice report"})
+            x["amount"] = round(x["amount"] + ln["billed"], 2)
+    return list(out.values())
 
 
 def _near(a, b, days) -> bool:
@@ -322,7 +348,7 @@ async def compare(db, st: dict) -> dict:
                 items.append({"key": f"app:{typ}:{y['id']}", "type": typ, "kind": y.get("type"), "state": "app_only", "resident": name_of.get(y.get("resident_id")),
                               "resident_id": y.get("resident_id"), "date": a["date"], "label": a["label"], "app": a})
     for it in items:
-        parts = await invoice_split(db, it.get("reference"), res) if it["state"] == "pdf_only" and it["type"] == "paycheck" and "gross" in it["pdf"] else []
+        parts = await invoice_split(db, it.get("reference"), res, it["pdf"].get("gross", 0), it.get("resident") or "") if it["state"] == "pdf_only" and it["type"] == "paycheck" and "gross" in it["pdf"] else []
         if parts:
             # Already in the app as a labor invoice: the line matches when the invoice's per-resident lines add up to it.
             tot = round(sum(x["amount"] for x in parts), 2)
@@ -330,7 +356,11 @@ async def compare(db, st: dict) -> dict:
                       diffs=[] if abs(tot - it["pdf"]["gross"]) < 0.01 else [{"field": "gross", "pdf": it["pdf"]["gross"], "app": tot}],
                       app={"kind": "invoice", "id": None, "gross": tot, "label": f"{parts[0]['source']} · " + ", ".join(f"{x['name']} ${x['amount']:,.2f}" for x in parts)})
         elif it["state"] == "pdf_only" and it["type"] in ("paycheck", "move") and not it.get("resident_id"):
-            it["needs_pick"], it["suggest"] = True, suggest(it.get("resident"), res)
+            rp = await report_split(db, it.get("reference"), res)
+            it["needs_pick"], it["suggest"] = True, rp or suggest(it.get("resident"), res)
+            if rp:
+                it["note"] = (f"Labor invoice #{it['reference']} isn't in the app yet. Add it from the Employer invoice report check and this line will match it "
+                              "— or split it here (amounts below are from that report).")
     rs = st.get("resolutions") or {}
     for it in items:
         if it["key"] in rs and it["state"] != "match":

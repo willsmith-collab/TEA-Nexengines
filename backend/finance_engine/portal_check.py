@@ -77,6 +77,21 @@ def _line_diffs(rep: list, app: list) -> list:
     return out
 
 
+def _pair_renumbered(items: list) -> None:
+    """Same invoice under a different number (same total, period and resident amounts): one 'Different' item, not two."""
+    sig = lambda v, ls: (round(v["total"], 2), v.get("period_end"), tuple(sorted(round(x["billed"], 2) for x in ls)))  # noqa: E731
+    apps = [i for i in items if i["state"] == "app_only"]
+    for it in [i for i in items if i["state"] == "report_only"]:
+        a = next((x for x in apps if sig(x["app"], x["lines"]) == sig(it["report"], it["lines"])), None)
+        if not a:
+            continue
+        apps.remove(a)
+        items.remove(a)
+        diffs = [{"field": "invoice_number", "label": "Invoice #", "report": it["invoice_number"], "app": a["invoice_number"]}]
+        diffs += [{"field": k, "label": lbl, "report": it["report"][k], "app": a["app"][k]} for k, lbl in FIELDS if _differs(k, it["report"][k], a["app"][k])]
+        it.update(state="diff", app=a["app"], diffs=diffs, line_diffs=[], renumbered=True)
+
+
 async def compare(db, rp: dict) -> dict:
     h = rp["header"]
     vend = {v["id"]: v async for v in db[C["vendors"]].find({}, {"_id": 0, "id": 1, "name": 1})}
@@ -107,6 +122,7 @@ async def compare(db, rp: dict) -> dict:
         if k not in seen and a["status"] != "voided" and lo <= (a.get("invoice_date") or "")[:10] <= hi:
             items.append({"key": f"app:{a['id']}", "invoice_number": k, "state": "app_only", "app": {**_app_view(a, (vend.get(a.get("vendor_id")) or {}).get("name")), "id": a["id"]},
                           "lines": [{"resident": ln.get("resident_name") or "—", "billed": round(ln.get("line_total") or 0, 2)} for ln in lines.get(a["id"], [])]})
+    _pair_renumbered(items)
     rs = rp.get("resolutions") or {}
     for it in items:
         if it["key"] in rs and it["state"] != "match":
@@ -150,7 +166,7 @@ def _status_set(x: dict, user: dict) -> dict:
 
 async def _use_report(db, user: dict, it: dict, x: dict) -> None:
     a = await db[C["invoices"]].find_one({"id": it["app"]["id"]}, {"_id": 0})
-    s = {"total_amount": x["total"], "invoice_date": x["issued"], "period_start": x["period_start"], "period_end": x["period_end"], "cycle": x["cycle"],
+    s = {"invoice_number": x["invoice_number"], "total_amount": x["total"], "invoice_date": x["issued"], "period_start": x["period_start"], "period_end": x["period_end"], "cycle": x["cycle"],
          "updated_at": now(), **_status_set({**x, "receipts": it.get("receipts")}, user)}
     if any(d["field"] == "vendor" for d in it["diffs"]):
         s["vendor_id"] = await _vendor_id(db, user, x["vendor"], x.get("vendor_email"))

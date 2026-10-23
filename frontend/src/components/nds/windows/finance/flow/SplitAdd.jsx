@@ -10,7 +10,8 @@ const even = (total, n) => Array.from({ length: n }, (_, i) => (i < n - 1 ? Math
 export function SplitAdd({ it, sid, residents, onDone, onCancel }) {
   const total = it.type === "paycheck" ? it.pdf.gross : it.pdf.amount;
   const start = it.suggest?.length ? it.suggest.map((x) => x.resident_id) : [""];
-  const [rows, setRows] = useState(() => { const a = even(total, start.length); return start.map((r, i) => ({ rid: r, amount: String(a[i]) })); });
+  const fromReport = it.suggest?.length > 0 && it.suggest.every((x) => x.amount != null);
+  const [rows, setRows] = useState(() => { const a = even(total, start.length); return start.map((r, i) => ({ rid: r, amount: String(fromReport ? it.suggest[i].amount : a[i]) })); });
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState("");
   const opts = residents.filter((x) => !/^test/i.test(x.name) && x.name.toLowerCase().includes(q.toLowerCase()))
@@ -30,6 +31,7 @@ export function SplitAdd({ it, sid, residents, onDone, onCancel }) {
   const ok = !gap && rows.every((r) => r.rid && parseFloat(r.amount) > 0) && new Set(rows.map((r) => r.rid)).size === rows.length;
   return (
     <div data-testid={`stmt-split-${it.key}`} className="w-full p-3 rounded-md border border-emerald-400/30 bg-emerald-500/[0.04] space-y-2">
+      {fromReport && <div className="text-[11px] text-emerald-200" data-testid="stmt-split-source">Each resident's amount is from the {it.suggest[0].source}</div>}
       <div className="text-[11px] text-nex-silver">Who does this {money(total)} belong to?{it.type === "paycheck" ? " Rent, case mgmt and payout split in the same shares." : ""}</div>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search residents…" data-testid="stmt-split-search" className="w-full bg-[#0b0d12] border border-white/15 rounded-sm px-2 py-1.5 text-xs text-nex-silver" />
       {rows.map((r, i) => (
