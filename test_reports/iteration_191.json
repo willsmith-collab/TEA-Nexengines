@@ -1,0 +1,34 @@
+{
+  "summary": "Tested statement review: payout-only 'Use PDF amounts' and paycheck lines that reference a labor invoice. Backend: 30 of 31 tests passed across the new test_fin_statement_usepdf_invoice.py (9), the existing test_fin_statement_split.py (7) and test_flow_statement_truth.py (15). The one failure: a VOIDED labor invoice still makes a PDF line 'match'. UI: on the 2099-01 fixture, Use PDF on a payout-only item shows 'Updated to match the PDF' and the item moves to Matches. The invoice label stmt-split-label-pc:F081250C reads 'Labor invoice #F081250C · Kenneth Brown $80.00, …' in green (text-emerald-200/90). Use PDF on an invoice diff shows the 422 'fix the residents' amounts on the invoice' toast. Regression is unchanged: May counts {match 76, resolved 4} and Finance Report May 5168.45 / 16027.61 / 6374.32.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/statements/{id} (compare -> invoice_split)", "issue": "invoice_split() uses find_one with sort voided asc but no voided filter. A line whose reference is only on a voided invoice (e.g. 3B7422B6, voided, 6 residents, $1100) shows state 'match' with app.kind 'invoice', so a voided invoice is accepted as proof the money exists. Fix: add {'voided': {'$ne': True}, 'status': {'$ne': 'voided'}} to the find_one, and consider filtering by flow (payable labor invoices)."},
+      {"endpoint": "/tmp/usepdf_test.py (E1's fixture script)", "issue": "Its finally block runs `from finance_engine.row_admin import rebuild_balances` without sys.path.insert('/app/backend'), so it crashes with ModuleNotFoundError when run outside /app/backend's import path. use_pdf had already changed real paycheck cf7ef889 (gross 470.38 -> 564.13, savings +93.75 correction txn c15f95ec), and the crash meant the restore never ran. I restored it by hand: deleted the txn, set gross/split back, pulled the correction id, popped the history entry, set updated_at to the prior history timestamp, and rebuilt balances. updated_at may be off by a few microseconds from the original. Fix the script before reusing it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Statement review · invoice diff card", "issues": ["The 'Use PDF amounts' button (stmt-use-pdf-pc:{invoice}) shows on app.kind 'invoice' diff items but always returns 422. Hide it, or swap it for a 'Open invoice' link, when it.app.kind === 'invoice'.", "Invoice-matched cards are still headed 'PAYCHECK #F081250C'. 'Labor invoice' would be clearer."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_statement_usepdf_invoice.py", "/app/backend/tests/test_fin_statement_split.py", "/app/backend/tests/test_flow_statement_truth.py", "/app/test_reports/pytest/pytest_usepdf_invoice.xml"],
+  "action_items": [
+    "Exclude voided invoices in invoice_split() (statements.py line ~169)",
+    "Hide the 'Use PDF amounts' button for app.kind 'invoice' diff items in StatementReview.jsx (line ~102)",
+    "Fix /tmp/usepdf_test.py: add sys.path.insert(0, '/app/backend') before the finance_engine import"
+  ],
+  "critical_code_review_comments": [
+    "_use_pdf payout-only branch is correct. When the parts fit, the leftover goes to tithe (gross 600: tithe 100 -> 6.25, one +93.75 savings row). When they don't fit, gross grows (470.38 -> 564.13, tithe 0). No ledger row is posted for the tithe change; that seems intended, since tithe has no bucket in SPLIT_BUCKET.",
+    "invoice_split only counts lines whose resident_id is in _residents (all residents). If a resident record is deleted, that resident's share drops out silently and the item becomes 'diff'.",
+    "statements.py is 767 lines; consider splitting compare/act helpers into a separate module."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_statement_usepdf_invoice.py"],
+  "success_rate": {"backend": "97% (30/31)", "frontend": "100%"},
+  "seed_data_creation": "Fixture statement TEST_usepdf_inv (month 2099-01) and temp paychecks TEST_pcA / TEST_pcB were created by the test module fixture and then removed. Check after cleanup: 0 statements for 2099-01, 0 TEST_ paychecks, 0 TEST_ ledger rows. Real paycheck cf7ef889 was restored by hand after E1's script crashed (see minor issue).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=$(grep REACT_APP_BACKEND_URL /app/frontend/.env|cut -d= -f2) python -m pytest tests/test_fin_statement_usepdf_invoice.py tests/test_fin_statement_split.py tests/test_flow_statement_truth.py -n 0. The new module uses temp paychecks TEST_pcA / TEST_pcB rather than touching real ones. Its _setup() and _cleanup() can be imported for UI runs; /tmp/fx191.py setup|clean does this. UI path: Staff > signin > nds-cap-pop-cap_fin_15 > flow-open-statements > flow-statement-TEST_usepdf_inv. Keys: pc:ZZTPC01, pc:ZZTPC02 (payout-only), pc:F081250C (invoice match), pc:43397E45 (invoice diff 500 vs 525), pc:3B7422B6 (voided invoice, wrongly matches), pc:ZZTPC09 (needs_pick). test_voided_invoice_not_matched is expected to fail until the voided filter is added."
+}

@@ -89,7 +89,7 @@ function Item({ it, sid, onDone, checked, onCheck, residents }) {
     <div data-testid={`stmt-item-${it.key}`} className={`p-4 rounded-md border bg-white/[0.02] space-y-2.5 min-w-0 ${it.resolved ? "border-white/10 opacity-70" : it.state === "match" ? "border-emerald-400/20" : "border-white/15"}`}>
       <div className="flex flex-wrap items-center gap-2">
         {onCheck && <input type="checkbox" checked={checked} onChange={() => onCheck(it.key)} data-testid={`stmt-check-${it.key}`} className="h-4 w-4 accent-[#c9a961] cursor-pointer" />}
-        <Chip tone={tone}>{label}</Chip><span className="text-[10px] font-mono uppercase tracking-[0.14em] text-nex-muted">{TYPE[it.type]}</span>
+        <Chip tone={tone}>{label}</Chip><span className="text-[10px] font-mono uppercase tracking-[0.14em] text-nex-muted">{it.app?.kind === "invoice" ? "Labor invoice" : TYPE[it.type]}</span>
         {it.reference && <span className="text-[10px] font-mono text-nex-muted">#{it.reference}</span>}<span className="ml-auto text-[11px] font-mono text-nex-muted">{it.date || "—"}</span></div>
       <div className="text-sm text-nex-silver break-words">{it.resident && <span className="font-semibold">{it.resident} · </span>}{it.app?.label && it.state === "app_only" ? it.app.label : it.label}</div>
       {["split", "invoice"].includes(it.app?.kind) && <div className="text-[11px] text-emerald-200/90" data-testid={`stmt-split-label-${it.key}`}>{it.app.label}</div>}
@@ -99,7 +99,7 @@ function Item({ it, sid, onDone, checked, onCheck, residents }) {
       {it.resolved ? <div className="flex items-center gap-2 text-[11px] text-nex-muted">Kept as is by {it.resolved.by?.name || "—"}{it.resolved.note ? ` · ${it.resolved.note}` : ""}
         {b(btnGold, "stmt-reopen", <RotateCcw className="h-3 w-3" />, "Reopen", () => act("reopen", "Reopened"))}</div>
         : it.state !== "match" && <div className="flex flex-wrap gap-2 pt-1 border-t border-white/5">
-          {it.state === "diff" && b(btnGreen, "stmt-use-pdf", <Wand2 className="h-3 w-3" />, "Use PDF amounts", () => act("use_pdf", "Updated to match the PDF"))}
+          {it.state === "diff" && it.app?.kind !== "invoice" && b(btnGreen, "stmt-use-pdf", <Wand2 className="h-3 w-3" />, "Use PDF amounts", () => act("use_pdf", "Updated to match the PDF"))}
           {addable(it) && !split && b(btnGreen, "stmt-add", <Plus className="h-3 w-3" />, it.needs_pick ? "Add to app · pick resident" : "Add to app", () => (it.needs_pick ? setSplit(true) : act("add", "Added from the PDF")))}
           {split && <SplitAdd it={it} sid={sid} residents={residents} onDone={onDone} onCancel={() => setSplit(false)} />}
           {it.state === "app_only" && b(btnGold, "stmt-archive", <Archive className="h-3 w-3" />, "Archive", archive)}

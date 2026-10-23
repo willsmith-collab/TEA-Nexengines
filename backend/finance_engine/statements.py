@@ -166,7 +166,8 @@ async def invoice_split(db, ref: str | None, res: dict) -> list:
     """A combined line whose reference is a labor invoice: each resident's amount from that invoice's lines."""
     if not ref:
         return []
-    inv = await db[C["invoices"]].find_one({"invoice_number": ref.upper()}, {"_id": 0, "id": 1, "invoice_number": 1}, sort=[("voided", 1), ("created_at", -1)])
+    inv = await db[C["invoices"]].find_one({"invoice_number": ref.upper(), "voided": {"$ne": True}, "status": {"$ne": "voided"}},
+                                         {"_id": 0, "id": 1, "invoice_number": 1}, sort=[("created_at", -1)])
     if not inv:
         return []
     names, per = {v["id"]: v for v in res.values()}, defaultdict(float)
