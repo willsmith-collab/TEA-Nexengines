@@ -803,3 +803,11 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-10-22 — First week free
 - Move-in week rent + CM auto-deferred for every resident (fin_dues_deferrals source first_week_free; fin_dues_first_week marks seeded so an untick sticks). 104 residents affected (27 active), 207 deferrals added.
 - Removed 10 zero-sum TEST correction/line-of-credit rows from testing; balances rebuilt.
+
+## 2026-10-23 — Monthly statement check (PDF = source of truth)
+- Finance Report > "Monthly statement check": SA uploads the old-site "TEA Monthly Financial Statement" PDF (stored in object storage). pypdf text + Claude (Emergent key, per page, background) extracts every itemized line; section line counts/totals cross-checked (warnings).
+- Matching: reference (#8-hex = id / legacy.source_id prefix) first, then resident + date + amount. Paycheck groups (gross + rent/CM withheld + savings overflow + payout). Movements (loan taken/repaid, deposits, withdrawals) vs fin_transactions; landlord checks vs fin_landlord_escrow; envelope/staff/program spending vs new fin_program_spend.
+- Actions per line: Use PDF amounts (paychecks via paychecks.apply_correction), Add to app, Archive / Delete (archive center for paychecks/ledger; own for landlord/spend), Keep as is / Reopen. Log kept on fin_statements.
+- Endpoints: POST/GET /api/fin/statements, GET /api/fin/statements/{id}, POST /api/fin/statements/{id}/act, GET /api/fin/statements/spending, DELETE /api/fin/statements/{id}.
+- May 2026 sample: 119 lines, 0 warnings; 27 match, 14 different, 42 missing in app (mostly envelope spend), 9 not in PDF.
+- Tested: iteration_182 (UI 100%, backend 12/14 -> malformed-PDF 500 fixed to 422).

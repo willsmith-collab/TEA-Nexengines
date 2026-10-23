@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the Monthly statement check feature by API and in the UI. API: 14 pytest tests in /app/backend/tests/test_fin_statements.py, 12 pass and 2 fail. Both failures are the same bug: a malformed PDF gives a 500 error. I uploaded the sample PDF once more (paid AI read). It was read in about 25s with status 'ready', 119 lines and warnings [], and I then soft-removed it (DELETE). On the existing May statement 6da42c4a: list, review, keep/reopen, add on a pdf_only spend line (becomes 'match' and shows in /statements/spending; adding again gives 422), invalid actions (422), unknown key (404), archive then delete of app_only TEST spend rows, and 403 for a non-SA partner on every endpoint all work. UI at 1920 and 390: home card, StatementList (upload button, hidden file input, list card, Program & staff spending section when rows exist) and StatementReview (header, counts 14/42/9/27, tabs, type filter, per-type buttons) all work. Keep as is (prompt) moves the item to Resolved and Reopen brings it back. The payout-only item shows its note and no Add button. UI archive and delete (DELETE typed; a wrong word cancels) work on TEST spend rows. No horizontal overflow at 390px.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/statements", "issue": "A PDF that is malformed or truncated (starts with %PDF but pypdf can't parse it, e.g. PdfReadError 'startxref not found' or PdfStreamError) returns 500 Internal Server Error instead of 422. PdfReader(...) and extract_text() in upload() are not wrapped in try/except."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance Report > Monthly statement check / Statement review", "issues": ["The Month/Week toggle and month picker (flow-month-bar, showing October 2026) still appear on the statement screens, where they do nothing and can confuse users. On mobile at 390px they also take about 200px of the sticky header, and the 'next' chevron wraps onto its own line.", "Resizing from desktop to mobile resets the window's view stack back to Finance Report home (minor; layout re-mounts)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_statements.py", "/app/test_reports/pytest/pytest_fin_statements.xml"],
+  "action_items": [
+    "Wrap PdfReader/extract_text in statements.upload with try/except so it raises HTTPException(422, 'Couldn't open this PDF').",
+    "Hide flow-month-bar when the top view is 'statements' or 'statement' (optional polish)."
+  ],
+  "critical_code_review_comments": [
+    "_use_pdf on a payout-only paycheck (no gross in the PDF) sets split.checking to the PDF payout and leaves tithe unchanged, and apply_correction is called with balance=False. The split can then stop adding up to the gross. Example: George Jordan D Jr. #D9022480 is app $200 vs PDF $57.14, which would leave $142.86 unallocated. Rebalance the split (e.g. move the difference into tithe or another bucket) or refuse when the split stops summing to gross.",
+    "The act endpoint allows archive/delete on any item with app.kind landlord/spend, including 'diff' and 'match' items, not only app_only. The UI only shows these buttons for app_only, but the API should limit them the same way.",
+    "Hard delete of a fin_landlord_escrow row via act has no audit snapshot beyond the statement log entry (the deleted doc isn't saved). Consider saving 'before' in the log.",
+    "asyncio.create_task(_read(...)) has no strong reference kept, so the task can be garbage-collected mid-run (Python docs warning). Keep it in a module-level set.",
+    "Uploads have no size limit and no duplicate check for the same month. Re-uploading the same month creates parallel statements with separate resolutions.",
+    "If the server restarts while a read is in progress, the statement stays in 'reading' forever: there is no timeout or retry, and the UI polls every 5s indefinitely."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_statements.py"],
+  "success_rate": {"backend": "86% (12/14; the 2 failures are the same malformed-PDF 500 bug)", "frontend": "100% of the requested flows"},
+  "test_credentials": "qa.sa@theexchangealliance.org PIN 246810 (SA); qa.partner@theexchangealliance.org PIN 123456 (non-SA, used for 403)",
+  "seed_data_creation": "Temporary TEST-spend-1/2 rows in fin_program_spend, all removed (fin_program_spend count is now 0). The add-spend test row was deleted (statement_id=6da42c4a). Resolutions on 6da42c4a are empty. One extra statement fc65e06e-7f5a-41d7-bc69-ea66f6b26928 (TEST_stmt.pdf) was uploaded and then soft-archived via DELETE.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The upload test only runs with STMT_UPLOAD=1 (it costs AI credits). Run with: export REACT_APP_BACKEND_URL; pytest tests/test_fin_statements.py -n 0. UI: set localStorage nex_token from /api/auth/sign-in, go to /admin, then nds-cap-pop-cap_fin_15 > flow-open-statements > flow-statement-6da42c4a-... window.prompt is handled with page.on('dialog'). No use_pdf/add on paycheck or move items was done (that is real ledger data)."
+}

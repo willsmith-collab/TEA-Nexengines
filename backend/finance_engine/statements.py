@@ -356,7 +356,10 @@ def build(db, get_user) -> APIRouter:
         if not data.startswith(b"%PDF"):
             raise HTTPException(status_code=422, detail="Upload a PDF file")
         from pypdf import PdfReader  # noqa: PLC0415
-        pages = [p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages]
+        try:
+            pages = [p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages]
+        except Exception as e:  # noqa: BLE001
+            raise HTTPException(status_code=422, detail="This PDF is damaged or can't be read — export it again and retry") from e
         header = _header("\n".join(pages))
         sid = new_id()
         path = f"{APP_NAME}/fin_statements/{sid}.pdf"
