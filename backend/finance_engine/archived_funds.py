@@ -27,6 +27,23 @@ async def sweep(db, user: dict, rid: str) -> dict:
     return out
 
 
+async def resweep(db, user: dict, rid: str) -> dict:
+    """After an archived resident's record is removed, sweep what's left over and fold it into their held Archived Funds."""
+    out = await sweep(db, user, rid)
+    for b in out:
+        rows = await db[FUNDS].find({"resident_id": rid, "bucket": b, "status": "held"}, {"_id": 0}).sort("created_at", 1).to_list(50)
+        if len(rows) > 1:
+            keep, rest = rows[0], rows[1:]
+            total = round(sum(x["amount"] for x in rows), 2)
+            await db[FUNDS].update_one({"id": keep["id"]}, {"$set": {"amount": total, "adjusted_at": now(), "adjusted_by": actor(user)},
+                                                            "$push": {"adjustments": {"$each": [{"at": now(), "by": actor(user), "amount": x["amount"], "sweep_txn_id": x["sweep_txn_id"]} for x in rest]}}})
+            await db[FUNDS].delete_many({"id": {"$in": [x["id"] for x in rest]}})
+            await db.fin_transactions.update_many({"id": {"$in": [x["sweep_txn_id"] for x in rest]}}, {"$set": {"reference_id": keep["id"]}})
+            if not total:
+                await db[FUNDS].update_one({"id": keep["id"]}, {"$set": {"status": "returned", "returned_at": now(), "returned_by": actor(user)}})
+    return out
+
+
 async def restore(db, user: dict, rid: str) -> dict:
     out = {}
     async for f in db[FUNDS].find({"resident_id": rid, "status": "held"}, {"_id": 0}):

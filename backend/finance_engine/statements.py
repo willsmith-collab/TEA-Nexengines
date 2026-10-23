@@ -342,6 +342,32 @@ async def _use_pdf(db, user: dict, it: dict) -> None:
         await rebuild_balances(db, doc["resident_id"])
 
 
+async def _remove(db, user: dict, it: dict, action: str, note: str) -> None:
+    """Archive (or delete) an app paycheck / ledger line that isn't in the statement. For an archived resident the
+    leftover is folded into their Archived Funds so their balances stay at zero."""
+    from archive_center import money_out  # noqa: PLC0415
+    from .archived_funds import resweep  # noqa: PLC0415
+    kind, rid_ = it["app"]["kind"], it["app"]["id"]
+    coll = C["paychecks"] if kind == "paychecks" else C["transactions"]
+    doc = await db[coll].find_one({"id": rid_}, {"_id": 0})
+    if not doc:
+        raise HTTPException(status_code=404, detail="Already gone — reload the review")
+    if not doc.get("archived"):
+        await db[coll].update_one({"id": rid_}, {"$set": {"archived": True, "archived_at": now(), "archived_by": actor(user),
+                                                         "archive_reason": (note or "Not in uploaded statement")[:500]}})
+        await money_out(db, kind, [rid_], user)
+    res = await db[RESIDENTS].find_one({"id": doc["resident_id"]}, {"_id": 0, "status": 1})
+    if res and res.get("status") == "archived":
+        await resweep(db, user, doc["resident_id"])
+    else:
+        await rebuild_balances(db, doc["resident_id"])
+    if action == "delete":
+        extra = doc.get("ledger_txn_ids") or [] if kind == "paychecks" else []
+        n = (await db[C["transactions"]].delete_many({"$or": [{"reference_id": rid_}, {"id": {"$in": extra}}], "archive_excluded": True})).deleted_count if kind == "paychecks" else 0
+        await db[coll].delete_one({"id": rid_})
+        await db.sys_deletion_log.insert_one({"at": now(), "by": actor(user), "kind": kind, "count": 1, "items": [{"id": rid_}], "linked": {"fin_transactions": n}, "via": "statement_check"})
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/statements", tags=["finance-engine"])
 
@@ -408,6 +434,8 @@ def build(db, get_user) -> APIRouter:
             await _add(db, user, st, it)
         elif body.action == "use_pdf" and it["state"] == "diff":
             await _use_pdf(db, user, it)
+        elif body.action in ("archive", "delete") and it["state"] == "app_only" and it["app"]["kind"] in ("paychecks", "ledger"):
+            await _remove(db, user, it, body.action, body.note)
         elif body.action in ("archive", "delete") and it.get("app") and it["app"]["kind"] in ("landlord", "spend"):
             coll = "fin_landlord_escrow" if it["app"]["kind"] == "landlord" else SPEND
             if body.action == "archive":

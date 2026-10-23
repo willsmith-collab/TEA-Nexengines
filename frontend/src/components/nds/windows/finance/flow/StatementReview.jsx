@@ -3,7 +3,6 @@ import { Archive, Check, Plus, RotateCcw, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, btnGreen, btnRed, Chip, Empty, ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
-import { arc } from "@/components/nds/windows/finance/flow/AttentionList";
 import { STATUS_CHIP } from "@/components/nds/windows/finance/flow/StatementList";
 
 const STATE = { diff: ["yellow", "Different"], pdf_only: ["blue", "Missing in app"], app_only: ["red", "Not in PDF"], match: ["green", "Matches"] };
@@ -28,7 +27,6 @@ function Values({ it }) {
 }
 
 const addable = (it) => it.state === "pdf_only" && (it.type !== "paycheck" || it.pdf?.gross !== undefined);
-const own = (it) => it.app && ["paychecks", "ledger"].includes(it.app.kind);
 
 /** Run one action on many selected lines; reports what worked. */
 function BulkBar({ sel, rows, sid, onDone, onClear, onAll }) {
@@ -43,14 +41,7 @@ function BulkBar({ sel, rows, sid, onDone, onClear, onAll }) {
     setBusy(true);
     let ok = 0;
     const fails = [];
-    if (action === "archive" || action === "delete") {
-      for (const kind of ["paychecks", "ledger"]) {
-        const ids = list.filter((it) => own(it) && it.app.kind === kind).map((it) => it.app.id);
-        if (!ids.length) continue;
-        try { await arc(kind, "archive", { ids, notes: note || "Not in uploaded statement" }); if (action === "delete") await arc(kind, "delete", { ids }); ok += ids.length; } catch (e) { fails.push(finErr(e)); }
-      }
-    }
-    for (const it of list.filter((x) => !((action === "archive" || action === "delete") && own(x)))) {
+    for (const it of list) {
       try { await finApi.post(`/statements/${sid}/act`, { key: it.key, action, note }); ok += 1; } catch (e) { fails.push(`${it.resident || it.label}: ${finErr(e)}`); }
     }
     setBusy(false);
@@ -81,15 +72,14 @@ function Item({ it, sid, onDone, checked, onCheck }) {
   const [tone, label] = STATE[it.state];
   const run = async (fn, ok) => { setBusy(true); try { await fn(); toast.success(ok); onDone(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); } };
   const act = (action, ok, note = "") => run(() => finApi.post(`/statements/${sid}/act`, { key: it.key, action, note }), ok);
-  const mine = own(it);
   const archive = () => {
     const note = window.prompt("Archive this app record? It comes out of balances. Reason (optional):", "");
     if (note === null) return;
-    mine ? run(async () => { const r = await arc(it.app.kind, "archive", { ids: [it.app.id], notes: note || "Not in uploaded statement" }); if (!r.data.archived) throw new Error("Nothing was archived"); }, "Archived") : act("archive", "Archived", note);
+    act("archive", "Archived", note);
   };
   const remove = () => {
     if (window.prompt("Permanently delete this app record? Type DELETE to confirm.", "") !== "DELETE") return;
-    mine ? run(async () => { await arc(it.app.kind, "archive", { ids: [it.app.id], notes: "Deleted · not in uploaded statement" }); const r = await arc(it.app.kind, "delete", { ids: [it.app.id] }); if (!r.data.deleted) throw new Error("Nothing was deleted"); }, "Deleted") : act("delete", "Deleted");
+    act("delete", "Deleted");
   };
   const b = (cls, testid, icon, text, onClick) => <button type="button" disabled={busy} onClick={onClick} data-testid={`${testid}-${it.key}`} className={`${cls} inline-flex items-center gap-1`}>{icon}{text}</button>;
   return (
