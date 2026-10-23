@@ -129,7 +129,7 @@ export default function FinFlowContent() {
         {top?.v === "dues" && <DuesView key={pkey} params={params} onResident={(x) => go({ v: "dues_res", id: x.id, name: x.name })} />}
         {top?.v === "dues_res" && <DuesResident rid={top.id} />}
         {top?.v === "statements" && <StatementList onOpen={(x) => go({ v: "statement", id: x.id })} />}
-        {top?.v === "statement" && <StatementReview id={top.id} />}
+        {top?.v === "statement" && <StatementReview key={top.id} id={top.id} onReplaced={(nid) => setStack((st) => [...st.slice(0, -1), { v: "statement", id: nid }])} onDeleted={() => setStack((st) => st.slice(0, -1))} />}
         {top?.v === "cat" && <CategoryList key={`${pkey}:${nonce}`} cat={ov.data.categories.find((c) => c.key === top.cat.key) || top.cat} params={params} onOpen={openTxn} />}
         {top?.v === "txn" && <TxnDetail id={top.id} onOpen={openTxn} onChanged={changed} />}
         {top?.v === "attention" && <AttentionList key={`${pkey}:${nonce}`} params={params} onOpen={openTxn} onChanged={changed} />}

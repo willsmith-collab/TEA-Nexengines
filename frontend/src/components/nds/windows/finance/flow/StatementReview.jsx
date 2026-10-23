@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Archive, Check, Plus, RotateCcw, Trash2, Wand2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Archive, Check, FileUp, Plus, RotateCcw, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, btnGreen, btnRed, Chip, Empty, ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
@@ -104,8 +104,33 @@ function Item({ it, sid, onDone, checked, onCheck }) {
   );
 }
 
+/** Replace with a corrected PDF (same month) or delete the uploaded statement. */
+function FileTools({ d, onReplaced, onDeleted }) {
+  const ref = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const replace = async (file) => {
+    if (!file) return;
+    if (!window.confirm(`Replace "${d.filename}" with "${file.name}"? The current upload and its review notes are deleted${d.locked ? `, and ${d.header.month} unlocks until you review and lock the new one` : ""}. Records you already added or fixed stay in the app.`)) { ref.current.value = ""; return; }
+    setBusy(true);
+    try { const n = await finApi.upload(`/statements/${d.id}/replace`, file); toast.success("Corrected PDF uploaded · reading it now"); onReplaced?.(n.id); }
+    catch (e) { toast.error(finErr(e)); } finally { setBusy(false); if (ref.current) ref.current.value = ""; }
+  };
+  const remove = async () => {
+    if (window.prompt(`Delete the uploaded ${d.header.month} statement "${d.filename}"?${d.locked ? ` ${d.header.month}'s cards go back to the ledger.` : ""} Records you already added or fixed stay. Type DELETE to confirm.`, "") !== "DELETE") return;
+    setBusy(true);
+    try { await finApi.del(`/statements/${d.id}`); toast.success("Statement deleted"); onDeleted?.(); } catch (e) { toast.error(finErr(e)); setBusy(false); }
+  };
+  return (
+    <div className="flex flex-wrap gap-2">
+      <input ref={ref} type="file" accept="application/pdf" className="hidden" onChange={(e) => replace(e.target.files?.[0])} data-testid="stmt-replace-file" />
+      <button type="button" disabled={busy || d.status === "reading"} onClick={() => ref.current?.click()} data-testid="stmt-replace" className={`${btnGold} inline-flex items-center gap-1`}><FileUp className="h-3 w-3" />{busy ? "Working…" : "Replace with corrected PDF"}</button>
+      <button type="button" disabled={busy} onClick={remove} data-testid="stmt-delete-file" className={`${btnRed} inline-flex items-center gap-1`}><Trash2 className="h-3 w-3" /> Delete upload</button>
+    </div>
+  );
+}
+
 /** One uploaded statement: every line vs the app, with fix tools. */
-export function StatementReview({ id }) {
+export function StatementReview({ id, onReplaced, onDeleted }) {
   const [s, load] = useLoad(() => finApi.get(`/statements/${id}`), [id]);
   const [tab, setTab] = useState("todo");
   const [type, setType] = useState("all");
@@ -120,7 +145,8 @@ export function StatementReview({ id }) {
   const head = (
     <div className="flex flex-wrap items-center gap-2"><span className="text-nex-silver font-semibold">{d.header.month} · {d.filename}</span><Chip tone={tone}>{label}</Chip>
       {d.header.cash_in != null && <span className="text-xs text-nex-muted font-mono ml-auto">Cash in {money(d.header.cash_in)} · cash out {money(d.header.cash_out)} · {d.line_count} lines read</span>}</div>);
-  if (d.status !== "ready") return <div className="space-y-4" data-testid="stmt-review">{head}{d.status === "reading" ? <Loading testid="stmt-reading" label="AI is reading every line of the PDF — this takes about a minute…" /> : <ErrorBox testid="stmt-failed" error={{ message: d.error }} />}</div>;
+  const tools = <FileTools d={d} onReplaced={onReplaced} onDeleted={onDeleted} />;
+  if (d.status !== "ready") return <div className="space-y-4" data-testid="stmt-review">{head}{tools}{d.status === "reading" ? <Loading testid="stmt-reading" label="AI is reading every line of the PDF — this takes about a minute…" /> : <ErrorBox testid="stmt-failed" error={{ message: d.error }} />}</div>;
   const c = d.counts || {};
   const open = (c.diff || 0) + (c.pdf_only || 0) + (c.app_only || 0);
   const lock = async (on) => { try { await finApi.post(`/statements/${id}/${on ? "lock" : "unlock"}`, {}); toast.success(on ? `${d.header.month}'s Finance Report cards now come from this statement` : "Unlocked · cards use the ledger again"); load(); } catch (e) { toast.error(finErr(e)); } };
@@ -128,6 +154,7 @@ export function StatementReview({ id }) {
   return (
     <div className="space-y-4" data-testid="stmt-review">
       {head}
+      {tools}
       <div data-testid="stmt-lock-box" className={`p-3 rounded-md border flex flex-wrap items-center gap-3 ${d.locked ? "border-emerald-400/30 bg-emerald-500/[0.05]" : "border-white/10 bg-white/[0.02]"}`}>
         <span className="text-xs text-nex-silver flex-1 min-w-[200px]">{d.locked ? `Locked · every Finance Report card for ${d.header.month} (month or week view) is built from this statement.` : open ? `Finish the ${open} line(s) in Needs action, then lock ${d.header.month} so every Finance Report card matches this PDF.` : `All lines are done. Lock ${d.header.month} so every Finance Report card matches this PDF.`}</span>
         {d.locked ? <button type="button" onClick={() => lock(false)} data-testid="stmt-unlock" className={btnGold}>Unlock</button>

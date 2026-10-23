@@ -472,9 +472,7 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=404, detail="Statement not found")
         return st
 
-    @r.post("", status_code=201)
-    async def upload(file: UploadFile = File(...), user=Depends(get_user)):
-        require_super(user, "upload a monthly statement")
+    async def _create(file: UploadFile, user: dict, month: str | None = None) -> dict:
         data = await file.read()
         if not data.startswith(b"%PDF"):
             raise HTTPException(status_code=422, detail="Upload a PDF file")
@@ -484,6 +482,8 @@ def build(db, get_user) -> APIRouter:
         except Exception as e:  # noqa: BLE001
             raise HTTPException(status_code=422, detail="This PDF is damaged or can't be read — export it again and retry") from e
         header = _header("\n".join(pages))
+        if month and header["month"] != month:
+            raise HTTPException(status_code=422, detail=f"This PDF is for {header['month']}, not {month} — pick the corrected {month} statement")
         sid = new_id()
         path = f"{APP_NAME}/fin_statements/{sid}.pdf"
         put_object(path, data, "application/pdf")
@@ -492,6 +492,26 @@ def build(db, get_user) -> APIRouter:
         await db[COLL].insert_one(dict(doc))
         asyncio.create_task(_read(db, sid, pages))
         return doc
+
+    async def _drop(st: dict, user: dict, why: str) -> None:
+        await db[COLL].delete_one({"id": st["id"]})
+        await db.sys_deletion_log.insert_one({"at": now(), "by": actor(user), "kind": "fin_statements", "count": 1, "via": why,
+                                              "items": [{"id": st["id"], "month": st["header"]["month"], "filename": st.get("filename"), "locked": bool(st.get("locked"))}]})
+
+    @r.post("", status_code=201)
+    async def upload(file: UploadFile = File(...), user=Depends(get_user)):
+        require_super(user, "upload a monthly statement")
+        return await _create(file, user)
+
+    @r.post("/{sid}/replace", status_code=201)
+    async def replace(sid: str, file: UploadFile = File(...), user=Depends(get_user)):
+        """Upload a corrected PDF for the same month; the old one is deleted. A locked month unlocks until the new one is reviewed."""
+        require_super(user, "replace a monthly statement")
+        old = await _get(sid)
+        doc = await _create(file, user, old["header"]["month"])
+        await db[COLL].update_one({"id": doc["id"]}, {"$set": {"replaces": {"id": sid, "filename": old.get("filename"), "was_locked": bool(old.get("locked"))}}})
+        await _drop(old, user, "replaced")
+        return {**doc, "replaced": sid}
 
     @r.post("/records/remove")
     async def remove_records(body: RemoveIn, user=Depends(get_user)):
@@ -576,8 +596,9 @@ def build(db, get_user) -> APIRouter:
 
     @r.delete("/{sid}")
     async def remove(sid: str, user=Depends(get_user)):
-        require_super(user, "remove a statement")
-        await db[COLL].update_one({"id": sid}, {"$set": {"archived": True, "archived_at": now(), "archived_by": actor(user)}})
+        """Delete an uploaded statement. If it was locked, its month goes back to the ledger. Records already added stay."""
+        require_super(user, "delete a statement")
+        await _drop(await _get(sid), user, "deleted")
         return {"ok": True}
 
     return r
