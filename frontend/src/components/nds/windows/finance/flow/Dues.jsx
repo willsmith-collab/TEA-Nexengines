@@ -50,16 +50,16 @@ function LandlordBox({ d }) {
   const checks = d.landlord_checks || [];
   return (
     <div data-testid="flow-dues-landlord" className={`p-4 rounded-md border border-white/10 bg-white/[0.03] col-span-2 ${open ? "xl:col-span-2" : "xl:col-span-1"}`}>
-      <div className="nds-label-dim text-[9px]">Rent owed to landlord (to date)</div>
+      <div className="nds-label-dim text-[9px]">Rent owed to landlord (since {day(d.since)})</div>
       <div className="font-mono text-xl tabular-nums text-orange-200" data-testid="flow-dues-landlord-owed">{money(d.owed_to_landlord)}</div>
-      <div className="text-[11px] text-nex-muted mt-0.5">Rent collected {money(d.rent_collected)} − checks to Kingston Hilton {money(d.landlord_paid)}</div>
+      <div className="text-[11px] text-nex-muted mt-0.5" data-testid="flow-dues-landlord-math">Rent collected {money(d.rent_collected)} − checks to Kingston Hilton {money(d.landlord_paid)}{d.deducted ? ` − Wi-Fi & costs paid first ${money(d.deducted)}` : ""}</div>
       <button type="button" onClick={() => setOpen(!open)} data-testid="flow-dues-landlord-toggle" className="mt-2 flex items-center gap-1 text-[11px] text-nex-gold hover:underline">
-        {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}{open ? "Hide" : "Show"} {checks.length} checks</button>
+        {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}{open ? "Hide" : "Show"} {checks.length} checks & deductions</button>
       {open && <div className="mt-2 max-h-64 overflow-y-auto space-y-1" data-testid="flow-dues-landlord-checks">
         {checks.length ? checks.map((c) => (
           <div key={c.id} data-testid={`flow-dues-landlord-check-${c.id}`} className="flex items-start gap-2 text-xs border-t border-white/5 pt-1">
             <span className="font-mono text-nex-muted w-20 shrink-0">{day(c.date)}</span>
-            <span className="flex-1 min-w-0 text-nex-muted break-words">{c.legacy && <Chip tone="grey">Old portal</Chip>} {c.notes || "Landlord check"}</span>
+            <span className="flex-1 min-w-0 text-nex-muted break-words">{c.legacy && <Chip tone="grey">Old portal</Chip>} {c.deduction && <Chip tone="blue">Deducted</Chip>} {c.notes || "Landlord check"}</span>
             <span className="font-mono text-nex-silver shrink-0">{money(c.amount)}</span></div>)) : <div className="text-xs text-nex-muted">No checks recorded yet.</div>}
       </div>}
     </div>

@@ -3,6 +3,7 @@ case management, paid from verified paychecks' rent / case_management split (cou
 Leadership can defer a week's rent or case management, which takes it off the total. Unpaid dues are the resident's
 Line of Credit with The Exchange Alliance. Rent collected is held for the landlord; case management is the program's."""
 import math
+import re
 from collections import defaultdict
 from datetime import date, timedelta
 from zoneinfo import ZoneInfo
@@ -59,6 +60,11 @@ def weeks(start: date, end: date) -> list:
         out.append(f)
         f += timedelta(days=7)
     return out
+
+
+# Rent is passed through to the landlord (paid weekly / every two weeks), less Wi-Fi and other costs paid first; tracked from the first statement.
+LANDLORD_START = date(2026, 5, 1)
+DEDUCT = re.compile(r"wi-?fi|internet|utilit|electric|water bill|cable|repair|out[- ]of[- ]pocket|expense", re.I)
 
 
 def bad_intake(intake: date | None, created: date | None, today: date) -> bool:
@@ -256,16 +262,18 @@ def build(db, get_user) -> APIRouter:
                     m["cm_collected"] += v["cm"]
                     m["rent_pending"] += v["rent_pending"]
                     m["cm_pending"] += v["cm_pending"]
-        rent_all = sum(v["rent"] for wp in paid.values() for w, v in wp.items() if w <= t)
+        rent_all = sum(v["rent"] for wp in paid.values() for w, v in wp.items() if LANDLORD_START <= w <= t)
         cm_all = sum(v["cm"] for wp in paid.values() for w, v in wp.items() if w <= t)
         landlord_ids = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
         checks = [{"id": e["id"], "date": e["occurred_at"][:10], "amount": round(e.get("amount") or 0, 2), "notes": e.get("notes") or "", "legacy": bool(e.get("legacy_import"))}
                   async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$lt": (t + timedelta(days=1)).isoformat()}}, {"_id": 0}).sort("occurred_at", -1)]
-        checks = await statement_checks(db, checks, t.isoformat())
-        landlord_paid = sum(c["amount"] for c in checks)
+        checks = [{**c, "deduction": bool(DEDUCT.search(c["notes"]))} for c in await statement_checks(db, checks, t.isoformat()) if c["date"] >= LANDLORD_START.isoformat()]
+        landlord_paid = sum(c["amount"] for c in checks if not c["deduction"])
+        deducted = sum(c["amount"] for c in checks if c["deduction"])
         lines = [_line(cut(x, t), paid.get(x["id"], {}), dfr.get(x["id"], set()), oth.get(x["id"], 0.0)) for x in res if in_stay(x, t)]
         return {"month": month, "week": week and t.isoformat(), "rates": {"rent": RENT, "cm": CM}, "month_totals": {k: round(v, 2) for k, v in m.items()},
-                "to_date": {"rent_collected": round(rent_all, 2), "landlord_paid": round(landlord_paid, 2), "owed_to_landlord": round(rent_all - landlord_paid, 2),
+                "to_date": {"rent_collected": round(rent_all, 2), "landlord_paid": round(landlord_paid, 2), "owed_to_landlord": round(rent_all - landlord_paid - deducted, 2),
+                            "deducted": round(deducted, 2), "since": LANDLORD_START.isoformat(),
                             "landlord_tracked": bool(landlord_ids), "landlord_checks": checks, "cm_collected": round(cm_all, 2)},
                 "counts": {"active": len(lines), "rent_unpaid": sum(1 for x in lines if x["rent_weeks_behind"] >= 1), "cm_unpaid": sum(1 for x in lines if x["cm_weeks_behind"] >= 1)}, "line_of_credit": round(sum(x["line_of_credit"] for x in lines), 2),
                 "residents": sorted(lines, key=lambda x: -x["line_of_credit"])}
