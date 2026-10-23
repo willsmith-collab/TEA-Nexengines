@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { AlertTriangle, ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, FileBarChart, PiggyBank, Wallet, TrendingDown, TrendingUp, Landmark } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, FileBarChart, PiggyBank, Wallet, TrendingDown, TrendingUp, Landmark } from "lucide-react";
 import { finApi, finPref, money } from "@/lib/financeApi";
 import { Empty, ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
@@ -14,14 +14,30 @@ import { StatementReview } from "@/components/nds/windows/finance/flow/Statement
 import { DuesCheck } from "@/components/nds/windows/finance/flow/DuesCheck";
 import { InternalCard } from "@/components/nds/windows/finance/flow/InternalCard";
 
-function Stat({ label, value, prev, hint, Icon, tone, testid, per }) {
+function Parts({ parts, total, testid, onPart }) {
+  return (
+    <div data-testid={`${testid}-parts`} className="pt-2 mt-1 border-t border-white/10 space-y-1.5">
+      {parts.map((x) => (
+        <button key={x.key} type="button" onClick={() => onPart(x.cat)} data-testid={`${testid}-part-${x.key}`} className="w-full text-left group">
+          <div className="flex items-baseline gap-2 text-[11px]"><span className="flex-1 text-nex-silver group-hover:text-nex-gold">{x.label}</span><span className="font-mono text-nex-silver">{money(x.amount)}</span></div>
+          <div className="h-1 rounded-full bg-white/5 overflow-hidden"><div className="h-full bg-nex-gold/60" style={{ width: `${total ? Math.max(0, Math.min(100, (x.amount / total) * 100)) : 0}%` }} /></div>
+        </button>))}
+    </div>
+  );
+}
+
+function Stat({ label, value, prev, hint, Icon, tone, testid, per, parts, partsLabel, onPart }) {
   const diff = value - prev;
+  const [open, setOpen] = useState(false);
   return (
     <div data-testid={testid} className="p-4 rounded-md border border-white/10 bg-white/[0.03] space-y-1">
       <div className="flex items-center gap-2 nds-label-dim text-[9px]"><Icon className={`h-3.5 w-3.5 ${tone}`} />{label}</div>
       <div className={`font-mono text-xl sm:text-2xl tabular-nums ${tone}`}>{money(value)}</div>
       <div className="text-[11px] text-nex-muted">{diff === 0 ? `Same as last ${per}` : `${diff > 0 ? "▲" : "▼"} ${money(Math.abs(diff))} vs last ${per}`}</div>
       <div className="text-[10px] text-nex-muted/70 leading-snug">{hint}</div>
+      {parts?.length > 0 && <button type="button" onClick={() => setOpen((o) => !o)} data-testid={`${testid}-toggle`} className="inline-flex items-center gap-1 text-[11px] text-nex-gold hover:underline pt-1">
+        {partsLabel}<ChevronDown className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} /></button>}
+      {open && <Parts parts={parts} total={value} testid={testid} onPart={onPart} />}
     </div>
   );
 }
@@ -47,8 +63,8 @@ function Home({ d, go, params }) {
     <div className="space-y-6" data-testid="flow-home">
       {d.statement && <div data-testid="flow-statement-badge" className="text-xs text-emerald-200 px-3 py-2 rounded-md border border-emerald-400/30 bg-emerald-500/[0.05]">Built from the {d.statement.month} statement PDF — money in, money out and internal moves match it line for line.</div>}
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
-        <Stat per={d.kind} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} Icon={TrendingUp} tone="text-emerald-300" hint="Actual cash received · employer payments for resident labor" />
-        <Stat per={d.kind} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} Icon={TrendingDown} tone="text-red-300" hint="Actual cash paid out · resident payouts, landlord checks, program & staff spending (payroll included)" />
+        <Stat per={d.kind} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} parts={s.in_parts} partsLabel="Where it came from" onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingUp} tone="text-emerald-300" hint="Actual cash received · employer payments for resident labor" />
+        <Stat per={d.kind} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} parts={s.out_parts} partsLabel="Where it went" onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingDown} tone="text-red-300" hint="Actual cash paid out · resident payouts, landlord checks, program & staff spending (payroll included)" />
         <Stat per={d.kind} testid="flow-stat-held" label="Held for residents" value={s.held} prev={p.held} Icon={PiggyBank} tone="text-nex-gold" hint={`End-of-${d.kind} savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
         <Stat per={d.kind} testid="flow-stat-loans" label="Line of credit outstanding · ledger" value={s.loans_out} prev={p.loans_out} Icon={Landmark} tone="text-sky-300" hint={`What residents still owe on their line of credit at the end of the ${d.kind}`} />
       </div>
