@@ -149,13 +149,14 @@ async def _residents(db) -> dict:
 
 def suggest(names: str | None, res: dict) -> list:
     """Residents named in a PDF cell that may list several people ("A, B & C", last one cut short)."""
+    words = lambda nm: [w for w in re.split(r"\s+", (nm or "").lower().strip(" .…")) if w]  # noqa: E731
     out = []
-    for part in re.split(r",|&|;|/|\band\b", names or ""):
-        n = _norm(part.strip(" .…"))
+    for part in re.split(r",|&|;|/|\band\b", names or "", flags=re.I):
+        n, w = _norm(part.strip(" .…")), words(part)
         if not n:
             continue
         hit = res.get(n) or next((v for k, v in res.items() if k.startswith(n) and len(n) >= 5), None) \
-            or next((v for k, v in res.items() if k.split()[:1] == n.split()[:1] and k.split()[-1:] == n.split()[-1:]), None)
+            or next((v for v in res.values() if len(w) > 1 and words(v["name"])[:1] == w[:1] and words(v["name"])[-1:] == w[-1:]), None)
         if hit and hit["id"] not in {x["resident_id"] for x in out}:
             out.append({"resident_id": hit["id"], "name": hit["name"], "status": hit.get("status")})
     return out
@@ -444,6 +445,10 @@ def _split(it: dict, allocs: list, known: set) -> list:
         pdf = dict(left) if last else {k: round(v * a.amount / base, 2) for k, v in it["pdf"].items()}
         if not last:
             left = {k: round(left[k] - pdf[k], 2) for k in left}
+        if it["type"] == "paycheck" and "payout" in pdf:
+            pdf["payout"] = round(pdf["gross"] - sum(pdf.get(k, 0) for k in ("rent", "cm", "savings")), 2)
+        if it["type"] == "paycheck" and infer_split(pdf)["checking"] < 0:
+            raise HTTPException(status_code=422, detail=f"${a.amount:,.2f} is less than this resident's rent + case management share — change the split")
         out.append({**it, "resident_id": a.resident_id, "pdf": pdf})
     return out
 

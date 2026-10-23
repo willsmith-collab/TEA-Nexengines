@@ -12,6 +12,9 @@ export function SplitAdd({ it, sid, residents, onDone, onCancel }) {
   const start = it.suggest?.length ? it.suggest.map((x) => x.resident_id) : [""];
   const [rows, setRows] = useState(() => { const a = even(total, start.length); return start.map((r, i) => ({ rid: r, amount: String(a[i]) })); });
   const [busy, setBusy] = useState(false);
+  const [q, setQ] = useState("");
+  const opts = residents.filter((x) => !/^test/i.test(x.name) && x.name.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1) || a.name.localeCompare(b.name));
   const sum = Math.round(rows.reduce((t, r) => t + (parseFloat(r.amount) || 0), 0) * 100) / 100;
   const gap = Math.round((total - sum) * 100) / 100;
   const set = (i, k, v) => setRows((p) => p.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
@@ -28,11 +31,13 @@ export function SplitAdd({ it, sid, residents, onDone, onCancel }) {
   return (
     <div data-testid={`stmt-split-${it.key}`} className="w-full p-3 rounded-md border border-emerald-400/30 bg-emerald-500/[0.04] space-y-2">
       <div className="text-[11px] text-nex-silver">Who does this {money(total)} belong to?{it.type === "paycheck" ? " Rent, case mgmt and payout split in the same shares." : ""}</div>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search residents…" data-testid="stmt-split-search" className="w-full bg-[#0b0d12] border border-white/15 rounded-sm px-2 py-1.5 text-xs text-nex-silver" />
       {rows.map((r, i) => (
         <div key={i} className="flex items-center gap-2">
           <select value={r.rid} onChange={(e) => set(i, "rid", e.target.value)} data-testid={`stmt-split-resident-${i}`} className="flex-1 min-w-0 bg-[#0b0d12] border border-white/15 rounded-sm px-2 py-1.5 text-xs text-nex-silver">
             <option value="">Pick a resident…</option>
-            {residents.map((x) => <option key={x.id} value={x.id}>{x.name}{x.status && x.status !== "active" ? ` (${x.status})` : ""}</option>)}
+            {r.rid && !opts.some((x) => x.id === r.rid) && <option value={r.rid}>{residents.find((x) => x.id === r.rid)?.name}</option>}
+            {opts.map((x) => <option key={x.id} value={x.id}>{x.name}{x.status && x.status !== "active" ? ` (${x.status})` : ""}</option>)}
           </select>
           <input type="number" step="0.01" value={r.amount} onChange={(e) => set(i, "amount", e.target.value)} data-testid={`stmt-split-amount-${i}`} className="w-28 bg-[#0b0d12] border border-white/15 rounded-sm px-2 py-1.5 text-xs font-mono text-nex-silver" />
           {rows.length > 1 && <button type="button" onClick={() => setRows((p) => spread(p.filter((_, j) => j !== i)))} data-testid={`stmt-split-remove-${i}`} className="text-nex-muted hover:text-red-300"><X className="h-3.5 w-3.5" /></button>}

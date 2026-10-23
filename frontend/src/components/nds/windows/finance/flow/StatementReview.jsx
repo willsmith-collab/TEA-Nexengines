@@ -91,6 +91,7 @@ function Item({ it, sid, onDone, checked, onCheck, residents }) {
         <Chip tone={tone}>{label}</Chip><span className="text-[10px] font-mono uppercase tracking-[0.14em] text-nex-muted">{TYPE[it.type]}</span>
         {it.reference && <span className="text-[10px] font-mono text-nex-muted">#{it.reference}</span>}<span className="ml-auto text-[11px] font-mono text-nex-muted">{it.date || "—"}</span></div>
       <div className="text-sm text-nex-silver break-words">{it.resident && <span className="font-semibold">{it.resident} · </span>}{it.app?.label && it.state === "app_only" ? it.app.label : it.label}</div>
+      {it.app?.kind === "split" && <div className="text-[11px] text-emerald-200/90" data-testid={`stmt-split-label-${it.key}`}>{it.app.label}</div>}
       {it.note && <div className="text-[11px] text-sky-200/80">{it.note}</div>}
       {it.needs_pick && !it.resolved && <div className="text-[11px] text-orange-200/90" data-testid={`stmt-needs-pick-${it.key}`}>{it.suggest?.length > 1 ? `Names ${it.suggest.length} residents — split it between them` : it.suggest?.length ? `Not an exact name — check it's ${it.suggest[0].name}` : "No resident with this name — pick who it belongs to"}</div>}
       <Values it={it} />

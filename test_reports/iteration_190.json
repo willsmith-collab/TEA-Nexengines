@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the statement-review feature that splits one PDF line naming several residents, using a TEST_split fixture for 2099-01. The fixture had a move line naming 3 residents with the last name cut short, a 2-name paycheck group, an unknown-name move line, and a 3-name paycheck with odd cents. Tested the API and the UI. Most of it works. needs_pick is set, suggest[] is correct (the user's real string 'John Tyrus Amhrein, Marvin McClellan, James Shaw, Jeffery Co' finds all 4 residents, including Jeffery Cofer from the prefix), residents[] is returned, and every 422 case works. Move splits and 2-way paycheck splits create the right rows, the line turns into a 'match' with kind 'split', and no app_only rows appear. The UI picker, gap indicator, Save gating, add/remove row, Split evenly, Cancel and bulk-Add skipping all work. One HIGH bug: paycheck splits fail on rounding with odd-cent amounts, and a part-way failure leaves orphan paychecks. May regression is unchanged (match 76 / resolved 4, locked). All fixture data was cleaned up and checked: 0 rows left.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/fin/statements/{id}/act (add + allocations, paycheck)", "issue": "_split() rounds each field (rent, cm, payout) separately by the gross share, so their sum can come out larger than the part's rounded gross. infer_split() then raises 422 'The statement's numbers for this paycheck don't add up'. Repro: gross 100, rent 10.01, cm 10.01, payout 79.98 with the UI's default even 3-way split 33.33/33.33/33.34 → 422 (seen in the UI as an error toast). Worse: _add runs once per part with no rollback. With allocations 1.00/33.33/65.67, part 1 is saved (paycheck plus ledger rows), then part 2 fails. Result: 1 orphan paycheck, no splits entry, and the item becomes 'diff' (gross 100 vs app 1). If the user then clicks 'Use PDF amounts', that one resident gets the whole $100 paycheck.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "finance_engine.statements.suggest()", "issue": "The '\\band\\b' split is case-sensitive, so 'Kenneth Brown And Angelia Glover' gives suggest=[]. Use re.I. Also, the third fallback (compare first/last word of split()) does nothing, because _norm() removes spaces, so k.split() is a single token."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Statement review · Matches tab", "issues": ["A split line shows only the PDF label. app.label ('Split between A, B, C') is never shown, because Item only renders app.label for app_only items. The user can't see who the line went to."]},
+      {"screen": "SplitAdd picker", "issues": ["The native <select> lists 125 residents with no search, mixing archived and TEST_ residents. Consider a searchable combobox, with active residents first."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_statement_split.py", "/app/test_reports/pytest/pytest_split.xml"],
+  "action_items": [
+    "HIGH: Fix the paycheck split rounding in _split(). For each part, give the rounding remainder to one field (e.g. payout = part_gross - rent - cm - savings) so the parts always add up. Or round from cumulative totals.",
+    "HIGH: Make the split add all-or-nothing. Validate every part first (run infer_split on each part's pdf) before writing anything. Or, on failure, delete the parts already written.",
+    "Minor: in suggest(), split on 'and' case-insensitively and remove the dead third fallback.",
+    "Minor: in the Matches tab, show 'Split between …' (it.app.label) for split items."
+  ],
+  "critical_code_review_comments": [
+    "statements.py is 732 lines (over the 700-line guideline). Move the split/add helpers out to their own module.",
+    "act(): for each part, _add's paycheck branch re-checks it['resident_id'] and infer_split, but nothing is checked up front, so a failure leaves partial writes (see the critical issue).",
+    "For a move split whose item has 'restore' (a voided original), _add takes the restore path and returns None for every part, so the split is stored with id None. This is an edge case, but splitting a restorable line should probably be blocked."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_statement_split.py"],
+  "success_rate": {"backend": "88% (7/8; only the 3-way paycheck rounding test fails)", "frontend": "95% (every listed testid and flow works; one integration error toast caused by the backend rounding bug)"},
+  "test_credentials": "QA Super Admin qa.sa@theexchangealliance.org PIN 246810 (UI: set localStorage nex_token to the sign-in token, then open /admin)",
+  "seed_data_creation": "test_fin_statement_split.py creates fixture statement TEST_split (2099-01) with refs ZZTEST01/02/04/05 and removes it in teardown. Also removes fin_transactions with statement_ref ZZTEST*, fin_paychecks with statement_id TEST_split and their ledger rows, then runs rebuild_balances. Verified 0 leftovers after the UI run as well.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_fin_statement_split.py -v -n 0 (it uses localhost:8001 plus pymongo/motor; setup and teardown are in the module fixture). test_paycheck_3way_rounding is the regression test for the rounding bug. /tmp/fx_setup.py and /tmp/fx_clean.py create and remove the fixture for UI runs. UI path: nds-cap-pop-cap_fin_15 > flow-open-statements > flow-statement-TEST_split > stmt-add-{key} > stmt-split-{key}. Keys: ln:1, pc:ZZTEST02, ln:6, pc:ZZTEST05. The May statement a1f2d339 baseline is counts {match:76, resolved:4}, locked.",
+  "rca of the issue": "_split computes pdf = {k: round(v*share/base,2)} for every field independently, then _add -> infer_split checks rent+cm+sav+payout <= gross+0.005. Rounding each field up on its own can push the sum 0.01 over the rounded gross (33.33 → rent 3.34 + cm 3.34 + payout 26.66 = 33.34). Parts are written one by one in a list comprehension, so a failure on part n leaves parts 1..n-1 in the DB. Fix: (1) compute each part with one field taking the residual; (2) run a dry pass of infer_split over every part before any insert."
+}
