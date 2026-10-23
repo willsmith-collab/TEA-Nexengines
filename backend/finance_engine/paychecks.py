@@ -4,11 +4,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from .common import BUCKETS, C, ENGINE, actor, get_or_404, history_entry, new_id, now, post_row, require_note, resident_or_404
+from .common import BUCKETS, C, ENGINE, actor, derive_balances, get_or_404, history_entry, new_id, now, post_row, require_note, resident_or_404
 
 SOURCES = {"employer_paycheck": "paycheck_split", "outside_income": "outside_income"}
-SPLIT_KEYS = ("tithe", "rent", "case_management", "savings", "checking")
-SPLIT_BUCKET = {"rent": "escrow", "case_management": "program_fee", "savings": "savings", "checking": "checking"}
+SPLIT_KEYS = ("tithe", "rent", "case_management", "savings", "loan", "checking")
+SPLIT_BUCKET = {"rent": "escrow", "case_management": "program_fee", "savings": "savings", "loan": "loan", "checking": "checking"}
 STATUSES = {"pending_verification", "verified", "flagged", "voided"}
 EDITABLE = ("pending_verification", "flagged")
 
@@ -18,6 +18,7 @@ class Split(BaseModel):
     rent: float = Field(0, ge=0)
     case_management: float = Field(0, ge=0)
     savings: float = Field(0, ge=0)
+    loan: float = Field(0, ge=0)  # line of credit payback
     checking: float = Field(0, ge=0)
 
 
@@ -123,6 +124,10 @@ def build(db, get_user) -> APIRouter:
         split = {k: round(v, 2) for k, v in body.split.model_dump().items()}
         _balanced(split, body.gross_amount)
         await resident_or_404(db, body.resident_id)
+        if split["loan"]:
+            owed = round(-(await derive_balances(body.resident_id, db))["loan"], 2)
+            if split["loan"] > owed + 0.005:
+                raise HTTPException(status_code=422, detail=f"Line of credit payback is more than what's owed (${max(owed, 0):,.2f})")
         ts = now()
         doc = {"id": new_id(), **body.model_dump(), "gross_amount": round(body.gross_amount, 2), "split": split,
                "self_reported_at": ts, "self_reported_by": actor(user), "verified_by": None, "verified_at": None,
@@ -170,11 +175,12 @@ def build(db, get_user) -> APIRouter:
         ids = []
         for key, bucket in SPLIT_BUCKET.items():
             if pc["split"].get(key, 0) > 0:
-                row = await post_row(db, user, resident_id=pc["resident_id"], type=SOURCES[pc["source"]],
+                loan = key == "loan"
+                row = await post_row(db, user, resident_id=pc["resident_id"], type="loan_repaid" if loan else SOURCES[pc["source"]],
                                      bucket=bucket, amount=pc["split"][key], direction="credit",
                                      description=f"{pc.get('employer') or 'Paycheck'} · {key.replace('_', ' ')} · "
                                                  f"{pc['pay_period_start']}→{pc['pay_period_end']}",
-                                     reference_id=pid, reference_type="fin_paychecks")
+                                     reference_id=pid, reference_type="fin_paychecks", **({"paycheck_id": pid} if loan else {}))
                 ids.append(row["id"])
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"ledger_txn_ids": ids}})
         return await get_or_404(db, "paychecks", pid, "Paycheck")

@@ -1,17 +1,20 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Banknote } from "lucide-react";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
 
-const blank = () => ({ pay_period_start: "", pay_period_end: "", pay_date: "", hours: "", note: "", employer: "", gross_amount: "", split: Object.fromEntries(SPLIT_KEYS.map(([k]) => [k, ""])) });
+const KEYS = [...SPLIT_KEYS.slice(0, 4), ["loan", "Line of Credit payback"], ...SPLIT_KEYS.slice(4)];
+const blank = () => ({ pay_period_start: "", pay_period_end: "", pay_date: "", hours: "", note: "", employer: "", gross_amount: "", split: Object.fromEntries(KEYS.map(([k]) => [k, ""])) });
 
 /** Staff fill the same paycheck screen the resident uses, with the resident beside them. Counts right away (verified). */
 export default function StaffLogPaycheck({ residentId, onDone, backfill = false, label = "Log paycheck with the resident", where = "in a sit-down session" }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
+  const [owed, setOwed] = useState(0);
+  useEffect(() => { if (open) finApi.get(`/residents/${residentId}/balances`).then((b) => setOwed(Math.max(-(b?.balances?.loan || 0), 0))).catch(() => {}); }, [open, residentId]);
   const placed = Object.values(f.split).reduce((a, v) => a + (Number(v) || 0), 0);
   const left = Math.round(((Number(f.gross_amount) || 0) - placed) * 100) / 100;
   const send = async (e) => {
@@ -44,14 +47,14 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
       <div className="space-y-2 p-3 border border-white/10 rounded-sm">
         <div className="flex justify-between text-sm"><span className="text-nex-silver">Where every dollar goes</span>
           <span data-testid="ss-pc-left" className={!(Number(f.gross_amount) > 0) ? "text-nex-muted" : left === 0 ? "text-emerald-300" : "text-yellow-300"}>{!(Number(f.gross_amount) > 0) ? "Enter the take-home first" : left === 0 ? "All placed" : left > 0 ? `${money(left)} left to place` : `${money(-left)} over — take some back`}</span></div>
-        {SPLIT_KEYS.map(([k, label]) => (
-          <label key={k} className="flex items-center gap-3 text-sm"><span className="flex-1 text-nex-silver">{label}</span>
+        {KEYS.map(([k, label]) => (
+          <label key={k} className="flex items-center gap-3 text-sm"><span className="flex-1 text-nex-silver">{label}{k === "loan" && <span data-testid="ss-pc-loan-owed" className="ml-2 font-mono text-[10px] text-nex-muted">{money(owed)} owed</span>}</span>
             <input type="number" min="0" step="0.01" placeholder="0.00" value={f.split[k]} onChange={(e) => setF({ ...f, split: { ...f.split, [k]: e.target.value } })} data-testid={`ss-pc-split-${k}`} className={`${field} w-32 text-right`} /></label>))}
         {left > 0 && <button type="button" onClick={() => setF({ ...f, split: { ...f.split, checking: String(Math.round(((Number(f.split.checking) || 0) + left) * 100) / 100) } })} data-testid="ss-pc-rest-checking" className="font-mono text-[10px] uppercase tracking-[0.14em] text-nex-gold">Put the rest in Cash in Hand</button>}
       </div>
       <div className="flex justify-end gap-3">
         <button type="button" onClick={() => setOpen(false)} data-testid="ss-pc-cancel" className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
-        <button type="submit" disabled={busy || !(Number(f.gross_amount) > 0) || left !== 0} data-testid="ss-pc-submit" className={btnGold}>{busy ? "Logging…" : "Log paycheck"}</button>
+        <button type="submit" disabled={busy || !(Number(f.gross_amount) > 0) || left !== 0 || (Number(f.split.loan) || 0) > owed + 0.005} data-testid="ss-pc-submit" className={btnGold}>{busy ? "Logging…" : "Log paycheck"}</button>
       </div>
     </form>
   );

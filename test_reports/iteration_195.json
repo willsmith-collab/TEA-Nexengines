@@ -1,0 +1,32 @@
+{
+  "summary": "Financial-board 'Log paycheck' feature. Backend 6/6 pytest pass (tests/test_financial_board_paycheck.py): POST /fin/paychecks stores pay_date+hours (GET + list confirm), hours null OK, hours -1 -> 422, unbalanced split -> 422, verify -> 4 ledger rows and balances +savings/+checking/+escrow/+program_fee by exactly the split, partner POST -> 403 'Not available for partner accounts'. UI (SA, Kenneth Brown 72362656): Campus Resident > Financial tab shows financial-log-paycheck > 'LOG PAYCHECK'; form has all fields; submit disabled with '$77.77 left to place'; 'Put the rest in Cash in Hand' filled 42.77 -> 'All placed' -> enabled; submit -> toast 'Paycheck $77.77 logged and posted to the ledger', form closes, balances updated in place (Cash 50->92.77, Savings 850.69->860.69, Rent -175->-155, CM 560->565), list row shows '2026-01-01 → 2026-01-14 · paid 2026-01-16 · 31.5 hrs · VERIFIED', DB has 4 ledger rows and note 'Logged by staff from the Financial board · TEST_ui'. Session regression: Start session > Money step 'Log paycheck with the resident' logged $12.34 OK; FinancialTab rendered inside the session (area expanded) has NO financial-log-paycheck. Partner (temporary par_assignment to Kenneth): Financial tab has 0 financial-log-paycheck and 0 ss-log-paycheck-open buttons.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/fin/paychecks", "issue": "pay_date is a free string (no date format check, and it can come before the period start). PaycheckPatch has no pay_date/hours, so they can't be changed after logging."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FinancialTab / ReconcilePanel", "issue": "Two buttons on the Financial tab share data-testid 'ss-log-paycheck-open' (the new 'Log paycheck' and ReconcilePanel's 'Log missing paycheck'), and both forms use the same ss-pc-* ids. Tests need scoping (financial-log-paycheck vs reconcile-missing). Consider a testid prefix prop.", "selector": "[data-testid=ss-log-paycheck-open]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Log paycheck form", "issues": ["Uses native <input type=date> for period start/end/pay date rather than the shadcn calendar (same as the existing session form)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_financial_board_paycheck.py", "/app/test_reports/pytest/pytest_iter195.xml"],
+  "action_items": [
+    "Optional: give the StaffLogPaycheck instances distinct testids (e.g. a testPrefix prop) so the Financial-board and Reconcile backfill buttons can be told apart.",
+    "Optional: check pay_date format (YYYY-MM-DD) and allow pay_date/hours in PaycheckPatch so staff can fix them."
+  ],
+  "critical_code_review_comments": [
+    "The partner gate is front-end only (role check in FinancialTab), but the backend does block it (403 on /fin/paychecks for partner accounts), so this is safe.",
+    "Partners still see 'Start session' on the resident header. The session Money step's StaffLogPaycheck has no partner gate in the UI. The backend 403s it, but a partner would get an error toast instead of a hidden button.",
+    "ReconcilePanel 'Log missing paycheck' renders on the Financial tab for SA as well; it's a separate StaffLogPaycheck with backfill=true, so it's fine but confusing next to the new button."
+  ],
+  "updated_files": ["/app/backend/tests/test_financial_board_paycheck.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None persisted. All test paychecks (2 from pytest, 1 from the Financial-board UI, 1 from the session UI) were archived and then hard-deleted via /api/archive/items/paychecks (ledger rows removed). Kenneth Brown balances are back to baseline (checking 50, savings 850.69, escrow -175, program_fee 560). Temporary par_assignments TEST_asg_195 deleted. Draft re_checkins e7cea076 (opened by the session test, no answers) deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=$(grep REACT_APP_BACKEND_URL ../frontend/.env|cut -d= -f2) python -m pytest tests/test_financial_board_paycheck.py -n 0 (self-cleaning via archive+delete). UI path: SA token in localStorage nex_token > /admin > nds-cap-pop-cap_00 > campus-residents-search > campus-resident-row-{rid} > resident-tab-financial > [data-testid=financial-log-paycheck] [data-testid=ss-log-paycheck-open]. Session: start-session-{rid} > ss-step-money > ss-body-money. Opening a session creates a draft re_checkins row, so delete it afterwards. Partner: insert a temp par_assignments row (partner 327abddd...) to open a resident, then remove it.",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810; QA Partner qa.partner@theexchangealliance.org / 123456"
+}
