@@ -1,0 +1,30 @@
+{
+  "summary": "Line of Credit payback on the staff Log paycheck screen. Backend 3/3 pytest pass (tests/test_staff_paycheck_loan_split.py): split.loan 20 + checking 30 on gross 50 -> verify posts 2 ledger rows, loan balance +20 (owed 1529.55 -> 1509.55), checking +30, list returns loan_lines [{amount 20, direction credit}]; loan > owed -> 422 \"Line of credit payback is more than what's owed\"; negative loan -> 422. UI (SA, James Shaw ab858666): Financial tab > financial-log-paycheck > Log paycheck shows split Tithe, Rent, Case management, Savings, 'Line of Credit payback' with ss-pc-loan-owed '$1,529.55 owed', Cash in Hand. Gross 1600/loan 1600 -> submit disabled. Gross 50, loan 20, 'Put the rest in Cash in Hand' -> checking 30, All placed, enabled -> toast 'Paycheck $50.00 logged and posted to the ledger'; Balances Line of Credit $1,529.55 -> $1,509.55 owed, Cash in Hand $402.63 -> $432.63; the paycheck row shows 'Line of credit −$20.00 repaid · TEST_UI_Loan · loan · 2026-01-01→2026-01-14 · QA Super Admin'. Session regression: Start session > Money > 'Log paycheck with the resident' shows the loan spot ('$1,509.55 owed') and logged $15 (loan 5) OK.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Log paycheck form", "issues": [
+        "When the loan payback is more than what's owed, submit is disabled but the status still says 'All placed' and nothing explains why. Add a short inline note like 'More than the $X owed'.",
+        "The paycheck row's split summary (PaychecksTab SPLIT_KEYS: Tithe/Rent/CM/Savings/Cash in Hand) leaves out the loan amount, so a $50 check shows $30 of split. The loan_lines line under it does show the -$20 repaid."
+      ]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_staff_paycheck_loan_split.py", "/app/test_reports/pytest/pytest_iter196.xml"],
+  "action_items": [
+    "Optional: show an inline reason when the loan payback is more than what's owed (the submit button is disabled without saying why).",
+    "Optional: add 'Line of Credit' to the paycheck row split summary when split.loan > 0."
+  ],
+  "critical_code_review_comments": [
+    "The owed amount loads once when the form opens. If it fails to load (catch is empty), owed stays 0, so any loan entry keeps submit disabled with no message.",
+    "The resident-side PaycheckForm / PaycheckEdit / OwedPaychecks SPLIT_KEYS have no loan key. Editing or correcting a staff paycheck that has split.loan drops the loan from the diff view. Check whether correct-split sends the loan value back unchanged (apply_correction merges new split over the old one, so a missing loan key would read as 0 and post a −loan correction)."
+  ],
+  "updated_files": ["/app/backend/tests/test_staff_paycheck_loan_split.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None kept. 3 test paychecks (1 pytest, 1 Financial board UI, 1 session UI) were deleted via POST /api/fin/statements/records/remove. James Shaw is back to baseline (loan -1529.55, checking 402.63). The draft re_checkins a764a7de from the session test was deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=$(grep REACT_APP_BACKEND_URL ../frontend/.env|cut -d= -f2) python -m pytest tests/test_staff_paycheck_loan_split.py -n 0 (cleans up after itself). UI path is the same as iteration_195, with resident search 'Shaw'.",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810"
+}

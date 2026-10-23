@@ -48,6 +48,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10px] text-nex-muted">
         {SPLIT_KEYS.map(([k, l]) => <span key={k}>{l} {money(pc.split[k] || 0)}</span>)}
+        {pc.split.loan > 0 && <span data-testid={`fin-paycheck-item-loan-${pc.id}`}>Line of Credit payback {money(pc.split.loan)}</span>}
       </div>
       {(pc.loan_lines || []).map((t) => (
         <div key={t.id} data-testid={`fin-paycheck-loan-${t.id}`} className="text-[11px] text-amber-200/90 break-words">

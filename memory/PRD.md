@@ -846,3 +846,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 
 
+
+## 2026-06 — Staff paycheck logging on resident Financial board
+- Resident > Financial tab: "Log paycheck" (staff only, hidden for partners and inside sessions) reuses the Session paycheck form; adds Pay date, Hours worked, Note; auto-verified, posts to ledger.
+- Line of Credit payback spot in the split (session + Financial board): posts a loan_repaid credit tied to the paycheck; can't exceed what's owed (422 + inline note).
+- Backend: PaycheckIn.pay_date, hours; Split.loan; SPLIT_BUCKET loan->loan.
+- Tested: iteration_195, iteration_196 (100%).
