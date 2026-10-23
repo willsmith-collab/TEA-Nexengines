@@ -325,8 +325,9 @@ def build(db, get_user) -> APIRouter:
                 bal[(g["_id"]["r"], g["_id"]["b"])] = g["s"]
         nb = await names([k[0] for k in bal])
         for (rid, b), v in bal.items():
+            recent = [x["id"] async for x in T.find({**LIVE, "resident_id": rid, "bucket": b, "created_at": {"$lte": f"{t}T23:59:59.999999+00:00"}}, {"_id": 0, "id": 1}).sort("created_at", -1).limit(6)]
             items.append({"key": f"neg:{rid}:{b}:{t}", "kind": "negative", "title": f"Balance below $0 · {b} {v:,.2f}", "detail": f"{b.title()} balance is negative at the end of this period ({t})",
-                          "amount": _r(v), "resident_id": rid, "resident_name": nb.get(rid, {}).get("name", "—"), "bucket": b})
+                          "amount": _r(v), "resident_id": rid, "resident_name": nb.get(rid, {}).get("name", "—"), "bucket": b, "txn_ids": recent})
         async for p in db[C["paychecks"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}, "legacy_import": {"$ne": True}, "pay_period_end": {"$gte": f, "$lte": t}}, {"_id": 0}):
             s = sum((p.get("split") or {}).values())
             if abs(s - p["gross_amount"]) > 0.01:

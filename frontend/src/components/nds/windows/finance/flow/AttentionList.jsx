@@ -10,8 +10,16 @@ import { PaycheckInline } from "@/components/nds/windows/finance/flow/PaycheckIn
 
 const ARCHIVE_KIND = { paychecks: "paychecks", rent_roll: "rent_roll", invoices: "invoices" };
 export const arc = (kind, action, body) => axios.post(`${process.env.REACT_APP_BACKEND_URL}/api/archive/items/${kind}/${action}`, body, { headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
+/** Paychecks / ledger lines go through the finance remover (handles archived residents' Archived Funds); others via the archive center. */
+const remove = async ([kind, ids], action, notes) => {
+  if (kind === "paychecks" || kind === "ledger") return finApi.post("/statements/records/remove", { kind, ids, action, note: notes });
+  const r = await arc(kind, "archive", { ids, notes });
+  if (!r.data.archived && action === "archive") throw new Error("Nothing was archived — it may already be archived");
+  if (action === "delete" && !(await arc(kind, "delete", { ids })).data.deleted) throw new Error("Nothing was deleted");
+  return r;
+};
 /** What an alert's Archive / Delete act on: its ledger lines, or its source record. */
-const target = (x) => (x.kind === "archived" ? null : x.txn_ids?.length ? ["ledger", x.txn_ids] : x.source && ARCHIVE_KIND[x.source.collection] ? [ARCHIVE_KIND[x.source.collection], [x.source.id]] : null);
+const target = (x) => (["archived", "negative"].includes(x.kind) ? null : x.kind === "duplicate" ? ["ledger", x.txn_ids.slice(1)] : x.txn_ids?.length ? ["ledger", x.txn_ids] : x.source && ARCHIVE_KIND[x.source.collection] ? [ARCHIVE_KIND[x.source.collection], [x.source.id]] : null);
 
 const KIND = { duplicate: ["Possible duplicate", Copy, "orange"], split: ["Split doesn't add up", Scale, "yellow"], negative: ["Below $0", TrendingDown, "red"],
   archived: ["Archived resident", UserX, "purple"], clearinghouse: ["Clearinghouse", Landmark, "blue"], overdue: ["Overdue", AlertTriangle, "red"] };
@@ -33,12 +41,12 @@ function Item({ x, onOpen, onReviewed }) {
     const note = window.prompt(`Archive ${what}? It comes out of balances and this alert goes away. Reason (optional):`, "");
     if (note === null) return;
     setBusy(true);
-    try { const r = await arc(tg[0], "archive", { ids: tg[1], notes: note || "Archived from Needs attention" }); if (!r.data.archived) throw new Error("Nothing was archived — it may already be archived"); toast.success("Archived"); onReviewed(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
+    try { await remove(tg, "archive", note || "Archived from Needs attention"); toast.success("Archived"); onReviewed(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
   };
   const doDelete = async () => {
     if (window.prompt(`Permanently delete ${what}? Type DELETE to confirm.`, "") !== "DELETE") return;
     setBusy(true);
-    try { await arc(tg[0], "archive", { ids: tg[1], notes: "Deleted from Needs attention" }); const r = await arc(tg[0], "delete", { ids: tg[1] }); if (!r.data.deleted) throw new Error("Nothing was deleted"); toast.success("Deleted"); onReviewed(); }
+    try { await remove(tg, "delete", "Deleted from Needs attention"); toast.success("Deleted"); onReviewed(); }
     catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
   };
   const canEdit = x.source?.collection === "paychecks" || x.txn_ids?.length;

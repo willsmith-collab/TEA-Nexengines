@@ -264,6 +264,13 @@ def _app(typ: str, y: dict) -> dict:
     return {"kind": "spend", "id": y["id"], "amount": y["amount"], "date": y["date"], "label": f"{y.get('category')} · {y.get('description') or ''}".strip(" ·")}
 
 
+class RemoveIn(BaseModel):
+    kind: str
+    ids: list[str]
+    action: str
+    note: str = ""
+
+
 class ActIn(BaseModel):
     key: str
     action: str  # add | use_pdf | archive | delete | keep | reopen
@@ -397,6 +404,16 @@ def build(db, get_user) -> APIRouter:
         await db[COLL].insert_one(dict(doc))
         asyncio.create_task(_read(db, sid, pages))
         return doc
+
+    @r.post("/records/remove")
+    async def remove_records(body: RemoveIn, user=Depends(get_user)):
+        """Archive / delete paychecks or ledger lines from anywhere in the Finance Report — works for archived residents too."""
+        require_super(user, "archive or delete money records")
+        if body.kind not in ("paychecks", "ledger") or body.action not in ("archive", "delete") or not body.ids:
+            raise HTTPException(status_code=422, detail="Pick paychecks or ledger lines to archive or delete")
+        for i in body.ids:
+            await _remove(db, user, {"app": {"kind": body.kind, "id": i}}, body.action, body.note)
+        return {"done": len(body.ids)}
 
     @r.get("")
     async def list_statements(user=Depends(get_user)):
