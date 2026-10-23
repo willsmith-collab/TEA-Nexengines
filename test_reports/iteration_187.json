@@ -1,0 +1,27 @@
+{
+  "summary": "Tested the frontend for Monthly statement check: Replace with corrected PDF and Delete upload (SA qa.sa, desktop 1920 and mobile 390). Everything requested passed. The unlocked June statement e5a5155a showed both buttons. Replacing it with a wrong-month PDF (/tmp/stmt.pdf, which is May) showed the error toast 'This PDF is for 2026-05, not 2026-06 — pick the corrected 2026-06 statement' and the view stayed put. A damaged PDF (/tmp/bad.pdf) showed the toast 'This PDF is damaged or can't be read — export it again and retry'. Cancelling the replace confirm changed nothing. Cancelling the delete prompt, or typing lowercase 'delete', also changed nothing. I did one real replace using the original June PDF, pulled from object storage and renamed TEA_Statement_2026-06_corrected.pdf. Toast 'Corrected PDF uploaded · reading it now' appeared. The view switched to the new id efd55e73 with status Reading…, the replace button was disabled while reading, and it reached Ready in about 55s with 271 lines and the same counts. The old id returns 404 and the new doc's replaces field points to e5a5155a. Delete upload on the new one (prompt answered DELETE) showed the toast 'Statement deleted' and went back to the list, where it is gone. The new id returns 404 and sys_deletion_log has two rows (via=replaced, via=deleted). The locked May statement 6da42c4a was not touched (still ready, locked=true). Mobile 390: no horizontal overflow (scrollWidth 390) and the buttons wrap correctly.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Monthly statement check list", "issues": ["Statement cards only show the status chip (e.g. 'READY TO REVIEW'). A locked month (May 6da42c4a, locked=true) looks the same as an unlocked one; consider adding a 'Locked' chip so users don't replace or delete it by mistake."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: show a Locked indicator on statement list cards (StatementList.jsx line ~59).",
+    "Optional: _drop() deletes the Mongo doc but leaves the PDF in object storage (fin_statements/{id}.pdf). Consider deleting it too or note that it is kept on purpose for audit."
+  ],
+  "critical_code_review_comments": [
+    "FileTools: the error path resets the file input in finally, so picking the same file again re-triggers onChange. Good.",
+    "On success, onReplaced is called before finally/setBusy, and the component remounts via key=top.id. Harmless in React 18.",
+    "statements.py _drop does not remove the stored PDF object, so orphaned files build up over time."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "spot-checked 100%", "frontend": "100%"},
+  "seed_data_creation": "None. Data change: the June 2026 statement (e5a5155a) no longer exists. As requested, it was replaced (efd55e73) and that replacement was then deleted. Only the locked May statement 6da42c4a remains. The original June PDF is saved at /tmp/june.pdf if it needs to be uploaded again.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: POST /api/auth/sign-in {identifier, pin}, then set localStorage nex_token and go to /admin. Path: nds-cap-pop-cap_fin_15 > flow-open-statements > flow-statement-{id} > stmt-replace-file / stmt-delete-file (window.confirm for replace, window.prompt 'DELETE' for delete). No June statement exists now. To get one back, upload /tmp/june.pdf via flow-statement-file (this costs an AI read). /tmp/stmt.pdf is a May PDF and /tmp/bad.pdf is damaged. Never replace or delete May 6da42c4a."
+}

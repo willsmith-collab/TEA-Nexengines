@@ -56,7 +56,7 @@ export function StatementList({ onOpen }) {
             const [tone, label] = STATUS_CHIP[x.status] || ["grey", x.status];
             return (
               <button key={x.id} type="button" onClick={() => onOpen(x)} data-testid={`flow-statement-${x.id}`} className="text-left p-4 rounded-md border border-white/10 bg-white/[0.02] hover:border-nex-gold/40 transition-colors space-y-1.5 min-w-0">
-                <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1 truncate">{x.header.month} · {x.filename}</span><Chip tone={tone}>{label}</Chip></div>
+                <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1 truncate">{x.header.month} · {x.filename}</span>{x.locked && <Chip tone="green">Locked</Chip>}<Chip tone={tone}>{label}</Chip></div>
                 <div className="text-[11px] text-nex-muted font-mono">Uploaded {when(x.created_at)} · {x.uploaded_by?.name || "—"}</div>
               </button>);
           })}</div>}
