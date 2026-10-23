@@ -1,0 +1,27 @@
+{
+  "summary": "Tested the Money Out / Money In breakdown dropdowns on the Finance Report. Backend: 8 of 8 tests pass in the new test_fin_flow_parts.py. May 2026 out_parts are payouts 2584.08, landlord 1925, payroll 9240 and program 2278.53, which sum to out 16027.61. in_parts is employer 5168.45. Parts sum to out/in in 2026-03, 04, 06 and 09. Every part.cat exists in categories. Recap for May still shows 5168.45 / 16027.61 / 6374.32. UI on desktop 1920 and mobile 390: 'Where it went' opens flow-stat-out-parts with 4 rows, correct amounts and proportional bars (16.1/12.0/57.7/14.2%). 'Where it came from' shows Employer $5,168.45. Both toggles close again. Clicking a row opens the right list: payouts -> Resident payouts, landlord -> Rent, payroll/program -> Program & staff spending ($11,518.53 spent = 9240 + 2278.53), employer -> Paychecks. No horizontal overflow at 390px (scrollWidth 390). Read-only; no data changed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance Report · Money out parts", "issues": [
+        "'Staff payroll' and 'Program spending & receipts' both open the same combined Program & staff spending list ($11,518.53). Users who click 'Staff payroll $9,240' may expect only payroll rows. Consider opening the category with a payroll/non-payroll filter or search preset.",
+        "After clicking a part and pressing Back, the dropdown is closed again (Stat open state resets on remount). Minor; consider keeping it open."
+      ]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_flow_parts.py", "/app/test_reports/pytest/pytest_flow_parts.xml"],
+  "action_items": ["Optional: filter the category list to payroll-only vs program-only when opened from the matching part row"],
+  "critical_code_review_comments": [
+    "Payroll is split out of spending with a PAYROLL regex over description/type_label. A payroll row without a matching word lands in 'Program spending' silently. The total stays correct, only the split moves.",
+    "The 'reclaimed' part has a negative amount (-spending.in). The Parts bar clamps it to 0% width, which is fine, but the row will show a negative money value. Check that this is the intended display.",
+    "onPart does d.categories.find(c => c.key === k). If a cat key were ever missing, top.cat would be undefined and CategoryList would crash on top.cat.key. Not reachable today, since all cats exist."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_flow_parts.py"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=$(grep REACT_APP_BACKEND_URL /app/frontend/.env|cut -d= -f2) python -m pytest tests/test_fin_flow_parts.py -n 0. UI path: SA token in localStorage nex_token > /admin > nds-cap-pop-cap_fin_15 > select flow-month-select '2026-05' (native select) > flow-stat-out-toggle > flow-stat-out-part-{payouts|landlord|payroll|program}; flow-stat-in-toggle > flow-stat-in-part-employer."
+}
