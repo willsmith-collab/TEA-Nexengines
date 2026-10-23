@@ -122,10 +122,17 @@ export function StatementReview({ id }) {
       {d.header.cash_in != null && <span className="text-xs text-nex-muted font-mono ml-auto">Cash in {money(d.header.cash_in)} · cash out {money(d.header.cash_out)} · {d.line_count} lines read</span>}</div>);
   if (d.status !== "ready") return <div className="space-y-4" data-testid="stmt-review">{head}{d.status === "reading" ? <Loading testid="stmt-reading" label="AI is reading every line of the PDF — this takes about a minute…" /> : <ErrorBox testid="stmt-failed" error={{ message: d.error }} />}</div>;
   const c = d.counts || {};
+  const open = (c.diff || 0) + (c.pdf_only || 0) + (c.app_only || 0);
+  const lock = async (on) => { try { await finApi.post(`/statements/${id}/${on ? "lock" : "unlock"}`, {}); toast.success(on ? `${d.header.month}'s Finance Report cards now come from this statement` : "Unlocked · cards use the ledger again"); load(); } catch (e) { toast.error(finErr(e)); } };
   const rows = d.items.filter((it) => (tab === "resolved" ? it.resolved : tab === "match" ? it.state === "match" && !it.resolved : it.state !== "match" && !it.resolved) && (type === "all" || it.type === type));
   return (
     <div className="space-y-4" data-testid="stmt-review">
       {head}
+      <div data-testid="stmt-lock-box" className={`p-3 rounded-md border flex flex-wrap items-center gap-3 ${d.locked ? "border-emerald-400/30 bg-emerald-500/[0.05]" : "border-white/10 bg-white/[0.02]"}`}>
+        <span className="text-xs text-nex-silver flex-1 min-w-[200px]">{d.locked ? `Locked · every Finance Report card for ${d.header.month} (month or week view) is built from this statement.` : open ? `Finish the ${open} line(s) in Needs action, then lock ${d.header.month} so every Finance Report card matches this PDF.` : `All lines are done. Lock ${d.header.month} so every Finance Report card matches this PDF.`}</span>
+        {d.locked ? <button type="button" onClick={() => lock(false)} data-testid="stmt-unlock" className={btnGold}>Unlock</button>
+          : <button type="button" disabled={open > 0} onClick={() => lock(true)} data-testid="stmt-lock" className={btnGreen}>Lock {d.header.month} to this PDF</button>}
+      </div>
       {d.skipped_payroll > 0 && <div className="text-xs text-nex-muted" data-testid="stmt-skipped-payroll">{d.skipped_payroll} staff payroll line{d.skipped_payroll > 1 ? "s" : ""} at $15/hr left out — staff payroll isn't added to the app.</div>}
       {d.warnings?.length > 0 && <div className="p-3 rounded-md border border-yellow-400/30 bg-yellow-500/[0.06] text-xs text-yellow-200 space-y-0.5" data-testid="stmt-warnings">{d.warnings.map((w) => <div key={w}>{w}</div>)}</div>}
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">{["diff", "pdf_only", "app_only", "match"].map((k) => (

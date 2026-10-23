@@ -264,6 +264,49 @@ def _app(typ: str, y: dict) -> dict:
     return {"kind": "spend", "id": y["id"], "amount": y["amount"], "date": y["date"], "label": f"{y.get('category')} · {y.get('description') or ''}".strip(" ·")}
 
 
+LINE_CAT = {"gross": ("paychecks", "credit"), "cm": ("fees", "credit"), "rent": ("rent", "credit"), "landlord": ("rent", "debit"), "payout": ("payouts", "debit"),
+            "savings": ("savings", "credit"), "loan_taken": ("loans", "debit"), "loan_repaid": ("loans", "credit"), "spend": ("spending", "debit")}
+
+
+async def locked(db) -> list:
+    """Statements a super admin locked as the source of truth for their month's Finance Report cards."""
+    return await db[COLL].find({"locked": True, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "header": 1, "lines": 1}).to_list(100)
+
+
+async def statement_rows(db, stmts: list, f: str, t: str) -> list:
+    """Each cash line of the locked statements in [f, t], shaped like a ledger row for the Finance Report cards."""
+    res = await _residents(db)
+    out = []
+    for st in stmts:
+        for x in st["lines"]:
+            d = x["date_moved"] or x["date_earned"]
+            if not d or not f <= d <= t or x["section"] in (4, 5) or "test" in (x["resident"] or "").lower() or (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "")):
+                continue
+            if x["kind"] in ("deposit", "withdrawal"):
+                cat = "savings" if "savings" in x["from_to"].lower() else "accounts"
+                dirn = "credit" if x["kind"] == "deposit" else "debit"
+            else:
+                cat, dirn = LINE_CAT[x["kind"]]
+            r = res.get(_norm(x["resident"])) or {}
+            out.append({"id": f"stmt:{st['id']}:{x['n']}", "statement_id": st["id"], "from_statement": True, "effective_date": d, "created_at": f"{d}T12:00:00+00:00",
+                        "resident_id": r.get("id"), "resident_name": r.get("name") or x["resident"] or "—", "category": cat, "direction": dirn, "amount": x["amount"],
+                        "bucket": cat, "type": x["kind"], "type_label": x["category"], "description": f"{x['description']}{' · #' + x['reference'] if x['reference'] else ''}"})
+    return out
+
+
+async def extra_rows(db, f: str, t: str) -> list:
+    """Landlord checks and program spending for months without a locked statement."""
+    out = []
+    async for y in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$gte": f, "$lte": f"{t}T23:59:59"}}, {"_id": 0}):
+        out.append({"id": f"ll:{y['id']}", "from_statement": True, "effective_date": y["occurred_at"][:10], "created_at": y["occurred_at"], "resident_id": None, "resident_name": "—",
+                    "category": "rent", "direction": "debit", "amount": y["amount"], "bucket": "rent", "type": "landlord", "type_label": "Landlord rent payment", "description": y.get("notes") or ""})
+    async for y in db[SPEND].find({"archived": {"$ne": True}, "date": {"$gte": f, "$lte": t}}, {"_id": 0}):
+        if not SKIP_PAYROLL.search(y.get("description") or ""):
+            out.append({"id": f"sp:{y['id']}", "from_statement": True, "effective_date": y["date"], "created_at": f"{y['date']}T12:00:00+00:00", "resident_id": None, "resident_name": "—",
+                        "category": "spending", "direction": "debit", "amount": y["amount"], "bucket": "spending", "type": "spend", "type_label": y["category"], "description": y.get("description") or ""})
+    return out
+
+
 class RemoveIn(BaseModel):
     kind: str
     ids: list[str]
@@ -465,6 +508,25 @@ def build(db, get_user) -> APIRouter:
         else:
             raise HTTPException(status_code=422, detail=f"Can't {body.action} a {it['state'].replace('_', ' ')} line")
         await db[COLL].update_one({"id": sid}, {"$push": {"log": {"key": body.key, "action": body.action, "note": body.note, "by": actor(user), "at": now()}}})
+        return {"ok": True}
+
+    @r.post("/{sid}/lock")
+    async def lock(sid: str, user=Depends(get_user)):
+        require_super(user, "lock a month to a statement")
+        st = await _get(sid)
+        if st["status"] != "ready":
+            raise HTTPException(status_code=409, detail="This statement hasn't been read yet")
+        left = (await compare(db, st))["counts"]
+        if any(left.get(k) for k in ("diff", "pdf_only", "app_only")):
+            raise HTTPException(status_code=409, detail="Finish every line in Needs action first")
+        await db[COLL].update_many({"header.month": st["header"]["month"], "id": {"$ne": sid}}, {"$set": {"locked": False}})
+        await db[COLL].update_one({"id": sid}, {"$set": {"locked": True, "locked_at": now(), "locked_by": actor(user)}})
+        return {"ok": True}
+
+    @r.post("/{sid}/unlock")
+    async def unlock(sid: str, user=Depends(get_user)):
+        require_super(user, "unlock a statement")
+        await db[COLL].update_one({"id": sid}, {"$set": {"locked": False}, "$unset": {"locked_at": "", "locked_by": ""}})
         return {"ok": True}
 
     @r.delete("/{sid}")

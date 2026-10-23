@@ -20,7 +20,9 @@ CATS = [
     ("loans", "Line of Credit", "Repaid", "Extended", "Line of credit extended to residents and their repayments"),
     ("penalties", "NCN & penalties", "Cleared", "Charged", "Non-Compliance Notices and other charges"),
     ("accounts", "Cash & rent escrow", "In", "Out", "Cash in hand and rent escrow"),
-    ("payouts", "Payouts", "In", "Out", "Session payouts and disbursements"),
+    ("rent", "Rent", "Withheld", "Paid to landlord", "Rent withheld from pay and checks written to the landlord"),
+    ("payouts", "Resident payouts", "In", "Out", "Net wages paid to residents, session payouts and disbursements"),
+    ("spending", "Program & staff spending", "Reclaimed", "Spent", "Envelope, staff receipts and program spending (staff payroll left out)"),
     ("archive", "Archive moves", "Returned", "Swept", "Balances moved when a resident is archived or returns"),
 ]
 CAT_KEYS = [c[0] for c in CATS]
@@ -36,6 +38,10 @@ SHORT = {"deposit": "Deposit", "withdrawal": "Cash out", "transfer": "Transfer",
          "recoupment": "Recoupment", "archive_sweep": "Archive sweep", "archive_return": "Archive return", "archive_redirect": "Archive redirect"}
 ET = ZoneInfo("America/New_York")
 _TYPE_HOME = {"loan_taken": "loan", "loan_repaid": "loan", "savings_deposit": "savings", "savings_withdrawal": "savings", "penalty": "penalty", "paycheck_split": "payroll"}
+
+
+def in_locked_(stmts: list, d: str) -> bool:
+    return any(x["header"]["period_start"] <= d <= x["header"]["period_end"] for x in stmts)
 
 
 def cat_of(t: dict) -> str:
@@ -149,17 +155,28 @@ def build(db, get_user) -> APIRouter:
                 out.append(x)
         return out
 
+    async def card_rows(f: str, t: str, flt: dict, recv=None, proj=None) -> list:
+        """Ledger rows, except days covered by a locked statement — those come straight from the statement (source of truth)."""
+        from .statements import extra_rows, locked, statement_rows  # noqa: PLC0415
+        stmts = await locked(db)
+        rows = [x for x in await rows_in(f, t, flt, proj, recv) if not in_locked_(stmts, x["effective_date"])]
+        for x in rows:
+            x["category"] = cat_of(x)
+        rows += await statement_rows(db, stmts, f, t)
+        rows += [x for x in await extra_rows(db, f, t) if not in_locked_(stmts, x["effective_date"])]
+        return rows
+
     async def month_cats(f: str, t: str, recv: dict) -> dict:
         agg = {k: {"in": 0.0, "out": 0.0, "count": 0} for k in CAT_KEYS}
-        for x in await rows_in(f, t, {"voided": {"$ne": True}, "void_of": None}, {"_id": 0, "type": 1, "bucket": 1, "amount": 1, "direction": 1, "reference_id": 1, "created_at": 1}, recv):
-            g = agg[cat_of(x)]
+        for x in await card_rows(f, t, {"voided": {"$ne": True}, "void_of": None}, recv, {"_id": 0, "type": 1, "bucket": 1, "amount": 1, "direction": 1, "reference_id": 1, "created_at": 1}):
+            g = agg[x["category"]]
             g["in" if x["direction"] == "credit" else "out"] += x["amount"]
             g["count"] += 1
         return agg
 
     def summary(agg: dict) -> dict:
         money_in = agg["paychecks"]["in"] - agg["paychecks"]["out"] + agg["accounts"]["in"] + agg["loans"]["in"]
-        money_out = agg["loans"]["out"] + agg["savings"]["out"] + agg["accounts"]["out"] + agg["payouts"]["out"]
+        money_out = agg["loans"]["out"] + agg["savings"]["out"] + agg["accounts"]["out"] + agg["payouts"]["out"] + agg["rent"]["out"] + agg["spending"]["out"]
         return {"in": _r(money_in), "out": _r(money_out)}
 
     @r.get("/months")
@@ -209,8 +226,10 @@ def build(db, get_user) -> APIRouter:
         else:
             flt["bucket"] = {"$in": [b for b, c in BUCKET_CAT.items() if c == key]}
             flt["type"] = {"$not": {"$regex": "^archive_"}}
-        rows = sorted(await rows_in(f, t, flt), key=lambda x: (x["effective_date"], x["created_at"]), reverse=True)
-        return {"category": key, "month": month, "week": week and t, "transactions": await rows_view(rows)}
+        rows = [x for x in await card_rows(f, t, flt) if x["category"] == key]
+        led = await rows_view([x for x in rows if not x.get("from_statement")])
+        rows = sorted(led + [x for x in rows if x.get("from_statement")], key=lambda x: (x["effective_date"], x["created_at"]), reverse=True)
+        return {"category": key, "month": month, "week": week and t, "transactions": rows}
 
     async def txn_or_404(tid: str) -> dict:
         t = await T.find_one({"id": tid}, {"_id": 0})
