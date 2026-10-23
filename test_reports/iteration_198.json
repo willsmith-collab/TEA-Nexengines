@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the resident-file card layout in the UI only, as asked. SA desktop at 1920px, on James Shaw: resident-detail shows the resident-cards grid with all 13 cards, each with a resident-card-{id}-live stat (e.g. Financial '$486 · savings · line of credit $1,530', Notes '141 · last 5 days ago'). No resident-tab-* testids are left. The cards look like the home cards (colour bar, icon, serif title). Every one of the 13 cards opens its section full width, and resident-cards-back reads 'All cards · <Label>' and returns to the grid. The header (name, pills, Move to…, Start session, Archive resident) stays visible. Leaving with Financial open and picking another resident from the list starts on cards again. Focused link: Paycheck Review > All flagged > fin-paycheck-edit opened Holly Marcus on the cards first (no back button). Opening Financial then showed financial-focus-paycheck with the paycheck already in edit mode, and the focus section doesn't show under Profile. Regression: after opening Financial via its card, the Log paycheck form opens (ss-log-paycheck-form) and Move money saved a $0.75 transfer (toast shown, Cash 402.63->401.88, Savings 486.41->487.16). The Financial card's live stat was refreshed when I went back ($487). I deleted the test rows and rebuilt the balances. Mobile at 390px: single column (every card x=20, width 350), scrollWidth is 390 on the grid and on Financial, so no horizontal overflow. Partner qa.partner on a temporary assignment, with type defaults: 9 cards (profile, vocation, roadmap, calendar, lifeskills, checkins, phase, documents, reviews). No financial, notes, memos or archive, and every card opens. With an override granting view_resident_finance and denying view_resident_profile, the partner gets only vocation, roadmap, lifeskills, financial and reviews, which is correct filtering. But this run found 2 data problems and 1 security leak (see the issues below).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/re/residents/{rid}/cards", "issue": "Data leak to partners. The endpoint returns every card's stat no matter which partner permissions the user has. qa.partner (no view_resident_finance) got 200 with financial {stat:'$486', note:'savings · line of credit $1,530'}, notes {stat:'141'}, memos and archive counts. The UI hides those cards, but the API still exposes the resident's savings and Line of Credit plus counts of staff-only items. Fix: for role partner_user, leave out keys whose permission isn't granted (same PARTNER_PERM map as the frontend), and always leave out notes, memos and archive.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/re/residents/{rid}/cards", "issue": "Returns 403 'Case manager or Super Admin access required' for a partner without view_resident_profile, because apply_partner_desk only grants case_manager with that permission. GET /api/re/residents/{rid} still returns 200, so the detail page loads but every card's live stat stays '…' forever. Either let partners who can see the resident read the (filtered) cards endpoint, or show '—' in the UI when the call fails."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Partner with view_resident_finance opens the Financial card", "issue": "The card is shown, but every /api/fin/residents/{rid}/* call returns 403 'Not available for partner accounts'. FinancialTab catches these silently, so the partner sees balances of $0.00 for Cash, Savings and Line of Credit, plus 'No paychecks' and 'No ledger entries'. The real numbers are Cash $402.63 and Savings $486.41, so the page is misleading. Either let the finance read endpoints accept partner_user with view_resident_finance on an assigned resident, or hide the Financial card for partners until that works, or at least show a 'not available' message instead of zeros.", "affected_selectors": ["resident-card-financial", "financial-*"]}
+    ],
+    "design_issues": [
+      {"screen": "Resident header on mobile (390px)", "issues": ["The name is cut to 'James …' and the pills (Intake · Not started, 36 active docs) wrap into tall pill bubbles, because 'Move to…' and 'Start session' sit on the same row as the name column. Put the action buttons on their own row under the name when the screen is small."]},
+      {"screen": "Resident cards", "issues": ["The live note is cut off on the 3-column desktop grid (e.g. 'Core Linen Services VOCA…', 'Baseline done COMPLETED …'). Acceptable, but consider wrapping the note onto a second line."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/ui_resident_cards_fixture.py"],
+  "action_items": [
+    "HIGH: Filter GET /api/re/residents/{rid}/cards for partner_user by partner_permissions. Leave out financial without view_resident_finance, pillar cards without view_resident_pillar, profile-group cards without view_resident_profile, and always leave out notes, memos and archive.",
+    "Medium: a partner with view_resident_finance sees the Financial card, but the fin APIs return 403, so it shows $0.00 everywhere. Make the fin read endpoints honour that permission for assigned residents, or hide or flag the card.",
+    "Minor: a partner without view_resident_profile gets 403 from /cards, so the live stats stay '…' for good. Allow the filtered endpoint, or show '—' when the call fails.",
+    "Minor (design): mobile resident header. Move the action buttons to their own row so the name isn't truncated."
+  ],
+  "critical_code_review_comments": [
+    "Partner card filtering is done only on the client (ResidentDetail PARTNER_PERM). The server has no matching filter on /cards or on the section APIs, so the API is the real boundary. Keep PARTNER_PERM in one shared place, e.g. /auth/me returning allowed resident sections.",
+    "ResidentCards fetches /cards again on every mount (each time you go back to the grid). That's fine for freshness, but it runs about 15 DB queries each time, archive counts across 4 collections included. Consider caching it for a few seconds or only refetching after a change.",
+    "ResidentCards swallows errors with setLive({}), so the user sees '…' with no hint that something went wrong."
+  ],
+  "updated_files": ["/app/backend/tests/ui_resident_cards_fixture.py"],
+  "success_rate": {"backend": "n/a (frontend only; API checks done by curl)", "frontend": "90% (all requested flows pass; the partner Financial card shows zeros and the /cards endpoint leaks data)"},
+  "seed_data_creation": "None kept. The temporary par_assignments row test-cards-ui-assign and the par_permissions overrides (set_by TEST_cards_ui) were removed. 2 fin_transactions with reason TEST_cards_regression were deleted and rebuild_balances was run for James Shaw (he's back to checking 402.63, savings 486.41, loan -1529.55).",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Fixture: cd /app/backend && set -a && . ./.env && set +a && python3 tests/ui_resident_cards_fixture.py setup (assigns qa.partner to James Shaw ab858666), then grant <key> or deny <key> for partner permission overrides, show, and teardown. UI path: nex_token in localStorage > /admin > nds-cap-pop-cap_00 > campus-residents-search 'Shaw' > campus-resident-row-{rid} > resident-card-{id} > resident-cards-back. Focused link: nds-cap-pop-cap_fin_review > click the 'All flagged' text > fin-paycheck-edit-{id} > resident-card-financial > financial-focus-paycheck. Partner type defaults (agency_caseworker) are profile, pillar and phi, with no finance.",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810; QA Partner qa.partner@theexchangealliance.org / 123456"
+}

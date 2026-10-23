@@ -23,6 +23,22 @@ STAFF_PERMS = {
 }
 
 
+# Resident-file cards a partner on the desk may see (by partner permission); notes, memos and archive stay staff-only.
+PARTNER_CARD_PERM = {"profile": "view_resident_profile", "phase": "view_resident_profile", "calendar": "view_resident_profile", "checkins": "view_resident_profile",
+                     "documents": "view_resident_profile", "vocation": "view_resident_pillar", "roadmap": "view_resident_pillar", "lifeskills": "view_resident_pillar",
+                     "reviews": "view_resident_pillar", "financial": "view_resident_finance"}
+
+
+async def partner_resident(db, user: dict, rid: str, perm: str | None = None) -> dict:
+    """A partner on the desk reading one of their residents; 404 hides residents outside their scope."""
+    if perm and perm not in (user.get("partner_permissions") or []):
+        raise HTTPException(status_code=403, detail="Your partner access doesn't include this")
+    res = await db[C["residents"]].find_one({"id": rid, **resident_scope(user)}, {"_id": 0})
+    if not res:
+        raise HTTPException(status_code=404, detail="Resident not found")
+    return res
+
+
 def is_sa(user: dict) -> bool:
     return user.get("role") == "super_admin"
 

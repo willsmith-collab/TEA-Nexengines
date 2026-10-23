@@ -31,7 +31,8 @@ const META = {
 
 export default function ResidentCards({ residentId, tabs, onOpen }) {
   const [live, setLive] = useState({});
-  useEffect(() => { reApi.get(`/residents/${residentId}/cards`).then(setLive).catch(() => setLive({})); }, [residentId]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { reApi.get(`/residents/${residentId}/cards`).then(setLive).catch(() => setFailed(true)); }, [residentId]);
   return (
     <div data-testid="resident-cards" className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
       {tabs.map(([id, label]) => {
@@ -49,7 +50,7 @@ export default function ResidentCards({ residentId, tabs, onOpen }) {
             <div className="font-serif text-[0.95rem] font-bold text-slate-100 leading-tight">{label}</div>
             <p className="text-xs text-slate-400 leading-snug">{desc}</p>
             <div data-testid={`resident-card-${id}-live`} className="border-t border-white/5 pt-2 flex items-baseline gap-2 min-w-0">
-              <span className={`font-mono text-sm ${s?.alert ? "text-amber-300" : "text-slate-100"} shrink-0`}>{s ? s.stat : "…"}</span>
+              <span className={`font-mono text-sm ${s?.alert ? "text-amber-300" : "text-slate-100"} shrink-0`}>{s ? s.stat : failed ? "—" : "…"}</span>
               <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500 truncate">{s?.note || ""}</span>
             </div>
           </button>

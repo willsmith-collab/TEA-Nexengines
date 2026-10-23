@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 
 from finance_engine.common import derive_balances
 
-from .access import resident_for
+from .access import PARTNER_CARD_PERM, partner_resident, resident_for
 from .baseline import DRAFT, REC
 
 
@@ -29,7 +29,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/{rid}/cards")
     async def cards(rid: str, user=Depends(get_user)):
-        res = await resident_for(db, user, rid)
+        partner = user.get("role") == "partner_user"
+        res = await (partner_resident(db, user, rid) if partner else resident_for(db, user, rid))
         q = {"resident_id": rid}
         now = datetime.now(timezone.utc)
         voc = res.get("vocation") or {}
@@ -53,7 +54,7 @@ def build(db, get_user) -> APIRouter:
         arch = sum([await db[c].count_documents({**q, "archived": True}) for c in ("fin_transactions", "fin_savings_requests", "fin_resident_expenses", "re_case_notes")])
         answered = sum(1 for a in (draft or {}).get("answers", []) if a.get("current") and a.get("target"))
         money = lambda v: f"${v:,.0f}"  # noqa: E731
-        return {
+        out = {
             "profile": {"stat": (res.get("status") or "—").title(), "note": f"Intake {(res.get('intake_status') or 'not started').replace('_', ' ')}"},
             "vocation": {"stat": voc.get("employer") or "No employer", "note": ((voc.get("readiness") or {}).get("status") or voc.get("trade_track") or "Not set").replace("_", " ")},
             "roadmap": {"stat": "Baseline done" if rec else f"{answered}/30" if draft else "Not started", "note": f"Completed {_day(rec.get('completed_at'))}" if rec else "C2C baseline"},
@@ -68,5 +69,17 @@ def build(db, get_user) -> APIRouter:
             "reviews": {"stat": str(rv_n), "note": f"last {_ago(rv['reviewed_at'])}" if rv else "no reviews yet"},
             "archive": {"stat": str(arch), "note": "archived items"},
         }
+        if partner:
+            granted = set(user.get("partner_permissions") or [])
+            out = {k: v for k, v in out.items() if PARTNER_CARD_PERM.get(k) in granted}
+        return out
+
+    @r.get("/{rid}/partner-finance")
+    async def partner_finance(rid: str, user=Depends(get_user)):
+        """Read-only balances and recent ledger lines for a partner with Resident financial records access."""
+        await partner_resident(db, user, rid, "view_resident_finance")
+        rows = await db.fin_transactions.find({"resident_id": rid, "excluded_from_balance": {"$ne": True}, "archived": {"$ne": True}},
+                                              {"_id": 0, "id": 1, "bucket": 1, "type": 1, "direction": 1, "amount": 1, "description": 1, "created_at": 1}).sort("created_at", -1).to_list(50)
+        return {"balances": await derive_balances(rid, db), "recent": rows}
 
     return r

@@ -14,6 +14,7 @@ import RoadmapTab from "./RoadmapTab";
 import CalendarTab from "./CalendarTab";
 import LifeSkillsTab from "./LifeSkillsTab";
 import FinancialTab from "./FinancialTab";
+import PartnerFinance from "./PartnerFinance";
 import ReviewsTab from "./ReviewsTab";
 import { ArchivePanel } from "./ArchivePanel";
 import ResidentArchiveTab from "./ResidentArchiveTab";
@@ -47,7 +48,8 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
   const [error, setError] = useState(null);
   const { user } = useAuth();
   const granted = user?.partner_permissions || [];
-  const tabs = user?.role === "partner_user" ? TABS.filter(([id]) => granted.includes(PARTNER_PERM[id])) : TABS;
+  const tabs = user?.role === "partner_user"
+    ? TABS.filter(([id]) => granted.includes(PARTNER_PERM[id])).map(([id, l, C]) => [id, l, id === "financial" ? PartnerFinance : C]) : TABS;
   const [tab, setTab] = useState(null);
   useEffect(() => setTab(null), [residentId]);
 
@@ -78,11 +80,11 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
           <ArrowLeft className="h-3.5 w-3.5" /> Resident list
         </button>
         {resident && (
-          <div className="mt-3 flex items-center gap-3">
+          <div className="mt-3 flex flex-wrap items-center gap-3">
             <div className="h-11 w-11 rounded-full grid place-items-center bg-nex-gold/15 text-nex-gold border border-nex-gold/40">
               <User2 className="h-5 w-5" />
             </div>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[12rem] flex-1">
               <h3 data-testid="resident-detail-name" className="text-lg font-semibold text-nex-silver truncate">
                 {resident.first_name} {resident.last_name}
                 {resident.preferred_name && <span className="text-nex-muted text-sm font-normal"> “{resident.preferred_name}”</span>}
