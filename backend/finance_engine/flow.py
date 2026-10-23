@@ -40,6 +40,31 @@ ET = ZoneInfo("America/New_York")
 _TYPE_HOME = {"loan_taken": "loan", "loan_repaid": "loan", "savings_deposit": "savings", "savings_withdrawal": "savings", "penalty": "penalty", "paycheck_split": "payroll"}
 
 
+FLOW = {}
+
+
+async def bucket_balances(db, upto: str) -> dict:
+    """bucket → {all, org} balance through `upto` (YYYY-MM-DD). Days inside a locked statement month use the statement."""
+    from .statements import locked, statement_rows  # noqa: PLC0415
+    stmts = await locked(db)
+    out = defaultdict(lambda: {"all": 0.0, "org": 0.0})
+    async for g in db[C["transactions"]].aggregate([
+            {"$match": {**LIVE, "created_at": {"$lte": f"{upto}T23:59:59.999999+00:00"}}},
+            {"$group": {"_id": {"b": "$bucket", "d": {"$substrBytes": ["$created_at", 0, 10]}, "org": {"$eq": [{"$ifNull": ["$resident_id", None]}, None]}},
+                        "s": {"$sum": {"$cond": [{"$eq": ["$direction", "credit"]}, "$amount", {"$multiply": ["$amount", -1]}]}}}}]):
+        if in_locked_(stmts, g["_id"]["d"]):
+            continue
+        out[g["_id"]["b"]]["all"] += g["s"]
+        if g["_id"]["org"]:
+            out[g["_id"]["b"]]["org"] += g["s"]
+    for x in await statement_rows(db, stmts, "0000-01-01", upto):
+        v = x["amount"] if x["direction"] == "credit" else -x["amount"]
+        out[x["ledger_bucket"]]["all"] += v
+        if not x["resident_id"]:
+            out[x["ledger_bucket"]]["org"] += v
+    return {b: {"all": round(v["all"], 2), "org": round(v["org"], 2)} for b, v in out.items()}
+
+
 def in_locked_(stmts: list, d: str) -> bool:
     return any(x["header"]["period_start"] <= d <= x["header"]["period_end"] for x in stmts)
 
@@ -136,11 +161,8 @@ def build(db, get_user) -> APIRouter:
                 async for x in db[RESIDENTS].find({"id": {"$in": list({i for i in ids if i})}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "archived_at": 1})}
 
     async def held_at(end: str) -> dict:
-        out = {}
-        async for g in T.aggregate([{"$match": {**LIVE, "bucket": {"$in": [*HELD, "loan"]}, "created_at": {"$lte": f"{end}T23:59:59.999999+00:00"}}},
-                                    {"$group": {"_id": "$bucket", "s": {"$sum": {"$cond": [{"$eq": ["$direction", "credit"]}, "$amount", {"$multiply": ["$amount", -1]}]}}}}]):
-            out[g["_id"]] = _r(g["s"])
-        return out
+        bal = await bucket_balances(db, end)
+        return {b: bal[b]["all"] for b in (*HELD, "loan") if b in bal}
 
     async def rows_in(f: str, t: str, flt: dict, proj: Optional[dict] = None, recv: Optional[dict] = None) -> list:
         recv = recv if recv is not None else await received_map(db)
@@ -178,6 +200,8 @@ def build(db, get_user) -> APIRouter:
         money_in = agg["paychecks"]["in"] - agg["paychecks"]["out"] + agg["accounts"]["in"] + agg["loans"]["in"]
         money_out = agg["loans"]["out"] + agg["savings"]["out"] + agg["accounts"]["out"] + agg["payouts"]["out"] + agg["rent"]["out"] + agg["spending"]["out"]
         return {"in": _r(money_in), "out": _r(money_out)}
+
+    FLOW.update(card_rows=card_rows, summary=summary)
 
     @r.get("/months")
     async def months(user=Depends(get_user)):

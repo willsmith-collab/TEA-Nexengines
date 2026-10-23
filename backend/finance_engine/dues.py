@@ -200,6 +200,8 @@ def build(db, get_user) -> APIRouter:
         res = await _residents(db)
         await seed_first_week(db, res)
         paid, dfr, oth = await _paid(db), await _deferred(db), await _other_credit(db)
+        from .statements import statement_checks, statement_paid  # noqa: PLC0415
+        await statement_paid(db, paid)
         m = {"rent_expected": 0.0, "rent_collected": 0.0, "cm_expected": 0.0, "cm_collected": 0.0, "rent_deferred": 0.0, "cm_deferred": 0.0, "rent_pending": 0.0, "cm_pending": 0.0}
         for x in res:
             ws, dx = [w for w in x["weeks"] if f <= w <= t], dfr.get(x["id"], set())
@@ -219,6 +221,7 @@ def build(db, get_user) -> APIRouter:
         landlord_ids = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
         checks = [{"id": e["id"], "date": e["occurred_at"][:10], "amount": round(e.get("amount") or 0, 2), "notes": e.get("notes") or "", "legacy": bool(e.get("legacy_import"))}
                   async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$lt": (t + timedelta(days=1)).isoformat()}}, {"_id": 0}).sort("occurred_at", -1)]
+        checks = await statement_checks(db, checks, t.isoformat())
         landlord_paid = sum(c["amount"] for c in checks)
         lines = [_line(x, paid.get(x["id"], {}), dfr.get(x["id"], set()), oth.get(x["id"], 0.0)) for x in res if x["status"] == "active"]
         return {"month": month, "week": week and t.isoformat(), "rates": {"rent": RENT, "cm": CM}, "month_totals": {k: round(v, 2) for k, v in m.items()},
@@ -232,7 +235,10 @@ def build(db, get_user) -> APIRouter:
         if not x:
             raise HTTPException(status_code=404, detail="Resident not found")
         await seed_first_week(db, [x])
-        paid, dfr = (await _paid(db, rid)).get(rid, {}), (await _deferred(db, rid)).get(rid, set())
+        from .statements import statement_paid  # noqa: PLC0415
+        allp = await _paid(db, rid)
+        await statement_paid(db, allp, rid)
+        paid, dfr = allp.get(rid, {}), (await _deferred(db, rid)).get(rid, set())
         other = (await _other_credit(db, rid)).get(rid, 0.0)
         rows, br, bc = [], 0.0, 0.0
         for w in sorted(set(x["weeks"]) | {w for w, v in paid.items() if v["source"]}):

@@ -1,6 +1,5 @@
 """Read-only finance snapshot for all time, a month or a week: balances at the end of the period, inflow/outflow trend,
 open items, recent transactions."""
-from collections import defaultdict
 from datetime import date, timedelta
 from typing import Optional
 
@@ -12,17 +11,9 @@ from .workflow import count_sum
 
 
 async def _balances(db, upto: str) -> list:
-    agg = defaultdict(lambda: {"org": 0.0, "all": 0.0})
-    async for g in db[C["transactions"]].aggregate([
-            {"$match": {"excluded_from_balance": {"$ne": True}, "created_at": {"$lt": upto}}},
-            {"$group": {"_id": {"b": "$bucket", "org": {"$eq": [{"$ifNull": ["$resident_id", None]}, None]}},
-                        "credit": {"$sum": {"$cond": [{"$eq": ["$direction", "credit"]}, "$amount", 0]}},
-                        "debit": {"$sum": {"$cond": [{"$eq": ["$direction", "debit"]}, "$amount", 0]}}}}]):
-        net = g["credit"] - g["debit"]
-        agg[g["_id"]["b"]]["all"] += net
-        if g["_id"]["org"]:
-            agg[g["_id"]["b"]]["org"] += net
-    return [{"bucket": b, "org": round(agg[b]["org"], 2), "all": round(agg[b]["all"], 2)} for b in BUCKETS]
+    from .flow import bucket_balances  # noqa: PLC0415
+    bal = await bucket_balances(db, upto)
+    return [{"bucket": b, "org": bal.get(b, {}).get("org", 0.0), "all": bal.get(b, {}).get("all", 0.0)} for b in BUCKETS]
 
 
 def _slots(start: date, end: date, step: str) -> list:
@@ -34,15 +25,18 @@ def _slots(start: date, end: date, step: str) -> list:
     return out
 
 
-async def _trend(db, start: date, end: date, step: str) -> list:
+async def _trend(rows: list, start: date, end: date, step: str) -> list:
+    """Money in / out per slot — the same rules as the Finance Report cards (locked statements included)."""
+    from .flow import CAT_KEYS, FLOW  # noqa: PLC0415
     slots = _slots(start, end, step)
-    async for x in db[C["transactions"]].find({"created_at": {"$gte": start.isoformat(), "$lt": (end + timedelta(days=1)).isoformat()}, "excluded_from_balance": {"$ne": True}},
-                                              {"_id": 0, "created_at": 1, "amount": 1, "direction": 1}):
-        day = x["created_at"][:10]
-        w = next((w for w in slots if w["week_start"] <= day <= w["week_end"]), None)
-        if w:
-            w["inflow" if x["direction"] == "credit" else "outflow"] += x["amount"]
-    return [{**w, "inflow": round(w["inflow"], 2), "outflow": round(w["outflow"], 2)} for w in slots]
+    for w in slots:
+        agg = {k: {"in": 0.0, "out": 0.0, "count": 0} for k in CAT_KEYS}
+        for x in rows:
+            if w["week_start"] <= x["effective_date"] <= w["week_end"]:
+                agg[x["category"]]["in" if x["direction"] == "credit" else "out"] += x["amount"]
+        sm = FLOW["summary"](agg)
+        w["inflow"], w["outflow"] = sm["in"], sm["out"]
+    return slots
 
 
 async def _open_items(db) -> list:
@@ -78,12 +72,12 @@ def build(db, get_user) -> APIRouter:
         else:
             first = await db[C["transactions"]].find_one({}, {"_id": 0, "created_at": 1}, sort=[("created_at", 1)])
             start, end, label, step = date.fromisoformat(first["created_at"][:10]) if first else today, today, "All time", "month"
-        upto = (end + timedelta(days=1)).isoformat()
-        q = {"created_at": {"$gte": start.isoformat(), "$lt": upto}} if month or week else {}
-        recent = await db[C["transactions"]].find(q, {"_id": 0}).sort("created_at", -1).to_list(20)
-        trend = await _trend(db, start, end, step)
+        from .flow import FLOW  # noqa: PLC0415
+        rows = await FLOW["card_rows"](start.isoformat(), end.isoformat(), {"voided": {"$ne": True}, "void_of": None})
+        recent = sorted(rows, key=lambda x: (x["effective_date"], x["created_at"]), reverse=True)[:20]
+        trend = await _trend(rows, start, end, step)
         return {"as_of": end.isoformat(), "label": label, "scope": "week" if week else "month" if month else "all", "step": step,
-                "date_from": start.isoformat(), "date_to": end.isoformat(), "balances": await _balances(db, upto), "trend": trend,
+                "date_from": start.isoformat(), "date_to": end.isoformat(), "balances": await _balances(db, end.isoformat()), "trend": trend,
                 "totals": {"inflow": round(sum(w["inflow"] for w in trend), 2), "outflow": round(sum(w["outflow"] for w in trend), 2)},
                 "open_items": await _open_items(db), "recent": recent}
 

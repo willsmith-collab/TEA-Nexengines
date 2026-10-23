@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from documents import APP_NAME, put_object
 
 from .common import C, RESIDENTS, actor, new_id, now, post_row, require_super
+from .flow import friday
 from .paychecks import SOURCES, SPLIT_BUCKET, apply_correction
 from .row_admin import rebuild_balances
 
@@ -268,6 +269,49 @@ LINE_CAT = {"gross": ("paychecks", "credit"), "cm": ("fees", "credit"), "rent": 
             "savings": ("savings", "credit"), "loan_taken": ("loans", "debit"), "loan_repaid": ("loans", "credit"), "spend": ("spending", "debit")}
 
 
+LEDGER_BUCKET = {"gross": "payroll", "cm": "program_fee", "rent": "escrow", "landlord": "escrow", "payout": "payout", "savings": "savings",
+                 "loan_taken": "loan", "loan_repaid": "loan", "spend": "overhead"}
+
+
+async def statement_paid(db, paid: dict, rid: str | None = None) -> None:
+    """Dues: for weeks inside a locked statement month, rent / case management paid come from the statement."""
+    from .dues import _blank  # noqa: PLC0415
+    stmts = await locked(db)
+    if not stmts:
+        return
+    for st in stmts:
+        ps, pe = date.fromisoformat(st["header"]["period_start"]), date.fromisoformat(st["header"]["period_end"])
+        for weeks in paid.values():
+            for w, v in weeks.items():
+                if ps <= w <= pe:
+                    v.update(rent=0.0, cm=0.0, rent_pending=0.0, cm_pending=0.0, source="statement", invoices=[])
+    for x in await statement_rows(db, stmts, "0000-01-01", "9999-12-31"):
+        if x["type"] not in ("rent", "cm") or not x["resident_id"] or (rid and x["resident_id"] != rid):
+            continue
+        d = date.fromisoformat(x["effective_date"])
+        st = next(s_ for s_ in stmts if s_["id"] == x["statement_id"])
+        w = friday(d)
+        if w > date.fromisoformat(st["header"]["period_end"]):
+            w -= timedelta(days=7)
+        v = paid[x["resident_id"]][w] if isinstance(paid.get(x["resident_id"]), dict) and w in paid[x["resident_id"]] else None
+        if v is None:
+            paid.setdefault(x["resident_id"], {})[w] = v = _blank()
+        v[x["type"]] += x["amount"]
+        v["source"] = "statement"
+
+
+async def statement_checks(db, checks: list, upto: str) -> list:
+    """Landlord checks: inside a locked month the statement's landlord payments replace the recorded ones."""
+    stmts = await locked(db)
+    if not stmts:
+        return checks
+    inside = lambda d: any(s_["header"]["period_start"] <= d <= s_["header"]["period_end"] for s_ in stmts)  # noqa: E731
+    out = [c for c in checks if not inside(c["date"])]
+    out += [{"id": x["id"], "date": x["effective_date"], "amount": x["amount"], "notes": f"{x['description']} · from locked statement", "legacy": False}
+            for x in await statement_rows(db, stmts, "0000-01-01", upto) if x["type"] == "landlord"]
+    return sorted(out, key=lambda c: c["date"], reverse=True)
+
+
 async def locked(db) -> list:
     """Statements a super admin locked as the source of truth for their month's Finance Report cards."""
     return await db[COLL].find({"locked": True, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "header": 1, "lines": 1}).to_list(100)
@@ -288,7 +332,8 @@ async def statement_rows(db, stmts: list, f: str, t: str) -> list:
             else:
                 cat, dirn = LINE_CAT[x["kind"]]
             r = res.get(_norm(x["resident"])) or {}
-            out.append({"id": f"stmt:{st['id']}:{x['n']}", "statement_id": st["id"], "from_statement": True, "effective_date": d, "created_at": f"{d}T12:00:00+00:00",
+            lb = LEDGER_BUCKET.get(x["kind"]) or BUCKET_OF.get(re.sub(r"^bucket\s*·\s*", "", x["from_to"].lower()).strip(), "checking")
+            out.append({"ledger_bucket": lb, "id": f"stmt:{st['id']}:{x['n']}", "statement_id": st["id"], "from_statement": True, "effective_date": d, "created_at": f"{d}T12:00:00+00:00",
                         "resident_id": r.get("id"), "resident_name": r.get("name") or x["resident"] or "—", "category": cat, "direction": dirn, "amount": x["amount"],
                         "bucket": cat, "type": x["kind"], "type_label": x["category"], "description": f"{x['description']}{' · #' + x['reference'] if x['reference'] else ''}"})
     return out
