@@ -1,9 +1,21 @@
 import React, { useState } from "react";
-import { Home, Search, Briefcase, ChevronDown, ChevronUp, FileCheck2 } from "lucide-react";
+import { Home, Search, Briefcase, ChevronDown, ChevronUp, FileCheck2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, money } from "@/lib/financeApi";
 import { Chip, Empty, ErrorBox, field, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { day } from "@/components/nds/windows/finance/flow/TxnCard";
+import { ReceivePaymentForm } from "@/components/nds/windows/finance/InvoicePayments";
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import ResidentMoneyPanel from "@/components/nds/windows/resident/ResidentMoneyPanel";
+import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
+import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
+import { useAuth } from "@/lib/auth";
+
+const PanelBtn = ({ onClick, testid, label = "Financial page" }) => (
+  <button type="button" onClick={(e) => { e.stopPropagation(); onClick(); }} data-testid={testid}
+    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border border-nex-gold/40 text-nex-gold font-mono text-[10px] uppercase tracking-[0.14em] hover:bg-nex-gold/10 transition-colors">
+    <Wallet className="h-3 w-3" />{label}</button>
+);
 
 const per = (d) => (d.week ? "week" : "month");
 const Box = ({ label, value, sub, tone = "text-nex-silver", testid }) => (
@@ -33,10 +45,10 @@ const Credit = ({ amt, wk }) => (amt ? <div className="font-mono text-amber-200"
 
 const Short = ({ due, paid, short }) => (!due ? <Chip tone="grey">Not due</Chip> : short ? <div className="font-mono text-amber-200">{money(short)} short <span className="text-xs text-nex-muted">of {money(due)}</span></div> : <Chip tone="green">Paid {money(paid)}</Chip>);
 
-function ResCard({ x, per: label, onOpen }) {
+function ResCard({ x, per: label, onOpen, onPanel }) {
   const p = x.period;
   return (
-    <button type="button" onClick={() => onOpen(x)} data-testid={`flow-dues-res-${x.id}`} className={`w-full min-w-0 text-left p-4 rounded-md border transition-colors space-y-2 hover:border-nex-gold/40 ${p.late ? "border-amber-400/30 bg-amber-500/[0.04]" : "border-white/10 bg-white/[0.02]"}`}>
+    <div role="button" tabIndex={0} onClick={() => onOpen(x)} onKeyDown={(e) => e.key === "Enter" && onOpen(x)} data-testid={`flow-dues-res-${x.id}`} className={`cursor-pointer w-full min-w-0 text-left p-4 rounded-md border transition-colors space-y-2 hover:border-nex-gold/40 ${p.late ? "border-amber-400/30 bg-amber-500/[0.04]" : "border-white/10 bg-white/[0.02]"}`}>
       <div className="flex items-start gap-2"><div className="flex-1 min-w-0"><div className="text-nex-silver font-medium truncate">{x.name}</div><div className="text-[10px] font-mono text-nex-muted">since {day(x.move_in)} · {p.weeks} wk due this {label}</div></div>
         <span data-testid={`flow-dues-res-status-${x.id}`}>{!p.weeks ? <Chip tone="grey">Not due</Chip> : p.late ? <Chip tone="yellow">Late this {label}</Chip> : <Chip tone="green">Up to date</Chip>}</span></div>
       <div className="grid grid-cols-2 gap-2 text-sm">
@@ -44,7 +56,8 @@ function ResCard({ x, per: label, onOpen }) {
         <div><div className="nds-label-dim text-[9px] flex items-center gap-1"><Briefcase className="h-3 w-3" />Case mgmt this {label}</div><Short due={p.cm_due} paid={p.cm_paid} short={p.cm_short} /></div>
       </div>
       <div className="text-[11px] text-nex-muted">Line of Credit added this {label} <span className="font-mono text-amber-200" data-testid={`flow-dues-res-added-${x.id}`}>{money(p.added)}</span> · running total <span className="font-mono text-amber-200" data-testid={`flow-dues-res-loc-${x.id}`}>{money(x.line_of_credit)}</span></div>
-    </button>
+      <div className="flex justify-end"><PanelBtn onClick={() => onPanel(x)} testid={`flow-dues-res-panel-${x.id}`} label="Pay history & fixes" /></div>
+    </div>
   );
 }
 
@@ -77,6 +90,7 @@ export function DuesView({ params, onResident, onCheck }) {
   const per = params.week ? "week" : "month";
   const [q, setQ] = useState("");
   const [only, setOnly] = useState("behind");
+  const [panel, setPanel] = useState(null);
   if (s.loading && !s.data) return <Loading testid="flow-dues-loading" />;
   if (s.error) return <ErrorBox testid="flow-dues-error" error={s.error} onRetry={load} />;
   const d = s.data;
@@ -106,7 +120,8 @@ export function DuesView({ params, onResident, onCheck }) {
         {[["behind", `Late this ${per}`], ["rent", "Rent late"], ["cm", "Case mgmt late"], ["all", "Everyone"]].map(([k, l]) => (
           <button key={k} type="button" onClick={() => setOnly(k)} data-testid={`flow-dues-filter-${k}`} className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] uppercase tracking-[0.14em] ${only === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted"}`}>{l}</button>))}
       </div>
-      {!rows.length ? <Empty testid="flow-dues-empty">No residents match.</Empty> : <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{rows.map((x) => <ResCard key={x.id} x={x} per={per} onOpen={onResident} />)}</div>}
+      {!rows.length ? <Empty testid="flow-dues-empty">No residents match.</Empty> : <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{rows.map((x) => <ResCard key={x.id} x={x} per={per} onOpen={onResident} onPanel={setPanel} />)}</div>}
+      <ResidentMoneyPanel rid={panel?.id} name={panel?.name} open={!!panel} onClose={() => { setPanel(null); load(); }} />
     </div>
   );
 }
@@ -117,7 +132,16 @@ const DeferBox = ({ on, label, busy, onToggle, testid }) => (
   </label>
 );
 
-function WeekCard({ w, busy, onDefer }) {
+function InvoicePay({ w, onDone }) {
+  const sa = useIsSuper();
+  const open = (w.invoices || []).filter((i) => !i.settled && i.can_mark_paid);
+  if (!sa || !open.length) return null;
+  return <div className="space-y-1.5 pt-1" data-testid={`flow-duesr-invpay-${w.week_ending}`}>{open.map((i) => (
+    <div key={i.id} className="text-[11px] text-nex-muted space-y-1"><div>Invoice #{i.number} · awaiting employer {money(i.balance_due)}</div>
+      <ReceivePaymentForm inv={i} onDone={onDone} tid={`flow-duesr-receive-${i.id}`} /></div>))}</div>;
+}
+
+function WeekCard({ w, busy, onDefer, onDone }) {
   const short = w.due && ((!w.rent_deferred && w.rent_paid + w.rent_pending < 175) || (!w.cm_deferred && w.cm_paid + w.cm_pending < 125));
   const pending = w.rent_pending + w.cm_pending > 0;
   return (
@@ -129,6 +153,7 @@ function WeekCard({ w, busy, onDefer }) {
         {w.due && <><span>Rent credit to date <span className={`font-mono ${w.rent_balance > 0 ? "text-amber-200" : "text-emerald-300"}`}>{money(w.rent_balance)}</span></span><span>CM credit to date <span className={`font-mono ${w.cm_balance > 0 ? "text-amber-200" : "text-emerald-300"}`}>{money(w.cm_balance)}</span></span></>}</div>
       {(w.invoices?.length > 0 || w.source === "paycheck" || w.override) && <div className="text-[10px] font-mono text-nex-muted break-words" data-testid={`flow-duesr-source-${w.week_ending}`}>
         {w.source === "paycheck" ? "From logged paycheck" : w.source === "override" ? "Old-site amount" : w.invoices.map((i) => `#${i.number} ${money(i.amount)}${i.settled ? "" : " (pending)"}`).join(" · ")}{w.override && w.source !== "override" ? " · old-site amount" : ""}</div>}
+      <InvoicePay w={w} onDone={onDone} />
       {w.due && <div className="flex gap-4 pt-1 border-t border-white/5">
         <DeferBox on={w.rent_deferred} label="rent" busy={busy} onToggle={() => onDefer(w, "rent", !w.rent_deferred)} testid={`flow-duesr-defer-rent-${w.week_ending}`} />
         <DeferBox on={w.cm_deferred} label="case mgmt" busy={busy} onToggle={() => onDefer(w, "cm", !w.cm_deferred)} testid={`flow-duesr-defer-cm-${w.week_ending}`} /></div>}
@@ -139,6 +164,12 @@ function WeekCard({ w, busy, onDefer }) {
 export function DuesResident({ rid, quiet, params }) {
   const [s, load] = useLoad(() => finApi.get(`/flow/dues/${rid}`, params), [rid, JSON.stringify(params || {})]);
   const [busy, setBusy] = useState(false);
+  const [panel, setPanel] = useState(false);
+  const [bal, loadBal] = useLoad(() => (quiet ? Promise.resolve(null) : finApi.get(`/residents/${rid}/balances`)), [rid]);
+  const { user } = useAuth();
+  const sa = useIsSuper();
+  const canMove = sa || (user?.staff_permissions || []).includes("move_money");
+  const refresh = () => { load(); loadBal(); };
   if (s.loading && !s.data) return quiet ? null : <Loading testid="flow-duesr-loading" />;
   if (s.error) return quiet ? null : <ErrorBox testid="flow-duesr-error" error={s.error} onRetry={load} />;
   const d = s.data;
@@ -150,12 +181,18 @@ export function DuesResident({ rid, quiet, params }) {
   };
   return (
     <div className="space-y-4" data-testid="flow-dues-resident">
+      {!quiet && <div className="flex flex-wrap items-start gap-3" data-testid="flow-duesr-actions">
+        <StaffLogPaycheck residentId={rid} label="Log paycheck" where="from the Finance Report" onDone={refresh} />
+        {canMove && bal.data && <MoveMoney residentId={rid} balances={bal.data.balances} onDone={refresh} />}
+        <PanelBtn onClick={() => setPanel(true)} testid="flow-duesr-open-panel" label="Full Financial page · pay history & ledger fixes" />
+        <ResidentMoneyPanel rid={rid} name={d.name} open={panel} onClose={() => { setPanel(false); refresh(); }} />
+      </div>}
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
         <Box label="Line of Credit · total" value={money(d.line_of_credit)} sub={`Rent ${money(d.rent_behind)} + case mgmt ${money(d.cm_behind)} + other ${money(d.other_credit)} (NCN fees, advances, less repayments)`} tone="text-amber-200" testid="flow-duesr-loc" />
         <Box label="Rent · line of credit" value={d.rent_weeks_behind ? money(d.rent_behind) : "Paid up"} sub={`Settled ${money(d.rent_paid)} + ${money(d.rent_pending)} pending of ${money(d.rent_owed)} · ${d.weeks} weeks${d.rent_deferred ? ` · ${money(d.rent_deferred)} deferred` : ""}`} tone={d.rent_weeks_behind ? "text-amber-200" : "text-emerald-300"} testid="flow-duesr-rent" />
         <Box label="Case mgmt · line of credit" value={d.cm_weeks_behind ? money(d.cm_behind) : "Paid up"} sub={`Settled ${money(d.cm_paid)} + ${money(d.cm_pending)} pending of ${money(d.cm_owed)}${d.cm_deferred ? ` · ${money(d.cm_deferred)} deferred` : ""}`} tone={d.cm_weeks_behind ? "text-amber-200" : "text-emerald-300"} testid="flow-duesr-cm" />
       </div>
-      <div className={`grid gap-2 ${quiet ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>{d.weeks_detail.map((w) => <WeekCard key={w.week_ending} w={w} busy={busy} onDefer={onDefer} />)}</div>
+      <div className={`grid gap-2 ${quiet ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>{d.weeks_detail.map((w) => <WeekCard key={w.week_ending} w={w} busy={busy} onDefer={onDefer} onDone={load} />)}</div>
     </div>
   );
 }

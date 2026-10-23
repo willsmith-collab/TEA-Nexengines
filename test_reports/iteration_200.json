@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the change that makes the Finance Report show only the selected week or month: dues period block, the paid_by split on Money in, the Rent & case management card and board, and the statement and portal list filters. Backend: new pytest file test_fin_dues_period.py, 18/18 pass, covering 3 weeks and 3 months. period.rent_collected and cm_collected equal month_totals. sum(paid_by.rent and cm) equals the collected totals, and sum(paid_by.rent_pending) equals month_totals.rent_pending. Only landlord checks dated inside the period count toward period.checks, landlord_paid and deducted. owed_to_landlord = rent_collected - landlord_paid - deducted. For each resident, rent_short and cm_short = max(due - paid, 0), added = rent_short + cm_short + other, and late is set correctly. The late, rent_late, cm_late, due and line_of_credit_added counts aggregate correctly. A week has 0 or 1 weeks per resident. The October month equals the sum of its 5 weeks for rent_collected. A bad week returns 422 and no token returns 401/403. Sample data checks: week 2026-10-23 paid_by has invoice (pending only, $2,700 awaiting) and outside ($2,750.55). Week 2026-09-25 has 1 landlord check of $4,775 and owes the landlord -$3,024.50 that week. UI (1920px and 390px), all passing: Week mode and select, Money in toggle showing 'Where it came from' plus the flow-stat-in-paidby invoice and outside rows (rent/cm split, '+ $X awaiting employer'), and the Held and Line of credit signed change with Running total in the hint. Dues home card: this week's figures, Running total under landlord and LoC, 'Late this week' header. Dues board: LandlordBox period owed, running line, a check list holding only the Sep 21 check for 9/25, LoC added, Late on rent/cm 'X of Y', Up to date. Filter chips: behind 12, rent 12, cm 9, all 33 (21 Up to date + 12 Late). Resident cards show the status chip, rent and cm short or paid for the week, and LoC added plus running total. Drill-down to DuesResident works. Switching to Month while on the board relabels everything 'this month', and DuesCheck appears only in month mode. Statements: week 10-23 shows flow-statements-empty with 'Show all 1', which then lists the May statement; a May week lists it directly. Portal: week 10-23 lists the 05-01→10-23 report. The empty state and Show all were checked with a mocked range, because no real period falls outside the report. The period bar stays visible on both list pages. Regression passed for categories (Paychecks), Needs attention, Pull a report and the mobile layout (no overflow). No page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/flow/dues (data/logic)", "issue": "Invoices from mid-Sept 2026 onward are all status 'approved', none 'paid'. So paid_by.invoice shows $0 rent/cm with everything 'awaiting employer' ($11,837.75 for Oct). But Money in shows $13,039 of 'Employer payments for resident labor' for October ($3,574 for week 10-23). The user asked to see whether money came from invoices or from outside work, and as shown the two read as contradictory. Either employer receipts are not marking the matching invoices as paid, or the Money in label and the paid_by label need to explain the difference."},
+      {"endpoint": "Line of credit figures", "issue": "Two different 'Line of credit' running totals sit on the same screen. flow-stat-loans shows Running total $25,667.55; the dues card and board show $28,058.31. Also, week 10-16 to 10-23 flow-stat-loans changes by -$28,499.76 (54,167 to 25,667) and held changes by -$5,974, which looks like a data anomaly in /api/fin/flow summary.loans_out. Separately, period.line_of_credit_added does not reconcile with the change in the dues running total: 10-16 21,723.86 + 7,743.44 ≠ 28,058.31, because the clamped max(0) balances absorb credits."},
+      {"endpoint": "GET /api/fin/flow/dues residents[].period", "issue": "rent_paid and cm_paid include pending invoice amounts. A resident whose invoice is still awaiting the employer shows 'Up to date' and a chip 'Paid $175.00'. Consider 'Covered (pending)' wording or a separate pending flag."},
+      {"endpoint": "Stale regression tests", "issue": "12 older tests fail on hard-coded data snapshots: test_fin_dues.py owed_to_landlord and month_switch counts, test_fin_dues_landlord.py (5), test_fin_dues_invoices.py (2), test_fin_dues_loc.py (1) and test_flow_statement_truth.py (2). The expected values predate the portal report becoming the source of truth for landlord checks (report_checks), e.g. owed 14003.10 vs 15500.10 and 16 vs 11 checks. The failures come from data and report_checks changes, not from this feature. The expected numbers need updating."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Money in card", "issues": ["The headline 'Employer labor invoices $0.00' appears while the pending amount is only in the small grey sub-line. Showing pending next to the headline would make it clearer."]},
+      {"screen": "StatementList / PortalList", "issues": ["The 'Show all' state (all=true) persists when the period is changed while staying on the list page, because the component is not keyed by period. Minor."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_dues_period.py", "/app/test_reports/pytest/dues_period.xml"],
+  "action_items": [
+    "Decide whether approved employer invoices whose cash has arrived should be marked paid. Otherwise paid_by.invoice is always $0 while Money in shows employer payments. At minimum, label the difference.",
+    "Reconcile or rename the two Line of credit running totals (flow summary.loans_out $25,667.55 vs dues line_of_credit $28,058.31). Investigate the -$28,499.76 one-week swing in loans_out.",
+    "Optionally distinguish pending-covered weeks from paid weeks on the resident cards.",
+    "Update the stale hard-coded expectations in test_fin_dues*.py and test_flow_statement_truth.py."
+  ],
+  "critical_code_review_comments": [
+    "dues.py: by_src falls back to key 'other' when v['source'] is None, and SRC_LABEL has no 'other', so a zero 'Other' row could appear in paid_by. Not seen in current data.",
+    "dues.py: period totals (m and paid_by) include payments for residents no longer in_stay at period end, while residents[].period covers only in-stay residents. sum(residents.period.rent_paid) ≠ rent_collected + pending, e.g. week 10-30 shows 0 vs 700 and week 10-02 shows 2100 vs 2292.75.",
+    "FinFlowContent Home re-fetches /flow/dues on every return to Home because Home unmounts. Acceptable, but the call is heavy."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_dues_period.py"],
+  "success_rate": {"backend": "100% (18/18 new); legacy dues snapshot tests 60/72 (stale data)", "frontend": "100%"},
+  "seed_data_creation": "None. Finance data was not modified (read-only tests; the portal empty state used a Playwright route mock).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: export REACT_APP_BACKEND_URL from frontend/.env, then pytest backend/tests/test_fin_dues_period.py. UI: POST /api/auth/sign-in with page.request (urllib gets 403), put the token in localStorage nex_token, go to /admin and click nds-cap-pop-cap_fin_15 (Finance Report). Then flow-mode-week and select_option on flow-month-select ('2026-10-23'). Weeks available run to 2026-10-23; months run 2026-05 to 2026-10. There is only 1 statement (2026-05) and 1 portal report (2026-05-01 to 2026-10-23). Today is 2026-10-23 in this env.",
+  "rca of the issue": "paid_by.invoice is $0 because _paid() counts invoice money as settled only when invoice.status == 'paid'. All receivable invoices with period_end >= 2026-09-17 are 'approved', so every invoice amount lands in *_pending."
+}

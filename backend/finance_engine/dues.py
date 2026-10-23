@@ -135,7 +135,7 @@ async def _paid(db, rid: str | None = None) -> dict:
     out = defaultdict(lambda: defaultdict(_blank))
     lines = await db["fin_invoice_lines"].find(q or {"resident_id": {"$ne": None}}, {"_id": 0, "resident_id": 1, "invoice_id": 1, "line_pay": 1}).to_list(20000)
     inv = {i["id"]: i async for i in db[C["invoices"]].find({"id": {"$in": list({x["invoice_id"] for x in lines})}, "flow": "receivable", "voided": {"$ne": True}, "status": {"$ne": "voided"}},
-                                                              {"_id": 0, "id": 1, "status": 1, "period_start": 1, "period_end": 1, "pay_date": 1, "invoice_date": 1, "invoice_number": 1})}
+                                                              {"_id": 0, "id": 1, "status": 1, "period_start": 1, "period_end": 1, "pay_date": 1, "invoice_date": 1, "invoice_number": 1, "flow": 1, "legacy_import": 1, "total_amount": 1, "paid_amount": 1})}
     groups, worked = defaultdict(list), defaultdict(list)
     for x in lines:
         i = inv.get(x["invoice_id"])
@@ -155,7 +155,9 @@ async def _paid(db, rid: str | None = None) -> dict:
                 v[k if done else f"{k}_pending"] += take
                 got[k] = take if done else 0.0
             v["refs"].append({"kind": "invoice", "id": i["id"], "label": f"Labor invoice #{i.get('invoice_number')}", **got})
-            v["invoices"].append({"number": i.get("invoice_number"), "amount": round(amt, 2), "settled": done})
+            v["invoices"].append({"id": i["id"], "number": i.get("invoice_number"), "amount": round(amt, 2), "settled": done,
+                                  "can_mark_paid": i.get("flow") == "receivable" and i["status"] == "approved", "invoice_date": i.get("invoice_date"),
+                                  "balance_due": round((i.get("total_amount") or 0) - (i.get("paid_amount") or 0), 2)})
     async for p in db[C["paychecks"]].find({**q, "status": "verified", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "employer": 1, "gross_amount": 1, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1}):
         sp, d = p.get("split") or {}, received(p)
         pe = _d(p.get("pay_period_end"))

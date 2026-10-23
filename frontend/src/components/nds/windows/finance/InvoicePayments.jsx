@@ -7,13 +7,13 @@ import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 const METHODS = [["check", "Check"], ["ach", "ACH"], ["cash", "Cash"], ["wire", "Wire"]];
 const today = () => new Date().toLocaleDateString("en-CA");
 
-export function ReceivePaymentForm({ inv, onDone }) {
+export function ReceivePaymentForm({ inv, onDone, tid = "fin-inv-receive" }) {
   const [open, setOpen] = useState(false);
   const [v, setV] = useState({ received_on: today(), method: "check", reference: "", note: "" });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }));
   if (!open) return (
-    <button type="button" onClick={() => setOpen(true)} data-testid="fin-inv-receive-open" className={btnGold}>
+    <button type="button" onClick={() => setOpen(true)} data-testid={`${tid}-open`} className={btnGold}>
       Mark paid · {money(inv.balance_due)} received
     </button>
   );
@@ -24,19 +24,19 @@ export function ReceivePaymentForm({ inv, onDone }) {
     catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
   return (
-    <form onSubmit={submit} data-testid="fin-inv-receive-form" className="p-3 border border-nex-gold/30 rounded-sm space-y-2 bg-white/[0.02]">
+    <form onSubmit={submit} data-testid={`${tid}-form`} className="p-3 border border-nex-gold/30 rounded-sm space-y-2 bg-white/[0.02]">
       <div className="font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">Employer payment · full amount {money(inv.balance_due)} · resident balances are not changed</div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-        <input type="date" required max={today()} value={v.received_on} onChange={set("received_on")} data-testid="fin-inv-receive-date" className={field} />
-        <select value={v.method} onChange={set("method")} data-testid="fin-inv-receive-method" className={field}>
+        <input type="date" required max={today()} value={v.received_on} onChange={set("received_on")} data-testid={`${tid}-date`} className={field} />
+        <select value={v.method} onChange={set("method")} data-testid={`${tid}-method`} className={field}>
           {METHODS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
-        <input value={v.reference} onChange={set("reference")} placeholder="Check / reference #" data-testid="fin-inv-receive-reference" className={field} />
-        <input value={v.note} onChange={set("note")} placeholder="Note (optional)" data-testid="fin-inv-receive-note" className={field} />
+        <input value={v.reference} onChange={set("reference")} placeholder="Check / reference #" data-testid={`${tid}-reference`} className={field} />
+        <input value={v.note} onChange={set("note")} placeholder="Note (optional)" data-testid={`${tid}-note`} className={field} />
       </div>
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={() => setOpen(false)} data-testid="fin-inv-receive-cancel" className={btn}>Cancel</button>
-        <button type="submit" disabled={busy} data-testid="fin-inv-receive-submit" className={btnGold}>{busy ? "Saving…" : "Record payment"}</button>
+        <button type="button" onClick={() => setOpen(false)} data-testid={`${tid}-cancel`} className={btn}>Cancel</button>
+        <button type="submit" disabled={busy} data-testid={`${tid}-submit`} className={btnGold}>{busy ? "Saving…" : "Record payment"}</button>
       </div>
     </form>
   );
