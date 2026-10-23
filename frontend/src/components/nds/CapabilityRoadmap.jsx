@@ -633,6 +633,7 @@ function TierPriceChip({ tier, price, chip }) {
 }
 
 function CapabilityTile({ cap, target, category, metric, isLive, pinned, onTogglePin, onAction, onEdit, onConfigure, counterText, linkTarget }) {
+  const isPartner = useAuth().user?.role === "partner_user";
   const Icon = iconFor(cap.icon);
   const demoMode = useDemoMode();
   const tileHandlers = useTileHandlers({ target, onEdit });
@@ -695,7 +696,7 @@ function CapabilityTile({ cap, target, category, metric, isLive, pinned, onToggl
           >
             <Star className="w-3 h-3" strokeWidth={2} fill={pinned ? "currentColor" : "none"} />
           </button>
-          {onConfigure && (
+          {onConfigure && !isPartner && (
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onConfigure(); }}
@@ -706,7 +707,7 @@ function CapabilityTile({ cap, target, category, metric, isLive, pinned, onToggl
               <Settings2 className="w-3 h-3" strokeWidth={2} />
             </button>
           )}
-          <button
+          {!isPartner && <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onEdit?.(target); }}
             data-testid={`nds-cap-pencil-${cap.id}`}
@@ -714,7 +715,7 @@ function CapabilityTile({ cap, target, category, metric, isLive, pinned, onToggl
             className="opacity-0 group-hover:opacity-100 w-6 h-6 grid place-items-center rounded-md border border-slate-700 bg-navy-850 text-slate-400 hover:text-brand-cyan hover:border-brand-cyan/60 transition-all shrink-0"
           >
             <Pencil className="w-3 h-3" strokeWidth={2} />
-          </button>
+          </button>}
         </div>
       </div>
 

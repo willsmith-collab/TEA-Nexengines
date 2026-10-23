@@ -83,7 +83,7 @@ export default function NdsHeader() {
             </div>
           ) : (
             <div
-              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-brand-blue/30 bg-brand-blue/10 text-brand-cyan font-mono text-[0.6rem] tracking-[0.14em] uppercase"
+              className={`${isPartner ? "!hidden" : "hidden md:inline-flex"} items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-brand-blue/30 bg-brand-blue/10 text-brand-cyan font-mono text-[0.6rem] tracking-[0.14em] uppercase`}
               data-testid="nds-edit-hint"
               title="Right-click any tile to edit its schema"
             >

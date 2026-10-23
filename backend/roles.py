@@ -170,7 +170,21 @@ async def partner_resident_ok(db, request, user: dict) -> bool:
                 if "resident" in k:
                     cand += [x for x in (v if isinstance(v, list) else [v]) if isinstance(x, str) and UUID.match(x)]
     cand = [c for c in cand if c not in allowed]
-    return not cand or not await db.re_residents.count_documents({"id": {"$in": cand}})
+    if not cand:
+        return True
+    if await db.re_residents.count_documents({"id": {"$in": cand}}):
+        return False
+    # A record id (case note, document, intake, session…): it must belong to one of the partner's residents.
+    for coll in RESIDENT_RECORDS:
+        async for d in db[coll].find({"id": {"$in": cand}}, {"_id": 0, "resident_id": 1, "resident_ids": 1}):
+            rids = [d.get("resident_id")] if d.get("resident_id") else d.get("resident_ids") or []
+            if any(r not in allowed for r in rids):
+                return False
+    return True
+
+
+RESIDENT_RECORDS = ("re_case_notes", "re_documents", "re_intake", "re_checkins", "re_check_ins", "re_weekly_checkins", "re_touchpoint_sessions", "re_incidents",
+                    "re_memos", "re_homework_tasks", "re_conduct_ledger", "re_room_assignments", "fin_paychecks", "fin_transactions", "doc_assignments")
 
 
 def partner_path_ok(path: str, user: dict, method: str = "GET") -> bool:

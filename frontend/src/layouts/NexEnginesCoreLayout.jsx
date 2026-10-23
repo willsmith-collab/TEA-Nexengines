@@ -39,7 +39,7 @@ import { PartnerWelcomeGate } from "@/components/nds/partnerWelcome/PartnerWelco
  */
 export default function NexEnginesCoreLayout({ children, demoMode = false }) {
   const { user } = useAuth();
-  const limited = !isSuperAdminUser(user) && user?.role !== "partner_user" && Array.isArray(user?.visible_cards);  // role limits which cards they see: skip the money-wide KPIs too
+  const limited = user?.role === "partner_user" || (!isSuperAdminUser(user) && Array.isArray(user?.visible_cards));  // role limits which cards they see: skip the money-wide KPIs too
   return (
     <DemoModeProvider value={demoMode}>
       <NexOsProvider>

@@ -7,7 +7,7 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { API } from "@/lib/auth";
+import { API, apiClient, useAuth } from "@/lib/auth";
 
 const DEFAULT_VERTICAL = "all_engines";
 const DEFAULT_MODE = "live";
@@ -102,6 +102,7 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
   const [opsKpis, setOpsKpis] = useState(demoMock ? DEMO_OPS_KPIS : {});
   const [capMetrics, setCapMetrics] = useState(demoMock ? DEMO_CAP_METRICS : {});
   const [loading, setLoading] = useState(false);
+  const partner = useAuth()?.user?.role === "partner_user";
 
   const reloadSchema = useCallback(async () => {
     try {
@@ -116,6 +117,10 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
 
   const reloadOps = useCallback(async () => {
     if (demoMock) return;
+    if (partner) {  // partners: counters for their own residents only, never program-wide
+      try { const { data } = await apiClient.get("/desk/metrics"); setCapMetrics(data.metrics || {}); setOpsKpis({}); } catch { /* silent */ }
+      return;
+    }
     try {
       const [{ data: kpiData }, { data: metricData }] = await Promise.all([
         axios.get(`${API}/nex-os/ops-kpis`),
@@ -124,10 +129,10 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
       setOpsKpis(kpiData.kpis || {});
       setCapMetrics(metricData.metrics || {});
     } catch { /* silent */ }
-  }, [demoMock]);
+  }, [demoMock, partner]);
 
   const reloadLive = useCallback(async (v, m) => {
-    if (demoMock) return;
+    if (demoMock || partner) return;
     const targetV = v || vertical;
     const targetM = m || mode;
     setLoading(true);
@@ -143,7 +148,7 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
       setStepBadges(sRes.data.badges || {});
     } catch { /* silent */ }
     finally { setLoading(false); }
-  }, [vertical, mode, demoMock]);
+  }, [vertical, mode, demoMock, partner]);
 
   useEffect(() => { reloadSchema(); reloadOps(); }, [reloadSchema, reloadOps]);
 

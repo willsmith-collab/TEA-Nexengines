@@ -104,6 +104,38 @@ def _receipt(b: list) -> list:
     return out
 
 
+def _rows(b: list, first) -> list:
+    """Rows that start with a date line and end with an amount line (wrapped cells in between)."""
+    out, i = [], 0
+    while i < len(b):
+        if DATE.match(b[i]) and first(b, i):
+            t = next((j for j in range(i + 1, len(b)) if MONEY.match(b[j])), None)
+            if t is None:
+                break
+            out.append(b[i:t + 1])
+            i = t + 1
+        else:
+            i += 1
+    return out
+
+
+def _payments(b: list) -> list:
+    """§4 landlord payments: date, cycle, property, memo…, rent invoice, logged by, amount."""
+    return [{"date": r[0], "cycle": r[1], "property": None if r[2] == "—" else r[2], "memo": " ".join(r[3:-3]),
+             "rent_invoice": None if r[-3] == "—" else r[-3], "logged_by": r[-2], "amount": money(r[-1])}
+            for r in _rows(b, lambda b, i: i + 1 < len(b) and re.match(r"^[A-Z][a-z]+ \d{4}$", b[i + 1]))]
+
+
+def _reimbursables(b: list) -> list:
+    """§5 reimbursables (Wi-Fi etc. LIFE fronted, credited on the next rent invoice): date, description, status, applied…, logged by, amount."""
+    out = []
+    for r in _rows(b, lambda b, i: i + 2 < len(b) and not DATE.match(b[i + 1])):
+        k = next((j for j in range(2, len(r)) if r[j] in ("APPLIED", "PENDING", "VOID", "VOIDED")), 2)
+        out.append({"date": r[0], "description": " ".join(r[1:k]), "status": r[k].lower(), "applied": " ".join(r[k + 1:-2]) or None,
+                    "logged_by": r[-2], "amount": money(r[-1])})
+    return out
+
+
 def _header(lines: list) -> dict:
     full = "\n".join(lines[:80])
     g = lambda pat: (m.group(1) if (m := re.search(pat, full)) else None)  # noqa: E731
@@ -112,7 +144,9 @@ def _header(lines: list) -> dict:
     return {"range_start": rng and rng.group(1), "range_end": rng and rng.group(2),
             "invoices": cnt and {"total": int(cnt.group(1)), "pending": int(cnt.group(2)), "paid": int(cnt.group(3)), "void": int(cnt.group(4))},
             "billed": money(g(r"Billed \(excl\. void\)\n\s*(\$[\d,.]+)") or "0"), "received": money(g(r"Payments received\n\s*(\$[\d,.]+)") or "0"),
-            "outstanding": money(g(r"Outstanding \(pending\)\n\s*(\$[\d,.]+)") or "0"), "voided": money(g(r"Voided\n\s*(\$[\d,.]+)") or "0")}
+            "outstanding": money(g(r"Outstanding \(pending\)\n\s*(\$[\d,.]+)") or "0"), "voided": money(g(r"Voided\n\s*(\$[\d,.]+)") or "0"),
+            "landlord_paid": money(g(r"Landlord payments logged \(Clearinghouse\)\n\s*(\$[\d,.]+)") or "0"),
+            "reimb_applied": money(g(r"Reimbursables · pending / applied\n\s*\$[\d,.]+ / (\$[\d,.]+)") or "0")}
 
 
 def parse(pages: list) -> dict:
@@ -126,4 +160,5 @@ def parse(pages: list) -> dict:
             invoices.append(_invoice(b))
         except (StopIteration, IndexError, AttributeError):
             bad.append(" ".join(b[:3]))
-    return {"header": _header(lines), "invoices": invoices, "receipts": _receipt(sec.get(2, [])), "unread": bad, "vendor_text": sec.get(6, [])}
+    return {"header": _header(lines), "invoices": invoices, "receipts": _receipt(sec.get(2, [])), "unread": bad,
+            "landlord_payments": _payments(sec.get(4, [])), "reimbursables": _reimbursables(sec.get(5, []))}

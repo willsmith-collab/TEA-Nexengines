@@ -67,6 +67,22 @@ LANDLORD_START = date(2026, 5, 1)
 DEDUCT = re.compile(r"wi-?fi|internet|utilit|electric|water bill|cable|repair|out[- ]of[- ]pocket|expense", re.I)
 
 
+async def report_checks(db, checks: list, t: date) -> tuple:
+    """The latest employer/landlord portal report is the source of truth for landlord payments and Wi-Fi / reimbursable
+    credits through its end date; app checks after that date still count."""
+    rp = await db["fin_portal_reports"].find_one({"landlord_payments": {"$exists": True}}, {"_id": 0, "id": 1, "header": 1, "landlord_payments": 1, "reimbursables": 1},
+                                                 sort=[("header.range_end", -1), ("created_at", -1)])
+    if not rp:
+        return checks, None
+    lo, end, upto = LANDLORD_START.isoformat(), rp["header"]["range_end"], t.isoformat()
+    rows = [{"id": f"rp:{rp['id']}:{i}", "date": x["date"], "amount": x["amount"], "notes": " · ".join(v for v in (x.get("property"), x["memo"]) if v), "legacy": False,
+             "deduction": False, "from_report": True} for i, x in enumerate(rp["landlord_payments"]) if lo <= x["date"] <= upto]
+    rows += [{"id": f"rb:{rp['id']}:{i}", "date": x["date"], "amount": x["amount"], "notes": f"{x['description']} (reimbursable credit)", "legacy": False,
+              "deduction": True, "from_report": True} for i, x in enumerate(rp["reimbursables"]) if x["status"] == "applied" and lo <= x["date"] <= upto]
+    later = [c for c in checks if c["date"] > end]
+    return sorted(rows + later, key=lambda c: c["date"], reverse=True), {"id": rp["id"], "range_end": end}
+
+
 def bad_intake(intake: date | None, created: date | None, today: date) -> bool:
     """A move-in more than a year before the record was made (a birth date or mistyped year) or in the future is wrong."""
     return bool(intake and (intake > today or (created and intake < created - timedelta(days=365))))
@@ -268,13 +284,14 @@ def build(db, get_user) -> APIRouter:
         checks = [{"id": e["id"], "date": e["occurred_at"][:10], "amount": round(e.get("amount") or 0, 2), "notes": e.get("notes") or "", "legacy": bool(e.get("legacy_import"))}
                   async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$lt": (t + timedelta(days=1)).isoformat()}}, {"_id": 0}).sort("occurred_at", -1)]
         checks = [{**c, "deduction": bool(DEDUCT.search(c["notes"]))} for c in await statement_checks(db, checks, t.isoformat()) if c["date"] >= LANDLORD_START.isoformat()]
+        checks, report = await report_checks(db, checks, t)
         landlord_paid = sum(c["amount"] for c in checks if not c["deduction"])
         deducted = sum(c["amount"] for c in checks if c["deduction"])
         lines = [_line(cut(x, t), paid.get(x["id"], {}), dfr.get(x["id"], set()), oth.get(x["id"], 0.0)) for x in res if in_stay(x, t)]
         return {"month": month, "week": week and t.isoformat(), "rates": {"rent": RENT, "cm": CM}, "month_totals": {k: round(v, 2) for k, v in m.items()},
                 "to_date": {"rent_collected": round(rent_all, 2), "landlord_paid": round(landlord_paid, 2), "owed_to_landlord": round(rent_all - landlord_paid - deducted, 2),
                             "deducted": round(deducted, 2), "since": LANDLORD_START.isoformat(),
-                            "landlord_tracked": bool(landlord_ids), "landlord_checks": checks, "cm_collected": round(cm_all, 2)},
+                            "landlord_tracked": bool(landlord_ids), "report": report, "landlord_checks": checks, "cm_collected": round(cm_all, 2)},
                 "counts": {"active": len(lines), "rent_unpaid": sum(1 for x in lines if x["rent_weeks_behind"] >= 1), "cm_unpaid": sum(1 for x in lines if x["cm_weeks_behind"] >= 1)}, "line_of_credit": round(sum(x["line_of_credit"] for x in lines), 2),
                 "residents": sorted(lines, key=lambda x: -x["line_of_credit"])}
 

@@ -49,7 +49,7 @@ export function PortalList({ onOpen }) {
   );
 }
 
-function Lines({ it }) {
+function Lines({ it, onFix }) {
   const [open, setOpen] = useState(false);
   const ld = it.line_diffs || [];
   return (
@@ -61,14 +61,18 @@ function Lines({ it }) {
         {(it.receipts || []).map((r, i) => <div key={`r${i}`} className="flex gap-2 text-nex-muted"><span className="flex-1 truncate">Receipt {r.received} · {r.status}</span><span className="font-mono">{money(r.amount)}</span></div>)}
       </div>}
       {ld.length > 0 && <div className="mt-1.5 p-2 rounded border border-orange-400/30 bg-orange-500/[0.05] space-y-0.5" data-testid={`portal-line-diffs-${it.key}`}>
-        <div className="text-[11px] text-orange-200">Resident lines differ — flagged to fix later (Use report doesn't change them)</div>
-        {ld.map((d, i) => <div key={i} className="flex gap-2 font-mono text-[11px]"><span className="flex-1 truncate text-nex-silver font-sans">{d.resident}</span><span className="text-violet-200">report {d.report == null ? "—" : money(d.report)}</span><span className="text-yellow-200">app {d.app == null ? "—" : money(d.app)}</span></div>)}
+        <div className="text-[11px] text-orange-200">Resident lines differ — fix each one when you're ready (Use report doesn't change them)</div>
+        {ld.map((d, i) => <div key={i} className="flex flex-wrap items-center gap-2 font-mono text-[11px]"><span className="flex-1 min-w-[8rem] truncate text-nex-silver font-sans">{d.resident}</span>
+          <span className="text-violet-200">report {d.report == null ? "—" : `${money(d.report)}${d.hours?.[0] != null ? ` · ${d.hours[0]}h` : ""}`}</span>
+          <span className="text-yellow-200">app {d.app == null ? "—" : `${money(d.app)}${d.hours?.[1] != null ? ` · ${d.hours[1]}h` : ""}`}</span>
+          {onFix && <button type="button" onClick={() => onFix(i, d)} data-testid={`portal-fix-line-${it.key}-${i}`} className="font-sans text-[10px] px-2 py-0.5 rounded-sm border border-emerald-400/40 text-emerald-200 hover:bg-emerald-500/10">
+            {d.report == null ? "Remove from app" : d.app == null ? "Add line" : "Use report line"}</button>}</div>)}
       </div>}
     </div>
   );
 }
 
-function Item({ it, run, checked, onCheck }) {
+function Item({ it, run, checked, onCheck, fixLine }) {
   const [tone, label] = STATE[it.state];
   const v = it.report || it.app;
   return (
@@ -82,7 +86,7 @@ function Item({ it, run, checked, onCheck }) {
         <span /><span className="text-nex-muted">Report</span><span className="text-nex-muted">App</span>
         {it.diffs.map((d) => <React.Fragment key={d.field}><span className="text-nex-muted">{d.label}</span><span className="text-violet-200">{show(d.field, d.report)}</span><span className="text-yellow-200">{show(d.field, d.app)}</span></React.Fragment>)}
       </div>}
-      <Lines it={it} />
+      <Lines it={it} onFix={it.app?.id ? (i, d) => fixLine(it, i, d) : null} />
       {it.resolved ? <div className="flex items-center gap-2 text-[11px] text-nex-muted">Kept as is by {it.resolved.by?.name || "—"}{it.resolved.note ? ` · ${it.resolved.note}` : ""}
         <button type="button" onClick={() => run([it], "reopen")} data-testid={`portal-reopen-${it.key}`} className={`${btnGold} inline-flex items-center gap-1`}><RotateCcw className="h-3 w-3" />Reopen</button></div>
         : actionsFor(it).length > 0 && <div className="flex flex-wrap gap-2 pt-1 border-t border-white/5">{actionsFor(it).map((a) => {
@@ -90,6 +94,28 @@ function Item({ it, run, checked, onCheck }) {
           return <button key={a} type="button" onClick={() => run([it], a)} data-testid={`portal-${a}-${it.key}`} className={`${cls} inline-flex items-center gap-1`}><Icon className="h-3 w-3" />{t}</button>;
         })}</div>}
     </div>
+  );
+}
+
+function Landlord({ l }) {
+  const [open, setOpen] = useState(false);
+  const t = l.totals;
+  const miss = l.payments.filter((p) => !p.in_app).length;
+  return (
+    <section data-testid="portal-landlord" className="p-4 rounded-md border border-white/10 bg-white/[0.02] space-y-2">
+      <button type="button" onClick={() => setOpen(!open)} data-testid="portal-landlord-toggle" className="w-full flex flex-wrap items-center gap-3 text-left">
+        <span className="text-nex-silver font-semibold flex-1">Landlord payments & Wi-Fi credits</span>
+        <span className="font-mono text-xs text-nex-silver">paid {money(t.paid)} · credits {money(t.credits)}</span>
+        <Chip tone={miss || l.app_only.length ? "orange" : "green"}>{miss || l.app_only.length ? `${miss} not in app · ${l.app_only.length} app-only` : "All in app"}</Chip>
+        <ChevronDown className={`h-4 w-4 text-nex-muted transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      <div className="text-[11px] text-nex-muted">Rent owed to landlord uses these payments and credits through the report's end date.</div>
+      {open && <div className="space-y-1 text-xs">
+        {l.payments.map((p, i) => <div key={i} data-testid={`portal-landlord-pay-${i}`} className="flex gap-2"><span className="font-mono text-nex-muted w-20 shrink-0">{p.date}</span><span className="flex-1 truncate text-nex-silver">{p.property ? `${p.property} · ` : ""}{p.memo}</span><span className="font-mono">{money(p.amount)}</span>{p.in_app ? <Chip tone="green">In app</Chip> : <Chip tone="orange">Not in app</Chip>}</div>)}
+        {l.reimbursables.map((r, i) => <div key={`r${i}`} className="flex gap-2"><span className="font-mono text-nex-muted w-20 shrink-0">{r.date}</span><span className="flex-1 truncate text-nex-silver">{r.description} · {r.status}</span><span className="font-mono">{money(r.amount)}</span><Chip tone="blue">Credit</Chip></div>)}
+        {l.app_only.map((a) => <div key={a.id} className="flex gap-2"><span className="font-mono text-nex-muted w-20 shrink-0">{a.date}</span><span className="flex-1 truncate text-nex-silver">{a.notes || "Landlord check"}</span><span className="font-mono">{money(a.amount)}</span><Chip tone="red">Only in app</Chip></div>)}
+      </div>}
+    </section>
   );
 }
 
@@ -114,6 +140,13 @@ export function PortalReview({ id }) {
     } catch (e) { toast.error(finErr(e)); }
     setBusy(false); setSel(new Set()); load();
   };
+  const fixLine = async (it, i, d) => {
+    const what = d.report == null ? `Remove ${d.resident}'s line from invoice #${it.invoice_number}?` : `Set ${d.resident}'s line on #${it.invoice_number} to the report (${money(d.report)})?`;
+    if (!window.confirm(what)) return;
+    setBusy(true);
+    try { await finApi.post(`/portal-reports/${id}/act`, { key: it.key, action: "fix_line", line: i }); toast.success("Resident line fixed"); } catch (e) { toast.error(finErr(e)); }
+    setBusy(false); load();
+  };
   const picked = rows.filter((it) => sel.has(it.key));
   const can = (a) => picked.filter((it) => actionsFor(it).includes(a));
   const toggle = (k) => setSel((p) => { const n = new Set(p); n.has(k) ? n.delete(k) : n.add(k); return n; });
@@ -125,6 +158,7 @@ export function PortalReview({ id }) {
         : <div className="p-3 rounded-md border border-emerald-400/30 bg-emerald-500/[0.05] text-xs text-emerald-200" data-testid="portal-read-ok">Every invoice, total and receipt was read and matches the report's own totals.</div>}
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-5">{Object.keys(STATE).map((k) => (
         <div key={k} className="p-3 rounded-md border border-white/10 bg-white/[0.03]" data-testid={`portal-count-${k}`}><div className="nds-label-dim text-[9px]">{STATE[k][1]}</div><div className="font-mono text-xl text-nex-silver">{d.counts[k] || 0}</div></div>))}</div>
+      {d.landlord && <Landlord l={d.landlord} />}
       <div className="flex flex-wrap gap-2">{TABS.map(([k, l]) => <button key={k} type="button" onClick={() => { setTab(k); setSel(new Set()); }} data-testid={`portal-tab-${k}`} className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] uppercase tracking-[0.14em] ${tab === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted"}`}>{l}{k === "resolved" ? ` · ${d.counts.resolved || 0}` : ""}</button>)}</div>
       {tab === "todo" && rows.length > 0 && <div data-testid="portal-bulk-bar" className="p-3 rounded-md border border-nex-gold/30 bg-[#0b0d12]/95 flex flex-wrap items-center gap-2">
         <span className="text-xs text-nex-silver font-mono">{picked.length} selected</span>
@@ -135,7 +169,7 @@ export function PortalReview({ id }) {
           return <button key={a} type="button" disabled={!list.length} onClick={() => run(list, a)} data-testid={`portal-bulk-${a}`} className={`${cls} inline-flex items-center gap-1 disabled:opacity-40`}><Icon className="h-3 w-3" />{t} · {list.length}</button>;
         })}</div></div>}
       {!rows.length ? <Empty testid="portal-empty">{tab === "todo" ? "Nothing left to fix — every invoice matches the report." : "Nothing here."}</Empty>
-        : <div className="grid gap-2.5 lg:grid-cols-2">{rows.map((it) => <Item key={it.key} it={it} run={run} checked={sel.has(it.key)} onCheck={tab === "todo" ? toggle : null} />)}</div>}
+        : <div className="grid gap-2.5 lg:grid-cols-2">{rows.map((it) => <Item key={it.key} it={it} run={run} fixLine={fixLine} checked={sel.has(it.key)} onCheck={tab === "todo" ? toggle : null} />)}</div>}
     </div>
   );
 }

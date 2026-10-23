@@ -26,6 +26,7 @@ class ActIn(BaseModel):
     key: str
     action: str  # use_report | add | void | archive | keep | reopen
     note: str = ""
+    line: Optional[int] = None  # fix_line: which flagged resident line
 
 
 class BulkIn(BaseModel):
@@ -63,17 +64,19 @@ def _differs(k: str, rep, app) -> bool:
 
 def _line_diffs(rep: list, app: list) -> list:
     left, out = list(app), []
-    for r in rep:
+    for ri, r in enumerate(rep):
         n = _norm(r["resident"])
         hit = next((a for a in left if _norm(a.get("resident_name")) == n), None) \
             or next((a for a in left if _norm(a.get("resident_name")).endswith(_norm(r["resident"].split()[-1])) and abs((a.get("line_total") or 0) - r["billed"]) < 0.01), None)
         if hit:
             left.remove(hit)
             if abs((hit.get("line_total") or 0) - r["billed"]) > 0.01:
-                out.append({"resident": r["resident"], "report": r["billed"], "app": round(hit.get("line_total") or 0, 2)})
+                out.append({"resident": r["resident"], "report": r["billed"], "app": round(hit.get("line_total") or 0, 2), "rep_idx": ri, "app_line_id": hit["id"],
+                            "hours": [r["hours"], hit.get("reg_hours")]})
         else:
-            out.append({"resident": r["resident"], "report": r["billed"], "app": None})
-    out += [{"resident": a.get("resident_name") or "—", "report": None, "app": round(a.get("line_total") or 0, 2)} for a in left]
+            out.append({"resident": r["resident"], "report": r["billed"], "app": None, "rep_idx": ri, "app_line_id": None, "hours": [r["hours"], None]})
+    out += [{"resident": a.get("resident_name") or "—", "report": None, "app": round(a.get("line_total") or 0, 2), "rep_idx": None, "app_line_id": a["id"],
+             "hours": [None, a.get("reg_hours")]} for a in left]
     return out
 
 
@@ -137,7 +140,25 @@ async def compare(db, rp: dict) -> dict:
     warn = [f"{lbl}: read {got[k]:,} but the report says {h.get(k2) if k2 != 'invoices' else h['invoices']['total']:,}" for k, k2, lbl in
             (("invoices", "invoices", "Invoices"), ("billed", "billed", "Billed (excl. void)"), ("received", "received", "Payments received"))
             if h.get(k2) is not None and abs(got[k] - (h["invoices"]["total"] if k2 == "invoices" else h[k2])) > 0.01]
-    return {"items": items, "counts": counts, "read": got, "warnings": warn}
+    return {"items": items, "counts": counts, "read": got, "warnings": warn, "landlord": await landlord_view(db, rp)}
+
+
+async def landlord_view(db, rp: dict) -> dict:
+    """Report landlord payments and reimbursable credits, each checked against the app's recorded landlord checks."""
+    lo, hi = rp["header"].get("range_start") or "0000", rp["header"].get("range_end") or "9999"
+    app = [{"id": e["id"], "date": e["occurred_at"][:10], "amount": round(e.get("amount") or 0, 2), "notes": e.get("notes") or ""}
+           async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True},
+                                                          "occurred_at": {"$gte": lo, "$lte": f"{hi}T23:59:59"}}, {"_id": 0})]
+    left, pays = list(app), []
+    for x in rp.get("landlord_payments") or []:
+        hit = next((a for a in left if abs(a["amount"] - x["amount"]) < 0.01 and abs((date.fromisoformat(a["date"]) - date.fromisoformat(x["date"])).days) <= 4), None)
+        if hit:
+            left.remove(hit)
+        pays.append({**x, "in_app": bool(hit), "app_date": hit and hit["date"]})
+    reimb = rp.get("reimbursables") or []
+    return {"payments": pays, "reimbursables": reimb, "app_only": left,
+            "totals": {"paid": round(sum(x["amount"] for x in pays), 2), "credits": round(sum(x["amount"] for x in reimb if x["status"] == "applied"), 2),
+                       "app_checks": round(sum(a["amount"] for a in app), 2)}}
 
 
 async def _vendor_id(db, user: dict, name: str, email: Optional[str]) -> str:
@@ -174,6 +195,34 @@ async def _use_report(db, user: dict, it: dict, x: dict) -> None:
                                                                                       "before": {k: a.get(k) for k in s if k != "updated_at"}}}})
 
 
+def _line_doc(iid: str, ln: dict, rid: Optional[str]) -> dict:
+    return {"invoice_id": iid, "resident_id": rid, "resident_name": ln["resident"], "quantity": 1, "unit_amount": ln["billed"], "line_total": ln["billed"],
+            "description": f"{ln['resident']} · {ln['hours']:g} hrs" + (f" + {ln['ot']:g} OT" if ln["ot"] else ""), "bucket": "payroll",
+            "reg_hours": ln["hours"], "ot_hours": ln["ot"], "bill_rate": ln["bill_rate"], "pay_rate": ln["pay_rate"], "line_bill": ln["billed"],
+            "line_pay": ln["wages"], "agency_overhead": ln["overhead"]}
+
+
+async def _fix_line(db, user: dict, it: dict, x: dict, n: Optional[int]) -> None:
+    """One flagged resident line: take the report's hours / rates / amount, add the report's line, or remove an app-only line."""
+    ld = it.get("line_diffs") or []
+    if n is None or not 0 <= n < len(ld):
+        raise HTTPException(status_code=422, detail="Pick which resident line to fix")
+    d, iid = ld[n], it["app"]["id"]
+    rep = x["lines"][d["rep_idx"]] if d["rep_idx"] is not None else None
+    if rep and d["app_line_id"]:
+        await db[C["invoice_lines"]].update_one({"id": d["app_line_id"]}, {"$set": {k: v for k, v in _line_doc(iid, rep, None).items() if k not in ("resident_id", "resident_name")}})
+    elif rep:
+        rid = ((await _residents(db)).get(_norm(rep["resident"])) or {}).get("id")
+        await db[C["invoice_lines"]].insert_one({"id": new_id(), **_line_doc(iid, rep, rid), "created_at": now()})
+    else:
+        old = await db[C["invoice_lines"]].find_one({"id": d["app_line_id"]}, {"_id": 0})
+        await db[C["invoice_lines"]].delete_one({"id": d["app_line_id"]})
+        await db.sys_deletion_log.insert_one({"at": now(), "by": actor(user), "kind": C["invoice_lines"], "count": 1, "items": [old], "via": "employer_invoice_report"})
+    rids = sorted({ln["resident_id"] async for ln in db[C["invoice_lines"]].find({"invoice_id": iid}, {"_id": 0, "resident_id": 1}) if ln.get("resident_id")})
+    await db[C["invoices"]].update_one({"id": iid}, {"$set": {"resident_ids": rids, "updated_at": now()},
+                                                     "$push": {"history": {"at": now(), "by": actor(user), "via": "employer_invoice_report", "action": "fix_line", "resident": d["resident"]}}})
+
+
 async def _add(db, user: dict, it: dict, x: dict) -> None:
     old = await db[C["invoices"]].find_one({"invoice_number": x["invoice_number"]}, {"_id": 0, "archived": 1})
     if old:
@@ -201,6 +250,14 @@ def build(db, get_user) -> APIRouter:
         rp = await db[COLL].find_one({"id": rid}, {"_id": 0})
         if not rp:
             raise HTTPException(status_code=404, detail="Report not found")
+        if "landlord_payments" not in rp:  # uploaded before landlord payments were read: read them from the stored PDF
+            from pypdf import PdfReader  # noqa: PLC0415
+            from documents import get_object  # noqa: PLC0415
+            data, _ = get_object(rp["storage_path"])
+            got = parse([p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages])
+            upd = {"header": got["header"], "landlord_payments": got["landlord_payments"], "reimbursables": got["reimbursables"]}
+            await db[COLL].update_one({"id": rid}, {"$set": upd})
+            rp |= upd
         return rp
 
     @r.post("")
@@ -220,6 +277,7 @@ def build(db, get_user) -> APIRouter:
         path = f"{APP_NAME}/fin_portal_reports/{rid}.pdf"
         put_object(path, data, "application/pdf")
         doc = {"id": rid, "filename": file.filename, "storage_path": path, "header": got["header"], "invoices": got["invoices"], "receipts": got["receipts"],
+               "landlord_payments": got["landlord_payments"], "reimbursables": got["reimbursables"],
                "unread": got["unread"], "status": "ready", "resolutions": {}, "log": [], "uploaded_by": actor(user), "created_at": now()}
         await db[COLL].insert_one(dict(doc))
         return {k: doc[k] for k in ("id", "filename", "header", "status", "created_at")}
@@ -236,7 +294,7 @@ def build(db, get_user) -> APIRouter:
         rp = await _get(rid)
         return {k: rp.get(k) for k in ("id", "filename", "header", "status", "created_at", "uploaded_by", "unread")} | await compare(db, rp)
 
-    async def act_one(rp: dict, d: dict, key: str, action: str, note: str, user: dict) -> None:
+    async def act_one(rp: dict, d: dict, key: str, action: str, note: str, user: dict, line: Optional[int] = None) -> None:
         it = next((i for i in d["items"] if i["key"] == key), None)
         if not it:
             raise HTTPException(status_code=404, detail="That invoice changed — reload the review")
@@ -248,6 +306,8 @@ def build(db, get_user) -> APIRouter:
             await _use_report(db, user, it, x)
         elif action == "add" and it["state"] == "report_only":
             await _add(db, user, it, x)
+        elif action == "fix_line" and it.get("line_diffs"):
+            await _fix_line(db, user, it, x, line)
         elif action in ("void", "archive") and it["state"] == "app_only":
             s = {"status": "voided", "voided": True, "voided_at": now(), "voided_by": actor(user), "void_reason": note or "Not in the employer invoice report"} \
                 if action == "void" else {"archived": True, "archived_at": now(), "archived_by": actor(user), "archive_reason": note or "Not in the employer invoice report"}
@@ -260,7 +320,7 @@ def build(db, get_user) -> APIRouter:
     async def act(rid: str, body: ActIn, user=Depends(get_user)):
         require_super(user, "fix invoices from the employer report")
         rp = await _get(rid)
-        await act_one(rp, await compare(db, rp), body.key, body.action, body.note, user)
+        await act_one(rp, await compare(db, rp), body.key, body.action, body.note, user, body.line)
         return {"ok": True}
 
     @r.post("/{rid}/bulk")

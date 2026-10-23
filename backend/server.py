@@ -3190,6 +3190,23 @@ _crm_admin, _crm_public = build_crm_router(
 _resp_admin, _resp_public = build_response_router(
     db=db, get_current_user=get_current_user, sms_engine=sms_engine, send_email_safe=send_email_safe,
 )
+@api.get("/desk/metrics")
+async def desk_metrics(user=Depends(get_current_user)):
+    """Card counters for a partner on the desk — only their assigned residents and their own paperwork, never program-wide totals."""
+    if user.get("role") != "partner_user":
+        raise HTTPException(status_code=403, detail="Only for partner accounts")
+    ids = user.get("allowed_resident_ids") or []
+    pid = user.get("partner_id")
+    active = await db.re_residents.count_documents({"id": {"$in": ids}, "status": "active"})
+    docs = await db.re_documents.count_documents({"resident_id": {"$in": ids}, "archived": {"$ne": True}})
+    sign = await db.doc_requests.count_documents({"status": "pending", "$or": [{"person_id": {"$in": ids + [pid, user["id"]]}}]})
+    intakes = await db.re_intake.count_documents({"resident_id": {"$in": ids}, "status": {"$ne": "submitted"}})
+    events = await db.sch_events.count_documents({"$or": [{"assigned_resident_ids": {"$in": ids}}, {"partner_id": pid}], "start_time": {"$gte": datetime.now(timezone.utc).isoformat()}})
+    m = {"cap_00": f"{active} ASSIGNED", "cap_re_intake": f"{intakes} OPEN", "cap_doc_center": f"{sign} WAITING TO SIGN", "cap_re_docs": f"{docs} FILES",
+         "cap_sch_01": f"{events} UPCOMING"}
+    return {"metrics": {k: {"metric": v, "is_live": True} for k, v in m.items()}}
+
+
 api.include_router(_crm_admin)      # /api/crm/*
 api.include_router(_crm_public)     # /api/public/c/*
 api.include_router(_resp_admin)     # /api/crm/response-links + /api/crm/quick-responses

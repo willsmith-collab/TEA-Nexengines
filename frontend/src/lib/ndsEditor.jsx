@@ -13,7 +13,7 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
-import { apiClient } from "@/lib/auth";
+import { apiClient, useAuth } from "@/lib/auth";
 import { useNexOs } from "@/lib/nexOs";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { useDemoMode } from "@/lib/demoMode";
@@ -88,13 +88,14 @@ export const NdsEditorProvider = ({ children }) => {
    * Open the Quick-Edit floating window for a tile.
    *   target = { kind: "kpi"|"step"|"capability", verticalId, itemId }
    */
+  const isPartner = useAuth().user?.role === "partner_user";
   const openTileEditor = useCallback((target) => {
-    if (!target) return;
+    if (!target || isPartner) return;  // partners can't change the program's desktop
     // In demoMode we now DO open the editor so prospects can preview the
     // right-click/pencil workflow. `saveItemPatch` short-circuits the PUT
     // below so nothing persists — the toast says as much.
     openWindow("quickEdit", target);
-  }, [openWindow]);
+  }, [openWindow, isPartner]);
 
   /**
    * Open a functional action window (Brief Intake, New Contact, Send SMS, etc.)
