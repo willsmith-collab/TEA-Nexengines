@@ -39,11 +39,13 @@ async def _trend(rows: list, start: date, end: date, step: str) -> list:
     return slots
 
 
-async def _open_items(db) -> list:
-    pen = await count_sum(db, "penalties", {"status": "issued"}, "amount")
-    invs = await db[C["invoices"]].find({"status": {"$in": ["submitted", "approved"]}},
+async def _open_items(db, upto: str) -> list:
+    """Still-open items that existed by the end of the period."""
+    by = {"created_at": {"$lte": f"{upto}T23:59:59.999999+00:00"}}
+    pen = await count_sum(db, "penalties", {"status": "issued", **by}, "amount")
+    invs = await db[C["invoices"]].find({"status": {"$in": ["submitted", "approved"]}, **by},
                                         {"_id": 0, "total_amount": 1, "paid_amount": 1}).to_list(20000)
-    fee = await summarize_obligations(db, "program_fees", "program_fee", "fee")
+    fee = await summarize_obligations(db, "program_fees", "program_fee", "fee", by)
     rows = [("penalties", "Open penalties", "fin_penalties", pen["count"], pen["amount"]),
             ("invoices", "Pending invoices", "fin_invoicing", len(invs),
              round(sum(i["total_amount"] - i["paid_amount"] for i in invs), 2)),
@@ -52,7 +54,7 @@ async def _open_items(db) -> list:
             ("fund_requests", "Pending fund requests", "fin_fund_requests", "fund_requests", "pending", "amount_requested"),
             ("staff_expenses", "Submitted staff expenses", "fin_staff_expenses", "staff_expenses", "submitted", "amount"),
             ("payroll", "Pending payroll runs", "fin_payroll", "payroll", {"$in": ["draft", "approved"]}, "total_net")):
-        s = await count_sum(db, coll, {"status": st}, fld)
+        s = await count_sum(db, coll, {"status": st, **by}, fld)
         rows.append((key, label, kind, s["count"], s["amount"]))
     return [{"key": k, "label": lbl, "window": w, "count": n, "amount": a} for k, lbl, w, n, a in rows]
 
@@ -79,6 +81,6 @@ def build(db, get_user) -> APIRouter:
         return {"as_of": end.isoformat(), "label": label, "scope": "week" if week else "month" if month else "all", "step": step,
                 "date_from": start.isoformat(), "date_to": end.isoformat(), "balances": await _balances(db, end.isoformat()), "trend": trend,
                 "totals": {"inflow": round(sum(w["inflow"] for w in trend), 2), "outflow": round(sum(w["outflow"] for w in trend), 2), "internal": round(sum(w["internal"] for w in trend), 2)},
-                "open_items": await _open_items(db), "recent": recent}
+                "open_items": await _open_items(db, end.isoformat()), "recent": recent}
 
     return r

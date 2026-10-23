@@ -55,9 +55,9 @@ def derive(rec: dict, paid: float) -> dict:
     return out
 
 
-async def summarize_obligations(db, coll: str, ref_type: str, txn_type: str) -> dict:
+async def summarize_obligations(db, coll: str, ref_type: str, txn_type: str, flt: dict | None = None) -> dict:
     """Read-only roll-up: open = current/partial/overdue; overdue includes anything past period_end with a balance."""
-    recs = await db[C[coll]].find({"status": {"$in": list(OPEN)}, "archived": {"$ne": True}}, {"_id": 0}).to_list(20000)
+    recs = await db[C[coll]].find({"status": {"$in": list(OPEN)}, "archived": {"$ne": True}, **(flt or {})}, {"_id": 0}).to_list(20000)
     paid = await paid_map(db, ref_type, txn_type, [x["id"] for x in recs])
     today = date.today().isoformat()
     rows = [derive(x, paid.get(x["id"], 0.0)) for x in recs]

@@ -157,10 +157,11 @@ async def _paid(db, rid: str | None = None) -> dict:
     return out
 
 
-async def _other_credit(db, rid: str | None = None) -> dict:
-    """resident_id → loan-ledger balance from everything except the weekly-arrears rows (weeks are counted directly)."""
+async def _other_credit(db, rid: str | None = None, upto: date | None = None) -> dict:
+    """resident_id → loan-ledger balance (through `upto`) from everything except the weekly-arrears rows (weeks are counted directly)."""
     out = defaultdict(float)
-    async for t in db[C["transactions"]].find({**({"resident_id": rid} if rid else {}), "bucket": "loan", "excluded_from_balance": {"$ne": True}, "voided": {"$ne": True},
+    by = {"created_at": {"$lte": f"{upto.isoformat()}T23:59:59.999999+00:00"}} if upto else {}
+    async for t in db[C["transactions"]].find({**({"resident_id": rid} if rid else {}), **by, "bucket": "loan", "excluded_from_balance": {"$ne": True}, "voided": {"$ne": True},
                                                 "description": {"$not": {"$regex": ARREARS_ROWS}}}, {"_id": 0, "resident_id": 1, "amount": 1, "direction": 1}):
         out[t["resident_id"]] += (t.get("amount") or 0) * (1 if t.get("direction") == "debit" else -1)
     return out
@@ -202,9 +203,21 @@ async def _deferred(db, rid: str | None = None) -> dict:
     return out
 
 
+def cut(r: dict, t: date) -> dict:
+    """The resident as of the period end: only weeks through `t` count."""
+    return {**r, "weeks": [w for w in r["weeks"] if w <= t]}
+
+
+def in_stay(r: dict, t: date) -> bool:
+    """Living in the program at the end of the period (moved in by then and not yet archived)."""
+    if r["move_in"] > t:
+        return False
+    return r["status"] == "active" or (r["status"] == "archived" and (_d(r.get("archived_at")) or date.min) > t)
+
+
 def _line(r: dict, paid: dict, dfr: set, other: float = 0.0) -> dict:
-    n = len(r["weeks"])
-    dr, dc = sum(1 for _, k in dfr if k == "rent"), sum(1 for _, k in dfr if k == "cm")
+    n, ws = len(r["weeks"]), set(r["weeks"])
+    dr, dc = sum(1 for w, k in dfr if k == "rent" and w in ws), sum(1 for w, k in dfr if k == "cm" and w in ws)
     tot = {k: sum(v[k] for w, v in paid.items() if w in r["weeks"]) for k in ("rent", "cm", "rent_pending", "cm_pending")}
     ro, co = (n - dr) * RENT, (n - dc) * CM
     br, bc = round(ro - tot["rent"] - tot["rent_pending"], 2), round(co - tot["cm"] - tot["cm_pending"], 2)
@@ -226,7 +239,7 @@ def build(db, get_user) -> APIRouter:
         f, t = (date.fromisoformat(x) for x in period(month, week)[:2])
         res = await _residents(db)
         await seed_first_week(db, res)
-        paid, dfr, oth = await _paid(db), await _deferred(db), await _other_credit(db)
+        paid, dfr, oth = await _paid(db), await _deferred(db), await _other_credit(db, upto=t)
         from .statements import statement_checks, statement_paid  # noqa: PLC0415
         await statement_paid(db, paid)
         m = {"rent_expected": 0.0, "rent_collected": 0.0, "cm_expected": 0.0, "cm_collected": 0.0, "rent_deferred": 0.0, "cm_deferred": 0.0, "rent_pending": 0.0, "cm_pending": 0.0}
@@ -250,25 +263,27 @@ def build(db, get_user) -> APIRouter:
                   async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$lt": (t + timedelta(days=1)).isoformat()}}, {"_id": 0}).sort("occurred_at", -1)]
         checks = await statement_checks(db, checks, t.isoformat())
         landlord_paid = sum(c["amount"] for c in checks)
-        lines = [_line(x, paid.get(x["id"], {}), dfr.get(x["id"], set()), oth.get(x["id"], 0.0)) for x in res if x["status"] == "active"]
+        lines = [_line(cut(x, t), paid.get(x["id"], {}), dfr.get(x["id"], set()), oth.get(x["id"], 0.0)) for x in res if in_stay(x, t)]
         return {"month": month, "week": week and t.isoformat(), "rates": {"rent": RENT, "cm": CM}, "month_totals": {k: round(v, 2) for k, v in m.items()},
                 "to_date": {"rent_collected": round(rent_all, 2), "landlord_paid": round(landlord_paid, 2), "owed_to_landlord": round(rent_all - landlord_paid, 2),
                             "landlord_tracked": bool(landlord_ids), "landlord_checks": checks, "cm_collected": round(cm_all, 2)},
                 "counts": {"active": len(lines), "rent_unpaid": sum(1 for x in lines if x["rent_weeks_behind"] >= 1), "cm_unpaid": sum(1 for x in lines if x["cm_weeks_behind"] >= 1)}, "line_of_credit": round(sum(x["line_of_credit"] for x in lines), 2),
                 "residents": sorted(lines, key=lambda x: -x["line_of_credit"])}
 
-    async def _weeks(rid: str) -> dict:
+    async def _weeks(rid: str, upto: date | None = None) -> dict:
         x = next((y for y in await _residents(db) if y["id"] == rid), None)
         if not x:
             raise HTTPException(status_code=404, detail="Resident not found")
         await seed_first_week(db, [x])
+        if upto:
+            x = cut(x, upto)
         from .statements import statement_paid  # noqa: PLC0415
         allp = await _paid(db, rid)
         await statement_paid(db, allp, rid)
         paid, dfr = allp.get(rid, {}), (await _deferred(db, rid)).get(rid, set())
-        other = (await _other_credit(db, rid)).get(rid, 0.0)
+        other = (await _other_credit(db, rid, upto)).get(rid, 0.0)
         rows, br, bc = [], 0.0, 0.0
-        for w in sorted(set(x["weeks"]) | {w for w, v in paid.items() if v["source"]}):
+        for w in sorted(set(x["weeks"]) | {w for w, v in paid.items() if v["source"] and (not upto or w <= upto)}):
             due = w in x["weeks"]
             dr, dc = (w, "rent") in dfr, (w, "cm") in dfr
             v = paid.get(w) or _blank()
@@ -282,9 +297,9 @@ def build(db, get_user) -> APIRouter:
         return {**_line(x, paid, dfr, other), "weeks_detail": rows[::-1]}
 
     @r.get("/{rid}")
-    async def resident_weeks(rid: str, user=Depends(get_user)):
+    async def resident_weeks(rid: str, month: Optional[str] = None, week: Optional[str] = None, user=Depends(get_user)):
         _need(user)
-        return await _weeks(rid)
+        return await _weeks(rid, date.fromisoformat(period(month, week)[1]) if month or week else None)
 
     @r.post("/{rid}/defer")
     async def defer(rid: str, body: DeferIn, user=Depends(get_user)):

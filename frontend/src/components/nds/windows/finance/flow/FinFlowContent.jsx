@@ -45,7 +45,7 @@ function Home({ d, go, params }) {
   const p = d.previous;
   return (
     <div className="space-y-6" data-testid="flow-home">
-      {d.statement && <div data-testid="flow-statement-badge" className="text-xs text-emerald-200 px-3 py-2 rounded-md border border-emerald-400/30 bg-emerald-500/[0.05]">Built from the locked {d.statement.month} statement PDF — money in, money out and internal moves match it line for line.</div>}
+      {d.statement && <div data-testid="flow-statement-badge" className="text-xs text-emerald-200 px-3 py-2 rounded-md border border-emerald-400/30 bg-emerald-500/[0.05]">Built from the {d.statement.month} statement PDF — money in, money out and internal moves match it line for line.</div>}
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
         <Stat per={d.kind} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} Icon={TrendingUp} tone="text-emerald-300" hint="Actual cash received · employer payments for resident labor" />
         <Stat per={d.kind} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} Icon={TrendingDown} tone="text-red-300" hint="Actual cash paid out · resident payouts, landlord checks, program & staff spending (payroll included)" />
@@ -132,7 +132,7 @@ export default function FinFlowContent() {
         {!top && <Home d={ov.data} go={go} params={params} />}
         {top?.v === "dues" && <DuesView key={pkey} params={params} onResident={(x) => go({ v: "dues_res", id: x.id, name: x.name })} onCheck={mode === "month" ? () => go({ v: "dues_check" }) : null} />}
         {top?.v === "dues_check" && <DuesCheck key={pkey} month={mode === "month" ? value : value.slice(0, 7)} />}
-        {top?.v === "dues_res" && <DuesResident rid={top.id} />}
+        {top?.v === "dues_res" && <DuesResident key={pkey} rid={top.id} params={params} />}
         {top?.v === "statements" && <StatementList onOpen={(x) => go({ v: "statement", id: x.id })} />}
         {top?.v === "statement" && <StatementReview key={top.id} id={top.id} onReplaced={(nid) => setStack((st) => [...st.slice(0, -1), { v: "statement", id: nid }])} onDeleted={() => setStack((st) => st.slice(0, -1))} />}
         {top?.v === "cat" && <CategoryList key={`${pkey}:${nonce}`} cat={ov.data.categories.find((c) => c.key === top.cat.key) || top.cat} params={params} onOpen={openTxn} />}

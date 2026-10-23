@@ -335,8 +335,12 @@ async def statement_checks(db, checks: list, upto: str) -> list:
 
 
 async def locked(db) -> list:
-    """Statements a super admin locked as the source of truth for their month's Finance Report cards."""
-    return await db[COLL].find({"locked": True, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "header": 1, "lines": 1}).to_list(100)
+    """The source of truth for each month's Finance Report cards: the locked statement, else the newest one that's been read."""
+    rows = await db[COLL].find({"status": "ready", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "header": 1, "lines": 1, "locked": 1, "created_at": 1}).to_list(200)
+    best = {}
+    for x in sorted(rows, key=lambda y: (bool(y.get("locked")), y.get("created_at") or "")):
+        best[x["header"]["month"]] = x
+    return list(best.values())
 
 
 async def statement_rows(db, stmts: list, f: str, t: str, cards: bool = False) -> list:

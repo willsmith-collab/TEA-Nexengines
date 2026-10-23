@@ -97,7 +97,7 @@ export function DuesCheck({ month }) {
   const bulk = (action, cls, icon, text, list) => <button type="button" disabled={busy || !list.length} onClick={() => run(list, action)} data-testid={`dues-check-bulk-${action}`} className={`${cls} inline-flex items-center gap-1`}>{icon}{text} · {list.length}</button>;
   return (
     <div className={`space-y-4 ${busy ? "opacity-60 pointer-events-none" : ""}`} data-testid="dues-check">
-      <div className="text-xs text-nex-muted">Compared with <span className="text-nex-silver">{d.statement.filename}</span>{d.statement.locked ? " (locked — the Finance Report already uses the PDF numbers)" : ""}. Archive or delete what isn't in the PDF so the app's own records match it too.</div>
+      <div className="text-xs text-nex-muted">Compared with <span className="text-nex-silver">{d.statement.filename}</span>{" — the Finance Report already uses the PDF numbers"}. Archive or delete what isn't in the PDF so the app's own records match it too.</div>
       <Totals t={d.totals} />
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">{["app_only", "diff", "pdf_only", "match"].map((k) => (
         <div key={k} className="p-3 rounded-md border border-white/10 bg-white/[0.03]" data-testid={`dues-check-count-${k}`}><div className="nds-label-dim text-[9px]">{STATE[k][1]}</div><div className="font-mono text-xl text-nex-silver">{c[k] || 0}</div></div>))}</div>

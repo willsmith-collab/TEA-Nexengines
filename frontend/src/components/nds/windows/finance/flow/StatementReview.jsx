@@ -149,14 +149,14 @@ export function StatementReview({ id, onReplaced, onDeleted }) {
   if (d.status !== "ready") return <div className="space-y-4" data-testid="stmt-review">{head}{tools}{d.status === "reading" ? <Loading testid="stmt-reading" label="AI is reading every line of the PDF — this takes about a minute…" /> : <ErrorBox testid="stmt-failed" error={{ message: d.error }} />}</div>;
   const c = d.counts || {};
   const open = (c.diff || 0) + (c.pdf_only || 0) + (c.app_only || 0);
-  const lock = async (on) => { try { await finApi.post(`/statements/${id}/${on ? "lock" : "unlock"}`, {}); toast.success(on ? `${d.header.month}'s Finance Report cards now come from this statement` : "Unlocked · cards use the ledger again"); load(); } catch (e) { toast.error(finErr(e)); } };
+  const lock = async (on) => { try { await finApi.post(`/statements/${id}/${on ? "lock" : "unlock"}`, {}); toast.success(on ? `${d.header.month} locked and closed` : "Unlocked · cards still follow this PDF"); load(); } catch (e) { toast.error(finErr(e)); } };
   const rows = d.items.filter((it) => (tab === "resolved" ? it.resolved : tab === "match" ? it.state === "match" && !it.resolved : it.state !== "match" && !it.resolved) && (type === "all" || it.type === type));
   return (
     <div className="space-y-4" data-testid="stmt-review">
       {head}
       {tools}
       <div data-testid="stmt-lock-box" className={`p-3 rounded-md border flex flex-wrap items-center gap-3 ${d.locked ? "border-emerald-400/30 bg-emerald-500/[0.05]" : "border-white/10 bg-white/[0.02]"}`}>
-        <span className="text-xs text-nex-silver flex-1 min-w-[200px]">{d.locked ? `Locked · every Finance Report card for ${d.header.month} (month or week view) is built from this statement.` : open ? `Finish the ${open} line(s) in Needs action, then lock ${d.header.month} so every Finance Report card matches this PDF.` : `All lines are done. Lock ${d.header.month} so every Finance Report card matches this PDF.`}</span>
+        <span className="text-xs text-nex-silver flex-1 min-w-[200px]">{d.locked ? `Locked · ${d.header.month} is closed. Every Finance Report card for it (month or week view) is built from this statement.` : `Every Finance Report card for ${d.header.month} is already built from this PDF. ${open ? `Finish the ${open} line(s) in Needs action so the app's own records match too, then lock to close the month.` : "All lines are done — lock to close the month."}`}</span>
         {d.locked ? <button type="button" onClick={() => lock(false)} data-testid="stmt-unlock" className={btnGold}>Unlock</button>
           : <button type="button" disabled={open > 0} onClick={() => lock(true)} data-testid="stmt-lock" className={btnGreen}>Lock {d.header.month} to this PDF</button>}
       </div>

@@ -93,7 +93,7 @@ export function DuesView({ params, onResident, onCheck }) {
         <Box testid="flow-dues-count-cm" label="Case mgmt on Line of Credit" value={`${d.counts.cm_unpaid} of ${d.counts.active}`} tone="text-amber-200" />
         <Box testid="flow-dues-total-behind" label="Total Rent & CM Line of Credit" value={money(d.line_of_credit)} tone="text-amber-200" />
       </div>
-      <p className="text-xs text-nex-muted">Every week (ending Friday) from move-in until a resident leaves owes $175 rent + $125 case management. Employer labor invoices pay it on the Friday after the work week — case management first, then rent — and count as settled once the employer pays (pending until then). A logged paycheck only counts in a week with no invoice. Anything unpaid, plus NCN fees and advances less repayments, is the Line of Credit The Exchange Alliance extends to the resident. Leadership can defer a week's rent or case management to take it off the total. Active residents only.</p>
+      <p className="text-xs text-nex-muted">Every week (ending Friday) from move-in until a resident leaves owes $175 rent + $125 case management. Employer labor invoices pay it on the Friday after the work week — case management first, then rent — and count as settled once the employer pays (pending until then). A logged paycheck only counts in a week with no invoice. Anything unpaid, plus NCN fees and advances less repayments, is the Line of Credit The Exchange Alliance extends to the resident. Leadership can defer a week's rent or case management to take it off the total. Everything is as of the end of the period you picked, for residents living in the program then.</p>
       <div className="flex flex-wrap gap-2">
         <div className="relative flex-1 min-w-[200px]"><Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-nex-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search resident" data-testid="flow-dues-search" className={`${field} w-full pl-8`} /></div>
         {[["behind", "On credit"], ["rent", "Rent"], ["cm", "Case mgmt"], ["all", "Everyone"]].map(([k, l]) => (
@@ -129,16 +129,15 @@ function WeekCard({ w, busy, onDefer }) {
 }
 
 /** One resident: every week of their stay, what was due and paid, running Line of Credit, and Defer toggles. */
-export function DuesResident({ rid, quiet }) {
-  const [s, load] = useLoad(() => finApi.get(`/flow/dues/${rid}`), [rid]);
-  const [d0, setD] = useState(null);
+export function DuesResident({ rid, quiet, params }) {
+  const [s, load] = useLoad(() => finApi.get(`/flow/dues/${rid}`, params), [rid, JSON.stringify(params || {})]);
   const [busy, setBusy] = useState(false);
   if (s.loading && !s.data) return quiet ? null : <Loading testid="flow-duesr-loading" />;
   if (s.error) return quiet ? null : <ErrorBox testid="flow-duesr-error" error={s.error} onRetry={load} />;
-  const d = d0 || s.data;
+  const d = s.data;
   const onDefer = async (w, kind, deferred) => {
     setBusy(true);
-    try { setD(await finApi.post(`/flow/dues/${rid}/defer`, { week: w.week_ending, kind, deferred })); toast.success(deferred ? "Deferred · taken off the total" : "Deferral removed"); }
+    try { await finApi.post(`/flow/dues/${rid}/defer`, { week: w.week_ending, kind, deferred }); load(); toast.success(deferred ? "Deferred · taken off the total" : "Deferral removed"); }
     catch (e) { toast.error(e?.response?.data?.detail || "Couldn't update"); }
     finally { setBusy(false); }
   };
