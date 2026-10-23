@@ -162,6 +162,21 @@ def suggest(names: str | None, res: dict) -> list:
     return out
 
 
+async def invoice_split(db, ref: str | None, res: dict) -> list:
+    """A combined line whose reference is a labor invoice: each resident's amount from that invoice's lines."""
+    if not ref:
+        return []
+    inv = await db[C["invoices"]].find_one({"invoice_number": ref.upper()}, {"_id": 0, "id": 1, "invoice_number": 1}, sort=[("voided", 1), ("created_at", -1)])
+    if not inv:
+        return []
+    names, per = {v["id"]: v for v in res.values()}, defaultdict(float)
+    async for ln in db[C["invoice_lines"]].find({"invoice_id": inv["id"]}, {"_id": 0, "resident_id": 1, "line_total": 1}):
+        if ln.get("resident_id"):
+            per[ln["resident_id"]] += ln.get("line_total") or 0
+    return [{"resident_id": k, "name": (names.get(k) or {}).get("name", "—"), "status": (names.get(k) or {}).get("status"), "amount": round(a, 2),
+             "source": f"Labor invoice #{inv['invoice_number']}"} for k, a in per.items() if k in names]
+
+
 def _near(a, b, days) -> bool:
     return bool(a and b) and abs((a - b).days) <= days
 
@@ -300,7 +315,14 @@ async def compare(db, st: dict) -> dict:
                 items.append({"key": f"app:{typ}:{y['id']}", "type": typ, "kind": y.get("type"), "state": "app_only", "resident": name_of.get(y.get("resident_id")),
                               "resident_id": y.get("resident_id"), "date": a["date"], "label": a["label"], "app": a})
     for it in items:
-        if it["state"] == "pdf_only" and it["type"] in ("paycheck", "move") and not it.get("resident_id"):
+        parts = await invoice_split(db, it.get("reference"), res) if it["state"] == "pdf_only" and it["type"] == "paycheck" and "gross" in it["pdf"] else []
+        if parts:
+            # Already in the app as a labor invoice: the line matches when the invoice's per-resident lines add up to it.
+            tot = round(sum(x["amount"] for x in parts), 2)
+            it.update(state="match" if abs(tot - it["pdf"]["gross"]) < 0.01 else "diff", parts=parts,
+                      diffs=[] if abs(tot - it["pdf"]["gross"]) < 0.01 else [{"field": "gross", "pdf": it["pdf"]["gross"], "app": tot}],
+                      app={"kind": "invoice", "id": None, "gross": tot, "label": f"{parts[0]['source']} · " + ", ".join(f"{x['name']} ${x['amount']:,.2f}" for x in parts)})
+        elif it["state"] == "pdf_only" and it["type"] in ("paycheck", "move") and not it.get("resident_id"):
             it["needs_pick"], it["suggest"] = True, suggest(it.get("resident"), res)
     rs = st.get("resolutions") or {}
     for it in items:
@@ -536,6 +558,8 @@ async def _settle(db, user: dict, rid: str) -> None:
 
 async def _use_pdf(db, user: dict, it: dict) -> None:
     a, amt = it["app"], it["pdf"].get("amount")
+    if a["kind"] == "invoice":
+        raise HTTPException(status_code=422, detail=f"This is {a['label'].split(' · ')[0]} — fix the residents' amounts on the invoice so they add up to the PDF")
     if it["type"] == "paycheck":
         pc = await db[C["paychecks"]].find_one({"id": a["id"]}, {"_id": 0})
         if pc["status"] != "verified":
@@ -551,6 +575,11 @@ async def _use_pdf(db, user: dict, it: dict) -> None:
         if "gross" in v and "rent" in v:
             sp["checking"] = sp["checking"] if "payout" in v else max(round(gross - sp["rent"] - sp["case_management"] - sp["savings"] - sp["tithe"], 2), 0)
             sp["tithe"] = max(round(gross - sp["rent"] - sp["case_management"] - sp["savings"] - sp["checking"], 2), 0)
+        if "gross" not in v:
+            # Payout-only lines (paycheck received another month): the PDF's rent / case mgmt / savings still rule; gross grows if they no longer fit.
+            sp.update({k2: v[k] for k, k2 in (("rent", "rent"), ("cm", "case_management"), ("savings", "savings")) if k in v})
+            left = round(gross - sp["rent"] - sp["case_management"] - sp["savings"] - sp["checking"], 2)
+            gross, sp["tithe"] = (gross, left) if left >= 0 else (round(gross - left, 2), 0.0)
         await apply_correction(db, user, pc, {"gross_amount": gross, "split": sp}, f"Matched to uploaded statement {it.get('reference') or ''}".strip(), balance=False)
         return
     coll = {"ledger": C["transactions"], "landlord": "fin_landlord_escrow", "spend": SPEND}[a["kind"]]
