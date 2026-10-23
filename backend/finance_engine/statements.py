@@ -498,7 +498,7 @@ async def extra_rows(db, f: str, t: str) -> list:
                     "category": "rent", "direction": "debit", "amount": y["amount"], "bucket": "rent", "type": "landlord", "type_label": "Landlord rent payment", "description": y.get("notes") or ""})
     async for y in db[SPEND].find({"archived": {"$ne": True}, "date": {"$gte": f, "$lte": t}}, {"_id": 0}):
         out.append({"id": f"sp:{y['id']}", "from_statement": True, "effective_date": y["date"], "created_at": f"{y['date']}T12:00:00+00:00", "resident_id": None, "resident_name": "—",
-                    "category": "hours" if SKIP_PAYROLL.search(y.get("description") or "") else "spending", "direction": "debit", "amount": y["amount"], "bucket": "spending", "type": "spend",
+                    "category": "hours" if SKIP_PAYROLL.search(y.get("description") or "") else "payouts" if y.get("resident_move") == "withdraw" else "spending", "direction": "debit", "amount": y["amount"], "bucket": "spending", "type": "spend",
                     "type_label": y["category"], "description": y.get("description") or ""})
     return out
 

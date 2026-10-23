@@ -12,6 +12,7 @@ import { DuesResident } from "@/components/nds/windows/finance/flow/Dues";
 import { reApi } from "@/lib/residentApi";
 import { BulkBar, RowTools } from "@/components/nds/windows/resident/RowTools";
 import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
+import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
 
 const Tools = ({ on, kind, row, onChanged, children, sel }) => (on
   ? <RowTools kind={kind} row={row} onChanged={onChanged} checked={sel?.[kind]?.includes(row.id)} onCheck={sel?.toggle(kind)}>{children}</RowTools> : children);
@@ -109,6 +110,7 @@ export default function FinancialTab({ resident, focus }) {
   const [tick, setTick] = useState(0);
   const sa = useIsSuper();
   const { user } = useAuth();
+  const canMove = sa || (user?.staff_permissions || []).includes("move_money");
   const canDefer = sa || (user?.staff_permissions || []).includes("defer_dues");
   const inSession = !!useSessionCheckin();
   const [views, setViews] = useState({ ledger: "active", savings: "active", expense: "active" });
@@ -156,9 +158,12 @@ export default function FinancialTab({ resident, focus }) {
         <Collapsible label="Every week of the stay" testId="financial-weekly-dues"><DuesResident rid={resident.id} quiet /></Collapsible>
       </Section>}
       {!inSession && user?.role !== "partner_user" && user?.role !== "resident" && (
-        <div data-testid="financial-log-paycheck">
-          <StaffLogPaycheck residentId={resident.id} label="Log paycheck" where="from the Financial board"
-            onDone={() => { bump(); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); }} />
+        <div className="flex flex-wrap items-start gap-3">
+          <div data-testid="financial-log-paycheck">
+            <StaffLogPaycheck residentId={resident.id} label="Log paycheck" where="from the Financial board"
+              onDone={() => { bump(); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); }} />
+          </div>
+          {canMove && <div data-testid="financial-move-money"><MoveMoney residentId={resident.id} balances={d.balances} onDone={bump} /></div>}
         </div>
       )}
       <ReconcilePanel key={`rc-${tick}`} residentId={resident.id} onChanged={bump} />
