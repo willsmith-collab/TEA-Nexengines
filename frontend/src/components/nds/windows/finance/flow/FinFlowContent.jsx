@@ -61,10 +61,10 @@ function Home({ d, go, params }) {
   const p = d.previous;
   return (
     <div className="space-y-6" data-testid="flow-home">
-      {d.statement && <div data-testid="flow-statement-badge" className="text-xs text-emerald-200 px-3 py-2 rounded-md border border-emerald-400/30 bg-emerald-500/[0.05]">Built from the {d.statement.month} statement PDF — money in, money out and internal moves match it line for line.</div>}
+      {d.statement && <div data-testid="flow-statement-badge" className="text-xs text-emerald-200 px-3 py-2 rounded-md border border-emerald-400/30 bg-emerald-500/[0.05]">Built from the {d.statement.month} statement PDF — real cash only. Staff hours and tracking lines sit under Internal moves.</div>}
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
         <Stat per={d.kind} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} parts={s.in_parts} partsLabel="Where it came from" onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingUp} tone="text-emerald-300" hint="Actual cash received · employer payments for resident labor" />
-        <Stat per={d.kind} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} parts={s.out_parts} partsLabel="Where it went" onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingDown} tone="text-red-300" hint="Actual cash paid out · resident payouts, landlord checks, program & staff spending (payroll included)" />
+        <Stat per={d.kind} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} parts={s.out_parts} partsLabel="Where it went" onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingDown} tone="text-red-300" hint="Actual cash paid out · resident payouts, landlord checks and program spending (staff hours are tracked, not paid)" />
         <Stat per={d.kind} testid="flow-stat-held" label="Held for residents" value={s.held} prev={p.held} Icon={PiggyBank} tone="text-nex-gold" hint={`End-of-${d.kind} savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
         <Stat per={d.kind} testid="flow-stat-loans" label="Line of credit outstanding · ledger" value={s.loans_out} prev={p.loans_out} Icon={Landmark} tone="text-sky-300" hint={`What residents still owe on their line of credit at the end of the ${d.kind}`} />
       </div>

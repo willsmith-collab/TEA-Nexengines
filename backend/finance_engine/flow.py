@@ -1,7 +1,6 @@
 """Finance flow report: one month at a time — money in / out / held, every ledger row by category,
 a 'needs attention' list, and super-admin fixes (void · fix amount/category · move resident · mark reviewed).
 Fixes never edit amounts: they post reversing + replacement rows through post_row / reverse_row."""
-import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import Optional
@@ -23,8 +22,9 @@ CATS = [
     ("accounts", "Cash & rent escrow", "In", "Out", "Cash in hand and rent escrow"),
     ("rent", "Rent", "Withheld", "Paid to landlord", "Rent withheld from pay and checks written to the landlord"),
     ("payouts", "Resident payouts", "In", "Out", "Net wages paid to residents, session payouts and disbursements"),
-    ("spending", "Program & staff spending", "Reclaimed", "Spent", "Envelope, staff receipts, program spending and staff payroll"),
+    ("spending", "Program & staff spending", "Reclaimed", "Spent", "Envelope, staff receipts and program spending (staff hours are tracked separately)"),
     ("archive", "Archive moves", "Returned", "Swept", "Balances moved when a resident is archived or returns"),
+    ("hours", "Staff hours tracked · no cash", "In", "Tracked", "Staff payroll hours at $15/hr from the statement — tracked only, no money paid or received"),
     ("tracking", "Tracking only · no cash", "In", "Tracked", "CM split into homework slices, session payouts owed and kickbacks — bookkeeping, no money moved"),
 ]
 CAT_KEYS = [c[0] for c in CATS]
@@ -83,9 +83,6 @@ def month_range(month: str) -> tuple:
         raise HTTPException(status_code=422, detail="month must be YYYY-MM") from None
     end = (start.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
     return start.isoformat(), end.isoformat()
-
-
-PAYROLL = re.compile(r"\bpayroll\b|\bsalar(y|ies)\b|staff pay\b|\$15(\.0+)?\s*/\s*hr", re.I)
 
 
 def friday(d: date) -> date:
@@ -195,31 +192,26 @@ def build(db, get_user) -> APIRouter:
 
     async def month_cats(f: str, t: str, recv: dict) -> dict:
         agg = {k: {"in": 0.0, "out": 0.0, "count": 0} for k in CAT_KEYS}
-        agg["_payroll"] = {"in": 0.0, "out": 0.0, "count": 0}
         for x in await card_rows(f, t, {"voided": {"$ne": True}, "void_of": None}, recv,
                                  {"_id": 0, "type": 1, "bucket": 1, "amount": 1, "direction": 1, "reference_id": 1, "created_at": 1, "description": 1}):
             g = agg[x["category"]]
             g["in" if x["direction"] == "credit" else "out"] += x["amount"]
             g["count"] += 1
-            if x["category"] == "spending" and PAYROLL.search(f"{x.get('description') or ''} {x.get('type_label') or ''}"):
-                agg["_payroll"]["in" if x["direction"] == "credit" else "out"] += x["amount"]
-                agg["_payroll"]["count"] += 1
         return agg
 
     def out_parts(agg: dict) -> list:
         """Where Money Out went (and Money In came from) — each part opens its category list."""
-        sp, pr = agg["spending"], agg.get("_payroll") or {"in": 0.0, "out": 0.0}
+        sp = agg["spending"]
         return [{"key": k, "cat": c, "label": lbl, "amount": _r(v)} for k, c, lbl, v in (
             ("payouts", "payouts", "Resident payouts (net wages)", agg["payouts"]["out"] - agg["payouts"]["in"]),
             ("landlord", "rent", "Landlord rent checks", agg["rent"]["out"]),
-            ("payroll", "spending", "Staff payroll", pr["out"]),
-            ("program", "spending", "Program spending & receipts", sp["out"] - pr["out"]),
+            ("program", "spending", "Program spending & receipts", sp["out"]),
             ("reclaimed", "spending", "Reclaimed / refunds back", -(sp["in"])),
         ) if abs(v) > 0.004]
 
     def summary(agg: dict) -> dict:
         """Actual cash only (same as the statement PDF): in = employer pay received; out = resident payouts, landlord checks,
-        program & staff spending. Everything else moved money between buckets without crossing the program boundary."""
+        program spending. Staff hours at $15/hr are tracked, not paid. Everything else moved money between buckets without crossing the program boundary."""
         money_in = agg["paychecks"]["in"] - agg["paychecks"]["out"]
         money_out = agg["payouts"]["out"] - agg["payouts"]["in"] + agg["rent"]["out"] + agg["spending"]["out"] - agg["spending"]["in"]
         return {"in": _r(money_in), "out": _r(money_out), "internal": _r(sum(v["amount"] for v in internal(agg))), "out_parts": out_parts(agg),
@@ -233,7 +225,8 @@ def build(db, get_user) -> APIRouter:
             ("loc_out", "Line of credit extended", agg["loans"]["out"]), ("loc_in", "Line of credit repaid", agg["loans"]["in"]),
             ("deposit", "Resident account deposits", agg["accounts"]["in"]), ("withdrawal", "Resident account withdrawals", agg["accounts"]["out"]),
             ("ncn", "NCN & penalties", agg["penalties"]["in"] + agg["penalties"]["out"]),
-            ("tracking", "Tracking only (CM slices, payouts owed)", agg["tracking"]["in"] + agg["tracking"]["out"]))]
+            ("tracking", "Tracking only (CM slices, payouts owed)", agg["tracking"]["in"] + agg["tracking"]["out"]),
+            ("hours", "Staff hours tracked ($15/hr)", agg["hours"]["in"] + agg["hours"]["out"]))]
 
     FLOW.update(card_rows=card_rows, summary=summary)
 

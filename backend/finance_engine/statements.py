@@ -22,7 +22,7 @@ from .paychecks import SOURCES, SPLIT_BUCKET, apply_correction
 from .row_admin import rebuild_balances
 
 COLL, SPEND = "fin_statements", "fin_program_spend"
-SKIP_PAYROLL = re.compile(r"Payroll\b.*h\s*[×x]\s*\$15(\.0+)?\s*/\s*hr", re.I)  # staff payroll at $15/hr isn't tracked in the app
+SKIP_PAYROLL = re.compile(r"Payroll\b.*h\s*[×x]\s*\$15(\.0+)?\s*/\s*hr", re.I)  # staff hours at $15/hr: tracked on the statement, no money paid
 MOVES = ("loan_taken", "loan_repaid", "deposit", "withdrawal")
 # Bookkeeping / accrual lines — CM homework slices, payouts or fees owed, kickbacks, invoices awaiting payment: no cash moved.
 TRACK = re.compile(r"cm allocation|slice of \$?[\d.,]+ ?cm|allocated to verified homework|homework verified|kickback|\bowed\b|awaiting payment|not yet received", re.I)
@@ -422,7 +422,7 @@ async def statement_rows(db, stmts: list, f: str, t: str, cards: bool = False) -
                 cat = "savings" if "savings" in x["from_to"].lower() else "accounts"
                 dirn = "credit" if x["kind"] == "deposit" else "debit"
             else:
-                cat, dirn = LINE_CAT[x["kind"]]
+                cat, dirn = ("hours", "debit") if x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "") else LINE_CAT[x["kind"]]
             r = res.get(_norm(x["resident"])) or {}
             lb = LEDGER_BUCKET.get(x["kind"]) or BUCKET_OF.get(re.sub(r"^bucket\s*·\s*", "", x["from_to"].lower()).strip(), "checking")
             out.append({"ledger_bucket": lb, "id": f"stmt:{st['id']}:{x['n']}", "statement_id": st["id"], "from_statement": True, "effective_date": d, "created_at": f"{d}T12:00:00+00:00",
@@ -454,7 +454,8 @@ async def extra_rows(db, f: str, t: str) -> list:
                     "category": "rent", "direction": "debit", "amount": y["amount"], "bucket": "rent", "type": "landlord", "type_label": "Landlord rent payment", "description": y.get("notes") or ""})
     async for y in db[SPEND].find({"archived": {"$ne": True}, "date": {"$gte": f, "$lte": t}}, {"_id": 0}):
         out.append({"id": f"sp:{y['id']}", "from_statement": True, "effective_date": y["date"], "created_at": f"{y['date']}T12:00:00+00:00", "resident_id": None, "resident_name": "—",
-                    "category": "spending", "direction": "debit", "amount": y["amount"], "bucket": "spending", "type": "spend", "type_label": y["category"], "description": y.get("description") or ""})
+                    "category": "hours" if SKIP_PAYROLL.search(y.get("description") or "") else "spending", "direction": "debit", "amount": y["amount"], "bucket": "spending", "type": "spend",
+                    "type_label": y["category"], "description": y.get("description") or ""})
     return out
 
 
