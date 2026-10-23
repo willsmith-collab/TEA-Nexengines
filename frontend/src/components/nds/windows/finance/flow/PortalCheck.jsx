@@ -20,8 +20,11 @@ export const PortalCard = ({ onOpen }) => (
 );
 
 /** Upload the portal ledger PDF and pick one to review. */
-export function PortalList({ onOpen }) {
+export function PortalList({ from, to, onOpen }) {
   const [s, load] = useLoad(() => finApi.get("/portal-reports"), []);
+  const [all, setAll] = useState(false);
+  const items = (s.data?.items || []).filter((x) => all || ((x.header?.range_start || "") <= to && (x.header?.range_end || "9999") >= from));
+  const hidden = (s.data?.items || []).length - items.length;
   const [busy, setBusy] = useState(false);
   const ref = useRef(null);
   const upload = async (file) => {
@@ -39,8 +42,8 @@ export function PortalList({ onOpen }) {
         <button type="button" disabled={busy} onClick={() => ref.current?.click()} data-testid="flow-portal-upload" className={`${btnGold} inline-flex items-center gap-1.5`}><Upload className="h-3.5 w-3.5" />{busy ? "Reading…" : "Choose PDF"}</button>
       </div>
       {s.loading && !s.data ? <Loading testid="flow-portal-loading" /> : s.error ? <ErrorBox testid="flow-portal-error" error={s.error} onRetry={load} />
-        : !s.data.items.length ? <Empty testid="flow-portal-empty">No reports uploaded yet.</Empty>
-          : <div className="grid gap-2.5 sm:grid-cols-2">{s.data.items.map((x) => (
+        : !items.length ? <Empty testid="flow-portal-empty">No report covers {from} → {to}.{hidden ? " " : ""}{hidden ? <button type="button" onClick={() => setAll(true)} data-testid="flow-portal-show-all" className="text-nex-gold hover:underline">Show all {hidden}</button> : null}</Empty>
+          : <div className="grid gap-2.5 sm:grid-cols-2">{items.map((x) => (
             <button key={x.id} type="button" onClick={() => onOpen(x)} data-testid={`flow-portal-${x.id}`} className="text-left p-4 rounded-md border border-white/10 bg-white/[0.02] hover:border-nex-gold/40 transition-colors space-y-1.5 min-w-0">
               <div className="text-nex-silver font-medium truncate">{x.header.range_start} → {x.header.range_end} · {x.filename}</div>
               <div className="text-[11px] text-nex-muted font-mono">{x.header.invoices?.total} invoices · uploaded {when(x.created_at)} · {x.uploaded_by?.name || "—"}</div>

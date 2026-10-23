@@ -16,13 +16,14 @@ export const StatementCard = ({ onOpen }) => (
 );
 
 /** Envelope, staff and program spending added from statements, by month and category. */
-function Spending() {
+function Spending({ from, to }) {
   const [s] = useLoad(() => finApi.get("/statements/spending"), []);
-  if (!s.data?.months.length) return null;
+  const months = (s.data?.months || []).filter((m) => m.month >= from.slice(0, 7) && m.month <= to.slice(0, 7));
+  if (!months.length) return null;
   return (
     <section className="space-y-2" data-testid="flow-spending">
       <h3 className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">Program & staff spending · from statements</h3>
-      <div className="grid gap-2.5 sm:grid-cols-2">{s.data.months.map((m) => (
+      <div className="grid gap-2.5 sm:grid-cols-2">{months.map((m) => (
         <div key={m.month} data-testid={`flow-spending-${m.month}`} className="p-4 rounded-md border border-white/10 bg-white/[0.02] space-y-1">
           <div className="flex items-center"><span className="text-nex-silver font-medium flex-1">{m.month}</span><span className="font-mono text-nex-silver">{money(m.total)}</span></div>
           {m.categories.map((c) => <div key={c.category} className="flex gap-2 text-xs text-nex-muted"><span className="flex-1 truncate">{c.category}</span><span className="font-mono">{money(c.amount)}</span></div>)}
@@ -32,8 +33,12 @@ function Spending() {
 }
 
 /** Upload a statement PDF and pick one to review. */
-export function StatementList({ onOpen }) {
+export function StatementList({ from, to, onOpen }) {
   const [s, load] = useLoad(() => finApi.get("/statements"), []);
+  const [all, setAll] = useState(false);
+  const inside = (x) => all || (x.header?.month >= from.slice(0, 7) && x.header?.month <= to.slice(0, 7));
+  const items = (s.data?.items || []).filter(inside);
+  const hidden = (s.data?.items || []).length - items.length;
   const [busy, setBusy] = useState(false);
   const ref = useRef(null);
   const upload = async (file) => {
@@ -51,8 +56,8 @@ export function StatementList({ onOpen }) {
         <button type="button" disabled={busy} onClick={() => ref.current?.click()} data-testid="flow-statement-upload" className={`${btnGold} inline-flex items-center gap-1.5`}><Upload className="h-3.5 w-3.5" />{busy ? "Uploading…" : "Choose PDF"}</button>
       </div>
       {s.loading && !s.data ? <Loading testid="flow-statements-loading" /> : s.error ? <ErrorBox testid="flow-statements-error" error={s.error} onRetry={load} />
-        : !s.data.items.length ? <Empty testid="flow-statements-empty">No statements uploaded yet.</Empty>
-          : <div className="grid gap-2.5 sm:grid-cols-2">{s.data.items.map((x) => {
+        : !items.length ? <Empty testid="flow-statements-empty">No statement covers {from} → {to}.{hidden ? " " : ""}{hidden ? <button type="button" onClick={() => setAll(true)} data-testid="flow-statements-show-all" className="text-nex-gold hover:underline">Show all {hidden}</button> : null}</Empty>
+          : <div className="grid gap-2.5 sm:grid-cols-2">{items.map((x) => {
             const [tone, label] = STATUS_CHIP[x.status] || ["grey", x.status];
             return (
               <button key={x.id} type="button" onClick={() => onOpen(x)} data-testid={`flow-statement-${x.id}`} className="text-left p-4 rounded-md border border-white/10 bg-white/[0.02] hover:border-nex-gold/40 transition-colors space-y-1.5 min-w-0">
@@ -60,7 +65,7 @@ export function StatementList({ onOpen }) {
                 <div className="text-[11px] text-nex-muted font-mono">Uploaded {when(x.created_at)} · {x.uploaded_by?.name || "—"}</div>
               </button>);
           })}</div>}
-      <Spending />
+      <Spending from={from} to={to} />
     </div>
   );
 }

@@ -252,6 +252,23 @@ def _line(r: dict, paid: dict, dfr: set, other: float = 0.0) -> dict:
             "other_credit": round(other, 2), "line_of_credit": round(max(br, 0) + max(bc, 0) + other, 2)}
 
 
+SRC_LABEL = {"invoice": "Employer labor invoices", "outside": "Residents' outside work (logged paychecks)", "statement": "From the statement PDF", "override": "Old-site amounts"}
+
+
+def _in_period(r: dict, paid: dict, dfr: set, f: date, t: date, other: float) -> dict:
+    """What this resident owed and paid for weeks inside the picked period only, and how much Line of Credit it added."""
+    ws = [w for w in r["weeks"] if f <= w <= t]
+    out = {"weeks": len(ws)}
+    for k, rate in (("rent", RENT), ("cm", CM)):
+        due = sum(rate for w in ws if (w, k) not in dfr)
+        got = sum((paid.get(w) or _blank())[k] + (paid.get(w) or _blank())[f"{k}_pending"] for w in ws)
+        out.update({f"{k}_due": round(due, 2), f"{k}_paid": round(got, 2), f"{k}_short": round(max(due - got, 0), 2)})
+    out["other"] = round(other, 2)
+    out["added"] = round(out["rent_short"] + out["cm_short"] + other, 2)
+    out["late"] = out["rent_short"] > 0 or out["cm_short"] > 0
+    return out
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/flow/dues", tags=["finance-flow"])
 
@@ -271,9 +288,13 @@ def build(db, get_user) -> APIRouter:
                 d = sum(1 for w in ws if (w, k) in dx)
                 m[f"{k}_expected"] += (len(ws) - d) * rate
                 m[f"{k}_deferred"] += d * rate
+        by_src = defaultdict(lambda: {"rent": 0.0, "cm": 0.0, "rent_pending": 0.0, "cm_pending": 0.0})
         for weeks_paid in paid.values():
             for w, v in weeks_paid.items():
                 if f <= w <= t:
+                    src = by_src[{"invoice": "invoice", "paycheck": "outside"}.get(v["source"], v["source"] or "other")]
+                    for k in ("rent", "cm", "rent_pending", "cm_pending"):
+                        src[k] += v[k]
                     m["rent_collected"] += v["rent"]
                     m["cm_collected"] += v["cm"]
                     m["rent_pending"] += v["rent_pending"]
@@ -287,11 +308,23 @@ def build(db, get_user) -> APIRouter:
         checks, report = await report_checks(db, checks, t)
         landlord_paid = sum(c["amount"] for c in checks if not c["deduction"])
         deducted = sum(c["amount"] for c in checks if c["deduction"])
-        lines = [_line(cut(x, t), paid.get(x["id"], {}), dfr.get(x["id"], set()), oth.get(x["id"], 0.0)) for x in res if in_stay(x, t)]
+        oth_before = await _other_credit(db, upto=f - timedelta(days=1))
+        lines = [{**_line(cut(x, t), paid.get(x["id"], {}), dfr.get(x["id"], set()), oth.get(x["id"], 0.0)),
+                  "period": _in_period(x, paid.get(x["id"], {}), dfr.get(x["id"], set()), f, t, oth.get(x["id"], 0.0) - oth_before.get(x["id"], 0.0))}
+                 for x in res if in_stay(x, t)]
+        in_p = [c for c in checks if f.isoformat() <= c["date"] <= t.isoformat()]
+        p_paid, p_ded = sum(c["amount"] for c in in_p if not c["deduction"]), sum(c["amount"] for c in in_p if c["deduction"])
+        pt = {"rent_collected": round(m["rent_collected"], 2), "landlord_paid": round(p_paid, 2), "deducted": round(p_ded, 2),
+              "owed_to_landlord": round(m["rent_collected"] - p_paid - p_ded, 2), "cm_collected": round(m["cm_collected"], 2),
+              "line_of_credit_added": round(sum(x["period"]["added"] for x in lines), 2), "late": sum(1 for x in lines if x["period"]["late"]),
+              "rent_late": sum(1 for x in lines if x["period"]["rent_short"] > 0), "cm_late": sum(1 for x in lines if x["period"]["cm_short"] > 0),
+              "due": sum(1 for x in lines if x["period"]["weeks"]), "checks": len(in_p),
+              "paid_by": [{"key": k, "label": SRC_LABEL.get(k, k.title()), **{a: round(b, 2) for a, b in v.items()}} for k, v in sorted(by_src.items(), key=lambda z: list(SRC_LABEL).index(z[0]) if z[0] in SRC_LABEL else 9)]}
         return {"month": month, "week": week and t.isoformat(), "rates": {"rent": RENT, "cm": CM}, "month_totals": {k: round(v, 2) for k, v in m.items()},
                 "to_date": {"rent_collected": round(rent_all, 2), "landlord_paid": round(landlord_paid, 2), "owed_to_landlord": round(rent_all - landlord_paid - deducted, 2),
                             "deducted": round(deducted, 2), "since": LANDLORD_START.isoformat(),
                             "landlord_tracked": bool(landlord_ids), "report": report, "landlord_checks": checks, "cm_collected": round(cm_all, 2)},
+                "period": {"date_from": f.isoformat(), "date_to": t.isoformat(), **pt},
                 "counts": {"active": len(lines), "rent_unpaid": sum(1 for x in lines if x["rent_weeks_behind"] >= 1), "cm_unpaid": sum(1 for x in lines if x["cm_weeks_behind"] >= 1)}, "line_of_credit": round(sum(x["line_of_credit"] for x in lines), 2),
                 "residents": sorted(lines, key=lambda x: -x["line_of_credit"])}
 

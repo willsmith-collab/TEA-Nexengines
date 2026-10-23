@@ -5,25 +5,25 @@ import { finApi, money } from "@/lib/financeApi";
 import { Chip, Empty, ErrorBox, field, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { day } from "@/components/nds/windows/finance/flow/TxnCard";
 
+const per = (d) => (d.week ? "week" : "month");
 const Box = ({ label, value, sub, tone = "text-nex-silver", testid }) => (
   <div data-testid={testid} className="p-4 rounded-md border border-white/10 bg-white/[0.03]"><div className="nds-label-dim text-[9px]">{label}</div>
     <div className={`font-mono text-xl tabular-nums ${tone}`}>{value}</div>{sub && <div className="text-[11px] text-nex-muted mt-0.5">{sub}</div>}</div>
 );
 
 /** Home card: this period's rent + case management, and how many residents carry a Line of Credit. */
-export function DuesCard({ params, onOpen }) {
-  const [s] = useLoad(() => finApi.get("/flow/dues", params), [JSON.stringify(params)]);
+export function DuesCard({ s, onOpen }) {
   const d = s.data;
   return (
     <button type="button" onClick={onOpen} data-testid="flow-open-dues" aria-busy={s.loading} className={`w-full text-left p-5 rounded-md border border-sky-400/30 bg-sky-500/[0.05] hover:bg-sky-500/10 transition-[background-color,opacity] space-y-3 ${s.loading ? "opacity-50" : ""}`}>
       <div className="flex items-center gap-2"><Home className="h-5 w-5 text-sky-300" /><span className="text-nex-silver font-semibold flex-1">Rent & case management</span>
-        {d && <span className="text-xs text-nex-muted">Line of Credit: {d.counts.rent_unpaid} on rent · {d.counts.cm_unpaid} on case mgmt</span>}</div>
+        {d && <span className="text-xs text-nex-muted" data-testid="flow-dues-card-late">Late this {per(d)}: {d.period.rent_late} on rent · {d.period.cm_late} on case mgmt</span>}</div>
       {!d ? <div className="text-xs text-nex-muted">Loading…</div> : (
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 text-sm">
-          <div><div className="nds-label-dim text-[9px]">Rent collected · {d.week ? "week" : "month"}</div><div className="font-mono text-sky-200">{money(d.month_totals.rent_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.rent_expected)}</span></div></div>
-          <div><div className="nds-label-dim text-[9px]">Owed to landlord</div><div className="font-mono text-orange-200">{money(d.to_date.owed_to_landlord)}</div></div>
-          <div><div className="nds-label-dim text-[9px]">Case mgmt collected · {d.week ? "week" : "month"}</div><div className="font-mono text-emerald-300">{money(d.month_totals.cm_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.cm_expected)}</span></div></div>
-          <div><div className="nds-label-dim text-[9px]">Rent & CM Line of Credit</div><div className="font-mono text-amber-200" data-testid="flow-dues-card-loc">{money(d.line_of_credit)}</div></div>
+          <div><div className="nds-label-dim text-[9px]">Rent collected · this {per(d)}</div><div className="font-mono text-sky-200" data-testid="flow-dues-card-rent">{money(d.period.rent_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.rent_expected)}</span></div></div>
+          <div><div className="nds-label-dim text-[9px]">Owed to landlord · this {per(d)}</div><div className="font-mono text-orange-200" data-testid="flow-dues-card-landlord">{money(d.period.owed_to_landlord)}</div><div className="text-[10px] text-nex-muted">Running total {money(d.to_date.owed_to_landlord)}</div></div>
+          <div><div className="nds-label-dim text-[9px]">Case mgmt collected · this {per(d)}</div><div className="font-mono text-emerald-300" data-testid="flow-dues-card-cm">{money(d.period.cm_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.cm_expected)}</span></div><div className="text-[10px] text-nex-muted">To date {money(d.to_date.cm_collected)}</div></div>
+          <div><div className="nds-label-dim text-[9px]">Line of Credit added · this {per(d)}</div><div className="font-mono text-amber-200" data-testid="flow-dues-card-loc">{money(d.period.line_of_credit_added)}</div><div className="text-[10px] text-nex-muted">Running total {money(d.line_of_credit)}</div></div>
         </div>)}
     </button>
   );
@@ -31,36 +31,41 @@ export function DuesCard({ params, onOpen }) {
 
 const Credit = ({ amt, wk }) => (amt ? <div className="font-mono text-amber-200">{money(amt)} <span className="text-xs">· {wk} wk</span></div> : <Chip tone="green">Paid up</Chip>);
 
-function ResCard({ x, onOpen }) {
+const Short = ({ due, paid, short }) => (!due ? <Chip tone="grey">Not due</Chip> : short ? <div className="font-mono text-amber-200">{money(short)} short <span className="text-xs text-nex-muted">of {money(due)}</span></div> : <Chip tone="green">Paid {money(paid)}</Chip>);
+
+function ResCard({ x, per: label, onOpen }) {
+  const p = x.period;
   return (
-    <button type="button" onClick={() => onOpen(x)} data-testid={`flow-dues-res-${x.id}`} className="w-full min-w-0 text-left p-4 rounded-md border border-white/10 bg-white/[0.02] hover:border-nex-gold/40 transition-colors space-y-2">
-      <div><div className="text-nex-silver font-medium truncate">{x.name}</div><div className="text-[10px] font-mono text-nex-muted">since {day(x.move_in)} · {x.weeks} wk · {x.paid_weeks} paid</div></div>
-      <div className="text-xs text-nex-muted">Line of Credit <span className="font-mono text-amber-200" data-testid={`flow-dues-res-loc-${x.id}`}>{money(x.line_of_credit)}</span></div>
+    <button type="button" onClick={() => onOpen(x)} data-testid={`flow-dues-res-${x.id}`} className={`w-full min-w-0 text-left p-4 rounded-md border transition-colors space-y-2 hover:border-nex-gold/40 ${p.late ? "border-amber-400/30 bg-amber-500/[0.04]" : "border-white/10 bg-white/[0.02]"}`}>
+      <div className="flex items-start gap-2"><div className="flex-1 min-w-0"><div className="text-nex-silver font-medium truncate">{x.name}</div><div className="text-[10px] font-mono text-nex-muted">since {day(x.move_in)} · {p.weeks} wk due this {label}</div></div>
+        <span data-testid={`flow-dues-res-status-${x.id}`}>{!p.weeks ? <Chip tone="grey">Not due</Chip> : p.late ? <Chip tone="yellow">Late this {label}</Chip> : <Chip tone="green">Up to date</Chip>}</span></div>
       <div className="grid grid-cols-2 gap-2 text-sm">
-        <div><div className="nds-label-dim text-[9px] flex items-center gap-1"><Home className="h-3 w-3" />Rent · line of credit</div><Credit amt={x.rent_behind} wk={x.rent_weeks_behind} /></div>
-        <div><div className="nds-label-dim text-[9px] flex items-center gap-1"><Briefcase className="h-3 w-3" />Case mgmt · line of credit</div><Credit amt={x.cm_behind} wk={x.cm_weeks_behind} /></div>
+        <div><div className="nds-label-dim text-[9px] flex items-center gap-1"><Home className="h-3 w-3" />Rent this {label}</div><Short due={p.rent_due} paid={p.rent_paid} short={p.rent_short} /></div>
+        <div><div className="nds-label-dim text-[9px] flex items-center gap-1"><Briefcase className="h-3 w-3" />Case mgmt this {label}</div><Short due={p.cm_due} paid={p.cm_paid} short={p.cm_short} /></div>
       </div>
+      <div className="text-[11px] text-nex-muted">Line of Credit added this {label} <span className="font-mono text-amber-200" data-testid={`flow-dues-res-added-${x.id}`}>{money(p.added)}</span> · running total <span className="font-mono text-amber-200" data-testid={`flow-dues-res-loc-${x.id}`}>{money(x.line_of_credit)}</span></div>
     </button>
   );
 }
 
 /** Rent collected from residents minus every check recorded to the landlord; expands to the check list. */
-function LandlordBox({ d }) {
+function LandlordBox({ d, p, label }) {
   const [open, setOpen] = useState(false);
-  const checks = d.landlord_checks || [];
+  const checks = (d.landlord_checks || []).filter((c) => c.date >= p.date_from && c.date <= p.date_to);
   return (
     <div data-testid="flow-dues-landlord" className={`p-4 rounded-md border border-white/10 bg-white/[0.03] col-span-2 ${open ? "xl:col-span-2" : "xl:col-span-1"}`}>
-      <div className="nds-label-dim text-[9px]">Rent owed to landlord (since {day(d.since)})</div>
-      <div className="font-mono text-xl tabular-nums text-orange-200" data-testid="flow-dues-landlord-owed">{money(d.owed_to_landlord)}</div>
-      <div className="text-[11px] text-nex-muted mt-0.5" data-testid="flow-dues-landlord-math">Rent collected {money(d.rent_collected)} − checks to Kingston Hilton {money(d.landlord_paid)}{d.deducted ? ` − Wi-Fi & costs paid first ${money(d.deducted)}` : ""}{d.report ? ` · payments & credits from the employer invoice report through ${d.report.range_end}` : ""}</div>
+      <div className="nds-label-dim text-[9px]">Rent owed to landlord · this {label}</div>
+      <div className="font-mono text-xl tabular-nums text-orange-200" data-testid="flow-dues-landlord-owed">{money(p.owed_to_landlord)}</div>
+      <div className="text-[11px] text-nex-muted mt-0.5" data-testid="flow-dues-landlord-math">Rent collected {money(p.rent_collected)} − checks to Kingston Hilton {money(p.landlord_paid)}{p.deducted ? ` − Wi-Fi & costs paid first ${money(p.deducted)}` : ""}</div>
+      <div className="text-[11px] text-nex-muted" data-testid="flow-dues-landlord-running">Running total since {day(d.since)}: <span className="font-mono text-orange-200">{money(d.owed_to_landlord)}</span>{d.report ? ` · report through ${d.report.range_end}` : ""}</div>
       <button type="button" onClick={() => setOpen(!open)} data-testid="flow-dues-landlord-toggle" className="mt-2 flex items-center gap-1 text-[11px] text-nex-gold hover:underline">
-        {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}{open ? "Hide" : "Show"} {checks.length} checks & deductions</button>
+        {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}{open ? "Hide" : "Show"} {checks.length} checks & deductions this {label}</button>
       {open && <div className="mt-2 max-h-64 overflow-y-auto space-y-1" data-testid="flow-dues-landlord-checks">
         {checks.length ? checks.map((c) => (
           <div key={c.id} data-testid={`flow-dues-landlord-check-${c.id}`} className="flex items-start gap-2 text-xs border-t border-white/5 pt-1">
             <span className="font-mono text-nex-muted w-20 shrink-0">{day(c.date)}</span>
             <span className="flex-1 min-w-0 text-nex-muted break-words">{c.legacy && <Chip tone="grey">Old portal</Chip>} {c.deduction && <Chip tone="blue">Deducted</Chip>} {c.from_report && <Chip tone="green">Report</Chip>} {c.notes || "Landlord check"}</span>
-            <span className="font-mono text-nex-silver shrink-0">{money(c.amount)}</span></div>)) : <div className="text-xs text-nex-muted">No checks recorded yet.</div>}
+            <span className="font-mono text-nex-silver shrink-0">{money(c.amount)}</span></div>)) : <div className="text-xs text-nex-muted">No checks this {label}.</div>}
       </div>}
     </div>
   );
@@ -77,29 +82,31 @@ export function DuesView({ params, onResident, onCheck }) {
   const d = s.data;
   const m = d.month_totals;
   const t = q.trim().toLowerCase();
-  const rows = d.residents.filter((x) => (!t || x.name.toLowerCase().includes(t)) && (only === "all" || (only === "behind" ? x.rent_weeks_behind || x.cm_weeks_behind : only === "rent" ? x.rent_weeks_behind : x.cm_weeks_behind)));
+  const P = d.period;
+  const rows = d.residents.filter((x) => (!t || x.name.toLowerCase().includes(t)) && (only === "all" || (only === "behind" ? x.period.late : only === "rent" ? x.period.rent_short > 0 : x.period.cm_short > 0)))
+    .sort((a, b) => b.period.added - a.period.added || b.line_of_credit - a.line_of_credit);
   return (
     <div className="space-y-5" data-testid="flow-dues">
       {onCheck && <button type="button" onClick={onCheck} data-testid="flow-dues-open-check" className="w-full text-left p-4 rounded-md border border-nex-gold/30 bg-nex-gold/[0.04] hover:bg-nex-gold/10 transition-colors flex items-center gap-3">
         <FileCheck2 className="h-5 w-5 text-nex-gold" /><div className="flex-1"><div className="text-nex-silver font-semibold">Check against the statement PDF</div><div className="text-xs text-nex-muted">See every entry counted as rent or case management this month, which aren't in the PDF, and archive or delete them</div></div></button>}
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
         <Box testid="flow-dues-rent-month" label={`Rent collected this ${per}`} value={money(m.rent_collected)} sub={`+ ${money(m.rent_pending)} awaiting employer · due ${money(m.rent_expected)} · $175 / week${m.rent_deferred ? ` · ${money(m.rent_deferred)} deferred` : ""}`} tone="text-sky-200" />
-        <LandlordBox d={d.to_date} />
+        <LandlordBox d={d.to_date} p={P} label={per} />
         <Box testid="flow-dues-cm-month" label={`Case mgmt collected this ${per}`} value={money(m.cm_collected)} sub={`+ ${money(m.cm_pending)} awaiting employer · due ${money(m.cm_expected)} · $125 / week${m.cm_deferred ? ` · ${money(m.cm_deferred)} deferred` : ""}`} tone="text-emerald-300" />
-        <Box testid="flow-dues-cm-total" label="Case mgmt collected (to date)" value={money(d.to_date.cm_collected)} tone="text-emerald-300" />
+        <Box testid="flow-dues-loc-added" label={`Line of Credit added this ${per}`} value={money(P.line_of_credit_added)} sub={`Running total ${money(d.line_of_credit)} · case mgmt collected to date ${money(d.to_date.cm_collected)}`} tone="text-amber-200" />
       </div>
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
-        <Box testid="flow-dues-count-rent" label="Rent on Line of Credit" value={`${d.counts.rent_unpaid} of ${d.counts.active}`} tone="text-amber-200" />
-        <Box testid="flow-dues-count-cm" label="Case mgmt on Line of Credit" value={`${d.counts.cm_unpaid} of ${d.counts.active}`} tone="text-amber-200" />
-        <Box testid="flow-dues-total-behind" label="Total Rent & CM Line of Credit" value={money(d.line_of_credit)} tone="text-amber-200" />
+        <Box testid="flow-dues-count-rent" label={`Late on rent this ${per}`} value={`${P.rent_late} of ${P.due}`} sub={`${d.counts.rent_unpaid} carry rent on their Line of Credit overall`} tone="text-amber-200" />
+        <Box testid="flow-dues-count-cm" label={`Late on case mgmt this ${per}`} value={`${P.cm_late} of ${P.due}`} sub={`${d.counts.cm_unpaid} carry case mgmt on their Line of Credit overall`} tone="text-amber-200" />
+        <Box testid="flow-dues-total-behind" label={`Up to date this ${per}`} value={`${P.due - P.late} of ${P.due}`} sub={`Total Rent & CM Line of Credit ${money(d.line_of_credit)}`} tone="text-emerald-300" />
       </div>
       <p className="text-xs text-nex-muted">Every week (ending Friday) from move-in until a resident leaves owes $175 rent + $125 case management. Employer labor invoices pay it on the Friday after the work week — case management first, then rent — and count as settled once the employer pays (pending until then). A logged paycheck only counts in a week with no invoice. Anything unpaid, plus NCN fees and advances less repayments, is the Line of Credit The Exchange Alliance extends to the resident. Leadership can defer a week's rent or case management to take it off the total. Everything is as of the end of the period you picked, for residents living in the program then.</p>
       <div className="flex flex-wrap gap-2">
         <div className="relative flex-1 min-w-[200px]"><Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-nex-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search resident" data-testid="flow-dues-search" className={`${field} w-full pl-8`} /></div>
-        {[["behind", "On credit"], ["rent", "Rent"], ["cm", "Case mgmt"], ["all", "Everyone"]].map(([k, l]) => (
+        {[["behind", `Late this ${per}`], ["rent", "Rent late"], ["cm", "Case mgmt late"], ["all", "Everyone"]].map(([k, l]) => (
           <button key={k} type="button" onClick={() => setOnly(k)} data-testid={`flow-dues-filter-${k}`} className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] uppercase tracking-[0.14em] ${only === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted"}`}>{l}</button>))}
       </div>
-      {!rows.length ? <Empty testid="flow-dues-empty">No residents match.</Empty> : <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{rows.map((x) => <ResCard key={x.id} x={x} onOpen={onResident} />)}</div>}
+      {!rows.length ? <Empty testid="flow-dues-empty">No residents match.</Empty> : <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{rows.map((x) => <ResCard key={x.id} x={x} per={per} onOpen={onResident} />)}</div>}
     </div>
   );
 }

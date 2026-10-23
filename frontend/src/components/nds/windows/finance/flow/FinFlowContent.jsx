@@ -27,18 +27,33 @@ function Parts({ parts, total, testid, onPart }) {
   );
 }
 
-function Stat({ label, value, prev, hint, Icon, tone, testid, per, parts, partsLabel, onPart }) {
+function PaidBy({ rows, per }) {
+  return (
+    <div data-testid="flow-stat-in-paidby" className="pt-2 mt-1 border-t border-white/10 space-y-1.5">
+      <div className="nds-label-dim text-[9px]">Rent & case management paid this {per} by</div>
+      {rows.map((x) => (
+        <div key={x.key} data-testid={`flow-stat-in-paidby-${x.key}`} className="text-[11px]">
+          <div className="flex items-baseline gap-2"><span className="flex-1 text-nex-silver">{x.label}</span><span className="font-mono text-nex-silver">{money(x.rent + x.cm)}</span></div>
+          <div className="text-[10px] text-nex-muted">Rent {money(x.rent)} · case mgmt {money(x.cm)}{x.rent_pending + x.cm_pending > 0 ? ` · + ${money(x.rent_pending + x.cm_pending)} awaiting employer` : ""}</div>
+        </div>))}
+      {!rows.length && <div className="text-[11px] text-nex-muted">Nothing paid toward rent or case management this {per}.</div>}
+    </div>
+  );
+}
+
+function Stat({ label, value, prev, display, hint, Icon, tone, testid, per, parts, partsLabel, onPart, extra }) {
   const diff = value - prev;
   const [open, setOpen] = useState(false);
   return (
     <div data-testid={testid} className="p-4 rounded-md border border-white/10 bg-white/[0.03] space-y-1">
       <div className="flex items-center gap-2 nds-label-dim text-[9px]"><Icon className={`h-3.5 w-3.5 ${tone}`} />{label}</div>
-      <div className={`font-mono text-xl sm:text-2xl tabular-nums ${tone}`}>{money(value)}</div>
-      <div className="text-[11px] text-nex-muted">{diff === 0 ? `Same as last ${per}` : `${diff > 0 ? "▲" : "▼"} ${money(Math.abs(diff))} vs last ${per}`}</div>
+      <div className={`font-mono text-xl sm:text-2xl tabular-nums ${tone}`} data-testid={`${testid}-value`}>{display ?? money(value)}</div>
+      {prev != null && <div className="text-[11px] text-nex-muted">{diff === 0 ? `Same as last ${per}` : `${diff > 0 ? "▲" : "▼"} ${money(Math.abs(diff))} vs last ${per}`}</div>}
       <div className="text-[10px] text-nex-muted/70 leading-snug">{hint}</div>
-      {parts?.length > 0 && <button type="button" onClick={() => setOpen((o) => !o)} data-testid={`${testid}-toggle`} className="inline-flex items-center gap-1 text-[11px] text-nex-gold hover:underline pt-1">
+      {(parts?.length > 0 || extra) && <button type="button" onClick={() => setOpen((o) => !o)} data-testid={`${testid}-toggle`} className="inline-flex items-center gap-1 text-[11px] text-nex-gold hover:underline pt-1">
         {partsLabel}<ChevronDown className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} /></button>}
-      {open && <Parts parts={parts} total={value} testid={testid} onPart={onPart} />}
+      {open && parts?.length > 0 && <Parts parts={parts} total={value} testid={testid} onPart={onPart} />}
+      {open && extra}
     </div>
   );
 }
@@ -57,17 +72,20 @@ function CatCard({ c, onOpen }) {
   );
 }
 
+const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${money(Math.abs(v))}`;
+
 function Home({ d, go, params }) {
   const s = d.summary;
   const p = d.previous;
+  const [dues] = useLoad(() => finApi.get("/flow/dues", params), [JSON.stringify(params)]);
   return (
     <div className="space-y-6" data-testid="flow-home">
       {d.statement && <div data-testid="flow-statement-badge" className="text-xs text-emerald-200 px-3 py-2 rounded-md border border-emerald-400/30 bg-emerald-500/[0.05]">Built from the {d.statement.month} statement PDF — real cash only. Staff hours and tracking lines sit under Internal moves.</div>}
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
-        <Stat per={d.kind} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} parts={s.in_parts} partsLabel="Where it came from" onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingUp} tone="text-emerald-300" hint="Actual cash received · employer payments for resident labor" />
+        <Stat per={d.kind} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} parts={s.in_parts} partsLabel="Where it came from" extra={dues.data && <PaidBy rows={dues.data.period.paid_by} per={d.kind} />} onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingUp} tone="text-emerald-300" hint="Actual cash received · employer payments for resident labor" />
         <Stat per={d.kind} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} parts={s.out_parts} partsLabel="Where it went" onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingDown} tone="text-red-300" hint="Actual cash paid out · resident payouts, landlord checks and program spending (staff hours are tracked, not paid)" />
-        <Stat per={d.kind} testid="flow-stat-held" label="Held for residents" value={s.held} prev={p.held} Icon={PiggyBank} tone="text-nex-gold" hint={`End-of-${d.kind} savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
-        <Stat per={d.kind} testid="flow-stat-loans" label="Line of credit outstanding · ledger" value={s.loans_out} prev={p.loans_out} Icon={Landmark} tone="text-sky-300" hint={`What residents still owe on their line of credit at the end of the ${d.kind}`} />
+        <Stat per={d.kind} testid="flow-stat-held" label={`Held for residents · change this ${d.kind}`} value={s.held - p.held} display={signed(s.held - p.held)} Icon={PiggyBank} tone="text-nex-gold" hint={`Running total ${money(s.held)} at the end of the ${d.kind} · savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
+        <Stat per={d.kind} testid="flow-stat-loans" label={`Line of credit · change this ${d.kind}`} value={s.loans_out - p.loans_out} display={signed(s.loans_out - p.loans_out)} Icon={Landmark} tone="text-sky-300" hint={`Running total ${money(s.loans_out)} still owed at the end of the ${d.kind}`} />
       </div>
       <InternalCard items={d.internal} total={s.internal} prev={p.internal} per={d.kind} />
       <div className="grid gap-3 md:grid-cols-2">
@@ -83,7 +101,7 @@ function Home({ d, go, params }) {
           <ArrowRight className="h-4 w-4 text-nex-gold" />
         </button>
       </div>
-      <DuesCard params={params} onOpen={() => go({ v: "dues" })} />
+      <DuesCard s={dues} onOpen={() => go({ v: "dues" })} />
       <StatementCard onOpen={() => go({ v: "statements" })} />
       <PortalCard onOpen={() => go({ v: "portal" })} />
       <section className="space-y-3">
@@ -144,16 +162,16 @@ export default function FinFlowContent() {
         {top ? <button type="button" onClick={() => setStack((s) => s.slice(0, -1))} data-testid="flow-back" className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold"><ArrowLeft className="h-3.5 w-3.5" /> Back</button>
           : <Wallet className="h-4 w-4 text-nex-gold" />}
         {top && <span className="text-nex-silver font-semibold" data-testid="flow-view-title">{top.v === "cat" ? top.cat.label : top.v === "dues_res" ? top.name : TITLE[top.v]}</span>}
-        {!["statements", "statement", "portal", "portal_review"].includes(top?.v) && <div className="ml-auto"><PeriodBar mode={mode} setMode={setMode} items={items} value={value} setValue={setValue} /></div>}
+        {!["statement", "portal_review"].includes(top?.v) && <div className="ml-auto"><PeriodBar mode={mode} setMode={setMode} items={items} value={value} setValue={setValue} /></div>}
       </div>
       <div className={`flex-1 overflow-y-auto p-5 transition-opacity ${ov.loading ? "opacity-40 pointer-events-none" : ""}`} aria-busy={ov.loading} data-testid="flow-body">
         {!top && <Home d={ov.data} go={go} params={params} />}
         {top?.v === "dues" && <DuesView key={pkey} params={params} onResident={(x) => go({ v: "dues_res", id: x.id, name: x.name })} onCheck={mode === "month" ? () => go({ v: "dues_check" }) : null} />}
         {top?.v === "dues_check" && <DuesCheck key={pkey} month={mode === "month" ? value : value.slice(0, 7)} />}
         {top?.v === "dues_res" && <DuesResident key={pkey} rid={top.id} params={params} />}
-        {top?.v === "portal" && <PortalList onOpen={(x) => go({ v: "portal_review", id: x.id })} />}
+        {top?.v === "portal" && <PortalList from={ov.data.date_from} to={ov.data.date_to} onOpen={(x) => go({ v: "portal_review", id: x.id })} />}
         {top?.v === "portal_review" && <PortalReview id={top.id} />}
-        {top?.v === "statements" && <StatementList onOpen={(x) => go({ v: "statement", id: x.id })} />}
+        {top?.v === "statements" && <StatementList from={ov.data.date_from} to={ov.data.date_to} onOpen={(x) => go({ v: "statement", id: x.id })} />}
         {top?.v === "statement" && <StatementReview key={top.id} id={top.id} onReplaced={(nid) => setStack((st) => [...st.slice(0, -1), { v: "statement", id: nid }])} onDeleted={() => setStack((st) => st.slice(0, -1))} />}
         {top?.v === "cat" && <CategoryList key={`${pkey}:${nonce}`} cat={ov.data.categories.find((c) => c.key === top.cat.key) || top.cat} params={params} onOpen={openTxn} />}
         {top?.v === "txn" && <TxnDetail id={top.id} onOpen={openTxn} onChanged={changed} />}
