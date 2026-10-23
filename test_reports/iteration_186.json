@@ -1,0 +1,29 @@
+{
+  "summary": "Locked-statement consistency for May 2026 (statement 6da42c4a). Backend: 17/17 new pytest pass (read-only). Recap month=2026-05 totals 5708.21 / 8585.54 == flow summary; trend sums equal totals; balances as of 05-31 match all expected values (payroll 5168.45, program_fee 1286, savings 275.63, loan -1373.80, escrow 165.63, checking -50, overhead -2278.53, payout -2584.08); flow held_by_bucket savings 275.63 / escrow 165.63 / checking -50, loans_out 1373.80; recent rows are stmt: ids, all within May. Dues May: rent 1925 / cm 1286 / pending 0; to_date rent 1925, landlord_paid 1925, owed 0; the only check is stmt:...:52 (05-27, 1925). Dues 2026-06/07/10: owed = rent_collected - landlord_paid and equals the sum of checks; May checks are statement rows only. Resident bf5c9736 line_of_credit 720.66. Recap and flow weeks 05-01, 05-22, 05-29 and 06-05 match. All-time May bar = 5708.21/8585.54, and every all-time month bar equals the flow month summary. In June (unlocked), recap equals flow and there are no stmt rows. UI (SA, 1920): Finance Report May shows Money in $5,708.21 and Money out $8,585.54, Held $391.26 (savings 275.63, cash -50, rent 165.63) and LoC $1,373.80. Finance Recap Month 2026-05 shows the same in/out, as-of 2026-05-31, and the same balances. The Rent & CM card for May shows $1,925.00 of $1,925.00, owed $0.00 and CM $1,286.00 of $1,375.00. The detail view shows owed $0.00 and the single statement check. Week 2026-05-29 in the UI shows 5,043.45 / 4,912.60, which matches the API. There were no page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DuesCard (Finance Report home, Rent & case management)", "issue": "In the first UI run, 6s after switching the month select to 2026-05, the top stats already showed May but the dues card still showed October values ($2,160.55 of $24,850, owed $14,585.10, CM $1,750). In the second run it was correct at 12s. RCA: parts.jsx useLoad has no stale-response guard, so a late response from an earlier request (the card fires 2 duplicate requests for 2026-10 on open) can overwrite the newer one. The card also shows no loading state while it refetches.", "selector": "[data-testid=flow-open-dues]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_locked_statement_consistency.py", "/app/test_reports/pytest/pytest_fin_locked_statement.xml"],
+  "action_items": [
+    "In useLoad (frontend/src/components/nds/windows/finance/parts.jsx), ignore out-of-order responses with a request counter or AbortController, and dim or show loading on DuesCard while it refetches. Otherwise the Rent & CM card can show the previous month's figures next to the new month's stats.",
+    "DuesCard fires /fin/flow/dues?month=2026-10 twice on open (duplicate fetch).",
+    "test_fin_flow_week.py (older iteration) is stale. 6 tests fail on outdated assumptions: the category list, the 20-char 'Line of credit extended' label, invoice-based dues rent 350 vs paycheck 2100, and 9 payroll rows in locked May now replaced by statement rows. Update or retire it. These failures are not regressions from this change."
+  ],
+  "critical_code_review_comments": [
+    "statement_paid zeroes only weeks whose Friday falls inside the locked period. The week ending 2026-06-05 covers 05-30 and 05-31; ledger payments on those days still count in that week, while statement lines dated 05-30/31 are moved back to week 05-29. That week could double count, or count differently from the flow card, which uses the effective_date per day.",
+    "bucket_balances groups ledger rows by the UTC created_at date, but card_rows uses the ET effective_date. Rows near midnight on a locked-month boundary can be treated differently in balances and in in/out.",
+    "recap and dues each call locked(db) and statement_rows (which loads _residents) several times per request. Caching once per request would avoid repeated DB reads."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_locked_statement_consistency.py"],
+  "success_rate": {"backend": "100% (17/17 new tests)", "frontend": "95% (all values match; one intermittent stale-card race)"},
+  "test_credentials": "qa.sa@theexchangealliance.org PIN 246810",
+  "seed_data_creation": "None. Read-only. May statement left locked.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Today is 2026-10-23. May 2026 statement 6da42c4a is locked. A June statement e5a5155a exists, unlocked. Run test_fin_locked_statement_consistency.py with -n0 -s. UI: sign in via the API, set localStorage nex_token, go to /admin, then nds-cap-pop-cap_fin_15 (Finance Report: flow-month-select, flow-mode-week, flow-stat-in/out/held, flow-open-dues) and nds-cap-pop-cap_fin_16 (Recap: fin-recap-scope-month, fin-recap-period). Wait at least 10s after switching the period before reading the dues card."
+}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Loader2, RotateCw } from "lucide-react";
 import { finErr, finPref } from "@/lib/financeApi";
 import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
@@ -35,11 +35,13 @@ export const Empty = ({ testid, children }) => <div data-testid={testid} classNa
 /** Self-fetching state helper: fetcher returns a promise of data. */
 export function useLoad(fetcher, deps) {
   const [state, setState] = useState({ loading: true, data: null, error: null });
+  const seq = useRef(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const load = useCallback(() => {
+    const n = ++seq.current;
     setState((s) => ({ ...s, loading: true }));
-    return fetcher().then((data) => setState({ loading: false, data, error: null }))
-      .catch((e) => setState((s) => ({ ...s, loading: false, error: finErr(e) })));
+    return fetcher().then((data) => { if (n === seq.current) setState({ loading: false, data, error: null }); })
+      .catch((e) => { if (n === seq.current) setState((s) => ({ ...s, loading: false, error: finErr(e) })); });
   }, deps);
   useEffect(() => { load(); }, [load]);
   return [state, load];

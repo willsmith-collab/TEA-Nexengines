@@ -15,7 +15,7 @@ export function DuesCard({ params, onOpen }) {
   const [s] = useLoad(() => finApi.get("/flow/dues", params), [JSON.stringify(params)]);
   const d = s.data;
   return (
-    <button type="button" onClick={onOpen} data-testid="flow-open-dues" className="w-full text-left p-5 rounded-md border border-sky-400/30 bg-sky-500/[0.05] hover:bg-sky-500/10 transition-colors space-y-3">
+    <button type="button" onClick={onOpen} data-testid="flow-open-dues" aria-busy={s.loading} className={`w-full text-left p-5 rounded-md border border-sky-400/30 bg-sky-500/[0.05] hover:bg-sky-500/10 transition-[background-color,opacity] space-y-3 ${s.loading ? "opacity-50" : ""}`}>
       <div className="flex items-center gap-2"><Home className="h-5 w-5 text-sky-300" /><span className="text-nex-silver font-semibold flex-1">Rent & case management</span>
         {d && <span className="text-xs text-nex-muted">Line of Credit: {d.counts.rent_unpaid} on rent · {d.counts.cm_unpaid} on case mgmt</span>}</div>
       {!d ? <div className="text-xs text-nex-muted">Loading…</div> : (
