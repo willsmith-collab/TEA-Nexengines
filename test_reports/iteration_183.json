@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of the bulk checkbox actions on the Monthly statement check review (StatementReview.jsx BulkBar), May 2026 statement 6da42c4a. Everything requested passed on desktop (1920) and mobile (390). Needs-action tab: there are 32 checkboxes (stmt-check-{key}) and a sticky bulk bar. With nothing selected the bar shows '0 selected' and all 5 buttons read '· 0' and are disabled. Picking 2 'Missing in app' spend lines (ln:22, ln:23) gave '2 selected', Add·2 and Keep·2 enabled, and Use PDF, Archive and Delete at 0 and disabled. Clear resets to 0 and hides itself. Bulk Keep showed the prompt 'Keep 2 line(s). Reason (optional):', then the toast '2 line(s) done'. Both lines left Needs action and showed on Resolved with 'Kept as is by QA Super Admin · TEST bulk keep'; the Resolved count went from 2 to 4. Per-item Reopen on each brought it back to 2 and both lines returned to Needs action. Resolved and Matches tabs have no checkboxes and no bulk bar. I inserted TEST-bulk-1 and TEST-bulk-2 into fin_program_spend and they showed as 'Not in PDF' spend lines (Archive·2, Delete·2, Keep·2). A wrong confirm word ('nope') was a no-op and kept the selection. Typing 'DELETE' showed the toast '2 line(s) done', both rows disappeared, and mongo confirms the documents are gone. With the type filter set to paycheck, 'Select all shown' picked only the 10 visible rows (Archive/Delete·9 because 1 is pdf_only, Keep·10, Add·0). Mobile 390: no horizontal overflow (scrollWidth 390), the bar fits at 20–370px and stays stuck to the top while scrolling.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Statement review bulk bar (mobile 390)", "issues": ["The sticky bar wraps to 3 rows (~154px tall) and covers a lot of the screen on mobile while scrolling. Consider a compact layout or icon-only buttons below sm."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: clear the selection (or warn) when the type filter changes. Hidden selected keys stay in the selection and become active again when the filter goes back to All kinds. Example: select 10 paychecks, switch to All, and the bar still says 10 selected. Bulk actions only use visible rows, so this is safe, but it can surprise users.",
+    "Optional: make the sticky bulk bar more compact on mobile."
+  ],
+  "critical_code_review_comments": [
+    "BulkBar archive/delete for paychecks/ledger: archive and delete are two calls. If the delete fails after the archive succeeded, records are left archived but not deleted, and the error toast doesn't say so.",
+    "BulkBar delete for own kinds counts ok += ids.length without checking r.data.deleted/archived, unlike the single-item path (which throws 'Nothing was deleted'). The bulk toast may over-report success.",
+    "The bulk act loop runs one request per line in sequence. That is fine for ~30 lines, but a batch endpoint would be faster and atomic."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "seed_data_creation": "Inserted fin_program_spend TEST-bulk-1/TEST-bulk-2 (2026-05-15, $1.11) and then deleted them through the UI bulk Delete. Nothing is left over. ln:22/ln:23 were kept and then reopened, so the statement resolutions are back to only the user's (ln:81, ln:83, ln:15-18), as verified in mongo.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "UI: POST /api/auth/sign-in, set localStorage nex_token, go to /admin, then nds-cap-pop-cap_fin_15 > flow-open-statements > flow-statement-6da42c4a-6141-4535-8612-57574ae29cd7. Handle window.prompt with page.on('dialog', d => d.accept(value)). Don't bulk Use PDF/Add/Archive/Delete real paychecks or ledger rows. The real user's resolutions ln:81, ln:83, ln:15-18 must stay."
+}

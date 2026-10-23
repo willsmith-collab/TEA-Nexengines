@@ -811,3 +811,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Endpoints: POST/GET /api/fin/statements, GET /api/fin/statements/{id}, POST /api/fin/statements/{id}/act, GET /api/fin/statements/spending, DELETE /api/fin/statements/{id}.
 - May 2026 sample: 119 lines, 0 warnings; 27 match, 14 different, 42 missing in app (mostly envelope spend), 9 not in PDF.
 - Tested: iteration_182 (UI 100%, backend 12/14 -> malformed-PDF 500 fixed to 422).
+- 2026-10-23: Statement review bulk checkboxes + one-click bulk actions (Use PDF/Add/Archive/Delete/Keep); staff payroll at $15/hr excluded. Tested iteration_183.

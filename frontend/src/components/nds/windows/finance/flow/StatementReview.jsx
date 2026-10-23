@@ -61,7 +61,7 @@ function BulkBar({ sel, rows, sid, onDone, onClear, onAll }) {
   };
   const b = (action, cls, icon, text) => <button type="button" disabled={busy || !groups[action].length} onClick={() => run(action)} data-testid={`stmt-bulk-${action}`} className={`${cls} inline-flex items-center gap-1`}>{icon}{text} · {groups[action].length}</button>;
   return (
-    <div data-testid="stmt-bulk-bar" className="sticky top-0 z-10 p-3 rounded-md border border-nex-gold/30 bg-[#0b0d12]/95 backdrop-blur flex flex-wrap items-center gap-2">
+    <div data-testid="stmt-bulk-bar" className="sm:sticky sm:top-0 z-10 p-3 rounded-md border border-nex-gold/30 bg-[#0b0d12]/95 backdrop-blur flex flex-wrap items-center gap-2">
       <span className="text-xs text-nex-silver font-mono" data-testid="stmt-bulk-count">{picked.length} selected</span>
       <button type="button" onClick={onAll} data-testid="stmt-bulk-all" className="text-[11px] text-nex-gold hover:underline">Select all shown</button>
       {picked.length > 0 && <button type="button" onClick={onClear} data-testid="stmt-bulk-clear" className="text-[11px] text-nex-muted hover:underline">Clear</button>}
