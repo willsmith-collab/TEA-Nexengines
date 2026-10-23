@@ -139,6 +139,20 @@ async def _other_credit(db, rid: str | None = None) -> dict:
     return out
 
 
+async def seed_first_week(db, res: list) -> int:
+    """Every resident's move-in week is free: tick Defer on its rent and case management once (staff can untick later)."""
+    done = set(await db.fin_dues_first_week.distinct("resident_id"))
+    n = 0
+    for x in res:
+        if x["id"] in done or not x["weeks"]:
+            continue
+        for kind in ("rent", "cm"):
+            k = {"resident_id": x["id"], "week": x["weeks"][0].isoformat(), "kind": kind}
+            n += bool((await db[DEFER].update_one(k, {"$setOnInsert": {**k, "by": {"name": "System · first week free"}, "at": now(), "source": "first_week_free"}}, upsert=True)).upserted_id)
+        await db.fin_dues_first_week.insert_one({"resident_id": x["id"], "week": x["weeks"][0].isoformat(), "at": now()})
+    return n
+
+
 async def import_overrides(db) -> None:
     """One-time: old-site weeks where an SA set rent or case management to $0 become deferred weeks."""
     key = "dues_overrides_as_deferrals_v1"
@@ -183,7 +197,9 @@ def build(db, get_user) -> APIRouter:
     async def dues(month: Optional[str] = None, week: Optional[str] = None, user=Depends(get_user)):
         _need(user)
         f, t = (date.fromisoformat(x) for x in period(month, week)[:2])
-        res, paid, dfr, oth = await _residents(db), await _paid(db), await _deferred(db), await _other_credit(db)
+        res = await _residents(db)
+        await seed_first_week(db, res)
+        paid, dfr, oth = await _paid(db), await _deferred(db), await _other_credit(db)
         m = {"rent_expected": 0.0, "rent_collected": 0.0, "cm_expected": 0.0, "cm_collected": 0.0, "rent_deferred": 0.0, "cm_deferred": 0.0, "rent_pending": 0.0, "cm_pending": 0.0}
         for x in res:
             ws, dx = [w for w in x["weeks"] if f <= w <= t], dfr.get(x["id"], set())
@@ -215,6 +231,7 @@ def build(db, get_user) -> APIRouter:
         x = next((y for y in await _residents(db) if y["id"] == rid), None)
         if not x:
             raise HTTPException(status_code=404, detail="Resident not found")
+        await seed_first_week(db, [x])
         paid, dfr = (await _paid(db, rid)).get(rid, {}), (await _deferred(db, rid)).get(rid, set())
         other = (await _other_credit(db, rid)).get(rid, 0.0)
         rows, br, bc = [], 0.0, 0.0

@@ -799,3 +799,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Legacy paychecks whose old split never matched gross can be corrected as long as the unsplit leftover is unchanged.
 - Needs attention: Edit / Archive / Delete on alerts (ledger lines, paychecks, invoices via archive center); old rent-roll "Rent overdue" alerts removed; archived records skipped.
 - Tested: iteration_181 (+ follow-up fixes self-tested via curl).
+
+## 2026-10-22 — First week free
+- Move-in week rent + CM auto-deferred for every resident (fin_dues_deferrals source first_week_free; fin_dues_first_week marks seeded so an untick sticks). 104 residents affected (27 active), 207 deferrals added.
+- Removed 10 zero-sum TEST correction/line-of-credit rows from testing; balances rebuilt.
