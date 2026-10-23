@@ -1,0 +1,32 @@
+{
+  "summary": "Employer invoice report check (Landlord Portal Full Ledger PDF). Backend: 12/12 pytest pass + extra fixture script. Upload parses /tmp/ll.pdf deterministically (range 2026-05-01→2026-10-23, 132 inv 31 pending/96 paid/5 void, billed 118661.86, received 91177.71, warnings [], unread []); non-PDF → 422, blank non-portal PDF → 422; list/review/404; real report counts diff 3 / report_only 1 / app_only 1 / lines 0 / match 128, 3 diffs = status voided vs paid only (4A9CDD75, 68C62473, B424DD66). keep/reopen on real item OK; invalid action → 422, unknown key → 404, bulk invalid → failed[]. On a FIXTURE copy: use_report (total diff) updates total + pushes history → item becomes match; use_report on a voided diff sets status voided, voided True, void_reason from report, paid_amount 0 → match; add on report_only creates receivable/resident_labor/employer_invoice_report invoice + lines + new vendor; void and archive on app_only work. All app changes reverted (snapshots replaced, created invoice/lines/vendor deleted, fixtures + both test-uploaded reports deleted; real report log/resolutions reset to empty). Frontend: card → list → review, read-ok banner, counts, tabs, diff grid, lines expand, bulk bar enable/disable counts, Keep → Resolved tab (note shown) → Reopen restores count, UI upload via file input → toast 'Read 132 invoices' and opens review, period bar hidden on both screens, 390px mobile no horizontal overflow.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/portal-reports/{id}/bulk", "issue": "Duplicate keys in one bulk 'add' create duplicate invoices (keys ['inv:X','inv:X'] → ok 2, 2 fin_invoices with same number) because compare() is computed once before the loop. UI never sends duplicates, but dedupe keys (list(dict.fromkeys(keys))) or recompute/guard by invoice_number."},
+      {"endpoint": "use_report → voided (_status_set)", "issue": "When moving paid → voided, paid_at is left set (old paid date stays on a voided invoice); likewise paid → approved does not clear voided_* and voided → paid doesn't clear voided_at/void_reason. Consider unsetting the opposite-state fields."},
+      {"endpoint": "compare()", "issue": "App invoices with archived:true are excluded from the by-number map, so a report invoice whose app copy was archived shows as report_only and 'Add to app' creates a second invoice with the same invoice_number. Also duplicate invoice_numbers in app silently collapse (last wins)."},
+      {"endpoint": "DELETE /api/fin/portal-reports/{id}", "issue": "Deletes the Mongo doc but not the stored PDF object (storage_path) — orphaned files. No upload size limit on the PDF."},
+      {"endpoint": "void/archive on app_only", "issue": "No history entry pushed on the fin_invoices doc (use_report does push one) — only the report log records it."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_fin_portal_reports.py", "/app/test_reports/pytest/portal_reports.xml"],
+  "action_items": [
+    "Dedupe keys in /bulk (minor)",
+    "Clear opposite-state fields (paid_at / voided_*) in _status_set (minor)",
+    "Decide handling of archived app invoices matching report numbers to avoid duplicate adds (minor)",
+    "Optionally remove storage object on report delete"
+  ],
+  "critical_code_review_comments": [
+    "portal_check.py: bulk loop reuses a single compare() snapshot — state checks are stale within one call (duplicate add).",
+    "_status_set does not unset stale fields when status flips.",
+    "window.prompt used for notes on actions — works but is a native dialog; consider an inline input for consistency."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_portal_reports.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None left. Fixtures (TEST_ prefixed fin_portal_reports) and test uploads deleted; ZZ0000xx invoices/lines and TEST_Vendor ZZ removed; modified invoices restored from full snapshots. Real report 88a1326a... left with resolutions {} and log [].",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_fin_portal_reports.py -n 0 (uses localhost:8001, /tmp/rid and /tmp/ll.pdf; mutating tests run on a TEST_ fixture copy with snapshot revert; keep/reopen test adds 2 log entries to the real report — reset log to [] afterwards). UI path: nex_token in localStorage > /admin > nds-cap-pop-cap_fin_15 > flow-open-portal > flow-portal-{rid} > portal-review. Action note uses window.prompt (accept dialog in playwright)."
+}

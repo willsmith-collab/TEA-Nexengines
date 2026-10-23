@@ -137,6 +137,7 @@ async def _vendor_id(db, user: dict, name: str, email: Optional[str]) -> str:
 def _status_set(x: dict, user: dict) -> dict:
     rec = sum(r["amount"] for r in x.get("receipts") or [] if r["status"] != "voided")
     s = {"status": x["status"], "voided": x["status"] == "voided"}
+    s |= {"voided_at": None, "voided_by": None, "void_reason": None} if x["status"] != "voided" else {"paid_at": None}
     if x["status"] == "paid":
         s |= {"paid_at": f"{x['paid_on']}T12:00:00+00:00" if x.get("paid_on") else now(), "paid_amount": round(rec or x["total"], 2)}
     if x["status"] == "voided":
@@ -158,6 +159,9 @@ async def _use_report(db, user: dict, it: dict, x: dict) -> None:
 
 
 async def _add(db, user: dict, it: dict, x: dict) -> None:
+    old = await db[C["invoices"]].find_one({"invoice_number": x["invoice_number"]}, {"_id": 0, "archived": 1})
+    if old:
+        raise HTTPException(status_code=422, detail=f"Invoice #{x['invoice_number']} is already in the app{' (archived — unarchive it instead)' if old.get('archived') else ''}")
     res = await _residents(db)
     iid, vid = new_id(), await _vendor_id(db, user, x["vendor"], x.get("vendor_email"))
     rows = [{"id": new_id(), "invoice_id": iid, "resident_id": (res.get(_norm(ln["resident"])) or {}).get("id"), "resident_name": ln["resident"],
@@ -231,7 +235,7 @@ def build(db, get_user) -> APIRouter:
         elif action in ("void", "archive") and it["state"] == "app_only":
             s = {"status": "voided", "voided": True, "voided_at": now(), "voided_by": actor(user), "void_reason": note or "Not in the employer invoice report"} \
                 if action == "void" else {"archived": True, "archived_at": now(), "archived_by": actor(user), "archive_reason": note or "Not in the employer invoice report"}
-            await db[C["invoices"]].update_one({"id": it["app"]["id"]}, {"$set": s})
+            await db[C["invoices"]].update_one({"id": it["app"]["id"]}, {"$set": s, "$push": {"history": {"at": now(), "by": actor(user), "via": "employer_invoice_report", "action": action}}})
         else:
             raise HTTPException(status_code=422, detail=f"Can't {action.replace('_', ' ')} this invoice")
         await db[COLL].update_one({"id": rp["id"]}, {"$push": {"log": {"key": key, "action": action, "note": note, "by": actor(user), "at": now()}}})
@@ -248,7 +252,7 @@ def build(db, get_user) -> APIRouter:
         require_super(user, "fix invoices from the employer report")
         rp = await _get(rid)
         d, ok, fails = await compare(db, rp), 0, []
-        for k in body.keys:
+        for k in dict.fromkeys(body.keys):
             try:
                 await act_one(rp, d, k, body.action, body.note, user)
                 ok += 1
