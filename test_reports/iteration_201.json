@@ -1,0 +1,43 @@
+{
+  "summary": "Tested the in-card actions on Finance Report > Rent & case management. Backend: new test_fin_dues_card_actions.py, 3/3 pass. weeks_detail[].invoices[] has id, number, amount, settled, can_mark_paid, balance_due and invoice_date. James Shaw has 7 markable invoices. A bad method returns 422, a second receive returns 409, and receive then reverse restores can_mark_paid and balance_due. No token returns 401/403. UI at 1920px: the resident card 'Pay history & fixes' button (flow-dues-res-panel-{id}) opens resident-money-panel without leaving the board. The panel shows balances, Log paycheck, Move money, paychecks and ledger, titled 'James Shaw · Financial page'. Closing it with X reloads /flow/dues. Clicking the card body still opens the week view. The week view action bar has ss-log-paycheck-open, move-money-open and flow-duesr-open-panel. Mark paid (flow-duesr-receive-{id}-open) opens a form with -date, -method, -reference, -note, -submit and -cancel. A UI submit marked the invoice paid and the button went away; it was then reversed through the API. Logging a $10 rent paycheck in the week view refreshed week 10-23 rent settled from $215 to $225. Move money ($1, checking to savings) refreshed balances. Opened from the week view, the panel showed the new TEST paycheck. Ledger RowTools edit (amount 1 to 2) and archive both worked inside the panel, which stayed open with the week view behind it. Closing the panel refreshed the week. Regression: the Resident file Financial tab still embeds the quiet DuesResident, with no action bar, 26 weeks and 7 Mark paid buttons. InvoiceDetailsTab still uses the default fin-inv-receive testids (checked in code). Mobile 390px: the board card button and the panel render with no horizontal overflow. No page errors. Found 2 UX bugs (Escape closes the whole window; Enter on the panel button opens the week view instead of the panel) and 1 scope gap (verified paychecks cannot be edited or voided directly).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "tests: test_fin_invoice_receive_reverse.py, test_fin_dues*.py (older files)", "issue": "17 old regression tests fail or error because their fixtures still call /api/auth/login, which now returns 410 (passwords retired). The fixtures need to use POST /api/auth/sign-in {identifier, pin}. This is a stale test problem, not a product bug."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ResidentMoneyPanel + FloatingWindow", "issue": "Pressing Escape to close the side panel also closes the whole Finance Report window, so the user loses the board and its navigation stack. Cause: the document keydown Escape handler in FloatingWindow.jsx (line 81) calls closeWindow and does not check whether a Radix dialog or sheet is open. The X button works correctly.", "selector": "[data-testid=resident-money-panel]", "priority": "MEDIUM"},
+      {"component": "Dues.jsx ResCard / PanelBtn", "issue": "Pressing Enter on the focused 'Pay history & fixes' button opens the week view instead of the panel. PanelBtn only stops propagation of click, so the keydown bubbles to the parent div's onKeyDown (Enter calls onOpen). Space on the div does nothing either. Fix: in ResCard onKeyDown, act only when e.target === e.currentTarget, and handle ' ' as well as Enter.", "selector": "[data-testid=flow-dues-res-panel-{id}]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Edit or void a paycheck inside the panel", "issue": "Verified paychecks, which is every paycheck logged by staff and the normal case, only show 'Ledger correction' (fin-paycheck-correction-{id}). There is no Edit or Void, because PaycheckRow only offers those for pending or flagged paychecks. The user asked to 'edit if it is correct or void it' from the card. Voiding today means a ledger correction or the ledger row archive tools. Consider a one-click 'Void paycheck' (reverse its ledger rows) for verified paychecks.", "affected_selectors": ["fin-paycheck-edit-{id}", "fin-paycheck-void-{id}", "fin-paycheck-correction-{id}"]}
+    ],
+    "design_issues": [
+      {"screen": "Resident week view, week card Mark paid", "issues": ["The 'Invoice #N · awaiting employer $X' line and the button show the whole employer invoice balance (for example $1,589.35), but this resident's line on that invoice is $27.50. It is not clear that Mark paid settles the employer invoice for every resident on it. Suggest wording like 'whole invoice $X (this resident $Y)'."]},
+      {"screen": "Side panel at 390px", "issues": ["The panel's bounding box is 776px tall on an 844px viewport, so the page shows through at the bottom (about 68px). Minor."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_dues_card_actions.py", "/app/test_reports/pytest/pytest_dues_card_actions.xml"],
+  "action_items": [
+    "In FloatingWindow.jsx, make the Escape handler ignore the key when a Radix dialog or sheet is open, for example: if (document.querySelector('[role=dialog][data-state=open]')) return;. Then Escape closes only ResidentMoneyPanel and not the Finance Report window.",
+    "In Dues.jsx ResCard, make onKeyDown act only when e.target === e.currentTarget (and support Space), so that Enter on 'Pay history & fixes' opens the panel.",
+    "Decide whether to add a direct Void (and Edit) for verified paychecks in PaycheckRow, which the user asked for. Today only Ledger correction is offered.",
+    "Make the Mark paid label on week cards show the whole invoice amount versus the resident's share.",
+    "Update the old test fixtures (test_fin_invoice_receive_reverse.py and others) to sign in with /api/auth/sign-in and a PIN."
+  ],
+  "critical_code_review_comments": [
+    "Circular import: Dues.jsx imports ResidentMoneyPanel, which imports FinancialTab, which imports DuesResident from Dues.jsx. It works today because the imports are only used at render time, but it is fragile. Consider moving ResidentMoneyPanel or DuesResident into its own module.",
+    "When the panel is opened from the week view and its 'Every week of the stay' section is expanded, the quiet DuesResident renders the same flow-duesr-week-* and flow-duesr-receive-* testids as the week view behind it, so duplicate testids appear in the DOM.",
+    "ResidentMoneyPanel's useEffect fetch has no cancel guard, so a fast change of rid could let a stale response overwrite the newer one. This is minor.",
+    "DuesResident WeekCard onDone calls only load() and not loadBal(). That is fine because receive does not change balances, but keep it in mind if more actions are added.",
+    "dues._paid adds one invoices[] entry per invoice line. A database scan found no week where the same invoice repeats today, but a resident with 2 lines on one invoice in the same week would get duplicate React keys and 2 Mark paid forms. Dedupe by invoice id."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_dues_card_actions.py"],
+  "success_rate": {"backend": "100% (3/3 new tests; the old tests are stale because of auth)", "frontend": "90%"},
+  "seed_data_creation": "No permanent seed data. Created and then removed: 1 TEST_Employer paycheck (5b8fb936…), its escrow ledger row and 2 staff_money_move rows for James Shaw. They were deleted from fin_paychecks and fin_transactions and rebuild_balances was run, and James Shaw's balances match the starting values exactly. Two receive payments were recorded on one James Shaw invoice (one by pytest, one by UI). Both were reversed, so the invoice is back to approved with 7 markable invoices, but the 2 reversed payment entries stay in its payments[] array by design.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sign in: POST /api/auth/sign-in {identifier: qa.sa@theexchangealliance.org, pin: 246810} with page.request, put the token in localStorage nex_token, go to /admin, click nds-cap-pop-cap_fin_15, then flow-open-dues, flow-dues-filter-all, and type 'James Shaw' in flow-dues-search. Click the card body with position {x:30,y:15} to avoid the panel button. Resident file: nds-cap-pop-cap_00, then campus-residents-search, campus-resident-row-{rid}, resident-card-financial, financial-weekly-dues-toggle. Close the panel with the X button (resident-money-panel button.absolute), because Escape also closes the Finance Report window. Use the split key ss-pc-split-rent (not escrow). For cleanup, match fin_transactions on reason or description containing TEST_ plus reference_id = paycheck id, then run row_admin.rebuild_balances(db, rid). James Shaw's starting balances: checking 402.63, savings 486.41, loan -1529.55, escrow 40, program_fee 1257.5."
+}

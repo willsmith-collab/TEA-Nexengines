@@ -84,6 +84,7 @@ export default function FloatingWindow({ win, kicker, title, subtitle, popoutHre
       // Only close if this element is on top and no input inside is focused.
       const active = document.activeElement;
       if (active && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) return;
+      if (document.querySelector('[role="dialog"][data-state="open"]')) return;
       // Close only the top window (highest z). We check by comparing this window
       // to the current DOM order — top-most rendered wins. Cheap enough for < 20 wins.
       // The manager will only remove this one because we call closeWindow(win.id) —

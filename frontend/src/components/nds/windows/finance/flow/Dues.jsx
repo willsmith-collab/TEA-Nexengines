@@ -48,7 +48,7 @@ const Short = ({ due, paid, short }) => (!due ? <Chip tone="grey">Not due</Chip>
 function ResCard({ x, per: label, onOpen, onPanel }) {
   const p = x.period;
   return (
-    <div role="button" tabIndex={0} onClick={() => onOpen(x)} onKeyDown={(e) => e.key === "Enter" && onOpen(x)} data-testid={`flow-dues-res-${x.id}`} className={`cursor-pointer w-full min-w-0 text-left p-4 rounded-md border transition-colors space-y-2 hover:border-nex-gold/40 ${p.late ? "border-amber-400/30 bg-amber-500/[0.04]" : "border-white/10 bg-white/[0.02]"}`}>
+    <div role="button" tabIndex={0} onClick={() => onOpen(x)} onKeyDown={(e) => e.target === e.currentTarget && (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen(x))} data-testid={`flow-dues-res-${x.id}`} className={`cursor-pointer w-full min-w-0 text-left p-4 rounded-md border transition-colors space-y-2 hover:border-nex-gold/40 ${p.late ? "border-amber-400/30 bg-amber-500/[0.04]" : "border-white/10 bg-white/[0.02]"}`}>
       <div className="flex items-start gap-2"><div className="flex-1 min-w-0"><div className="text-nex-silver font-medium truncate">{x.name}</div><div className="text-[10px] font-mono text-nex-muted">since {day(x.move_in)} · {p.weeks} wk due this {label}</div></div>
         <span data-testid={`flow-dues-res-status-${x.id}`}>{!p.weeks ? <Chip tone="grey">Not due</Chip> : p.late ? <Chip tone="yellow">Late this {label}</Chip> : <Chip tone="green">Up to date</Chip>}</span></div>
       <div className="grid grid-cols-2 gap-2 text-sm">
@@ -137,7 +137,7 @@ function InvoicePay({ w, onDone }) {
   const open = (w.invoices || []).filter((i) => !i.settled && i.can_mark_paid);
   if (!sa || !open.length) return null;
   return <div className="space-y-1.5 pt-1" data-testid={`flow-duesr-invpay-${w.week_ending}`}>{open.map((i) => (
-    <div key={i.id} className="text-[11px] text-nex-muted space-y-1"><div>Invoice #{i.number} · awaiting employer {money(i.balance_due)}</div>
+    <div key={i.id} className="text-[11px] text-nex-muted space-y-1"><div>Invoice #{i.number} · whole invoice {money(i.balance_due)} awaiting employer (this resident {money(i.amount)}) · marking it paid settles it for everyone on it</div>
       <ReceivePaymentForm inv={i} onDone={onDone} tid={`flow-duesr-receive-${i.id}`} /></div>))}</div>;
 }
 

@@ -14,7 +14,7 @@ export default function ResidentMoneyPanel({ rid, name, open, onClose }) {
   }, [open, rid]);
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
-      <SheetContent side="right" data-testid="resident-money-panel" className="bg-[#0b0f1f] text-slate-100 border-white/10 w-full sm:max-w-3xl overflow-y-auto">
+      <SheetContent side="right" data-testid="resident-money-panel" className="bg-[#0b0f1f] text-slate-100 border-white/10 w-full sm:max-w-3xl h-full overflow-y-auto">
         <SheetHeader><SheetTitle className="font-serif text-nex-silver">{name || "Resident"} · Financial page</SheetTitle></SheetHeader>
         <div className="mt-4">
           {err ? <p data-testid="resident-money-panel-error" className="text-sm text-red-300">{err}</p>

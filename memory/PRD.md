@@ -860,3 +860,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Known: money moved into Rent/CM via transfer does not count toward weekly dues paid (dues read paycheck splits).
 
 - 2026-06: Resident file Notes card now has the Add note box (write note + type) for staff, not just read/edit.
+
+## 2026-06 — Finance Report: period-only cards + in-card actions
+- Week/Month view: dues `period` block (finance_engine/dues.py _in_period, paid_by sources invoice/outside/statement/override); cards show period activity with running totals underneath; resident cards show late/up to date for the period; statement/portal lists filtered to the period (Show all). Money in dropdown lists rent & CM paid by employer invoices vs residents' outside work. Tested iteration_200.
+- In-card actions: resident cards on the dues board have "Pay history & fixes" → ResidentMoneyPanel (side sheet with full FinancialTab). Resident week view has Log paycheck, Move money, Full Financial page; week cards let SA mark employer invoices paid (whole invoice). Verified paychecks can be voided (POST /api/fin/paychecks/{id}/void-posted reverses ledger rows; ledger_corrections perm). Escape inside a sheet no longer closes the floating window. Tested iteration_201 + curl.

@@ -69,7 +69,17 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
         <div data-testid={`fin-paycheck-locked-${pc.id}`} className="text-[11px] text-nex-muted">Locked · money already in the ledger. Fix with a ledger correction.</div>
       )}
       <PaycheckHistory pc={pc} />
-      {canCorrect && !correcting && <div><CorrectionButton pc={pc} onClick={() => setCorrecting(true)} /></div>}
+      {canCorrect && !correcting && (
+        <div className="flex flex-wrap items-center gap-2">
+          <CorrectionButton pc={pc} onClick={() => setCorrecting(true)} />
+          {!voiding ? <button type="button" disabled={busy} onClick={() => setVoiding(true)} data-testid={`fin-paycheck-void-posted-${pc.id}`} className={btnRed}>Void paycheck</button> : (
+            <div className="flex flex-wrap items-center gap-2 w-full">
+              <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why void it? (its ledger lines get reversed)" data-testid={`fin-paycheck-void-posted-notes-${pc.id}`} className={`${field} flex-1 min-w-[200px] !py-1.5`} />
+              <button type="button" disabled={busy || !notes.trim()} data-testid={`fin-paycheck-void-posted-confirm-${pc.id}`} className={btnRed}
+                onClick={async () => { setBusy(true); try { const data = await finApi.post(`/paychecks/${pc.id}/void-posted`, { notes }); toast.success(`Paycheck voided · ${data.reversed_rows} ledger lines reversed`); setVoiding(false); onChanged(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); } }}>Confirm void</button>
+              <button type="button" onClick={() => setVoiding(false)} data-testid={`fin-paycheck-void-posted-cancel-${pc.id}`} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
+            </div>)}
+        </div>)}
       {!canFix && !pc.archived && pc.status === "verified" && <LoanOnly pc={pc} onChanged={onChanged} />}
       {correcting && <PaycheckEdit correct pc={pc} onCancel={() => setCorrecting(false)} onDone={() => { setCorrecting(false); onChanged(); }} />}
       {editing && <PaycheckEdit pc={pc} onCancel={() => setEditing(false)} onDone={() => { setEditing(false); onChanged(); }} />}

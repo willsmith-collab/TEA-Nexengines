@@ -285,4 +285,30 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")
         return await get_or_404(db, "paychecks", pid, "Paycheck")
 
+    @r.post("/{pid}/void-posted")
+    async def void_posted(pid: str, body: FlagIn, user=Depends(get_user)):
+        """Void a verified paycheck: every ledger row it posted is reversed, then the paycheck is marked voided."""
+        from resident_engine.access import has  # noqa: PLC0415
+        if not has(user, "ledger_corrections"):
+            raise HTTPException(status_code=403, detail="Only a super admin or someone with the Ledger corrections permission can void a posted paycheck")
+        note = require_note(body.notes, "void a paycheck")
+        pc = await get_or_404(db, "paychecks", pid, "Paycheck")
+        if pc["status"] != "verified" or pc.get("archived"):
+            raise HTTPException(status_code=409, detail="Only a verified paycheck can be voided this way")
+        claim = await db[C["paychecks"]].update_one({"id": pid, "status": "verified"}, {
+            "$set": {"status": "voided", "voided_by": actor(user), "voided_at": now(), "updated_at": now()},
+            "$push": {"history": history_entry(user, "verified", "voided", f"Voided · ledger reversed · {note}")}})
+        if not claim.modified_count:
+            raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")
+        n = 0
+        for t in await _ledger_rows(pc):
+            if t.get("voided") or t.get("void_of"):
+                continue
+            row = await post_row(db, user, resident_id=t["resident_id"], type="correction", bucket=t["bucket"], amount=t["amount"],
+                                 direction="credit" if t["direction"] == "debit" else "debit", description=f"Paycheck voided · {pc['pay_period_end']} · {note}",
+                                 reference_id=pid, reference_type="paycheck_correction", reason=note, original_txn_id=t["id"], void_of=t["id"])
+            await db[C["transactions"]].update_one({"id": t["id"]}, {"$set": {"voided": True, "voided_by_txn": row["id"]}})
+            n += 1
+        return {**await get_or_404(db, "paychecks", pid, "Paycheck"), "reversed_rows": n}
+
     return r
