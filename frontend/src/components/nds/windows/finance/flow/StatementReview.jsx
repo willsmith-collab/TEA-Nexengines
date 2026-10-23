@@ -27,25 +27,76 @@ function Values({ it }) {
   );
 }
 
-function Item({ it, sid, onDone }) {
+const addable = (it) => it.state === "pdf_only" && (it.type !== "paycheck" || it.pdf?.gross !== undefined);
+const own = (it) => it.app && ["paychecks", "ledger"].includes(it.app.kind);
+
+/** Run one action on many selected lines; reports what worked. */
+function BulkBar({ sel, rows, sid, onDone, onClear, onAll }) {
+  const [busy, setBusy] = useState(false);
+  const picked = rows.filter((it) => sel.has(it.key));
+  const groups = { use_pdf: picked.filter((it) => it.state === "diff"), add: picked.filter(addable), archive: picked.filter((it) => it.state === "app_only"), delete: picked.filter((it) => it.state === "app_only"), keep: picked };
+  const run = async (action) => {
+    const list = groups[action];
+    let note = "";
+    if (action === "delete" && window.prompt(`Permanently delete ${list.length} app record(s)? Type DELETE to confirm.`, "") !== "DELETE") return;
+    if (action === "archive" || action === "keep") { note = window.prompt(`${action === "keep" ? "Keep" : "Archive"} ${list.length} line(s). Reason (optional):`, ""); if (note === null) return; }
+    setBusy(true);
+    let ok = 0;
+    const fails = [];
+    if (action === "archive" || action === "delete") {
+      for (const kind of ["paychecks", "ledger"]) {
+        const ids = list.filter((it) => own(it) && it.app.kind === kind).map((it) => it.app.id);
+        if (!ids.length) continue;
+        try { await arc(kind, "archive", { ids, notes: note || "Not in uploaded statement" }); if (action === "delete") await arc(kind, "delete", { ids }); ok += ids.length; } catch (e) { fails.push(finErr(e)); }
+      }
+    }
+    for (const it of list.filter((x) => !((action === "archive" || action === "delete") && own(x)))) {
+      try { await finApi.post(`/statements/${sid}/act`, { key: it.key, action, note }); ok += 1; } catch (e) { fails.push(`${it.resident || it.label}: ${finErr(e)}`); }
+    }
+    setBusy(false);
+    if (ok) toast.success(`${ok} line(s) done`);
+    if (fails.length) toast.error(`${fails.length} couldn't be done · ${fails[0]}`);
+    onClear();
+    onDone();
+  };
+  const b = (action, cls, icon, text) => <button type="button" disabled={busy || !groups[action].length} onClick={() => run(action)} data-testid={`stmt-bulk-${action}`} className={`${cls} inline-flex items-center gap-1`}>{icon}{text} · {groups[action].length}</button>;
+  return (
+    <div data-testid="stmt-bulk-bar" className="sticky top-0 z-10 p-3 rounded-md border border-nex-gold/30 bg-[#0b0d12]/95 backdrop-blur flex flex-wrap items-center gap-2">
+      <span className="text-xs text-nex-silver font-mono" data-testid="stmt-bulk-count">{picked.length} selected</span>
+      <button type="button" onClick={onAll} data-testid="stmt-bulk-all" className="text-[11px] text-nex-gold hover:underline">Select all shown</button>
+      {picked.length > 0 && <button type="button" onClick={onClear} data-testid="stmt-bulk-clear" className="text-[11px] text-nex-muted hover:underline">Clear</button>}
+      <div className="flex flex-wrap gap-2 ml-auto">
+        {b("use_pdf", btnGreen, <Wand2 className="h-3 w-3" />, "Use PDF")}
+        {b("add", btnGreen, <Plus className="h-3 w-3" />, "Add")}
+        {b("archive", btnGold, <Archive className="h-3 w-3" />, "Archive")}
+        {b("delete", btnRed, <Trash2 className="h-3 w-3" />, "Delete")}
+        {b("keep", btnGold, <Check className="h-3 w-3" />, "Keep")}
+      </div>
+    </div>
+  );
+}
+
+function Item({ it, sid, onDone, checked, onCheck }) {
   const [busy, setBusy] = useState(false);
   const [tone, label] = STATE[it.state];
   const run = async (fn, ok) => { setBusy(true); try { await fn(); toast.success(ok); onDone(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); } };
   const act = (action, ok, note = "") => run(() => finApi.post(`/statements/${sid}/act`, { key: it.key, action, note }), ok);
-  const own = it.app && ["paychecks", "ledger"].includes(it.app.kind);
+  const mine = own(it);
   const archive = () => {
     const note = window.prompt("Archive this app record? It comes out of balances. Reason (optional):", "");
     if (note === null) return;
-    own ? run(async () => { const r = await arc(it.app.kind, "archive", { ids: [it.app.id], notes: note || "Not in uploaded statement" }); if (!r.data.archived) throw new Error("Nothing was archived"); }, "Archived") : act("archive", "Archived", note);
+    mine ? run(async () => { const r = await arc(it.app.kind, "archive", { ids: [it.app.id], notes: note || "Not in uploaded statement" }); if (!r.data.archived) throw new Error("Nothing was archived"); }, "Archived") : act("archive", "Archived", note);
   };
   const remove = () => {
     if (window.prompt("Permanently delete this app record? Type DELETE to confirm.", "") !== "DELETE") return;
-    own ? run(async () => { await arc(it.app.kind, "archive", { ids: [it.app.id], notes: "Deleted · not in uploaded statement" }); const r = await arc(it.app.kind, "delete", { ids: [it.app.id] }); if (!r.data.deleted) throw new Error("Nothing was deleted"); }, "Deleted") : act("delete", "Deleted");
+    mine ? run(async () => { await arc(it.app.kind, "archive", { ids: [it.app.id], notes: "Deleted · not in uploaded statement" }); const r = await arc(it.app.kind, "delete", { ids: [it.app.id] }); if (!r.data.deleted) throw new Error("Nothing was deleted"); }, "Deleted") : act("delete", "Deleted");
   };
   const b = (cls, testid, icon, text, onClick) => <button type="button" disabled={busy} onClick={onClick} data-testid={`${testid}-${it.key}`} className={`${cls} inline-flex items-center gap-1`}>{icon}{text}</button>;
   return (
     <div data-testid={`stmt-item-${it.key}`} className={`p-4 rounded-md border bg-white/[0.02] space-y-2.5 min-w-0 ${it.resolved ? "border-white/10 opacity-70" : it.state === "match" ? "border-emerald-400/20" : "border-white/15"}`}>
-      <div className="flex flex-wrap items-center gap-2"><Chip tone={tone}>{label}</Chip><span className="text-[10px] font-mono uppercase tracking-[0.14em] text-nex-muted">{TYPE[it.type]}</span>
+      <div className="flex flex-wrap items-center gap-2">
+        {onCheck && <input type="checkbox" checked={checked} onChange={() => onCheck(it.key)} data-testid={`stmt-check-${it.key}`} className="h-4 w-4 accent-[#c9a961] cursor-pointer" />}
+        <Chip tone={tone}>{label}</Chip><span className="text-[10px] font-mono uppercase tracking-[0.14em] text-nex-muted">{TYPE[it.type]}</span>
         {it.reference && <span className="text-[10px] font-mono text-nex-muted">#{it.reference}</span>}<span className="ml-auto text-[11px] font-mono text-nex-muted">{it.date || "—"}</span></div>
       <div className="text-sm text-nex-silver break-words">{it.resident && <span className="font-semibold">{it.resident} · </span>}{it.app?.label && it.state === "app_only" ? it.app.label : it.label}</div>
       {it.note && <div className="text-[11px] text-sky-200/80">{it.note}</div>}
@@ -54,7 +105,7 @@ function Item({ it, sid, onDone }) {
         {b(btnGold, "stmt-reopen", <RotateCcw className="h-3 w-3" />, "Reopen", () => act("reopen", "Reopened"))}</div>
         : it.state !== "match" && <div className="flex flex-wrap gap-2 pt-1 border-t border-white/5">
           {it.state === "diff" && b(btnGreen, "stmt-use-pdf", <Wand2 className="h-3 w-3" />, "Use PDF amounts", () => act("use_pdf", "Updated to match the PDF"))}
-          {it.state === "pdf_only" && (it.type !== "paycheck" || it.pdf?.gross !== undefined) && b(btnGreen, "stmt-add", <Plus className="h-3 w-3" />, "Add to app", () => act("add", "Added from the PDF"))}
+          {addable(it) && b(btnGreen, "stmt-add", <Plus className="h-3 w-3" />, "Add to app", () => act("add", "Added from the PDF"))}
           {it.state === "app_only" && b(btnGold, "stmt-archive", <Archive className="h-3 w-3" />, "Archive", archive)}
           {it.state === "app_only" && b(btnRed, "stmt-delete", <Trash2 className="h-3 w-3" />, "Delete", remove)}
           {b(btnGold, "stmt-keep", <Check className="h-3 w-3" />, "Keep as is", () => { const n = window.prompt("Why keep it as is? (optional)", ""); if (n !== null) act("keep", "Marked as reviewed", n); })}
@@ -68,6 +119,8 @@ export function StatementReview({ id }) {
   const [s, load] = useLoad(() => finApi.get(`/statements/${id}`), [id]);
   const [tab, setTab] = useState("todo");
   const [type, setType] = useState("all");
+  const [sel, setSel] = useState(new Set());
+  const toggle = (k) => setSel((p) => { const n = new Set(p); n.has(k) ? n.delete(k) : n.add(k); return n; });
   const reading = s.data?.status === "reading";
   useEffect(() => { if (!reading) return undefined; const t = setInterval(load, 5000); return () => clearInterval(t); }, [reading]); // eslint-disable-line react-hooks/exhaustive-deps
   if (s.loading && !s.data) return <Loading testid="stmt-loading" />;
@@ -92,8 +145,9 @@ export function StatementReview({ id }) {
         <select value={type} onChange={(e) => setType(e.target.value)} data-testid="stmt-type-filter" className="ml-auto [color-scheme:dark] bg-black/40 border border-white/10 text-nex-silver text-xs px-2 py-1.5 rounded-sm">
           <option value="all">All kinds</option>{Object.entries(TYPE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
       </div>
+      {tab === "todo" && rows.length > 0 && <BulkBar sel={sel} rows={rows} sid={id} onDone={load} onClear={() => setSel(new Set())} onAll={() => setSel(new Set(rows.map((it) => it.key)))} />}
       {!rows.length ? <Empty testid="stmt-empty">{tab === "todo" ? "Nothing left to fix — the app matches this statement." : "Nothing here."}</Empty>
-        : <div className="grid gap-2.5 lg:grid-cols-2">{rows.map((it) => <Item key={it.key} it={it} sid={id} onDone={load} />)}</div>}
+        : <div className="grid gap-2.5 lg:grid-cols-2">{rows.map((it) => <Item key={it.key} it={it} sid={id} onDone={load} checked={sel.has(it.key)} onCheck={tab === "todo" ? toggle : null} />)}</div>}
     </div>
   );
 }
