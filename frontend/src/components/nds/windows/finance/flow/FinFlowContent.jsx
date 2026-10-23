@@ -115,7 +115,7 @@ export default function FinFlowContent() {
   if (!value || !ov.data) return <Loading testid="flow-loading" label={`Building the ${mode}…`} />;
   const keep = (st) => (["dues", "dues_res", "dues_check", "report", "attention", "statements", "statement"].includes(st[st.length - 1]?.v) ? st : []);
   const setValue = (m) => { finPref.set(`flow_${mode}`, m); setPicked(m); setStack(keep); };
-  const setMode = (m) => { finPref.set("flow_mode", m); setModeRaw(m); setPicked(finPref.get(`flow_${m}`, "")); setStack(keep); };
+  const setMode = (m) => { finPref.set("flow_mode", m); setModeRaw(m); setPicked(finPref.get(`flow_${m}`, "")); setStack((st) => keep(m === "week" ? st.filter((x) => x.v !== "dues_check") : st)); };
   const go = (v) => setStack((s) => [...s, v]);
   const top = stack[stack.length - 1];
   const openTxn = (id) => go({ v: "txn", id });

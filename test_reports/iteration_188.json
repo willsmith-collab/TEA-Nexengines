@@ -1,0 +1,24 @@
+{
+  "summary": "Finance Report / Finance Recap now built from the locked May 2026 statement PDF (a1f2d339), plus the new Rent & CM vs PDF check. Backend: 16/16 passed, 1 skipped. The skip is invoice-archive 422: May has no invoice-kind item, so it can't be exercised on real data; the code path was reviewed and is correct. Results: flow May in 5168.45 / out 16027.61 / internal 6374.32; statement badge object; internal breakdown matches exactly (rent 1925, cm 1286, saved 275.63, loc_out 2127.93, loc_in 304.13, deposit 285.63, withdrawal 170). Recap May matches; all-time, week, 2026-04/06/09 load. Dues regression OK (1925 / 1286 / owed 0). dues-check totals {1925,1286,2275,1536}, app_only 4 (all override: Brian Williams O 05-22, Quashawn Burgess 05-29), match 12. 2026-09 returns statement null. keep/reopen OK. Archive override 414c87d8 dropped app_cm by 125, then restored (deleted_at null, deleted_by/delete_reason unset) and totals/counts are identical to before. Unknown key returns 404. Frontend: everything requested passed (badge, Money in/out, InternalCard total and items, DuesView open-check button, DuesCheck totals/counts/tabs/items/bulk bar with selection count, UI keep then Resolved·1 with note then Reopen back to 4, week mode hides the check button, Recap May $5,168.45 / $16,027.61 / $6,374.32). No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FinFlowContent DuesCheck in week mode", "issue": "Switching Month->Week while on the 'Rent & case mgmt vs PDF' view keeps that view, with title still 'Rent & case mgmt vs PDF'. It renders DuesCheck with month=value.slice(0,7) of the current week (2026-10, no statement), so the May check context is lost and the dues-check content is gone. Better: pop dues_check off the stack when mode != month, or don't keep it in keep().", "selector": "[data-testid=flow-view-title]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_flow_statement_truth.py", "/app/test_reports/pytest/pytest_flow_statement_truth.xml"],
+  "action_items": ["(Low) Drop the dues_check view from the stack when switching to week mode (FinFlowContent keep() line ~116)"],
+  "critical_code_review_comments": [
+    "dues_check.act re-runs the full check() (which calls _paid over all residents) for every single action. Bulk actions of N items make N full recomputes, so this may be slow; consider a batch endpoint.",
+    "dues_check archive of an override doesn't record prior state for undo; there is no restore action in the UI (archive is one-way from this screen).",
+    "_pdf_groups key falls back to resident:date when reference is missing. Two same-day PDF lines for one resident with no ref merge (intended), but rent and cm from different paychecks on the same day also merge."
+  ],
+  "updated_files": ["/app/backend/tests/test_flow_statement_truth.py"],
+  "success_rate": {"backend": "100% (16/16, 1 skipped)", "frontend": "100% of requested checks"},
+  "seed_data_creation": "None. The test keep/reopen/archive log entries pushed by qa.sa (via=dues_check) were pulled from fin_statements.a1f2d339.log. Override 414c87d8 was restored (deleted_at null). Resolutions are unchanged and the statement is still locked.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: POST /api/auth/sign-in, then localStorage nex_token, then /admin. Finance Report = nds-cap-pop-cap_fin_15 > flow-month-select '2026-05' > flow-open-dues > flow-dues-open-check > dues-check. Keep/Archive use window.prompt (reason); Delete prompts for 'DELETE'. Recap = nds-cap-pop-cap_fin_16 > fin-recap-scope-month > fin-recap-period. The test file archives and restores one override in a finally block. Never run delete on May items."
+}
