@@ -23,6 +23,7 @@ async def startup(db) -> None:
     await repair_savings(db)
     await dues.import_overrides(db)
     await dues.fix_bad_intake(db)
+    await statements.reclassify_tracking(db)
 
 
 async def repair_savings(db) -> None:

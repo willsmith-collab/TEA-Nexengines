@@ -24,6 +24,7 @@ CATS = [
     ("payouts", "Resident payouts", "In", "Out", "Net wages paid to residents, session payouts and disbursements"),
     ("spending", "Program & staff spending", "Reclaimed", "Spent", "Envelope, staff receipts, program spending and staff payroll"),
     ("archive", "Archive moves", "Returned", "Swept", "Balances moved when a resident is archived or returns"),
+    ("tracking", "Tracking only · no cash", "In", "Tracked", "CM split into homework slices, session payouts owed and kickbacks — bookkeeping, no money moved"),
 ]
 CAT_KEYS = [c[0] for c in CATS]
 BUCKET_CAT = {"payroll": "paychecks", "program_fee": "fees", "overhead": "fees", "savings": "savings", "loan": "loans", "penalty": "penalties",
@@ -209,7 +210,8 @@ def build(db, get_user) -> APIRouter:
             ("saved", "Saved", agg["savings"]["in"]), ("unsaved", "Savings withdrawn", agg["savings"]["out"]),
             ("loc_out", "Line of credit extended", agg["loans"]["out"]), ("loc_in", "Line of credit repaid", agg["loans"]["in"]),
             ("deposit", "Resident account deposits", agg["accounts"]["in"]), ("withdrawal", "Resident account withdrawals", agg["accounts"]["out"]),
-            ("ncn", "NCN & penalties", agg["penalties"]["in"] + agg["penalties"]["out"]))]
+            ("ncn", "NCN & penalties", agg["penalties"]["in"] + agg["penalties"]["out"]),
+            ("tracking", "Tracking only (CM slices, payouts owed)", agg["tracking"]["in"] + agg["tracking"]["out"]))]
 
     FLOW.update(card_rows=card_rows, summary=summary)
 

@@ -24,6 +24,8 @@ from .row_admin import rebuild_balances
 COLL, SPEND = "fin_statements", "fin_program_spend"
 SKIP_PAYROLL = re.compile(r"Payroll\b.*h\s*[×x]\s*\$15(\.0+)?\s*/\s*hr", re.I)  # staff payroll at $15/hr isn't tracked in the app
 MOVES = ("loan_taken", "loan_repaid", "deposit", "withdrawal")
+# Bookkeeping lines — CM split into homework slices, session payouts owed / kickbacks: no cash moved, nothing to add to the app.
+TRACK = re.compile(r"cm allocation|slice of \$?[\d.,]+ ?cm|allocated to verified homework|payout owed|kickback", re.I)
 BUCKET_OF = {"housing_escrow": "escrow", "discretionary_cash": "checking", "emergency_contingency": "checking", "house_loan_balance": "loan", "savings": "savings"}
 SYS = """You read one page of a monthly financial statement and return its ITEMIZED lines as JSON only:
 {"lines":[{"section":1,"date_moved":"YYYY-MM-DD or null","date_earned":"YYYY-MM-DD or null","category":"","from_to":"","resident":"name or null","description":"","reference":"8 hex chars without # or null","status":"","amount":0.0}]}
@@ -72,7 +74,11 @@ def kind_of(x: dict) -> str:
         return "deposit"
     if "withdrawal" in c or st == "withdrawal":
         return "withdrawal"
-    return "spend"
+    return "track" if is_track(x) else "spend"
+
+
+def is_track(x: dict) -> bool:
+    return bool(TRACK.search(" ".join(str(x.get(k) or "") for k in ("category", "description", "status", "from_to"))))
 
 
 async def _ask(text: str, start_section: int) -> list:
@@ -188,7 +194,7 @@ async def compare(db, st: dict) -> dict:
     res = await _residents(db)
     rid_of = lambda nm: (res.get(_norm(nm)) or {}).get("id")  # noqa: E731
     name_of = {v["id"]: v["name"] for v in res.values()}
-    lines = [x for x in st.get("lines") or [] if not (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or ""))]
+    lines = [x for x in st.get("lines") or [] if x["kind"] != "track" and not (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or ""))]
     skipped = len(st.get("lines") or []) - len(lines)
     # paycheck groups from the PDF: gross + payout + rent / cm / savings withheld share one reference
     groups, other = {}, []
@@ -346,7 +352,8 @@ def _app(typ: str, y: dict) -> dict:
 
 
 LINE_CAT = {"gross": ("paychecks", "credit"), "cm": ("fees", "credit"), "rent": ("rent", "credit"), "landlord": ("rent", "debit"), "payout": ("payouts", "debit"),
-            "savings": ("savings", "credit"), "loan_taken": ("loans", "debit"), "loan_repaid": ("loans", "credit"), "spend": ("spending", "debit")}
+            "savings": ("savings", "credit"), "loan_taken": ("loans", "debit"), "loan_repaid": ("loans", "credit"), "spend": ("spending", "debit"),
+            "track": ("tracking", "debit")}
 
 
 LEDGER_BUCKET = {"gross": "payroll", "cm": "program_fee", "rent": "escrow", "landlord": "escrow", "payout": "payout", "savings": "savings",
@@ -409,7 +416,7 @@ async def statement_rows(db, stmts: list, f: str, t: str, cards: bool = False) -
     for st in stmts:
         for x in st["lines"]:
             d = x["date_moved"] or x["date_earned"]
-            if not d or not f <= d <= t or x["section"] in (4, 5, 6) or (not cards and ("test" in (x["resident"] or "").lower() or (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "")))):
+            if not d or not f <= d <= t or x["section"] in (4, 5, 6) or (not cards and x["kind"] == "track") or (not cards and ("test" in (x["resident"] or "").lower() or (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "")))):
                 continue
             if x["kind"] in ("deposit", "withdrawal"):
                 cat = "savings" if "savings" in x["from_to"].lower() else "accounts"
@@ -422,6 +429,21 @@ async def statement_rows(db, stmts: list, f: str, t: str, cards: bool = False) -
                         "resident_id": r.get("id"), "resident_name": r.get("name") or x["resident"] or "—", "category": cat, "direction": dirn, "amount": x["amount"],
                         "bucket": cat, "type": x["kind"], "type_label": x["category"], "description": f"{x['description']}{' · #' + x['reference'] if x['reference'] else ''}"})
     return out
+
+
+async def reclassify_tracking(db) -> None:
+    """Every statement (past months too): bookkeeping lines tagged as spending become tracking-only, and any program-spend
+    record that was added from one is archived so it no longer counts as cash out."""
+    async for st in db[COLL].find({"lines.kind": "spend"}, {"_id": 0, "id": 1, "lines": 1}):
+        hit = [x for x in st["lines"] if x["kind"] == "spend" and is_track(x)]
+        if not hit:
+            continue
+        for x in hit:
+            x["kind"] = "track"
+        await db[COLL].update_one({"id": st["id"]}, {"$set": {"lines": st["lines"]}})
+    async for y in db[SPEND].find({"archived": {"$ne": True}}, {"_id": 0}):
+        if is_track(y):
+            await db[SPEND].update_one({"id": y["id"]}, {"$set": {"archived": True, "archived_at": now(), "archived_reason": "Tracking-only line (no cash) — not program spending"}})
 
 
 async def extra_rows(db, f: str, t: str) -> list:
