@@ -24,8 +24,8 @@ from .row_admin import rebuild_balances
 COLL, SPEND = "fin_statements", "fin_program_spend"
 SKIP_PAYROLL = re.compile(r"Payroll\b.*h\s*[×x]\s*\$15(\.0+)?\s*/\s*hr", re.I)  # staff payroll at $15/hr isn't tracked in the app
 MOVES = ("loan_taken", "loan_repaid", "deposit", "withdrawal")
-# Bookkeeping lines — CM split into homework slices, session payouts owed / kickbacks: no cash moved, nothing to add to the app.
-TRACK = re.compile(r"cm allocation|slice of \$?[\d.,]+ ?cm|allocated to verified homework|payout owed|kickback", re.I)
+# Bookkeeping / accrual lines — CM homework slices, payouts or fees owed, kickbacks, invoices awaiting payment: no cash moved.
+TRACK = re.compile(r"cm allocation|slice of \$?[\d.,]+ ?cm|allocated to verified homework|homework verified|kickback|\bowed\b|awaiting payment|not yet received", re.I)
 BUCKET_OF = {"housing_escrow": "escrow", "discretionary_cash": "checking", "emergency_contingency": "checking", "house_loan_balance": "loan", "savings": "savings"}
 SYS = """You read one page of a monthly financial statement and return its ITEMIZED lines as JSON only:
 {"lines":[{"section":1,"date_moved":"YYYY-MM-DD or null","date_earned":"YYYY-MM-DD or null","category":"","from_to":"","resident":"name or null","description":"","reference":"8 hex chars without # or null","status":"","amount":0.0}]}
