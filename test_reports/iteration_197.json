@@ -1,0 +1,32 @@
+{
+  "summary": "Resident Financial page 'Move money'. Backend 16/16 pytest pass (tests/test_fin_moves.py) on James Shaw ab858666. transfer: 2 'transfer' rows, checking -1.25 and savings +1.25. Same bucket gives 422. loan_repay: rows [transfer, loan_repaid] and loan +2; more than owed gives 422. loan_add: loan_taken, loan -3. withdraw: a fin_program_spend row with resident_move=withdraw; GET /fin/flow?month=2026-10 summary.out went up by exactly 4 and out_parts.payouts by 4. withdraw from escrow gives 422. pay_for from loan: spend category 'Paid for resident · Phone bill', from_to=payee; out went up by exactly 5 and out_parts.program by 5, with no double count from the ledger row. /fin/recap returns 200. These all return 422: insufficient balance, a blank note, a blank payee on pay_for, amount 0. Unknown resident gives 404. Partner gets 403. A new staff user without move_money gets 403, then 201 once move_money is granted. move_money is in STAFF_PERMS and in /console/meta. UI as SA: move-money-open sits next to Log paycheck. The from/to selects show balances, and pay_for adds Line of Credit with the amount owed. withdraw offers only Cash in Hand and Savings; loan_add has no From. Submit stays disabled while the form is empty, while the note is missing, while the amount is over the balance (the warning 'Cash in Hand only has $402.63' shows) and while pay_for has no payee. Saved a transfer of 1.50, a loan repay of 2 from Savings and a pay_for of 3 from the loan. Each showed a toast, the balance cards updated in place (Cash 402.63->401.13, Savings 486.41->487.91->485.91, LOC owed 1529.55->1527.55->1530.55), and the ledger list showed the 5 rows. A staff user without move_money doesn't see the button (Log paycheck is still shown). The partner (temporary assignment) sees neither. After move_money was granted, the staff user sees the button and a withdraw of $1 worked in the UI (Cash 401.13->400.13).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Move money form", "issues": [
+        "'Date paid' (move-money-date) uses the browser's built-in date picker (mm/dd/yyyy), not the shadcn calendar used elsewhere.",
+        "Pay down Line of Credit with an amount over both the source balance and the amount owed only shows the source-balance warning. Fine, but the warning about what's owed only appears once the amount fits the source."
+      ]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_moves.py", "/app/backend/tests/ui_move_money_fixture.py", "/app/test_reports/pytest/pytest_iter197.xml"],
+  "action_items": [
+    "Medium: if a pay_for or withdraw ledger row is later archived, deleted or voided through row admin (or archive_center), the linked fin_program_spend row (txn_id) is left alone. It keeps counting in Money Out and in the Finance Report even though the resident's money was put back. Cascade archive/delete/void to fin_program_spend where txn_id matches.",
+    "Optional: use the shadcn date picker for 'Date paid'."
+  ],
+  "critical_code_review_comments": [
+    "moves.py only checks has(user,'move_money'). It doesn't check that the staff user can see this resident (case manager or house scope), so any staff user with the permission can move money for any resident by id. Confirm this is intended.",
+    "The balance check and the inserts aren't atomic (derive_balances, then post_row). Two moves sent at the same time can both pass and overdraw a bucket. The frontend busy flag only stops double-clicks.",
+    "body.date only sets the spend row's date/earned. The ledger row is always created now, so a back-dated pay_for shows up in the Finance Report month for the date given while the resident ledger shows today. Future dates are also accepted.",
+    "Both from_bucket and to_bucket are free strings, but they are checked against allowed lists, so that's OK. The category isn't validated and ends up straight in the spend category text."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_moves.py", "/app/backend/tests/ui_move_money_fixture.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None kept. All fin_transactions with reason ^TEST_ (8 from pytest, 6 from the UI) and fin_program_spend rows with TEST_ (2+2) were deleted, and rebuild_balances was run for James Shaw. His balances are back to baseline (checking 402.63, savings 486.41, loan -1529.55, escrow 40, program_fee 1257.5). The temporary staff users (test_move_money_staff@, test_move_money_ui_staff@) and par_assignments test-mm-ui-assign were removed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a && . ./.env && set +a && REACT_APP_BACKEND_URL=$(grep REACT_APP_BACKEND_URL ../frontend/.env|cut -d= -f2) python -m pytest tests/test_fin_moves.py -n 0 (it cleans up after itself and creates and removes its own staff user). For UI: python3 tests/ui_move_money_fixture.py setup cao,case_manager,house_manager creates a staff user with PIN 135790 plus a partner assignment; use 'perms <csv>' to change permissions and 'teardown' to remove. UI path: nex_token in localStorage > /admin > nds-cap-pop-cap_00 > campus-residents-search 'Shaw' > campus-resident-row-{rid} > resident-tab-financial > move-money-open. The ledger is collapsed: financial-ledger-toggle.",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810; QA Partner qa.partner@theexchangealliance.org / 123456"
+}

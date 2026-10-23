@@ -20,7 +20,7 @@ import ResidentArchiveTab from "./ResidentArchiveTab";
 import { LifePassPin } from "@/components/nds/windows/pillar/LifePassPin";
 import ResidentCards from "@/components/nds/windows/resident/ResidentCards";
 import { StartSessionButton } from "@/components/nds/StartSessionButton";
-import { useCompactLayout } from "@/lib/compactLayout";
+import { useAuth } from "@/lib/auth";
 
 const TABS = [
   ["profile", "Profile", ProfileTab],
@@ -37,12 +37,19 @@ const TABS = [
   ["reviews", "Reviews", ReviewsTab],
   ["archive", "Archive", ResidentArchiveTab],
 ];
+// Partners only get the cards their partner permissions cover; notes, memos and archive stay staff-only.
+const PARTNER_PERM = { profile: "view_resident_profile", phase: "view_resident_profile", calendar: "view_resident_profile", checkins: "view_resident_profile",
+  documents: "view_resident_profile", vocation: "view_resident_pillar", roadmap: "view_resident_pillar", lifeskills: "view_resident_pillar",
+  reviews: "view_resident_pillar", financial: "view_resident_finance" };
 
 export default function ResidentDetail({ residentId, onBack, onChanged, focus }) {
   const [resident, setResident] = useState(null);
   const [error, setError] = useState(null);
-  const { compact } = useCompactLayout();
-  const [tab, setTab] = useState(focus?.tab || (compact ? null : "profile"));
+  const { user } = useAuth();
+  const granted = user?.partner_permissions || [];
+  const tabs = user?.role === "partner_user" ? TABS.filter(([id]) => granted.includes(PARTNER_PERM[id])) : TABS;
+  const [tab, setTab] = useState(null);
+  useEffect(() => setTab(null), [residentId]);
 
   const [docCount, setDocCount] = useState(null);
   const load = () => {
@@ -52,8 +59,8 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
   useEffect(() => { load(); }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = () => { load(); onChanged?.(); };
-  const [, tabLabel, Active] = TABS.find(([id]) => id === (tab || "profile"));
-  const cards = compact && !tab;
+  const [, tabLabel, Active] = tabs.find(([id]) => id === tab) || [];
+  const cards = !Active;
   const scroller = React.useRef(null);
   const lastTop = React.useRef(0);
   const box = () => {
@@ -61,7 +68,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
     return document.scrollingElement;
   };
   const openTab = (id) => { const el = box(); if (el) lastTop.current = el.scrollTop; setTab(id); };
-  React.useLayoutEffect(() => { const el = box(); if (el && compact) el.scrollTop = cards ? lastTop.current : 0; }, [cards]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useLayoutEffect(() => { const el = box(); if (el) el.scrollTop = cards ? lastTop.current : 0; }, [cards]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div data-testid="resident-detail" className="flex flex-col h-full" style={{ minHeight: "520px" }}>
@@ -93,28 +100,17 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
         )}
         {resident && <ArchivePanel resident={resident} onChanged={refresh} />}
         {resident && tab === "profile" && resident.status !== "archived" && <div className="mt-3"><LifePassPin residentId={resident.id} /></div>}
-        {!compact && <div role="tablist" className="mt-3 flex flex-wrap gap-1">
-          {TABS.map(([id, label]) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-              data-testid={`resident-tab-${id}`}
-              className={`px-3 py-1.5 font-mono text-[10px] tracking-[0.18em] uppercase border-b-2 transition-colors whitespace-nowrap ${
-                tab === id ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted hover:text-nex-silver"}`}>
-              {label}
-            </button>
-          ))}
-        </div>}
       </div>
       <div ref={scroller} className="flex-1 overflow-y-auto p-5">
         {error ? <p className="text-red-300 text-sm">{error}</p>
           : !resident ? <div className="flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
-          : cards ? <ResidentCards residentId={residentId} tabs={TABS} onOpen={openTab} />
+          : cards ? (tabs.length ? <ResidentCards residentId={residentId} tabs={tabs} onOpen={openTab} />
+            : <p data-testid="resident-cards-none" className="text-sm text-nex-muted">You don't have access to any sections for this resident.</p>)
           : <>
-            {compact && (
-              <button type="button" onClick={() => setTab(null)} data-testid="resident-cards-back"
-                className="mb-4 inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">
-                <ArrowLeft className="h-3.5 w-3.5" /> All cards · <span className="text-nex-silver">{tabLabel}</span>
-              </button>
-            )}
+            <button type="button" onClick={() => setTab(null)} data-testid="resident-cards-back"
+              className="mb-4 inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold hover:text-nex-goldbright transition-colors">
+              <ArrowLeft className="h-3.5 w-3.5" /> All cards · <span className="text-nex-silver">{tabLabel}</span>
+            </button>
             <Active resident={resident} onChanged={refresh} focus={focus} />
           </>}
       </div>

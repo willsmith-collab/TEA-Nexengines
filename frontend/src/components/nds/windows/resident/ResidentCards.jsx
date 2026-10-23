@@ -33,14 +33,14 @@ export default function ResidentCards({ residentId, tabs, onOpen }) {
   const [live, setLive] = useState({});
   useEffect(() => { reApi.get(`/residents/${residentId}/cards`).then(setLive).catch(() => setLive({})); }, [residentId]);
   return (
-    <div data-testid="resident-cards" className="grid grid-cols-1 md:grid-cols-2 gap-3">
+    <div data-testid="resident-cards" className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
       {tabs.map(([id, label]) => {
         const [Icon, tone, desc] = META[id] || [BookOpen, "system", ""];
         const t = TONES[tone];
         const s = live[id];
         return (
           <button key={id} type="button" onClick={() => onOpen(id)} data-testid={`resident-card-${id}`}
-            className="nds-cap-tile relative overflow-hidden bg-[rgba(17,26,46,0.75)] border border-white/[0.08] shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] text-left pt-4 pb-3 px-4 flex flex-col gap-2 active:scale-[0.99] transition-transform">
+            className="nds-cap-tile relative overflow-hidden bg-[rgba(17,26,46,0.75)] border border-white/[0.08] shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] text-left pt-4 pb-3 px-4 flex flex-col gap-2 hover:-translate-y-0.5 active:scale-[0.99] transition-transform duration-300">
             <span className={`absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r ${t.bar}`} />
             <div className="flex items-start justify-between gap-2">
               <div className={`w-8 h-8 grid place-items-center rounded-lg border border-slate-800 bg-navy-950 ${t.icon}`}><Icon className="w-3.5 h-3.5" strokeWidth={1.8} /></div>
