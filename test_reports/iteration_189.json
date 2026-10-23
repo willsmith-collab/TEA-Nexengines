@@ -1,0 +1,24 @@
+{
+  "summary": "Tested that Finance Report period cards follow the selected period, the bad-intake fallback and migration, and that an unlocked statement still drives the cards. Backend: new test_fin_period_cards.py 10/10 passed; regression test_flow_statement_truth.py 16 passed and 1 skipped (the same skip as iteration 188). /flow/dues values: May LOC 2573.8, active 17, owed to landlord 0; Jul LOC 31240.57, active 41, owed 6489.11; Oct LOC 28058.31, active 38, owed 14975.1. All match the expected numbers. week=2026-07-17 gives LOC 27535.57, active 41. In May every resident has the same or fewer weeks than in October, and no resident has more than 200 weeks. GET /dues/{rid}?month=2026-07 stops at 2026-07-31, and its weeks and LOC match the list. With no params it returns the full stay. Turning a rent deferral on and off added $175 to rent_deferred, then put LOC back exactly. Recap open items: May has 0 pending invoices, Oct has 31 ($27,484.15). Unit checks of move_in passed: 1978 intake, future intake, a valid intake, and a null intake. fix_bad_intake on a TEST_ resident set intake_date to the created date and kept intake_date_was=1978-10-02 plus the reason; the test resident was then deleted. After unlocking, May flow was still in 5168.45 / out 16027.61 / internal 6374.32 and dues rent_collected was 1925; the statement was then re-locked. Dues-check May totals: pdf 1925/1286, app 2275/1536. Frontend: the Rent & CM card (flow-dues-card-loc) shows $2,573.80 / $31,240.57 / $28,058.31 for May / Jul / Oct, and counts and owed-to-landlord change with it. The Dues view lists 38 residents in Oct and 17 in May, and stays on that view and refreshes when the month changes. In the resident view (Richard Brazee), the last week shown is Jul 31 for Jul and May 29 for May, and the view refreshes in place on a month switch. Recap open items change by month. The lock box text when unlocked reads 'Every Finance Report card for 2026-05 is already built from this PDF...'. Unlocking and re-locking through the UI worked. May home still shows $5,168.45 / $16,027.61 / $6,374.32. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "StatementReview delete/replace prompts", "issues": ["The delete prompt only says \"<month>'s cards go back to the ledger\" when d.locked is true. Now that any ready statement drives the cards, deleting an UNLOCKED ready statement also moves the cards back to the ledger, so the prompt text should say this even when unlocked. The same applies to the replace confirm text."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_period_cards.py", "/app/test_reports/pytest/pytest_period_cards.xml"],
+  "action_items": ["(Minor) Update the StatementReview delete/replace confirm text so it also mentions that the cards fall back to the ledger for unlocked ready statements."],
+  "critical_code_review_comments": [
+    "recap._open_items filters by created_at <= period end but uses each item's current status. So for a past month it shows items created by then that are still open today, not items that were open at the end of that month. This is acceptable, but the label could be clearer.",
+    "The preview DB has no resident with a 1978 intake and no resident with intake_date_was. The migration was verified only on a TEST_ record. The real bad record is presumably in production.",
+    "In the resident week view, the card count can be higher than the 'N weeks' figure because paid weeks outside the stay are listed with due=false (for example, Richard Brazee in Jul shows 12 cards for 11 weeks). This is existing behaviour, but it may confuse users."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_period_cards.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "TEST_ resident inserted and deleted inside test_fix_bad_intake. One deferral toggled on and off (restored).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run with: REACT_APP_BACKEND_URL=... pytest tests/test_fin_period_cards.py (pytest.ini uses xdist; add -n 0 to see prints). The test unlocks the May statement a1f2d339 and re-locks it in a finally block; it is LOCKED at the end (verified in the DB). Finance Report = nds-cap-pop-cap_fin_15 > flow-month-select > flow-open-dues > flow-dues-filter-all > flow-dues-res-{id}. Statements = flow-open-statements > flow-statement-{id} > stmt-lock-box/stmt-unlock/stmt-lock. Recap = nds-cap-pop-cap_fin_16 > fin-recap-scope-month > fin-recap-period > fin-recap-open-items. The week-mode toggle button wasn't found with get_by_role('button', name='Week'); week mode was tested via the API only."
+}

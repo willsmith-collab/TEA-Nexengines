@@ -110,13 +110,13 @@ function FileTools({ d, onReplaced, onDeleted }) {
   const [busy, setBusy] = useState(false);
   const replace = async (file) => {
     if (!file) return;
-    if (!window.confirm(`Replace "${d.filename}" with "${file.name}"? The current upload and its review notes are deleted${d.locked ? `, and ${d.header.month} unlocks until you review and lock the new one` : ""}. Records you already added or fixed stay in the app.`)) { ref.current.value = ""; return; }
+    if (!window.confirm(`Replace "${d.filename}" with "${file.name}"? The current upload and its review notes are deleted, and ${d.header.month}'s cards follow the new PDF once it's read. Records you already added or fixed stay in the app.`)) { ref.current.value = ""; return; }
     setBusy(true);
     try { const n = await finApi.upload(`/statements/${d.id}/replace`, file); toast.success("Corrected PDF uploaded · reading it now"); onReplaced?.(n.id); }
     catch (e) { toast.error(finErr(e)); } finally { setBusy(false); if (ref.current) ref.current.value = ""; }
   };
   const remove = async () => {
-    if (window.prompt(`Delete the uploaded ${d.header.month} statement "${d.filename}"?${d.locked ? ` ${d.header.month}'s cards go back to the ledger.` : ""} Records you already added or fixed stay. Type DELETE to confirm.`, "") !== "DELETE") return;
+    if (window.prompt(`Delete the uploaded ${d.header.month} statement "${d.filename}"?$ ${d.header.month}'s cards go back to the app's own records. Records you already added or fixed stay. Type DELETE to confirm.`, "") !== "DELETE") return;
     setBusy(true);
     try { await finApi.del(`/statements/${d.id}`); toast.success("Statement deleted"); onDeleted?.(); } catch (e) { toast.error(finErr(e)); setBusy(false); }
   };
