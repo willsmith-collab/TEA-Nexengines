@@ -20,7 +20,7 @@ def _slots(start: date, end: date, step: str) -> list:
     out, d = [], start
     while d <= end:
         e = d if step == "day" else min(d + timedelta(days=6 - d.weekday()), end) if step == "week" else min((d.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1), end)
-        out.append({"week_start": d.isoformat(), "week_end": e.isoformat(), "inflow": 0.0, "outflow": 0.0})
+        out.append({"week_start": d.isoformat(), "week_end": e.isoformat(), "inflow": 0.0, "outflow": 0.0, "internal": 0.0})
         d = e + timedelta(days=1)
     return out
 
@@ -35,7 +35,7 @@ async def _trend(rows: list, start: date, end: date, step: str) -> list:
             if w["week_start"] <= x["effective_date"] <= w["week_end"]:
                 agg[x["category"]]["in" if x["direction"] == "credit" else "out"] += x["amount"]
         sm = FLOW["summary"](agg)
-        w["inflow"], w["outflow"] = sm["in"], sm["out"]
+        w["inflow"], w["outflow"], w["internal"] = sm["in"], sm["out"], sm["internal"]
     return slots
 
 
@@ -78,7 +78,7 @@ def build(db, get_user) -> APIRouter:
         trend = await _trend(rows, start, end, step)
         return {"as_of": end.isoformat(), "label": label, "scope": "week" if week else "month" if month else "all", "step": step,
                 "date_from": start.isoformat(), "date_to": end.isoformat(), "balances": await _balances(db, end.isoformat()), "trend": trend,
-                "totals": {"inflow": round(sum(w["inflow"] for w in trend), 2), "outflow": round(sum(w["outflow"] for w in trend), 2)},
+                "totals": {"inflow": round(sum(w["inflow"] for w in trend), 2), "outflow": round(sum(w["outflow"] for w in trend), 2), "internal": round(sum(w["internal"] for w in trend), 2)},
                 "open_items": await _open_items(db), "recent": recent}
 
     return r

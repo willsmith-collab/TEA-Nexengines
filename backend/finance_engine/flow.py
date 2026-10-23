@@ -22,7 +22,7 @@ CATS = [
     ("accounts", "Cash & rent escrow", "In", "Out", "Cash in hand and rent escrow"),
     ("rent", "Rent", "Withheld", "Paid to landlord", "Rent withheld from pay and checks written to the landlord"),
     ("payouts", "Resident payouts", "In", "Out", "Net wages paid to residents, session payouts and disbursements"),
-    ("spending", "Program & staff spending", "Reclaimed", "Spent", "Envelope, staff receipts and program spending (staff payroll left out)"),
+    ("spending", "Program & staff spending", "Reclaimed", "Spent", "Envelope, staff receipts, program spending and staff payroll"),
     ("archive", "Archive moves", "Returned", "Swept", "Balances moved when a resident is archived or returns"),
 ]
 CAT_KEYS = [c[0] for c in CATS]
@@ -184,7 +184,7 @@ def build(db, get_user) -> APIRouter:
         rows = [x for x in await rows_in(f, t, flt, proj, recv) if not in_locked_(stmts, x["effective_date"])]
         for x in rows:
             x["category"] = cat_of(x)
-        rows += await statement_rows(db, stmts, f, t)
+        rows += await statement_rows(db, stmts, f, t, cards=True)
         rows += [x for x in await extra_rows(db, f, t) if not in_locked_(stmts, x["effective_date"])]
         return rows
 
@@ -197,9 +197,19 @@ def build(db, get_user) -> APIRouter:
         return agg
 
     def summary(agg: dict) -> dict:
-        money_in = agg["paychecks"]["in"] - agg["paychecks"]["out"] + agg["accounts"]["in"] + agg["loans"]["in"]
-        money_out = agg["loans"]["out"] + agg["savings"]["out"] + agg["accounts"]["out"] + agg["payouts"]["out"] + agg["rent"]["out"] + agg["spending"]["out"]
-        return {"in": _r(money_in), "out": _r(money_out)}
+        """Actual cash only (same as the statement PDF): in = employer pay received; out = resident payouts, landlord checks,
+        program & staff spending. Everything else moved money between buckets without crossing the program boundary."""
+        money_in = agg["paychecks"]["in"] - agg["paychecks"]["out"]
+        money_out = agg["payouts"]["out"] - agg["payouts"]["in"] + agg["rent"]["out"] + agg["spending"]["out"] - agg["spending"]["in"]
+        return {"in": _r(money_in), "out": _r(money_out), "internal": _r(sum(v["amount"] for v in internal(agg)))}
+
+    def internal(agg: dict) -> list:
+        return [{"key": k, "label": lbl, "amount": _r(v)} for k, lbl, v in (
+            ("rent", "Rent withheld from pay", agg["rent"]["in"]), ("cm", "Case management & program fees", agg["fees"]["in"] - agg["fees"]["out"]),
+            ("saved", "Saved", agg["savings"]["in"]), ("unsaved", "Savings withdrawn", agg["savings"]["out"]),
+            ("loc_out", "Line of credit extended", agg["loans"]["out"]), ("loc_in", "Line of credit repaid", agg["loans"]["in"]),
+            ("deposit", "Resident account deposits", agg["accounts"]["in"]), ("withdrawal", "Resident account withdrawals", agg["accounts"]["out"]),
+            ("ncn", "NCN & penalties", agg["penalties"]["in"] + agg["penalties"]["out"]))]
 
     FLOW.update(card_rows=card_rows, summary=summary)
 
@@ -228,11 +238,14 @@ def build(db, get_user) -> APIRouter:
         held, pheld = await held_at(t), await held_at(pt)
         cats = [{"key": k, "label": lbl, "in_label": il, "out_label": ol, "hint": h, "in": _r(agg[k]["in"]), "out": _r(agg[k]["out"]),
                  "net": _r(agg[k]["in"] - agg[k]["out"]), "count": agg[k]["count"]} for k, lbl, il, ol, h in CATS]
+        from .statements import locked  # noqa: PLC0415
+        stmt = next(({"id": x["id"], "month": x["header"]["month"]} for x in await locked(db) if x["header"]["period_start"] <= t and x["header"]["period_end"] >= f), None)
         hsum = lambda h: _r(sum(h.get(b, 0) for b in HELD))  # noqa: E731
         return {"month": month, "week": week and t, "kind": "week" if week else "month", "label": label, "date_from": f, "date_to": t, "categories": cats,
                 "summary": {**summary(agg), "held": hsum(held), "loans_out": _r(-held.get("loan", 0)), "held_by_bucket": {b: held.get(b, 0) for b in HELD}},
                 "previous": {**summary(pagg), "held": hsum(pheld), "loans_out": _r(-pheld.get("loan", 0))},
-                "attention": len(await attention_items(f, t))}
+                "attention": len(await attention_items(f, t)),
+                "internal": internal(agg), "statement": stmt}
 
     async def rows_view(rows: list) -> list:
         nm = await names([x["resident_id"] for x in rows])

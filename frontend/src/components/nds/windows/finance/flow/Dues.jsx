@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Home, Search, Briefcase, ChevronDown, ChevronUp } from "lucide-react";
+import { Home, Search, Briefcase, ChevronDown, ChevronUp, FileCheck2 } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, money } from "@/lib/financeApi";
 import { Chip, Empty, ErrorBox, field, Loading, useLoad } from "@/components/nds/windows/finance/parts";
@@ -67,7 +67,7 @@ function LandlordBox({ d }) {
 }
 
 /** Who owes what: totals plus every active resident as a card, Line of Credit first. */
-export function DuesView({ params, onResident }) {
+export function DuesView({ params, onResident, onCheck }) {
   const [s, load] = useLoad(() => finApi.get("/flow/dues", params), []);
   const per = params.week ? "week" : "month";
   const [q, setQ] = useState("");
@@ -80,6 +80,8 @@ export function DuesView({ params, onResident }) {
   const rows = d.residents.filter((x) => (!t || x.name.toLowerCase().includes(t)) && (only === "all" || (only === "behind" ? x.rent_weeks_behind || x.cm_weeks_behind : only === "rent" ? x.rent_weeks_behind : x.cm_weeks_behind)));
   return (
     <div className="space-y-5" data-testid="flow-dues">
+      {onCheck && <button type="button" onClick={onCheck} data-testid="flow-dues-open-check" className="w-full text-left p-4 rounded-md border border-nex-gold/30 bg-nex-gold/[0.04] hover:bg-nex-gold/10 transition-colors flex items-center gap-3">
+        <FileCheck2 className="h-5 w-5 text-nex-gold" /><div className="flex-1"><div className="text-nex-silver font-semibold">Check against the statement PDF</div><div className="text-xs text-nex-muted">See every entry counted as rent or case management this month, which aren't in the PDF, and archive or delete them</div></div></button>}
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
         <Box testid="flow-dues-rent-month" label={`Rent collected this ${per}`} value={money(m.rent_collected)} sub={`+ ${money(m.rent_pending)} awaiting employer · due ${money(m.rent_expected)} · $175 / week${m.rent_deferred ? ` · ${money(m.rent_deferred)} deferred` : ""}`} tone="text-sky-200" />
         <LandlordBox d={d.to_date} />

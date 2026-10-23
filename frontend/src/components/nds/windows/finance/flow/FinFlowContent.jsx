@@ -11,6 +11,8 @@ import { PullReport } from "@/components/nds/windows/finance/flow/PullReport";
 import { DuesCard, DuesResident, DuesView } from "@/components/nds/windows/finance/flow/Dues";
 import { StatementCard, StatementList } from "@/components/nds/windows/finance/flow/StatementList";
 import { StatementReview } from "@/components/nds/windows/finance/flow/StatementReview";
+import { DuesCheck } from "@/components/nds/windows/finance/flow/DuesCheck";
+import { InternalCard } from "@/components/nds/windows/finance/flow/InternalCard";
 
 function Stat({ label, value, prev, hint, Icon, tone, testid, per }) {
   const diff = value - prev;
@@ -43,12 +45,14 @@ function Home({ d, go, params }) {
   const p = d.previous;
   return (
     <div className="space-y-6" data-testid="flow-home">
+      {d.statement && <div data-testid="flow-statement-badge" className="text-xs text-emerald-200 px-3 py-2 rounded-md border border-emerald-400/30 bg-emerald-500/[0.05]">Built from the locked {d.statement.month} statement PDF — money in, money out and internal moves match it line for line.</div>}
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
-        <Stat per={d.kind} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} Icon={TrendingUp} tone="text-emerald-300" hint="Paychecks earned, deposits and line of credit repayments" />
-        <Stat per={d.kind} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} Icon={TrendingDown} tone="text-red-300" hint="Line of credit extended, savings withdrawn, cash and payouts" />
+        <Stat per={d.kind} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} Icon={TrendingUp} tone="text-emerald-300" hint="Actual cash received · employer payments for resident labor" />
+        <Stat per={d.kind} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} Icon={TrendingDown} tone="text-red-300" hint="Actual cash paid out · resident payouts, landlord checks, program & staff spending (payroll included)" />
         <Stat per={d.kind} testid="flow-stat-held" label="Held for residents" value={s.held} prev={p.held} Icon={PiggyBank} tone="text-nex-gold" hint={`End-of-${d.kind} savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
         <Stat per={d.kind} testid="flow-stat-loans" label="Line of credit outstanding · ledger" value={s.loans_out} prev={p.loans_out} Icon={Landmark} tone="text-sky-300" hint={`What residents still owe on their line of credit at the end of the ${d.kind}`} />
       </div>
+      <InternalCard items={d.internal} total={s.internal} prev={p.internal} per={d.kind} />
       <div className="grid gap-3 md:grid-cols-2">
         <button type="button" onClick={() => go({ v: "attention" })} data-testid="flow-open-attention"
           className={`text-left p-5 rounded-md border transition-colors flex items-center gap-4 ${d.attention ? "border-orange-400/40 bg-orange-500/[0.06] hover:bg-orange-500/10" : "border-emerald-400/30 bg-emerald-500/[0.05]"}`}>
@@ -90,7 +94,7 @@ function PeriodBar({ mode, setMode, items, value, setValue }) {
   );
 }
 
-const TITLE = { attention: "Needs attention", report: "Pull a report", txn: "Entry detail", dues: "Rent & case management", statements: "Monthly statement check", statement: "Statement review" };
+const TITLE = { attention: "Needs attention", report: "Pull a report", txn: "Entry detail", dues: "Rent & case management", statements: "Monthly statement check", statement: "Statement review", dues_check: "Rent & case mgmt vs PDF" };
 
 /** Finance Report — one month or week at a time, as cards: in / out / held, categories, needs attention, fixes, reports. */
 export default function FinFlowContent() {
@@ -109,7 +113,7 @@ export default function FinFlowContent() {
   if (ms.error) return <ErrorBox testid="flow-error" error={ms.error} />;
   if (ov.error) return <ErrorBox testid="flow-error" error={ov.error} onRetry={reload} />;
   if (!value || !ov.data) return <Loading testid="flow-loading" label={`Building the ${mode}…`} />;
-  const keep = (st) => (["dues", "dues_res", "report", "attention", "statements", "statement"].includes(st[st.length - 1]?.v) ? st : []);
+  const keep = (st) => (["dues", "dues_res", "dues_check", "report", "attention", "statements", "statement"].includes(st[st.length - 1]?.v) ? st : []);
   const setValue = (m) => { finPref.set(`flow_${mode}`, m); setPicked(m); setStack(keep); };
   const setMode = (m) => { finPref.set("flow_mode", m); setModeRaw(m); setPicked(finPref.get(`flow_${m}`, "")); setStack(keep); };
   const go = (v) => setStack((s) => [...s, v]);
@@ -126,7 +130,8 @@ export default function FinFlowContent() {
       </div>
       <div className={`flex-1 overflow-y-auto p-5 transition-opacity ${ov.loading ? "opacity-40 pointer-events-none" : ""}`} aria-busy={ov.loading} data-testid="flow-body">
         {!top && <Home d={ov.data} go={go} params={params} />}
-        {top?.v === "dues" && <DuesView key={pkey} params={params} onResident={(x) => go({ v: "dues_res", id: x.id, name: x.name })} />}
+        {top?.v === "dues" && <DuesView key={pkey} params={params} onResident={(x) => go({ v: "dues_res", id: x.id, name: x.name })} onCheck={mode === "month" ? () => go({ v: "dues_check" }) : null} />}
+        {top?.v === "dues_check" && <DuesCheck key={pkey} month={mode === "month" ? value : value.slice(0, 7)} />}
         {top?.v === "dues_res" && <DuesResident rid={top.id} />}
         {top?.v === "statements" && <StatementList onOpen={(x) => go({ v: "statement", id: x.id })} />}
         {top?.v === "statement" && <StatementReview key={top.id} id={top.id} onReplaced={(nid) => setStack((st) => [...st.slice(0, -1), { v: "statement", id: nid }])} onDeleted={() => setStack((st) => st.slice(0, -1))} />}

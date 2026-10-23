@@ -339,14 +339,15 @@ async def locked(db) -> list:
     return await db[COLL].find({"locked": True, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "header": 1, "lines": 1}).to_list(100)
 
 
-async def statement_rows(db, stmts: list, f: str, t: str) -> list:
-    """Each cash line of the locked statements in [f, t], shaped like a ledger row for the Finance Report cards."""
+async def statement_rows(db, stmts: list, f: str, t: str, cards: bool = False) -> list:
+    """Each line of the locked statements in [f, t], shaped like a ledger row. Cards (cash in / out / internal) count every
+    line exactly as the PDF does, staff payroll and test lines included; balances leave those out."""
     res = await _residents(db)
     out = []
     for st in stmts:
         for x in st["lines"]:
             d = x["date_moved"] or x["date_earned"]
-            if not d or not f <= d <= t or x["section"] in (4, 5, 6) or "test" in (x["resident"] or "").lower() or (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "")):
+            if not d or not f <= d <= t or x["section"] in (4, 5, 6) or (not cards and ("test" in (x["resident"] or "").lower() or (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "")))):
                 continue
             if x["kind"] in ("deposit", "withdrawal"):
                 cat = "savings" if "savings" in x["from_to"].lower() else "accounts"
@@ -368,9 +369,8 @@ async def extra_rows(db, f: str, t: str) -> list:
         out.append({"id": f"ll:{y['id']}", "from_statement": True, "effective_date": y["occurred_at"][:10], "created_at": y["occurred_at"], "resident_id": None, "resident_name": "—",
                     "category": "rent", "direction": "debit", "amount": y["amount"], "bucket": "rent", "type": "landlord", "type_label": "Landlord rent payment", "description": y.get("notes") or ""})
     async for y in db[SPEND].find({"archived": {"$ne": True}, "date": {"$gte": f, "$lte": t}}, {"_id": 0}):
-        if not SKIP_PAYROLL.search(y.get("description") or ""):
-            out.append({"id": f"sp:{y['id']}", "from_statement": True, "effective_date": y["date"], "created_at": f"{y['date']}T12:00:00+00:00", "resident_id": None, "resident_name": "—",
-                        "category": "spending", "direction": "debit", "amount": y["amount"], "bucket": "spending", "type": "spend", "type_label": y["category"], "description": y.get("description") or ""})
+        out.append({"id": f"sp:{y['id']}", "from_statement": True, "effective_date": y["date"], "created_at": f"{y['date']}T12:00:00+00:00", "resident_id": None, "resident_name": "—",
+                    "category": "spending", "direction": "debit", "amount": y["amount"], "bucket": "spending", "type": "spend", "type_label": y["category"], "description": y.get("description") or ""})
     return out
 
 

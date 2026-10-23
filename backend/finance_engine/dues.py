@@ -82,7 +82,7 @@ def _iso_friday(iso_week: str) -> date:
 
 
 def _blank():
-    return {"rent": 0.0, "cm": 0.0, "rent_pending": 0.0, "cm_pending": 0.0, "source": None, "invoices": []}
+    return {"rent": 0.0, "cm": 0.0, "rent_pending": 0.0, "cm_pending": 0.0, "source": None, "invoices": [], "refs": []}
 
 
 async def _paid(db, rid: str | None = None) -> dict:
@@ -105,14 +105,16 @@ async def _paid(db, rid: str | None = None) -> dict:
         v, need = out[r][w], {"cm": CM, "rent": RENT}
         v["source"] = "invoice"
         for amt, i in sorted(items, key=lambda z: -z[0]):
-            left, done = amt, i["status"] == "paid"
+            left, done, got = amt, i["status"] == "paid", {}
             for k in ("cm", "rent"):
                 take = min(left, need[k])
                 need[k] -= take
                 left -= take
                 v[k if done else f"{k}_pending"] += take
+                got[k] = take if done else 0.0
+            v["refs"].append({"kind": "invoice", "id": i["id"], "label": f"Labor invoice #{i.get('invoice_number')}", **got})
             v["invoices"].append({"number": i.get("invoice_number"), "amount": round(amt, 2), "settled": done})
-    async for p in db[C["paychecks"]].find({**q, "status": "verified", "archived": {"$ne": True}}, {"_id": 0, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1}):
+    async for p in db[C["paychecks"]].find({**q, "status": "verified", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "employer": 1, "gross_amount": 1, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1}):
         sp, d = p.get("split") or {}, received(p)
         pe = _d(p.get("pay_period_end"))
         if pe and any(a <= pe <= b for a, b in worked.get(p["resident_id"], [])):
@@ -122,10 +124,15 @@ async def _paid(db, rid: str | None = None) -> dict:
             v["source"] = "paycheck"
             v["rent"] += sp.get("rent", 0) or 0
             v["cm"] += sp.get("case_management", 0) or 0
+            v["refs"].append({"kind": "paycheck", "id": p["id"], "label": f"{p.get('employer') or 'Paycheck'} · gross ${p.get('gross_amount') or 0:,.2f} · period ending {p.get('pay_period_end')}",
+                              "rent": sp.get("rent", 0) or 0, "cm": sp.get("case_management", 0) or 0})
     async for o in db[OVR].find({**q, "deleted_at": None, "column": {"$in": ["rent_collected", "cm_collected"]}, "value": {"$gt": 0}}, {"_id": 0}):
         k = "rent" if o["column"] == "rent_collected" else "cm"
         v = out[o["resident_id"]][_iso_friday(o["iso_week"])]
         v[k], v[f"{k}_pending"], v["override"] = o["value"], 0.0, True
+        for x in v["refs"]:
+            x[k] = 0.0
+        v["refs"].append({"kind": "override", "id": o["id"], "label": f"Old-site {'rent' if k == 'rent' else 'case management'} amount · {o['iso_week']}", "rent": 0.0, "cm": 0.0, k: o["value"]})
         v["source"] = v["source"] or "override"
     return out
 

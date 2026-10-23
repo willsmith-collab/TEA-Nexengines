@@ -74,10 +74,11 @@ export default function FinRecapContent() {
   return (
     <div data-testid="fin-recap-content" className={`h-full overflow-y-auto p-5 space-y-6 transition-opacity ${state.loading ? "opacity-50" : ""}`}>
       <ScopeBar scope={scope} setScope={setScope} value={value} setValue={setValue} />
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div className="p-3 rounded-md border border-white/10 bg-white/[0.03]"><div className="nds-label-dim text-[9px]">Period</div><div className="text-sm text-nex-silver" data-testid="fin-recap-label">{per}</div></div>
         <div className="p-3 rounded-md border border-white/10 bg-white/[0.03]"><div className="nds-label-dim text-[9px]">Inflows</div><div className="font-mono text-emerald-300" data-testid="fin-recap-inflow">{money(d.totals.inflow)}</div></div>
         <div className="p-3 rounded-md border border-white/10 bg-white/[0.03]"><div className="nds-label-dim text-[9px]">Outflows</div><div className="font-mono text-red-300" data-testid="fin-recap-outflow">{money(d.totals.outflow)}</div></div>
+        <div className="p-3 rounded-md border border-white/10 bg-white/[0.03]"><div className="nds-label-dim text-[9px]">Internal moves · no cash</div><div className="font-mono text-sky-200" data-testid="fin-recap-internal">{money(d.totals.internal)}</div></div>
       </div>
       <div className="flex items-center"><span data-testid="fin-recap-asof" className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">Balances as of {d.as_of}</span>
         <button type="button" onClick={load} data-testid="fin-recap-refresh" aria-label="Refresh" className="ml-auto p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button></div>
