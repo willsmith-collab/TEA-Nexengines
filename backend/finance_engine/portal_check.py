@@ -253,8 +253,11 @@ def build(db, get_user) -> APIRouter:
         if "landlord_payments" not in rp:  # uploaded before landlord payments were read: read them from the stored PDF
             from pypdf import PdfReader  # noqa: PLC0415
             from documents import get_object  # noqa: PLC0415
-            data, _ = get_object(rp["storage_path"])
-            got = parse([p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages])
+            try:
+                data, _ = get_object(rp["storage_path"])
+                got = parse([p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages])
+            except Exception as e:  # noqa: BLE001
+                raise HTTPException(status_code=409, detail="Couldn't re-open this report's PDF — upload it again") from e
             upd = {"header": got["header"], "landlord_payments": got["landlord_payments"], "reimbursables": got["reimbursables"]}
             await db[COLL].update_one({"id": rid}, {"$set": upd})
             rp |= upd

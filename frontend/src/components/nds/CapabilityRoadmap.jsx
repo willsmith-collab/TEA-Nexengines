@@ -95,6 +95,7 @@ const counterText = (cfg, ops) => {
 };
 
 export default function CapabilityRoadmap() {
+  const partnerDesk = useAuth().user?.role === "partner_user";
   const { currentVertical, capMetrics } = useNexOs();
   const { fireTileAction, openTileEditor } = useNdsEditor();
   const ops = useOps();
@@ -292,9 +293,9 @@ export default function CapabilityRoadmap() {
 
       {/* Tier pricing legend — a single compact row so operators still see
           the T1-T6 pricing hierarchy after we flattened the tier rows. */}
-      <TierPriceLegend />
+      {!partnerDesk && <TierPriceLegend />}
 
-      {!demoMode && ops.ready && (
+      {!demoMode && !partnerDesk && ops.ready && (
         <div data-testid="nds-arrange-bar" className="flex flex-wrap items-center gap-2">
           {!arr ? (
             <button type="button" onClick={startArrange} data-testid="nds-arrange-toggle"
@@ -581,12 +582,13 @@ function CapFilterBar({ search, setSearch, group, setGroup, counts, onManageCust
 
 /** One tier row = small price pill header + a 4-col grid of cards below. */
 function TierRow({ tier, caps, currentVertical, capMetrics, fireTileAction, openTileEditor }) {
+  const partnerDesk = useAuth().user?.role === "partner_user";
   const chip = TIER_CHIP[tier] || TIER_CHIP[3];
   const price = TIER_PRICE[tier];
   const demoMode = useDemoMode();
   return (
     <div className="flex flex-col gap-2" data-testid={`nds-cap-tier-row-${tier}`}>
-      {!demoMode && <TierPriceChip tier={tier} price={price} chip={chip} />}
+      {!demoMode && !partnerDesk && <TierPriceChip tier={tier} price={price} chip={chip} />}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
         {caps.map((cap) => {
           const target = currentVertical ? { kind: "capability", verticalId: currentVertical.id, itemId: cap.id } : null;
