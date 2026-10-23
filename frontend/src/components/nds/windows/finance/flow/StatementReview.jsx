@@ -83,6 +83,7 @@ export function StatementReview({ id }) {
   return (
     <div className="space-y-4" data-testid="stmt-review">
       {head}
+      {d.skipped_payroll > 0 && <div className="text-xs text-nex-muted" data-testid="stmt-skipped-payroll">{d.skipped_payroll} staff payroll line{d.skipped_payroll > 1 ? "s" : ""} at $15/hr left out — staff payroll isn't added to the app.</div>}
       {d.warnings?.length > 0 && <div className="p-3 rounded-md border border-yellow-400/30 bg-yellow-500/[0.06] text-xs text-yellow-200 space-y-0.5" data-testid="stmt-warnings">{d.warnings.map((w) => <div key={w}>{w}</div>)}</div>}
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">{["diff", "pdf_only", "app_only", "match"].map((k) => (
         <div key={k} className="p-3 rounded-md border border-white/10 bg-white/[0.03]" data-testid={`stmt-count-${k}`}><div className="nds-label-dim text-[9px]">{STATE[k][1]}</div><div className="font-mono text-xl text-nex-silver">{c[k] || 0}</div></div>))}</div>

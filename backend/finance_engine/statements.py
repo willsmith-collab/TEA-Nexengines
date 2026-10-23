@@ -20,6 +20,7 @@ from .paychecks import SOURCES, SPLIT_BUCKET, apply_correction
 from .row_admin import rebuild_balances
 
 COLL, SPEND = "fin_statements", "fin_program_spend"
+SKIP_PAYROLL = re.compile(r"Payroll\b.*h\s*[×x]\s*\$15(\.0+)?\s*/\s*hr", re.I)  # staff payroll at $15/hr isn't tracked in the app
 MOVES = ("loan_taken", "loan_repaid", "deposit", "withdrawal")
 BUCKET_OF = {"housing_escrow": "escrow", "discretionary_cash": "checking", "emergency_contingency": "checking", "house_loan_balance": "loan", "savings": "savings"}
 SYS = """You read one page of a monthly financial statement and return its ITEMIZED lines as JSON only:
@@ -154,7 +155,8 @@ async def compare(db, st: dict) -> dict:
     res = await _residents(db)
     rid_of = lambda nm: (res.get(_norm(nm)) or {}).get("id")  # noqa: E731
     name_of = {v["id"]: v["name"] for v in res.values()}
-    lines = st.get("lines") or []
+    lines = [x for x in st.get("lines") or [] if not (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or ""))]
+    skipped = len(st.get("lines") or []) - len(lines)
     # paycheck groups from the PDF: gross + payout + rent / cm / savings withheld share one reference
     groups, other = {}, []
     for x in lines:
@@ -211,7 +213,7 @@ async def compare(db, st: dict) -> dict:
     if refs:
         txs += await db[C["transactions"]].find({**txq, "id": {"$regex": "^(" + "|".join(r.lower() for r in refs) + ")"}, "created_at": {"$not": {"$gte": fs, "$lt": ts}}}, {"_id": 0}).to_list(500)
     lls = await db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$gte": fs, "$lt": ts}}, {"_id": 0}).to_list(5000)
-    sps = await db[SPEND].find({"archived": {"$ne": True}, "date": {"$gte": fs, "$lt": ts}}, {"_id": 0}).to_list(5000)
+    sps = [y for y in await db[SPEND].find({"archived": {"$ne": True}, "date": {"$gte": fs, "$lt": ts}}, {"_id": 0}).to_list(5000) if not SKIP_PAYROLL.search(y.get("description") or "")]
     pools = {"move": txs, "landlord": lls, "spend": sps}
     for x in other:
         typ = "move" if x["kind"] in MOVES else x["kind"]
@@ -251,7 +253,7 @@ async def compare(db, st: dict) -> dict:
     cnt = defaultdict(int)
     for it in items:
         cnt["resolved" if it.get("resolved") else it["state"]] += 1
-    return {"items": items, "counts": dict(cnt)}
+    return {"items": items, "counts": dict(cnt), "skipped_payroll": skipped}
 
 
 def _app(typ: str, y: dict) -> dict:
