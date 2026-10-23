@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from . import (flow, dues, dues_check, statements, agency_distributions, archived_funds, bank_ledger, clearinghouse, recap, reports, director_credits, fund_requests, invoices, labor_invoice, loans, payroll, reconcile, row_admin, staff_expenses, paychecks, paychecks_owed, penalties, program_fees, rent_roll, savings, session_payouts, transactions,
+from . import (flow, dues, dues_check, statements, portal_check, agency_distributions, archived_funds, bank_ledger, clearinghouse, recap, reports, director_credits, fund_requests, invoices, labor_invoice, loans, payroll, reconcile, row_admin, staff_expenses, paychecks, paychecks_owed, penalties, program_fees, rent_roll, savings, session_payouts, transactions,
                vendors)
 from .common import ensure_indexes
 from .migrate import migrate_legacy_collections
@@ -12,7 +12,7 @@ def build_finance_engine(db, get_current_user) -> list[APIRouter]:
     return [m.build(db, get_current_user) for m in (archived_funds, transactions, paychecks, paychecks_owed, savings, penalties, vendors, invoices, labor_invoice, loans, reconcile,
                                                        session_payouts, rent_roll, program_fees, staff_expenses,
                                                        director_credits, fund_requests, payroll, agency_distributions,
-                                                       clearinghouse, reports, recap, bank_ledger, row_admin, flow, dues, dues_check, statements)]
+                                                       clearinghouse, reports, recap, bank_ledger, row_admin, flow, dues, dues_check, statements, portal_check)]
 
 
 async def startup(db) -> None:

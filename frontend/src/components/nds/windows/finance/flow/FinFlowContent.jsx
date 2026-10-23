@@ -12,6 +12,7 @@ import { DuesCard, DuesResident, DuesView } from "@/components/nds/windows/finan
 import { StatementCard, StatementList } from "@/components/nds/windows/finance/flow/StatementList";
 import { StatementReview } from "@/components/nds/windows/finance/flow/StatementReview";
 import { DuesCheck } from "@/components/nds/windows/finance/flow/DuesCheck";
+import { PortalCard, PortalList, PortalReview } from "@/components/nds/windows/finance/flow/PortalCheck";
 import { InternalCard } from "@/components/nds/windows/finance/flow/InternalCard";
 
 function Parts({ parts, total, testid, onPart }) {
@@ -84,6 +85,7 @@ function Home({ d, go, params }) {
       </div>
       <DuesCard params={params} onOpen={() => go({ v: "dues" })} />
       <StatementCard onOpen={() => go({ v: "statements" })} />
+      <PortalCard onOpen={() => go({ v: "portal" })} />
       <section className="space-y-3">
         <h3 className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">Where the money moved · tap a card to see every entry</h3>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{d.categories.map((c) => <CatCard key={c.key} c={c} onOpen={() => go({ v: "cat", cat: c })} />)}</div>
@@ -110,7 +112,7 @@ function PeriodBar({ mode, setMode, items, value, setValue }) {
   );
 }
 
-const TITLE = { attention: "Needs attention", report: "Pull a report", txn: "Entry detail", dues: "Rent & case management", statements: "Monthly statement check", statement: "Statement review", dues_check: "Rent & case mgmt vs PDF" };
+const TITLE = { attention: "Needs attention", report: "Pull a report", txn: "Entry detail", dues: "Rent & case management", statements: "Monthly statement check", statement: "Statement review", dues_check: "Rent & case mgmt vs PDF", portal: "Employer invoice report check", portal_review: "Invoice report review" };
 
 /** Finance Report — one month or week at a time, as cards: in / out / held, categories, needs attention, fixes, reports. */
 export default function FinFlowContent() {
@@ -129,7 +131,7 @@ export default function FinFlowContent() {
   if (ms.error) return <ErrorBox testid="flow-error" error={ms.error} />;
   if (ov.error) return <ErrorBox testid="flow-error" error={ov.error} onRetry={reload} />;
   if (!value || !ov.data) return <Loading testid="flow-loading" label={`Building the ${mode}…`} />;
-  const keep = (st) => (["dues", "dues_res", "dues_check", "report", "attention", "statements", "statement"].includes(st[st.length - 1]?.v) ? st : []);
+  const keep = (st) => (["dues", "dues_res", "dues_check", "report", "attention", "statements", "statement", "portal", "portal_review"].includes(st[st.length - 1]?.v) ? st : []);
   const setValue = (m) => { finPref.set(`flow_${mode}`, m); setPicked(m); setStack(keep); };
   const setMode = (m) => { finPref.set("flow_mode", m); setModeRaw(m); setPicked(finPref.get(`flow_${m}`, "")); setStack((st) => keep(m === "week" ? st.filter((x) => x.v !== "dues_check") : st)); };
   const go = (v) => setStack((s) => [...s, v]);
@@ -142,13 +144,15 @@ export default function FinFlowContent() {
         {top ? <button type="button" onClick={() => setStack((s) => s.slice(0, -1))} data-testid="flow-back" className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold"><ArrowLeft className="h-3.5 w-3.5" /> Back</button>
           : <Wallet className="h-4 w-4 text-nex-gold" />}
         {top && <span className="text-nex-silver font-semibold" data-testid="flow-view-title">{top.v === "cat" ? top.cat.label : top.v === "dues_res" ? top.name : TITLE[top.v]}</span>}
-        {!["statements", "statement"].includes(top?.v) && <div className="ml-auto"><PeriodBar mode={mode} setMode={setMode} items={items} value={value} setValue={setValue} /></div>}
+        {!["statements", "statement", "portal", "portal_review"].includes(top?.v) && <div className="ml-auto"><PeriodBar mode={mode} setMode={setMode} items={items} value={value} setValue={setValue} /></div>}
       </div>
       <div className={`flex-1 overflow-y-auto p-5 transition-opacity ${ov.loading ? "opacity-40 pointer-events-none" : ""}`} aria-busy={ov.loading} data-testid="flow-body">
         {!top && <Home d={ov.data} go={go} params={params} />}
         {top?.v === "dues" && <DuesView key={pkey} params={params} onResident={(x) => go({ v: "dues_res", id: x.id, name: x.name })} onCheck={mode === "month" ? () => go({ v: "dues_check" }) : null} />}
         {top?.v === "dues_check" && <DuesCheck key={pkey} month={mode === "month" ? value : value.slice(0, 7)} />}
         {top?.v === "dues_res" && <DuesResident key={pkey} rid={top.id} params={params} />}
+        {top?.v === "portal" && <PortalList onOpen={(x) => go({ v: "portal_review", id: x.id })} />}
+        {top?.v === "portal_review" && <PortalReview id={top.id} />}
         {top?.v === "statements" && <StatementList onOpen={(x) => go({ v: "statement", id: x.id })} />}
         {top?.v === "statement" && <StatementReview key={top.id} id={top.id} onReplaced={(nid) => setStack((st) => [...st.slice(0, -1), { v: "statement", id: nid }])} onDeleted={() => setStack((st) => st.slice(0, -1))} />}
         {top?.v === "cat" && <CategoryList key={`${pkey}:${nonce}`} cat={ov.data.categories.find((c) => c.key === top.cat.key) || top.cat} params={params} onOpen={openTxn} />}
