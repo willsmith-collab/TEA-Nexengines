@@ -11,6 +11,7 @@ import ReconcilePanel from "@/components/nds/windows/finance/ReconcilePanel";
 import { DuesResident } from "@/components/nds/windows/finance/flow/Dues";
 import { reApi } from "@/lib/residentApi";
 import { BulkBar, RowTools } from "@/components/nds/windows/resident/RowTools";
+import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
 
 const Tools = ({ on, kind, row, onChanged, children, sel }) => (on
   ? <RowTools kind={kind} row={row} onChanged={onChanged} checked={sel?.[kind]?.includes(row.id)} onCheck={sel?.toggle(kind)}>{children}</RowTools> : children);
@@ -154,6 +155,12 @@ export default function FinancialTab({ resident, focus }) {
       {canDefer && <Section title="Rent & case management · weekly Line of Credit" testId="financial-weekly-dues">
         <Collapsible label="Every week of the stay" testId="financial-weekly-dues"><DuesResident rid={resident.id} quiet /></Collapsible>
       </Section>}
+      {!inSession && user?.role !== "partner_user" && user?.role !== "resident" && (
+        <div data-testid="financial-log-paycheck">
+          <StaffLogPaycheck residentId={resident.id} label="Log paycheck" where="from the Financial board"
+            onDone={() => { bump(); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); }} />
+        </div>
+      )}
       <ReconcilePanel key={`rc-${tick}`} residentId={resident.id} onChanged={bump} />
       <PaycheckList key={`pl-${tick}`} resident={resident} hideId={focus?.paycheckId} onMoney={() => setTick((n) => n + 1)} />
       <Section title={`Savings requests · ${d.requests.length}`} testId="financial-savings-requests">

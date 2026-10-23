@@ -27,6 +27,8 @@ class PaycheckIn(BaseModel):
     pay_period_end: str
     employer: str = ""
     gross_amount: float = Field(gt=0)
+    pay_date: str = ""
+    hours: Optional[float] = Field(None, ge=0)
     source: str = "employer_paycheck"
     split: Split
     notes: str = ""

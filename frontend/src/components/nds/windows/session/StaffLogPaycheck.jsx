@@ -5,10 +5,10 @@ import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
 
-const blank = () => ({ pay_period_start: "", pay_period_end: "", employer: "", gross_amount: "", split: Object.fromEntries(SPLIT_KEYS.map(([k]) => [k, ""])) });
+const blank = () => ({ pay_period_start: "", pay_period_end: "", pay_date: "", hours: "", note: "", employer: "", gross_amount: "", split: Object.fromEntries(SPLIT_KEYS.map(([k]) => [k, ""])) });
 
 /** Staff fill the same paycheck screen the resident uses, with the resident beside them. Counts right away (verified). */
-export default function StaffLogPaycheck({ residentId, onDone, backfill = false, label = "Log paycheck with the resident" }) {
+export default function StaffLogPaycheck({ residentId, onDone, backfill = false, label = "Log paycheck with the resident", where = "in a sit-down session" }) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
@@ -18,7 +18,9 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
     e.preventDefault(); setBusy(true);
     try {
       const split = Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0]));
-      const pc = await finApi.post("/paychecks", { ...f, resident_id: residentId, gross_amount: Number(f.gross_amount), split, notes: backfill ? "Missing old-portal paycheck added while reconciling" : "Logged by staff in a sit-down session", legacy_backfill: backfill });
+      const { note, hours, ...rest } = f;
+      const base = backfill ? "Missing old-portal paycheck added while reconciling" : `Logged by staff ${where}`;
+      const pc = await finApi.post("/paychecks", { ...rest, hours: hours === "" ? null : Number(hours), resident_id: residentId, gross_amount: Number(f.gross_amount), split, notes: note.trim() ? `${base} · ${note.trim()}` : base, legacy_backfill: backfill });
       await finApi.patch(`/paychecks/${pc.id}/verify`);
       toast.success(`Paycheck ${money(pc.gross_amount)} logged and posted to the ledger`); setF(blank()); setOpen(false); onDone?.();
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
@@ -33,9 +35,12 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
       <div className="grid grid-cols-2 gap-2">
         {L("Period start", <input type="date" required value={f.pay_period_start} onChange={(e) => setF({ ...f, pay_period_start: e.target.value })} data-testid="ss-pc-start" className={`${field} w-full`} />)}
         {L("Period end", <input type="date" required value={f.pay_period_end} onChange={(e) => setF({ ...f, pay_period_end: e.target.value })} data-testid="ss-pc-end" className={`${field} w-full`} />)}
+        {L("Pay date", <input type="date" value={f.pay_date} onChange={(e) => setF({ ...f, pay_date: e.target.value })} data-testid="ss-pc-pay-date" className={`${field} w-full`} />)}
+        {L("Hours worked", <input type="number" min="0" step="0.25" value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })} data-testid="ss-pc-hours" className={`${field} w-full`} />)}
         {L("Employer", <input value={f.employer} onChange={(e) => setF({ ...f, employer: e.target.value })} data-testid="ss-pc-employer" className={`${field} w-full`} />)}
         {L("Total take-home $", <input type="number" min="0.01" step="0.01" required value={f.gross_amount} onChange={(e) => setF({ ...f, gross_amount: e.target.value })} data-testid="ss-pc-gross" className={`${field} w-full`} />)}
       </div>
+      {L("Note", <input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Optional" data-testid="ss-pc-note" className={`${field} w-full`} />)}
       <div className="space-y-2 p-3 border border-white/10 rounded-sm">
         <div className="flex justify-between text-sm"><span className="text-nex-silver">Where every dollar goes</span>
           <span data-testid="ss-pc-left" className={!(Number(f.gross_amount) > 0) ? "text-nex-muted" : left === 0 ? "text-emerald-300" : "text-yellow-300"}>{!(Number(f.gross_amount) > 0) ? "Enter the take-home first" : left === 0 ? "All placed" : left > 0 ? `${money(left)} left to place` : `${money(-left)} over — take some back`}</span></div>

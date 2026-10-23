@@ -35,7 +35,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
     <li data-testid={`fin-paycheck-item-${pc.id}`} className="p-4 space-y-2">
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-nex-silver font-medium">{pc.employer || (pc.source === "outside_income" ? "Outside income" : "Paycheck")}</span>
-        <span className="font-mono text-[10px] text-nex-muted">{pc.pay_period_start} → {pc.pay_period_end}</span>
+        <span className="font-mono text-[10px] text-nex-muted">{pc.pay_period_start} → {pc.pay_period_end}{pc.pay_date ? ` · paid ${pc.pay_date}` : ""}{pc.hours != null ? ` · ${pc.hours} hrs` : ""}</span>
         <Chip tone={tone} data-testid={`fin-paycheck-item-status-${pc.id}`}>{label}</Chip>
         {pc.legacy_import && <Chip tone="grey" data-testid={`fin-paycheck-item-imported-${pc.id}`}>Imported</Chip>}
         {pc.source_info?.kind === "invoice" && (
