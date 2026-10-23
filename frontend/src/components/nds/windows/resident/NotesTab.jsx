@@ -106,8 +106,8 @@ export default function NotesTab({ resident, manage = false }) {
   return (
     <div data-testid="notes-tab" className="space-y-4">
       {!manage && <EditToggle editing={editing} setEditing={(v) => { setEditing(v); setEditId(null); }} label="Edit notes" testId="notes" />}
-      {manage ? <AddNote rid={resident.id} categories={data.categories} onDone={load} />
-        : <p data-testid="notes-readonly-note" className="text-[11px] text-nex-muted">{editing ? "Tap Edit on any note to fix its wording or type." : "Add and archive notes on the Case Notes card"}</p>}
+      <AddNote rid={resident.id} categories={data.categories} onDone={load} />
+      {!manage && editing && <p data-testid="notes-readonly-note" className="text-[11px] text-nex-muted">Tap Edit on any note to fix its wording or type.</p>}
       <ErrorLine testId="notes-error">{error}</ErrorLine>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes by word or author…" data-testid="notes-search" className={inputCls} />
       {words.length > 0 && <p data-testid="notes-search-count" className="text-[11px] text-nex-muted">{notes.length} matching note{notes.length === 1 ? "" : "s"}</p>}

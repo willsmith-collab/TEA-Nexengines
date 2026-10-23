@@ -858,3 +858,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Resident file always opens on the card grid (desktop + mobile), cards open full width with "All cards" back; tab bar removed; focused links also land on cards first.
 - Partners: cards filtered by partner permissions (PARTNER_CARD_PERM in resident_engine/access.py, mirrored in ResidentDetail.jsx); notes/memos/archive staff-only; /re/residents/{rid}/cards filtered server-side; read-only PartnerFinance via /re/residents/{rid}/partner-finance. Tested iteration_198/199.
 - Known: money moved into Rent/CM via transfer does not count toward weekly dues paid (dues read paycheck splits).
+
+- 2026-06: Resident file Notes card now has the Add note box (write note + type) for staff, not just read/edit.
