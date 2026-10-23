@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the All time / Month / Week filter on Finance Recap, backend and UI. Backend: 10/10 pytest pass. All time returns label 'All time', step 'month', 6 contiguous month bars (2026-05 to 2026-10), from 2026-05-01 to 2026-10-23, inflow 224178.94 and outflow 98777.66. month=2026-05 returns 05-01 to 05-31, step 'week', 5 bars, inflow 10964.42 and outflow 2101.22, which equal the May bar in the all-time trend. week=2026-05-22 returns 05-16 to 05-22, step 'day', 7 bars. week=2026-05-18 snaps to the Friday 05-22. In every scope the totals equal the trend sums, as_of equals date_to, the balances reflect the period end (May balances differ from all-time ones), recent rows fall inside the period (at most 20), and open_items has no rent_overdue. Bad month or week values return 422. Unauthenticated calls get 401/403 and the partner_user gets 403. UI (SA, 1920): opened through nds-cap-pop-cap_fin_16. The scope buttons work, and the period select appears only for Month and Week, latest first (month options 2026-10 down to 2026-05; week options 'Week ending 2026-10-23' and earlier). The label, inflow and outflow cards, 'Balances as of …', and the chart title 'per month|week|day' with 6/4/5/7 ticks all update correctly. There were no page errors. Mobile 390: scrollWidth is 390, with no overflow.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/fin/recap?month=2027-03", "issue": "A future month returns 200 with date_from 2027-03-01 later than date_to 2026-10-23, an empty trend, and today's balances. The UI can't reach this, but the API should reject it or clamp it."},
+      {"endpoint": "/api/fin/recap?month=...", "issue": "Month view weekly bars use Mon–Sun calendar weeks (_slots uses weekday()), but the Week scope and the Finance Report use Friday-ending weeks. Bars in the Month view therefore don't line up with the weeks in the Week picker."},
+      {"endpoint": "/api/fin/recap", "issue": "Periods are cut by UTC created_at[:10] string, but flow.py uses ET dates (_et). Transactions near midnight could fall in a different day, week or month than in the Finance Report."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FinRecapContent", "issue": "`if (!state.data) return null;` runs before the error check. If the first load fails (state.error set, no data), the window shows a blank screen instead of ErrorBox. If a later scope change fails, the old data stays on screen without an error.", "selector": "[data-testid='fin-recap-error']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance Recap window header and desktop card", "issues": ["The subtitle/description still reads 'Live financial snapshot: balances, 30-day trend, …' (nex_os.py cap_fin_16). It should mention the All time / month / week views."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_recap_scope.py", "/app/test_reports/pytest/pytest_fin_recap_scope.xml"],
+  "action_items": [
+    "Swap the order in FinRecapContent so the error check comes before the `!state.data` return.",
+    "Update the cap_fin_16 description in nex_os.py, which still says '30-day trend'.",
+    "Optional: reject or clamp future month/week in /api/fin/recap; consider Friday-ending week slots in the Month view so it matches the Week picker and Finance Report."
+  ],
+  "critical_code_review_comments": [
+    "recap.py _slots uses one long nested ternary on a single line, which is hard to read. Split it into separate branches.",
+    "_trend uses a linear next() lookup per transaction. That's fine at this scale; a dict keyed by day would be O(1).",
+    "The recent query for all time has no period filter (expected), but it isn't limited to excluded_from_balance != True the way trend and balances are. Decide whether excluded rows should show there."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_recap_scope.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None (read-only)",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Today is 2026-10-23 (Friday). Finance Recap is opened with nds-cap-pop-cap_fin_16 on /admin after setting localStorage nex_token from POST /api/auth/sign-in. Run pytest with -n0 to see the print output (pytest.ini enables xdist). May 2026 statement remains locked; nothing was modified."
+}

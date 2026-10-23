@@ -66,8 +66,8 @@ export default function FinRecapContent() {
   const [state, load] = useLoad(() => (isSuper ? finApi.get("/recap", params) : Promise.resolve(null)), [isSuper, scope, value]);
   if (!isSuper) return <Empty testid="fin-recap-forbidden">Only a Super Admin can view the finance recap.</Empty>;
   if (state.loading && !state.data) return <Loading testid="fin-recap-loading" label="Loading snapshot…" />;
-  if (!state.data) return null;
   if (state.error) return <ErrorBox testid="fin-recap-error" error={state.error} onRetry={load} />;
+  if (!state.data) return null;
   const d = state.data;
   const trend = d.trend.map((w) => ({ ...w, label: d.step === "month" ? w.week_start.slice(0, 7) : w.week_start.slice(5) }));
   const per = { all: "All time", month: d.label, week: `Week ${d.date_from} → ${d.date_to}` }[d.scope];
