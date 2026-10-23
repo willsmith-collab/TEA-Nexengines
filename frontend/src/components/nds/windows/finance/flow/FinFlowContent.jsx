@@ -124,7 +124,7 @@ export default function FinFlowContent() {
         {top && <span className="text-nex-silver font-semibold" data-testid="flow-view-title">{top.v === "cat" ? top.cat.label : top.v === "dues_res" ? top.name : TITLE[top.v]}</span>}
         {!["statements", "statement"].includes(top?.v) && <div className="ml-auto"><PeriodBar mode={mode} setMode={setMode} items={items} value={value} setValue={setValue} /></div>}
       </div>
-      <div className="flex-1 overflow-y-auto p-5">
+      <div className={`flex-1 overflow-y-auto p-5 transition-opacity ${ov.loading ? "opacity-40 pointer-events-none" : ""}`} aria-busy={ov.loading} data-testid="flow-body">
         {!top && <Home d={ov.data} go={go} params={params} />}
         {top?.v === "dues" && <DuesView key={pkey} params={params} onResident={(x) => go({ v: "dues_res", id: x.id, name: x.name })} />}
         {top?.v === "dues_res" && <DuesResident rid={top.id} />}

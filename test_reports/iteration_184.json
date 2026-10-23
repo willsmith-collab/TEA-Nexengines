@@ -1,0 +1,39 @@
+{
+  "summary": "Tested Finance Report cards built from the LOCKED May 2026 statement 6da42c4a, on both backend and UI. Backend: 9/9 pytest pass. With May locked, GET /api/fin/flow?month=2026-05 matches the PDF exactly: paychecks in 5168.45 (12 entries), fees in 1286.00, rent in 1925.00 / out 1925.00, payouts out 2584.08, savings in 275.63, loans in 254.13 / out 1627.93, accounts in 285.63 / out 170.00, spending out 2278.53, penalties 0, archive 0. Money in is 5708.21 and money out is 8585.54, which matches the sum of the cards. Every category endpoint returns only from_statement:true rows with 'stmt:' ids, and their totals equal the cards. The weeks ending 05-01 through 06-05 add up to the month for every category, and each row's date falls inside its week. June (not locked) uses ledger rows plus landlord checks ('ll:' ids, rent out 3430) and program spending ('sp:' ids), with no 'stmt:' rows. After unlock, May paychecks went back to the ledger figure 8227.95; after lock they returned to 5168.45. A throwaway TEST statement with an open spend line got 409 'Finish every line in Needs action first' and was deleted afterwards. Unauthenticated calls are blocked. UI (SA, 1920): May shows Rent, Resident payouts and Program & staff spending cards with PDF values. The Rent card lists 12 rows, each tagged 'From statement'. Clicking a statement row does nothing: the title stays 'Rent' and there are no page errors. The Week toggle works (week 2026-05-29: payouts 20 statement rows, out 2584.08). Month 05 to 06 switching works. The statement review lock box reads 'Locked · every Finance Report card for 2026-05 ...' and the Unlock button is visible; I didn't click it in the UI. Mobile 390: scrollWidth 390, nothing overflows. May is LOCKED at the end.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/statements/{id}/unlock", "issue": "Returns 200 {ok:true} for an unknown id (no 404 check), unlike lock, which uses _get."},
+      {"endpoint": "GET /api/fin/flow (Held for residents / Line of credit outstanding / attention)", "issue": "These still come from the ledger in a locked month, so they don't follow the PDF the way the cards do. The loans tile is labelled '· ledger'; the held tile has no label (end of May shows savings $0, cash -$50). This may confuse the user."},
+      {"endpoint": "GET /api/fin/flow?month=2026-06 (unlocked months)", "issue": "The Rent card's 'Withheld' is always $0 in ledger months, because withheld rent is booked to the escrow bucket, which maps to the 'accounts' card. Only landlord checks show as rent out. This differs from how locked months show it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FinFlowContent month switch", "issue": "Right after picking a new month, the previous period's cards and stats stay on screen with no loading state until the new data arrives (about 1-3s). I saw October numbers under a 'May 2026' label.", "selector": "[data-testid=flow-month-select]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance Report mobile 390", "issues": ["The period bar wraps the 'next' chevron onto its own line under the month select; it still works but looks off"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_statement_lock.py", "/app/test_reports/pytest/pytest_results_184.xml"],
+  "action_items": [
+    "Optional: add a 404 check to POST /fin/statements/{id}/unlock",
+    "Optional: show a loading state (or dim the cards) while a new month or week loads",
+    "Optional: mark 'Held for residents' as ledger-based in locked months, or build it from the statement",
+    "Optional: decide whether the Rent card's Withheld in unlocked months should include rent escrow credits"
+  ],
+  "critical_code_review_comments": [
+    "statements.statement_rows drops any line whose resident name contains 'test' (case-insensitive). A real resident whose name has the substring (e.g. 'Testa') would silently disappear from the cards. Match a TEST_ prefix or a flag instead.",
+    "flow.card_rows imports statements inside the function (circular-import workaround) and calls locked(db) on every request, loading every line of every locked statement each time. This is fine at 1 statement but grows with each month locked.",
+    "summary() money_in leaves out fees and rent credits on purpose; this is consistent with the hint text."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_statement_lock.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary fin_statements doc 'TEST-<uuid>' (month 2001-01), created for the 409 test and deleted in teardown. No ledger data changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Statement 6da42c4a-6141-4535-8612-57574ae29cd7 (May 2026) must stay locked:true. The test_fin_statement_lock.py module fixture puts the lock back through mongo on teardown. UI: sign in via POST /api/auth/sign-in, set localStorage nex_token, go to /admin, then nds-cap-pop-cap_fin_15. The default selected month is the current one (2026-10). Use flow-month-select with select_option '2026-05' and wait at least 4s, because stale data shows while loading. Mode toggle: flow-mode-month / flow-mode-week. Statement rows have testid flow-txn-stmt:<sid>:<n>.",
+  "rca of the issue": ""
+}
