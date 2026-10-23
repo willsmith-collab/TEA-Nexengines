@@ -431,6 +431,20 @@ async def statement_rows(db, stmts: list, f: str, t: str, cards: bool = False) -
     return out
 
 
+async def resume_reading(db) -> None:
+    """A restart (e.g. republish) kills the background read — pick every stuck statement back up from its stored PDF."""
+    from pypdf import PdfReader  # noqa: PLC0415
+    from documents import get_object  # noqa: PLC0415
+    async for st in db[COLL].find({"status": "reading"}, {"_id": 0, "id": 1, "storage_path": 1}):
+        try:
+            data, _ = await asyncio.to_thread(get_object, st["storage_path"])
+            pages = [p.extract_text() or "" for p in PdfReader(io.BytesIO(data)).pages]
+        except Exception as e:  # noqa: BLE001
+            await db[COLL].update_one({"id": st["id"]}, {"$set": {"status": "failed", "error": f"Couldn't re-open the PDF: {str(e)[:150]} — upload it again"}})
+            continue
+        asyncio.create_task(_read(db, st["id"], pages))
+
+
 async def reclassify_tracking(db) -> None:
     """Every statement (past months too): bookkeeping lines tagged as spending become tracking-only, and any program-spend
     record that was added from one is archived so it no longer counts as cash out."""
@@ -778,6 +792,16 @@ def build(db, get_user) -> APIRouter:
     async def unlock(sid: str, user=Depends(get_user)):
         require_super(user, "unlock a statement")
         await db[COLL].update_one({"id": sid}, {"$set": {"locked": False}, "$unset": {"locked_at": "", "locked_by": ""}})
+        return {"ok": True}
+
+    @r.post("/{sid}/reread")
+    async def reread(sid: str, user=Depends(get_user)):
+        require_super(user, "re-read a statement")
+        st = await _get(sid)
+        if st["status"] not in ("reading", "failed"):
+            raise HTTPException(status_code=422, detail="This statement has already been read")
+        await db[COLL].update_one({"id": sid}, {"$set": {"status": "reading", "error": None}})
+        await resume_reading(db)
         return {"ok": True}
 
     @r.delete("/{sid}")

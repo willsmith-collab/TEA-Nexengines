@@ -152,7 +152,9 @@ export function StatementReview({ id, onReplaced, onDeleted }) {
     <div className="flex flex-wrap items-center gap-2"><span className="text-nex-silver font-semibold">{d.header.month} · {d.filename}</span><Chip tone={tone}>{label}</Chip>
       {d.header.cash_in != null && <span className="text-xs text-nex-muted font-mono ml-auto">Cash in {money(d.header.cash_in)} · cash out {money(d.header.cash_out)} · {d.line_count} lines read</span>}</div>);
   const tools = <FileTools d={d} onReplaced={onReplaced} onDeleted={onDeleted} />;
-  if (d.status !== "ready") return <div className="space-y-4" data-testid="stmt-review">{head}{tools}{d.status === "reading" ? <Loading testid="stmt-reading" label="AI is reading every line of the PDF — this takes about a minute…" /> : <ErrorBox testid="stmt-failed" error={{ message: d.error }} />}</div>;
+  if (d.status !== "ready") return <div className="space-y-4" data-testid="stmt-review">{head}{tools}{d.status === "reading" ? <Loading testid="stmt-reading" label="AI is reading every line of the PDF — this takes a few minutes…" /> : <ErrorBox testid="stmt-failed" error={{ message: d.error }} />}
+    {(d.status === "failed" || Date.now() - new Date(d.created_at).getTime() > 6 * 60 * 1000) && <button type="button" data-testid="stmt-reread" className={`${btnGold} inline-flex items-center gap-1`}
+      onClick={async () => { try { await finApi.post(`/statements/${d.id}/reread`, {}); toast.success("Reading it again"); load(); } catch (e) { toast.error(finErr(e)); } }}><RotateCcw className="h-3 w-3" />Read it again</button>}</div>;
   const c = d.counts || {};
   const open = (c.diff || 0) + (c.pdf_only || 0) + (c.app_only || 0);
   const lock = async (on) => { try { await finApi.post(`/statements/${id}/${on ? "lock" : "unlock"}`, {}); toast.success(on ? `${d.header.month} locked and closed` : "Unlocked · cards still follow this PDF"); load(); } catch (e) { toast.error(finErr(e)); } };

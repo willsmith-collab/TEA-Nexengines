@@ -24,6 +24,7 @@ async def startup(db) -> None:
     await dues.import_overrides(db)
     await dues.fix_bad_intake(db)
     await statements.reclassify_tracking(db)
+    await statements.resume_reading(db)
 
 
 async def repair_savings(db) -> None:
