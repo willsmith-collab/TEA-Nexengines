@@ -9,6 +9,8 @@ import { TxnDetail } from "@/components/nds/windows/finance/flow/TxnDetail";
 import { AttentionList } from "@/components/nds/windows/finance/flow/AttentionList";
 import { PullReport } from "@/components/nds/windows/finance/flow/PullReport";
 import { DuesCard, DuesResident, DuesView } from "@/components/nds/windows/finance/flow/Dues";
+import { StatementCard, StatementList } from "@/components/nds/windows/finance/flow/StatementList";
+import { StatementReview } from "@/components/nds/windows/finance/flow/StatementReview";
 
 function Stat({ label, value, prev, hint, Icon, tone, testid, per }) {
   const diff = value - prev;
@@ -61,6 +63,7 @@ function Home({ d, go, params }) {
         </button>
       </div>
       <DuesCard params={params} onOpen={() => go({ v: "dues" })} />
+      <StatementCard onOpen={() => go({ v: "statements" })} />
       <section className="space-y-3">
         <h3 className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">Where the money moved · tap a card to see every entry</h3>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{d.categories.map((c) => <CatCard key={c.key} c={c} onOpen={() => go({ v: "cat", cat: c })} />)}</div>
@@ -87,7 +90,7 @@ function PeriodBar({ mode, setMode, items, value, setValue }) {
   );
 }
 
-const TITLE = { attention: "Needs attention", report: "Pull a report", txn: "Entry detail", dues: "Rent & case management" };
+const TITLE = { attention: "Needs attention", report: "Pull a report", txn: "Entry detail", dues: "Rent & case management", statements: "Monthly statement check", statement: "Statement review" };
 
 /** Finance Report — one month or week at a time, as cards: in / out / held, categories, needs attention, fixes, reports. */
 export default function FinFlowContent() {
@@ -106,7 +109,7 @@ export default function FinFlowContent() {
   if (ms.error) return <ErrorBox testid="flow-error" error={ms.error} />;
   if (ov.error) return <ErrorBox testid="flow-error" error={ov.error} onRetry={reload} />;
   if (!value || !ov.data) return <Loading testid="flow-loading" label={`Building the ${mode}…`} />;
-  const keep = (st) => (["dues", "dues_res", "report", "attention"].includes(st[st.length - 1]?.v) ? st : []);
+  const keep = (st) => (["dues", "dues_res", "report", "attention", "statements", "statement"].includes(st[st.length - 1]?.v) ? st : []);
   const setValue = (m) => { finPref.set(`flow_${mode}`, m); setPicked(m); setStack(keep); };
   const setMode = (m) => { finPref.set("flow_mode", m); setModeRaw(m); setPicked(finPref.get(`flow_${m}`, "")); setStack(keep); };
   const go = (v) => setStack((s) => [...s, v]);
@@ -125,6 +128,8 @@ export default function FinFlowContent() {
         {!top && <Home d={ov.data} go={go} params={params} />}
         {top?.v === "dues" && <DuesView key={pkey} params={params} onResident={(x) => go({ v: "dues_res", id: x.id, name: x.name })} />}
         {top?.v === "dues_res" && <DuesResident rid={top.id} />}
+        {top?.v === "statements" && <StatementList onOpen={(x) => go({ v: "statement", id: x.id })} />}
+        {top?.v === "statement" && <StatementReview id={top.id} />}
         {top?.v === "cat" && <CategoryList key={`${pkey}:${nonce}`} cat={ov.data.categories.find((c) => c.key === top.cat.key) || top.cat} params={params} onOpen={openTxn} />}
         {top?.v === "txn" && <TxnDetail id={top.id} onOpen={openTxn} onChanged={changed} />}
         {top?.v === "attention" && <AttentionList key={`${pkey}:${nonce}`} params={params} onOpen={openTxn} onChanged={changed} />}

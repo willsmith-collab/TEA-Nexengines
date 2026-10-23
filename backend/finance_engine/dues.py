@@ -218,7 +218,7 @@ def build(db, get_user) -> APIRouter:
         cm_all = sum(v["cm"] for wp in paid.values() for w, v in wp.items() if w <= t)
         landlord_ids = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
         checks = [{"id": e["id"], "date": e["occurred_at"][:10], "amount": round(e.get("amount") or 0, 2), "notes": e.get("notes") or "", "legacy": bool(e.get("legacy_import"))}
-                  async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "occurred_at": {"$lt": (t + timedelta(days=1)).isoformat()}}, {"_id": 0}).sort("occurred_at", -1)]
+                  async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$lt": (t + timedelta(days=1)).isoformat()}}, {"_id": 0}).sort("occurred_at", -1)]
         landlord_paid = sum(c["amount"] for c in checks)
         lines = [_line(x, paid.get(x["id"], {}), dfr.get(x["id"], set()), oth.get(x["id"], 0.0)) for x in res if x["status"] == "active"]
         return {"month": month, "week": week and t.isoformat(), "rates": {"rent": RENT, "cm": CM}, "month_totals": {k: round(v, 2) for k, v in m.items()},

@@ -9,7 +9,7 @@ import { SOURCE_WINDOW } from "@/components/nds/windows/finance/flow/TxnDetail";
 import { PaycheckInline } from "@/components/nds/windows/finance/flow/PaycheckInline";
 
 const ARCHIVE_KIND = { paychecks: "paychecks", rent_roll: "rent_roll", invoices: "invoices" };
-const arc = (kind, action, body) => axios.post(`${process.env.REACT_APP_BACKEND_URL}/api/archive/items/${kind}/${action}`, body, { headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
+export const arc = (kind, action, body) => axios.post(`${process.env.REACT_APP_BACKEND_URL}/api/archive/items/${kind}/${action}`, body, { headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
 /** What an alert's Archive / Delete act on: its ledger lines, or its source record. */
 const target = (x) => (x.kind === "archived" ? null : x.txn_ids?.length ? ["ledger", x.txn_ids] : x.source && ARCHIVE_KIND[x.source.collection] ? [ARCHIVE_KIND[x.source.collection], [x.source.id]] : null);
 

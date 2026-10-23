@@ -1,0 +1,98 @@
+import React, { useEffect, useState } from "react";
+import { Archive, Check, Plus, RotateCcw, Trash2, Wand2 } from "lucide-react";
+import { toast } from "sonner";
+import { finApi, finErr, money } from "@/lib/financeApi";
+import { btnGold, btnGreen, btnRed, Chip, Empty, ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
+import { arc } from "@/components/nds/windows/finance/flow/AttentionList";
+import { STATUS_CHIP } from "@/components/nds/windows/finance/flow/StatementList";
+
+const STATE = { diff: ["yellow", "Different"], pdf_only: ["blue", "Missing in app"], app_only: ["red", "Not in PDF"], match: ["green", "Matches"] };
+const TYPE = { paycheck: "Paycheck", move: "Resident money", landlord: "Landlord check", spend: "Program / staff spending" };
+const FIELD = { gross: "Gross", rent: "Rent", cm: "Case mgmt", savings: "Savings", payout: "Payout", amount: "Amount" };
+const TABS = [["todo", "Needs action"], ["match", "Matches"], ["resolved", "Resolved"]];
+
+function Values({ it }) {
+  const keys = Object.keys(it.pdf || it.app || {}).filter((k) => FIELD[k]);
+  const bad = new Set((it.diffs || []).map((d) => d.field));
+  return (
+    <div className="grid grid-cols-[auto_1fr_1fr] gap-x-4 gap-y-0.5 text-xs font-mono">
+      <span /><span className="text-nex-muted">PDF</span><span className="text-nex-muted">App</span>
+      {keys.map((k) => (
+        <React.Fragment key={k}>
+          <span className="text-nex-muted">{FIELD[k]}</span>
+          <span className={bad.has(k) ? "text-violet-200" : "text-nex-silver"}>{it.pdf && k in it.pdf ? money(it.pdf[k]) : "—"}</span>
+          <span className={bad.has(k) ? "text-yellow-200" : "text-nex-silver"}>{it.app && k in it.app ? money(it.app[k]) : "—"}</span>
+        </React.Fragment>))}
+    </div>
+  );
+}
+
+function Item({ it, sid, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [tone, label] = STATE[it.state];
+  const run = async (fn, ok) => { setBusy(true); try { await fn(); toast.success(ok); onDone(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); } };
+  const act = (action, ok, note = "") => run(() => finApi.post(`/statements/${sid}/act`, { key: it.key, action, note }), ok);
+  const own = it.app && ["paychecks", "ledger"].includes(it.app.kind);
+  const archive = () => {
+    const note = window.prompt("Archive this app record? It comes out of balances. Reason (optional):", "");
+    if (note === null) return;
+    own ? run(async () => { const r = await arc(it.app.kind, "archive", { ids: [it.app.id], notes: note || "Not in uploaded statement" }); if (!r.data.archived) throw new Error("Nothing was archived"); }, "Archived") : act("archive", "Archived", note);
+  };
+  const remove = () => {
+    if (window.prompt("Permanently delete this app record? Type DELETE to confirm.", "") !== "DELETE") return;
+    own ? run(async () => { await arc(it.app.kind, "archive", { ids: [it.app.id], notes: "Deleted · not in uploaded statement" }); const r = await arc(it.app.kind, "delete", { ids: [it.app.id] }); if (!r.data.deleted) throw new Error("Nothing was deleted"); }, "Deleted") : act("delete", "Deleted");
+  };
+  const b = (cls, testid, icon, text, onClick) => <button type="button" disabled={busy} onClick={onClick} data-testid={`${testid}-${it.key}`} className={`${cls} inline-flex items-center gap-1`}>{icon}{text}</button>;
+  return (
+    <div data-testid={`stmt-item-${it.key}`} className={`p-4 rounded-md border bg-white/[0.02] space-y-2.5 min-w-0 ${it.resolved ? "border-white/10 opacity-70" : it.state === "match" ? "border-emerald-400/20" : "border-white/15"}`}>
+      <div className="flex flex-wrap items-center gap-2"><Chip tone={tone}>{label}</Chip><span className="text-[10px] font-mono uppercase tracking-[0.14em] text-nex-muted">{TYPE[it.type]}</span>
+        {it.reference && <span className="text-[10px] font-mono text-nex-muted">#{it.reference}</span>}<span className="ml-auto text-[11px] font-mono text-nex-muted">{it.date || "—"}</span></div>
+      <div className="text-sm text-nex-silver break-words">{it.resident && <span className="font-semibold">{it.resident} · </span>}{it.app?.label && it.state === "app_only" ? it.app.label : it.label}</div>
+      {it.note && <div className="text-[11px] text-sky-200/80">{it.note}</div>}
+      <Values it={it} />
+      {it.resolved ? <div className="flex items-center gap-2 text-[11px] text-nex-muted">Kept as is by {it.resolved.by?.name || "—"}{it.resolved.note ? ` · ${it.resolved.note}` : ""}
+        {b(btnGold, "stmt-reopen", <RotateCcw className="h-3 w-3" />, "Reopen", () => act("reopen", "Reopened"))}</div>
+        : it.state !== "match" && <div className="flex flex-wrap gap-2 pt-1 border-t border-white/5">
+          {it.state === "diff" && b(btnGreen, "stmt-use-pdf", <Wand2 className="h-3 w-3" />, "Use PDF amounts", () => act("use_pdf", "Updated to match the PDF"))}
+          {it.state === "pdf_only" && (it.type !== "paycheck" || it.pdf?.gross !== undefined) && b(btnGreen, "stmt-add", <Plus className="h-3 w-3" />, "Add to app", () => act("add", "Added from the PDF"))}
+          {it.state === "app_only" && b(btnGold, "stmt-archive", <Archive className="h-3 w-3" />, "Archive", archive)}
+          {it.state === "app_only" && b(btnRed, "stmt-delete", <Trash2 className="h-3 w-3" />, "Delete", remove)}
+          {b(btnGold, "stmt-keep", <Check className="h-3 w-3" />, "Keep as is", () => { const n = window.prompt("Why keep it as is? (optional)", ""); if (n !== null) act("keep", "Marked as reviewed", n); })}
+        </div>}
+    </div>
+  );
+}
+
+/** One uploaded statement: every line vs the app, with fix tools. */
+export function StatementReview({ id }) {
+  const [s, load] = useLoad(() => finApi.get(`/statements/${id}`), [id]);
+  const [tab, setTab] = useState("todo");
+  const [type, setType] = useState("all");
+  const reading = s.data?.status === "reading";
+  useEffect(() => { if (!reading) return undefined; const t = setInterval(load, 5000); return () => clearInterval(t); }, [reading]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (s.loading && !s.data) return <Loading testid="stmt-loading" />;
+  if (s.error) return <ErrorBox testid="stmt-error" error={s.error} onRetry={load} />;
+  const d = s.data;
+  const [tone, label] = STATUS_CHIP[d.status] || ["grey", d.status];
+  const head = (
+    <div className="flex flex-wrap items-center gap-2"><span className="text-nex-silver font-semibold">{d.header.month} · {d.filename}</span><Chip tone={tone}>{label}</Chip>
+      {d.header.cash_in != null && <span className="text-xs text-nex-muted font-mono ml-auto">Cash in {money(d.header.cash_in)} · cash out {money(d.header.cash_out)} · {d.line_count} lines read</span>}</div>);
+  if (d.status !== "ready") return <div className="space-y-4" data-testid="stmt-review">{head}{d.status === "reading" ? <Loading testid="stmt-reading" label="AI is reading every line of the PDF — this takes about a minute…" /> : <ErrorBox testid="stmt-failed" error={{ message: d.error }} />}</div>;
+  const c = d.counts || {};
+  const rows = d.items.filter((it) => (tab === "resolved" ? it.resolved : tab === "match" ? it.state === "match" && !it.resolved : it.state !== "match" && !it.resolved) && (type === "all" || it.type === type));
+  return (
+    <div className="space-y-4" data-testid="stmt-review">
+      {head}
+      {d.warnings?.length > 0 && <div className="p-3 rounded-md border border-yellow-400/30 bg-yellow-500/[0.06] text-xs text-yellow-200 space-y-0.5" data-testid="stmt-warnings">{d.warnings.map((w) => <div key={w}>{w}</div>)}</div>}
+      <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">{["diff", "pdf_only", "app_only", "match"].map((k) => (
+        <div key={k} className="p-3 rounded-md border border-white/10 bg-white/[0.03]" data-testid={`stmt-count-${k}`}><div className="nds-label-dim text-[9px]">{STATE[k][1]}</div><div className="font-mono text-xl text-nex-silver">{c[k] || 0}</div></div>))}</div>
+      <div className="flex flex-wrap gap-2">
+        {TABS.map(([k, l]) => <button key={k} type="button" onClick={() => setTab(k)} data-testid={`stmt-tab-${k}`} className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] uppercase tracking-[0.14em] ${tab === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted"}`}>{l}{k === "resolved" ? ` · ${c.resolved || 0}` : ""}</button>)}
+        <select value={type} onChange={(e) => setType(e.target.value)} data-testid="stmt-type-filter" className="ml-auto [color-scheme:dark] bg-black/40 border border-white/10 text-nex-silver text-xs px-2 py-1.5 rounded-sm">
+          <option value="all">All kinds</option>{Object.entries(TYPE).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+      </div>
+      {!rows.length ? <Empty testid="stmt-empty">{tab === "todo" ? "Nothing left to fix — the app matches this statement." : "Nothing here."}</Empty>
+        : <div className="grid gap-2.5 lg:grid-cols-2">{rows.map((it) => <Item key={it.key} it={it} sid={id} onDone={load} />)}</div>}
+    </div>
+  );
+}

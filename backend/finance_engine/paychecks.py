@@ -77,6 +77,38 @@ def _not_posted(pc: dict, what: str) -> None:
         raise HTTPException(status_code=409, detail=f"This paycheck's money is already in the ledger. Post a ledger correction before you {what} it")
 
 
+async def apply_correction(db, user: dict, pc: dict, new: dict, reason: str, balance: bool = True) -> dict:
+    """Change a verified paycheck's numbers; only the differences post to the ledger."""
+    if "split" in new:
+        new["split"] = {k: round(v, 2) for k, v in new["split"].items()}
+    if "gross_amount" in new:
+        new["gross_amount"] = round(new["gross_amount"], 2)
+    merged = {**pc, **new}
+    if merged["pay_period_start"] > merged["pay_period_end"]:
+        raise HTTPException(status_code=422, detail="Pay period start must be on or before the end")
+    left = lambda p: round(p["gross_amount"] - sum((p.get("split") or {}).values()), 2)  # noqa: E731
+    if balance and not (pc.get("legacy_import") and left(pc) == left(merged)):
+        _balanced(merged["split"], merged["gross_amount"])
+    changes = {k: {"from": pc.get(k), "to": v} for k, v in new.items() if pc.get(k) != v}
+    if not changes:
+        raise HTTPException(status_code=422, detail="Nothing changed")
+    old = pc.get("split") or {}
+    rows = []
+    for key, bucket in SPLIT_BUCKET.items():
+        d = round(merged["split"].get(key, 0) - (old.get(key) or 0), 2)
+        if d:
+            rows.append(await post_row(db, user, resident_id=pc["resident_id"], type="correction", bucket=bucket, amount=abs(d),
+                                       direction="credit" if d > 0 else "debit", description=f"Paycheck correction · {merged['pay_period_end']} · {reason}",
+                                       reference_id=pc["id"], reference_type="paycheck_correction", reason=reason))
+    summary = ", ".join(f"{'−' if x['direction'] == 'debit' else '+'}${x['amount']:,.2f} {x['bucket']}" for x in rows) or "no bucket change"
+    await db[C["paychecks"]].update_one({"id": pc["id"]}, {
+        "$set": {**new, "ledger_corrected": True, "updated_at": now()},
+        "$push": {"correction_txn_ids": {"$each": [x["id"] for x in rows]},
+                  "history": {**history_entry(user, pc["status"], pc["status"], f"Ledger correction · {summary} · {reason}"),
+                              "changes": changes, "correction_txn_ids": [x["id"] for x in rows]}}})
+    return {"paycheck": await get_or_404(db, "paychecks", pc["id"], "Paycheck"), "rows": rows}
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/paychecks", tags=["finance-engine"])
 
@@ -231,34 +263,7 @@ def build(db, get_user) -> APIRouter:
         if pc["status"] != "verified" or pc.get("archived"):
             raise HTTPException(status_code=409, detail="Only a verified paycheck can get a ledger correction — edit it before approving")
         new = {k: v for k, v in body.model_dump(exclude={"reason", "notes"}, exclude_none=True).items()}
-        if "split" in new:
-            new["split"] = {k: round(v, 2) for k, v in new["split"].items()}
-        if "gross_amount" in new:
-            new["gross_amount"] = round(new["gross_amount"], 2)
-        merged = {**pc, **new}
-        if merged["pay_period_start"] > merged["pay_period_end"]:
-            raise HTTPException(status_code=422, detail="Pay period start must be on or before the end")
-        left = lambda p: round(p["gross_amount"] - sum((p.get("split") or {}).values()), 2)  # noqa: E731
-        if not (pc.get("legacy_import") and left(pc) == left(merged)):
-            _balanced(merged["split"], merged["gross_amount"])
-        changes = {k: {"from": pc.get(k), "to": v} for k, v in new.items() if pc.get(k) != v}
-        if not changes:
-            raise HTTPException(status_code=422, detail="Nothing changed")
-        old = pc.get("split") or {}
-        rows = []
-        for key, bucket in SPLIT_BUCKET.items():
-            d = round(merged["split"].get(key, 0) - (old.get(key) or 0), 2)
-            if d:
-                rows.append(await post_row(db, user, resident_id=pc["resident_id"], type="correction", bucket=bucket, amount=abs(d),
-                                           direction="credit" if d > 0 else "debit", description=f"Paycheck correction · {merged['pay_period_end']} · {reason}",
-                                           reference_id=pid, reference_type="paycheck_correction", reason=reason))
-        summary = ", ".join(f"{'−' if x['direction'] == 'debit' else '+'}${x['amount']:,.2f} {x['bucket']}" for x in rows) or "no bucket change"
-        await db[C["paychecks"]].update_one({"id": pid}, {
-            "$set": {**new, "ledger_corrected": True, "updated_at": now()},
-            "$push": {"correction_txn_ids": {"$each": [x["id"] for x in rows]},
-                      "history": {**history_entry(user, pc["status"], pc["status"], f"Ledger correction · {summary} · {reason}"),
-                                  "changes": changes, "correction_txn_ids": [x["id"] for x in rows]}}})
-        return {"paycheck": await get_or_404(db, "paychecks", pid, "Paycheck"), "rows": rows}
+        return await apply_correction(db, user, pc, new, reason)
 
     @r.patch("/{pid}/void")
     async def void_paycheck(pid: str, body: FlagIn, user=Depends(get_user)):
