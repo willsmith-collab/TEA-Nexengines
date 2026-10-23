@@ -61,12 +61,32 @@ def weeks(start: date, end: date) -> list:
     return out
 
 
+def bad_intake(intake: date | None, created: date | None, today: date) -> bool:
+    """A move-in more than a year before the record was made (a birth date or mistyped year) or in the future is wrong."""
+    return bool(intake and (intake > today or (created and intake < created - timedelta(days=365))))
+
+
+def move_in(r: dict, today: date) -> date:
+    intake, created = _d(r.get("intake_date")), _d(r.get("created_at"))
+    return (created if bad_intake(intake, created, today) else intake or created) or today
+
+
+async def fix_bad_intake(db) -> None:
+    """Clearly wrong move-in dates become the date the record was created; the old value is kept on the record."""
+    today = date.today()
+    async for r in db[RESIDENTS].find({"intake_date": {"$nin": [None, ""]}}, {"_id": 0, "id": 1, "intake_date": 1, "created_at": 1}):
+        intake, created = _d(r["intake_date"]), _d(r.get("created_at"))
+        if created and bad_intake(intake, created, today):
+            await db[RESIDENTS].update_one({"id": r["id"]}, {"$set": {"intake_date": created.isoformat(), "intake_date_was": r["intake_date"], "intake_date_fixed_at": now(),
+                                                                      "intake_date_fixed_reason": "Move-in date was clearly wrong — set to the date the record was created"}})
+
+
 async def _residents(db) -> list:
     rows = await db[RESIDENTS].find({}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "intake_date": 1, "created_at": 1, "archived_at": 1}).to_list(5000)
     today = date.today()
     for r in rows:
         r["name"] = f"{r.get('first_name', '')} {r.get('last_name', '')}".strip()
-        r["move_in"] = _d(r.get("intake_date")) or _d(r.get("created_at")) or today
+        r["move_in"] = move_in(r, today)
         r["until"] = min(today, _d(r.get("archived_at")) or today) if r.get("status") == "archived" else today
         r["weeks"] = weeks(r["move_in"], friday(r["until"]))
     return rows

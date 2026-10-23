@@ -22,6 +22,7 @@ async def startup(db) -> None:
     await link_arrears_to_paychecks(db)
     await repair_savings(db)
     await dues.import_overrides(db)
+    await dues.fix_bad_intake(db)
 
 
 async def repair_savings(db) -> None:
