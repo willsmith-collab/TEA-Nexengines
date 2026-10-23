@@ -174,18 +174,17 @@ async def compare(db, st: dict) -> dict:
             other.append(x)
     pcs = await db[C["paychecks"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}}, {"_id": 0, "history": 0}).to_list(50000)
     for p in pcs:
-        p["_refs"] = _refs(p["id"], (p.get("legacy") or {}).get("source_id"), (p.get("legacy") or {}).get("id"))
+        p["_refs"] = _refs(p["id"], (p.get("legacy") or {}).get("source_id"), (p.get("legacy") or {}).get("id")) | ({p["statement_ref"]} if p.get("statement_ref") else set())
     by_ref = {r: p for p in pcs for r in p["_refs"]}
     used, items = set(), []
     for key, g in groups.items():
         rid = rid_of(g["resident"])
         p = by_ref.get(g["ref"]) if g["ref"] else None
-        if not p and rid:
+        if not p and rid and "gross" in g["has"]:
             p = next((q for q in pcs if q["id"] not in used and q["resident_id"] == rid and abs(q["gross_amount"] - g["v"]["gross"]) < 0.01
                       and _near(_d(q["pay_period_end"]), _d(g["earned"]), 10)), None)
         has = g["has"]
-        pdf = {**({"gross": round(g["v"]["gross"], 2), "rent": round(g["v"]["rent"], 2), "cm": round(g["v"]["cm"], 2), "savings": round(g["v"]["savings"], 2)} if "gross" in has else {}),
-               **({"payout": round(g["v"]["payout"], 2)} if "payout" in has else {})}
+        pdf = {k: round(g["v"][k], 2) for k in ("gross", "rent", "cm", "savings", "payout") if k in has}
         it = {"key": f"pc:{key}", "type": "paycheck", "resident": g["resident"], "resident_id": rid, "date": g["earned"] or g["moved"], "lines": g["lines"],
               "label": g.get("description") or ("Resident payout (net wages)" if "gross" not in has else "Paycheck"), "employer": g.get("employer"), "reference": g["ref"], "pdf": pdf,
               **({"note": "Only the payout is in this statement — its paycheck was received in another month"} if "gross" not in has else {})}
@@ -194,6 +193,7 @@ async def compare(db, st: dict) -> dict:
             sp = p.get("split") or {}
             app = {"gross": p["gross_amount"], "rent": sp.get("rent", 0), "cm": sp.get("case_management", 0), "savings": sp.get("savings", 0), "payout": sp.get("checking", 0)}
             diffs = [{"field": k, "pdf": v, "app": round(app[k], 2)} for k, v in pdf.items() if abs(v - app[k]) > 0.005]
+            app = {k: v for k, v in app.items() if k in pdf or k == "gross"}
             it.update(state="diff" if diffs else "match", diffs=diffs, app={"kind": "paychecks", "id": p["id"], **app, "date": p["pay_period_end"], "status": p["status"]})
         else:
             it["state"] = "pdf_only"
@@ -212,16 +212,35 @@ async def compare(db, st: dict) -> dict:
     txs = await db[C["transactions"]].find({**txq, "created_at": {"$gte": fs, "$lt": ts}}, {"_id": 0}).to_list(50000)
     refs = [x["reference"] for x in other if x["kind"] in MOVES and x["reference"]]
     if refs:
-        txs += await db[C["transactions"]].find({**txq, "id": {"$regex": "^(" + "|".join(r.lower() for r in refs) + ")"}, "created_at": {"$not": {"$gte": fs, "$lt": ts}}}, {"_id": 0}).to_list(500)
+        seen = {y["id"] for y in txs}
+        txs += [y for y in await db[C["transactions"]].find({**txq, "$or": [{"id": {"$regex": "^(" + "|".join(r.lower() for r in refs) + ")"}}, {"statement_ref": {"$in": refs}}]}, {"_id": 0}).to_list(500) if y["id"] not in seen]
+    voided = {y["id"][:8].upper(): y["id"] for y in await db[C["transactions"]].find({"voided": True, "id": {"$regex": "^(" + "|".join(r.lower() for r in refs) + ")"}}, {"_id": 0, "id": 1}).to_list(500)} if refs else {}
     lls = await db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$gte": fs, "$lt": ts}}, {"_id": 0}).to_list(5000)
     sps = [y for y in await db[SPEND].find({"archived": {"$ne": True}, "date": {"$gte": fs, "$lt": ts}}, {"_id": 0}).to_list(5000) if not SKIP_PAYROLL.search(y.get("description") or "")]
     pools = {"move": txs, "landlord": lls, "spend": sps}
+    merged, seen_ll = [], {}
+    for x in other:
+        if x["kind"] == "landlord" and x["reference"]:
+            if x["reference"] in seen_ll:
+                m = seen_ll[x["reference"]]
+                m["amount"] = round(m["amount"] + x["amount"], 2)
+                m["_lines"].append(x["n"])
+                m["_who"].append(x["resident"])
+                continue
+            x = {**x, "_lines": [x["n"]], "_who": [x["resident"]]}
+            seen_ll[x["reference"]] = x
+        merged.append(x)
+    for x in merged:
+        if x.get("_who") and len(x["_who"]) > 1:
+            x["description"] = f"Landlord check · rent invoice #{x['reference']} · {len(x['_who'])} residents ({', '.join(w for w in x['_who'] if w)})"
+            x["resident"] = None
+    other = merged
     for x in other:
         typ = "move" if x["kind"] in MOVES else x["kind"]
         pool, rid = pools[typ], rid_of(x["resident"])
         dx = _d(x["date_moved"] or x["date_earned"])
         cands = [y for y in pool if y["id"] not in used]
-        hit = next((y for y in cands if x["reference"] and (y["id"][:8].upper() == x["reference"] or y.get("reference") == x["reference"])), None)
+        hit = next((y for y in cands if x["reference"] and x["reference"] in (y["id"][:8].upper(), y.get("reference"), y.get("statement_ref"))), None)
         if not hit:
             if typ == "move":
                 hit = next((y for y in cands if y["resident_id"] == rid and y["type"] == x["kind"] and abs(y["amount"] - x["amount"]) < 0.01 and _near(_d(y["created_at"]), dx, 3)), None)
@@ -231,13 +250,16 @@ async def compare(db, st: dict) -> dict:
             else:
                 hit = next((y for y in cands if y.get("date") == x["date_moved"] and abs(y["amount"] - x["amount"]) < 0.01 and y.get("category") == x["category"]), None)
         it = {"key": f"ln:{x['n']}", "type": typ, "kind": x["kind"], "resident": x["resident"], "resident_id": rid, "date": x["date_moved"] or x["date_earned"],
-              "lines": [x["n"]], "label": f"{x['category']} · {x['description']}".strip(" ·"), "reference": x["reference"], "pdf": {"amount": x["amount"]}, "section": x["section"]}
+              "lines": x.get("_lines") or [x["n"]], "label": f"{x['category']} · {x['description']}".strip(" ·"), "reference": x["reference"], "pdf": {"amount": x["amount"]}, "section": x["section"]}
         if hit:
             used.add(hit["id"])
             diffs = [{"field": "amount", "pdf": x["amount"], "app": hit["amount"]}] if abs(hit["amount"] - x["amount"]) > 0.005 else []
             it.update(state="diff" if diffs else "match", diffs=diffs, app=_app(typ, hit))
         else:
             it["state"] = "pdf_only"
+            if typ == "move" and voided.get(x["reference"]):
+                it["restore"] = voided[x["reference"]]
+                it["note"] = "This entry was voided in the app — Add to app un-voids the original"
         items.append(it)
     for typ, pool in pools.items():
         for y in pool:
@@ -324,7 +346,7 @@ async def statement_rows(db, stmts: list, f: str, t: str) -> list:
     for st in stmts:
         for x in st["lines"]:
             d = x["date_moved"] or x["date_earned"]
-            if not d or not f <= d <= t or x["section"] in (4, 5) or "test" in (x["resident"] or "").lower() or (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "")):
+            if not d or not f <= d <= t or x["section"] in (4, 5, 6) or "test" in (x["resident"] or "").lower() or (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "")):
                 continue
             if x["kind"] in ("deposit", "withdrawal"):
                 cat = "savings" if "savings" in x["from_to"].lower() else "accounts"
@@ -374,7 +396,7 @@ async def _add(db, user: dict, st: dict, it: dict) -> None:
         v = it["pdf"]
         if "gross" not in v:
             raise HTTPException(status_code=422, detail="Only the payout is in this statement — add the paycheck from the month it was received")
-        split = {"tithe": 0.0, "rent": v["rent"], "case_management": v["cm"], "savings": v["savings"], "checking": round(v["gross"] - v["rent"] - v["cm"] - v["savings"], 2)}
+        split = infer_split(v)
         if split["checking"] < 0:
             raise HTTPException(status_code=422, detail="Rent + case management + savings is more than the gross — fix it by hand")
         end = it["date"] or st["header"]["period_end"]
@@ -394,22 +416,55 @@ async def _add(db, user: dict, st: dict, it: dict) -> None:
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"ledger_txn_ids": ids}})
         return
     x = lines[it["lines"][0]]
+    if it["type"] == "move" and it.get("restore"):
+        await db[C["transactions"]].delete_many({"void_of": it["restore"]})
+        await db[C["transactions"]].update_one({"id": it["restore"]}, {"$set": {"voided": False, "restored_at": now(), "restored_by": actor(user), "restored_via": "statement_check"}})
+        await _settle(db, user, it["resident_id"])
+        return
     if it["type"] == "move":
         if not it.get("resident_id"):
             raise HTTPException(status_code=422, detail=f"No resident named \"{it['resident']}\" in the app — add them first")
         bk = BUCKET_OF.get(re.sub(r"^bucket\s*·\s*", "", x["from_to"].lower()).strip(), "loan" if "loan" in x["kind"] else "checking")
         dirn = {"loan_taken": "debit", "loan_repaid": "credit", "deposit": "credit", "withdrawal": "debit"}[x["kind"]]
-        await post_row(db, user, resident_id=it["resident_id"], type=x["kind"], bucket=bk, amount=x["amount"], direction=dirn,
-                       description=x["description"], reference_type="statement_import", reference_id=st["id"], reason=src, statement_ref=x["reference"])
-        await rebuild_balances(db, it["resident_id"])
+        row = await post_row(db, user, resident_id=it["resident_id"], type=x["kind"], bucket=bk, amount=x["amount"], direction=dirn,
+                             description=x["description"], reference_type="statement_import", reference_id=st["id"], reason=src, statement_ref=x["reference"])
+        if x["date_moved"]:
+            await db[C["transactions"]].update_one({"id": row["id"]}, {"$set": {"created_at": f"{x['date_moved']}T12:00:00+00:00", "recorded_at": row["created_at"]}})
+        await _settle(db, user, it["resident_id"])
     elif it["type"] == "landlord":
-        await db["fin_landlord_escrow"].insert_one({"id": new_id(), "kind": "debit", "amount": x["amount"], "occurred_at": f"{x['date_moved'] or st['header']['period_end']}T12:00:00+00:00",
+        await db["fin_landlord_escrow"].insert_one({"id": new_id(), "kind": "debit", "amount": it["pdf"]["amount"], "occurred_at": f"{x['date_moved'] or st['header']['period_end']}T12:00:00+00:00",
                                                      "cycle": st["header"]["month"], "source": "statement_import", "notes": f"{x['description']} · {src}".strip(" ·"),
                                                      "resident_id": None, "created_at": now(), "created_by": actor(user), "statement_id": st["id"]})
     else:
         await db[SPEND].insert_one({"id": new_id(), "date": x["date_moved"] or x["date_earned"], "earned": x["date_earned"], "section": x["section"], "category": x["category"],
                                     "from_to": x["from_to"], "description": x["description"], "reference": x["reference"], "status": x["status"], "amount": x["amount"],
                                     "statement_id": st["id"], "created_at": now(), "created_by": actor(user)})
+
+
+def infer_split(v: dict) -> dict:
+    """Statement paycheck → split. Rent / case management / savings lines win; otherwise what wasn't paid out went to
+    case management first ($125), then rent ($175), then savings."""
+    gross, payout = v["gross"], v.get("payout")
+    rent, cm, sav = v.get("rent"), v.get("cm"), v.get("savings")
+    if payout is not None and rent is None and cm is None:
+        left = round(gross - payout - (sav or 0), 2)
+        cm = min(max(left, 0), 125.0)
+        rent = min(max(left - cm, 0), 175.0)
+        sav = round((sav or 0) + max(left - cm - rent, 0), 2)
+    rent, cm, sav = rent or 0.0, cm or 0.0, sav or 0.0
+    chk = payout if payout is not None else round(gross - rent - cm - sav, 2)
+    if chk < 0 or rent + cm + sav + chk > gross + 0.005:
+        raise HTTPException(status_code=422, detail="The statement's numbers for this paycheck don't add up — fix it by hand")
+    return {"tithe": round(gross - rent - cm - sav - chk, 2), "rent": rent, "case_management": cm, "savings": sav, "checking": chk}
+
+
+async def _settle(db, user: dict, rid: str) -> None:
+    res = await db[RESIDENTS].find_one({"id": rid}, {"_id": 0, "status": 1})
+    if res and res.get("status") == "archived":
+        from .archived_funds import resweep  # noqa: PLC0415
+        await resweep(db, user, rid)
+    else:
+        await rebuild_balances(db, rid)
 
 
 async def _use_pdf(db, user: dict, it: dict) -> None:
@@ -421,10 +476,12 @@ async def _use_pdf(db, user: dict, it: dict) -> None:
         v, sp = it["pdf"], {k: 0.0 for k in ("tithe", "rent", "case_management", "savings", "checking")} | (pc.get("split") or {})
         gross = v.get("gross", pc["gross_amount"])
         if "gross" in v:
-            sp.update(rent=v["rent"], case_management=v["cm"], savings=v["savings"])
-        if "payout" in v:
+            sp.update(rent=v.get("rent", sp["rent"]), case_management=v.get("cm", sp["case_management"]), savings=v.get("savings", sp["savings"]))
+        if "gross" in v and "payout" in v and "rent" not in v and "cm" not in v and not (sp["rent"] or sp["case_management"]):
+            sp.update(infer_split(v))
+        elif "payout" in v:
             sp["checking"] = v["payout"]
-        if "gross" in v:
+        if "gross" in v and "rent" in v:
             sp["checking"] = sp["checking"] if "payout" in v else max(round(gross - sp["rent"] - sp["case_management"] - sp["savings"] - sp["tithe"], 2), 0)
             sp["tithe"] = max(round(gross - sp["rent"] - sp["case_management"] - sp["savings"] - sp["checking"], 2), 0)
         await apply_correction(db, user, pc, {"gross_amount": gross, "split": sp}, f"Matched to uploaded statement {it.get('reference') or ''}".strip(), balance=False)
