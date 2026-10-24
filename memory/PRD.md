@@ -884,3 +884,17 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Shared Build List (collection ally_build_list) grouped by engine; done/reopen, delete, reorder, Combine into one session.
 - Sheets (components/ui/sheet.jsx) don't dismiss when clicking Ally. Memo Board: staff Close memo with reason (status archived shown as "closed").
 - Tested iteration_207/208 + manual modal check.
+
+## 2026-10 — Five-section build (iteration 209/210, tested)
+- Welcome tour tracking (the "welcome video" = narrated Welcome Tour, 16 mp3 steps from our storage, HTML5 audio; no hosting change). backend/resident_engine/welcome_video.py + welcome.py POST /re/portal/resident/welcome/progress: per-step played seconds (seeks/muted/hidden don't count), server caps by wall-clock, watched at ≥90% (welcome_video_watched_at set once), resume position, version history + SA "require re-watch" setting (re_settings key welcome_video, default off), manual mark POST /re/welcome-video/{rid}/mark (5+ letters, staff who can Fix here; partners 403), audit log re_welcome_video_events. Portal Access rows: chip + video filter (tab counts follow filter) — components/nds/PortalVideo.jsx. No backfill (existing welcome_seen_at ignored).
+- Ally OS mounted once in App.js (AllyContextProvider lib/allyContext.jsx; windows publish from WindowLayer; Session step + Finance Report view via useAllyDetail). SA only, hidden on sign-in/print, non-modal panel, threads kept in sessionStorage ally_threads. ask_json gains plain-prose fallback.
+- Tier 1 ticker: components/nds/LiveTicker.jsx (replaces LiveSystemFeed side rail on the desk; DemoPage still uses old feed). Ledger click → fin_ledger window with highlight (FinLedgerContent/LedgerTab).
+- Finance Engine vertical KPIs: MONEY IN / MONEY OUT / INTERNAL / LEDGER ROWS / RESIDENTS W/ ACTIVITY, trailing 30 ET days, from flow.py FLOW["totals"] (shared with the Finance Report; /fin/flow accepts start&end). Test: backend/tests/test_desk_finance_kpis.py.
+- Grants row + Grant report window (backend/grants_kpis.py, /api/grants/outcomes[/key]); Partners row = header + empty container (tiles await owner pick).
+- Test resident TEST_Video QA (test-video-qa-0001) is ACTIVE for video checks — archive when done.
+
+## Backlog (next)
+- P0: Partners row tiles (awaiting owner confirmation); Partner Preview (SA sees desk as a partner); Assign-to-partner from resident profile.
+- P1: Life Pass custom domain; Google Sheets sync for case_notes; service_value.py counts status "verified" only — real verified status is "staff_assessed" (Grants tile uses both).
+- P2: Custom Picks server sync; Credibility Pack; real ACH.
+

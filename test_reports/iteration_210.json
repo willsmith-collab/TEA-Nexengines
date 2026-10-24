@@ -1,0 +1,32 @@
+{
+  "summary": "Retest of the iteration-209 fixes. The Ally OS history fix works. Ask-mode messages survive closing and reopening the panel (Escape), a route change from /admin to /admin/users, and a page reload. All of this comes from sessionStorage 'ally_threads'. Exactly one launcher on /admin/users; ally-looking-at shows 'System · Users'. The label follows the front window: 'Main desk' becomes 'Finance Report · Last 30 days > Month view' after clicking the money_in tile, and goes back to 'Main desk' when the window closes. Regression checks pass: flow-range-strip Money in $19,114.96 equals the /api/fin/flow summary.in for 2026-09-25 to 2026-10-24 (out 2850 and internal 54629.64 also match). Portal Access sheet: 37 chips, and the rd-video-filter options all/never/opened/watched (37/4/33/0) filter correctly. nds-live-ticker and nds-grants-row are present. Backend: test_ally_os.py passes 18 of 18. The new ask-mode check passed 5 of 6 times; 1 returned 502 because all 3 retries failed with 'NoneType has no attribute group' (the LLM reply had no JSON).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/ally/chat (mode=ask)", "issue": "Still an intermittent 502: 1 of 6 ask requests in this run (question: 'Why could Money out be higher than last week?'). The backend log shows 3 'ask_json failed' warnings in a row for that request. The model sometimes answers ask mode in plain prose, so resending the same prompt keeps failing. Fix: in ask mode, if no JSON is found, use the raw text as the answer (e.g. ask_json(..., fallback_key='answer')). Also, 3 tries x 60s timeout = 180s worst case, which can go past the ingress timeout."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Ally panel + floating windows", "issues": ["At 1920px the Ally panel (x>1100) covers the window's close and pop-out buttons, so you can't close a window that sits under the open panel without moving it first."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter210_ally_retry.py", "/app/backend/tests/test_ally_os.py", "/app/test_reports/pytest/pytest_iter210.xml"],
+  "action_items": [
+    "Ask mode in ally.py/ask_json: if the reply has no JSON, use the raw text as the answer instead of retrying and returning 502.",
+    "Optional: clear sessionStorage 'ally_threads' on sign-out, so another super admin signing in on the same tab doesn't see the previous person's Ally history."
+  ],
+  "critical_code_review_comments": [
+    "ask_json retries the same prompt with no stricter instruction, so a model that answers in prose fails the same way 3 times. Add a fallback or a stricter retry prompt.",
+    "ally_threads in sessionStorage is never cleared on logout or user change, so the chat history can leak to the next user in the same tab.",
+    "The sessionStorage write is not capped. Very long threads keep growing until the write silently fails (caught). Consider trimming to the last N messages."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter210_ally_retry.py"],
+  "success_rate": {"backend": "96% (23/24 including the intermittent 502)", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use API sign-in, then set localStorage nex_token. Ally panel testids: ally-launcher, ally-mode-ask, ally-ask-input, ally-ask-send, ally-msg-ally-1, ally-looking-at. Messages are kept in sessionStorage 'ally_threads'. Finance tiles show when localStorage nex_os_vertical=finance_engine: nds-kpi-card-money_in opens nds-floating-window-fin_reports. Its close button nds-floating-window-close-fin_reports sits under the Ally panel, so click it with a JS click. Portal sheet: rd-card-portal opens rd-sheet with rd-video-filter."
+}

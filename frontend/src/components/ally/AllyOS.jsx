@@ -125,7 +125,7 @@ export default function AllyOS() {
       </button>}
       <Sheet open={open} onOpenChange={setOpen} modal={false}>
         <SheetContent side="right" data-testid="ally-panel" onInteractOutside={(e) => e.preventDefault()} onPointerDownOutside={(e) => e.preventDefault()}
-          className="z-[9991] bg-[#0b0f1f] text-slate-100 border-white/10 w-full sm:max-w-xl h-full overflow-y-auto flex flex-col gap-4 print:hidden shadow-[-20px_0_60px_rgba(0,0,0,0.5)]">
+          className="z-[9991] bg-[#0b0f1f] text-slate-100 border-white/10 w-full sm:max-w-md h-full overflow-y-auto flex flex-col gap-4 print:hidden shadow-[-20px_0_60px_rgba(0,0,0,0.5)]">
           <SheetHeader><SheetTitle className="font-serif text-slate-100 flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand-cyan" /> Ally OS</SheetTitle></SheetHeader>
           <div data-testid="ally-screen" className="flex items-center gap-2 text-[11px] text-slate-400"><MonitorSmartphone className="h-3.5 w-3.5 text-slate-500" /> Looking at: <span className="text-slate-200" data-testid="ally-looking-at">{current.title}{current.step ? ` > ${current.step}` : ""}</span></div>
           <div className="flex gap-1 p-1 rounded-md bg-white/[0.03] border border-white/10" role="tablist">

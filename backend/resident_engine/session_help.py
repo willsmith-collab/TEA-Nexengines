@@ -72,15 +72,19 @@ async def evidence(db, rec: dict, area: dict) -> dict:
     return out
 
 
-async def ask_json(system: str, text: str) -> dict:
+async def ask_json(system: str, text: str, fallback: str | None = None) -> dict:
+    """JSON reply from the model; `fallback` = key to put a plain-prose reply under instead of failing."""
     from emergentintegrations.llm.chat import LlmChat, UserMessage  # noqa: PLC0415
     from resident_engine.reviews import MODEL  # noqa: PLC0415
     last = None
-    for _ in range(3):  # retry on a timeout / unparsable reply
+    for _ in range(2):  # one retry on a timeout / unparsable reply
         chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=f"ss-{uuid.uuid4().hex}", system_message=system).with_model(*MODEL)
         try:
-            raw = await asyncio.wait_for(chat.send_message(UserMessage(text=text)), timeout=60)
-            return json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+            raw = await asyncio.wait_for(chat.send_message(UserMessage(text=text)), timeout=50)
+            m = re.search(r"\{.*\}", raw or "", re.S)
+            if not m and fallback and (raw or "").strip():
+                return {fallback: raw.strip()}
+            return json.loads(m.group(0))
         except Exception as e:  # noqa: BLE001
             last = e
             logging.getLogger("ai").warning("ask_json failed: %s", e)

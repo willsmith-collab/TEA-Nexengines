@@ -111,7 +111,7 @@ def build(db, get_user) -> APIRouter:
     @r.post("/chat")
     async def chat(body: ChatIn, user=Depends(sa)):  # noqa: ARG001
         convo = "\n".join(f"{m.role.upper()}: {m.content}" for m in body.messages[-12:])
-        out = await ask_json(FIX_SYS if body.mode == "fix" else ASK_SYS, f"{_ctx(body.screen)}\n\nCONVERSATION:\n{convo}")
+        out = await ask_json(FIX_SYS if body.mode == "fix" else ASK_SYS, f"{_ctx(body.screen)}\n\nCONVERSATION:\n{convo}", fallback="answer" if body.mode == "ask" else "reply")
         if body.mode == "ask":
             return {"answer": str(out.get("answer") or "")}
         opts = [{"id": str(o.get("id") or i), "title": str(o.get("title") or ""), "how": str(o.get("how") or ""), "tradeoff": str(o.get("tradeoff") or "")}
