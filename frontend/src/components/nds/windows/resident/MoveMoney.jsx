@@ -4,11 +4,12 @@ import { ArrowLeftRight } from "lucide-react";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 
-const KINDS = [["transfer", "Move between buckets"], ["loan_repay", "Pay down Line of Credit"], ["loan_add", "Add to Line of Credit"],
+const KINDS = [["transfer", "Move between buckets"], ["loan_repay", "Pay down Line of Credit"], ["advance", "Post resident advance"],
   ["withdraw", "Hand cash to resident"], ["pay_for", "Pay a bill for the resident"]];
 const NAMES = { checking: "Cash in Hand", savings: "Savings", escrow: "Rent", program_fee: "Case Management", loan: "Line of Credit" };
 const HOLD = ["checking", "savings", "escrow", "program_fee"];
-const FROM = { transfer: HOLD, loan_repay: HOLD, withdraw: ["checking", "savings"], pay_for: [...HOLD, "loan"], loan_add: [] };
+const FROM = { transfer: HOLD, loan_repay: HOLD, withdraw: ["checking", "savings"], pay_for: [...HOLD, "loan"], advance: [] };
+const ADVANCE_CATS = ["Work supplies", "Prescription co-pay", "Transportation", "Clothing", "Food", "Phone", "Other"];
 const blank = { kind: "transfer", from_bucket: "checking", to_bucket: "savings", amount: "", note: "", payee: "", category: "", date: "" };
 
 /** Staff with the Move money permission move a resident's money; bills paid for them also land in TEA's spending. */
@@ -24,7 +25,7 @@ export default function MoveMoney({ residentId, balances, onDone }) {
   const warn = f.from_bucket && amt > has(f.from_bucket) + 0.005 ? `${NAMES[f.from_bucket]} only has ${money(has(f.from_bucket))}`
     : f.kind === "loan_repay" && amt > owed + 0.005 ? `More than the ${money(owed)} owed`
       : f.kind === "transfer" && f.from_bucket === f.to_bucket ? "Pick a different bucket" : "";
-  const ok = amt > 0 && f.note.trim() && !warn && (f.kind !== "pay_for" || f.payee.trim());
+  const ok = amt > 0 && f.note.trim() && !warn && (f.kind !== "pay_for" || f.payee.trim()) && (f.kind !== "advance" || f.category);
   const send = async (e) => {
     e.preventDefault(); setBusy(true);
     try {
@@ -49,13 +50,16 @@ export default function MoveMoney({ residentId, balances, onDone }) {
         {FROM[f.kind].length > 0 && L("From", sel("from_bucket", FROM[f.kind], "move-money-from"))}
         {f.kind === "transfer" && L("To", sel("to_bucket", HOLD, "move-money-to"))}
         {L("Amount $", <input type="number" min="0.01" step="0.01" required value={f.amount} onChange={set("amount")} data-testid="move-money-amount" className={`${field} w-full`} />)}
+        {f.kind === "advance" && L("Item category", <select value={f.category} onChange={set("category")} required data-testid="move-money-advance-category" className={`${field} w-full`}>
+          <option value="">Pick one…</option>{ADVANCE_CATS.map((c) => <option key={c} value={c}>{c}</option>)}</select>)}
         {f.kind === "pay_for" && <>
           {L("Paid to", <input value={f.payee} onChange={set("payee")} placeholder="e.g. T-Mobile" data-testid="move-money-payee" className={`${field} w-full`} />)}
           {L("What for", <input value={f.category} onChange={set("category")} placeholder="e.g. Phone bill" data-testid="move-money-category" className={`${field} w-full`} />)}
           {L("Date paid", <input type="date" value={f.date} onChange={set("date")} data-testid="move-money-date" className={`${field} w-full`} />)}
         </>}
       </div>
-      {L("Reason (required)", <input value={f.note} onChange={set("note")} required data-testid="move-money-note" className={`${field} w-full`} />)}
+      {f.kind === "advance" && <p className="text-[11px] text-nex-muted" data-testid="move-money-advance-hint">Adds the exact amount to their Line of Credit right away, under your staff ID. Go over it with them at the weekly sit-down and agree on the repayment plan.</p>}
+      {L(f.kind === "advance" ? "Receipt / note (required)" : "Reason (required)", <input value={f.note} onChange={set("note")} required data-testid="move-money-note" className={`${field} w-full`} />)}
       {f.kind === "pay_for" && <p className="text-[11px] text-nex-muted">Also recorded in TEA's program spending, so it doesn't need to be entered again.</p>}
       {warn && <p data-testid="move-money-warn" className="text-[11px] text-yellow-300">{warn}</p>}
       <div className="flex justify-end gap-3">

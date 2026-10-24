@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Archive, BookOpen, CalendarDays, ChevronRight, ClipboardCheck, FileText, Flag, GraduationCap, MessagesSquare, NotebookPen, Route, Star, User2, Wallet, Briefcase } from "lucide-react";
+import { Archive, BookOpen, CalendarDays, ChevronRight, ClipboardCheck, FileText, Flag, GraduationCap, MessagesSquare, NotebookPen, Route, Star, User2, Wallet, Briefcase, HandHeart } from "lucide-react";
 import { reApi } from "@/lib/residentApi";
 
 // Same look as the home-screen engine cards: colour bar, icon, title, short line, live status.
@@ -26,6 +26,7 @@ const META = {
   phase: [Flag, "people", "Program phase and phase change history"],
   documents: [FileText, "content", "Signed forms, IDs and uploaded files"],
   reviews: [Star, "content", "Weekly and AI-drafted progress reviews"],
+  impact: [HandHeart, "financial", "Service value delivered through verified pillars (not cash)"],
   archive: [Archive, "system", "Archived records for this resident"],
 };
 

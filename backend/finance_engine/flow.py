@@ -33,7 +33,7 @@ BUCKET_CAT = {"payroll": "paychecks", "program_fee": "fees", "overhead": "fees",
 HELD = ("savings", "escrow", "checking")
 SOURCES = [("paychecks", "Paycheck"), ("penalties", "Penalty / NCN"), ("rent_roll", "Rent roll"), ("program_fees", "Program fee"), ("savings_requests", "Savings request"),
            ("director_credits", "Director credit"), ("fund_requests", "Fund request"), ("session_payouts", "Session payout"), ("payroll", "Payroll run"), ("invoices", "Invoice")]
-LIVE = {"excluded_from_balance": {"$ne": True}}
+LIVE = {"excluded_from_balance": {"$ne": True}, "type": {"$nin": ["assessment", "assessment_roll"]}}  # weekly charges are non-cash
 SHORT = {"deposit": "Deposit", "withdrawal": "Cash out", "transfer": "Transfer", "fee": "Program fee", "payment": "Payment", "disbursement": "Disbursement",
          "adjustment": "Adjustment", "correction": "Correction", "loan_taken": "Line of credit extended", "loan_repaid": "Line of credit repaid", "savings_deposit": "Saved",
          "savings_withdrawal": "Savings withdrawn", "penalty": "NCN / penalty", "paycheck_split": "Paycheck", "outside_income": "Outside income",
@@ -279,7 +279,7 @@ def build(db, get_user) -> APIRouter:
             flt["type"] = {"$regex": "^archive_"}
         else:
             flt["bucket"] = {"$in": [b for b, c in BUCKET_CAT.items() if c == key]}
-            flt["type"] = {"$not": {"$regex": "^archive_"}}
+            flt["type"] = {"$not": {"$regex": "^(archive_|assessment)"}}
         rows = [x for x in await card_rows(f, t, flt) if x["category"] == key]
         led = await rows_view([x for x in rows if not x.get("from_statement")])
         rows = sorted(led + [x for x in rows if x.get("from_statement")], key=lambda x: (x["effective_date"], x["created_at"]), reverse=True)
@@ -375,7 +375,7 @@ def build(db, get_user) -> APIRouter:
     # ── Needs attention ──
     async def attention_items(f: str, t: str) -> list:
         items = []
-        rows = await rows_in(f, t, {"voided": {"$ne": True}, "void_of": None, "type": {"$nin": ["correction"]}})
+        rows = await rows_in(f, t, {"voided": {"$ne": True}, "void_of": None, "type": {"$nin": ["correction", "assessment", "assessment_roll"]}})
         nm = await names([x["resident_id"] for x in rows])
         groups = defaultdict(list)
         for x in rows:

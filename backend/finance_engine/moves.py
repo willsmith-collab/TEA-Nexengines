@@ -12,10 +12,11 @@ PERM = "move_money"
 HOLD = ("checking", "savings", "escrow", "program_fee")
 LABEL = {"checking": "Cash in Hand", "savings": "Savings", "escrow": "Rent", "program_fee": "Case Management", "loan": "Line of Credit"}
 SPEND = "fin_program_spend"
+ADVANCE_CATS = ("Work supplies", "Prescription co-pay", "Transportation", "Clothing", "Food", "Phone", "Other")
 
 
 class MoveIn(BaseModel):
-    kind: Literal["transfer", "loan_repay", "loan_add", "withdraw", "pay_for"]
+    kind: Literal["transfer", "loan_repay", "loan_add", "advance", "withdraw", "pay_for"]
     amount: float = Field(gt=0)
     note: str
     from_bucket: Optional[str] = None
@@ -37,7 +38,7 @@ def build(db, get_user) -> APIRouter:
         amt, src, dst = round(body.amount, 2), body.from_bucket, body.to_bucket
         bal = await derive_balances(rid, db)
         owed = round(-bal["loan"], 2)
-        allowed = {"transfer": HOLD, "loan_repay": HOLD, "withdraw": ("checking", "savings"), "pay_for": (*HOLD, "loan"), "loan_add": (None,)}[body.kind]
+        allowed = {"transfer": HOLD, "loan_repay": HOLD, "withdraw": ("checking", "savings"), "pay_for": (*HOLD, "loan"), "loan_add": (None,), "advance": (None,)}[body.kind]
         if src not in allowed:
             raise HTTPException(status_code=422, detail="Pick where the money comes from")
         if src in HOLD and amt > round(bal[src], 2) + 0.005:
@@ -49,7 +50,7 @@ def build(db, get_user) -> APIRouter:
         if body.kind == "pay_for" and not body.payee.strip():
             raise HTTPException(status_code=422, detail="Say who was paid")
         kw = {"reason": note, "reference_type": "staff_money_move"}
-        row = lambda **a: post_row(db, user, resident_id=rid, amount=amt, **kw, **a)  # noqa: E731
+        row = lambda **a: post_row(db, user, resident_id=rid, amount=amt, **{**kw, **a})  # noqa: E731
         rows = []
         if body.kind == "transfer":
             rows += [await row(type="transfer", bucket=src, direction="debit", description=f"Moved to {LABEL[dst]} · {note}"),
@@ -57,6 +58,12 @@ def build(db, get_user) -> APIRouter:
         elif body.kind == "loan_repay":
             rows += [await row(type="transfer", bucket=src, direction="debit", description=f"Paid toward line of credit · {note}"),
                      await row(type="loan_repaid", bucket="loan", direction="credit", description=f"Line of credit repayment from {LABEL[src]} · {note}")]
+        elif body.kind == "advance":
+            cat = body.category.strip()
+            if cat and cat not in ADVANCE_CATS:
+                raise HTTPException(status_code=422, detail=f"Category must be one of {', '.join(ADVANCE_CATS)}")
+            rows.append(await row(type="loan_taken", bucket="loan", direction="debit", category=cat, advance=True, reference_type="resident_advance", staff_id=user.get("id"),
+                                  description=f"Resident advance · {cat or 'no category'} · {note}"))
         elif body.kind == "loan_add":
             rows.append(await row(type="loan_taken", bucket="loan", direction="debit", description=f"Line of credit added · {note}"))
         else:

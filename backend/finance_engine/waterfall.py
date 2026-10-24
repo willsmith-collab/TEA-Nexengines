@@ -1,0 +1,68 @@
+"""Paycheck allocation waterfall: Case Management (past due, then this week) → Rent (past due, then this week) → Line of Credit
+→ Cash in Hand. Used to auto-fill the split; a split that breaks the order is saved with `waterfall.breaks` for the Problems Inbox."""
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from .common import C, actor, now, require_note
+from .dues import weeks_for
+
+STEPS = (("case_management", "Case Management (past due, then this week)"), ("rent", "Rent (past due, then this week)"), ("loan", "Line of Credit"))
+
+
+async def needs(db, rid: str) -> dict:
+    w = await weeks_for(db, rid)
+    return {"case_management": round(max(w["cm_behind"], 0), 2), "rent": round(max(w["rent_behind"], 0), 2), "loan": round(max(w["other_credit"], 0), 2)}
+
+
+def allocate(amount: float, need: dict) -> dict:
+    left, split = round(amount, 2), {"tithe": 0.0, "savings": 0.0}
+    for k, _ in STEPS:
+        split[k] = round(min(left, need[k]), 2)
+        left = round(left - split[k], 2)
+    split["checking"] = left
+    return split
+
+
+def breaks(split: dict, need: dict) -> list:
+    cm_short = split.get("case_management", 0) < need["case_management"] - 0.005
+    rent_short = split.get("rent", 0) < need["rent"] - 0.005
+    out = []
+    if split.get("rent", 0) > 0.005 and cm_short:
+        out.append({"code": "rent_before_cm", "text": f"${split['rent']:,.2f} went to Rent while ${need['case_management'] - split.get('case_management', 0):,.2f} of Case Management was still due"})
+    released = round(sum(split.get(k, 0) for k in ("checking", "savings", "tithe")), 2)
+    if released > 0.005 and (cm_short or rent_short):
+        out.append({"code": "released_with_deficit", "text": f"${released:,.2f} went to Cash / Savings while {'Case Management' if cm_short else ''}{' and ' if cm_short and rent_short else ''}{'Rent' if rent_short else ''} still had a deficit"})
+    return out
+
+
+async def check(db, rid: str, split: dict) -> dict:
+    need = await needs(db, rid)
+    return {"needs": need, "expected": allocate(sum(split.values()), need), "breaks": breaks(split, need), "at": now()}
+
+
+class ReviewIn(BaseModel):
+    note: str
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/fin", tags=["finance-engine"])
+
+    @r.get("/waterfall/{rid}")
+    async def plan(rid: str, amount: float = 0, user=Depends(get_user)):
+        if user.get("role") in ("partner_user", "resident"):
+            raise HTTPException(status_code=403, detail="Staff only")
+        need = await needs(db, rid)
+        return {"needs": need, "split": allocate(max(amount, 0), need), "order": [{"key": k, "label": label} for k, label in STEPS]}
+
+    @r.post("/paychecks/{pid}/waterfall-review")
+    async def review(pid: str, body: ReviewIn, user=Depends(get_user)):
+        if user.get("role") in ("partner_user", "resident"):
+            raise HTTPException(status_code=403, detail="Staff only")
+        note = require_note(body.note, "mark the split reviewed")
+        res = await db[C["paychecks"]].update_one({"id": pid, "waterfall.breaks.0": {"$exists": True}},
+                                                  {"$set": {"waterfall.reviewed": {"by": actor(user), "at": now(), "note": note}}})
+        if not res.matched_count:
+            raise HTTPException(status_code=404, detail="No waterfall alert on this paycheck")
+        return {"ok": True}
+
+    return r

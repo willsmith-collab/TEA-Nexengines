@@ -51,6 +51,7 @@ def build(db, get_user) -> APIRouter:
         docs = await db.re_documents.count_documents({**q, "status": "active"})
         rv = await db.re_resident_reviews.find_one(q, {"_id": 0, "reviewed_at": 1}, sort=[("reviewed_at", -1)])
         rv_n = await db.re_resident_reviews.count_documents(q)
+        pv = await db.re_pillar_assignments.count_documents({**q, "status": "verified", "archived": {"$ne": True}})
         arch = sum([await db[c].count_documents({**q, "archived": True}) for c in ("fin_transactions", "fin_savings_requests", "fin_resident_expenses", "re_case_notes")])
         answered = sum(1 for a in (draft or {}).get("answers", []) if a.get("current") and a.get("target"))
         money = lambda v: f"${v:,.0f}"  # noqa: E731
@@ -67,6 +68,7 @@ def build(db, get_user) -> APIRouter:
             "phase": {"stat": f"Phase {res.get('current_phase') or 'I'}", "note": f"since {_day(ph['changed_at'])}" if ph else "no changes yet"},
             "documents": {"stat": str(docs), "note": "active documents"},
             "reviews": {"stat": str(rv_n), "note": f"last {_ago(rv['reviewed_at'])}" if rv else "no reviews yet"},
+            "impact": {"stat": f"${pv * 75:,.0f}", "note": f"{pv} verified pillar{'s' if pv != 1 else ''} · ${pv * 37.5:,.2f} program / ${pv * 37.5:,.2f} resident"},
             "archive": {"stat": str(arch), "note": "archived items"},
         }
         if partner:

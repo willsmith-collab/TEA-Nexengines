@@ -59,12 +59,19 @@ async def collect(db) -> list:
             add("agreement_unsigned", rid, "Program agreement not signed", "No signed agreement on file", rid, r.get("created_at"))
         if not r.get("pin_hash"):
             add("no_pin", rid, "No Life Pass PIN", "Resident can't sign in to Life Pass with a PIN", rid, r.get("created_at"))
+    async for p in db.fin_paychecks.find({"waterfall.breaks.0": {"$exists": True}, "waterfall.reviewed": None, "status": {"$ne": "voided"}, "archived": {"$ne": True},
+                                          "resident_id": {"$in": list(res)}}, {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "gross_amount": 1, "pay_period_end": 1, "waterfall": 1, "created_at": 1}):
+        add("waterfall_break", p["id"], "Paycheck split skipped the payment order",
+            f"{p.get('employer') or 'Paycheck'} · ${p.get('gross_amount', 0):,.2f} · {' · '.join(b['text'] for b in p['waterfall']['breaks'])}", p["resident_id"], p.get("created_at"), paycheckId=p["id"])
+    async for t in db.fin_transactions.find({"reference_type": "resident_advance", "voided": {"$ne": True}, "advance_reviewed": None, "resident_id": {"$in": list(res)},
+                                             "$or": [{"category": {"$in": [None, ""]}}, {"reason": {"$in": [None, ""]}}]}, {"_id": 0}):
+        add("advance_missing_info", t["id"], "Resident advance is missing its category or note", f"${t['amount']:,.2f} · {t.get('description') or ''}", t["resident_id"], t.get("created_at"), txnId=t["id"])
     async for g in db.sys_glitch_reports.find({"status": "open"}, {"_id": 0}):
         add("system_glitch", g["id"], f"Possible system glitch · {g['area_label']}", g["reason"][:300], g.get("resident_id"), g["at"])
     return out
 
 
-ORDER = ["system_glitch", "checkout_overdue", "paycheck_flagged", "paycheck_duplicate", "invoice_overpaid", "clearinghouse_flagged", "pillar_review",
+ORDER = ["system_glitch", "checkout_overdue", "paycheck_flagged", "paycheck_duplicate", "waterfall_break", "advance_missing_info", "invoice_overpaid", "clearinghouse_flagged", "pillar_review",
          "pillar_overdue", "conduct_low", "agreement_unsigned", "no_pin"]
 _count = {}
 
@@ -161,6 +168,12 @@ def build(db, get_user) -> APIRouter:
             ctx["checkout"] = {k: o.get(k) for k in ("id", "destination", "expected_return", "left_at", "left_at_local", "returned_at", "resident_id")}
             ctx["checkout"]["overdue_minutes"] = int((datetime.now(timezone.utc) - due).total_seconds() // 60) if due else None
             ctx["properties"] = [{"id": p["id"], "name": p.get("property_name") or p.get("name")} async for p in db.re_properties.find({}, {"_id": 0, "id": 1, "name": 1, "property_name": 1})]
+        elif code == "waterfall_break":
+            ctx["paycheck"] = await one("fin_paychecks", {"id": ref})
+        elif code == "advance_missing_info":
+            ctx["advance"] = await one("fin_transactions", {"id": ref})
+            from finance_engine.moves import ADVANCE_CATS  # noqa: PLC0415
+            ctx["categories"] = list(ADVANCE_CATS)
         elif code in ("paycheck_flagged", "paycheck_duplicate"):
             ctx["paycheck"] = await one("fin_paychecks", {"id": ref})
         elif code == "invoice_overpaid":
@@ -252,6 +265,24 @@ def build(db, get_user) -> APIRouter:
                                                                                                   "at": datetime.now(timezone.utc).isoformat()}}})
         if not res.matched_count:
             raise HTTPException(status_code=404, detail="Resident not found")
+        _count.clear()
+        return {"ok": True}
+
+    class AdvanceFixIn(BaseModel):
+        category: str
+        note: str
+
+    @r.post("/advance/{tid}/fix")
+    async def fix_advance(tid: str, body: AdvanceFixIn, user=Depends(get_user)):
+        """Add the missing category and note to a resident advance (the amount stays as posted)."""
+        from finance_engine.moves import ADVANCE_CATS  # noqa: PLC0415
+        if body.category not in ADVANCE_CATS or not body.note.strip():
+            raise HTTPException(status_code=422, detail="Pick a category and write a note")
+        res = await db.fin_transactions.update_one({"id": tid, "reference_type": "resident_advance"}, {"$set": {
+            "category": body.category, "reason": body.note.strip(), "description": f"Resident advance · {body.category} · {body.note.strip()}",
+            "advance_reviewed": {**_who(user), "at": datetime.now(timezone.utc).isoformat()}}})
+        if not res.matched_count:
+            raise HTTPException(status_code=404, detail="Advance not found")
         _count.clear()
         return {"ok": True}
 

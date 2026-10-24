@@ -271,6 +271,34 @@ def _in_period(r: dict, paid: dict, dfr: set, f: date, t: date, other: float) ->
     return out
 
 
+async def weeks_for(db, rid: str, upto: date | None = None) -> dict:
+    """One resident's week-by-week rent & case management picture (also feeds the paycheck waterfall)."""
+    x = next((y for y in await _residents(db) if y["id"] == rid), None)
+    if not x:
+        raise HTTPException(status_code=404, detail="Resident not found")
+    await seed_first_week(db, [x])
+    if upto:
+        x = cut(x, upto)
+    from .statements import statement_paid  # noqa: PLC0415
+    allp = await _paid(db, rid)
+    await statement_paid(db, allp, rid)
+    paid, dfr = allp.get(rid, {}), (await _deferred(db, rid)).get(rid, set())
+    other = (await _other_credit(db, rid, upto)).get(rid, 0.0)
+    rows, br, bc = [], 0.0, 0.0
+    for w in sorted(set(x["weeks"]) | {w for w, v in paid.items() if v["source"] and (not upto or w <= upto)}):
+        due = w in x["weeks"]
+        dr, dc = (w, "rent") in dfr, (w, "cm") in dfr
+        v = paid.get(w) or _blank()
+        if due:
+            br += (0 if dr else RENT) - v["rent"] - v["rent_pending"]
+            bc += (0 if dc else CM) - v["cm"] - v["cm_pending"]
+        rows.append({"week_ending": w.isoformat(), "due": due, "paycheck": bool(v["source"]), "source": v["source"], "override": bool(v.get("override")),
+                     "invoices": v["invoices"], "rent_deferred": dr, "cm_deferred": dc,
+                     "rent_paid": round(v["rent"], 2), "cm_paid": round(v["cm"], 2), "rent_pending": round(v["rent_pending"], 2), "cm_pending": round(v["cm_pending"], 2),
+                     "rent_balance": round(br, 2), "cm_balance": round(bc, 2)})
+    return {**_line(x, paid, dfr, other), "weeks_detail": rows[::-1]}
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/flow/dues", tags=["finance-flow"])
 
@@ -331,30 +359,7 @@ def build(db, get_user) -> APIRouter:
                 "residents": sorted(lines, key=lambda x: -x["line_of_credit"])}
 
     async def _weeks(rid: str, upto: date | None = None) -> dict:
-        x = next((y for y in await _residents(db) if y["id"] == rid), None)
-        if not x:
-            raise HTTPException(status_code=404, detail="Resident not found")
-        await seed_first_week(db, [x])
-        if upto:
-            x = cut(x, upto)
-        from .statements import statement_paid  # noqa: PLC0415
-        allp = await _paid(db, rid)
-        await statement_paid(db, allp, rid)
-        paid, dfr = allp.get(rid, {}), (await _deferred(db, rid)).get(rid, set())
-        other = (await _other_credit(db, rid, upto)).get(rid, 0.0)
-        rows, br, bc = [], 0.0, 0.0
-        for w in sorted(set(x["weeks"]) | {w for w, v in paid.items() if v["source"] and (not upto or w <= upto)}):
-            due = w in x["weeks"]
-            dr, dc = (w, "rent") in dfr, (w, "cm") in dfr
-            v = paid.get(w) or _blank()
-            if due:
-                br += (0 if dr else RENT) - v["rent"] - v["rent_pending"]
-                bc += (0 if dc else CM) - v["cm"] - v["cm_pending"]
-            rows.append({"week_ending": w.isoformat(), "due": due, "paycheck": bool(v["source"]), "source": v["source"], "override": bool(v.get("override")),
-                         "invoices": v["invoices"], "rent_deferred": dr, "cm_deferred": dc,
-                         "rent_paid": round(v["rent"], 2), "cm_paid": round(v["cm"], 2), "rent_pending": round(v["rent_pending"], 2), "cm_pending": round(v["cm_pending"], 2),
-                         "rent_balance": round(br, 2), "cm_balance": round(bc, 2)})
-        return {**_line(x, paid, dfr, other), "weeks_detail": rows[::-1]}
+        return await weeks_for(db, rid, upto)
 
     @r.get("/{rid}")
     async def resident_weeks(rid: str, month: Optional[str] = None, week: Optional[str] = None, user=Depends(get_user)):

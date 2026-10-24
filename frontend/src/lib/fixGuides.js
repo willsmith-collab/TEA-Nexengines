@@ -79,6 +79,20 @@ export const FIX_GUIDES = {
     ],
     go: (c) => campus(c.residentId, "profile"),
   },
+  waterfall_break: {
+    title: "Paycheck split skipped the payment order",
+    steps: [
+      "Paychecks pay Case Management first, then Rent, then the Line of Credit, then Cash in Hand.",
+      "Open the paycheck in the resident's Financial page.",
+      "Use Ledger correction to move money into Case Management and Rent first, or press Mark reviewed with the reason.",
+    ],
+    go: (c) => campus(c.residentId, "financial", { paycheckId: c.paycheckId }),
+  },
+  advance_missing_info: {
+    title: "Resident advance is missing its category or note",
+    steps: ["Every advance needs an item category and a receipt / note.", "Use Fix it with me to add them. The amount stays as posted."],
+    go: (c) => campus(c.residentId, "financial"),
+  },
   conduct_low: {
     title: "Conduct score is low",
     steps: [

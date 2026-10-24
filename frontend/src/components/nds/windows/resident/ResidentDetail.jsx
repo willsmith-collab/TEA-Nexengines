@@ -16,6 +16,7 @@ import LifeSkillsTab from "./LifeSkillsTab";
 import FinancialTab from "./FinancialTab";
 import PartnerFinance from "./PartnerFinance";
 import ReviewsTab from "./ReviewsTab";
+import ImpactTab from "./ImpactTab";
 import { ArchivePanel } from "./ArchivePanel";
 import ResidentArchiveTab from "./ResidentArchiveTab";
 import { LifePassPin } from "@/components/nds/windows/pillar/LifePassPin";
@@ -36,12 +37,13 @@ const TABS = [
   ["phase", "Phase", PhaseTab],
   ["documents", "Documents", DocumentsTab],
   ["reviews", "Reviews", ReviewsTab],
+  ["impact", "Impact", ImpactTab],
   ["archive", "Archive", ResidentArchiveTab],
 ];
 // Partners only get the cards their partner permissions cover; notes, memos and archive stay staff-only.
 const PARTNER_PERM = { profile: "view_resident_profile", phase: "view_resident_profile", calendar: "view_resident_profile", checkins: "view_resident_profile",
   documents: "view_resident_profile", vocation: "view_resident_pillar", roadmap: "view_resident_pillar", lifeskills: "view_resident_pillar",
-  reviews: "view_resident_pillar", financial: "view_resident_finance" };
+  reviews: "view_resident_pillar", impact: "view_resident_pillar", financial: "view_resident_finance" };
 
 export default function ResidentDetail({ residentId, onBack, onChanged, focus }) {
   const [resident, setResident] = useState(null);

@@ -133,6 +133,8 @@ def build(db, get_user) -> APIRouter:
                "self_reported_at": ts, "self_reported_by": actor(user), "verified_by": None, "verified_at": None,
                "status": "pending_verification", "ledger_txn_ids": [], "engine_recommendation": ENGINE,
                "created_at": ts, "history": [history_entry(user, None, "pending_verification", "Submitted")]}
+        from .waterfall import check  # noqa: PLC0415
+        doc["waterfall"] = await check(db, body.resident_id, {k: v for k, v in split.items() if k in SPLIT_BUCKET or k == "tithe"})
         await db[C["paychecks"]].insert_one(dict(doc))
         return doc
 
@@ -183,6 +185,8 @@ def build(db, get_user) -> APIRouter:
                                      reference_id=pid, reference_type="fin_paychecks", **({"paycheck_id": pid} if loan else {}))
                 ids.append(row["id"])
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"ledger_txn_ids": ids}})
+        from .assessments import settle  # noqa: PLC0415
+        await settle(db, user, pc["resident_id"])
         return await get_or_404(db, "paychecks", pid, "Paycheck")
 
     @r.patch("/{pid}/flag")

@@ -26,7 +26,7 @@ STAFF_PERMS = {
 # Resident-file cards a partner on the desk may see (by partner permission); notes, memos and archive stay staff-only.
 PARTNER_CARD_PERM = {"profile": "view_resident_profile", "phase": "view_resident_profile", "calendar": "view_resident_profile", "checkins": "view_resident_profile",
                      "documents": "view_resident_profile", "vocation": "view_resident_pillar", "roadmap": "view_resident_pillar", "lifeskills": "view_resident_pillar",
-                     "reviews": "view_resident_pillar", "financial": "view_resident_finance"}
+                     "reviews": "view_resident_pillar", "impact": "view_resident_pillar", "financial": "view_resident_finance"}
 
 
 async def partner_resident(db, user: dict, rid: str, perm: str | None = None) -> dict:

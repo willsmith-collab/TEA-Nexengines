@@ -12,6 +12,25 @@ import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 
+function WaterfallAlert({ pc, onChanged }) {
+  const [note, setNote] = useState("");
+  const [open, setOpen] = useState(false);
+  const w = pc.waterfall;
+  if (!w?.breaks?.length || pc.status === "voided") return null;
+  if (w.reviewed) return <div data-testid={`fin-paycheck-waterfall-ok-${pc.id}`} className="text-[11px] text-nex-muted">Payment order skipped · reviewed by {w.reviewed.by?.name} · {w.reviewed.note}</div>;
+  const save = async () => {
+    try { await finApi.post(`/paychecks/${pc.id}/waterfall-review`, { note }); toast.success("Marked reviewed"); onChanged(); } catch (e) { toast.error(finErr(e)); }
+  };
+  return (
+    <div data-testid={`fin-paycheck-waterfall-${pc.id}`} className="text-[11px] text-yellow-300 space-y-1">
+      {w.breaks.map((b) => <div key={b.code}>Payment order skipped: {b.text}</div>)}
+      {!open ? <button type="button" onClick={() => setOpen(true)} data-testid={`fin-paycheck-waterfall-review-${pc.id}`} className="font-mono text-[10px] uppercase text-nex-gold">Mark reviewed</button> : (
+        <div className="flex flex-wrap gap-2"><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why it's OK (or how it was fixed)" data-testid={`fin-paycheck-waterfall-note-${pc.id}`} className={`${field} flex-1 min-w-[200px] !py-1.5`} />
+          <button type="button" disabled={!note.trim()} onClick={save} data-testid={`fin-paycheck-waterfall-save-${pc.id}`} className={btnGold}>Save</button></div>)}
+    </div>
+  );
+}
+
 export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditing = false }) {
   const [flagging, setFlagging] = useState(false);
   const [editing, setEditing] = useState(startEditing);
@@ -68,6 +87,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       {pc.status === "verified" && pc.ledger_already_posted && (
         <div data-testid={`fin-paycheck-locked-${pc.id}`} className="text-[11px] text-nex-muted">Locked · money already in the ledger. Fix with a ledger correction.</div>
       )}
+      <WaterfallAlert pc={pc} onChanged={onChanged} />
       <PaycheckHistory pc={pc} />
       {canCorrect && !correcting && (
         <div className="flex flex-wrap items-center gap-2">
