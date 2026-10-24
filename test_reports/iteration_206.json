@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of the Memo Board 'Close memo' fix, run as QA SA on resident Angelia Glover (a4195c8f). Resident file: Memo Board card shows memo-post-form and no read-only note. I posted TEST_memo A and B with 'Also text' unchecked, and each showed 'no text'. Each open memo shows a Reply input and 'Close memo'. Clicking memo-close opens memo-close-form. memo-close-confirm stays disabled while the reason is empty or only spaces, and enables once a reason is typed. Confirming removes the memo from the open list. 'Show closed' brings it back with the pill 'CLOSED' and 'closed: talked it through', and closed memos have no Close button. Sit-down session -> Life on campus -> Memos area (1 open thread): the board inside ss-fix-memos has the post form and Close memo, and closing B works (archive_reason 'covered in session' saved). One integration gap: the Memos area header still says '1 open thread(s)' right after closing. It only changes to '0 open thread(s)' after you move to another step and back. Partner: QA Partner has no assigned residents, so the roster is empty and the UI check could not be done. Code (PARTNER_PERM leaves out memos) and the API (partner GET /memos returns 404) both show partners don't get the Memo Board. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Sit-down session -> Life on campus -> Memos area", "issue": "After you close or post a memo in the session, the area header and step status stay stale ('1 open thread(s)') until you change steps. Cause: MemoBoardTab never calls the onChanged prop that AreaFix/ResidentTab passes in. It only reloads its own list (onDone=load). Fix: in MemoBoardTab, accept onChanged and call it after post, reply and close (e.g. const done = () => { load(); onChanged?.(); }). The same applies on the resident file, where the Memo Board card stat should also refresh.", "affected_selectors": ["ss-area-toggle-memos", "ss-step-life", "memo-close-confirm-{id}"]}
+    ],
+    "design_issues": [
+      {"screen": "Memo post form", "issues": ["Minor: after a post, 'Also text the resident' goes back to checked (send_text: true), even if the user unchecked it before posting. This is easy to miss and can send texts nobody meant to send. Consider keeping the last choice."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "MemoBoardTab: call the onChanged prop after post, reply and close, so the session Memos area count and step state refresh right away"
+  ],
+  "critical_code_review_comments": [
+    "MemoBoardTab ignores onChanged (AreaFix ResidentTab and ResidentDetail both pass it), so parent counts go stale.",
+    "Memo close uses PATCH /memos/{id}/archive with a reason. The UI checks the reason with trim(), which is fine."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "90% (all close flows work; the session area count is stale until you navigate)"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810; QA Partner qa.partner@theexchangealliance.org / 123456 (no assignments). Token from POST /api/auth/sign-in -> localStorage nex_token.",
+  "seed_data_creation": "Created TEST_memo A and TEST_memo B on Angelia Glover. Both are now closed (archived). Opening the sit-down session may have used or created a draft check-in for Glover.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "/admin/w/campus_residents -> campus-resident-row-{rid} -> resident-card-memos. Session: [data-testid=resident-detail] start-session-{rid} -> ss-step-life -> ss-fix-memos contains memo-board. The memos area text is 'N open thread(s)'."
+}

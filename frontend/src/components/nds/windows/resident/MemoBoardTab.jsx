@@ -12,7 +12,7 @@ const PostMemo = ({ rid, onDone }) => {
   const [err, setErr] = useState(null);
   const post = async () => {
     setErr(null);
-    try { const m = await reApi.post("/memos", { ...f, resident_id: rid }); toast.success(`Memo posted · ${SMS[m.sms?.status] || m.sms?.status}`); setF({ subject: "", body: "", send_text: true }); onDone(); }
+    try { const m = await reApi.post("/memos", { ...f, resident_id: rid }); toast.success(`Memo posted · ${SMS[m.sms?.status] || m.sms?.status}`); setF((x) => ({ subject: "", body: "", send_text: x.send_text })); onDone(); }
     catch (e) { setErr(errMsg(e)); }
   };
   return (
@@ -64,22 +64,23 @@ const Memo = ({ m, manage, onDone }) => {
   );
 };
 
-export default function MemoBoardTab({ resident, manage: manageProp }) {
+export default function MemoBoardTab({ resident, manage: manageProp, onChanged }) {
   const { user } = useAuth();
   const manage = manageProp ?? (user?.role !== "partner_user" && user?.role !== "resident");
   const [memos, setMemos] = useState(null);
   const [archived, setArchived] = useState(false);
   const [error, setError] = useState(null);
   const load = () => reApi.get("/memos", { resident_id: resident.id, include_archived: archived }).then((d) => setMemos(d.memos)).catch((e) => setError(errMsg(e)));
+  const done = () => { load(); onChanged?.(); };
   useEffect(() => { load(); }, [resident.id, archived]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div data-testid="memo-board" className="space-y-3">
-      {manage ? <PostMemo rid={resident.id} onDone={load} />
+      {manage ? <PostMemo rid={resident.id} onDone={done} />
         : <p data-testid="memo-readonly-note" className="text-[11px] text-nex-muted">Read-only · post and reply on the Memo Board card · memos from the old platform are in Notes → Memo</p>}
       <ErrorLine testId="memo-error">{error}</ErrorLine>
       <label className="text-[11px] text-nex-muted inline-flex items-center gap-1.5"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} data-testid="memo-show-archived" /> Show closed</label>
       {memos && !memos.length ? <Empty testId="memo-empty">No memos on the board.</Empty> : (
-        <ul className="space-y-2" data-testid="memo-list">{(memos || []).map((m) => <Memo key={m.id} m={m} manage={manage} onDone={load} />)}</ul>
+        <ul className="space-y-2" data-testid="memo-list">{(memos || []).map((m) => <Memo key={m.id} m={m} manage={manage} onDone={done} />)}</ul>
       )}
     </div>
   );
