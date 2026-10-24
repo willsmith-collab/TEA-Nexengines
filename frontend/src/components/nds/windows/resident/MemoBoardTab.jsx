@@ -3,6 +3,7 @@ import { Send, Archive } from "lucide-react";
 import { toast } from "sonner";
 import { reApi, errMsg, fmtDateTime } from "@/lib/residentApi";
 import { inputCls, GoldButton, Pill, Empty, ErrorLine } from "./ui";
+import { useAuth } from "@/lib/auth";
 
 const SMS = { sent: "texted", no_gateway: "text not sent · SMS not set up", queued: "text queued", no_phone: "no phone on file", sms_not_configured: "text not sent · SMS not set up", not_requested: "no text", error: "text failed" };
 
@@ -30,13 +31,14 @@ const PostMemo = ({ rid, onDone }) => {
 const Memo = ({ m, manage, onDone }) => {
   const [reply, setReply] = useState("");
   const [reason, setReason] = useState("");
+  const [closing, setClosing] = useState(false);
   const act = async (fn) => { try { await fn(); onDone(); } catch (e) { toast.error(errMsg(e)); } };
   return (
     <li data-testid={`memo-${m.id}`} className={`p-3 border border-white/5 bg-white/[0.02] rounded-sm space-y-1.5 ${m.status !== "open" ? "opacity-60" : ""}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-nex-silver font-medium">{m.subject}</span>
-        <Pill tone={m.status === "open" ? "gold" : "dim"}>{m.status}</Pill>
-        <span className="text-[11px] text-nex-muted">{m.author?.name} · {fmtDateTime(m.created_at)} · {SMS[m.sms?.status] || m.sms?.status || ""}{m.archive_reason ? ` · archived: ${m.archive_reason}` : ""}</span>
+        <Pill tone={m.status === "open" ? "gold" : "dim"}>{m.status === "archived" ? "closed" : m.status}</Pill>
+        <span className="text-[11px] text-nex-muted">{m.author?.name} · {fmtDateTime(m.created_at)} · {SMS[m.sms?.status] || m.sms?.status || ""}{m.archive_reason ? ` · closed: ${m.archive_reason}` : ""}</span>
       </div>
       <p className="text-sm text-nex-silver/90 whitespace-pre-wrap">{m.body}</p>
       {(m.replies || []).map((r) => (
@@ -48,13 +50,23 @@ const Memo = ({ m, manage, onDone }) => {
         <div className="flex flex-wrap gap-2 pt-1">
           <input value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Reply…" data-testid={`memo-reply-input-${m.id}`} className={`${inputCls} !py-1 flex-1`} />
           <button type="button" disabled={!reply.trim()} onClick={() => act(() => reApi.post(`/memos/${m.id}/replies`, { body: reply }).then(() => setReply("")))} data-testid={`memo-reply-send-${m.id}`} className="font-mono text-[10px] uppercase text-nex-gold disabled:opacity-40">Reply</button>
+          {!closing && <button type="button" onClick={() => setClosing(true)} data-testid={`memo-close-${m.id}`} className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-nex-muted hover:text-nex-silver"><Archive className="h-3 w-3" /> Close memo</button>}
+        </div>
+      )}
+      {manage && m.status === "open" && closing && (
+        <div className="flex flex-wrap gap-2" data-testid={`memo-close-form-${m.id}`}>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why it's closed (e.g. talked it through in session)" data-testid={`memo-close-reason-${m.id}`} className={`${inputCls} !py-1 flex-1`} />
+          <button type="button" disabled={!reason.trim()} onClick={() => act(() => reApi.patch(`/memos/${m.id}/archive`, { reason }))} data-testid={`memo-close-confirm-${m.id}`} className="font-mono text-[10px] uppercase text-nex-gold disabled:opacity-40">Close it</button>
+          <button type="button" onClick={() => setClosing(false)} data-testid={`memo-close-cancel-${m.id}`} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
         </div>
       )}
     </li>
   );
 };
 
-export default function MemoBoardTab({ resident, manage = false }) {
+export default function MemoBoardTab({ resident, manage: manageProp }) {
+  const { user } = useAuth();
+  const manage = manageProp ?? (user?.role !== "partner_user" && user?.role !== "resident");
   const [memos, setMemos] = useState(null);
   const [archived, setArchived] = useState(false);
   const [error, setError] = useState(null);
@@ -65,7 +77,7 @@ export default function MemoBoardTab({ resident, manage = false }) {
       {manage ? <PostMemo rid={resident.id} onDone={load} />
         : <p data-testid="memo-readonly-note" className="text-[11px] text-nex-muted">Read-only · post and reply on the Memo Board card · memos from the old platform are in Notes → Memo</p>}
       <ErrorLine testId="memo-error">{error}</ErrorLine>
-      <label className="text-[11px] text-nex-muted inline-flex items-center gap-1.5"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} data-testid="memo-show-archived" /> Show archived</label>
+      <label className="text-[11px] text-nex-muted inline-flex items-center gap-1.5"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} data-testid="memo-show-archived" /> Show closed</label>
       {memos && !memos.length ? <Empty testId="memo-empty">No memos on the board.</Empty> : (
         <ul className="space-y-2" data-testid="memo-list">{(memos || []).map((m) => <Memo key={m.id} m={m} manage={manage} onDone={load} />)}</ul>
       )}

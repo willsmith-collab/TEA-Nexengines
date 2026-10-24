@@ -13,7 +13,7 @@ from finance_engine.paychecks_owed import owed_rows
 
 PLATFORM = ("You help staff of The Exchange Alliance (TEA), a recovery-housing program, during a one-hour sit-down session with a resident. "
             "The session window has steps: Conversation, Money (Log paycheck with the resident, owed paychecks, rent), Work schedule (pick each "
-            "day's shift on the time boxes, then Submit schedule), Pillars (assign / verify with AI reply styles), Life on campus (incidents, memos, "
+            "day's shift on the time boxes, then Submit schedule), Pillars (assign / verify with AI reply styles), Life on campus (incidents, memos — use Close memo with a reason on each memo, "
             "room, intake), Weekly review (AI review, Save), Submit. Every item can be fixed inline in that step or given a short note on why not.")
 HELP_SYS = PLATFORM + (" Given one item and its raw records, reply ONLY with JSON {\"steps\": [...], \"say\": \"...\"}: 2-5 short imperative steps "
                        "using the session's own buttons, fastest path first, and one sentence staff can say to the resident. No markdown.")
