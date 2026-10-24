@@ -3248,6 +3248,8 @@ from problems import build as build_problems  # noqa: E402
 api.include_router(build_problems(db, get_current_user))  # /api/problems
 from card_layouts import build as build_card_layouts  # noqa: E402
 api.include_router(build_card_layouts(db, get_current_user))  # /api/card-layouts
+from ally import build as build_ally  # noqa: E402
+api.include_router(build_ally(db, get_current_user))  # /api/ally
 
 # Mount Dynamic Engine (layout config + label overrides — Phases 2 & 3)
 from dynamic_engine import build_dynamic_engine_router

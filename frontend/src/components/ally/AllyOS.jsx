@@ -1,0 +1,124 @@
+import React, { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { BookmarkPlus, Loader2, MessageCircleQuestion, Send, Sparkles, Wrench, ListChecks, MonitorSmartphone } from "lucide-react";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { apiClient, useAuth } from "@/lib/auth";
+import { readScreen } from "./screen";
+import BuildList, { PromptBox } from "./BuildList";
+
+const err = (e) => e?.response?.data?.detail || "Ally couldn't answer right now";
+const MODES = [["fix", "Fix or improve", Wrench], ["ask", "Ask a question", MessageCircleQuestion], ["list", "Build List", ListChecks]];
+
+function Options({ m, onPick, picked }) {
+  return (
+    <div className="space-y-2" data-testid="ally-options">
+      {m.options.map((o) => (
+        <button key={o.id} type="button" onClick={() => onPick(o)} disabled={!!picked} data-testid={`ally-option-${o.id}`}
+          className={`w-full text-left p-3 rounded-md border transition-colors ${picked?.id === o.id ? "border-brand-cyan bg-brand-cyan/10" : "border-white/10 bg-white/[0.02] hover:border-brand-cyan/50"} disabled:cursor-default`}>
+          <div className="flex items-center gap-2"><span className="text-sm text-slate-100 font-medium">{o.title}</span>
+            {m.recommended === o.id && <span data-testid={`ally-recommended-${o.id}`} className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[9px] uppercase tracking-[0.14em]">Recommended</span>}</div>
+          <div className="text-xs text-slate-300 mt-1">{o.how}</div>
+          <div className="text-[11px] text-slate-500 mt-1">Tradeoff: {o.tradeoff}</div>
+        </button>))}
+      {m.why && <p className="text-[11px] text-slate-400">{m.why}</p>}
+    </div>
+  );
+}
+
+function Chat({ mode, screen, onSaved }) {
+  const [msgs, setMsgs] = useState([]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pick, setPick] = useState(null);
+  const end = useRef(null);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy]);
+  const problem = msgs.filter((m) => m.role === "user").map((m) => m.content).join(" / ");
+  const send = async () => {
+    const q = text.trim(); if (!q) return;
+    const next = [...msgs, { role: "user", content: q }]; setMsgs(next); setText(""); setBusy(true); setPick(null);
+    try {
+      const { data } = await apiClient.post("/ally/chat", { mode, screen, messages: next.map(({ role, content }) => ({ role, content: content.slice(0, 4000) })) });
+      const content = mode === "ask" ? data.answer : [data.reply, data.question].filter(Boolean).join(" ");
+      setMsgs([...next, { role: "ally", content, ...(mode === "fix" ? { options: data.options, recommended: data.recommended, why: data.why, engine: data.engine } : {}) }]);
+    } catch (e) { toast.error(err(e)); setMsgs(next); } finally { setBusy(false); }
+  };
+  const choose = async (m, o) => {
+    setPick({ id: o.id, msg: m, option: o, prompt: null }); setBusy(true);
+    try { const { data } = await apiClient.post("/ally/prompt", { screen, problem, option: o }); setPick({ id: o.id, msg: m, option: o, prompt: data.prompt }); }
+    catch (e) { toast.error(err(e)); setPick(null); } finally { setBusy(false); }
+  };
+  const save = async () => {
+    try {
+      await apiClient.post("/ally/build-list", { screen, engine: pick.msg.engine || "Platform", problem, option: pick.option, prompt: pick.prompt });
+      toast.success("Saved to the build list"); setPick({ ...pick, saved: true }); onSaved();
+    } catch (e) { toast.error(err(e)); }
+  };
+  return (
+    <div className="flex flex-col gap-3 min-h-0">
+      {!msgs.length && <p data-testid={`ally-${mode}-intro`} className="text-sm text-slate-400">{mode === "fix" ? "Tell me what feels off or what should work better here. I'll give you up to three ways to fix it." : "Ask how something works, what a number means, or why it looks this way."}</p>}
+      <div className="space-y-3" data-testid={`ally-${mode}-thread`}>
+        {msgs.map((m, i) => (
+          <div key={i} className={m.role === "user" ? "flex justify-end" : ""}>
+            <div className={`max-w-[92%] text-sm whitespace-pre-wrap rounded-lg px-3 py-2 ${m.role === "user" ? "bg-brand-cyan/15 text-slate-100" : "bg-white/[0.04] text-slate-200"}`} data-testid={`ally-msg-${m.role}-${i}`}>{m.content}</div>
+            {m.options?.length > 0 && <div className="mt-2"><Options m={m} picked={pick?.msg === m ? pick : null} onPick={(o) => choose(m, o)} /></div>}
+          </div>))}
+        {busy && <div className="flex items-center gap-2 text-xs text-slate-400" data-testid="ally-thinking"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Ally is thinking…</div>}
+        {pick?.prompt && (
+          <div className="space-y-2" data-testid="ally-prompt-result">
+            <div className="text-xs text-slate-400">Agent prompt for "{pick.option.title}" — ready to copy.</div>
+            <PromptBox text={pick.prompt} testid="ally-prompt" />
+            <button type="button" disabled={pick.saved} onClick={save} data-testid="ally-save"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-emerald-400/50 text-emerald-300 font-mono text-[10px] uppercase tracking-[0.14em] hover:bg-emerald-500/10 disabled:opacity-50">
+              <BookmarkPlus className="h-3.5 w-3.5" /> {pick.saved ? "Saved" : "Save to my build list"}</button>
+          </div>)}
+        <div ref={end} />
+      </div>
+      <div className="flex gap-2 sticky bottom-0 bg-[#0b0f1f] pt-2">
+        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
+          placeholder={mode === "fix" ? "e.g. The paychecks list is hard to scan…" : "e.g. Why is Money out higher than last week?"} data-testid={`ally-${mode}-input`}
+          className="flex-1 resize-none rounded-md bg-navy-950 border border-white/10 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand-cyan/60" />
+        <button type="button" disabled={busy || !text.trim()} onClick={send} data-testid={`ally-${mode}-send`} className="px-3 rounded-md border border-brand-cyan/50 text-brand-cyan hover:bg-brand-cyan/10 disabled:opacity-40"><Send className="h-4 w-4" /></button>
+      </div>
+    </div>
+  );
+}
+
+/** Ally OS: super-admin assistant pinned to every desktop screen. */
+export default function AllyOS() {
+  const { user } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState("fix");
+  const [screen, setScreen] = useState(null);
+  const [tick, setTick] = useState(0);
+  const [session, setSession] = useState(0);
+  useEffect(() => {
+    const h = () => { setScreen(readScreen()); setMode("list"); setOpen(true); };
+    window.addEventListener("ally:build-list", h);
+    return () => window.removeEventListener("ally:build-list", h);
+  }, []);
+  if (user?.role !== "super_admin") return null;
+  const launch = () => { setScreen(readScreen()); setSession((n) => n + 1); setOpen(true); };
+  return (
+    <>
+      <button type="button" onClick={launch} data-testid="ally-launcher" title="Ally OS"
+        className="fixed bottom-5 right-5 z-[9990] h-12 pl-3 pr-4 rounded-full bg-[#0b1220] border border-brand-cyan/50 text-brand-cyan shadow-[0_10px_40px_rgba(0,200,255,0.25)] inline-flex items-center gap-2 hover:-translate-y-0.5 transition-transform duration-300">
+        <Sparkles className="h-5 w-5" /><span className="font-mono text-[11px] uppercase tracking-[0.2em]">Ally OS</span>
+      </button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="right" data-testid="ally-panel" className="bg-[#0b0f1f] text-slate-100 border-white/10 w-full sm:max-w-xl h-full overflow-y-auto flex flex-col gap-4">
+          <SheetHeader><SheetTitle className="font-serif text-slate-100 flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand-cyan" /> Ally OS</SheetTitle></SheetHeader>
+          {screen && <div data-testid="ally-screen" className="flex items-center gap-2 text-[11px] text-slate-400"><MonitorSmartphone className="h-3.5 w-3.5 text-slate-500" /> Looking at: <span className="text-slate-200">{screen.title}</span></div>}
+          <div className="flex gap-1 p-1 rounded-md bg-white/[0.03] border border-white/10" role="tablist">
+            {MODES.map(([k, l, Icon]) => (
+              <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)} data-testid={`ally-mode-${k}`}
+                className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${mode === k ? "bg-brand-cyan/15 text-brand-cyan" : "text-slate-400 hover:text-slate-200"}`}>
+                <Icon className="h-3.5 w-3.5" />{l}</button>))}
+          </div>
+          {screen && <div className={mode === "fix" ? "" : "hidden"}><Chat key={`f-${session}`} mode="fix" screen={screen} onSaved={() => setTick((n) => n + 1)} /></div>}
+          {screen && <div className={mode === "ask" ? "" : "hidden"}><Chat key={`a-${session}`} mode="ask" screen={screen} onSaved={() => {}} /></div>}
+          {mode === "list" && <BuildList tick={tick} />}
+        </SheetContent>
+      </Sheet>
+    </>
+  );
+}
