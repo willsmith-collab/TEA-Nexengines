@@ -162,13 +162,13 @@ export default function FinFlowContent({ win }) {
   const [range, setRange] = useState(p.start && p.end ? { start: p.start, end: p.end } : null);
   const isSuper = useIsSuper();
   const [ms] = useLoad(() => (isSuper ? finApi.get("/flow/months") : Promise.resolve(null)), [isSuper]);
-  const [mode, setModeRaw] = useState(() => finPref.get("flow_mode", "month"));
-  const [picked, setPicked] = useState(() => finPref.get(`flow_${finPref.get("flow_mode", "month")}`, ""));
+  const [mode, setModeRaw] = useState(() => (p.week ? "week" : finPref.get("flow_mode", "month")));
+  const [picked, setPicked] = useState(() => p.week || finPref.get(`flow_${finPref.get("flow_mode", "month")}`, ""));
   const items = (mode === "week" ? ms.data?.weeks : ms.data?.months) || [];
   const value = items.includes(picked) ? picked : items[items.length - 1];
   const params = value ? { [mode]: value } : null;
   const pkey = `${mode}:${value}`;
-  const [stack, setStack] = useState([]);
+  const [stack, setStack] = useState(() => (p.view ? [{ v: p.view }] : []));
   const [nonce, setNonce] = useState(0);
   const [ov, reload] = useLoad(() => (params ? finApi.get("/flow", params) : Promise.resolve(null)), [pkey, nonce]);
   const topV = stack[stack.length - 1];

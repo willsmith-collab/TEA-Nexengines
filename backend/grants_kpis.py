@@ -21,6 +21,14 @@ def _name(r: dict) -> str:
     return f"{r.get('preferred_name') or r.get('first_name', '')} {r.get('last_name', '')}".strip()
 
 
+async def housed_ids(db, ids: list) -> list:
+    """Residents (of `ids`) with exactly one active room assignment — the Grants 'housed' rule."""
+    rooms = {}
+    async for a in db.re_room_assignments.find({"status": "active", "resident_id": {"$in": ids}}, {"_id": 0, "resident_id": 1}):
+        rooms[a["resident_id"]] = rooms.get(a["resident_id"], 0) + 1
+    return [r for r, n in rooms.items() if n == 1]
+
+
 async def _verified(db, f: str, t: str) -> list:
     lo, hi = _utc(f), _utc(t, True)
     out = []

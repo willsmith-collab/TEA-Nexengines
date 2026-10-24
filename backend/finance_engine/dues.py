@@ -299,6 +299,9 @@ async def weeks_for(db, rid: str, upto: date | None = None) -> dict:
     return {**_line(x, paid, dfr, other), "weeks_detail": rows[::-1]}
 
 
+DUES = {}  # the Rent & case management board, for read-only reuse (desk pulse)
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/flow/dues", tags=["finance-flow"])
 
@@ -357,6 +360,8 @@ def build(db, get_user) -> APIRouter:
                 "period": {"date_from": f.isoformat(), "date_to": t.isoformat(), **pt},
                 "counts": {"active": len(lines), "rent_unpaid": sum(1 for x in lines if x["rent_weeks_behind"] >= 1), "cm_unpaid": sum(1 for x in lines if x["cm_weeks_behind"] >= 1)}, "line_of_credit": round(sum(x["line_of_credit"] for x in lines), 2),
                 "residents": sorted(lines, key=lambda x: -x["line_of_credit"])}
+
+    DUES["board"] = dues
 
     async def _weeks(rid: str, upto: date | None = None) -> dict:
         return await weeks_for(db, rid, upto)

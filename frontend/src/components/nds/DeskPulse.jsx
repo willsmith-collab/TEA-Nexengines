@@ -1,0 +1,100 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, ArrowUpRight, CalendarCheck2, CreditCard, DollarSign, Inbox, Siren, ShieldCheck, TrendingUp, Users, Wallet } from "lucide-react";
+import { apiClient, useAuth } from "@/lib/auth";
+import { useNexOs } from "@/lib/nexOs";
+import { isSuperAdminUser } from "@/lib/placement";
+import { useFloatingWindows } from "@/lib/floatingWindows";
+import ArrangeBoard from "@/components/nds/ArrangeBoard";
+
+const usd = (n) => (Math.abs(n) >= 1000 ? `$${Math.round(n).toLocaleString()}` : `$${Number(n).toFixed(2)}`);
+const show = (t, fmt) => (t.value == null ? "—" : fmt === "currency" ? usd(t.value) : Number(t.value).toLocaleString());
+
+/** Live pull of /desk/pulse/<kind>, refreshed every 30s like the other LIVE tiles. */
+function usePulse(kind) {
+  const [s, setS] = useState({ loading: true, tiles: {}, error: null });
+  const load = useCallback(() => apiClient.get(`/desk/pulse/${kind}`)
+    .then(({ data }) => setS({ loading: false, tiles: data.tiles || {}, error: null }))
+    .catch((e) => setS((x) => ({ ...x, loading: false, error: e?.response?.data?.detail || "Couldn't load these numbers" }))), [kind]);
+  useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
+  return s;
+}
+
+function PulseTile({ id, label, Icon, t, fmt, onOpen, loading }) {
+  const err = t?.error;
+  return (
+    <button type="button" onClick={onOpen} data-testid={`pulse-tile-${id}`} title={err || t?.hint || undefined}
+      className="nds-card h-full w-full p-5 text-left flex flex-col hover:border-nex-violet hover:shadow-[0_18px_40px_rgba(124,92,255,0.20)] transition-[border-color,box-shadow]">
+      <div className="flex items-start justify-between gap-2">
+        <div className="nds-label">{label}</div>
+        <div className="w-9 h-9 shrink-0 grid place-items-center bg-nex-navy text-nex-goldbright rounded-sm"><Icon className="w-4 h-4" strokeWidth={1.8} /></div>
+      </div>
+      <div className="mt-4 text-3xl md:text-4xl nds-num tabular-nums" data-testid={`pulse-value-${id}`}>
+        {loading ? <span className="text-nex-muted animate-pulse">…</span> : err || !t ? <span className="text-nex-muted" data-testid={`pulse-error-${id}`}>—</span> : show(t, fmt)}
+        {!loading && t?.charged != null && !err && <span className="text-base text-nex-muted"> of {usd(t.charged)}</span>}
+      </div>
+      <div className="mt-2 text-[0.7rem] text-nex-chrome leading-snug" data-testid={`pulse-sub-${id}`}>{err ? <span className="inline-flex items-center gap-1 text-amber-300"><AlertTriangle className="w-3 h-3" />{err}</span> : t?.sub}</div>
+      {t?.hint && <div className="mt-1 text-[0.6rem] text-nex-muted leading-snug" data-testid={`pulse-hint-${id}`}>{t.hint}</div>}
+      <div className="mt-auto pt-3 flex items-center gap-2">
+        <span className="nds-pill nds-pill--live" style={{ padding: "3px 8px", fontSize: "0.6rem" }}>LIVE</span>
+        <span className="ml-auto inline-flex items-center gap-1 font-mono text-[0.6rem] tracking-[0.18em] uppercase text-nex-chrome">Open <ArrowUpRight className="w-3 h-3" /></span>
+      </div>
+    </button>
+  );
+}
+
+const openResidentDashboard = () => {
+  const go = () => document.querySelector('[data-testid="resident-dashboard"]')?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const btn = [...document.querySelectorAll("button[aria-expanded]")].find((b) => b.textContent.includes("Resident Dashboard"));
+  if (btn && btn.getAttribute("aria-expanded") !== "true") { btn.click(); setTimeout(go, 500); } else go();
+};
+
+const PROGRAM = [
+  ["checkins", "CHECK-INS TO REVIEW", CalendarCheck2, "int", (o) => o("re_checkins", {})],
+  ["pillars_week", "PILLARS VERIFIED THIS WEEK", ShieldCheck, "int", (o) => o("pillar_board", {})],
+  ["phase_advances", "PHASE ADVANCES (30D)", TrendingUp, "int", () => openResidentDashboard()],
+  ["on_track", "RESIDENTS ON TRACK", Users, "int", () => openResidentDashboard()],
+];
+
+/** Tier 1 top block (replaces the old-platform placeholder tiles). */
+export function ProgramPulse() {
+  const s = usePulse("program");
+  const { openWindow } = useFloatingWindows();
+  const by = Object.fromEntries(PROGRAM.map((x) => [x[0], x]));
+  const tile = (k) => { const [id, label, Icon, fmt, open] = by[k]; return <PulseTile id={id} label={label} Icon={Icon} fmt={fmt} t={s.error ? { error: s.error } : s.tiles[id]} loading={s.loading} onOpen={() => open(openWindow)} />; };
+  return <div data-testid="nds-program-pulse"><ArrangeBoard board="desk_program_pulse" ids={PROGRAM.map((x) => x[0])} labels={Object.fromEntries(PROGRAM.map((x) => [x[0], x[1]]))}
+    gridClass="grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" renderTile={tile} label="tiles" /></div>;
+}
+
+const MONEY = [
+  ["cash_on_hand", "CASH IN HAND", DollarSign, "currency", (o) => o("fin_reports", {}), true],
+  ["dues_week", "DUES COLLECTED VS CHARGED · THIS WEEK", Wallet, "currency", (o, t) => o("fin_reports", { week: t?.week, view: "dues", title: "Finance Report · Rent & case management" }), true],
+  ["loc_owed", "LINE OF CREDIT OWED", CreditCard, "currency", (o) => o("fin_reports", {}), true],
+  ["incidents", "OPEN INCIDENTS", Siren, "int", (o) => o("re_incidents", {}), false],
+  ["problems", "OPEN PROBLEMS INBOX", Inbox, "int", (o) => o("ops_problems", {}), false],
+];
+
+/** Tier 1 second block: money + operations. Finance tiles hide for roles without the Finance engine. */
+export function MoneyOpsBar() {
+  const { user } = useAuth();
+  const { opsKpis } = useNexOs();
+  const s = usePulse("money");
+  const { openWindow } = useFloatingWindows();
+  const cards = user?.visible_cards;
+  const fin = isSuperAdminUser(user) || !Array.isArray(cards) || cards.some((c) => String(c).startsWith("cap_fin"));
+  const rows = MONEY.filter((x) => fin || !x[5]);
+  const by = Object.fromEntries(rows.map((x) => [x[0], x]));
+  const cash = opsKpis?.cash_on_hand;
+  const tile = (k) => {
+    const [id, label, Icon, fmt, open] = by[k];
+    const t = id === "cash_on_hand" ? (cash ? { value: cash.value } : null) : s.error ? { error: s.error } : s.tiles[id];
+    return <PulseTile id={id} label={label} Icon={Icon} fmt={fmt} t={t} loading={id === "cash_on_hand" ? !cash : s.loading} onOpen={() => open(openWindow, t)} />;
+  };
+  return (
+    <div className="flex flex-col gap-4" data-testid="nds-money-ops">
+      <div className="flex items-baseline justify-between"><div className="nds-label-dim">// MONEY AND OPERATIONS</div>
+        <div className="font-mono text-[0.7rem] text-nex-chrome tracking-[0.18em] uppercase">Read-only · live ledger</div></div>
+      <ArrangeBoard board="desk_money_ops" ids={rows.map((x) => x[0])} labels={Object.fromEntries(rows.map((x) => [x[0], x[1]]))}
+        gridClass="grid-cols-1 sm:grid-cols-2 xl:grid-cols-5" renderTile={tile} label="tiles" />
+    </div>
+  );
+}

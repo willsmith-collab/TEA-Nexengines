@@ -22,8 +22,11 @@ const ICONS = {
  * from /admin/layout without a code change. In Edit Mode, single-click opens
  * the Quick-Edit modal; double-click escalates to the Workbench overlay.
  */
-export default function KpiPulseBar({ ticker = null }) {
+const PULSE_VERTICALS = ["all_engines", "resident_engine", "partner_engine"];  // these used the old-platform brief placeholders
+
+export default function KpiPulseBar({ ticker = null, pulse = null }) {
   const { kpis, currentVertical } = useNexOs();
+  const showPulse = !!pulse && PULSE_VERTICALS.includes(currentVertical?.id);
   const kicker = useLabel("nds.kpi.kicker", "// REAL-TIME KPI PULSE");
   const liveTag = useLabel("nds.kpi.live_tag", "LIVE");
   const demoTag = useLabel("nds.kpi.demo_tag", "DEMO");
@@ -31,7 +34,7 @@ export default function KpiPulseBar({ ticker = null }) {
   return (
     <div className="flex flex-col gap-4" data-testid="nds-kpi-bar">
       <div className="flex items-baseline justify-between">
-        <div className="nds-label-dim">{kicker}</div>
+        <div className="nds-label-dim" data-testid="nds-kpi-kicker">{showPulse ? "// RESIDENT AND PROGRAM PULSE" : kicker}</div>
         {currentVertical && (
           <div className="font-mono text-[0.7rem] text-nex-chrome tracking-[0.18em] uppercase">
             {currentVertical.label}
@@ -39,7 +42,7 @@ export default function KpiPulseBar({ ticker = null }) {
         )}
       </div>
       {ticker}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 ${COLS[kpis.length] || "xl:grid-cols-4"} gap-4`}>
+      {showPulse ? pulse : <div className={`grid grid-cols-1 sm:grid-cols-2 ${COLS[kpis.length] || "xl:grid-cols-4"} gap-4`}>
         {kpis.map((k) => {
           const Icon = ICONS[k.icon] || ICONS.default;
           const target = currentVertical ? { kind: "kpi", verticalId: currentVertical.id, itemId: k.id } : null;
@@ -54,7 +57,7 @@ export default function KpiPulseBar({ ticker = null }) {
             Loading KPIs…
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 }

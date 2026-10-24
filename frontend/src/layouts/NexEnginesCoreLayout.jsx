@@ -13,6 +13,7 @@ import { isSuperAdminUser } from "@/lib/placement";
 import OpsKpiBar from "@/components/nds/OpsKpiBar";
 import DemoClicksCard from "@/components/nds/DemoClicksCard";
 import LiveTicker from "@/components/nds/LiveTicker";
+import { MoneyOpsBar, ProgramPulse } from "@/components/nds/DeskPulse";
 import { GrantsKpiRow, PartnersKpiRow } from "@/components/nds/grants/GrantsKpiRow";
 import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
 import ImpactFlow from "@/components/nds/ImpactFlow";
@@ -58,8 +59,8 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                 {!limited && <Section scope="nds_root" id="tier_1_kpi_feed" className="min-w-0 lg:[&:has([aria-expanded=true])]:col-span-3 lg:[&:has([aria-expanded=true])]:order-last">
                   <AccordionSection id="kpi" kicker="// TIER 1" title="Live KPIs · Real-time pulse + Platform ops">
                     <div className="flex flex-col gap-6">
-                      <KpiPulseBar ticker={<LiveTicker />} />
-                      <OpsKpiBar />
+                      <KpiPulseBar ticker={<LiveTicker />} pulse={demoMode ? null : <ProgramPulse />} />
+                      {demoMode ? <OpsKpiBar /> : <MoneyOpsBar />}
                       {isSuperAdminUser(user) && !demoMode && <GrantsKpiRow />}
                       {isSuperAdminUser(user) && !demoMode && <PartnersKpiRow />}
                       <DemoClicksCard />

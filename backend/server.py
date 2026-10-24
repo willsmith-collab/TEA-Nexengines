@@ -3252,6 +3252,8 @@ from ally import build as build_ally  # noqa: E402
 api.include_router(build_ally(db, get_current_user))  # /api/ally
 from grants_kpis import build as build_grants  # noqa: E402
 api.include_router(build_grants(db, get_current_user))  # /api/grants
+from desk_pulse import build as build_desk_pulse  # noqa: E402
+api.include_router(build_desk_pulse(db, get_current_user))  # /api/desk/pulse
 
 # Mount Dynamic Engine (layout config + label overrides — Phases 2 & 3)
 from dynamic_engine import build_dynamic_engine_router
