@@ -1,0 +1,38 @@
+{
+  "summary": "Retest of the iteration_207 Ally OS fixes. Backend: 18/18 pytest pass (4 new build-list 422 validation cases pass: empty/2-char problem, short/empty prompt). One transient 502 on /api/ally/chat ask that passed on retry. UI: launcher hides while the panel is open (count 0) and comes back when it closes. On 390px it shows only the icon (46x48, no text). Problems Inbox 'Looking at' now shows just 'Problems Inbox' with no eyebrow. /admin/w/campus_residents shows the launcher and 'Looking at' uses the page title. Fix flow regression passes: 3 options + Recommended -> prompt -> Save -> 'Saved' -> item is in the Build List; the send button is no longer covered. FAILED: the modal Sheet fix does not work with a real click. Clicking ally-launcher while rd-sheet (Money Dashboard) is open closes rd-sheet on pointerdown before the click handler runs readScreen(), so 'Looking at' shows 'Main desk'. A JS .click() with no pointerdown does read the sheet: 'Looking at: Money Dashboard', and the Ask answer correctly cited the 8 need action / 30 done residents. So the reading code works, but a real user can't get it.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/ally/chat (resident_engine/session_help.ask_json)", "issue": "Intermittent 502 'Couldn't reach the AI right now' (2 of about 8 calls today: one pytest ask, one UI ask with the full 7000-char main-desk text). ask_json swallows the exception, so the cause isn't logged. It could be an LLM timeout or a reply the JSON regex can't parse. 5 parallel direct LLM calls with small text all parsed fine. Log the exception, and retry once on a JSON parse failure."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AllyOS launcher with a Radix modal Sheet open", "issue": "A real pointer click on the launcher while rd-sheet is open sends a pointerdown outside the sheet. Radix DismissableLayer then closes rd-sheet (its data-state becomes 'closed', and it unmounts) before onClick runs launch() -> readScreen(). readScreen only matches [role=dialog][data-state=open], so it falls back to 'Main desk'. Reproduced with Playwright page.click; a JS el.click() works.", "selector": "[data-testid='ally-launcher'] + [data-testid='rd-sheet']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin/w/campus_residents", "issues": ["The tab title and 'Looking at' show '// CAMPUS · RESIDENT ROSTER'. titleFor(win) returns the eyebrow-style text for this kind, so strip a leading '// ' (and the eyebrow part) in readScreen's tab branch too."]},
+      {"screen": "Mobile 390", "issues": ["The icon-only launcher still covers part of the row 'Start Session' button at the bottom-right of the roster list (minor)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ally_os.py", "/app/test_reports/pytest/ally_os.xml"],
+  "action_items": [
+    "Read the screen BEFORE the open sheet closes. For example, add onPointerDown={() => (snap.current = readScreen())} to ally-launcher (React's root listener runs before Radix's document pointerdown listener) and use snap.current in launch(). Or keep the last open dialog via a MutationObserver. Or make readScreen also accept [role=dialog][data-state=closed] that is still in the DOM.",
+    "Also make sure the user's sheet is not dismissed. Ideally the open sheet stays open behind Ally (for example, the sheet's onPointerDownOutside/onInteractOutside calls e.preventDefault() when the target is inside [data-testid=ally-launcher])",
+    "Strip the leading '// ' and the eyebrow from the tab-page title in readScreen (and possibly from WindowTabPage's h1/document.title)",
+    "ask_json: log the exception and retry once on a parse failure to cut down the intermittent 502s"
+  ],
+  "critical_code_review_comments": [
+    "screen.js sheet branch: h2 lookup is fine; title confirmed as 'Money Dashboard' when the sheet is still open.",
+    "AllyOS: the window listener for ally:build-list is registered for all roles (harmless)."
+  ],
+  "updated_files": ["/app/backend/tests/test_ally_os.py"],
+  "success_rate": {"backend": "100%", "frontend": "83%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / PIN 246810 (POST /api/auth/sign-in -> localStorage nex_token)",
+  "seed_data_creation": "None left; the UI-saved TEST_ build-list item was deleted and the build list is empty.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To test the sheet: open /admin, click rd-card-money (rd-sheet 'Money Dashboard'), then page.click('[data-testid=ally-launcher]') with a REAL click (not evaluate el.click()), and expect 'Looking at: Money Dashboard' with rd-sheet ideally still present. Problems Inbox window opens from problems-badge. AI calls take ~5-30s.",
+  "rca of the issue": "Radix Dialog (modal) installs a document pointerdown listener via DismissableLayer. The launcher has pointer-events:auto, so it gets the pointerdown, which counts as outside the sheet, and the sheet closes (onOpenChange false -> data-state closed -> unmount after animation). The click event fires afterwards, and readScreen() no longer finds [role=dialog][data-state=open]."
+}

@@ -91,16 +91,17 @@ export default function AllyOS() {
   const [screen, setScreen] = useState(null);
   const [tick, setTick] = useState(0);
   const [session, setSession] = useState(0);
+  const snap = useRef(null);
   useEffect(() => {
     const h = () => { setScreen(readScreen()); setMode("list"); setOpen(true); };
     window.addEventListener("ally:build-list", h);
     return () => window.removeEventListener("ally:build-list", h);
   }, []);
   if (user?.role !== "super_admin") return null;
-  const launch = () => { setScreen(readScreen()); setSession((n) => n + 1); setOpen(true); };
+  const launch = () => { setScreen(snap.current || readScreen()); snap.current = null; setSession((n) => n + 1); setOpen(true); };
   return (
     <>
-      {!open && <button type="button" onClick={launch} data-testid="ally-launcher" title="Ally OS" style={{ pointerEvents: "auto" }}
+      {!open && <button type="button" onPointerDownCapture={() => { snap.current = readScreen(); }} onClick={launch} data-testid="ally-launcher" title="Ally OS" style={{ pointerEvents: "auto" }}
         className="fixed bottom-5 right-5 z-[9990] h-12 px-3 sm:pl-3 sm:pr-4 rounded-full bg-[#0b1220] border border-brand-cyan/50 text-brand-cyan shadow-[0_10px_40px_rgba(0,200,255,0.25)] inline-flex items-center gap-2 hover:-translate-y-0.5 transition-transform duration-300">
         <Sparkles className="h-5 w-5" /><span className="font-mono text-[11px] uppercase tracking-[0.2em] hidden sm:inline">Ally OS</span>
       </button>}

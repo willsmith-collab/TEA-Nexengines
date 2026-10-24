@@ -43,10 +43,17 @@ const sheetVariants = cva(
   }
 )
 
-const SheetContent = React.forwardRef(({ side = "right", className, children, ...props }, ref) => (
+// Clicks on Ally OS (launcher or its panel) never dismiss the sheet underneath.
+const keepForAlly = (fn) => (e) => {
+  if (e.target?.closest?.('[data-testid="ally-launcher"], [data-testid="ally-panel"]')) e.preventDefault();
+  else fn?.(e);
+};
+
+const SheetContent = React.forwardRef(({ side = "right", className, children, onPointerDownOutside, onInteractOutside, onFocusOutside, ...props }, ref) => (
   <SheetPortal>
     <SheetOverlay />
-    <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
+    <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)}
+      onPointerDownOutside={keepForAlly(onPointerDownOutside)} onInteractOutside={keepForAlly(onInteractOutside)} onFocusOutside={keepForAlly(onFocusOutside)} {...props}>
       <SheetPrimitive.Close
         className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-secondary">
         <X className="h-4 w-4" />

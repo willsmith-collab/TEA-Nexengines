@@ -1,6 +1,7 @@
 """Sit-down session helpers: 'Fix with me' steps for one check-in area, and 'Is this a glitch?' which re-reads the raw records behind it."""
 import asyncio
 import json
+import logging
 import os
 import re
 import uuid
@@ -74,12 +75,16 @@ async def evidence(db, rec: dict, area: dict) -> dict:
 async def ask_json(system: str, text: str) -> dict:
     from emergentintegrations.llm.chat import LlmChat, UserMessage  # noqa: PLC0415
     from resident_engine.reviews import MODEL  # noqa: PLC0415
-    chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=f"ss-{uuid.uuid4().hex}", system_message=system).with_model(*MODEL)
-    try:
-        raw = await asyncio.wait_for(chat.send_message(UserMessage(text=text)), timeout=60)
-        return json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
-    except Exception as e:  # noqa: BLE001
-        raise HTTPException(status_code=502, detail="Couldn't reach the AI right now. Try again in a minute.") from e
+    last = None
+    for _ in range(2):  # one retry on a timeout / unparsable reply
+        chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=f"ss-{uuid.uuid4().hex}", system_message=system).with_model(*MODEL)
+        try:
+            raw = await asyncio.wait_for(chat.send_message(UserMessage(text=text)), timeout=60)
+            return json.loads(re.search(r"\{.*\}", raw, re.S).group(0))
+        except Exception as e:  # noqa: BLE001
+            last = e
+            logging.getLogger("ai").warning("ask_json failed: %s", e)
+    raise HTTPException(status_code=502, detail="Couldn't reach the AI right now. Try again in a minute.") from last
 
 
 async def help_steps(db, rec: dict, area: dict) -> dict:

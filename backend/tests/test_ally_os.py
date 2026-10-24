@@ -102,6 +102,16 @@ class TestBuildList:
         created.append(d["id"])
         return d
 
+    # Validation: problem min 3, prompt min 10 (iteration_208)
+    @pytest.mark.parametrize("problem,prompt", [("", "TEST prompt long enough"), ("ab", "TEST prompt long enough"), ("TEST_ok", "short"), ("TEST_ok", "")])
+    def test_save_validation_422(self, sa, problem, prompt):
+        r = sa.post(f"{BASE_URL}/api/ally/build-list", json={"screen": SCREEN, "engine": "Platform", "problem": problem,
+                    "option": {"id": "a", "title": "TEST"}, "prompt": prompt})
+        assert r.status_code == 422, r.text
+        if r.status_code == 201:
+            created.append(r.json()["id"])
+
+
     def test_crud_order(self, sa):
         a = self._save(sa, 1)
         b = self._save(sa, 2, "Resident Engine")

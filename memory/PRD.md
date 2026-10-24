@@ -877,3 +877,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Resident Financial page: KPI-pulse style balance tiles + section cards (weeks, log paycheck, move money, paychecks, savings, expenses, ledger, fees, old payouts) with live stats; same in sessions/side panel. Tested iteration_203.
 - Main desk tiers 1–3 sit side by side when folded; open tier takes the full row (CSS :has in NexEnginesCoreLayout).
 - ArrangeBoard (components/nds/ArrangeBoard.jsx) + /api/card-layouts/{board} (backend/card_layouts.py, collection nex_card_layouts): one SA-set order + hidden cards for everyone. Used by resident_file, resident_financial, finance_report, resident_dashboard and every CardDeck (board = testid). Last card can't be hidden. Tested iteration_204/205.
+
+## 2026-10 — Ally OS (super admin AI assistant)
+- Floating "Ally OS" launcher on every desk screen + popped-out tab pages (SA only). Reads the top window / open sheet / tab page (title + visible text, SSN/phone/email/DOB redacted) — components/ally/screen.js.
+- Modes: Fix or improve (≤3 options w/ tradeoffs + recommended → exact agent prompt, copy, Save to build list) and Ask (plain answers). Backend backend/ally.py (/api/ally/chat, /prompt, /build-list CRUD, /order, /combine) using Claude Sonnet 5.5 via resident_engine.session_help.ask_json (now retries once + logs).
+- Shared Build List (collection ally_build_list) grouped by engine; done/reopen, delete, reorder, Combine into one session.
+- Sheets (components/ui/sheet.jsx) don't dismiss when clicking Ally. Memo Board: staff Close memo with reason (status archived shown as "closed").
+- Tested iteration_207/208 + manual modal check.

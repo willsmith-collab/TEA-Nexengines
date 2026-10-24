@@ -20,6 +20,6 @@ export function readScreen() {
     return { kind, title, text: clean(top), path: window.location.pathname };
   }
   const tab = document.querySelector("[data-testid^=nds-window-tab-]");
-  if (tab) return { kind: tab.getAttribute("data-testid").replace("nds-window-tab-", ""), title: document.title.replace(" · TEA", ""), text: clean(tab), path: window.location.pathname };
+  if (tab) return { kind: tab.getAttribute("data-testid").replace("nds-window-tab-", ""), title: document.title.replace(" · TEA", "").replace(/^\/\/\s*/, "").split(" · ").pop(), text: clean(tab), path: window.location.pathname };
   return { kind: "desk", title: "Main desk", text: clean(document.querySelector("main") || document.body), path: window.location.pathname };
 }
