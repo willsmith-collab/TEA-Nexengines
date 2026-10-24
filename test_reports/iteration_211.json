@@ -1,0 +1,40 @@
+{
+  "summary": "Tier 1 desk pulse (ProgramPulse + MoneyOpsBar) tested end to end. Backend: 8/8 pytest pass. /api/desk/pulse/program and /money return all tiles with value/sub (checkins 2, pillars_week 0 of 132, phase_advances 0, on_track 0 of 33 housed with hint; dues_week $0 of $12,300 week 2026-10-30, loc_owed $26,137.55 / 36 residents, incidents 301 / 0 escalated, problems 98 / 80 older than 7d). Partner gets 403 on both, no token gets 401/403. checkins matches cap_re_checkin, incidents matches cap_re_incidents, dues_week value/charged/week match /api/fin/flow/dues?week=, loc_owed matches an independent Mongo fold (same as derive_balances). Phase advance checked on test resident test-video-qa-0001: I->II made the tile go 0->1 (+1 vs prior), None->II not counted. The 4 TEST_pulse history rows were deleted and current_phase unset again, so the tile is back to 0. Frontend: All Engines, Resident Engine and Partner Engine show kicker '// RESIDENT AND PROGRAM PULSE' with 4 program tiles plus 5 money tiles, all LIVE, and none of the 8 old tile labels appear in Tier 1. Finance Engine keeps Money in/out/Internal/Ledger rows/Residents with the money block below. Pillar, Document and Scheduler keep their own rows. All 9 tile taps open the right window or scroll: checkins->re_checkins, pillars_week->pillar_board, phase_advances/on_track->scroll to resident-dashboard, cash_on_hand/loc_owed->fin_reports, dues_week->fin_reports with flow-view-title 'Rent & case management' in WEEK mode on Week ending Oct 30 2026, incidents->re_incidents, problems->ops_problems. Arrange works: dragging on_track to first saved and survived reload, hiding incidents saved and survived reload, Reset restored the default order on both boards (layouts are back to empty). Error state checked by forcing a 500: tiles show '—' with the error text as tooltip. Regression OK: grants row, partners row, ticker and Tiers 2/3/4 render; the partner sees only Tiers 3/4 and no Tier 1.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "desk_pulse.on_track", "issue": "The 'rolled to Line of Credit this week' check uses Monday ET as the start of the week, but the dues board week is Friday-ending (Sat-Fri). An assessment_roll on Sat/Sun for the current dues week is not seen, and rolls from Mon-Fri of the previous dues week are counted. Consider using the dues board week window."},
+      {"endpoint": "desk_pulse._advances", "issue": "Counts raw forward rows. I->II followed by II->I inside 30 days still counts as 1 advance (no netting). Fine if this is intended."},
+      {"endpoint": "desk_pulse.program", "issue": "housed_ids is computed twice (pillars and track). Small performance cost."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MoneyOpsBar cash_on_hand tile", "issue": "loading = !opsKpis.cash_on_hand, so if ops-kpis fails or has no cash_on_hand the tile shows '…' forever instead of '—' with an error tooltip. This goes against the spec that failures show '—'.", "selector": "[data-testid='pulse-value-cash_on_hand']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Tier 1 dues_week tile", "issues": ["The charged amount appears twice: the value says '$0.00 of $12,300' and the sub says 'of $12,300.00 charged · week ending ...'. Drop one."]},
+      {"screen": "Tier 4 capability card cap_01", "issues": ["Still shows the old-platform metric '0 NEW BRIEFS' (data-testid nds-cap-metric-cap_01). Outside the Tier 1 scope, but it is old-platform wording that is still left."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_desk_pulse.py", "/app/test_reports/pytest/pytest_desk_pulse.xml"],
+  "action_items": [
+    "Optional: show '—' plus a tooltip on the cash_on_hand tile when opsKpis fails, instead of '…' forever",
+    "Optional: remove the duplicate 'of $X charged' text on the dues_week tile",
+    "Optional: line up the on_track 'rolled this week' window with the Friday-ending dues week",
+    "Optional: retire the 'NEW BRIEFS' metric on Tier 4 cap_01"
+  ],
+  "critical_code_review_comments": [
+    "desk_pulse is read-only with no writes. Each tile has its own try/except so one failure does not break the whole response. Good.",
+    "staff() blocks only partner_user and resident. Any other role (e.g. a future viewer role) can read the money tiles. The frontend hides the finance tiles by visible_cards, but the backend does not.",
+    "On the Finance Report, the payload week/view sets the initial state only. If a fin_reports window is already open, openWindow opens a second one (no reuse), so this is not a problem."
+  ],
+  "updated_files": ["/app/backend/tests/test_desk_pulse.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "test_credentials": "SA qa.sa@theexchangealliance.org PIN 246810; Partner qa.partner@theexchangealliance.org PIN 123456 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Temporary phase_history rows for test-video-qa-0001 (reason 'TEST_pulse ...') were created and then deleted, and current_phase was unset again. card-layouts desk_program_pulse/desk_money_ops were changed and then reset to empty.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Desk pulse endpoints: /api/desk/pulse/program and /api/desk/pulse/money. Regression file: backend/tests/test_desk_pulse.py. Log in on the UI by setting localStorage nex_token (from POST /api/auth/sign-in) and nex_os_vertical. Vertical tabs: nds-vertical-tab-<id>. Windows: nds-floating-window-<kind>. In arrange mode the remove (X) buttons wiggle, so click them with force=True. Drag with the nds-arrange-handle-<id> mouse moves."
+}

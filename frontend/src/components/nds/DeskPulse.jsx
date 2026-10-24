@@ -76,7 +76,7 @@ const MONEY = [
 /** Tier 1 second block: money + operations. Finance tiles hide for roles without the Finance engine. */
 export function MoneyOpsBar() {
   const { user } = useAuth();
-  const { opsKpis } = useNexOs();
+  const { opsKpis, opsOk } = useNexOs();
   const s = usePulse("money");
   const { openWindow } = useFloatingWindows();
   const cards = user?.visible_cards;
@@ -86,8 +86,8 @@ export function MoneyOpsBar() {
   const cash = opsKpis?.cash_on_hand;
   const tile = (k) => {
     const [id, label, Icon, fmt, open] = by[k];
-    const t = id === "cash_on_hand" ? (cash ? { value: cash.value } : null) : s.error ? { error: s.error } : s.tiles[id];
-    return <PulseTile id={id} label={label} Icon={Icon} fmt={fmt} t={t} loading={id === "cash_on_hand" ? !cash : s.loading} onOpen={() => open(openWindow, t)} />;
+    const t = id === "cash_on_hand" ? (cash ? { value: cash.value } : opsOk === null ? null : { error: "Couldn't load Cash in Hand" }) : s.error ? { error: s.error } : s.tiles[id];
+    return <PulseTile id={id} label={label} Icon={Icon} fmt={fmt} t={t} loading={id === "cash_on_hand" ? !cash && opsOk === null : s.loading} onOpen={() => open(openWindow, t)} />;
   };
   return (
     <div className="flex flex-col gap-4" data-testid="nds-money-ops">

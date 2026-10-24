@@ -898,3 +898,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - P1: Life Pass custom domain; Google Sheets sync for case_notes; service_value.py counts status "verified" only — real verified status is "staff_assessed" (Grants tile uses both).
 - P2: Custom Picks server sync; Credibility Pack; real ACH.
 
+
+
+## 2026-10 — Tier 1 desk pulse (iteration 211, tested 100%)
+- Old-platform tiles removed from the desk (data untouched). On All/Resident/Partner engine tabs the top block is "// RESIDENT AND PROGRAM PULSE" (Check-ins to review, Pillars verified this week, Phase advances 30d, Residents on track); Finance/Pillar/Document/Scheduler tabs keep their own rows. Second block "// MONEY AND OPERATIONS" (Cash in Hand from ops-kpis, Dues collected vs charged from the Rent & case management board via finance_engine.dues.DUES["board"], Line of Credit owed from loan bucket, Open incidents, Open Problems Inbox). DemoPage keeps the old OpsKpiBar.
+- backend/desk_pulse.py: GET /api/desk/pulse/program|money (staff only). Shared on_track(db, rids) + ON_TRACK_RULE. grants_kpis.housed_ids shared.
+- Frontend components/nds/DeskPulse.jsx (ArrangeBoard boards desk_program_pulse, desk_money_ops). FinFlowContent accepts payload {week, view}.

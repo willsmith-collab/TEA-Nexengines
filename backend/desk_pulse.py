@@ -102,7 +102,7 @@ async def money(db, user: dict) -> dict:
         charged = round(m["rent_expected"] + m["cm_expected"], 2)
         got = round(m["rent_collected"] + m["cm_collected"], 2)
         return {"value": got, "charged": charged, "pct": round(got / charged * 100) if charged else None, "week": b["week"],
-                "sub": f"of ${charged:,.2f} charged · week ending {b['week']}" + (f" · {round(got / charged * 100)}%" if charged else "")}
+                "sub": f"{round(got / charged * 100) if charged else 0}% collected · week ending {b['week']} · rolled to Line of Credit counts as not collected"}
 
     async def loc():
         owed, n = 0.0, 0

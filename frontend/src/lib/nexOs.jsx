@@ -103,6 +103,7 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
   const [capMetrics, setCapMetrics] = useState(demoMock ? DEMO_CAP_METRICS : {});
   const [loading, setLoading] = useState(false);
   const [feedOk, setFeedOk] = useState(null);
+  const [opsOk, setOpsOk] = useState(null);
   const partner = useAuth()?.user?.role === "partner_user";
 
   const reloadSchema = useCallback(async () => {
@@ -129,7 +130,8 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
       ]);
       setOpsKpis(kpiData.kpis || {});
       setCapMetrics(metricData.metrics || {});
-    } catch { /* silent */ }
+      setOpsOk(true);
+    } catch { setOpsOk(false); }
   }, [demoMock, partner]);
 
   const reloadLive = useCallback(async (v, m) => {
@@ -174,8 +176,8 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
 
   const value = useMemo(() => ({
     schema, vertical, setVertical, mode, setMode, currentVertical,
-    kpis, feed, feedOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps,
-  }), [schema, vertical, mode, currentVertical, kpis, feed, feedOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps]);
+    kpis, feed, feedOk, opsOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps,
+  }), [schema, vertical, mode, currentVertical, kpis, feed, feedOk, opsOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };
