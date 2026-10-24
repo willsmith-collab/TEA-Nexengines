@@ -44,7 +44,8 @@ COMBINE_SYS = PLATFORM + (
     " Merge these saved build items into ONE structured agent prompt for a single build session: a one-line goal, then numbered sections grouped by engine, "
     "each with screen, problem, the change to make and how to verify; end with shared 'Do not break' and 'Test' lists. Remove duplicates, keep every "
     "requirement. Reply ONLY JSON {\"prompt\": \"...\"}.")
-REDACT = [(re.compile(r"\b\d{3}-\d{2}-\d{4}\b"), "[SSN]"), (re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b"), "[email]"),
+REDACT = [(re.compile(r"\b\d{3}-?\d{2}-?\d{4}\b"), "[SSN]"), (re.compile(r"\b\d{10,11}\b"), "[phone]"),
+          (re.compile(r"\b(?:DOB|Date of birth|Born)[:\s]*\S+", re.I), "[DOB]"), (re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b"), "[email]"),
           (re.compile(r"(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b"), "[phone]")]
 
 
@@ -74,10 +75,10 @@ class PromptIn(BaseModel):
 
 class SaveIn(BaseModel):
     screen: Screen
-    engine: str = "Platform"
-    problem: str
+    engine: str = Field("Platform", max_length=60)
+    problem: str = Field(..., min_length=3, max_length=4000)
     option: dict
-    prompt: str
+    prompt: str = Field(..., min_length=10, max_length=20000)
 
 
 class PatchIn(BaseModel):

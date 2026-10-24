@@ -100,10 +100,10 @@ export default function AllyOS() {
   const launch = () => { setScreen(readScreen()); setSession((n) => n + 1); setOpen(true); };
   return (
     <>
-      <button type="button" onClick={launch} data-testid="ally-launcher" title="Ally OS"
-        className="fixed bottom-5 right-5 z-[9990] h-12 pl-3 pr-4 rounded-full bg-[#0b1220] border border-brand-cyan/50 text-brand-cyan shadow-[0_10px_40px_rgba(0,200,255,0.25)] inline-flex items-center gap-2 hover:-translate-y-0.5 transition-transform duration-300">
-        <Sparkles className="h-5 w-5" /><span className="font-mono text-[11px] uppercase tracking-[0.2em]">Ally OS</span>
-      </button>
+      {!open && <button type="button" onClick={launch} data-testid="ally-launcher" title="Ally OS" style={{ pointerEvents: "auto" }}
+        className="fixed bottom-5 right-5 z-[9990] h-12 px-3 sm:pl-3 sm:pr-4 rounded-full bg-[#0b1220] border border-brand-cyan/50 text-brand-cyan shadow-[0_10px_40px_rgba(0,200,255,0.25)] inline-flex items-center gap-2 hover:-translate-y-0.5 transition-transform duration-300">
+        <Sparkles className="h-5 w-5" /><span className="font-mono text-[11px] uppercase tracking-[0.2em] hidden sm:inline">Ally OS</span>
+      </button>}
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="right" data-testid="ally-panel" className="bg-[#0b0f1f] text-slate-100 border-white/10 w-full sm:max-w-xl h-full overflow-y-auto flex flex-col gap-4">
           <SheetHeader><SheetTitle className="font-serif text-slate-100 flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand-cyan" /> Ally OS</SheetTitle></SheetHeader>

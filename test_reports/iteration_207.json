@@ -1,0 +1,44 @@
+{
+  "summary": "Ally OS tested end-to-end. Backend: 14/14 pytest pass (SA-only 403 for partner on all 7 routes, 401 unauth, fix mode returns <=3 options with recommended id, ask mode answer uses on-screen numbers, prompt generation, build-list create/list/order/done/reopen/delete/404/422, combine returns {prompt,count}, combine 409 when no open items, _id excluded, screen.text not stored). UI (desktop 1920): launcher on desk and stays visible with floating windows; 'Looking at' matches the top floating window (Problems Inbox); fix flow -> thinking -> 3 options + Recommended badge -> prompt (5.4k chars) -> copy toast -> Save toast + 'Saved' disabled; Ask answer correctly cites the 96 open problems by type; Build List groups by engine, item meta (date/screen/option), prompt toggle, copy (clipboard verified), up reorder persists after reload, Mark done/Reopen, combine shows combined prompt for open items only, delete with confirm, empty state + combine disabled. Partner (partner_user) sees no launcher. Mobile 390: no horizontal page overflow. All test-created items deleted (build list now empty).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "_ctx redaction (ally.py REDACT)", "issue": "Phone numbers without separators (5551234567) and dates of birth (01/02/1990) are not redacted; window titles (often contain resident names) are sent unredacted. Acceptable as 'PHI-ish' but worth tightening."},
+      {"endpoint": "POST /api/ally/build-list", "issue": "No min/max length validation on problem/prompt (empty strings accepted, unlimited size); option is an arbitrary dict."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AllyOS launcher vs Radix modal Sheets", "issue": "When a modal shadcn Sheet is open (e.g. Resident Dashboard card rd-card-money opens rd-sheet), the Ally launcher is still drawn (z 9990) but is NOT clickable - Radix modal sets pointer-events none outside the sheet, so the click is intercepted. Ally can't be used on those screens, and readScreen() ignores the sheet anyway (it only reads [data-window-id]).", "selector": "[data-testid='ally-launcher'] with [data-testid='rd-sheet'] open", "priority": "MEDIUM"},
+      {"component": "AllyOS panel", "issue": "The launcher stays on top of the open Ally panel (z-[9990] > sheet z-50) at bottom-right. After a conversation grows, the sticky input row sits at the bottom and the launcher covers the ally-fix-send / ally-ask-send button. Hide the launcher while the panel is open or add bottom padding to the panel.", "selector": "[data-testid='ally-launcher'], [data-testid='ally-fix-send']", "priority": "MEDIUM"},
+      {"component": "WindowTabPage /admin/w/:kind", "issue": "Popped-out window tabs (e.g. /admin/w/campus_residents) don't render AllyOS, so the 'persistent button on every staff desktop screen' is missing there.", "selector": "[data-testid='ally-launcher']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Ally panel header", "issues": ["'Looking at' shows the eyebrow plus title: '// OPERATIONS · PROBLEMS INBOX · Problems Inbox' - redundant; use just the window title."]},
+      {"screen": "Build List", "issues": ["Delete uses native window.confirm instead of the shadcn AlertDialog used elsewhere."]},
+      {"screen": "Mobile 390px", "issues": ["Launcher (bottom-right, 122x48) covers part of desk content cards and the bottom of the open panel; panel is ~374px wide (not fully edge-to-edge)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ally_os.py", "/app/test_reports/pytest/ally_os.xml"],
+  "action_items": [
+    "Hide ally-launcher while the Ally panel is open (or pad the panel bottom) so it doesn't cover the send button",
+    "Make Ally usable when a Radix modal Sheet is open (e.g. render launcher inside a portal not blocked by modal, or make those sheets modal={false}); optionally have readScreen() read the open [role=dialog] sheet",
+    "Optional: render AllyOS on /admin/w/:kind tab pages",
+    "Optional: tighten redaction (10-digit phones, DOBs) and add length validation on build-list fields",
+    "Optional: strip the eyebrow from the 'Looking at' title; use AlertDialog for delete"
+  ],
+  "critical_code_review_comments": [
+    "screen.js: kind for CompactWindow becomes 'nds-compact-window-<kind>' because only the floating prefix is stripped.",
+    "AllyOS registers the ally:build-list listener for all users (harmless; returns null for non-SA).",
+    "Build-list PUT /order loops update_one per id - fine at current scale."
+  ],
+  "updated_files": ["/app/backend/tests/test_ally_os.py"],
+  "success_rate": {"backend": "100%", "frontend": "90%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810; QA Partner qa.partner@theexchangealliance.org / 123456. Token from POST /api/auth/sign-in -> localStorage nex_token.",
+  "seed_data_creation": "None left behind; all TEST_ build-list items and the UI-saved item were deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open a floating window on /admin via problems-badge (ops_problems window). rd-card-* open a modal shadcn Sheet (rd-sheet), not a floating window, and block the launcher. /admin/w/:kind is a full-page tab without Ally. AI calls take ~10-30s. Build-list delete uses window.confirm - accept the dialog with an async handler.",
+  "rca of the issue": "Launcher not clickable: Radix Dialog (Sheet modal=true) applies pointer-events:none to body and react-remove-scroll; launcher sits outside the sheet so clicks fall to the sheet content. Send button covered: launcher is fixed bottom-5 right-5 z-[9990], above the Ally SheetContent (z-50)."
+}
