@@ -87,6 +87,8 @@ const DEFAULT_SIZE = {
   fin_paycheck_form: { w: 640, h: 720 },
   sch_conflicts: { w: 900, h: 760 },
   sch_audit: { w: 980, h: 780 },
+  grant_report: { w: 760, h: 720 },
+  grant_tile: { w: 640, h: 640 },
 };
 
 const cascadeStep = 32;

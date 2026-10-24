@@ -3,6 +3,9 @@ import { DollarSign, Briefcase, Users, Receipt, Activity } from "lucide-react";
 import { useNexOs, formatKpi } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
+import { useFloatingWindows } from "@/lib/floatingWindows";
+
+const COLS = { 4: "xl:grid-cols-4", 5: "xl:grid-cols-5" };
 
 const ICONS = {
   dollar: DollarSign,
@@ -19,7 +22,7 @@ const ICONS = {
  * from /admin/layout without a code change. In Edit Mode, single-click opens
  * the Quick-Edit modal; double-click escalates to the Workbench overlay.
  */
-export default function KpiPulseBar() {
+export default function KpiPulseBar({ ticker = null }) {
   const { kpis, currentVertical } = useNexOs();
   const kicker = useLabel("nds.kpi.kicker", "// REAL-TIME KPI PULSE");
   const liveTag = useLabel("nds.kpi.live_tag", "LIVE");
@@ -35,7 +38,8 @@ export default function KpiPulseBar() {
           </div>
         )}
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {ticker}
+      <div className={`grid grid-cols-1 sm:grid-cols-2 ${COLS[kpis.length] || "xl:grid-cols-4"} gap-4`}>
         {kpis.map((k) => {
           const Icon = ICONS[k.icon] || ICONS.default;
           const target = currentVertical ? { kind: "kpi", verticalId: currentVertical.id, itemId: k.id } : null;
@@ -58,12 +62,19 @@ export default function KpiPulseBar() {
 function KpiCard({ k, Icon, target, liveTag, demoTag }) {
   const { openTileEditor } = useNdsEditor();
   const tileHandlers = useTileHandlers({ target, onEdit: openTileEditor });
+  const { openWindow } = useFloatingWindows();
+  const act = k.action;
+  const open = act ? () => openWindow(act.window, act.payload || {}) : undefined;
   return (
     <div
       {...tileHandlers}
-      className="nds-card p-5 relative transition-all duration-200"
+      onClick={open}
+      onKeyDown={open ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } } : undefined}
+      role={open ? "button" : undefined}
+      tabIndex={open ? 0 : undefined}
+      className={`nds-card p-5 h-full relative transition-all duration-200 ${open ? "cursor-pointer hover:border-nex-violet" : ""}`}
       data-testid={`nds-kpi-card-${k.id}`}
-      title="Right-click to edit"
+      title={k.hint || "Right-click to edit"}
     >
       <div className="flex items-start justify-between">
         <div className="nds-label">{k.label}</div>
@@ -89,6 +100,11 @@ function KpiCard({ k, Icon, target, liveTag, demoTag }) {
           · trailing 30d
         </span>
       </div>
+      {(k.sub || k.hint) && (
+        <div className="mt-2 text-[0.65rem] text-nex-muted leading-snug" data-testid={`nds-kpi-hint-${k.id}`}>
+          {k.sub && <span className="uppercase tracking-widest font-mono mr-1">{k.sub} ·</span>}{k.hint}
+        </div>
+      )}
     </div>
   );
 }

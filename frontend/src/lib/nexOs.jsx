@@ -102,6 +102,7 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
   const [opsKpis, setOpsKpis] = useState(demoMock ? DEMO_OPS_KPIS : {});
   const [capMetrics, setCapMetrics] = useState(demoMock ? DEMO_CAP_METRICS : {});
   const [loading, setLoading] = useState(false);
+  const [feedOk, setFeedOk] = useState(null);
   const partner = useAuth()?.user?.role === "partner_user";
 
   const reloadSchema = useCallback(async () => {
@@ -146,7 +147,8 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
       setKpis(kRes.data.kpis || []);
       setFeed(fRes.data.events || []);
       setStepBadges(sRes.data.badges || {});
-    } catch { /* silent */ }
+      setFeedOk(true);
+    } catch { setFeedOk(false); }
     finally { setLoading(false); }
   }, [vertical, mode, demoMock, partner]);
 
@@ -172,8 +174,8 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
 
   const value = useMemo(() => ({
     schema, vertical, setVertical, mode, setMode, currentVertical,
-    kpis, feed, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps,
-  }), [schema, vertical, mode, currentVertical, kpis, feed, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps]);
+    kpis, feed, feedOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps,
+  }), [schema, vertical, mode, currentVertical, kpis, feed, feedOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };
@@ -189,7 +191,7 @@ export const formatKpi = (v, format) => {
     if (Math.abs(n) >= 1000) {
       return `$${n.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
     }
-    if (n === 0) return "$0";
+    if (n === 0) return "$0.00";
     return `$${n.toFixed(2)}`;
   }
   if (format === "percent") return `${Math.round(n)}%`;

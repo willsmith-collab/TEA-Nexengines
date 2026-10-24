@@ -1,14 +1,14 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { finApi, finErr, money, LEDGER_BUCKETS, BUCKET_LABEL } from "@/lib/financeApi";
 
 const PAGE_SIZE = 25;
 const field = "[color-scheme:dark] bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver font-mono text-[11px] px-2 py-1.5 rounded-sm";
 
-function Row({ t }) {
+function Row({ t, lit }) {
   const credit = t.direction === "credit";
   return (
-    <tr data-testid={`fin-tx-row-${t.id}`} className="border-t border-white/5">
+    <tr data-testid={`fin-tx-row-${t.id}`} data-highlighted={lit ? "true" : undefined} className={`border-t border-white/5 ${lit ? "bg-nex-gold/15 outline outline-1 outline-nex-gold/60" : ""}`}>
       <td className="px-3 py-2 font-mono text-[10px] text-nex-muted whitespace-nowrap">{new Date(t.created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</td>
       <td className="px-3 py-2 text-xs text-nex-silver capitalize">{t.type}</td>
       <td className="px-3 py-2 font-mono text-[10px] uppercase text-nex-muted">{BUCKET_LABEL[t.bucket] || t.bucket}</td>
@@ -19,10 +19,13 @@ function Row({ t }) {
   );
 }
 
-export default function LedgerTab({ resident }) {
-  const [f, setF] = useState({ bucket: "", date_from: "", date_to: "" });
+export default function LedgerTab({ resident, highlight }) {
+  const day = highlight?.created_at?.slice(0, 10) || "";
+  const [f, setF] = useState({ bucket: highlight?.bucket || "", date_from: day, date_to: day });
   const [page, setPage] = useState(1);
   const [state, setState] = useState({ loading: true, items: [], total: 0, error: null });
+  const [miss, setMiss] = useState(false);
+  const done = useRef(false);
 
   const load = useCallback(() => {
     setState((s) => ({ ...s, loading: true }));
@@ -32,6 +35,12 @@ export default function LedgerTab({ resident }) {
       .catch((e) => setState((s) => ({ ...s, loading: false, error: finErr(e) })));
   }, [resident.id, f, page]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!highlight || done.current || state.loading) return;
+    done.current = true;
+    const el = document.querySelector(`[data-testid="fin-tx-row-${highlight.txn_id}"]`);
+    if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); else setMiss(true);
+  }, [highlight, state.loading]);
 
   const set = (k) => (e) => { setPage(1); setF((x) => ({ ...x, [k]: e.target.value })); };
   const pages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
@@ -49,6 +58,7 @@ export default function LedgerTab({ resident }) {
         <span data-testid="fin-ledger-total" className="ml-auto font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">{state.total} rows</span>
       </div>
       {state.error && <p data-testid="fin-ledger-tab-error" className="text-red-300 text-sm">{state.error}</p>}
+      {miss && <p data-testid="fin-ledger-notice" className="text-amber-200 text-xs">That entry is no longer in view</p>}
       <div className="border border-white/10 rounded-sm overflow-x-auto">
         <table className="w-full text-left">
           <thead><tr className="font-mono text-[9px] tracking-[0.16em] uppercase text-nex-muted">
@@ -57,7 +67,7 @@ export default function LedgerTab({ resident }) {
           <tbody>
             {state.loading ? (
               <tr><td colSpan={6} className="px-3 py-8 text-center text-nex-muted text-xs"><Loader2 className="inline h-4 w-4 animate-spin" /></td></tr>
-            ) : state.items.length ? state.items.map((t) => <Row key={t.id} t={t} />) : (
+            ) : state.items.length ? state.items.map((t) => <Row key={t.id} t={t} lit={highlight?.txn_id === t.id} />) : (
               <tr><td colSpan={6} data-testid="fin-ledger-tab-empty" className="px-3 py-8 text-center text-nex-muted text-xs">No transactions yet.</td></tr>
             )}
           </tbody>

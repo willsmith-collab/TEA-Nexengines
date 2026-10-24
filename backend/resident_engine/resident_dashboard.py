@@ -165,6 +165,10 @@ def build(db, get_user) -> APIRouter:
                     continue
                 cards[k]["need" if need else "done"].append({"id": rid, "name": name, "text": text, "score": score})
             people.append({"id": rid, "reds": reds, "score": score})
+        from .welcome_video import video_status  # noqa: PLC0415
+        vids = await video_status(db, [x["id"] for x in res])
+        for p in cards["portal"]["need"] + cards["portal"]["done"]:
+            p["video"] = vids.get(p["id"], {"state": "never", "at": None, "staff": False})
         out = []
         for k, engine, label, window in CARDS:
             need = sorted(cards[k]["need"], key=lambda p: -p["score"])

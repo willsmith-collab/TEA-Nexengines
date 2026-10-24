@@ -440,17 +440,25 @@ async def _pillar_kpis(db) -> List[Dict[str, Any]]:
 
 
 async def _fin_kpis(db) -> List[Dict[str, Any]]:
-    """Finance Engine KPIs folded from the append-only fin_transactions ledger."""
-    t = db["fin_transactions"]
-    totals = {g["_id"]: g["sum"] async for g in t.aggregate([{"$group": {"_id": "$direction", "sum": {"$sum": "$amount"}}}])}
+    """Finance Engine KPIs, trailing 30 days: Money in / out / internal come from the Finance Report's own helper."""
+    from finance_engine.flow import ET, FLOW, trailing_range  # noqa: PLC0415
+    f, t = trailing_range()
+    s = await FLOW["totals"](f, t)
+    since = datetime.fromisoformat(f"{f}T00:00:00").replace(tzinfo=ET).astimezone(timezone.utc).isoformat()
+    rows_q = {"created_at": {"$gte": since}}
+    tx = db["fin_transactions"]
+    hint = "Matches Finance Report. Internal moves are not counted."
+    act = {"window": "fin_reports", "payload": {"start": f, "end": t, "title": "Finance Report · Last 30 days"}}
     rows = [
-        ("credits", "CREDITS POSTED", "dollar", "currency", round(totals.get("credit", 0), 2)),
-        ("debits", "DEBITS POSTED", "receipt", "currency", round(totals.get("debit", 0), 2)),
-        ("tx_count", "LEDGER ROWS", "briefcase", "int", await t.count_documents({})),
-        ("residents", "RESIDENTS W/ ACTIVITY", "users", "int", len([r for r in await t.distinct("resident_id") if r])),
+        ("money_in", "MONEY IN", "dollar", "currency", s["in"], hint, act),
+        ("money_out", "MONEY OUT", "receipt", "currency", s["out"], hint, act),
+        ("internal", "INTERNAL", "briefcase", "currency", s["internal"], "Informational only, never added to Money in or out. Matches Finance Report.", act),
+        ("tx_count", "LEDGER ROWS", "briefcase", "int", await tx.count_documents(rows_q), None, None),
+        ("residents", "RESIDENTS W/ ACTIVITY", "users", "int", len([r for r in await tx.distinct("resident_id", rows_q) if r]), None, None),
     ]
-    return [{"id": i, "label": label, "icon": icon, "format": fmt, "value": val, "delta": None, "tone": "up",
-             "is_live": True} for i, label, icon, fmt, val in rows]
+    return [{"id": i, "label": label, "icon": icon, "format": fmt, "value": val or 0, "delta": None, "tone": "up", "is_live": True,
+             "hint": h, "action": a, "range": {"from": f, "to": t}, **({"sub": "moved between buckets"} if i == "internal" else {})}
+            for i, label, icon, fmt, val, h, a in rows]
 
 
 async def _live_kpis(db, engine_filter: Dict[str, Any], template_kpis: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -651,6 +659,8 @@ async def _live_feed(db, engine_filter: Dict[str, Any], limit: int = 20) -> List
             "details": f"{sign}${row.get('amount', 0):,.2f} · {str(row.get('bucket', '')).replace('_', ' ')}"
                        + (f" · {row['description']}" if row.get("description") else ""),
             "status":  "success" if row.get("direction") == "credit" else "info",
+            "kind": "ledger", "txn_id": row.get("id"), "resident_id": row.get("resident_id"), "type": row.get("type"), "amount": row.get("amount", 0),
+            "direction": row.get("direction"), "bucket": row.get("bucket"), "description": row.get("description") or "",
         })
 
     events.sort(key=lambda e: e.get("ts") or "", reverse=True)

@@ -6,7 +6,6 @@ import { FloatingWindowsProvider } from "@/lib/floatingWindows";
 import { NdsEditorProvider } from "@/lib/ndsEditor";
 import { OpsProvider } from "@/lib/opsCards";
 import { DemoModeProvider } from "@/lib/demoMode";
-import AllyOS from "@/components/ally/AllyOS";
 import WindowLayer, { KIND_MAP, subtitleFor, titleFor } from "@/components/nds/windows/WindowLayer";
 
 // Payload handed over by popOutWindow(); kept in sessionStorage so a refresh of this tab still works.
@@ -37,7 +36,6 @@ export default function WindowTabPage() {
         <FloatingWindowsProvider>
           <NdsEditorProvider>
             <OpsProvider>
-              <AllyOS />
               <div className="nds-scope min-h-screen bg-[#0B1220] text-nex-silver flex flex-col" data-testid={`nds-window-tab-${kind}`}>
                 <header className="sticky top-0 z-30 flex items-center gap-3 px-4 py-3 border-b border-white/10 bg-[#0B1220]/95 backdrop-blur pt-[max(0.75rem,env(safe-area-inset-top))]">
                   <a href="/admin" data-testid="nds-window-tab-home" className="inline-flex items-center gap-1 font-mono text-[0.6rem] uppercase tracking-[0.18em] text-nex-chrome hover:text-nex-gold">

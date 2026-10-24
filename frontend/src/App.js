@@ -72,6 +72,8 @@ import ShareLinkPage from "@/pages/ShareLinkPage";
 import DemoPreviewPage from "@/pages/DemoPreviewPage";
 
 import { AuthProvider, ProtectedRoute } from "@/lib/auth";
+import { AllyContextProvider } from "@/lib/allyContext";
+import AllyOS from "@/components/ally/AllyOS";
 import { DynamicEngineProvider } from "@/lib/dynamicEngine";
 import { ContentProvider } from "@/lib/editable";
 import "@/lib/labelKeys";
@@ -210,7 +212,10 @@ function App() {
         <ContentProvider>
           <DynamicEngineProvider>
           <ScrollToTop />
-          <AppRoutes />
+          <AllyContextProvider>
+            <AppRoutes />
+            <AllyOS />
+          </AllyContextProvider>
           <Toaster
             position="top-right"
             theme="dark"

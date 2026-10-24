@@ -54,6 +54,7 @@ class Screen(BaseModel):
     title: str = "Main desk"
     text: str = ""
     path: str = ""
+    context: dict = Field(default_factory=dict)
 
 
 class Msg(BaseModel):
@@ -93,7 +94,10 @@ def _ctx(s: Screen) -> str:
     text = s.text[:7000]
     for rx, sub in REDACT:
         text = rx.sub(sub, text)
-    return f"SCREEN: {s.title} (window kind: {s.kind}; page: {s.path})\nWHAT'S ON SCREEN:\n{text}"
+    keep = ("path", "kind", "title", "step", "resident_id", "resident_name", "open_windows")
+    ctx = {k: str(v)[:300] for k, v in (s.context or {}).items() if k in keep and v}
+    where = "; ".join(f"{k}: {v}" for k, v in ctx.items())
+    return f"SCREEN: {s.title} (window kind: {s.kind}; page: {s.path})\nCONTEXT: {where or 'main desk'}\nWHAT'S ON SCREEN:\n{text}"
 
 
 def build(db, get_user) -> APIRouter:

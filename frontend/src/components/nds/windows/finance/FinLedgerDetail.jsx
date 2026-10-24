@@ -10,8 +10,9 @@ const TABS = [
   { id: "balances", label: "Balances", Tab: BalancesTab, tone: "financial", desc: "Payroll, rent, case management, line of credit, cash in hand, savings and NCN" },
 ];
 
-export default function FinLedgerDetail({ resident, onBack }) {
+export default function FinLedgerDetail({ resident, onBack, highlight }) {
   const ct = useCardTabs("ledger");
+  React.useEffect(() => { if (highlight && ct.deck) ct.open("ledger"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const tab = ct.tab;
   const setTab = ct.open;
   const { Tab, label } = TABS.find((t) => t.id === tab);
@@ -33,7 +34,7 @@ export default function FinLedgerDetail({ resident, onBack }) {
       </div>
       <div ref={ct.ref} className="flex-1 overflow-y-auto">
         {ct.deck ? <div className="p-5"><CardDeck testid="fin-ledger-cards" items={TABS} onOpen={setTab} /></div>
-          : <>{ct.compact && <CardsBack testid="fin-ledger-cards-back" className="mx-5 mt-4" label={label} onClick={ct.close} />}<Tab resident={resident} /></>}
+          : <>{ct.compact && <CardsBack testid="fin-ledger-cards-back" className="mx-5 mt-4" label={label} onClick={ct.close} />}<Tab resident={resident} highlight={highlight} /></>}
       </div>
     </div>
   );

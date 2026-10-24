@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Loader2, Send } from "lucide-react";
 import { reApi, errMsg } from "@/lib/residentApi";
+import { useAllyDetail } from "@/lib/allyContext";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import AreaFix from "@/components/nds/windows/checkin/AreaFix";
 import { DraftQuestions } from "@/components/nds/windows/ReCheckinsContent";
@@ -99,6 +100,7 @@ export default function SessionContent({ win }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   const [bump, setBump] = useState(0);
+  useAllyDetail(win.id, { step: STEPS[step]?.label });
   const loadAreas = (id) => reApi.get(`/checkins/${id}/areas`).then((x) => {
     setAreas(x.areas);
     setNotes((n) => ({ ...Object.fromEntries(x.areas.map((a) => [a.key, a.note || ""])), ...Object.fromEntries(Object.entries(n).filter(([, v]) => v)) }));

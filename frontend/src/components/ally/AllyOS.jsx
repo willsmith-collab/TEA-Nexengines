@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BookmarkPlus, Loader2, MessageCircleQuestion, Send, Sparkles, Wrench, ListChecks, MonitorSmartphone } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { useLocation } from "react-router-dom";
 import { apiClient, useAuth } from "@/lib/auth";
+import { useAllyCurrent } from "@/lib/allyContext";
 import { readScreen } from "./screen";
 import BuildList, { PromptBox } from "./BuildList";
 
@@ -25,7 +27,7 @@ function Options({ m, onPick, picked }) {
   );
 }
 
-function Chat({ mode, screen, onSaved }) {
+function Chat({ mode, getScreen, onSaved }) {
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,6 +38,7 @@ function Chat({ mode, screen, onSaved }) {
   const send = async () => {
     const q = text.trim(); if (!q) return;
     const next = [...msgs, { role: "user", content: q }]; setMsgs(next); setText(""); setBusy(true); setPick(null);
+    const screen = getScreen();
     try {
       const { data } = await apiClient.post("/ally/chat", { mode, screen, messages: next.map(({ role, content }) => ({ role, content: content.slice(0, 4000) })) });
       const content = mode === "ask" ? data.answer : [data.reply, data.question].filter(Boolean).join(" ");
@@ -44,12 +47,13 @@ function Chat({ mode, screen, onSaved }) {
   };
   const choose = async (m, o) => {
     setPick({ id: o.id, msg: m, option: o, prompt: null }); setBusy(true);
+    const screen = getScreen();
     try { const { data } = await apiClient.post("/ally/prompt", { screen, problem, option: o }); setPick({ id: o.id, msg: m, option: o, prompt: data.prompt }); }
     catch (e) { toast.error(err(e)); setPick(null); } finally { setBusy(false); }
   };
   const save = async () => {
     try {
-      await apiClient.post("/ally/build-list", { screen, engine: pick.msg.engine || "Platform", problem, option: pick.option, prompt: pick.prompt });
+      await apiClient.post("/ally/build-list", { screen: getScreen(), engine: pick.msg.engine || "Platform", problem, option: pick.option, prompt: pick.prompt });
       toast.success("Saved to the build list"); setPick({ ...pick, saved: true }); onSaved();
     } catch (e) { toast.error(err(e)); }
   };
@@ -83,43 +87,52 @@ function Chat({ mode, screen, onSaved }) {
   );
 }
 
-/** Ally OS: super-admin assistant pinned to every desktop screen. */
+const HIDDEN = ["/admin/login", "/admin/auth/callback", "/admin/forgot-password", "/admin/reset-password"];
+export const allyAllowed = (user, path) => user?.role === "super_admin" && (path.startsWith("/admin") || path === "/os") && !HIDDEN.some((h) => path.startsWith(h));
+
+/** Ally OS: super-admin assistant, mounted once for every staff screen. Context = the focused window, else the page. */
 export default function AllyOS() {
   const { user } = useAuth();
+  const { pathname } = useLocation();
+  const current = useAllyCurrent(pathname);
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState("fix");
-  const [screen, setScreen] = useState(null);
   const [tick, setTick] = useState(0);
-  const [session, setSession] = useState(0);
-  const snap = useRef(null);
+  const cur = useRef(current);
+  cur.current = current;
   useEffect(() => {
-    const h = () => { setScreen(readScreen()); setMode("list"); setOpen(true); };
+    const h = () => { setMode("list"); setOpen(true); };
     window.addEventListener("ally:build-list", h);
     return () => window.removeEventListener("ally:build-list", h);
   }, []);
-  if (user?.role !== "super_admin") return null;
-  const launch = () => { setScreen(snap.current || readScreen()); snap.current = null; setSession((n) => n + 1); setOpen(true); };
+  if (!allyAllowed(user, pathname)) return null;
+  const getScreen = () => {
+    const s = readScreen();
+    const c = cur.current;
+    return { ...s, kind: c.kind === "desk" || c.kind === "page" ? s.kind : c.kind, title: c.title || s.title, context: c };
+  };
   return (
-    <>
-      {!open && <button type="button" onPointerDownCapture={() => { snap.current = readScreen(); }} onClick={launch} data-testid="ally-launcher" title="Ally OS" style={{ pointerEvents: "auto" }}
-        className="fixed bottom-5 right-5 z-[9990] h-12 px-3 sm:pl-3 sm:pr-4 rounded-full bg-[#0b1220] border border-brand-cyan/50 text-brand-cyan shadow-[0_10px_40px_rgba(0,200,255,0.25)] inline-flex items-center gap-2 hover:-translate-y-0.5 transition-transform duration-300">
+    <div className="print:hidden" data-testid="ally-root">
+      {!open && <button type="button" onClick={() => setOpen(true)} data-testid="ally-launcher" title="Ally OS" style={{ pointerEvents: "auto" }}
+        className="fixed bottom-24 right-3 sm:bottom-5 sm:right-5 z-[9990] h-11 sm:h-12 px-3 sm:pl-3 sm:pr-4 rounded-full bg-[#0b1220] border border-brand-cyan/50 text-brand-cyan shadow-[0_10px_40px_rgba(0,200,255,0.25)] inline-flex items-center gap-2 hover:-translate-y-0.5 transition-transform duration-300 print:hidden">
         <Sparkles className="h-5 w-5" /><span className="font-mono text-[11px] uppercase tracking-[0.2em] hidden sm:inline">Ally OS</span>
       </button>}
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" data-testid="ally-panel" className="bg-[#0b0f1f] text-slate-100 border-white/10 w-full sm:max-w-xl h-full overflow-y-auto flex flex-col gap-4">
+      <Sheet open={open} onOpenChange={setOpen} modal={false}>
+        <SheetContent side="right" data-testid="ally-panel" onInteractOutside={(e) => e.preventDefault()} onPointerDownOutside={(e) => e.preventDefault()}
+          className="z-[9991] bg-[#0b0f1f] text-slate-100 border-white/10 w-full sm:max-w-xl h-full overflow-y-auto flex flex-col gap-4 print:hidden shadow-[-20px_0_60px_rgba(0,0,0,0.5)]">
           <SheetHeader><SheetTitle className="font-serif text-slate-100 flex items-center gap-2"><Sparkles className="h-4 w-4 text-brand-cyan" /> Ally OS</SheetTitle></SheetHeader>
-          {screen && <div data-testid="ally-screen" className="flex items-center gap-2 text-[11px] text-slate-400"><MonitorSmartphone className="h-3.5 w-3.5 text-slate-500" /> Looking at: <span className="text-slate-200">{screen.title}</span></div>}
+          <div data-testid="ally-screen" className="flex items-center gap-2 text-[11px] text-slate-400"><MonitorSmartphone className="h-3.5 w-3.5 text-slate-500" /> Looking at: <span className="text-slate-200" data-testid="ally-looking-at">{current.title}{current.step ? ` > ${current.step}` : ""}</span></div>
           <div className="flex gap-1 p-1 rounded-md bg-white/[0.03] border border-white/10" role="tablist">
             {MODES.map(([k, l, Icon]) => (
               <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)} data-testid={`ally-mode-${k}`}
                 className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${mode === k ? "bg-brand-cyan/15 text-brand-cyan" : "text-slate-400 hover:text-slate-200"}`}>
                 <Icon className="h-3.5 w-3.5" />{l}</button>))}
           </div>
-          {screen && <div className={mode === "fix" ? "" : "hidden"}><Chat key={`f-${session}`} mode="fix" screen={screen} onSaved={() => setTick((n) => n + 1)} /></div>}
-          {screen && <div className={mode === "ask" ? "" : "hidden"}><Chat key={`a-${session}`} mode="ask" screen={screen} onSaved={() => {}} /></div>}
+          <div className={mode === "fix" ? "" : "hidden"}><Chat mode="fix" getScreen={getScreen} onSaved={() => setTick((n) => n + 1)} /></div>
+          <div className={mode === "ask" ? "" : "hidden"}><Chat mode="ask" getScreen={getScreen} onSaved={() => {}} /></div>
           {mode === "list" && <BuildList tick={tick} />}
         </SheetContent>
       </Sheet>
-    </>
+    </div>
   );
 }

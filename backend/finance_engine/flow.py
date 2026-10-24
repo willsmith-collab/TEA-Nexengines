@@ -67,6 +67,23 @@ async def bucket_balances(db, upto: str) -> dict:
     return {b: {"all": round(v["all"], 2), "org": round(v["org"], 2)} for b, v in out.items()}
 
 
+def trailing_range(days: int = 30) -> tuple:
+    """(from, to) ET dates for the trailing N days ending today — the desk's 'trailing 30d'."""
+    t = datetime.now(ET).date()
+    return (t - timedelta(days=days - 1)).isoformat(), t.isoformat()
+
+
+def custom_period(start: str, end: str) -> tuple:
+    try:
+        f, t = date.fromisoformat(start), date.fromisoformat(end)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="start and end must be YYYY-MM-DD") from None
+    if t < f:
+        raise HTTPException(status_code=422, detail="end must be on or after start")
+    pt = f - timedelta(days=1)
+    return f.isoformat(), t.isoformat(), f"{f.isoformat()}→{t.isoformat()}", (pt - (t - f)).isoformat(), pt.isoformat()
+
+
 def in_locked_(stmts: list, d: str) -> bool:
     return any(x["header"]["period_start"] <= d <= x["header"]["period_end"] for x in stmts)
 
@@ -228,7 +245,11 @@ def build(db, get_user) -> APIRouter:
             ("tracking", "Tracking only (CM slices, payouts owed)", agg["tracking"]["in"] + agg["tracking"]["out"]),
             ("hours", "Staff hours tracked ($15/hr)", agg["hours"]["in"] + agg["hours"]["out"]))]
 
-    FLOW.update(card_rows=card_rows, summary=summary)
+    async def totals(f: str, t: str) -> dict:
+        """Money in / out / internal for any date range — the one shared helper the report and the desk both use."""
+        return summary(await month_cats(f, t, await received_map(db)))
+
+    FLOW.update(card_rows=card_rows, summary=summary, totals=totals)
 
     @r.get("/months")
     async def months(user=Depends(get_user)):
@@ -246,10 +267,13 @@ def build(db, get_user) -> APIRouter:
         return {"months": out, "weeks": weeks}
 
     @r.get("")
-    async def overview(month: Optional[str] = None, week: Optional[str] = None, user=Depends(get_user)):
+    async def overview(month: Optional[str] = None, week: Optional[str] = None, start: Optional[str] = None, end: Optional[str] = None, user=Depends(get_user)):
         sup(user)
-        f, t, label, pm, pw = period(month, week)
-        pf, pt, *_ = period(pm, pw)
+        if start and end:
+            f, t, label, pf, pt = custom_period(start, end)
+        else:
+            f, t, label, pm, pw = period(month, week)
+            pf, pt, *_ = period(pm, pw)
         recv = await received_map(db)
         agg, pagg = await month_cats(f, t, recv), await month_cats(pf, pt, recv)
         held, pheld = await held_at(t), await held_at(pt)
@@ -258,7 +282,7 @@ def build(db, get_user) -> APIRouter:
         from .statements import locked  # noqa: PLC0415
         stmt = next(({"id": x["id"], "month": x["header"]["month"]} for x in await locked(db) if x["header"]["period_start"] <= t and x["header"]["period_end"] >= f), None)
         hsum = lambda h: _r(sum(h.get(b, 0) for b in HELD))  # noqa: E731
-        return {"month": month, "week": week and t, "kind": "week" if week else "month", "label": label, "date_from": f, "date_to": t, "categories": cats,
+        return {"month": month, "week": week and t, "kind": "range" if start and end else "week" if week else "month", "label": label, "date_from": f, "date_to": t, "categories": cats,
                 "summary": {**summary(agg), "held": hsum(held), "loans_out": _r(-held.get("loan", 0)), "held_by_bucket": {b: held.get(b, 0) for b in HELD}},
                 "previous": {**summary(pagg), "held": hsum(pheld), "loans_out": _r(-pheld.get("loan", 0))},
                 "attention": len(await attention_items(f, t)),
@@ -269,11 +293,11 @@ def build(db, get_user) -> APIRouter:
         return [{**x, "category": cat_of(x), "resident_name": nm.get(x["resident_id"], {}).get("name", "—"), "type_label": SHORT.get(x["type"], x["type"])} for x in rows]
 
     @r.get("/category/{key}")
-    async def category(key: str, month: Optional[str] = None, week: Optional[str] = None, user=Depends(get_user)):
+    async def category(key: str, month: Optional[str] = None, week: Optional[str] = None, start: Optional[str] = None, end: Optional[str] = None, user=Depends(get_user)):
         sup(user)
         if key not in CAT_KEYS:
             raise HTTPException(status_code=404, detail="Unknown category")
-        f, t, *_ = period(month, week)
+        f, t, *_ = custom_period(start, end) if start and end else period(month, week)
         flt = {}
         if key == "archive":
             flt["type"] = {"$regex": "^archive_"}

@@ -16,6 +16,7 @@ import { StatementReview } from "@/components/nds/windows/finance/flow/Statement
 import { DuesCheck } from "@/components/nds/windows/finance/flow/DuesCheck";
 import { PortalCard, PortalList, PortalReview } from "@/components/nds/windows/finance/flow/PortalCheck";
 import { InternalCard } from "@/components/nds/windows/finance/flow/InternalCard";
+import { useAllyDetail } from "@/lib/allyContext";
 
 function Parts({ parts, total, testid, onPart }) {
   return (
@@ -137,8 +138,27 @@ function PeriodBar({ mode, setMode, items, value, setValue }) {
 
 const TITLE = { attention: "Needs attention", report: "Pull a report", txn: "Entry detail", dues: "Rent & case management", statements: "Monthly statement check", statement: "Statement review", dues_check: "Rent & case mgmt vs PDF", portal: "Employer invoice report check", portal_review: "Invoice report review" };
 
+/** Desk tiles open the report with their trailing range: show that range's totals on top (same helper as the desk). */
+function RangeStrip({ range, onClear }) {
+  const [r] = useLoad(() => finApi.get("/flow", range), [range.start, range.end]);
+  const s = r.data?.summary;
+  return (
+    <div data-testid="flow-range-strip" className="mx-5 mt-3 px-3 py-2 border border-nex-gold/40 bg-nex-gold/5 rounded-sm flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+      <span className="font-mono uppercase tracking-[0.16em] text-nex-gold">Last 30 days · {range.start} → {range.end}</span>
+      {s ? <>
+        <span data-testid="flow-range-in">Money in <b className="font-mono">{money(s.in)}</b></span>
+        <span data-testid="flow-range-out">Money out <b className="font-mono">{money(s.out)}</b></span>
+        <span data-testid="flow-range-internal" className="text-nex-muted">Internal {money(s.internal)}</span>
+      </> : <span className="text-nex-muted">{r.error ? "Couldn't load this range" : "Loading…"}</span>}
+      <button type="button" onClick={onClear} data-testid="flow-range-clear" className="ml-auto font-mono uppercase tracking-[0.16em] text-nex-muted hover:text-nex-gold">Hide</button>
+    </div>
+  );
+}
+
 /** Finance Report — one month or week at a time, as cards: in / out / held, categories, needs attention, fixes, reports. */
-export default function FinFlowContent() {
+export default function FinFlowContent({ win }) {
+  const p = win?.payload || {};
+  const [range, setRange] = useState(p.start && p.end ? { start: p.start, end: p.end } : null);
   const isSuper = useIsSuper();
   const [ms] = useLoad(() => (isSuper ? finApi.get("/flow/months") : Promise.resolve(null)), [isSuper]);
   const [mode, setModeRaw] = useState(() => finPref.get("flow_mode", "month"));
@@ -150,6 +170,8 @@ export default function FinFlowContent() {
   const [stack, setStack] = useState([]);
   const [nonce, setNonce] = useState(0);
   const [ov, reload] = useLoad(() => (params ? finApi.get("/flow", params) : Promise.resolve(null)), [pkey, nonce]);
+  const topV = stack[stack.length - 1];
+  useAllyDetail(win?.id, { step: topV ? (topV.v === "cat" ? topV.cat?.label : TITLE[topV.v] || topV.v) : `${mode === "week" ? "Week" : "Month"} view` });
   if (!isSuper) return <Empty testid="flow-forbidden">Only a Super Admin can view the finance report.</Empty>;
   if (ms.error) return <ErrorBox testid="flow-error" error={ms.error} />;
   if (ov.error) return <ErrorBox testid="flow-error" error={ov.error} onRetry={reload} />;
@@ -169,6 +191,7 @@ export default function FinFlowContent() {
         {top && <span className="text-nex-silver font-semibold" data-testid="flow-view-title">{top.v === "cat" ? top.cat.label : top.v === "dues_res" ? top.name : TITLE[top.v]}</span>}
         {!["statement", "portal_review"].includes(top?.v) && <div className="ml-auto"><PeriodBar mode={mode} setMode={setMode} items={items} value={value} setValue={setValue} /></div>}
       </div>
+      {range && !top && <RangeStrip range={range} onClear={() => setRange(null)} />}
       <div className={`flex-1 overflow-y-auto p-5 transition-opacity ${ov.loading ? "opacity-40 pointer-events-none" : ""}`} aria-busy={ov.loading} data-testid="flow-body">
         {!top && <Home d={ov.data} go={go} params={params} />}
         {top?.v === "dues" && <DuesView key={pkey} params={params} onResident={(x) => go({ v: "dues_res", id: x.id, name: x.name })} onCheck={mode === "month" ? () => go({ v: "dues_check" }) : null} />}

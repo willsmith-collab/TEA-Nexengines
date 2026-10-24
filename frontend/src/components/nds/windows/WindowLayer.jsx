@@ -77,6 +77,8 @@ import DocsCenterContent from "@/components/nds/windows/DocsCenterContent";
 import DocsFieldsContent from "@/components/nds/windows/DocsFieldsContent";
 import SchAuditContent from "@/components/nds/windows/SchAuditContent";
 import SessionContent from "@/components/nds/windows/session/SessionContent";
+import { usePublishWindows } from "@/lib/allyContext";
+import { GrantReportContent, GrantTileContent } from "@/components/nds/grants/GrantWindows";
 
 export const KIND_MAP = {
   quickEdit:         { Content: QuickEditContent,     kicker: "// QUICK EDIT · SCHEMA" },
@@ -147,6 +149,8 @@ export const KIND_MAP = {
   sch_task_form: { Content: SchTaskFormWindow, kicker: "// SCHEDULER · DAY TASK" },
   sch_conflicts: { Content: SchConflictsContent, kicker: "// SCHEDULER · CONFLICTS & OVERRIDES" },
   sch_audit: { Content: SchAuditContent, kicker: "// SCHEDULER · AUDIT LOG" },
+  grant_report: { Content: GrantReportContent, kicker: "// GRANTS · FUNDER REPORT" },
+  grant_tile: { Content: GrantTileContent, kicker: "// GRANTS · FUNDER OUTCOMES" },
 };
 
 export const titleFor = (win) => {
@@ -189,6 +193,7 @@ export default function WindowLayer() {
   const { compact, panel } = useCompactLayout();
   const open = windows.filter((w) => !w.minimized);
   const minimized = windows.filter((w) => w.minimized);
+  usePublishWindows(open.map((w) => ({ id: w.id, kind: w.kind, title: titleFor(w), z: w.z, payload: w.payload })));
 
   if (compact) {
     if (!windows.length) return null;

@@ -9,6 +9,7 @@ import { ClearMistake } from "@/components/nds/ClearMistake";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { reApi } from "@/lib/residentApi";
 import { ListTools, sortRows } from "@/components/nds/ListTools";
+import { MarkWatched, RewatchToggle, VIDEO_FILTERS, VideoChip, VideoFilter, byVideo } from "@/components/nds/PortalVideo";
 
 const usd = (n) => `$${Math.round(n || 0).toLocaleString()}`;
 const ENGINE_TONE = { Pillars: "text-violet-300", Finance: "text-emerald-300", Schedule: "text-sky-300", Campus: "text-amber-300" };
@@ -40,12 +41,17 @@ function CardSheet({ c, onClose, onChanged }) {
   const [fixing, setFixing] = useState(null);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("urgent");
+  const [vf, setVf] = useState("all");
   const { openWindow } = useFloatingWindows();
-  useEffect(() => { setTab("need"); setFixing(null); setQ(""); setSort("urgent"); }, [c?.key]);
+  useEffect(() => { setTab("need"); setFixing(null); setQ(""); setSort("urgent"); setVf("all"); }, [c?.key]);
   const fixable = c && canFixHere(c.key);
+  const portal = c?.key === "portal";
   const owedOf = (p) => Number((p.text.match(/\$([\d,]+(?:\.\d+)?)/) || [])[1]?.replace(/,/g, "")) || 0;
   const get = { name: (p) => p.name, ...(c && c.key === "rent" ? { owed: owedOf } : {}) };
-  const list = c ? sortRows(c[tab], get, sort, q) : [];
+  const rows = (k) => (portal ? byVideo(c[k], vf) : c[k]);
+  const list = c ? sortRows(rows(tab), get, sort, q) : [];
+  const counts = c ? { need: rows("need").length, done: rows("done").length } : {};
+  const vCounts = portal ? Object.fromEntries(VIDEO_FILTERS.map(([k]) => [k, byVideo(c[tab], k).length])) : null;
   return (
     <Sheet open={!!c} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className={`bg-[#0b0f1f] text-slate-100 border-white/10 w-full overflow-y-auto ${fixing ? "sm:max-w-3xl" : "sm:max-w-lg"}`} data-testid="rd-sheet">
@@ -54,17 +60,18 @@ function CardSheet({ c, onClose, onChanged }) {
             <SheetDescription className="text-slate-400">{c.engine} Engine · {c.need_count} need action · {c.done_count} done</SheetDescription></SheetHeader>
           <div className="mt-4 flex items-center gap-2">
             {["need", "done"].map((k) => <button key={k} type="button" onClick={() => setTab(k)} data-testid={`rd-tab-${k}`} aria-pressed={tab === k}
-              className={`px-3 py-1 rounded-full border font-mono text-[10px] uppercase tracking-[0.16em] ${tab === k ? "border-nex-gold text-nex-gold" : "border-white/15 text-slate-400"}`}>{k === "need" ? `Need action · ${c.need_count}` : `Done · ${c.done_count}`}</button>)}
+              className={`px-3 py-1 rounded-full border font-mono text-[10px] uppercase tracking-[0.16em] ${tab === k ? "border-nex-gold text-nex-gold" : "border-white/15 text-slate-400"}`}>{k === "need" ? `Need action · ${counts.need}` : `Done · ${counts.done}`}</button>)}
             <button type="button" onClick={() => { openWindow(c.window, {}); onClose(); }} data-testid="rd-go-engine"
               className="ml-auto inline-flex items-center gap-1 px-3 py-1 border border-sky-400/50 text-sky-200 rounded-sm font-mono text-[10px] uppercase tracking-[0.16em]">Go to {c.engine} <ArrowUpRight className="h-3 w-3" /></button>
           </div>
           <ListTools prefix="rd" q={q} setQ={setQ} sort={sort} setSort={setSort} get={get} className="mt-3" />
+          {portal && <div className="mt-2 flex flex-wrap items-center gap-3" data-testid="rd-video-tools"><VideoFilter value={vf} setValue={setVf} counts={vCounts} /><RewatchToggle /></div>}
           <ul className="mt-3 divide-y divide-white/10">
             {list.map((p) => (
               <li key={p.id} className="py-2.5" data-testid={`rd-person-${p.id}`}>
                 <div className="flex items-start gap-3">
                   <button type="button" disabled={!fixable} onClick={() => setFixing(fixing === p.id ? null : p.id)} data-testid={`rd-fix-${p.id}`}
-                    className="flex-1 min-w-0 text-left disabled:cursor-default"><div className="font-medium truncate">{p.name}</div><div className={`text-xs ${tab === "need" ? "text-red-200/80" : "text-slate-400"}`}>{p.text}</div>
+                    className="flex-1 min-w-0 text-left disabled:cursor-default"><div className="font-medium truncate">{p.name}</div><div className={`text-xs ${tab === "need" ? "text-red-200/80" : "text-slate-400"}`}>{p.text}{portal && <> <VideoChip p={p} /></>}</div>
                     {tab === "need" && <div className="text-[10px] text-slate-500">Needs Help score {p.score}</div>}</button>
                   {fixable && <button type="button" onClick={() => setFixing(fixing === p.id ? null : p.id)} data-testid={`rd-fix-btn-${p.id}`}
                     className={`px-2.5 py-1 border rounded-sm font-mono text-[10px] uppercase tracking-[0.14em] ${fixing === p.id ? "border-nex-gold text-nex-gold" : "border-white/20 text-slate-200 hover:border-nex-gold"}`}>{fixing === p.id ? "Close" : "Fix here"}</button>}
@@ -73,6 +80,7 @@ function CardSheet({ c, onClose, onChanged }) {
                 </div>
                 {(tab === "need" || p.text.startsWith("Cleared as mistake")) && <div className="mt-2" data-testid={`rd-clear-wrap-${p.id}`}><ClearMistake residentId={p.id} alertKey={c.key} onCleared={onChanged} testid={`rd-clear-${p.id}`} /></div>}
                 {fixing === p.id && <div className="mt-3 border border-nex-gold/30 rounded-sm bg-black/20 p-2" data-testid={`rd-fix-panel-${p.id}`}>
+                  {portal && <MarkWatched p={p} onDone={onChanged} />}
                   <FixPanel cardKey={c.key} residentId={p.id} residentName={p.name} onChanged={onChanged} />
                 </div>}
               </li>

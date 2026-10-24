@@ -8,6 +8,7 @@ from fastapi.responses import Response
 
 from .common import now
 from .lesson_voice import speak_as
+from . import welcome_video as wv
 from .portal import acting_staff, resident_for_token
 
 log = logging.getLogger("welcome")
@@ -108,8 +109,18 @@ def build(db, get_user) -> APIRouter:  # noqa: ARG001
         res = await resident_for_token(db, token)
         if not _locks.get("warming"):
             _locks["warming"] = asyncio.create_task(warm())
+        if not acting_staff():
+            await wv.opened(db, res)
+            res = await db.re_residents.find_one({"id": res["id"]}, {"_id": 0})
         return {"seen": bool(res.get("welcome_seen_at")) or bool(acting_staff()), "seen_at": res.get("welcome_seen_at"), "first_name": res.get("preferred_name") or res.get("first_name"),
-                "version": VERSION, "steps": STEPS}
+                "version": VERSION, "steps": STEPS, "video": wv.mine(res), "tracking": not acting_staff()}
+
+    @r.post("/progress")
+    async def progress(body: wv.ProgressIn, token: str = Query(...)):
+        res = await resident_for_token(db, token)
+        if acting_staff():
+            return {"ok": True, "tracked": False}
+        return {"ok": True, "tracked": True, **await wv.record(db, res, body)}
 
     @r.get("/audio/{i}")
     async def step_audio(i: int, token: str = Query(...)):

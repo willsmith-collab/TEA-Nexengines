@@ -12,14 +12,14 @@ import { useAuth } from "@/lib/auth";
 import { isSuperAdminUser } from "@/lib/placement";
 import OpsKpiBar from "@/components/nds/OpsKpiBar";
 import DemoClicksCard from "@/components/nds/DemoClicksCard";
-import LiveSystemFeed from "@/components/nds/LiveSystemFeed";
+import LiveTicker from "@/components/nds/LiveTicker";
+import { GrantsKpiRow, PartnersKpiRow } from "@/components/nds/grants/GrantsKpiRow";
 import TenStepRevenueFlow from "@/components/nds/TenStepRevenueFlow";
 import ImpactFlow from "@/components/nds/ImpactFlow";
 import ResidentDashboard from "@/components/nds/ResidentDashboard";
 import CapabilityRoadmap from "@/components/nds/CapabilityRoadmap";
 import AccordionSection from "@/components/nds/AccordionSection";
 import WindowLayer from "@/components/nds/windows/WindowLayer";
-import AllyOS from "@/components/ally/AllyOS";
 import { Section } from "@/lib/dynamicEngine";
 import { PartnerWelcomeGate } from "@/components/nds/partnerWelcome/PartnerWelcome";
 
@@ -58,11 +58,10 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                 {!limited && <Section scope="nds_root" id="tier_1_kpi_feed" className="min-w-0 lg:[&:has([aria-expanded=true])]:col-span-3 lg:[&:has([aria-expanded=true])]:order-last">
                   <AccordionSection id="kpi" kicker="// TIER 1" title="Live KPIs · Real-time pulse + Platform ops">
                     <div className="flex flex-col gap-6">
-                      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
-                        <KpiPulseBar />
-                        <LiveSystemFeed />
-                      </div>
+                      <KpiPulseBar ticker={<LiveTicker />} />
                       <OpsKpiBar />
+                      {isSuperAdminUser(user) && !demoMode && <GrantsKpiRow />}
+                      {isSuperAdminUser(user) && !demoMode && <PartnersKpiRow />}
                       <DemoClicksCard />
                     </div>
                   </AccordionSection>
@@ -110,7 +109,6 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
 
               {/* Floating multi-window layer — non-blocking. */}
               <WindowLayer />
-              <AllyOS />
               {!demoMode && <PartnerWelcomeGate user={user} />}
             </div>
           </OpsProvider>

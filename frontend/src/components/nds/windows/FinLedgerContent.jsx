@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Loader2, RotateCw, Wallet } from "lucide-react";
 import { finApi, finErr, finPref, money, LEDGER_BUCKETS, BUCKET_LABEL } from "@/lib/financeApi";
 import FinLedgerDetail from "@/components/nds/windows/finance/FinLedgerDetail";
@@ -31,11 +31,14 @@ function ResidentRow({ r, onOpen }) {
   );
 }
 
-export default function FinLedgerContent() {
-  const [view, setViewState] = useState(() => normView(finPref.get("ledger_view", "active")));
+export default function FinLedgerContent({ win }) {
+  const hl = win?.payload?.highlight;
+  const [view, setViewState] = useState(() => (hl ? "all" : normView(finPref.get("ledger_view", "active"))));
   const [q, setQ] = useState("");
   const [state, setState] = useState({ loading: true, residents: [], counts: {}, error: null });
   const [selected, setSelected] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const jumped = useRef(false);
 
   const setView = (v) => { finPref.set("ledger_view", v); setViewState(v); };
   const load = useCallback(() => {
@@ -45,8 +48,14 @@ export default function FinLedgerContent() {
       .catch((e) => setState((s) => ({ ...s, loading: false, error: finErr(e) })));
   }, [view]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!hl || jumped.current || state.loading) return;
+    jumped.current = true;
+    const r = hl.resident_id && state.residents.find((x) => x.id === hl.resident_id);
+    if (r) setSelected(r); else setNotice("That entry is no longer in view");
+  }, [hl, state.loading, state.residents]);
 
-  if (selected) return <FinLedgerDetail resident={selected} onBack={() => { setSelected(null); load(); }} />;
+  if (selected) return <FinLedgerDetail resident={selected} highlight={hl?.resident_id === selected.id ? hl : null} onBack={() => { setSelected(null); load(); }} />;
 
   const list = state.residents.filter((r) => `${r.first_name} ${r.last_name}`.toLowerCase().includes(q.toLowerCase()));
   return (
@@ -58,6 +67,7 @@ export default function FinLedgerContent() {
         <ArchiveViewChips prefix="fin-ledger" view={view} setView={setView} counts={state.counts} />
         <button type="button" onClick={load} data-testid="fin-ledger-refresh" aria-label="Refresh" className="p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>
+      {notice && <div data-testid="fin-ledger-notice" className="px-5 py-2 text-xs text-amber-200 bg-amber-500/10 border-b border-amber-400/30">{notice}</div>}
       {state.loading ? (
         <div data-testid="fin-ledger-loading" className="flex-1 flex items-center justify-center gap-2 p-10 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading ledger…</div>
       ) : state.error ? (
