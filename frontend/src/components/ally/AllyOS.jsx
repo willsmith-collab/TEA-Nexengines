@@ -27,11 +27,9 @@ function Options({ m, onPick, picked }) {
   );
 }
 
-function Chat({ mode, getScreen, onSaved }) {
-  const [msgs, setMsgs] = useState([]);
+function Chat({ mode, getScreen, onSaved, msgs, setMsgs, pick, setPick }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [pick, setPick] = useState(null);
   const end = useRef(null);
   useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy]);
   const problem = msgs.filter((m) => m.role === "user").map((m) => m.content).join(" / ");
@@ -88,6 +86,7 @@ function Chat({ mode, getScreen, onSaved }) {
 }
 
 const HIDDEN = ["/admin/login", "/admin/auth/callback", "/admin/forgot-password", "/admin/reset-password"];
+const EMPTY = { fix: { msgs: [], pick: null }, ask: { msgs: [], pick: null } };
 export const allyAllowed = (user, path) => user?.role === "super_admin" && (path.startsWith("/admin") || path === "/os") && !HIDDEN.some((h) => path.startsWith(h));
 
 /** Ally OS: super-admin assistant, mounted once for every staff screen. Context = the focused window, else the page. */
@@ -98,6 +97,13 @@ export default function AllyOS() {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState("fix");
   const [tick, setTick] = useState(0);
+  const [threads, setThreads] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem("ally_threads")) || EMPTY; } catch { return EMPTY; }
+  });
+  useEffect(() => { try { sessionStorage.setItem("ally_threads", JSON.stringify({ fix: { msgs: threads.fix.msgs, pick: null }, ask: { msgs: threads.ask.msgs, pick: null } })); } catch { /* full */ } }, [threads]);
+  const thread = (m) => ({ msgs: threads[m].msgs, pick: threads[m].pick,
+    setMsgs: (v) => setThreads((t) => ({ ...t, [m]: { ...t[m], msgs: typeof v === "function" ? v(t[m].msgs) : v } })),
+    setPick: (v) => setThreads((t) => ({ ...t, [m]: { ...t[m], pick: typeof v === "function" ? v(t[m].pick) : v } })) });
   const cur = useRef(current);
   cur.current = current;
   useEffect(() => {
@@ -128,8 +134,8 @@ export default function AllyOS() {
                 className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${mode === k ? "bg-brand-cyan/15 text-brand-cyan" : "text-slate-400 hover:text-slate-200"}`}>
                 <Icon className="h-3.5 w-3.5" />{l}</button>))}
           </div>
-          <div className={mode === "fix" ? "" : "hidden"}><Chat mode="fix" getScreen={getScreen} onSaved={() => setTick((n) => n + 1)} /></div>
-          <div className={mode === "ask" ? "" : "hidden"}><Chat mode="ask" getScreen={getScreen} onSaved={() => {}} /></div>
+          <div className={mode === "fix" ? "" : "hidden"}><Chat mode="fix" getScreen={getScreen} onSaved={() => setTick((n) => n + 1)} {...thread("fix")} /></div>
+          <div className={mode === "ask" ? "" : "hidden"}><Chat mode="ask" getScreen={getScreen} onSaved={() => {}} {...thread("ask")} /></div>
           {mode === "list" && <BuildList tick={tick} />}
         </SheetContent>
       </Sheet>

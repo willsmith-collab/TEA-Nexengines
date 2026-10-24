@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the iteration-209 build (backend and frontend): welcome-video tracking, Ally OS, Live ticker, Finance Engine KPIs, Grants and Partners rows. Backend: 16 of 16 pytest pass (new test_iter209_video_grants_fin.py plus the existing test_desk_finance_kpis.py). Frontend: almost every flow works. One real bug: Ally OS chat history is lost when the panel is closed and reopened.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/ally/chat", "issue": "Intermittent 502 (known flake). Backend log shows 'ask_json failed: NoneType object has no attribute group': the LLM sometimes returns text with no JSON, so the JSON regex finds nothing. Retrying with the same prompt through the API worked."},
+      {"endpoint": "POST /api/re/portal/resident/welcome/progress", "issue": "The wall-clock budget runs from max(last_report_at, session_at). A client that sits idle for N minutes and then reports 9999s can get about N*1.1 seconds counted without playing anything. This is how the design works, so just noting it. The two writes are not atomic: two devices reporting at the same moment can both use the same budget."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AllyOS chat", "issue": "Chat history is lost when the panel closes. Reproduced: ask mode, sent a message, got an answer (2 messages). Closed the panel, reopened it: ally-ask-thread has 0 messages. Root cause: msgs state lives in <Chat>, which renders inside Radix SheetContent, and SheetContent unmounts when open=false. History survives mode switches and window focus changes only while the panel stays open. Fix: move the msgs state for each mode up into AllyOS (or a context/ref), or use forceMount on SheetContent and hide it with CSS.", "selector": "[data-testid=ally-ask-thread]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance Report window opened from the money_in tile", "issues": ["The window title and strip say 'Last 30 days' with Money in $19,114.96, but the big MONEY IN card right below shows the month view ($13,039.13). The spec allows this, but two different 'Money in' numbers under a 'Last 30 days' title is confusing. Consider labelling the cards 'This month' or showing the range in the cards."]},
+      {"screen": "Grant report and Resident Ledger windows", "issues": ["Date pickers use the browser's native <input type=date> instead of the shadcn Calendar."]},
+      {"screen": "Portal Access sheet", "issues": ["The Ally launcher (z-9990) stays visible and clickable on top of the modal rd-sheet.", "The mark-watched Save button is enabled with a note under 5 letters; only the server toast enforces the rule. That works, but the button could be disabled client-side."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter209_video_grants_fin.py", "/app/backend/tests/test_desk_finance_kpis.py", "/app/test_reports/pytest/pytest_iter209.xml"],
+  "action_items": [
+    "Keep Ally OS chat messages across panel close/reopen: lift the msgs state out of SheetContent (it unmounts on close).",
+    "Optional: make the ask/fix JSON parsing in ally.py more robust (fall back to the raw text when there's no JSON) to cut down the intermittent 502s.",
+    "Optional UX: clarify the month view vs Last 30 days numbers in the Finance Report opened from a desk tile."
+  ],
+  "critical_code_review_comments": [
+    "AllyOS.jsx: the Chat components sit inside a Radix Sheet with modal={false}, and the content unmounts on close, so all state is lost (see the HIGH bug).",
+    "useTourTracking.js: played seconds add up per step, so listening to the same 5 seconds again counts again (still capped at the step's length). Coverage is not unique; this only matters if 'heard 90% of the tour' must mean unique coverage.",
+    "LiveTicker tickerEntries groups only consecutive 'archive_sweep' rows. archive_return and archive_redirect bursts are not grouped.",
+    "The backend's WatchFiles reloader also watches /app/backend/tests, so editing a test file restarts the backend."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter209_video_grants_fin.py"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "~93% (1 failing check: Ally history after close/reopen)"},
+  "seed_data_creation": "None. test-video-qa-0001 tracking was reset several times. Final state: tour progress 15.33s on step 0 (6.4%), not watched, welcome_seen_at unset. A fresh portal token was issued. require_rewatch was restored to false.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the backend tests with: cd /app/backend; export REACT_APP_BACKEND_URL; set -a; . ./.env; set +a; python -m pytest -n 0 tests/test_iter209_video_grants_fin.py tests/test_desk_finance_kpis.py. -n 0 is required: pytest.ini enables xdist and the class fixtures depend on order. Portal-token POST returns 201. Ticker: first items can be scrolled off-screen; pick an item whose bounding box is inside the marquee and click it with page.mouse. The Ally launcher disappears while the panel is open; close it with the Sheet's 'Close' role button inside ally-panel. The Ally panel covers x > ~1100 at 1920 width, so click a window's visible header area to focus it. The welcome tour play button is welcome-play; welcome-start is the container. Verified: ticker geometry (40px, same edges as the cards), hover pause, ledger highlight, reduced-motion stepper, all 5 finance tiles plus the hint, strip totals match the tiles, Ally label switches between Main desk, Finance Report and Resident Ledger, launcher presence on each route, partner sees no launcher/ticker/grants, grant windows/report/apply/copy/error, portal filter/sort/tabs/chips/mark, tour progress saved plus resume, mobile has no overflow.",
+  "rca of the issue": "Ally history loss: AllyOS renders <Chat mode='fix'|'ask'> inside <SheetContent>. The Radix Dialog Portal/Content only mount while open, so closing the panel unmounts Chat and drops its useState([]) messages. Reproduce: /admin as SA, open Ally, Ask tab, send a message, wait for the answer, close, reopen, Ask tab: the thread is empty. Mitigation: keep messages in AllyOS state (e.g. const [threads, setThreads] = useState({fix: [], ask: []}) passed as props), or set forceMount on SheetContent and hide it when closed."
+}

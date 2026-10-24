@@ -149,6 +149,7 @@ function RangeStrip({ range, onClear }) {
         <span data-testid="flow-range-in">Money in <b className="font-mono">{money(s.in)}</b></span>
         <span data-testid="flow-range-out">Money out <b className="font-mono">{money(s.out)}</b></span>
         <span data-testid="flow-range-internal" className="text-nex-muted">Internal {money(s.internal)}</span>
+        <span className="text-nex-muted">· matches the desk tiles · cards below show the picked month/week</span>
       </> : <span className="text-nex-muted">{r.error ? "Couldn't load this range" : "Loading…"}</span>}
       <button type="button" onClick={onClear} data-testid="flow-range-clear" className="ml-auto font-mono uppercase tracking-[0.16em] text-nex-muted hover:text-nex-gold">Hide</button>
     </div>

@@ -76,7 +76,7 @@ async def ask_json(system: str, text: str) -> dict:
     from emergentintegrations.llm.chat import LlmChat, UserMessage  # noqa: PLC0415
     from resident_engine.reviews import MODEL  # noqa: PLC0415
     last = None
-    for _ in range(2):  # one retry on a timeout / unparsable reply
+    for _ in range(3):  # retry on a timeout / unparsable reply
         chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=f"ss-{uuid.uuid4().hex}", system_message=system).with_model(*MODEL)
         try:
             raw = await asyncio.wait_for(chat.send_message(UserMessage(text=text)), timeout=60)
