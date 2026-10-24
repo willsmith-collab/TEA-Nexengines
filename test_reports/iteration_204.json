@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the shared card arranging feature (backend and frontend). Backend /api/card-layouts: 7 of 7 pytest checks pass. Frontend as SA: drag to reorder, X to hide, the Hidden tray with restore, Cancel, Reset, and Done (saves and persists after reload) all work on finance_report (desktop Finance Report), resident_file and resident_financial (James Shaw in Campus Resident), docs-cards and fin-vendor-cards (390px phone CardDeck). Cards wiggle while arranging, a click while arranging does not open a card, and a normal click opens it. QA Partner sees no arrange bar (0 arrange-bar elements). After the SA changed the sch-cards layout, the partner's 390px deck matched it exactly (order and hidden). All boards were restored to default at the end; nex_card_layouts has no non-empty layouts. Main desk regression glance: it loads and the tiers render, with no page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ArrangeGrid SortableTile (arrange mode)", "issue": "In arrange mode, card tiles stop filling their grid cell. The inner wrapper '<div className=\"pointer-events-none select-none\">' is a plain block, so the CardTile/CardDeck button shrinks to its content width. At 390px the cards become ragged widths inside the full-width dashed ring. On desktop in the resident file, the descriptions and stat lines get cut off on the right. Fix: give the wrapper 'h-full grid' (or 'w-full h-full' and make the tile w-full).", "selector": "[data-testid^=nds-arrange-item-] > div:first-child", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Resident Dashboard (main desk Tier 3) 'Arrange cards'", "issue": "This screen still uses its own older arrange feature (rd-arrange-toggle), which saves the order in localStorage for each browser. Every user sees it, including QA Partner, and it has no hide/restore and no shared order. That does not match the user's choice of one shared order set by the SA on every card screen. It should move to ArrangeBoard.", "affected_selectors": ["rd-arrange-toggle", "rd-arrange-reset"]}
+    ],
+    "design_issues": [
+      {"screen": "Hidden tray", "issues": ["Restore chips show the raw id (e.g. 'PORTAL', 'INVOICES', 'MINE') instead of the card title (e.g. 'Employer invoice report check', 'To sign'). Pass a label lookup to ArrangeBoard."]},
+      {"screen": "ArrangeBoard guard", "issues": ["An SA can hide every card on a board (e.g. both fin-vendor-cards). Phone users would then see an empty screen with no way to reach those tabs. Consider blocking the last card from being hidden."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_card_layouts.py", "/app/test_reports/pytest/pytest_card_layouts.xml"],
+  "action_items": [
+    "Fix tile stretching in ArrangeGrid arrange mode (the wrapper div should stretch its child to the full cell width and height)",
+    "Move ResidentDashboard's localStorage 'Arrange cards' to ArrangeBoard (shared, SA-only, with hide/restore), or at least hide it from non-SA users",
+    "Show card titles instead of raw ids in the Hidden tray chips",
+    "Optional: stop the last visible card on a board from being hidden"
+  ],
+  "critical_code_review_comments": [
+    "card_layouts.py: PUT checks the role before validating the board name, so a non-SA user with a bad board name gets 403, not 422. This is acceptable.",
+    "CardDeck boards are named from the testid, so decks with different item sets share one layout (docs-cards for SA has mine/grid/library/signed, for partner it has plib; fin-vendor-cards uses TABS and LANDLORD_TABS). Hiding an id hides it everywhere that deck appears. This is acceptable, but be aware of it.",
+    "ArrangeBoard's module-level cache means another user's layout change only shows after a remount or reload. This is fine for the intended use.",
+    "The wiggle animation makes elements 'not stable' for Playwright. Tests must use force=True or emulate prefers-reduced-motion."
+  ],
+  "updated_files": ["/app/backend/tests/test_card_layouts.py"],
+  "success_rate": {"backend": "100%", "frontend": "92%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810; QA Partner qa.partner@theexchangealliance.org / 123456. For the UI, set localStorage 'nex_token' to a token from POST /api/auth/sign-in. The /admin/login page shows a role chooser first.",
+  "seed_data_creation": "None. Boards written during the test (finance_report, resident_file, resident_financial, docs-cards, sch-cards, fin-vendor-cards) were all reset to {order:[],hidden:[]}. The test_layout_board document is left empty by the pytest teardown.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Paths: Finance Report = nds-cap-pop-cap_fin_15 -> arrange-board-finance_report. Resident file = nds-cap-pop-cap_00 -> campus-residents-search 'James Shaw' -> campus-resident-row-ab858666-bdfe-4aba-bad9-601994d201ba -> arrange-board-resident_file -> resident-card-financial -> arrange-board-resident_financial. Phone decks: cap_doc_center (docs-cards), cap_sch_01 (sch-cards, also visible to partner), cap_fin_05 -> fin-invoicing-view-vendors -> fin-vendor-row-* (fin-vendor-cards). Use emulate_media(reduced_motion='reduce') plus mouse drags with a small first move (the PointerSensor needs 6px), or the keyboard (focus the handle, Space, arrows, Space)."
+}

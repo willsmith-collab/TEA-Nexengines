@@ -44,7 +44,7 @@ export function CardDeck({ items, onOpen, testid = "tab-cards" }) {
   const byId = Object.fromEntries(items.map((it, i) => [it.id, [it, i]]));
   return (
     <div data-testid={testid}>
-    <ArrangeBoard board={testid.toLowerCase().replace(/[^a-z0-9_-]/g, "-")} ids={items.map((it) => it.id)} gridClass="grid-cols-1 md:grid-cols-2" testid={`${testid}-board`}
+    <ArrangeBoard board={testid.toLowerCase().replace(/[^a-z0-9_-]/g, "-")} ids={items.map((it) => it.id)} labels={Object.fromEntries(items.map((it) => [it.id, it.label]))} gridClass="grid-cols-1 md:grid-cols-2" testid={`${testid}-board`}
       renderTile={(id) => { const [it, i] = byId[id]; return (() => {
         const t = TONES[it.tone] || TONES[ROTATE[i % ROTATE.length]];
         const Icon = it.icon || ICONS[it.id] || ClipboardList;

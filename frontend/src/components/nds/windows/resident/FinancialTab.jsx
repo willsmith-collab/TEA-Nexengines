@@ -241,7 +241,7 @@ export default function FinancialTab({ resident, focus }) {
         </div>
       ) : (
         <div data-testid="financial-cards">
-          <ArrangeBoard board="resident_financial" label="finance cards" ids={CARDS.map((c) => c[0])} renderTile={(cid) => {
+          <ArrangeBoard board="resident_financial" label="finance cards" ids={CARDS.map((c) => c[0])} labels={Object.fromEntries(CARDS.map((c) => [c[0], c[1]]))} renderTile={(cid) => {
             const [id, label, Icon, tone, desc, stat, note, alert] = CARDS.find((c) => c[0] === cid);
             return <CardTile testid={`financial-card-${id}`} label={label} desc={desc} Icon={Icon} tone={tone} stat={stat} note={note} alert={alert} onOpen={() => setOpen(id)} />;
           }} />

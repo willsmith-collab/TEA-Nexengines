@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowUpRight, Check, ChevronRight, Move } from "lucide-react";
-import ArrangeGrid from "@/components/nds/ArrangeGrid";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
+import ArrangeBoard from "@/components/nds/ArrangeBoard";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 import { StartSessionButton } from "@/components/nds/StartSessionButton";
@@ -12,7 +12,6 @@ import { ListTools, sortRows } from "@/components/nds/ListTools";
 
 const usd = (n) => `$${Math.round(n || 0).toLocaleString()}`;
 const ENGINE_TONE = { Pillars: "text-violet-300", Finance: "text-emerald-300", Schedule: "text-sky-300", Campus: "text-amber-300" };
-const ORDER_KEY = "rd_card_order";
 const GRID = "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7";
 
 function Stat({ label, value, tone = "text-nex-silver", testid }) {
@@ -90,9 +89,6 @@ function CardSheet({ c, onClose, onChanged }) {
 export default function ResidentDashboard() {
   const [d, setD] = useState(null);
   const [open, setOpen] = useState(null);
-  const [arranging, setArranging] = useState(false);
-  const [order, setOrder] = useState(() => { try { return JSON.parse(localStorage.getItem(ORDER_KEY)) || []; } catch { return []; } });
-  const save = (o) => { setOrder(o); localStorage.setItem(ORDER_KEY, JSON.stringify(o)); };
   const load = useCallback(() => reApi.get("/resident-dashboard").then(setD).catch(() => setD({ error: true })), []);
   useEffect(() => { load(); }, [load]);
   if (!d) return <div className="nds-card p-8 text-center font-mono text-sm" data-testid="rd-loading">Loading resident dashboard…</div>;
@@ -111,20 +107,10 @@ export default function ResidentDashboard() {
         <Stat label="Need 1–2 things" value={d.need_some} tone="text-amber-300" testid="rd-sum-some" />
         <Stat label="Need 3+ things · start here" value={d.need_many} tone="text-red-300" testid="rd-sum-many" />
       </div>
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={() => setArranging((a) => !a)} data-testid="rd-arrange-toggle"
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 border rounded-sm font-mono text-[10px] uppercase tracking-[0.18em] ${arranging ? "border-emerald-400/60 text-emerald-200" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
-          {arranging ? <><Check className="h-3 w-3" /> Done arranging</> : <><Move className="h-3 w-3" /> Arrange cards</>}</button>
-        {arranging && <button type="button" onClick={() => save([])} data-testid="rd-arrange-reset" className="font-mono text-[10px] uppercase tracking-[0.18em] text-nex-muted hover:text-nex-silver">Reset order</button>}
+      <div data-testid="rd-grid">
+        <ArrangeBoard board="resident_dashboard" gridClass={GRID} ids={d.cards.map((c) => c.key)} labels={Object.fromEntries(d.cards.map((c) => [c.key, c.label || c.title || c.key]))}
+          renderTile={(k) => <PillCard c={d.cards.find((x) => x.key === k)} onOpen={() => setOpen(k)} />} />
       </div>
-      {(() => {
-        const byKey = Object.fromEntries(d.cards.map((c) => [c.key, c]));
-        const ids = [...order.filter((k) => byKey[k]), ...d.cards.map((c) => c.key).filter((k) => !order.includes(k))];
-        const move = (a, b) => { const o = [...ids]; o.splice(o.indexOf(b), 0, o.splice(o.indexOf(a), 1)[0]); save(o); };
-        return arranging
-          ? <ArrangeGrid ids={ids} gridClass={GRID} onMove={move} renderTile={(k) => <PillCard c={byKey[k]} onOpen={() => {}} />} />
-          : <div className={`grid ${GRID} gap-3`} data-testid="rd-grid">{ids.map((k) => <PillCard key={k} c={byKey[k]} onOpen={() => setOpen(k)} />)}</div>;
-      })()}
       <CardSheet c={open ? d.cards.find((x) => x.key === open) : null} onChanged={load} onClose={() => { setOpen(null); load(); }} />
     </section>
   );

@@ -103,7 +103,7 @@ function Home({ d, go, params }) {
           <ArrowRight className="h-4 w-4 text-nex-gold" />
         </button>
       </div>
-      <ArrangeBoard board="finance_report" label="report cards" gridClass="grid-cols-1" ids={["dues", "statements", "portal", "service"]} renderTile={(id) => ({
+      <ArrangeBoard board="finance_report" label="report cards" gridClass="grid-cols-1" ids={["dues", "statements", "portal", "service"]} labels={{ dues: "Rent & case management", statements: "Monthly statement check", portal: "Employer invoice report check", service: "Subsidized Service Delivery" }} renderTile={(id) => ({
         dues: <DuesCard s={dues} onOpen={() => go({ v: "dues" })} />,
         statements: <StatementCard onOpen={() => go({ v: "statements" })} />,
         portal: <PortalCard onOpen={() => go({ v: "portal" })} />,

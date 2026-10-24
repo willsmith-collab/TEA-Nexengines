@@ -28,7 +28,7 @@ const sortBy = (ids, order) => {
  * Any card screen: renders `ids` in the saved order (hidden ones skipped). Super admins get "Arrange cards":
  * drag to move, X to hide, a "Hidden" tray to bring cards back, Reset to the built-in order. Saved for everyone.
  */
-export default function ArrangeBoard({ board, ids, renderTile, gridClass = "grid-cols-[repeat(auto-fill,minmax(220px,1fr))]", testid, label = "cards" }) {
+export default function ArrangeBoard({ board, ids, labels = {}, renderTile, gridClass = "grid-cols-[repeat(auto-fill,minmax(220px,1fr))]", testid, label = "cards" }) {
   const [lay, save] = useBoardLayout(board);
   const { user } = useAuth();
   const sa = user?.role === "super_admin";
@@ -57,13 +57,13 @@ export default function ArrangeBoard({ board, ids, renderTile, gridClass = "grid
         </div>
       )}
       {draft ? (<>
-        <ArrangeGrid ids={shown} renderTile={renderTile} gridClass={gridClass} onMove={move} onRemove={(id) => setDraft((d) => ({ ...d, hidden: [...d.hidden, id] }))} />
+        <ArrangeGrid ids={shown} renderTile={renderTile} gridClass={gridClass} onMove={move} onRemove={shown.length > 1 ? (id) => setDraft((d) => ({ ...d, hidden: [...d.hidden, id] })) : undefined} />
         {draft.hidden.filter((id) => ids.includes(id)).length > 0 && (
           <div className="flex flex-wrap items-center gap-2" data-testid={`arrange-hidden-${board}`}>
             <span className="flex items-center gap-1 font-mono text-[0.6rem] text-slate-500 uppercase tracking-[0.14em]"><EyeOff className="w-3 h-3" /> Hidden:</span>
             {draft.hidden.filter((id) => ids.includes(id)).map((id) => (
               <button key={id} type="button" onClick={() => setDraft((d) => ({ ...d, hidden: d.hidden.filter((x) => x !== id) }))} data-testid={`arrange-show-${board}-${id}`}
-                className={`${btn} border-slate-700 text-slate-300 hover:text-brand-cyan`}><Eye className="w-3 h-3" /> {id.replace(/_/g, " ")}</button>))}
+                className={`${btn} border-slate-700 text-slate-300 hover:text-brand-cyan`}><Eye className="w-3 h-3" /> {labels[id] || id.replace(/_/g, " ")}</button>))}
           </div>
         )}
       </>) : (

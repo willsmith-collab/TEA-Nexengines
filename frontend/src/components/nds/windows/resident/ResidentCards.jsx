@@ -37,7 +37,7 @@ export default function ResidentCards({ residentId, tabs, onOpen }) {
   useEffect(() => { reApi.get(`/residents/${residentId}/cards`).then(setLive).catch(() => setFailed(true)); }, [residentId]);
   return (
     <div data-testid="resident-cards">
-      <ArrangeBoard board="resident_file" ids={tabs.map(([id]) => id)} renderTile={(id) => {
+      <ArrangeBoard board="resident_file" ids={tabs.map(([id]) => id)} labels={Object.fromEntries(tabs.map(([id, l]) => [id, l]))} renderTile={(id) => {
         const [, label] = tabs.find(([x]) => x === id);
         const [Icon, tone, desc] = META[id] || [BookOpen, "system", ""];
         const s = live[id];

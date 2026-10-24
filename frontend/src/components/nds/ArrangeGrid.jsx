@@ -12,7 +12,7 @@ function SortableTile({ id, onRemove, onMoveTo, children }) {
     <div ref={setNodeRef} data-testid={`nds-arrange-item-${id}`}
       style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 30 : undefined }}
       className={`relative rounded-xl touch-none ${isDragging ? "scale-[1.03] shadow-2xl shadow-brand-cyan/20 opacity-90" : "nds-arrange-wiggle"}`}>
-      <div className="pointer-events-none select-none">{children}</div>
+      <div className="pointer-events-none select-none h-full grid [&>*]:w-full">{children}</div>
       {/* Whole card is the drag handle while arranging — clicks can't open it by accident. */}
       <div {...attributes} {...listeners} data-testid={`nds-arrange-handle-${id}`} aria-label="Drag to move card"
         className="absolute inset-0 rounded-xl cursor-grab active:cursor-grabbing ring-1 ring-dashed ring-brand-cyan/40 hover:ring-brand-cyan/80 transition-[box-shadow]" />
