@@ -21,7 +21,7 @@ export function ServiceCard({ params, per }) {
           <div><div className="nds-label-dim text-[9px]">Verified pillars</div><div className="font-mono text-nex-silver" data-testid="flow-service-pillars">{d.pillars} × {money(d.rates.value)}</div></div>
         </div>
         {d.by_resident.length > 0 && <button type="button" onClick={() => setOpen(!open)} data-testid="flow-service-toggle" className="flex items-center gap-1 text-[11px] text-nex-gold hover:underline">
-          {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}{open ? "Hide" : "Show"} {d.by_resident.length} residents</button>}
+          {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}{open ? "Hide" : "Show"} {d.by_resident.length} resident{d.by_resident.length === 1 ? "" : "s"}</button>}
         {open && <div className="space-y-1" data-testid="flow-service-residents">{d.by_resident.map((x) => (
           <div key={x.resident_id} data-testid={`flow-service-res-${x.resident_id}`} className="flex items-center gap-3 text-xs border-t border-white/5 pt-1">
             <span className="flex-1 text-nex-silver">{x.name}</span><span className="text-nex-muted">{x.pillars} pillars</span><span className="font-mono text-emerald-300">{money(x.total)}</span></div>))}</div>}

@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the paycheck waterfall, Problems Inbox alerts, resident advance, weekly assessments, cron auth and service value, on both backend and UI. Backend: new test_waterfall_assessments_advance.py, 17/17 pass when run serially (-n 0). One early failure was my own test's wrong expectation and was fixed: settle repays only the rolled CM arrears ($88.75), and the rest stays as a CM credit. Waterfall GET fills CM -> Rent -> LOC -> checking in order, and partners get 403. Paycheck submit stores needs, expected and breaks. Break codes rent_before_cm and released_with_deficit fire correctly, and a split that follows the order has no breaks. waterfall_break shows in /api/problems. A review with an empty note returns 422; a real note clears the alert. An advance posts loan_taken / resident_advance with staff_id, and LOC owed rose by exactly 12.34. A bad category returns 422. An empty category is flagged as advance_missing_info, and the fix endpoint (bad category 422) clears it. Assessments: partner 403; the run posted 2 rows (program_fee 125 debit, escrow 175 debit) plus an opening set, all of type assessment / assessment_roll; a re-run posted 0. Flow summary in/out/internal/held for week 2026-10-23 did not change. Balances after the run were program_fee -125 and escrow -175. A verified CM 225 / rent 175 paycheck settled $88.75 off the LOC. Cron with no bearer or a wrong bearer returns 401, and the crons.yml entry is correct. Service value: one temporarily verified pillar gave +1 pillar, $75 / $37.50 / $37.50 and a by_resident entry; resident endpoint ok; partner 403. UI at 1920px: the Impact card opens impact-tab ($0, 'No verified pillars yet' for James Shaw). The Financial tab shows '$175.00 due this week' / '$125.00 due this week' after the run. The Log paycheck waterfall shows CM $338.75, Rent $1,135, LOC $0. Split rows appear in the order CM, Rent, LOC payback, Savings, Cash in Hand, Tithe. Take-home 500 auto-filled 338.75 / 161.25. Editing a split field stopped auto-fill, and Apply payment order re-applied it. An out-of-order split showed the warning, still submitted, and the PaycheckRow showed fin-paycheck-waterfall-{id}. Mark reviewed (Save disabled while empty) cleared it. Move money 'Post resident advance' hides From, needs a category before submit, and shows the Receipt / note label; a $7.50 advance raised LOC owed by 7.50. The Finance Report Subsidized Service Delivery card showed $75 / $37.50 / $37.50 / '1 × $75.00' for month 2026-10 and week 10-30, $0 for the previous week, and the residents toggle worked. Cleanup done: /tmp/clean.py ran, the pillar was restored to pending, and James Shaw is back to his starting balances (loan -1529.55, escrow 40, program_fee 1257.5).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/paychecks/{id}/waterfall-review", "issue": "Does not call problems._count.clear() (fix_advance does), so the Problems badge count can be stale for up to 60s after a review."},
+      {"endpoint": "GET /api/fin/waterfall/{rid}", "issue": "needs.loan = max(other_credit, 0), so a negative other_credit is ignored. James Shaw has other_credit -324.20, meaning a credit on the line, but the waterfall still asks for the full CM 338.75 + Rent 1135. This is a design question for the product owner."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance Report > Subsidized Service Delivery", "issues": ["Toggle label reads 'Show 1 residents'; it needs singular/plural handling."]},
+      {"screen": "Log paycheck warning", "issues": ["The frontend orderBreaks 'Cash / Savings ... still has a deficit' message names only Case Management when both CM and Rent are short. The backend text names both."]},
+      {"screen": "Live ledger activity feed (desktop)", "issues": ["Non-cash assessment and assessment_roll rows appear as ledger activity (e.g. '+$1,853.75 · loan · Accrued weekly arrears'), which may confuse staff. Consider hiding them or labelling them as non-cash."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_waterfall_assessments_advance.py", "/app/test_reports/pytest/pytest_iter202.xml"],
+  "action_items": [
+    "Optional: clear the problems _count cache in the waterfall-review endpoint",
+    "Optional: fix the 'Show 1 residents' plural and make the frontend released-with-deficit warning name both CM and Rent",
+    "Decide whether a negative other_credit (a credit on the LOC) should reduce the waterfall's CM/Rent needs"
+  ],
+  "critical_code_review_comments": [
+    "assessments cron uses date.today() in server time (UTC). At 12:01 AM ET Monday it is still Monday in UTC, so this works, but it is fragile if the schedule moves.",
+    "require_note forces the advance note, so advance_missing_info can only fire for a missing category through the API. This is fine, but the reason-empty branch is dead code for new rows.",
+    "StaffLogPaycheck: if the waterfall needs load after the take-home is typed, auto-fill doesn't run until the take-home is edited again or Apply is pressed (minor)."
+  ],
+  "updated_files": ["/app/backend/tests/test_waterfall_assessments_advance.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None left. TEST_ paychecks, advances and assessment rows were removed with /tmp/clean.py. Pillar 8bf5076e was temporarily verified and restored to pending.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the new test serially: pytest tests/test_waterfall_assessments_advance.py -n 0, because pytest.ini enables xdist and the classes depend on run order. Afterwards run python3 /tmp/clean.py. The test briefly sets one re_pillar_assignment to verified and restores it in a finally block. UI navigation: put the token in localStorage nex_token, go to /admin, then nds-cap-pop-cap_00 -> campus-residents-search 'James Shaw' -> campus-resident-row-{rid} -> resident-card-financial or resident-card-impact. The Finance Report is nds-cap-pop-cap_fin_15 (flow-mode-week / flow-month-prev). /tmp/prep_ui.py prep|restore runs the 10-19 assessment and verifies one pillar (Z-Heather Alexander) for UI checks. The partner UI Impact card was not tested end to end, because the QA Partner has no active assignments. The code gating (PARTNER_PERM impact: view_resident_pillar) and the backend 403/404 for an unassigned resident were verified."
+}

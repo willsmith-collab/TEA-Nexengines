@@ -641,7 +641,7 @@ async def _live_feed(db, engine_filter: Dict[str, Any], limit: int = 20) -> List
     except Exception:
         pass
 
-    async for row in db.fin_transactions.find(engine_filter, {"_id": 0}).sort("created_at", -1).limit(limit):
+    async for row in db.fin_transactions.find({**engine_filter, "type": {"$nin": ["assessment", "assessment_roll"]}}, {"_id": 0}).sort("created_at", -1).limit(limit):
         sign = "+" if row.get("direction") == "credit" else "−"
         events.append({
             "id":      f"fin_{row.get('id')}",

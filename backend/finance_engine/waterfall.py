@@ -63,6 +63,8 @@ def build(db, get_user) -> APIRouter:
                                                   {"$set": {"waterfall.reviewed": {"by": actor(user), "at": now(), "note": note}}})
         if not res.matched_count:
             raise HTTPException(status_code=404, detail="No waterfall alert on this paycheck")
+        from problems import _count  # noqa: PLC0415
+        _count.clear()
         return {"ok": True}
 
     return r

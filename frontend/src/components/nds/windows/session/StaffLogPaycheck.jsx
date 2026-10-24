@@ -22,7 +22,7 @@ export const orderBreaks = (split, need) => {
   const rentShort = n("rent") < (need.rent || 0) - 0.005;
   const out = [];
   if (n("rent") > 0.005 && cmShort) out.push("Rent is getting money while Case Management is still due");
-  if (n("checking") + n("savings") + n("tithe") > 0.005 && (cmShort || rentShort)) out.push(`Cash / Savings are getting money while ${cmShort ? "Case Management" : "Rent"} still has a deficit`);
+  if (n("checking") + n("savings") + n("tithe") > 0.005 && (cmShort || rentShort)) out.push(`Cash / Savings are getting money while ${cmShort ? "Case Management" : "Rent"}${cmShort && rentShort ? " and Rent" : ""} still ${cmShort && rentShort ? "have" : "has"} a deficit`);
   return out;
 };
 const blank = () => ({ pay_period_start: "", pay_period_end: "", pay_date: "", hours: "", note: "", employer: "", gross_amount: "", split: Object.fromEntries(KEYS.map(([k]) => [k, ""])) });
