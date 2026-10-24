@@ -14,6 +14,7 @@ import { BulkBar, RowTools } from "@/components/nds/windows/resident/RowTools";
 import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
 import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
 import { CardTile } from "@/components/nds/windows/resident/ResidentCards";
+import ArrangeBoard from "@/components/nds/ArrangeBoard";
 import { ArrowLeft, Banknote, ArrowLeftRight, CalendarRange, Receipt, PiggyBank, ShoppingBag, BookText, Landmark, History, Wallet, Home, Briefcase } from "lucide-react";
 
 const Tools = ({ on, kind, row, onChanged, children, sel }) => (on
@@ -239,9 +240,11 @@ export default function FinancialTab({ resident, focus }) {
           {active[8]}
         </div>
       ) : (
-        <div data-testid="financial-cards" className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
-          {CARDS.map(([id, label, Icon, tone, desc, stat, note, alert]) => (
-            <CardTile key={id} testid={`financial-card-${id}`} label={label} desc={desc} Icon={Icon} tone={tone} stat={stat} note={note} alert={alert} onOpen={() => setOpen(id)} />))}
+        <div data-testid="financial-cards">
+          <ArrangeBoard board="resident_financial" label="finance cards" ids={CARDS.map((c) => c[0])} renderTile={(cid) => {
+            const [id, label, Icon, tone, desc, stat, note, alert] = CARDS.find((c) => c[0] === cid);
+            return <CardTile testid={`financial-card-${id}`} label={label} desc={desc} Icon={Icon} tone={tone} stat={stat} note={note} alert={alert} onOpen={() => setOpen(id)} />;
+          }} />
         </div>
       )}
     </div>

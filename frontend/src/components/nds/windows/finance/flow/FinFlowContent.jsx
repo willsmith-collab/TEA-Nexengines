@@ -9,6 +9,7 @@ import { TxnDetail } from "@/components/nds/windows/finance/flow/TxnDetail";
 import { AttentionList } from "@/components/nds/windows/finance/flow/AttentionList";
 import { PullReport } from "@/components/nds/windows/finance/flow/PullReport";
 import { DuesCard, DuesResident, DuesView } from "@/components/nds/windows/finance/flow/Dues";
+import ArrangeBoard from "@/components/nds/ArrangeBoard";
 import { ServiceCard } from "@/components/nds/windows/finance/flow/ServiceCard";
 import { StatementCard, StatementList } from "@/components/nds/windows/finance/flow/StatementList";
 import { StatementReview } from "@/components/nds/windows/finance/flow/StatementReview";
@@ -102,10 +103,12 @@ function Home({ d, go, params }) {
           <ArrowRight className="h-4 w-4 text-nex-gold" />
         </button>
       </div>
-      <DuesCard s={dues} onOpen={() => go({ v: "dues" })} />
-      <StatementCard onOpen={() => go({ v: "statements" })} />
-      <PortalCard onOpen={() => go({ v: "portal" })} />
-      <ServiceCard params={params} per={d.kind} />
+      <ArrangeBoard board="finance_report" label="report cards" gridClass="grid-cols-1" ids={["dues", "statements", "portal", "service"]} renderTile={(id) => ({
+        dues: <DuesCard s={dues} onOpen={() => go({ v: "dues" })} />,
+        statements: <StatementCard onOpen={() => go({ v: "statements" })} />,
+        portal: <PortalCard onOpen={() => go({ v: "portal" })} />,
+        service: <ServiceCard params={params} per={d.kind} />,
+      }[id])} />
       <section className="space-y-3">
         <h3 className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">Where the money moved · tap a card to see every entry</h3>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{d.categories.map((c) => <CatCard key={c.key} c={c} onOpen={() => go({ v: "cat", cat: c })} />)}</div>

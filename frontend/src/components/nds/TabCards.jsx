@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight, BarChart3, BookOpen, ClipboardList, FileSignature, FileText, FolderOpen, History, LayoutGrid, Link2, ListChecks, Palette, PiggyBank, Receipt, ScrollText, Send, ShieldCheck, SplitSquareHorizontal, User2, Users, Wallet, Building2, Gavel } from "lucide-react";
 import { useCompactLayout } from "@/lib/compactLayout";
+import ArrangeBoard from "@/components/nds/ArrangeBoard";
 
 // Phones & tablets: a screen's section tabs become home-style colour cards; tapping one shows that tab as-is.
 export const TONES = {
@@ -40,9 +41,11 @@ export function useCardTabs(defaultTab, onPick) {
 
 /** items: [{ id, label, desc, icon, tone, stat, note, alert }] */
 export function CardDeck({ items, onOpen, testid = "tab-cards" }) {
+  const byId = Object.fromEntries(items.map((it, i) => [it.id, [it, i]]));
   return (
-    <div data-testid={testid} className="grid grid-cols-1 md:grid-cols-2 gap-3">
-      {items.map((it, i) => {
+    <div data-testid={testid}>
+    <ArrangeBoard board={testid.toLowerCase().replace(/[^a-z0-9_-]/g, "-")} ids={items.map((it) => it.id)} gridClass="grid-cols-1 md:grid-cols-2" testid={`${testid}-board`}
+      renderTile={(id) => { const [it, i] = byId[id]; return (() => {
         const t = TONES[it.tone] || TONES[ROTATE[i % ROTATE.length]];
         const Icon = it.icon || ICONS[it.id] || ClipboardList;
         const live = it.stat != null || it.note;
@@ -64,7 +67,7 @@ export function CardDeck({ items, onOpen, testid = "tab-cards" }) {
             )}
           </button>
         );
-      })}
+      })(); }} />
     </div>
   );
 }

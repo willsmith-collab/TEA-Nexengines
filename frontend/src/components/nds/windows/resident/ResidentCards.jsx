@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Archive, BookOpen, CalendarDays, ChevronRight, ClipboardCheck, FileText, Flag, GraduationCap, MessagesSquare, NotebookPen, Route, Star, User2, Wallet, Briefcase, HandHeart } from "lucide-react";
 import { reApi } from "@/lib/residentApi";
+import ArrangeBoard from "@/components/nds/ArrangeBoard";
 
 // Same look as the home-screen engine cards: colour bar, icon, title, short line, live status.
 const TONES = {
@@ -35,13 +36,14 @@ export default function ResidentCards({ residentId, tabs, onOpen }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => { reApi.get(`/residents/${residentId}/cards`).then(setLive).catch(() => setFailed(true)); }, [residentId]);
   return (
-    <div data-testid="resident-cards" className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
-      {tabs.map(([id, label]) => {
+    <div data-testid="resident-cards">
+      <ArrangeBoard board="resident_file" ids={tabs.map(([id]) => id)} renderTile={(id) => {
+        const [, label] = tabs.find(([x]) => x === id);
         const [Icon, tone, desc] = META[id] || [BookOpen, "system", ""];
         const s = live[id];
         return <CardTile key={id} testid={`resident-card-${id}`} label={label} desc={desc} Icon={Icon} tone={tone} onOpen={() => onOpen(id)}
           stat={s ? s.stat : failed ? "—" : "…"} note={s?.note} alert={s?.alert} />;
-      })}
+      }} />
     </div>
   );
 }
