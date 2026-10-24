@@ -16,7 +16,7 @@ function SortableTile({ id, onRemove, onMoveTo, children }) {
       {/* Whole card is the drag handle while arranging — clicks can't open it by accident. */}
       <div {...attributes} {...listeners} data-testid={`nds-arrange-handle-${id}`} aria-label="Drag to move card"
         className="absolute inset-0 rounded-xl cursor-grab active:cursor-grabbing ring-1 ring-dashed ring-brand-cyan/40 hover:ring-brand-cyan/80 transition-[box-shadow]" />
-      <div className="absolute bottom-2 right-2 pointer-events-none w-6 h-6 grid place-items-center rounded-md bg-navy-950/80 border border-brand-cyan/40 text-brand-cyan">
+      <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none w-6 h-6 grid place-items-center rounded-md bg-navy-950/80 border border-brand-cyan/40 text-brand-cyan">
         <GripVertical className="w-3.5 h-3.5" />
       </div>
       {onRemove && <button type="button" onClick={() => onRemove(id)} data-testid={`nds-arrange-remove-${id}`} aria-label="Remove card from board"

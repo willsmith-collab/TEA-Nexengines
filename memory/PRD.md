@@ -872,3 +872,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Subsidized Service Delivery (service_value.py): $75/verified pillar ($37.50 program / $37.50 resident), computed live from re_pillar_assignments; resident Impact card + Finance Report card.
 - NCN $10 + points: already existed.
 - Tested iteration_202 (100%).
+
+## 2026-10 — Card layout everywhere
+- Resident Financial page: KPI-pulse style balance tiles + section cards (weeks, log paycheck, move money, paychecks, savings, expenses, ledger, fees, old payouts) with live stats; same in sessions/side panel. Tested iteration_203.
+- Main desk tiers 1–3 sit side by side when folded; open tier takes the full row (CSS :has in NexEnginesCoreLayout).
+- ArrangeBoard (components/nds/ArrangeBoard.jsx) + /api/card-layouts/{board} (backend/card_layouts.py, collection nex_card_layouts): one SA-set order + hidden cards for everyone. Used by resident_file, resident_financial, finance_report, resident_dashboard and every CardDeck (board = testid). Last card can't be hidden. Tested iteration_204/205.

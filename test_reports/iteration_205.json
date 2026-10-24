@@ -1,0 +1,24 @@
+{
+  "summary": "Frontend-only retest of the 4 fixes from iteration_204. All 4 pass, and so does the regression check. (1) In arrange mode, tiles now fill their grid cell: the cell width equals the tile width on every board checked, and no tile scrolls sideways. Checked: finance_report 4/4 tiles at 998px, resident_file 14/14 at 231px, resident_financial 9/9 at 231px, docs-cards at 390px 4/4 at 350px, fin-vendor-cards at 390px 2/2 at 350px. (2) Main desk Tier 3 Resident Dashboard: rd-arrange-toggle is gone, and arrange-toggle-resident_dashboard shows for the SA only. QA Partner sees 0 arrange bars, all 18 cards, and the sheet opens when they click a card. As SA, a normal click opens the sheet and a click while arranging does not. Drag-reorder, hide, and Done saved {order, hidden} to the API and survived a reload. Reset+Done brought back the default order and saved {order:[],hidden:[]}. (3) Hidden tray chips show card titles, e.g. portal -> 'Employer invoice report check', mine -> 'To sign', pillar_assignment -> 'Pillar Assignment'. (4) Last-card guard: on fin-vendor-cards, after hiding 1 of 2 cards, there are 0 X buttons left. Restoring the card brings back 2 X buttons. No page errors. All boards are left at default, and nex_card_layouts has no non-empty layouts.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Arrange mode tiles (resident_file, resident_dashboard)", "issues": ["Minor and cosmetic. The bottom-right grip icon (w-6 h-6) sits on top of the end of the stat line in arrange mode, e.g. '0 done' on the Resident Dashboard pills and 'INTAKE NOT STARTE…' on the resident file. You could add right padding to the tile in arrange mode, or move the grip to the top-left."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": ["Optional: stop the arrange-mode grip icon from covering the tile's bottom-right stat text"],
+  "critical_code_review_comments": [
+    "ResidentDashboard labels fallback 'c.label || c.title || c.key' works. The cards all have a label.",
+    "ArrangeBoard leaves onRemove undefined when shown.length <= 1. The guard is computed from the draft, so it also covers boards where the ids differ per role (docs-cards)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "100%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810; QA Partner qa.partner@theexchangealliance.org / 123456. Put the token from POST /api/auth/sign-in into localStorage 'nex_token'.",
+  "seed_data_creation": "None. resident_dashboard, finance_report, docs-cards, fin-vendor-cards, resident_file, resident_financial and sch-cards were all reset to {order:[],hidden:[]}.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Tier 3 on the main desk: /admin -> nds-accordion-toggle-flow_b -> rd-grid -> arrange-toggle-resident_dashboard. On 390px CardDeck boards the arrange-board-{board} testid is overridden by CardDeck. Use ':visible' nds-arrange-* selectors instead. Use emulate_media(reduced_motion='reduce') for drags."
+}
