@@ -13,8 +13,8 @@ const ADVANCE_CATS = ["Work supplies", "Prescription co-pay", "Transportation", 
 const blank = { kind: "transfer", from_bucket: "checking", to_bucket: "savings", amount: "", note: "", payee: "", category: "", date: "" };
 
 /** Staff with the Move money permission move a resident's money; bills paid for them also land in TEA's spending. */
-export default function MoveMoney({ residentId, balances, onDone }) {
-  const [open, setOpen] = useState(false);
+export default function MoveMoney({ residentId, balances, onDone, startOpen = false, onCancel }) {
+  const [open, setOpen] = useState(startOpen);
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -63,7 +63,7 @@ export default function MoveMoney({ residentId, balances, onDone }) {
       {f.kind === "pay_for" && <p className="text-[11px] text-nex-muted">Also recorded in TEA's program spending, so it doesn't need to be entered again.</p>}
       {warn && <p data-testid="move-money-warn" className="text-[11px] text-yellow-300">{warn}</p>}
       <div className="flex justify-end gap-3">
-        <button type="button" onClick={() => setOpen(false)} data-testid="move-money-cancel" className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
+        <button type="button" onClick={() => { setOpen(false); onCancel?.(); }} data-testid="move-money-cancel" className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
         <button type="submit" disabled={busy || !ok} data-testid="move-money-submit" className={btnGold}>{busy ? "Saving…" : "Save move"}</button>
       </div>
     </form>

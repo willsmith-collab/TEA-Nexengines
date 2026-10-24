@@ -13,6 +13,8 @@ import { reApi } from "@/lib/residentApi";
 import { BulkBar, RowTools } from "@/components/nds/windows/resident/RowTools";
 import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
 import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
+import { CardTile } from "@/components/nds/windows/resident/ResidentCards";
+import { ArrowLeft, Banknote, ArrowLeftRight, CalendarRange, Receipt, PiggyBank, ShoppingBag, BookText, Landmark, History, Wallet, Home, Briefcase } from "lucide-react";
 
 const Tools = ({ on, kind, row, onChanged, children, sel }) => (on
   ? <RowTools kind={kind} row={row} onChanged={onChanged} checked={sel?.[kind]?.includes(row.id)} onCheck={sel?.toggle(kind)}>{children}</RowTools> : children);
@@ -21,6 +23,22 @@ const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
 const words = (s) => (s ? String(s).replace(/_/g, " ") : "—");
 const labelCls = "font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted mb-2";
 const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Line of Credit · ledger"], ["escrow", "Rent"], ["program_fee", "Case Management"]];
+
+const TILE_ICON = { checking: Wallet, savings: PiggyBank, loan: Landmark, escrow: Home, program_fee: Briefcase };
+
+/** Balance tile in the Real-time KPI pulse style. */
+const BalanceTile = ({ k, label, v }) => {
+  const Icon = TILE_ICON[k];
+  const owe = k === "loan" ? -(v || 0) : v || 0;
+  return (
+    <div data-testid={`financial-balance-${k}`} className="nds-card p-5 relative">
+      <div className="flex items-start justify-between gap-2"><div className="nds-label">{label}</div>
+        <div className="w-9 h-9 grid place-items-center bg-nex-navy text-nex-goldbright rounded-sm shrink-0"><Icon className="w-4 h-4" strokeWidth={1.8} /></div></div>
+      <div data-testid={`financial-balance-${k}-value`} className={`mt-4 text-2xl md:text-3xl nds-num tabular-nums ${k !== "loan" && owe < 0 ? "!text-amber-200" : ""}`}>{money(Math.abs(owe))}</div>
+      <div className="mt-2 font-mono text-[0.65rem] text-nex-muted tracking-widest uppercase">{k === "loan" ? "owed" : owe < 0 ? "due this week" : "balance"}</div>
+    </div>
+  );
+};
 
 const Section = ({ title, testId, children }) => (
   <div data-testid={testId} className="space-y-2"><div className={labelCls}>{title}</div>{children}</div>
@@ -113,6 +131,7 @@ export default function FinancialTab({ resident, focus }) {
   const canMove = sa || (user?.staff_permissions || []).includes("move_money");
   const canDefer = sa || (user?.staff_permissions || []).includes("defer_dues");
   const inSession = !!useSessionCheckin();
+  const [open, setOpen] = useState(null);
   const [views, setViews] = useState({ ledger: "active", savings: "active", expense: "active" });
   const setView = (k) => (v) => setViews((x) => ({ ...x, [k]: v }));
   const bump = () => setTick((n) => n + 1);
@@ -131,43 +150,35 @@ export default function FinancialTab({ resident, focus }) {
       axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/lp/residents/${rid}/financial/expenses`,
         { params: { view: views.expense }, headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } }).then((r) => r.data).catch(() => ({ expenses: [] })),
       inSession ? Promise.resolve(null) : finApi.get(`/residents/${rid}/ledger`, { page_size: 200, scope: "fees" }).catch(() => null),
-    ]).then(([b, l, p, s, g, x, f]) => setD({ balances: b?.balances || {}, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x, fees: f }));
-  }, [resident.id, tick, views, inSession]);
+      canDefer ? finApi.get(`/flow/dues/${rid}`).catch(() => null) : Promise.resolve(null),
+    ]).then(([b, l, p, s, g, x, f, du]) => setD({ balances: b?.balances || {}, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x, fees: f, dues: du }));
+  }, [resident.id, tick, views, inSession, canDefer]);
   if (!d) return <p data-testid="financial-loading" className="text-sm text-nex-muted">Loading…</p>;
   const rows = d.ledger?.items || d.ledger?.rows || d.ledger?.transactions || [];
   const payouts = d.legacy?.session_payouts || [];
-  return (
-    <div data-testid="financial-tab" className="space-y-6">
-      {sa && <p className="text-[11px] text-nex-muted">Super admins can edit, archive or permanently delete any money line here. Archiving takes it out of balances; unarchiving puts it back.</p>}
-      <Section title="Balances" testId="financial-balances">
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          {BUCKETS.map(([k, l]) => (
-            <div key={k} data-testid={`financial-balance-${k}`} className="border border-white/10 p-2">
-              <div className="font-mono text-[9px] uppercase text-nex-muted">{l}</div>
-              <div className={`font-mono text-sm ${k !== "loan" && (d.balances[k] || 0) < 0 ? "text-amber-200" : "text-nex-gold"}`}>{k === "loan" ? `${money(-(d.balances.loan || 0))} owed` : (d.balances[k] || 0) < 0 ? `${money(-d.balances[k])} due this week` : money(d.balances[k] || 0)}</div>
-            </div>
-          ))}
-        </div>
-      </Section>
-      {focus?.paycheckId && d.paychecks.some((p) => p.id === focus.paycheckId) && (
-        <Section title="Editing paycheck" testId="financial-focus-paycheck">
-          <ul className="border border-nex-gold/40 rounded-sm"><PaycheckRow pc={d.paychecks.find((p) => p.id === focus.paycheckId)} inCampus startEditing onChanged={() => { setTick((n) => n + 1); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); }} /></ul>
-        </Section>
-      )}
-      {canDefer && <Section title="Rent & case management · weekly Line of Credit" testId="financial-weekly-dues">
-        <Collapsible label="Every week of the stay" testId="financial-weekly-dues"><DuesResident rid={resident.id} quiet /></Collapsible>
-      </Section>}
-      {!inSession && user?.role !== "partner_user" && user?.role !== "resident" && (
-        <div className="flex flex-wrap items-start gap-3">
-          <div data-testid="financial-log-paycheck">
-            <StaffLogPaycheck residentId={resident.id} label="Log paycheck" where="from the Financial board"
-              onDone={() => { bump(); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); }} />
-          </div>
-          {canMove && <div data-testid="financial-move-money"><MoveMoney residentId={resident.id} balances={d.balances} onDone={bump} /></div>}
-        </div>
-      )}
-      <ReconcilePanel key={`rc-${tick}`} residentId={resident.id} onChanged={bump} />
-      <PaycheckList key={`pl-${tick}`} resident={resident} hideId={focus?.paycheckId} onMoney={() => setTick((n) => n + 1)} />
+  const staffish = user?.role !== "partner_user" && user?.role !== "resident";
+  const pcs = d.paychecks || [];
+  const waiting = pcs.filter((p) => ["pending_verification", "flagged"].includes(p.status)).length;
+  const lastPc = [...pcs].sort((a, b) => String(b.pay_period_end).localeCompare(String(a.pay_period_end)))[0];
+  const feeTotal = (d.fees?.items || []).filter((t) => !t.excluded_from_balance).reduce((a, t) => a + (t.direction === "credit" ? t.amount : -t.amount), 0);
+  const changedPc = () => { bump(); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); };
+  const close = () => setOpen(null);
+  // [id, title, Icon, tone, short line, live stat, live note, alert, content]
+  const CARDS = [
+    canDefer && ["weeks", "Every week of the stay", CalendarRange, "financial", "Rent & case management week by week, Line of Credit",
+      d.dues ? money(d.dues.line_of_credit) : "—", d.dues ? `Line of Credit · ${d.dues.rent_weeks_behind} rent / ${d.dues.cm_weeks_behind} CM wks behind` : "", d.dues && d.dues.line_of_credit > 0,
+      <DuesResident rid={resident.id} quiet />],
+    staffish && ["log", "Log paycheck", Banknote, "ops", "Enter a paycheck; it fills the payment order for you",
+      lastPc ? lastPc.pay_period_end : "None yet", lastPc ? "last pay period" : "", false,
+      <StaffLogPaycheck residentId={resident.id} label="Log paycheck" where="from the Financial board" startOpen onCancel={close} onDone={() => { changedPc(); close(); }} />],
+    staffish && canMove && ["move", "Move money", ArrowLeftRight, "data", "Between buckets, Line of Credit, cash out, resident advances, bills",
+      money(d.balances.checking || 0), "cash in hand", false,
+      <MoveMoney residentId={resident.id} balances={d.balances} startOpen onCancel={close} onDone={() => { bump(); close(); }} />],
+    ["paychecks", "Paychecks", Receipt, "financial", "Every paycheck: edit, correct, void or archive",
+      String(pcs.length), waiting ? `${waiting} waiting for review` : "all reviewed", waiting > 0,
+      <PaycheckList key={`pl-${tick}`} resident={resident} hideId={focus?.paycheckId} onMoney={() => setTick((n) => n + 1)} />],
+    ["savings", "Savings requests", PiggyBank, "people", "Withdrawal requests from savings",
+      String(d.requests.length), `${d.requests.filter((r) => r.status === "pending").length} pending`, d.requests.some((r) => r.status === "pending"),
       <Section title={`Savings requests · ${d.requests.length}`} testId="financial-savings-requests">
         {sa && <ArchiveViewChips prefix="financial-savings" view={views.savings} setView={setView("savings")} size="sm" />}
         {bulk("savings", d.requests)}
@@ -175,41 +186,64 @@ export default function FinancialTab({ resident, focus }) {
           <Tools key={r.id} sel={sel} on={sa} kind="savings" row={r} onChanged={bump}><Line testId={`financial-savings-request-${r.id}`} right={money(r.amount)}
             main={`${words(r.request_type)} · ${r.status}`} sub={`${r.reason} · requested ${fmt(r.requested_at)} · reviewed ${fmt(r.reviewed_at)} by ${r.reviewed_by?.name || "—"}`} /></Tools>
         )) : <Empty>No savings requests.</Empty>}
-      </Section>
+      </Section>],
+    ["expenses", "Life Pass expenses", ShoppingBag, "comms", "What the resident logged spending in Life Pass",
+      money(d.expenses.this_month_total || 0), `this month · ${d.expenses.expenses.length} logged`, false,
       <Section title={`Expenses logged in Life Pass · ${money(d.expenses.this_month_total || 0)} this month`} testId="financial-app-expenses">
         {sa && <ArchiveViewChips prefix="financial-expenses" view={views.expense} setView={setView("expense")} size="sm" />}
-        {d.expenses.expenses.length ? (
-          <Collapsible label={`${d.expenses.expenses.length} expenses`} testId="financial-app-expenses">
-            {bulk("expense", d.expenses.expenses)}
-            {d.expenses.expenses.map((x) => (
-              <Tools key={x.id} sel={sel} on={sa} kind="expense" row={x} onChanged={bump}><Line testId={`financial-app-expense-${x.id}`} right={money(x.amount)} main={`${words(x.category)} · ${fmt(`${x.spent_on}T12:00:00`)}`} sub={x.note || "—"} /></Tools>
-            ))}
-          </Collapsible>
-        ) : <Empty>No expenses logged in the app.</Empty>}
-      </Section>
+        {bulk("expense", d.expenses.expenses)}
+        {d.expenses.expenses.length ? d.expenses.expenses.map((x) => (
+          <Tools key={x.id} sel={sel} on={sa} kind="expense" row={x} onChanged={bump}><Line testId={`financial-app-expense-${x.id}`} right={money(x.amount)} main={`${words(x.category)} · ${fmt(`${x.spent_on}T12:00:00`)}`} sub={x.note || "—"} /></Tools>
+        )) : <Empty>No expenses logged in the app.</Empty>}
+      </Section>],
+    ["ledger", "Ledger", BookText, "system", inSession ? "Paychecks, savings, line of credit and penalties" : "Every money line, with fix / void / move tools",
+      String(d.ledger?.total ?? rows.length), "entries", false,
       <Section title={inSession ? "Ledger · paychecks, savings, line of credit and penalties" : "Ledger"} testId="financial-ledger">
         {sa && <ArchiveViewChips prefix="financial-ledger" view={views.ledger} setView={setView("ledger")} size="sm" />}
-        {rows.length ? (
-          <Collapsible label={rows.length < (d.ledger.total || 0) ? `Latest ${rows.length} of ${d.ledger.total} entries` : `${rows.length} ${rows.length === 1 ? "entry" : "entries"}`} testId="financial-ledger">
-            {bulk("ledger", rows)}
-            {rows.map((t) => (
-              <Tools key={t.id} sel={sel} on={sa} kind="ledger" row={t} onChanged={bump}><Line testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
-                main={`${words(t.bucket)} · ${words(t.type)}`} sub={`${fmt(t.created_at)} · balance after ${money(t.balance_after ?? 0)}${t.description ? ` · ${t.description}` : ""}`} /></Tools>
-            ))}
-          </Collapsible>
-        ) : <Empty>No ledger entries.</Empty>}
-      </Section>
-      {!inSession && <FeeRows fees={d.fees} />}
+        {bulk("ledger", rows)}
+        {rows.length ? rows.map((t) => (
+          <Tools key={t.id} sel={sel} on={sa} kind="ledger" row={t} onChanged={bump}><Line testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
+            main={`${words(t.bucket)} · ${words(t.type)}`} sub={`${fmt(t.created_at)} · balance after ${money(t.balance_after ?? 0)}${t.description ? ` · ${t.description}` : ""}`} /></Tools>
+        )) : <Empty>No ledger entries.</Empty>}
+        {rows.length < (d.ledger?.total || 0) && <p className="text-[11px] text-nex-muted">Showing the latest {rows.length} of {d.ledger.total}.</p>}
+      </Section>],
+    !inSession && ["fees", "Program fees", Landmark, "content", "Case management slices per verified homework",
+      money(feeTotal), "attributed", false, <FeeRows fees={d.fees} />],
+    ["payouts", "Old platform payouts", History, "system", "Staff session payouts — history only, not payable",
+      String(payouts.length), money(payouts.reduce((a, p) => a + (p.amount || 0), 0)), false,
       <Section title="Staff session payouts · old platform history" testId="financial-legacy-payouts">
-        {payouts.length ? (
-          <Collapsible label={`${payouts.length} records · ${money(payouts.reduce((a, p) => a + (p.amount || 0), 0))} · history only, not payable`} testId="financial-legacy-payouts">
-            {payouts.map((p) => (
-              <Line key={p.id} testId={`financial-legacy-payout-${p.id}`} right={money(p.amount)}
-                main={`${words(p.source)} · ${p.case_manager_name || "—"}`} sub={`${fmt(p.session_date)} · ${p.week_key || ""} · was ${p.legacy_status}${p.amount_resident ? ` · resident share ${money(p.amount_resident)}` : ""}`} />
-            ))}
-          </Collapsible>
-        ) : <Empty>None.</Empty>}
-      </Section>
+        {payouts.length ? payouts.map((p) => (
+          <Line key={p.id} testId={`financial-legacy-payout-${p.id}`} right={money(p.amount)}
+            main={`${words(p.source)} · ${p.case_manager_name || "—"}`} sub={`${fmt(p.session_date)} · ${p.week_key || ""} · was ${p.legacy_status}${p.amount_resident ? ` · resident share ${money(p.amount_resident)}` : ""}`} />
+        )) : <Empty>None.</Empty>}
+      </Section>],
+  ].filter(Boolean);
+  const active = CARDS.find((c) => c[0] === open);
+  return (
+    <div data-testid="financial-tab" className="space-y-6">
+      {sa && <p className="text-[11px] text-nex-muted">Super admins can edit, archive or permanently delete any money line here. Archiving takes it out of balances; unarchiving puts it back.</p>}
+      <div data-testid="financial-balances" className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-4">
+        {BUCKETS.map(([k, l]) => <BalanceTile key={k} k={k} label={l} v={d.balances[k]} />)}
+      </div>
+      {focus?.paycheckId && d.paychecks.some((p) => p.id === focus.paycheckId) && (
+        <Section title="Editing paycheck" testId="financial-focus-paycheck">
+          <ul className="border border-nex-gold/40 rounded-sm"><PaycheckRow pc={d.paychecks.find((p) => p.id === focus.paycheckId)} inCampus startEditing onChanged={changedPc} /></ul>
+        </Section>
+      )}
+      <ReconcilePanel key={`rc-${tick}`} residentId={resident.id} onChanged={bump} />
+      {active ? (
+        <div data-testid={`financial-card-open-${active[0]}`} className="space-y-4">
+          <button type="button" onClick={close} data-testid="financial-cards-back"
+            className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold hover:text-nex-goldbright transition-colors">
+            <ArrowLeft className="h-3.5 w-3.5" /> All finance cards · <span className="text-nex-silver">{active[1]}</span></button>
+          {active[8]}
+        </div>
+      ) : (
+        <div data-testid="financial-cards" className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+          {CARDS.map(([id, label, Icon, tone, desc, stat, note, alert]) => (
+            <CardTile key={id} testid={`financial-card-${id}`} label={label} desc={desc} Icon={Icon} tone={tone} stat={stat} note={note} alert={alert} onOpen={() => setOpen(id)} />))}
+        </div>
+      )}
     </div>
   );
 }

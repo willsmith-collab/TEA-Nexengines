@@ -28,8 +28,8 @@ export const orderBreaks = (split, need) => {
 const blank = () => ({ pay_period_start: "", pay_period_end: "", pay_date: "", hours: "", note: "", employer: "", gross_amount: "", split: Object.fromEntries(KEYS.map(([k]) => [k, ""])) });
 
 /** Staff fill the same paycheck screen the resident uses, with the resident beside them. Counts right away (verified). */
-export default function StaffLogPaycheck({ residentId, onDone, backfill = false, label = "Log paycheck with the resident", where = "in a sit-down session" }) {
-  const [open, setOpen] = useState(false);
+export default function StaffLogPaycheck({ residentId, onDone, backfill = false, label = "Log paycheck with the resident", where = "in a sit-down session", startOpen = false, onCancel }) {
+  const [open, setOpen] = useState(startOpen);
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [owed, setOwed] = useState(0);
@@ -90,7 +90,7 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
         {warn.map((w) => <p key={w} data-testid="ss-pc-waterfall-warn" className="text-[11px] text-yellow-300">{w} · this will show in the Problems Inbox</p>)}
       </div>
       <div className="flex justify-end gap-3">
-        <button type="button" onClick={() => setOpen(false)} data-testid="ss-pc-cancel" className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
+        <button type="button" onClick={() => { setOpen(false); onCancel?.(); }} data-testid="ss-pc-cancel" className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
         <button type="submit" disabled={busy || !(Number(f.gross_amount) > 0) || left !== 0 || (Number(f.split.loan) || 0) > owed + 0.005} data-testid="ss-pc-submit" className={btnGold}>{busy ? "Logging…" : "Log paycheck"}</button>
       </div>
     </form>
