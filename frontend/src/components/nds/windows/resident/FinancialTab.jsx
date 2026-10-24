@@ -166,7 +166,7 @@ export default function FinancialTab({ resident, focus }) {
   // [id, title, Icon, tone, short line, live stat, live note, alert, content]
   const CARDS = [
     canDefer && ["weeks", "Every week of the stay", CalendarRange, "financial", "Rent & case management week by week, Line of Credit",
-      d.dues ? money(d.dues.line_of_credit) : "—", d.dues ? `Line of Credit · ${d.dues.rent_weeks_behind} rent / ${d.dues.cm_weeks_behind} CM wks behind` : "", d.dues && d.dues.line_of_credit > 0,
+      d.dues ? money(d.dues.line_of_credit) : "—", d.dues ? `${d.dues.rent_weeks_behind}R / ${d.dues.cm_weeks_behind}CM wks behind` : "", d.dues && d.dues.line_of_credit > 0,
       <DuesResident rid={resident.id} quiet />],
     staffish && ["log", "Log paycheck", Banknote, "ops", "Enter a paycheck; it fills the payment order for you",
       lastPc ? lastPc.pay_period_end : "None yet", lastPc ? "last pay period" : "", false,
@@ -188,7 +188,7 @@ export default function FinancialTab({ resident, focus }) {
         )) : <Empty>No savings requests.</Empty>}
       </Section>],
     ["expenses", "Life Pass expenses", ShoppingBag, "comms", "What the resident logged spending in Life Pass",
-      money(d.expenses.this_month_total || 0), `this month · ${d.expenses.expenses.length} logged`, false,
+      money(d.expenses.this_month_total || 0), `this month · ${d.expenses.expenses.length}`, false,
       <Section title={`Expenses logged in Life Pass · ${money(d.expenses.this_month_total || 0)} this month`} testId="financial-app-expenses">
         {sa && <ArchiveViewChips prefix="financial-expenses" view={views.expense} setView={setView("expense")} size="sm" />}
         {bulk("expense", d.expenses.expenses)}

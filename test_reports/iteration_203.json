@@ -1,0 +1,52 @@
+{
+  "summary": "Frontend-only test of the new resident Financial page layout: 5 KPI-style balance tiles plus a grid of finance cards that open into sections. Tested as SA on James Shaw (ab858666) in the Campus Residents window, in a sit-down session, and in the Finance Report side panel (resident-money-panel). Also tested a focused paycheck link from Problems Inbox, mobile at 390px, and a partner smoke test. All requested features work. A few minor design and UX notes are listed below.",
+  "verified": [
+    "financial-balances shows 5 tiles financial-balance-{checking,savings,loan,escrow,program_fee} with -value. Cash in Hand $402.63, Savings $486.41, Line of Credit · ledger $1,529.55 'OWED', Rent $40.00, Case Management $1,257.50, the last two labelled 'balance'. Negative Rent/CM showing 'due this week' + amber was checked in code only; no resident with a negative balance was at hand",
+    "All 9 cards appear with -live lines: weeks '$1,149.55 LINE OF CREDIT · 7 RENT / 3 CM WKS BEHIND', log '2026-10-16 LAST PAY PERIOD', move '$402.63 CASH IN HAND', paychecks '18 ALL REVIEWED', savings '3 · 0 PENDING', expenses '$0.00 THIS MONTH · 0 LOGGED', ledger '109 ENTRIES', fees '$1,132.50 ATTRIBUTED', payouts '34 · $1,530.00'",
+    "Each card opens financial-card-open-{id}. The back button reads 'All finance cards · <name>' and returns to the grid, checked for all 7 content cards",
+    "Weeks card shows the DuesResident Line of Credit totals and week cards. Paychecks card shows the Active/Archived/All chips, Select all and PaycheckRow tools (Ledger correction / Void). Ledger card shows 109 rows, each with Edit/Archive/Delete",
+    "Log paycheck card opens straight into ss-log-paycheck-form, with no ss-log-paycheck-open inside the card. ss-pc-cancel returns to the grid. Submitting a TEST_ $10 paycheck returned to the grid: Paychecks went 18 -> 19, the log card showed 2026-12-13 and ledger entries went 109 -> 110. The test paycheck was then deleted via records/remove and balances returned to their original values (LOC 1149.55)",
+    "Move money card opens straight into move-money-form. move-money-cancel returns to the grid",
+    "Sit-down session (Money step -> rent area) shows the same 5 tiles and 8 cards. Program fees is hidden in sessions by design. The ledger title is the session one, with 63 entries. Log paycheck opens the form directly there too. The draft check-in created by the session was deleted",
+    "Finance Report -> flow-open-dues -> flow-dues-res-panel-{rid} -> resident-money-panel shows 5 tiles and 9 cards. Opening a card and going back works",
+    "Focused paycheck: Problems Inbox -> How to fix -> Take me there -> resident-card-financial shows 'EDITING PAYCHECK' (Holly Marcus flagged Core Linen paycheck) above financial-cards, with the edit form open",
+    "Mobile 390px: tiles and cards fall to 1 column. Tab scrollWidth equals clientWidth (350), the page scrollWidth is 390, no tile overflows and the log form does not overflow",
+    "No page errors in any run"
+  ],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Focused paycheck deep link (fixGuides/fixFlows campus(rid,'financial',{paycheckId}) and PaychecksTab editInCampus)", "issue": "ResidentDetail ignores focus.tab, so the link lands on the resident card grid and the user must tap the Financial card before 'Editing paycheck' appears. This existed before this change because the card grid always shows first, but it is an extra step for a link that says 'Open the paycheck'. Consider initialising tab from focus.tab when focus.paycheckId is set.", "affected_selectors": ["resident-card-financial", "financial-focus-paycheck"]}
+    ],
+    "design_issues": [
+      {"screen": "Financial cards grid", "issues": ["The weeks card live note gets truncated at desktop and mobile widths ('LINE OF CREDIT · 7 RENT / 3 CM …'), cutting off the weeks-behind info. Consider wrapping, or a shorter note such as '7R / 3CM wks behind'", "The expenses note is also truncated ('THIS MONTH · 0 LOGG…')"]},
+      {"screen": "Finance Report side panel (resident-money-panel)", "issues": ["Balance tile labels render in title-case body font ('Cash in Hand', 'Line of Credit · ledger') instead of the gold mono uppercase .nds-label used in the window version, so the two do not match"]},
+      {"screen": "Mobile 390px Financial", "issues": ["The 5 balance tiles stack one per row at about 150px each, so roughly 800px of scrolling comes before the cards. A 2-column compact grid on small screens would match the KPI pulse better"]},
+      {"screen": "Balances vs weeks card", "issues": ["The 'Line of Credit · ledger' tile shows $1,529.55 while the 'Every week of the stay' card shows a Line of Credit of $1,149.55. Two different LOC numbers on one screen may confuse staff; consider a short explanation"]}
+    ]
+  },
+  "critical_code_review_comments": [
+    "FinancialTab fetches /paychecks itself and PaycheckList fetches it again, so every load makes the same request twice. PaycheckList is also keyed on tick, so it remounts on every bump and its Active/Archived view resets to Active after any change",
+    "The Paychecks card count is pcs.length, which includes the focused paycheck. The opened section title uses list.length, which hides it (hideId). With a focus link the counts differ by 1 (card 19, section 18)",
+    "Opening a card does not scroll its content into view. ReconcilePanel sits between the tiles and the grid, so on a long page the opened section can start below the fold",
+    "The open card state is not reset when the resident prop changes. That is fine in ResidentDetail, which remounts, but in the Finance Report panel, if it reuses FinancialTab for a different resident without a key, the previous card would stay open. Consider adding key={resident.id}",
+    "FinancialTab.jsx is 249 lines; fine"
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "Optional: make the focus.paycheckId deep link open the Financial tab directly by using focus.tab as the initial tab in ResidentDetail",
+    "Fix truncation of the weeks and expenses live notes on the finance cards",
+    "Make the balance tile label style match in resident-money-panel",
+    "Consider a 2-column balance tile grid on mobile",
+    "Minor: remove the duplicate /paychecks fetch, and keep the Paychecks card count consistent with hideId"
+  ],
+  "updated_files": ["/app/test_reports/iteration_203.json"],
+  "success_rate": {"backend": "N/A (frontend only)", "frontend": "100% of requested flows; Partner view only smoke-tested"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810; QA Partner qa.partner@theexchangealliance.org PIN 123456 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Created 1 TEST_CardsEmployer $10 paycheck (25063004-…) for James Shaw and deleted it via POST /api/fin/statements/records/remove action=delete; balances confirmed back to the originals. The sit-down session created draft check-in 2426c934-… in re_checkins, which was deleted. /tmp/clean.py was NOT run because it wipes ALL fin_assessments.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Financial layout: financial-balances (5 tiles) + financial-cards (9 tiles, -live). Opening a card gives financial-card-open-{id}, financial-cards-back returns. Paths: Campus (nds-cap-pop-cap_00 -> search -> campus-resident-row -> resident-card-financial); session (start-session-{rid} -> ss-step-money -> ss-area-toggle-rent if collapsed); Finance Report (nds-cap-pop-cap_fin_15 -> flow-open-dues -> flow-dues-res-panel-{rid}); focus link (problems-badge -> 'How to fix' -> problem-fix-…-go -> resident-card-financial). Starting a session creates a draft re_checkins row; delete it afterwards. QA Partner has 0 assigned residents, so PartnerFinance cannot be tested end to end. Caution: /tmp/clean.py deletes every fin_assessments document.",
+  "rca of the issue": "Focus deep link: ResidentDetail useState(null) for tab plus useEffect(() => setTab(null), [residentId]), and focus.tab is never read. The card-grid-first design, added in commit fee4027, means the deep link stops at the grid."
+}

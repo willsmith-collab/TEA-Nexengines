@@ -51,8 +51,10 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
               <VerticalSelector />
 
               <main className="w-full max-w-[1920px] mx-auto px-6 lg:px-10 py-6 flex flex-col gap-4">
+                {/* Tiers 1-3 sit side by side while folded; an open tier takes the full row. */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start" data-testid="nds-tier-row">
                 {/* Tier 1 — KPI stack (real-time pulse + platform ops) inside one accordion */}
-                {!limited && <Section scope="nds_root" id="tier_1_kpi_feed">
+                {!limited && <Section scope="nds_root" id="tier_1_kpi_feed" className="min-w-0 lg:[&:has([aria-expanded=true])]:col-span-3 lg:[&:has([aria-expanded=true])]:order-last">
                   <AccordionSection id="kpi" kicker="// TIER 1" title="Live KPIs · Real-time pulse + Platform ops">
                     <div className="flex flex-col gap-6">
                       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_360px] gap-6">
@@ -66,7 +68,7 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                 </Section>}
 
                 {/* Tier 2 — 10-Step Revenue Flow */}
-                {!limited && <Section scope="nds_root" id="tier_2_ten_step">
+                {!limited && <Section scope="nds_root" id="tier_2_ten_step" className="min-w-0 lg:[&:has([aria-expanded=true])]:col-span-3 lg:[&:has([aria-expanded=true])]:order-last">
                   <AccordionSection id="flow" kicker="// TIER 2" title={demoMode ? "10-Step Revenue Flow · Universal lifecycle" : "10-Step Impact Flow · Resident lifecycle"}>
                     {demoMode ? <TenStepRevenueFlow /> : <ImpactFlow />}
                   </AccordionSection>
@@ -74,12 +76,14 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
 
                 {/* Tier 3 — Resident Dashboard (Sanctuary pills totaled by engine) */}
                 {!demoMode && (
-                  <Section scope="nds_root" id="tier_3_ten_step_b">
+                  <Section scope="nds_root" id="tier_3_ten_step_b" className="min-w-0 lg:[&:has([aria-expanded=true])]:col-span-3 lg:[&:has([aria-expanded=true])]:order-last">
                     <AccordionSection id="flow_b" kicker="// TIER 3" title="Resident Dashboard · Every resident at a glance">
                       <ResidentDashboard />
                     </AccordionSection>
                   </Section>
                 )}
+
+                </div>
 
                 {/* Optional child injection (legacy dashboard blocks) */}
                 {children && (
