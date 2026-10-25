@@ -11,12 +11,12 @@ const L = ({ t, children }) => <label className="block space-y-1"><span classNam
 function Owed({ o }) {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" data-testid="pay-ll-owed">
-      {[["Rent collected", o.rent_collected], ["Paid to landlord", o.landlord_paid], ["Deductions (Wi-Fi etc.)", o.deducted], ["Owed to landlord", o.owed_to_landlord]].map(([k, v], i) => (
+      {[["Rent collected", o.rent_collected], ["Paid to landlord", o.landlord_paid], ["Costs landlord reimburses (Wi-Fi etc.)", o.deducted], ["Owed to landlord", o.owed_to_landlord]].map(([k, v], i) => (
         <div key={k} className={`p-2 rounded-sm border ${i === 3 ? "border-nex-gold/50" : "border-white/10"}`}>
           <div className="text-[10px] text-nex-muted">{k}</div>
           <div className={`font-mono text-sm ${i === 3 ? "text-nex-gold" : "text-nex-silver"}`} data-testid={`pay-ll-owed-${i}`}>{money(v)}</div>
         </div>))}
-      <div className="col-span-full text-[10px] text-nex-muted">Since {o.since}. Owed = rent collected − paid to landlord − deductions. Paying the owed amount clears the records to zero.</div>
+      <div className="col-span-full text-[10px] text-nex-muted">Since {o.since}. Owed = rent collected − paid to landlord − costs we paid that the landlord reimburses by taking them off rent. Paying the owed amount clears the records to zero.</div>
     </div>
   );
 }

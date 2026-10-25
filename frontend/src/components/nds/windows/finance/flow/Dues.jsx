@@ -70,7 +70,7 @@ function LandlordBox({ d, p, label }) {
     <div data-testid="flow-dues-landlord" className={`p-4 rounded-md border border-white/10 bg-white/[0.03] col-span-2 ${open ? "xl:col-span-2" : "xl:col-span-1"}`}>
       <div className="nds-label-dim text-[9px]">Rent owed to landlord · this {label}</div>
       <div className="font-mono text-xl tabular-nums text-orange-200" data-testid="flow-dues-landlord-owed">{money(p.owed_to_landlord)}</div>
-      <div className="text-[11px] text-nex-muted mt-0.5" data-testid="flow-dues-landlord-math">Rent collected {money(p.rent_collected)} − checks to Kingston Hilton {money(p.landlord_paid)}{p.deducted ? ` − Wi-Fi & costs paid first ${money(p.deducted)}` : ""}</div>
+      <div className="text-[11px] text-nex-muted mt-0.5" data-testid="flow-dues-landlord-math">Rent collected {money(p.rent_collected)} − checks to Kingston Hilton {money(p.landlord_paid)}{p.deducted ? ` − costs the landlord reimburses (Wi-Fi etc.) ${money(p.deducted)}` : ""}</div>
       <div className="text-[11px] text-nex-muted" data-testid="flow-dues-landlord-running">Running total since {day(d.since)}: <span className="font-mono text-orange-200">{money(d.owed_to_landlord)}</span>{d.report ? ` · report through ${d.report.range_end}` : ""}</div>
       <button type="button" onClick={() => setOpen(!open)} data-testid="flow-dues-landlord-toggle" className="mt-2 flex items-center gap-1 text-[11px] text-nex-gold hover:underline">
         {open ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}{open ? "Hide" : "Show"} {checks.length} checks & deductions this {label}</button>
