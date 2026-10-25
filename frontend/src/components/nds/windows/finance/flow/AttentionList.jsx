@@ -24,7 +24,7 @@ const target = (x) => (["archived", "negative"].includes(x.kind) ? null : x.kind
 const KIND = { vendor_variance: ["Vendor check difference", Scale, "yellow"], duplicate: ["Possible duplicate", Copy, "orange"], split: ["Split doesn't add up", Scale, "yellow"], negative: ["Below $0", TrendingDown, "red"],
   archived: ["Archived resident", UserX, "purple"], clearinghouse: ["Clearinghouse", Landmark, "blue"], overdue: ["Overdue", AlertTriangle, "red"] };
 
-function Item({ x, onOpen, onReviewed }) {
+function Item({ x, onOpen, onReviewed, picked, onPick }) {
   const [label, Icon, tone] = KIND[x.kind];
   const [busy, setBusy] = useState(false);
   const { openWindow } = useFloatingWindows();
@@ -51,8 +51,9 @@ function Item({ x, onOpen, onReviewed }) {
   };
   const canEdit = x.source?.collection === "paychecks" || x.txn_ids?.length;
   return (
-    <div data-testid={`flow-att-${x.kind}`} className="p-4 rounded-md border border-white/10 bg-white/[0.02] space-y-3">
+    <div data-testid={`flow-att-${x.kind}`} className={`p-4 rounded-md border space-y-3 ${picked ? "border-nex-gold/60 bg-nex-gold/[0.04]" : "border-white/10 bg-white/[0.02]"}`}>
       <div className="flex items-start gap-3">
+        <input type="checkbox" checked={picked} onChange={() => onPick(x.key)} data-testid={`flow-att-pick-${x.key}`} aria-label="Select" className="mt-1 h-4 w-4 accent-[#D4AF37] shrink-0 cursor-pointer" />
         <Icon className="h-4 w-4 mt-0.5 text-nex-gold shrink-0" />
         <div className="flex-1 min-w-0"><div className="text-nex-silver font-medium">{x.title}</div><div className="text-xs text-nex-muted line-clamp-2" title={x.detail}>{[x.resident_name, x.detail].filter(Boolean).join(" · ")}</div></div>
         <Chip tone={tone}>{label}</Chip>
@@ -70,10 +71,44 @@ function Item({ x, onOpen, onReviewed }) {
   );
 }
 
+/** Select-many bar: Archive / Delete what each picked alert points at (same targets as its own buttons), or mark them fine. */
+function BulkBar({ shown, picked, setPicked, onDone }) {
+  const [busy, setBusy] = useState(false);
+  const sel = shown.filter((x) => picked.includes(x.key));
+  const act = sel.filter((x) => target(x));
+  const lines = act.reduce((n, x) => n + target(x)[1].length, 0);
+  const run = async (fn, okMsg) => {
+    setBusy(true);
+    let ok = 0, bad = 0;
+    for (const x of fn === "fine" ? sel : act) {
+      try { await (fn === "fine" ? finApi.post("/flow/review", { key: x.key, note: okMsg }) : remove(target(x), fn, okMsg)); ok += 1; } catch { bad += 1; }
+    }
+    setBusy(false);
+    (bad ? toast.warning : toast.success)(`${ok} done${bad ? ` · ${bad} couldn't be changed` : ""}`);
+    onDone();
+  };
+  const doArchive = () => { const n = window.prompt(`Archive ${lines} item(s) behind ${act.length} alert(s)? They come out of balances. Reason (optional):`, ""); if (n !== null) run("archive", n || "Archived from Needs attention (bulk)"); };
+  const doDelete = () => { if (window.prompt(`Permanently delete ${lines} item(s) behind ${act.length} alert(s)? For duplicates only the extra copies go. Type DELETE to confirm.`, "") === "DELETE") run("delete", "Deleted from Needs attention (bulk)"); };
+  const doFine = () => { const n = window.prompt(`Mark ${sel.length} alert(s) as fine? Note (optional):`, ""); if (n !== null) run("fine", n || "Reviewed in bulk"); };
+  const allOn = shown.length > 0 && shown.every((x) => picked.includes(x.key));
+  return (
+    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 p-2 rounded-sm border border-white/15 bg-[#0B1220]" data-testid="flow-att-bulk">
+      <label className="flex items-center gap-2 text-xs text-nex-silver cursor-pointer"><input type="checkbox" checked={allOn} onChange={() => setPicked(allOn ? [] : shown.map((x) => x.key))} data-testid="flow-att-pick-all" className="h-4 w-4 accent-[#D4AF37]" />Select all shown</label>
+      <span className="text-xs text-nex-muted" data-testid="flow-att-picked-count">{sel.length} picked{sel.length && act.length < sel.length ? ` · ${sel.length - act.length} can only be marked fine` : ""}</span>
+      <span className="ml-auto flex flex-wrap gap-2">
+        <button type="button" disabled={busy || !act.length} onClick={doArchive} data-testid="flow-att-bulk-archive" className={`${btnGold} inline-flex items-center gap-1`}><Archive className="h-3 w-3" /> Archive selected</button>
+        <button type="button" disabled={busy || !act.length} onClick={doDelete} data-testid="flow-att-bulk-delete" className="px-3 py-1.5 rounded-sm border border-red-400/40 text-red-300 font-mono text-[10px] uppercase tracking-[0.14em] inline-flex items-center gap-1 hover:bg-red-500/10 disabled:opacity-40"><Trash2 className="h-3 w-3" /> Delete selected</button>
+        <button type="button" disabled={busy || !sel.length} onClick={doFine} data-testid="flow-att-bulk-fine" className={`${btnGreen} inline-flex items-center gap-1`}><CheckCircle2 className="h-3 w-3" /> {busy ? "Working…" : "It's fine"}</button>
+      </span>
+    </div>
+  );
+}
+
 /** Everything that looks out of place this month, with a way into each entry. */
 export function AttentionList({ params, onOpen, onChanged }) {
   const [state, load] = useLoad(() => finApi.get("/flow/attention", params), []);
   const [kind, setKind] = useState("all");
+  const [picked, setPicked] = useState([]);
   if (state.loading && !state.data) return <Loading testid="flow-att-loading" label="Checking…" />;
   if (state.error) return <ErrorBox testid="flow-att-error" error={state.error} onRetry={load} />;
   const items = state.data.items;
@@ -86,7 +121,9 @@ export function AttentionList({ params, onOpen, onChanged }) {
       <div className="flex flex-wrap gap-1.5">{[["all", `All · ${items.length}`], ...Object.keys(KIND).filter((k) => counts[k]).map((k) => [k, `${KIND[k][0]} · ${counts[k]}`])].map(([k, l]) => (
         <button key={k} type="button" onClick={() => setKind(k)} data-testid={`flow-att-filter-${k}`} className={`px-2.5 py-1 rounded-full border font-mono text-[9px] tracking-[0.16em] uppercase ${kind === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted"}`}>{l}</button>))}</div>
       <p className="text-xs text-nex-muted">{shown.length} item{shown.length === 1 ? "" : "s"} · {money(total)} involved</p>
-      <div className="grid gap-3 lg:grid-cols-2">{shown.map((x) => <Item key={x.key} x={x} onOpen={onOpen} onReviewed={() => { load(); onChanged(); }} />)}</div>
+      <BulkBar shown={shown} picked={picked} setPicked={setPicked} onDone={() => { setPicked([]); load(); onChanged(); }} />
+      <div className="grid gap-3 lg:grid-cols-2">{shown.map((x) => <Item key={x.key} x={x} onOpen={onOpen} picked={picked.includes(x.key)}
+        onPick={(k) => setPicked((p) => (p.includes(k) ? p.filter((y) => y !== k) : [...p, k]))} onReviewed={() => { load(); onChanged(); }} />)}</div>
     </div>
   );
 }
