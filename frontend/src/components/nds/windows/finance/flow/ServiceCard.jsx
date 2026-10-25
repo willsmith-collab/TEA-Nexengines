@@ -12,7 +12,7 @@ export function ServiceCard({ params, per }) {
     <div data-testid="flow-service-card" className="p-5 rounded-md border border-emerald-400/20 bg-emerald-500/[0.03] space-y-3">
       <div className="flex items-center gap-2"><HandHeart className="h-4 w-4 text-emerald-300" />
         <span className="font-serif text-nex-silver">Subsidized Service Delivery</span>
-        <span className="text-[11px] text-nex-muted">· verified pillars this {per} · tracking only, no cash</span></div>
+        <span className="text-[11px] text-nex-muted">· verified pillars {per === "all time" ? "in all time" : `this ${per}`} · tracking only, no cash</span></div>
       {!d ? <div className="text-xs text-nex-muted">Loading…</div> : (<>
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 text-sm">
           <div><div className="nds-label-dim text-[9px]">Service value delivered</div><div className="font-mono text-emerald-300" data-testid="flow-service-total">{money(d.total)}</div></div>

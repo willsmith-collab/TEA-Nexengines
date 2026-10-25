@@ -7,6 +7,7 @@ import hmac
 import io
 import logging
 import os
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
@@ -100,6 +101,7 @@ async def check_and_tag(db, audit: dict, phone: Optional[str]) -> bool:
     audit["history"] = [{"status": "queued", "at": audit["at"]}]
     if not phone:
         return True
+    phone = normalize_e164(phone) or phone
     pref = await db[PREFS].find_one({"phone": phone}, {"_id": 0})
     if pref and (pref.get("opted_out") or pref.get("sms_on") is False):
         audit["status"] = "skipped_sms_off"
@@ -236,7 +238,8 @@ def build(db, get_user, sms_engine) -> APIRouter:
     def log_q(q, status, type_, trigger, date_from, date_to, person):
         flt = {}
         if q:
-            flt["$or"] = [{"recipient_name": {"$regex": q, "$options": "i"}}, {"recipient_phone": {"$regex": "".join(c for c in q if c.isdigit()) or q}}]
+            rx = re.escape(q)
+            flt["$or"] = [{"recipient_name": {"$regex": rx, "$options": "i"}}, {"recipient_phone": {"$regex": re.escape("".join(c for c in q if c.isdigit()) or q)}}]
         if status:
             flt["status"] = {"$in": {"sent": list(SENT), "delivered": ["delivered"], "failed": list(FAILED), "skipped": ["skipped_sms_off", "skipped_optout", "skipped_quiet", "skipped_disabled", "skipped_no_phone"]}.get(status, [status])}
         if type_:
@@ -394,6 +397,8 @@ def build(db, get_user, sms_engine) -> APIRouter:
     @r.get("/rules/{trigger}/preview")
     async def preview(trigger: str, user=Depends(get_user)):
         need(can_manage(user))
+        if trigger not in TRIGGERS:
+            raise HTTPException(status_code=404, detail="Unknown trigger")
         rule = await db[RULES].find_one({"trigger": trigger}, {"_id": 0}) or {"trigger": trigger, "audience": {"kind": "all_residents"}, "day": TRIGGERS[trigger]["day"], "time": TRIGGERS[trigger]["time"]}
         prefs = {p["phone"]: p async for p in db[PREFS].find({}, {"_id": 0})}
         rows = []

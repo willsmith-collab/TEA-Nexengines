@@ -28,6 +28,7 @@ export function SmsPeople() {
   };
   if (!rows) return <Box><Loading testid="sms-people-loading" /></Box>;
   const q = f.q.toLowerCase();
+  const share = rows.reduce((m, x) => (x.phone ? { ...m, [x.phone]: (m[x.phone] || 0) + 1 } : m), {});
   const shown = rows.filter((x) => (!q || x.name.toLowerCase().includes(q) || (x.phone || "").includes(q.replace(/\D/g, "") || "~")) && (!f.type || x.type === f.type) && (!f.state || x.state === f.state));
   const pickable = shown.filter((x) => x.state !== "no_phone");
   return (
@@ -60,6 +61,7 @@ export function SmsPeople() {
                 {x.changed_at && <> · changed by {x.changed_by?.name || "—"} {when(x.changed_at)}{x.note ? ` · ${x.note}` : ""}</>}
               </div>
               {x.opted_out && <div className="text-[11px] text-red-300" data-testid={`sms-person-stop-${x.key}`}>Replied STOP · They must reply START</div>}
+              {x.phone && share[x.phone] > 1 && <div className="text-[11px] text-amber-300/80" data-testid={`sms-person-shared-${x.key}`}>Shares this number with {share[x.phone] - 1} other {share[x.phone] > 2 ? "people" : "person"} · the switch changes all of them</div>}
             </div>
             <Switch checked={x.state === "on"} disabled={x.state === "no_phone" || x.opted_out} onCheckedChange={(v) => flip([x.key], v)} data-testid={`sms-person-switch-${x.key}`} aria-label={`SMS for ${x.name}`} />
           </div>))}

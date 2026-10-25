@@ -2,8 +2,9 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/auth";
 import { Switch } from "@/components/ui/switch";
-import { btnGold, field, when } from "@/components/nds/windows/finance/parts";
+import { btnGold, field } from "@/components/nds/windows/finance/parts";
 
+const et = (v) => `${new Date(v).toLocaleString([], { timeZone: "America/New_York", dateStyle: "medium", timeStyle: "short" })} ET`;
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 function Rule({ r, canEdit, onSaved }) {
@@ -19,7 +20,7 @@ function Rule({ r, canEdit, onSaved }) {
     <div data-testid={`sms-rule-${r.trigger}`} className="p-3 rounded-sm border border-white/10 space-y-2">
       <div className="flex items-center gap-3">
         <span className="flex-1 text-sm text-nex-silver font-semibold">{r.label}</span>
-        {r.next_at && <span className="text-[10px] text-nex-muted">next {when(r.next_at)}</span>}
+        {r.next_at && <span className="text-[10px] text-nex-muted">next {et(r.next_at)}</span>}
         <Switch checked={!!f.enabled} disabled={!canEdit} onCheckedChange={(v) => { const n = { ...f, enabled: v }; setF(n); save(n); }} data-testid={`sms-rule-switch-${r.trigger}`} />
       </div>
       <div className="flex flex-wrap gap-2 text-xs">
@@ -37,7 +38,7 @@ function Rule({ r, canEdit, onSaved }) {
         <button type="button" onClick={preview} data-testid={`sms-rule-preview-${r.trigger}`} className={btnGold}>Preview who would get this next</button>
       </div>
       {pv && <div data-testid={`sms-rule-preview-list-${r.trigger}`} className="text-[11px] text-nex-muted max-h-40 overflow-y-auto">
-        <div className="text-nex-silver">{pv.will_send} of {pv.people.length} would get it{pv.next_at ? ` · ${when(pv.next_at)}` : ""}</div>
+        <div className="text-nex-silver">{pv.will_send} of {pv.people.length} would get it{pv.next_at ? ` · ${et(pv.next_at)}` : ""}</div>
         {pv.people.map((p, i) => <div key={i}>{p.name} · {p.phone || "—"} · {p.status}</div>)}</div>}
     </div>
   );

@@ -113,7 +113,7 @@ function Home({ d, go, params }) {
         dues: <DuesCard s={dues} onOpen={() => go({ v: "dues" })} />,
         statements: all ? pick("statements") : <StatementCard onOpen={() => go({ v: "statements" })} />,
         portal: all ? pick("portal") : <PortalCard onOpen={() => go({ v: "portal" })} />,
-        service: <ServiceCard params={params} per={d.kind} />,
+        service: <ServiceCard params={params} per={per} />,
       }[id])} />
       <section className="space-y-3">
         <h3 className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-gold">Where the money moved · tap a card to see every entry</h3>

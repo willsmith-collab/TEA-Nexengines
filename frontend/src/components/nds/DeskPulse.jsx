@@ -16,12 +16,14 @@ function usePulse(kind, params = null, live = false) {
   const [s, setS] = useState({ loading: true, tiles: {}, error: null, busy: false });
   const key = JSON.stringify(params);
   const skip = params?.only === "";
+  const seq = React.useRef(0);
   const load = useCallback(() => {
     if (skip) { setS({ loading: false, tiles: {}, error: null, busy: false }); return Promise.resolve(); }
+    const n = ++seq.current;
     setS((x) => ({ ...x, busy: true }));
     return apiClient.get(`/desk/pulse/${kind}`, { params: params || {} })
-      .then(({ data }) => setS({ loading: false, tiles: data.tiles || {}, range: data.range, error: null, busy: false }))
-      .catch((e) => setS((x) => ({ ...x, loading: false, busy: false, error: e?.response?.data?.detail || "Couldn't load these numbers" })));
+      .then(({ data }) => { if (n === seq.current) setS({ loading: false, tiles: data.tiles || {}, range: data.range, error: null, busy: false }); })
+      .catch((e) => { if (n === seq.current) setS((x) => ({ ...x, loading: false, busy: false, error: e?.response?.data?.detail || "Couldn't load these numbers" })); });
   }, [kind, key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
   useEffect(() => {

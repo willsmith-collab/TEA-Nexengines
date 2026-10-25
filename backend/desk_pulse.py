@@ -161,8 +161,10 @@ def build(db, get_user) -> APIRouter:
             out["total_cash"] = {"value": s["in"], "sub": f"{rg['label']} · same as Finance Report Money in"}
         if want & {"rent_paid", "cm_paid", "loc_paid"}:
             c = await FLOW["collected"](rg["from"], rg["to"])
+            hint = "Ledger money posted in this period. The Rent & case management board counts by the week owed, so its numbers can differ."
             for k, ck, what in (("rent_paid", "rent", "into Rent"), ("cm_paid", "cm", "into Case Management"), ("loc_paid", "loc", "paid toward Line of Credit")):
-                out[k] = {"value": c[ck], "sub": f"{rg['label']} · {what}"}
+                if k in want:
+                    out[k] = {"value": c[ck], "sub": f"{rg['label']} · {what}", "hint": hint}
         return {"tiles": out, "range": rg}
 
     @r.get("/partners")

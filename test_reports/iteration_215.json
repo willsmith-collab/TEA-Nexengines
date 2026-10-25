@@ -1,0 +1,53 @@
+{
+  "summary": "Backend + frontend test of the SA desk Money & Operations cash row, Finance Engine KPI pulse Week/Month/All, Finance Report All time mode, user prefs, and SMS panel (log/people/rules). Backend: 21/24 pytest pass. All three money checks hold: cash total_cash == /fin/flow summary.in for week (0), month Oct 2026 (13039.13) and all time (101819.35), and KPI money_in/out/internal match the flow summary. 3 failures: SMS log search with regex characters returns 500, unknown-trigger preview returns 500, and /desk/pulse/cash only=rent_paid returns all 3 bucket tiles. Frontend: Money row order, caption, toggle + range label, Arrange tray with Add back (adds to END) and Hide, Finance pulse toggle + range + Open in Finance Report, All time pick-period tiles, SMS window with 3 cards, no-phone switches disabled, log row detail, rule preview, partner hides all of it: all work. Found an intermittent stale-response race: after reload the toggle showed WEEK but cards and report showed the MONTH range (1 of 5 reloads).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/sms/log?q=( (also /sms/log.csv)", "issue": "500. log_q passes the raw search into Mongo $regex, which fails with 'Regular expression is invalid: missing closing parenthesis'. Fix: use re.escape(q)."},
+      {"endpoint": "GET /api/sms/rules/{trigger}/preview", "issue": "Unknown trigger gives 500 (KeyError TRIGGERS[trigger]) instead of 404. save_rule already checks this; add the same check here."},
+      {"endpoint": "GET /api/desk/pulse/cash?only=rent_paid", "issue": "Returns rent_paid, cm_paid and loc_paid. Any one of the 3 bucket ids adds all 3 (one shared collected() query). The extra tiles aren't shown, but the response doesn't honor only=. Filter out to want."},
+      {"endpoint": "GET /api/nex-os/kpis & /api/nex-os/live-feed (public router, no auth)", "issue": "Finance totals (Money in/out/internal and now ALL TIME, plus ledger rows) are served without authentication for any period=. 'Non-SA keep 30d' is only enforced in the frontend. Consider requiring auth for the finance_engine vertical, or at least SA for period != 30d."},
+      {"endpoint": "sms_engine.send -> sms_panel.check_and_tag", "issue": "Switch lookup uses the raw recipient_phone with no E.164 normalize. Callers in server.py:438/3300 and crm.py:588 pass phones that may not be normalized, so a STOP'd person could still be texted. Normalize inside check_and_tag."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "lib/nexOs.jsx reloadLive (KPI pulse) + DeskPulse usePulse", "issue": "Stale-response race. On mount, kpis is requested with the fallback 'month', then again with the server pref ('week') once /me/prefs resolves. Both requests run at the same time and whichever comes back last wins. Seen once: toggle WEEK highlighted, but the range label, KPI cards and 'Open in Finance Report' all showed Oct 1-31 (month). usePulse has the same problem when toggling quickly (All time is the slow query). Fix: request sequence id or AbortController, ignore out-of-date responses, and/or wait for prefs to load before the first fetch.", "selector": "[data-testid=nds-pulse-range], [data-testid=nds-pulse-period-toggle-week]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance Report · All time", "issues": ["Rent & case management card still says 'RENT COLLECTED · THIS MONTH', 'OWED TO LANDLORD · THIS MONTH', 'Late this month' in All time mode", "Subsidized Service Delivery subtitle reads 'verified pillars this all' (grammar from mode string)"]},
+      {"screen": "Desk Money row", "issues": ["Currency format is inconsistent: $0.00 / $175.00 vs $13,039 (no cents) for larger values", "Rent/CM/LOC Collected all-time ($4,136 / $2,992) are far below the Finance Report's own Rent & case management 'collected' ($39,971 / $34,847) and Line of credit repaid. For Oct: desk Rent $2,100.55 vs dues board $3,250.55, CM $1,831.25 vs $2,600, LOC $1,186.51 vs report 'Line of credit repaid' $1,992. Definitions differ on purpose (only real credits, only loan_repaid), but SAs will see conflicting 'collected' numbers. Confirm this is intended, or add a hint."]},
+      {"screen": "SMS · When to send", "issues": ["Preview 'next' time is shown in browser local time (showed 'Oct 25, 2026, 10:00 PM' for an 18:00 ET rule in a UTC browser). Format it in ET to match the quiet-hours copy."]},
+      {"screen": "SMS · Who gets SMS", "issues": ["Switch state is keyed by phone, so 'Andrew McDonald' (partner) and 'Andrew T. McDonald, J.D.' (staff) share +19197371956 and flip together. Worth a note in the UI."]},
+      {"screen": "Arrange tiles", "issues": ["The Hide button on wiggling tiles fails Playwright's 'element is not stable' check (it needed dispatch_event). Real users are fine. Low priority."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_desk_cash_sms.py", "/app/test_reports/pytest/pytest_iter215.xml"],
+  "action_items": [
+    "re.escape the SMS log search q (500 on '(' etc.)",
+    "Return 404 for an unknown trigger in /sms/rules/{trigger}/preview",
+    "Make /desk/pulse/cash only= return only the requested ids",
+    "Fix the stale-response race in nexOs reloadLive and DeskPulse usePulse (sequence guard / abort; wait for prefs before the first fetch)",
+    "Fix All time labels in the Finance Report Rent & case management card ('THIS MONTH') and Subsidized 'this all'",
+    "Normalize the phone in check_and_tag before the switch lookup",
+    "Consider auth on the public /nex-os/kpis and /live-feed for the finance_engine vertical (all-time money is exposed without auth)",
+    "Confirm the Rent/CM/LOC Collected definitions vs the Finance Report dues 'collected' figures (big differences) and maybe add a hint"
+  ],
+  "critical_code_review_comments": [
+    "sms_panel.log_q: unescaped $regex from user input (500 and regex DoS risk)",
+    "sms_panel.preview: TRIGGERS[trigger] KeyError when the trigger is unknown",
+    "nex_os public_kpis/public_live_feed: no auth on finance totals; period isn't role-limited on the server",
+    "usePulse/reloadLive: no guard against out-of-order responses",
+    "sms_panel.people() is called fully (decrypting every resident phone) on each /log, /people, /toggle and /preview. Fine at 51 people, but cache or limit it later",
+    "A verified $400 paycheck 697e7938 on test resident test-video-qa-0001 (Oct 25) is still live. Its splits count as Rent $175 / CM $100 this week while Money in shows 0 (it has no paycheck income row). Probably left over from E1's testing; void it if it isn't wanted."
+  ],
+  "updated_files": ["/app/backend/tests/test_desk_cash_sms.py"],
+  "success_rate": {"backend": "87.5% (21/24)", "frontend": "95% (all requested flows work; 1 intermittent race)"},
+  "seed_data_creation": "None kept. Temp pref test_pref_iter215 and the saved disabled dues_reminder rule doc were deleted after the test. Fake +15555550199 left opted in (START). desk_money_cash layout reset to default (saved:true, hidden = the old 4). Prefs: desk.pulse_period=month, desk.money_period=week. No SMS rules enabled, no real people toggled, no SMS sent, Connect delivery reports not pressed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "test_credentials": "qa.sa@theexchangealliance.org/246810 (SA); qa.partner@theexchangealliance.org/123456 (partner). Non-SA staff probe used a minted JWT for heather@ (id 34b698b8-...) via JWT_SECRET, GET only.",
+  "context_for_next_testing_agent": "Run: pytest /app/backend/tests/test_desk_cash_sms.py -n0. UI: localStorage nex_token from POST /api/auth/sign-in. SMS window opens via nds-cap-pop-cap_sms (Tier 4). Arrange Hide buttons need dispatch_event('click') because tiles animate. The Finance vertical persists in the session, so use page.reload() after clicking nds-vertical-tab-finance_engine to reproduce the pulse race (watch the kpis requests: month then week).",
+  "rca of the issue": "Pulse race: useServerPref starts at the fallback ('month') and only updates once /me/prefs resolves. reloadLive depends on finPeriod, so it fires twice with no cancel, and setKpis takes whichever response lands last. SMS 500: pymongo OperationFailure 'Regular expression is invalid' (backend.err.log) and KeyError 'nope' in preview."
+}

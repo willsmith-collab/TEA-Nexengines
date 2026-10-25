@@ -139,24 +139,27 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
     } catch { setOpsOk(false); }
   }, [demoMock, partner]);
 
+  const liveSeq = React.useRef(0);
   const reloadLive = useCallback(async (v, m) => {
     if (demoMock || partner) return;
     const targetV = v || vertical;
     const targetM = m || mode;
+    const n = ++liveSeq.current;
     setLoading(true);
     try {
       const params = { vertical: targetV, mode: targetM, ...(targetV === "finance_engine" ? { period: sa ? finPeriod : "30d" } : {}) };
       const [kRes, fRes, sRes] = await Promise.all([
-        axios.get(`${API}/nex-os/kpis`,        { params }),
-        axios.get(`${API}/nex-os/live-feed`,   { params }),
+        apiClient.get("/nex-os/kpis",        { params }),
+        apiClient.get("/nex-os/live-feed",   { params }),
         axios.get(`${API}/nex-os/step-counts`, { params }),
       ]);
+      if (n !== liveSeq.current) return;  // a newer request (e.g. another period) is on its way
       setKpis(kRes.data.kpis || []);
       setFeed(fRes.data.events || []);
       setStepBadges(sRes.data.badges || {});
       setFeedOk(true);
-    } catch { setFeedOk(false); }
-    finally { setLoading(false); setSwitching(false); }
+    } catch { if (n === liveSeq.current) setFeedOk(false); }
+    finally { if (n === liveSeq.current) { setLoading(false); setSwitching(false); } }
   }, [vertical, mode, demoMock, partner, sa, finPeriod]);
   const setFinPeriod = useCallback((p) => { setSwitching(true); setFinPeriodRaw(p); }, [setFinPeriodRaw]);
 

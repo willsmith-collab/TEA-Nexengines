@@ -40,7 +40,7 @@ import uuid
 from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 
 
@@ -756,6 +756,14 @@ def _relative_time(iso: Optional[str]) -> str:
 # ============================================================
 def build_nex_os_router(*, db, get_current_user, require_partner):
     public = APIRouter(prefix="/nex-os", tags=["nex-os"])
+
+    async def _sa_period(period: str, authorization: Optional[str]) -> None:
+        """Week / Month / All time finance numbers are for super admins; everyone else keeps the trailing 30 days."""
+        if period == "30d":
+            return
+        user = await get_current_user(authorization, None)
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only a super admin can change the pulse period")
     admin = APIRouter(prefix="/admin/nex-os", tags=["nex-os"])
 
     async def _get_schema() -> Dict[str, Any]:
@@ -994,6 +1002,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         vertical: str = Query(...),
         mode: str = Query("live", pattern="^(live|sandbox)$"),
         period: str = Query("30d", pattern="^(week|month|all|30d)$"),
+        authorization: Optional[str] = Header(None),
     ):
         v, _ = await _load_vertical(vertical)
         if mode == "sandbox":
@@ -1008,6 +1017,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         if vertical == PILLAR_VERTICAL_ID:
             return {"vertical": vertical, "mode": "live", "kpis": await _pillar_kpis(db)}
         if vertical == "finance_engine":
+            await _sa_period(period, authorization)
             return {"vertical": vertical, "mode": "live", "kpis": await _fin_kpis(db, period), "period": period}
         if vertical == SCH_VERTICAL_ID:
             from sch_engine.events import sch_stats
@@ -1032,6 +1042,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         vertical: str = Query(...),
         mode: str = Query("live", pattern="^(live|sandbox)$"),
         period: str = Query("all", pattern="^(week|month|all|30d)$"),
+        authorization: Optional[str] = Header(None),
     ):
         v, _ = await _load_vertical(vertical)
         if mode == "sandbox":
@@ -1041,6 +1052,8 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         if ef is None:
             return {"vertical": vertical, "mode": "live", "events": []}
         events = await _live_feed(db, ef)
+        if vertical == "finance_engine":
+            await _sa_period(period if period != "all" else "week", authorization)
         if vertical == "finance_engine" and period in ("week", "month"):  # Pulse toggle: only entries inside the picked range
             from finance_engine.flow import ET, named_range  # noqa: PLC0415
             since = datetime.fromisoformat(f"{named_range(period)['from']}T00:00:00").replace(tzinfo=ET).astimezone(timezone.utc).isoformat()

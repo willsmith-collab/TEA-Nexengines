@@ -18,7 +18,7 @@ const PanelBtn = ({ onClick, testid, label = "Financial page" }) => (
     <Wallet className="h-3 w-3" />{label}</button>
 );
 
-const per = (d) => (d.week ? "week" : "month");
+const per = (d) => (d.week ? "this week" : d.month === "all" ? "all time" : "this month");
 const Box = ({ label, value, sub, tone = "text-nex-silver", testid }) => (
   <div data-testid={testid} className="p-4 rounded-md border border-white/10 bg-white/[0.03]"><div className="nds-label-dim text-[9px]">{label}</div>
     <div className={`font-mono text-xl tabular-nums ${tone}`}>{value}</div>{sub && <div className="text-[11px] text-nex-muted mt-0.5">{sub}</div>}</div>
@@ -30,13 +30,13 @@ export function DuesCard({ s, onOpen }) {
   return (
     <button type="button" onClick={onOpen} data-testid="flow-open-dues" aria-busy={s.loading} className={`w-full text-left p-5 rounded-md border border-sky-400/30 bg-sky-500/[0.05] hover:bg-sky-500/10 transition-[background-color,opacity] space-y-3 ${s.loading ? "opacity-50" : ""}`}>
       <div className="flex items-center gap-2"><Home className="h-5 w-5 text-sky-300" /><span className="text-nex-silver font-semibold flex-1">Rent & case management</span>
-        {d && <span className="text-xs text-nex-muted" data-testid="flow-dues-card-late">Late this {per(d)}: {d.period.rent_late} on rent · {d.period.cm_late} on case mgmt</span>}</div>
+        {d && <span className="text-xs text-nex-muted" data-testid="flow-dues-card-late">Late {per(d)}: {d.period.rent_late} on rent · {d.period.cm_late} on case mgmt</span>}</div>
       {!d ? <div className="text-xs text-nex-muted">Loading…</div> : (
         <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 text-sm">
-          <div><div className="nds-label-dim text-[9px]">Rent collected · this {per(d)}</div><div className="font-mono text-sky-200" data-testid="flow-dues-card-rent">{money(d.period.rent_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.rent_expected)}</span></div></div>
-          <div><div className="nds-label-dim text-[9px]">Owed to landlord · this {per(d)}</div><div className="font-mono text-orange-200" data-testid="flow-dues-card-landlord">{money(d.period.owed_to_landlord)}</div><div className="text-[10px] text-nex-muted">Running total {money(d.to_date.owed_to_landlord)}</div></div>
-          <div><div className="nds-label-dim text-[9px]">Case mgmt collected · this {per(d)}</div><div className="font-mono text-emerald-300" data-testid="flow-dues-card-cm">{money(d.period.cm_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.cm_expected)}</span></div><div className="text-[10px] text-nex-muted">To date {money(d.to_date.cm_collected)}</div></div>
-          <div><div className="nds-label-dim text-[9px]">Line of Credit added · this {per(d)}</div><div className="font-mono text-amber-200" data-testid="flow-dues-card-loc">{money(d.period.line_of_credit_added)}</div><div className="text-[10px] text-nex-muted">Running total {money(d.line_of_credit)}</div></div>
+          <div><div className="nds-label-dim text-[9px]">Rent collected · {per(d)}</div><div className="font-mono text-sky-200" data-testid="flow-dues-card-rent">{money(d.period.rent_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.rent_expected)}</span></div></div>
+          <div><div className="nds-label-dim text-[9px]">Owed to landlord · {per(d)}</div><div className="font-mono text-orange-200" data-testid="flow-dues-card-landlord">{money(d.period.owed_to_landlord)}</div><div className="text-[10px] text-nex-muted">Running total {money(d.to_date.owed_to_landlord)}</div></div>
+          <div><div className="nds-label-dim text-[9px]">Case mgmt collected · {per(d)}</div><div className="font-mono text-emerald-300" data-testid="flow-dues-card-cm">{money(d.period.cm_collected)} <span className="text-nex-muted text-xs">of {money(d.month_totals.cm_expected)}</span></div><div className="text-[10px] text-nex-muted">To date {money(d.to_date.cm_collected)}</div></div>
+          <div><div className="nds-label-dim text-[9px]">Line of Credit added · {per(d)}</div><div className="font-mono text-amber-200" data-testid="flow-dues-card-loc">{money(d.period.line_of_credit_added)}</div><div className="text-[10px] text-nex-muted">Running total {money(d.line_of_credit)}</div></div>
         </div>)}
     </button>
   );
