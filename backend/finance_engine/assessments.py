@@ -129,6 +129,10 @@ def build(db, get_user) -> APIRouter:
 
         async def work():
             try:
+                from data_sync import mirror_on  # noqa: PLC0415
+                if await mirror_on(db):
+                    log.info("weekly dues skipped: this preview mirrors live nightly (charges come from live)")
+                    return
                 log.info("weekly dues posted: %s", await run_week(db, monday(date.today())))
             except Exception as e:  # noqa: BLE001
                 log.error("weekly dues failed: %s", e)
