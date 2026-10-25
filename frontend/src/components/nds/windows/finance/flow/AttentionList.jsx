@@ -71,6 +71,25 @@ function Item({ x, onOpen, onReviewed, picked, onPick }) {
   );
 }
 
+const slug = (g) => g.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60);
+/** Same problem together: alert type + what kind of entry it is (the first part of its detail), biggest groups first. */
+const groups = (xs) => {
+  const m = new Map();
+  xs.forEach((x) => { const g = `${KIND[x.kind][0]} · ${(x.detail || x.title || "").split(" · ")[0].replace(/\s*(on\s+)?\d{4}-\d{2}-\d{2}|\$[\d,.]+|\b\d+\b/g, "").replace(/\s+/g, " ").trim()}`; m.set(g, [...(m.get(g) || []), x]); });
+  return [...m.entries()].sort((a, b) => b[1].length - a[1].length).map(([g, v]) => [g, [...v].sort((a, b) => (a.resident_name || "").localeCompare(b.resident_name || "") || Math.abs(b.amount || 0) - Math.abs(a.amount || 0))]);
+};
+
+function GroupHead({ g, xs, picked, setPicked }) {
+  const on = xs.every((x) => picked.includes(x.key));
+  const keys = xs.map((x) => x.key);
+  return (
+    <label className="flex items-center gap-2 pt-2 text-xs text-nex-silver cursor-pointer border-t border-white/10" data-testid={`flow-att-group-head-${slug(g)}`}>
+      <input type="checkbox" checked={on} onChange={() => setPicked((p) => (on ? p.filter((k) => !keys.includes(k)) : [...new Set([...p, ...keys])]))} data-testid={`flow-att-group-pick-${slug(g)}`} className="h-4 w-4 accent-[#D4AF37]" />
+      <span className="font-medium">{g}</span><span className="text-nex-muted">· {xs.length} · {money(xs.reduce((s, x) => s + Math.abs(x.amount || 0), 0))}</span>
+    </label>
+  );
+}
+
 /** Select-many bar: Archive / Delete what each picked alert points at (same targets as its own buttons), or mark them fine. */
 function BulkBar({ shown, picked, setPicked, onDone }) {
   const [busy, setBusy] = useState(false);
@@ -109,6 +128,7 @@ export function AttentionList({ params, onOpen, onChanged }) {
   const [state, load] = useLoad(() => finApi.get("/flow/attention", params), []);
   const [kind, setKind] = useState("all");
   const [picked, setPicked] = useState([]);
+  const [sort, setSort] = useState("amount");
   if (state.loading && !state.data) return <Loading testid="flow-att-loading" label="Checking…" />;
   if (state.error) return <ErrorBox testid="flow-att-error" error={state.error} onRetry={load} />;
   const items = state.data.items;
@@ -122,8 +142,15 @@ export function AttentionList({ params, onOpen, onChanged }) {
         <button key={k} type="button" onClick={() => setKind(k)} data-testid={`flow-att-filter-${k}`} className={`px-2.5 py-1 rounded-full border font-mono text-[9px] tracking-[0.16em] uppercase ${kind === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted"}`}>{l}</button>))}</div>
       <p className="text-xs text-nex-muted">{shown.length} item{shown.length === 1 ? "" : "s"} · {money(total)} involved</p>
       <BulkBar shown={shown} picked={picked} setPicked={setPicked} onDone={() => { setPicked([]); load(); onChanged(); }} />
-      <div className="grid gap-3 lg:grid-cols-2">{shown.map((x) => <Item key={x.key} x={x} onOpen={onOpen} picked={picked.includes(x.key)}
-        onPick={(k) => setPicked((p) => (p.includes(k) ? p.filter((y) => y !== k) : [...p, k]))} onReviewed={() => { load(); onChanged(); }} />)}</div>
+      <div className="flex items-center gap-2 text-[11px] text-nex-muted" data-testid="flow-att-sort">Sort:
+        {[["amount", "Biggest first"], ["group", "Group similar"]].map(([k, l]) => (
+          <button key={k} type="button" onClick={() => setSort(k)} data-testid={`flow-att-sort-${k}`} className={`px-2.5 py-1 rounded-full border font-mono text-[9px] tracking-[0.16em] uppercase ${sort === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted"}`}>{l}</button>))}</div>
+      {(sort === "group" ? groups(shown) : [[null, shown]]).map(([g, xs]) => (
+        <div key={g || "all"} className="space-y-2" data-testid={g ? `flow-att-group-${slug(g)}` : undefined}>
+          {g && <GroupHead g={g} xs={xs} picked={picked} setPicked={setPicked} />}
+          <div className="grid gap-3 lg:grid-cols-2">{xs.map((x) => <Item key={x.key} x={x} onOpen={onOpen} picked={picked.includes(x.key)}
+            onPick={(k) => setPicked((p) => (p.includes(k) ? p.filter((y) => y !== k) : [...p, k]))} onReviewed={() => { load(); onChanged(); }} />)}</div>
+        </div>))}
     </div>
   );
 }

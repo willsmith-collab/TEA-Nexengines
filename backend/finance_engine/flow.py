@@ -706,6 +706,8 @@ def build(db, get_user) -> APIRouter:
         async for c in db.fin_vendor_checks.find({"status": "recorded", "variance": {"$nin": [0, 0.0, None]}, "check_date": {"$gte": f, "$lte": t}}, {"_id": 0}):
             items.append({"key": f"vc:{c['id']}", "kind": "vendor_variance", "title": f"Vendor check difference · ${c['variance']:,.2f}", "amount": c["variance"],
                           "detail": f"{c['employer']} check ${c['amount']:,.2f} on {c['check_date']} vs paychecks ${c['selected_total']:,.2f} · {c.get('note') or ''}".strip(" ·")})
+        seen = set(await db.fin_flow_reviews.distinct("key", {"key": {"$regex": "^vc:"}}))
+        items = [x for x in items if x["key"] not in seen]
         order = {"duplicate": 0, "split": 1, "negative": 2, "archived": 3, "clearinghouse": 4, "overdue": 5, "vendor_variance": 6}
         return {"month": month, "week": week and t, "items": sorted(items, key=lambda x: (order[x["kind"]], -abs(x.get("amount") or 0)))}
 

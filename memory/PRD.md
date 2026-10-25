@@ -999,3 +999,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Needs attention clean-up runs once on publish
 - finance_engine/attention_cleanup.py: same rules as the approved preview clean-up; started in background from finance startup; marker sys_migrations id attention_cleanup_2026_06 (reruns only if failed); result + voids logged in fin_audit_log (action attention_cleanup_2026_06). FLOW now exposes attention_items and void_row.
 - Self-test (/app/memory/cleanup_selftest.py seed/check/clean) on preview: voided 1 synthetic copy, marked 1 fine; synthetic rows removed. Preview marker = done.
+
+## 2026-06 — Needs attention: bulk select + Group similar sort (iteration 225)
+- AttentionList.jsx: per-item checkbox, BulkBar (Select all shown, Archive / Delete / It's fine selected; duplicates keep 1 copy), Sort Biggest first | Group similar (kind + first part of detail, dates/amounts stripped) with per-group select. Fix: vendor check difference (vc:) items now disappear after It's fine.
+- Note: preview data is replaced by the nightly Live→Preview data sync; review work should be done on live.

@@ -1,0 +1,15 @@
+# Helper snippet (copied into browser_automation scripts): open Finance Report -> All time -> Needs attention
+async def open_att(page):
+    r = await page.request.post("https://dynamic-engine-1.preview.emergentagent.com/api/auth/sign-in", data={"identifier": "qa.sa@theexchangealliance.org", "pin": "246810"})
+    j = await r.json(); tok = j.get("token") or j.get("access_token")
+    await page.evaluate(f"localStorage.setItem('nex_token','{tok}')")
+    await page.goto("https://dynamic-engine-1.preview.emergentagent.com/admin")
+    await page.wait_for_timeout(5000)
+    await page.locator('[data-testid="pulse-tile-rent_paid"]').first.click(force=True)
+    await page.wait_for_timeout(3000)
+    await page.get_by_text("Back", exact=True).first.click(force=True)
+    await page.wait_for_timeout(2000)
+    await page.locator('[data-testid="flow-mode-all"]:visible').first.click()
+    await page.wait_for_timeout(5000)
+    await page.locator('[data-testid="flow-open-attention"]').first.click()
+    await page.wait_for_selector('[data-testid="flow-attention"]', timeout=30000)

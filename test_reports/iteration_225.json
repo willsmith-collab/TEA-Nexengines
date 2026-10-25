@@ -1,0 +1,40 @@
+{
+  "summary": "Frontend test of Needs attention bulk select (AttentionList BulkBar + per-item checkboxes) in Finance Report > All time, signed in as QA super admin. Working: checkbox on every card (181/181 at start), gold border on picked cards, 'Select all shown' toggles on and off, filter chips limit what 'all shown' picks, '· N can only be marked fine' shows for Archived resident and Below $0, and Archive/Delete stay disabled when only those are picked (It's fine stays enabled). Bulk Delete (prompt 'Type DELETE') removed only the extra copies (kept 1 per group), showed the toast '1 done', and the item disappeared with counts dropping. Bulk It's fine works for duplicate items. Single-item Entry n, Edit (both open Entry detail), Archive (toast 'Archived', row archived and excluded_from_balance), Delete and It's fine all work. One BUG: a 'Vendor check difference' (vc:) item never goes away after It's fine, whether done singly or in bulk, but the bulk toast still counts it as done. Live data was being changed by other actors during the run: William O. Smith did archive sweeps on archived residents, all Overdue/Split items disappeared, and the original TEST_Video QA / QA Vendor Co duplicates were removed before I could act on them. Because of that, I seeded my own TEST duplicate ledger rows for TEST_Video QA and cleaned them up afterwards. The 'bulk It's fine on 2 Overdue invoices' step could not be run: there were no Overdue items left by the time I got to it.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/flow/attention", "issue": "vendor_variance items (vc:<id>) are added in attention() (flow.py ~706-708) AFTER attention_items() applies the fin_flow_reviews filter (line 698-699). Marking them 'It's fine' saves a review row (confirmed in DB) but the item still shows. Single and bulk It's fine both look like they did nothing. These items also have no Archive/Delete, so the user cannot clear them from the list."},
+      {"endpoint": "GET /api/fin/flow (attention count, flow.py line 476)", "issue": "The bar count uses len(attention_items()), which leaves out vendor_variance items, so the 'Needs attention' bar is always 1 lower than the list (bar 180 vs list 181, 137 vs 138, 134 vs 135)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BulkBar run('fine')", "issue": "Toast says 'N done' and counts the vc item as done even though it stays in the list (because of the backend filter bug). The user sees '2 done', but only 1 item goes away.", "selector": "[data-testid='flow-att-bulk-fine']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Needs attention (bulk)", "issues": [
+        "Picks made in one filter stay picked after switching filters. They are hidden but come back when you return to that filter (e.g. pick 6 Below $0, then All shows '6 picked'). This is safe, because actions only use visible picks, but it can be confusing. Consider clearing picks when the filter changes, or showing 'N picked in other filters'.",
+        "Bulk runs one request per item with no progress count ('Working…' only appears on the It's fine button). For 139 archived items this will take a long time with no feedback. Failures only show as a count, with no list of which items failed."
+      ]}
+    ]
+  },
+  "test_report_links": ["/app/tests/ui_att_open.py"],
+  "action_items": [
+    "Apply the fin_flow_reviews filter to vendor_variance items in /api/fin/flow/attention: move the vc: append inside attention_items() before the reviewed filter, or filter again after appending.",
+    "Count vendor_variance items in the /api/fin/flow 'attention' count so the bar matches the list.",
+    "Optional: show bulk progress ('12/139…') and list the alerts that failed; consider clearing picks when the filter changes."
+  ],
+  "critical_code_review_comments": [
+    "AttentionList.jsx BulkBar: sequential for-loop. Fine for correctness, but slow for 100+ items; a backend bulk endpoint, or Promise.all in chunks, would be faster.",
+    "run() swallows errors (catch { bad += 1 }), so the user cannot see why an item failed.",
+    "Duplicate bulk delete: target() deletes txn_ids.slice(1). The kept row is whichever comes first in the API's txn_ids order (insertion order, not sorted), so it is arbitrary. The attention_cleanup migration keeps the legacy/earliest row instead; consider the same rule here."
+  ],
+  "updated_files": ["/app/tests/ui_att_open.py"],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "~92% (12/13 checks pass; vendor_variance It's fine fails; overdue bulk fine not runnable)"},
+  "seed_data_creation": "Inserted TEST rows into fin_transactions (resident test-video-qa-0001, type manual_credit, description 'TEST_bulk dup seed', test_seed:true) to create Possible duplicate groups. All of them were deleted afterwards (delete_many test_seed:true), and my fin_flow_reviews rows (Reviewed in bulk + single fine) were removed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Open the report as follows: sign in via POST /api/auth/sign-in and set localStorage nex_token, go to /admin, click pulse-tile-rent_paid, click 'Back', click flow-mode-all:visible, then flow-open-attention. Card keys are attention item keys (dup:<sorted ids>, arch:<id>, neg:..., vc:<id>, inv:<id>). The real user (Will) is actively clearing items in this same DB, so seed your own TEST duplicates and act within about a minute. To make a test duplicate, insert 2 fin_transactions rows with the same resident/type/bucket/direction/amount/day.",
+  "rca of the issue": "vendor_variance not hiding after review: flow.py attention() calls attention_items() (which drops reviewed keys at lines 698-699) and only then appends vc items from fin_vendor_checks with no review filter. Reproduce: POST /api/fin/flow/review {key:'vc:c7f3cdb4-...'}, then GET /api/fin/flow/attention?month=all and the vc item is still there. Fix: filter vc items by fin_flow_reviews too, and include them in the count at line 476."
+}
