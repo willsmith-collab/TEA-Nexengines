@@ -209,7 +209,7 @@ export default function FinFlowContent({ win }) {
   if (ms.error) return <ErrorBox testid="flow-error" error={ms.error} />;
   if (ov.error) return <ErrorBox testid="flow-error" error={ov.error} onRetry={reload} />;
   if (!value || !ov.data) return <Loading testid="flow-loading" label={`Building the ${mode}…`} />;
-  const keep = (st) => (["dues", "dues_res", "dues_check", "report", "attention", "statements", "statement", "portal", "portal_review"].includes(st[st.length - 1]?.v) ? st : []);
+  const keep = (st) => (["cat", "dues", "dues_res", "dues_check", "report", "attention", "statements", "statement", "portal", "portal_review"].includes(st[st.length - 1]?.v) ? st : []);
   const setValue = (m) => { finPref.set(`flow_${mode}`, m); setPicked(m); setStack(keep); };
   const setMode = (m) => { finPref.set("flow_mode", m); setModeRaw(m); setPicked(finPref.get(`flow_${m}`, "")); setStack((st) => keep(m !== "month" ? st.filter((x) => x.v !== "dues_check") : st)); };
   const go = (v) => setStack((s) => [...s, v]);

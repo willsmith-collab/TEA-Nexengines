@@ -1,0 +1,37 @@
+{
+  "summary": "Tested (A) read-only 'Check against sources' (GET /api/fin/flow/source-check + SourceCheck panel) and (B) white popup border. Backend 18/18 pytest pass: Oct rent headline 12515.87, ledger 0/0/0/0, statement 12515.87 unlocked with 'Not locked' warning, invoice report available with partial-coverage warning, verdict 'Headline matches the statement. The detail list is missing entries ($12,515.87). Not confirmed...'. Sept headline 11836.13 = locked statement (verdict confirmed, differs from Oct). Apr: statement unavailable 'No monthly statement read yet for Apr 2026', invoice_report unavailable, no amount key. cm/cash/overhead/week/all = 200, bogus tab 422, partner 403, unauth 401/403. fin_transactions count unchanged over 3 runs; fin_audit_log +1 finance_report_source_check per run. UI (1920): button visible on Cash & rent escrow and Program fees categories, absent on Home and Paychecks; loading state, 4 cards, verdict, 6 reasons, entries tables (36 rows for headline, 'No entries' for ledger) all work; tab switch hides panel, Cash in hand run shows 'Not available for this period' for headline and invoice report; Overhead runs; close works. Regression: rent/cm/overhead tab toggles, In/Out totals ($10,049 CM), 20 Check amount chips intact with panel open. Floating window has 1px rgba(255,255,255,0.7) border and drags by header. Mobile 390: compact window is full-screen (no border needed), panel renders without page overflow.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/fin/flow/source-check?tab=rent&week=2026-10-16", "issue": "Verdict 'Detail list matches the invoice report. The headline is overstated by $5,183.75' even though headline == statement ($5,183.75). Cause: Oct statement is unlocked so only the (complete for that week) invoice report breaks the tie, and the report has no PAID October invoices (all PENDING), so it reads $0. Follows the 'unlocked doesn't break ties' rule but is misleading: suggest noting that the unlocked statement agrees with the headline, or marking unconfirmed when the invoice report has zero paid invoices in range."},
+      {"endpoint": "/api/fin/flow/source-check reasons.other_month", "issue": "Answer 'Yes' can show amount $0.00 (week 2026-10-16: 42 statement lines outside the period $7,332.12) because amount = roll - after + bv excludes the statement-outside sum."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Switch month while on Cash & rent escrow / Program fees", "issue": "Changing month/mode resets the stack (keep() in FinFlowContent.jsx doesn't include 'cat'), so the user is thrown back to Home and the Check button disappears. The spec said 'clicking again shows September numbers' — user must re-open the category. Also, for Oct/Sept the 'Cash & rent escrow' home card is disabled (0 ledger entries), so the category (and the check) is only reachable via the desk 'Rent collected' tile OPEN or All-time mode. Suggest adding 'cat' to keep() and/or enabling the accounts card when it has 0 entries.", "affected_selectors": ["flow-month-select", "flow-cat-accounts", "flow-source-check-btn"]}
+    ],
+    "design_issues": [
+      {"screen": "Source check panel (mobile 390)", "issues": ["Entries table opens below all four cards, far from the 'Show the entries' link that was tapped on card a; table scrolls horizontally (Type/Source id cut off) — acceptable but could scroll into view on open."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_flow_source_check.py", "/app/test_reports/pytest/pytest_source_check.xml"],
+  "action_items": [
+    "Keep the category view (and button) when changing month/week so the user can re-run for the new period (add 'cat' to keep() in FinFlowContent setValue/setMode)",
+    "Consider making the 'Cash & rent escrow' home card clickable when it has 0 entries (it's the exact case this diagnostic is for)",
+    "Refine verdict when only the invoice report breaks ties and it has $0 paid invoices / the unlocked statement agrees with the headline",
+    "other_month reason amount should include statement-outside lines or not show $0 alongside 'Yes'"
+  ],
+  "critical_code_review_comments": [
+    "SourceCheckButton 'busy' prop is never passed; repeat clicks remount the panel and each writes a new audit row (harmless but noisy)",
+    "reasons() re-runs headline() for the next week, so _paid/statement_paid/apply_moves run twice per request; fine now (~0.3s) but scales with data",
+    "Run this test file with -n0: xdist parallel workers make the audit-count assertion flaky (other workers also call the endpoint)"
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_flow_source_check.py"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "~92% (all requested checks pass except re-run after month switch, which requires re-navigating)"},
+  "seed_data_creation": "None. Only fin_audit_log finance_report_source_check rows were added by test runs (expected).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: pytest tests/test_fin_flow_source_check.py -n0. UI: put SA token in localStorage nex_token, nex_os_vertical=finance_engine, open /admin?view=month&start=2026-10 (or 2026-09), JS-click pulse-tile-rent_paid (opens Cash & rent escrow) or pulse-tile-cm_paid (Program fees); home flow-cat-accounts is disabled for Oct. Then flow-source-check-btn -> flow-sc-verdict. Invoice report has no PAID Oct invoices (Oct IR = $0)."
+}
