@@ -26,6 +26,7 @@ export function InvoiceRow({ inv, onOpen, onChanged }) {
         <span className="shrink-0 text-right">
           <span className="block font-mono text-[9px] tracking-[0.18em] uppercase text-nex-muted">{inv.status === "paid" ? "Paid" : "Pays"}</span>
           <span data-testid={`fin-inv-paydate-${inv.id}`} className="font-mono text-xs text-nex-gold">{inv.pay_date}</span>
+          {inv.expected_total > 0 && <span data-testid={`fin-inv-expected-${inv.id}`} className="font-mono text-[10px] text-sky-200">{inv.expected_posted} of {inv.expected_total} posted</span>}
         </span>
         <span className="w-28 shrink-0 text-right">
           <span className="block font-mono text-sm text-nex-silver">{money(inv.total_amount)}</span>

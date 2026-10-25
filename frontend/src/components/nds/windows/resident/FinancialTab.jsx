@@ -8,6 +8,8 @@ import { ArchiveViewChips } from "@/components/nds/ArchiveView";
 import { BulkArchiveBar } from "@/components/nds/BulkArchiveBar";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import ReconcilePanel from "@/components/nds/windows/finance/ReconcilePanel";
+import { OldPortalToggle } from "@/components/nds/windows/finance/OldPortalToggle";
+import { ComingUp } from "@/components/nds/windows/finance/ExpectedPaychecks";
 import { DuesResident } from "@/components/nds/windows/finance/flow/Dues";
 import { reApi } from "@/lib/residentApi";
 import { BulkBar, RowTools } from "@/components/nds/windows/resident/RowTools";
@@ -231,7 +233,9 @@ export default function FinancialTab({ resident, focus }) {
           <ul className="border border-nex-gold/40 rounded-sm"><PaycheckRow pc={d.paychecks.find((p) => p.id === focus.paycheckId)} inCampus startEditing onChanged={changedPc} /></ul>
         </Section>
       )}
+      <ComingUp residentId={resident.id} tick={tick} />
       <ReconcilePanel key={`rc-${tick}`} residentId={resident.id} onChanged={bump} />
+      <OldPortalToggle onChange={bump} />
       {active ? (
         <div data-testid={`financial-card-open-${active[0]}`} className="space-y-4">
           <button type="button" onClick={close} data-testid="financial-cards-back"

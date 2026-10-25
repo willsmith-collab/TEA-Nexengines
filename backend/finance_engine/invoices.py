@@ -154,6 +154,16 @@ def build(db, get_user) -> APIRouter:
         if date_from or date_to:
             flt["pay_date"] = {**({"$gte": date_from} if date_from else {}), **({"$lte": date_to} if date_to else {})}
         invs = await db[inv_c].find(flt, {"_id": 0}).sort([("pay_date", 1), ("created_at", 1)]).to_list(limit)
+        lab = [i["id"] for i in invs if i.get("kind") == "resident_labor"]
+        if lab:
+            cnt = {}
+            async for e in db.fin_expected_paychecks.find({"invoice_id": {"$in": lab}}, {"_id": 0, "invoice_id": 1, "status": 1}):
+                c = cnt.setdefault(e["invoice_id"], [0, 0])
+                c[0] += e["status"] == "posted"
+                c[1] += 1
+            for i in invs:
+                if i["id"] in cnt:
+                    i["expected_posted"], i["expected_total"] = cnt[i["id"]]
         return {"invoices": await _with_vendor(invs)}
 
     @r.get("/summary")

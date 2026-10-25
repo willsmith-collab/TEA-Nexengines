@@ -146,4 +146,11 @@ def build(db, get_user) -> APIRouter:
         staff(user)
         return {"tiles": await money(db, user)}
 
+    @r.get("/partners")
+    async def get_partners(user=Depends(get_user)):
+        staff(user)
+        n = await db.par_partners.count_documents({"status": "active"})
+        pending = await db.par_partners.count_documents({"status": "pending"})
+        return {"tiles": {"active_partners": {"value": n, "sub": f"{pending} invite{'s' if pending != 1 else ''} pending · counted with or without residents placed"}}}
+
     return r

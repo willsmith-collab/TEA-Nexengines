@@ -28,18 +28,40 @@ export const orderBreaks = (split, need) => {
 const blank = () => ({ pay_period_start: "", pay_period_end: "", pay_date: "", hours: "", note: "", employer: "", gross_amount: "", split: Object.fromEntries(KEYS.map(([k]) => [k, ""])) });
 
 /** Staff fill the same paycheck screen the resident uses, with the resident beside them. Counts right away (verified). */
-export default function StaffLogPaycheck({ residentId, onDone, backfill = false, label = "Log paycheck with the resident", where = "in a sit-down session", startOpen = false, onCancel }) {
+export default function StaffLogPaycheck({ residentId, onDone, backfill = false, label = "Log paycheck with the resident", where = "in a sit-down session", startOpen = false, onCancel, editTxnId }) {
   const [open, setOpen] = useState(startOpen);
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [owed, setOwed] = useState(0);
   const [need, setNeed] = useState(null);
   const [touched, setTouched] = useState(false);
+  const [exp, setExp] = useState([]);
+  const [pick, setPick] = useState(null);
+  const [edit, setEdit] = useState(null);
+  useEffect(() => {
+    if (!open || !editTxnId) return;
+    finApi.get(`/paycheck-lines/${editTxnId}`).then((d) => {
+      setEdit(d); setOwed(d.loan_owed_now); setTouched(true);
+      const sp = Object.fromEntries(KEYS.map(([k]) => [k, ""]));
+      for (const k of Object.keys(d.split)) sp[k] = d.split[k] ? String(d.split[k]) : "";
+      const cash = r2((d.split.checking || 0) - (d.tithe || 0));
+      sp.checking = cash ? String(cash) : "";
+      sp.tithe = d.tithe ? String(d.tithe) : "";
+      setF({ ...blank(), pay_period_start: d.pay_period_start || "", pay_period_end: d.pay_period_end || "", employer: d.employer || "", gross_amount: String(d.paid), split: sp });
+    }).catch((e) => toast.error(finErr(e)));
+  }, [open, editTxnId]);
   useEffect(() => {
     if (!open) return;
-    finApi.get(`/residents/${residentId}/balances`).then((b) => setOwed(Math.max(-(b?.balances?.loan || 0), 0))).catch(() => {});
     finApi.get(`/waterfall/${residentId}`).then((w) => setNeed(w.needs)).catch(() => {});
-  }, [open, residentId]);
+    if (editTxnId) return;
+    finApi.get(`/residents/${residentId}/balances`).then((b) => setOwed(Math.max(-(b?.balances?.loan || 0), 0))).catch(() => {});
+    if (!backfill) finApi.get("/expected-paychecks", { resident_id: residentId }).then((d) => setExp(d.entries || [])).catch(() => setExp([]));
+  }, [open, residentId, backfill, editTxnId]);
+  const choose = (e) => {
+    setPick(e);
+    setF((x) => ({ ...x, pay_period_start: e.period_start || "", pay_period_end: e.period_end || "", pay_date: e.pay_date || "", employer: e.vendor_name || "" }));
+    setGross(String(e.amount));
+  };
   const capped = need && { ...need, loan: Math.min(need.loan, owed) };
   const setGross = (v) => setF((x) => ({ ...x, gross_amount: v, split: !touched && capped ? allocate(v, capped) : x.split }));
   const warn = need ? orderBreaks(f.split, need) : [];
@@ -47,14 +69,30 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
   const left = Math.round(((Number(f.gross_amount) || 0) - placed) * 100) / 100;
   const send = async (e) => {
     e.preventDefault(); setBusy(true);
+    if (edit) {
+      try {
+        const n = (k) => Number(f.split[k]) || 0;
+        await finApi.post(`/paycheck-lines/${editTxnId}/resplit`, { split: { case_management: n("case_management"), rent: n("rent"), loan: n("loan"), savings: n("savings"), checking: n("checking") }, tithe: n("tithe"), note: f.note.trim() });
+        toast.success("Paycheck split updated · balances updated"); setOpen(false); onDone?.();
+      } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
+      return;
+    }
+    let locked = false;
     try {
+      if (pick) { await finApi.post(`/expected-paychecks/${pick.id}/lock`); locked = true; }
       const split = Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0]));
       const { note, hours, ...rest } = f;
-      const base = backfill ? "Missing old-portal paycheck added while reconciling" : `Logged by staff ${where}`;
+      const base0 = backfill ? "Missing old-portal paycheck added while reconciling" : `Logged by staff ${where}`;
+      const changed = pick && Math.abs(Number(f.gross_amount) - pick.amount) > 0.004;
+      const base = pick ? `${base0} · from invoice #${pick.invoice_number} (${pick.vendor_name})${changed ? ` · amount changed from ${money(pick.amount)}` : ""}` : base0;
       const pc = await finApi.post("/paychecks", { ...rest, hours: hours === "" ? null : Number(hours), resident_id: residentId, gross_amount: Number(f.gross_amount), split, notes: note.trim() ? `${base} · ${note.trim()}` : base, legacy_backfill: backfill });
       await finApi.patch(`/paychecks/${pc.id}/verify`);
-      toast.success(`Paycheck ${money(pc.gross_amount)} logged and posted to the ledger`); setF(blank()); setTouched(false); setOpen(false); onDone?.();
-    } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
+      if (pick) { await finApi.post(`/expected-paychecks/${pick.id}/posted`, { paycheck_id: pc.id, amount: Number(f.gross_amount) }); locked = false; }
+      toast.success(`Paycheck ${money(pc.gross_amount)} logged and posted to the ledger`); setF(blank()); setTouched(false); setPick(null); setOpen(false); onDone?.();
+    } catch (err) {
+      if (locked) finApi.post(`/expected-paychecks/${pick.id}/unlock`).catch(() => {});
+      toast.error(finErr(err));
+    } finally { setBusy(false); }
   };
   if (!open) return (
     <button type="button" onClick={() => setOpen(true)} data-testid="ss-log-paycheck-open" className={`${btnGold} inline-flex items-center gap-1.5`}>
@@ -62,16 +100,32 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
   const L = (label, el) => <label className="space-y-1 block"><span className="nds-label-dim text-[9px]">{label}</span>{el}</label>;
   return (
     <form onSubmit={send} className="p-4 border border-nex-gold/40 rounded-sm space-y-3" data-testid="ss-log-paycheck-form">
-      <div className="font-serif text-nex-silver">Log paycheck</div>
+      <div className="font-serif text-nex-silver">{edit ? "Edit paycheck split" : "Log paycheck"}</div>
+      {edit && <div data-testid="ss-pc-edit-info" className="text-[11px] text-nex-muted flex flex-wrap gap-x-4">
+        {edit.gross != null && <span data-testid="ss-pc-edit-gross">Gross {money(edit.gross)}</span>}
+        <span data-testid="ss-pc-edit-overhead">Agency overhead {money(edit.agency_overhead || 0)}</span>
+        <span data-testid="ss-pc-edit-paid">Resident paid {money(edit.paid)}</span>
+        <span>Tithe comes out of Cash in Hand</span>
+        {edit.matched_statement && <span className="text-yellow-300">Matched to an uploaded statement</span>}</div>}
+      {exp.length > 0 && <div className="space-y-1.5 p-3 border border-sky-400/30 bg-sky-500/[0.04] rounded-sm" data-testid="ss-pc-expected">
+        <div className="nds-label-dim text-[9px]">Expected from invoices · pick one, check the amount, then confirm</div>
+        {exp.map((e) => (
+          <button key={e.id} type="button" onClick={() => choose(e)} data-testid={`ss-pc-expected-${e.id}`}
+            className={`w-full text-left px-2 py-1.5 rounded-sm border text-xs flex flex-wrap gap-x-3 ${pick?.id === e.id ? "border-nex-gold text-nex-gold" : "border-white/10 text-nex-silver hover:border-white/30"}`}>
+            <span className="font-medium">{e.vendor_name || "Employer"}</span><span className="text-nex-muted">{e.period_start} → {e.period_end}</span>
+            <span className="text-nex-muted">pays {e.pay_date}</span><span className="ml-auto font-mono">{money(e.amount)}</span></button>))}
+        {pick && Math.abs(Number(f.gross_amount) - pick.amount) > 0.004 && <p className="text-[11px] text-yellow-300" data-testid="ss-pc-expected-changed">Amount changed from the invoice's {money(pick.amount)} — it will be noted on the paycheck.</p>}
+        {pick && <button type="button" onClick={() => { setPick(null); setF(blank()); setTouched(false); }} data-testid="ss-pc-expected-clear" className="font-mono text-[10px] uppercase text-nex-muted">Enter amount myself instead</button>}
+      </div>}
       <div className="grid grid-cols-2 gap-2">
         {L("Period start", <input type="date" required value={f.pay_period_start} onChange={(e) => setF({ ...f, pay_period_start: e.target.value })} data-testid="ss-pc-start" className={`${field} w-full`} />)}
         {L("Period end", <input type="date" required value={f.pay_period_end} onChange={(e) => setF({ ...f, pay_period_end: e.target.value })} data-testid="ss-pc-end" className={`${field} w-full`} />)}
         {L("Pay date", <input type="date" value={f.pay_date} onChange={(e) => setF({ ...f, pay_date: e.target.value })} data-testid="ss-pc-pay-date" className={`${field} w-full`} />)}
         {L("Hours worked", <input type="number" min="0" step="0.25" value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })} data-testid="ss-pc-hours" className={`${field} w-full`} />)}
         {L("Employer", <input value={f.employer} onChange={(e) => setF({ ...f, employer: e.target.value })} data-testid="ss-pc-employer" className={`${field} w-full`} />)}
-        {L("Total take-home $", <input type="number" min="0.01" step="0.01" required value={f.gross_amount} onChange={(e) => setGross(e.target.value)} data-testid="ss-pc-gross" className={`${field} w-full`} />)}
+        {L("Total take-home $", <input type="number" min="0.01" step="0.01" required readOnly={!!edit} value={f.gross_amount} onChange={(e) => setGross(e.target.value)} data-testid="ss-pc-gross" className={`${field} w-full ${edit ? "opacity-60" : ""}`} />)}
       </div>
-      {L("Note", <input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder="Optional" data-testid="ss-pc-note" className={`${field} w-full`} />)}
+      {L("Note", <input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder={edit ? "Why the split changed (needed if Case Management or Rent is below standard)" : "Optional"} data-testid="ss-pc-note" className={`${field} w-full`} />)}
       <div className="space-y-2 p-3 border border-white/10 rounded-sm">
         <div className="flex justify-between text-sm"><span className="text-nex-silver">Where every dollar goes</span>
           <span data-testid="ss-pc-left" className={!(Number(f.gross_amount) > 0) ? "text-nex-muted" : left === 0 ? "text-emerald-300" : "text-yellow-300"}>{!(Number(f.gross_amount) > 0) ? "Enter the take-home first" : left === 0 ? "All placed" : left > 0 ? `${money(left)} left to place` : `${money(-left)} over — take some back`}</span></div>
@@ -91,7 +145,7 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
       </div>
       <div className="flex justify-end gap-3">
         <button type="button" onClick={() => { setOpen(false); onCancel?.(); }} data-testid="ss-pc-cancel" className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
-        <button type="submit" disabled={busy || !(Number(f.gross_amount) > 0) || left !== 0 || (Number(f.split.loan) || 0) > owed + 0.005} data-testid="ss-pc-submit" className={btnGold}>{busy ? "Logging…" : "Log paycheck"}</button>
+        <button type="submit" disabled={busy || !(Number(f.gross_amount) > 0) || left !== 0 || (Number(f.split.loan) || 0) > owed + 0.005} data-testid="ss-pc-submit" className={btnGold}>{busy ? "Saving…" : edit ? "Save new split" : pick ? "Confirm paycheck" : "Log paycheck"}</button>
       </div>
     </form>
   );

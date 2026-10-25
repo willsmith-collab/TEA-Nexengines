@@ -84,8 +84,27 @@ export function GrantsKpiRow() {
   );
 }
 
-/** Tier 1 · Partners — header + an empty-safe container. Tiles wait on the owner's pick. */
-export function PartnersKpiRow({ tiles = [] }) {
+function ActivePartnersTile() {
+  const [t, setT] = useState(null);
+  useEffect(() => {
+    const load = () => apiClient.get("/desk/pulse/partners").then(({ data }) => setT(data.tiles.active_partners)).catch(() => setT({ error: true }));
+    load(); const id = setInterval(load, 30000); return () => clearInterval(id);
+  }, []);
+  return (
+    <div className="nds-card p-5 text-nex-navy flex flex-col" data-testid="partner-tile-active">
+      <div className="flex items-start justify-between gap-2">
+        <div className="nds-label">Active partners</div>
+        <div className="w-9 h-9 shrink-0 grid place-items-center bg-nex-navy text-nex-goldbright rounded-sm"><Building2 className="w-4 h-4" strokeWidth={1.8} /></div>
+      </div>
+      <div className="mt-4 text-3xl md:text-4xl nds-num tabular-nums" data-testid="partner-value-active">{t?.error ? "—" : t ? t.value : "…"}</div>
+      <div className="mt-2 text-[0.7rem] text-nex-chrome" data-testid="partner-sub-active">{t?.error ? "Couldn't load this number" : t?.sub}</div>
+      <div className="mt-auto pt-3"><span className="nds-pill nds-pill--live" style={{ padding: "3px 8px", fontSize: "0.6rem" }}>LIVE</span></div>
+    </div>
+  );
+}
+
+/** Tier 1 · Partners — owner-confirmed tiles only. */
+export function PartnersKpiRow({ tiles = [<ActivePartnersTile key="active" />] }) {
   return (
     <div className="flex flex-col gap-4" data-testid="nds-partners-row">
       <RowHeader testid="nds-partners-header" kicker="// PARTNERS · PARTNER OUTCOMES" right={<span className="font-mono text-[0.7rem] text-nex-chrome tracking-[0.18em] uppercase hidden sm:inline">One glance</span>} />

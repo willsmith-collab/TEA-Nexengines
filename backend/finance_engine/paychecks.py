@@ -175,15 +175,22 @@ def build(db, get_user) -> APIRouter:
         if not claim.modified_count:
             raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")
         ids = []
+        tithe = round(pc["split"].get("tithe", 0) or 0, 2)
         for key, bucket in SPLIT_BUCKET.items():
-            if pc["split"].get(key, 0) > 0:
+            amt = round((pc["split"].get(key, 0) or 0) + (tithe if key == "checking" else 0), 2)
+            if amt > 0:
                 loan = key == "loan"
                 row = await post_row(db, user, resident_id=pc["resident_id"], type="loan_repaid" if loan else SOURCES[pc["source"]],
-                                     bucket=bucket, amount=pc["split"][key], direction="credit",
+                                     bucket=bucket, amount=amt, direction="credit",
                                      description=f"{pc.get('employer') or 'Paycheck'} · {key.replace('_', ' ')} · "
                                                  f"{pc['pay_period_start']}→{pc['pay_period_end']}",
                                      reference_id=pid, reference_type="fin_paychecks", **({"paycheck_id": pid} if loan else {}))
                 ids.append(row["id"])
+        if tithe > 0:  # tithe is paid out of Cash in Hand: money out, never rent / CM
+            row = await post_row(db, user, resident_id=pc["resident_id"], type="tithe", bucket="checking", amount=tithe, direction="debit", tag="tithe",
+                                 description=f"{pc.get('employer') or 'Paycheck'} · tithe given · {pc['pay_period_start']}→{pc['pay_period_end']}",
+                                 reference_id=pid, reference_type="fin_paychecks")
+            ids.append(row["id"])
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"ledger_txn_ids": ids}})
         from .assessments import settle  # noqa: PLC0415
         await settle(db, user, pc["resident_id"])

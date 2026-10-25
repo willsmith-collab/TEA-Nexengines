@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { CalendarClock, ExternalLink, Upload } from "lucide-react";
 import { toast } from "sonner";
+import { InvoiceExpected } from "@/components/nds/windows/finance/ExpectedPaychecks";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, when } from "@/components/nds/windows/finance/parts";
 import InvoiceActions, { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
@@ -31,6 +32,7 @@ export default function InvoiceDetailsTab({ inv, reload, onDeleted }) {
 
   return (
     <div data-testid="fin-inv-details-tab" className="p-5 space-y-5">
+      <InvoiceExpected inv={inv} />
       <div className="flex flex-wrap items-center gap-6 p-4 border border-nex-gold/40 rounded-sm bg-nex-gold/[0.04]">
         <CalendarClock className="h-6 w-6 text-nex-gold" />
         <div>

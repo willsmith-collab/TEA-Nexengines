@@ -219,6 +219,8 @@ def build(db, get_user) -> APIRouter:
         if keep:
             await db[C["vendors"]].update_one({"id": v["id"]}, {"$set": {**keep, "updated_at": ts}})
         inv.pop("document_path")
-        return {**inv, "balance_due": total, "lines": lines}
+        from .expected_paychecks import create_for_invoice  # noqa: PLC0415
+        exp = await create_for_invoice(db, inv, lines)
+        return {**inv, "balance_due": total, "lines": lines, "expected_paychecks": exp}
 
     return r

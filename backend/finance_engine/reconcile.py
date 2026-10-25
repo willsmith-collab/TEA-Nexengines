@@ -1,7 +1,7 @@
 """Live reconcile with the old portal: today's paychecks and ledger vs the old portal's all-time figures, with the suspects that explain any gap."""
 from datetime import date
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 
 from .common import C, resident_or_404
 
@@ -61,14 +61,20 @@ def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/residents", tags=["finance-engine"])
 
     @r.get("/{rid}/reconcile")
-    async def get_reconcile(rid: str, user=Depends(get_user)):  # noqa: ARG001
+    async def get_reconcile(rid: str, user=Depends(get_user)):
+        from platform_settings import OLD_PORTAL, get_flag  # noqa: PLC0415
+        if user.get("role") == "partner_user" or not await get_flag(db, OLD_PORTAL):
+            return {"disabled": True, "has_legacy": False}
         await resident_or_404(db, rid)
         return await reconcile(db, rid)
 
     @r.post("/{rid}/reconcile/explain")
-    async def explain(rid: str, user=Depends(get_user)):  # noqa: ARG001
+    async def explain(rid: str, user=Depends(get_user)):
         import json  # noqa: PLC0415
+        from platform_settings import OLD_PORTAL, get_flag  # noqa: PLC0415
         from resident_engine.session_help import ask_json  # noqa: PLC0415
+        if user.get("role") == "partner_user" or not await get_flag(db, OLD_PORTAL):
+            raise HTTPException(status_code=404, detail="The old-portal comparison is turned off")
         await resident_or_404(db, rid)
         d = await reconcile(db, rid)
         if not d.get("has_legacy"):

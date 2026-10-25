@@ -76,9 +76,11 @@ def build(db, get_user) -> APIRouter:
         return await _page(db, flt, page, page_size)
 
     @r.get("/residents/{rid}/legacy")
-    async def resident_legacy(rid: str, user=Depends(get_user)):  # noqa: ARG001
+    async def resident_legacy(rid: str, user=Depends(get_user)):
+        from platform_settings import OLD_PORTAL, get_flag  # noqa: PLC0415
         await resident_or_404(db, rid)
-        return {"summary": await db.fin_legacy_summaries.find_one({"resident_id": rid}, {"_id": 0}),
+        hide = user.get("role") == "partner_user" or not await get_flag(db, OLD_PORTAL)
+        return {"summary": await db.fin_legacy_summaries.find_one({"resident_id": rid}, {"_id": 0, **({"old_portal": 0, "portal_fetched_at": 0} if hide else {})}),
                 "session_payouts": await db.fin_legacy_session_payouts.find({"resident_id": rid}, {"_id": 0})
                 .sort("session_date", -1).to_list(1000)}
 

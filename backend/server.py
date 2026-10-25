@@ -3256,6 +3256,8 @@ from desk_pulse import build as build_desk_pulse  # noqa: E402
 api.include_router(build_desk_pulse(db, get_current_user))  # /api/desk/pulse
 from data_sync import build as build_data_sync  # noqa: E402
 api.include_router(build_data_sync(db, require_super_admin))  # /api/admin/data-sync
+from platform_settings import build as build_platform_settings, seed as seed_platform_settings  # noqa: E402
+api.include_router(build_platform_settings(db, get_current_user))  # /api/platform-settings
 
 # Mount Dynamic Engine (layout config + label overrides — Phases 2 & 3)
 from dynamic_engine import build_dynamic_engine_router
@@ -3311,6 +3313,7 @@ api.include_router(_lp_pin.build(db, get_current_user, hash_password, verify_pas
 @app.on_event("startup")
 async def _resident_engine_startup():
     await _re_startup(db)
+    await seed_platform_settings(db)
 
 # Finance Engine — clean fin_* collections (/api/fin/*)
 from finance_engine import build_finance_engine, startup as _fin_startup

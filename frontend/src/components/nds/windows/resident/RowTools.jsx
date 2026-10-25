@@ -2,6 +2,9 @@ import React, { useState } from "react";
 import { toast } from "sonner";
 import { Archive, ArchiveRestore, Pencil, Trash2 } from "lucide-react";
 import { finApi } from "@/lib/financeApi";
+import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
+
+const CHECK_TYPES = ["fin_paychecks", "legacy:paycheck_backfill"];
 
 const FIELDS = {
   ledger: [["amount", "Amount", "number"], ["description", "Description", "text"], ["direction", "Direction", "select"]],
@@ -87,7 +90,9 @@ export function RowTools({ kind, row, onChanged, children, checked, onCheck }) {
           : <button type="button" onClick={archive} data-testid={`row-archive-btn-${row.id}`} className={`${btn} border-amber-400/50 text-amber-200`}><Archive className="h-3 w-3" /> Archive</button>}
         <button type="button" onClick={remove} data-testid={`row-delete-btn-${row.id}`} className={`${btn} border-red-400/50 text-red-300`}><Trash2 className="h-3 w-3" /> Delete</button>
       </div>
-      {editing && <EditForm kind={kind} row={row} onDone={() => { setEditing(false); onChanged(); }} onCancel={() => setEditing(false)} />}
+      {editing && (kind === "ledger" && CHECK_TYPES.includes(row.reference_type) && row.reference_id
+        ? <StaffLogPaycheck residentId={row.resident_id} editTxnId={row.id} startOpen onDone={() => { setEditing(false); onChanged(); }} onCancel={() => setEditing(false)} />
+        : <EditForm kind={kind} row={row} onDone={() => { setEditing(false); onChanged(); }} onCancel={() => setEditing(false)} />)}
     </div>
   );
 }
