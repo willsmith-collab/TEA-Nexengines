@@ -1,0 +1,21 @@
+{
+  "summary": "Frontend retest of iteration_215 fixes (plus a few curl checks on auth). Every requested item passes. (1) Pulse race: SA, Finance Engine, pulse set to WEEK, then 5 reloads. Each time the toggle (aria-selected week), nds-pulse-range, all 5 KPI card range labels and the 'Open in Finance Report' window title showed Oct 24-30, 2026. Quick Week->All time->Month clicks (3 tries) always ended on Month: Oct 1-31, Money in $13,039. (2) Money row: same quick toggling ended on Month every time (total $13,039, rent $2,101, cm $1,831, loc $1,187, Oct 1-31 label). rent/cm/loc show pulse-hint-* 'Ledger money posted in this period. The Rent & case management board counts by the week owed...'. (3) Finance Report All time: dues card says 'RENT COLLECTED · ALL TIME', 'OWED TO LANDLORD · ALL TIME', 'CASE MGMT COLLECTED · ALL TIME', 'LINE OF CREDIT ADDED · ALL TIME', 'Late all time'. No 'this month' anywhere. Service card says 'verified pillars in all time'. (4) SMS: rule preview shows 'Oct 25, 2026, 6:00 PM ET' for the 18:00 rule. sms-person-shared-<key> notes appear on 9 people (3 phones x 3 people each, checked against /api/sms/people). Searching the log for '(' shows 'No texts match.' with no error and no non-200 sms responses. (5) Partner: no finance vertical tab, nds-pulse-period and money-period-toggle not shown. API: kpis finance_engine period=week/month/all with no token = 401, partner token week = 403, 30d = 200 for both. (6) Regression: Money row is total_cash, rent_paid, cm_paid, loc_paid, cash_on_hand. The Hidden tray holds dues_week, loc_owed, incidents, problems (I opened Arrange and pressed Cancel, nothing changed). Prefs at the end: pulse month, money week.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance Report window opened from the pulse", "issues": ["After switching the report to All time (flow-mode-all), the window title still says 'Finance Report · Oct 1, 2026 to Oct 31, 2026' (title is fixed at open time). Low priority."]},
+      {"screen": "SMS · When to send", "issues": ["The rule-row 'next <time> ET' label only shows when next_at is set. All rules are disabled, so next_at is null and the label can't be seen now. I checked the ET formatting through the preview line instead; I did not enable any rules."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": ["Optional: update the Finance Report window title when the mode changes to All time or Week"],
+  "critical_code_review_comments": ["liveSeq / usePulse seq guards look right: stale responses are dropped, and loading/switching are only cleared by the latest request.", "_sa_period only allows non-SA for period=30d. For live-feed it maps 'all' to the 'week' check, which works but reads oddly."],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend only; auth curl checks 6/6)", "frontend": "100%"},
+  "seed_data_creation": "None. No SMS sent, no rules enabled, no switches changed, no ledger writes.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "SA token from POST /api/auth/sign-in into localStorage nex_token. Pulse toggle testids: nds-pulse-period-toggle-{week,month,all} (aria-selected). Money toggle: money-period-toggle-*. Report mode: flow-mode-all. SMS: Tier 4 nds-cap-pop-cap_sms. Prefs left at desk.pulse_period=month, desk.money_period=week."
+}

@@ -894,7 +894,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Test resident TEST_Video QA (test-video-qa-0001) is ACTIVE for video checks — archive when done.
 
 ## Backlog (next)
-- P0: Partner Preview (SA sees desk as a partner); Assign-to-partner from resident profile.
+- P0: Press "Connect delivery reports" in SMS window on live; Partner Preview (SA sees desk as a partner); Assign-to-partner from resident profile.
 - P1: Life Pass custom domain; Google Sheets sync for case_notes; service_value.py counts status "verified" only — real verified status is "staff_assessed" (Grants tile uses both).
 - P2: Custom Picks server sync; Credibility Pack; real ACH.
 
@@ -929,3 +929,11 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-10 — Old / New portal marker on the Resident Financial ledger (iteration 214)
 - GET /api/fin/residents/{rid}/ledger?source=all|old|new; each item gets origin old|new (old = legacy_import or reference_type "legacy:*"); response source_counts {old,new}.
 - FinancialTab.jsx Ledger card: OriginTag on every line (Old portal amber / New portal blue), SourceChips All/Old/New with counts. Finance ledger window intentionally unchanged.
+
+## 2026-10 — Main desk: cash cards, pulse period toggle, SMS panel (iterations 215–216, tested)
+- Money and Operations row (SA, board desk_money_cash): Total Cash Collected (= Finance Report Money in via FLOW totals), Rent Collected / CM Collected / LOC Paid (FLOW["collected"]: same card_rows as the report, voids + reversals drop out, archive_*/fee/assessment rows excluded, LOC = loan_repaid credits only), Cash in Hand · now. Old 4 tiles default to the "Hidden tiles" tray (ArrangeBoard defaultHidden + Add back → end of row + Hide pill). Week/Month/All toggle (pref desk.money_period, default week). GET /api/desk/pulse/cash?period&only=; /desk/pulse/money?only= (hidden tiles don't query). Non-SA keep old board desk_money_ops.
+- Pulse (Finance Engine vertical): Week | Month | All time (pref desk.pulse_period, default month), range label, Open in Finance Report. flow.named_range(week|month|all|30d) reuses period(); period(month="all") = 2000-01-01→today ET. /nex-os/kpis & /live-feed take period; non-30d requires SA token. Feed filtered to range.
+- Finance Report: All time mode (month=all); statement & invoice checks show "Pick a week or month to run this check".
+- Per-user prefs: backend/user_prefs.py GET/PUT /api/me/prefs (nex_user_prefs); frontend lib/userPrefs.js useServerPref.
+- Live refresh: finApi post/patch/del dispatch "fin:ledger-changed"; nexOs + money cards reload ~0.4s later; request sequence guards stop stale responses.
+- SMS panel (cap_sms → window sms_panel; backend/sms_panel.py /api/sms/*): Sent log (sms_dispatch_audit, backfilled, filters, CSV, status history), Who gets SMS (sms_recipients keyed by E.164 phone; STOP/START; switch saves who/when), When to send rules (dues_reminder, checkin_due, sitdown_session, ncn_notice[event from conduct.record]; quiet hours 9PM–8AM ET unless urgent; preview). Engine send() checks switch first → "skipped_sms_off". Message Center: "N texts sent, M skipped (SMS off)"; Recent activity rewritten after the job with real sent count. Delivery/STOP callbacks: POST /api/sms/webhook/{token}; SA "Connect delivery reports" registers sms:delivered/failed/received with SMSGate (must be pressed on LIVE after deploy). Cron sms-rules every 15 min → /api/sms/cron/sms-rules. RBAC perms sms_view_log, sms_manage.
