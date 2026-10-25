@@ -20,6 +20,8 @@ STAFF_PERMS = {
     "defer_dues": "Defer dues — see weekly rent & case management and defer a week off a resident's total",
     "manage_loans": "Line of Credit — add to a resident's line of credit and record repayments (in a sit-down session)",
     "move_money": "Move money — on a resident's Financial page: move between buckets, add to / pay down line of credit, hand out cash, pay bills on their behalf",
+    "sms_view_log": "View SMS log — see every text sent, skipped or failed (phone numbers masked unless they can also manage SMS)",
+    "sms_manage": "Manage SMS recipients — switch texting on or off per person and see full phone numbers",
 }
 
 

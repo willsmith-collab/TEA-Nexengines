@@ -348,6 +348,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_sch_02", "Conflicts & Overrides", "LIVE",           "live",   "shield-alert",    "Every overridden double-booking, staff warning and capacity exception",          "sch_conflicts", "/admin",          1, 0),
         ("cap_sch_03", "Scheduler Audit Log", "LIVE",             "live",   "scroll-text",     "Immutable create / edit / cancel / override trail with before-after snapshots",  "sch_audit", "/admin",              1, 0),
         ("cap_19", "Forecast Engine",        "QUEUED",           "queued", "trending-up",     "Forward-looking revenue + capacity model based on your live pipeline.",          "fin_forecast", "/admin/finance/forecast",      5, 1100),
+        ("cap_sms", "SMS",                   "LIVE",             "live",   "send",            "Who gets texts, every text sent or skipped, delivery status and automatic text rules.", "sms_panel", "/admin", 1, 0),
         # T6 — Custom Builds. Bespoke slots the client can scope to any
         # workflow that doesn't map to the 20-cap universal grid. Priced
         # flat at $1,500 each with a matching credit budget.
@@ -439,16 +440,16 @@ async def _pillar_kpis(db) -> List[Dict[str, Any]]:
              "is_live": True} for i, label, icon, fmt, val in rows]
 
 
-async def _fin_kpis(db) -> List[Dict[str, Any]]:
-    """Finance Engine KPIs, trailing 30 days: Money in / out / internal come from the Finance Report's own helper."""
-    from finance_engine.flow import ET, FLOW, trailing_range  # noqa: PLC0415
-    f, t = trailing_range()
+async def _fin_kpis(db, p: str = "month") -> List[Dict[str, Any]]:
+    """Finance Engine KPIs for Week / Month / All time: Money in / out / internal come from the Finance Report's own helper and period()."""
+    from finance_engine.flow import ET, FLOW, named_range  # noqa: PLC0415
+    rg = named_range(p)
+    f, t = rg["from"], rg["to"]
     s = await FLOW["totals"](f, t)
-    since = datetime.fromisoformat(f"{f}T00:00:00").replace(tzinfo=ET).astimezone(timezone.utc).isoformat()
-    rows_q = {"created_at": {"$gte": since}}
+    rows_q = {} if p == "all" else {"created_at": {"$gte": datetime.fromisoformat(f"{f}T00:00:00").replace(tzinfo=ET).astimezone(timezone.utc).isoformat()}}
     tx = db["fin_transactions"]
     hint = "Matches Finance Report. Internal moves are not counted."
-    act = {"window": "fin_reports", "payload": {"start": f, "end": t, "title": "Finance Report · Last 30 days"}}
+    act = {"window": "fin_reports", "payload": {**rg["report"], "title": f"Finance Report · {rg['label']}"}}
     rows = [
         ("money_in", "MONEY IN", "dollar", "currency", s["in"], hint, act),
         ("money_out", "MONEY OUT", "receipt", "currency", s["out"], hint, act),
@@ -457,7 +458,7 @@ async def _fin_kpis(db) -> List[Dict[str, Any]]:
         ("residents", "RESIDENTS W/ ACTIVITY", "users", "int", len([r for r in await tx.distinct("resident_id", rows_q) if r]), None, None),
     ]
     return [{"id": i, "label": label, "icon": icon, "format": fmt, "value": val or 0, "delta": None, "tone": "up", "is_live": True,
-             "hint": h, "action": a, "range": {"from": f, "to": t}, **({"sub": "moved between buckets"} if i == "internal" else {})}
+             "hint": h, "action": a, "range": rg, **({"sub": "moved between buckets"} if i == "internal" else {})}
             for i, label, icon, fmt, val, h, a in rows]
 
 
@@ -992,6 +993,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
     async def public_kpis(
         vertical: str = Query(...),
         mode: str = Query("live", pattern="^(live|sandbox)$"),
+        period: str = Query("30d", pattern="^(week|month|all|30d)$"),
     ):
         v, _ = await _load_vertical(vertical)
         if mode == "sandbox":
@@ -1006,7 +1008,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         if vertical == PILLAR_VERTICAL_ID:
             return {"vertical": vertical, "mode": "live", "kpis": await _pillar_kpis(db)}
         if vertical == "finance_engine":
-            return {"vertical": vertical, "mode": "live", "kpis": await _fin_kpis(db)}
+            return {"vertical": vertical, "mode": "live", "kpis": await _fin_kpis(db, period), "period": period}
         if vertical == SCH_VERTICAL_ID:
             from sch_engine.events import sch_stats
             st = await sch_stats(db)
@@ -1029,6 +1031,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
     async def public_live_feed(
         vertical: str = Query(...),
         mode: str = Query("live", pattern="^(live|sandbox)$"),
+        period: str = Query("all", pattern="^(week|month|all|30d)$"),
     ):
         v, _ = await _load_vertical(vertical)
         if mode == "sandbox":
@@ -1038,6 +1041,12 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         if ef is None:
             return {"vertical": vertical, "mode": "live", "events": []}
         events = await _live_feed(db, ef)
+        if vertical == "finance_engine" and period in ("week", "month"):  # Pulse toggle: only entries inside the picked range
+            from finance_engine.flow import ET, named_range  # noqa: PLC0415
+            since = datetime.fromisoformat(f"{named_range(period)['from']}T00:00:00").replace(tzinfo=ET).astimezone(timezone.utc).isoformat()
+            events = [e for e in events if (e.get("ts") or "") >= since]
+            if not events:
+                return {"vertical": vertical, "mode": "live", "events": [], "period": period}
         if not events:
             events = [{
                 "id": f"empty_{vertical}",

@@ -71,9 +71,14 @@ def build_messaging_router(*, db, get_current_user, sms_engine, send_email, norm
                         message_body=_fill(payload.message, t), category="direct_message",
                         sms_alerts_enabled=True, actor_email=actor)
                     ok = bool(res) and res.get("status") in ("sent", "queued", "delivered", "accepted", "pending")
+                    skip = bool(res) and res.get("status") == "skipped_sms_off"
                 except Exception:  # noqa: BLE001
-                    ok = False
-                await db.nex_message_jobs.update_one({"id": job_id}, {"$inc": {"sms_sent" if ok else "sms_failed": 1}})
+                    ok, skip = False, False
+                await db.nex_message_jobs.update_one({"id": job_id}, {"$inc": {"sms_sent" if ok else "sms_skipped" if skip else "sms_failed": 1}})
+        job = await db.nex_message_jobs.find_one({"id": job_id}, {"_id": 0})
+        parts = [f"{job.get('sms_sent', 0)} SMS" if "sms" in payload.channels else "", f"{job.get('email_sent', 0)} emails" if "email" in payload.channels else ""]
+        extra = f" · {job['sms_skipped']} skipped (SMS off)" if job.get("sms_skipped") else ""
+        await db.nex_activity.update_one({"id": job.get("activity_id")}, {"$set": {"summary": f"Message to {job['people']} people · {' + '.join(p for p in parts if p)}{extra}"}})
         await db.nex_message_jobs.update_one({"id": job_id}, {"$set": {"status": "done", "finished_at": _now()}})
 
     @r.post("/send")
@@ -87,11 +92,11 @@ def build_messaging_router(*, db, get_current_user, sms_engine, send_email, norm
         n_email = sum(1 for t in targets if t["email"]) if want_email else 0
         skipped = sum(1 for t in targets if not ((want_sms and t["phone"]) or (want_email and t["email"])))
         job = {"id": str(uuid.uuid4()), "status": "running", "channels": payload.channels, "people": len(targets),
-               "sms_total": n_sms, "sms_sent": 0, "sms_failed": 0, "email_total": n_email, "email_sent": 0,
-               "email_failed": 0, "skipped": skipped, "created_at": _now(), "created_by": cur.get("email")}
+               "sms_total": n_sms, "sms_sent": 0, "sms_failed": 0, "sms_skipped": 0, "email_total": n_email, "email_sent": 0,
+               "email_failed": 0, "skipped": skipped, "created_at": _now(), "created_by": cur.get("email"), "activity_id": str(uuid.uuid4())}
         await db.nex_message_jobs.insert_one(dict(job))
-        parts = [f"{n_sms} SMS" if want_sms else "", f"{n_email} emails" if want_email else ""]
-        await db.nex_activity.insert_one({"id": str(uuid.uuid4()), "form_id": "builtin:messages", "form_name": "Message Center",
+        parts = ["sending SMS" if want_sms else "", f"{n_email} emails" if want_email else ""]
+        await db.nex_activity.insert_one({"id": job["activity_id"], "form_id": "builtin:messages", "form_name": "Message Center",
                                           "summary": f"Message to {len(targets)} people · {' + '.join(p for p in parts if p)}",
                                           "actor": {"name": cur.get("name") or cur.get("email"), "email": cur.get("email")}, "at": _now()})
         asyncio.create_task(_run(job["id"], targets, payload, cur.get("email")))

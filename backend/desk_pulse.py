@@ -3,7 +3,7 @@ their cards (check-ins, Pillar Board, phase history, ledger, Rent & case managem
 import logging
 from datetime import date, datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from finance_engine.flow import ET
 from grants_kpis import _utc, _verified, housed_ids
@@ -81,7 +81,7 @@ async def program(db) -> dict:
     return out
 
 
-async def money(db, user: dict) -> dict:
+async def money(db, user: dict, only: set | None = None) -> dict:
     from finance_engine.dues import DUES  # noqa: PLC0415
     active = [r["id"] async for r in db.re_residents.find({"status": "active"}, {"_id": 0, "id": 1})]
     out = {}
@@ -125,7 +125,8 @@ async def money(db, user: dict) -> dict:
         return {"value": len(items), "sub": f"{sum(1 for x in items if x.get('since') and str(x['since']) < old)} older than 7 days"}
 
     for k, fn in (("dues_week", dues), ("loc_owed", loc), ("incidents", incidents), ("problems", problems)):
-        await tile(k, fn)
+        if only is None or k in only:  # hidden tiles don't run their queries
+            await tile(k, fn)
     return out
 
 
@@ -142,9 +143,27 @@ def build(db, get_user) -> APIRouter:
         return {"tiles": await program(db), "on_track_rule": ON_TRACK_RULE}
 
     @r.get("/money")
-    async def get_money(user=Depends(get_user)):
+    async def get_money(only: str | None = None, user=Depends(get_user)):
         staff(user)
-        return {"tiles": await money(db, user)}
+        return {"tiles": await money(db, user, set(only.split(",")) if only is not None else None)}
+
+    @r.get("/cash")
+    async def get_cash(period: str = Query("week", pattern="^(week|month|all)$"), only: str | None = None, user=Depends(get_user)):
+        """Real money that came in: Total = the Finance Report's Money In; Rent / CM / LOC Paid = money landed in those buckets."""
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Super admins only")
+        from finance_engine.flow import FLOW, named_range  # noqa: PLC0415
+        rg = named_range(period)
+        want = set(only.split(",")) if only is not None else {"total_cash", "rent_paid", "cm_paid", "loc_paid"}
+        out = {}
+        if "total_cash" in want:
+            s = await FLOW["totals"](rg["from"], rg["to"])
+            out["total_cash"] = {"value": s["in"], "sub": f"{rg['label']} · same as Finance Report Money in"}
+        if want & {"rent_paid", "cm_paid", "loc_paid"}:
+            c = await FLOW["collected"](rg["from"], rg["to"])
+            for k, ck, what in (("rent_paid", "rent", "into Rent"), ("cm_paid", "cm", "into Case Management"), ("loc_paid", "loc", "paid toward Line of Credit")):
+                out[k] = {"value": c[ck], "sub": f"{rg['label']} · {what}"}
+        return {"tiles": out, "range": rg}
 
     @r.get("/partners")
     async def get_partners(user=Depends(get_user)):

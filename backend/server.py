@@ -3254,6 +3254,10 @@ from grants_kpis import build as build_grants  # noqa: E402
 api.include_router(build_grants(db, get_current_user))  # /api/grants
 from desk_pulse import build as build_desk_pulse  # noqa: E402
 api.include_router(build_desk_pulse(db, get_current_user))  # /api/desk/pulse
+from user_prefs import build as build_user_prefs  # noqa: E402
+api.include_router(build_user_prefs(db, get_current_user))  # /api/me/prefs
+from sms_panel import build as build_sms_panel  # noqa: E402
+api.include_router(build_sms_panel(db, get_current_user, sms_engine))  # /api/sms
 from data_sync import build as build_data_sync  # noqa: E402
 api.include_router(build_data_sync(db, require_super_admin))  # /api/admin/data-sync
 from platform_settings import build as build_platform_settings, seed as seed_platform_settings  # noqa: E402

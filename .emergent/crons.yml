@@ -22,3 +22,10 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/live-mirror"
     method: POST
     enabled: true
+  - name: sms-rules
+    description: "Every 15 minutes, sends any automatic SMS rule whose day and time just came up (quiet hours respected)"
+    cron: "*/15 * * * *"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/sms/cron/sms-rules"
+    method: POST
+    enabled: true

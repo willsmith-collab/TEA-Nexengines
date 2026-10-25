@@ -10,7 +10,7 @@ export function InternalCard({ items = [], total = 0, prev = 0, per }) {
       <div className="flex flex-wrap items-center gap-2">
         <Repeat className="h-4 w-4 text-sky-300" /><span className="text-nex-silver font-semibold flex-1">Internal moves · no cash crossed the program</span>
         <span className="font-mono text-lg text-sky-200" data-testid="flow-internal-total">{money(total)}</span>
-        <span className="text-[11px] text-nex-muted w-full sm:w-auto">{diff === 0 ? `Same as last ${per}` : `${diff > 0 ? "▲" : "▼"} ${money(Math.abs(diff))} vs last ${per}`}</span>
+        {prev != null && <span className="text-[11px] text-nex-muted w-full sm:w-auto">{diff === 0 ? `Same as last ${per}` : `${diff > 0 ? "▲" : "▼"} ${money(Math.abs(diff))} vs last ${per}`}</span>}
       </div>
       <div className="grid gap-x-6 gap-y-2 grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {items.map((x) => (

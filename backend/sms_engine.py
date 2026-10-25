@@ -167,6 +167,7 @@ class SmsNotificationEngine:
         category: str = "general",
         related_entity: Optional[Dict[str, Any]] = None,
         actor_email: Optional[str] = None,
+        trigger: Optional[str] = None,
     ) -> Dict[str, Any]:
         wire_body = self.brand(message_body)
         audit: Dict[str, Any] = {
@@ -187,7 +188,13 @@ class SmsNotificationEngine:
             "status": "queued",
             "provider_message_id": None,
             "error": None,
+            "trigger": trigger,
         }
+        # 0) This person's SMS switch (off / replied STOP) — logged as "Skipped - SMS off"
+        from sms_panel import check_and_tag  # noqa: PLC0415
+        if not await check_and_tag(self.db, audit, recipient_phone):
+            await self._audit(audit)
+            return self._result(audit)
         # 1) Master flag
         if not self.enabled:
             audit["status"] = "skipped_disabled"
@@ -334,6 +341,7 @@ class SmsNotificationEngine:
                 "provider_message_id": row.get("provider_message_id"),
                 "provider_state": row.get("provider_state"),
                 "error": row.get("error"),
+                "trigger": row.get("trigger"),
                 "at": row.get("at"),
             })
         except Exception:  # noqa: BLE001

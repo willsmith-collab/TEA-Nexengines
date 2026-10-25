@@ -25,7 +25,7 @@ def build(db, get_user) -> APIRouter:
     @r.get("/{board}")
     async def get_layout(board: str, user=Depends(get_user)):  # noqa: ARG001
         doc = await db[COLL].find_one({"board": _board(board)}, {"_id": 0})
-        return doc or {"board": board, "order": [], "hidden": []}
+        return {**doc, "saved": True} if doc else {"board": board, "order": [], "hidden": [], "saved": False}
 
     @r.put("/{board}")
     async def put_layout(board: str, body: LayoutIn, user=Depends(get_user)):
@@ -34,6 +34,6 @@ def build(db, get_user) -> APIRouter:
         doc = {"board": _board(board), "order": [str(x)[:80] for x in body.order][:200], "hidden": [str(x)[:80] for x in body.hidden][:200],
                "updated_at": datetime.now(timezone.utc).isoformat(), "updated_by": user.get("name") or user.get("email")}
         await db[COLL].update_one({"board": board}, {"$set": doc}, upsert=True)
-        return doc
+        return {**doc, "saved": True}
 
     return r

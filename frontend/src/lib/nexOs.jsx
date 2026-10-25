@@ -8,6 +8,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { API, apiClient, useAuth } from "@/lib/auth";
+import { useServerPref } from "@/lib/userPrefs";
 
 const DEFAULT_VERTICAL = "all_engines";
 const DEFAULT_MODE = "live";
@@ -104,7 +105,11 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
   const [loading, setLoading] = useState(false);
   const [feedOk, setFeedOk] = useState(null);
   const [opsOk, setOpsOk] = useState(null);
-  const partner = useAuth()?.user?.role === "partner_user";
+  const role = useAuth()?.user?.role;
+  const partner = role === "partner_user";
+  const sa = role === "super_admin";
+  const [finPeriod, setFinPeriodRaw] = useServerPref("desk.pulse_period", "month", sa && !demoMock);
+  const [switching, setSwitching] = useState(false);
 
   const reloadSchema = useCallback(async () => {
     try {
@@ -140,7 +145,7 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
     const targetM = m || mode;
     setLoading(true);
     try {
-      const params = { vertical: targetV, mode: targetM };
+      const params = { vertical: targetV, mode: targetM, ...(targetV === "finance_engine" ? { period: sa ? finPeriod : "30d" } : {}) };
       const [kRes, fRes, sRes] = await Promise.all([
         axios.get(`${API}/nex-os/kpis`,        { params }),
         axios.get(`${API}/nex-os/live-feed`,   { params }),
@@ -151,8 +156,18 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
       setStepBadges(sRes.data.badges || {});
       setFeedOk(true);
     } catch { setFeedOk(false); }
-    finally { setLoading(false); }
-  }, [vertical, mode, demoMock, partner]);
+    finally { setLoading(false); setSwitching(false); }
+  }, [vertical, mode, demoMock, partner, sa, finPeriod]);
+  const setFinPeriod = useCallback((p) => { setSwitching(true); setFinPeriodRaw(p); }, [setFinPeriodRaw]);
+
+  useEffect(() => {  // corrections, voids and new paychecks show up right away
+    if (demoMock || partner) return undefined;
+    let t;
+    const h = () => { clearTimeout(t); t = setTimeout(() => { reloadLive(vertical, mode); reloadOps(); }, 400); };
+    window.addEventListener("fin:ledger-changed", h);
+    window.addEventListener("fin:paycheck-logged", h);
+    return () => { clearTimeout(t); window.removeEventListener("fin:ledger-changed", h); window.removeEventListener("fin:paycheck-logged", h); };
+  }, [reloadLive, reloadOps, vertical, mode, demoMock, partner]);
 
   useEffect(() => { reloadSchema(); reloadOps(); }, [reloadSchema, reloadOps]);
 
@@ -176,8 +191,8 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
 
   const value = useMemo(() => ({
     schema, vertical, setVertical, mode, setMode, currentVertical,
-    kpis, feed, feedOk, opsOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps,
-  }), [schema, vertical, mode, currentVertical, kpis, feed, feedOk, opsOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps]);
+    kpis, feed, feedOk, opsOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps, finPeriod: sa ? finPeriod : null, setFinPeriod, switching,
+  }), [schema, vertical, mode, currentVertical, kpis, feed, feedOk, opsOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps, sa, finPeriod, setFinPeriod, switching]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

@@ -78,6 +78,8 @@ def build(db, get_user) -> APIRouter:
         doc = {"id": did, **body.model_dump(), "recorded_by": actor(user), "voided": False, "created_at": now(), "penalty_id": pen["id"],
                "restitution": NCN_AMOUNT, "history": [_hist(user, None, "recorded", body.notes.strip())]}
         await L.insert_one(dict(doc))
+        from sms_panel import fire_event  # noqa: PLC0415
+        await fire_event(db, "ncn_notice", body.resident_id)
         return doc
 
     @r.patch("/{did}/void")

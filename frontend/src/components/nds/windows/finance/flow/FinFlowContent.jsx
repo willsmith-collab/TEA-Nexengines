@@ -33,7 +33,7 @@ function Parts({ parts, total, testid, onPart }) {
 function PaidBy({ rows, per }) {
   return (
     <div data-testid="flow-stat-in-paidby" className="pt-2 mt-1 border-t border-white/10 space-y-1.5">
-      <div className="nds-label-dim text-[9px]">Rent & case management paid this {per} by</div>
+      <div className="nds-label-dim text-[9px]">Rent & case management paid {per === "all time" ? "in all time" : `this ${per}`} by</div>
       {rows.map((x) => (
         <div key={x.key} data-testid={`flow-stat-in-paidby-${x.key}`} className="text-[11px]">
           <div className="flex items-baseline gap-2"><span className="flex-1 text-nex-silver">{x.label}</span><span className="font-mono text-nex-silver">{money(x.rent + x.cm)}</span></div>
@@ -79,18 +79,23 @@ const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${money(Math.abs(v))}`
 
 function Home({ d, go, params }) {
   const s = d.summary;
-  const p = d.previous;
+  const all = d.kind === "all";
+  const p = all ? {} : d.previous;
+  const per = all ? "all time" : d.kind;
+  const ch = all ? "all time" : `change this ${d.kind}`;
   const [dues] = useLoad(() => finApi.get("/flow/dues", params), [JSON.stringify(params)]);
+  const pick = (k) => <div data-testid={`flow-${k}-pick-period`} className="p-4 rounded-md border border-white/10 bg-white/[0.02] text-sm text-nex-muted">
+    <span className="text-nex-silver font-semibold">{k === "statements" ? "Monthly statement check" : "Employer invoice report check"}</span> · Pick a week or month to run this check</div>;
   return (
     <div className="space-y-6" data-testid="flow-home">
       {d.statement && <div data-testid="flow-statement-badge" className="text-xs text-emerald-200 px-3 py-2 rounded-md border border-emerald-400/30 bg-emerald-500/[0.05]">Built from the {d.statement.month} statement PDF — real cash only. Staff hours and tracking lines sit under Internal moves.</div>}
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
-        <Stat per={d.kind} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} parts={s.in_parts} partsLabel="Where it came from" extra={dues.data && <PaidBy rows={dues.data.period.paid_by} per={d.kind} />} onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingUp} tone="text-emerald-300" hint="Actual cash received · employer payments for resident labor" />
-        <Stat per={d.kind} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} parts={s.out_parts} partsLabel="Where it went" onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingDown} tone="text-red-300" hint="Actual cash paid out · resident payouts, landlord checks and program spending (staff hours are tracked, not paid)" />
-        <Stat per={d.kind} testid="flow-stat-held" label={`Held for residents · change this ${d.kind}`} value={s.held - p.held} display={signed(s.held - p.held)} Icon={PiggyBank} tone="text-nex-gold" hint={`Running total ${money(s.held)} at the end of the ${d.kind} · savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
-        <Stat per={d.kind} testid="flow-stat-loans" label={`Line of credit · change this ${d.kind}`} value={s.loans_out - p.loans_out} display={signed(s.loans_out - p.loans_out)} Icon={Landmark} tone="text-sky-300" hint={`Running total ${money(s.loans_out)} still owed at the end of the ${d.kind}`} />
+        <Stat per={per} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} parts={s.in_parts} partsLabel="Where it came from" extra={dues.data && <PaidBy rows={dues.data.period.paid_by} per={per} />} onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingUp} tone="text-emerald-300" hint="Actual cash received · employer payments for resident labor" />
+        <Stat per={per} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} parts={s.out_parts} partsLabel="Where it went" onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingDown} tone="text-red-300" hint="Actual cash paid out · resident payouts, landlord checks and program spending (staff hours are tracked, not paid)" />
+        <Stat per={per} testid="flow-stat-held" label={`Held for residents · ${ch}`} value={s.held - (p.held || 0)} display={signed(s.held - (p.held || 0))} Icon={PiggyBank} tone="text-nex-gold" hint={`Running total ${money(s.held)} at the end of the ${all ? "range" : d.kind} · savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
+        <Stat per={per} testid="flow-stat-loans" label={`Line of credit · ${ch}`} value={s.loans_out - (p.loans_out || 0)} display={signed(s.loans_out - (p.loans_out || 0))} Icon={Landmark} tone="text-sky-300" hint={`Running total ${money(s.loans_out)} still owed at the end of the ${all ? "range" : d.kind}`} />
       </div>
-      <InternalCard items={d.internal} total={s.internal} prev={p.internal} per={d.kind} />
+      <InternalCard items={d.internal} total={s.internal} prev={all ? null : p.internal} per={per} />
       <div className="grid gap-3 md:grid-cols-2">
         <button type="button" onClick={() => go({ v: "attention" })} data-testid="flow-open-attention"
           className={`text-left p-5 rounded-md border transition-colors flex items-center gap-4 ${d.attention ? "border-orange-400/40 bg-orange-500/[0.06] hover:bg-orange-500/10" : "border-emerald-400/30 bg-emerald-500/[0.05]"}`}>
@@ -106,8 +111,8 @@ function Home({ d, go, params }) {
       </div>
       <ArrangeBoard board="finance_report" label="report cards" gridClass="grid-cols-1" ids={["dues", "statements", "portal", "service"]} labels={{ dues: "Rent & case management", statements: "Monthly statement check", portal: "Employer invoice report check", service: "Subsidized Service Delivery" }} renderTile={(id) => ({
         dues: <DuesCard s={dues} onOpen={() => go({ v: "dues" })} />,
-        statements: <StatementCard onOpen={() => go({ v: "statements" })} />,
-        portal: <PortalCard onOpen={() => go({ v: "portal" })} />,
+        statements: all ? pick("statements") : <StatementCard onOpen={() => go({ v: "statements" })} />,
+        portal: all ? pick("portal") : <PortalCard onOpen={() => go({ v: "portal" })} />,
         service: <ServiceCard params={params} per={d.kind} />,
       }[id])} />
       <section className="space-y-3">
@@ -125,13 +130,15 @@ function PeriodBar({ mode, setMode, items, value, setValue }) {
   const label = mode === "week" ? weekLabel : monthLabel;
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="flow-month-bar">
-      <div className="flex rounded-sm border border-white/10 overflow-hidden" role="tablist">{[["month", "Month"], ["week", "Week"]].map(([k, l]) => (
+      <div className="flex rounded-sm border border-white/10 overflow-hidden" role="tablist">{[["month", "Month"], ["week", "Week"], ["all", "All time"]].map(([k, l]) => (
         <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => setMode(k)} data-testid={`flow-mode-${k}`}
           className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] ${mode === k ? "bg-nex-gold/15 text-nex-gold" : "text-nex-muted hover:text-nex-silver"}`}>{l}</button>))}</div>
+      {mode === "all" ? <span data-testid="flow-all-label" className="text-base sm:text-xl font-semibold text-nex-silver">All time</span> : <>
       <button type="button" disabled={i <= 0} onClick={() => setValue(items[i - 1])} data-testid="flow-month-prev" aria-label="Previous" className="p-2 rounded-sm border border-white/10 text-nex-muted hover:text-nex-gold disabled:opacity-30"><ChevronLeft className="h-4 w-4" /></button>
       <select value={value} onChange={(e) => setValue(e.target.value)} data-testid="flow-month-select" className="bg-transparent text-base sm:text-xl font-semibold text-nex-silver outline-none cursor-pointer [color-scheme:dark] max-w-[19rem]">
         {[...items].reverse().map((m) => <option key={m} value={m} className="bg-black text-base">{label(m)}</option>)}</select>
       <button type="button" disabled={i >= items.length - 1} onClick={() => setValue(items[i + 1])} data-testid="flow-month-next" aria-label="Next" className="p-2 rounded-sm border border-white/10 text-nex-muted hover:text-nex-gold disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
+      </>}
     </div>
   );
 }
@@ -162,24 +169,24 @@ export default function FinFlowContent({ win }) {
   const [range, setRange] = useState(p.start && p.end ? { start: p.start, end: p.end } : null);
   const isSuper = useIsSuper();
   const [ms] = useLoad(() => (isSuper ? finApi.get("/flow/months") : Promise.resolve(null)), [isSuper]);
-  const [mode, setModeRaw] = useState(() => (p.week ? "week" : finPref.get("flow_mode", "month")));
-  const [picked, setPicked] = useState(() => p.week || finPref.get(`flow_${finPref.get("flow_mode", "month")}`, ""));
-  const items = (mode === "week" ? ms.data?.weeks : ms.data?.months) || [];
+  const [mode, setModeRaw] = useState(() => (p.week ? "week" : p.month === "all" ? "all" : p.month ? "month" : finPref.get("flow_mode", "month")));
+  const [picked, setPicked] = useState(() => p.week || (p.month !== "all" && p.month) || finPref.get(`flow_${finPref.get("flow_mode", "month")}`, ""));
+  const items = mode === "all" ? ["all"] : (mode === "week" ? ms.data?.weeks : ms.data?.months) || [];
   const value = items.includes(picked) ? picked : items[items.length - 1];
-  const params = value ? { [mode]: value } : null;
+  const params = value ? { [mode === "all" ? "month" : mode]: value } : null;
   const pkey = `${mode}:${value}`;
-  const [stack, setStack] = useState(() => (p.view ? [{ v: p.view }] : []));
+  const [stack, setStack] = useState(() => (p.view ? [{ v: p.view }] : p.cat ? [{ v: "cat", cat: { key: p.cat, label: p.catLabel } }] : []));
   const [nonce, setNonce] = useState(0);
   const [ov, reload] = useLoad(() => (params ? finApi.get("/flow", params) : Promise.resolve(null)), [pkey, nonce]);
   const topV = stack[stack.length - 1];
-  useAllyDetail(win?.id, { step: topV ? (topV.v === "cat" ? topV.cat?.label : TITLE[topV.v] || topV.v) : `${mode === "week" ? "Week" : "Month"} view` });
+  useAllyDetail(win?.id, { step: topV ? (topV.v === "cat" ? topV.cat?.label : TITLE[topV.v] || topV.v) : `${mode === "week" ? "Week" : mode === "all" ? "All time" : "Month"} view` });
   if (!isSuper) return <Empty testid="flow-forbidden">Only a Super Admin can view the finance report.</Empty>;
   if (ms.error) return <ErrorBox testid="flow-error" error={ms.error} />;
   if (ov.error) return <ErrorBox testid="flow-error" error={ov.error} onRetry={reload} />;
   if (!value || !ov.data) return <Loading testid="flow-loading" label={`Building the ${mode}…`} />;
   const keep = (st) => (["dues", "dues_res", "dues_check", "report", "attention", "statements", "statement", "portal", "portal_review"].includes(st[st.length - 1]?.v) ? st : []);
   const setValue = (m) => { finPref.set(`flow_${mode}`, m); setPicked(m); setStack(keep); };
-  const setMode = (m) => { finPref.set("flow_mode", m); setModeRaw(m); setPicked(finPref.get(`flow_${m}`, "")); setStack((st) => keep(m === "week" ? st.filter((x) => x.v !== "dues_check") : st)); };
+  const setMode = (m) => { finPref.set("flow_mode", m); setModeRaw(m); setPicked(finPref.get(`flow_${m}`, "")); setStack((st) => keep(m !== "month" ? st.filter((x) => x.v !== "dues_check") : st)); };
   const go = (v) => setStack((s) => [...s, v]);
   const top = stack[stack.length - 1];
   const openTxn = (id) => go({ v: "txn", id });
@@ -189,7 +196,7 @@ export default function FinFlowContent({ win }) {
       <div className="px-5 py-3 border-b border-white/10 flex flex-wrap items-center gap-3">
         {top ? <button type="button" onClick={() => setStack((s) => s.slice(0, -1))} data-testid="flow-back" className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold"><ArrowLeft className="h-3.5 w-3.5" /> Back</button>
           : <Wallet className="h-4 w-4 text-nex-gold" />}
-        {top && <span className="text-nex-silver font-semibold" data-testid="flow-view-title">{top.v === "cat" ? top.cat.label : top.v === "dues_res" ? top.name : TITLE[top.v]}</span>}
+        {top && <span className="text-nex-silver font-semibold" data-testid="flow-view-title">{top.v === "cat" ? (top.cat.label || ov.data.categories.find((c) => c.key === top.cat.key)?.label) : top.v === "dues_res" ? top.name : TITLE[top.v]}</span>}
         {!["statement", "portal_review"].includes(top?.v) && <div className="ml-auto"><PeriodBar mode={mode} setMode={setMode} items={items} value={value} setValue={setValue} /></div>}
       </div>
       {range && !top && <RangeStrip range={range} onClear={() => setRange(null)} />}

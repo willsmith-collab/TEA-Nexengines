@@ -6,7 +6,7 @@ import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useS
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowRightLeft, GripVertical, X } from "lucide-react";
 
-function SortableTile({ id, onRemove, onMoveTo, children }) {
+function SortableTile({ id, onRemove, onMoveTo, children, removeLabel }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
   return (
     <div ref={setNodeRef} data-testid={`nds-arrange-item-${id}`}
@@ -19,7 +19,11 @@ function SortableTile({ id, onRemove, onMoveTo, children }) {
       <div className="absolute top-2 left-1/2 -translate-x-1/2 pointer-events-none w-6 h-6 grid place-items-center rounded-md bg-navy-950/80 border border-brand-cyan/40 text-brand-cyan">
         <GripVertical className="w-3.5 h-3.5" />
       </div>
-      {onRemove && <button type="button" onClick={() => onRemove(id)} data-testid={`nds-arrange-remove-${id}`} aria-label="Remove card from board"
+      {onRemove && removeLabel && <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onRemove(id)} data-testid={`nds-arrange-remove-${id}`} aria-label={`${removeLabel} card`}
+        className="absolute -top-2 -right-2 inline-flex items-center gap-1 px-2 h-7 rounded-full bg-rose-500 text-white font-mono text-[0.55rem] tracking-[0.14em] uppercase shadow-lg hover:bg-rose-400 active:scale-95 transition-[background-color,transform]">
+        <X className="w-3 h-3" strokeWidth={2.5} /> {removeLabel}
+      </button>}
+      {onRemove && !removeLabel && <button type="button" onClick={() => onRemove(id)} data-testid={`nds-arrange-remove-${id}`} aria-label="Remove card from board"
         className="absolute -top-2 -right-2 w-7 h-7 grid place-items-center rounded-full bg-rose-500 text-white shadow-lg hover:bg-rose-400 active:scale-90 transition-[background-color,transform]">
         <X className="w-4 h-4" strokeWidth={2.5} />
       </button>}
@@ -35,7 +39,7 @@ function SortableTile({ id, onRemove, onMoveTo, children }) {
 }
 
 // Snap-to-grid arrange mode for the capability board (drag to reorder, X to remove).
-export default function ArrangeGrid({ ids, renderTile, onMove, onRemove, onMoveTo, gridClass = "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" }) {
+export default function ArrangeGrid({ ids, renderTile, onMove, onRemove, onMoveTo, removeLabel, gridClass = "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } }),
@@ -46,7 +50,7 @@ export default function ArrangeGrid({ ids, renderTile, onMove, onRemove, onMoveT
       onDragEnd={({ active, over }) => { if (over && active.id !== over.id) onMove(active.id, over.id); }}>
       <SortableContext items={ids} strategy={rectSortingStrategy}>
         <div className={`grid ${gridClass} gap-3`} data-testid="nds-cap-grid-arrange">
-          {ids.map((id) => <SortableTile key={id} id={id} onRemove={onRemove} onMoveTo={onMoveTo}>{renderTile(id)}</SortableTile>)}
+          {ids.map((id) => <SortableTile key={id} id={id} onRemove={onRemove} onMoveTo={onMoveTo} removeLabel={removeLabel}>{renderTile(id)}</SortableTile>)}
         </div>
       </SortableContext>
       <style>{`

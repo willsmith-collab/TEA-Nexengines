@@ -25,11 +25,12 @@ function Progress({ jobId, onDone }) {
     return () => { stop = true; };
   }, [jobId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!job) return null;
-  const smsDone = job.sms_sent + job.sms_failed;
+  const smsDone = job.sms_sent + job.sms_failed + (job.sms_skipped || 0);
+  const texts = `${job.sms_sent} text${job.sms_sent === 1 ? "" : "s"} sent${job.sms_skipped ? `, ${job.sms_skipped} skipped (SMS off)` : ""}${job.sms_failed ? `, ${job.sms_failed} failed` : ""}`;
   return (
     <div data-testid="ops-msg-progress" className="rounded-md border border-brand-cyan/40 bg-brand-cyan/5 p-3 text-xs text-slate-200 space-y-1">
       <div className="font-mono text-[0.55rem] tracking-[0.18em] uppercase text-brand-cyan">{job.status === "done" ? "Done" : "Sending…"}</div>
-      {job.sms_total > 0 && <div data-testid="ops-msg-progress-sms">SMS {smsDone}/{job.sms_total} · {job.sms_sent} sent{job.sms_failed ? ` · ${job.sms_failed} failed` : ""}</div>}
+      {job.sms_total > 0 && <div data-testid="ops-msg-progress-sms">SMS {smsDone}/{job.sms_total} · {texts}</div>}
       {job.email_total > 0 && <div data-testid="ops-msg-progress-email">Email {job.email_sent + job.email_failed}/{job.email_total} · {job.email_sent} sent{job.email_failed ? ` · ${job.email_failed} failed` : ""}</div>}
       {job.skipped > 0 && <div className="text-slate-400">{job.skipped} skipped (no number/email for the chosen channel)</div>}
     </div>

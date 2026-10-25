@@ -124,7 +124,8 @@ const Muted = ({ children, testid }) => <span data-testid={testid} className="fl
 
 /** Tier 1 · Live System Feed as a slim full-width ticker (same feed + 30s refresh as before). */
 export default function LiveTicker() {
-  const { feed, feedOk } = useNexOs();
+  const { feed, feedOk, finPeriod, currentVertical } = useNexOs();
+  const ranged = !!finPeriod && currentVertical?.id === "finance_engine";
   const { openWindow } = useFloatingWindows();
   const reduced = usePrefersReducedMotion();
   const items = useMemo(() => tickerEntries(feed), [feed]);
@@ -132,7 +133,7 @@ export default function LiveTicker() {
   const render = (ev, dup) => <Item key={ev.id} ev={ev} dup={dup} onOpen={open} />;
   let body;
   if (feedOk === false || (feedOk === null && !feed.length)) body = <Muted testid="nds-ticker-reconnecting">Reconnecting…</Muted>;
-  else if (!items.length) body = <Muted testid="nds-ticker-empty">No recent ledger activity</Muted>;
+  else if (!items.length) body = <Muted testid="nds-ticker-empty">{ranged ? "No activity in this range" : "No recent ledger activity"}</Muted>;
   else if (reduced) body = <Stepper items={items} render={render} />;
   else if (items.length <= 2) body = <div data-testid="nds-ticker-static" className="flex-1 min-w-0 flex items-center overflow-hidden">{items.map((ev) => <React.Fragment key={ev.id}>{render(ev, false)}<Sep /></React.Fragment>)}</div>;
   else body = <Marquee items={items} render={render} />;

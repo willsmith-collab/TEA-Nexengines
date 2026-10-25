@@ -6,9 +6,12 @@ const headers = () => {
   return t ? { Authorization: `Bearer ${t}` } : {};
 };
 
+// Any finance write may change the ledger: desk money tiles listen for this and refresh at once.
+const changed = (r) => { window.dispatchEvent(new Event("fin:ledger-changed")); return r.data; };
+
 export const finApi = {
   get: (path, params) => axios.get(`${BASE}${path}`, { headers: headers(), params }).then((r) => r.data),
-  post: (path, body) => axios.post(`${BASE}${path}`, body, { headers: headers() }).then((r) => r.data),
+  post: (path, body) => axios.post(`${BASE}${path}`, body, { headers: headers() }).then(changed),
   upload: (path, file) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -23,8 +26,8 @@ export const finApi = {
     a.click();
     URL.revokeObjectURL(a.href);
   }),
-  patch: (path, body) => axios.patch(`${BASE}${path}`, body, { headers: headers() }).then((r) => r.data),
-  del: (path, params) => axios.delete(`${BASE}${path}`, { params, headers: headers() }).then((r) => r.data),
+  patch: (path, body) => axios.patch(`${BASE}${path}`, body, { headers: headers() }).then(changed),
+  del: (path, params) => axios.delete(`${BASE}${path}`, { params, headers: headers() }).then(changed),
 };
 
 export const BUCKETS = ["checking", "savings", "loan", "escrow", "program_fee", "payout", "penalty", "payroll", "overhead"];

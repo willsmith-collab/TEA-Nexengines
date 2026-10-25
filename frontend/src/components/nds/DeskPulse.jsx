@@ -1,25 +1,41 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, ArrowUpRight, CalendarCheck2, CreditCard, DollarSign, Inbox, Siren, ShieldCheck, TrendingUp, Users, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Banknote, CalendarCheck2, CreditCard, DollarSign, Home, Inbox, Landmark, Siren, ShieldCheck, TrendingUp, Users, Wallet, ClipboardCheck } from "lucide-react";
 import { apiClient, useAuth } from "@/lib/auth";
 import { useNexOs } from "@/lib/nexOs";
 import { isSuperAdminUser } from "@/lib/placement";
 import { useFloatingWindows } from "@/lib/floatingWindows";
+import { useServerPref } from "@/lib/userPrefs";
 import ArrangeBoard from "@/components/nds/ArrangeBoard";
+import PeriodToggle from "@/components/nds/PeriodToggle";
 
 const usd = (n) => (Math.abs(n) >= 1000 ? `$${Math.round(n).toLocaleString()}` : `$${Number(n).toFixed(2)}`);
 const show = (t, fmt) => (t.value == null ? "—" : fmt === "currency" ? usd(t.value) : Number(t.value).toLocaleString());
 
-/** Live pull of /desk/pulse/<kind>, refreshed every 30s like the other LIVE tiles. */
-function usePulse(kind) {
-  const [s, setS] = useState({ loading: true, tiles: {}, error: null });
-  const load = useCallback(() => apiClient.get(`/desk/pulse/${kind}`)
-    .then(({ data }) => setS({ loading: false, tiles: data.tiles || {}, error: null }))
-    .catch((e) => setS((x) => ({ ...x, loading: false, error: e?.response?.data?.detail || "Couldn't load these numbers" }))), [kind]);
+/** Live pull of /desk/pulse/<kind>, refreshed every 30s like the other LIVE tiles (and right away when the ledger changes). */
+function usePulse(kind, params = null, live = false) {
+  const [s, setS] = useState({ loading: true, tiles: {}, error: null, busy: false });
+  const key = JSON.stringify(params);
+  const skip = params?.only === "";
+  const load = useCallback(() => {
+    if (skip) { setS({ loading: false, tiles: {}, error: null, busy: false }); return Promise.resolve(); }
+    setS((x) => ({ ...x, busy: true }));
+    return apiClient.get(`/desk/pulse/${kind}`, { params: params || {} })
+      .then(({ data }) => setS({ loading: false, tiles: data.tiles || {}, range: data.range, error: null, busy: false }))
+      .catch((e) => setS((x) => ({ ...x, loading: false, busy: false, error: e?.response?.data?.detail || "Couldn't load these numbers" })));
+  }, [kind, key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
+  useEffect(() => {
+    if (!live) return undefined;
+    let t;
+    const h = () => { clearTimeout(t); t = setTimeout(load, 400); };
+    window.addEventListener("fin:ledger-changed", h);
+    window.addEventListener("fin:paycheck-logged", h);
+    return () => { clearTimeout(t); window.removeEventListener("fin:ledger-changed", h); window.removeEventListener("fin:paycheck-logged", h); };
+  }, [load, live]);
   return s;
 }
 
-function PulseTile({ id, label, Icon, t, fmt, onOpen, loading }) {
+function PulseTile({ id, label, Icon, t, fmt, onOpen, loading, dim }) {
   const err = t?.error;
   return (
     <button type="button" onClick={onOpen} data-testid={`pulse-tile-${id}`} title={err || t?.hint || undefined}
@@ -28,7 +44,7 @@ function PulseTile({ id, label, Icon, t, fmt, onOpen, loading }) {
         <div className="nds-label">{label}</div>
         <div className="w-9 h-9 shrink-0 grid place-items-center bg-nex-navy text-nex-goldbright rounded-sm"><Icon className="w-4 h-4" strokeWidth={1.8} /></div>
       </div>
-      <div className="mt-4 text-3xl md:text-4xl nds-num tabular-nums" data-testid={`pulse-value-${id}`}>
+      <div className={`mt-4 text-3xl md:text-4xl nds-num tabular-nums transition-opacity ${dim ? "opacity-40 animate-pulse" : ""}`} data-testid={`pulse-value-${id}`}>
         {loading ? <span className="text-nex-muted animate-pulse">…</span> : err || !t ? <span className="text-nex-muted" data-testid={`pulse-error-${id}`}>—</span> : show(t, fmt)}
         {!loading && t?.charged != null && !err && <span className="text-base text-nex-muted"> of {usd(t.charged)}</span>}
       </div>
@@ -65,36 +81,55 @@ export function ProgramPulse() {
     gridClass="grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" renderTile={tile} label="tiles" /></div>;
 }
 
+const rep = (rg, extra, title) => ({ ...(rg?.report || {}), ...extra, title: `Finance Report · ${title}${rg ? ` · ${rg.label}` : ""}` });
+// [id, label, icon, format, open(openWindow, tile, range), source: cash | ops | money, finance-only]
 const MONEY = [
-  ["cash_on_hand", "CASH IN HAND", DollarSign, "currency", (o) => o("fin_reports", {}), true],
-  ["dues_week", "DUES COLLECTED VS CHARGED · THIS WEEK", Wallet, "currency", (o, t) => o("fin_reports", { week: t?.week, view: "dues", title: "Finance Report · Rent & case management" }), true],
-  ["loc_owed", "LINE OF CREDIT OWED", CreditCard, "currency", (o) => o("fin_reports", {}), true],
-  ["incidents", "OPEN INCIDENTS", Siren, "int", (o) => o("re_incidents", {}), false],
-  ["problems", "OPEN PROBLEMS INBOX", Inbox, "int", (o) => o("ops_problems", {}), false],
+  ["total_cash", "TOTAL CASH COLLECTED", Banknote, "currency", (o, t, rg) => o("fin_reports", rep(rg, { cat: "paychecks", catLabel: "Paychecks" }, "Money in")), "cash", true],
+  ["rent_paid", "RENT COLLECTED", Home, "currency", (o, t, rg) => o("fin_reports", rep(rg, { cat: "accounts", catLabel: "Cash & rent escrow" }, "Rent")), "cash", true],
+  ["cm_paid", "CM COLLECTED", ClipboardCheck, "currency", (o, t, rg) => o("fin_reports", rep(rg, { cat: "fees", catLabel: "Program fees" }, "Case management")), "cash", true],
+  ["loc_paid", "LOC PAID", Landmark, "currency", (o, t, rg) => o("fin_reports", rep(rg, { cat: "loans", catLabel: "Line of Credit" }, "Line of Credit")), "cash", true],
+  ["cash_on_hand", "CASH IN HAND · NOW", DollarSign, "currency", (o) => o("fin_reports", {}), "ops", true],
+  ["dues_week", "DUES COLLECTED VS CHARGED · THIS WEEK", Wallet, "currency", (o, t) => o("fin_reports", { week: t?.week, view: "dues", title: "Finance Report · Rent & case management" }), "money", true],
+  ["loc_owed", "LINE OF CREDIT OWED", CreditCard, "currency", (o) => o("fin_reports", {}), "money", true],
+  ["incidents", "OPEN INCIDENTS", Siren, "int", (o) => o("re_incidents", {}), "money", false],
+  ["problems", "OPEN PROBLEMS INBOX", Inbox, "int", (o) => o("ops_problems", {}), "money", false],
 ];
+const OLD = ["dues_week", "loc_owed", "incidents", "problems"];
+const CASH = MONEY.filter((x) => x[5] === "cash").map((x) => x[0]);
 
-/** Tier 1 second block: money + operations. Finance tiles hide for roles without the Finance engine. */
+/** Tier 1 second block: real money that came in (Week / Month / All time) + Cash in Hand now. Old tiles wait in the Hidden tray. */
 export function MoneyOpsBar() {
   const { user } = useAuth();
+  const sa = isSuperAdminUser(user);
   const { opsKpis, opsOk } = useNexOs();
-  const s = usePulse("money");
+  const [period, setPeriod] = useServerPref("desk.money_period", "week", sa);
+  const [shown, setShown] = useState(null);
+  const want = (src) => (shown ? shown.filter((id) => MONEY.find((x) => x[0] === id)?.[5] === src).join(",") : "");
+  const cash = usePulse("cash", sa && shown ? { period, only: want("cash") } : { only: "" }, true);
+  const s = usePulse("money", shown ? { only: want("money") } : { only: "" });
   const { openWindow } = useFloatingWindows();
   const cards = user?.visible_cards;
-  const fin = isSuperAdminUser(user) || !Array.isArray(cards) || cards.some((c) => String(c).startsWith("cap_fin"));
-  const rows = MONEY.filter((x) => fin || !x[5]);
+  const fin = sa || !Array.isArray(cards) || cards.some((c) => String(c).startsWith("cap_fin"));
+  const rows = MONEY.filter((x) => (fin || !x[6]) && (sa || x[5] !== "cash"));
   const by = Object.fromEntries(rows.map((x) => [x[0], x]));
-  const cash = opsKpis?.cash_on_hand;
+  const ops = opsKpis?.cash_on_hand;
   const tile = (k) => {
-    const [id, label, Icon, fmt, open] = by[k];
-    const t = id === "cash_on_hand" ? (cash ? { value: cash.value } : opsOk === null ? null : { error: "Couldn't load Cash in Hand" }) : s.error ? { error: s.error } : s.tiles[id];
-    return <PulseTile id={id} label={label} Icon={Icon} fmt={fmt} t={t} loading={id === "cash_on_hand" ? !cash && opsOk === null : s.loading} onOpen={() => open(openWindow, t)} />;
+    const [id, label, Icon, fmt, open, src] = by[k];
+    const p = src === "cash" ? cash : s;
+    const t = src === "ops" ? (ops ? { value: ops.value, sub: "Cash in Hand across residents · as of right now" } : opsOk === null ? null : { error: "Couldn't load Cash in Hand" }) : p.error ? { error: p.error } : p.tiles[id];
+    return <PulseTile id={id} label={label} Icon={Icon} fmt={fmt} t={t} loading={src === "ops" ? !ops && opsOk === null : p.loading || (!t && !p.error)} dim={src === "cash" && cash.busy}
+      onOpen={() => open(openWindow, t, cash.range)} />;
   };
   return (
     <div className="flex flex-col gap-4" data-testid="nds-money-ops">
-      <div className="flex items-baseline justify-between"><div className="nds-label-dim">// MONEY AND OPERATIONS</div>
-        <div className="font-mono text-[0.7rem] text-nex-chrome tracking-[0.18em] uppercase">Read-only · live ledger</div></div>
-      <ArrangeBoard board="desk_money_ops" ids={rows.map((x) => x[0])} labels={Object.fromEntries(rows.map((x) => [x[0], x[1]]))}
-        gridClass="grid-cols-1 sm:grid-cols-2 xl:grid-cols-5" renderTile={tile} label="tiles" />
+      <div className="flex flex-wrap items-center justify-between gap-2"><div className="nds-label-dim">// MONEY AND OPERATIONS</div>
+        <div className="flex flex-wrap items-center gap-3">
+          {sa && <PeriodToggle value={period} onChange={setPeriod} testid="money-period-toggle" busy={cash.busy} />}
+          {sa && cash.range && <span className="font-mono text-[0.6rem] text-nex-chrome tracking-[0.14em] uppercase" data-testid="money-period-range">{cash.range.label}</span>}
+          <span className="font-mono text-[0.7rem] text-nex-chrome tracking-[0.18em] uppercase">Read-only · live ledger</span></div></div>
+      <ArrangeBoard board={sa ? "desk_money_cash" : "desk_money_ops"} ids={rows.map((x) => x[0])} labels={Object.fromEntries(rows.map((x) => [x[0], x[1]]))} defaultHidden={sa ? OLD.filter((x) => by[x]) : []}
+        hiddenLabel="Hidden tiles" onShown={setShown} gridClass="grid-cols-1 sm:grid-cols-2 xl:grid-cols-5" renderTile={tile} label="tiles" />
+      {shown && shown.some((id) => CASH.includes(id)) && <p className="text-[0.7rem] text-nex-chrome" data-testid="money-ops-caption">Rent, CM and LOC Paid show where money went. They may not add up to Total Cash Collected.</p>}
     </div>
   );
 }

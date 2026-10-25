@@ -116,8 +116,37 @@ def period(month: Optional[str], week: Optional[str]) -> tuple:
         return (end - timedelta(days=6)).isoformat(), end.isoformat(), end.isoformat(), None, (end - timedelta(days=7)).isoformat()
     if not month:
         raise HTTPException(status_code=422, detail="Pick a month or a week")
+    if month == "all":
+        return ALL_START, datetime.now(ET).date().isoformat(), "all", None, None
     f, t = month_range(month)
     return f, t, month, (date.fromisoformat(f) - timedelta(days=1)).strftime("%Y-%m"), None
+
+
+ALL_START = "2000-01-01"  # "All time": everything in the ledger (old-portal paychecks date from their pay period)
+
+
+def _nice(d: str) -> str:
+    x = date.fromisoformat(d)
+    return f"{x.strftime('%b')} {x.day}, {x.year}"
+
+
+def named_range(p: str) -> dict:
+    """The desk's Week / Month / All time, built from the Finance Report's own period() so the two never disagree."""
+    today = datetime.now(ET).date()
+    if p == "week":
+        f, t, *_ = period(None, today.isoformat())
+        return {"period": p, "from": f, "to": t, "label": f"{_nice(f)} to {_nice(t)}", "report": {"week": t}}
+    if p == "month":
+        m = today.strftime("%Y-%m")
+        f, t, *_ = period(m, None)
+        return {"period": p, "from": f, "to": t, "label": f"{_nice(f)} to {_nice(t)}", "report": {"month": m}}
+    if p == "all":
+        f, t, *_ = period("all", None)
+        return {"period": p, "from": f, "to": t, "label": "All time", "report": {"month": "all"}}
+    if p == "30d":  # roles without the toggle keep the old trailing 30 days
+        f, t = trailing_range()
+        return {"period": p, "from": f, "to": t, "label": "Last 30 days", "report": {"start": f, "end": t}}
+    raise HTTPException(status_code=422, detail="period must be week, month or all")
 
 
 def _et(ts: str) -> date:
@@ -249,7 +278,25 @@ def build(db, get_user) -> APIRouter:
         """Money in / out / internal for any date range — the one shared helper the report and the desk both use."""
         return summary(await month_cats(f, t, await received_map(db)))
 
-    FLOW.update(card_rows=card_rows, summary=summary, totals=totals)
+    async def collected(f: str, t: str) -> dict:
+        """Real money that landed in Rent / Case Management / Line of Credit, from the same rows as the report (voids and their
+        reversals both drop out, so corrections show at once). Weekly charges and rolls are non-cash and never counted."""
+        out = {"rent": 0.0, "cm": 0.0, "loc": 0.0}
+        for x in await card_rows(f, t, {"voided": {"$ne": True}, "void_of": None}, None,
+                                 {"_id": 0, "type": 1, "bucket": 1, "amount": 1, "direction": 1, "reference_id": 1, "created_at": 1}):
+            if str(x.get("type") or "").startswith("archive_") or x.get("type") == "fee":
+                continue
+            b = x.get("ledger_bucket") or x.get("bucket")
+            k = "rent" if b == "escrow" or (x.get("category") == "rent" and x["direction"] == "credit") else "cm" if b == "program_fee" else "loc" if b == "loan" else None
+            if not k or (k == "loc" and x.get("type") not in ("loan_repaid", "correction")):  # LOC: only real repayments, never balance adjustments
+                continue
+            if x["direction"] == "credit":
+                out[k] += x["amount"]
+            elif x.get("type") == "correction":
+                out[k] -= x["amount"]
+        return {k: _r(v) for k, v in out.items()}
+
+    FLOW.update(card_rows=card_rows, summary=summary, totals=totals, collected=collected)
 
     @r.get("/months")
     async def months(user=Depends(get_user)):
@@ -271,6 +318,9 @@ def build(db, get_user) -> APIRouter:
         sup(user)
         if start and end:
             f, t, label, pf, pt = custom_period(start, end)
+        elif month == "all":
+            f, t, label, *_ = period(month, week)
+            pf = pt = (date.fromisoformat(f) - timedelta(days=1)).isoformat()
         else:
             f, t, label, pm, pw = period(month, week)
             pf, pt, *_ = period(pm, pw)
@@ -282,7 +332,7 @@ def build(db, get_user) -> APIRouter:
         from .statements import locked  # noqa: PLC0415
         stmt = next(({"id": x["id"], "month": x["header"]["month"]} for x in await locked(db) if x["header"]["period_start"] <= t and x["header"]["period_end"] >= f), None)
         hsum = lambda h: _r(sum(h.get(b, 0) for b in HELD))  # noqa: E731
-        return {"month": month, "week": week and t, "kind": "range" if start and end else "week" if week else "month", "label": label, "date_from": f, "date_to": t, "categories": cats,
+        return {"month": month, "week": week and t, "kind": "range" if start and end else "week" if week else "all" if month == "all" else "month", "label": label, "date_from": f, "date_to": t, "categories": cats,
                 "summary": {**summary(agg), "held": hsum(held), "loans_out": _r(-held.get("loan", 0)), "held_by_bucket": {b: held.get(b, 0) for b in HELD}},
                 "previous": {**summary(pagg), "held": hsum(pheld), "loans_out": _r(-pheld.get("loan", 0))},
                 "attention": len(await attention_items(f, t)),

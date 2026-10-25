@@ -56,6 +56,7 @@ import ReSaControlsContent from "@/components/nds/windows/ReSaControlsContent";
 import RePropertiesContent from "@/components/nds/windows/RePropertiesContent";
 import ReRoomAssignmentsContent from "@/components/nds/windows/ReRoomAssignmentsContent";
 import ReIncidentsContent from "@/components/nds/windows/ReIncidentsContent";
+import SmsContent from "@/components/nds/windows/sms/SmsContent";
 import ParAssignmentsContent from "@/components/nds/windows/ParAssignmentsContent";
 import ParReferralsContent from "@/components/nds/windows/ParReferralsContent";
 import ParSponsorshipsContent from "@/components/nds/windows/ParSponsorshipsContent";
@@ -134,6 +135,7 @@ export const KIND_MAP = {
   re_properties: { Content: RePropertiesContent, kicker: "// RESIDENT · PROPERTIES" },
   re_room_assignments: { Content: ReRoomAssignmentsContent, kicker: "// RESIDENT · ROOM ASSIGNMENTS" },
   re_incidents: { Content: ReIncidentsContent, kicker: "// RESIDENT · INCIDENT REPORTS" },
+  sms_panel: { Content: SmsContent, kicker: "// SMS · WHO, WHEN AND WHAT WAS SENT" },
   par_assignments: { Content: ParAssignmentsContent, kicker: "// PARTNER · ASSIGNMENTS" },
   par_referrals: { Content: ParReferralsContent, kicker: "// PARTNER · REFERRALS" },
   par_sponsorships: { Content: ParSponsorshipsContent, kicker: "// PARTNER · SPONSORSHIPS" },
