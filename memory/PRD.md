@@ -969,3 +969,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - flow.py tag_parts: dup {week, ids} when a resident has 2+ rent/CM credit lines in the same pay week (Friday of pay period). origin_of: Labor invoice attached / Self-logged by resident / Employer paycheck. pay_status(): invoice status > paycheck vendor_status > statement gross/payout line (any statement, same #ref).
 - line_remove.py: GET /api/fin/flow/line?id=stmt:..., POST /remove {id, reason, paycheck keep|archive|delete} marks every statement line of the same #reference removed (skipped everywhere), POST /restore. Audit in fin_audit_log.
 - UI: LineDialog.jsx pop-up from statement rent/CM cards; toast Undo.
+
+## 2026-06 — Vendor invoice ↔ employer paycheck matching (iteration 223, tested)
+- invoice_match.py: exact line_pay == gross, same resident, invoice period_end within 7 days, single clear match → paycheck.invoice_id/invoice_line_id/invoice_link + line.paycheck_id. Runs at finance startup and via POST /api/fin/flow/invoice-match (button "Match vendor invoices" on Rent/CM tabs). 127 linked, 9 ties for review.
+- Rent/CM tab totals (and source-check ledger number) exclude rows whose invoice is not paid (pay_status waiting); amber note shows the waiting amount. Oct 2026 rent In $11,503.62 + $1,012.25 waiting.
