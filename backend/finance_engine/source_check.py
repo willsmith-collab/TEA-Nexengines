@@ -104,7 +104,7 @@ async def statement(db, f: str, t: str, kind: Optional[str], tab: str, first: st
     rows, outside = [], []
     for st in stmts:
         for x in st["lines"]:
-            if kind and x["kind"] != kind:
+            if x.get("removed") or (kind and x["kind"] != kind):
                 continue
             if not kind and not (x["kind"] in ("deposit", "withdrawal") and "savings" not in f"{x['from_to']} {x['category']}".lower()
                                  and BUCKET_OF.get(x["from_to"].lower().replace("bucket ·", "").strip(), "checking") == "checking"):

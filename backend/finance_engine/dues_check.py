@@ -30,7 +30,7 @@ async def _statement(db, month: str) -> Optional[dict]:
 def _pdf_groups(st: dict, res: dict) -> list:
     groups = {}
     for x in st["lines"]:
-        if x["kind"] not in ("rent", "cm"):
+        if x["kind"] not in ("rent", "cm") or x.get("removed"):
             continue
         k = x["reference"] or f"{_norm(x['resident'])}:{x['date_moved'] or x['date_earned']}"
         g = groups.setdefault(k, {"key": k, "ref": x["reference"], "resident": x["resident"], "rid": (res.get(_norm(x["resident"])) or {}).get("id"),

@@ -220,7 +220,7 @@ async def compare(db, st: dict) -> dict:
     res = await _residents(db)
     rid_of = lambda nm: (res.get(_norm(nm)) or {}).get("id")  # noqa: E731
     name_of = {v["id"]: v["name"] for v in res.values()}
-    lines = [x for x in st.get("lines") or [] if x["kind"] != "track" and not (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or ""))]
+    lines = [x for x in st.get("lines") or [] if not x.get("removed") and x["kind"] != "track" and not (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or ""))]
     skipped = len(st.get("lines") or []) - len(lines)
     # paycheck groups from the PDF: gross + payout + rent / cm / savings withheld share one reference
     groups, other = {}, []
@@ -446,7 +446,7 @@ async def statement_rows(db, stmts: list, f: str, t: str, cards: bool = False) -
     for st in stmts:
         for x in st["lines"]:
             d = x["date_moved"] or x["date_earned"]
-            if not d or not f <= d <= t or x["section"] in (4, 5, 6) or (not cards and x["kind"] == "track") or (not cards and ("test" in (x["resident"] or "").lower() or (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "")))):
+            if x.get("removed") or not d or not f <= d <= t or x["section"] in (4, 5, 6) or (not cards and x["kind"] == "track") or (not cards and ("test" in (x["resident"] or "").lower() or (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "")))):
                 continue
             if x["kind"] in ("deposit", "withdrawal"):
                 cat = "savings" if "savings" in f"{x['from_to']} {x['category']}".lower() else "accounts"

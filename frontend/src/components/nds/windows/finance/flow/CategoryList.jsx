@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import { finApi, money } from "@/lib/financeApi";
 import { Empty, ErrorBox, field, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { TxnCard } from "@/components/nds/windows/finance/flow/TxnCard";
+import { LineDialog } from "@/components/nds/windows/finance/flow/LineDialog";
 
 /** Every entry in one category for the month, as cards. */
 export function CategoryList({ cat, params, onOpen, part: partIn, onPart }) {
@@ -12,6 +13,7 @@ export function CategoryList({ cat, params, onOpen, part: partIn, onPart }) {
   const [showVoid, setShowVoid] = useState(false);
   const [vs, setVs] = useState("all");
   const [partOwn, setPartOwn] = useState(null);
+  const [line, setLine] = useState(null);
   const part = partIn ?? partOwn;
   const setPart = onPart || setPartOwn;
   if (state.loading && !state.data) return <Loading testid="flow-cat-loading" />;
@@ -49,7 +51,8 @@ export function CategoryList({ cat, params, onOpen, part: partIn, onPart }) {
       {!!hidden && <button type="button" onClick={() => setShowVoid(!showVoid)} data-testid="flow-cat-show-void" className="text-xs text-nex-muted hover:text-nex-gold">{showVoid ? "Hide" : "Show"} {hidden} voided {hidden === 1 ? "entry" : "entries"} and reversals</button>}
       {!rows.length ? <Empty testid="flow-cat-empty">No entries.</Empty> : <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{rows.map((x) => (pay ? <div key={x.id} className="relative">
           <span data-testid={`flow-cat-chip-${x.id}`} className={`absolute top-1 right-1 z-10 px-1.5 py-0.5 rounded-sm font-mono text-[9px] uppercase tracking-[0.12em] ${x.vendor_status === "waiting" ? "bg-amber-500/20 text-amber-200" : "bg-emerald-500/15 text-emerald-200"}`}>{x.vendor_status === "waiting" ? "Waiting" : "Received"}</span>
-          <TxnCard t={x} onOpen={x.from_vendor ? () => {} : onOpen} /></div> : <TxnCard key={x.id} t={x} onOpen={onOpen} />))}</div>}
+          <TxnCard t={x} onOpen={x.from_vendor ? () => {} : onOpen} /></div> : <TxnCard key={x.id} t={x} onOpen={onOpen} onLine={parts.length ? setLine : null} />))}</div>}
+      {line && <LineDialog t={line} rows={all} onClose={() => setLine(null)} onChanged={load} />}
     </div>
   );
 }

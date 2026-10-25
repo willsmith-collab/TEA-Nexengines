@@ -49,20 +49,39 @@ PARTS = {"accounts": [("rent", "Rent escrow", ("escrow",), 175.0), ("cash", "Cas
 
 
 def tag_parts(key: str, rows: list) -> None:
-    """Puts each row in its view (rent vs cash, CM vs overhead) and flags rent/CM lines or resident-weeks over the limit."""
+    """Puts each row in its view (rent vs cash, CM vs overhead), flags rent/CM lines or resident-weeks over the limit,
+    and marks possible duplicates: two or more rent/CM lines for the same resident and pay week."""
     (pk, _, buckets, limit), (other, *_) = PARTS[key]
-    week = defaultdict(float)
+    week, lines = defaultdict(float), defaultdict(list)
     for x in rows:
         x["part"] = pk if (x.get("ledger_bucket") or x.get("bucket")) in buckets else other
         live = x["part"] == pk and not x.get("voided") and not x.get("void_of") and x.get("type") not in ("fee", "track")
-        x["_wk"] = (x.get("resident_id"), friday(date.fromisoformat((x.get("earned_date") or x["effective_date"])[:10])).isoformat()) if live else None
+        pay = x.get("earned_date") or x.get("pay_period_end") or x["effective_date"]
+        x["_wk"] = (x.get("resident_id") or x.get("resident_name"), friday(date.fromisoformat(pay[:10])).isoformat()) if live else None
         if live:
             week[x["_wk"]] += x["amount"] if x["direction"] == "credit" else -x["amount"]
+            if x["direction"] == "credit" and not str(x.get("type") or "").startswith("dues_week_"):
+                lines[x["_wk"]].append(x["id"])
     for x in rows:
         wk = x.pop("_wk")
         if wk and ((x["direction"] == "credit" and x["amount"] > limit + 0.004) or week[wk] > limit + 0.004):
             x["check_amount"] = True
             x["check_reason"] = f"Over ${limit:,.0f}" + (f" · week total ${week[wk]:,.2f}" if week[wk] > limit + 0.004 else "")
+        if wk and len(lines[wk]) > 1 and x["id"] in lines[wk]:
+            x["dup"] = {"week": wk[1], "ids": [i for i in lines[wk] if i != x["id"]]}
+
+
+def origin_of(x: dict, pc: Optional[dict] = None) -> str:
+    """Where a rent / CM line came from: a labor invoice, a resident's self-logged paycheck, or an employer paycheck."""
+    if pc and pc.get("invoice_id"):
+        return "Labor invoice attached"
+    text = f"{(pc or {}).get('employer') or ''} {x.get('description') or ''}".lower()
+    if "self-reported" in text or "resident portal" in text or ((pc or {}).get("self_reported_by") or {}).get("kind") == "resident":
+        return "Self-logged by resident"
+    if "invoice" in text:
+        return "Labor invoice attached"
+    emp = (pc or {}).get("employer") or ((x.get("description") or "").split(" · ")[1] if x.get("from_statement") and " · " in (x.get("description") or "") else "")
+    return f"Employer paycheck{' · ' + emp if emp else ''}"
 
 
 async def bucket_balances(db, upto: str) -> dict:
@@ -467,6 +486,16 @@ def build(db, get_user) -> APIRouter:
         led = await rows_view([x for x in rows if not x.get("from_statement") and not x.get("from_vendor")])
         rows = sorted(led + [x for x in rows if x.get("from_statement") or x.get("from_vendor")], key=lambda x: (x["effective_date"], x["created_at"]), reverse=True)
         if key in PARTS:
+            pcs = {p["id"]: p async for p in db[C["paychecks"]].find({"id": {"$in": [x["reference_id"] for x in rows if x.get("reference_type") == "fin_paychecks"]}},
+                                                                     {"_id": 0, "id": 1, "employer": 1, "invoice_id": 1, "pay_period_end": 1, "self_reported_by": 1})}
+            for x in rows:
+                pc = pcs.get(x.get("reference_id"))
+                if pc and pc.get("pay_period_end"):
+                    x["pay_period_end"] = pc["pay_period_end"]
+                elif x.get("from_statement") and x.get("earned_date"):
+                    x["pay_period_end"] = x["earned_date"]
+                if x.get("from_statement") or pc:
+                    x["origin"] = origin_of(x, pc)
             tag_parts(key, rows)
         return rows
 
