@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import { finApi, money } from "@/lib/financeApi";
 import { Empty, ErrorBox, field, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { TxnCard } from "@/components/nds/windows/finance/flow/TxnCard";
+import { PayLandlordButton } from "@/components/nds/windows/finance/flow/PayLandlord";
 import { LineDialog, MatchInvoices } from "@/components/nds/windows/finance/flow/LineDialog";
 
 /** Every entry in one category for the month, as cards. */
@@ -33,6 +34,7 @@ export function CategoryList({ cat, params, onOpen, part: partIn, onPart }) {
         {parts.map((p) => (
           <button key={p.key} type="button" onClick={() => setPart(p.key)} data-testid={`flow-cat-part-${p.key}`} className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${pk === p.key ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{p.label}</button>))}
         <MatchInvoices onDone={load} />
+        {pk === "rent" && <PayLandlordButton onChanged={load} />}
         {parts.find((p) => p.key === pk)?.limit && <span className="text-[11px] text-nex-muted" data-testid="flow-cat-limit">Lines or weekly totals over {money(parts.find((p) => p.key === pk).limit)} get a Check amount tag</span>}
       </div>}
       <div className="grid grid-cols-2 gap-3">

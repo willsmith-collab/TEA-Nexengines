@@ -1,0 +1,94 @@
+"""Pay landlord (super admin): records a real payment to the landlord as a fin_landlord_escrow debit, the same collection the
+Rent & case management board, the Finance Report (unlocked months) and the landlord history already read. The screen shows
+what our records say is owed (rent collected since tracking started − landlord payments − deductions) so it can be cleared."""
+from datetime import date
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from .common import C, actor, new_id, now, require_super
+from .dues import DUES, RESIDENTS
+
+COLL = "fin_landlord_escrow"
+METHODS = ("check", "ach", "cash", "money_order", "card", "other")
+
+
+class PayIn(BaseModel):
+    date: str
+    amount: float = Field(gt=0)
+    method: str = "check"
+    check_number: Optional[str] = None
+    vendor_id: Optional[str] = None
+    payee: Optional[str] = None
+    covers_from: Optional[str] = None
+    covers_to: Optional[str] = None
+    resident_ids: List[str] = []
+    memo: Optional[str] = None
+
+
+class VoidIn(BaseModel):
+    reason: str
+
+
+def _view(e: dict) -> dict:
+    keys = ("id", "amount", "method", "check_number", "vendor_id", "payee", "covers_from", "covers_to", "resident_ids", "resident_names", "memo", "notes",
+            "source", "created_by", "created_at", "voided", "void_reason", "voided_by", "voided_at")
+    return {**{k: e.get(k) for k in keys}, "date": (e.get("occurred_at") or "")[:10]}
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/fin/landlord/pay", tags=["finance-landlord"])
+
+    async def owed(user) -> dict:
+        b = (await DUES["board"](month=date.today().strftime("%Y-%m"), week=None, user=user))["to_date"]
+        return {k: b[k] for k in ("rent_collected", "landlord_paid", "deducted", "owed_to_landlord", "since")}
+
+    @r.get("")
+    async def screen(user=Depends(get_user)):
+        require_super(user, "pay the landlord")
+        lls = [v async for v in db[C["vendors"]].find({"type": "landlord", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "name": 1})]
+        res = [x async for x in db[RESIDENTS].find({"status": {"$ne": "archived"}}, {"_id": 0, "id": 1, "name": 1, "first_name": 1, "last_name": 1}).sort("name", 1)]
+        recent = [_view(e) async for e in db[COLL].find({"kind": "debit", "source": "pay_landlord"}, {"_id": 0}).sort("occurred_at", -1).limit(25)]
+        return {"owed": await owed(user), "landlords": lls, "methods": list(METHODS), "recent": recent,
+                "residents": [{"id": x["id"], "name": x.get("name") or f"{x.get('first_name') or ''} {x.get('last_name') or ''}".strip()} for x in res]}
+
+    @r.post("")
+    async def pay(body: PayIn, user=Depends(get_user)):
+        require_super(user, "pay the landlord")
+        if body.method not in METHODS:
+            raise HTTPException(status_code=422, detail="Pick how it was paid")
+        if body.method == "check" and not (body.check_number or "").strip():
+            raise HTTPException(status_code=422, detail="Enter the check number")
+        if len(body.date) != 10:
+            raise HTTPException(status_code=422, detail="Enter the date paid")
+        vendor = await db[C["vendors"]].find_one({"id": body.vendor_id}, {"_id": 0, "id": 1, "name": 1}) if body.vendor_id else None
+        payee = (vendor or {}).get("name") or (body.payee or "").strip()
+        if not payee:
+            raise HTTPException(status_code=422, detail="Pick or type who was paid")
+        names = {x["id"]: x.get("name") or f"{x.get('first_name') or ''} {x.get('last_name') or ''}".strip()
+                 async for x in db[RESIDENTS].find({"id": {"$in": body.resident_ids}}, {"_id": 0, "id": 1, "name": 1, "first_name": 1, "last_name": 1})}
+        covers = f"{body.covers_from or '?'} → {body.covers_to or '?'}" if body.covers_from or body.covers_to else ""
+        notes = " · ".join(x for x in ("Landlord rent payment", payee, f"{body.method.replace('_', ' ')}{' #' + body.check_number.strip() if body.check_number else ''}",
+                                       f"covers {covers}" if covers else "", (body.memo or "").strip()) if x)
+        doc = {"id": new_id(), "kind": "debit", "amount": round(body.amount, 2), "occurred_at": f"{body.date}T12:00:00-04:00", "cycle": body.date[:7], "source": "pay_landlord",
+               "notes": notes, "method": body.method, "check_number": (body.check_number or "").strip() or None, "vendor_id": (vendor or {}).get("id"), "payee": payee,
+               "covers_from": body.covers_from, "covers_to": body.covers_to, "resident_ids": body.resident_ids, "resident_names": [names.get(i, "") for i in body.resident_ids],
+               "memo": (body.memo or "").strip() or None, "resident_id": None, "created_at": now(), "created_by": actor(user)}
+        await db[COLL].insert_one(doc)
+        await db.fin_audit_log.insert_one({"id": new_id(), "action": "landlord_payment", "by": actor(user), "at": now(), "payment_id": doc["id"], "amount": doc["amount"]})
+        return {"ok": True, "payment": _view(doc), "owed": await owed(user)}
+
+    @r.post("/{pid}/void")
+    async def void(pid: str, body: VoidIn, user=Depends(get_user)):
+        require_super(user, "void a landlord payment")
+        if len((body.reason or "").strip()) < 3:
+            raise HTTPException(status_code=422, detail="Write a short reason")
+        res = await db[COLL].update_one({"id": pid, "source": "pay_landlord", "voided": {"$ne": True}},
+                                        {"$set": {"voided": True, "void_reason": body.reason.strip(), "voided_by": actor(user), "voided_at": now()}})
+        if not res.matched_count:
+            raise HTTPException(status_code=404, detail="Payment not found or already voided")
+        await db.fin_audit_log.insert_one({"id": new_id(), "action": "landlord_payment_void", "by": actor(user), "at": now(), "payment_id": pid, "reason": body.reason.strip()})
+        return {"ok": True, "owed": await owed(user)}
+
+    return r

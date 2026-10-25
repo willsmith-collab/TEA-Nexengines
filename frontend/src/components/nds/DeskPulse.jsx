@@ -1,3 +1,4 @@
+import { PayLandlordButton } from "@/components/nds/windows/finance/flow/PayLandlord";
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, ArrowUpRight, Banknote, CalendarCheck2, CreditCard, DollarSign, Home, Inbox, Landmark, Siren, ShieldCheck, TrendingUp, Users, Wallet, ClipboardCheck } from "lucide-react";
 import { apiClient, useAuth } from "@/lib/auth";
@@ -36,7 +37,7 @@ function usePulse(kind, params = null, live = false) {
   return s;
 }
 
-function PulseTile({ id, label, Icon, t, fmt, onOpen, loading, dim }) {
+function PulseTile({ id, label, Icon, t, fmt, onOpen, loading, dim, extra }) {
   const err = t?.error;
   return (
     <button type="button" onClick={onOpen} data-testid={`pulse-tile-${id}`} title={err || t?.hint || undefined}
@@ -60,6 +61,7 @@ function PulseTile({ id, label, Icon, t, fmt, onOpen, loading, dim }) {
       </div>}
       <div className="mt-auto pt-3 flex items-center gap-2">
         <span className="nds-pill nds-pill--live" style={{ padding: "3px 8px", fontSize: "0.6rem" }}>LIVE</span>
+        {extra}
         <span className="ml-auto inline-flex items-center gap-1 font-mono text-[0.6rem] tracking-[0.18em] uppercase text-nex-chrome">Open <ArrowUpRight className="w-3 h-3" /></span>
       </div>
     </button>
@@ -126,7 +128,7 @@ export function MoneyOpsBar() {
     const p = src === "cash" ? cash : s;
     const t = src === "ops" ? (ops ? { value: ops.value, sub: "Bank account balances as of right now · a live balance, so it doesn't change with Week / Month / All time" } : opsOk === null ? null : { error: "Couldn't load Cash in Hand" }) : p.error ? { error: p.error } : p.tiles[id];
     return <PulseTile id={id} label={label} Icon={Icon} fmt={fmt} t={t} loading={src === "ops" ? !ops && opsOk === null : p.loading || (!t && !p.error)} dim={src === "cash" && cash.busy}
-      onOpen={() => open(fw, t, cash.range)} />;
+      onOpen={() => open(fw, t, cash.range)} extra={id === "rent_paid" && sa ? <PayLandlordButton as="span" testid="desk-pay-landlord-btn" /> : null} />;
   };
   return (
     <div className="flex flex-col gap-4" data-testid="nds-money-ops">
