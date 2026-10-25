@@ -715,4 +715,10 @@ def build(db, get_user) -> APIRouter:
         await db.fin_flow_reviews.update_one({"key": body.key}, {"$set": {"key": body.key, "note": body.note.strip(), "by": actor(user), "at": now()}}, upsert=True)
         return {"ok": True}
 
+    async def void_row(tid: str, reason: str, user: dict) -> dict:
+        t, reason = await fixable(tid, reason)
+        return await reverse_row(db, user, t, reason, f"Void · {t.get('description') or t['type']}")
+
+    FLOW.update(attention_items=attention_items, void_row=void_row)
+
     return r

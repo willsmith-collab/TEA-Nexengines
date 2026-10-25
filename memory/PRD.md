@@ -995,3 +995,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Needs attention clean-up (Finance Report, all time 454 → 186)
 - Script /app/memory/dupfix.py (plan / --apply via /fin/flow/txn/{id}/void and /fin/flow/review). User approved: voided 176 exact extra copies ($17,004.15; 123 statement-import copies of legacy rows, 52 legacy rows imported twice, 1 savings repair twice), kept the original (legacy first, else earliest). Marked 112 "It's fine" (different items same day). Log: /app/memory/attention_cleanup_2026-06*.json. txns 4017→4193 (reversal rows), voided 50→226.
 - Left for user: 14 duplicates (archive sweeps twice ×8, two paychecks same week ×6 incl QA test data), 140 money-on-archived-resident (58 new-portal paycheck splits posted 2026-10-23 for archived residents, 29 legacy CM fees, 21 legacy demerit loans…), 10 split mismatches, 8 negative balances, 13 invoices unpaid >30 days, 1 vendor check $10 difference.
+
+## 2026-06 — Needs attention clean-up runs once on publish
+- finance_engine/attention_cleanup.py: same rules as the approved preview clean-up; started in background from finance startup; marker sys_migrations id attention_cleanup_2026_06 (reruns only if failed); result + voids logged in fin_audit_log (action attention_cleanup_2026_06). FLOW now exposes attention_items and void_row.
+- Self-test (/app/memory/cleanup_selftest.py seed/check/clean) on preview: voided 1 synthetic copy, marked 1 fine; synthetic rows removed. Preview marker = done.
