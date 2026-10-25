@@ -1,0 +1,51 @@
+{
+  "summary": "Tested paycheck resplit (overwrite in place), tithe out of Cash in Hand on verify, expected paychecks from labor invoices (create/list/lock/unlock/posted/void->cancelled), desk Active partners tile, plus UI: Log paycheck 'Expected from invoices' confirm flow, ledger Edit -> 'Edit paycheck split' form, non-paycheck rows keep the simple edit form, Main Desk partner tile. Only TEST_Video QA (test-video-qa-0001) used; all test paychecks voided-posted and invoices voided; balances restored to checking 70 / savings 5 / escrow 175 / program_fee 100 (same as before testing). Main agent's QA Resplit paycheck untouched. Backend 14/15 pass; the 1 failure is a real bug: a void-posted paycheck can still be re-split.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/fin/paycheck-lines/{txn_id}/resplit (and GET)", "issue": "A paycheck that was voided with /fin/paychecks/{pid}/void-posted is still accepted for resplit (200). _check() only filters excluded_from_balance, not voided=True, and never checks fin_paychecks.status. Resplit deletes the voided original lines and posts fresh LIVE credits while the reversal 'paycheck_correction' rows stay -> any split different from the original creates phantom money (e.g. moving $50 checking->savings leaves checking -50 / savings +50). The voided lines also still show the Edit button in the resident ledger UI. Fix: in _check/resplit raise 409 when pc.status == 'voided' or any line is voided (and hide Edit for voided rows).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/fin/paycheck-lines/{txn_id}", "issue": "split.checking is returned GROSS of tithe (checking credit incl. tithe) while resplit expects split.checking NET of tithe (sum(split)+tithe must equal paid). Frontend compensates (checking - tithe), but the API contract is asymmetric; feeding GET output straight back into resplit returns 422 when tithe>0. Consider returning net checking (or a separate cash_in_hand field)."},
+      {"endpoint": "POST /api/fin/paychecks/{pid}/void-posted", "issue": "Voiding a paycheck that was confirmed from an Expected entry leaves the expected entry 'posted' (no warning unless invoice voided/amount changed), so staff cannot re-confirm it from the list."},
+      {"endpoint": "StaffLogPaycheck confirm flow", "issue": "Three separate calls (POST paychecks -> PATCH verify -> POST expected/{id}/posted). If the last call fails after verify, the paycheck is in the ledger but the entry gets unlocked and stays 'expected' -> can be posted twice. Consider a single server-side confirm endpoint or marking posted before unlock."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Resident Financial > Ledger", "issue": "Voided paycheck lines (reversed by void-posted) still show Edit (opens Edit paycheck split) — see backend critical issue", "selector": "row-edit-btn-{id}", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "passed_tests": [
+    "GET paycheck-lines returns paycheck_id, split, tithe, paid, gross, agency_overhead, loan_owed_now; 404 for non-paycheck id; 403 for partner",
+    "resplit: total mismatch 422; CM<125 with <5-letter note 422; LOC over owed 422; partner 403",
+    "resplit OK: old lines deleted (old id -> 404), new lines keep original created_at, tithe posted as checking debit type tithe, checking credit = cash+tithe, balances correct, fin_paychecks.split updated",
+    "verify with split.tithe=20: checking credit 100 + tithe debit 20, net Cash in Hand +80, rent/CM unaffected",
+    "labor invoice create -> 1 expected entry ($150 = 10h x $15, vendor Avista Resorts); lock/lock(409)/unlock/lock; no ledger rows before confirm; posted 200 then 409; lock after posted 409; invoice expected summary posted 1/1",
+    "void invoice -> entry cancelled; lock on cancelled 409; partner 403 on expected list",
+    "GET /api/desk/pulse/partners active_partners.value = 2 = count(par_partners status active)",
+    "UI: Coming up line shown on Financial page; Log paycheck shows ss-pc-expected; picking pre-fills period 2025-07-01..07, pay date, employer, $300 and waterfall; submit reads 'Confirm paycheck'; toast success; entry gone afterwards; expected status posted with paycheck_id",
+    "UI: ledger paycheck row Edit -> 'Edit paycheck split' form, ss-pc-edit-info (gross/overhead/paid), ss-pc-gross readonly, no expected list, 'Save new split'; CM short without note -> error toast; with note -> 'Paycheck split updated', backend split {cm100, checking150, tithe50}, balances correct",
+    "UI: non-paycheck (correction) row Edit shows the simple row-edit-{id} form",
+    "UI: Main Desk partner-tile-active / partner-value-active = 2",
+    "Old-portal comparison toggle is OFF"
+  ],
+  "test_report_links": ["/app/backend/tests/test_iter213_resplit_expected.py", "/app/test_reports/pytest/pytest_iter213.xml"],
+  "action_items": [
+    "Block resplit (409) for voided paychecks / voided lines in paycheck_resplit._check, and hide the Edit button for voided ledger rows",
+    "Optional: make GET paycheck-lines split.checking net of tithe (or document) so GET->resplit round-trips",
+    "Optional: reopen or flag the Expected entry when its posted paycheck is voided; make confirm atomic"
+  ],
+  "critical_code_review_comments": [
+    "paycheck_resplit._check: 'live' should exclude x.get('voided') and the endpoint should check pc.status != 'voided'",
+    "paycheck_resplit: delete_many then post_row is not transactional; rollback re-inserts old rows but rebuild happens after — OK, but concurrent edits of the same check are not guarded (no claim/version check)",
+    "Form testid is ss-log-paycheck-form (request mentions ss-pc-log-paycheck-form)"
+  ],
+  "updated_files": ["/app/backend/tests/test_iter213_resplit_expected.py"],
+  "success_rate": {"backend": "93% (14/15)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Test-only paychecks/invoices on test-video-qa-0001, all voided (void-posted / invoice void). Lines re-posted by the voided-resplit bug test were re-marked voided via Mongo; balances back to original.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && pytest tests/test_iter213_resplit_expected.py -n0 -p no:randomly (pytest.ini uses xdist; module-level shared state needs -n0). Fixture voids created paychecks/invoices. TestVoidedCheck sends the SAME split on purpose so a buggy 200 stays balance-neutral. UI path: localStorage nex_token, /admin -> pulse-tile-dues_week -> flow-dues-filter-all -> search TEST_Video -> flow-dues-res-test-video-qa-0001 -> flow-duesr-open-panel -> financial-card-log / financial-card-ledger."
+}

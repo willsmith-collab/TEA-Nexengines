@@ -20,17 +20,20 @@ async def _check(db, txn_id: str) -> dict:
     if not t or t.get("reference_type") not in CHECK_TYPES or not t.get("reference_id"):
         raise HTTPException(status_code=404, detail="This line isn't part of a paycheck")
     pid = t["reference_id"]
-    rows = await db[C["transactions"]].find({"reference_id": pid, "reference_type": {"$in": list(CHECK_TYPES)}}, {"_id": 0}).sort("created_at", 1).to_list(200)
     pc = await db[C["paychecks"]].find_one({"id": pid}, {"_id": 0}) or {}
-    live = [x for x in rows if not x.get("excluded_from_balance") and x.get("bucket") in PLACE.values()]
+    if pc.get("status") == "voided" or t.get("voided"):
+        raise HTTPException(status_code=409, detail="This paycheck was voided — its split can't be edited")
+    rows = await db[C["transactions"]].find({"reference_id": pid, "reference_type": {"$in": list(CHECK_TYPES)}}, {"_id": 0}).sort("created_at", 1).to_list(200)
+    live = [x for x in rows if not x.get("excluded_from_balance") and not x.get("voided") and x.get("bucket") in PLACE.values()]
     split = {k: round(sum(x["amount"] * (1 if x.get("direction") == "credit" else -1) for x in live if x["bucket"] == b and x.get("type") != "tithe"), 2) for k, b in PLACE.items()}
     tithe = round(sum(x["amount"] for x in live if x.get("type") == "tithe"), 2)
+    split["checking"] = round(split["checking"] - tithe, 2)  # net Cash in Hand; tithe is listed on its own
     gross = next((x["amount"] for x in rows if x.get("bucket") == "payroll" and not x.get("excluded_from_balance")), pc.get("gross_amount"))
     over = next((x["amount"] for x in rows if x.get("bucket") == "overhead" and not x.get("excluded_from_balance")), 0)
     matched = await db[C["transactions"]].count_documents({"reference_id": pid, "reference_type": "paycheck_correction", "description": {"$regex": "Matched to uploaded statement", "$options": "i"}})
     return {"paycheck_id": pid, "resident_id": t["resident_id"], "employer": pc.get("employer") or (t.get("description") or "").split(" · ")[-1],
             "pay_period_start": pc.get("pay_period_start"), "pay_period_end": pc.get("pay_period_end"), "gross": gross, "agency_overhead": over,
-            "paid": round(sum(split.values()), 2), "split": split, "tithe": tithe, "archived": not live and any(x.get("bucket") in PLACE.values() for x in rows),
+            "paid": round(sum(split.values()) + tithe, 2), "split": split, "tithe": tithe, "archived": not live and any(x.get("bucket") in PLACE.values() for x in rows),
             "line_ids": [x["id"] for x in live], "matched_statement": matched > 0, "edited_at": pc.get("split_edited_at")}
 
 

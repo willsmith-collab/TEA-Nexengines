@@ -44,8 +44,6 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
       setEdit(d); setOwed(d.loan_owed_now); setTouched(true);
       const sp = Object.fromEntries(KEYS.map(([k]) => [k, ""]));
       for (const k of Object.keys(d.split)) sp[k] = d.split[k] ? String(d.split[k]) : "";
-      const cash = r2((d.split.checking || 0) - (d.tithe || 0));
-      sp.checking = cash ? String(cash) : "";
       sp.tithe = d.tithe ? String(d.tithe) : "";
       setF({ ...blank(), pay_period_start: d.pay_period_start || "", pay_period_end: d.pay_period_end || "", employer: d.employer || "", gross_amount: String(d.paid), split: sp });
     }).catch((e) => toast.error(finErr(e)));
@@ -78,6 +76,7 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
       return;
     }
     let locked = false;
+    let pcId = null;
     try {
       if (pick) { await finApi.post(`/expected-paychecks/${pick.id}/lock`); locked = true; }
       const split = Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0]));
@@ -86,11 +85,14 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
       const changed = pick && Math.abs(Number(f.gross_amount) - pick.amount) > 0.004;
       const base = pick ? `${base0} · from invoice #${pick.invoice_number} (${pick.vendor_name})${changed ? ` · amount changed from ${money(pick.amount)}` : ""}` : base0;
       const pc = await finApi.post("/paychecks", { ...rest, hours: hours === "" ? null : Number(hours), resident_id: residentId, gross_amount: Number(f.gross_amount), split, notes: note.trim() ? `${base} · ${note.trim()}` : base, legacy_backfill: backfill });
-      await finApi.patch(`/paychecks/${pc.id}/verify`);
-      if (pick) { await finApi.post(`/expected-paychecks/${pick.id}/posted`, { paycheck_id: pc.id, amount: Number(f.gross_amount) }); locked = false; }
+      await finApi.patch(`/paychecks/${pc.id}/verify`); pcId = pc.id;
+      if (pick) {
+        const mark = () => finApi.post(`/expected-paychecks/${pick.id}/posted`, { paycheck_id: pc.id, amount: Number(f.gross_amount) });
+        await mark().catch(mark); locked = false;
+      }
       toast.success(`Paycheck ${money(pc.gross_amount)} logged and posted to the ledger`); setF(blank()); setTouched(false); setPick(null); setOpen(false); onDone?.();
     } catch (err) {
-      if (locked) finApi.post(`/expected-paychecks/${pick.id}/unlock`).catch(() => {});
+      if (locked && !pcId) finApi.post(`/expected-paychecks/${pick.id}/unlock`).catch(() => {});
       toast.error(finErr(err));
     } finally { setBusy(false); }
   };

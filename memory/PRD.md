@@ -894,7 +894,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Test resident TEST_Video QA (test-video-qa-0001) is ACTIVE for video checks — archive when done.
 
 ## Backlog (next)
-- P0: Partners row tiles (awaiting owner confirmation); Partner Preview (SA sees desk as a partner); Assign-to-partner from resident profile.
+- P0: Partner Preview (SA sees desk as a partner); Assign-to-partner from resident profile.
 - P1: Life Pass custom domain; Google Sheets sync for case_notes; service_value.py counts status "verified" only — real verified status is "staff_assessed" (Grants tile uses both).
 - P2: Custom Picks server sync; Credibility Pack; real ACH.
 
@@ -918,3 +918,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Quashawn Burgess fix applied: May 29 → May 22 $175 rent/$125 CM; 24 later weeks shifted (+$175 rent / +$125 CM credit-to-date), LOC (ledger) stays $60.00.
 - Frontend FixWeek.jsx (dialog + FixLog), Dues.jsx WeekCard LOC columns, ReconcilePanel lists week fixes.
 
+
+
+## 2026-10 — Expected paychecks, paycheck split edit, Active partners tile (iteration 213 + fixes)
+- Expected paychecks (finance_engine/expected_paychecks.py): non-draft labor invoice → one fin_expected_paychecks entry per active resident line; status derived on read (invoice voided/archived → cancelled); lock/unlock/posted guard double posting; Log Paycheck lists them ("Confirm paycheck"). Voiding a posted paycheck (void-posted) reopens its expected entry.
+- Edit on a paycheck ledger line (RowTools → StaffLogPaycheck editTxnId) → "Edit paycheck split"; POST /api/fin/paycheck-lines/{txn}/resplit OVERWRITES in place (old placement lines deleted, new lines keep original created_at, fin_paychecks.split updated; owner chose no restore). Voided paychecks → 409 and no Edit button. GET returns net Cash in Hand + tithe separately.
+- Tithe = Cash in Hand money out: checking credit incl. tithe + "tithe" debit from checking (verify and resplit). Never Rent/CM.
+- Desk Partners row: one owner-confirmed tile "Active partners" (par_partners status active, with or without placements) via GET /api/desk/pulse/partners.

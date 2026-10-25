@@ -320,6 +320,8 @@ def build(db, get_user) -> APIRouter:
                                  reference_id=pid, reference_type="paycheck_correction", reason=note, original_txn_id=t["id"], void_of=t["id"])
             await db[C["transactions"]].update_one({"id": t["id"]}, {"$set": {"voided": True, "voided_by_txn": row["id"]}})
             n += 1
+        await db.fin_expected_paychecks.update_many({"paycheck_id": pid, "status": "posted"}, {"$set": {"status": "expected", "locked_at": None, "reopened_at": now()},
+                                                                                              "$unset": {"paycheck_id": 1, "ledger_txn_ids": 1, "posted_amount": 1, "posted_at": 1}})
         return {**await get_or_404(db, "paychecks", pid, "Paycheck"), "reversed_rows": n}
 
     return r
