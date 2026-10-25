@@ -118,7 +118,9 @@ def build(db, get_user) -> APIRouter:
                 cur = await db[DEFER].find_one(key, {"_id": 0})
                 rate = RENT if k == "rent" else CM
                 if body.action == "waive":
-                    if cur and cur.get("status") == "waived":
+                    if not cur:
+                        raise HTTPException(status_code=409, detail=f"{LABEL[k].capitalize()} for that week isn't deferred — defer it first")
+                    if cur.get("status") == "waived":
                         raise HTTPException(status_code=409, detail=f"{LABEL[k].capitalize()} for that week is already cleared")
                     await db[DEFER].update_one(key, {"$set": {**key, "status": "waived", "waived_by": who, "waived_at": ts, "waived_note": note},
                                                      "$setOnInsert": {"by": who, "at": ts}}, upsert=True)

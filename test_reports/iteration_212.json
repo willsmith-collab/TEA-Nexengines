@@ -1,0 +1,37 @@
+{
+  "summary": "Tested SA 'Fix this week' (move / waive / reopen) on the resident Rent & CM week board, plus per-week ledger LOC columns, end to end. Backend: 17/17 pytest pass (backend/tests/test_fin_week_fixes.py). On Quashawn the move that was already applied checks out: week 05-22 shows 175/125 paid, not deferred, balances 0. Week 05-29 shows 175/125 paid, balances 0. Week 06-05 balances are 175/125. Weeks 05-22 and 05-29 each have 1 fix with before/after and moved_in/moved_out refs. line_of_credit == ledger_line_of_credit == newest week loc_balance == -balances.loan == 60.0. The /fixes list and reconcile week_fixes (1 entry) are correct. The ledger has 4 dues_week_move rows (2 escrow, 2 program_fee), all excluded_from_balance, net zero per bucket. Validation works and writes nothing: 4-letter note, $1000 move from 06-05 ('only has $0.00'), same week, non-Friday, $0 amount and empty kinds all return 422. Partner gets 403. defer_dues staff can view the board but get 403 on POST /fix and GET /fixes. On test-video-qa-0001 week 2026-10-30, waive sets rent_waived/cm_waived, balances stay 0, and a second waive returns 409. Reopen removes the deferral and gives balances 175/125, and a second reopen returns 409. Resident balances and the /api/fin/flow?month=2026-10 internal/summary/categories did not change, and waive/reopen memo rows were posted. The deferral was restored (both kinds deferred again). Board week=2026-10-30 line_of_credit equals desk pulse loc_owed, and Quashawn's board entry is 60.0. Frontend (SA, desk dues tile -> Finance Report -> Quashawn): 27 week cards with LOC owed/paid/balance and 24 'Fix this week' buttons (one per due week, none on outside-stay weeks). Weeks 05-22 and 05-29 show the moved label and change log with who/when/note/was->now. The LOC total box ($60.00) equals the newest week Balance and the board card. The dialog shows all 3 actions. Save stays disabled until target + amount (move) or a kind (waive/reopen) is set. A 4-letter note shows the toast 'Write a note of at least 5 letters' and sends no POST. The source week is left out of the target list. Cancel closes without saving. The Financial page reconcile panel shows reconcile-week-fixes with the move. Non-SA staff (defer_dues): the Finance Report window says 'Only a Super Admin can view the finance report', so the Fix button is never reachable. It is also gated by useIsSuper in FixWeek, and the backend returns 403.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/flow/dues/{rid}/fix (waive)", "issue": "Waive is accepted on a week that is not deferred (it upserts a 'waived' deferral). This writes off a normally owed week while the UI label says 'Clear a deferral'. Confirm this is intended, or require an existing deferral as reopen does."},
+      {"endpoint": "finance_engine/dues.py ledger_loc vs _other_credit", "issue": "ledger_loc does not filter voided:true, but _other_credit does. ledger_loc's upto filter compares UTC created_at strings, while _loc_weeks buckets by Eastern date. At week or month edges, the board's as-of LOC can differ from the per-week Balance column."},
+      {"endpoint": "POST /fix (move)", "issue": "The source week is not checked against the resident's stay. Only the target week is."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Desk live ledger ticker", "issue": "Net-zero memo rows (DUES_WEEK_REOPEN/WAIVE/MOVE ±$175 ESCROW / ±$125 PROGRAM FEE) show in the Tier-1 live ticker as if real money moved. Consider hiding excluded_from_balance week_fix_memo rows there.", "affected_selectors": ["nds-program-pulse live ticker"]}
+    ],
+    "design_issues": [
+      {"screen": "Fix week dialog", "issues": ["The waive and reopen options are offered even when the week is not deferred or cleared. Reopen then fails with a 409 toast. Consider disabling options that don't apply to this week.", "The 'From week' list includes weeks with $0 paid."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_week_fixes.py", "/app/test_reports/pytest/pytest_week_fixes.xml"],
+  "action_items": [
+    "(Optional) Decide whether waive should require an existing deferral, and disable waive/reopen in the dialog when they don't apply",
+    "(Optional) Leave dues_week_* memo rows out of the desk live ticker",
+    "(Optional) Align ledger_loc with _other_credit: filter voided rows and use the Eastern-time upto boundary"
+  ],
+  "critical_code_review_comments": [
+    "week_fixes.fix: waive upserts a 'waived' record even when no deferral exists",
+    "ledger_loc missing voided != True filter; UTC vs ET date boundary differs from _loc_weeks",
+    "The move source_week is not validated against the stay"
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_week_fixes.py"],
+  "success_rate": {"backend": "100% (17/17)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "test-video-qa-0001 now has 6 waive/reopen fix log docs and 24 memo txns (net zero, excluded) from 3 test runs. Its 2026-10-30 rent/cm deferrals were restored through the defer endpoint (the 'source: first_week_free' tag was lost). Temporary staff users were deleted. No new moves were made on Quashawn.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Regression: pytest backend/tests/test_fin_week_fixes.py (pytest.ini uses xdist; use -n0 to see prints). UI path: set localStorage nex_token, go to /admin, click pulse-tile-dues_week, then flow-dues-filter-all, search Quashawn, click flow-dues-res-<id>. Finance Report is SA-only for staff. Do not save moves on real residents."
+}

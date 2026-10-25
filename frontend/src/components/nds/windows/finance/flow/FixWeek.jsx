@@ -17,7 +17,12 @@ export function FixWeek({ rid, w, weeks, onDone }) {
   const [f, setF] = useState(null);
   const [busy, setBusy] = useState(false);
   if (!sa || !w.due) return null;
-  const start = () => { setF({ action: "move", source_week: w.week_ending, target_week: "", rent: "", cm: "", kinds: [], note: "" }); setOpen(true); };
+  const start = () => {
+    const paidHere = w.rent_paid > 0 || w.cm_paid > 0;
+    const first = weeks.find((x) => x.rent_paid > 0 || x.cm_paid > 0)?.week_ending || w.week_ending;
+    setF({ action: w.rent_deferred || w.cm_deferred ? "waive" : "move", source_week: paidHere ? w.week_ending : first, target_week: paidHere ? "" : w.week_ending, rent: "", cm: "", kinds: [], note: "" });
+    setOpen(true);
+  };
   const kind = (k) => setF((x) => ({ ...x, kinds: x.kinds.includes(k) ? x.kinds.filter((y) => y !== k) : [...x.kinds, k] }));
   const save = async () => {
     if (letters(f.note) < 5) { toast.error("Write a note of at least 5 letters"); return; }
@@ -31,6 +36,8 @@ export function FixWeek({ rid, w, weeks, onDone }) {
     } catch (e) { toast.error(e?.response?.data?.detail || "Couldn't save"); } finally { setBusy(false); }
   };
   const due = weeks.filter((x) => x.due).map((x) => x.week_ending);
+  const from = weeks.filter((x) => x.rent_paid > 0 || x.cm_paid > 0).map((x) => x.week_ending);
+  const can = { move: from.length > 0, waive: (w.rent_deferred && !w.rent_waived) || (w.cm_deferred && !w.cm_waived), reopen: w.rent_deferred || w.cm_deferred };
   return (
     <>
       <button type="button" onClick={start} data-testid={`flow-duesr-fix-${w.week_ending}`} className="inline-flex items-center gap-1 text-[11px] text-nex-gold hover:underline"><Wrench className="h-3 w-3" /> Fix this week</button>
@@ -39,9 +46,9 @@ export function FixWeek({ rid, w, weeks, onDone }) {
           <DialogHeader><DialogTitle className="font-serif">Fix week ending {day(w.week_ending)}</DialogTitle></DialogHeader>
           {f && <div className="space-y-3 text-xs">
             <div className="space-y-1">{ACTIONS.map(([k, l]) => (
-              <label key={k} className="flex items-center gap-2 cursor-pointer"><input type="radio" name="fix-action" checked={f.action === k} onChange={() => setF({ ...f, action: k })} data-testid={`flow-fixweek-action-${k}`} className="accent-amber-400" />{l}</label>))}</div>
+              <label key={k} className={`flex items-center gap-2 ${can[k] ? "cursor-pointer" : "opacity-40"}`}><input type="radio" name="fix-action" disabled={!can[k]} checked={f.action === k} onChange={() => setF({ ...f, action: k })} data-testid={`flow-fixweek-action-${k}`} className="accent-amber-400" />{l}{!can[k] && k !== "move" ? " · this week isn't deferred" : ""}</label>))}</div>
             {f.action === "move" ? <div className="grid grid-cols-2 gap-2">
-              <label className="space-y-1">From week<select value={f.source_week} onChange={(e) => setF({ ...f, source_week: e.target.value })} data-testid="flow-fixweek-source" className={field}>{due.map((x) => <option key={x} value={x}>{day(x)}</option>)}</select></label>
+              <label className="space-y-1">From week<select value={f.source_week} onChange={(e) => setF({ ...f, source_week: e.target.value })} data-testid="flow-fixweek-source" className={field}>{(from.includes(f.source_week) ? from : [f.source_week, ...from]).map((x) => <option key={x} value={x}>{day(x)}</option>)}</select></label>
               <label className="space-y-1">To week<select value={f.target_week} onChange={(e) => setF({ ...f, target_week: e.target.value })} data-testid="flow-fixweek-target" className={field}><option value="">Pick a week</option>{due.filter((x) => x !== f.source_week).map((x) => <option key={x} value={x}>{day(x)}</option>)}</select></label>
               <label className="space-y-1">Rent $<input inputMode="decimal" value={f.rent} onChange={(e) => setF({ ...f, rent: e.target.value })} placeholder="175" data-testid="flow-fixweek-rent" className={field} /></label>
               <label className="space-y-1">Case mgmt $<input inputMode="decimal" value={f.cm} onChange={(e) => setF({ ...f, cm: e.target.value })} placeholder="125" data-testid="flow-fixweek-cm" className={field} /></label>

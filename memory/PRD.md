@@ -911,3 +911,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 
 - Mirror + nightly (2026-10): modes add|mirror (mirror = upsert changed + remove preview-only records, QA `qa.*` users kept, control collections sys_data_sync_* never touched). Same-app guard via /admin/data-sync/whoami instance id (sys_data_sync_meta). Nightly cron `live-mirror` 2:00 AM ET → POST /api/cron/live-mirror (no-op unless toggled on in preview; toggle refuses on live). Secrets LIVE_APP_URL / LIVE_SYNC_EMAIL / LIVE_SYNC_PIN. When nightly is on, preview's weekly-dues cron skips posting (assessments.py).
+
+## 2026-10 — "Fix this week" on the resident dues week board (iteration 212, tested)
+- backend/finance_engine/week_fixes.py: POST /api/fin/flow/dues/{rid}/fix (SA only) actions move | waive | reopen; 5+ letter note; log in fin_dues_week_fixes (before/after/changed_weeks); net-zero memo ledger pairs type dues_week_move/waive/reopen (excluded_from_balance, exclusion_reason week_fix_memo, hidden from live ticker). GET /{rid}/fixes. Moving into a deferred week removes the deferral (owed + paid). Waive = deferral status "waived" (not owed); only on deferred weeks.
+- dues.py: apply_moves() after statement_paid (weeks_for + board); ledger_loc() = loan bucket owed (ET as-of) → _line line_of_credit (old computed value kept as week_line_of_credit); week rows gain loc_owed/loc_paid/loc_balance, rent_waived/cm_waived, refs, fixes. Board LOC total now equals desk LOC tile.
+- Quashawn Burgess fix applied: May 29 → May 22 $175 rent/$125 CM; 24 later weeks shifted (+$175 rent / +$125 CM credit-to-date), LOC (ledger) stays $60.00.
+- Frontend FixWeek.jsx (dialog + FixLog), Dues.jsx WeekCard LOC columns, ReconcilePanel lists week fixes.
+

@@ -5,7 +5,7 @@ Line of Credit with The Exchange Alliance. Rent collected is held for the landlo
 import math
 import re
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -200,7 +200,7 @@ async def apply_moves(db, out, rid: str | None = None) -> None:
 async def ledger_loc(db, rid: str | None = None, upto: date | None = None) -> dict:
     """resident_id → Line of Credit owed (positive) straight from the ledger loan bucket — same rows as the resident's balances."""
     out = defaultdict(float)
-    by = {"created_at": {"$lte": f"{upto.isoformat()}T23:59:59.999999+00:00"}} if upto else {}
+    by = {"created_at": {"$lte": datetime.combine(upto, time.max, ET).astimezone(timezone.utc).isoformat()}} if upto else {}
     async for t in db[C["transactions"]].find({**({"resident_id": rid} if rid else {"resident_id": {"$ne": None}}), **by, "bucket": "loan", "excluded_from_balance": {"$ne": True}},
                                                {"_id": 0, "resident_id": 1, "amount": 1, "direction": 1}):
         out[t["resident_id"]] += (t.get("amount") or 0) * (1 if t.get("direction") == "debit" else -1)
