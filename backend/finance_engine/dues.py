@@ -159,17 +159,19 @@ async def _paid(db, rid: str | None = None) -> dict:
             v["invoices"].append({"id": i["id"], "number": i.get("invoice_number"), "amount": round(amt, 2), "settled": done,
                                   "can_mark_paid": i.get("flow") == "receivable" and i["status"] == "approved", "invoice_date": i.get("invoice_date"),
                                   "balance_due": round((i.get("total_amount") or 0) - (i.get("paid_amount") or 0), 2)})
-    async for p in db[C["paychecks"]].find({**q, "status": "verified", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "employer": 1, "gross_amount": 1, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1}):
-        sp, d = p.get("split") or {}, received(p)
+    async for p in db[C["paychecks"]].find({**q, "status": "verified", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "employer": 1, "gross_amount": 1, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1, "vendor_status": 1, "vendor_received_at": 1}):
+        wait = p.get("vendor_status") == "waiting"  # waiting on the vendor check: shows as pending, not collected
+        sp = p.get("split") or {}
+        d = _d(p["vendor_received_at"]) if p.get("vendor_received_at") and not wait else received(p)
         pe = _d(p.get("pay_period_end"))
         if pe and any(a <= pe <= b for a, b in worked.get(p["resident_id"], [])):
             continue
         if d and out[p["resident_id"]][friday(d)]["source"] in (None, "paycheck"):
             v = out[p["resident_id"]][friday(d)]
             v["source"] = "paycheck"
-            v["rent"] += sp.get("rent", 0) or 0
-            v["cm"] += sp.get("case_management", 0) or 0
-            v["refs"].append({"kind": "paycheck", "id": p["id"], "label": f"{p.get('employer') or 'Paycheck'} · gross ${p.get('gross_amount') or 0:,.2f} · period ending {p.get('pay_period_end')}",
+            v["rent_pending" if wait else "rent"] += sp.get("rent", 0) or 0
+            v["cm_pending" if wait else "cm"] += sp.get("case_management", 0) or 0
+            v["refs"].append({"kind": "paycheck", "waiting": wait, "id": p["id"], "label": f"{p.get('employer') or 'Paycheck'} · gross ${p.get('gross_amount') or 0:,.2f} · period ending {p.get('pay_period_end')}",
                               "rent": sp.get("rent", 0) or 0, "cm": sp.get("case_management", 0) or 0})
     async for o in db[OVR].find({**q, "deleted_at": None, "column": {"$in": ["rent_collected", "cm_collected"]}, "value": {"$gt": 0}}, {"_id": 0}):
         k = "rent" if o["column"] == "rent_collected" else "cm"

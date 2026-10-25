@@ -3,7 +3,7 @@ import { Repeat } from "lucide-react";
 import { money } from "@/lib/financeApi";
 
 /** Money that moved between buckets inside the program (statement Section 3) — kept out of Money in / out. */
-export function InternalCard({ items = [], total = 0, prev = 0, per }) {
+export function InternalCard({ items = [], total = 0, prev = 0, per, note }) {
   const diff = total - prev;
   return (
     <section data-testid="flow-internal" className="p-5 rounded-md border border-sky-400/20 bg-sky-500/[0.03] space-y-3">
@@ -16,6 +16,7 @@ export function InternalCard({ items = [], total = 0, prev = 0, per }) {
         {items.map((x) => (
           <div key={x.key} data-testid={`flow-internal-${x.key}`} className={x.amount ? "" : "opacity-40"}>
             <div className="nds-label-dim text-[9px]">{x.label}</div><div className="font-mono text-sm text-nex-silver">{money(x.amount)}</div>
+            {note && /rent withheld|case management/i.test(x.label) && <div className="text-[9px] text-nex-muted" data-testid={`flow-internal-wait-${x.key}`}>includes pay still waiting on vendor</div>}
           </div>))}
       </div>
     </section>

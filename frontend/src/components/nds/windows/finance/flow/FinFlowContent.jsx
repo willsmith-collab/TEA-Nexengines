@@ -16,6 +16,7 @@ import { StatementReview } from "@/components/nds/windows/finance/flow/Statement
 import { DuesCheck } from "@/components/nds/windows/finance/flow/DuesCheck";
 import { PortalCard, PortalList, PortalReview } from "@/components/nds/windows/finance/flow/PortalCheck";
 import { InternalCard } from "@/components/nds/windows/finance/flow/InternalCard";
+import { RecordCheck, WaitingList } from "@/components/nds/windows/finance/flow/VendorChecks";
 import { useAllyDetail } from "@/lib/allyContext";
 
 function Parts({ parts, total, testid, onPart }) {
@@ -90,12 +91,18 @@ function Home({ d, go, params }) {
     <div className="space-y-6" data-testid="flow-home">
       {d.statement && !all && <div data-testid="flow-statement-badge" className="text-xs text-emerald-200 px-3 py-2 rounded-md border border-emerald-400/30 bg-emerald-500/[0.05]">Built from the {d.statement.month} statement PDF — real cash only. Staff hours and tracking lines sit under Internal moves.</div>}
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
-        <Stat per={per} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} parts={s.in_parts} partsLabel="Where it came from" extra={dues.data && <PaidBy rows={dues.data.period.paid_by} per={per} />} onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingUp} tone="text-emerald-300" hint="Actual cash received · employer payments for resident labor" />
+        <Stat per={per} testid="flow-stat-in" label="Money in" value={s.in} prev={p.in} parts={s.in_parts} partsLabel="Where it came from" extra={<>
+          <button type="button" onClick={() => go({ v: "waiting" })} data-testid="flow-waiting-line" className="block text-left text-[11px] text-amber-200 hover:underline">Waiting on vendor payment {money(d.waiting?.amount || 0)} · {d.waiting?.count || 0} paycheck{d.waiting?.count === 1 ? "" : "s"}</button>
+          {dues.data && <PaidBy rows={dues.data.period.paid_by} per={per} />}</>} onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingUp} tone="text-emerald-300" hint="Actual cash received · employer payments for resident labor" />
         <Stat per={per} testid="flow-stat-out" label="Money out" value={s.out} prev={p.out} parts={s.out_parts} partsLabel="Where it went" onPart={(k) => go({ v: "cat", cat: d.categories.find((c) => c.key === k) })} Icon={TrendingDown} tone="text-red-300" hint="Actual cash paid out · resident payouts, landlord checks and program spending (staff hours are tracked, not paid)" />
         <Stat per={per} testid="flow-stat-held" label={`Held for residents · ${ch}`} value={s.held - (p.held || 0)} display={signed(s.held - (p.held || 0))} Icon={PiggyBank} tone="text-nex-gold" hint={`Running total ${money(s.held)} at the end of the ${all ? "range" : d.kind} · savings ${money(s.held_by_bucket.savings)} · cash ${money(s.held_by_bucket.checking)} · rent ${money(s.held_by_bucket.escrow)}`} />
         <Stat per={per} testid="flow-stat-loans" label={`Line of credit · ${ch}`} value={s.loans_out - (p.loans_out || 0)} display={signed(s.loans_out - (p.loans_out || 0))} Icon={Landmark} tone="text-sky-300" hint={`Running total ${money(s.loans_out)} still owed at the end of the ${all ? "range" : d.kind}`} />
       </div>
-      <InternalCard items={d.internal} total={s.internal} prev={all ? null : p.internal} per={per} />
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" onClick={() => go({ v: "vendor_check" })} data-testid="flow-record-vendor-check" className="px-3 py-1.5 rounded-sm border border-nex-gold/50 text-nex-gold text-xs hover:bg-nex-gold/10">Record vendor check</button>
+        {(d.waiting?.count || 0) > 0 && <span className="text-[11px] text-nex-muted" data-testid="flow-waiting-note">Money in counts paychecks once their vendor check is recorded, so headline numbers may differ from the statement until then. {money(d.waiting.amount)} is expected, not yet received.</span>}
+      </div>
+      <InternalCard items={d.internal} total={s.internal} prev={all ? null : p.internal} per={per} note="Rent withheld and case management lines include pay still waiting on vendor." />
       <div data-testid="flow-residents-active" title="Archived residents are not counted. Money in and out still include their history."
         className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 rounded-md border border-white/10 bg-white/[0.02]">
         <span className="nds-label-dim text-[10px]">Residents w/ activity</span>
@@ -149,7 +156,7 @@ function PeriodBar({ mode, setMode, items, value, setValue }) {
   );
 }
 
-const TITLE = { attention: "Needs attention", report: "Pull a report", txn: "Entry detail", dues: "Rent & case management", statements: "Monthly statement check", statement: "Statement review", dues_check: "Rent & case mgmt vs PDF", portal: "Employer invoice report check", portal_review: "Invoice report review" };
+const TITLE = { waiting: "Waiting on vendor payment", vendor_check: "Record vendor check", attention: "Needs attention", report: "Pull a report", txn: "Entry detail", dues: "Rent & case management", statements: "Monthly statement check", statement: "Statement review", dues_check: "Rent & case mgmt vs PDF", portal: "Employer invoice report check", portal_review: "Invoice report review" };
 
 /** Desk tiles open the report with their trailing range: show that range's totals on top (same helper as the desk). */
 function RangeStrip({ range, onClear }) {
@@ -224,6 +231,8 @@ export default function FinFlowContent({ win }) {
         {top?.v === "statement" && <StatementReview key={top.id} id={top.id} onReplaced={(nid) => setStack((st) => [...st.slice(0, -1), { v: "statement", id: nid }])} onDeleted={() => setStack((st) => st.slice(0, -1))} />}
         {top?.v === "cat" && <CategoryList key={`${pkey}:${nonce}`} cat={ov.data.categories.find((c) => c.key === top.cat.key) || top.cat} params={params} onOpen={openTxn} />}
         {top?.v === "txn" && <TxnDetail id={top.id} onOpen={openTxn} onChanged={changed} />}
+        {top?.v === "waiting" && <WaitingList />}
+        {top?.v === "vendor_check" && <RecordCheck isSuper={isSuper} onDone={changed} />}
         {top?.v === "attention" && <AttentionList key={`${pkey}:${nonce}`} params={params} onOpen={openTxn} onChanged={changed} />}
         {top?.v === "report" && <PullReport key={pkey} from={ov.data.date_from} to={ov.data.date_to} categories={ov.data.categories} />}
       </div>

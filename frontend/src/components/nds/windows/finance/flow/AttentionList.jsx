@@ -21,7 +21,7 @@ const remove = async ([kind, ids], action, notes) => {
 /** What an alert's Archive / Delete act on: its ledger lines, or its source record. */
 const target = (x) => (["archived", "negative"].includes(x.kind) ? null : x.kind === "duplicate" ? ["ledger", x.txn_ids.slice(1)] : x.txn_ids?.length ? ["ledger", x.txn_ids] : x.source && ARCHIVE_KIND[x.source.collection] ? [ARCHIVE_KIND[x.source.collection], [x.source.id]] : null);
 
-const KIND = { duplicate: ["Possible duplicate", Copy, "orange"], split: ["Split doesn't add up", Scale, "yellow"], negative: ["Below $0", TrendingDown, "red"],
+const KIND = { vendor_variance: ["Vendor check difference", Scale, "yellow"], duplicate: ["Possible duplicate", Copy, "orange"], split: ["Split doesn't add up", Scale, "yellow"], negative: ["Below $0", TrendingDown, "red"],
   archived: ["Archived resident", UserX, "purple"], clearinghouse: ["Clearinghouse", Landmark, "blue"], overdue: ["Overdue", AlertTriangle, "red"] };
 
 function Item({ x, onOpen, onReviewed }) {

@@ -48,6 +48,9 @@ async def period_summary(db, f, t, **_):
     rows = [{"type": k[0], "bucket": k[1], "count": v["count"], "inflow": _r2(v["inflow"]), "outflow": _r2(v["outflow"]),
              "net": _r2(v["inflow"] - v["outflow"])} for k, v in sorted(agg.items())]
     tin, tout = sum(r["inflow"] for r in rows), sum(r["outflow"] for r in rows)
+    from .vendor_checks import waiting_summary  # noqa: PLC0415
+    w = await waiting_summary(db)  # its own line: expected, not yet received — not in the totals
+    rows.append({"type": "Waiting on vendor payment (expected, not yet received)", "bucket": "—", "count": w["count"], "inflow": w["amount"], "outflow": 0, "net": 0, "_tone": "amber"})
     return {"columns": _cols(("type", "Type"), ("bucket", "Bucket"), ("count", "Rows"), ("inflow", "Inflows"),
                              ("outflow", "Outflows"), ("net", "Net")),
             "rows": rows, "totals": {"count": sum(r["count"] for r in rows), "inflow": _r2(tin), "outflow": _r2(tout),
@@ -217,11 +220,31 @@ async def category_detail(db, f, t, category: Optional[str] = None, **_):
     rows = [x async for x in db[C["transactions"]].find({"created_at": _range(f, t), "excluded_from_balance": {"$ne": True}}, {"_id": 0}).sort("created_at", 1)
             if cat_of(x) == category]
     names = await _resident_names(db, {x["resident_id"] for x in rows})
+    pay = category == "paychecks"
+    if pay:  # vendor status column, plus new-portal paychecks (no employer-pay ledger row) from their own record
+        from .flow import received_map  # noqa: PLC0415
+        recv = await received_map(db)
+        for x in rows:
+            x["_vs"] = "waiting on vendor" if x.get("reference_id") in recv.waiting else "received"
+        has = set(x.get("reference_id") for x in rows)
+        async for p in db[C["paychecks"]].find({"status": "verified", "archived": {"$ne": True}, "created_at": _range(f, t),
+                                                "$or": [{"vendor_status": "waiting"}, {"vendor_check_id": {"$nin": [None, ""]}}]}, {"_id": 0}):
+            if p["id"] not in has and not await db[C["transactions"]].count_documents({"reference_id": p["id"], "bucket": "payroll"}, limit=1):
+                rows.append({"created_at": p["created_at"], "resident_id": p["resident_id"], "type": "paycheck", "bucket": "payroll", "amount": round(p.get("gross_amount") or 0, 2),
+                             "direction": "credit", "description": f"{p.get('employer') or 'Paycheck'} · {p.get('pay_period_start')}→{p.get('pay_period_end')}",
+                             "_vs": "waiting on vendor" if p.get("vendor_status") == "waiting" else f"received {p.get('vendor_received_at') or ''}".strip()})
+        names = await _resident_names(db, {x["resident_id"] for x in rows})
     out = [{"date": x["created_at"][:10], "resident": names.get(x["resident_id"], "—"), "type": x["type"], "bucket": x["bucket"],
             "description": x.get("description") or "", "in": x["amount"] if x["direction"] == "credit" else None,
-            "out": x["amount"] if x["direction"] == "debit" else None, "status": "voided" if x.get("voided") else ("correction" if x.get("void_of") else ""),
+            "out": x["amount"] if x["direction"] == "debit" else None, "status": "voided" if x.get("voided") else ("correction" if x.get("void_of") else x.get("_vs", "")),
             **({"_tone": "red"} if x.get("voided") else {})} for x in rows]
     tin, tout = sum(r["in"] or 0 for r in out), sum(r["out"] or 0 for r in out)
+    if pay:
+        wait = sum(r["in"] or 0 for r in out if r["status"] == "waiting on vendor")
+        return {"columns": _cols(("date", "Date"), ("resident", "Resident"), ("type", "Type"), ("bucket", "Bucket"), ("description", "Description"),
+                                 ("in", "In"), ("out", "Out"), ("status", "Vendor status")),
+                "rows": out, "totals": {"in": _r2(tin - wait), "out": _r2(tout), "status": f"Received (Money in) {_r2(tin - wait)} · Waiting on vendor {_r2(wait)}"},
+                "title_extra": dict((c[0], c[1]) for c in CATS)[category]}
     return {"columns": _cols(("date", "Date"), ("resident", "Resident"), ("type", "Type"), ("bucket", "Bucket"), ("description", "Description"),
                              ("in", "In"), ("out", "Out"), ("status", "Status")),
             "rows": out, "totals": {"in": _r2(tin), "out": _r2(tout), "status": f"net {_r2(tin - tout)}"},

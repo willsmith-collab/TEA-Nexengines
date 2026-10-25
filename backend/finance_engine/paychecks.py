@@ -132,7 +132,8 @@ def build(db, get_user) -> APIRouter:
         doc = {"id": new_id(), **body.model_dump(), "gross_amount": round(body.gross_amount, 2), "split": split,
                "self_reported_at": ts, "self_reported_by": actor(user), "verified_by": None, "verified_at": None,
                "status": "pending_verification", "ledger_txn_ids": [], "engine_recommendation": ENGINE,
-               "created_at": ts, "history": [history_entry(user, None, "pending_verification", "Submitted")]}
+               "created_at": ts, "history": [history_entry(user, None, "pending_verification", "Submitted")],
+               "vendor_status": "waiting", "vendor_received_at": None, "vendor_check_id": None}  # counts as Money in once its vendor check is recorded
         from .waterfall import check  # noqa: PLC0415
         doc["waterfall"] = await check(db, body.resident_id, {k: v for k, v in split.items() if k in SPLIT_BUCKET or k == "tithe"})
         await db[C["paychecks"]].insert_one(dict(doc))

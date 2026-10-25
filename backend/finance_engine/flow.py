@@ -192,9 +192,23 @@ def _et(ts: str) -> date:
         return date.fromisoformat(ts[:10])
 
 
+class Recv(dict):
+    """paycheck id → date it counts as cash in. `waiting` = paychecks still waiting on the vendor check (not Money in yet)."""
+    waiting: set = set()
+
+
 async def received_map(db) -> dict:
-    """paycheck id → the ET date it came in (self-reported), so paycheck entries land in the week they were received."""
-    return {p["id"]: received_on(p) async for p in db[C["paychecks"]].find({}, {"_id": 0, "id": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1, "pay_period_end": 1})}
+    """Received paychecks land on their vendor check date (old ones on the date they came in); waiting ones are flagged."""
+    m = Recv()
+    m.waiting = set()
+    async for p in db[C["paychecks"]].find({}, {"_id": 0, "id": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1, "pay_period_end": 1,
+                                                 "vendor_status": 1, "vendor_received_at": 1}):
+        if p.get("vendor_status") == "waiting":
+            m.waiting.add(p["id"])
+            m[p["id"]] = received_on(p)
+        else:
+            m[p["id"]] = date.fromisoformat(p["vendor_received_at"][:10]) if p.get("vendor_received_at") else received_on(p)
+    return m
 
 
 def received_on(p: dict) -> date:
@@ -270,12 +284,39 @@ def build(db, get_user) -> APIRouter:
             x["category"] = cat_of(x)
         rows += await statement_rows(db, stmts, f, t, cards=True)
         rows += [x for x in await extra_rows(db, f, t) if not in_locked_(stmts, x["effective_date"])]
+        rows += await vendor_rows(f, t)  # new-portal paychecks are never in an uploaded statement, so they count on top of it
         return rows
+
+    async def vendor_rows(f: str, t: str) -> list:
+        """New-portal paychecks have no employer-pay ledger row: they show under Paychecks from their own record — Received ones on the
+        vendor check date (Money in), Waiting ones on the day they were logged (listed, never counted)."""
+        pcs = await db[C["paychecks"]].find({"status": "verified", "archived": {"$ne": True}, "$or": [{"vendor_status": "waiting"}, {"vendor_check_id": {"$nin": [None, ""]}}]},
+                                            {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "gross_amount": 1, "vendor_status": 1, "vendor_received_at": 1, "created_at": 1,
+                                             "self_reported_at": 1, "pay_period_start": 1, "pay_period_end": 1}).to_list(20000)
+        has_pay = set(await T.distinct("reference_id", {"reference_id": {"$in": [p["id"] for p in pcs]}, "bucket": "payroll"})) if pcs else set()
+        out = []
+        for p in pcs:
+            if p["id"] in has_pay:
+                continue
+            d = (p.get("vendor_received_at") or "")[:10] if p.get("vendor_status") == "received" else received_on(p).isoformat()
+            if d and f <= d <= t:
+                out.append({"id": f"pc:{p['id']}", "resident_id": p["resident_id"], "type": "paycheck_received", "bucket": "payroll", "category": "paychecks",
+                            "amount": round(p.get("gross_amount") or 0, 2), "direction": "credit", "effective_date": d, "created_at": p["created_at"], "from_vendor": True,
+                            "reference_id": p["id"], "reference_type": "fin_paychecks",
+                            "description": f"{p.get('employer') or 'Paycheck'} · {p.get('pay_period_start')}→{p.get('pay_period_end')}",
+                            "type_label": "Paycheck", "vendor_status": p.get("vendor_status") or "received"})
+        nm = await names([x["resident_id"] for x in out]) if out else {}
+        for x in out:
+            x["resident_name"] = nm.get(x["resident_id"], {}).get("name", "—")
+        return out
 
     async def month_cats(f: str, t: str, recv: dict) -> dict:
         agg = {k: {"in": 0.0, "out": 0.0, "count": 0} for k in CAT_KEYS}
+        waiting = getattr(recv, "waiting", set())
         for x in await card_rows(f, t, {"voided": {"$ne": True}, "void_of": None}, recv,
                                  {"_id": 0, "type": 1, "bucket": 1, "amount": 1, "direction": 1, "reference_id": 1, "created_at": 1, "description": 1}):
+            if x["category"] == "paychecks" and x.get("reference_id") in waiting:
+                continue  # still waiting on the vendor check: not cash in yet
             g = agg[x["category"]]
             g["in" if x["direction"] == "credit" else "out"] += x["amount"]
             g["count"] += 1
@@ -369,7 +410,8 @@ def build(db, get_user) -> APIRouter:
         stmt = next(({"id": x["id"], "month": x["header"]["month"]} for x in await locked(db) if x["header"]["period_start"] <= t and x["header"]["period_end"] >= f), None)
         hsum = lambda h: _r(sum(h.get(b, 0) for b in HELD))  # noqa: E731
         residents_active = await active_residents_with_activity(db, f, t)
-        return {"residents_active": residents_active, "month": month, "week": week and t, "kind": "range" if start and end else "week" if week else "all" if month == "all" else "month", "label": label, "date_from": f, "date_to": t, "categories": cats,
+        from .vendor_checks import waiting_summary  # noqa: PLC0415
+        return {"waiting": await waiting_summary(db), "residents_active": residents_active, "month": month, "week": week and t, "kind": "range" if start and end else "week" if week else "all" if month == "all" else "month", "label": label, "date_from": f, "date_to": t, "categories": cats,
                 "summary": {**summary(agg), "held": hsum(held), "loans_out": _r(-held.get("loan", 0)), "held_by_bucket": {b: held.get(b, 0) for b in HELD}},
                 "previous": {**summary(pagg), "held": hsum(pheld), "loans_out": _r(-pheld.get("loan", 0))},
                 "attention": len(await attention_items(f, t)),
@@ -391,9 +433,13 @@ def build(db, get_user) -> APIRouter:
         else:
             flt["bucket"] = {"$in": [b for b, c in BUCKET_CAT.items() if c == key]}
             flt["type"] = {"$not": {"$regex": "^(archive_|assessment)"}}
-        rows = [x for x in await card_rows(f, t, flt) if x["category"] == key]
-        led = await rows_view([x for x in rows if not x.get("from_statement")])
-        rows = sorted(led + [x for x in rows if x.get("from_statement")], key=lambda x: (x["effective_date"], x["created_at"]), reverse=True)
+        recv = await received_map(db)
+        rows = [x for x in await card_rows(f, t, flt, recv) if x["category"] == key]
+        if key == "paychecks":
+            for x in rows:
+                x["vendor_status"] = "waiting" if x.get("reference_id") in recv.waiting else "received"
+        led = await rows_view([x for x in rows if not x.get("from_statement") and not x.get("from_vendor")])
+        rows = sorted(led + [x for x in rows if x.get("from_statement") or x.get("from_vendor")], key=lambda x: (x["effective_date"], x["created_at"]), reverse=True)
         return {"category": key, "month": month, "week": week and t, "transactions": rows}
 
     async def txn_or_404(tid: str) -> dict:
@@ -548,7 +594,10 @@ def build(db, get_user) -> APIRouter:
         sup(user)
         f, t, *_ = period(month, week)
         items = await attention_items(f, t)
-        order = {"duplicate": 0, "split": 1, "negative": 2, "archived": 3, "clearinghouse": 4, "overdue": 5}
+        async for c in db.fin_vendor_checks.find({"status": "recorded", "variance": {"$nin": [0, 0.0, None]}, "check_date": {"$gte": f, "$lte": t}}, {"_id": 0}):
+            items.append({"key": f"vc:{c['id']}", "kind": "vendor_variance", "title": f"Vendor check difference · ${c['variance']:,.2f}", "amount": c["variance"],
+                          "detail": f"{c['employer']} check ${c['amount']:,.2f} on {c['check_date']} vs paychecks ${c['selected_total']:,.2f} · {c.get('note') or ''}".strip(" ·")})
+        order = {"duplicate": 0, "split": 1, "negative": 2, "archived": 3, "clearinghouse": 4, "overdue": 5, "vendor_variance": 6}
         return {"month": month, "week": week and t, "items": sorted(items, key=lambda x: (order[x["kind"]], -abs(x.get("amount") or 0)))}
 
     @r.post("/review")
