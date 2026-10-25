@@ -34,13 +34,18 @@ export function TxnCard({ t, onOpen, onLine }) {
           <div className="text-nex-silver font-medium truncate">{t.resident_name}</div>
           <div className="text-xs text-nex-muted truncate">{t.description || t.type_label}</div>
           {t.from_statement && <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-violet-200/80">{t.statement_id ? "From statement" : t.type_label}</div>}
-          {(t.origin || t.pay_period_end) && <div className="text-[11px] text-nex-silver/80 leading-snug" data-testid={`flow-txn-origin-${t.id}`}>{t.origin}{t.origin && t.pay_period_end ? " · " : ""}{t.pay_period_end ? `pay period ending ${day(t.pay_period_end)}` : ""}</div>}
+          {t.origin && <div className="text-[11px] text-nex-silver/80 leading-snug" data-testid={`flow-txn-origin-${t.id}`}>{t.origin}</div>}
           {t.pay_status_label && t.origin && <div data-testid={`flow-txn-paystatus-${t.id}`} className={`text-[10px] font-mono uppercase tracking-[0.12em] ${t.pay_status === "paid" ? "text-emerald-300" : t.pay_status === "waiting" ? "text-amber-300" : "text-nex-muted"}`}>{t.pay_status_label}</div>}
         </div>
         <div className={`font-mono text-sm tabular-nums ${t.voided ? "line-through text-nex-muted" : credit ? "text-emerald-300" : "text-red-300"}`}>{credit ? "+" : "−"}{money(t.amount).replace("−", "")}</div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-nex-muted">
-        <span>{day(t.effective_date || t.created_at)}</span><span>·</span><span className="break-all">{t.type_label}</span><TxnFlags t={t} />
+        {t.pay_period_end ? <>
+          <span className="text-nex-silver" data-testid={`flow-txn-period-${t.id}`}>Pay period ending {day(t.pay_period_end)}</span><span>·</span>
+          <span className="normal-case tracking-normal text-[10px] text-nex-muted/80 cursor-help" data-testid={`flow-txn-moved-${t.id}`}
+            title={t.from_statement ? "The 'Date moved' column on the monthly statement PDF: the day the old portal booked this money in its ledger. Money for several past pay periods was often booked on one day, so many lines share it." : "The day this was posted in the ledger."}>
+            {t.from_statement ? `moved ${day(t.effective_date)} per statement` : `posted ${day(t.effective_date || t.created_at)}`}</span>
+        </> : <span>{day(t.effective_date || t.created_at)}</span>}<span>·</span><span className="break-all">{t.type_label}</span><TxnFlags t={t} />
         {(t.original_txn_id || t.void_of) && <GitBranch className="h-3 w-3" />}
       </div>
     </button>

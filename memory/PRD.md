@@ -973,3 +973,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Vendor invoice ↔ employer paycheck matching (iteration 223, tested)
 - invoice_match.py: exact line_pay == gross, same resident, invoice period_end within 7 days, single clear match → paycheck.invoice_id/invoice_line_id/invoice_link + line.paycheck_id. Runs at finance startup and via POST /api/fin/flow/invoice-match (button "Match vendor invoices" on Rent/CM tabs). 127 linked, 9 ties for review.
 - Rent/CM tab totals (and source-check ledger number) exclude rows whose invoice is not paid (pay_status waiting); amber note shows the waiting amount. Oct 2026 rent In $11,503.62 + $1,012.25 waiting.
+
+## 2026-06 — Card dates + desk Rent/CM cash-out lines (self-tested: curl + screenshot)
+- TxnCard: pay period ending leads; "moved <date> per statement" small with tooltip (statement PDF Date moved column = day the old portal booked it; Oct 6 batch of 130 lines).
+- desk_pulse /desk/pulse/cash: rent_paid.lines = paid to landlord (Money-out landlord part), due to landlord (period + running since 2026-05-01); cm_paid.lines = ops paid out (all cash out except rent, split resident payouts vs program spending), Left/Overdrawn (period + running). Oct 2026: landlord $3,500, due $9,015.87; CM ops $3,314.12 (all resident payouts), left $6,734.88; running CM overdrawn $116,409.98 because resident net-wage payouts are counted per user choice.

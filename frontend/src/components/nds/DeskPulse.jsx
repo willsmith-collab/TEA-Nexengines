@@ -51,6 +51,13 @@ function PulseTile({ id, label, Icon, t, fmt, onOpen, loading, dim }) {
       </div>
       <div className="mt-2 text-[0.7rem] text-nex-chrome leading-snug" data-testid={`pulse-sub-${id}`}>{err ? <span className="inline-flex items-center gap-1 text-amber-300"><AlertTriangle className="w-3 h-3" />{err}</span> : t?.sub}</div>
       {t?.hint && <div className="mt-1 text-[0.6rem] text-nex-muted leading-snug" data-testid={`pulse-hint-${id}`}>{t.hint}</div>}
+      {!err && t?.lines?.length > 0 && <div className="mt-3 pt-2 border-t border-white/10 space-y-1" data-testid={`pulse-lines-${id}`}>
+        {t.lines.map((l) => (
+          <div key={l.key} className="flex items-baseline gap-2 text-[0.7rem]" data-testid={`pulse-line-${id}-${l.key}`}>
+            <span className="flex-1 text-nex-chrome leading-snug">{l.label}</span>
+            <span className={`font-mono tabular-nums ${l.tone === "bad" ? "text-red-300" : l.tone === "warn" ? "text-amber-300" : l.tone === "ok" ? "text-emerald-300" : l.tone === "dim" ? "text-nex-muted" : "text-nex-silver"}`}>{usd(l.value)}</span>
+          </div>))}
+      </div>}
       <div className="mt-auto pt-3 flex items-center gap-2">
         <span className="nds-pill nds-pill--live" style={{ padding: "3px 8px", fontSize: "0.6rem" }}>LIVE</span>
         <span className="ml-auto inline-flex items-center gap-1 font-mono text-[0.6rem] tracking-[0.18em] uppercase text-nex-chrome">Open <ArrowUpRight className="w-3 h-3" /></span>
