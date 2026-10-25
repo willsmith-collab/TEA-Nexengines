@@ -6,6 +6,7 @@ import {
   Database, AlertTriangle, RefreshCw, CheckSquare, Square, Pencil,
 } from "lucide-react";
 import { RowEditDialog } from "@/components/console/RowEditDialog";
+import { DataSyncPanel } from "@/components/console/DataSyncPanel";
 import { apiClient, formatApiError } from "@/lib/auth";
 
 /**
@@ -130,6 +131,8 @@ export default function DatabaseManagerPage() {
             <RefreshCw size={13} /> Refresh
           </button>
         </div>
+
+        <DataSyncPanel />
 
         {loading ? (
           <div className="text-center py-16"><Loader2 className="animate-spin text-nex-gold mx-auto" /></div>

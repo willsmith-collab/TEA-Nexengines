@@ -904,3 +904,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Old-platform tiles removed from the desk (data untouched). On All/Resident/Partner engine tabs the top block is "// RESIDENT AND PROGRAM PULSE" (Check-ins to review, Pillars verified this week, Phase advances 30d, Residents on track); Finance/Pillar/Document/Scheduler tabs keep their own rows. Second block "// MONEY AND OPERATIONS" (Cash in Hand from ops-kpis, Dues collected vs charged from the Rent & case management board via finance_engine.dues.DUES["board"], Line of Credit owed from loan bucket, Open incidents, Open Problems Inbox). DemoPage keeps the old OpsKpiBar.
 - backend/desk_pulse.py: GET /api/desk/pulse/program|money (staff only). Shared on_track(db, rids) + ON_TRACK_RULE. grants_kpis.housed_ids shared.
 - Frontend components/nds/DeskPulse.jsx (ArrangeBoard boards desk_program_pulse, desk_money_ops). FinFlowContent accepts payload {week, view}.
+
+## 2026-10 — Live → preview data sync (repeatable)
+- backend/data_sync.py: live side GET /api/admin/data-sync/collections + /export/{name} (SA only, read-only, bson json_util pages of 500). Preview side POST /api/admin/data-sync/pull {live_url, identifier, pin} signs into live as SA, copies every collection inserting only records missing by `id` (else `_id`); never updates/deletes; run log in sys_data_sync_runs; GET /runs. UI: /admin/db "Copy live data into preview" panel (components/console/DataSyncPanel.jsx). Verified: self-sync inserted 0 / skipped 74,551; unit check: existing kept, missing added, _id clash re-inserted with fresh _id, rerun idempotent.
+- Needs the live app redeployed with this code before the first real pull.
+
