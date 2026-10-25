@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from .common import C, actor, new_id, now, require_super
 from .dues import DUES, RESIDENTS
+from .flow import FLOW
 
 COLL = "fin_landlord_escrow"
 METHODS = ("check", "ach", "cash", "money_order", "card", "other")
@@ -37,12 +38,24 @@ def _view(e: dict) -> dict:
     return {**{k: e.get(k) for k in keys}, "date": (e.get("occurred_at") or "")[:10]}
 
 
+async def rent_waiting(f: str, t: str) -> dict:
+    """Rent lines in the Rent escrow tab whose invoice / vendor check isn't paid yet (same rule as the tab total)."""
+    rows = await FLOW["category_rows"]("accounts", f, t)
+    w = [x for x in rows if x.get("part") == "rent" and x["direction"] == "credit" and x.get("pay_status") == "waiting" and not x.get("voided") and not x.get("void_of")]
+    return {"waiting": round(sum(x["amount"] for x in w), 2), "count": len(w)}
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/landlord/pay", tags=["finance-landlord"])
 
     async def owed(user) -> dict:
+        """What's owed out of money actually received: rent sitting on invoices the employer hasn't paid yet is held back."""
         b = (await DUES["board"](month=date.today().strftime("%Y-%m"), week=None, user=user))["to_date"]
-        return {k: b[k] for k in ("rent_collected", "landlord_paid", "deducted", "owed_to_landlord", "since")}
+        out = {k: b[k] for k in ("rent_collected", "landlord_paid", "deducted", "owed_to_landlord", "since")}
+        w = await rent_waiting(b["since"], date.today().isoformat())
+        out.update({"rent_waiting": w["waiting"], "rent_waiting_count": w["count"], "rent_received": round(b["rent_collected"] - w["waiting"], 2),
+                    "owed_received": round(b["owed_to_landlord"] - w["waiting"], 2)})
+        return out
 
     @r.get("")
     async def screen(user=Depends(get_user)):

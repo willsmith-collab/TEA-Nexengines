@@ -166,10 +166,10 @@ def build(db, get_user) -> APIRouter:
                 if k in want:
                     out[k] = {"value": c[ck], "sub": f"{rg['label']} · {what}", "hint": hint}
             if want & {"rent_paid", "cm_paid"}:
-                await _cash_out_lines(out, rg, c)
+                await _cash_out_lines(out, rg, c, user)
         return {"tiles": out, "range": rg}
 
-    async def _cash_out_lines(out: dict, rg: dict, c: dict) -> None:
+    async def _cash_out_lines(out: dict, rg: dict, c: dict, user: dict) -> None:
         """Rent: real cash paid to the landlord and what's still due. CM: all cash paid out except rent (operations) and what's
         left or overdrawn. Same Finance Report rows (Money out parts), strictly for the selected Week / Month / All time."""
         from finance_engine.flow import FLOW  # noqa: PLC0415
@@ -182,9 +182,17 @@ def build(db, get_user) -> APIRouter:
         ll, ops = split(per)
         pay = round(sum(x["amount"] for x in per["out_parts"] if x["key"] == "payouts"), 2)
         if "rent_paid" in out:
-            due = round(c["rent"] - ll, 2)
-            out["rent_paid"]["lines"] = [{"key": "landlord_paid", "label": "Paid to landlord (cash)", "value": ll},
-                                         {"key": "landlord_due", "label": "Due to landlord" if due >= 0 else "Paid ahead to landlord", "value": abs(due), "tone": "warn" if due > 0 else "ok"},]
+            from finance_engine.landlord_pay import rent_waiting  # noqa: PLC0415
+            # same rent / landlord figures as the Rent & case management board and Pay landlord, for this period
+            from finance_engine.dues import DUES  # noqa: PLC0415
+            b = await DUES["board"](month=None if rg["period"] == "week" else (rg["to"] if rg["period"] == "all" else rg["from"])[:7], week=rg["to"] if rg["period"] == "week" else None, user=user)
+            bp = b["to_date"] if rg["period"] == "all" else b["period"]
+            wt = (await rent_waiting(b["to_date"]["since"] if rg["period"] == "all" else rg["from"], rg["to"]))["waiting"]
+            due = round(bp["rent_collected"] - wt - bp["landlord_paid"] - bp["deducted"], 2)
+            out["rent_paid"]["lines"] = [{"key": "rent_waiting", "label": "On invoices not paid yet (held back)", "value": wt, "tone": "dim"},
+                                         {"key": "landlord_paid", "label": "Paid to landlord", "value": bp["landlord_paid"]},
+                                         {"key": "landlord_costs", "label": "Costs landlord reimburses (Wi-Fi etc.)", "value": bp["deducted"], "tone": "dim"},
+                                         {"key": "landlord_due", "label": "Due to landlord from money received" if due >= 0 else "Paid ahead to landlord", "value": abs(due), "tone": "warn" if due > 0 else "ok"}]
         if "cm_paid" in out:
             left = round(c["cm"] - ops, 2)
             out["cm_paid"]["lines"] = [{"key": "ops_paid", "label": "Paid out for operations (all cash out except rent)", "value": ops},
