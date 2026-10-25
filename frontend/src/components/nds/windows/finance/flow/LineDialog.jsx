@@ -71,3 +71,29 @@ export function LineDialog({ t, rows, onClose, onChanged }) {
     </Dialog>
   );
 }
+
+
+/** Links vendor invoice lines to employer paychecks (exact amount, same resident, pay week). Ties are listed, not linked. */
+export function MatchInvoices({ onDone }) {
+  const [busy, setBusy] = useState(false);
+  const [review, setReview] = useState(null);
+  const run = async () => {
+    setBusy(true);
+    try {
+      const r = await finApi.post("/flow/invoice-match", {});
+      toast.success(`Linked ${r.linked} paycheck${r.linked === 1 ? "" : "s"} to vendor invoices · ${r.total_linked} linked in all${r.review.length ? ` · ${r.review.length} need a look` : ""}`);
+      setReview(r.review);
+      onDone();
+    } catch (e) { toast.error(finErr(e)); }
+    setBusy(false);
+  };
+  return (
+    <span className="relative">
+      <button type="button" onClick={run} disabled={busy} data-testid="flow-match-invoices" className={btnGold}>{busy ? "Matching…" : "Match vendor invoices"}</button>
+      {review?.length > 0 && <div data-testid="flow-match-review" className="absolute z-20 mt-1 w-[26rem] max-w-[90vw] max-h-64 overflow-auto p-3 rounded-sm border border-white/70 bg-[#0B1220] space-y-1.5 text-[11px]">
+        <div className="flex"><span className="flex-1 text-nex-silver">Same amount on more than one invoice · not linked</span><button type="button" onClick={() => setReview(null)} data-testid="flow-match-review-close" className="text-nex-muted hover:text-nex-gold">Close</button></div>
+        {review.map((x) => <div key={x.paycheck_id} className="text-nex-muted">{x.resident} · {x.employer} · {money(x.gross)} · period ending {x.pay_period_end} · invoices {x.candidates.map((c) => `#${c.invoice_number} (${c.status})`).join(", ")}</div>)}
+      </div>}
+    </span>
+  );
+}

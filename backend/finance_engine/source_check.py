@@ -79,13 +79,14 @@ async def headline(db, f: str, t: str, kind: Optional[str], names: dict) -> tupl
 async def ledger(f: str, t: str, cat: str, part: str, names: dict) -> tuple:
     rows = await FLOW["category_rows"](cat, f, t)
     vis = [x for x in rows if x.get("part") == part]
-    live = [x for x in vis if not x.get("voided") and not x.get("void_of")]
+    live = [x for x in vis if not x.get("voided") and not x.get("void_of") and x.get("pay_status") != "waiting"]  # unpaid invoices aren't in the list total
+    wait = sum(x["amount"] for x in vis if x.get("pay_status") == "waiting" and not x.get("voided") and not x.get("void_of") and x["direction"] == "credit")
     tin = sum(x["amount"] for x in live if x["direction"] == "credit")
     tout = sum(x["amount"] for x in live if x["direction"] == "debit")
     ent = [{"date": x["effective_date"], "resident_id": x.get("resident_id"), "resident": x.get("resident_name") or names.get(x.get("resident_id"), {}).get("name", "—"),
             "bucket": x.get("ledger_bucket") or x.get("bucket"), "amount": _r(x["amount"] if x["direction"] == "credit" else -x["amount"]), "type": x.get("type_label") or x.get("type"),
             "source_id": x["id"], "note": (x.get("description") or "")[:200]} for x in live]
-    return {"available": True, "label": "Ledger detail · the list below", "amount": _r(tin), "in": _r(tin), "out": _r(tout), "net": _r(tin - tout), "count": len(live),
+    return {"available": True, "label": "Ledger detail · the list below", "amount": _r(tin), "in": _r(tin), "out": _r(tout), "net": _r(tin - tout), "count": len(live), "waiting": _r(wait),
             "source": "Same double-entry rows the tab lists (live ledger rows, or the statement's lines on days a statement covers), voided rows and reversals left out",
             "entries": _cap(ent)}, rows, vis
 
