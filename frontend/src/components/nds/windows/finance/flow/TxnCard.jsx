@@ -34,7 +34,8 @@ export function TxnCard({ t, onOpen, onLine }) {
           <div className="text-nex-silver font-medium truncate">{t.resident_name}</div>
           <div className="text-xs text-nex-muted truncate">{t.description || t.type_label}</div>
           {t.from_statement && <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-violet-200/80">{t.statement_id ? "From statement" : t.type_label}</div>}
-          {(t.origin || t.pay_period_end) && <div className="text-[11px] text-nex-silver/80 truncate" data-testid={`flow-txn-origin-${t.id}`}>{t.origin}{t.origin && t.pay_period_end ? " · " : ""}{t.pay_period_end ? `pay period ending ${day(t.pay_period_end)}` : ""}</div>}
+          {(t.origin || t.pay_period_end) && <div className="text-[11px] text-nex-silver/80 leading-snug" data-testid={`flow-txn-origin-${t.id}`}>{t.origin}{t.origin && t.pay_period_end ? " · " : ""}{t.pay_period_end ? `pay period ending ${day(t.pay_period_end)}` : ""}</div>}
+          {t.pay_status_label && t.origin && <div data-testid={`flow-txn-paystatus-${t.id}`} className={`text-[10px] font-mono uppercase tracking-[0.12em] ${t.pay_status === "paid" ? "text-emerald-300" : t.pay_status === "waiting" ? "text-amber-300" : "text-nex-muted"}`}>{t.pay_status_label}</div>}
         </div>
         <div className={`font-mono text-sm tabular-nums ${t.voided ? "line-through text-nex-muted" : credit ? "text-emerald-300" : "text-red-300"}`}>{credit ? "+" : "−"}{money(t.amount).replace("−", "")}</div>
       </div>

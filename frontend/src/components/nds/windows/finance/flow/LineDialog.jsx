@@ -56,6 +56,7 @@ export function LineDialog({ t, rows, onClose, onChanged }) {
         {d && <div className="space-y-3">
           <div className="space-y-1.5">
             <Row k="Came from" v={t.origin || "Statement line"} testid="line-origin" />
+            <Row k="Payment" v={t.pay_status_label || "Payment status unknown"} testid="line-paystatus" />
             <Row k="Pay period" v={d.paycheck ? `${d.paycheck.pay_period_start || "?"} → ${d.paycheck.pay_period_end || "?"}` : t.pay_period_end || "—"} testid="line-period" />
             <Row k="Posted" v={t.effective_date} />
             <Row k="Statement" v={`${d.statement.month}${d.statement.locked ? " · locked" : " · not locked"} · line ${d.line.n}${d.line.reference ? ` · #${d.line.reference}` : ""}`} testid="line-statement" />

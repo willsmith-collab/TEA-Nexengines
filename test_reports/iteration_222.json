@@ -1,0 +1,42 @@
+{
+  "summary": "Tested the Finance Report rent/CM duplicate flags, origin and pay-period line, and line pop-up remove/restore (backend and UI, Oct 2026, SA token set in localStorage). Backend: 7/7 pytest pass. accounts/rent has 73 statement rows, all with origin and pay_period_end, and 20 rows carry dup {week, ids}. fees/cm has 83 rows and 20 dups. GET /fin/flow/line returns statement, line, group and paycheck. Remove with paycheck 'keep' takes rent rows from 73 to 72, the twin loses its dup flag, a second remove returns 409, and restore brings back 73. Short reason returns 422, a non-statement id 422, a bad paycheck option 422, a missing line 404, and the partner gets 403 on all three endpoints. UI: the Rent escrow tab shows 73 cards with 20 'Possible duplicate' chips, 73 origin lines and 20 Check amount chips. The Tina Mills card (line 732) opens line-dialog with origin, period, statement, paycheck, group and dup list. Remove with 'keep' closes the dialog, shows the toast 'Removed 3 statement lines' with Undo, removes the card and drops In from $12,515.87 to $12,340.87. Undo restores the card and $12,515.87. The Program fees > Case management tab has the same chips (83 cards, 20 dups) and the same pop-up. Check against sources still runs. The Paychecks Received/Waiting chips and filters work. The DB check found 0 removed statement lines left, so data is unchanged. Not tested: ledger (non-statement) cards opening Entry detail, because every Oct/Sep/Aug/Jul/May category is statement-backed and has 0 ledger rows; the code path is unchanged (onOpen).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/flow/line/remove", "issue": "Removes the whole paycheck group (same #reference): gross, CM, rent and any savings/other lines (3-5 lines). Removing one duplicate rent card also drops CM, Paychecks and Money In: the desk Money In tile went from $42,829 to $42,375 during the test. This is by design per the docstring, but the UI only says 'Remove this entry' and does not warn about the side effects."},
+      {"endpoint": "POST /api/fin/flow/line/remove", "issue": "There is no check on statement 'locked'. Lines of a locked (source of truth) statement can be removed from the Finance Report pop-up. Consider blocking this or asking for an extra confirmation when st.locked."},
+      {"endpoint": "POST /api/fin/flow/line/restore", "issue": "When remove ran with paycheck='archive', can_restore=true. But restore only clears the statement 'removed' marks and does not unarchive the app paycheck, so Undo is only partial."},
+      {"endpoint": "GET /api/fin/flow/line (_paycheck)", "issue": "The reference is put into $regex without re.escape, and it uses a prefix match on id/legacy ids, so find_one may pick any one of several matches. Low risk with 8-hex refs."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LineDialog App paycheck row", "issue": "When the paycheck employer is an empty string, the row starts with a separator: '· gross $454.12'", "selector": "[data-testid='line-paycheck']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Undo toast", "issue": "finApi.post('/flow/line/restore') in the toast action has no .catch, so a failed restore is silent.", "affected_selectors": ["[data-sonner-toast] button"]}
+    ],
+    "design_issues": [
+      {"screen": "Rent escrow / Case management cards (Finance Report window ~830px wide at a 1920 viewport)", "issues": ["The grid uses viewport breakpoints (xl:grid-cols-3), so the narrow window gets 3 columns. The origin line is cut off ('Self-logged by resident · pay pe...'), which hides the pay-period date the user asked to see. Suggest allowing wrap (line-clamp-2) or basing columns on the container width."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_flow_line_remove.py", "/app/test_reports/pytest/pytest_iter222.xml"],
+  "action_items": [
+    "Make the pay-period date visible on cards: don't truncate flow-txn-origin, or reduce the column count inside the Finance Report window",
+    "In the LineDialog remove form, warn that every line of the same paycheck (gross/CM/rent) is removed and Money In/CM drop too, or offer to remove only the clicked line",
+    "Block removal on locked statements, or ask for an extra confirmation",
+    "Restore should unarchive the paycheck if it was archived on remove, or set can_restore false for archive",
+    "Fix the leading '·' in line-paycheck when employer is empty; add .catch to the Undo restore call"
+  ],
+  "critical_code_review_comments": [
+    "line_remove.py: no locked-statement guard; partial Undo for paycheck='archive'; regex not escaped",
+    "TxnCard: a statement card in a non-PARTS category (paychecks, loans) has no click action (onLine null). This is the old behaviour, but the card still looks clickable"
+  ],
+  "updated_files": ["/app/backend/tests/test_flow_line_remove.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% of tested flows (ledger-card Entry detail not testable: no ledger rows in data)"},
+  "test_credentials": "qa.sa@theexchangealliance.org PIN 246810; qa.partner@theexchangealliance.org PIN 123456",
+  "seed_data_creation": "None. Lines 728 (Dustin) and 732 (Tina Mills) were removed with paycheck 'keep' and restored. fin_statements has 0 removed lines; audit/log entries were added to the statement log and fin_audit_log.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use page.request (not urllib, which gets 403) to POST /api/auth/sign-in, set localStorage nex_token + nex_os_vertical=finance_engine, open /admin?view=month&start=2026-10 and JS-click pulse-tile-rent_paid or pulse-tile-cm_paid, then flow-cat-part-rent / flow-cat-part-cm. Card testid flow-txn-stmt:965ea2d1-8ac7-4096-8bcb-fffde753222f:<n>. Dup pairs never share a #reference. Expected: rent In $12,515.87 (73 rows, 20 dups), CM In $10,049.00 (83 rows, 20 dups), Paychecks Received $42,829.12 and Waiting $300.00. ALWAYS restore removed lines and use paycheck 'keep' only."
+}

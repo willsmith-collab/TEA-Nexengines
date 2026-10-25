@@ -964,3 +964,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 — Rent escrow tab shows statement rent lines (locked or not)
 - flow.py category_rows: accounts category also includes from_statement rows of type "rent" (they remain on the Rent card). Oct 2026 Rent escrow In = $12,515.87 (73 lines) = headline = statement. CM already matched ($10,049). Verified via curl + source-check.
+
+## 2026-06 — Rent/CM cards: possible duplicates, origin, pay period, paid/waiting, remove from pop-up (iteration 222 + self-test)
+- flow.py tag_parts: dup {week, ids} when a resident has 2+ rent/CM credit lines in the same pay week (Friday of pay period). origin_of: Labor invoice attached / Self-logged by resident / Employer paycheck. pay_status(): invoice status > paycheck vendor_status > statement gross/payout line (any statement, same #ref).
+- line_remove.py: GET /api/fin/flow/line?id=stmt:..., POST /remove {id, reason, paycheck keep|archive|delete} marks every statement line of the same #reference removed (skipped everywhere), POST /restore. Audit in fin_audit_log.
+- UI: LineDialog.jsx pop-up from statement rent/CM cards; toast Undo.

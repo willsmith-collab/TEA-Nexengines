@@ -71,6 +71,26 @@ def tag_parts(key: str, rows: list) -> None:
             x["dup"] = {"week": wk[1], "ids": [i for i in lines[wk] if i != x["id"]]}
 
 
+def pay_status(pc: Optional[dict], gross: Optional[dict], invs: dict) -> tuple:
+    """('paid' | 'waiting' | None, label) for the money behind a rent / CM line: the labor invoice, else the paycheck's vendor
+    check, else the statement's employer-payment line for that paycheck."""
+    inv = invs.get((pc or {}).get("invoice_id"))
+    if inv:
+        return ("paid", f"Invoice #{inv.get('invoice_number')} paid") if inv["status"] == "paid" else ("waiting", f"Invoice #{inv.get('invoice_number')} waiting · {inv['status']}")
+    if pc and pc.get("vendor_status") == "waiting":
+        return "waiting", "Waiting on vendor check"
+    st = str((gross or {}).get("status") or "").lower()
+    if gross and (gross.get("section") == 4 or st.startswith("pending")):
+        return "waiting", "Waiting · employer funds not received (statement)"
+    if pc and pc.get("vendor_status") == "received":
+        return "paid", f"Paid · vendor check {pc['vendor_received_at'][:10]}" if pc.get("vendor_check_id") and pc.get("vendor_received_at") else "Paid · paycheck received"
+    if gross and gross["kind"] == "payout":
+        return "paid", "Paid · resident payout made (statement)"
+    if gross:
+        return "paid", f"Paid · {st}" if st.startswith("paid ") else "Paid · employer payment received (statement)"
+    return None, "Payment status unknown"
+
+
 def origin_of(x: dict, pc: Optional[dict] = None) -> str:
     """Where a rent / CM line came from: a labor invoice, a resident's self-logged paycheck, or an employer paycheck."""
     if pc and pc.get("invoice_id"):
@@ -486,10 +506,10 @@ def build(db, get_user) -> APIRouter:
         led = await rows_view([x for x in rows if not x.get("from_statement") and not x.get("from_vendor")])
         rows = sorted(led + [x for x in rows if x.get("from_statement") or x.get("from_vendor")], key=lambda x: (x["effective_date"], x["created_at"]), reverse=True)
         if key in PARTS:
-            pcs = {p["id"]: p async for p in db[C["paychecks"]].find({"id": {"$in": [x["reference_id"] for x in rows if x.get("reference_type") == "fin_paychecks"]}},
-                                                                     {"_id": 0, "id": 1, "employer": 1, "invoice_id": 1, "pay_period_end": 1, "self_reported_by": 1})}
+            pcs, by_ref, stmt_ref, gross = await pay_sources(rows)
             for x in rows:
-                pc = pcs.get(x.get("reference_id"))
+                pc = pcs.get(x.get("reference_id")) or by_ref.get(stmt_ref.get(x["id"]) or "")
+                x["pay_status"], x["pay_status_label"] = pay_status(pc, gross.get(stmt_ref.get(x["id"]) or ""), invs)
                 if pc and pc.get("pay_period_end"):
                     x["pay_period_end"] = pc["pay_period_end"]
                 elif x.get("from_statement") and x.get("earned_date"):
@@ -500,6 +520,36 @@ def build(db, get_user) -> APIRouter:
         return rows
 
     FLOW["category_rows"] = category_rows
+
+    async def pay_sources(rows: list) -> tuple:
+        """Paychecks behind rent / CM rows (ledger rows by reference id, statement rows by their #reference) and each statement
+        paycheck's employer-payment line, so the card can say whether the money behind it was paid or is still waiting."""
+        from .statements import COLL as STMTS, _refs  # noqa: PLC0415
+        pcs, by_ref = {}, {}
+        async for p in db[C["paychecks"]].find({}, {"_id": 0, "id": 1, "employer": 1, "invoice_id": 1, "pay_period_end": 1, "self_reported_by": 1, "vendor_status": 1,
+                                                     "vendor_received_at": 1, "vendor_check_id": 1, "statement_ref": 1, "legacy": 1, "archived": 1}):
+            pcs[p["id"]] = p
+            for ref in _refs(p["id"], (p.get("legacy") or {}).get("source_id"), (p.get("legacy") or {}).get("id")) | ({p["statement_ref"].upper()} if p.get("statement_ref") else set()):
+                if not p.get("archived") or ref not in by_ref:
+                    by_ref[ref] = p
+        stmt_ref, gross = {}, {}
+        sids = {x["statement_id"] for x in rows if x.get("statement_id")}
+        async for st in db[STMTS].find({"status": "ready", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "lines.n": 1, "lines.kind": 1, "lines.reference": 1, "lines.status": 1, "lines.section": 1, "lines.removed": 1}):
+            ln = {y["n"]: y for y in st["lines"]}
+            for y in st["lines"]:
+                if y["kind"] in ("gross", "payout") and y.get("reference") and not y.get("removed") and (y["kind"] == "gross" or y["reference"].upper() not in gross):
+                    gross[y["reference"].upper()] = y
+            for x in rows if st["id"] in sids else []:
+                if x.get("statement_id") == st["id"]:
+                    y = ln.get(int(x["id"].rsplit(":", 1)[1])) if x["id"].startswith("stmt:") else None
+                    if y and y.get("reference"):
+                        stmt_ref[x["id"]] = y["reference"].upper()
+        ids = [p["invoice_id"] for p in pcs.values() if p.get("invoice_id")]
+        invs.clear()
+        invs.update({i["id"]: i async for i in db[C["invoices"]].find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "status": 1, "invoice_number": 1, "paid_at": 1})})
+        return pcs, by_ref, stmt_ref, gross
+
+    invs = {}
 
     async def txn_or_404(tid: str) -> dict:
         t = await T.find_one({"id": tid}, {"_id": 0})
