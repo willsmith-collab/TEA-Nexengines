@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { AlertTriangle, ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, FileBarChart, PiggyBank, Wallet, TrendingDown, TrendingUp, Landmark } from "lucide-react";
 import { finApi, finPref, money } from "@/lib/financeApi";
 import { Empty, ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
@@ -96,6 +96,12 @@ function Home({ d, go, params }) {
         <Stat per={per} testid="flow-stat-loans" label={`Line of credit · ${ch}`} value={s.loans_out - (p.loans_out || 0)} display={signed(s.loans_out - (p.loans_out || 0))} Icon={Landmark} tone="text-sky-300" hint={`Running total ${money(s.loans_out)} still owed at the end of the ${all ? "range" : d.kind}`} />
       </div>
       <InternalCard items={d.internal} total={s.internal} prev={all ? null : p.internal} per={per} />
+      <div data-testid="flow-residents-active" title="Archived residents are not counted. Money in and out still include their history."
+        className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-4 py-3 rounded-md border border-white/10 bg-white/[0.02]">
+        <span className="nds-label-dim text-[10px]">Residents w/ activity</span>
+        <span className="font-mono text-xl text-nex-silver" data-testid="flow-residents-active-value">{(d.residents_active ?? 0).toLocaleString()}</span>
+        <span className="text-[11px] text-nex-muted">Active residents only · {all ? "All time" : `${d.date_from} to ${d.date_to}`}. Archived residents are not counted. Money in and out still include their history.</span>
+      </div>
       <div className="grid gap-3 md:grid-cols-2">
         <button type="button" onClick={() => go({ v: "attention" })} data-testid="flow-open-attention"
           className={`text-left p-5 rounded-md border transition-colors flex items-center gap-4 ${d.attention ? "border-orange-400/40 bg-orange-500/[0.06] hover:bg-orange-500/10" : "border-emerald-400/30 bg-emerald-500/[0.05]"}`}>
@@ -176,6 +182,13 @@ export default function FinFlowContent({ win }) {
   const params = value ? { [mode === "all" ? "month" : mode]: value } : null;
   const pkey = `${mode}:${value}`;
   const [stack, setStack] = useState(() => (p.view ? [{ v: p.view }] : p.cat ? [{ v: "cat", cat: { key: p.cat, label: p.catLabel } }] : []));
+  useEffect(() => {  // re-opened from the desk on another period: move this window there
+    if (!p.nonce) return;
+    const m = p.week ? "week" : p.month === "all" ? "all" : /^\d{4}-\d{2}$/.test(p.month || "") ? "month" : "week";
+    setModeRaw(m);
+    setPicked(p.week || (p.month !== "all" && p.month) || "");
+    setStack(p.view ? [{ v: p.view }] : p.cat ? [{ v: "cat", cat: { key: p.cat, label: p.catLabel } }] : []);
+  }, [p.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const [nonce, setNonce] = useState(0);
   const [ov, reload] = useLoad(() => (params ? finApi.get("/flow", params) : Promise.resolve(null)), [pkey, nonce]);
   const topV = stack[stack.length - 1];

@@ -440,13 +440,13 @@ async def _pillar_kpis(db) -> List[Dict[str, Any]]:
              "is_live": True} for i, label, icon, fmt, val in rows]
 
 
-async def _fin_kpis(db, p: str = "month") -> List[Dict[str, Any]]:
+async def _fin_kpis(db, p: str = "month", at: Optional[str] = None) -> List[Dict[str, Any]]:
     """Finance Engine KPIs for Week / Month / All time: Money in / out / internal come from the Finance Report's own helper and period()."""
-    from finance_engine.flow import ET, FLOW, named_range  # noqa: PLC0415
-    rg = named_range(p)
+    from finance_engine.flow import ALL_START, FLOW, active_residents_with_activity, et_bounds, named_range  # noqa: PLC0415
+    rg = named_range(p, at)
     f, t = rg["from"], rg["to"]
     s = await FLOW["totals"](f, t)
-    rows_q = {} if p == "all" else {"created_at": {"$gte": datetime.fromisoformat(f"{f}T00:00:00").replace(tzinfo=ET).astimezone(timezone.utc).isoformat()}}
+    rows_q = {} if f == ALL_START else et_bounds(f, t)
     tx = db["fin_transactions"]
     hint = "Matches Finance Report. Internal moves are not counted."
     act = {"window": "fin_reports", "payload": {**rg["report"], "title": f"Finance Report · {rg['label']}"}}
@@ -455,10 +455,11 @@ async def _fin_kpis(db, p: str = "month") -> List[Dict[str, Any]]:
         ("money_out", "MONEY OUT", "receipt", "currency", s["out"], hint, act),
         ("internal", "INTERNAL", "briefcase", "currency", s["internal"], "Informational only, never added to Money in or out. Matches Finance Report.", act),
         ("tx_count", "LEDGER ROWS", "briefcase", "int", await tx.count_documents(rows_q), None, None),
-        ("residents", "RESIDENTS W/ ACTIVITY", "users", "int", len([r for r in await tx.distinct("resident_id", rows_q) if r]), None, None),
+        ("residents", "RESIDENTS W/ ACTIVITY", "users", "int", await active_residents_with_activity(db, f, t),
+         "Active residents only. Archived residents are not counted. Money in and out still include their history.", act),
     ]
     return [{"id": i, "label": label, "icon": icon, "format": fmt, "value": val or 0, "delta": None, "tone": "up", "is_live": True,
-             "hint": h, "action": a, "range": rg, **({"sub": "moved between buckets"} if i == "internal" else {})}
+             "hint": h, "action": a, "range": rg, **({"sub": "moved between buckets"} if i == "internal" else {"sub": "Active residents only"} if i == "residents" else {})}
             for i, label, icon, fmt, val, h, a in rows]
 
 
@@ -548,7 +549,7 @@ def _format_step_badge(step_id: str, count: int) -> str:
     return f"{count} {label}"
 
 
-async def _live_feed(db, engine_filter: Dict[str, Any], limit: int = 20) -> List[Dict[str, Any]]:
+async def _live_feed(db, engine_filter: Dict[str, Any], limit: int = 20, fin_range: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """Live System Feed — most-recent briefs matching `engine_filter` plus
     any CRM timeline events on their linked contacts. Empty filter = all
     engines (used by the ALL ENGINES vertical)."""
@@ -650,7 +651,7 @@ async def _live_feed(db, engine_filter: Dict[str, Any], limit: int = 20) -> List
     except Exception:
         pass
 
-    async for row in db.fin_transactions.find({**engine_filter, "type": {"$nin": ["assessment", "assessment_roll", "dues_week_move", "dues_week_waive", "dues_week_reopen"]}}, {"_id": 0}).sort("created_at", -1).limit(limit):
+    async for row in db.fin_transactions.find({**engine_filter, **({"created_at": fin_range} if fin_range else {}), "type": {"$nin": ["assessment", "assessment_roll", "dues_week_move", "dues_week_waive", "dues_week_reopen"]}}, {"_id": 0}).sort("created_at", -1).limit(limit):
         sign = "+" if row.get("direction") == "credit" else "−"
         events.append({
             "id":      f"fin_{row.get('id')}",
@@ -1002,6 +1003,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         vertical: str = Query(...),
         mode: str = Query("live", pattern="^(live|sandbox)$"),
         period: str = Query("30d", pattern="^(week|month|all|30d)$"),
+        at: Optional[str] = Query(None, max_length=10),
         authorization: Optional[str] = Header(None),
     ):
         v, _ = await _load_vertical(vertical)
@@ -1018,7 +1020,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             return {"vertical": vertical, "mode": "live", "kpis": await _pillar_kpis(db)}
         if vertical == "finance_engine":
             await _sa_period(period, authorization)
-            return {"vertical": vertical, "mode": "live", "kpis": await _fin_kpis(db, period), "period": period}
+            return {"vertical": vertical, "mode": "live", "kpis": await _fin_kpis(db, period, at), "period": period}
         if vertical == SCH_VERTICAL_ID:
             from sch_engine.events import sch_stats
             st = await sch_stats(db)
@@ -1042,6 +1044,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         vertical: str = Query(...),
         mode: str = Query("live", pattern="^(live|sandbox)$"),
         period: str = Query("all", pattern="^(week|month|all|30d)$"),
+        at: Optional[str] = Query(None, max_length=10),
         authorization: Optional[str] = Header(None),
     ):
         v, _ = await _load_vertical(vertical)
@@ -1055,9 +1058,12 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         if vertical == "finance_engine":
             await _sa_period(period if period != "all" else "week", authorization)
         if vertical == "finance_engine" and period in ("week", "month"):  # Pulse toggle: only entries inside the picked range
-            from finance_engine.flow import ET, named_range  # noqa: PLC0415
-            since = datetime.fromisoformat(f"{named_range(period)['from']}T00:00:00").replace(tzinfo=ET).astimezone(timezone.utc).isoformat()
-            events = [e for e in events if (e.get("ts") or "") >= since]
+            from finance_engine.flow import et_bounds, named_range  # noqa: PLC0415
+            rg = named_range(period, at)
+            b = et_bounds(rg["from"], rg["to"])["created_at"]
+            if not rg["current"]:  # a past period: pull that period's own latest entries
+                events = await _live_feed(db, ef, fin_range=b)
+            events = [e for e in events if b["$gte"] <= (e.get("ts") or "") < b["$lt"]]
             if not events:
                 return {"vertical": vertical, "mode": "live", "events": [], "period": period}
         if not events:

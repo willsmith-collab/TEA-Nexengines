@@ -148,12 +148,12 @@ def build(db, get_user) -> APIRouter:
         return {"tiles": await money(db, user, set(only.split(",")) if only is not None else None)}
 
     @r.get("/cash")
-    async def get_cash(period: str = Query("week", pattern="^(week|month|all)$"), only: str | None = None, user=Depends(get_user)):
+    async def get_cash(period: str = Query("week", pattern="^(week|month|all)$"), at: str | None = Query(None, max_length=10), only: str | None = None, user=Depends(get_user)):
         """Real money that came in: Total = the Finance Report's Money In; Rent / CM / LOC Paid = money landed in those buckets."""
         if user.get("role") != "super_admin":
             raise HTTPException(status_code=403, detail="Super admins only")
         from finance_engine.flow import FLOW, named_range  # noqa: PLC0415
-        rg = named_range(period)
+        rg = named_range(period, at)
         want = set(only.split(",")) if only is not None else {"total_cash", "rent_paid", "cm_paid", "loc_paid"}
         out = {}
         if "total_cash" in want:

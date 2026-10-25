@@ -2,7 +2,7 @@
 a 'needs attention' list, and super-admin fixes (void · fix amount/category · move resident · mark reviewed).
 Fixes never edit amounts: they post reversing + replacement rows through post_row / reverse_row."""
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 from zoneinfo import ZoneInfo
 
@@ -130,23 +130,59 @@ def _nice(d: str) -> str:
     return f"{x.strftime('%b')} {x.day}, {x.year}"
 
 
-def named_range(p: str) -> dict:
-    """The desk's Week / Month / All time, built from the Finance Report's own period() so the two never disagree."""
+def _anchor(at: Optional[str], today: date) -> date:
+    """A desk period anchor (any date, or YYYY-MM). Bad, missing or future → today."""
+    try:
+        d = date.fromisoformat(f"{at}-01" if at and len(at) == 7 else at) if at else today
+    except ValueError:
+        return today
+    return today if d > today else d
+
+
+def named_range(p: str, at: Optional[str] = None) -> dict:
+    """The desk's Week / Month / All time (optionally a past week or month via `at`), built from the Finance Report's own
+    period() so the two never disagree. Also returns the anchors for the previous / next period and for switching view."""
     today = datetime.now(ET).date()
+    d = _anchor(at, today)
     if p == "week":
-        f, t, *_ = period(None, today.isoformat())
-        return {"period": p, "from": f, "to": t, "label": f"{_nice(f)} to {_nice(t)}", "report": {"week": t}}
+        f, t, *_ = period(None, d.isoformat())
+        fd = date.fromisoformat(f)
+        cur = fd <= today <= date.fromisoformat(t)
+        return {"period": p, "from": f, "to": t, "label": f"{_nice(f)} to {_nice(t)}", "report": {"week": t}, "current": cur,
+                "prev": (fd - timedelta(days=7)).isoformat(), "next": None if cur else (fd + timedelta(days=7)).isoformat(),
+                "switch": {"week": f, "month": f[:7], "all": None}}
     if p == "month":
-        m = today.strftime("%Y-%m")
+        m = d.strftime("%Y-%m")
         f, t, *_ = period(m, None)
-        return {"period": p, "from": f, "to": t, "label": f"{_nice(f)} to {_nice(t)}", "report": {"month": m}}
+        fd = date.fromisoformat(f)
+        cur = m == today.strftime("%Y-%m")
+        sat = fd + timedelta(days=(5 - fd.weekday()) % 7)  # first Saturday→Friday week that starts inside the month
+        return {"period": p, "from": f, "to": t, "label": f"{_nice(f)} to {_nice(t)}", "report": {"month": m}, "current": cur,
+                "prev": (fd - timedelta(days=1)).strftime("%Y-%m"), "next": None if cur else (date.fromisoformat(t) + timedelta(days=1)).strftime("%Y-%m"),
+                "switch": {"week": min(sat, today).isoformat(), "month": m, "all": None}}
     if p == "all":
         f, t, *_ = period("all", None)
-        return {"period": p, "from": f, "to": t, "label": "All time", "report": {"month": "all"}}
+        return {"period": p, "from": f, "to": t, "label": "All time", "report": {"month": "all"}, "current": True, "prev": None, "next": None,
+                "switch": {"week": None, "month": None, "all": None}}
     if p == "30d":  # roles without the toggle keep the old trailing 30 days
         f, t = trailing_range()
-        return {"period": p, "from": f, "to": t, "label": "Last 30 days", "report": {"start": f, "end": t}}
+        return {"period": p, "from": f, "to": t, "label": "Last 30 days", "report": {"start": f, "end": t}, "current": True}
     raise HTTPException(status_code=422, detail="period must be week, month or all")
+
+
+def et_bounds(f: str, t: str) -> dict:
+    """created_at filter for ET calendar days f..t (inclusive)."""
+    lo = datetime.fromisoformat(f"{f}T00:00:00").replace(tzinfo=ET).astimezone(timezone.utc).isoformat()
+    hi = datetime.fromisoformat(f"{(date.fromisoformat(t) + timedelta(days=1)).isoformat()}T00:00:00").replace(tzinfo=ET).astimezone(timezone.utc).isoformat()
+    return {"created_at": {"$gte": lo, "$lt": hi}}
+
+
+async def active_residents_with_activity(db, f: str, t: str) -> int:
+    """Distinct residents with a ledger row created in f..t who are not archived (Archive card rule: status 'archived')."""
+    from resident_engine.archive import archived_ids  # noqa: PLC0415
+    gone = set(await archived_ids(db))
+    rids = await db[C["transactions"]].distinct("resident_id", et_bounds(f, t) if f != ALL_START else {})
+    return len([r for r in rids if r and r not in gone])
 
 
 def _et(ts: str) -> date:
@@ -332,7 +368,8 @@ def build(db, get_user) -> APIRouter:
         from .statements import locked  # noqa: PLC0415
         stmt = next(({"id": x["id"], "month": x["header"]["month"]} for x in await locked(db) if x["header"]["period_start"] <= t and x["header"]["period_end"] >= f), None)
         hsum = lambda h: _r(sum(h.get(b, 0) for b in HELD))  # noqa: E731
-        return {"month": month, "week": week and t, "kind": "range" if start and end else "week" if week else "all" if month == "all" else "month", "label": label, "date_from": f, "date_to": t, "categories": cats,
+        residents_active = await active_residents_with_activity(db, f, t)
+        return {"residents_active": residents_active, "month": month, "week": week and t, "kind": "range" if start and end else "week" if week else "all" if month == "all" else "month", "label": label, "date_from": f, "date_to": t, "categories": cats,
                 "summary": {**summary(agg), "held": hsum(held), "loans_out": _r(-held.get("loan", 0)), "held_by_bucket": {b: held.get(b, 0) for b in HELD}},
                 "previous": {**summary(pagg), "held": hsum(pheld), "loans_out": _r(-pheld.get("loan", 0))},
                 "attention": len(await attention_items(f, t)),

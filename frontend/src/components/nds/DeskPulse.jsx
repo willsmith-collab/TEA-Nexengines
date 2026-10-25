@@ -4,9 +4,8 @@ import { apiClient, useAuth } from "@/lib/auth";
 import { useNexOs } from "@/lib/nexOs";
 import { isSuperAdminUser } from "@/lib/placement";
 import { useFloatingWindows } from "@/lib/floatingWindows";
-import { useServerPref } from "@/lib/userPrefs";
 import ArrangeBoard from "@/components/nds/ArrangeBoard";
-import PeriodToggle from "@/components/nds/PeriodToggle";
+import { DeskPeriodBar } from "@/components/nds/PeriodToggle";
 
 const usd = (n) => (Math.abs(n) >= 1000 ? `$${Math.round(n).toLocaleString()}` : `$${Number(n).toFixed(2)}`);
 const show = (t, fmt) => (t.value == null ? "—" : fmt === "currency" ? usd(t.value) : Number(t.value).toLocaleString());
@@ -103,13 +102,13 @@ const CASH = MONEY.filter((x) => x[5] === "cash").map((x) => x[0]);
 export function MoneyOpsBar() {
   const { user } = useAuth();
   const sa = isSuperAdminUser(user);
-  const { opsKpis, opsOk } = useNexOs();
-  const [period, setPeriod] = useServerPref("desk.money_period", "week", sa);
+  const { opsKpis, opsOk, desk } = useNexOs();
   const [shown, setShown] = useState(null);
   const want = (src) => (shown ? shown.filter((id) => MONEY.find((x) => x[0] === id)?.[5] === src).join(",") : "");
-  const cash = usePulse("cash", sa && shown ? { period, only: want("cash") } : { only: "" }, true);
+  const cash = usePulse("cash", sa && shown ? { period: desk.view, ...(desk.at ? { at: desk.at } : {}), only: want("cash") } : { only: "" }, true);
   const s = usePulse("money", shown ? { only: want("money") } : { only: "" });
-  const { openWindow } = useFloatingWindows();
+  const { openWindow, openFinReport } = useFloatingWindows();
+  const fw = (kind, payload) => (kind === "fin_reports" && payload?.title ? openFinReport(payload) : openWindow(kind, payload));
   const cards = user?.visible_cards;
   const fin = sa || !Array.isArray(cards) || cards.some((c) => String(c).startsWith("cap_fin"));
   const rows = MONEY.filter((x) => (fin || !x[6]) && (sa || x[5] !== "cash"));
@@ -120,14 +119,13 @@ export function MoneyOpsBar() {
     const p = src === "cash" ? cash : s;
     const t = src === "ops" ? (ops ? { value: ops.value, sub: "Cash in Hand across residents · as of right now" } : opsOk === null ? null : { error: "Couldn't load Cash in Hand" }) : p.error ? { error: p.error } : p.tiles[id];
     return <PulseTile id={id} label={label} Icon={Icon} fmt={fmt} t={t} loading={src === "ops" ? !ops && opsOk === null : p.loading || (!t && !p.error)} dim={src === "cash" && cash.busy}
-      onOpen={() => open(openWindow, t, cash.range)} />;
+      onOpen={() => open(fw, t, cash.range)} />;
   };
   return (
     <div className="flex flex-col gap-4" data-testid="nds-money-ops">
       <div className="flex flex-wrap items-center justify-between gap-2"><div className="nds-label-dim">// MONEY AND OPERATIONS</div>
         <div className="flex flex-wrap items-center gap-3">
-          {sa && <PeriodToggle value={period} onChange={setPeriod} testid="money-period-toggle" busy={cash.busy} />}
-          {sa && cash.range && <span className="font-mono text-[0.6rem] text-nex-chrome tracking-[0.14em] uppercase" data-testid="money-period-range">{cash.range.label}</span>}
+          {sa && <DeskPeriodBar rg={cash.range} busy={cash.busy} testid="money-period" />}
           <span className="font-mono text-[0.7rem] text-nex-chrome tracking-[0.18em] uppercase">Read-only · live ledger</span></div></div>
       <ArrangeBoard board={sa ? "desk_money_cash" : "desk_money_ops"} ids={rows.map((x) => x[0])} labels={Object.fromEntries(rows.map((x) => [x[0], x[1]]))} defaultHidden={sa ? OLD.filter((x) => by[x]) : []}
         hiddenLabel="Hidden tiles" onShown={setShown} gridClass="grid-cols-1 sm:grid-cols-2 xl:grid-cols-5" renderTile={tile} label="tiles" />

@@ -149,13 +149,21 @@ export const FloatingWindowsProvider = ({ children }) => {
 
   const closeAll = useCallback(() => setWindows([]), []);
 
+  // Finance Report: reuse an open window (move it to the new period) instead of opening a second copy.
+  const openFinReport = useCallback((payload = {}) => {
+    const w = windows.find((x) => x.kind === "fin_reports");
+    if (!w) { openWindow("fin_reports", payload); return; }
+    const z = bumpZ();
+    setWindows((ws) => ws.map((x) => (x.id === w.id ? { ...x, payload: { ...payload, nonce: Date.now() }, z, minimized: false } : x)));
+  }, [windows, openWindow]);
+
   const value = useMemo(() => ({
     windows,
     openWindow, closeWindow, closeByKindAndKey,
     focusWindow, updateWindow,
     minimizeWindow, restoreWindow,
-    closeAll,
-  }), [windows, openWindow, closeWindow, closeByKindAndKey, focusWindow, updateWindow, minimizeWindow, restoreWindow, closeAll]);
+    closeAll, openFinReport,
+  }), [windows, openWindow, closeWindow, closeByKindAndKey, focusWindow, updateWindow, minimizeWindow, restoreWindow, closeAll, openFinReport]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

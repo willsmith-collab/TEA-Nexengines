@@ -8,7 +8,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { API, apiClient, useAuth } from "@/lib/auth";
-import { useServerPref } from "@/lib/userPrefs";
 
 const DEFAULT_VERTICAL = "all_engines";
 const DEFAULT_MODE = "live";
@@ -93,6 +92,21 @@ const readStored = (key, fallback, validator) => {
   return fallback;
 };
 
+const VIEWS = ["week", "month", "all"];
+// The desk period lives in the address bar (?view=week&start=2026-10-17) so a refresh or Back keeps it; a fresh visit is the current week.
+const readDesk = () => {
+  const q = new URLSearchParams(window.location.search);
+  const view = VIEWS.includes(q.get("view")) ? q.get("view") : "week";
+  const at = q.get("start");
+  return { view, at: view !== "all" && at && /^\d{4}-\d{2}(-\d{2})?$/.test(at) ? at : null };
+};
+const writeDesk = ({ view, at }) => {
+  const u = new URL(window.location.href);
+  u.searchParams.set("view", view);
+  if (at) u.searchParams.set("start", at); else u.searchParams.delete("start");
+  window.history.replaceState(window.history.state, "", u);
+};
+
 export const NexOsProvider = ({ children, demoMock = false }) => {
   const [schema, setSchema] = useState(null);
   const [vertical, setVertical] = useState(() => readStored("nex_os_vertical", DEFAULT_VERTICAL));
@@ -108,7 +122,8 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
   const role = useAuth()?.user?.role;
   const partner = role === "partner_user";
   const sa = role === "super_admin";
-  const [finPeriod, setFinPeriodRaw] = useServerPref("desk.pulse_period", "month", sa && !demoMock);
+  const [desk, setDeskRaw] = useState(readDesk);  // one shared desk period for the Pulse and the Money row
+  const finPeriod = desk.view;
   const [switching, setSwitching] = useState(false);
 
   const reloadSchema = useCallback(async () => {
@@ -147,7 +162,7 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
     const n = ++liveSeq.current;
     setLoading(true);
     try {
-      const params = { vertical: targetV, mode: targetM, ...(targetV === "finance_engine" ? { period: sa ? finPeriod : "30d" } : {}) };
+      const params = { vertical: targetV, mode: targetM, ...(targetV === "finance_engine" ? (sa ? { period: finPeriod, ...(desk.at ? { at: desk.at } : {}) } : { period: "30d" }) : {}) };
       const [kRes, fRes, sRes] = await Promise.all([
         apiClient.get("/nex-os/kpis",        { params }),
         apiClient.get("/nex-os/live-feed",   { params }),
@@ -160,8 +175,8 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
       setFeedOk(true);
     } catch { if (n === liveSeq.current) setFeedOk(false); }
     finally { if (n === liveSeq.current) { setLoading(false); setSwitching(false); } }
-  }, [vertical, mode, demoMock, partner, sa, finPeriod]);
-  const setFinPeriod = useCallback((p) => { setSwitching(true); setFinPeriodRaw(p); }, [setFinPeriodRaw]);
+  }, [vertical, mode, demoMock, partner, sa, finPeriod, desk.at]);
+  const setDesk = useCallback((next) => { setSwitching(true); setDeskRaw(next); writeDesk(next); }, []);
 
   useEffect(() => {  // corrections, voids and new paychecks show up right away
     if (demoMock || partner) return undefined;
@@ -194,8 +209,8 @@ export const NexOsProvider = ({ children, demoMock = false }) => {
 
   const value = useMemo(() => ({
     schema, vertical, setVertical, mode, setMode, currentVertical,
-    kpis, feed, feedOk, opsOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps, finPeriod: sa ? finPeriod : null, setFinPeriod, switching,
-  }), [schema, vertical, mode, currentVertical, kpis, feed, feedOk, opsOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps, sa, finPeriod, setFinPeriod, switching]);
+    kpis, feed, feedOk, opsOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps, finPeriod: sa ? finPeriod : null, desk, setDesk, switching,
+  }), [schema, vertical, mode, currentVertical, kpis, feed, feedOk, opsOk, stepBadges, opsKpis, capMetrics, loading, reloadSchema, reloadLive, reloadOps, sa, finPeriod, desk, setDesk, switching]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 };

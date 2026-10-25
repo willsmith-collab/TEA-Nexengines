@@ -4,7 +4,7 @@ import { useNexOs, formatKpi } from "@/lib/nexOs";
 import { useLabel, Section } from "@/lib/dynamicEngine";
 import { useNdsEditor, useTileHandlers } from "@/lib/ndsEditor";
 import { useFloatingWindows } from "@/lib/floatingWindows";
-import PeriodToggle from "@/components/nds/PeriodToggle";
+import { DeskPeriodBar } from "@/components/nds/PeriodToggle";
 
 const COLS = { 4: "xl:grid-cols-4", 5: "xl:grid-cols-5" };
 
@@ -26,8 +26,8 @@ const ICONS = {
 const PULSE_VERTICALS = ["all_engines", "resident_engine", "partner_engine"];  // these used the old-platform brief placeholders
 
 export default function KpiPulseBar({ ticker = null, pulse = null }) {
-  const { kpis, currentVertical, finPeriod, setFinPeriod, switching } = useNexOs();
-  const { openWindow } = useFloatingWindows();
+  const { kpis, currentVertical, finPeriod, switching } = useNexOs();
+  const { openFinReport } = useFloatingWindows();
   const finToggle = !!finPeriod && currentVertical?.id === "finance_engine";
   const rg = kpis[0]?.range;
   const showPulse = !!pulse && PULSE_VERTICALS.includes(currentVertical?.id);
@@ -47,10 +47,9 @@ export default function KpiPulseBar({ ticker = null, pulse = null }) {
       </div>
       {finToggle && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2" data-testid="nds-pulse-period">
-          <PeriodToggle value={finPeriod} onChange={setFinPeriod} testid="nds-pulse-period-toggle" busy={switching} />
-          <span className="font-mono text-[0.65rem] text-nex-chrome tracking-[0.14em] uppercase" data-testid="nds-pulse-range">
-            {switching ? "Loading…" : rg ? (rg.period === "all" ? "All time · everything in the ledger" : rg.label) : ""}</span>
-          {rg && <button type="button" onClick={() => openWindow("fin_reports", { ...rg.report, title: `Finance Report · ${rg.label}` })} data-testid="nds-pulse-open-report"
+          <DeskPeriodBar rg={rg} busy={switching} testid="nds-pulse-period" />
+          <span className="text-[0.6rem] text-nex-muted" data-testid="nds-pulse-period-note">Grants tiles and Cash in Hand keep their own windows.</span>
+          {rg && <button type="button" onClick={() => openFinReport({ ...rg.report, title: `Finance Report · ${rg.label}` })} data-testid="nds-pulse-open-report"
             className="ml-auto font-mono text-[0.6rem] tracking-[0.18em] uppercase text-nex-gold hover:underline">Open in Finance Report</button>}
         </div>
       )}
