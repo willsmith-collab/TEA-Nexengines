@@ -1,0 +1,41 @@
+{
+  "summary": "Tested the Finance Report category views (Rent/Cash split, CM/Overhead split, savings withdrawals moved to Savings, Check amount flags) on both the backend and the UI. Everything was read-only. Backend: 12/12 pytest pass. The test recomputes every check_amount flag independently for month=all, and the API matches it exactly. UI: all requested flows pass with no page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/flow/category/{accounts|fees}", "issue": "check_reason always starts with 'Over $X', even when the line itself is not over the limit and only the week total is (e.g. a $125 CM line shows 'Over $125 · week total $250.00'). Wording suggestion: 'Week total $250.00 over $125'."},
+      {"endpoint": "tag_parts (flow.py)", "issue": "Week grouping key is (resident_id, friday). Rows with resident_id=None would all land in one shared bucket and could be falsely flagged. No such flagged rows exist in the current data (0), so this is a latent risk only."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "verified": [
+    "accounts month=all: parts=[rent 'Rent escrow' limit 175, cash 'Cash in hand' limit null]. 18 rows, all have a part. The 6 rent rows are all ledger_bucket escrow. No 'Resident savings withdrawal paid' rows. 1 flagged row (Quashawn Burgess $200, 'Over $175').",
+    "fees month=all: parts cm (limit 125) / overhead. 332 rows, all cm / program_fee. Overhead is empty. 52 flagged rows.",
+    "savings month=all: parts=[]. Contains 18 'Resident savings withdrawal paid' lines (debit). No part or check fields.",
+    "Months 2026-05, 2026-09 and 2026-10: parts present and no savings withdrawals in accounts. /api/fin/flow?month=all and ?month=2026-05 return 200.",
+    "UI Cash & rent escrow: Rent escrow is the default (gold). Hint reads 'Lines or weekly totals over $175.00 get a Check amount tag'. Rent shows 6 cards, In $285.63 / Out $120.00. Cash in hand shows 12 cards, In $2,623.85 / Out $1,815.30, with no hint and no chips. Switching back restores the Rent view.",
+    "UI Program fees: Case management shows 332 cards, $38,674.72, 52 orange Check amount chips with title tooltips. Overhead shows the empty state with $0 totals. Searching 'Tina Mills' recomputes In to $1,125.",
+    "UI Savings: no toggle, 160 cards including 18 'Resident savings withdrawal paid'.",
+    "UI Paychecks regression: Received $159,875.95 / Waiting $300.00. Waiting filter shows 1 card, Received filter shows 401. Received/Waiting chips render."
+  ],
+  "test_report_links": ["/app/backend/tests/test_fin_flow_category_parts.py", "/app/test_reports/pytest/pytest_cat_parts.xml"],
+  "action_items": [
+    "Optional: reword check_reason when only the week total is over the limit.",
+    "Optional: group by resident name (or skip the week rule) when resident_id is null in tag_parts.",
+    "Confirm with the user: the separate 'Rent' category (309 escrow rows, 'Rent retained from paycheck' — the real rent) has no Check amount tags. The >$175 check only runs on the 6 escrow rows inside 'Cash & rent escrow'. If the user meant real rent lines, the $175 check should also run on the Rent category."
+  ],
+  "critical_code_review_comments": [
+    "CategoryList is keyed by period/nonce. Part state resets when the category changes because the component remounts per open (verified that switching categories works).",
+    "Statement rows set bucket=cat (e.g. 'accounts'). tag_parts relies on ledger_bucket first, which is correct; keep that order."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_flow_category_parts.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run test_fin_flow_category_parts.py (read-only). UI: put the SA token in localStorage nex_token, set nex_os_vertical=finance_engine, open /admin?view=month&start=2026-10, JS-click nds-pulse-open-report, then flow-mode-all, then JS-click flow-cat-accounts / flow-cat-fees / flow-cat-savings / flow-cat-paychecks. Return to the report with the 'Back' text button."
+}

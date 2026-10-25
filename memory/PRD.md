@@ -949,3 +949,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - flow.named_range(p, at): at = any date / YYYY-MM; bad or future → today. Returns prev/next/current/switch (Week→Month = month of week start; Month→Week = first Sat→Fri week starting in the month, capped at the current week). et_bounds() for created_at ranges. kpis/live-feed/desk cash accept `at`.
 - Frontend: nexOs `desk` {view, at} from URL (?view=&start=), default current week; DeskPeriodBar (toggle + ◀ ▶ + Back to current) on Pulse and Money row; per-user period prefs removed (frontend userPrefs.js deleted; /api/me/prefs left unused).
 - floatingWindows.openWindow("fin_reports") reuses an open Finance Report (payload + nonce); FinFlowContent re-applies period on nonce.
+
+## 2026-06 — Finance Report: Rent escrow / Case management views, savings withdrawals moved to Savings (iteration 219, tested)
+- Cash & rent escrow category: toggle Rent escrow (escrow bucket only, default) | Cash in hand. Program fees: Case management (program_fee only) | Overhead. Totals sum visible rows only.
+- Statement lines whose category/from_to mention savings (e.g. "Resident savings withdrawal paid") now show only in Savings.
+- Check amount tag: rent line or resident Friday-week net total > $175; CM > $125 (statement rows grouped by pay-period earned date). Logic: flow.py PARTS/tag_parts.
+- Next: Partner Preview (P0), Assign partner from resident profile (P0).
