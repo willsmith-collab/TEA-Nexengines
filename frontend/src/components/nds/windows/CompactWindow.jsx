@@ -51,7 +51,7 @@ export default function CompactWindow({ win, windows, panel, kicker, title, subt
   return (
     <div role="dialog" aria-modal={!panel} data-testid={`nds-compact-window-${win.kind}`} data-window-id={win.id}
       className={`fixed z-[45] bg-[#0B1220] text-nex-silver flex flex-col pointer-events-auto animate-in fade-in slide-in-from-right-4 duration-200 ${
-        panel ? "top-0 right-0 bottom-0 w-[min(760px,62vw)] border-l border-white/10 shadow-[-30px_0_80px_rgba(0,0,0,0.6)]" : "inset-0"}`}>
+        panel ? "top-0 right-0 bottom-0 w-[min(760px,62vw)] border-l border-white/70 shadow-[-30px_0_80px_rgba(0,0,0,0.6)]" : "inset-0"}`}>
       <header className="flex items-center gap-1 pl-1 pr-2 border-b border-white/10 bg-white/[0.03] pt-[env(safe-area-inset-top)]">
         <button type="button" onClick={() => closeWindow(win.id)} data-testid="nds-compact-back" className={`${iconBtn} gap-1 font-mono text-[0.6rem] uppercase tracking-[0.18em]`}>
           <ChevronLeft className="w-5 h-5" /> Back

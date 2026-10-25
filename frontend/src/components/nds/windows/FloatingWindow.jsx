@@ -113,7 +113,7 @@ export default function FloatingWindow({ win, kicker, title, subtitle, popoutHre
         zIndex: win.z,
         transition: dragging ? "none" : "box-shadow 200ms ease",
       }}
-      className="fixed bg-[#0B1220] border border-white/10 text-nex-silver shadow-[0_30px_80px_rgba(0,0,0,0.65)] flex flex-col pointer-events-auto"
+      className="fixed bg-[#0B1220] border border-white/70 text-nex-silver shadow-[0_30px_80px_rgba(0,0,0,0.65)] flex flex-col pointer-events-auto"
     >
       {/* Header / drag handle */}
       <div

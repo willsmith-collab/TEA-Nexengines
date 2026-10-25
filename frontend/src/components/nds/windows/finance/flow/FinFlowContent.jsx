@@ -18,6 +18,9 @@ import { PortalCard, PortalList, PortalReview } from "@/components/nds/windows/f
 import { InternalCard } from "@/components/nds/windows/finance/flow/InternalCard";
 import { RecordCheck, WaitingList } from "@/components/nds/windows/finance/flow/VendorChecks";
 import { useAllyDetail } from "@/lib/allyContext";
+import { SourceCheckButton, SourceCheckPanel } from "@/components/nds/windows/finance/flow/SourceCheck";
+
+const TAB_DEFAULT = { accounts: "rent", fees: "cm" };
 
 function Parts({ parts, total, testid, onPart }) {
   return (
@@ -197,6 +200,8 @@ export default function FinFlowContent({ win }) {
     setStack(p.view ? [{ v: p.view }] : p.cat ? [{ v: "cat", cat: { key: p.cat, label: p.catLabel } }] : []);
   }, [p.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const [nonce, setNonce] = useState(0);
+  const [catPart, setCatPart] = useState({});
+  const [check, setCheck] = useState(null);
   const [ov, reload] = useLoad(() => (params ? finApi.get("/flow", params) : Promise.resolve(null)), [pkey, nonce]);
   const topV = stack[stack.length - 1];
   useAllyDetail(win?.id, { step: topV ? (topV.v === "cat" ? topV.cat?.label : TITLE[topV.v] || topV.v) : `${mode === "week" ? "Week" : mode === "all" ? "All time" : "Month"} view` });
@@ -211,13 +216,17 @@ export default function FinFlowContent({ win }) {
   const top = stack[stack.length - 1];
   const openTxn = (id) => go({ v: "txn", id });
   const changed = () => setNonce((n) => n + 1);
+  const tabKey = top?.v === "cat" && TAB_DEFAULT[top.cat.key] ? catPart[top.cat.key] || TAB_DEFAULT[top.cat.key] : null;
+  const checkKey = tabKey && `${pkey}:${tabKey}`;
   return (
     <div data-testid="flow-content" className="flex flex-col h-full">
       <div className="px-5 py-3 border-b border-white/10 flex flex-wrap items-center gap-3">
         {top ? <button type="button" onClick={() => setStack((s) => s.slice(0, -1))} data-testid="flow-back" className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold"><ArrowLeft className="h-3.5 w-3.5" /> Back</button>
           : <Wallet className="h-4 w-4 text-nex-gold" />}
         {top && <span className="text-nex-silver font-semibold" data-testid="flow-view-title">{top.v === "cat" ? (top.cat.label || ov.data.categories.find((c) => c.key === top.cat.key)?.label) : top.v === "dues_res" ? top.name : TITLE[top.v]}</span>}
-        {!["statement", "portal_review"].includes(top?.v) && <div className="ml-auto"><PeriodBar mode={mode} setMode={setMode} items={items} value={value} setValue={setValue} /></div>}
+        {!["statement", "portal_review"].includes(top?.v) && <div className="ml-auto flex flex-wrap items-center gap-2">
+          {tabKey && <SourceCheckButton onRun={() => setCheck({ key: checkKey, n: Date.now() })} />}
+          <PeriodBar mode={mode} setMode={setMode} items={items} value={value} setValue={setValue} /></div>}
       </div>
       {range && !top && <RangeStrip range={range} onClear={() => setRange(null)} />}
       <div className={`flex-1 overflow-y-auto p-5 transition-opacity ${ov.loading ? "opacity-40 pointer-events-none" : ""}`} aria-busy={ov.loading} data-testid="flow-body">
@@ -229,7 +238,9 @@ export default function FinFlowContent({ win }) {
         {top?.v === "portal_review" && <PortalReview id={top.id} />}
         {top?.v === "statements" && <StatementList from={ov.data.date_from} to={ov.data.date_to} onOpen={(x) => go({ v: "statement", id: x.id })} />}
         {top?.v === "statement" && <StatementReview key={top.id} id={top.id} onReplaced={(nid) => setStack((st) => [...st.slice(0, -1), { v: "statement", id: nid }])} onDeleted={() => setStack((st) => st.slice(0, -1))} />}
-        {top?.v === "cat" && <CategoryList key={`${pkey}:${nonce}`} cat={ov.data.categories.find((c) => c.key === top.cat.key) || top.cat} params={params} onOpen={openTxn} />}
+        {tabKey && check?.key === checkKey && <SourceCheckPanel key={check.n} tab={tabKey} params={params} onClose={() => setCheck(null)} />}
+        {top?.v === "cat" && <CategoryList key={`${pkey}:${nonce}`} cat={ov.data.categories.find((c) => c.key === top.cat.key) || top.cat} params={params} onOpen={openTxn}
+          {...(TAB_DEFAULT[top.cat.key] ? { part: tabKey, onPart: (k) => setCatPart((s) => ({ ...s, [top.cat.key]: k })) } : {})} />}
         {top?.v === "txn" && <TxnDetail id={top.id} onOpen={openTxn} onChanged={changed} />}
         {top?.v === "waiting" && <WaitingList />}
         {top?.v === "vendor_check" && <RecordCheck isSuper={isSuper} onDone={changed} />}

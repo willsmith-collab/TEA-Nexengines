@@ -447,6 +447,11 @@ def build(db, get_user) -> APIRouter:
         if key not in CAT_KEYS:
             raise HTTPException(status_code=404, detail="Unknown category")
         f, t, *_ = custom_period(start, end) if start and end else period(month, week)
+        rows = await category_rows(key, f, t)
+        return {"category": key, "parts": [{"key": k, "label": lbl, "limit": lim} for k, lbl, _, lim in PARTS.get(key, [])],
+                "month": month, "week": week and t, "transactions": rows}
+
+    async def category_rows(key: str, f: str, t: str) -> list:
         flt = {}
         if key == "archive":
             flt["type"] = {"$regex": "^archive_"}
@@ -462,7 +467,9 @@ def build(db, get_user) -> APIRouter:
         rows = sorted(led + [x for x in rows if x.get("from_statement") or x.get("from_vendor")], key=lambda x: (x["effective_date"], x["created_at"]), reverse=True)
         if key in PARTS:
             tag_parts(key, rows)
-        return {"category": key, "parts": [{"key": k, "label": lbl, "limit": lim} for k, lbl, _, lim in PARTS.get(key, [])], "month": month, "week": week and t, "transactions": rows}
+        return rows
+
+    FLOW["category_rows"] = category_rows
 
     async def txn_or_404(tid: str) -> dict:
         t = await T.find_one({"id": tid}, {"_id": 0})
