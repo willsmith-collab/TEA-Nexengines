@@ -51,7 +51,7 @@ const Line = ({ testId, main, sub, right, tag }) => (
   <div data-testid={testId} className="flex items-start gap-2 border-b border-white/5 py-1">
     <div className="flex-1"><div className="text-sm text-nex-silver">{main}</div>{sub && <div className="text-xs text-nex-muted">{sub}</div>}</div>
     {tag}
-    {right && <div className="font-mono text-sm text-nex-gold">{right}</div>}
+    {right && <div className={`font-mono text-sm text-nex-gold ${tag ? "w-24 text-right shrink-0" : ""}`}>{right}</div>}
   </div>
 );
 const SRC = [["all", "All"], ["old", "Old portal"], ["new", "New portal"]];
@@ -215,7 +215,7 @@ export default function FinancialTab({ resident, focus }) {
         )) : <Empty>No expenses logged in the app.</Empty>}
       </Section>],
     ["ledger", "Ledger", BookText, "system", inSession ? "Paychecks, savings, line of credit and penalties" : "Every money line, with fix / void / move tools",
-      String(d.ledger?.total ?? rows.length), "entries", false,
+      String(d.ledger?.source_counts ? d.ledger.source_counts.old + d.ledger.source_counts.new : (d.ledger?.total ?? rows.length)), "entries", false,
       <Section title={inSession ? "Ledger · paychecks, savings, line of credit and penalties" : "Ledger"} testId="financial-ledger">
         {sa && <ArchiveViewChips prefix="financial-ledger" view={views.ledger} setView={setView("ledger")} size="sm" />}
         <SourceChips src={src} setSrc={setSrc} counts={d.ledger?.source_counts} />

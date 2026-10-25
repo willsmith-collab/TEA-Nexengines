@@ -925,3 +925,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Edit on a paycheck ledger line (RowTools → StaffLogPaycheck editTxnId) → "Edit paycheck split"; POST /api/fin/paycheck-lines/{txn}/resplit OVERWRITES in place (old placement lines deleted, new lines keep original created_at, fin_paychecks.split updated; owner chose no restore). Voided paychecks → 409 and no Edit button. GET returns net Cash in Hand + tithe separately.
 - Tithe = Cash in Hand money out: checking credit incl. tithe + "tithe" debit from checking (verify and resplit). Never Rent/CM.
 - Desk Partners row: one owner-confirmed tile "Active partners" (par_partners status active, with or without placements) via GET /api/desk/pulse/partners.
+
+## 2026-10 — Old / New portal marker on the Resident Financial ledger (iteration 214)
+- GET /api/fin/residents/{rid}/ledger?source=all|old|new; each item gets origin old|new (old = legacy_import or reference_type "legacy:*"); response source_counts {old,new}.
+- FinancialTab.jsx Ledger card: OriginTag on every line (Old portal amber / New portal blue), SourceChips All/Old/New with counts. Finance ledger window intentionally unchanged.

@@ -1,0 +1,20 @@
+{
+  "summary": "Read-only frontend test of Old/New portal origin tags + source filter on Resident Financial > Ledger card for Tina Mills (9423e474-...). All requested checks pass on desktop (1920) and mobile (390). No ledger rows edited or deleted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident Financial > Ledger", "issues": ["Origin tags are not column-aligned: they sit just left of the amount, so the tag's x-position shifts with amount width (e.g. tag right edge 294/302/310px on mobile). Cosmetic; a fixed-width amount column would align them.", "Ledger card summary stat (d.ledger.total) follows the active source filter (shows 3 when 'New portal' is selected). This may be intended, but it could also read as the total entry count."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": ["Optional: align origin tags in a fixed column", "Optional: decide whether the Ledger card count should ignore the source filter"],
+  "critical_code_review_comments": ["FinancialTab.jsx: the source filter state (src) stays the same when switching the Active/Archived/All view. That is fine, but counts depend on the view. If the main agent wants counts that ignore the view, it should say so.", "Backend: source_counts matches the filtered list for view=active&scope=ledger (13/3). With no params (view default) it returns 49/3, which is expected because the scope is different."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped; spot-checked via curl: all=16, old=13, new=3, source_counts {old:13,new:3})", "frontend": "100%"},
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "UI path: localStorage nex_token from POST /api/auth/sign-in (qa.sa PIN 246810) -> /admin -> pulse-tile-dues_week -> flow-dues-filter-all -> search 'Tina Mills' -> flow-dues-res-9423e474-7a2c-4974-a78d-39e6d84e2e75 -> flow-duesr-open-panel -> financial-card-ledger. Chips: financial-ledger-source-all/old/new (ALL16/OLD PORTAL13/NEW PORTAL3). Tags: financial-ledger-origin-{id} amber (old) / sky (new). Resizing the viewport mid-session unmounts the panel, so start at the target viewport."
+}
