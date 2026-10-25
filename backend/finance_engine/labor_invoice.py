@@ -223,6 +223,8 @@ def build(db, get_user) -> APIRouter:
         exp = await create_for_invoice(db, inv, lines)
         from .life_llc import sync as life_sync  # noqa: PLC0415
         await life_sync(db, user, iid)
+        from .invoice_truth import run as invoice_truth  # noqa: PLC0415
+        await invoice_truth(db, user)
         return {**inv, "balance_due": total, "lines": lines, "expected_paychecks": exp}
 
     return r

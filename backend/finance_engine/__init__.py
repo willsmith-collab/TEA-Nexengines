@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from . import (assessments, service_value, waterfall, flow, dues, week_fixes, expected_paychecks, paycheck_resplit, dues_check, statements, portal_check, agency_distributions, archived_funds, bank_ledger, clearinghouse, recap, reports, director_credits, fund_requests, invoices, labor_invoice, loans, moves, payroll, reconcile, row_admin, staff_expenses, paychecks, paychecks_owed, penalties, program_fees, rent_roll, savings, session_payouts, transactions,
-               vendors, vendor_checks, source_check, line_remove, invoice_match, landlord_pay, attention_cleanup, life_llc)
+               vendors, vendor_checks, source_check, line_remove, invoice_match, landlord_pay, attention_cleanup, life_llc, invoice_truth)
 from .common import ensure_indexes
 from .migrate import migrate_legacy_collections
 
@@ -27,6 +27,7 @@ async def startup(db) -> None:
     await statements.resume_reading(db)
     await invoice_match.link_exact(db)
     await life_llc.sync(db)
+    await invoice_truth.run(db)
     attention_cleanup.start(db)
     if not await db.sys_migrations.find_one({"key": "vendor_status_v1"}):
         n = await vendor_checks.migrate(db)

@@ -24,6 +24,7 @@ CATS = [
     ("payouts", "Resident payouts", "In", "Out", "Net wages paid to residents, session payouts and disbursements"),
     ("spending", "Program & staff spending", "Reclaimed", "Spent", "Envelope, staff receipts and program spending (staff hours are tracked separately)"),
     ("archive", "Archive moves", "Returned", "Swept", "Balances moved when a resident is archived or returns"),
+    ("fronted", "Fronted by TEA", "Fronted", "Repaid", "Cash in hand given to residents from paychecks whose employer invoice isn't paid yet — TEA is fronting it until the employer pays"),
     ("life_llc", "LIFE LLC", "In", "Out", "Employer invoice billed amount minus resident pay (booked when the invoice is issued) and bills paid to LIFE LLC"),
     ("hours", "Staff hours tracked · no cash", "In", "Tracked", "Staff payroll hours at $15/hr from the statement — tracked only, no money paid or received"),
     ("tracking", "Tracking only · no cash", "In", "Tracked", "CM split into homework slices, session payouts owed and kickbacks — bookkeeping, no money moved"),
@@ -470,6 +471,10 @@ def build(db, get_user) -> APIRouter:
         held, pheld = await held_at(t), await held_at(pt)
         cats = [{"key": k, "label": lbl, "in_label": il, "out_label": ol, "hint": h, "in": _r(agg[k]["in"]), "out": _r(agg[k]["out"]),
                  "net": _r(agg[k]["in"] - agg[k]["out"]), "count": agg[k]["count"]} for k, lbl, il, ol, h in CATS]
+        fr = await category_rows("fronted", f, t)
+        for c in cats:
+            if c["key"] == "fronted":
+                c.update({"in": _r(sum(x["amount"] for x in fr)), "out": 0, "net": _r(sum(x["amount"] for x in fr)), "count": len(fr)})
         from .statements import locked  # noqa: PLC0415
         stmt = next(({"id": x["id"], "month": x["header"]["month"]} for x in await locked(db) if x["header"]["period_start"] <= t and x["header"]["period_end"] >= f), None)
         hsum = lambda h: _r(sum(h.get(b, 0) for b in HELD))  # noqa: E731
@@ -496,6 +501,19 @@ def build(db, get_user) -> APIRouter:
                 "month": month, "week": week and t, "transactions": rows}
 
     async def category_rows(key: str, f: str, t: str) -> list:
+        if key == "fronted":  # money handed to residents (payout / cash in hand) on paychecks whose employer invoice isn't paid yet
+            rows = [x for x in await card_rows(f, t, {}, await received_map(db)) if not x.get("voided") and not x.get("void_of") and (
+                (x["category"] == "payouts" and x["direction"] == "debit") or ((x.get("ledger_bucket") or x.get("bucket")) == "checking" and x["direction"] == "credit"
+                                                                              and x.get("type") in ("paycheck_split", "payout", "deposit")))]
+            pcs, by_ref, stmt_ref, gross = await pay_sources(rows)
+            out = []
+            for x in rows:
+                pc = pcs.get(x.get("reference_id")) or by_ref.get(stmt_ref.get(x["id"]) or "")
+                x["pay_status"], x["pay_status_label"] = pay_status(pc, gross.get(stmt_ref.get(x["id"]) or ""), invs)
+                if x["pay_status"] == "waiting":
+                    x.update(direction="credit", origin=origin_of(x, pc), type_label=f"Fronted · {x.get('type_label') or x.get('type')}")
+                    out.append(x)
+            return sorted(out, key=lambda x: x["effective_date"], reverse=True)
         flt = {}
         if key == "archive":
             flt["type"] = {"$regex": "^archive_"}
