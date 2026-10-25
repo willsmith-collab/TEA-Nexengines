@@ -56,7 +56,7 @@ def build(db, get_user) -> APIRouter:
     async def resident_ledger(rid: str, bucket: Optional[str] = None, type: Optional[str] = None,  # noqa: A002
                               date_from: Optional[str] = None, date_to: Optional[str] = None,
                               page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=200), view: str = "active",
-                              scope: str = "all", user=Depends(get_user)):  # noqa: ARG001
+                              scope: str = "all", source: str = Query("all", pattern="^(all|old|new)$"), user=Depends(get_user)):  # noqa: ARG001
         """scope: all · ledger (no program-fee breakdown rows) · session (only money that moves: paychecks, savings, loan, penalties) · fees (only the breakdown)."""
         await resident_or_404(db, rid)
         flt = _filters(rid, bucket, type, date_from, date_to)
@@ -73,7 +73,17 @@ def build(db, get_user) -> APIRouter:
             flt["excluded_from_balance"] = {"$ne": True}
             money = ["checking", "savings", "loan", "escrow", "program_fee", "penalty"]
             flt["bucket"] = bucket if bucket in money else {"$in": money}
-        return await _page(db, flt, page, page_size)
+        old = {"$or": [{"legacy_import": True}, {"reference_type": {"$regex": "^legacy:"}}]}
+        counts = {"old": await db[C["transactions"]].count_documents({"$and": [flt, old]})}
+        counts["new"] = await db[C["transactions"]].count_documents(flt) - counts["old"]
+        if source == "old":
+            flt = {"$and": [flt, old]}
+        elif source == "new":
+            flt = {"$and": [flt, {"$nor": old["$or"]}]}
+        out = await _page(db, flt, page, page_size)
+        for t in out["items"]:
+            t["origin"] = "old" if t.get("legacy_import") or str(t.get("reference_type") or "").startswith("legacy:") else "new"
+        return {**out, "source_counts": counts}
 
     @r.get("/residents/{rid}/legacy")
     async def resident_legacy(rid: str, user=Depends(get_user)):

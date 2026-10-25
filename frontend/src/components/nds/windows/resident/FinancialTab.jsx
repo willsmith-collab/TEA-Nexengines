@@ -47,10 +47,24 @@ const Section = ({ title, testId, children }) => (
   <div data-testid={testId} className="space-y-2"><div className={labelCls}>{title}</div>{children}</div>
 );
 const Empty = ({ children }) => <p className="text-sm text-nex-muted">{children}</p>;
-const Line = ({ testId, main, sub, right }) => (
+const Line = ({ testId, main, sub, right, tag }) => (
   <div data-testid={testId} className="flex items-start gap-2 border-b border-white/5 py-1">
     <div className="flex-1"><div className="text-sm text-nex-silver">{main}</div>{sub && <div className="text-xs text-nex-muted">{sub}</div>}</div>
+    {tag}
     {right && <div className="font-mono text-sm text-nex-gold">{right}</div>}
+  </div>
+);
+const SRC = [["all", "All"], ["old", "Old portal"], ["new", "New portal"]];
+const OriginTag = ({ id, origin }) => (
+  <span data-testid={`financial-ledger-origin-${id}`} className={`shrink-0 mt-0.5 px-1.5 py-0.5 rounded-sm border font-mono text-[9px] uppercase tracking-[0.14em] ${origin === "old" ? "border-amber-400/50 text-amber-200 bg-amber-500/10" : "border-sky-400/40 text-sky-200 bg-sky-500/10"}`}>
+    {origin === "old" ? "Old portal" : "New portal"}</span>
+);
+const SourceChips = ({ src, setSrc, counts }) => (
+  <div data-testid="financial-ledger-source-filter" className="flex flex-wrap gap-1.5 py-1">
+    {SRC.map(([k, l]) => (
+      <button key={k} type="button" onClick={() => setSrc(k)} data-testid={`financial-ledger-source-${k}`}
+        className={`px-2 py-0.5 border rounded-sm font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${src === k ? "border-nex-gold text-nex-gold" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
+        {l}{counts && <span className="ml-1 opacity-70">{k === "all" ? counts.old + counts.new : counts[k]}</span>}</button>))}
   </div>
 );
 
@@ -129,6 +143,7 @@ function FeeRows({ fees }) {
 export default function FinancialTab({ resident, focus }) {
   const [d, setD] = useState(null);
   const [tick, setTick] = useState(0);
+  const [src, setSrc] = useState("all");
   const sa = useIsSuper();
   const { user } = useAuth();
   const canMove = sa || (user?.staff_permissions || []).includes("move_money");
@@ -146,7 +161,7 @@ export default function FinancialTab({ resident, focus }) {
     const rid = resident.id;
     Promise.all([
       finApi.get(`/residents/${rid}/balances`).catch(() => null),
-      finApi.get(`/residents/${rid}/ledger`, { page_size: 200, view: views.ledger, scope: inSession ? "session" : "ledger" }).catch(() => null),
+      finApi.get(`/residents/${rid}/ledger`, { page_size: 200, view: views.ledger, scope: inSession ? "session" : "ledger", source: src }).catch(() => null),
       finApi.get("/paychecks", { resident_id: rid }).catch(() => ({ paychecks: [] })),
       finApi.get("/savings/requests", { resident_id: rid, view: views.savings }).catch(() => ({ requests: [] })),
       finApi.get(`/residents/${rid}/legacy`).catch(() => ({})),
@@ -155,7 +170,7 @@ export default function FinancialTab({ resident, focus }) {
       inSession ? Promise.resolve(null) : finApi.get(`/residents/${rid}/ledger`, { page_size: 200, scope: "fees" }).catch(() => null),
       canDefer ? finApi.get(`/flow/dues/${rid}`).catch(() => null) : Promise.resolve(null),
     ]).then(([b, l, p, s, g, x, f, du]) => setD({ balances: b?.balances || {}, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x, fees: f, dues: du }));
-  }, [resident.id, tick, views, inSession, canDefer]);
+  }, [resident.id, tick, views, inSession, canDefer, src]);
   if (!d) return <p data-testid="financial-loading" className="text-sm text-nex-muted">Loading…</p>;
   const rows = d.ledger?.items || d.ledger?.rows || d.ledger?.transactions || [];
   const payouts = d.legacy?.session_payouts || [];
@@ -203,9 +218,10 @@ export default function FinancialTab({ resident, focus }) {
       String(d.ledger?.total ?? rows.length), "entries", false,
       <Section title={inSession ? "Ledger · paychecks, savings, line of credit and penalties" : "Ledger"} testId="financial-ledger">
         {sa && <ArchiveViewChips prefix="financial-ledger" view={views.ledger} setView={setView("ledger")} size="sm" />}
+        <SourceChips src={src} setSrc={setSrc} counts={d.ledger?.source_counts} />
         {bulk("ledger", rows)}
         {rows.length ? rows.map((t) => (
-          <Tools key={t.id} sel={sel} on={sa} kind="ledger" row={t} onChanged={bump}><Line testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`}
+          <Tools key={t.id} sel={sel} on={sa} kind="ledger" row={t} onChanged={bump}><Line testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`} tag={<OriginTag id={t.id} origin={t.origin} />}
             main={`${words(t.bucket)} · ${words(t.type)}`} sub={`${fmt(t.created_at)} · balance after ${money(t.balance_after ?? 0)}${t.description ? ` · ${t.description}` : ""}`} /></Tools>
         )) : <Empty>No ledger entries.</Empty>}
         {rows.length < (d.ledger?.total || 0) && <p className="text-[11px] text-nex-muted">Showing the latest {rows.length} of {d.ledger.total}.</p>}
