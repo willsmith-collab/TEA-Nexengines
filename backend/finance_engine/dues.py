@@ -388,7 +388,7 @@ def build(db, get_user) -> APIRouter:
         rent_all = sum(v["rent"] for wp in paid.values() for w, v in wp.items() if LANDLORD_START <= w <= t)
         cm_all = sum(v["cm"] for wp in paid.values() for w, v in wp.items() if w <= t)
         landlord_ids = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
-        checks = [{"id": e["id"], "date": e["occurred_at"][:10], "amount": round(e.get("amount") or 0, 2), "notes": e.get("notes") or "", "legacy": bool(e.get("legacy_import"))}
+        checks = [{"id": e["id"], "date": e["occurred_at"][:10], "amount": round(e.get("amount") or 0, 2), "notes": e.get("notes") or "", "legacy": bool(e.get("legacy_import")), "keep": e.get("source") == "pay_landlord"}
                   async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$lt": (t + timedelta(days=1)).isoformat()}}, {"_id": 0}).sort("occurred_at", -1)]
         checks = [{**c, "deduction": bool(DEDUCT.search(c["notes"]))} for c in await statement_checks(db, checks, t.isoformat()) if c["date"] >= LANDLORD_START.isoformat()]
         checks, report = await report_checks(db, checks, t)

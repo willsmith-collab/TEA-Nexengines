@@ -1,0 +1,39 @@
+{
+  "summary": "Pay landlord feature tested (backend pytest 11 cases + UI desk dialog + Finance Report Rent escrow tab + regression). Screen, validation (422s), partner 403, void (422 short reason, 404 double void), and all UI wiring work. CRITICAL: a payment recorded today (2026-10-25) does NOT reduce owed_to_landlord (stays 18306.92 before/after, both API and UI), because the October statement (fin_statements month 2026-10, unlocked, period 10-01..10-31) makes statement_checks() drop every app landlord check dated inside October. All 5 test payments created were voided; owed ended at 18306.92 (unchanged).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/fin/landlord/pay", "issue": "Payment saves (200, appears in recent) but owed_to_landlord does not drop: returned owed and later GET both still 18306.92 after a $1.00 check dated today. RCA: dues.board to_date -> statement_checks(db, checks, t) (statements.py:420) replaces app checks for any date inside a statement from locked() — locked() returns the newest READ statement per month even when not locked, and an Oct 2026 statement (10-01..10-31, not locked) exists, so every pay_landlord debit dated in Oct is discarded. (report_checks is fine: portal range_end 2026-10-23 < today.) Fix idea: in statement_checks only replace app checks inside LOCKED statements, or only up to the statement's last line date, or always keep source=='pay_landlord' debits not already matched to a statement landlord line (match on amount/check#/date to avoid double counting).", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/fin/landlord/pay", "issue": "Review request expected two landlords 'Kingston Plantation' / 'Hilton Myrtle Beach Resort'; there is ONE vendor named 'Kingston Plantation / Hilton Myrtle Beach Resort'. Fine if intended."},
+      {"endpoint": "POST /api/fin/landlord/pay", "issue": "No upper bound / sanity check on amount vs owed, and date not validated as a real ISO date (only len==10)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Desk Pay landlord dialog record payment", "issue": "Toast says 'owed now $18,306.92' and owed cards stay unchanged after recording $1.00 — same backend root cause above. Void works (row struck through, Void button removed).", "affected_selectors": ["pay-ll-owed-3", "pay-ll-save"]}
+    ],
+    "design_issues": [
+      {"screen": "Pay landlord dialog (1920x1080)", "issues": ["Right-column inputs (Amount + 'Pay owed', Check number, Covers to, Owed card) run flush against or slightly past the dialog's right edge; with the scrollbar there's almost no right padding", "Recent list shows voided test rows forever (no hide-voided toggle); with many voids it'll get noisy"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_landlord_pay.py", "/app/test_reports/pytest/pytest_landlord_pay.xml"],
+  "action_items": [
+    "Fix statement_checks/locked so pay_landlord payments in an unlocked (or partly covered) statement month count toward landlord_paid; after fix, owed must drop by exactly the amount paid and come back on void",
+    "Tighten dialog right padding/overflow of the 2-column form",
+    "Optional: validate date as real ISO date"
+  ],
+  "critical_code_review_comments": [
+    "dues.py to_date landlord_paid: app checks within any month that has a statement (even unlocked 'newest read') are silently ignored -> Pay landlord is useless for the current month",
+    "PayLandlordButton renders a role=button span inside the tile <button> (nested interactive content); works thanks to stopPropagation but is invalid HTML/a11y",
+    "landlord_pay.py: owed() calls DUES['board'] (heavy) on every pay/void; fine for now"
+  ],
+  "updated_files": ["/app/backend/tests/test_landlord_pay.py"],
+  "success_rate": {"backend": "91% (10/11; owed-drop assertion fails)", "frontend": "95% (all wiring works; owed not updating is the backend bug)"},
+  "seed_data_creation": "5 x $1.00 pay_landlord debits in fin_landlord_escrow dated 2026-10-25 (memo 'QA test - void me'), ALL voided with reason 'qa test'. Owed unchanged at 18306.92.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest /app/backend/tests/test_landlord_pay.py (needs REACT_APP_BACKEND_URL). Landlord vendor name is 'Kingston Plantation / Hilton Myrtle Beach Resort'. test_pay_and_void_roundtrip fails until statement_checks bug fixed. UI: sign in via POST /api/auth/sign-in, set localStorage nex_token, go /admin; chip desk-pay-landlord-btn; tile pulse-tile-rent_paid opens FR with flow-cat-part-rent / flow-cat-part-cash.",
+  "rca of the issue": "Repro: GET owed=18306.92 -> POST $1 check today -> response owed 18306.92 (expected 18305.92). Server date 2026-10-25. fin_statements has an unlocked 2026-10 statement (period 10-01..10-31); locked() returns it as best for Oct; statement_checks drops app checks whose date falls inside it and substitutes statement landlord lines. So the new payment is excluded from landlord_paid."
+}

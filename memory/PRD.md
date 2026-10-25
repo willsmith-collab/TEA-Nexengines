@@ -980,3 +980,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 — Desk Rent/CM lines follow the period only
 - Removed "running since" lines; landlord paid/due and CM ops/left now computed strictly for the selected Week/Month/All time range. Cash in Hand tile = bank account balances now (no history) — sub text says so.
+
+## 2026-06 — Pay landlord (iteration 224 + fix self-tested)
+- landlord_pay.py: GET/POST /api/fin/landlord/pay, POST /{id}/void. Stores fin_landlord_escrow debit source "pay_landlord" (method, check_number, vendor, payee, covers_from/to, resident_ids, memo). Owed = dues board to_date.owed_to_landlord.
+- Fix: pay_landlord payments always count even inside statement-covered months (statement_checks keep flag, card_rows extra_rows), excluded from statement reconciliation pool. Rent escrow tab now also lists landlord payments (statement + app) as Out.
+- UI PayLandlord.jsx: chip on desk Rent Collected tile + button on Rent escrow tab.
+- PENDING: user will upload May 1–now landlord list → compare line by line vs statement landlord lines (user decides each).

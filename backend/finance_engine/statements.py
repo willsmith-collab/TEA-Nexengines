@@ -292,7 +292,7 @@ async def compare(db, st: dict) -> dict:
         seen = {y["id"] for y in txs}
         txs += [y for y in await db[C["transactions"]].find({**txq, "$or": [{"id": {"$regex": "^(" + "|".join(r.lower() for r in refs) + ")"}}, {"statement_ref": {"$in": refs}}]}, {"_id": 0}).to_list(500) if y["id"] not in seen]
     voided = {y["id"][:8].upper(): y["id"] for y in await db[C["transactions"]].find({"voided": True, "id": {"$regex": "^(" + "|".join(r.lower() for r in refs) + ")"}}, {"_id": 0, "id": 1}).to_list(500)} if refs else {}
-    lls = await db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$gte": fs, "$lt": ts}}, {"_id": 0}).to_list(5000)
+    lls = await db["fin_landlord_escrow"].find({"kind": "debit", "source": {"$ne": "pay_landlord"}, "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$gte": fs, "$lt": ts}}, {"_id": 0}).to_list(5000)
     sps = [y for y in await db[SPEND].find({"archived": {"$ne": True}, "date": {"$gte": fs, "$lt": ts}}, {"_id": 0}).to_list(5000) if not SKIP_PAYROLL.search(y.get("description") or "")]
     pools = {"move": txs, "landlord": lls, "spend": sps}
     merged, seen_ll = [], {}
@@ -423,7 +423,7 @@ async def statement_checks(db, checks: list, upto: str) -> list:
     if not stmts:
         return checks
     inside = lambda d: any(s_["header"]["period_start"] <= d <= s_["header"]["period_end"] for s_ in stmts)  # noqa: E731
-    out = [c for c in checks if not inside(c["date"])]
+    out = [c for c in checks if c.get("keep") or not inside(c["date"])]  # Pay landlord payments are never on an old-portal statement
     out += [{"id": x["id"], "date": x["effective_date"], "amount": x["amount"], "notes": f"{x['description']} · from locked statement", "legacy": False}
             for x in await statement_rows(db, stmts, "0000-01-01", upto) if x["type"] == "landlord"]
     return sorted(out, key=lambda c: c["date"], reverse=True)
@@ -495,7 +495,8 @@ async def extra_rows(db, f: str, t: str) -> list:
     out = []
     async for y in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$gte": f, "$lte": f"{t}T23:59:59"}}, {"_id": 0}):
         out.append({"id": f"ll:{y['id']}", "from_statement": True, "effective_date": y["occurred_at"][:10], "created_at": y["occurred_at"], "resident_id": None, "resident_name": "—",
-                    "category": "rent", "direction": "debit", "amount": y["amount"], "bucket": "rent", "type": "landlord", "type_label": "Landlord rent payment", "description": y.get("notes") or ""})
+                    "category": "rent", "direction": "debit", "amount": y["amount"], "bucket": "rent", "ledger_bucket": "escrow", "type": "landlord", "type_label": "Landlord rent payment",
+                    "description": y.get("notes") or "", "pay_landlord": y.get("source") == "pay_landlord"})
     async for y in db[SPEND].find({"archived": {"$ne": True}, "date": {"$gte": f, "$lte": t}}, {"_id": 0}):
         out.append({"id": f"sp:{y['id']}", "from_statement": True, "effective_date": y["date"], "created_at": f"{y['date']}T12:00:00+00:00", "resident_id": None, "resident_name": "—",
                     "category": "hours" if SKIP_PAYROLL.search(y.get("description") or "") else "payouts" if y.get("resident_move") == "withdraw" else "spending", "direction": "debit", "amount": y["amount"], "bucket": "spending", "type": "spend",

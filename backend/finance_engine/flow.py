@@ -342,7 +342,7 @@ def build(db, get_user) -> APIRouter:
         for x in rows:
             x["category"] = cat_of(x)
         rows += await statement_rows(db, stmts, f, t, cards=True)
-        rows += [x for x in await extra_rows(db, f, t) if not in_locked_(stmts, x["effective_date"])]
+        rows += [x for x in await extra_rows(db, f, t) if x.get("pay_landlord") or not in_locked_(stmts, x["effective_date"])]
         rows += await vendor_rows(f, t)  # new-portal paychecks are never in an uploaded statement, so they count on top of it
         return rows
 
@@ -499,7 +499,7 @@ def build(db, get_user) -> APIRouter:
             flt["type"] = {"$not": {"$regex": "^(archive_|assessment)"}}
         recv = await received_map(db)
         # Rent escrow also lists the statement's rent-withheld lines (locked or not); they stay on the Rent card too
-        rows = [x for x in await card_rows(f, t, flt, recv) if x["category"] == key or (key == "accounts" and x.get("from_statement") and x.get("type") == "rent")]
+        rows = [x for x in await card_rows(f, t, flt, recv) if x["category"] == key or (key == "accounts" and x.get("from_statement") and x.get("type") in ("rent", "landlord"))]
         if key == "paychecks":
             for x in rows:
                 x["vendor_status"] = "waiting" if x.get("reference_id") in recv.waiting else "received"
