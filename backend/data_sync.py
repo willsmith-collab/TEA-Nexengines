@@ -13,12 +13,13 @@ from bson import json_util
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel
 from pymongo import ReplaceOne
-from pymongo.errors import BulkWriteError
+from pymongo.errors import BulkWriteError, DuplicateKeyError
 
 log = logging.getLogger("data_sync")
 RUNS, META, SETTINGS = "sys_data_sync_runs", "sys_data_sync_meta", "sys_data_sync_settings"
 CONTROL = {RUNS, META, SETTINGS}  # never copied, never mirrored away
 PAGE = 500
+KEEP_SKIP_RUNS = 20  # runs that keep their skipped-row details
 KEEP_USERS = {"email": {"$regex": r"^qa\.", "$options": "i"}}  # preview QA logins survive a mirror
 
 
@@ -51,39 +52,107 @@ async def mirror_on(db) -> bool:
     return bool((await settings(db)).get("enabled"))
 
 
-async def _insert_missing(db, name: str, docs: list) -> tuple:
+class Skips(list):
+    """Rows left out because a unique field (e.g. a partner's email) already belongs to a different preview record."""
+
+
+def _label(d: dict) -> str:
+    full = " ".join(x for x in (d.get("first_name"), d.get("last_name")) if x)
+    return str(d.get("name") or full or d.get("org_name") or d.get("organization") or d.get("email") or d.get("id") or d.get("_id"))
+
+
+async def _uniques(db, name: str, cache: dict) -> list:
+    """Unique indexes other than _id / id, as lists of field names."""
+    if name not in cache:
+        info = await db[name].index_information()
+        cache[name] = [[k for k, _ in v["key"]] for v in info.values() if v.get("unique") and [k for k, _ in v["key"]] not in (["_id"], ["id"])]
+    return cache[name]
+
+
+def _skip(name: str, d: dict, field: str, value, other: dict | None) -> dict:
+    return {"collection": name, "name": _label(d), "field": field, "value": value, "live_id": str(d.get("id") or d.get("_id")),
+            "preview_id": str((other or {}).get("id") or (other or {}).get("_id") or "") or None}
+
+
+async def _email_clashes(db, name: str, docs: list, cache: dict, skips: Skips) -> list:
+    """Case-insensitive, trimmed email check for collections with a unique email index. Returns the docs that are safe to write."""
+    if ["email"] not in await _uniques(db, name, cache):
+        return docs
+    have = {}
+    async for x in db[name].find({"email": {"$type": "string"}}, {"_id": 1, "id": 1, "email": 1}):
+        have.setdefault(x["email"].strip().lower(), []).append(x)
+    keep = []
+    for d in docs:
+        em = str(d.get("email") or "").strip()
+        mine = (lambda o: o.get("id") == d["id"]) if d.get("id") is not None else (lambda o: o.get("_id") == d.get("_id"))
+        other = next((o for o in have.get(em.lower(), []) if not mine(o)), None) if em else None
+        if other:
+            skips.append(_skip(name, d, "email", em, other))
+        else:
+            keep.append(d)
+    return keep
+
+
+async def _dup_error(db, name: str, w: dict, skips: Skips) -> None:
+    """A unique-index clash on a field other than _id / id: skip that row and record it. Anything else stops the run."""
+    if w.get("code") != 11000 or set(w.get("keyPattern") or {}) <= {"_id", "id"}:
+        raise RuntimeError(f"{name}: couldn't copy a record ({w.get('errmsg') or w})"[:400])
+    kv = w.get("keyValue") or {}
+    other = await db[name].find_one(kv, {"_id": 1, "id": 1}) if kv else None
+    field = ", ".join(kv) or "unique field"
+    skips.append(_skip(name, w["op"] if "op" in w else {}, field, ", ".join(str(v) for v in kv.values()), other))
+
+
+async def _insert_missing(db, name: str, docs: list, cache: dict, skips: Skips) -> tuple:
     coll = db[name]
     with_id = [d for d in docs if d.get("id") is not None]
     no_id = [d for d in docs if d.get("id") is None]
     have = set(await coll.distinct("id", {"id": {"$in": [d["id"] for d in with_id]}})) if with_id else set()
     have_oid = set(await coll.distinct("_id", {"_id": {"$in": [d["_id"] for d in no_id]}})) if no_id else set()
     new = [d for d in with_id if d["id"] not in have] + [d for d in no_id if d["_id"] not in have_oid]
+    before = len(skips)
+    new = await _email_clashes(db, name, new, cache, skips)
     if not new:
-        return 0, 0, len(docs)
+        return 0, 0, len(docs) - (len(skips) - before)
     inserted = len(new)
     try:
         await coll.insert_many(new, ordered=False)
     except BulkWriteError as e:
         errs = e.details.get("writeErrors", [])
         inserted -= len(errs)
-        for d in (w["op"] for w in errs if w.get("code") == 11000 and w["op"].get("id") is not None):
-            if not await coll.find_one({"id": d["id"]}, {"_id": 1}):
-                await coll.insert_one({k: v for k, v in d.items() if k != "_id"})  # _id clash with another preview record
-                inserted += 1
-    return inserted, 0, len(docs) - inserted
+        for w in errs:
+            kp = set(w.get("keyPattern") or {})
+            if w.get("code") == 11000 and kp == {"_id"} and w["op"].get("id") is not None:
+                if not await coll.find_one({"id": w["op"]["id"]}, {"_id": 1}):
+                    try:
+                        await coll.insert_one({k: v for k, v in w["op"].items() if k != "_id"})  # _id clash with another preview record
+                        inserted += 1
+                    except DuplicateKeyError as e2:
+                        await _dup_error(db, name, {**e2.details, "op": w["op"]}, skips)
+            elif w.get("code") == 11000 and kp <= {"_id", "id"}:
+                continue  # already here
+            else:
+                await _dup_error(db, name, w, skips)
+    return inserted, 0, len(docs) - inserted - (len(skips) - before)
 
 
-async def _mirror_batch(db, name: str, docs: list) -> tuple:
+async def _mirror_batch(db, name: str, docs: list, cache: dict, skips: Skips) -> tuple:
     """Upsert every live doc: match by `id` (keeping preview's _id) or by `_id` when there's no `id`."""
+    before = len(skips)
+    docs_ok = await _email_clashes(db, name, docs, cache, skips)
     ops = [ReplaceOne({"id": d["id"]}, {k: v for k, v in d.items() if k != "_id"}, upsert=True) if d.get("id") is not None
-           else ReplaceOne({"_id": d["_id"]}, d, upsert=True) for d in docs]
+           else ReplaceOne({"_id": d["_id"]}, d, upsert=True) for d in docs_ok]
+    if not ops:
+        return 0, 0, len(docs) - (len(skips) - before)
     try:
         res = await db[name].bulk_write(ops, ordered=False)
         ins, upd = res.upserted_count, res.modified_count
     except BulkWriteError as e:
         ins, upd = e.details.get("nUpserted", 0), e.details.get("nModified", 0)
-        log.warning("mirror %s: %d write errors", name, len(e.details.get("writeErrors", [])))
-    return ins, upd, len(docs) - ins - upd
+        for w in e.details.get("writeErrors", []):
+            src = docs_ok[w["index"]]
+            await _dup_error(db, name, {**w, "op": src}, skips)
+    return ins, upd, len(docs) - ins - upd - (len(skips) - before)
 
 
 async def _remove_extra(db, name: str, ids: set, oids: set) -> int:
@@ -96,6 +165,10 @@ async def _remove_extra(db, name: str, ids: set, oids: set) -> int:
 async def _pull(db, run_id: str, live: str, token: str, mode: str) -> None:
     h = {"Authorization": f"Bearer {token}"}
     inc = lambda name, **k: {"$inc": {**{f"collections.{name}.{a}": b for a, b in k.items()}, **k}}  # noqa: E731
+    cache, skips = {}, Skips()
+
+    async def save_skips():
+        await db[RUNS].update_one({"id": run_id}, {"$set": {"dup_skipped": len(skips), "skips": skips[:1000]}})
     try:
         async with httpx.AsyncClient(base_url=live, headers=h, timeout=120) as c:
             wr = await c.get("/api/admin/data-sync/whoami")
@@ -114,8 +187,11 @@ async def _pull(db, run_id: str, live: str, token: str, mode: str) -> None:
                     if docs:
                         for d in docs:
                             (ids.add(d["id"]) if d.get("id") is not None else oids.add(d["_id"]))
-                        ins, upd, sk = await (_mirror_batch if mode == "mirror" else _insert_missing)(db, name, docs)
-                        await db[RUNS].update_one({"id": run_id}, inc(name, inserted=ins, updated=upd, skipped=sk))
+                        n0 = len(skips)
+                        ins, upd, sk = await (_mirror_batch if mode == "mirror" else _insert_missing)(db, name, docs, cache, skips)
+                        await db[RUNS].update_one({"id": run_id}, inc(name, inserted=ins, updated=upd, skipped=sk, dup_skipped=len(skips) - n0))
+                        if len(skips) > n0:
+                            await save_skips()
                     skip += len(docs)
                     if len(docs) < PAGE:
                         break
@@ -128,10 +204,15 @@ async def _pull(db, run_id: str, live: str, token: str, mode: str) -> None:
                     if name not in live_names and name not in CONTROL and not name.startswith("system."):
                         gone = await _remove_extra(db, name, set(), set())
                         await db[RUNS].update_one({"id": run_id}, {"$inc": {"removed": gone}})
-        await db[RUNS].update_one({"id": run_id}, {"$set": {"status": "done", "finished_at": _now()}})
+        await save_skips()
+        await db[RUNS].update_one({"id": run_id}, {"$set": {"status": "done_with_skips" if skips else "done", "finished_at": _now()}})
     except Exception as e:  # noqa: BLE001
         log.exception("data sync failed")
+        await save_skips()
         await db[RUNS].update_one({"id": run_id}, {"$set": {"status": "failed", "error": str(e)[:500], "finished_at": _now()}})
+    old = [x["id"] async for x in db[RUNS].find({"skips": {"$exists": True}}, {"id": 1}).sort("started_at", -1).skip(KEEP_SKIP_RUNS)]
+    if old:
+        await db[RUNS].update_many({"id": {"$in": old}}, {"$unset": {"skips": 1}})
 
 
 async def start(db, live: str, identifier: str, pin: str, mode: str, by: str) -> str:
