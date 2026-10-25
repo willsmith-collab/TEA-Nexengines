@@ -955,3 +955,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Statement lines whose category/from_to mention savings (e.g. "Resident savings withdrawal paid") now show only in Savings.
 - Check amount tag: rent line or resident Friday-week net total > $175; CM > $125 (statement rows grouped by pay-period earned date). Logic: flow.py PARTS/tag_parts.
 - Next: Partner Preview (P0), Assign partner from resident profile (P0).
+
+## 2026-06 — Check against sources (read-only diagnostic) + white popup borders (iterations 220–221, tested)
+- GET /api/fin/flow/source-check?tab=rent|cm|cash|overhead&month|week|start/end (super admin). backend/finance_engine/source_check.py. Headline = Rent & CM board (dues _paid+statement_paid+apply_moves), ledger = FLOW category_rows for the tab, statement = dues_check._statement lines (unlocked → warning, not tie-breaker), invoice report = latest fin_portal_reports paid invoices waterfall CM125/Rent175 (partial coverage → warning). Verdict + 6 "why they might differ" checks; entries capped 200. Audit row in fin_audit_log (finance_report_source_check). No ledger writes.
+- UI: SourceCheck.jsx; button next to period toggle on Cash & rent escrow and Program fees categories; panel only on click. Category view now stays open when switching period.
+- Finding (not fixed, diagnosis only): Oct 2026 rent $12,515.87 headline = (unlocked) Oct statement rent lines, which land in the "Rent" step (category rent, escrow bucket), not in the Cash & rent escrow tab → tab shows $0.
+- Floating windows, compact panel, dialogs and alert dialogs now have border-white/70.

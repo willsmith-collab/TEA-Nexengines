@@ -1,0 +1,25 @@
+{
+  "summary": "Frontend-only retest of keep() 'cat' change in FinFlowContent.jsx (1920 viewport, SA token via localStorage, opened from desk pulse-tile-rent_paid / pulse-tile-cm_paid at /admin?view=month&start=2026-10). Cash & rent escrow, Oct 2026: Check against sources headline $12,515.87. flow-month-prev -> 2026-09: flow-category still visible, flow-view-title 'Cash & rent escrow', old panel removed (count 0, no auto-run), button still visible; re-click -> Sept headline $11,836.13 (verdict 'Headline matches the statement...'). flow-month-select back to 2026-10: category kept, panel hidden, re-run $12,515.87. Rent escrow/Cash in hand toggle works, panel hides on tab switch, Cash in hand tab stays selected across month switch, In/Out re-render (all $0.00 for escrow in Oct/Sept as expected from empty ledger). Program fees: In $10,049.00 (Oct) -> $10,930.31 (Sept) after period switch, Sept check headline $10,930.31 matches. Month->Week: category kept (week ending 2026-10-30), list reloads, check runs; prev week -> 2026-10-23, category kept, panel hidden. Week->Month keeps category. flow-back returns to flow-home. No finance data modified.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Finance Report floating window header", "issue": "Window subtitle stays 'Finance Report · Rent · Oct 1, 2026 to Oct 31, 2026' (or '· Case management · Oct...') after switching the in-window period to September / a week; now that the category stays open, the stale header contradicts the period picker and panel title ('2026-09-01 to 2026-09-30').", "selector": "floating window header title", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: update the floating window title/subtitle when the period changes inside Finance Report (or drop the period from the title)"
+  ],
+  "critical_code_review_comments": [
+    "keep() now includes 'cat' — CategoryList is keyed by pkey so it reloads correctly; SourceCheckPanel is gated by check.key === `${pkey}:${tabKey}` so stale panels hide without auto-run. Works as intended.",
+    "Opened via desk tile, the stack is [{v:'cat'}] only, so Back goes to Home (fine)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100% of requested checks"},
+  "seed_data_creation": "None. Each check run adds one fin_audit_log finance_report_source_check row (expected).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Sign in via POST /api/auth/sign-in {identifier:'qa.sa@theexchangealliance.org', pin:'246810'}, set localStorage nex_token + nex_os_vertical=finance_engine, open /admin?view=month&start=2026-10, JS-click pulse-tile-rent_paid or pulse-tile-cm_paid. Expected headlines: rent Oct 12515.87, Sept 11836.13; fees Sept 10930.31."
+}
