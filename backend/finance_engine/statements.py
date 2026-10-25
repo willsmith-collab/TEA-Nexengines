@@ -449,13 +449,13 @@ async def statement_rows(db, stmts: list, f: str, t: str, cards: bool = False) -
             if not d or not f <= d <= t or x["section"] in (4, 5, 6) or (not cards and x["kind"] == "track") or (not cards and ("test" in (x["resident"] or "").lower() or (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "")))):
                 continue
             if x["kind"] in ("deposit", "withdrawal"):
-                cat = "savings" if "savings" in x["from_to"].lower() else "accounts"
+                cat = "savings" if "savings" in f"{x['from_to']} {x['category']}".lower() else "accounts"
                 dirn = "credit" if x["kind"] == "deposit" else "debit"
             else:
                 cat, dirn = ("hours", "debit") if x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "") else LINE_CAT[x["kind"]]
             r = res.get(_norm(x["resident"])) or {}
             lb = LEDGER_BUCKET.get(x["kind"]) or BUCKET_OF.get(re.sub(r"^bucket\s*·\s*", "", x["from_to"].lower()).strip(), "checking")
-            out.append({"ledger_bucket": lb, "id": f"stmt:{st['id']}:{x['n']}", "statement_id": st["id"], "from_statement": True, "effective_date": d, "created_at": f"{d}T12:00:00+00:00",
+            out.append({"ledger_bucket": lb, "id": f"stmt:{st['id']}:{x['n']}", "statement_id": st["id"], "from_statement": True, "effective_date": d, "earned_date": x["date_earned"] or d, "created_at": f"{d}T12:00:00+00:00",
                         "resident_id": r.get("id"), "resident_name": r.get("name") or x["resident"] or "—", "category": cat, "direction": dirn, "amount": x["amount"],
                         "bucket": cat, "type": x["kind"], "type_label": x["category"], "description": f"{x['description']}{' · #' + x['reference'] if x['reference'] else ''}"})
     return out

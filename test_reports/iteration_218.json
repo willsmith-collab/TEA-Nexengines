@@ -1,0 +1,44 @@
+{
+  "summary": "Tested vendor checks (Received vs Waiting on vendor). Backend: 8/8 pytest pass (/app/backend/tests/test_vendor_checks.py). Baseline Oct in 42829.12, waiting {300,1}. New QA paychecks (QA Vendor Co, 300 = cm125+rent175) default to vendor_status waiting; after verify waiting +600/count +2 and Money in unchanged; employer filter on /vendor-checks/waiting is case-insensitive. 599.99 vs 600 gives 422 'doesn't match'; with_difference + short note gives 422; future check_date gives 422. Two concurrent identical POSTs gave exactly [200, 409]; re-record gives 409. After the check, Money in +600, waiting back to baseline, resident balances identical (no ledger posting). Category report (name 'category', category=paychecks) has a Vendor status column and a 'Received (Money in) X · Waiting on vendor Y' total. period_summary 'Waiting on vendor payment' line inflow == waiting amount. Partner gets 403 on waiting/list/record/reverse; no token gives 401. Reverse with 'ab 1' gives 422; a valid reverse returns 2 to waiting, Money in back to base; a second reverse gives 409. A partial check (1 of 2) adds +300. A variance check (310 vs 310... 300+10) has variance 10 and shows in /flow/attention as vendor_variance. Cleanup restored the baseline exactly. Frontend (1920, SA, Oct 2026): flow-waiting-line (inside the 'Where it came from' toggle) shows '$800.00 · 3 paychecks'. The flow-waiting list, employer filter and amount sort work. Record vendor check: vc-amount 500 auto-picked the oldest matches and vc-selected showed 'Selected $500.00 of check $500.00'. Unchecking one gives $200 of $500 and disables vc-confirm; vc-note + vc-confirm-diff appear (disabled with a 2-letter note). Swapping back re-enables confirm, and confirm showed a toast. Money in went 42,829 to 43,329, the list dropped to 1 row and vc-history shows the check with vc-reverse. Paychecks card: flow-cat-received $43,329.12 / flow-cat-waiting $300; vs-received gives 90 rows all RECEIVED, vs-waiting gives 1 row WAITING. Reverse via window.prompt: a short reason shows the toast 'Add a reason (5+ letters)'; a valid one shows 'Check reversed' and Money in returns to $42,829.12. flow-waiting-note and the flow-internal-wait captions are present. Regression: Sep $45,745.99 and Aug $39,240.61 unchanged; Arrange tiles opens.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/vendor-checks", "issue": "Doesn't check that the selected paychecks' employer matches body.employer, so a 'QA Vendor Co' check can claim another employer's paychecks through the API (UI only filters client side)."},
+      {"endpoint": "GET /api/fin/flow (waiting)", "issue": "waiting_summary is global, not scoped to the period. Aug and Sep 2026 Money in show 'Waiting on vendor payment $800 · 3 paychecks' and flow-waiting-note even though those paychecks are from Oct. This could be intended, but it reads as belonging to the month."},
+      {"endpoint": "GET /api/fin/flow/dues (Oct)", "issue": "statement_paid zeroes rent/cm/pending for every week inside the uploaded Oct statement and sets source='statement'. Waiting (and received new-portal) paychecks therefore never show as pending/paid on the Rent & CM board for Oct, while Money in adds new-portal vendor rows on top of the statement. Verified on test-video-qa-0001: week 2026-10-30 has refs [] and rent_pending 0 with a $300 waiting paycheck. Its weeks were also waived/deferred, so this isn't conclusive."},
+      {"endpoint": "Variance checks", "issue": "A check recorded with a difference (e.g. $330 vs $320) adds only selected_total to Money in. The $10 variance is in Needs attention only, never in Money in. Confirm this is intended."},
+      {"endpoint": "GET /api/fin/reports/category?category=paychecks", "issue": "New-portal paychecks are bucketed by paycheck created_at, but the Finance Report flow uses vendor_received_at (check date). A paycheck logged in one month and received in the next lands in different months in the report vs the flow."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Paychecks category header", "issue": "With filter 'All', the 'Earned' tile shows $43,629.12, which includes the $300 waiting, while Money in and flow-cat-received show $43,329.12. Earned should exclude waiting or be labelled.", "affected_selectors": ["flow-cat-paychecks", "flow-cat-received"]}
+    ],
+    "design_issues": [
+      {"screen": "Finance Report home", "issues": ["flow-waiting-line is hidden until the user expands 'Where it came from' under Money in. Consider showing it always, since flow-waiting-note shows anyway.", "The InternalCard 'includes pay still waiting on vendor' caption is always passed (shows in Aug/Sep and even when waiting = 0). Condition it on waiting > 0."]},
+      {"screen": "Record vendor check", "issues": ["vc-date uses the native <input type=date> instead of the shadcn Calendar/Popover", "Reverse uses window.prompt for the reason; use an in-app dialog with a 5+ letter validation hint", "vc-history lists every record and reversal with no limit or grouping; reversals clutter the list"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_vendor_checks.py", "/app/test_reports/pytest/pytest_vendor_checks.xml"],
+  "action_items": [
+    "Optional: validate in POST /fin/vendor-checks that paycheck employers match body.employer (case-insensitive)",
+    "Decide whether overview waiting should be period-scoped. If global, label it 'all open' so it doesn't read as part of Aug/Sep",
+    "Paychecks category 'Earned' tile: exclude waiting amounts (or label 'incl. waiting')",
+    "Show the InternalCard waiting caption only when waiting > 0",
+    "Check the Rent & CM board in statement months: waiting paychecks are wiped by statement_paid, so no pending is shown",
+    "Optional UX: show flow-waiting-line without the toggle; shadcn date picker for vc-date; replace window.prompt"
+  ],
+  "critical_code_review_comments": [
+    "Atomic claim in record() (update_many with vendor_status waiting + vendor_check_id None, rollback on modified_count mismatch) works; the concurrency test gave [200, 409].",
+    "reverse() uses find_one_and_update on status recorded, which is idempotent (second call 409).",
+    "received_map loads every paycheck on every flow call (no projection filter); fine now but O(all paychecks).",
+    "category report runs count_documents per paycheck in a loop (N+1)."
+  ],
+  "updated_files": ["/app/backend/tests/test_vendor_checks.py"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100% of requested flows; 1 minor integration inconsistency (Earned tile)"},
+  "seed_data_creation": "Created 4 QA paychecks on test-video-qa-0001 (QA Vendor Co) plus checks TEST-1 and UI-777. All checks were reversed and all paychecks voided (void-posted 'QA cleanup'). Final state matches baseline: Oct in 42829.12, waiting {300,1}, resident balances unchanged. Main agent's own $330 check (c7f3cdb4) and waiting paycheck eb9a614a were left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "SA token from POST /api/auth/sign-in into localStorage nex_token + nex_os_vertical=finance_engine; /admin?view=month&start=2026-10 then JS-click nds-pulse-open-report. flow-waiting-line requires clicking flow-stat-in-toggle first. The paychecks card is flow-cat-paychecks (JS click). Reverse uses window.prompt, so handle page.on('dialog'). The report name is 'category' (not category_detail). Run test_vendor_checks.py as one module (state shared across tests; xdist LoadScope keeps it on one worker)."
+}

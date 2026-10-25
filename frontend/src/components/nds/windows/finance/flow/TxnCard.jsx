@@ -15,6 +15,7 @@ export function TxnFlags({ t }) {
       {t.corrected_from && <Chip tone="purple"><Pencil className="inline h-2.5 w-2.5 mr-0.5" />Fixed</Chip>}
       {t.moved_from && <Chip tone="purple"><MoveRight className="inline h-2.5 w-2.5 mr-0.5" />Moved in</Chip>}
       {t.legacy_import && <Chip tone="grey">Old platform</Chip>}
+      {t.check_amount && <span title={t.check_reason} data-testid={`flow-txn-check-${t.id}`}><Chip tone="orange">Check amount</Chip></span>}
     </span>
   );
 }

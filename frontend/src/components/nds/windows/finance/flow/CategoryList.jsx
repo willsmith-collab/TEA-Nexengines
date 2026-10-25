@@ -11,16 +11,24 @@ export function CategoryList({ cat, params, onOpen }) {
   const [dir, setDir] = useState("all");
   const [showVoid, setShowVoid] = useState(false);
   const [vs, setVs] = useState("all");
+  const [part, setPart] = useState(null);
   if (state.loading && !state.data) return <Loading testid="flow-cat-loading" />;
   if (state.error) return <ErrorBox testid="flow-cat-error" error={state.error} onRetry={load} />;
   const t = q.trim().toLowerCase();
-  const all = state.data.transactions;
+  const parts = state.data.parts || [];
+  const pk = part || parts[0]?.key;
+  const all = parts.length ? state.data.transactions.filter((x) => x.part === pk) : state.data.transactions;
   const hidden = all.filter((x) => x.voided || x.void_of).length;
   const rows = all.filter((x) => (showVoid || (!x.voided && !x.void_of)) && (dir === "all" || x.direction === dir) && (vs === "all" || (x.vendor_status || "received") === vs) && (!t || `${x.resident_name} ${x.description} ${x.type_label} ${x.amount}`.toLowerCase().includes(t)));
   const sum = (d, st) => rows.filter((x) => x.direction === d && !x.voided && !x.void_of && (!st || (x.vendor_status || "received") === st)).reduce((s, x) => s + x.amount, 0);
   const pay = cat.key === "paychecks";
   return (
     <div className="space-y-4" data-testid="flow-category">
+      {!!parts.length && <div className="flex flex-wrap items-center gap-2" data-testid="flow-cat-parts">
+        {parts.map((p) => (
+          <button key={p.key} type="button" onClick={() => setPart(p.key)} data-testid={`flow-cat-part-${p.key}`} className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${pk === p.key ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{p.label}</button>))}
+        {parts.find((p) => p.key === pk)?.limit && <span className="text-[11px] text-nex-muted" data-testid="flow-cat-limit">Lines or weekly totals over {money(parts.find((p) => p.key === pk).limit)} get a Check amount tag</span>}
+      </div>}
       <div className="grid grid-cols-2 gap-3">
         <div className="p-3 rounded-md border border-emerald-400/20 bg-emerald-500/5"><div className="nds-label-dim text-[9px]">{cat.in_label}</div><div data-testid="flow-cat-in" className="font-mono text-lg text-emerald-300">{money(sum("credit"))}</div></div>
         <div className="p-3 rounded-md border border-red-400/20 bg-red-500/5"><div className="nds-label-dim text-[9px]">{cat.out_label}</div><div data-testid="flow-cat-out" className="font-mono text-lg text-red-300">{money(sum("debit"))}</div></div>

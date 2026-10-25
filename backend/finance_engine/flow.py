@@ -43,6 +43,26 @@ _TYPE_HOME = {"loan_taken": "loan", "loan_repaid": "loan", "savings_deposit": "s
 
 
 FLOW = {}
+# Views inside a category: (key, label, buckets, "Check amount" limit per line / resident-week)
+PARTS = {"accounts": [("rent", "Rent escrow", ("escrow",), 175.0), ("cash", "Cash in hand", None, None)],
+         "fees": [("cm", "Case management", ("program_fee",), 125.0), ("overhead", "Overhead", None, None)]}
+
+
+def tag_parts(key: str, rows: list) -> None:
+    """Puts each row in its view (rent vs cash, CM vs overhead) and flags rent/CM lines or resident-weeks over the limit."""
+    (pk, _, buckets, limit), (other, *_) = PARTS[key]
+    week = defaultdict(float)
+    for x in rows:
+        x["part"] = pk if (x.get("ledger_bucket") or x.get("bucket")) in buckets else other
+        live = x["part"] == pk and not x.get("voided") and not x.get("void_of") and x.get("type") not in ("fee", "track")
+        x["_wk"] = (x.get("resident_id"), friday(date.fromisoformat((x.get("earned_date") or x["effective_date"])[:10])).isoformat()) if live else None
+        if live:
+            week[x["_wk"]] += x["amount"] if x["direction"] == "credit" else -x["amount"]
+    for x in rows:
+        wk = x.pop("_wk")
+        if wk and ((x["direction"] == "credit" and x["amount"] > limit + 0.004) or week[wk] > limit + 0.004):
+            x["check_amount"] = True
+            x["check_reason"] = f"Over ${limit:,.0f}" + (f" · week total ${week[wk]:,.2f}" if week[wk] > limit + 0.004 else "")
 
 
 async def bucket_balances(db, upto: str) -> dict:
@@ -440,7 +460,9 @@ def build(db, get_user) -> APIRouter:
                 x["vendor_status"] = "waiting" if x.get("reference_id") in recv.waiting else "received"
         led = await rows_view([x for x in rows if not x.get("from_statement") and not x.get("from_vendor")])
         rows = sorted(led + [x for x in rows if x.get("from_statement") or x.get("from_vendor")], key=lambda x: (x["effective_date"], x["created_at"]), reverse=True)
-        return {"category": key, "month": month, "week": week and t, "transactions": rows}
+        if key in PARTS:
+            tag_parts(key, rows)
+        return {"category": key, "parts": [{"key": k, "label": lbl, "limit": lim} for k, lbl, _, lim in PARTS.get(key, [])], "month": month, "week": week and t, "transactions": rows}
 
     async def txn_or_404(tid: str) -> dict:
         t = await T.find_one({"id": tid}, {"_id": 0})
