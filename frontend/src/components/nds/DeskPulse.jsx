@@ -124,7 +124,7 @@ export function MoneyOpsBar() {
   const tile = (k) => {
     const [id, label, Icon, fmt, open, src] = by[k];
     const p = src === "cash" ? cash : s;
-    const t = src === "ops" ? (ops ? { value: ops.value, sub: "Cash in Hand across residents · as of right now" } : opsOk === null ? null : { error: "Couldn't load Cash in Hand" }) : p.error ? { error: p.error } : p.tiles[id];
+    const t = src === "ops" ? (ops ? { value: ops.value, sub: "Bank account balances as of right now · a live balance, so it doesn't change with Week / Month / All time" } : opsOk === null ? null : { error: "Couldn't load Cash in Hand" }) : p.error ? { error: p.error } : p.tiles[id];
     return <PulseTile id={id} label={label} Icon={Icon} fmt={fmt} t={t} loading={src === "ops" ? !ops && opsOk === null : p.loading || (!t && !p.error)} dim={src === "cash" && cash.busy}
       onOpen={() => open(fw, t, cash.range)} />;
   };

@@ -977,3 +977,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Card dates + desk Rent/CM cash-out lines (self-tested: curl + screenshot)
 - TxnCard: pay period ending leads; "moved <date> per statement" small with tooltip (statement PDF Date moved column = day the old portal booked it; Oct 6 batch of 130 lines).
 - desk_pulse /desk/pulse/cash: rent_paid.lines = paid to landlord (Money-out landlord part), due to landlord (period + running since 2026-05-01); cm_paid.lines = ops paid out (all cash out except rent, split resident payouts vs program spending), Left/Overdrawn (period + running). Oct 2026: landlord $3,500, due $9,015.87; CM ops $3,314.12 (all resident payouts), left $6,734.88; running CM overdrawn $116,409.98 because resident net-wage payouts are counted per user choice.
+
+## 2026-06 — Desk Rent/CM lines follow the period only
+- Removed "running since" lines; landlord paid/due and CM ops/left now computed strictly for the selected Week/Month/All time range. Cash in Hand tile = bank account balances now (no history) — sub text says so.

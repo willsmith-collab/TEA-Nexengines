@@ -171,33 +171,26 @@ def build(db, get_user) -> APIRouter:
 
     async def _cash_out_lines(out: dict, rg: dict, c: dict) -> None:
         """Rent: real cash paid to the landlord and what's still due. CM: all cash paid out except rent (operations) and what's
-        left or overdrawn. Same Finance Report rows (Money out parts) for this period and running since tracking started."""
-        from finance_engine.dues import LANDLORD_START  # noqa: PLC0415
+        left or overdrawn. Same Finance Report rows (Money out parts), strictly for the selected Week / Month / All time."""
         from finance_engine.flow import FLOW  # noqa: PLC0415
 
         def split(s: dict) -> tuple:
             ll = sum(x["amount"] for x in s["out_parts"] if x["key"] == "landlord")
             return round(ll, 2), round(s["out"] - ll, 2)
 
-        start = max(rg["from"], LANDLORD_START.isoformat()) if rg["period"] == "all" else rg["from"]
-        per = await FLOW["totals"](start, rg["to"])
+        per = await FLOW["totals"](rg["from"], rg["to"])
         ll, ops = split(per)
         pay = round(sum(x["amount"] for x in per["out_parts"] if x["key"] == "payouts"), 2)
-        run_from = LANDLORD_START.isoformat()
-        rll, rops = split(await FLOW["totals"](run_from, rg["to"]))
-        rc = await FLOW["collected"](run_from, rg["to"])
         if "rent_paid" in out:
-            due, rdue = round(c["rent"] - ll, 2), round(rc["rent"] - rll, 2)
+            due = round(c["rent"] - ll, 2)
             out["rent_paid"]["lines"] = [{"key": "landlord_paid", "label": "Paid to landlord (cash)", "value": ll},
-                                         {"key": "landlord_due", "label": "Due to landlord" if due >= 0 else "Paid ahead to landlord", "value": abs(due), "tone": "warn" if due > 0 else "ok"},
-                                         {"key": "landlord_due_running", "label": f"Due to landlord · running since {run_from}", "value": rdue, "tone": "warn" if rdue > 0 else "ok"}]
+                                         {"key": "landlord_due", "label": "Due to landlord" if due >= 0 else "Paid ahead to landlord", "value": abs(due), "tone": "warn" if due > 0 else "ok"},]
         if "cm_paid" in out:
-            left, rleft = round(c["cm"] - ops, 2), round(rc["cm"] - rops, 2)
+            left = round(c["cm"] - ops, 2)
             out["cm_paid"]["lines"] = [{"key": "ops_paid", "label": "Paid out for operations (all cash out except rent)", "value": ops},
                                        {"key": "ops_payouts", "label": "· of which resident payouts (net wages)", "value": pay, "tone": "dim"},
                                        {"key": "ops_spending", "label": "· of which program & staff spending", "value": round(ops - pay, 2), "tone": "dim"},
-                                       {"key": "cm_left", "label": "Left" if left >= 0 else "Overdrawn", "value": abs(left), "tone": "ok" if left >= 0 else "bad"},
-                                       {"key": "cm_left_running", "label": f"{'Left' if rleft >= 0 else 'Overdrawn'} · running since {run_from}", "value": abs(rleft), "tone": "ok" if rleft >= 0 else "bad"}]
+                                       {"key": "cm_left", "label": "Left" if left >= 0 else "Overdrawn", "value": abs(left), "tone": "ok" if left >= 0 else "bad"},]
 
     @r.get("/partners")
     async def get_partners(user=Depends(get_user)):
