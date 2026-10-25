@@ -1,0 +1,81 @@
+import React, { useState } from "react";
+import { toast } from "sonner";
+import { Wrench } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { finApi, money } from "@/lib/financeApi";
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { day } from "@/components/nds/windows/finance/flow/TxnCard";
+
+const field = "w-full bg-black/40 border border-white/10 rounded-sm px-2 py-1.5 text-xs text-nex-silver focus:outline-none focus:border-nex-gold/60 [color-scheme:dark]";
+const letters = (s) => (s.match(/[A-Za-z]/g) || []).length;
+const ACTIONS = [["move", "Apply a payment to another week"], ["waive", "Clear a deferral (settled, waived)"], ["reopen", "Re-open a deferral (owed again)"]];
+
+/** Super admin: move a payment between weeks, or clear / re-open a deferral. Note required; logged before/after. */
+export function FixWeek({ rid, w, weeks, onDone }) {
+  const sa = useIsSuper();
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState(null);
+  const [busy, setBusy] = useState(false);
+  if (!sa || !w.due) return null;
+  const start = () => { setF({ action: "move", source_week: w.week_ending, target_week: "", rent: "", cm: "", kinds: [], note: "" }); setOpen(true); };
+  const kind = (k) => setF((x) => ({ ...x, kinds: x.kinds.includes(k) ? x.kinds.filter((y) => y !== k) : [...x.kinds, k] }));
+  const save = async () => {
+    if (letters(f.note) < 5) { toast.error("Write a note of at least 5 letters"); return; }
+    setBusy(true);
+    try {
+      const body = f.action === "move" ? { action: "move", source_week: f.source_week, target_week: f.target_week, rent: Number(f.rent) || 0, cm: Number(f.cm) || 0, note: f.note }
+        : { action: f.action, week: w.week_ending, kinds: f.kinds, note: f.note };
+      const { data } = await finApi.post(`/flow/dues/${rid}/fix`, body);
+      toast.success(`Saved · ${data.changed_weeks.length} week${data.changed_weeks.length === 1 ? "" : "s"} recalculated`);
+      setOpen(false); onDone(data);
+    } catch (e) { toast.error(e?.response?.data?.detail || "Couldn't save"); } finally { setBusy(false); }
+  };
+  const due = weeks.filter((x) => x.due).map((x) => x.week_ending);
+  return (
+    <>
+      <button type="button" onClick={start} data-testid={`flow-duesr-fix-${w.week_ending}`} className="inline-flex items-center gap-1 text-[11px] text-nex-gold hover:underline"><Wrench className="h-3 w-3" /> Fix this week</button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="bg-[#0b0f1f] border-white/10 text-nex-silver max-w-md" data-testid="flow-fixweek-dialog">
+          <DialogHeader><DialogTitle className="font-serif">Fix week ending {day(w.week_ending)}</DialogTitle></DialogHeader>
+          {f && <div className="space-y-3 text-xs">
+            <div className="space-y-1">{ACTIONS.map(([k, l]) => (
+              <label key={k} className="flex items-center gap-2 cursor-pointer"><input type="radio" name="fix-action" checked={f.action === k} onChange={() => setF({ ...f, action: k })} data-testid={`flow-fixweek-action-${k}`} className="accent-amber-400" />{l}</label>))}</div>
+            {f.action === "move" ? <div className="grid grid-cols-2 gap-2">
+              <label className="space-y-1">From week<select value={f.source_week} onChange={(e) => setF({ ...f, source_week: e.target.value })} data-testid="flow-fixweek-source" className={field}>{due.map((x) => <option key={x} value={x}>{day(x)}</option>)}</select></label>
+              <label className="space-y-1">To week<select value={f.target_week} onChange={(e) => setF({ ...f, target_week: e.target.value })} data-testid="flow-fixweek-target" className={field}><option value="">Pick a week</option>{due.filter((x) => x !== f.source_week).map((x) => <option key={x} value={x}>{day(x)}</option>)}</select></label>
+              <label className="space-y-1">Rent $<input inputMode="decimal" value={f.rent} onChange={(e) => setF({ ...f, rent: e.target.value })} placeholder="175" data-testid="flow-fixweek-rent" className={field} /></label>
+              <label className="space-y-1">Case mgmt $<input inputMode="decimal" value={f.cm} onChange={(e) => setF({ ...f, cm: e.target.value })} placeholder="125" data-testid="flow-fixweek-cm" className={field} /></label>
+              <p className="col-span-2 text-nex-muted">If the target week is deferred, the moved money settles it: it becomes owed and paid.</p>
+            </div> : <div className="flex gap-4">{[["rent", "Rent"], ["cm", "Case mgmt"]].map(([k, l]) => (
+              <label key={k} className="flex items-center gap-1.5"><input type="checkbox" checked={f.kinds.includes(k)} onChange={() => kind(k)} data-testid={`flow-fixweek-kind-${k}`} className="accent-amber-400" />{l}</label>))}</div>}
+            <textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} rows={2} placeholder="Why? (at least 5 letters)" data-testid="flow-fixweek-note" className={field} />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 border border-white/15 rounded-sm" data-testid="flow-fixweek-cancel">Cancel</button>
+              <button type="button" onClick={save} disabled={busy || (f.action === "move" ? !f.target_week || !(Number(f.rent) > 0 || Number(f.cm) > 0) : !f.kinds.length)} data-testid="flow-fixweek-save"
+                className="px-3 py-1.5 border border-nex-gold/60 text-nex-gold rounded-sm disabled:opacity-40">{busy ? "Saving…" : "Save fix"}</button>
+            </div>
+          </div>}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
+const what = (x) => (x.action === "move" ? `Moved ${money(x.rent)} rent / ${money(x.cm)} CM from ${day(x.source_week)} to ${day(x.target_week)}${x.undeferred?.length ? " · settled the deferral" : ""}`
+  : `${x.action === "waive" ? "Cleared (waived)" : "Re-opened"} ${x.kinds.map((k) => (k === "rent" ? "rent" : "case mgmt")).join(" + ")}`);
+
+/** The change log on one week row: who, when, what it was, what it is now. */
+export function FixLog({ w }) {
+  if (!w.fixes?.length) return null;
+  return (
+    <div className="pt-1 border-t border-white/5 space-y-1" data-testid={`flow-duesr-fixlog-${w.week_ending}`}>
+      {w.fixes.map((x) => {
+        const b = x.before?.weeks?.[w.week_ending]; const a = x.after?.weeks?.[w.week_ending];
+        return <div key={x.id} className="text-[10px] text-nex-muted leading-snug" data-testid={`flow-duesr-fix-entry-${x.id}`}>
+          <span className="text-nex-silver">{new Date(x.at).toLocaleString()} · {x.by?.name || x.by?.email}</span> · {what(x)} · “{x.note}”
+          {b && a && <span className="block">Was rent {money(b.rent_paid)} / CM {money(b.cm_paid)}{b.rent_deferred || b.cm_deferred ? " (deferred)" : ""} → now rent {money(a.rent_paid)} / CM {money(a.cm_paid)}{a.rent_waived || a.cm_waived ? " (waived)" : a.rent_deferred || a.cm_deferred ? " (deferred)" : ""}</span>}
+        </div>;
+      })}
+    </div>
+  );
+}

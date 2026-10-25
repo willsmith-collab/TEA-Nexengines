@@ -10,6 +10,7 @@ import ResidentMoneyPanel from "@/components/nds/windows/resident/ResidentMoneyP
 import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
 import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
 import { useAuth } from "@/lib/auth";
+import { FixLog, FixWeek } from "@/components/nds/windows/finance/flow/FixWeek";
 
 const PanelBtn = ({ onClick, testid, label = "Financial page" }) => (
   <button type="button" onClick={(e) => { e.stopPropagation(); onClick(); }} data-testid={testid}
@@ -141,22 +142,30 @@ function InvoicePay({ w, onDone }) {
       <ReceivePaymentForm inv={i} onDone={onDone} tid={`flow-duesr-receive-${i.id}`} /></div>))}</div>;
 }
 
-function WeekCard({ w, busy, onDefer, onDone }) {
-  const short = w.due && ((!w.rent_deferred && w.rent_paid + w.rent_pending < 175) || (!w.cm_deferred && w.cm_paid + w.cm_pending < 125));
+function WeekCard({ w, busy, onDefer, onDone, rid, weeks }) {
+  const offR = w.rent_deferred || w.rent_waived, offC = w.cm_deferred || w.cm_waived;
+  const short = w.due && ((!offR && w.rent_paid + w.rent_pending < 175) || (!offC && w.cm_paid + w.cm_pending < 125));
   const pending = w.rent_pending + w.cm_pending > 0;
   return (
     <div data-testid={`flow-duesr-week-${w.week_ending}`} className={`p-3 rounded-md border text-sm space-y-1.5 ${short ? "border-amber-400/30 bg-amber-500/[0.04]" : "border-white/10"}`}>
       <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1">Week ending {day(w.week_ending)}</span>
-        {!w.due ? <Chip tone="grey">Outside stay</Chip> : w.rent_deferred && w.cm_deferred ? <Chip tone="blue">Deferred</Chip> : short ? <Chip tone="yellow">{w.paycheck ? "Short" : "No pay"} · on credit</Chip> : pending ? <Chip tone="blue">Awaiting employer</Chip> : <Chip tone="green">Covered</Chip>}</div>
+        {!w.due ? <Chip tone="grey">Outside stay</Chip> : w.rent_waived && w.cm_waived ? <Chip tone="green">Cleared · waived</Chip> : offR && offC ? <Chip tone="blue">Deferred · not owed, not paid</Chip> : short ? <Chip tone="yellow">{w.paycheck ? "Short" : "No pay"} · on credit</Chip> : pending ? <Chip tone="blue">Awaiting employer</Chip> : <Chip tone="green">Covered</Chip>}</div>
       <div className="grid grid-cols-2 gap-2 text-xs text-nex-muted"><span>Rent settled <span className="font-mono text-nex-silver">{money(w.rent_paid)}</span>{w.rent_pending > 0 && <span className="text-sky-300"> + {money(w.rent_pending)} pending</span>}</span>
         <span>Case mgmt settled <span className="font-mono text-nex-silver">{money(w.cm_paid)}</span>{w.cm_pending > 0 && <span className="text-sky-300"> + {money(w.cm_pending)} pending</span>}</span>
         {w.due && <><span>Rent credit to date <span className={`font-mono ${w.rent_balance > 0 ? "text-amber-200" : "text-emerald-300"}`}>{money(w.rent_balance)}</span></span><span>CM credit to date <span className={`font-mono ${w.cm_balance > 0 ? "text-amber-200" : "text-emerald-300"}`}>{money(w.cm_balance)}</span></span></>}</div>
       {(w.invoices?.length > 0 || w.source === "paycheck" || w.override) && <div className="text-[10px] font-mono text-nex-muted break-words" data-testid={`flow-duesr-source-${w.week_ending}`}>
         {w.source === "paycheck" ? "From logged paycheck" : w.source === "override" ? "Old-site amount" : w.invoices.map((i) => `#${i.number} ${money(i.amount)}${i.settled ? "" : " (pending)"}`).join(" · ")}{w.override && w.source !== "override" ? " · old-site amount" : ""}</div>}
       <InvoicePay w={w} onDone={onDone} />
-      {w.due && <div className="flex gap-4 pt-1 border-t border-white/5">
-        <DeferBox on={w.rent_deferred} label="rent" busy={busy} onToggle={() => onDefer(w, "rent", !w.rent_deferred)} testid={`flow-duesr-defer-rent-${w.week_ending}`} />
-        <DeferBox on={w.cm_deferred} label="case mgmt" busy={busy} onToggle={() => onDefer(w, "cm", !w.cm_deferred)} testid={`flow-duesr-defer-cm-${w.week_ending}`} /></div>}
+      {w.refs?.length > 0 && <div className="text-[10px] font-mono text-sky-200/80 break-words" data-testid={`flow-duesr-moved-${w.week_ending}`}>{w.refs.map((r) => r.label).join(" · ")}</div>}
+      <div className="grid grid-cols-3 gap-2 text-[11px] text-nex-muted pt-1 border-t border-white/5" data-testid={`flow-duesr-loc-${w.week_ending}`}>
+        <span>LOC owed <span className="font-mono text-amber-200" data-testid={`flow-duesr-loc-owed-${w.week_ending}`}>{money(w.loc_owed)}</span></span>
+        <span>LOC paid <span className="font-mono text-emerald-300" data-testid={`flow-duesr-loc-paid-${w.week_ending}`}>{money(w.loc_paid)}</span></span>
+        <span>Balance <span className="font-mono text-nex-silver" data-testid={`flow-duesr-loc-balance-${w.week_ending}`}>{money(w.loc_balance)}</span></span></div>
+      {w.due && <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-white/5">
+        {w.rent_waived ? <span className="text-[11px] text-emerald-300">Rent cleared</span> : <DeferBox on={w.rent_deferred} label="rent" busy={busy} onToggle={() => onDefer(w, "rent", !w.rent_deferred)} testid={`flow-duesr-defer-rent-${w.week_ending}`} />}
+        {w.cm_waived ? <span className="text-[11px] text-emerald-300">Case mgmt cleared</span> : <DeferBox on={w.cm_deferred} label="case mgmt" busy={busy} onToggle={() => onDefer(w, "cm", !w.cm_deferred)} testid={`flow-duesr-defer-cm-${w.week_ending}`} />}
+        <span className="ml-auto"><FixWeek rid={rid} w={w} weeks={weeks} onDone={onDone} /></span></div>}
+      <FixLog w={w} />
     </div>);
 }
 
@@ -188,11 +197,11 @@ export function DuesResident({ rid, quiet, params }) {
         <ResidentMoneyPanel rid={rid} name={d.name} open={panel} onClose={() => { setPanel(false); refresh(); }} />
       </div>}
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
-        <Box label="Line of Credit · total" value={money(d.line_of_credit)} sub={`Rent ${money(d.rent_behind)} + case mgmt ${money(d.cm_behind)} + other ${money(d.other_credit)} (NCN fees, advances, less repayments)`} tone="text-amber-200" testid="flow-duesr-loc" />
-        <Box label="Rent · line of credit" value={d.rent_weeks_behind ? money(d.rent_behind) : "Paid up"} sub={`Settled ${money(d.rent_paid)} + ${money(d.rent_pending)} pending of ${money(d.rent_owed)} · ${d.weeks} weeks${d.rent_deferred ? ` · ${money(d.rent_deferred)} deferred` : ""}`} tone={d.rent_weeks_behind ? "text-amber-200" : "text-emerald-300"} testid="flow-duesr-rent" />
-        <Box label="Case mgmt · line of credit" value={d.cm_weeks_behind ? money(d.cm_behind) : "Paid up"} sub={`Settled ${money(d.cm_paid)} + ${money(d.cm_pending)} pending of ${money(d.cm_owed)}${d.cm_deferred ? ` · ${money(d.cm_deferred)} deferred` : ""}`} tone={d.cm_weeks_behind ? "text-amber-200" : "text-emerald-300"} testid="flow-duesr-cm" />
+        <Box label="Line of Credit · total" value={money(d.line_of_credit)} sub="From the ledger · same as the Financial page, the last week's Balance and the Finance Report" tone="text-amber-200" testid="flow-duesr-loc" />
+        <Box label="Rent · behind (week board)" value={d.rent_weeks_behind ? money(d.rent_behind) : "Paid up"} sub={`Settled ${money(d.rent_paid)} + ${money(d.rent_pending)} pending of ${money(d.rent_owed)} · ${d.weeks} weeks${d.rent_deferred ? ` · ${money(d.rent_deferred)} deferred` : ""}`} tone={d.rent_weeks_behind ? "text-amber-200" : "text-emerald-300"} testid="flow-duesr-rent" />
+        <Box label="Case mgmt · behind (week board)" value={d.cm_weeks_behind ? money(d.cm_behind) : "Paid up"} sub={`Settled ${money(d.cm_paid)} + ${money(d.cm_pending)} pending of ${money(d.cm_owed)}${d.cm_deferred ? ` · ${money(d.cm_deferred)} deferred` : ""}`} tone={d.cm_weeks_behind ? "text-amber-200" : "text-emerald-300"} testid="flow-duesr-cm" />
       </div>
-      <div className={`grid gap-2 ${quiet ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>{d.weeks_detail.map((w) => <WeekCard key={w.week_ending} w={w} busy={busy} onDefer={onDefer} onDone={load} />)}</div>
+      <div className={`grid gap-2 ${quiet ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>{d.weeks_detail.map((w) => <WeekCard key={w.week_ending} w={w} busy={busy} onDefer={onDefer} onDone={refresh} rid={rid} weeks={d.weeks_detail} />)}</div>
     </div>
   );
 }

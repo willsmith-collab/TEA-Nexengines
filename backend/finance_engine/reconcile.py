@@ -50,9 +50,11 @@ async def reconcile(db, rid: str) -> dict:
                 extra_ids.add(extra["id"])
                 dupes.append({"keep": keep, "extra": extra})
     pending = [p for p in pcs if p["status"] in ("pending_verification", "flagged") and p["id"] not in extra_ids]
+    fixes = await db.fin_dues_week_fixes.find({"resident_id": rid}, {"_id": 0, "id": 1, "action": 1, "week": 1, "source_week": 1, "target_week": 1, "rent": 1, "cm": 1,
+                                                                    "kinds": 1, "note": 1, "by": 1, "at": 1}).sort("at", -1).to_list(200)
     return {"has_legacy": True, "rows": rows, "matches": all(r["diff"] == 0 for r in rows), "gap": next((x["diff"] for x in rows if x["key"] == "gross"), 0),
             "duplicates": dupes, "pending": pending, "paychecks": pcs[::-1], "count": len(pcs), "snapshot_at": cut[:10],
-            "after_snapshot": len(alln) - len(pcs)}
+            "after_snapshot": len(alln) - len(pcs), "week_fixes": fixes}
 
 
 def build(db, get_user) -> APIRouter:

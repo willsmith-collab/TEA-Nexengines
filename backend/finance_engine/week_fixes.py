@@ -1,0 +1,142 @@
+"""Super-admin 'Fix this week' on the resident Rent / Case management / Line of Credit week board.
+Move a payment from one week to another, waive (clear) a deferral, or re-open it. Every change posts a memo debit/credit
+pair on the ledger (net zero, kept out of balances and the Finance Report flow), writes a before/after change log, and
+never edits or deletes an existing ledger line."""
+import re
+import uuid
+from datetime import date
+from typing import Literal, Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from .common import actor, now, post_row, require_super
+from .dues import CM, DEFER, FIXES, RENT, _residents, friday, weeks_for
+
+BUCKET = {"rent": "escrow", "cm": "program_fee"}
+LABEL = {"rent": "rent", "cm": "case management"}
+SNAP = ("rent_paid", "cm_paid", "rent_deferred", "cm_deferred", "rent_waived", "cm_waived", "rent_balance", "cm_balance", "loc_balance")
+
+
+class FixIn(BaseModel):
+    action: Literal["move", "waive", "reopen"]
+    week: Optional[str] = None
+    source_week: Optional[str] = None
+    target_week: Optional[str] = None
+    rent: float = 0
+    cm: float = 0
+    kinds: list[str] = []
+    note: str
+
+
+def _fri(s: Optional[str], what: str) -> date:
+    try:
+        d = date.fromisoformat(s or "")
+    except ValueError:
+        raise HTTPException(status_code=422, detail=f"Pick the {what}") from None
+    if d != friday(d):
+        raise HTTPException(status_code=422, detail=f"The {what} must be a week-ending Friday")
+    return d
+
+
+def _snap(board: dict, weeks: set) -> dict:
+    rows = {r["week_ending"]: {k: r.get(k) for k in SNAP} for r in board["weeks_detail"] if r["week_ending"] in weeks}
+    return {"weeks": rows, "totals": {k: board.get(k) for k in ("rent_behind", "cm_behind", "rent_deferred", "cm_deferred", "line_of_credit")}}
+
+
+async def _memo(db, user, rid: str, kind: str, amount: float, typ: str, debit_desc: str, credit_desc: str, debit_week: str, credit_week: str, fix_id: str) -> list:
+    """Net-zero adjusting pair in the bucket for this kind, tagged to the weeks it touches."""
+    ids = []
+    for direction, desc, wk in (("debit", debit_desc, debit_week), ("credit", credit_desc, credit_week)):
+        row = await post_row(db, user, resident_id=rid, type=typ, bucket=BUCKET[kind], amount=round(amount, 2), direction=direction, description=desc,
+                             reference_id=fix_id, reference_type="dues_week_fix", excluded_from_balance=True, exclusion_reason="week_fix_memo", dues_week=wk, dues_kind=kind)
+        ids.append(row["id"])
+    return ids
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/fin/flow/dues", tags=["finance-flow"])
+
+    @r.get("/{rid}/fixes")
+    async def fixes(rid: str, user=Depends(get_user)):
+        require_super(user, "see week fixes")
+        return {"fixes": await db[FIXES].find({"resident_id": rid}, {"_id": 0}).sort("at", -1).to_list(500)}
+
+    @r.post("/{rid}/fix")
+    async def fix(rid: str, body: FixIn, user=Depends(get_user)):
+        require_super(user, "fix a week")
+        note = body.note.strip()
+        if len(re.findall(r"[A-Za-z]", note)) < 5:
+            raise HTTPException(status_code=422, detail="Write a note of at least 5 letters")
+        x = next((y for y in await _residents(db) if y["id"] == rid), None)
+        if not x:
+            raise HTTPException(status_code=404, detail="Resident not found")
+        stay = {w.isoformat() for w in x["weeks"]}
+        fid, who, ts = str(uuid.uuid4()), actor(user), now()
+        doc = {"id": fid, "resident_id": rid, "action": body.action, "note": note, "by": who, "at": ts}
+
+        if body.action == "move":
+            s, t = _fri(body.source_week, "week to move from"), _fri(body.target_week, "week to move to")
+            if s == t:
+                raise HTTPException(status_code=422, detail="Pick two different weeks")
+            if t.isoformat() not in stay:
+                raise HTTPException(status_code=422, detail="The target week isn't in this resident's stay")
+            amt = {"rent": round(body.rent or 0, 2), "cm": round(body.cm or 0, 2)}
+            if any(v < 0 for v in amt.values()) or not any(amt.values()):
+                raise HTTPException(status_code=422, detail="Enter a rent and/or case management amount above $0")
+            b0 = await weeks_for(db, rid)
+            have = next((r for r in b0["weeks_detail"] if r["week_ending"] == s.isoformat()), None)
+            for k, v in amt.items():
+                got = (have or {}).get(f"{k}_paid", 0)
+                if v > got + 0.004:
+                    raise HTTPException(status_code=422, detail=f"Week ending {s.isoformat()} only has ${got:,.2f} {LABEL[k]} paid to move")
+            weeks = {s.isoformat(), t.isoformat()}
+            before = _snap(b0, weeks)
+            txns, undeferred = [], []
+            for k, v in amt.items():
+                if v:
+                    txns += await _memo(db, user, rid, k, v, "dues_week_move", f"Moved ${v:,.2f} {LABEL[k]} out of week ending {s.isoformat()} · {note}",
+                                        f"Moved ${v:,.2f} {LABEL[k]} into week ending {t.isoformat()} · {note}", s.isoformat(), t.isoformat(), fid)
+                    key = {"resident_id": rid, "week": t.isoformat(), "kind": k}
+                    if await db[DEFER].find_one(key):  # the moved payment settles the deferred week: it is owed and now paid
+                        await db[DEFER].delete_one(key)
+                        undeferred.append(k)
+            doc.update(source_week=s.isoformat(), target_week=t.isoformat(), rent=amt["rent"], cm=amt["cm"], undeferred=undeferred, txn_ids=txns)
+        else:
+            w = _fri(body.week, "week")
+            if w.isoformat() not in stay:
+                raise HTTPException(status_code=422, detail="That week isn't in this resident's stay")
+            kinds = [k for k in body.kinds if k in ("rent", "cm")]
+            if not kinds:
+                raise HTTPException(status_code=422, detail="Pick rent and/or case management")
+            weeks = {w.isoformat()}
+            b0 = await weeks_for(db, rid)
+            before = _snap(b0, weeks)
+            txns = []
+            for k in kinds:
+                key = {"resident_id": rid, "week": w.isoformat(), "kind": k}
+                cur = await db[DEFER].find_one(key, {"_id": 0})
+                rate = RENT if k == "rent" else CM
+                if body.action == "waive":
+                    if cur and cur.get("status") == "waived":
+                        raise HTTPException(status_code=409, detail=f"{LABEL[k].capitalize()} for that week is already cleared")
+                    await db[DEFER].update_one(key, {"$set": {**key, "status": "waived", "waived_by": who, "waived_at": ts, "waived_note": note},
+                                                     "$setOnInsert": {"by": who, "at": ts}}, upsert=True)
+                    txns += await _memo(db, user, rid, k, rate, "dues_week_waive", f"Deferred {LABEL[k]} cleared as settled (waived) · {note}",
+                                        f"Deferred {LABEL[k]} settled · week ending {w.isoformat()}", w.isoformat(), w.isoformat(), fid)
+                else:
+                    if not cur:
+                        raise HTTPException(status_code=409, detail=f"{LABEL[k].capitalize()} for that week isn't deferred or cleared")
+                    await db[DEFER].delete_one(key)
+                    txns += await _memo(db, user, rid, k, rate, "dues_week_reopen", f"Re-opened {LABEL[k]} as owed · week ending {w.isoformat()} · {note}",
+                                        f"Re-opened {LABEL[k]} · was {cur.get('status') or 'deferred'}", w.isoformat(), w.isoformat(), fid)
+            doc.update(week=w.isoformat(), kinds=kinds, txn_ids=txns)
+        await db[FIXES].insert_one({**doc, "before": before})
+        board = await weeks_for(db, rid)
+        after = _snap(board, weeks)
+        all0, all1 = _snap(b0, {r["week_ending"] for r in b0["weeks_detail"]})["weeks"], _snap(board, {r["week_ending"] for r in board["weeks_detail"]})["weeks"]
+        changed = sorted(w for w in set(all0) | set(all1) if all0.get(w) != all1.get(w))
+        await db[FIXES].update_one({"id": fid}, {"$set": {"after": after, "changed_weeks": changed}})
+        return {"ok": True, "fix": {**doc, "before": before, "after": after, "changed_weeks": changed}, "board": board, "changed_weeks": changed}
+
+    return r
