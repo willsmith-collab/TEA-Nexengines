@@ -33,7 +33,7 @@ TYPES = {
     "assessment_roll": "Unpaid weekly charge moved to / repaid off the Line of Credit (non-cash)",
     "archive_redirect": "Archived Funds redirected to program fees or administrative cost",
 }
-BUCKETS = ("checking", "savings", "loan", "escrow", "program_fee", "payout", "penalty", "payroll", "overhead")
+BUCKETS = ("checking", "savings", "loan", "escrow", "program_fee", "payout", "penalty", "payroll", "overhead", "life_llc")
 TRACKING_BUCKETS = ("program_fee", "payroll", "overhead")
 DIRECTIONS = {"debit", "credit"}
 REASON_REQUIRED = {"adjustment", "correction"}

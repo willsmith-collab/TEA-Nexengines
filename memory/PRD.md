@@ -1003,3 +1003,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Needs attention: bulk select + Group similar sort (iteration 225)
 - AttentionList.jsx: per-item checkbox, BulkBar (Select all shown, Archive / Delete / It's fine selected; duplicates keep 1 copy), Sort Biggest first | Group similar (kind + first part of detail, dates/amounts stripped) with per-group select. Fix: vendor check difference (vc:) items now disappear after It's fine.
 - Note: preview data is replaced by the nightly Live→Preview data sync; review work should be done on live.
+
+## 2026-06 — LIFE LLC account (invoice margin)
+- New bucket life_llc (common.BUCKETS) + Finance Report category "LIFE LLC". finance_engine/life_llc.py sync(): one org credit row (type life_llc_margin, ref fin_invoice_lines) per receivable invoice line = agency_overhead (or line_total − line_pay), dated invoice_date, from 2026-05-01; voided/changed invoices reversed. Runs at startup, after labor invoice create and invoice void. Preview: 258 rows $11,964.93 (Jun 1,335.86 · Jul 2,715.35 · Aug 3,025.73 · Sep 3,361.43 · Oct 1,526.56).
+- Statement spend lines to "LIFE LLC" get ledger_bucket life_llc → LIFE LLC Out (Aug $3,341.18); still counted once in Money out (program spending). Sept $941.18 is "Bill Pay payable" (not paid) so not counted.
+- life_llc ledger rows always count even in statement-covered months.

@@ -24,12 +24,13 @@ CATS = [
     ("payouts", "Resident payouts", "In", "Out", "Net wages paid to residents, session payouts and disbursements"),
     ("spending", "Program & staff spending", "Reclaimed", "Spent", "Envelope, staff receipts and program spending (staff hours are tracked separately)"),
     ("archive", "Archive moves", "Returned", "Swept", "Balances moved when a resident is archived or returns"),
+    ("life_llc", "LIFE LLC", "In", "Out", "Employer invoice billed amount minus resident pay (booked when the invoice is issued) and bills paid to LIFE LLC"),
     ("hours", "Staff hours tracked · no cash", "In", "Tracked", "Staff payroll hours at $15/hr from the statement — tracked only, no money paid or received"),
     ("tracking", "Tracking only · no cash", "In", "Tracked", "CM split into homework slices, session payouts owed and kickbacks — bookkeeping, no money moved"),
 ]
 CAT_KEYS = [c[0] for c in CATS]
 BUCKET_CAT = {"payroll": "paychecks", "program_fee": "fees", "overhead": "fees", "savings": "savings", "loan": "loans", "penalty": "penalties",
-              "checking": "accounts", "escrow": "accounts", "payout": "payouts"}
+              "checking": "accounts", "escrow": "accounts", "payout": "payouts", "life_llc": "life_llc"}
 HELD = ("savings", "escrow", "checking")
 SOURCES = [("paychecks", "Paycheck"), ("penalties", "Penalty / NCN"), ("rent_roll", "Rent roll"), ("program_fees", "Program fee"), ("savings_requests", "Savings request"),
            ("director_credits", "Director credit"), ("fund_requests", "Fund request"), ("session_payouts", "Session payout"), ("payroll", "Payroll run"), ("invoices", "Invoice")]
@@ -37,7 +38,7 @@ LIVE = {"excluded_from_balance": {"$ne": True}, "type": {"$nin": ["assessment", 
 SHORT = {"deposit": "Deposit", "withdrawal": "Cash out", "transfer": "Transfer", "fee": "Program fee", "payment": "Payment", "disbursement": "Disbursement",
          "adjustment": "Adjustment", "correction": "Correction", "loan_taken": "Line of credit extended", "loan_repaid": "Line of credit repaid", "savings_deposit": "Saved",
          "savings_withdrawal": "Savings withdrawn", "penalty": "NCN / penalty", "paycheck_split": "Paycheck", "outside_income": "Outside income",
-         "recoupment": "Recoupment", "archive_sweep": "Archive sweep", "archive_return": "Archive return", "archive_redirect": "Archive redirect"}
+         "recoupment": "Recoupment", "archive_sweep": "Archive sweep", "archive_return": "Archive return", "archive_redirect": "Archive redirect", "life_llc_margin": "LIFE LLC margin"}
 ET = ZoneInfo("America/New_York")
 _TYPE_HOME = {"loan_taken": "loan", "loan_repaid": "loan", "savings_deposit": "savings", "savings_withdrawal": "savings", "penalty": "penalty", "paycheck_split": "payroll"}
 
@@ -338,7 +339,8 @@ def build(db, get_user) -> APIRouter:
         """Ledger rows, except days covered by a locked statement — those come straight from the statement (source of truth)."""
         from .statements import extra_rows, locked, statement_rows  # noqa: PLC0415
         stmts = await locked(db)
-        rows = [x for x in await rows_in(f, t, flt, proj, recv) if not in_locked_(stmts, x["effective_date"])]
+        # LIFE LLC margin is never on an old-portal statement, so it always counts on top of it
+        rows = [x for x in await rows_in(f, t, flt, proj, recv) if x.get("type") == "life_llc_margin" or not in_locked_(stmts, x["effective_date"])]
         for x in rows:
             x["category"] = cat_of(x)
         rows += await statement_rows(db, stmts, f, t, cards=True)
@@ -379,6 +381,9 @@ def build(db, get_user) -> APIRouter:
             g = agg[x["category"]]
             g["in" if x["direction"] == "credit" else "out"] += x["amount"]
             g["count"] += 1
+            if x["category"] == "spending" and x.get("ledger_bucket") == "life_llc":
+                agg["life_llc"]["out"] += x["amount"]  # bills paid to LIFE LLC: also shown on the LIFE LLC card (money out still counts them once)
+                agg["life_llc"]["count"] += 1
         return agg
 
     def out_parts(agg: dict) -> list:
@@ -499,7 +504,8 @@ def build(db, get_user) -> APIRouter:
             flt["type"] = {"$not": {"$regex": "^(archive_|assessment)"}}
         recv = await received_map(db)
         # Rent escrow also lists the statement's rent-withheld lines (locked or not); they stay on the Rent card too
-        rows = [x for x in await card_rows(f, t, flt, recv) if x["category"] == key or (key == "accounts" and x.get("from_statement") and x.get("type") in ("rent", "landlord"))]
+        rows = [x for x in await card_rows(f, t, flt, recv) if x["category"] == key or (key == "accounts" and x.get("from_statement") and x.get("type") in ("rent", "landlord"))
+                or (key == "life_llc" and x.get("ledger_bucket") == "life_llc")]
         if key == "paychecks":
             for x in rows:
                 x["vendor_status"] = "waiting" if x.get("reference_id") in recv.waiting else "received"
@@ -517,6 +523,9 @@ def build(db, get_user) -> APIRouter:
                 if x.get("from_statement") or pc:
                     x["origin"] = origin_of(x, pc)
             tag_parts(key, rows)
+        for x in rows:
+            if x.get("type") == "life_llc_margin":
+                x["resident_name"] = (x.get("description") or "").split(" · ")[2] if (x.get("description") or "").count(" · ") >= 2 else "LIFE LLC"
         return rows
 
     FLOW["category_rows"] = category_rows

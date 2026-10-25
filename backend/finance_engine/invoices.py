@@ -352,6 +352,8 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail="Drafts are deleted, not voided")
         inv = await _move(inv, inv["status"], "voided", {"voided": True, "void_reason": reason,
                                                          "voided_by": actor(user), "voided_at": now()})
+        from .life_llc import sync as life_sync  # noqa: PLC0415
+        await life_sync(db, user, iid)
         async for txn in db[C["transactions"]].find({"reference_type": REF, "reference_id": iid, "type": "payment",
                                                      "voided": {"$ne": True}}, {"_id": 0}):
             row = await post_row(db, user, resident_id=txn["resident_id"], type="correction", bucket=txn["bucket"],

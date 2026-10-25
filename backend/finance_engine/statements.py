@@ -455,6 +455,8 @@ async def statement_rows(db, stmts: list, f: str, t: str, cards: bool = False) -
                 cat, dirn = ("hours", "debit") if x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "") else LINE_CAT[x["kind"]]
             r = res.get(_norm(x["resident"])) or {}
             lb = LEDGER_BUCKET.get(x["kind"]) or BUCKET_OF.get(re.sub(r"^bucket\s*·\s*", "", x["from_to"].lower()).strip(), "checking")
+            if x["kind"] == "spend" and x["from_to"].strip().upper() == "LIFE LLC":
+                lb = "life_llc"  # bills paid to LIFE LLC come out of the LIFE LLC account (still counted as program spending)
             out.append({"ledger_bucket": lb, "id": f"stmt:{st['id']}:{x['n']}", "statement_id": st["id"], "from_statement": True, "effective_date": d, "earned_date": x["date_earned"] or d, "created_at": f"{d}T12:00:00+00:00",
                         "resident_id": r.get("id"), "resident_name": r.get("name") or x["resident"] or "—", "category": cat, "direction": dirn, "amount": x["amount"],
                         "bucket": cat, "type": x["kind"], "type_label": x["category"], "description": f"{x['description']}{' · #' + x['reference'] if x['reference'] else ''}"})

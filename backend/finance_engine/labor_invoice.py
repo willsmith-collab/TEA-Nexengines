@@ -221,6 +221,8 @@ def build(db, get_user) -> APIRouter:
         inv.pop("document_path")
         from .expected_paychecks import create_for_invoice  # noqa: PLC0415
         exp = await create_for_invoice(db, inv, lines)
+        from .life_llc import sync as life_sync  # noqa: PLC0415
+        await life_sync(db, user, iid)
         return {**inv, "balance_due": total, "lines": lines, "expected_paychecks": exp}
 
     return r
