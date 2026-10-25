@@ -943,3 +943,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Run doc: dup_skipped, skips (≤1000 rows; only the newest 20 runs keep skips); status "done_with_skips" (amber "finished with skips"). Nightly cron uses the same _pull.
 - DataSyncPanel: "Skipped (duplicate email)" + "Skipped (other duplicate)" counts, collapsible plain-words list with Copy list.
 - 2026-10-25 re-run "Add missing only" from live: 1,087 added, 22 skipped (2 partners, 1 login_attempts, 1 re_checkins, 18 re_participant_state); second run: 1 added, same 22 skipped.
+
+## 2026-10-25 — Active-only resident count, shared desk period with arrows, Finance Report opens on desk period (iteration 217)
+- flow.active_residents_with_activity(db,f,t): distinct resident_id with a ledger row created in ET days f..t, minus archived_ids (status "archived" = Archive card rule; only statuses are active/archived so it equals the Dashboard/Housed "active"). Used by /nex-os/kpis residents tile and /fin/flow overview `residents_active` (Finance Report "Residents w/ activity · Active residents only").
+- flow.named_range(p, at): at = any date / YYYY-MM; bad or future → today. Returns prev/next/current/switch (Week→Month = month of week start; Month→Week = first Sat→Fri week starting in the month, capped at the current week). et_bounds() for created_at ranges. kpis/live-feed/desk cash accept `at`.
+- Frontend: nexOs `desk` {view, at} from URL (?view=&start=), default current week; DeskPeriodBar (toggle + ◀ ▶ + Back to current) on Pulse and Money row; per-user period prefs removed (frontend userPrefs.js deleted; /api/me/prefs left unused).
+- floatingWindows.openWindow("fin_reports") reuses an open Finance Report (payload + nonce); FinFlowContent re-applies period on nonce.

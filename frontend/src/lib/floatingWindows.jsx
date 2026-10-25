@@ -115,8 +115,17 @@ export const FloatingWindowsProvider = ({ children }) => {
   const openWindow = useCallback((kind, payload = {}) => {
     const id = `win-${++idRef.current}`;
     const size = DEFAULT_SIZE[kind] || { w: 480, h: 500 };
-    const pos = nextPosition(openCountRef.current++, size.w, size.h);
     const z = bumpZ();
+    if (kind === "fin_reports") {  // one Finance Report: an open one moves to the new period instead of a second copy
+      setWindows((ws) => {
+        const w = ws.find((x) => x.kind === kind);
+        if (w) return ws.map((x) => (x.id === w.id ? { ...x, payload: { ...payload, nonce: Date.now() }, z, minimized: false } : x));
+        const pos = nextPosition(openCountRef.current++, size.w, size.h);
+        return [...ws, { id, kind, payload, x: pos.x, y: pos.y, w: size.w, h: size.h, z, minimized: false }];
+      });
+      return id;
+    }
+    const pos = nextPosition(openCountRef.current++, size.w, size.h);
     setWindows((ws) => [...ws, { id, kind, payload, x: pos.x, y: pos.y, w: size.w, h: size.h, z, minimized: false }]);
     return id;
   }, []);
@@ -150,12 +159,7 @@ export const FloatingWindowsProvider = ({ children }) => {
   const closeAll = useCallback(() => setWindows([]), []);
 
   // Finance Report: reuse an open window (move it to the new period) instead of opening a second copy.
-  const openFinReport = useCallback((payload = {}) => {
-    const w = windows.find((x) => x.kind === "fin_reports");
-    if (!w) { openWindow("fin_reports", payload); return; }
-    const z = bumpZ();
-    setWindows((ws) => ws.map((x) => (x.id === w.id ? { ...x, payload: { ...payload, nonce: Date.now() }, z, minimized: false } : x)));
-  }, [windows, openWindow]);
+  const openFinReport = useCallback((payload = {}) => openWindow("fin_reports", payload), [openWindow]);
 
   const value = useMemo(() => ({
     windows,

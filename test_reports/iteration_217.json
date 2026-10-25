@@ -1,0 +1,30 @@
+{
+  "summary": "Tested the shared desk period (Week/Month/All + arrows + Back to current + URL), residents_active rule and Finance Report open/move. Backend: 8/8 pytest pass (week at=2026-10-17 -> Oct 17-23 with prev 10-10/next 10-24/switch.month 2026-10; money_in/out/internal == /api/fin/flow?week=2026-10-23 summary; residents == residents_active; future/junk/invalid at -> current week Oct 24-30; month 2026-09 switch.week = 2026-09-05; Feb label 'Feb 1, 2026 to Feb 28, 2026'; /desk/pulse/cash month 2026-09 total_cash == flow month summary.in ($45,746); 30d label unchanged for SA+partner; partner week=403, no token=401; live-feed at= 200). DB check: 90 residents with ledger rows, 51 archived -> 39, matches KPI all-time and flow-residents-active-value. Frontend (1920): fresh /admin -> Week selected, both range labels 'Oct 24, 2026 to Oct 30, 2026', both next arrows disabled, no Back to current. Prev -> both labels Oct 17-23, URL ?view=week&start=2026-10-17, KPI + money tiles updated ($4,054 in, residents 36), Back to current shown on both bars; reload keeps it. money Month -> Oct 1-31 (start=2026-10), prev -> Sep 1-30; Month->Week from Sep -> Sep 5-11; back 7 months -> Feb 1-28, 2026. All time hides arrows on both bars, residents 39. Back to current -> current week. Cash in hand ($14,751) and all 5 Grants tiles unchanged across periods. Open in Finance Report opens window on same period (week select 2026-10-23 / month 2026-09 / All time) and re-clicking with other periods moves the single existing window (count stays 1, title updates). Money tiles total_cash/rent_paid move the same window to the period and the category. Arrange tiles open/cancel works, order unchanged. Mobile 390: arrows sit inline with label, no bad wrapping.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "KPI card click (Money in/out/Internal/Residents) while a Finance Report is open", "issue": "KpiCard uses openWindow(act.window, act.payload) instead of openFinReport, so clicking a finance KPI card opens a SECOND fin_reports window (confirmed: count went 1 -> 2). Cash in hand tile (o('fin_reports', {})) also goes through openWindow since payload has no title. Not strictly in the listed scope (spec named 'Open in Finance Report' and Money tile Open) but breaks the 'no second copy' rule.", "affected_selectors": ["nds-kpi-card-money_in", "nds-kpi-card-residents", "pulse-tile-cash_on_hand", "nds-floating-window-fin_reports"]}
+    ],
+    "design_issues": [
+      {"screen": "Desk at 1920 with Finance Report open", "issues": ["The floating Finance Report window covers 'Open in Finance Report' and the Money row period bar (right side), so users must move/minimize it to change period; consider a left default position or keeping it below the bars."]},
+      {"screen": "Finance Report All time", "issues": ["Shows 'Built from the 2026-08 statement PDF' banner on All time view, which reads oddly for an all-time range (likely pre-existing)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_desk_shared_period.py", "/app/test_reports/pytest/pytest_desk_shared_period.xml"],
+  "action_items": [
+    "KpiPulseBar KpiCard: route action.window === 'fin_reports' through openFinReport (or make openFinReport the default for fin_reports in openWindow) so finance KPI cards and Cash in hand tile reuse the open Finance Report window",
+    "Optional: FinFlowContent silently falls back to latest week/month if the requested week is not in /flow/months list"
+  ],
+  "critical_code_review_comments": [
+    "KpiPulseBar.jsx KpiCard uses openWindow -> duplicate fin_reports windows",
+    "DeskPulse MONEY cash_on_hand/loc_owed open fin_reports via openWindow with {} payload (no title) -> also bypasses openFinReport dedupe",
+    "named_range/_anchor logic is clean; invalid at falls back to today as spec'd"
+  ],
+  "updated_files": ["/app/backend/tests/test_desk_shared_period.py"],
+  "success_rate": {"backend": "100%", "frontend": "95% (all requested items pass; 1 out-of-scope duplicate-window issue via KPI cards)"},
+  "seed_data_creation": "None. Read-only; no archive/restore, no ledger writes, no SMS.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "SA token from POST /api/auth/sign-in into localStorage nex_token; set nex_os_vertical=finance_engine. Desk period in URL ?view=week|month|all&start=YYYY-MM-DD|YYYY-MM. Testids: nds-pulse-period-{toggle-week|month|all,prev,next,range,current}, money-period-* same, nds-pulse-open-report, nds-floating-window-fin_reports, flow-month-select, flow-residents-active-value. The Finance Report window overlaps right-side buttons; use JS click. Values: week Oct17-23 in $4,054 / residents 36; Sep month in $45,746 / residents 23; all time residents 39."
+}
