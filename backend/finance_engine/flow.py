@@ -459,7 +459,8 @@ def build(db, get_user) -> APIRouter:
             flt["bucket"] = {"$in": [b for b, c in BUCKET_CAT.items() if c == key]}
             flt["type"] = {"$not": {"$regex": "^(archive_|assessment)"}}
         recv = await received_map(db)
-        rows = [x for x in await card_rows(f, t, flt, recv) if x["category"] == key]
+        # Rent escrow also lists the statement's rent-withheld lines (locked or not); they stay on the Rent card too
+        rows = [x for x in await card_rows(f, t, flt, recv) if x["category"] == key or (key == "accounts" and x.get("from_statement") and x.get("type") == "rent")]
         if key == "paychecks":
             for x in rows:
                 x["vendor_status"] = "waiting" if x.get("reference_id") in recv.waiting else "received"

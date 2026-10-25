@@ -961,3 +961,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - UI: SourceCheck.jsx; button next to period toggle on Cash & rent escrow and Program fees categories; panel only on click. Category view now stays open when switching period.
 - Finding (not fixed, diagnosis only): Oct 2026 rent $12,515.87 headline = (unlocked) Oct statement rent lines, which land in the "Rent" step (category rent, escrow bucket), not in the Cash & rent escrow tab → tab shows $0.
 - Floating windows, compact panel, dialogs and alert dialogs now have border-white/70.
+
+## 2026-06 — Rent escrow tab shows statement rent lines (locked or not)
+- flow.py category_rows: accounts category also includes from_statement rows of type "rent" (they remain on the Rent card). Oct 2026 Rent escrow In = $12,515.87 (73 lines) = headline = statement. CM already matched ($10,049). Verified via curl + source-check.
