@@ -991,3 +991,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - landlord_pay.owed(): owed_received = board to_date.owed_to_landlord − rent on Rent-escrow lines whose invoice/vendor check is waiting (rent_waiting helper). Pay owed fills owed_received ($16,024.67 vs $18,306.92 incl. unpaid).
 - Desk Rent tile lines now use the board figures for the period (paid, reimbursed costs) minus waiting rent: all-time due = $16,024.67, same as Pay landlord.
 - Deductions are costs TEA paid that the landlord reimburses by taking them off rent (Wi-Fi) — user confirmed $25,968.06 total comes off owed.
+
+## 2026-06 — Needs attention clean-up (Finance Report, all time 454 → 186)
+- Script /app/memory/dupfix.py (plan / --apply via /fin/flow/txn/{id}/void and /fin/flow/review). User approved: voided 176 exact extra copies ($17,004.15; 123 statement-import copies of legacy rows, 52 legacy rows imported twice, 1 savings repair twice), kept the original (legacy first, else earliest). Marked 112 "It's fine" (different items same day). Log: /app/memory/attention_cleanup_2026-06*.json. txns 4017→4193 (reversal rows), voided 50→226.
+- Left for user: 14 duplicates (archive sweeps twice ×8, two paychecks same week ×6 incl QA test data), 140 money-on-archived-resident (58 new-portal paycheck splits posted 2026-10-23 for archived residents, 29 legacy CM fees, 21 legacy demerit loans…), 10 split mismatches, 8 negative balances, 13 invoices unpaid >30 days, 1 vendor check $10 difference.

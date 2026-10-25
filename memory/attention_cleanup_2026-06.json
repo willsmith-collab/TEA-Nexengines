@@ -1,0 +1,116 @@
+{
+ "done": {
+  "voided": [],
+  "fine": [
+   {
+    "key": "dup:224dd6f3-7026-48fb-a0d3-f30104f7b5ba,a4b2a713-eee6-45e3-9258-565efec72129",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:5a42ac4c-f6c7-4bdb-b99a-9571527c5d30,6d6f41c9-80e8-4a4f-89f2-538e86b6f3ab,89f59f12-1876-4244-af33-5f1f8cbab403,fab35b9e-ddc0-4eb5-81d3-f9521a7e1a63",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:50c428af-25e0-40aa-9fff-dc20d13e5909,b8ee7d2d-d8e4-44c3-bf6a-05e6bb827963",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:2c014dc2-2282-44b9-80ff-1ad7d972179a,97510190-a9e9-41ad-bc28-74d95b02f707",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:80279a4c-8160-4615-bee4-4f4fb94e7f2a,e0a2595a-1e8f-4a8f-82ba-17086e48df6f",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:1b168553-480d-4061-8b9d-cb935f1b00c9,ab5dab6c-b5fc-49e7-8c8f-c7b4ad78baa5",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:3831e9b8-1991-4f22-8da9-d18a7261794f,64f69036-2725-4d34-9d68-95241ee50068",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:2a8b44f4-27b7-4a68-b584-e5509fd549fc,9bf4fbc7-5ec0-4982-beac-60c3ed4155ab",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:89d273bd-ab99-452e-adf1-251d7e1e7754,a41a921e-b301-48b2-9f1d-3f58a98d56df",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:1fe66dbc-7169-4297-a088-98cf311d816c,be049e66-eaed-43d0-94ee-c7ce913160bd",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   }
+  ],
+  "errors": []
+ },
+ "user": [
+  {
+   "key": "dup:805d30a2-cde5-47ef-83e0-4508b19ea721,be7be72b-c922-4f7f-bec8-d90fac718d55",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  },
+  {
+   "key": "dup:0a13f5b5-ae5b-413c-ac11-0b216091589e,aa6783fd-8866-4535-a616-fe9567e84460",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  },
+  {
+   "key": "dup:3d1418dd-11ca-4de8-ab3b-0e9efbfa78ea,e22c4a7d-0e1f-4803-aa87-5766751c0344",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:19a68a11-d053-4a35-a135-96452bfa14b9,ed9a39aa-3470-4c0f-806e-a9d553a34d3c",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  },
+  {
+   "key": "dup:15d1601d-64bf-4edf-886f-09627ae6b93c,7dff8850-0fc6-4258-9e27-72751700fbde",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  },
+  {
+   "key": "dup:10770955-1f59-4ed9-85c7-5053412a9db2,a9367762-399c-4af4-afd5-ef757943a30c,b740bbd5-b511-4fd5-91c7-135c176ddee9",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:28110a14-a736-40c8-b621-6f8f2b53cfb6,731b464d-8a7d-49be-a1df-ffcb43e14009",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:396c7861-1542-4abc-91d2-10b16b4f96d1,b7d3992a-64b7-4ca3-8b98-cc6ddbe035ad",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:77378e1b-1a51-4108-8cb8-384563c409bc,a961627a-02e8-4747-b8e9-ef6ff32b5427",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:75ad69b7-5bde-49db-ac2b-86b3cbd52aa6,b3461683-9926-4bb6-9423-e7c3084d8b59",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:8cb45d31-2182-4fc4-94ed-4e2d47e65dd6,9d9dd746-3894-43d4-a7ff-786bca153a49,e786f9bc-2c8b-40cd-9433-f72df4c0815e",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  },
+  {
+   "key": "dup:0324c2b9-3be9-4724-9d33-9a330570e03d,70ade939-79b6-41c6-83be-c9a8ee63d586,8036fa22-6625-4841-aef4-277a8c1aa632",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:38ca0d76-1bd4-41e5-9936-75b47db0d64a,44ae127a-546d-4149-917e-f34af0166037,74e78f0e-71c8-40d9-b246-006d6868a826",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  },
+  {
+   "key": "dup:53bb1ba0-8054-4bfd-a1f7-23bea4948b0c,8fff8d80-c27a-4fd2-bfd8-2d2bdc4ca3fa",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  }
+ ]
+}

@@ -1,0 +1,1457 @@
+{
+ "done": {
+  "voided": [
+   {
+    "id": "b66bf41d-acc1-492a-a53f-4792bd783a0c",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"26717b57-6438-48fb-834e-cfdddde33ca4\",\"resident_id\":\"72362656-6137-4d05-9269-2bb3d551b2c7\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":955.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "c17052a3-e947-4522-8d36-2387d7b1ee14",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"63ec27ad-0999-43b3-af8b-f8632100b09e\",\"resident_id\":\"72362656-6137-4d05-9269-2bb3d551b2c7\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":804.12,\"direction\":\"debit\",\"descrip"
+   },
+   {
+    "id": "5620283e-06cf-4a88-b914-e152591ccff9",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"01cf84cc-ada2-4d8f-a794-2e606995649f\",\"resident_id\":\"856289bf-a21d-477a-9850-b9c61459bfe6\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":750.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "eea2ac49-bf75-4b98-8179-a83226d2bdd9",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"29c994d6-cf7c-444c-af7a-b7e371dc8ce5\",\"resident_id\":\"3233e3d5-be3c-45b8-80a0-9d55d7295dc0\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":600.0,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "ffa1f12a-1181-42fc-ae45-d2005badb8c3",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"52b68ad6-27c2-4aa0-a2ee-72370e03fae0\",\"resident_id\":\"ae069bdb-8341-4bc9-9ff6-71a61779d18c\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":600.0,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "07e187f3-8635-4351-9f39-996a263bb719",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"59996a60-8c67-45d6-a3f6-692cd947a0ca\",\"resident_id\":\"58f1c726-cff2-4a33-a37e-9162d6bcda43\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":474.75,\"direction\":\"credit\",\"descri"
+   },
+   {
+    "id": "e0f25228-10c2-4106-9481-5b57ec3072ea",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"17d93918-d6e1-4e55-816e-df67001b0b1f\",\"resident_id\":\"83712329-d7ad-4e64-be95-c88ffc8380ee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":443.1,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "672dae1c-5b74-473f-9bba-10fe1f85e09f",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"d39dc8f5-c5f0-44ff-9ece-220a194c9a54\",\"resident_id\":\"856289bf-a21d-477a-9850-b9c61459bfe6\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":411.62,\"direction\":\"credit\",\"descri"
+   },
+   {
+    "id": "7f68c8b9-15af-4f23-bd1a-596027e7a43d",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"e6db98b1-dc05-46ee-a700-615e89c0aa81\",\"resident_id\":\"6d2759cf-9610-4688-93d7-5b81e39b8379\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":410.39,\"direction\":\"credit\",\"descri"
+   },
+   {
+    "id": "0a6b3583-f9d4-4358-9321-3e63df994541",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"9e68f839-2003-4e36-ab11-2b7e593c07a3\",\"resident_id\":\"856289bf-a21d-477a-9850-b9c61459bfe6\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":391.62,\"direction\":\"debit\",\"descrip"
+   },
+   {
+    "id": "a093ff40-2181-4214-9602-8452d3971f10",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"41657f7f-e2f5-44e7-9c12-5ac22fdec9b2\",\"resident_id\":\"856289bf-a21d-477a-9850-b9c61459bfe6\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":391.62,\"direction\":\"credit\",\"descri"
+   },
+   {
+    "id": "e5b2cb67-b446-40b4-a30e-8d4ddce9d0c8",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"3b2608ee-a5e9-4077-b065-b3ff5d644d05\",\"resident_id\":\"e2158f5e-4451-4f1c-bf46-18955cba6bc2\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":361.0,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "4b62697b-edcf-42cd-8030-d82e1ad41f46",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"2e0a3bb2-357f-4bc2-b06d-4f3f989c16e2\",\"resident_id\":\"e2158f5e-4451-4f1c-bf46-18955cba6bc2\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":361.0,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "0dfa735d-e2a0-4417-a9db-abbd0893bebb",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"4858bc85-2633-4253-991c-2d2d59210427\",\"resident_id\":\"90d8c479-9225-41f3-ae53-529608838fd5\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":300.0,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "10b68566-c6ba-4336-bc32-2595edb951e0",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"ffc78051-f966-4f27-bd7b-f3d000923b00\",\"resident_id\":\"90d8c479-9225-41f3-ae53-529608838fd5\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":300.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "30433910-0c32-4ba1-a1a9-53255f363d3c",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"a22dfd4b-bc2a-4bde-9e12-092487f130c1\",\"resident_id\":\"6d2759cf-9610-4688-93d7-5b81e39b8379\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":300.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "5683b5d7-540f-43fa-ac5a-18cbe95fc8d8",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"a4de028a-0ebb-439a-8bee-1a759d296418\",\"resident_id\":\"4ac9d954-3481-4336-b90f-0a54cc5d50d3\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":300.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "d006732d-c023-460b-abaa-8b75a4681d70",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"14b750bc-9d2d-44b9-ab92-aaf40e21f9b6\",\"resident_id\":\"6d2759cf-9610-4688-93d7-5b81e39b8379\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":273.31,\"direction\":\"credit\",\"descri"
+   },
+   {
+    "id": "2d86b762-19b3-4abd-aca4-0972c47c4394",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"9d55f545-5237-4611-8090-d7301e9cae2e\",\"resident_id\":\"1cfca123-2931-4e58-aa8c-b5077754e48f\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":258.44,\"direction\":\"credit\",\"descri"
+   },
+   {
+    "id": "9a299571-b4b9-4a95-8a9c-9673474acbe3",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"741cd5a8-6c2b-4a29-9a5f-6112bf87552c\",\"resident_id\":\"3233e3d5-be3c-45b8-80a0-9d55d7295dc0\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":255.03,\"direction\":\"credit\",\"descri"
+   },
+   {
+    "id": "a81bec08-b9a8-4f5f-bb2e-d08a28fad85d",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"19f613bf-30f8-4437-b7e4-028d72c47c1b\",\"resident_id\":\"3233e3d5-be3c-45b8-80a0-9d55d7295dc0\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":249.0,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "662a7f9f-7323-4a7c-93c9-9ce46e3fbcaa",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"45157a3f-34fa-48f4-9b1b-d724c913aae1\",\"resident_id\":\"83712329-d7ad-4e64-be95-c88ffc8380ee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":227.5,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "79a445a0-f77e-47b5-9ef7-deb3475480c8",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"cf709b7d-0b77-4d84-be27-d219dd0a52a3\",\"resident_id\":\"539d616b-03c8-4494-8676-2389661d3e87\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":206.5,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "a4675619-0ba9-441c-a2d2-9dda9ec25679",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"a2b521d6-4418-44e8-8836-e0971f87c0ba\",\"resident_id\":\"e74863d5-80bc-44e4-b54c-5f08a543197d\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":206.25,\"direction\":\"debit\",\"descrip"
+   },
+   {
+    "id": "9f17f3fe-4d08-462a-8c72-d6c3f198e800",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"bbaf2bba-150b-42d1-97c0-9455a69cce05\",\"resident_id\":\"e74863d5-80bc-44e4-b54c-5f08a543197d\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":206.25,\"direction\":\"credit\",\"descri"
+   },
+   {
+    "id": "51fe2ccc-5bea-477c-a3f6-efebcf0fd6b0",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"1199cc41-2b02-4559-a2b1-32070623fb19\",\"resident_id\":\"1cfca123-2931-4e58-aa8c-b5077754e48f\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":200.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "8d82f239-cf44-4ac0-bb58-1723aa26c698",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"987b050c-94f9-4ebf-8d63-78c92a1f5545\",\"resident_id\":\"1cfca123-2931-4e58-aa8c-b5077754e48f\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":200.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "c1af69bc-e470-46a3-a0df-60a832d81c6b",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"d648787b-63fa-44f8-8b17-551a91f7ed16\",\"resident_id\":\"dbc72410-0e40-47b0-9186-62b5ffc3c92c\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":200.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "53bcf0ba-0b04-45b9-9888-f9c8b00c44aa",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"c1f06495-958f-4a7b-8ba6-7ed8df7fe0c6\",\"resident_id\":\"42581652-4d1e-498b-92f1-b94771907d47\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":200.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "ca1410dc-a293-444d-a3a0-37ce6d044b75",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"ed690124-fc49-4375-b894-ffc771cc2e6e\",\"resident_id\":\"e05d1d17-4c2c-4dd5-bcd1-e6ce4589609e\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":200.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "cfee272a-d894-49ac-b8e9-7d1a69d47cd5",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"8d56cec3-6ed5-4fc2-9898-2d16d85ec617\",\"resident_id\":\"a2effcc3-0a37-42dd-b956-74aadf5cdcee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":190.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "057c84f3-11bb-4be8-a5ad-473c26531e81",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"3f6a3c53-389b-415d-9301-bdcf1e4cfe57\",\"resident_id\":\"ae069bdb-8341-4bc9-9ff6-71a61779d18c\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":184.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "6053541d-aff5-4523-a33b-6f2e8aba5fb4",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"8148556f-19b2-4c1e-bad4-ae8473cd3840\",\"resident_id\":\"d7a91831-e890-45c2-8aee-8ec1566c74ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":175.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "5b09042f-478f-49c6-94c7-5a9974088431",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"161fb1c9-3046-478b-867f-ff968a177adc\",\"resident_id\":\"00de2626-a33a-4edb-8d29-9823765e548a\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":175.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "eb42b96c-41a9-48e0-9dbb-1f5557f6d3cd",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"caf27a8c-2303-4f3c-bd90-c1e506ee0ce3\",\"resident_id\":\"518caa1a-07ba-4d49-88d9-e48a7f3665a0\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":175.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "507d8612-2d66-4f68-96f6-5bd354ed36b1",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"e3cc8ab5-d012-490b-a6e2-ad0db1638640\",\"resident_id\":\"1988b8af-4c29-4c0f-834a-3d0a3fb8fcd9\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":175.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "c8e4c095-9a43-4c7e-8f54-777ff1e92290",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"7ef60bd8-fe8f-4b9e-9eb7-1265b1d8e18d\",\"resident_id\":\"6d2759cf-9610-4688-93d7-5b81e39b8379\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":130.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "01fa0a93-d9b6-43c4-b2fc-25cf6fa84e8e",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"77a33f3c-06a4-49cd-99d2-5ea79c2512d7\",\"resident_id\":\"411e7709-6ae4-4a93-8a17-88c6bfc1abdc\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":125.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "e6c94ef8-ff84-4d56-85f3-ef61458f9c69",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"e65e2bff-50a6-4f22-a294-367eb42c23c0\",\"resident_id\":\"2b804122-ba0e-4611-a140-84c8da06ab25\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":125.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "57b43ce5-30e0-4e24-9e7e-eb29065fcde2",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"f43f5ce8-8386-4540-92a4-80c105a7118e\",\"resident_id\":\"bf5c9736-ad98-49d0-a828-4be093142b67\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":100.0,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "e96ab25d-460e-4465-b569-a17d18b45411",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"a1076217-fdea-4d68-b195-badab9ab684b\",\"resident_id\":\"41c27ea9-1163-471e-9918-6fcd3465edc1\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":100.0,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "24e3464b-ed87-4467-89da-d5e09506dc15",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"2d92cc25-9565-4f52-96a3-fee121fdba30\",\"resident_id\":\"76e8f814-e00d-45d1-9789-64bde0818bb4\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":100.0,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "cc00c5c9-d37d-4d1e-a2f1-0c21ecef1a7b",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"e577d329-8628-4376-b053-daa5d8024a66\",\"resident_id\":\"76e8f814-e00d-45d1-9789-64bde0818bb4\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":100.0,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "347a0cb9-a729-43e4-8a12-4611b41cf73e",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"a1c8cca0-55fe-4849-be30-311d100b88c9\",\"resident_id\":\"76e8f814-e00d-45d1-9789-64bde0818bb4\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":100.0,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "73a63f21-9443-477e-ad37-12f6ae6b7dd1",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"efbd9430-cef1-4c9c-9418-f5ff82071214\",\"resident_id\":\"83712329-d7ad-4e64-be95-c88ffc8380ee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":100.0,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "a566f30d-006c-4188-9507-62d58c1952be",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"8e5f93f4-150f-4195-8b37-6ed6bc88e20c\",\"resident_id\":\"411e7709-6ae4-4a93-8a17-88c6bfc1abdc\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":100.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "c40912dc-8303-422c-b5dc-d7393ea6670a",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"037c22de-1fdf-4279-a08b-b4e676f8550c\",\"resident_id\":\"633fe15a-af7d-45e1-9a2a-22ea0b2dc7c8\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":100.0,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "0ef3a7d5-83d2-48ef-8f95-d0eb0bcbf915",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"ea3c51d5-0672-4465-99d3-a1095afedb9e\",\"resident_id\":\"633fe15a-af7d-45e1-9a2a-22ea0b2dc7c8\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":95.67,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "13a1b550-0d16-4e22-b8a2-a683e5172614",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"d5390747-e955-414f-b5a9-cc5d3ff7580c\",\"resident_id\":\"d7a91831-e890-45c2-8aee-8ec1566c74ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":92.08,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "61f53ca7-7a61-4a04-b3f1-6186ce93556a",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"2e2642ac-e46e-4ae5-b0a4-032c1a21f583\",\"resident_id\":\"76e8f814-e00d-45d1-9789-64bde0818bb4\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":90.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "c1808f63-16af-41c8-9ff2-63eec821c9ad",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"e854cc6c-3584-4a42-984e-a3a0706ba5b9\",\"resident_id\":\"76e8f814-e00d-45d1-9789-64bde0818bb4\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":90.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "34ff5c05-1aad-40fa-8606-4bcd1be37036",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"aadf0128-fd08-4d20-8321-198094e81cce\",\"resident_id\":\"83712329-d7ad-4e64-be95-c88ffc8380ee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":89.37,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "13a5c433-b90f-4187-b1e8-1477407840d3",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"ac925026-bc61-493f-a3c0-768cb0a5899d\",\"resident_id\":\"bf5c9736-ad98-49d0-a828-4be093142b67\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":81.22,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "679efda8-8402-4775-a4bd-a821b6589352",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"ae41f209-b5ba-46d2-aec0-977098dcb7aa\",\"resident_id\":\"6d2759cf-9610-4688-93d7-5b81e39b8379\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":80.38,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "dd0d4dd4-9d23-48b0-897e-26ba53990281",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"96eba2e3-6a5e-4e6d-b4f5-d85ccbc7c1b3\",\"resident_id\":\"6d2759cf-9610-4688-93d7-5b81e39b8379\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":80.38,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "42ec81d7-7f70-49ef-8e36-6c9dedb3ef7a",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"a8e08cd9-39dc-444c-a44f-637caff38975\",\"resident_id\":\"411e7709-6ae4-4a93-8a17-88c6bfc1abdc\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":80.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "0ade2bf8-3b5c-4c0f-acc9-d2ef652c93e7",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"6e344756-c16d-4229-bbd6-41e5fc3e69d3\",\"resident_id\":\"ab858666-bdfe-4aba-bad9-601994d201ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":80.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "f57565f5-bf0d-4a5f-9034-21e729846f03",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"8b0810b8-a2f3-4764-ba71-1ec5fcf19e59\",\"resident_id\":\"ec182aa0-f4f2-4405-969b-3723b1031be1\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":76.88,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "8b91c28f-c99e-4f55-85b8-22c497b508fc",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"30f28895-fdbf-44fe-b497-93d794eec937\",\"resident_id\":\"fc1cb169-600e-4e6c-81be-ff4899cac3d8\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":76.37,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "b10a9bb0-8b3a-437f-98b9-d108b453f7a6",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"26af82d6-ee72-456a-8dca-a2f613adcd37\",\"resident_id\":\"411e7709-6ae4-4a93-8a17-88c6bfc1abdc\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":75.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "3ecc4d36-c064-43f1-96d6-6b4ac61efa03",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"96a15c70-55a0-4645-8987-66ab45319fca\",\"resident_id\":\"ab858666-bdfe-4aba-bad9-601994d201ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":75.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "80949761-3835-48a2-b70c-7317a9af5327",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"0be9a93b-b9b4-44ae-9c61-1a863dbfc1dc\",\"resident_id\":\"e04a428a-6d3d-46c5-a582-821578bd18a0\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":70.25,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "5d36340a-f3a3-45be-9966-ccff6b979e35",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"b5f397be-f1ec-4ed6-a65d-a7f21cc89946\",\"resident_id\":\"e04a428a-6d3d-46c5-a582-821578bd18a0\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":70.25,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "bdb984e8-423f-4d7c-a8fa-0994033bc06f",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"c8a88522-c8d7-45c7-8c32-52c3ea39be46\",\"resident_id\":\"83712329-d7ad-4e64-be95-c88ffc8380ee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":66.88,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "3d334514-1c2f-4205-af7a-b3e95e3453bd",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"a2c4ce1e-3a24-4faa-a6c8-bc21eb5db223\",\"resident_id\":\"83712329-d7ad-4e64-be95-c88ffc8380ee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":66.88,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "c7af7bbc-0193-46f0-a788-01169a932741",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"a66b84ce-a52a-4cad-bd69-d49c4195241e\",\"resident_id\":\"83712329-d7ad-4e64-be95-c88ffc8380ee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":66.88,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "c101ccae-1bd5-4506-aeaf-94f61b96fdcb",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"8407e4ef-7d4f-4492-b1fc-66be724d4ffd\",\"resident_id\":\"2b804122-ba0e-4611-a140-84c8da06ab25\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":65.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "564d8ae3-2216-4f13-8143-b3f34095b5c3",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"b630c369-09dd-4ca0-bc32-0bd5ee276de7\",\"resident_id\":\"42f24ad8-b26c-48de-a27c-fc9360f8c7d3\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":64.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "cc19f6dc-4d42-4db1-a05c-2122459e57ee",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"90e7007d-5f71-49ee-97da-62574853f06c\",\"resident_id\":\"fc1cb169-600e-4e6c-81be-ff4899cac3d8\",\"type\":\"correction\",\"bucket\":\"savings\",\"amount\":60.0,\"direction\":\"debit\",\"descri"
+   },
+   {
+    "id": "bc1a115e-c668-482f-8ba0-131f1d85119b",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"b70dd998-c108-459e-8c22-cae9695cbac4\",\"resident_id\":\"a4195c8f-68e3-4dc6-924d-c19a6caef538\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":51.5,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "619f93c6-70a3-4d93-bd9a-d8c9a10ed612",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"fb150f75-94e9-49b4-8e66-5ba7d1dbcdec\",\"resident_id\":\"bf5c9736-ad98-49d0-a828-4be093142b67\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":50.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "ebd70ff4-652f-4850-83d2-243a476eb91f",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"3af1c23f-aad7-4412-922d-ad8c4a46c063\",\"resident_id\":\"fc1cb169-600e-4e6c-81be-ff4899cac3d8\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":50.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "ed918e89-7fdf-4bf2-b299-86cacbf8d119",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"f3752a2c-223f-4064-bcfa-fc02ddd778b0\",\"resident_id\":\"fc1cb169-600e-4e6c-81be-ff4899cac3d8\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":50.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "bedf0603-6505-46ca-920a-60e98f65accf",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"a171f4dc-09d4-42fa-bd3c-c5f67948655f\",\"resident_id\":\"2b804122-ba0e-4611-a140-84c8da06ab25\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":50.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "0a569ad2-8ac0-4624-9771-bf528ee0563a",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"83e37b7b-446c-446f-91d2-57c446aaf5e1\",\"resident_id\":\"a2effcc3-0a37-42dd-b956-74aadf5cdcee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":50.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "d86f545f-6e76-4a61-9e2b-98d0f96d2979",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"c8a2f3e3-03c0-4dc7-9f53-b0fec10bcc7f\",\"resident_id\":\"539d616b-03c8-4494-8676-2389661d3e87\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":50.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "215d3d01-b091-41d3-b9ba-165e1f4748b0",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"8fe003c0-df25-477e-a185-4515e800b9be\",\"resident_id\":\"c1d175c6-bdf5-4b7e-9a71-bc520a8173a8\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":50.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "249722bc-c8bd-4ba3-9ac9-68facc708421",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"667cd616-61cc-4b2f-aa03-48d9cf58cf5c\",\"resident_id\":\"cced89e8-cba7-486d-8780-147d983b1db4\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":48.62,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "aa732ca8-6d9a-4a0a-925e-20f083f310fb",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"8b57d226-c63a-4b0f-8313-64affb6b83fb\",\"resident_id\":\"29059037-902a-45c0-af8a-02e77421bda5\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":48.24,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "4ad8a0be-c32c-483b-b294-be22d66fb14e",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"b5fced26-6b32-4537-b653-307ee6f024bb\",\"resident_id\":\"76e8f814-e00d-45d1-9789-64bde0818bb4\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":47.73,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "154b4f9d-2590-45b3-8def-0e7fcee1e11f",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"6f6874c6-2d7f-4f06-8c4b-871380001ce1\",\"resident_id\":\"ab858666-bdfe-4aba-bad9-601994d201ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":41.18,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "69e852de-60c2-4d7f-bd19-f4fa4466c9d1",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"96e500a2-3b73-4264-874a-7181cbf0239e\",\"resident_id\":\"fc1cb169-600e-4e6c-81be-ff4899cac3d8\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":40.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "7f0e9eb3-4524-4dd0-a05c-748023876f2f",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"8aa3a1d5-029d-404d-ad3a-9f2052f30cf6\",\"resident_id\":\"fc1cb169-600e-4e6c-81be-ff4899cac3d8\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":40.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "6add5598-c8fb-47e7-a9a8-dee47be89d52",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"970853b9-28f7-479d-949e-1da539424de4\",\"resident_id\":\"a4195c8f-68e3-4dc6-924d-c19a6caef538\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":36.5,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "71b0d1e7-620b-4b71-bf2f-b29f1087315b",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"eaf30075-a10e-49ff-b4f1-30538aecedba\",\"resident_id\":\"83712329-d7ad-4e64-be95-c88ffc8380ee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":35.63,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "ac9773e3-56d7-46a6-bfb7-cf386a9217c7",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"e117f30e-e598-448f-94be-5ca0fcac10d8\",\"resident_id\":\"1988b8af-4c29-4c0f-834a-3d0a3fb8fcd9\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":35.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "b9823290-3356-4caf-87ca-4f908f6f4607",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"39624655-f039-452b-8408-72ed8b2594b6\",\"resident_id\":\"00de2626-a33a-4edb-8d29-9823765e548a\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":34.92,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "7fcfc916-a9db-4187-8794-d3e4988ee07c",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"ba3a4543-11c8-4e49-91ea-ae4ac0580198\",\"resident_id\":\"733f4a06-ad77-40cf-b548-40f774233512\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":32.26,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "5dd57e11-82fc-453f-956c-78fcb47cb5b6",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"b3770f11-8b60-4cde-8d35-33321ea534cc\",\"resident_id\":\"633fe15a-af7d-45e1-9a2a-22ea0b2dc7c8\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":31.25,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "79f5d2eb-1345-4ce4-9455-1f92c64087a2",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"096db8d0-36bf-4efb-a73d-d18e803e7499\",\"resident_id\":\"633fe15a-af7d-45e1-9a2a-22ea0b2dc7c8\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":31.25,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "f56dd3fa-53c5-47d6-8735-255d8d45bcfd",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"b01ce7df-4a6b-4a1a-a0ff-4fa114982c7f\",\"resident_id\":\"83712329-d7ad-4e64-be95-c88ffc8380ee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":30.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "fbc4a050-ae72-47b9-b2d4-f2888313dbc2",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"7b03b1d0-6b08-4fac-832f-04d8603daf91\",\"resident_id\":\"2b804122-ba0e-4611-a140-84c8da06ab25\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":30.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "abf27f93-52af-4645-ad5f-1784fdc9c6c0",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"928db696-468c-4105-9412-deba68ae9287\",\"resident_id\":\"41c27ea9-1163-471e-9918-6fcd3465edc1\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":30.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "9678b5b3-c6ea-42f4-b7ed-7c9be7e7fbfb",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"70c41a77-8c66-47a7-b3e7-d51bb7257d81\",\"resident_id\":\"ab858666-bdfe-4aba-bad9-601994d201ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":27.12,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "ad757f01-27b8-4996-8e7a-762cbde448bc",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"82eb464d-1c60-455c-8a2b-9e5096d732ba\",\"resident_id\":\"fc1cb169-600e-4e6c-81be-ff4899cac3d8\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":26.37,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "6e3d1843-e606-46ab-a93e-aaac1a7b50f4",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"f823ac36-163a-40a3-90c7-3eac55d608ef\",\"resident_id\":\"733f4a06-ad77-40cf-b548-40f774233512\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":25.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "9fd8769c-ed08-4c50-9065-7741176318ab",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"18746c07-f898-414a-8253-9781c7b8f4ee\",\"resident_id\":\"733f4a06-ad77-40cf-b548-40f774233512\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":25.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "d0fcf4b8-1df2-4c53-a34a-02817b13e384",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"9188124a-b598-4364-a8fb-7ab921f65ed8\",\"resident_id\":\"733f4a06-ad77-40cf-b548-40f774233512\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":25.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "2c56c1fb-0d45-4f18-b449-07f40db7729c",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"e31580f5-6633-442d-ba16-d8359c07670b\",\"resident_id\":\"ab858666-bdfe-4aba-bad9-601994d201ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":25.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "353f293b-8eff-4147-89c5-795cea04f584",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"b894569c-1302-4e40-bac0-962dfacc5cb2\",\"resident_id\":\"ab858666-bdfe-4aba-bad9-601994d201ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":25.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "b0b01495-2bb5-4ab4-9f33-fedf49335196",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"919ec0c5-bcfc-4186-9bab-92570e183ec6\",\"resident_id\":\"ab858666-bdfe-4aba-bad9-601994d201ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":25.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "a0e9e146-1c17-4994-be33-5f4509649cf0",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"f769a127-3588-49dd-ac2f-c9168c934235\",\"resident_id\":\"ab858666-bdfe-4aba-bad9-601994d201ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":25.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "d9e8b747-af89-4469-9c88-f17afd3a6b63",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"0ed79d18-5e3d-472e-8cdf-39ccdebb236b\",\"resident_id\":\"bf5c9736-ad98-49d0-a828-4be093142b67\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":25.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "00a0a9af-ead0-4c36-a275-9b8a67fe21bb",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"fb15779b-5ae6-416b-a468-1e3bb1294c1e\",\"resident_id\":\"a4195c8f-68e3-4dc6-924d-c19a6caef538\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":25.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "f51272cf-dec9-4d9a-813b-61f31e36bf60",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"45a6ac15-d0f7-4900-bc82-5f6e14d272dd\",\"resident_id\":\"a4195c8f-68e3-4dc6-924d-c19a6caef538\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":25.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "fa8be8d9-461f-4865-a0e4-3ef4c97cadae",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"0e183019-c2fc-490f-818a-ee87f4407bfd\",\"resident_id\":\"83712329-d7ad-4e64-be95-c88ffc8380ee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":20.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "bb73368a-4653-45e8-9a52-2ae96afc2166",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"c9dfbe34-6671-48b2-bc40-5c7045043107\",\"resident_id\":\"ab858666-bdfe-4aba-bad9-601994d201ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":20.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "1c964f1c-0c05-40b4-ac68-c2cf6b1e15d0",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"c4290965-e88b-421a-a0fe-7785c1bede6a\",\"resident_id\":\"6d2759cf-9610-4688-93d7-5b81e39b8379\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":16.88,\"direction\":\"credit\",\"descrip"
+   },
+   {
+    "id": "2e0b120d-acd0-4e4d-80d3-21eddef6e96d",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"ae3619b6-04b4-4fdc-ad4c-3c23b2a3cd87\",\"resident_id\":\"bf5c9736-ad98-49d0-a828-4be093142b67\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":16.38,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "afcb91c8-e282-4c1b-9acd-f37c63fefa35",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"1a615f09-0fe2-4a2d-9685-ee4c46f2a72b\",\"resident_id\":\"733f4a06-ad77-40cf-b548-40f774233512\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":15.06,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "3258e67c-a46d-4dd9-9be4-5ff1a6a92e11",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"ec827fbf-6feb-4fbb-875e-e90fdf0f9d2f\",\"resident_id\":\"518caa1a-07ba-4d49-88d9-e48a7f3665a0\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":13.07,\"direction\":\"debit\",\"descript"
+   },
+   {
+    "id": "d96ed496-fe90-49a9-b7e6-50d623f0947f",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"88f86e5b-3887-4627-a96b-2b3fdc4f4083\",\"resident_id\":\"cced89e8-cba7-486d-8780-147d983b1db4\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"debit\",\"descripti"
+   },
+   {
+    "id": "efb249de-6f75-4875-a148-eeb18ac8ef35",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"2d81c37f-78be-44a4-8a74-fa2eac131279\",\"resident_id\":\"3233e3d5-be3c-45b8-80a0-9d55d7295dc0\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "a9f41875-07b9-47eb-add0-c2cd0a7edf12",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"b1039061-2ddd-41b4-83f1-f6f6ef862032\",\"resident_id\":\"ef65e55f-bb8e-46a2-b018-7b5b1024997f\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "e0f0c002-0d70-4787-9871-c6fe40e0d139",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"c3a5a513-796e-4a24-b50c-af553047be0b\",\"resident_id\":\"ef65e55f-bb8e-46a2-b018-7b5b1024997f\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "7115d3b0-742b-424c-9ee7-0a1588f3aaa6",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"102303c1-cafa-4249-8925-09a888e5c0ff\",\"resident_id\":\"74490b99-3db6-46ea-b815-2989fe133349\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "fcbe73e4-a442-4727-8c5b-e980163a9bbb",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"715698de-2b7f-4a85-9521-e8d5ba3c06e9\",\"resident_id\":\"74490b99-3db6-46ea-b815-2989fe133349\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "220f46f7-4627-4e33-92c5-6455edf440e7",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"ed7ec05e-e1f8-4813-bf55-5cac1533f8f0\",\"resident_id\":\"0c547673-d675-4bad-baef-79e7475ab106\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "d41c936c-8859-4ddb-9026-1ecdc629c268",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"b2568553-071c-4fb1-b179-5e907893c631\",\"resident_id\":\"988b98c4-307f-495f-bda3-7bdfd2fc0680\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "08b82ad4-2930-49e6-9269-dbe3fb85b11b",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"07eb1173-f4b3-4a88-aaba-b83029827452\",\"resident_id\":\"deca1816-c1e9-46b7-8105-fec506831842\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "253ce6b2-adaf-41ec-9a8b-4b71529b96b5",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"7edd3921-2318-4a3b-a572-d286d7aa8418\",\"resident_id\":\"0e9e9d5b-91cc-4368-bbed-c13d31f062bf\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "a6b6e2c4-6226-4ef4-88e5-960875097e6b",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"79815c1e-0e61-4e9f-9866-b60ac128347c\",\"resident_id\":\"337a37cc-17aa-4dcb-a3ec-31d0059af512\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "56720d12-b5af-43c8-bdfd-d263b1325256",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"1e4474cd-2238-4fa3-92b6-e98339d28214\",\"resident_id\":\"9ea08912-b8f3-447d-844a-7adc3f371017\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "486411cd-e845-4694-9ff0-113ceab15731",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"7839eec2-3a73-4ac7-9e0b-6fdb73a9981e\",\"resident_id\":\"d1d8b4cc-f334-4655-b2dc-659e3e537dc5\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "ca0e61fa-07c6-42b8-bc2a-822729a9ad57",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"74faa3fd-aa58-40ca-8c2f-f6af42f4fe7c\",\"resident_id\":\"d41b6e77-9e2a-4693-a9ae-ee4914165b22\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "af47681e-e8ad-454d-b72d-690afe1156d2",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"4c765e14-d3c0-4d69-bb02-6fba63a37afa\",\"resident_id\":\"dbc72410-0e40-47b0-9186-62b5ffc3c92c\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "7a0f76ef-0225-4ac8-be22-55b1660cea4b",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"add4ada0-6959-40a5-ade1-b5bd6c2cad3f\",\"resident_id\":\"a142a15d-3913-4c9c-820c-ed389613c8d9\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "82e34fb5-8bd4-4db0-b8fc-491acf941090",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"7f81d58a-84b4-494e-a59b-2000d7e6bc69\",\"resident_id\":\"1cfca123-2931-4e58-aa8c-b5077754e48f\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "efc8cc9d-269d-433a-a419-d31c2fb00435",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"000db494-5abf-462b-9632-d1bd8471b4c6\",\"resident_id\":\"42f24ad8-b26c-48de-a27c-fc9360f8c7d3\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "c972c8fe-9adf-4b76-8ba7-763941336fe9",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"af891d40-78f3-4ed0-b4b0-4bc37bb8e8d0\",\"resident_id\":\"856289bf-a21d-477a-9850-b9c61459bfe6\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "8147c476-b359-43cf-9e3c-8b7a335093e5",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"5c288338-3023-498c-8117-fe9b0e88e272\",\"resident_id\":\"a4195c8f-68e3-4dc6-924d-c19a6caef538\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "c2605dd8-8b86-4983-a6ad-f9831b68a1b4",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"08c82320-abc5-4060-a18d-e92f49a17796\",\"resident_id\":\"539d616b-03c8-4494-8676-2389661d3e87\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "53c2898c-c68c-444a-9c0b-b5059f5c7fc5",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"8f457560-0949-4fda-b523-975fbfe1c167\",\"resident_id\":\"ab858666-bdfe-4aba-bad9-601994d201ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "ac72b44d-00ce-4c3f-a16a-3293d737f68a",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"5dd5cec8-a86c-44d3-bc27-1ddba890753e\",\"resident_id\":\"42581652-4d1e-498b-92f1-b94771907d47\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "ef2c5db9-16b9-4958-aa32-39f391396854",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"693f4e98-a9c9-4251-94b0-fadeff8d7628\",\"resident_id\":\"3233e3d5-be3c-45b8-80a0-9d55d7295dc0\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "45d3dc2b-9617-4ba2-9be3-8ac31ad63c2b",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"0ac7dcc9-8e76-4be7-ab29-32592811eadb\",\"resident_id\":\"a866b1eb-a179-4d0d-8773-83c993a918b2\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "cf3425a7-6eae-44e3-9257-21ba92a25b09",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"f1196a08-f5f8-41bc-a3c5-709dc4e78892\",\"resident_id\":\"a866b1eb-a179-4d0d-8773-83c993a918b2\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "2451a585-a28a-4bd5-abd0-56299ca720bc",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"2cdf6240-da0a-46e1-8668-1ccfc8c45287\",\"resident_id\":\"066620f1-3c8d-435b-8efa-9fed19867fa9\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "74188de4-3c48-472e-b22e-fe0e2c891605",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"06780116-0743-4913-a264-15c4b3a71fea\",\"resident_id\":\"066620f1-3c8d-435b-8efa-9fed19867fa9\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "486f81f5-115b-4cc7-896d-e51e8ac78a01",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"12a49c6b-c013-4963-a3b5-a79763794ce5\",\"resident_id\":\"74490b99-3db6-46ea-b815-2989fe133349\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "60f62277-ccd1-4809-9d1d-23f27a2b7fb5",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"3c2a68b2-c1dd-443f-96a4-4ee4674b3407\",\"resident_id\":\"74490b99-3db6-46ea-b815-2989fe133349\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "b57075dd-1ce5-4a7a-86ce-96f699b99229",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"b4c85ea1-0352-4774-a25c-330e67895f97\",\"resident_id\":\"988b98c4-307f-495f-bda3-7bdfd2fc0680\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "7113ab41-bb00-4444-bbbf-46d13096e6f5",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"c860d04a-31d4-48f7-babe-a2674b6d627f\",\"resident_id\":\"deca1816-c1e9-46b7-8105-fec506831842\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "daaa2bd7-4c80-4aa4-996e-5b84beaeed29",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"da01d041-f17e-4718-88e0-1ae0f0e4e8c6\",\"resident_id\":\"fe967af7-786c-4841-a74e-0e26fe042fcf\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "fd78c775-8289-4ce2-b152-4472ab11d2d2",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"2d927a36-518d-4820-b366-788e03223714\",\"resident_id\":\"0e9e9d5b-91cc-4368-bbed-c13d31f062bf\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "75023bce-812f-4c70-8492-031259c2a8e3",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"c985c7a6-d910-49b3-bbf4-1c1b99428f91\",\"resident_id\":\"9ea08912-b8f3-447d-844a-7adc3f371017\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "88018f06-fbe9-41da-bb7e-28ac368c8bd9",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"c5f38265-6d04-432f-9d13-9326d49cd772\",\"resident_id\":\"d41b6e77-9e2a-4693-a9ae-ee4914165b22\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "0cba041d-3b4a-4b57-bda0-b1045ea4a1b4",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"ecf342df-ecab-418b-a8cc-d3cb39bf92a7\",\"resident_id\":\"dbc72410-0e40-47b0-9186-62b5ffc3c92c\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "1b2d771e-4d99-45d7-a778-dc896f59ece4",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"16148e90-ccb4-42f6-8863-e5f213fc2bd1\",\"resident_id\":\"a142a15d-3913-4c9c-820c-ed389613c8d9\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "3e1ef78d-3c12-4053-a278-bc1d3dae7311",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"d040dc73-49ec-4f4d-8c00-de4011e557d8\",\"resident_id\":\"1cfca123-2931-4e58-aa8c-b5077754e48f\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "47c41912-1695-4b5b-a881-b8e3772583a0",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"772c1654-8d00-4edc-b035-f7d792dda6b3\",\"resident_id\":\"42f24ad8-b26c-48de-a27c-fc9360f8c7d3\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "a0fd9a0c-e11d-4fdb-b663-51cfc17dd5d5",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"42b730d2-cac3-41ba-a7e2-ebdc731abdfe\",\"resident_id\":\"a4195c8f-68e3-4dc6-924d-c19a6caef538\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "27310524-f614-45c5-9ccd-1c3889443b17",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"d6efee45-26aa-465b-8ba1-16ef7888aa27\",\"resident_id\":\"539d616b-03c8-4494-8676-2389661d3e87\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "8397126b-6eaf-4a5b-bbb7-e19ca74539af",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"c73c0fb7-aa70-4c9c-8df1-bcdfacfd1344\",\"resident_id\":\"83712329-d7ad-4e64-be95-c88ffc8380ee\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "26c4618f-4896-4e59-a0e1-f5f8f84c66ff",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"49c4b3ab-28dd-4714-9e67-a74cab32009c\",\"resident_id\":\"ab858666-bdfe-4aba-bad9-601994d201ba\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "2ed8963b-0534-4a3b-a892-91a4af952147",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"c7a7f99a-3ec9-491c-a19f-4ae12e6b11a9\",\"resident_id\":\"42581652-4d1e-498b-92f1-b94771907d47\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "e1b5e02c-ecaf-48dd-bd4b-f71246382615",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"35391d73-efc6-4e61-b796-e1698532c8de\",\"resident_id\":\"3233e3d5-be3c-45b8-80a0-9d55d7295dc0\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "5714d93b-4745-442f-8948-61c07ac808f5",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"23c785d8-3848-4d11-86a6-a21f7a144435\",\"resident_id\":\"066620f1-3c8d-435b-8efa-9fed19867fa9\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "e548464b-cfa0-4534-b7af-9b39f5e26ef9",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"8d75725d-f49c-425d-92ba-313134d35140\",\"resident_id\":\"066620f1-3c8d-435b-8efa-9fed19867fa9\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "f75dbec1-1f5b-4262-a892-53340e16bb68",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"81764bfb-b4c6-472c-8b28-f5d797aff51b\",\"resident_id\":\"9ea08912-b8f3-447d-844a-7adc3f371017\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "64e8ee34-f77f-4de8-b8d0-63c0d5d00d80",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"19c497a3-34dd-4b2c-b256-a117c0752d8b\",\"resident_id\":\"d1d8b4cc-f334-4655-b2dc-659e3e537dc5\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "3933ef75-503a-4dce-a613-4dd7e33626d3",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"3a176250-7217-4b69-97ac-484c81259eb8\",\"resident_id\":\"d41b6e77-9e2a-4693-a9ae-ee4914165b22\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "e52f22b4-7624-4e8b-be66-c7398cc271ca",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"11adb563-a94e-401f-bf35-ec4f019bd538\",\"resident_id\":\"dbc72410-0e40-47b0-9186-62b5ffc3c92c\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "a08a421c-c9db-46c6-8c91-7be9aa149db8",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"24078bd4-cb73-43f6-aa1c-cfb99234b71b\",\"resident_id\":\"a142a15d-3913-4c9c-820c-ed389613c8d9\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "0582e71e-baf5-4891-9e1e-06e32223bbb0",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"81a8ed44-ab07-4453-8269-8d756f854a99\",\"resident_id\":\"42f24ad8-b26c-48de-a27c-fc9360f8c7d3\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "6d2b411b-db21-4586-b298-50fc741de462",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"4c43f9c2-4751-49b9-9345-da7ad1a43774\",\"resident_id\":\"2905b8c4-0467-4d57-8c5c-d4b1dfbe8745\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "4c9b4bd1-3963-4969-9479-b8b5a6d1d0a9",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"55eabf9f-a8a0-4730-9172-97ba7254beab\",\"resident_id\":\"41c27ea9-1163-471e-9918-6fcd3465edc1\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "6cb93e3c-bd7b-45c4-803b-7d886212ff13",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"e420eb13-e92d-4424-b41b-3b3d222f9252\",\"resident_id\":\"ec182aa0-f4f2-4405-969b-3723b1031be1\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "6efaa5ab-bafc-4e85-b0d6-5767014d4e77",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"1ecee625-85fd-489d-9092-3cde88e2ab28\",\"resident_id\":\"411e7709-6ae4-4a93-8a17-88c6bfc1abdc\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "52d03a21-6e8a-4bac-b944-b7721cffd535",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"2c826360-022e-4d78-bb20-96c6b5ab3ead\",\"resident_id\":\"ac3f5984-0ef5-42c4-8a69-b3e61bac97aa\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "84967334-1365-40ff-a962-d414e2e4fa4f",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"c70bd313-34a3-4716-bfbc-56808dbf2224\",\"resident_id\":\"42581652-4d1e-498b-92f1-b94771907d47\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "5ae92528-ec2f-4803-a6a2-513701f8eaae",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"011dd3d0-45d3-4c81-8802-1523e1b0741a\",\"resident_id\":\"539d616b-03c8-4494-8676-2389661d3e87\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "6e9c9a86-3837-4f9a-b1de-f78229eaa699",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"1e88ec61-41ad-4fa5-9b3c-84c661aff15c\",\"resident_id\":\"6d2759cf-9610-4688-93d7-5b81e39b8379\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":10.0,\"direction\":\"credit\",\"descript"
+   },
+   {
+    "id": "1ad834c9-cfcf-421f-a224-830d69b6b741",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"e95087da-dfcc-4d06-93d7-10b1f218eb54\",\"resident_id\":\"a142a15d-3913-4c9c-820c-ed389613c8d9\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":1.0,\"direction\":\"debit\",\"descriptio"
+   },
+   {
+    "id": "64c71009-b53b-4f59-8b58-a08e03d081d3",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"df478a81-b2d0-4886-8f38-bf429b0d82ff\",\"resident_id\":\"a142a15d-3913-4c9c-820c-ed389613c8d9\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":1.0,\"direction\":\"debit\",\"descriptio"
+   },
+   {
+    "id": "999435d8-7cba-4bca-8e20-d4b3d5d34ec0",
+    "status": 200,
+    "detail": "{\"ok\":true,\"reversal\":{\"id\":\"4e618402-6854-4332-bc07-a1ea847e4f44\",\"resident_id\":\"76e8f814-e00d-45d1-9789-64bde0818bb4\",\"type\":\"correction\",\"bucket\":\"loan\",\"amount\":0.2,\"direction\":\"debit\",\"descriptio"
+   }
+  ],
+  "fine": [
+   {
+    "key": "dup:26ff9f97-2451-46bf-a6dd-f5b172c9c363,405ce77f-f02b-4c46-829a-a41f8db8be34,531e1710-264a-485b-8ff3-8074797dc471",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:bbe5d53f-d577-402f-a155-fb63c26cc46e,d47a7ad6-bd36-426e-9ebf-806e32619552",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:255cbb7d-5bf3-4e52-96c8-5a4dd7bf58b7,3d81d982-906b-4a89-b9c4-96c0581f38d4,787cbfe5-8a79-4394-8edf-55675e70d823",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:78e62481-965f-4b05-88d3-8095ae76bcac,d71255e0-f8a5-48f7-96fa-647462335313,f24487b1-e852-4e7d-8118-65bbaf2d2207",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:0ebed2bd-a166-4bb7-8017-de7508d81be0,2288e338-ad07-4475-a152-6eab241f2579,2420a68a-808d-4a80-9ad1-4dbd7065a3aa,29e154dd-0d8a-488f-a8c8-591f83a08029,70ddf5d5-dff0-44bf-8338-f78b9c967e5d,744ba731-99fa-48ce-b142-d0ee7e125bd9,830e4784-d18a-4f9b-8ba3-c73ea529b517,8ad9d207-8b34-461c-b382-0194c3ccf343,ef87f6de-51f4-482b-97ad-ef2ff6e46b7b",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:4db1fd92-9d66-42c1-a915-bfdee9d877a4,9d354d8b-2263-420f-adfb-b24979fc759b,f238e223-1527-4626-adee-379b4ac57992",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:3152a42e-d290-46fb-9b4d-8fe606f4bcf7,cef7aa6a-0280-41ff-a93f-c75e18ab4548",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:0dc64f3b-8c9f-4863-b155-04169f837a3c,80358681-6a4b-4c5d-8c50-f47b0eab64b3",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:1e3c4319-0618-4447-b661-7000ab68b25b,725b4b22-24a4-4560-9a06-5330d63de911",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:0909f308-1a88-4c4f-a80d-54d7b9eea4ab,0d148874-f063-4fd3-9f9d-365e1096ec75,494293dc-4c8f-4c79-903b-e7254e75f195,de3d635e-22f5-44bf-a0e2-bb60f2b9db13,e58172af-e38f-40d4-8f68-c83b0588fbf0",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:5715f04e-7d8b-4bd0-ab08-764968b0554a,a946770d-080f-4b5e-b574-d9569ac0c309,d048dbea-f214-4b48-9712-09c295399a99",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:b3cfc364-0466-4de3-9b13-c19552464a85,c9200996-5e08-4981-999b-ee2d441017d2,ccdadb21-c50f-4c37-ad99-99e6a9feb3f0",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:4783b81b-e653-4df9-b618-b9a0056c7cf4,a53002f5-71a2-4806-8797-35bfa385dafa,bfb0678c-e88e-4962-a58b-62be786ba3f4",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:57c90253-e9a1-4944-a399-06aaabc8f015,83e39a15-1e35-4f2f-aa03-3c63456e1bd1,ee1c7182-0d79-4369-8576-a5d79e68c804",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:1414a4ac-fe02-4013-81e1-e6a4eda98710,8b3f69e0-f899-46da-a893-23eebb7dfa81,a22a6375-6f96-464d-a936-3f4c182db366,c62c6a7f-32f9-4dac-9f3e-d254bc95eed4",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:1d505b08-1b07-4273-a406-b48d2afe787f,62c9e3aa-322c-45bf-a9cb-03cba1510fb7,8b888116-2483-4cb0-8f07-fdd3e78dcdcc,8f98b4b3-a9a7-475f-836b-34a3da625268",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:5508939a-2fe6-4f4d-b53a-902953bcec95,91777392-4775-4761-8478-3c90e4ad3fa6,98b1238d-6a53-4a4e-804e-fd11c7121986,a5244b51-8df6-495a-a56a-ddfdac85bd78,af2c01ac-4eef-45c1-820e-5fba385ca553,c5e3bf54-53bc-4408-9589-88b45d658b36",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:ca13af13-076d-4fee-8d4e-0bbf8a066650,eb8a8337-ce92-4d58-9d7f-fb29dcc86d61",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:88b9792f-924d-4e5c-be99-e30e34d2a7ad,ab841aaa-4a80-4709-8b14-cd7f39d02e29,ef50b330-873b-48ca-892e-61f1d65d2359",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:754e3779-3fa2-4316-8c15-7ff6acd0c8ce,ae2b4b60-de46-49ed-8f73-2bb3048546d9,c49157f1-682b-4ab1-8bf7-14442df71c2c",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:bbc800bf-4bb6-45fd-91ed-8b9851186c5b,debcd22d-4b2a-41bf-a803-e53f439e6328",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:23aaae62-3139-44e6-ab31-85f373f65c93,63ce8ad4-a9a4-4603-8214-da0a5b213f6d",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:0f046575-2127-458e-88ca-0efe80ddc135,24ee8a9b-edb7-4afc-8d2d-33e62127b4c5",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:09967bca-4ae9-46ac-8252-2b15550d4b57,aba1eef8-48d5-4c93-bb64-53286ede242e",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:6b8a2ce8-5f7d-417c-bde1-c242b572c4b3,cd7e08d2-af93-4eed-baae-1b459af36dce,ef964697-b4f4-42c3-96bd-cfe3e539cca3",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:334a7eee-b15b-4e80-b3e5-4499f6ffdc18,b256c10f-5cac-48e9-9c2c-4cbad8a034a8",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:7ea7dcc0-7ca5-407c-96bd-cb6ea0fb415a,8e614a81-caa3-4b39-97e3-85c3da5d7adc",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:2d67bfb9-671a-44b4-8b44-fcc9bcc398b6,7a65195f-0310-4633-9ae0-ce38bcda1ec4",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:87b253f5-acc8-4cb0-80a5-7c9a2db525f6,8d8655b5-9cdf-4ed3-8eb7-ba17e9b136a5",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:98691d55-ee64-4374-aa9a-a0734d1e40a0,d0f6f43e-1c92-4c60-ba83-76eeeb804a7f",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:28e5ca85-3a2c-4700-8f39-31f0e1abd2c9,64241990-83ab-47d8-b2b0-14059d77040c,a371fe0b-0270-43b3-8c93-e3e532b9ff70,e12a05b3-5ea9-497c-aa92-f8664c0f126e",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:431edf6d-7e99-4fe3-9cf6-97181d816410,690ad10d-f7df-4b6f-8ae7-671574ce8f99,c7b685bf-7f8d-48a7-bd2d-61cbe2f0dd0e",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:4648d61c-a078-4394-8ed6-729ae81ab1b3,d1f9b8e6-ad04-4d22-8975-c52cf21ac6e1",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:85af606f-39d8-4565-9c4f-e2c7c161a365,90240ca0-41af-450f-8fb4-6318badab0c8",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:0432047f-cc74-481f-bf37-20d983c40e2b,21ba8332-48e1-4c37-8941-369b73a577e2",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:33a4adc0-ef3f-4520-b825-9621abf8969f,6512ca30-233e-4748-b316-8ddd2b4a6ec1",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:10316f85-3fd0-4dfb-bae9-0b78b72277d3,a5fe6af0-eb7c-4672-9ec7-141b88be649a",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:097a9608-8a50-460a-b065-d21302d15e02,c3149033-18f6-4867-b5d3-d5fb1c3b1810",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:25608d28-8bff-426c-b8ea-c8c635dd71bb,5edc465c-9a34-442a-ae14-78ba9d0452d6",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:5e2cf805-81fc-4e45-8b5a-66c54d2b2046,ee71821c-54cf-41ee-8382-321c429ea338",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:0a21dc83-b76e-425c-99b6-eda5abcf17ff,73a7a001-9612-40c4-a4f7-e74a33b930a5,b8c85a14-b99f-4c5b-9b0c-afa66aac2445,ca2302c2-ec54-47ce-b402-21cea0162ace",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:98c2a728-af3d-4a18-aee9-6c4179e601ac,a2693d0f-5956-4d43-9b88-ab88bfb70479,a412804f-8aab-4684-aaac-4d3506b15cee",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:2ed2009d-b0ed-4de6-9e7e-b93c30b5522e,a3e5070d-7f6e-4330-a82a-06946f224504",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:1e0f4710-52bf-4765-bd2c-b2b510f2590c,421e7b4c-c7ae-488f-a48d-8f9b74f43ed2,7b888a61-97f6-4551-ae9e-aa2d0703716e,bbe1e4c3-eaaf-440d-a260-c1f2f299e887",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:0f331d86-7d4b-4747-82cd-18195b356061,46a1c2b7-aa01-4945-8dad-a91338ca175b",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:c06e5826-3033-4035-a80c-768ba67f50a9,e3e5e003-3e4a-43f8-85c7-b1032e9ad092",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:76a4a452-d9a7-44d3-9334-9a8868768008,96b7f04d-8b2d-4ecb-bdf6-2ab43017bc79",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:36cd246c-d6d1-4494-8997-c74730cddfda,49be37b0-55e2-405a-b9f4-4be36b9c01e0",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:08e78119-4045-42f6-a3c8-19f3d6ba0565,13e66a94-ebaa-4685-be4d-35c02527309e",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:1c6a2ddc-0d49-4543-9cec-49579d78e3b3,340df90a-b237-494c-ae99-96bed5f74374,ed4a1076-1082-4784-8358-82aa37ee08b6",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:68416b2a-1b4a-419e-9257-815f3a2aff7a,708de855-7fc7-48d6-bce5-ef626df7c3e2",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:087e2894-0162-4f68-8905-9a94243a4893,7e0a8c4c-ee1e-4844-8cb2-5748dbaac38d",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:10b54d64-2ba6-4dcc-aa07-ce1cffe87eea,177aa8d9-ac57-4090-a05c-fa41205a086c,1ddd5923-976d-406f-b50c-b03c6419697f,989d09f7-cd98-4f58-8bb4-1e8a11766a8a,dda28c17-2bb4-4b54-915f-f130663d861e",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:245c0382-43c7-4006-ab9c-4bb9c1afe69e,c4cd5bd9-0e02-4223-af25-f3af11e89504,dd770c0d-702f-4af8-b9a7-608070f81789",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:73075a22-08b4-4eb9-a6f8-c766bd706d0c,73d805dd-fce9-4993-b97a-7661d1882ee7,8381a7dc-39d2-401f-a483-78d6f05ea333,cc81d10a-38a6-4e1d-8a41-84f555111811",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:3146e84a-997f-4cf7-99a4-07ad558fb4da,b78f1ea2-f3a3-4a39-b5e3-0b7d49457336,f346870f-c271-4bc2-a4d9-fe28e3dbe509",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:66f2506b-d920-4ebc-b453-416668f0cfcb,893fb302-d872-47c3-8f78-18c250ed5f72",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:10c81104-3e5d-492e-966b-3e6bffdd2aca,f3b7b8f5-0ced-492d-937a-55867ebc7f02",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:59ae5185-5fd4-4c94-8432-388e6a3396ca,8d06ce03-9fa2-45cf-9c38-de9a38ad5a7e",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:4c741f0d-8825-4d01-8268-25bb47601886,efcf279e-bbfb-4c12-88df-911fc3b22ee1",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:d366570a-63bf-4394-bf9e-aa795b14dfab,e72d1cda-79e6-4990-9e4a-cc3e0375a1f3",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:14eabea0-b39b-406a-8353-e68d521eecba,46ae2995-1827-4167-a91d-c00c09aaeb33,a68d4367-3996-41a4-9ee4-d80776f0e2c2",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:481a1c0b-5d5e-4c8b-81fe-c4d7eb89d262,c66b72e4-e4f2-4d8f-afc1-e119b9ecb618",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:20d90cb5-4196-4a74-a5bf-b186ce5cc4fa,e528c8d5-8d7c-4602-b0b1-faad9d822dca",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:a66f470f-a0f0-4f94-ad6b-b397b181c42b,a8fd8fe7-be4b-46b0-a544-4e3aeda7b2ca",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:3523cc46-8420-4f2e-86d8-706df6a6792c,d559ba18-f297-435e-a36f-4ab8b6b7906d",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:3db45a2d-d654-48c6-acc5-5c3e17de0ed2,a8997e33-3bb2-49aa-bcf7-38e2600100e3",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:15318ad8-3be0-4321-86e7-084eeda962f7,1e13f75a-956d-4af2-bb6b-5d3120dd4763",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:2d50ba92-879e-48f1-a785-2c8156770dae,61bebc09-e57c-4472-9042-5733a996c9bb",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:e8ad5078-e2d3-4a5a-ab2f-76602a3be134,f49bdedf-75c6-4e79-a332-c7c9f45623e8",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:39b42ea3-0560-44d3-a80a-1d70f4974cd4,b9c36f7b-7d81-4dfd-a1b0-e52eb23b0a15",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:70f7fda4-c53d-4cdf-9a50-772a4dfec088,f44563a3-a756-4f46-9887-caa486c82aa4",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:333878e2-7ea8-4645-b5c0-639dca8c6548,4cbdcbad-b267-45bb-a764-0e150a16ec17",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:65b29d50-a7e4-4fbe-bdb9-3b12851fc65b,9da4c0bd-0391-4be7-965b-a8104a9b2050",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:cbaa3ead-a5bc-4de9-87f5-5d4bc1949bf4,d02c5dea-e6a6-43c2-b80d-9cad9e2d29e8",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:89f541ca-2357-4ef6-af73-e2ebff067e1d,9a4d23c4-07fb-498b-a2ce-eb08a0324d0a",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:7bcbe607-36c6-4dc0-b9d4-546f3c28df8c,b721db98-b28a-4464-890d-3aae7e63bc9e",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:e6ec8b95-65b7-402f-86c3-30c2110d30cb,f13d0748-ccd5-4c3c-b89f-7b4be2e35d20",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:f1156b9d-7797-4b10-be49-7516c34cdf8f,faa40a8f-bf22-4867-a914-a6cb4d974a86",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:29405f42-cc19-4fd3-940c-e0da1546f9a7,e81fc6e4-295d-4e42-bf30-2d1c97dd3411",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:82ccc049-829c-4b0a-bdef-20e80eedda5c,ce68f452-164c-43a1-92ea-8faaf4b663d4",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:c764ab0b-d0de-46c2-b29a-2399b270b79b,ea735d9d-901f-49b7-bd97-e0dd61942ad2",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:0b218ce3-b7f4-4162-aaaa-84a2d8f5f935,fca2488a-a841-4e99-ae2b-c862c401c117",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:11cbea22-fe78-4f62-839d-1fbe04103698,5bc4d4ed-a6fd-47f0-a224-9c7a8f934dec",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:61ba9a15-d75b-431a-9731-bf2ea3b3410e,c1ea1d4c-6fe7-4345-a21d-2769844ae2fc,dc92f14c-1be0-4f17-8e39-ab21b2ae79dd",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:013dcda5-dfba-4537-af6e-50555da37df0,c641197a-7e27-48cf-b44d-34ef18033ea0",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:3dc823c7-139f-4f16-8507-a768427d969d,bdb58c13-116a-4d15-af23-1b57fed5a13f",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:1dc17a0b-f6a8-4520-a00a-b06e6b65d464,d36d880e-cee7-483e-9eb7-beacfdb25312",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:0273d7f7-92e5-4855-be16-bd7fd8e3b015,845cc159-498c-4130-905f-918b1b131d98",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:4c607915-8fc5-4666-ac84-0f46ffdbf750,e31b1449-0645-4fdd-b2cb-1c0c24de3c0d",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:091cd7db-b0e1-4fc3-bfee-6bde887ae0ca,998ee716-beaf-48f2-8e37-6a53773d864a",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:ee3af888-19c7-4f09-b286-9b62ce0cdec3,f3592012-f031-4e08-811c-dd7cb320dfa2",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:ada1866b-b469-44fd-98a3-53d7c8a710b8,e03deed9-b7cc-4c80-b651-429b8c1b5fc9",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:60aee62c-3ac6-49d8-b66c-a201b24d2d1c,fbf68161-e346-444c-86cc-1aa2eaafae17",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:53d711c9-71c4-441b-bb1c-647199a8b42f,d7228f6b-5d83-4699-aba9-3c28b8669c9f",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:1bbfd45e-db5d-4767-ba70-fde15e331335,c771b181-950f-4961-8a55-cbcd73744691",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:36ac1571-2b66-4c17-926b-cfced28e044a,aa5090e3-843c-4ff4-979c-0986bdce0c10",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:3e28a1e1-debf-45f9-8e34-70b07369a476,fd48995e-bc5e-4cf7-9a63-8f6002a0f416",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:124023d9-865a-4d86-8554-e007784a321a,4772cbf0-558c-4ef4-8468-392a00571faa",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:14ece086-eda4-4109-9fb2-9874d712aa42,43794bcb-a5f3-4a9d-b679-d87c27bd0132,aa8f89fe-5da1-4462-9f07-ca3e88b8d963",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:20900a89-a6b4-49c8-988f-82c7d6c35cb7,545b63b3-e179-4278-9d81-46a6c0cb81d9",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   },
+   {
+    "key": "dup:03426ee5-34e7-425c-835f-a7a025983b52,71c49fd8-a873-44e0-8e82-3969ed72ef74",
+    "status": 200,
+    "detail": "{\"ok\":true}"
+   }
+  ],
+  "errors": []
+ },
+ "user": [
+  {
+   "key": "dup:805d30a2-cde5-47ef-83e0-4508b19ea721,be7be72b-c922-4f7f-bec8-d90fac718d55",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  },
+  {
+   "key": "dup:0a13f5b5-ae5b-413c-ac11-0b216091589e,aa6783fd-8866-4535-a616-fe9567e84460",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  },
+  {
+   "key": "dup:3d1418dd-11ca-4de8-ab3b-0e9efbfa78ea,e22c4a7d-0e1f-4803-aa87-5766751c0344",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:19a68a11-d053-4a35-a135-96452bfa14b9,ed9a39aa-3470-4c0f-806e-a9d553a34d3c",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  },
+  {
+   "key": "dup:15d1601d-64bf-4edf-886f-09627ae6b93c,7dff8850-0fc6-4258-9e27-72751700fbde",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  },
+  {
+   "key": "dup:10770955-1f59-4ed9-85c7-5053412a9db2,a9367762-399c-4af4-afd5-ef757943a30c,b740bbd5-b511-4fd5-91c7-135c176ddee9",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:28110a14-a736-40c8-b621-6f8f2b53cfb6,731b464d-8a7d-49be-a1df-ffcb43e14009",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:396c7861-1542-4abc-91d2-10b16b4f96d1,b7d3992a-64b7-4ca3-8b98-cc6ddbe035ad",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:77378e1b-1a51-4108-8cb8-384563c409bc,a961627a-02e8-4747-b8e9-ef6ff32b5427",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:75ad69b7-5bde-49db-ac2b-86b3cbd52aa6,b3461683-9926-4bb6-9423-e7c3084d8b59",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:8cb45d31-2182-4fc4-94ed-4e2d47e65dd6,9d9dd746-3894-43d4-a7ff-786bca153a49,e786f9bc-2c8b-40cd-9433-f72df4c0815e",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  },
+  {
+   "key": "dup:0324c2b9-3be9-4724-9d33-9a330570e03d,70ade939-79b6-41c6-83be-c9a8ee63d586,8036fa22-6625-4841-aef4-277a8c1aa632",
+   "why": "Same text from two different paychecks: may be two paychecks the same week"
+  },
+  {
+   "key": "dup:38ca0d76-1bd4-41e5-9936-75b47db0d64a,44ae127a-546d-4149-917e-f34af0166037,74e78f0e-71c8-40d9-b246-006d6868a826",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  },
+  {
+   "key": "dup:53bb1ba0-8054-4bfd-a1f7-23bea4948b0c,8fff8d80-c27a-4fd2-bfd8-2d2bdc4ca3fa",
+   "why": "Archive move recorded twice (can't be voided from the report)"
+  }
+ ]
+}
