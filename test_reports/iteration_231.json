@@ -1,0 +1,52 @@
+{
+  "summary": "Tested the two-step 'Fix this week' popup for Amber Furr, on both backend and UI, with real data. All test entries were reversed. PASS: Step 1 opens with the week pre-picked (fixw-week, 13 due weeks, changeable). It shows fixw-resident 'Amber Furr' and the fixw-summary numbers. Dates are prefilled (10/30 gives 2026-10-24 / 2026-10-30, pay date 10/30). Changing the week to Aug 7 re-prefills the dates (08-01 / 08-07) and shows the deferred note 'This week is deferred — nothing is owed.' (step 2 shows the same note). fixw-already-logged appears for 10/23 ($2,296) and for 10/30 after the test paycheck. The $200 split auto-fills CM 125 / Rent 75. GET /waterfall?amount=200&week=2026-10-30 returns CM 125, rent 75, and the order is CM, Rent, LOC. Step 2 shows the numbers and suggests Cash in Hand rows, CM first then Rent. An 800 row shows 'Cash in Hand only has $743.53.' and disables Apply. A row above the shortage shows 'Move more than owed?' and needs the tick. Add row and remove row work. Applying a $50 Cash in Hand → Rent move on 10/30 worked: Rent settled $50, LOC owed 250, and the audit line appears with the note 'Fix week ending Oct 30'. The top cards updated without a reload (Cash 743.53 → 693.53 → 743.53 after the reversal). Oct 23 with 'No paycheck this week' shows 'This week is covered.' with Done and 'Add a move anyway'. The batch endpoint returns 422 with per-row errors (too big, same bucket, $0, short note, over LOC, running balance) and posts nothing. A partner gets 403 and an unauthenticated call is rejected. for_week that isn't a Friday returns 422. Amber's LOC is 2643.44 on the week board, the Financial page, GET /flow/dues?week=2026-10-30 and month=2026-10. The 'Log paycheck' card on the Financial page still opens the form (no prefill; payment order is for the current week). FAIL (critical): a paycheck logged through Fix this week for 10/30 does NOT settle the week. The week row keeps rent_paid 0 / cm_paid 0, and step 2 still shows Rent short $175 / CM short $125 (expected $100 / $0). It suggests CM 125 + Rent 175 moves, which would double-pay. Meanwhile the ledger escrow is +75 and program_fee +125, and that money is not counted anywhere on the board.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "GET /api/fin/flow/dues/{rid} (dues._paid + statements.statement_paid)",
+        "issue": "Verified paychecks in any week inside a statement month (Aug 2026 and Oct 2026 are read statements; May/Jun/Jul/Sep are locked) are wiped. statement_paid() sets rent/cm/pending to 0 and source='statement', and _paid skips paychecks unless the source is None or 'paycheck'. So a paycheck logged via Fix this week with for_week=2026-10-30 never counts on the week board: week_rent_owed stays 175 and week_cm_owed stays 125, while the ledger escrow/program_fee carry +75/+125. This breaks the core feature: step 2 numbers are wrong and the suggestions double-pay.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "POST /api/fin/paychecks (for_week)",
+        "issue": "self_reported_at is set to arrived_at(for_week), but dues._paid applies the statement override before paychecks. for_week has no effect for any week inside a statement month, past or current."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Fix this week step 1 → step 2",
+        "issue": "After saving a $200 paycheck for 10/30, step 2 shows Rent short $175 / CM short $125 and suggests rows of Cash→CM $125 and Cash→Rent $175. It should show Rent short $100, CM $0 and suggest Cash→Rent $100. This is a backend root cause (statement override).",
+        "affected_selectors": ["fixw-num-rent-short", "fixw-num-cm-short", "fixw-move-row-0", "fixw-move-row-1"]
+      }
+    ],
+    "design_issues": [
+      {
+        "screen": "Fix this week Step 1 (StaffLogPaycheck)",
+        "issues": ["Period start, Period end and Pay date use native <input type=date> (browser picker) instead of the shadcn calendar. This was already there before this change."]
+      }
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fix_week_moves.py", "/app/backend/tests/fixw_helper.py", "/app/test_reports/pytest/pytest_fixw_231.xml"],
+  "action_items": [
+    "Fix dues._paid / statements.statement_paid so that verified paychecks count in the week, at least for_week paychecks or ones logged after the statement was read. One option is to have apply_moves-style fixes 'win' over statements, the same as bucket moves do. Otherwise Fix this week step 2 shows pre-paycheck shortages and suggests double payments. Re-verify with Amber 10/30: after a $200 paycheck, step 2 should show Rent short $100 / CM short $0 and suggest Cash→Rent $100.",
+    "Once fixed, make sure the ledger escrow/program_fee credits from such paychecks are consumed by the week (escrow/program_fee back to 0 after the week settles). Today they sit at 75/125 until the paycheck is voided."
+  ],
+  "critical_code_review_comments": [
+    "FixMoves rows use key={i} (index). Removing a middle row reuses DOM state, and setOver({}) clears every 'Move more than owed?' tick, not just the removed row's. Use stable ids.",
+    "fix_moves pre-validates with running balances but not the 409 'would change an earlier week' check. That case relies on the rollback path, which voids the txns and marks the fixes undone. It works, but leaves voided rows plus undone fix docs in the audit log.",
+    "FixWeek step 2 loads /flow/dues/{rid} and balances itself, which is good. But because of the statement override, the numbers right after step 1 don't include the new paycheck (see critical).",
+    "The waterfall for a past week with nothing owed (e.g. Aug 7) suggests paying the whole LOC ($2,643.44). That is reasonable, but staff may not expect it when they back-date a paycheck."
+  ],
+  "updated_files": ["/app/backend/tests/test_fix_week_moves.py", "/app/backend/tests/fixw_helper.py"],
+  "success_rate": {"backend": "90% (9/9 API tests pass; the paycheck-counts-in-week behaviour fails)", "frontend": "85% (every UI piece works; the step 2 numbers after a paycheck are wrong because of the backend)"},
+  "seed_data_creation": "None kept. Created and reversed: paycheck a8cd5cf4-0b13-400d-838b-bd8eba14b67d ($200, for_week 2026-10-30), voided via /void-posted (2 rows reversed; it still shows in the Paychecks count, 9, as voided). Bucket fixes on 2026-10-30: Cash→Rent $50 ('Fix week ending Oct 30') and Rent→Cash $50 ('Reverse QA test move'). Final balances: checking 743.53, savings 200.33, loan -2643.44, escrow 0, program_fee 0. LOC 2643.44.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run with export REACT_APP_BACKEND_URL from frontend/.env. Use pytest -p no:xdist -o addopts=''. Amber rid 1cfca123-2931-4e58-aa8c-b5077754e48f. fixw_helper.py prints balances and week rows: python fixw_helper.py 2026-10-30. UI path: nex_token in localStorage → /admin → nds-cap-search 'campus' → nds-cap-pop-cap_00 → campus-residents-search 'Amber' → campus-resident-row-<rid> → resident-card-financial → financial-card-weeks → flow-duesr-fix-<week>. The 10/30 audit log now has 4 entries (two old $1 QA moves plus our $50 pair). Today in the env is 2026-10-26, so the current week is 10/30. The statements for Aug and Oct 2026 are read but not locked, and they still override the paid amounts for those weeks.",
+  "rca of the issue": "Repro: log a $200 paycheck through Fix this week for 2026-10-30. The paycheck is verified, vendor_status 'waiting', ledger escrow +75 and program_fee +125. GET /fin/flow/dues/{rid} then shows the 10/30 row with source='statement', rent_paid 0, cm_paid 0, pending 0 and paycheck_logged 200. Cause: dues.weeks_for calls statements.statement_paid(db, paid), which for every week inside an Oct 2026 statement (locked() returns the newest read statement per month even when it isn't locked) runs v.update(rent=0, cm=0, rent_pending=0, cm_pending=0, source='statement'). _paid also only adds paychecks when the source is None or 'paycheck'. Fix: let post-statement paychecks (for_week, or created after the statement) add on top of the statement, the way apply_moves does for bucket fixes."
+}

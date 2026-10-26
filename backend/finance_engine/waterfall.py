@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from .common import C, actor, now, require_note
 from .dues import ET, friday, weeks_for
 
-STEPS = (("case_management", "Case Management (past due, then this week)"), ("rent", "Rent (past due, then this week)"), ("loan", "Line of Credit"))
+STEPS = (("case_management", "Case Management (this week)"), ("rent", "Rent (this week)"), ("loan", "Line of Credit (older weeks, fees)"))
 
 
 async def needs(db, rid: str, week: str | None = None) -> dict:
