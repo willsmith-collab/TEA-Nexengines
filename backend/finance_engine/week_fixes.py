@@ -10,16 +10,18 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .common import actor, now, post_row, require_super
+from .common import actor, derive_balances, now, post_row, require_super
 from .dues import CM, DEFER, FIXES, RENT, _residents, friday, weeks_for
+from .week_loc import arrived_at
 
 BUCKET = {"rent": "escrow", "cm": "program_fee"}
 LABEL = {"rent": "rent", "cm": "case management"}
-SNAP = ("rent_paid", "cm_paid", "rent_deferred", "cm_deferred", "rent_waived", "cm_waived", "rent_balance", "cm_balance", "loc_balance")
+SNAP = ("rent_paid", "cm_paid", "rent_deferred", "cm_deferred", "rent_waived", "cm_waived", "rent_balance", "cm_balance", "loc_owed", "loc_paid", "loc_balance", "cash_in_hand")
+BUCKETS = {"checking": "Cash in Hand", "savings": "Savings", "loan": "Line of Credit", "escrow": "Rent", "program_fee": "Case Management"}
 
 
 class FixIn(BaseModel):
-    action: Literal["move", "waive", "reopen"]
+    action: Literal["move", "waive", "reopen", "bucket"]
     week: Optional[str] = None
     source_week: Optional[str] = None
     target_week: Optional[str] = None
@@ -27,6 +29,10 @@ class FixIn(BaseModel):
     cm: float = 0
     kinds: list[str] = []
     note: str
+    from_bucket: Optional[str] = None
+    to_bucket: Optional[str] = None
+    amount: float = 0
+    preview: bool = False
 
 
 def _fri(s: Optional[str], what: str) -> date:
@@ -75,7 +81,43 @@ def build(db, get_user) -> APIRouter:
         fid, who, ts = str(uuid.uuid4()), actor(user), now()
         doc = {"id": fid, "resident_id": rid, "action": body.action, "note": note, "by": who, "at": ts}
 
-        if body.action == "move":
+        if body.action == "bucket":
+            w = _fri(body.week, "week")
+            if w.isoformat() not in stay:
+                raise HTTPException(status_code=422, detail="That week isn't in this resident's stay")
+            src, dst, amt = body.from_bucket, body.to_bucket, round(body.amount or 0, 2)
+            if src not in BUCKETS or dst not in BUCKETS or src == dst:
+                raise HTTPException(status_code=422, detail="Pick two different buckets")
+            if amt <= 0:
+                raise HTTPException(status_code=422, detail="Enter an amount above $0")
+            bal = await derive_balances(rid, db)
+            if src != "loan" and amt > round(bal[src], 2) + 0.005:
+                raise HTTPException(status_code=422, detail=f"{BUCKETS[src]} only has ${max(bal[src], 0):,.2f}")
+            if dst == "loan" and amt > round(-bal["loan"], 2) + 0.005:
+                raise HTTPException(status_code=422, detail=f"That's more than the Line of Credit owed (${max(-bal['loan'], 0):,.2f})")
+            at, wk = arrived_at(w), w.isoformat()
+            move = {"id": fid, "resident_id": rid, "action": "bucket", "week": wk, "from_bucket": src, "to_bucket": dst, "amount": amt}
+            loan = [{"resident_id": rid, "amount": amt, "direction": "debit" if b == src else "credit", "created_at": at} for b in (src, dst) if b == "loan"]
+            b0 = await weeks_for(db, rid)
+            b1 = await weeks_for(db, rid, sim={"fixes": [move], "loan_rows": loan})
+            all0, all1 = _snap(b0, {r["week_ending"] for r in b0["weeks_detail"]})["weeks"], _snap(b1, {r["week_ending"] for r in b1["weeks_detail"]})["weeks"]
+            changed = sorted(x for x in set(all0) | set(all1) if all0.get(x) != all1.get(x))
+            if any(x < wk for x in changed):
+                raise HTTPException(status_code=409, detail="This move would change an earlier week — not saved")
+            money = {b: {"before": round(bal[b], 2), "after": round(bal[b] + (amt if b == dst else -amt), 2)} for b in (src, dst)}
+            if body.preview:
+                return {"preview": True, "changed_weeks": changed, "before": {x: all0.get(x) for x in changed}, "after": {x: all1.get(x) for x in changed},
+                        "balances": money, "line_of_credit": {"before": b0["line_of_credit"], "after": b1["line_of_credit"]}}
+            weeks, before = set(changed) | {wk}, _snap(b0, set(changed) | {wk})
+            what = f"Fix this week · ${amt:,.2f} {BUCKETS[src]} → {BUCKETS[dst]} · week ending {wk} · {note}"
+            txns = []
+            for b, d in ((src, "debit"), (dst, "credit")):
+                typ = ("loan_taken" if d == "debit" else "loan_repaid") if b == "loan" else "transfer"
+                row = await post_row(db, user, resident_id=rid, type=typ, bucket=b, amount=amt, direction=d, description=what, reason=note,
+                                     reference_id=fid, reference_type="dues_week_bucket", dues_week=wk, created_at=at)
+                txns.append(row["id"])
+            doc.update({k: v for k, v in move.items() if k not in ("id", "resident_id", "action")}, txn_ids=txns)
+        elif body.action == "move":
             s, t = _fri(body.source_week, "week to move from"), _fri(body.target_week, "week to move to")
             if s == t:
                 raise HTTPException(status_code=422, detail="Pick two different weeks")
