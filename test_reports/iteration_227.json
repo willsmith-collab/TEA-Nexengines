@@ -1,0 +1,32 @@
+{
+  "summary": "Read-only test of the Ledger tab filters: groups (rent_cm/savings/ncn/corrections, combinable), the Date row first with presets, the bucket dropdown, paging and row highlight. Resident 633fe15a-af7d-45e1-9a2a-22ea0b2dc7c8 (Matthew Hart). Backend: 15/15 pytest pass. Totals: all 102, rent_cm 21, savings 9, ncn 3, corrections 21, rent_cm+corrections 42 (a true union). Unknown groups are ignored, and the filters combine with bucket and dates. UI: the Date row comes first and its label is 'Date'. Group chips toggle aria-pressed, combine (42 rows, 2 pages, 17 rows on page 2) and Clear resets them. The bucket dropdown, paging and the ticker highlight still work. One bug: the This month and This week presets give the wrong dates when the browser is not on New York time. In a UTC browser on 2026-10-26 00:08 UTC, This month filled 2026-09-30..2026-10-25 instead of 2026-10-01..2026-10-25 (35 rows). This week filled 2026-10-25..2026-10-25 instead of 2026-10-19..2026-10-25.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/residents/{rid}/ledger", "issue": "_filters builds date_to as `${date_to}T23:59:59.999999+00:00` and date_from as a bare date, so both are UTC days. The UI makes its dates on New York time, so late-evening NY entries can fall on the next day. This is not new, it was already there before this change."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LedgerTab PRESETS (week/month)", "issue": "Dates are counted in the browser's local time zone, then shown as New York dates with iso(). month: new Date(y, m, 1) is local midnight; in UTC (or any zone east of NY) that is the evening of the last day of the previous month in NY, so 'from' comes out a day early (2026-09-30). week: getDay() and setDate() use the local day, so near midnight 'this week' becomes only today, or the wrong Monday. Fix: work out today's NY date first, e.g. const [y,m,d] = iso(new Date()).split('-').map(Number). Then month = `${y}-${pad(m)}-01`, and Monday = new Date(Date.UTC(y,m-1,d)) minus ((getUTCDay()+6)%7) days, formatted with toISOString().slice(0,10).", "selector": "[data-testid=fin-ledger-date-month], [data-testid=fin-ledger-date-week]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_ledger_groups.py", "/app/test_reports/pytest/ledger_groups.xml"],
+  "action_items": [
+    "Fix the LedgerTab PRESETS time-zone math so This month always starts on the 1st (NY) and This week starts on Monday (NY), whatever the browser's time zone",
+    "Optional: make backend date_from and date_to use NY day boundaries so they match the UI dates"
+  ],
+  "critical_code_review_comments": [
+    "The active-chip check `which` re-runs PRESETS on every render. It works, but if week and month give the same range (e.g. the 1st is a Monday) the 'week' chip wins and both meanings apply. This is minor.",
+    "On a ticker-highlight open, the date is set to that one day. If that day is today, the 'This week' chip lights up. This is cosmetic.",
+    "The GROUPS ncn regex runs over description text, so any row mentioning 'no call' is counted as an NCN. This is acceptable for now."
+  ],
+  "updated_files": ["/app/backend/tests/test_ledger_groups.py"],
+  "success_rate": {"backend": "100%", "frontend": "90%"},
+  "seed_data_creation": "None (read-only)",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Resident with ledger data: 633fe15a-af7d-45e1-9a2a-22ea0b2dc7c8 (Matthew Hart, 102 rows). UI path: set localStorage nex_token, open /admin, click the first [data-testid^=nds-ticker-item-fin_] (opens the Resident Ledger window with a highlight), click fin-ledger-back, then click fin-ledger-row-<rid>. The Playwright browser runs on UTC, which shows up the preset time-zone bug."
+}

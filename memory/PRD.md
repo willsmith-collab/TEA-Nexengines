@@ -1013,3 +1013,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - invoice_truth.py: self-logged paychecks (employer Self-Reported/Resident Portal, no invoice_id) with an employer invoice line for same resident within 3 days of work-week end → deleted via statements._remove (ledger reversed, deletion log); matching self-reported statement line groups marked removed. Runs at startup + after labor invoice create. Preview: 7 paychecks ($3,464.44 gross) + 22 statement groups ($10,849.98 gross) → all-time Money in 159,875.95 → 149,025.97 (expected).
 - New Finance Report card "Fronted by TEA" (category fronted): payouts / cash-in-hand rows on paychecks whose invoice is waiting. All time $2,131.84 (25), Oct $876.63.
 - life_llc_margin excluded from duplicate detection.
+
+## 2026-06 — Resident Ledger tab filters (iteration 227)
+- LedgerTab.jsx: Date row first (This week / This month / All dates, New York dates) + from/to; combinable chips Rent & CM, Savings deposit & withdraw, NCNs, Corrections. Backend transactions.py GROUPS + groups= param on /fin/residents/{rid}/ledger.

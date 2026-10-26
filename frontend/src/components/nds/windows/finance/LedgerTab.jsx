@@ -5,9 +5,9 @@ import { finApi, finErr, money, LEDGER_BUCKETS, BUCKET_LABEL } from "@/lib/finan
 const PAGE_SIZE = 25;
 const GROUPS = [["rent_cm", "Rent & CM"], ["savings", "Savings deposit & withdraw"], ["ncn", "NCNs"], ["corrections", "Corrections"]];
 const iso = (d) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-const PRESETS = {
-  week: () => { const d = new Date(); const m = new Date(d); m.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return [iso(m), iso(d)]; },
-  month: () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth(), 1)), iso(d)]; },
+const PRESETS = {  // dates are worked out from today's date in New York, whatever the browser's time zone
+  week: () => { const t = iso(new Date()); const d = new Date(`${t}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return [d.toISOString().slice(0, 10), t]; },
+  month: () => { const t = iso(new Date()); return [`${t.slice(0, 8)}01`, t]; },
   all: () => ["", ""],
 };
 const chip = (on) => `px-2.5 py-1 rounded-full border font-mono text-[9px] tracking-[0.14em] uppercase transition-colors ${on ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`;
