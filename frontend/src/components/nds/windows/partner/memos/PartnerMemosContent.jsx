@@ -9,7 +9,7 @@ import MemoThread from "./MemoThread";
 export const MEMOS_CHANGED = "tea:partner-memos-changed";
 
 export default function PartnerMemosContent({ win }) {
-  const [f, setF] = useState({ status: "open", unread: false, q: "" });
+  const [f, setF] = useState({ status: "open", unread: false, q: "", kind: "" });
   const [data, setData] = useState({ side: "staff", memos: [] });
   const [view, setView] = useState(win?.payload?.memoId ? { thread: win.payload.memoId } : "list");
   const [err, setErr] = useState(null);
@@ -19,7 +19,7 @@ export default function PartnerMemosContent({ win }) {
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
   const changed = () => { load(); window.dispatchEvent(new Event(MEMOS_CHANGED)); };
   const q = f.q.trim().toLowerCase();
-  const rows = data.memos.filter((m) => !q || [m.subject, m.body, m.partner_name, m.resident?.name].some((s) => (s || "").toLowerCase().includes(q)));
+  const rows = data.memos.filter((m) => !f.kind || (m.kind === "internal" ? "internal" : "partner") === f.kind).filter((m) => !q || [m.subject, m.body, m.partner_name, m.resident?.name, m.to_staff?.name, m.author?.name].some((s) => (s || "").toLowerCase().includes(q)));
   const thread = view.thread && data.memos.find((m) => m.id === view.thread);
   return (
     <div data-testid="partner-memos-content" className="h-full overflow-y-auto p-5 space-y-4">
@@ -29,10 +29,10 @@ export default function PartnerMemosContent({ win }) {
       {view === "list" && (
         <>
           <div className="flex items-center gap-3">
-            <p className="text-[12px] text-nex-muted flex-1">{data.side === "staff" ? "Memos between TEA staff and partners. Every staff member sees every memo." : "Memos between you and TEA staff."}</p>
+            <p className="text-[12px] text-nex-muted flex-1">{data.side === "staff" ? "Memos with partners and between staff. Every staff member sees every memo." : "Memos between you and TEA staff."}</p>
             <GoldButton onClick={() => setView("compose")} data-testid="pmemo-new"><Plus className="h-3 w-3" /> New memo</GoldButton>
           </div>
-          <MemoFilters f={f} setF={setF} />
+          <MemoFilters f={f} setF={setF} side={data.side} />
           <MemoList memos={rows} side={data.side} onOpen={(m) => setView({ thread: m.id })} />
         </>
       )}

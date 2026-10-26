@@ -5,6 +5,7 @@ import { parApi, parErr } from "@/lib/partnerApi";
 import { fmtDateTime } from "@/lib/residentApi";
 import { inputCls, GoldButton, Pill } from "@/components/nds/windows/resident/ui";
 import { AttachButton, FileChips } from "./MemoFiles";
+import { whoLine } from "./MemoList";
 
 const Entry = ({ e, testid }) => (
   <div data-testid={testid} className={`pl-3 border-l-2 space-y-1.5 ${e.by_kind === "partner" || e.author?.kind === "partner" ? "border-sky-400/50" : "border-nex-gold/50"}`}>
@@ -54,7 +55,7 @@ const CloseBar = ({ m, side, onSaved }) => {
 export default function MemoThread({ memo, side, onBack, onChanged }) {
   const [m, setM] = useState(memo);
   useEffect(() => { setM(memo); }, [memo]);
-  const unread = memo[`${side}_unread`];
+  const unread = memo.unread;
   useEffect(() => { if (unread) parApi.post(`/memos/${memo.id}/read`).then(onChanged).catch(() => {}); }, [memo.id, unread]); // eslint-disable-line react-hooks/exhaustive-deps
   const saved = (x) => { if (x?.id) setM(x); onChanged(); };
   return (
@@ -67,7 +68,7 @@ export default function MemoThread({ memo, side, onBack, onChanged }) {
           <Pill tone={m.status === "open" ? "gold" : "dim"} data-testid="pmemo-thread-status">{m.status}</Pill>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-nex-muted">
-          {side === "staff" && <span data-testid="pmemo-thread-partner">Partner · {m.partner_name}</span>}
+          <span data-testid="pmemo-thread-who">{whoLine(m, side)}</span>
           {m.resident && <span data-testid="pmemo-thread-resident" className="inline-flex items-center gap-1 text-sky-300"><UserRound className="h-3 w-3" /> {m.resident.name}</span>}
           {m.close_reason && <span>Closed: {m.close_reason}</span>}
         </div>

@@ -18,6 +18,7 @@ from .portal import resident_scope
 M_COL, F_COL = "par_memos", "par_memo_files"
 STAFF_ROLES = ("partner_user", "resident")
 HIDE = {"_id": 0, "sms": 0}
+TEST_EMAILS = {"qa.sa@theexchangealliance.org"}
 
 
 class MemoIn(BaseModel):
@@ -26,6 +27,7 @@ class MemoIn(BaseModel):
     body: str = Field(..., min_length=1, max_length=5000)
     priority: str = "normal"
     resident_id: Optional[str] = None
+    to_staff_id: Optional[str] = None
     attachment_ids: List[str] = []
     send_text: bool = True
 
@@ -101,28 +103,43 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
         p = await db[C["partners"]].find_one({"id": m["partner_id"]}, {"_id": 0, "phone": 1})
         return await _sms((p or {}).get("phone"), f"TEA {_tag(m)}{what}: \"{m['subject'][:70]}\" · sign in to your partner portal to read and reply.", m["partner_id"])
 
+    async def _text_user(sid: str, msg: str) -> dict:
+        u = await db.users.find_one({"id": sid}, {"_id": 0, "mobile_phone_number": 1})
+        return await _sms((u or {}).get("mobile_phone_number"), msg, sid)
+
     async def _text_staff(m: dict, msg: str) -> dict:
-        sid = next((x["id"] for x in [m.get("author") or {}, *[rp["author"] for rp in reversed(m.get("replies") or [])]]
-                    if x.get("kind") == "staff" and x.get("id")), None)
+        """Partner wrote: text the last staff writer on the thread, else the staff member it was sent to, else all staff alerts."""
+        sid = next((x["id"] for x in [*[rp["author"] for rp in reversed(m.get("replies") or [])], m.get("author") or {}, m.get("to_staff") or {}]
+                    if x.get("kind", "staff") == "staff" and x.get("id")), None)
         if sid:
-            u = await db.users.find_one({"id": sid}, {"_id": 0, "mobile_phone_number": 1})
-            if (u or {}).get("mobile_phone_number"):
-                return await _sms(u["mobile_phone_number"], msg, sid)
+            return await _text_user(sid, msg)
         if alert_staff:
             await alert_staff(msg[:300], "partner_memo")
             return {"status": "sent_to_staff_alerts"}
         return {"status": "sms_not_configured"}
 
-    async def _new(body: MemoIn, author: dict, partner: dict, res: Optional[dict]) -> dict:
+    async def _staff_user(sid: Optional[str]) -> Optional[dict]:
+        if not sid:
+            return None
+        u = await db.users.find_one({"id": sid, "role": {"$nin": list(STAFF_ROLES)}, "disabled": {"$ne": True}, "status": {"$ne": "disabled"}}, {"_id": 0, "id": 1, "name": 1, "email": 1})
+        if not u:
+            raise HTTPException(status_code=404, detail="Pick a staff member")
+        return {"kind": "staff", "id": u["id"], "name": u.get("name") or u.get("email")}
+
+    async def _new(body: MemoIn, author: dict, partner: Optional[dict], res: Optional[dict], to: Optional[dict]) -> dict:
         if body.priority not in ("normal", "urgent"):
             raise HTTPException(status_code=422, detail="priority must be normal or urgent")
         files = await _files(body.attachment_ids, author)
         staff_side = author["kind"] == "staff"
-        doc = {"id": new_id(), "partner_id": partner["id"], "partner_name": partner_name(partner), "subject": body.subject.strip(),
+        internal = partner is None
+        doc = {"id": new_id(), "kind": "internal" if internal else "partner", "partner_id": None if internal else partner["id"],
+               "partner_name": None if internal else partner_name(partner), "to_staff": to, "subject": body.subject.strip(),
                "body": body.body.strip(), "priority": body.priority, "resident": res, "attachments": files, "author": author,
                "status": "open", "replies": [], "created_at": now(), "last_activity_at": now(), "last_by_kind": author["kind"],
-               "staff_unread": not staff_side, "partner_unread": staff_side}
-        if staff_side:
+               "staff_unread": not staff_side, "partner_unread": staff_side and not internal, "read_by": [author["id"]]}
+        if internal:
+            doc["sms"] = await _text_user(to["id"], f"TEA {_tag(doc)}memo from {author['name']}: \"{doc['subject'][:70]}\" · open Partner Memos to reply.") if body.send_text else {"status": "not_requested"}
+        elif staff_side:
             doc["sms"] = await _text_partner(doc, "memo") if body.send_text else {"status": "not_requested"}
         else:
             doc["sms"] = await _text_staff(doc, f"TEA {_tag(doc)}partner memo from {doc['partner_name']}: \"{doc['subject'][:70]}\" · open Partner Memos to reply.")
@@ -137,10 +154,15 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
         files = await _files(body.attachment_ids, author)
         rep = {"id": new_id(), "at": now(), "by_kind": author["kind"], "author": author, "body": body.body.strip(), "attachments": files}
         staff_side = author["kind"] == "staff"
+        internal = m.get("kind") == "internal"
         await M.update_one({"id": m["id"]}, {"$push": {"replies": rep}, "$set": {
-            "last_activity_at": rep["at"], "last_by_kind": author["kind"], "staff_unread": not staff_side, "partner_unread": staff_side}})
+            "last_activity_at": rep["at"], "last_by_kind": author["kind"], "staff_unread": not staff_side,
+            "partner_unread": staff_side and not internal, "read_by": [author["id"]]}})
         await _claim(files, m["id"])
-        if staff_side:
+        if internal:
+            for sid in {(m.get("author") or {}).get("id"), (m.get("to_staff") or {}).get("id")} - {author["id"], None}:
+                await _text_user(sid, f"TEA: {author['name']} replied to \"{m['subject'][:60]}\" · open Partner Memos to read it.")
+        elif staff_side:
             await _text_partner(m, "reply")
         else:
             await _text_staff(m, f"TEA: {m['partner_name']} replied to \"{m['subject'][:60]}\" · open Partner Memos to read it.")
@@ -183,8 +205,19 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
             return "partner", _partner_actor(p), p
         return "staff", _staff(user), None
 
-    def _out(doc: dict, side: str) -> dict:
-        return {k: v for k, v in doc.items() if k != "sms" or side == "staff"}
+    def _out(doc: dict, side: str, uid: Optional[str] = None) -> dict:
+        out = {k: v for k, v in doc.items() if k != "sms" or side == "staff"}
+        if side == "partner":
+            out["unread"] = bool(doc.get("partner_unread"))
+        elif doc.get("kind") == "internal":
+            out["unread"] = uid in {(doc.get("author") or {}).get("id"), (doc.get("to_staff") or {}).get("id")} and uid not in (doc.get("read_by") or [])
+        else:
+            out["unread"] = bool(doc.get("staff_unread"))
+        return out
+
+    def _staff_unread_q(uid: str) -> dict:
+        return {"$or": [{"kind": {"$ne": "internal"}, "staff_unread": True},
+                        {"kind": "internal", "read_by": {"$ne": uid}, "$or": [{"to_staff.id": uid}, {"author.id": uid}]}]}
 
     async def _mine(mid: str, user: dict):
         side, who, p = await _who(user)
@@ -196,17 +229,18 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
         side, _, p = await _who(user)
         flt = {} if status == "all" else {"status": status}
         if unread:
-            flt[f"{side}_unread"] = True
+            flt.update({"partner_unread": True} if p else _staff_unread_q(user["id"]))
         if p or partner_id:
             flt["partner_id"] = p["id"] if p else partner_id
         if resident_id:
             flt["resident.id"] = resident_id
-        return {"side": side, "memos": await M.find(flt, HIDE).sort("last_activity_at", -1).to_list(500)}
+        rows = await M.find(flt, HIDE).sort("last_activity_at", -1).to_list(500)
+        return {"side": side, "memos": [_out(m, side, user.get("id")) for m in rows]}
 
     @r.get("/memos/unread-count")
     async def unread_count(user=Depends(get_user)):
         side, _, p = await _who(user)
-        flt = {f"{side}_unread": True, **({"partner_id": p["id"]} if p else {})}
+        flt = {"partner_id": p["id"], "partner_unread": True} if p else _staff_unread_q(user["id"])
         return {"unread": await M.count_documents(flt), "urgent": await M.count_documents({**flt, "priority": "urgent"})}
 
     @r.get("/memos/partners")
@@ -214,6 +248,14 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
         _staff(user)
         rows = await db[C["partners"]].find({"status": "active"}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "type": 1, "organization": 1, "phone": 1}).sort("first_name", 1).to_list(1000)
         return {"partners": [{**{k: v for k, v in x.items() if k != "phone"}, "has_phone": bool(x.get("phone"))} for x in rows]}
+
+    @r.get("/memos/staff")
+    async def staff_list(user=Depends(get_user)):
+        side, _, _ = await _who(user)
+        flt = {"role": {"$nin": list(STAFF_ROLES)}, "disabled": {"$ne": True}, "status": {"$ne": "disabled"},
+               **({"email": {"$nin": list(TEST_EMAILS)}} if side == "partner" else {})}
+        rows = await db.users.find(flt, {"_id": 0, "id": 1, "name": 1, "email": 1, "title": 1, "role_title": 1}).sort("name", 1).to_list(500)
+        return {"staff": [{"id": u["id"], "name": u.get("name") or u.get("email"), "title": u.get("title") or u.get("role_title") or ""} for u in rows if u.get("id")]}
 
     @r.get("/memos/residents")
     async def residents(user=Depends(get_user)):
@@ -226,11 +268,18 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
     @r.post("/memos", status_code=201)
     async def new_memo(body: MemoIn, user=Depends(get_user)):
         side, who, p = await _who(user)
-        if not p:
-            p = await db[C["partners"]].find_one({"id": body.partner_id or "", "status": "active"}, {"_id": 0})
-            if not p:
-                raise HTTPException(status_code=404, detail="Pick an active partner")
-        return _out(await _new(body, who, p, await _resident(body.resident_id, p if side == "partner" else None)), side)
+        to = await _staff_user(body.to_staff_id)
+        if side == "staff":
+            if bool(body.partner_id) == bool(to):
+                raise HTTPException(status_code=422, detail="Send to one partner or one staff member")
+            if to and to["id"] == who["id"]:
+                raise HTTPException(status_code=422, detail="You can't send a memo to yourself")
+            if body.partner_id:
+                p = await db[C["partners"]].find_one({"id": body.partner_id, "status": "active"}, {"_id": 0})
+                if not p:
+                    raise HTTPException(status_code=404, detail="Pick an active partner")
+        doc = await _new(body, who, p, await _resident(body.resident_id, p if side == "partner" else None), to)
+        return _out(doc, side, user.get("id"))
 
     @r.post("/memos/files", status_code=201)
     async def upload(file: UploadFile = File(...), user=Depends(get_user)):
@@ -246,12 +295,13 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
     async def reply(mid: str, body: ReplyIn, user=Depends(get_user)):
         side, who, _, m = await _mine(mid, user)
         await _reply(m, body, who)
-        return _out(await _get(mid), side)
+        return _out(await _get(mid), side, user.get("id"))
 
     @r.post("/memos/{mid}/read")
     async def mark_read(mid: str, user=Depends(get_user)):
-        side, _, _, _m = await _mine(mid, user)
-        await M.update_one({"id": mid}, {"$set": {f"{side}_unread": False}})
+        side, _, _, m = await _mine(mid, user)
+        upd = {"$addToSet": {"read_by": user.get("id")}} if m.get("kind") == "internal" else {"$set": {f"{side}_unread": False}}
+        await M.update_one({"id": mid}, upd)
         return {"ok": True}
 
     @r.patch("/memos/{mid}/close")
@@ -260,15 +310,16 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
         if m["status"] != "open":
             raise HTTPException(status_code=409, detail="Memo is already closed")
         await M.update_one({"id": mid}, {"$set": {"status": "closed", "closed_at": now(), "closed_by": who, "close_reason": body.reason.strip(), f"{side}_unread": False}})
-        return _out(await _get(mid), side)
+        return _out(await _get(mid), side, user.get("id"))
 
     @r.patch("/memos/{mid}/reopen")
     async def reopen(mid: str, user=Depends(get_user)):
         _staff(user)
-        if (await _get(mid))["status"] == "open":
+        m = await _get(mid)
+        if m["status"] == "open":
             raise HTTPException(status_code=409, detail="Memo is already open")
-        await M.update_one({"id": mid}, {"$set": {"status": "open", "partner_unread": True, "last_activity_at": now()}, "$unset": {"closed_at": "", "closed_by": "", "close_reason": ""}})
-        return await _get(mid)
+        await M.update_one({"id": mid}, {"$set": {"status": "open", "partner_unread": m.get("kind") != "internal", "read_by": [user.get("id")], "last_activity_at": now()}, "$unset": {"closed_at": "", "closed_by": "", "close_reason": ""}})
+        return _out(await _get(mid), "staff", user.get("id"))
 
     return r
 
