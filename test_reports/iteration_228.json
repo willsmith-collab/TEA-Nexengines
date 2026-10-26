@@ -1,0 +1,26 @@
+{
+  "summary": "Read-only frontend test. Resident profile > Financial > Ledger card for Amber Furr (1cfca123-2931-4e58-aa8c-b5077754e48f, 36 active rows) and the Finance window Resident Ledger. Signed in as QA SA. The Playwright browser runs on UTC (00:17 UTC on 2026-10-26, which is 2026-10-25 in New York). Resident Ledger: ledger-filters sits under the Old/New portal chips. Single groups give the same row counts as the API: rent_cm 7, savings 1, ncn 3, corrections 8. rent_cm+savings gives 8, a true union. Clear resets to 36 and then hides itself. This week filled 2026-10-19..2026-10-25 (18 rows) and This month filled 2026-10-01..2026-10-25 (22 rows), so the earlier time-zone bug is fixed. All dates clears both inputs (36 rows). A custom Aug range gives 10 rows. Filters combine with the source chips (corrections+old 3, +new 5, +all 8) and the view chips (archived 0 shows 'No ledger entries match these filters.'; all 8; active 8). The source-chip counts follow the group filter. Row tools (select/edit/archive/delete) show on filtered rows. Edit opens the form and Cancel closes it, with nothing saved. Finance window LedgerTab: no group chips, presets or date inputs. The bucket select works (savings 9 rows) and paging works (page 2, 25 rows). One bug: when LedgerTab is opened from a ticker highlight, it still sends a hidden date_from/date_to set to that one day, and the user has no way to clear it.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LedgerTab (Finance window, opened from ticker highlight)", "issue": "useState still sets date_from=date_to=highlight day, but the date inputs were removed. Opening from the ticker sent ?bucket=checking&date_from=2026-10-25&date_to=2026-10-25 and showed 2 ROWS. The user cannot widen the range except by going back and opening the resident again. Fix: drop date_from/date_to from LedgerTab's initial state and rely on the highlight scroll, or show a removable 'Showing <day> only' chip.", "selector": "[data-testid=fin-ledger-tab]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "LedgerTab: remove the hidden date_from/date_to set from highlight.created_at, or add a visible way to clear it, now that the date inputs are gone"
+  ],
+  "critical_code_review_comments": [
+    "FinancialTab: the Ledger card tile stat ('N entries') comes from the filtered ledger response. After filtering and going back to the cards, the tile shows the filtered count, not the full count. This is minor.",
+    "FinancialTab: each filter change refetches all 8 requests in the Promise.all (balances, paychecks, savings, expenses, fees, dues). A separate effect for the ledger call would cut down on load.",
+    "The day used for highlight in LedgerTab is created_at.slice(0,10), a UTC date. Late-evening New York entries land on the next day. The backend date_to/date_from are UTC days as well (already reported in iteration_227)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a", "frontend": "95%"},
+  "seed_data_creation": "None (read-only; the edit form was opened and cancelled)",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "UI path: set localStorage nex_token from POST /api/auth/sign-in. Open /admin, fill nds-cap-search with 'campus', click nds-cap-pop-cap_00, fill campus-residents-search, click campus-resident-row-<rid>, then resident-card-financial, then financial-card-ledger. View chips are financial-ledger-filter-active/archived/all (not -view-). Amber Furr API counts: all 36, week(10-19..10-25) 18, month 22, Aug 10, corrections old 3 / new 5. Finance window: click the first nds-ticker-item-fin_*, then fin-ledger-back, then fin-ledger-row-633fe15a-... (Matthew Hart, 102 rows)."
+}

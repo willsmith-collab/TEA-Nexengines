@@ -1016,3 +1016,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 — Resident Ledger tab filters (iteration 227)
 - LedgerTab.jsx: Date row first (This week / This month / All dates, New York dates) + from/to; combinable chips Rent & CM, Savings deposit & withdraw, NCNs, Corrections. Backend transactions.py GROUPS + groups= param on /fin/residents/{rid}/ledger.
+
+## 2026-06 — Ledger filters moved + deferred weeks add no Line of Credit (iteration 228)
+- Filters moved to Resident profile > Financial > Ledger (shared LedgerFilters.jsx; combine with Active/Archived + Old/New portal chips). Removed from Finance window LedgerTab.
+- finance_engine/defer_loc.py: deferring a week books a "Deferred week" loan correction (reference_type defer_reversal) that takes back that pay period's arrears (only deferred kind, parsed from 'Rent short $X · CM short $Y'); un-deferring voids it. Hooked into POST /fin/flow/dues/{rid}/defer. One-time sweep defer_loc_sweep_v1 (only Amber Furr affected: 2 x $175 for pay period 2026-08-07, LOC 1241.88 -> 891.88).
+- dues._loc_weeks: arrears shown under their pay-period week, voided pairs skipped, defer reversals net against owed. ARREARS_ROWS includes 'Deferred week'.
+- Backlog: LedgerTab hidden date filter when opened from ticker highlight (no way to clear) — LOW.

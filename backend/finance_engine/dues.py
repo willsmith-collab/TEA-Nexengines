@@ -115,7 +115,7 @@ async def _residents(db) -> list:
     return rows
 
 
-ARREARS_ROWS = r"^(Auto-arrears|Partial arrears|Paycheck arrears|Accrued weekly arrears|Legacy balance reconciliation)"
+ARREARS_ROWS = r"^(Auto-arrears|Partial arrears|Paycheck arrears|Accrued weekly arrears|Legacy balance reconciliation|Deferred week)"
 OVR = "resident_weekly_column_overrides"
 
 
@@ -211,11 +211,19 @@ async def ledger_loc(db, rid: str | None = None, upto: date | None = None) -> di
 
 async def _loc_weeks(db, rid: str) -> dict:
     """week Friday → {owed: rolled into the LOC that week, paid: paid toward it} from ledger loan rows (Eastern dates)."""
+    from .defer_loc import REF, period_week  # noqa: PLC0415
     out = defaultdict(lambda: {"owed": 0.0, "paid": 0.0})
-    async for t in db[C["transactions"]].find({"resident_id": rid, "bucket": "loan", "excluded_from_balance": {"$ne": True}}, {"_id": 0, "amount": 1, "direction": 1, "created_at": 1}):
+    async for t in db[C["transactions"]].find({"resident_id": rid, "bucket": "loan", "excluded_from_balance": {"$ne": True}, "voided": {"$ne": True}, "void_of": None},
+                                               {"_id": 0, "amount": 1, "direction": 1, "created_at": 1, "description": 1, "reference_type": 1}):
         d = _et(t["created_at"]) if t.get("created_at") else None
-        if d:
-            out[friday(d)]["owed" if t.get("direction") == "debit" else "paid"] += t.get("amount") or 0
+        arrears = re.match(ARREARS_ROWS, t.get("description") or "")
+        w = (arrears and period_week(t["description"])) or (d and friday(d))
+        if not w:
+            continue
+        if t.get("reference_type") == REF:
+            out[w]["owed"] -= t.get("amount") or 0  # a deferral takes the arrears back off that same week
+        else:
+            out[w]["owed" if t.get("direction") == "debit" else "paid"] += t.get("amount") or 0
     return out
 
 
@@ -442,6 +450,8 @@ def build(db, get_user) -> APIRouter:
             await db[DEFER].update_one(key, {"$setOnInsert": {**key, "by": actor(user), "at": now()}}, upsert=True)
         else:
             await db[DEFER].delete_one(key)
+        from .defer_loc import sync  # noqa: PLC0415
+        await sync(db, user, rid, {w})
         return await _weeks(rid)
 
     return r
