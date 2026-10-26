@@ -117,7 +117,7 @@ export const FloatingWindowsProvider = ({ children }) => {
     const id = `win-${++idRef.current}`;
     const size = DEFAULT_SIZE[kind] || { w: 480, h: 500 };
     const z = bumpZ();
-    if (kind === "fin_reports") {  // one Finance Report: an open one moves to the new period instead of a second copy
+    if (kind === "fin_reports" || kind === "par_memos") {  // one Finance Report: an open one moves to the new period instead of a second copy
       setWindows((ws) => {
         const w = ws.find((x) => x.kind === kind);
         if (w) return ws.map((x) => (x.id === w.id ? { ...x, payload: { ...payload, nonce: Date.now() }, z, minimized: false } : x));

@@ -206,7 +206,7 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
     @r.get("/memos/unread-count")
     async def unread_count(user=Depends(get_user)):
         side, _, p = await _who(user)
-        flt = {"status": "open", f"{side}_unread": True, **({"partner_id": p["id"]} if p else {})}
+        flt = {f"{side}_unread": True, **({"partner_id": p["id"]} if p else {})}
         return {"unread": await M.count_documents(flt), "urgent": await M.count_documents({**flt, "priority": "urgent"})}
 
     @r.get("/memos/partners")
@@ -265,8 +265,9 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
     @r.patch("/memos/{mid}/reopen")
     async def reopen(mid: str, user=Depends(get_user)):
         _staff(user)
-        await _get(mid)
-        await M.update_one({"id": mid}, {"$set": {"status": "open"}, "$unset": {"closed_at": "", "closed_by": "", "close_reason": ""}})
+        if (await _get(mid))["status"] == "open":
+            raise HTTPException(status_code=409, detail="Memo is already open")
+        await M.update_one({"id": mid}, {"$set": {"status": "open", "partner_unread": True, "last_activity_at": now()}, "$unset": {"closed_at": "", "closed_by": "", "close_reason": ""}})
         return await _get(mid)
 
     return r

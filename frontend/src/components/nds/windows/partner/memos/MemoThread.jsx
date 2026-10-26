@@ -54,7 +54,8 @@ const CloseBar = ({ m, side, onSaved }) => {
 export default function MemoThread({ memo, side, onBack, onChanged }) {
   const [m, setM] = useState(memo);
   useEffect(() => { setM(memo); }, [memo]);
-  useEffect(() => { if (memo[`${side}_unread`]) parApi.post(`/memos/${memo.id}/read`).then(onChanged).catch(() => {}); }, [memo.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const unread = memo[`${side}_unread`];
+  useEffect(() => { if (unread) parApi.post(`/memos/${memo.id}/read`).then(onChanged).catch(() => {}); }, [memo.id, unread]); // eslint-disable-line react-hooks/exhaustive-deps
   const saved = (x) => { if (x?.id) setM(x); onChanged(); };
   return (
     <div data-testid="pmemo-thread" className="space-y-4">

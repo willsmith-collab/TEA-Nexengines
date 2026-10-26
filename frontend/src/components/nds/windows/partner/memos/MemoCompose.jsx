@@ -58,7 +58,7 @@ export default function MemoCompose({ side, onDone, onCancel }) {
         </label>
         {staff && (
           <label className="text-[11px] text-nex-muted inline-flex items-center gap-1.5">
-            <input type="checkbox" checked={f.send_text} onChange={set("send_text")} data-testid="pmemo-send-text" /> Text the partner{partner && !partner.has_phone ? " (no phone on file)" : ""}
+            <input type="checkbox" checked={f.send_text && partner?.has_phone !== false} disabled={partner?.has_phone === false} onChange={set("send_text")} data-testid="pmemo-send-text" /> Text the partner{partner && !partner.has_phone ? " (no phone on file)" : ""}
           </label>
         )}
         <GoldButton onClick={send} disabled={!ok || busy} data-testid="pmemo-send" className="ml-auto"><Send className="h-3 w-3" /> Send memo</GoldButton>

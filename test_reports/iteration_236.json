@@ -1,0 +1,39 @@
+{
+  "summary": "Partner Memos feature (new) tested end-to-end. Backend: 16/16 pytest pass. Covered role scoping (staff sees all vs partner sees only own, side field), staff create with file+resident+urgent (sms returned to staff only, status 'no_phone' for QA Partner), partner responses have no sms, upload/download, attachment reuse & foreign-upload rejection (422), bad priority (422), bad partner (404), unread flags flip on create/reply in both directions, unread-count {unread, urgent}, mark read, close by both sides, 409 on double close and reply to closed memo, reopen staff-only (partner 403), cross-partner isolation (list/reply/read/close/file download all 404), partner compose ignores partner_id and goes to own partner, resident scope (out-of-scope resident rejected; with temporary SA assignment resident appears in /memos/residents and links OK; assignment ended afterwards), /memos/partners staff-only (403 partner, no phone leak, has_phone flag), filters status/unread/resident_id, status=bogus 422. Frontend: SA badge + Partner Memos window, compose (partner/resident selects, subject, body, attach, urgent, send-text), thread (subject/urgent/resident pills), reply, file chip opens blob, close w/ reason, reopen, tabs open/closed/all, search, unread-only, urgent icon. Partner desk: badge '1 MEMO · 1 URGENT' -> 0 after opening thread, only own memos, no partner picker / no send-text, reply with attachment, close (no reopen button), new urgent memo; SA badge updated to '1 MEMO · 1 URGENT'. Resident Memo Board (nds-cap-pop-cap_re_memos -> TEST_Video QA) shows resident-partner-memos with row that opens the memo thread. No page errors. All TEST_ data removed, QA Partner has 0 active assignments.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/par/memos/{id}/close + GET /memos/unread-count", "issue": "unread-count only counts status=open. If a partner replies and then closes the memo (or closes a memo with an unread staff reply), staff_unread stays true but the badge never shows it — staff can miss the partner's last message. Consider counting unread regardless of status, or setting the other side unread on close / notifying."},
+      {"endpoint": "PATCH /api/par/memos/{id}/reopen", "issue": "No 409 when memo already open; reopen does not flag the partner side unread / notify partner, so the partner doesn't know a memo was reopened. Response not passed through _out (fine for staff only)."},
+      {"endpoint": "POST /api/par/memos/{id}/replies", "issue": "SMS result of reply notifications is discarded (not stored/returned), so staff can't see whether reply texts were delivered. Orphan uploaded files (never attached) are never cleaned up."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Resident Memo Board -> partner memo row", "issue": "openWindow('par_memos', {memoId}) always opens a NEW Partner Memos window (only fin_reports is de-duplicated), so clicking from a resident with Partner Memos already open stacks duplicate windows. Works, but consider reusing the existing window and navigating to the thread.", "affected_selectors": ["resident-pmemo-{id}"]},
+      {"flow": "Thread view", "issue": "MemoThread only marks read on memo.id change; a new reply arriving via 30s poll while the thread is open stays unread. Thread view also renders blank if the memo is beyond the 500 list cap.", "affected_selectors": ["pmemo-thread"]}
+    ],
+    "design_issues": [
+      {"screen": "Compose (staff)", "issues": ["'Text the partner' checkbox stays checked by default even when label says '(no phone on file)' — consider disabling/unchecking it in that case."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_partner_memos.py", "/app/test_reports/pytest/pytest_partner_memos.xml"],
+  "action_items": [
+    "Optional: make staff unread badge include closed memos with staff_unread=true (or flag other side on close) so partner's last reply before closing isn't missed",
+    "Optional: reopen should 409 when already open and notify/flag partner side",
+    "Optional: de-duplicate par_memos window when opened from resident Memo Board",
+    "Optional: disable 'Text the partner' when partner has no phone"
+  ],
+  "critical_code_review_comments": [
+    "memos.py is clean and well-scoped; partner isolation enforced via _get(mid, partner_id) on every mutating route and file download — verified.",
+    "STAFF_ROLES naming is misleading (it is the list of NON-staff roles) — rename to NON_STAFF_ROLES.",
+    "list_memos to_list(500) with client-side search; fine for MVP but no pagination."
+  ],
+  "updated_files": ["/app/backend/tests/test_partner_memos.py"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "100%"},
+  "seed_data_creation": "Temporary par assignment QA Partner -> test-video-qa-0001 created and ended within the test. All TEST_ memos/files deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run memo tests serially: pytest /app/backend/tests/test_partner_memos.py -n 0 (xdist parallel workers break the shared STATE/cleanup fixture). Resident Memo Board opened via data-testid nds-cap-pop-cap_re_memos then re-memos-picker-search / re-memos-picker-row-{rid}. Auth by setting localStorage nex_token from POST /api/auth/sign-in. Note 'pmemo-unread-' prefix selector also matches 'pmemo-unread-only' checkbox."
+}

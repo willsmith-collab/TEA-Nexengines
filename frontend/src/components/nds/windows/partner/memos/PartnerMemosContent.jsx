@@ -13,6 +13,7 @@ export default function PartnerMemosContent({ win }) {
   const [data, setData] = useState({ side: "staff", memos: [] });
   const [view, setView] = useState(win?.payload?.memoId ? { thread: win.payload.memoId } : "list");
   const [err, setErr] = useState(null);
+  useEffect(() => { if (win?.payload?.memoId) setView({ thread: win.payload.memoId }); }, [win?.payload?.memoId, win?.payload?.nonce]);
   const load = useCallback(() => parApi.get("/memos", { status: view.thread ? "all" : f.status, unread: view.thread ? false : f.unread })
     .then((d) => { setData(d); setErr(null); }).catch((e) => setErr(parErr(e))), [f.status, f.unread, view.thread]);
   useEffect(() => { load(); const t = setInterval(load, 30000); return () => clearInterval(t); }, [load]);
