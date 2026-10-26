@@ -1,0 +1,22 @@
+{
+  "summary": "Tested the week-card 'type the correct amount' feature (action adjust) for Amber Furr, week 2026-10-30, through the API and the UI. Everything requested passed. API: 9/9 validation and auth tests pass without booking any money. Short note, unknown field, same amount ('That's already the amount'), negative or missing target, non-Friday week and a week not on the board all return 422. No auth returns 401/403 and the partner gets 403. UI as super admin: all 6 figures show a pencil (rent_paid, cm_paid, cash_in_hand, loc_owed, loc_paid, savings_to_date). The form has amount, note, Save and Cancel. Save stays disabled with an empty or 4-letter note and turns on at 5 letters. Cancel closes the form and nothing changes. Rent round trip: typing 25 with note 'QA typed test' showed Rent settled $25.00 and Rent short $150.00. LOC owed went $300 -> $275, the week Balance went $2,685 -> $2,660, and the Financial Line of Credit card went $2,685.00 -> $2,660.00 without a reload. The change log showed 'Typed rent paid $0.00 → $25.00' and a 'Correction booked' toast appeared. Typing 0 brought every value back. Balances after the test were identical to the values recorded just before it (checking 538.64, savings 637.34, loan -2685.00, escrow 0, program_fee -583.12). Checking was already 538.64, not the 514.64 in the request, before I made any change.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Week card inline edit", "issues": ["If the amount isn't a valid number (e.g. '$25' or '1,000'), Save just stays disabled and nothing says why. Consider removing '$' and ',' from the input or showing a short hint."]}]
+  },
+  "test_report_links": ["/app/backend/tests/test_week_adjust.py", "/app/test_reports/pytest/week_adjust.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "Not tested: no non-super-admin staff test account is listed in test_credentials.md. In code, EditMoney returns only the value (no pencil) when useIsSuper() is false, and the backend has require_super, so the gating looks right.",
+    "week_fixes.py adjust: the check `body.target is None or body.target < 0 and body.field != 'cash_in_hand'` works only because of operator precedence. Add brackets for readability.",
+    "week_fixes.py adjust does not check that the week is inside the stay (unlike the bucket, waive and reopen actions); it only checks that the week is on the board. Probably intended, but worth confirming."
+  ],
+  "updated_files": ["/app/backend/tests/test_week_adjust.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. The only booked lines are the rent_paid 0->25 and 25->0 pair on Amber's week 2026-10-30, net zero, both with note 'QA typed test'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... pytest tests/test_week_adjust.py -n 0 (no money is booked). UI path: put the sign-in token in localStorage nex_token -> /admin -> nds-cap-search 'campus' -> nds-cap-pop-cap_00 -> campus-residents-search 'Amber' -> campus-resident-row-1cfca123-2931-4e58-aa8c-b5077754e48f -> resident-card-financial -> financial-card-weeks. testids: weekedit-open/amount/note/save/cancel/value-<field>-<week>, flow-duesr-loc-rent-<week>, flow-duesr-fixlog-<week>, financial-balance-loan-value (still visible while the weeks panel is open)."
+}

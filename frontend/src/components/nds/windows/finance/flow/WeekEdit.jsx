@@ -18,14 +18,15 @@ export function EditMoney({ rid, w, field: f, value, className = "text-nex-silve
   if (!sa) return show;
   if (!open) return <>{show}<button type="button" onClick={() => { setAmt(String(value || 0)); setNote(""); setOpen(true); }} aria-label="Type the correct amount" data-testid={`weekedit-open-${id}`}
     className="ml-1 inline-flex align-middle text-nex-muted hover:text-nex-gold"><Pencil className="h-3 w-3" /></button></>;
+  const num = Number(String(amt).replace(/[$,\s]/g, ""));
   const save = async () => {
     setBusy(true);
     try {
-      await finApi.post(`/flow/dues/${rid}/fix`, { action: "adjust", week: w.week_ending, field: f, target: Number(amt), note });
+      await finApi.post(`/flow/dues/${rid}/fix`, { action: "adjust", week: w.week_ending, field: f, target: num, note });
       toast.success("Correction booked"); setOpen(false); onDone?.(); window.dispatchEvent(new CustomEvent("fin:money-changed"));
     } catch (e) { toast.error(e?.response?.data?.detail || "Couldn't save"); } finally { setBusy(false); }
   };
-  const ok = amt !== "" && !Number.isNaN(Number(amt)) && (note.match(/[A-Za-z]/g) || []).length >= 5;
+  const ok = amt !== "" && !Number.isNaN(num) && (note.match(/[A-Za-z]/g) || []).length >= 5;
   return (
     <span className="inline-flex flex-wrap items-center gap-1 align-middle" data-testid={`weekedit-form-${id}`}>
       <input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value)} className={`${field} w-20 text-right`} data-testid={`weekedit-amount-${id}`} autoFocus />

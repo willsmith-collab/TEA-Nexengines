@@ -1048,3 +1048,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Cash in Hand explainer + week-board toolbar (iteration 234)
 - GET /api/fin/flow/placement/{rid}/cash/{week}: lines behind the week's Cash in Hand figure (paycheck-linked checking rows, same mapping as dues._week_cash_map), other checking lines that week, Unplaced remainders, total/unexplained. CashExplain.jsx under each week's Cash in Hand (tap row → RowTools for super admins).
 - Week board toolbar: 'Log paycheck' and 'Move money' buttons (FixWeek with label/first/testid) so everything is done from 'Every week of the stay'.
+
+## 2026-06 — Week card hand-typed amounts (iteration 235)
+- Super admin pencil on Rent settled, CM settled, Cash in Hand, LOC owed, LOC paid, Savings (WeekEdit.jsx). Saves POST /fin/flow/dues/{rid}/fix action 'adjust' → one dated correction line (reference_type dues_week_adjust, dues_week, adj_field) for the difference; Rent/CM count as paid that week (apply_moves); LOC typed lines classify by adj_field (_loc_weeks, piece 'Typed on card'); Cash in Hand typed lines count in the week figure. week_loc._void now copies dues_week/adj_field.
+- Paycheck logged is not typeable (it's the paycheck record, not a money line).
