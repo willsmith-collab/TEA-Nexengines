@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from .common import C, actor, derive_balances, now, post_row, require_super
 from .dues import CM, DEFER, FIXES, RENT, _residents, friday, weeks_for
-from .week_loc import _void, arrived_at
+from .week_loc import _void, arrived_at, charged_at
 
 BUCKET = {"rent": "escrow", "cm": "program_fee"}
 LABEL = {"rent": "rent", "cm": "case management"}
@@ -21,7 +21,7 @@ BUCKETS = {"checking": "Cash in Hand", "savings": "Savings", "loan": "Line of Cr
 
 
 class FixIn(BaseModel):
-    action: Literal["move", "waive", "reopen", "bucket"]
+    action: Literal["move", "waive", "reopen", "bucket", "adjust"]
     week: Optional[str] = None
     source_week: Optional[str] = None
     target_week: Optional[str] = None
@@ -33,6 +33,18 @@ class FixIn(BaseModel):
     to_bucket: Optional[str] = None
     amount: float = 0
     preview: bool = False
+    field: Optional[str] = None
+    target: Optional[float] = None
+
+
+# week-card number → (bucket, direction that raises it, label). Rent / CM settled also count as paid that week.
+ADJUST = {"rent_paid": ("escrow", "credit", "Rent settled"), "cm_paid": ("program_fee", "credit", "Case mgmt settled"),
+          "loc_owed": ("loan", "debit", "LOC owed"), "loc_paid": ("loan", "credit", "LOC paid"),
+          "cash_in_hand": ("checking", "credit", "Cash in Hand"), "savings_to_date": ("savings", "credit", "Savings")}
+
+
+def money_s(v: float) -> str:
+    return f"${v:,.2f}"
 
 
 class MoveRow(BaseModel):
@@ -140,7 +152,31 @@ def build(db, get_user) -> APIRouter:
         fid, who, ts = str(uuid.uuid4()), actor(user), now()
         doc = {"id": fid, "resident_id": rid, "action": body.action, "note": note, "by": who, "at": ts}
 
-        if body.action == "bucket":
+        if body.action == "adjust":
+            w = _fri(body.week, "week")
+            wk = w.isoformat()
+            spec = ADJUST.get(body.field or "")
+            if not spec:
+                raise HTTPException(status_code=422, detail="Pick a number on the week card to change")
+            if body.target is None or body.target < 0 and body.field != "cash_in_hand":
+                raise HTTPException(status_code=422, detail="Type the correct amount")
+            b0 = await weeks_for(db, rid)
+            row = next((y for y in b0["weeks_detail"] if y["week_ending"] == wk), None)
+            if not row:
+                raise HTTPException(status_code=422, detail="That week isn't on this resident's board")
+            delta = round(body.target - (row.get(body.field) or 0), 2)
+            if abs(delta) < 0.005:
+                raise HTTPException(status_code=422, detail="That's already the amount")
+            bucket, up, label = spec
+            weeks = {y["week_ending"] for y in b0["weeks_detail"] if y["week_ending"] >= wk}
+            before = _snap(b0, weeks)
+            d = up if delta > 0 else ("debit" if up == "credit" else "credit")
+            at = charged_at(w) if body.field == "loc_owed" else arrived_at(w)
+            t = await post_row(db, user, resident_id=rid, type="correction", bucket=bucket, amount=abs(delta), direction=d,
+                               description=f"Week card correction · {label} {money_s(row.get(body.field) or 0)} → {money_s(body.target)} · week ending {wk} · {note}",
+                               reason=note, reference_id=fid, reference_type="dues_week_adjust", dues_week=wk, adj_field=body.field, created_at=at)
+            doc.update(week=wk, field=body.field, target=round(body.target, 2), was=round(row.get(body.field) or 0, 2), delta=delta, txn_ids=[t["id"]])
+        elif body.action == "bucket":
             w = _fri(body.week, "week")
             if w.isoformat() not in stay:
                 raise HTTPException(status_code=422, detail="That week isn't in this resident's stay")

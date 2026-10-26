@@ -13,6 +13,7 @@ import { useAuth } from "@/lib/auth";
 import { FixLog, FixWeek } from "@/components/nds/windows/finance/flow/FixWeek";
 import { PlacementPanel } from "@/components/nds/windows/finance/flow/PlacementPanel";
 import { CashExplain } from "@/components/nds/windows/finance/flow/CashExplain";
+import { EditMoney } from "@/components/nds/windows/finance/flow/WeekEdit";
 
 const PanelBtn = ({ onClick, testid, label = "Financial page" }) => (
   <button type="button" onClick={(e) => { e.stopPropagation(); onClick(); }} data-testid={testid}
@@ -165,11 +166,11 @@ function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name }) {
     <div data-testid={`flow-duesr-week-${w.week_ending}`} className={`p-3 rounded-md border text-sm space-y-1.5 ${short ? "border-amber-400/30 bg-amber-500/[0.04]" : "border-white/10"}`}>
       <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1">Week ending {day(w.week_ending)}</span>
         {!w.due ? <Chip tone="grey">Outside stay</Chip> : w.rent_waived && w.cm_waived ? <Chip tone="green">Cleared · waived</Chip> : offR && offC ? <Chip tone="blue">Deferred · not owed, not paid</Chip> : short ? <Chip tone="yellow">{w.paycheck ? "Short" : "No pay"} · on credit</Chip> : pending ? <Chip tone="blue">Awaiting employer</Chip> : <Chip tone="green">Covered</Chip>}</div>
-      <div className="grid grid-cols-2 gap-2 text-xs text-nex-muted"><span>Rent settled <span className="font-mono text-nex-silver">{money(w.rent_paid)}</span>{w.rent_pending > 0 && <span className="text-sky-300"> + {money(w.rent_pending)} pending</span>}</span>
-        <span>Case mgmt settled <span className="font-mono text-nex-silver">{money(w.cm_paid)}</span>{w.cm_pending > 0 && <span className="text-sky-300"> + {money(w.cm_pending)} pending</span>}</span>
+      <div className="grid grid-cols-2 gap-2 text-xs text-nex-muted"><span>Rent settled <EditMoney rid={rid} w={w} field="rent_paid" value={w.rent_paid} onDone={onDone} />{w.rent_pending > 0 && <span className="text-sky-300"> + {money(w.rent_pending)} pending</span>}</span>
+        <span>Case mgmt settled <EditMoney rid={rid} w={w} field="cm_paid" value={w.cm_paid} onDone={onDone} />{w.cm_pending > 0 && <span className="text-sky-300"> + {money(w.cm_pending)} pending</span>}</span>
         {w.due && <><span>Rent behind to date <span className={`font-mono ${w.rent_balance > 0 ? "text-amber-200" : "text-emerald-300"}`}>{money(w.rent_balance)}</span></span><span>CM behind to date <span className={`font-mono ${w.cm_balance > 0 ? "text-amber-200" : "text-emerald-300"}`}>{money(w.cm_balance)}</span></span></>}
         <span>Paycheck logged <span className="font-mono text-nex-silver" data-testid={`flow-duesr-paycheck-logged-${w.week_ending}`}>{money(w.paycheck_logged || 0)}</span></span>
-        <span>Cash in Hand <span className="font-mono text-nex-silver" data-testid={`flow-duesr-cash-in-hand-${w.week_ending}`}>{money(w.cash_in_hand || 0)}</span></span></div>
+        <span>Cash in Hand <span data-testid={`flow-duesr-cash-in-hand-${w.week_ending}`}><EditMoney rid={rid} w={w} field="cash_in_hand" value={w.cash_in_hand} onDone={onDone} /></span></span></div>
       <CashExplain rid={rid} w={w} onChanged={onDone} />
       {(w.invoices?.length > 0 || w.source === "paycheck" || w.override) && <div className="text-[10px] font-mono text-nex-muted break-words" data-testid={`flow-duesr-source-${w.week_ending}`}>
         {w.source === "paycheck" ? "From logged paycheck" : w.source === "override" ? "Old-site amount" : w.invoices.map((i) => `#${i.number} ${money(i.amount)}${i.settled ? "" : " (pending)"}`).join(" · ")}{w.override && w.source !== "override" ? " · old-site amount" : ""}</div>}
@@ -177,12 +178,12 @@ function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name }) {
       <WentTo w={w} />
       {w.refs?.length > 0 && <div className="text-[10px] font-mono text-sky-200/80 break-words" data-testid={`flow-duesr-moved-${w.week_ending}`}>{w.refs.map((r) => r.label).join(" · ")}</div>}
       <div className="grid grid-cols-4 gap-2 text-[11px] text-nex-muted pt-1 border-t border-white/5" data-testid={`flow-duesr-loc-${w.week_ending}`}>
-        <span>LOC owed <span className="font-mono text-amber-200" data-testid={`flow-duesr-loc-owed-${w.week_ending}`}>{money(w.loc_owed)}</span></span>
-        <span>LOC paid <span className="font-mono text-emerald-300" data-testid={`flow-duesr-loc-paid-${w.week_ending}`}>{money(w.loc_paid)}</span></span>
-        <span>Savings <span className="font-mono text-sky-200" data-testid={`flow-duesr-savings-${w.week_ending}`}>{money(w.savings_to_date || 0)}</span></span>
+        <span>LOC owed <span data-testid={`flow-duesr-loc-owed-${w.week_ending}`}><EditMoney rid={rid} w={w} field="loc_owed" value={w.loc_owed} className="text-amber-200" onDone={onDone} /></span></span>
+        <span>LOC paid <span data-testid={`flow-duesr-loc-paid-${w.week_ending}`}><EditMoney rid={rid} w={w} field="loc_paid" value={w.loc_paid} className="text-emerald-300" onDone={onDone} /></span></span>
+        <span>Savings <span data-testid={`flow-duesr-savings-${w.week_ending}`}><EditMoney rid={rid} w={w} field="savings_to_date" value={w.savings_to_date} className="text-sky-200" onDone={onDone} /></span></span>
         <span>Balance <span className="font-mono text-nex-silver" data-testid={`flow-duesr-loc-balance-${w.week_ending}`}>{money(w.loc_balance)}</span></span></div>
       {w.loc_owed > 0 && <div className="flex flex-wrap gap-x-3 text-[10px] font-mono text-nex-muted" data-testid={`flow-duesr-loc-pieces-${w.week_ending}`}>
-        {[["rent", "Rent short", w.week_rent_owed], ["cm", "CM short", w.week_cm_owed], ["ncn", "NCN & penalties", w.loc_ncn], ["behalf", "Paid on behalf", w.loc_behalf]].map(([k, l, v]) => (
+        {[["rent", "Rent short", w.week_rent_owed], ["cm", "CM short", w.week_cm_owed], ["ncn", "NCN & penalties", w.loc_ncn], ["behalf", "Paid on behalf", w.loc_behalf], ...(w.loc_typed ? [["typed", "Typed on card", w.loc_typed]] : [])].map(([k, l, v]) => (
           <span key={k} data-testid={`flow-duesr-loc-${k}-${w.week_ending}`} className={v > 0 ? "text-amber-200/80" : ""}>{l} {money(v || 0)}</span>))}</div>}
       {w.due && <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-white/5">
         {w.rent_waived ? <span className="text-[11px] text-emerald-300">Rent cleared</span> : <DeferBox on={w.rent_deferred} label="rent" busy={busy} onToggle={() => onDefer(w, "rent", !w.rent_deferred)} testid={`flow-duesr-defer-rent-${w.week_ending}`} />}

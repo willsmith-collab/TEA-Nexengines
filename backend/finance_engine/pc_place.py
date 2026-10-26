@@ -164,7 +164,7 @@ def build(db, get_user) -> APIRouter:
         figure, other = [], []
         for t in rows:
             row = {**t, "label": label(t), "signed": signed(t), "archived": bool(t.get("archived") or t.get("excluded_from_balance"))}
-            if t.get("reference_id") in mine:
+            if t.get("reference_id") in mine or (t.get("reference_type") == "dues_week_adjust" and t.get("dues_week") == week):
                 figure.append(row)
             elif t.get("reference_id") not in recv and t.get("created_at") and friday(_et(t["created_at"])) == wk:
                 other.append(row)
@@ -180,7 +180,7 @@ def build(db, get_user) -> APIRouter:
 
 def label(t: dict) -> str:
     rt, ty, d = t.get("reference_type") or "", t.get("type") or "", (t.get("description") or "").lower()
-    return ("Moved by staff" if rt in ("dues_week_bucket", "resident_move") or ty == "transfer" else "Paycheck correction" if rt == "paycheck_correction"
+    return ("Typed on the week card" if rt == "dues_week_adjust" else "Moved by staff" if rt in ("dues_week_bucket", "resident_move") or ty == "transfer" else "Paycheck correction" if rt == "paycheck_correction"
             else "Paycheck placement" if ty == "paycheck_split" or rt in ("fin_paychecks", "legacy:paycheck_backfill") else "Advance" if "advance" in ty or "advance" in d
             else "NCN penalty" if "ncn" in d or "restitution" in d else "Weekly charge" if ty == "assessment" else "Correction" if ty == "correction"
             else ty.replace("_", " ").capitalize() or "Ledger line")

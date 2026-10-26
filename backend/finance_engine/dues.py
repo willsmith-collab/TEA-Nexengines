@@ -195,8 +195,16 @@ async def apply_moves(db, out, rid: str | None = None, extra: list | None = None
         v["refs"].append({"kind": "paycheck", "waiting": wait, "id": p["id"], "label": f"{p.get('employer') or 'Paycheck'} · gross ${p.get('gross_amount') or 0:,.2f} · logged in Fix this week",
                           "rent": sp.get("rent", 0) or 0, "cm": sp.get("case_management", 0) or 0})
         v["source"] = v["source"] or "paycheck"
-    found = await db[FIXES].find({**({"resident_id": rid} if rid else {}), "action": {"$in": ["move", "bucket"]}, "undone": {"$ne": True}}, {"_id": 0}).to_list(5000)
+    found = await db[FIXES].find({**({"resident_id": rid} if rid else {}), "action": {"$in": ["move", "bucket", "adjust"]}, "undone": {"$ne": True}}, {"_id": 0}).to_list(5000)
     for m in found + list(extra or []):
+        if m["action"] == "adjust":
+            k = {"rent_paid": "rent", "cm_paid": "cm"}.get(m["field"])
+            if k:  # a typed Rent / CM settled amount counts as paid that week
+                v = out[m["resident_id"]][date.fromisoformat(m["week"])]
+                v[k] += m["delta"]
+                v["refs"].append({"kind": "adjusted", "id": m["id"], "label": f"Typed by staff · {'rent' if k == 'rent' else 'case management'} {m['was']:,.2f} → {m['target']:,.2f}", "rent": 0.0, "cm": 0.0})
+                v["source"] = v["source"] or "moved"
+            continue
         if m["action"] == "bucket":
             v = out[m["resident_id"]][date.fromisoformat(m["week"])]
             for b, sign in ((m["to_bucket"], 1), (m["from_bucket"], -1)):
@@ -238,7 +246,7 @@ async def _other_loan(db, rid: str | None = None) -> list:
     from .week_loc import REF, replaced  # noqa: PLC0415
     rows = await db[C["transactions"]].find({**({"resident_id": rid} if rid else {"resident_id": {"$ne": None}}), "bucket": "loan", "excluded_from_balance": {"$ne": True},
                                              "voided": {"$ne": True}, "void_of": None, "reference_type": {"$ne": REF}},
-                                            {"_id": 0, "resident_id": 1, "amount": 1, "direction": 1, "created_at": 1, "description": 1, "reference_type": 1}).to_list(50000)
+                                            {"_id": 0, "resident_id": 1, "amount": 1, "direction": 1, "created_at": 1, "description": 1, "reference_type": 1, "adj_field": 1}).to_list(50000)
     return [t for t in rows if t.get("created_at") and not replaced(t)]
 
 
@@ -247,9 +255,15 @@ PEN_ROW = re.compile(r"^(Restitution Fee|NCN|Penalty added to line of credit)")
 
 def _loc_weeks(rows: list) -> dict:
     """week Friday → {owed, paid, ncn, behalf} from the non-week LOC rows, by their Eastern date."""
-    out = defaultdict(lambda: {"owed": 0.0, "paid": 0.0, "ncn": 0.0, "behalf": 0.0})
+    out = defaultdict(lambda: {"owed": 0.0, "paid": 0.0, "ncn": 0.0, "behalf": 0.0, "typed": 0.0})
     for t in rows:
         v, a = out[friday(_et(t["created_at"]))], t.get("amount") or 0
+        if t.get("adj_field") in ("loc_owed", "loc_paid"):  # typed on the week card: lowering a figure lowers that same figure
+            s = 1 if t["direction"] == ("debit" if t["adj_field"] == "loc_owed" else "credit") else -1
+            v["owed" if t["adj_field"] == "loc_owed" else "paid"] += s * a
+            if t["adj_field"] == "loc_owed":
+                v["typed"] += s * a
+            continue
         if t["direction"] == "debit":
             v["owed"] += a
             v["ncn" if PEN_ROW.match(t.get("description") or "") else "behalf"] += a
@@ -367,6 +381,9 @@ async def _week_cash_map(db, rid: str) -> tuple:
     async for t in db[C["transactions"]].find({"resident_id": rid, "bucket": "checking", "excluded_from_balance": {"$ne": True}, "reference_id": {"$in": list(recv)}},
                                               {"_id": 0, "amount": 1, "direction": 1, "reference_id": 1}):
         cash[recv[t["reference_id"]]] += t["amount"] if t["direction"] == "credit" else -t["amount"]
+    async for t in db[C["transactions"]].find({"resident_id": rid, "bucket": "checking", "excluded_from_balance": {"$ne": True}, "reference_type": "dues_week_adjust"},
+                                              {"_id": 0, "amount": 1, "direction": 1, "dues_week": 1}):
+        cash[date.fromisoformat(t["dues_week"])] += t["amount"] if t["direction"] == "credit" else -t["amount"]  # typed on the week card
     return logged, cash, recv
 
 
@@ -417,11 +434,11 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
         if due:
             br += (0 if dr else RENT) - v["rent"] - v["rent_pending"]
             bc += (0 if dc else CM) - v["cm"] - v["cm_pending"]
-        o, pw = lw.get(w, {"owed": 0.0, "paid": 0.0, "ncn": 0.0, "behalf": 0.0}), lp.get(w) or {"rent_owed": 0, "cm_owed": 0, "rent_repaid": 0, "cm_repaid": 0}
+        o, pw = lw.get(w, {"owed": 0.0, "paid": 0.0, "ncn": 0.0, "behalf": 0.0, "typed": 0.0}), lp.get(w) or {"rent_owed": 0, "cm_owed": 0, "rent_repaid": 0, "cm_repaid": 0}
         lo = {"owed": o["owed"] + pw["rent_owed"] + pw["cm_owed"], "paid": o["paid"] + pw["rent_repaid"] + pw["cm_repaid"]}
         lb += lo["owed"] - lo["paid"]
         rows.append({"week_rent_owed": pw["rent_owed"], "week_cm_owed": pw["cm_owed"], "week_rent_repaid": pw["rent_repaid"], "week_cm_repaid": pw["cm_repaid"],
-                     "loc_other_owed": round(o["owed"], 2), "loc_other_paid": round(o["paid"], 2), "loc_ncn": round(o["ncn"], 2), "loc_behalf": round(o["behalf"], 2),
+                     "loc_other_owed": round(o["owed"], 2), "loc_other_paid": round(o["paid"], 2), "loc_ncn": round(o["ncn"], 2), "loc_behalf": round(o["behalf"], 2), "loc_typed": round(o["typed"], 2),
                      "paycheck_logged": round(logged.get(w, 0.0), 2), "cash_in_hand": round(cash.get(w, 0.0), 2),
                      "paychecks_went": went.get(w.isoformat(), []), "savings_to_date": round(sum(a for d_, a in sav if d_ <= w), 2),"week_ending": w.isoformat(), "due": due, "paycheck": bool(v["source"]), "source": v["source"], "override": bool(v.get("override")),
                      "invoices": v["invoices"], "rent_deferred": dr, "cm_deferred": dc, "rent_waived": (w, "rent") in waived, "cm_waived": (w, "cm") in waived,

@@ -69,7 +69,7 @@ export function FixWeek({ rid, w, weeks, name, onDone, label = "Fix this week", 
 }
 
 const NAMES = Object.fromEntries(BUCKETS);
-const what = (x) => (x.action === "bucket" ? `Moved ${money(x.amount)} ${NAMES[x.from_bucket]} → ${NAMES[x.to_bucket]}` : x.action === "move" ? `Moved ${money(x.rent)} rent / ${money(x.cm)} CM from ${day(x.source_week)} to ${day(x.target_week)}${x.undeferred?.length ? " · settled the deferral" : ""}`
+const what = (x) => (x.action === "adjust" ? `Typed ${x.field.replace(/_/g, " ")} ${money(x.was)} → ${money(x.target)}` : x.action === "bucket" ? `Moved ${money(x.amount)} ${NAMES[x.from_bucket]} → ${NAMES[x.to_bucket]}` : x.action === "move" ? `Moved ${money(x.rent)} rent / ${money(x.cm)} CM from ${day(x.source_week)} to ${day(x.target_week)}${x.undeferred?.length ? " · settled the deferral" : ""}`
   : `${x.action === "waive" ? "Cleared (waived)" : "Re-opened"} ${x.kinds.map((k) => (k === "rent" ? "rent" : "case mgmt")).join(" + ")}`);
 
 /** The change log on one week row: who, when, what it was, what it is now. */

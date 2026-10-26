@@ -61,7 +61,7 @@ async def _void(db, t: dict, why: str) -> None:
     row = await post_row(db, SYS, resident_id=t["resident_id"], type="correction", bucket=t["bucket"], amount=t["amount"],
                          direction="credit" if t["direction"] == "debit" else "debit", description=f"Void · {t.get('description') or ''}"[:300],
                          reference_id=t.get("reference_id"), reference_type=t.get("reference_type"), reason=why, original_txn_id=t["id"], void_of=t["id"],
-                         created_at=t["created_at"])
+                         created_at=t["created_at"], **{k: t[k] for k in ("dues_week", "adj_field") if t.get(k)})
     await db[C["transactions"]].update_one({"id": t["id"]}, {"$set": {"voided": True, "voided_by_txn": row["id"]}})
     async for p in db[C["transactions"]].find({"pair_of": t["id"], "voided": {"$ne": True}}, {"_id": 0}):
         await _void(db, p, why)
