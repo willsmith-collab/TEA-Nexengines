@@ -48,7 +48,7 @@ export function FixWeek({ rid, w, weeks, name, onDone }) {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-nex-silver" data-testid="fixw-resident">{name}</span><span className="text-nex-muted">·</span>
               {step === "pay" ? <select value={wk} onChange={(e) => setWk(e.target.value)} data-testid="fixw-week" className={field}>
-                {weeks.filter((y) => y.due).map((y) => <option key={y.week_ending} value={y.week_ending}>Week ending {day(y.week_ending)}</option>)}</select>
+                {weeks.filter((y) => y.due).map((y) => <option key={y.week_ending} value={y.week_ending}>{`Week ending ${day(y.week_ending)}`}</option>)}</select>
                 : <span data-testid="fixw-week-label">Week ending {day(wk)}</span>}
             </div>
             {step === "pay" ? <>

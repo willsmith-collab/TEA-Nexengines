@@ -1,0 +1,71 @@
+{
+  "summary": "I retested the flow that failed in iteration_231, end to end in the UI on Amber Furr's 10/30 week, then reversed it. FIXED: I logged a $200 paycheck through Fix this week (auto split CM 125 / Rent 75). Step 2 now shows Rent short $100 and CM short $0, and suggests exactly one row: Cash in Hand -> Rent $100, note 'Fix week ending Oct 30'. I changed the amount to 50 and applied it. The toast said '1 move applied' and the dialog closed. The 10/30 row then showed Rent short $50 and CM short $0, Paycheck logged $200, LOC owed $50, and the audit line '$50.00 Cash in Hand -> Rent · Fix week ending Oct 30'. The Cash in Hand card dropped from $743.53 to $693.53 without a reload. Line of Credit was $2,393.44 in all three places: the board, the Financial page loan card and GET /api/fin/flow/dues?week=2026-10-30. FAIL: the requested reversal (Rent -> Cash in Hand $50 through 'No paycheck this week, just move money') is blocked in the UI with the row error 'Rent only has $0.00.'. The API also returns 422 'Rent only has $-0.00', both before and after voiding the paycheck. The 'Move more than owed?' tick never appears. Voiding the paycheck through void-posted returned 200. To get back to the baseline, I undid the QA move the same way the batch rollback does (I voided its 2 transactions and set the fix to undone=true) using /app/backend/tests/fixw_cleanup_232.py. The final balances match the targets: checking 743.53, savings 200.33, loan -2643.44, escrow 0, program_fee 0, and LOC 2643.44 on both the board and the dues endpoint.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/fin/flow/dues/{rid}/fix/moves (and /fix action=bucket)",
+        "issue": "A Cash in Hand -> Rent move can't be undone with Fix this week. After any move into Rent, the weekly LOC re-sync (the Weekly Rent fee assessment plus the 'Weekly LOC · Rent unpaid' rows at 2026-10-26T04:01) brings escrow back to 0 on the ledger. The pre-check (derive_balances: bal['escrow'] >= amount) then rejects every Rent -> Cash/Savings/LOC move with 'Rent only has $0.00'. Iteration_231's reversal only worked because of the old bug, where 75 of escrow was never used up. Staff can't correct a wrong Cash -> Rent or CM move, and the fixes API has no undo endpoint.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "POST /fix/moves error text",
+        "issue": "max(bal[src], 0) with bal = -0.0 gives -0.0, so the message reads 'Rent only has $-0.00'. Use max(round(x,2),0)+0.0 or abs on zero."
+      },
+      {
+        "endpoint": "GET /api/fin/residents/{rid}/balances right after POST /paychecks/{pid}/void-posted",
+        "issue": "Right after the void, balances showed escrow -75 / program_fee -125 / loan -2393.44 while line_of_credit was 2593.44. The weekly LOC re-sync only runs on the next dues board GET, so balances read in between don't match. This fixed itself on the next GET of /flow/dues/{rid}."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "FixMoves step 2 (move out of Rent/CM)",
+        "issue": "Rent -> Cash in Hand $50 on 10/30 shows 'Rent only has $0.00.' and Apply is disabled. This is the same root cause as the backend issue: the Rent bucket is always 0 after the week's fee consumes it, so 'Move more than owed?' never shows.",
+        "selector": "[data-testid='fixw-move-error-0']",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Fix this week Step 1",
+        "issues": [
+          "React warning in the console: a <span> inside an <option> (fixw-week select, FixWeek.jsx line 51). It is most likely caused by the visual-edit wrapper, but you can avoid it by rendering the option label as a plain string."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/fixw_helper.py",
+    "/app/backend/tests/fixw_token.py",
+    "/app/backend/tests/fixw_cleanup_232.py"
+  ],
+  "action_items": [
+    "Allow moves out of Rent or Case Management for a week up to what that week settled (rent_paid / cm_paid on the board), not up to the raw escrow/program_fee ledger balance, which the weekly fee always brings back to 0. Or simulate the weekly LOC re-sync, the same way fix() already simulates it with weeks_for(sim=...), before checking the balance. Then re-verify on Amber 10/30: Cash -> Rent $50 followed by Rent -> Cash $50 should return to checking 743.53 / loan -2643.44.",
+    "Or add an Undo for a fix-log entry (void its txn_ids and set undone=true, which the batch rollback already does) and show it on the flow-duesr-fix-entry rows.",
+    "Fix the '$-0.00' in the 'only has' message.",
+    "(Optional) Run the weekly LOC re-sync right after a paycheck void (and other ledger writes), so /balances isn't briefly out of line with line_of_credit."
+  ],
+  "critical_code_review_comments": [
+    "The pre-check in week_fixes.fix_moves (and fix) uses derive_balances for escrow/program_fee. Those buckets are virtual for the current week because the assessment consumes them, so every move out of Rent or CM is rejected after the re-sync.",
+    "dues.apply_moves now adds for_week paychecks after the statements, and _paid skips them (for_week None filter). Verified on 10/30: week_rent_owed 100 -> 50 after the move, cm 0, LOC matches the ledger.",
+    "Paychecks logged through Fix this week have vendor_status 'waiting', so the row shows 'Rent settled $50 + $75 pending'. Shortages already treat pending as paid (Rent short $50), which is fine, but staff may find 'pending' plus 'short' confusing."
+  ],
+  "updated_files": [
+    "/app/backend/tests/fixw_token.py",
+    "/app/backend/tests/fixw_cleanup_232.py"
+  ],
+  "success_rate": {
+    "backend": "80% (for_week paycheck settles the week; the move out of Rent is blocked)",
+    "frontend": "85% (all step-2 numbers, suggestion, apply, row update, audit line, live cards and LOC 3-way match pass; reverse move blocked)"
+  },
+  "test_credentials": "QA Super Admin qa.sa@theexchangealliance.org PIN 246810 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "None kept. Paycheck dbe0529a-b74d-4ebe-90f6-698d6e093103 ($200, for_week 2026-10-30) was created and then voided via void-posted ('QA test reversed'). Fix 5a24bc2e-41e2-4aa2-8e9c-089b872ab229 ($50 Cash->Rent 10/30, 'Fix week ending Oct 30') was undone: its 2 txns were voided and undone=true was set with reason 'QA test reversed (iteration 232)'. Its audit line no longer counts. Final: checking 743.53, savings 200.33, loan -2643.44, escrow 0, program_fee 0, LOC 2643.44.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Amber rid 1cfca123-2931-4e58-aa8c-b5077754e48f. Fixes router prefix: /api/fin/flow/dues/{rid}/fix/moves. For the UI, set the token from fixw_token.py in localStorage nex_token, then /admin -> nds-cap-search 'campus' -> nds-cap-pop-cap_00 -> campus-residents-search 'Amber' -> campus-resident-row-<rid> -> resident-card-financial -> financial-card-weeks -> flow-duesr-fix-2026-10-30. Cards: financial-balance-<bucket>-value. The weekly LOC re-sync (week_loc) runs lazily on the dues board GET and keeps escrow/program_fee at 0. That is why Rent->Cash fails. Once fixed, retest the reversal, then run fixw_helper.py 2026-10-30 to confirm the baseline.",
+  "rca of the issue": "Reverse move blocked. Repro: Cash->Rent $50 on 10/30, then Rent->Cash $50 gives 422 'Rent only has $-0.00'. Cause: post-move, week_loc re-sync voids the prior 'Weekly LOC · Rent unpaid' row and re-posts it smaller (e.g. loan debit 50 / escrow credit 50), and the 'Weekly Rent fee' assessment debits escrow 175, so escrow is 0 again. fix_moves validates src amounts against derive_balances, so escrow/program_fee are always 0 for a settled week. Fix: validate against the week's settled amount, or simulate the re-sync before checking."
+}

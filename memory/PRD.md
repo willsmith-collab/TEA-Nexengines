@@ -1031,3 +1031,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - NCN: new NCNs go straight to LOC in their week (loans.straight_to_loc). ncn_backfill.py (Amber Furr only, approved): 19 × $10 NCN + $20 demerit → Amber LOC $2,643.44.
 - Switch-over log in sys_migrations key week_loc_v1 (40 active residents changed; total 21,309.00 → 42,772.10 at switch).
 - Known: case manager gets 404 assigning NCN on incidents they didn't file (inc_scope) — pre-existing. Other residents may also be missing NCN fees (user chose Amber only for now).
+
+## 2026-06 — Fix this week = Log paycheck → Move money (iterations 231–232)
+- FixWeek.jsx: super-admin 2-step dialog. Step 1 reuses StaffLogPaycheck (new optional props week, onSaved; prefill period Sat→Fri, for_week sent) with week select, resident name, summary, deferred and already-logged notes, 'No paycheck this week, just move money'. Step 2 FixMoves.jsx: week numbers, suggested Cash in Hand → CM then → Rent rows, editable/add/remove, per-row errors, 'Move more than owed?' tick, Apply (all or nothing) / Skip; 'This week is covered.' state. Closing refreshes the week board and FinancialTab (event fin:money-changed).
+- Old Fix this week options (move payment between weeks, waive/re-open deferral) were replaced per user request; backend /fix still supports them.
+- waterfall.needs(rid, week): week-first (that week's CM, then Rent, then LOC) — applies to Log Paycheck everywhere (user: 'always current first then LOC').
+- paychecks: for_week → self_reported_at in that week; dues.apply_moves adds for_week paychecks after statement overrides (they settle the picked week even in statement months).
+- week_fixes: POST /fin/flow/dues/{rid}/fix/moves batch (validates all with running balances, rolls back on failure); Rent/CM as source can give back what was paid toward that week.

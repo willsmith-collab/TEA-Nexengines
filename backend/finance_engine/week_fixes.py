@@ -80,6 +80,15 @@ def build(db, get_user) -> APIRouter:
         require_super(user, "see week fixes")
         return {"fixes": await db[FIXES].find({"resident_id": rid}, {"_id": 0}).sort("at", -1).to_list(500)}
 
+    async def _avail(rid: str, wk: str) -> dict:
+        """Bucket balances; Rent / CM can also give back what was paid toward this week (the weekly charge already used it)."""
+        bal = dict(await derive_balances(rid, db))
+        row = next((x for x in (await weeks_for(db, rid))["weeks_detail"] if x["week_ending"] == wk), None)
+        if row:
+            bal["escrow"] = max(bal["escrow"], round(row["rent_paid"] + row["rent_pending"], 2))
+            bal["program_fee"] = max(bal["program_fee"], round(row["cm_paid"] + row["cm_pending"], 2))
+        return bal
+
     @r.post("/{rid}/fix/moves")
     async def fix_moves(rid: str, body: MovesIn, user=Depends(get_user)):
         """Several 'Move money' rows for one week, all or nothing: every row is checked first (running balances), then each
@@ -87,13 +96,13 @@ def build(db, get_user) -> APIRouter:
         require_super(user, "fix a week")
         if not body.moves:
             raise HTTPException(status_code=422, detail="Add at least one move")
-        bal, errs = dict(await derive_balances(rid, db)), []
+        bal, errs = await _avail(rid, body.week), []
         for i, m in enumerate(body.moves, 1):
             amt, src, dst = round(m.amount or 0, 2), m.from_bucket, m.to_bucket
             e = ("Write a note of at least 5 letters" if len(re.findall(r"[A-Za-z]", m.note or "")) < 5 else
                  "Pick two different buckets" if src not in BUCKETS or dst not in BUCKETS or src == dst else
                  "Enter an amount above $0" if amt <= 0 else
-                 f"{BUCKETS[src]} only has ${max(bal[src], 0):,.2f}" if src != "loan" and amt > round(bal[src], 2) + 0.005 else
+                 f"{BUCKETS[src]} only has ${(max(bal[src], 0) or 0.0):,.2f}" if src != "loan" and amt > round(bal[src], 2) + 0.005 else
                  f"That's more than the Line of Credit owed (${max(-bal['loan'], 0):,.2f})" if dst == "loan" and amt > round(-bal["loan"], 2) + 0.005 else None)
             if e:
                 errs.append({"row": i, "error": e})
@@ -140,9 +149,9 @@ def build(db, get_user) -> APIRouter:
                 raise HTTPException(status_code=422, detail="Pick two different buckets")
             if amt <= 0:
                 raise HTTPException(status_code=422, detail="Enter an amount above $0")
-            bal = await derive_balances(rid, db)
+            bal = await _avail(rid, w.isoformat())
             if src != "loan" and amt > round(bal[src], 2) + 0.005:
-                raise HTTPException(status_code=422, detail=f"{BUCKETS[src]} only has ${max(bal[src], 0):,.2f}")
+                raise HTTPException(status_code=422, detail=f"{BUCKETS[src]} only has ${(max(bal[src], 0) or 0.0):,.2f}")
             if dst == "loan" and amt > round(-bal["loan"], 2) + 0.005:
                 raise HTTPException(status_code=422, detail=f"That's more than the Line of Credit owed (${max(-bal['loan'], 0):,.2f})")
             at, wk = arrived_at(w), w.isoformat()

@@ -65,7 +65,8 @@ export function FixMoves({ rid, week, onDone, onSkip }) {
       if (!live) return;
       const w = b.weeks_detail.find((x) => x.week_ending === week) || {};
       const short = { rent: w.week_rent_owed || 0, cm: w.week_cm_owed || 0 };
-      setD({ w, short, bal: bal.balances });
+      const avail = { ...bal.balances, escrow: Math.max(bal.balances.escrow || 0, (w.rent_paid || 0) + (w.rent_pending || 0)), program_fee: Math.max(bal.balances.program_fee || 0, (w.cm_paid || 0) + (w.cm_pending || 0)) };
+      setD({ w, short, bal: avail });
       setRows(suggest(short, bal.balances.checking || 0, note));
     }).catch(() => setErr("Couldn't load this week"));
     return () => { live = false; };
