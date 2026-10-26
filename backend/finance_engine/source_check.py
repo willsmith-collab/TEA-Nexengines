@@ -55,7 +55,7 @@ async def headline(db, f: str, t: str, kind: Optional[str], names: dict) -> tupl
     if not kind:
         return _na(label, "Rent & case management board", "The board has no headline figure for this tab"), []
     paid = await _paid(db)
-    await statement_paid(db, paid)
+    await statement_paid(db, paid, placed={})  # the PDF is by posting date, so compare without paycheck-week placement
     await apply_moves(db, paid)
     fd, td = date.fromisoformat(f), date.fromisoformat(t)
     rows, by = [], defaultdict(float)

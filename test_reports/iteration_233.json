@@ -1,0 +1,49 @@
+{
+  "summary": "Tested paycheck placement end to end (API dry run, UI approve for Amber only, before/after snapshots, pytest). Amber's dry run returned 7 'auto' rows, including #D397EFB8 CM 41.56 moving 2026-09-11 -> 2026-08-28, and totals were the same before and after (LOC 2643.44, rent_behind 1575, cm_behind 858.44, rent_deferred 350, cm_deferred 250). Ran the dry run for 12 other active residents: totals before == after for all 12; none were approved. In the UI, the panel showed all 7 rows pre-ticked with the 'Invoice-backed · auto' tag, the changed-weeks list and 'Full-stay totals unchanged'. Approve worked: 7 placements saved, panel then said 'Every statement line already sits on its paycheck's week'. No new ledger rows for Amber. After approval: Aug 28 shows 'Paycheck went to · $41.56 → CM $41.56', CM settled $41.56. Sep 11 shows CM settled $0.00 and CM short $125.00. LOC is 2643.44 on the board, the Financial page loan card and GET /dues?month=2026-10 and ?week=2026-10-30; rent_behind 1575, cm_behind 858.44. Savings shows before Balance. Fix this week on 10/30 opens and closes (not saved), and the Defer toggles are there. The AttentionList renders a 'Paycheck placement unclear' item without crashing (checked with a temporary TEST_ doc that was then deleted). Problems found: (1) after approval the Finance Report source check's 'headline' CM moved across months while the 'statement' source did not, so verdicts got worse; (2) the tithe is hidden from the 'went to' line, so on Aug 7 the parts + Unplaced do not add up to the paycheck; (3) a CM line placed onto a deferred week (Aug 7) gives a negative 'CM behind to date'. NOTE: a real user (William O. Smith) archived Amber's 10/02 and 10/09 paychecks (31482bd5, adf9f755) at 05:42:44 UTC while I was testing, so those weeks no longer show a 'went to' line.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/fin/flow/source-check?tab=cm", "issue": "After approval the headline (board) CM uses the placements but the 'statement' number does not. CM headline before -> after: Aug 9192.30 -> 9233.86 (statement still 9192.30), Sep 10930.31 -> 10988.75 (statement 10930.31), Oct 7549.00 -> 7449.00 (statement 7549.00). Sep verdict went from 'detail_wrong' (headline matched statement) to 'none_match'. Oct went from 'detail_wrong_unconfirmed' to 'none_match_unconfirmed'. The rent tab did not change because the rent moves stayed inside October. Fix: re-date the statement source / reasons by fin_pc_placement too, or add a 'moved to the paycheck's week' reason that explains the difference.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/fin/flow/dues/{rid} paychecks_went", "issue": "unplaced = gross - tithe - parts, but the tithe is not in parts. Aug 7: $186.26 → CM 125 + Cash 18.63 + Unplaced 24 = 167.63, so $18.63 tithe is invisible. The went-to line does not add up to the paycheck. Add 'Tithe $x' to parts."},
+      {"endpoint": "pc_place.scan / statement_paid", "issue": "#7FA46304 CM 125 was auto-placed onto Aug 7, which is a deferred week. That week now shows chip 'Deferred · not owed, not paid' together with Case mgmt settled $125.00, and CM behind to date −$125.00 on Aug 7 and Aug 14 (negative). Flag lines whose target week is deferred or waived (status 'approval' or 'unclear'), or handle them explicitly."},
+      {"endpoint": "POST /api/fin/flow/placement/{rid}/approve", "issue": "Every unticked row that is not 'same' is saved as 'unclear', including unclear rows where from_week == to_week and no paycheck matched. Many residents have 13-25 such rows (Brian Williams O 25, Kenneth Brown 25, Angelia Glover 24, Dustin Culberth 13; refs like 93DD01FB match no paycheck, paycheck_id None). One approve would flood the Problems Inbox."},
+      {"endpoint": "GET /api/fin/flow/attention", "issue": "Placement items ignore the month/week params (every unclear doc shows in every period) and include inactive residents."},
+      {"endpoint": "pc_place._find_pc", "issue": "The statement reference goes into $regex without re.escape. PART has a 'penalty' entry that can never be used because 'penalty' is in SKIP."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PlacementPanel changed-weeks list", "issue": "A week where only loc_balance changes shows an empty line, 'Sep 4 ·', because COLS has no Balance column. Add Balance or hide the line.", "selector": "[data-testid='placement-week-2026-09-04']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Problems Inbox placement item", "issue": "No 'Open record' or link to the resident's week board (SOURCE_WINDOW has no pc_placement). It is unclear what 'It's fine' does for a place:<row_id> key, and it may hide the line without placing it.", "affected_selectors": ["[data-testid='flow-att-placement']", "[data-testid='flow-att-review']"]}
+    ],
+    "design_issues": [
+      {"screen": "Week board Oct 23", "issues": ["The went-to lines show CM $250 / Rent $250 from the paychecks, but after the statement lines moved to Oct 9 the week shows CM/Rent settled $0 and is 'Short · on credit'. Staff will find this confusing; consider a hint such as 'statement month: paycheck amounts replaced'.", "Two paychecks of $773.00 Walmart (19ff38b9, 5f44fcf1) in the same week look like a duplicate (data)."]},
+      {"screen": "Fix this week dialog", "issues": ["Period start/end and Pay date use the browser's built-in date picker instead of the shadcn calendar (pre-existing)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_paycheck_placement.py", "/app/backend/tests/snap_placement.py", "/app/backend/tests/dryrun_placement_all.py", "/app/backend/tests/placement_toggle.py", "/app/test_reports/pytest/pytest_placement_233.xml"],
+  "action_items": [
+    "Make source_check statement() and reasons() use fin_pc_placement (or explain the move), so the headline matches the statement PDF again for CM Aug/Sep/Oct after placements.",
+    "Add the tithe to paychecks_went parts so parts + Unplaced = gross (Aug 7).",
+    "Don't auto-place statement lines onto deferred or waived weeks (Aug 7 now has CM behind −$125).",
+    "Don't save unticked 'unclear' rows where from_week == to_week to the inbox, or group them per resident, to avoid flooding the Problems Inbox (up to 25 rows per resident).",
+    "Filter placement attention items by period and add an 'Open record' that goes to the resident's week board; decide what 'It's fine' does for placement items.",
+    "Hide or label weeks in the PlacementPanel changed-weeks list where only Balance changed.",
+    "Update test_amber_week_loc_ncn::test_loc_owed_by_week (08-28 LOC owed is now 258.44, an expected effect of the placement). 40 other tests in the dues/statement/week suites also fail when the placements are turned off: their data is out of date. They need refreshing, not fixing."
+  ],
+  "critical_code_review_comments": [
+    "pc_place.py, scan(): status 'auto' also covers legacy_import self-reported lines (e.g. 7FA46304 'Resident Portal · Self-Reported'). This matches the user's choice (old-portal imported = automatic) but is worth confirming.",
+    "statement_paid(placed=None, rid=None) loads every resident's placements on each call. Fine now (7 docs) but there is no index on resident_id/status.",
+    "Approve has no optimistic check: if the scan changes between the user's dry run and approve, different rows get saved. The 409 guard only compares totals."
+  ],
+  "updated_files": ["/app/backend/tests/snap_placement.py", "/app/backend/tests/dryrun_placement_all.py", "/app/backend/tests/placement_toggle.py"],
+  "success_rate": {"backend": "85% (all 6 test_paycheck_placement tests pass; source-check regression)", "frontend": "90%"},
+  "seed_data_creation": "Approved 7 placements for Amber Furr only (fin_pc_placement, status placed). Temporary TEST_qa_unclear_233 unclear doc was inserted for the render test and deleted. Placements were briefly toggled to 'placed_qa_off' (~30 s) to compare pytest results and restored (7 placed).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Amber rid 1cfca123-2931-4e58-aa8c-b5077754e48f now has 7 placed rows. Snapshots: /tmp/snap_before2.json (before approval) and /tmp/snap_after.json (run tests/snap_placement.py <label>). For the UI, get the token from tests/fixw_token.py into localStorage nex_token, then /admin -> nds-cap-search 'campus' -> nds-cap-pop-cap_00 -> campus-residents-search 'Amber' -> campus-resident-row-<rid> -> resident-card-financial -> financial-card-weeks. For the Finance Report, search 'finance report' in nds-cap-search -> first nds-cap-pop -> flow-open-attention. tests/placement_toggle.py off|on hides/restores Amber's placements. 40 of the 41 dues/statement failures happen even without placements (out-of-date expected values). A real user (will.s) is editing live data, including archiving Amber's paychecks.",
+  "rca of the issue": "Source-check mismatch: source_check.headline() calls statement_paid(db, paid), which now applies fin_pc_placement re-dating. source_check.statement() still totals the statement lines by their original effective_date. So any placement that moves a line across a month boundary (D397EFB8 Sep11 -> Aug28 $41.56, D15026AC Oct9 -> Sep25 $100) moves the headline but not the statement number. The Aug delta +41.56, Sep delta +58.44 and Oct delta -100 exactly match the placements."
+}

@@ -1038,3 +1038,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - waterfall.needs(rid, week): week-first (that week's CM, then Rent, then LOC) — applies to Log Paycheck everywhere (user: 'always current first then LOC').
 - paychecks: for_week → self_reported_at in that week; dues.apply_moves adds for_week paychecks after statement overrides (they settle the picked week even in statement months).
 - week_fixes: POST /fin/flow/dues/{rid}/fix/moves batch (validates all with running balances, rolls back on failure); Rent/CM as source can give back what was paid toward that week.
+
+## 2026-06 — Paycheck 'went to' + placement on paycheck week (iteration 233)
+- finance_engine/pc_place.py: went_to (per paycheck parts from its ledger lines + tithe, Unplaced shown), scan/dry_run/approve/resolve for old-site statement Rent/CM lines (fin_pc_placement). Rule (user): invoice/vendor-check/old-portal-backed paycheck = auto; self-logged = needs approval; no match = Problems Inbox 'Paycheck placement unclear' (flow.attention_items kind placement); paycheck week deferred = stays on posted week. statements.statement_paid(placed=) moves lines; source_check passes placed={} (PDF compares by posting date).
+- Week box: 'Paycheck went to' line, Savings to date before Balance. PlacementPanel.jsx (dry run → Approve) above the week board.
+- Amber: 6 placements approved (Sep 11 CM 41.56 → Aug 28, etc.); totals unchanged (LOC 2643.44, rent behind 1575, CM behind 858.44). Other residents: dry run only (12 checked, totals unchanged).
+- Tests: backend/tests/test_paycheck_placement.py (7).

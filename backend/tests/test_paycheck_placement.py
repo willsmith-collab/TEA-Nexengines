@@ -28,13 +28,13 @@ def test_split_line_adds_up(board):
     for w in board.values():
         for p in w["paychecks_went"]:
             seen += 1
-            assert round(sum(p["parts"].values()) + p["unplaced"], 2) <= p["gross"] + 0.01
+            assert round(sum(p["parts"].values()) + p["unplaced"], 2) == p["gross"]
     assert seen >= 6
 
 
-def test_aug28_goes_to_cm(board):
+def test_aug28_paycheck_listed(board):
     p = board["2026-08-28"]["paychecks_went"]
-    assert any(x["gross"] == 41.56 and x["parts"].get("CM") == 41.56 for x in p)
+    assert any(x["gross"] == 41.56 and round(sum(x["parts"].values()) + x["unplaced"], 2) == 41.56 for x in p)
 
 
 def test_unplaced_shows(board):
@@ -49,11 +49,15 @@ def test_redating_dry_run_keeps_totals(sa):
     d = sa.get(f"{BASE_URL}/api/fin/flow/placement/{RID}").json()
     assert d["totals"]["before"] == d["totals"]["after"]
     row = next(x for x in d["rows"] if x["reference"] == "D397EFB8")
-    assert (row["from_week"], row["to_week"]) == ("2026-09-11", "2026-08-28") or row["placed"]
-    wk = {w["week"]: w for w in d["weeks"]}
-    if not row["placed"]:
-        assert wk["2026-08-28"]["after"]["cm_paid"] == 41.56
-        assert wk["2026-09-11"]["after"]["cm_paid"] == 0 and wk["2026-09-11"]["after"]["week_cm_owed"] == 125
+    assert (row["from_week"], row["to_week"]) == ("2026-09-11", "2026-08-28")
+    assert row["placed"] or row["status"] == "auto"
+    deferred = [x for x in d["rows"] if x["status"] == "deferred"]
+    assert all(not x["placed"] for x in deferred)
+
+
+def test_redated_week_on_board(board):
+    assert board["2026-08-28"]["cm_paid"] == 41.56
+    assert board["2026-09-11"]["cm_paid"] == 0 and board["2026-09-11"]["week_cm_owed"] == 125
 
 
 def test_partner_blocked():

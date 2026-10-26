@@ -36,8 +36,11 @@ async def went_to(db, rid: str) -> dict:
         if not w:
             continue
         pp = {k: v for k, v in sorted(parts[p["id"]].items(), key=lambda kv: list(PART.values()).index(kv[0]) if kv[0] in PART.values() else 9) if abs(v) > 0.004}
+        tithe = round((p.get("split") or {}).get("tithe", 0) or 0, 2)
+        if tithe > 0.004:
+            pp["Tithe"] = tithe
         out.setdefault(w.isoformat(), []).append({"paycheck_id": p["id"], "employer": p.get("employer") or "Paycheck", "gross": round(p.get("gross_amount") or 0, 2),
-                                                  "parts": pp, "unplaced": round((p.get("gross_amount") or 0) - (p.get("split") or {}).get("tithe", 0) - sum(pp.values()), 2)})
+                                                  "parts": pp, "unplaced": round((p.get("gross_amount") or 0) - sum(pp.values()), 2)})
     return out
 
 
@@ -54,6 +57,7 @@ async def scan(db, rid: str) -> list:
     from .statements import locked, statement_rows  # noqa: PLC0415
     stmts = await locked(db)
     inside = lambda w: any(s["header"]["period_start"] <= w.isoformat() <= s["header"]["period_end"] for s in stmts)  # noqa: E731
+    dfr = {(d["week"], d["kind"]) async for d in db.fin_dues_deferrals.find({"resident_id": rid}, {"_id": 0, "week": 1, "kind": 1})}
     out = []
     for x in await statement_rows(db, stmts, "0000-01-01", "9999-12-31"):
         if x["type"] not in ("rent", "cm") or x["resident_id"] != rid:
@@ -65,7 +69,8 @@ async def scan(db, rid: str) -> list:
         p = await _find_pc(db, rid, x.get("reference") or "")
         w1 = pc_week(p) if p else None
         backed = bool(p and (p.get("invoice_id") or p.get("vendor_received_at") or p.get("legacy_import")))
-        status = "unclear" if not w1 or not inside(w1) or w1 > w0 + timedelta(days=28) else "same" if w1 == w0 else "auto" if backed else "approval"
+        status = ("unclear" if not w1 or not inside(w1) or w1 > w0 + timedelta(days=28) else "same" if w1 == w0
+                  else "deferred" if (w1.isoformat(), x["type"]) in dfr else "auto" if backed else "approval")
         out.append({"row_id": x["id"], "kind": x["type"], "amount": x["amount"], "reference": x.get("reference") or "", "from_week": w0.isoformat(),
                     "to_week": (w1 or w0).isoformat(), "paycheck_id": p and p["id"], "status": status, "description": x["description"]})
     return out
@@ -115,7 +120,7 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail=f"Totals would change — not saved: {d['totals']}")
         who, ts = actor(user), now()
         for x in d["rows"]:
-            if x["status"] == "same" or x["placed"]:
+            if x["status"] in ("same", "deferred") or x["placed"]:
                 continue
             ok = x["row_id"] in body.row_ids and x["status"] in ("auto", "approval")
             await db[COLL].update_one({"row_id": x["row_id"]}, {"$set": {**{k: x[k] for k in ("row_id", "kind", "amount", "reference", "from_week", "to_week", "paycheck_id", "description")},

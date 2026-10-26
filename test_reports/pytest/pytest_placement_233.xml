@@ -1,0 +1,689 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="51" skipped="2" tests="162" time="29.576" timestamp="2026-10-26T05:45:19.507610+00:00" hostname="agent-env-ee5f6ec3-6d4a-44b7-92fe-f86abb1c3875"><testcase classname="tests.test_fin_dues_period" name="test_period_shape_and_math[{'week': '2026-10-23'}]" time="0.690" /><testcase classname="tests.test_flow_statement_truth" name="test_flow_may" time="0.955"><failure message="assert 6787.61 == 16027.61&#10; +  where 6787.61 = round(6787.61, 2)">s = &lt;requests.sessions.Session object at 0xf974d20dcc50&gt;
+
+    def test_flow_may(s):
+        r = s.get(f"{BASE_URL}/api/fin/flow", params={"month": M})
+        assert r.status_code == 200, r.text
+        d = r.json()
+        sm = d["summary"]
+        assert round(sm["in"], 2) == 5168.45
+&gt;       assert round(sm["out"], 2) == 16027.61
+E       assert 6787.61 == 16027.61
+E        +  where 6787.61 = round(6787.61, 2)
+
+tests/test_flow_statement_truth.py:41: AssertionError</failure></testcase><testcase classname="tests.test_fin_dues_period" name="test_period_shape_and_math[{'week': '2026-09-25'}]" time="0.205" /><testcase classname="tests.test_fin_dues_period" name="test_period_shape_and_math[{'week': '2026-10-16'}]" time="0.162" /><testcase classname="tests.test_flow_statement_truth" name="test_recap_may" time="0.131"><failure message="AssertionError: {'inflow': 5168.45, 'outflow': 6787.61, 'internal': 15614.32}&#10;assert (5168.45, 6787.61, 15614.32) == (5168.45, 16027.61, 6374.32)&#10;  &#10;  At index 1 diff: 6787.61 != 16027.61&#10;  Use -v to get more diff">s = &lt;requests.sessions.Session object at 0xf974d20dcc50&gt;
+
+    def test_recap_may(s):
+        r = s.get(f"{BASE_URL}/api/fin/recap", params={"month": M})
+        assert r.status_code == 200, r.text
+        t = r.json()["totals"]
+&gt;       assert (t["inflow"], t["outflow"], t["internal"]) == (5168.45, 16027.61, 6374.32), t
+E       AssertionError: {'inflow': 5168.45, 'outflow': 6787.61, 'internal': 15614.32}
+E       assert (5168.45, 6787.61, 15614.32) == (5168.45, 16027.61, 6374.32)
+E         
+E         At index 1 diff: 6787.61 != 16027.61
+E         Use -v to get more diff
+
+tests/test_flow_statement_truth.py:60: AssertionError</failure></testcase><testcase classname="tests.test_fin_dues_period" name="test_period_shape_and_math[{'month': '2026-10'}]" time="0.191"><failure message="AssertionError: {'key': 'moved', 'label': 'Moved', 'rent': 0.0, 'cm': 0.0, ...}&#10;assert 'moved' in {'invoice', 'outside', 'override', 'statement'}">s = &lt;requests.sessions.Session object at 0xf922e2167350&gt;
+p = {'month': '2026-10'}
+
+    @pytest.mark.parametrize("p", PERIODS, ids=lambda p: str(p))
+    def test_period_shape_and_math(s, p):
+        d = get(s, **p)
+        P = d["period"]
+        assert PKEYS &lt;= set(P)
+        m = d["month_totals"]
+        assert P["rent_collected"] == m["rent_collected"]
+        assert P["cm_collected"] == m["cm_collected"]
+        assert round(sum(x["rent"] for x in P["paid_by"]), 2) == P["rent_collected"]
+        assert round(sum(x["cm"] for x in P["paid_by"]), 2) == P["cm_collected"]
+        assert round(sum(x["rent_pending"] for x in P["paid_by"]), 2) == m["rent_pending"]
+        for x in P["paid_by"]:
+&gt;           assert x["key"] in {"invoice", "outside", "statement", "override"}, x
+E           AssertionError: {'key': 'moved', 'label': 'Moved', 'rent': 0.0, 'cm': 0.0, ...}
+E           assert 'moved' in {'invoice', 'outside', 'override', 'statement'}
+
+tests/test_fin_dues_period.py:48: AssertionError</failure></testcase><testcase classname="tests.test_flow_statement_truth" name="test_recap_other_scopes[p0]" time="0.199" /><testcase classname="tests.test_fin_dues_period" name="test_period_shape_and_math[{'month': '2026-09'}]" time="0.174" /><testcase classname="tests.test_flow_statement_truth" name="test_recap_other_scopes[p1]" time="0.131" /><testcase classname="tests.test_fin_dues_period" name="test_period_shape_and_math[{'month': '2026-06'}]" time="0.185" /><testcase classname="tests.test_flow_statement_truth" name="test_recap_other_scopes[p2]" time="0.155" /><testcase classname="tests.test_flow_statement_truth" name="test_recap_other_scopes[p3]" time="0.141" /><testcase classname="tests.test_fin_dues_period" name="test_resident_period[{'week': '2026-10-23'}]" time="0.001" /><testcase classname="tests.test_fin_dues_period" name="test_resident_period[{'week': '2026-09-25'}]" time="0.000" /><testcase classname="tests.test_fin_dues_period" name="test_resident_period[{'week': '2026-10-16'}]" time="0.000" /><testcase classname="tests.test_fin_dues_period" name="test_resident_period[{'month': '2026-10'}]" time="0.000" /><testcase classname="tests.test_fin_dues_period" name="test_resident_period[{'month': '2026-09'}]" time="0.000" /><testcase classname="tests.test_fin_dues_period" name="test_resident_period[{'month': '2026-06'}]" time="0.000" /><testcase classname="tests.test_fin_dues_period" name="test_week_1023_paid_by_invoice_pending_and_outside" time="0.000"><failure message="AssertionError: {'statement': {'key': 'statement', 'label': 'From the statement PDF', 'rent': 0.0, 'cm': 0.0, ...}}&#10;assert ('invoice' in {'statement': {'key': 'statement', 'label': 'From the statement PDF', 'rent': 0.0, 'cm': 0.0, ...}})">s = &lt;requests.sessions.Session object at 0xf922e2167350&gt;
+
+    def test_week_1023_paid_by_invoice_pending_and_outside(s):
+        pb = {x["key"]: x for x in get(s, week="2026-10-23")["period"]["paid_by"]}
+&gt;       assert "invoice" in pb and "outside" in pb, pb
+E       AssertionError: {'statement': {'key': 'statement', 'label': 'From the statement PDF', 'rent': 0.0, 'cm': 0.0, ...}}
+E       assert ('invoice' in {'statement': {'key': 'statement', 'label': 'From the statement PDF', 'rent': 0.0, 'cm': 0.0, ...}})
+
+tests/test_fin_dues_period.py:83: AssertionError</failure></testcase><testcase classname="tests.test_fin_dues_period" name="test_week_0925_one_landlord_check" time="0.000" /><testcase classname="tests.test_fin_dues_period" name="test_month_sum_of_weeks_rent_collected" time="0.562" /><testcase classname="tests.test_flow_statement_truth" name="test_recap_other_scopes[p4]" time="0.109" /><testcase classname="tests.test_flow_statement_truth" name="test_flow_other_months[2026-06]" time="0.301" /><testcase classname="tests.test_flow_statement_truth" name="test_flow_other_months[2026-09]" time="0.582" /><testcase classname="tests.test_fin_dues_period" name="test_to_date_running_total_unchanged" time="0.000" /><testcase classname="tests.test_fin_dues_period" name="test_bad_week_422" time="0.060" /><testcase classname="tests.test_fin_dues_period" name="test_unauth_401" time="0.121" /><testcase classname="tests.test_flow_statement_truth" name="test_flow_other_months[2026-04]" time="0.386" /><testcase classname="tests.test_fin_locked_statement_consistency" name="test_may_locked" time="0.680" /><testcase classname="tests.test_fin_locked_statement_consistency" name="test_recap_flow_may_match" time="0.347"><failure message="assert (5168.45 == 5708.21)">sa = &lt;requests.sessions.Session object at 0xf922e07cdad0&gt;
+
+    def test_recap_flow_may_match(sa):
+        rc = _get(sa, "/fin/recap", month="2026-05")
+        fl = _get(sa, "/fin/flow", month="2026-05")
+        print("recap", rc["totals"], "flow", fl["summary"])
+&gt;       assert rc["totals"]["inflow"] == 5708.21 and rc["totals"]["outflow"] == 8585.54
+E       assert (5168.45 == 5708.21)
+
+tests/test_fin_locked_statement_consistency.py:41: AssertionError</failure></testcase><testcase classname="tests.test_flow_statement_truth" name="test_dues_may" time="0.148" /><testcase classname="tests.test_flow_statement_truth" name="test_dues_check_may" time="0.082"><failure message="AssertionError: assert '366823e8-ea8...-6e1580c25ca7' == 'a1f2d339-37e...-7223a96fa531'&#10;  &#10;  - a1f2d339-37ea-45b6-b1fa-7223a96fa531&#10;  + 366823e8-ea81-4149-a29b-6e1580c25ca7">s = &lt;requests.sessions.Session object at 0xf974d20dcc50&gt;
+
+    def test_dues_check_may(s):
+        r = s.get(f"{BASE_URL}/api/fin/flow/dues-check", params={"month": M})
+        assert r.status_code == 200, r.text
+        d = r.json()
+&gt;       assert d["statement"]["id"] == SID
+E       AssertionError: assert '366823e8-ea8...-6e1580c25ca7' == 'a1f2d339-37e...-7223a96fa531'
+E         
+E         - a1f2d339-37ea-45b6-b1fa-7223a96fa531
+E         + 366823e8-ea81-4149-a29b-6e1580c25ca7
+
+tests/test_flow_statement_truth.py:92: AssertionError</failure></testcase><testcase classname="tests.test_flow_statement_truth" name="test_dues_check_no_statement" time="0.087"><failure message="AssertionError: assert {'id': 'd0071437-88c3-4e70-a513-a61e26cfc957', 'filename': 'TEA_Monthly_Statement_2026-09.pdf', 'locked': True} is None">s = &lt;requests.sessions.Session object at 0xf974d20dcc50&gt;
+
+    def test_dues_check_no_statement(s):
+        r = s.get(f"{BASE_URL}/api/fin/flow/dues-check", params={"month": "2026-09"})
+        assert r.status_code == 200
+&gt;       assert r.json()["statement"] is None
+E       AssertionError: assert {'id': 'd0071437-88c3-4e70-a513-a61e26cfc957', 'filename': 'TEA_Monthly_Statement_2026-09.pdf', 'locked': True} is None
+
+tests/test_flow_statement_truth.py:104: AssertionError</failure></testcase><testcase classname="tests.test_fin_locked_statement_consistency" name="test_recap_may_balances" time="0.122" /><testcase classname="tests.test_flow_statement_truth" name="test_keep_reopen" time="0.414" /><testcase classname="tests.test_fin_locked_statement_consistency" name="test_flow_may_held" time="0.234" /><testcase classname="tests.test_fin_locked_statement_consistency" name="test_recap_may_recent_stmt" time="0.123" /><testcase classname="tests.test_flow_statement_truth" name="test_archive_override_and_restore" time="0.239"><failure message="assert 2016.0 == 1891.0&#10; +  where 2016.0 = round(2016.0, 2)&#10; +  and   1891.0 = round((2016.0 - 125.0), 2)">s = &lt;requests.sessions.Session object at 0xf974d20dcc50&gt;
+db = Database(MongoClient(host=['localhost:27017'], document_class=dict, tz_aware=False, connect=True), 'test_database')
+
+    def test_archive_override_and_restore(s, db):
+        d = _get(s)
+        it = next(x for x in d["items"] if x["state"] == "app_only" and x["type"] == "override")
+        oid = it["app"]["id"]
+        before = db.resident_weekly_column_overrides.find_one({"id": oid}, {"_id": 0})
+        assert before and before.get("deleted_at") is None
+        try:
+            r = s.post(f"{BASE_URL}/api/fin/flow/dues-check/act", json={"month": M, "key": it["key"], "action": "archive", "note": "TEST_archive"})
+            assert r.status_code == 200, r.text
+            d2 = _get(s)
+            assert round(d2["totals"]["app_rent"], 2) == round(d["totals"]["app_rent"] - it["app"]["rent"], 2)
+&gt;           assert round(d2["totals"]["app_cm"], 2) == round(d["totals"]["app_cm"] - it["app"]["cm"], 2)
+E           assert 2016.0 == 1891.0
+E            +  where 2016.0 = round(2016.0, 2)
+E            +  and   1891.0 = round((2016.0 - 125.0), 2)
+
+tests/test_flow_statement_truth.py:140: AssertionError</failure></testcase><testcase classname="tests.test_fin_locked_statement_consistency" name="test_dues_may" time="0.147"><failure message="assert False&#10; +  where False = any(&lt;generator object test_dues_may.&lt;locals&gt;.&lt;genexpr&gt; at 0xf922e075ce40&gt;)">sa = &lt;requests.sessions.Session object at 0xf922e07cdad0&gt;
+
+    def test_dues_may(sa):
+        d = _get(sa, "/fin/flow/dues", month="2026-05")
+        m, td = d["month_totals"], d["to_date"]
+        print("month", m, "to_date", {k: v for k, v in td.items() if k != "landlord_checks"})
+        print("checks", td["landlord_checks"])
+        assert m["rent_collected"] == 1925.00 and m["cm_collected"] == 1286.00
+        assert m["rent_pending"] == 0 and m["cm_pending"] == 0
+        assert td["rent_collected"] == 1925.00 and td["landlord_paid"] == 1925.00
+        assert td["owed_to_landlord"] == 0
+&gt;       assert any(str(c["id"]).startswith("stmt:") for c in td["landlord_checks"])
+E       assert False
+E        +  where False = any(&lt;generator object test_dues_may.&lt;locals&gt;.&lt;genexpr&gt; at 0xf922e075ce40&gt;)
+
+tests/test_fin_locked_statement_consistency.py:82: AssertionError</failure></testcase><testcase classname="tests.test_fin_locked_statement_consistency" name="test_dues_later_months_consistent[2026-06]" time="0.161"><failure message="assert 480.0 == 350.0&#10; +  where 480.0 = round((5835.0 - 5355.0), 2)">sa = &lt;requests.sessions.Session object at 0xf922e07cdad0&gt;, month = '2026-06'
+
+    @pytest.mark.parametrize("month", ["2026-06", "2026-07", "2026-10"])
+    def test_dues_later_months_consistent(sa, month):
+        d = _get(sa, "/fin/flow/dues", month=month)
+        td = d["to_date"]
+        print(month, d["month_totals"], {k: v for k, v in td.items() if k != "landlord_checks"})
+&gt;       assert round(td["rent_collected"] - td["landlord_paid"], 2) == td["owed_to_landlord"]
+E       assert 480.0 == 350.0
+E        +  where 480.0 = round((5835.0 - 5355.0), 2)
+
+tests/test_fin_locked_statement_consistency.py:93: AssertionError</failure></testcase><testcase classname="tests.test_flow_statement_truth" name="test_archive_invoice_422" time="0.091"><skipped type="pytest.skip" message="no invoice-kind item in May">/app/backend/tests/test_flow_statement_truth.py:153: no invoice-kind item in May</skipped></testcase><testcase classname="tests.test_flow_statement_truth" name="test_act_unknown_key_404" time="0.078" /><testcase classname="tests.test_fin_locked_statement_consistency" name="test_dues_later_months_consistent[2026-07]" time="0.151"><failure message="assert 1390.5 == 843.5&#10; +  where 1390.5 = round((8831.0 - 7440.5), 2)">sa = &lt;requests.sessions.Session object at 0xf922e07cdad0&gt;, month = '2026-07'
+
+    @pytest.mark.parametrize("month", ["2026-06", "2026-07", "2026-10"])
+    def test_dues_later_months_consistent(sa, month):
+        d = _get(sa, "/fin/flow/dues", month=month)
+        td = d["to_date"]
+        print(month, d["month_totals"], {k: v for k, v in td.items() if k != "landlord_checks"})
+&gt;       assert round(td["rent_collected"] - td["landlord_paid"], 2) == td["owed_to_landlord"]
+E       assert 1390.5 == 843.5
+E        +  where 1390.5 = round((8831.0 - 7440.5), 2)
+
+tests/test_fin_locked_statement_consistency.py:93: AssertionError</failure></testcase><testcase classname="tests.test_fin_locked_statement_consistency" name="test_dues_later_months_consistent[2026-10]" time="0.390"><failure message="assert 16321.8 == 14824.8&#10; +  where 16321.8 = round((40792.86 - 24471.06), 2)">sa = &lt;requests.sessions.Session object at 0xf922e07cdad0&gt;, month = '2026-10'
+
+    @pytest.mark.parametrize("month", ["2026-06", "2026-07", "2026-10"])
+    def test_dues_later_months_consistent(sa, month):
+        d = _get(sa, "/fin/flow/dues", month=month)
+        td = d["to_date"]
+        print(month, d["month_totals"], {k: v for k, v in td.items() if k != "landlord_checks"})
+&gt;       assert round(td["rent_collected"] - td["landlord_paid"], 2) == td["owed_to_landlord"]
+E       assert 16321.8 == 14824.8
+E        +  where 16321.8 = round((40792.86 - 24471.06), 2)
+
+tests/test_fin_locked_statement_consistency.py:93: AssertionError</failure></testcase><testcase classname="tests.test_fin_statements" name="test_list" time="0.496"><failure message="assert False&#10; +  where False = any(&lt;generator object test_list.&lt;locals&gt;.&lt;genexpr&gt; at 0xf974d05464d0&gt;)">sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def test_list(sa):
+        r = sa.get(API)
+        assert r.status_code == 200
+        items = r.json()["items"]
+&gt;       assert any(x["id"] == SID for x in items)
+E       assert False
+E        +  where False = any(&lt;generator object test_list.&lt;locals&gt;.&lt;genexpr&gt; at 0xf974d05464d0&gt;)
+
+tests/test_fin_statements.py:54: AssertionError</failure></testcase><testcase classname="tests.test_fin_locked_statement_consistency" name="test_dues_resident_loc" time="0.110"><failure message="assert 1754.9 == 720.66">sa = &lt;requests.sessions.Session object at 0xf922e07cdad0&gt;
+
+    def test_dues_resident_loc(sa):
+        d = _get(sa, "/fin/flow/dues/bf5c9736-ad98-49d0-a828-4be093142b67")
+        print("loc", d["line_of_credit"], d["name"])
+&gt;       assert d["line_of_credit"] == 720.66
+E       assert 1754.9 == 720.66
+
+tests/test_fin_locked_statement_consistency.py:103: AssertionError</failure></testcase><testcase classname="tests.test_fin_statements" name="test_review_ready" time="0.076"><failure message="AssertionError: {&quot;detail&quot;:&quot;Statement not found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def test_review_ready(sa):
+&gt;       d = _review(sa)
+            ^^^^^^^^^^^
+
+tests/test_fin_statements.py:59: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def _review(sa):
+        r = sa.get(f"{API}/{SID}")
+&gt;       assert r.status_code == 200, r.text
+E       AssertionError: {"detail":"Statement not found"}
+E       assert 404 == 200
+E        +  where 404 = &lt;Response [404]&gt;.status_code
+
+tests/test_fin_statements.py:41: AssertionError</failure></testcase><testcase classname="tests.test_fin_statements" name="test_review_404" time="0.072" /><testcase classname="tests.test_fin_locked_statement_consistency" name="test_week_recap_flow_match[2026-05-29]" time="0.552" /><testcase classname="tests.test_fin_statements" name="test_non_sa_forbidden" time="0.495"><failure message="FileNotFoundError: [Errno 2] No such file or directory: '/tmp/stmt.pdf'">partner = &lt;requests.sessions.Session object at 0xf974d04883d0&gt;
+
+    def test_non_sa_forbidden(partner):
+        assert partner.get(API).status_code == 403
+        assert partner.get(f"{API}/{SID}").status_code == 403
+&gt;       r = partner.post(API, files={"file": ("a.pdf", open(PDF, "rb"), "application/pdf")})
+                                                       ^^^^^^^^^^^^^^^
+E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/stmt.pdf'
+
+tests/test_fin_statements.py:78: FileNotFoundError</failure></testcase><testcase classname="tests.test_fin_locked_statement_consistency" name="test_week_recap_flow_match[2026-05-22]" time="0.321" /><testcase classname="tests.test_fin_statements" name="test_unauth" time="0.193" /><testcase classname="tests.test_fin_statements" name="test_upload_non_pdf" time="0.067" /><testcase classname="tests.test_fin_statements" name="test_upload_pdf_not_statement" time="0.063" /><testcase classname="tests.test_fin_locked_statement_consistency" name="test_week_recap_flow_match[2026-05-01]" time="0.334" /><testcase classname="tests.test_fin_statements" name="test_upload_corrupt_pdf" time="0.070" /><testcase classname="tests.test_fin_statements" name="test_keep_reopen" time="0.069"><failure message="AssertionError: {&quot;detail&quot;:&quot;Statement not found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def test_keep_reopen(sa):
+&gt;       d = _review(sa)
+            ^^^^^^^^^^^
+
+tests/test_fin_statements.py:108: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def _review(sa):
+        r = sa.get(f"{API}/{SID}")
+&gt;       assert r.status_code == 200, r.text
+E       AssertionError: {"detail":"Statement not found"}
+E       assert 404 == 200
+E        +  where 404 = &lt;Response [404]&gt;.status_code
+
+tests/test_fin_statements.py:41: AssertionError</failure></testcase><testcase classname="tests.test_fin_statements" name="test_invalid_action" time="0.079"><failure message="AssertionError: {&quot;detail&quot;:&quot;Statement not found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def test_invalid_action(sa):
+&gt;       d = _review(sa)
+            ^^^^^^^^^^^
+
+tests/test_fin_statements.py:122: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def _review(sa):
+        r = sa.get(f"{API}/{SID}")
+&gt;       assert r.status_code == 200, r.text
+E       AssertionError: {"detail":"Statement not found"}
+E       assert 404 == 200
+E        +  where 404 = &lt;Response [404]&gt;.status_code
+
+tests/test_fin_statements.py:41: AssertionError</failure></testcase><testcase classname="tests.test_fin_statements" name="test_add_spend_line" time="0.074"><failure message="AssertionError: {&quot;detail&quot;:&quot;Statement not found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def test_add_spend_line(sa):
+&gt;       d = _review(sa)
+            ^^^^^^^^^^^
+
+tests/test_fin_statements.py:133: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def _review(sa):
+        r = sa.get(f"{API}/{SID}")
+&gt;       assert r.status_code == 200, r.text
+E       AssertionError: {"detail":"Statement not found"}
+E       assert 404 == 200
+E        +  where 404 = &lt;Response [404]&gt;.status_code
+
+tests/test_fin_statements.py:41: AssertionError</failure></testcase><testcase classname="tests.test_fin_statements" name="test_app_only_spend_archive_then_delete" time="0.080"><failure message="AssertionError: {&quot;detail&quot;:&quot;Statement not found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def test_app_only_spend_archive_then_delete(sa):
+        _db["fin_program_spend"].delete_many({"id": {"$in": ["TEST-spend-1", "TEST-spend-2"]}})
+        _db["fin_program_spend"].insert_many([
+            {"id": "TEST-spend-1", "date": "2026-05-15", "category": "TEST", "description": "TEST extra", "amount": 12.34},
+            {"id": "TEST-spend-2", "date": "2026-05-16", "category": "TEST", "description": "TEST extra2", "amount": 5.00}])
+        try:
+&gt;           d = _review(sa)
+                ^^^^^^^^^^^
+
+tests/test_fin_statements.py:157: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def _review(sa):
+        r = sa.get(f"{API}/{SID}")
+&gt;       assert r.status_code == 200, r.text
+E       AssertionError: {"detail":"Statement not found"}
+E       assert 404 == 200
+E        +  where 404 = &lt;Response [404]&gt;.status_code
+
+tests/test_fin_statements.py:41: AssertionError</failure></testcase><testcase classname="tests.test_fin_locked_statement_consistency" name="test_week_recap_flow_match[2026-06-05]" time="0.541" /><testcase classname="tests.test_fin_statements" name="test_archive_on_pdf_only_rejected" time="0.100"><failure message="AssertionError: {&quot;detail&quot;:&quot;Statement not found&quot;}&#10;assert 404 == 200&#10; +  where 404 = &lt;Response [404]&gt;.status_code">sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def test_archive_on_pdf_only_rejected(sa):
+&gt;       d = _review(sa)
+            ^^^^^^^^^^^
+
+tests/test_fin_statements.py:173: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+sa = &lt;requests.sessions.Session object at 0xf974d0591890&gt;
+
+    def _review(sa):
+        r = sa.get(f"{API}/{SID}")
+&gt;       assert r.status_code == 200, r.text
+E       AssertionError: {"detail":"Statement not found"}
+E       assert 404 == 200
+E        +  where 404 = &lt;Response [404]&gt;.status_code
+
+tests/test_fin_statements.py:41: AssertionError</failure></testcase><testcase classname="tests.test_fin_statements" name="test_upload_and_read" time="0.000"><skipped type="pytest.skip" message="set STMT_UPLOAD=1 to run the paid AI upload">/app/backend/tests/test_fin_statements.py:181: set STMT_UPLOAD=1 to run the paid AI upload</skipped></testcase><testcase classname="tests.test_week_loc_bucket_move" name="test_loc_owed_per_week" time="0.510"><failure message="AssertionError: {'2026-08-28': (258.44, 300), '2026-09-11': (300.0, 258.44), '2026-09-25': (230.0, 300), '2026-10-02': (30.0, 300), ...}&#10;assert not {'2026-08-28': (258.44, 300), '2026-09-11': (300.0, 258.44), '2026-09-25': (230.0, 300), '2026-10-02': (30.0, 300), ...}">s = &lt;requests.sessions.Session object at 0xf974d04f2dd0&gt;
+
+    def test_loc_owed_per_week(s):
+        b = by_week(board(s))
+        bad = {w: (b.get(w, {}).get("loc_owed"), v) for w, v in EXPECT.items() if abs((b.get(w, {}).get("loc_owed") or 0) - v) &gt; 0.005}
+&gt;       assert not bad, bad
+E       AssertionError: {'2026-08-28': (258.44, 300), '2026-09-11': (300.0, 258.44), '2026-09-25': (230.0, 300), '2026-10-02': (30.0, 300), ...}
+E       assert not {'2026-08-28': (258.44, 300), '2026-09-11': (300.0, 258.44), '2026-09-25': (230.0, 300), '2026-10-02': (30.0, 300), ...}
+
+tests/test_week_loc_bucket_move.py:39: AssertionError</failure></testcase><testcase classname="tests.test_fin_locked_statement_consistency" name="test_all_time_recap" time="0.186"><failure message="assert (5168.45 == 5708.21)">sa = &lt;requests.sessions.Session object at 0xf922e07cdad0&gt;
+
+    def test_all_time_recap(sa):
+        rc = _get(sa, "/fin/recap")
+        print("all", rc["totals"], len(rc["trend"]))
+        may = next(w for w in rc["trend"] if w["week_start"].startswith("2026-05"))
+&gt;       assert may["inflow"] == 5708.21 and may["outflow"] == 8585.54
+E       assert (5168.45 == 5708.21)
+
+tests/test_fin_locked_statement_consistency.py:120: AssertionError</failure></testcase><testcase classname="tests.test_week_loc_bucket_move" name="test_loc_totals" time="0.134"><failure message="assert 2643.44 == 2433.44 ± 0.01&#10;  &#10;  comparison failed&#10;  Obtained: 2643.44&#10;  Expected: 2433.44 ± 0.01">s = &lt;requests.sessions.Session object at 0xf974d04f2dd0&gt;
+
+    def test_loc_totals(s):
+        b = board(s)
+&gt;       assert b["line_of_credit"] == pytest.approx(2433.44, abs=0.01)
+E       assert 2643.44 == 2433.44 ± 0.01
+E         
+E         comparison failed
+E         Obtained: 2643.44
+E         Expected: 2433.44 ± 0.01
+
+tests/test_week_loc_bucket_move.py:44: AssertionError</failure></testcase><testcase classname="tests.test_fin_locked_statement_consistency" name="test_june_unaffected" time="0.359"><failure message="assert not True&#10; +  where True = any(&lt;generator object test_june_unaffected.&lt;locals&gt;.&lt;genexpr&gt; at 0xf922e075ece0&gt;)">sa = &lt;requests.sessions.Session object at 0xf922e07cdad0&gt;
+
+    def test_june_unaffected(sa):
+        rc = _get(sa, "/fin/recap", month="2026-06")
+        fl = _get(sa, "/fin/flow", month="2026-06")
+        print("june", rc["totals"], fl["summary"])
+&gt;       assert not any(str(x["id"]).startswith("stmt:") for x in rc["recent"])
+E       assert not True
+E        +  where True = any(&lt;generator object test_june_unaffected.&lt;locals&gt;.&lt;genexpr&gt; at 0xf922e075ece0&gt;)
+
+tests/test_fin_locked_statement_consistency.py:127: AssertionError</failure></testcase><testcase classname="tests.test_week_loc_bucket_move" name="test_week_fields_present" time="0.164" /><testcase classname="tests.test_week_loc_bucket_move" name="test_balances_loan" time="0.084"><failure message="assert -2643.44 == -2433.44 ± 0.01&#10;  &#10;  comparison failed&#10;  Obtained: -2643.44&#10;  Expected: -2433.44 ± 0.01">s = &lt;requests.sessions.Session object at 0xf974d04f2dd0&gt;
+
+    def test_balances_loan(s):
+        r = s.get(f"{BASE_URL}/api/fin/residents/{RID}/balances")
+        assert r.status_code == 200, r.text[:300]
+        d = r.json()
+        bal = d.get("balances", d)
+&gt;       assert bal["loan"] == pytest.approx(-2433.44, abs=0.01)
+E       assert -2643.44 == -2433.44 ± 0.01
+E         
+E         comparison failed
+E         Obtained: -2643.44
+E         Expected: -2433.44 ± 0.01
+
+tests/test_week_loc_bucket_move.py:60: AssertionError</failure></testcase><testcase classname="tests.test_week_loc_bucket_move" name="test_finance_report_board" time="0.238"><failure message="assert 2643.44 == 2433.44 ± 0.01&#10;  &#10;  comparison failed&#10;  Obtained: 2643.44&#10;  Expected: 2433.44 ± 0.01">s = &lt;requests.sessions.Session object at 0xf974d04f2dd0&gt;
+
+    def test_finance_report_board(s):
+        r = s.get(f"{BASE_URL}/api/fin/flow/dues", params={"month": "2026-10"})
+        assert r.status_code == 200, r.text[:300]
+        amber = next(x for x in r.json()["residents"] if x["id"] == RID)
+&gt;       assert amber["line_of_credit"] == pytest.approx(2433.44, abs=0.01)
+E       assert 2643.44 == 2433.44 ± 0.01
+E         
+E         comparison failed
+E         Obtained: 2643.44
+E         Expected: 2433.44 ± 0.01
+
+tests/test_week_loc_bucket_move.py:67: AssertionError</failure></testcase><testcase classname="tests.test_fin_locked_statement_consistency" name="test_months_sum_all_time" time="1.995" /><testcase classname="tests.test_week_loc_bucket_move" name="test_repeat_get_stable" time="0.264" /><testcase classname="tests.test_week_loc_bucket_move" name="test_defer_later_week_no_earlier_change" time="0.571"><failure message="assert 2468.44 == 2258.44 ± 0.01&#10;  &#10;  comparison failed&#10;  Obtained: 2468.44&#10;  Expected: 2258.44 ± 0.01">s = &lt;requests.sessions.Session object at 0xf974d04f2dd0&gt;
+
+    def test_defer_later_week_no_earlier_change(s):
+        before = by_week(board(s))
+        assert not before["2026-10-30"]["rent_deferred"], "10/30 rent already deferred; skip"
+        try:
+            r = s.post(f"{BASE_URL}/api/fin/flow/dues/{RID}/defer", json={"week": "2026-10-30", "kind": "rent", "deferred": True})
+            assert r.status_code == 200, r.text[:300]
+            after = by_week(r.json())
+            diffs = {w: {k: (before[w][k], after[w][k]) for k in KEYS if before[w][k] != after[w][k]} for w in before if w &lt; "2026-10-30"}
+            diffs = {w: v for w, v in diffs.items() if v}
+            assert not diffs, diffs
+            assert after["2026-10-30"]["loc_owed"] == pytest.approx(125, abs=0.01)
+&gt;           assert r.json()["line_of_credit"] == pytest.approx(2433.44 - 175, abs=0.01)
+E           assert 2468.44 == 2258.44 ± 0.01
+E             
+E             comparison failed
+E             Obtained: 2468.44
+E             Expected: 2258.44 ± 0.01
+
+tests/test_week_loc_bucket_move.py:89: AssertionError</failure></testcase><testcase classname="tests.test_week_loc_bucket_move" name="test_bucket_preview" time="0.821" /><testcase classname="tests.test_week_loc_bucket_move" name="test_bucket_short_note" time="0.061" /><testcase classname="tests.test_week_loc_bucket_move" name="test_bucket_same_bucket" time="0.082" /><testcase classname="tests.test_week_loc_bucket_move" name="test_bucket_over_balance" time="0.357" /><testcase classname="tests.test_fin_flow_week.TestPeriods" name="test_months_and_weeks" time="0.446" /><testcase classname="tests.test_week_loc_bucket_move" name="test_bucket_bad_bucket_and_amount" time="0.586" /><testcase classname="tests.test_fin_flow_week.TestPeriods" name="test_partner_403[/api/fin/flow?week=2026-10-16]" time="0.478" /><testcase classname="tests.test_fin_flow_week.TestPeriods" name="test_partner_403[/api/fin/flow/category/paychecks?week=2026-10-16]" time="0.114" /><testcase classname="tests.test_fin_flow_week.TestPeriods" name="test_partner_403[/api/fin/flow/attention?week=2026-10-16]" time="0.077" /><testcase classname="tests.test_fin_flow_week.TestPeriods" name="test_partner_403[/api/fin/flow/dues?week=2026-10-16]" time="0.255" /><testcase classname="tests.test_fin_flow_week.TestOverviewWeek" name="test_shape" time="0.679"><failure message="AssertionError: assert ['paychecks',...ccounts', ...] == ['paychecks',...ccounts', ...]&#10;  &#10;  At index 6 diff: 'rent' != 'payouts'&#10;  Left contains 6 more items, first extra item: 'spending'&#10;  Use -v to get more diff">self = &lt;test_fin_flow_week.TestOverviewWeek object at 0xf974d0521b10&gt;
+sa = &lt;requests.sessions.Session object at 0xf974d0623710&gt;
+
+    def test_shape(self, sa):
+        d = sa.get(f"{BASE_URL}/api/fin/flow?week={WEEK}").json()
+        assert d["kind"] == "week" and d["date_from"] == "2026-10-10" and d["date_to"] == "2026-10-16" and d["week"] == WEEK
+&gt;       assert [c["key"] for c in d["categories"]] == CATS
+E       AssertionError: assert ['paychecks',...ccounts', ...] == ['paychecks',...ccounts', ...]
+E         
+E         At index 6 diff: 'rent' != 'payouts'
+E         Left contains 6 more items, first extra item: 'spending'
+E         Use -v to get more diff
+
+tests/test_fin_flow_week.py:86: AssertionError</failure></testcase><testcase classname="tests.test_fin_flow_week.TestPeriods" name="test_bad_or_missing[week=bad]" time="0.267" /><testcase classname="tests.test_fin_flow_week.TestPeriods" name="test_bad_or_missing[week=2026-13-01]" time="0.280" /><testcase classname="tests.test_fin_flow_week.TestOverviewWeek" name="test_any_day_maps_to_friday[2026-10-10]" time="0.287" /><testcase classname="tests.test_fin_flow_week.TestPeriods" name="test_bad_or_missing[week=2026-10-32]" time="0.275" /><testcase classname="tests.test_fin_flow_week.TestOverviewWeek" name="test_any_day_maps_to_friday[2026-10-12]" time="0.277" /><testcase classname="tests.test_fin_flow_week.TestPeriods" name="test_bad_or_missing[]" time="0.276" /><testcase classname="tests.test_fin_flow_week.TestOverviewWeek" name="test_any_day_maps_to_friday[2026-10-15]" time="0.296" /><testcase classname="tests.test_fin_flow_week.TestOverviewWeek" name="test_any_day_maps_to_friday[2026-10-16]" time="0.538" /><testcase classname="tests.test_fin_week_fixes.TestQuashawnMove" name="test_target_week_0522" time="0.530"><failure message="AssertionError: {'week_rent_owed': 0, 'week_cm_owed': 0, 'week_rent_repaid': 0.0, 'week_cm_repaid': 0.0, ...}&#10;assert (175.0, 125.0...175.0, -125.0) == (175, 125, False, 0, 0)&#10;  &#10;  At index 2 diff: True != False&#10;  Use -v to get more diff">self = &lt;test_fin_week_fixes.TestQuashawnMove object at 0xf922e0599550&gt;
+qb = {'id': '83712329-d7ad-4e64-be95-c88ffc8380ee', 'name': 'Quashawn Burgess', 'status': 'active', 'move_in': '2026-05-18', ...}
+
+    def test_target_week_0522(self, qb):
+        w = wk(qb, "2026-05-22")
+&gt;       assert (w["rent_paid"], w["cm_paid"], w["rent_deferred"], w["rent_balance"], w["cm_balance"]) == (175, 125, False, 0, 0), w
+E       AssertionError: {'week_rent_owed': 0, 'week_cm_owed': 0, 'week_rent_repaid': 0.0, 'week_cm_repaid': 0.0, ...}
+E       assert (175.0, 125.0...175.0, -125.0) == (175, 125, False, 0, 0)
+E         
+E         At index 2 diff: True != False
+E         Use -v to get more diff
+
+tests/test_fin_week_fixes.py:63: AssertionError</failure></testcase><testcase classname="tests.test_fin_week_fixes.TestQuashawnMove" name="test_source_week_0529" time="0.000"><failure message="AssertionError: {'week_rent_owed': 0.0, 'week_cm_owed': 0.0, 'week_rent_repaid': 0.0, 'week_cm_repaid': 0.0, ...}&#10;assert (175.0, 125.0, -175.0, -125.0) == (175, 125, 0, 0)&#10;  &#10;  At index 2 diff: -175.0 != 0&#10;  Use -v to get more diff">self = &lt;test_fin_week_fixes.TestQuashawnMove object at 0xf922e059b150&gt;
+qb = {'id': '83712329-d7ad-4e64-be95-c88ffc8380ee', 'name': 'Quashawn Burgess', 'status': 'active', 'move_in': '2026-05-18', ...}
+
+    def test_source_week_0529(self, qb):
+        w = wk(qb, "2026-05-29")
+&gt;       assert (w["rent_paid"], w["cm_paid"], w["rent_balance"], w["cm_balance"]) == (175, 125, 0, 0), w
+E       AssertionError: {'week_rent_owed': 0.0, 'week_cm_owed': 0.0, 'week_rent_repaid': 0.0, 'week_cm_repaid': 0.0, ...}
+E       assert (175.0, 125.0, -175.0, -125.0) == (175, 125, 0, 0)
+E         
+E         At index 2 diff: -175.0 != 0
+E         Use -v to get more diff
+
+tests/test_fin_week_fixes.py:69: AssertionError</failure></testcase><testcase classname="tests.test_fin_week_fixes.TestQuashawnMove" name="test_week_0605_balance" time="0.000"><failure message="AssertionError: {'week_rent_owed': 0.0, 'week_cm_owed': 0.0, 'week_rent_repaid': 0.0, 'week_cm_repaid': 0.0, ...}&#10;assert (-175.0, -125.0) == (175, 125)&#10;  &#10;  At index 0 diff: -175.0 != 175&#10;  Use -v to get more diff">self = &lt;test_fin_week_fixes.TestQuashawnMove object at 0xf922e059b790&gt;
+qb = {'id': '83712329-d7ad-4e64-be95-c88ffc8380ee', 'name': 'Quashawn Burgess', 'status': 'active', 'move_in': '2026-05-18', ...}
+
+    def test_week_0605_balance(self, qb):
+        w = wk(qb, "2026-06-05")
+&gt;       assert (w["rent_balance"], w["cm_balance"]) == (175, 125), w
+E       AssertionError: {'week_rent_owed': 0.0, 'week_cm_owed': 0.0, 'week_rent_repaid': 0.0, 'week_cm_repaid': 0.0, ...}
+E       assert (-175.0, -125.0) == (175, 125)
+E         
+E         At index 0 diff: -175.0 != 175
+E         Use -v to get more diff
+
+tests/test_fin_week_fixes.py:75: AssertionError</failure></testcase><testcase classname="tests.test_fin_week_fixes.TestQuashawnMove" name="test_loc_totals" time="0.111"><failure message="AssertionError: (-40.0, -40.0, 40.0)&#10;assert -40.0 == 60.0&#10; +  where -40.0 = round(-40.0, 2)">self = &lt;test_fin_week_fixes.TestQuashawnMove object at 0xf922e059bfd0&gt;
+sa = &lt;requests.sessions.Session object at 0xf922e069ba90&gt;
+qb = {'id': '83712329-d7ad-4e64-be95-c88ffc8380ee', 'name': 'Quashawn Burgess', 'status': 'active', 'move_in': '2026-05-18', ...}
+
+    def test_loc_totals(self, sa, qb):
+        bal = sa.get(f"{BASE_URL}/api/fin/residents/{QB}/balances").json()["balances"]
+        newest = qb["weeks_detail"][0]["loc_balance"]
+&gt;       assert qb["line_of_credit"] == qb["ledger_line_of_credit"] == newest == round(-bal["loan"], 2) == 60.0, (qb["line_of_credit"], newest, bal["loan"])
+E       AssertionError: (-40.0, -40.0, 40.0)
+E       assert -40.0 == 60.0
+E        +  where -40.0 = round(-40.0, 2)
+
+tests/test_fin_week_fixes.py:80: AssertionError</failure></testcase><testcase classname="tests.test_fin_flow_week.TestOverviewWeek" name="test_previous_is_prior_week" time="0.822" /><testcase classname="tests.test_fin_week_fixes.TestQuashawnMove" name="test_every_week_has_loc_fields" time="0.000" /><testcase classname="tests.test_fin_week_fixes.TestQuashawnMove" name="test_fixes_list_and_reconcile" time="0.170"><failure message="KeyError: 'week_fixes'">self = &lt;test_fin_week_fixes.TestQuashawnMove object at 0xf922e05a7450&gt;
+sa = &lt;requests.sessions.Session object at 0xf922e069ba90&gt;
+
+    def test_fixes_list_and_reconcile(self, sa):
+        f = sa.get(f"{BASE_URL}/api/fin/flow/dues/{QB}/fixes").json()["fixes"]
+        assert any(x["action"] == "move" and x["source_week"] == "2026-05-29" and x["target_week"] == "2026-05-22" for x in f)
+        rc = sa.get(f"{BASE_URL}/api/fin/residents/{QB}/reconcile")
+        assert rc.status_code == 200, rc.text
+&gt;       assert len(rc.json()["week_fixes"]) &gt;= 1
+                   ^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'week_fixes'
+
+tests/test_fin_week_fixes.py:91: KeyError</failure></testcase><testcase classname="tests.test_fin_week_fixes.TestQuashawnMove" name="test_ledger_memo_rows" time="0.061" /><testcase classname="tests.test_paycheck_placement" name="test_split_line_adds_up" time="0.480" /><testcase classname="tests.test_paycheck_placement" name="test_aug28_goes_to_cm" time="0.001" /><testcase classname="tests.test_paycheck_placement" name="test_unplaced_shows" time="0.000" /><testcase classname="tests.test_paycheck_placement" name="test_two_paycheck_week_lists_each" time="0.000" /><testcase classname="tests.test_paycheck_placement" name="test_redating_dry_run_keeps_totals" time="0.214" /><testcase classname="tests.test_fin_flow_week.TestOverviewWeek" name="test_month_mode_still_works" time="0.352" /><testcase classname="tests.test_paycheck_placement" name="test_partner_blocked" time="0.154" /><testcase classname="tests.test_fin_week_fixes.TestValidation" name="test_short_note" time="0.615" /><testcase classname="tests.test_fin_dues.TestDuesAccess" name="test_partner_forbidden" time="0.630" /><testcase classname="tests.test_fin_week_fixes.TestValidation" name="test_too_much" time="0.123"><failure message="AssertionError: {&quot;detail&quot;:&quot;Week ending 2026-06-05 only has $175.00 rent paid to move&quot;}&#10;assert (422 == 422 and '$0.00' in 'Week ending 2026-06-05 only has $175.00 rent paid to move')&#10; +  where 422 = &lt;Response [422]&gt;.status_code">self = &lt;test_fin_week_fixes.TestValidation object at 0xf974d03d0a90&gt;
+sa = &lt;requests.sessions.Session object at 0xf974d03dab10&gt;
+
+    def test_too_much(self, sa):
+        r = self._post(sa, {"action": "move", "source_week": "2026-06-05", "target_week": "2026-05-22", "rent": 1000, "note": "Testing validation"})
+&gt;       assert r.status_code == 422 and "$0.00" in r.json()["detail"], r.text
+E       AssertionError: {"detail":"Week ending 2026-06-05 only has $175.00 rent paid to move"}
+E       assert (422 == 422 and '$0.00' in 'Week ending 2026-06-05 only has $175.00 rent paid to move')
+E        +  where 422 = &lt;Response [422]&gt;.status_code
+
+tests/test_fin_week_fixes.py:118: AssertionError</failure></testcase><testcase classname="tests.test_fin_week_fixes.TestValidation" name="test_same_week" time="0.246" /><testcase classname="tests.test_fin_week_fixes.TestValidation" name="test_non_friday" time="0.163" /><testcase classname="tests.test_fin_week_fixes.TestValidation" name="test_zero_amount_and_no_kinds" time="0.165" /><testcase classname="tests.test_fin_dues.TestDuesAccess" name="test_partner_forbidden_resident" time="0.648" /><testcase classname="tests.test_fin_dues.TestDuesAccess" name="test_bad_month[abc]" time="0.071" /><testcase classname="tests.test_fin_week_fixes.TestValidation" name="test_partner_forbidden" time="0.421" /><testcase classname="tests.test_fin_dues.TestDuesAccess" name="test_bad_month[2026-13]" time="0.070" /><testcase classname="tests.test_fin_dues.TestDuesAccess" name="test_bad_month[2026]" time="0.257" /><testcase classname="tests.test_fin_dues.TestDuesAccess" name="test_unknown_resident_404" time="0.072" /><testcase classname="tests.test_fin_flow_week.TestCategoryWeek" name="test_rows_in_week_and_sums_match" time="1.708"><failure message="AssertionError: accounts&#10;assert (3608.75, 0, 22) == (0, 0, 0)&#10;  &#10;  At index 0 diff: 3608.75 != 0&#10;  Use -v to get more diff">self = &lt;test_fin_flow_week.TestCategoryWeek object at 0xf922e07a43d0&gt;
+sa = &lt;requests.sessions.Session object at 0xf922e06036d0&gt;
+
+    def test_rows_in_week_and_sums_match(self, sa):
+        ov = sa.get(f"{BASE_URL}/api/fin/flow?week={WEEK}").json()
+        for c in ov["categories"]:
+            rows = sa.get(f"{BASE_URL}/api/fin/flow/category/{c['key']}?week={WEEK}").json()["transactions"]
+            assert all("2026-10-10" &lt;= x["effective_date"] &lt;= WEEK for x in rows), c["key"]
+            live = [x for x in rows if not x.get("voided") and not x.get("void_of")]
+            ins = round(sum(x["amount"] for x in live if x["direction"] == "credit"), 2)
+            outs = round(sum(x["amount"] for x in live if x["direction"] == "debit"), 2)
+&gt;           assert (ins, outs, len(live)) == (c["in"], c["out"], c["count"]), c["key"]
+E           AssertionError: accounts
+E           assert (3608.75, 0, 22) == (0, 0, 0)
+E             
+E             At index 0 diff: 3608.75 != 0
+E             Use -v to get more diff
+
+tests/test_fin_flow_week.py:116: AssertionError</failure></testcase><testcase classname="tests.test_fin_week_fixes.TestValidation" name="test_non_sa_staff_forbidden" time="0.881" /><testcase classname="tests.test_fin_dues.TestDuesShape" name="test_structure" time="0.528" /><testcase classname="tests.test_fin_dues.TestDuesShape" name="test_active_only_and_counts" time="0.002" /><testcase classname="tests.test_fin_dues.TestDuesShape" name="test_sorted_most_behind" time="0.000" /><testcase classname="tests.test_fin_dues.TestDuesShape" name="test_owed_to_landlord" time="0.000"><failure message="assert 16321.8 == 14824.8&#10; +  where 16321.8 = round((40792.86 - 24471.06), 2)">self = &lt;test_fin_dues.TestDuesShape object at 0xf974d0773b50&gt;
+dues = {'month': '2026-10', 'week': None, 'rates': {'rent': 175.0, 'cm': 125.0}, 'month_totals': {'rent_expected': 31325.0, 'rent_collected': 9383.75, 'cm_expected': 22375.0, 'cm_collected': 7449.0, ...}, ...}
+
+    def test_owed_to_landlord(self, dues):
+        t = dues["to_date"]
+&gt;       assert round(t["rent_collected"] - t["landlord_paid"], 2) == t["owed_to_landlord"]
+E       assert 16321.8 == 14824.8
+E        +  where 16321.8 = round((40792.86 - 24471.06), 2)
+
+tests/test_fin_dues.py:142: AssertionError</failure></testcase><testcase classname="tests.test_fin_dues.TestDuesShape" name="test_month_expected_multiple_of_rates" time="0.000" /><testcase classname="tests.test_fin_dues.TestDuesShape" name="test_month_switch_changes" time="0.164"><failure message="AssertionError: assert {'active': 28...m_unpaid': 20} == {'active': 45...m_unpaid': 41}&#10;  &#10;  Differing items:&#10;  {'active': 28} != {'active': 45}&#10;  {'cm_unpaid': 20} != {'cm_unpaid': 41}&#10;  {'rent_unpaid': 20} != {'rent_unpaid': 41}&#10;  Use -v to get more diff">self = &lt;test_fin_dues.TestDuesShape object at 0xf974d0778350&gt;
+sa = &lt;requests.sessions.Session object at 0xf974d058c7d0&gt;
+dues = {'month': '2026-10', 'week': None, 'rates': {'rent': 175.0, 'cm': 125.0}, 'month_totals': {'rent_expected': 31325.0, 'rent_collected': 9383.75, 'cm_expected': 22375.0, 'cm_collected': 7449.0, ...}, ...}
+
+    def test_month_switch_changes(self, sa, dues):
+        r = sa.get(f"{BASE_URL}/api/fin/flow/dues", params={"month": "2026-09"})
+        assert r.status_code == 200
+&gt;       assert r.json()["counts"] == dues["counts"]  # to-date counts independent of month
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert {'active': 28...m_unpaid': 20} == {'active': 45...m_unpaid': 41}
+E         
+E         Differing items:
+E         {'active': 28} != {'active': 45}
+E         {'cm_unpaid': 20} != {'cm_unpaid': 41}
+E         {'rent_unpaid': 20} != {'rent_unpaid': 41}
+E         Use -v to get more diff
+
+tests/test_fin_dues.py:152: AssertionError</failure></testcase><testcase classname="tests.test_fin_flow_week.TestCategoryWeek" name="test_paycheck_short_label_and_received_date" time="0.278" /><testcase classname="tests.test_amber_week_loc_ncn" name="test_loc_owed_by_week" time="0.538"><failure message="AssertionError: ('2026-08-28', 258.44)&#10;assert 258.44 == 300&#10; +  where 258.44 = round(258.44, 2)">sa = &lt;requests.sessions.Session object at 0xf974d054ce50&gt;
+
+    def test_loc_owed_by_week(sa):
+        d, w = _weeks(sa)
+        for k, v in EXPECT.items():
+&gt;           assert round(w[k]["loc_owed"], 2) == v, (k, w[k]["loc_owed"])
+E           AssertionError: ('2026-08-28', 258.44)
+E           assert 258.44 == 300
+E            +  where 258.44 = round(258.44, 2)
+
+tests/test_amber_week_loc_ncn.py:38: AssertionError</failure></testcase><testcase classname="tests.test_fin_flow_week.TestCategoryWeek" name="test_all_categories_short_labels" time="0.107"><failure message="AssertionError: ('paychecks', 'Employer payment for resident labor')&#10;assert (35 &lt;= 20)&#10; +  where 35 = len('Employer payment for resident labor')">self = &lt;test_fin_flow_week.TestCategoryWeek object at 0xf922e07a6110&gt;
+sa = &lt;requests.sessions.Session object at 0xf922e06036d0&gt;
+
+    def test_all_categories_short_labels(self, sa):
+        for k in CATS:
+            for x in sa.get(f"{BASE_URL}/api/fin/flow/category/{k}?month={MONTH}").json()["transactions"]:
+&gt;               assert len(x["type_label"]) &lt;= 20 and not any(h in x["type_label"].lower() for h in LONG_LABEL_HINTS), (k, x["type_label"])
+E               AssertionError: ('paychecks', 'Employer payment for resident labor')
+E               assert (35 &lt;= 20)
+E                +  where 35 = len('Employer payment for resident labor')
+
+tests/test_fin_flow_week.py:132: AssertionError</failure></testcase><testcase classname="tests.test_fin_flow_week.TestCategoryWeek" name="test_weeks_sum_to_month" time="2.500" /><testcase classname="tests.test_amber_week_loc_ncn" name="test_balances_and_board" time="0.068"><failure message="assert (-2643.44 == -2643.44 and -0.0 == 0 and -250.0 == 0)&#10; +  where -2643.44 = round(-2643.44, 2)&#10; +  and   -0.0 = round(-0.0, 2)&#10; +  and   -250.0 = round(-250.0, 2)">sa = &lt;requests.sessions.Session object at 0xf974d054ce50&gt;
+
+    def test_balances_and_board(sa):
+        b = _bal(sa)
+&gt;       assert round(b["loan"], 2) == -2643.44 and round(b["escrow"], 2) == 0 and round(b["program_fee"], 2) == 0 and round(b["penalty"], 2) == -108.44
+E       assert (-2643.44 == -2643.44 and -0.0 == 0 and -250.0 == 0)
+E        +  where -2643.44 = round(-2643.44, 2)
+E        +  and   -0.0 = round(-0.0, 2)
+E        +  and   -250.0 = round(-250.0, 2)
+
+tests/test_amber_week_loc_ncn.py:51: AssertionError</failure></testcase><testcase classname="tests.test_amber_week_loc_ncn" name="test_past_month_board_matches_week_balance[2026-08-2026-08-28]" time="0.326" /><testcase classname="tests.test_amber_week_loc_ncn" name="test_past_month_board_matches_week_balance[2026-09-2026-09-25]" time="0.300" /><testcase classname="tests.test_amber_week_loc_ncn" name="test_defer_1030_rent_then_revert" time="0.804" /><testcase classname="tests.test_fin_dues_loc.TestEveryWeek" name="test_weeks_every_friday_from_move_in" time="0.525"><failure message="assert 2100.0 == ((13 - 2) * 175)">self = &lt;test_fin_dues_loc.TestEveryWeek object at 0xf974d058cb90&gt;
+dues = {'month': '2026-10', 'week': None, 'rates': {'rent': 175.0, 'cm': 125.0}, 'month_totals': {'rent_expected': 31325.0, 'rent_collected': 9383.75, 'cm_expected': 22375.0, 'cm_collected': 7449.0, ...}, ...}
+
+    def test_weeks_every_friday_from_move_in(self, dues):
+        res = {r["id"]: r for r in db.re_residents.find({"status": "active"}, {"_id": 0})}
+        dfr = {}
+        for d in db.fin_dues_deferrals.find({}, {"_id": 0}):
+            dfr.setdefault(d["resident_id"], []).append(d["kind"])
+        for x in dues["residents"]:
+            n = len(_weeks(res[x["id"]]))
+            assert x["weeks"] == n, (x["name"], x["weeks"], n)
+            dr = dfr.get(x["id"], []).count("rent")
+            dc = dfr.get(x["id"], []).count("cm")
+&gt;           assert x["rent_owed"] == (n - dr) * 175
+E           assert 2100.0 == ((13 - 2) * 175)
+
+tests/test_fin_dues_loc.py:96: AssertionError</failure></testcase><testcase classname="tests.test_fin_dues_loc.TestEveryWeek" name="test_top_level_loc_and_month_totals" time="0.000" /><testcase classname="tests.test_fin_dues_loc.TestEveryWeek" name="test_owed_to_landlord_unchanged" time="0.000"><failure message="assert 14824.8 == 16321.8&#10; +  where 16321.8 = round((40792.86 - 24471.06), 2)">self = &lt;test_fin_dues_loc.TestEveryWeek object at 0xf974d058d790&gt;
+dues = {'month': '2026-10', 'week': None, 'rates': {'rent': 175.0, 'cm': 125.0}, 'month_totals': {'rent_expected': 31325.0, 'rent_collected': 9383.75, 'cm_expected': 22375.0, 'cm_collected': 7449.0, ...}, ...}
+
+    def test_owed_to_landlord_unchanged(self, dues):
+        t = dues["to_date"]  # iter 180: settled rent from invoice-first model
+&gt;       assert t["owed_to_landlord"] == round(t["rent_collected"] - t["landlord_paid"], 2)
+E       assert 14824.8 == 16321.8
+E        +  where 16321.8 = round((40792.86 - 24471.06), 2)
+
+tests/test_fin_dues_loc.py:106: AssertionError</failure></testcase><testcase classname="tests.test_fin_dues_loc.TestEveryWeek" name="test_month_expected_every_week" time="0.012" /><testcase classname="tests.test_fin_dues_loc.TestDefer" name="test_defer_and_undo_rent_and_cm" time="1.348" /><testcase classname="tests.test_fin_flow_week.TestCategoryWeek" name="test_independent_recompute_paychecks" time="0.099"><failure message="AssertionError: missing=10 extra=28&#10;assert {'stmt:965ea2...222f:50', ...} == {'08cdceb2-84...1b8a83a', ...}&#10;  &#10;  Extra items in the left set:&#10;  'stmt:965ea2d1-8ac7-4096-8bcb-fffde753222f:46'&#10;  'stmt:965ea2d1-8ac7-4096-8bcb-fffde753222f:54'&#10;  'stmt:965ea2d1-8ac7-4096-8bcb-fffde753222f:75'&#10;  'stmt:965ea2d1-8ac7-4096-8bcb-fffde753222f:49'&#10;  'stmt:965ea2d1-8ac7-4096-8bcb-fffde753222f:45'...&#10;  &#10;  ...Full output truncated (35 lines hidden), use '-vv' to show">self = &lt;test_fin_flow_week.TestCategoryWeek object at 0xf922e07a5490&gt;
+sa = &lt;requests.sessions.Session object at 0xf922e06036d0&gt;
+
+    def test_independent_recompute_paychecks(self, sa):
+        """Mongo recompute: all non-mirror payroll rows whose effective date (paycheck received ET / created ET) is in the week."""
+        recv = _recv()
+        exp = set()
+        for t in db.fin_transactions.find({"excluded_from_balance": {"$ne": True}, "bucket": "payroll", "type": {"$not": {"$regex": "^archive_"}}}, {"_id": 0, "id": 1, "reference_id": 1, "created_at": 1}):
+            d = recv.get(t.get("reference_id")) or _et(t["created_at"])
+            if date(2026, 10, 10) &lt;= d &lt;= date(2026, 10, 16):
+                exp.add(t["id"])
+        got = {x["id"] for x in sa.get(f"{BASE_URL}/api/fin/flow/category/paychecks?week={WEEK}").json()["transactions"]}
+&gt;       assert got == exp, f"missing={len(exp - got)} extra={len(got - exp)}"
+E       AssertionError: missing=10 extra=28
+E       assert {'stmt:965ea2...222f:50', ...} == {'08cdceb2-84...1b8a83a', ...}
+E         
+E         Extra items in the left set:
+E         'stmt:965ea2d1-8ac7-4096-8bcb-fffde753222f:46'
+E         'stmt:965ea2d1-8ac7-4096-8bcb-fffde753222f:54'
+E         'stmt:965ea2d1-8ac7-4096-8bcb-fffde753222f:75'
+E         'stmt:965ea2d1-8ac7-4096-8bcb-fffde753222f:49'
+E         'stmt:965ea2d1-8ac7-4096-8bcb-fffde753222f:45'...
+E         
+E         ...Full output truncated (35 lines hidden), use '-vv' to show
+
+tests/test_fin_flow_week.py:155: AssertionError</failure></testcase><testcase classname="tests.test_fin_dues.TestEveryWeekRule" name="test_dustin_every_week_due" time="0.457"><failure message="assert (875.0 == 526.74)">self = &lt;test_fin_dues.TestEveryWeekRule object at 0xf922e2166750&gt;
+sa = &lt;requests.sessions.Session object at 0xf922e3338f10&gt;
+
+    def test_dustin_every_week_due(self, sa):
+        d = sa.get(f"{BASE_URL}/api/fin/flow/dues/{DUSTIN}").json()
+        due = {w["week_ending"] for w in d["weeks_detail"] if w["due"]}
+        assert due == {w.isoformat() for w in _all_weeks(DUSTIN)}
+        assert d["weeks"] == d["weeks_in_program"] == len(due)
+&gt;       assert d["rent_paid"] == 526.74 and d["cm_paid"] == 400.0  # iter 180 invoice-first
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       assert (875.0 == 526.74)
+
+tests/test_fin_dues.py:199: AssertionError</failure></testcase><testcase classname="tests.test_fin_dues.TestEveryWeekRule" name="test_counts_any_shortfall" time="0.182" /><testcase classname="tests.test_fin_dues.TestEveryWeekRule" name="test_month_expected_equals_all_weeks" time="0.035" /><testcase classname="tests.test_fin_dues.TestEveryWeekRule" name="test_all_residents_detail_consistent" time="0.130"><failure message="assert 3660.0 == 3360.0">self = &lt;test_fin_dues.TestEveryWeekRule object at 0xf922e2167d10&gt;
+sa = &lt;requests.sessions.Session object at 0xf922e3338f10&gt;
+dues = {'month': '2026-10', 'week': None, 'rates': {'rent': 175.0, 'cm': 125.0}, 'month_totals': {'rent_expected': 31150.0, 'rent_collected': 9383.75, 'cm_expected': 22250.0, 'cm_collected': 7449.0, ...}, ...}
+
+    def test_all_residents_detail_consistent(self, sa, dues):
+        for x in dues["residents"]:
+            d = sa.get(f"{BASE_URL}/api/fin/flow/dues/{x['id']}").json()
+            assert sum(1 for w in d["weeks_detail"] if w["due"]) == d["weeks"] == x["weeks"]
+&gt;           assert d["line_of_credit"] == x["line_of_credit"]
+E           assert 3660.0 == 3360.0
+
+tests/test_fin_dues.py:216: AssertionError</failure></testcase><testcase classname="tests.test_fin_dues_loc.TestDefer" name="test_non_friday_422" time="0.063" /><testcase classname="tests.test_fin_dues_loc.TestDefer" name="test_week_outside_stay_404" time="0.333" /><testcase classname="tests.test_fin_dues_loc.TestPermission" name="test_catalog_has_defer_dues" time="0.412" /><testcase classname="tests.test_fin_dues_loc.TestDefer" name="test_bad_kind_and_bad_date" time="0.181" /><testcase classname="tests.test_fin_flow_week.TestAttentionDuesWeek" name="test_attention_week" time="0.961" /><testcase classname="tests.test_fin_dues_loc.TestPermission" name="test_staff_without_perm_403" time="1.169" /><testcase classname="tests.test_fin_flow_week.TestAttentionDuesWeek" name="test_dues_week" time="0.176"><failure message="assert 3433.75 == 1750.0&#10; +  where 1750.0 = round(1750.0, 2)">self = &lt;test_fin_flow_week.TestAttentionDuesWeek object at 0xf974d04ff610&gt;
+sa = &lt;requests.sessions.Session object at 0xf974d03b80d0&gt;
+
+    def test_dues_week(self, sa):
+        d = sa.get(f"{BASE_URL}/api/fin/flow/dues?week={WEEK}").json()
+        assert d["week"] == WEEK and d["month"] is None
+        # independent recompute of collected for that Friday
+        rent = cm = 0.0
+        for p in db.fin_paychecks.find({"status": "verified", "archived": {"$ne": True}}, {"_id": 0}):
+            if _fri(_et(p.get("self_reported_at") or p["created_at"])) == date(2026, 10, 16):
+                rent += (p.get("split") or {}).get("rent", 0) or 0
+                cm += (p.get("split") or {}).get("case_management", 0) or 0
+&gt;       assert d["month_totals"]["rent_collected"] == round(rent, 2)
+E       assert 3433.75 == 1750.0
+E        +  where 1750.0 = round(1750.0, 2)
+
+tests/test_fin_flow_week.py:176: AssertionError</failure></testcase><testcase classname="tests.test_fin_dues_loc.TestPermission" name="test_staff_with_perm_direct" time="1.113" /><testcase classname="tests.test_fin_flow_week.TestAttentionDuesWeek" name="test_dues_weeks_sum_to_month" time="1.491" /><testcase classname="tests.test_fin_dues_loc.TestPermission" name="test_staff_with_perm_via_role" time="0.878" /><testcase classname="tests.test_fin_week_fixes.TestBoard" name="test_board_vs_desk" time="0.749"><failure message="assert -40.0 == 60.0">self = &lt;test_fin_week_fixes.TestBoard object at 0xf922e05a4790&gt;
+sa = &lt;requests.sessions.Session object at 0xf922e0593b50&gt;
+
+    def test_board_vs_desk(self, sa):
+        b = sa.get(f"{BASE_URL}/api/fin/flow/dues", params={"week": TW}).json()
+        p = sa.get(f"{BASE_URL}/api/desk/pulse/money").json()
+        tile = p.get("tiles", p)["loc_owed"]["value"]
+        q = next(x for x in b["residents"] if x["id"] == QB)
+&gt;       assert q["line_of_credit"] == 60.0
+E       assert -40.0 == 60.0
+
+tests/test_fin_week_fixes.py:185: AssertionError</failure></testcase><testcase classname="tests.test_fin_dues.TestDuesMath" name="test_per_resident_math" time="0.728"><failure message="assert 2100.0 == 1925">self = &lt;test_fin_dues.TestDuesMath object at 0xf974d0778b10&gt;
+dues = {'month': '2026-10', 'week': None, 'rates': {'rent': 175.0, 'cm': 125.0}, 'month_totals': {'rent_expected': 31325.0, 'rent_collected': 9383.75, 'cm_expected': 22375.0, 'cm_collected': 7449.0, ...}, ...}
+
+    def test_per_resident_math(self, dues):
+        checked = 0
+        for x in dues["residents"][:2] + dues["residents"][-2:]:
+            # iter 180: invoice-first; paid = settled + pending (see test_fin_dues_invoices.py for allocation)
+            n = len(_all_weeks(x["id"]))
+            dr, dc = _deferred(x["id"])
+            ro, co = (n - dr) * 175, (n - dc) * 125
+            assert x["weeks"] == n, x
+&gt;           assert x["rent_owed"] == ro
+E           assert 2100.0 == 1925
+
+tests/test_fin_dues.py:164: AssertionError</failure></testcase><testcase classname="tests.test_fin_dues.TestDuesMath" name="test_resident_weekly_running_balance" time="0.419" /><testcase classname="tests.test_fin_week_fixes.TestBoard" name="test_flow_summary_excludes_memos" time="0.565" /><testcase classname="tests.test_fin_dues_loc.TestDetail" name="test_weeks_detail_flags_and_nopay_weeks_increase" time="1.435" /><testcase classname="tests.test_fin_flow_week.TestNoRowsLost" name="test_all_months_cover_every_payroll_row" time="2.426"><failure message="AssertionError: -87 payroll rows appear in no month&#10;assert 379 == 292">self = &lt;test_fin_flow_week.TestNoRowsLost object at 0xf922e07a71d0&gt;
+sa = &lt;requests.sessions.Session object at 0xf922e0593a90&gt;
+
+    def test_all_months_cover_every_payroll_row(self, sa):
+        months = sa.get(f"{BASE_URL}/api/fin/flow/months").json()["months"]
+        got = 0
+        for m in months:
+            got += next(c for c in sa.get(f"{BASE_URL}/api/fin/flow?month={m}").json()["categories"] if c["key"] == "paychecks")["count"]
+        exp = db.fin_transactions.count_documents({"excluded_from_balance": {"$ne": True}, "bucket": "payroll", "voided": {"$ne": True}, "void_of": None,
+                                                    "type": {"$not": {"$regex": "^archive_"}}})
+&gt;       assert got == exp, f"{exp - got} payroll rows appear in no month"
+E       AssertionError: -87 payroll rows appear in no month
+E       assert 379 == 292
+
+tests/test_fin_flow_week.py:198: AssertionError</failure></testcase><testcase classname="tests.test_fin_week_fixes.TestWaiveReopen" name="test_flow" time="1.831"><failure message="AssertionError: assert {'checking': ...ow': 0.0, ...} == {'checking': ...ow': 0.0, ...}&#10;  &#10;  Omitting 9 identical items, use -vv to show&#10;  Differing items:&#10;  {'loan': 0.0} != {'loan': -300.0}&#10;  Use -v to get more diff">self = &lt;test_fin_week_fixes.TestWaiveReopen object at 0xf974d03d1550&gt;
+sa = &lt;requests.sessions.Session object at 0xf974d02df250&gt;
+
+    def test_flow(self, sa):
+        bal0 = sa.get(f"{BASE_URL}/api/fin/residents/{TV}/balances").json()["balances"]
+        fl0 = sa.get(f"{BASE_URL}/api/fin/flow", params={"month": "2026-10"}).json()
+        r = sa.post(f"{BASE_URL}/api/fin/flow/dues/{TV}/fix", json={"action": "waive", "week": TW, "kinds": ["rent", "cm"], "note": "Testing the waive flow"})
+        assert r.status_code == 200, r.text
+        w = wk(r.json()["board"], TW)
+        assert w["rent_waived"] and w["cm_waived"] and w["rent_deferred"] and w["rent_balance"] == 0 and w["cm_balance"] == 0, w
+        assert len(w["fixes"]) &gt;= 1
+        r2 = sa.post(f"{BASE_URL}/api/fin/flow/dues/{TV}/fix", json={"action": "waive", "week": TW, "kinds": ["rent"], "note": "Testing the waive flow"})
+        assert r2.status_code == 409
+        r = sa.post(f"{BASE_URL}/api/fin/flow/dues/{TV}/fix", json={"action": "reopen", "week": TW, "kinds": ["rent", "cm"], "note": "Testing the reopen flow"})
+        assert r.status_code == 200, r.text
+        w = wk(r.json()["board"], TW)
+        assert not w["rent_deferred"] and not w["rent_waived"] and w["rent_balance"] == 175 and w["cm_balance"] == 125, w
+        r = sa.post(f"{BASE_URL}/api/fin/flow/dues/{TV}/fix", json={"action": "reopen", "week": TW, "kinds": ["rent", "cm"], "note": "Testing the reopen flow"})
+        assert r.status_code == 409
+        bal1 = sa.get(f"{BASE_URL}/api/fin/residents/{TV}/balances").json()["balances"]
+&gt;       assert bal0 == bal1
+E       AssertionError: assert {'checking': ...ow': 0.0, ...} == {'checking': ...ow': 0.0, ...}
+E         
+E         Omitting 9 identical items, use -vv to show
+E         Differing items:
+E         {'loan': 0.0} != {'loan': -300.0}
+E         Use -v to get more diff
+
+tests/test_fin_week_fixes.py:168: AssertionError</failure></testcase></testsuite></testsuites>

@@ -6,8 +6,8 @@ import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { day } from "@/components/nds/windows/finance/flow/TxnCard";
 
 const field = "bg-black/40 border border-white/10 rounded-sm px-2 py-1 text-[11px] text-nex-silver focus:outline-none focus:border-nex-gold/60 [color-scheme:dark]";
-const TAG = { auto: ["Invoice-backed · auto", "text-emerald-300"], approval: ["Self-logged · needs approval", "text-yellow-300"], unclear: ["Unclear · no paycheck match", "text-red-300"], same: ["Already on its week", "text-nex-muted"] };
-const COLS = [["cm_paid", "CM settled"], ["rent_paid", "Rent settled"], ["loc_paid", "LOC paid"], ["week_cm_owed", "CM short"], ["week_rent_owed", "Rent short"]];
+const TAG = { auto: ["Invoice-backed · auto", "text-emerald-300"], approval: ["Self-logged · needs approval", "text-yellow-300"], unclear: ["Unclear · no paycheck match", "text-red-300"], same: ["Already on its week", "text-nex-muted"], deferred: ["Paycheck week is deferred · stays on its posted week", "text-sky-200"] };
+const COLS = [["cm_paid", "CM settled"], ["rent_paid", "Rent settled"], ["loc_paid", "LOC paid"], ["week_cm_owed", "CM short"], ["week_rent_owed", "Rent short"], ["loc_balance", "Balance"]];
 
 function Unclear({ rid, x, weeks, onDone }) {
   const [wk, setWk] = useState(x.to_week);
@@ -47,7 +47,7 @@ export function PlacementPanel({ rid, weeks, onDone }) {
     catch (e) { toast.error(e?.response?.data?.detail || "Couldn't save"); } finally { setBusy(false); }
   };
   if (!d) return <button type="button" onClick={() => load()} disabled={busy} data-testid="placement-open" className="text-[11px] font-mono uppercase tracking-[0.14em] text-nex-gold">{busy ? "Checking…" : "Paycheck placement · dry run"}</button>;
-  const open = d.rows.filter((x) => x.status !== "same" && !x.placed);
+  const open = d.rows.filter((x) => !["same", "deferred"].includes(x.status) && !x.placed);
   return (
     <div className="p-3 border border-nex-gold/30 rounded-sm space-y-2 text-[11px]" data-testid="placement-panel">
       <div className="flex items-center gap-2"><span className="text-nex-silver">Paycheck placement · dry run (nothing saved until Approve)</span>{busy && <Loader2 className="h-3 w-3 animate-spin" />}
