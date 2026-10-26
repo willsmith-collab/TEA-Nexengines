@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the LIFE LLC margin card, the Fronted by TEA card and the 'invoice is the source of truth' cleanup, on both backend (20 pytest tests: 18 pass, 2 fail) and UI. Working: in all time, LIFE LLC shows in $11,964.93 and out $3,341.18 (261 entries). Fronted shows $2,131.84 with 25 rows. October 2026 shows Fronted $876.63 (6 rows) and LIFE LLC $1,526.56. Aug life_llc returns 72 rows: credits are life_llc_margin rows with the right description and resident_name, debits are the statement 'LIFE LLC' Bill Pay lines. Every margin row matches its invoice line (agency_overhead, or line_total minus line_pay), with one row per line and none before 2026-05-01. All Fronted rows are waiting with the label 'Invoice #… waiting · …' and type_label 'Fronted ·…'. No self-logged paycheck overlaps an invoice week, invoice_truth.plan() is now empty, and the audit row shows 7 paychecks deleted and 22 statement groups removed. All 7 deleted paychecks are gone and their ledger rows were reversed. UI: both cards show and open their lists. Week/Month/All time change the numbers (Oct month vs Oct week vs all time). Regressions OK: the Rent escrow / Cash in hand and Case management / Overhead tabs, Check against sources, the Pay landlord dialog and the Needs attention bulk bar. FAILURES: (1) The headline totals did change. All-time Money in is $149,025.97, not $159,875.95; Money out is $181,396.64, not $181,577.76. (2) 22 false 'Possible duplicate' items in Needs attention, caused by LIFE LLC margin rows.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/fin/flow/attention (attention_items duplicate grouping)", "issue": "LIFE LLC margin rows are posted with resident_id=None, so different residents' margins with the same amount on the same day group as 'Possible duplicate'. 22 of the 28 all-time Needs attention items are these false positives. Examples: invoice #91FE502E has 6× $45.00 for Brian Williams O, Nathaniel Syler Nunez, Preston Branham and others; invoice #F055252C has 2× $65.24 for Angelia Glover and Latifah Wright. A user doing a bulk Delete or Archive here would remove real margin rows, and life_llc.sync() would then re-add them, so the rows churn. Fix: leave type life_llc_margin out of the dup grouping, or group by reference_id/source_resident_id instead of resident_id.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/fin/flow?month=all summary", "issue": "The claim that the totals are unchanged is no longer true. The run happened after E1 took its measurement: invoice_truth ran at 2026-10-25T23:49, about 28 minutes after life_llc sync. Money in is now 149,025.97, down exactly $10,849.98, which is the sum of the 22 removed self-reported 'Gross paycheck (marked received in registry)' statement lines. Money out is now 181,396.64, down $181.12, from Latifah Wright's removed 'Net to resident' payout line (statement 51203caf, Aug, invoice #99382616). For the 3 invoices that are already paid (99382616, 6AEF1B16, DF421322), removing the lines fixes double counting. For the 14 invoices that are only 'approved', Money in now leaves out pay the registry had marked as received. Removing a real 'Net to resident' payout line from a bank statement also needs confirming, since the cash really left. Please confirm this is the intended business result and update the expected numbers."},
+      {"endpoint": "invoice_truth.plan", "issue": "Only lines whose text says 'self-reported' / 'resident portal' are removed. Staff-entered registry gross lines for the same resident and week stay in, for example Quashawn Burgess, Oct statement line 60: $546.88, week ending 10-01, invoice C095028E (approved). Once that invoice is paid, its pay may be counted twice. This matches the spec (self-logged only) but is a risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Needs attention", "issue": "The 22 false LIFE LLC 'Possible duplicate' cards show with Delete/Archive enabled. Same root cause as the backend issue.", "affected_selectors": ["[data-testid^='flow-att-pick-dup:']", "[data-testid='flow-att-bulk-delete']"]}
+    ],
+    "design_issues": [
+      {"screen": "Pay landlord dialog", "issues": ["Uses the browser's built-in date picker for Date paid / Covers from / Covers to (this predates the change)."]},
+      {"screen": "Finance Report home, Oct 2026", "issues": ["The 'Cash & rent escrow' card shows 0 entries and is disabled, while the rent desk tile opens the same list with data. Probably predates the change, but it is confusing."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_life_llc_fronted.py", "/app/test_reports/pytest/iter226.xml"],
+  "action_items": [
+    "Exclude life_llc_margin (resident_id None) rows from the duplicate grouping in attention_items in flow.py, or key on reference_id/source_resident_id",
+    "Confirm that dropping Money in by $10,849.98 and Money out by $181.12 (removed self-reported statement gross and payout lines) is intended. Pay extra attention to the 'approved' (unpaid) invoices and the removed real 'Net to resident' payout line."
+  ],
+  "critical_code_review_comments": [
+    "life_llc.sync posts rows with resident_id=None, and every ledger-wide check that keys on resident_id (dups, negatives) has to handle that. Dups already fails.",
+    "invoice_truth.run pushes a statement log entry for each group, but the lines are rewritten in full with $set on a read-modify-write, with no concurrency guard. That is fine at startup, but risky if a user edits the same statement at the same moment.",
+    "category_rows('fronted') calls card_rows over the full range, and overview calls it a second time on top of month_cats, which makes the all-time overview heavier. Consider computing the fronted total inside the same pass.",
+    "flow.py is 754 lines (>700): split it into modules."
+  ],
+  "updated_files": ["/app/backend/tests/test_life_llc_fronted.py"],
+  "success_rate": {"backend": "90% (18/20)", "frontend": "95%"},
+  "seed_data_creation": "None. No data was created, voided or deleted.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Navigation: sign in via POST /api/auth/sign-in, set localStorage nex_token, go to /admin, click pulse-tile-rent_paid (opens Cash & rent escrow with the rent/cash tabs, Pay landlord and Check against sources), then click flow-back to reach the home cards. Card testids are flow-cat-life_llc and flow-cat-fronted, with flow-mode-month/week/all and flow-month-select. The Pay landlord button inside the window is pay-landlord-btn. Pressing Escape on the dialog also closes the Finance window. Current all-time values: Money in 149025.97, Money out 181396.64.",
+  "rca of the issue": "False duplicates: attention_items groups rows by (resident_id, type, bucket, direction, amount, day). LIFE LLC margin rows all have resident_id None, so lines for different residents with the same margin on the same invoice date collide. Totals change: invoice_truth.run marks 22 self-reported statement groups as removed, and statement_rows skips removed lines, so their gross lines (Money in) and one payout line (Money out) drop out of the summary."
+}

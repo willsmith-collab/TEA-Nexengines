@@ -1008,3 +1008,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - New bucket life_llc (common.BUCKETS) + Finance Report category "LIFE LLC". finance_engine/life_llc.py sync(): one org credit row (type life_llc_margin, ref fin_invoice_lines) per receivable invoice line = agency_overhead (or line_total − line_pay), dated invoice_date, from 2026-05-01; voided/changed invoices reversed. Runs at startup, after labor invoice create and invoice void. Preview: 258 rows $11,964.93 (Jun 1,335.86 · Jul 2,715.35 · Aug 3,025.73 · Sep 3,361.43 · Oct 1,526.56).
 - Statement spend lines to "LIFE LLC" get ledger_bucket life_llc → LIFE LLC Out (Aug $3,341.18); still counted once in Money out (program spending). Sept $941.18 is "Bill Pay payable" (not paid) so not counted.
 - life_llc ledger rows always count even in statement-covered months.
+
+## 2026-06 — Invoice is source of truth + Fronted by TEA (iteration 226)
+- invoice_truth.py: self-logged paychecks (employer Self-Reported/Resident Portal, no invoice_id) with an employer invoice line for same resident within 3 days of work-week end → deleted via statements._remove (ledger reversed, deletion log); matching self-reported statement line groups marked removed. Runs at startup + after labor invoice create. Preview: 7 paychecks ($3,464.44 gross) + 22 statement groups ($10,849.98 gross) → all-time Money in 159,875.95 → 149,025.97 (expected).
+- New Finance Report card "Fronted by TEA" (category fronted): payouts / cash-in-hand rows on paychecks whose invoice is waiting. All time $2,131.84 (25), Oct $876.63.
+- life_llc_margin excluded from duplicate detection.

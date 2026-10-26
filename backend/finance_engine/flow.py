@@ -668,7 +668,7 @@ def build(db, get_user) -> APIRouter:
     # ── Needs attention ──
     async def attention_items(f: str, t: str) -> list:
         items = []
-        rows = await rows_in(f, t, {"voided": {"$ne": True}, "void_of": None, "type": {"$nin": ["correction", "assessment", "assessment_roll"]}})
+        rows = await rows_in(f, t, {"voided": {"$ne": True}, "void_of": None, "type": {"$nin": ["correction", "assessment", "assessment_roll", "life_llc_margin"]}})
         nm = await names([x["resident_id"] for x in rows])
         groups = defaultdict(list)
         for x in rows:
