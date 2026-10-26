@@ -197,7 +197,7 @@ def partner_path_ok(path: str, user: dict, method: str = "GET") -> bool:
     return not path.startswith(PARTNER_BLOCKED)
 
 
-DEFAULT_PARTNER_CARDS = ["cap_00", "cap_sch_01", "cap_doc_center", "cap_re_intake"]  # Campus Resident, Calendar, Documents, Intake (referral questionnaire)
+DEFAULT_PARTNER_CARDS = ["cap_00", "cap_sch_01", "cap_doc_center", "cap_re_intake", "cap_par_06"]  # Campus Resident, Calendar, Documents, Intake (referral questionnaire), Partner Memos
 
 
 async def partner_desk_user(db, partner: dict) -> dict:

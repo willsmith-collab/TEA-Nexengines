@@ -3328,6 +3328,18 @@ for _fin_router in build_finance_engine(db, get_current_user):
 from partner_engine import build_partner_engine, startup as _par_startup
 for _par_router in build_partner_engine(db, get_current_user, send_email_safe):
     api.include_router(_par_router)
+from partner_engine import memos as _par_memos  # noqa: E402
+
+
+async def _par_memo_sms(phone: str, body: str, uid: str) -> dict:
+    return await sms_engine.send(recipient_phone=normalize_e164(phone), recipient_name=None, recipient_user_id=uid, recipient_kind="partner",
+                                 message_body=body, category="partner_memo", related_entity={"type": "partner_memo"}, sms_alerts_enabled=True)
+api.include_router(_par_memos.build(db, get_current_user, _par_memo_sms, send_admin_sms_alert))  # /api/par/memos
+
+
+@app.on_event("startup")
+async def _par_memos_startup():
+    await _par_memos.startup(db)
 
 # Central Scheduler — sch_* collections (/api/sch/*)
 from sch_engine import build_sch_portals, build_sch_router, startup as _sch_startup

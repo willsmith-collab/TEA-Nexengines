@@ -13,6 +13,7 @@ import { apiClient } from "@/lib/auth";
 import SystemConsoleMenu from "@/components/nds/SystemConsoleMenu";
 import { LessonCreditBanner } from "@/components/nds/LessonCreditBanner";
 import { ProblemsBadge } from "@/components/nds/ProblemsBadge";
+import { MemosBadge } from "@/components/nds/MemosBadge";
 
 /**
  * Tier 0 — Global Header.
@@ -180,6 +181,7 @@ export default function NdsHeader() {
                   <PlayCircle className="w-3.5 h-3.5" /> Welcome
                 </button>
               )}
+              {!demoMode && <MemosBadge />}
               {!demoMode && !isPartner && <ProblemsBadge />}
               {!isPartner && <SystemConsoleMenu />}
             </>

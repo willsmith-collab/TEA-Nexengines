@@ -342,6 +342,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_par_02", "Assignments",         "LIVE",             "live",   "link-2",          "Assign partners to residents or program-wide; scopes what they can see",         "par_assignments", "/admin",        1, 0),
         ("cap_par_03", "Referrals",           "LIVE",             "live",   "user-plus",       "Ambassador referrals for prospective residents with one-click convert",          "par_referrals", "/admin",          1, 0),
         ("cap_par_04", "Sponsorships",        "LIVE",             "live",   "handshake",       "Monthly, one-time and in-kind sponsorship commitments",                           "par_sponsorships", "/admin",       1, 0),
+        ("cap_par_06", "Partner Memos",       "LIVE",             "live",   "messages-square", "Subject-line memos between staff and partners — files, resident links, urgent flag and text alerts", "par_memos", "/admin", 1, 0),
         ("cap_par_05", "Program Stats",       "LIVE",             "live",   "chart-pie",       "Aggregate-only program dashboard shared with ambassadors",                        "par_program_stats", "/admin",      1, 0),
         ("cap_doc_center", "Documents",       "LIVE",             "live",   "library",         "Upload your documents once; residents, staff and partners sign their required pack in one sitting", "docs_center", "/admin", 1, 0),
         ("cap_sch_01", "Calendar",            "LIVE",             "live",   "calendar-days",   "Month, week and day views with color-coded event types and filters",             "sch_calendar", "/admin",           1, 0),
@@ -376,7 +377,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_notes", "cap_re_memos", "cap_re_lifepass", "cap_re_portal_as", "cap_re_conduct", "cap_ops_problems", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], "resident_engine"),
         **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_review", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
-        **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05"], "partner_engine"),
+        **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05", "cap_par_06"], "partner_engine"),
         **dict.fromkeys(["cap_sch_01", "cap_sch_02", "cap_sch_03"], SCH_VERTICAL_ID),
         **dict.fromkeys(["cap_doc_center", "cap_re_docs"], DOC_VERTICAL_ID),
     }

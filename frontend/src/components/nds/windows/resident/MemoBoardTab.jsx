@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { reApi, errMsg, fmtDateTime } from "@/lib/residentApi";
 import { inputCls, GoldButton, Pill, Empty, ErrorLine } from "./ui";
 import { useAuth } from "@/lib/auth";
+import ResidentPartnerMemos from "@/components/nds/windows/partner/memos/ResidentPartnerMemos";
 
 const SMS = { sent: "texted", no_gateway: "text not sent · SMS not set up", queued: "text queued", no_phone: "no phone on file", sms_not_configured: "text not sent · SMS not set up", not_requested: "no text", error: "text failed" };
 
@@ -77,6 +78,7 @@ export default function MemoBoardTab({ resident, manage: manageProp, onChanged }
     <div data-testid="memo-board" className="space-y-3">
       {manage ? <PostMemo rid={resident.id} onDone={done} />
         : <p data-testid="memo-readonly-note" className="text-[11px] text-nex-muted">Read-only · post and reply on the Memo Board card · memos from the old platform are in Notes → Memo</p>}
+      {manage && <ResidentPartnerMemos rid={resident.id} />}
       <ErrorLine testId="memo-error">{error}</ErrorLine>
       <label className="text-[11px] text-nex-muted inline-flex items-center gap-1.5"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} data-testid="memo-show-archived" /> Show closed</label>
       {memos && !memos.length ? <Empty testId="memo-empty">No memos on the board.</Empty> : (
