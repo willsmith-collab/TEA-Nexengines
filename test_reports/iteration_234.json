@@ -1,0 +1,34 @@
+{
+  "summary": "Tested the Cash in Hand 'What makes up this number' expander and the new week-board toolbar for Amber Furr (rid 1cfca123-...) through the API and the UI. Everything requested works. Week 2026-08-07 lists 2 'Paycheck correction' lines (+18.63, -42.63), Total -$24.00 matches the figure, Unplaced remainder shows $24.00 and there is no gap row. Archive in the UI (RowTools prompt) shows the line greyed 'Archived', Total and figure go to $18.63 and the Financial Cash in Hand card goes from $700.90 to $743.53 (+42.63). Unarchive brings everything back to -$24.00 / $700.90. Week 2026-10-30 has Total $0.00 = figure and 8 'Moved by staff' lines under 'Also in Cash in Hand this week' with correct signs. Week 2026-09-18 shows 'No ledger lines this week'. The endpoint returns 401/403 without auth and 403 for a partner. For all 13 weeks the explain figure equals the board's cash_in_hand and none are unexplained. cash/loc/rent/cm balances on every week were the same before and after the archive round trip. Toolbar: 'Log paycheck' opens Step 1 at week 2026-10-30. 'Move money' opens Step 2 with a fixw-week select, and picking 2026-08-21 reloaded the numbers. Both closed without saving. One minor bug: an invalid week string returns 500.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/flow/placement/{rid}/cash/{week}", "issue": "A week that isn't a valid date (e.g. 'notadate') returns 500 because date.fromisoformat is not wrapped in try/except. It should return 400 or 422."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "CashExplain unplaced row", "issues": ["Text repeats when the employer is 'Paycheck': 'Paycheck paycheck $186.26'.", "After the archive the remainder is negative ('-$18.63 has no ledger line'), which reads oddly. Consider wording like 'Ledger lines exceed the paycheck by $18.63'."]},
+      {"screen": "CashExplain 'Also in Cash in Hand' list", "issues": ["Voided moves and their 'Void ·' reversals are listed as separate unflagged 'Moved by staff' rows. A Voided or Reversal tag would make the pairs clearer.", "One line's 'who' reads 'System · weekly Line of Credit · Cash in Hand'. The description, not the creator, ends up there."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_cash_explain.py", "/app/test_reports/pytest/pytest_cash_explain.xml"],
+  "action_items": [
+    "Validate the week path parameter in cash_explain (return 400/422 for a bad date instead of 500)",
+    "Optional: drop the repeated 'paycheck' word in the unplaced row when employer == 'Paycheck'; reword a negative remainder",
+    "Optional: tag voided and reversal lines in the 'other' list"
+  ],
+  "critical_code_review_comments": [
+    "pc_place.cash_explain: no check that week is a Friday. A non-Friday date gets an empty figure but can still pick up 'other' lines by the created_at window. Harmless but worth normalising with friday().",
+    "RowTools on 'Moved by staff' lines lets a super admin archive one leg of a two-leg move, which can leave buckets unbalanced. This is existing RowTools behaviour and may deserve a warning."
+  ],
+  "updated_files": ["/app/backend/tests/test_cash_explain.py"],
+  "success_rate": {"backend": "86% (6/7, invalid-week 500 is the only failure)", "frontend": "100%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810; QA Partner qa.partner@theexchangealliance.org PIN 123456 (endpoint 403). No non-super-admin staff account exists, so the staff read-only UI was NOT tested.",
+  "seed_data_creation": "None. Line 67ebd6be-5247-4697-8c87-cbd29980dd8f was archived and unarchived twice (API + UI), restored each time. Checking is back to 700.90.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... pytest tests/test_cash_explain.py -n 0 (must use -n 0, because the archive round-trip test must not run in parallel). UI path: localStorage nex_token -> /admin -> nds-cap-search 'campus' -> nds-cap-pop-cap_00 -> campus-residents-search 'Amber' -> campus-resident-row-<rid> -> resident-card-financial -> financial-card-weeks. Checking card testid: financial-balance-checking-value."
+}

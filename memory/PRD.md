@@ -1044,3 +1044,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Week box: 'Paycheck went to' line, Savings to date before Balance. PlacementPanel.jsx (dry run → Approve) above the week board.
 - Amber: 6 placements approved (Sep 11 CM 41.56 → Aug 28, etc.); totals unchanged (LOC 2643.44, rent behind 1575, CM behind 858.44). Other residents: dry run only (12 checked, totals unchanged).
 - Tests: backend/tests/test_paycheck_placement.py (7).
+
+## 2026-06 — Cash in Hand explainer + week-board toolbar (iteration 234)
+- GET /api/fin/flow/placement/{rid}/cash/{week}: lines behind the week's Cash in Hand figure (paycheck-linked checking rows, same mapping as dues._week_cash_map), other checking lines that week, Unplaced remainders, total/unexplained. CashExplain.jsx under each week's Cash in Hand (tap row → RowTools for super admins).
+- Week board toolbar: 'Log paycheck' and 'Move money' buttons (FixWeek with label/first/testid) so everything is done from 'Every week of the stay'.

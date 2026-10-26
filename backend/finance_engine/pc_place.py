@@ -151,7 +151,10 @@ def build(db, get_user) -> APIRouter:
         if user.get("role") in ("partner_user", "resident"):
             raise HTTPException(status_code=403, detail="Staff only")
         from .dues import _et, _week_cash_map  # noqa: PLC0415
-        wk = date.fromisoformat(week)
+        try:
+            wk = date.fromisoformat(week)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="week must be a date (YYYY-MM-DD)") from None
         _, cash, recv = await _week_cash_map(db, rid)
         mine = [pid for pid, w in recv.items() if w == wk]
         rows = await db[C["transactions"]].find({"resident_id": rid, "bucket": "checking", "$or": [{"reference_id": {"$in": mine}}, {"created_at": {
