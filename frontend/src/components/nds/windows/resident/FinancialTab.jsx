@@ -17,6 +17,7 @@ import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck"
 import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
 import { CardTile } from "@/components/nds/windows/resident/ResidentCards";
 import ArrangeBoard from "@/components/nds/ArrangeBoard";
+import { LedgerFilters, EMPTY_LEDGER_FILTERS } from "@/components/nds/windows/finance/LedgerFilters";
 import { ArrowLeft, Banknote, ArrowLeftRight, CalendarRange, Receipt, PiggyBank, ShoppingBag, BookText, Landmark, History, Wallet, Home, Briefcase } from "lucide-react";
 
 const Tools = ({ on, kind, row, onChanged, children, sel }) => (on
@@ -144,6 +145,7 @@ export default function FinancialTab({ resident, focus }) {
   const [d, setD] = useState(null);
   const [tick, setTick] = useState(0);
   const [src, setSrc] = useState("all");
+  const [lf, setLf] = useState(EMPTY_LEDGER_FILTERS);
   const sa = useIsSuper();
   const { user } = useAuth();
   const canMove = sa || (user?.staff_permissions || []).includes("move_money");
@@ -161,7 +163,7 @@ export default function FinancialTab({ resident, focus }) {
     const rid = resident.id;
     Promise.all([
       finApi.get(`/residents/${rid}/balances`).catch(() => null),
-      finApi.get(`/residents/${rid}/ledger`, { page_size: 200, view: views.ledger, scope: inSession ? "session" : "ledger", source: src }).catch(() => null),
+      finApi.get(`/residents/${rid}/ledger`, { page_size: 200, view: views.ledger, scope: inSession ? "session" : "ledger", source: src, ...Object.fromEntries(Object.entries(lf).filter(([, v]) => v)) }).catch(() => null),
       finApi.get("/paychecks", { resident_id: rid }).catch(() => ({ paychecks: [] })),
       finApi.get("/savings/requests", { resident_id: rid, view: views.savings }).catch(() => ({ requests: [] })),
       finApi.get(`/residents/${rid}/legacy`).catch(() => ({})),
@@ -170,7 +172,7 @@ export default function FinancialTab({ resident, focus }) {
       inSession ? Promise.resolve(null) : finApi.get(`/residents/${rid}/ledger`, { page_size: 200, scope: "fees" }).catch(() => null),
       canDefer ? finApi.get(`/flow/dues/${rid}`).catch(() => null) : Promise.resolve(null),
     ]).then(([b, l, p, s, g, x, f, du]) => setD({ balances: b?.balances || {}, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x, fees: f, dues: du }));
-  }, [resident.id, tick, views, inSession, canDefer, src]);
+  }, [resident.id, tick, views, inSession, canDefer, src, lf]);
   if (!d) return <p data-testid="financial-loading" className="text-sm text-nex-muted">Loading…</p>;
   const rows = d.ledger?.items || d.ledger?.rows || d.ledger?.transactions || [];
   const payouts = d.legacy?.session_payouts || [];
@@ -219,11 +221,12 @@ export default function FinancialTab({ resident, focus }) {
       <Section title={inSession ? "Ledger · paychecks, savings, line of credit and penalties" : "Ledger"} testId="financial-ledger">
         {sa && <ArchiveViewChips prefix="financial-ledger" view={views.ledger} setView={setView("ledger")} size="sm" />}
         <SourceChips src={src} setSrc={setSrc} counts={d.ledger?.source_counts} />
+        <LedgerFilters value={lf} onChange={setLf} />
         {bulk("ledger", rows)}
         {rows.length ? rows.map((t) => (
           <Tools key={t.id} sel={sel} on={sa} kind="ledger" row={t} onChanged={bump}><Line testId={`financial-ledger-row-${t.id}`} right={`${t.direction === "debit" ? "−" : "+"}${money(t.amount)}`} tag={<OriginTag id={t.id} origin={t.origin} />}
             main={`${words(t.bucket)} · ${words(t.type)}`} sub={`${fmt(t.created_at)} · balance after ${money(t.balance_after ?? 0)}${t.description ? ` · ${t.description}` : ""}`} /></Tools>
-        )) : <Empty>No ledger entries.</Empty>}
+        )) : <Empty>{lf.groups || lf.date_from || lf.date_to ? "No ledger entries match these filters." : "No ledger entries."}</Empty>}
         {rows.length < (d.ledger?.total || 0) && <p className="text-[11px] text-nex-muted">Showing the latest {rows.length} of {d.ledger.total}.</p>}
       </Section>],
     !inSession && ["fees", "Program fees", Landmark, "content", "Case management slices per verified homework",
