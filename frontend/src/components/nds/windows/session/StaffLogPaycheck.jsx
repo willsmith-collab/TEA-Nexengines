@@ -28,7 +28,7 @@ export const orderBreaks = (split, need) => {
 const blank = () => ({ pay_period_start: "", pay_period_end: "", pay_date: "", hours: "", note: "", employer: "", gross_amount: "", split: Object.fromEntries(KEYS.map(([k]) => [k, ""])) });
 
 /** Staff fill the same paycheck screen the resident uses, with the resident beside them. Counts right away (verified). */
-export default function StaffLogPaycheck({ residentId, onDone, backfill = false, label = "Log paycheck with the resident", where = "in a sit-down session", startOpen = false, onCancel, editTxnId }) {
+export default function StaffLogPaycheck({ residentId, onDone, backfill = false, label = "Log paycheck with the resident", where = "in a sit-down session", startOpen = false, onCancel, editTxnId, week, onSaved }) {
   const [open, setOpen] = useState(startOpen);
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
@@ -49,12 +49,17 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
     }).catch((e) => toast.error(finErr(e)));
   }, [open, editTxnId]);
   useEffect(() => {
+    if (!open || !week) return;
+    const s = new Date(`${week}T12:00:00Z`); s.setUTCDate(s.getUTCDate() - 6);
+    setF((x) => ({ ...x, pay_period_start: s.toISOString().slice(0, 10), pay_period_end: week, pay_date: week }));
+  }, [open, week]);
+  useEffect(() => {
     if (!open) return;
-    finApi.get(`/waterfall/${residentId}`).then((w) => setNeed(w.needs)).catch(() => {});
+    finApi.get(`/waterfall/${residentId}`, week ? { week } : undefined).then((w) => setNeed(w.needs)).catch(() => {});
     if (editTxnId) return;
     finApi.get(`/residents/${residentId}/balances`).then((b) => setOwed(Math.max(-(b?.balances?.loan || 0), 0))).catch(() => {});
     if (!backfill) finApi.get("/expected-paychecks", { resident_id: residentId }).then((d) => setExp(d.entries || [])).catch(() => setExp([]));
-  }, [open, residentId, backfill, editTxnId]);
+  }, [open, residentId, backfill, editTxnId, week]);
   const choose = (e) => {
     setPick(e);
     setF((x) => ({ ...x, pay_period_start: e.period_start || "", pay_period_end: e.period_end || "", pay_date: e.pay_date || "", employer: e.vendor_name || "" }));
@@ -84,13 +89,13 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
       const base0 = backfill ? "Missing old-portal paycheck added while reconciling" : `Logged by staff ${where}`;
       const changed = pick && Math.abs(Number(f.gross_amount) - pick.amount) > 0.004;
       const base = pick ? `${base0} · from invoice #${pick.invoice_number} (${pick.vendor_name})${changed ? ` · amount changed from ${money(pick.amount)}` : ""}` : base0;
-      const pc = await finApi.post("/paychecks", { ...rest, hours: hours === "" ? null : Number(hours), resident_id: residentId, gross_amount: Number(f.gross_amount), split, notes: note.trim() ? `${base} · ${note.trim()}` : base, legacy_backfill: backfill });
+      const pc = await finApi.post("/paychecks", { ...rest, hours: hours === "" ? null : Number(hours), resident_id: residentId, gross_amount: Number(f.gross_amount), split, notes: note.trim() ? `${base} · ${note.trim()}` : base, legacy_backfill: backfill, ...(week ? { for_week: week } : {}) });
       await finApi.patch(`/paychecks/${pc.id}/verify`); pcId = pc.id;
       if (pick) {
         const mark = () => finApi.post(`/expected-paychecks/${pick.id}/posted`, { paycheck_id: pc.id, amount: Number(f.gross_amount) });
         await mark().catch(mark); locked = false;
       }
-      toast.success(`Paycheck ${money(pc.gross_amount)} logged and posted to the ledger`); setF(blank()); setTouched(false); setPick(null); setOpen(false); onDone?.();
+      toast.success(`Paycheck ${money(pc.gross_amount)} logged and posted to the ledger`); setF(blank()); setTouched(false); setPick(null); setOpen(false); onSaved?.(pc); onDone?.();
     } catch (err) {
       if (locked && !pcId) finApi.post(`/expected-paychecks/${pick.id}/unlock`).catch(() => {});
       toast.error(finErr(err));

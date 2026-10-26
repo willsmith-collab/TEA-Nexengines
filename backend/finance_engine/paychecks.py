@@ -1,4 +1,5 @@
 """fin_paychecks — paycheck self-reporting, split verification, and ledger posting on verify."""
+from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -34,6 +35,7 @@ class PaycheckIn(BaseModel):
     split: Split
     notes: str = ""
     legacy_backfill: bool = False  # a missing old-portal paycheck added while reconciling
+    for_week: Optional[str] = None  # week-ending Friday picked in 'Fix this week' — the paycheck counts in that week
 
 
 class FlagIn(BaseModel):
@@ -129,13 +131,24 @@ def build(db, get_user) -> APIRouter:
             if split["loan"] > owed + 0.005:
                 raise HTTPException(status_code=422, detail=f"Line of credit payback is more than what's owed (${max(owed, 0):,.2f})")
         ts = now()
+        seen = ts
+        if body.for_week:
+            from .dues import friday as _fri  # noqa: PLC0415
+            from .week_loc import arrived_at  # noqa: PLC0415
+            try:
+                wk = date.fromisoformat(body.for_week)
+            except ValueError:
+                raise HTTPException(status_code=422, detail="for_week must be a date") from None
+            if wk != _fri(wk):
+                raise HTTPException(status_code=422, detail="for_week must be a week-ending Friday")
+            seen = arrived_at(wk)
         doc = {"id": new_id(), **body.model_dump(), "gross_amount": round(body.gross_amount, 2), "split": split,
-               "self_reported_at": ts, "self_reported_by": actor(user), "verified_by": None, "verified_at": None,
+               "self_reported_at": seen, "self_reported_by": actor(user), "verified_by": None, "verified_at": None,
                "status": "pending_verification", "ledger_txn_ids": [], "engine_recommendation": ENGINE,
                "created_at": ts, "history": [history_entry(user, None, "pending_verification", "Submitted")],
                "vendor_status": "waiting", "vendor_received_at": None, "vendor_check_id": None}  # counts as Money in once its vendor check is recorded
         from .waterfall import check  # noqa: PLC0415
-        doc["waterfall"] = await check(db, body.resident_id, {k: v for k, v in split.items() if k in SPLIT_BUCKET or k == "tithe"})
+        doc["waterfall"] = await check(db, body.resident_id, {k: v for k, v in split.items() if k in SPLIT_BUCKET or k == "tithe"}, body.for_week)
         await db[C["paychecks"]].insert_one(dict(doc))
         return doc
 

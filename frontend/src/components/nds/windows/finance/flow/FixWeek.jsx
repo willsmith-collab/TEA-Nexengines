@@ -1,81 +1,66 @@
-import React, { useState } from "react";
-import { toast } from "sonner";
+import React, { useRef, useState } from "react";
 import { Wrench } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { finApi, money } from "@/lib/financeApi";
+import { money } from "@/lib/financeApi";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { day } from "@/components/nds/windows/finance/flow/TxnCard";
-import { BUCKETS, BucketPreview } from "@/components/nds/windows/finance/flow/BucketPreview";
+import { BUCKETS } from "@/components/nds/windows/finance/flow/BucketPreview";
+import { FixMoves } from "@/components/nds/windows/finance/flow/FixMoves";
+import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
 
-const field = "w-full bg-black/40 border border-white/10 rounded-sm px-2 py-1.5 text-xs text-nex-silver focus:outline-none focus:border-nex-gold/60 [color-scheme:dark]";
-const letters = (s) => (s.match(/[A-Za-z]/g) || []).length;
-const ACTIONS = [["move", "Apply a payment to another week"], ["waive", "Clear a deferral (settled, waived)"], ["reopen", "Re-open a deferral (owed again)"], ["bucket", "Move money between buckets this week"]];
+const field = "bg-black/40 border border-white/10 rounded-sm px-2 py-1.5 text-xs text-nex-silver focus:outline-none focus:border-nex-gold/60 [color-scheme:dark]";
 
-/** Super admin: move a payment between weeks, or clear / re-open a deferral. Note required; logged before/after. */
-export function FixWeek({ rid, w, weeks, onDone }) {
+function WeekSummary({ x }) {
+  if (!x) return null;
+  const both = x.rent_deferred && x.cm_deferred;
+  return (
+    <div className="space-y-1.5 text-xs">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-nex-muted" data-testid="fixw-summary">
+        <span>Rent short <span className="font-mono text-nex-silver">{money(x.week_rent_owed || 0)}</span></span>
+        <span>CM short <span className="font-mono text-nex-silver">{money(x.week_cm_owed || 0)}</span></span>
+        <span>LOC owed <span className="font-mono text-nex-silver">{money(x.loc_owed || 0)}</span></span>
+        <span>Paycheck logged <span className="font-mono text-nex-silver">{money(x.paycheck_logged || 0)}</span></span></div>
+      {(x.rent_deferred || x.cm_deferred) && <p className="text-sky-200" data-testid="fixw-deferred-note">{both ? "This week is deferred — nothing is owed." : `${x.rent_deferred ? "Rent" : "Case management"} is deferred this week — not owed.`}</p>}
+      {x.paycheck_logged > 0 && <p className="text-yellow-300" data-testid="fixw-already-logged">A paycheck of {money(x.paycheck_logged)} is already logged for this week. Add another or skip.</p>}
+    </div>
+  );
+}
+
+/** Super admin 'Fix this week': step 1 logs a paycheck for the picked week (normal waterfall), step 2 moves money. */
+export function FixWeek({ rid, w, weeks, name, onDone }) {
   const sa = useIsSuper();
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [pv, setPv] = useState(null);
+  const [step, setStep] = useState("pay");
+  const [wk, setWk] = useState(w.week_ending);
+  const saved = useRef(false);
   if (!sa || !w.due) return null;
-  const start = () => {
-    const paidHere = w.rent_paid > 0 || w.cm_paid > 0;
-    const first = weeks.find((x) => x.rent_paid > 0 || x.cm_paid > 0)?.week_ending || w.week_ending;
-    setF({ action: w.rent_deferred || w.cm_deferred ? "waive" : "move", source_week: paidHere ? w.week_ending : first, target_week: paidHere ? "" : w.week_ending, rent: "", cm: "", kinds: [], note: "", from_bucket: "checking", to_bucket: "escrow", amount: "" });
-    setPv(null); setOpen(true);
-  };
-  const kind = (k) => setF((x) => ({ ...x, kinds: x.kinds.includes(k) ? x.kinds.filter((y) => y !== k) : [...x.kinds, k] }));
-  const put = (patch) => { setPv(null); setF((x) => ({ ...x, ...patch })); };
-  const save = async (preview = false) => {
-    if (letters(f.note) < 5) { toast.error("Write a note of at least 5 letters"); return; }
-    setBusy(true);
-    try {
-      const body = f.action === "move" ? { action: "move", source_week: f.source_week, target_week: f.target_week, rent: Number(f.rent) || 0, cm: Number(f.cm) || 0, note: f.note }
-        : f.action === "bucket" ? { action: "bucket", week: w.week_ending, from_bucket: f.from_bucket, to_bucket: f.to_bucket, amount: Number(f.amount) || 0, note: f.note, preview }
-          : { action: f.action, week: w.week_ending, kinds: f.kinds, note: f.note };
-      const data = await finApi.post(`/flow/dues/${rid}/fix`, body);
-      if (preview) { setPv(data); return; }
-      toast.success(`Saved · ${data.changed_weeks.length} week${data.changed_weeks.length === 1 ? "" : "s"} recalculated`);
-      setOpen(false); setPv(null); onDone(data);
-    } catch (e) { toast.error(e?.response?.data?.detail || "Couldn't save"); } finally { setBusy(false); }
-  };
-  const isB = f?.action === "bucket";
-  const due = weeks.filter((x) => x.due).map((x) => x.week_ending);
-  const from = weeks.filter((x) => x.rent_paid > 0 || x.cm_paid > 0).map((x) => x.week_ending);
-  const can = { bucket: true, move: from.length > 0, waive: (w.rent_deferred && !w.rent_waived) || (w.cm_deferred && !w.cm_waived), reopen: w.rent_deferred || w.cm_deferred };
+  const x = weeks.find((y) => y.week_ending === wk);
+  const refresh = () => { onDone?.(); window.dispatchEvent(new CustomEvent("fin:money-changed")); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); };
+  const close = () => { setOpen(false); if (saved.current) refresh(); saved.current = false; };
+  const start = () => { setWk(w.week_ending); setStep("pay"); saved.current = false; setOpen(true); };
   return (
     <>
-      <button type="button" onClick={start} data-testid={`flow-duesr-fix-${w.week_ending}`} className="inline-flex items-center gap-1 text-[11px] text-nex-gold hover:underline"><Wrench className="h-3 w-3" /> Fix this week</button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="bg-[#0b0f1f] border-white/10 text-nex-silver max-w-md max-h-[90vh] overflow-y-auto" data-testid="flow-fixweek-dialog">
-          <DialogHeader><DialogTitle className="font-serif">Fix week ending {day(w.week_ending)}</DialogTitle></DialogHeader>
-          {f && <div className="space-y-3 text-xs">
-            <div className="space-y-1">{ACTIONS.map(([k, l]) => (
-              <label key={k} className={`flex items-center gap-2 ${can[k] ? "cursor-pointer" : "opacity-40"}`}><input type="radio" name="fix-action" disabled={!can[k]} checked={f.action === k} onChange={() => put({ action: k })} data-testid={`flow-fixweek-action-${k}`} className="accent-amber-400" />{l}{!can[k] && !["move", "bucket"].includes(k) ? " · this week isn't deferred" : ""}</label>))}</div>
-            {isB ? <div className="grid grid-cols-2 gap-2">
-              <label className="space-y-1">From<select value={f.from_bucket} onChange={(e) => put({ from_bucket: e.target.value, to_bucket: f.to_bucket === e.target.value ? "" : f.to_bucket })} data-testid="flow-fixweek-from-bucket" className={field}>{BUCKETS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-              <label className="space-y-1">To<select value={f.to_bucket} onChange={(e) => put({ to_bucket: e.target.value })} data-testid="flow-fixweek-to-bucket" className={field}><option value="">Pick one</option>{BUCKETS.filter(([k]) => k !== f.from_bucket).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-              <label className="space-y-1 col-span-2">Amount $<input inputMode="decimal" value={f.amount} onChange={(e) => put({ amount: e.target.value })} placeholder="0.00" data-testid="flow-fixweek-amount" className={field} /></label>
-              <p className="col-span-2 text-nex-muted">Balanced move dated in this week. Into Rent or Case Management counts as paid this week; out of them, as unpaid.</p>
-            </div> : f.action === "move" ? <div className="grid grid-cols-2 gap-2">
-              <label className="space-y-1">From week<select value={f.source_week} onChange={(e) => setF({ ...f, source_week: e.target.value })} data-testid="flow-fixweek-source" className={field}>{(from.includes(f.source_week) ? from : [f.source_week, ...from]).map((x) => <option key={x} value={x}>{day(x)}</option>)}</select></label>
-              <label className="space-y-1">To week<select value={f.target_week} onChange={(e) => setF({ ...f, target_week: e.target.value })} data-testid="flow-fixweek-target" className={field}><option value="">Pick a week</option>{due.filter((x) => x !== f.source_week).map((x) => <option key={x} value={x}>{day(x)}</option>)}</select></label>
-              <label className="space-y-1">Rent $<input inputMode="decimal" value={f.rent} onChange={(e) => setF({ ...f, rent: e.target.value })} placeholder="175" data-testid="flow-fixweek-rent" className={field} /></label>
-              <label className="space-y-1">Case mgmt $<input inputMode="decimal" value={f.cm} onChange={(e) => setF({ ...f, cm: e.target.value })} placeholder="125" data-testid="flow-fixweek-cm" className={field} /></label>
-              <p className="col-span-2 text-nex-muted">If the target week is deferred, the moved money settles it: it becomes owed and paid.</p>
-            </div> : <div className="flex gap-4">{[["rent", "Rent"], ["cm", "Case mgmt"]].map(([k, l]) => (
-              <label key={k} className="flex items-center gap-1.5"><input type="checkbox" checked={f.kinds.includes(k)} onChange={() => kind(k)} data-testid={`flow-fixweek-kind-${k}`} className="accent-amber-400" />{l}</label>))}</div>}
-            <textarea value={f.note} onChange={(e) => put({ note: e.target.value })} rows={2} placeholder="Why? (at least 5 letters)" data-testid="flow-fixweek-note" className={field} />
-            {isB && pv && <BucketPreview p={pv} />}
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setOpen(false)} className="px-3 py-1.5 border border-white/15 rounded-sm" data-testid="flow-fixweek-cancel">Cancel</button>
-              {isB && <button type="button" onClick={() => save(true)} disabled={busy || !(Number(f.amount) > 0) || !f.to_bucket || letters(f.note) < 5} data-testid="flow-fixweek-preview-btn"
-                className="px-3 py-1.5 border border-white/25 rounded-sm disabled:opacity-40">Preview</button>}
-              <button type="button" onClick={() => save(false)} disabled={busy || (isB ? !pv : f.action === "move" ? !f.target_week || !(Number(f.rent) > 0 || Number(f.cm) > 0) : !f.kinds.length)} data-testid="flow-fixweek-save"
-                className="px-3 py-1.5 border border-nex-gold/60 text-nex-gold rounded-sm disabled:opacity-40">{busy ? "Working…" : isB ? "OK · save move" : "Save fix"}</button>
+      <button type="button" onClick={start} data-testid={`flow-duesr-fix-${w.week_ending}`} className="inline-flex items-center gap-1 text-[11px] text-nex-muted hover:text-nex-gold"><Wrench className="h-3 w-3" />Fix this week</button>
+      <Dialog open={open} onOpenChange={(v) => !v && close()}>
+        <DialogContent className="bg-[#0b0f1f] border-white/10 text-nex-silver max-w-xl max-h-[90vh] overflow-y-auto" data-testid="flow-fixweek-dialog">
+          <DialogHeader><DialogTitle className="font-serif text-nex-silver">{step === "pay" ? "Step 1 · Log paycheck" : "Step 2 · Move money"}</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-nex-silver" data-testid="fixw-resident">{name}</span><span className="text-nex-muted">·</span>
+              {step === "pay" ? <select value={wk} onChange={(e) => setWk(e.target.value)} data-testid="fixw-week" className={field}>
+                {weeks.filter((y) => y.due).map((y) => <option key={y.week_ending} value={y.week_ending}>Week ending {day(y.week_ending)}</option>)}</select>
+                : <span data-testid="fixw-week-label">Week ending {day(wk)}</span>}
             </div>
-          </div>}
+            {step === "pay" ? <>
+              <WeekSummary x={x} />
+              <StaffLogPaycheck key={wk} residentId={rid} week={wk} startOpen label="Log paycheck" where="from Fix this week" onCancel={close}
+                onSaved={() => { saved.current = true; setStep("move"); }} />
+              <button type="button" onClick={() => setStep("move")} data-testid="fixw-skip-paycheck" className="text-[11px] text-nex-muted hover:text-nex-gold underline">No paycheck this week, just move money</button>
+            </> : <>
+              {(x?.rent_deferred || x?.cm_deferred) && <p className="text-xs text-sky-200" data-testid="fixw-deferred-note-2">{x.rent_deferred && x.cm_deferred ? "This week is deferred — nothing is owed." : `${x.rent_deferred ? "Rent" : "Case management"} is deferred this week — not owed.`}</p>}
+              <FixMoves rid={rid} week={wk} onSkip={close} onDone={() => { saved.current = true; close(); }} />
+            </>}
+          </div>
         </DialogContent>
       </Dialog>
     </>

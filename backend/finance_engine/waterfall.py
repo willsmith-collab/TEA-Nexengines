@@ -1,17 +1,23 @@
 """Paycheck allocation waterfall: Case Management (past due, then this week) → Rent (past due, then this week) → Line of Credit
 → Cash in Hand. Used to auto-fill the split; a split that breaks the order is saved with `waterfall.breaks` for the Problems Inbox."""
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .common import C, actor, now, require_note
-from .dues import weeks_for
+from .dues import ET, friday, weeks_for
 
 STEPS = (("case_management", "Case Management (past due, then this week)"), ("rent", "Rent (past due, then this week)"), ("loan", "Line of Credit"))
 
 
-async def needs(db, rid: str) -> dict:
-    w = await weeks_for(db, rid)
-    return {"case_management": round(max(w["cm_behind"], 0), 2), "rent": round(max(w["rent_behind"], 0), 2), "loan": round(max(w["other_credit"], 0), 2)}
+async def needs(db, rid: str, week: str | None = None) -> dict:
+    """Current week first: that week's Case Management, then its Rent, then the Line of Credit (older weeks already sit there)."""
+    b = await weeks_for(db, rid)
+    wk = week or friday(datetime.now(ET).date()).isoformat()
+    row = next((x for x in b["weeks_detail"] if x["week_ending"] == wk), None)
+    cm, rent = (round(row["week_cm_owed"], 2), round(row["week_rent_owed"], 2)) if row else (0.0, 0.0)
+    return {"case_management": cm, "rent": rent, "loan": round(max(b["line_of_credit"] - cm - rent, 0), 2), "week": wk}
 
 
 def allocate(amount: float, need: dict) -> dict:
@@ -35,8 +41,8 @@ def breaks(split: dict, need: dict) -> list:
     return out
 
 
-async def check(db, rid: str, split: dict) -> dict:
-    need = await needs(db, rid)
+async def check(db, rid: str, split: dict, week: str | None = None) -> dict:
+    need = await needs(db, rid, week)
     return {"needs": need, "expected": allocate(sum(split.values()), need), "breaks": breaks(split, need), "at": now()}
 
 
@@ -48,10 +54,10 @@ def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin", tags=["finance-engine"])
 
     @r.get("/waterfall/{rid}")
-    async def plan(rid: str, amount: float = 0, user=Depends(get_user)):
+    async def plan(rid: str, amount: float = 0, week: str | None = None, user=Depends(get_user)):
         if user.get("role") in ("partner_user", "resident"):
             raise HTTPException(status_code=403, detail="Staff only")
-        need = await needs(db, rid)
+        need = await needs(db, rid, week)
         return {"needs": need, "split": allocate(max(amount, 0), need), "order": [{"key": k, "label": label} for k, label in STEPS]}
 
     @r.post("/paychecks/{pid}/waterfall-review")

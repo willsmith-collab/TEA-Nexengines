@@ -10,9 +10,9 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .common import actor, derive_balances, now, post_row, require_super
+from .common import C, actor, derive_balances, now, post_row, require_super
 from .dues import CM, DEFER, FIXES, RENT, _residents, friday, weeks_for
-from .week_loc import arrived_at
+from .week_loc import _void, arrived_at
 
 BUCKET = {"rent": "escrow", "cm": "program_fee"}
 LABEL = {"rent": "rent", "cm": "case management"}
@@ -33,6 +33,18 @@ class FixIn(BaseModel):
     to_bucket: Optional[str] = None
     amount: float = 0
     preview: bool = False
+
+
+class MoveRow(BaseModel):
+    from_bucket: str
+    to_bucket: str
+    amount: float = 0
+    note: str = ""
+
+
+class MovesIn(BaseModel):
+    week: str
+    moves: list[MoveRow]
 
 
 def _fri(s: Optional[str], what: str) -> date:
@@ -67,6 +79,44 @@ def build(db, get_user) -> APIRouter:
     async def fixes(rid: str, user=Depends(get_user)):
         require_super(user, "see week fixes")
         return {"fixes": await db[FIXES].find({"resident_id": rid}, {"_id": 0}).sort("at", -1).to_list(500)}
+
+    @r.post("/{rid}/fix/moves")
+    async def fix_moves(rid: str, body: MovesIn, user=Depends(get_user)):
+        """Several 'Move money' rows for one week, all or nothing: every row is checked first (running balances), then each
+        posts through the same bucket move as a single fix; if any post fails, the ones already posted are reversed."""
+        require_super(user, "fix a week")
+        if not body.moves:
+            raise HTTPException(status_code=422, detail="Add at least one move")
+        bal, errs = dict(await derive_balances(rid, db)), []
+        for i, m in enumerate(body.moves, 1):
+            amt, src, dst = round(m.amount or 0, 2), m.from_bucket, m.to_bucket
+            e = ("Write a note of at least 5 letters" if len(re.findall(r"[A-Za-z]", m.note or "")) < 5 else
+                 "Pick two different buckets" if src not in BUCKETS or dst not in BUCKETS or src == dst else
+                 "Enter an amount above $0" if amt <= 0 else
+                 f"{BUCKETS[src]} only has ${max(bal[src], 0):,.2f}" if src != "loan" and amt > round(bal[src], 2) + 0.005 else
+                 f"That's more than the Line of Credit owed (${max(-bal['loan'], 0):,.2f})" if dst == "loan" and amt > round(-bal["loan"], 2) + 0.005 else None)
+            if e:
+                errs.append({"row": i, "error": e})
+                continue
+            bal[src] -= amt
+            bal[dst] += amt
+        if errs:
+            raise HTTPException(status_code=422, detail={"message": "Nothing was moved — fix the rows marked below", "rows": errs})
+        done = []
+        try:
+            for m in body.moves:
+                out = await fix(rid, FixIn(action="bucket", week=body.week, from_bucket=m.from_bucket, to_bucket=m.to_bucket, amount=m.amount, note=m.note), user)
+                done.append(out["fix"])
+        except Exception as e:
+            for f in done:
+                for tid in f.get("txn_ids") or []:
+                    t = await db[C["transactions"]].find_one({"id": tid}, {"_id": 0})
+                    if t and not t.get("voided"):
+                        await _void(db, t, "Batch move failed — rolled back")
+                await db[FIXES].update_one({"id": f["id"]}, {"$set": {"undone": True, "undone_reason": "Batch move failed — rolled back"}})
+            detail = e.detail if isinstance(e, HTTPException) else "Couldn't post the moves"
+            raise HTTPException(status_code=getattr(e, "status_code", 500), detail=f"Nothing was moved · {detail}") from None
+        return {"ok": True, "fixes": done, "board": await weeks_for(db, rid)}
 
     @r.post("/{rid}/fix")
     async def fix(rid: str, body: FixIn, user=Depends(get_user)):

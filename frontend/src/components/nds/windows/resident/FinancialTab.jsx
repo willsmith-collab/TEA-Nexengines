@@ -160,6 +160,11 @@ export default function FinancialTab({ resident, focus }) {
   const bulk = (k, rows) => sa && <BulkBar kind={k} rows={rows} sel={picked[k]} setSel={(v) => setPicked((p) => ({ ...p, [k]: v }))} onChanged={bump} />;
   useEffect(() => setPicked({ ledger: [], savings: [], expense: [] }), [views, tick]);
   useEffect(() => {
+    const on = () => setTick((n) => n + 1);
+    window.addEventListener("fin:money-changed", on);
+    return () => window.removeEventListener("fin:money-changed", on);
+  }, []);
+  useEffect(() => {
     const rid = resident.id;
     Promise.all([
       finApi.get(`/residents/${rid}/balances`).catch(() => null),
