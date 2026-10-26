@@ -38,6 +38,11 @@ async def _page(db, flt: dict, page: int, page_size: int) -> dict:
 
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin", tags=["finance-engine"])
+    # Ledger tab quick filters (any combination): which entries each one shows
+    GROUPS = {"rent_cm": {"bucket": {"$in": ["escrow", "program_fee"]}},
+              "savings": {"$or": [{"bucket": "savings"}, {"type": {"$in": ["savings_deposit", "savings_withdrawal"]}}]},
+              "ncn": {"$or": [{"bucket": "penalty"}, {"type": "penalty"}, {"description": {"$regex": r"\bncn\b|no[\s-]?call", "$options": "i"}}]},
+              "corrections": {"type": {"$in": ["correction", "adjustment", "paycheck_correction"]}}}
 
     @r.get("/residents")
     async def residents_with_balances(status: str = Query("active", pattern="^(active|archived|inactive|all)$"),
@@ -56,7 +61,8 @@ def build(db, get_user) -> APIRouter:
     async def resident_ledger(rid: str, bucket: Optional[str] = None, type: Optional[str] = None,  # noqa: A002
                               date_from: Optional[str] = None, date_to: Optional[str] = None,
                               page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=200), view: str = "active",
-                              scope: str = "all", source: str = Query("all", pattern="^(all|old|new)$"), user=Depends(get_user)):  # noqa: ARG001
+                              scope: str = "all", source: str = Query("all", pattern="^(all|old|new)$"), groups: Optional[str] = None,
+                              user=Depends(get_user)):  # noqa: ARG001
         """scope: all · ledger (no program-fee breakdown rows) · session (only money that moves: paychecks, savings, loan, penalties) · fees (only the breakdown)."""
         await resident_or_404(db, rid)
         flt = _filters(rid, bucket, type, date_from, date_to)
@@ -73,6 +79,9 @@ def build(db, get_user) -> APIRouter:
             flt["excluded_from_balance"] = {"$ne": True}
             money = ["checking", "savings", "loan", "escrow", "program_fee", "penalty"]
             flt["bucket"] = bucket if bucket in money else {"$in": money}
+        picked = [GROUPS[g] for g in (groups or "").split(",") if g in GROUPS]
+        if picked:
+            flt = {"$and": [flt, {"$or": picked}]}
         old = {"$or": [{"legacy_import": True}, {"reference_type": {"$regex": "^legacy:"}}]}
         counts = {"old": await db[C["transactions"]].count_documents({"$and": [flt, old]})}
         counts["new"] = await db[C["transactions"]].count_documents(flt) - counts["old"]

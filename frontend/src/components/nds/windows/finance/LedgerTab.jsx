@@ -3,6 +3,14 @@ import { Loader2 } from "lucide-react";
 import { finApi, finErr, money, LEDGER_BUCKETS, BUCKET_LABEL } from "@/lib/financeApi";
 
 const PAGE_SIZE = 25;
+const GROUPS = [["rent_cm", "Rent & CM"], ["savings", "Savings deposit & withdraw"], ["ncn", "NCNs"], ["corrections", "Corrections"]];
+const iso = (d) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const PRESETS = {
+  week: () => { const d = new Date(); const m = new Date(d); m.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return [iso(m), iso(d)]; },
+  month: () => { const d = new Date(); return [iso(new Date(d.getFullYear(), d.getMonth(), 1)), iso(d)]; },
+  all: () => ["", ""],
+};
+const chip = (on) => `px-2.5 py-1 rounded-full border font-mono text-[9px] tracking-[0.14em] uppercase transition-colors ${on ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`;
 const field = "[color-scheme:dark] bg-black/40 border border-white/10 focus:border-nex-gold/60 outline-none text-nex-silver font-mono text-[11px] px-2 py-1.5 rounded-sm";
 
 function Row({ t, lit }) {
@@ -21,7 +29,7 @@ function Row({ t, lit }) {
 
 export default function LedgerTab({ resident, highlight }) {
   const day = highlight?.created_at?.slice(0, 10) || "";
-  const [f, setF] = useState({ bucket: highlight?.bucket || "", date_from: day, date_to: day });
+  const [f, setF] = useState({ bucket: highlight?.bucket || "", date_from: day, date_to: day, groups: "" });
   const [page, setPage] = useState(1);
   const [state, setState] = useState({ loading: true, items: [], total: 0, error: null });
   const [miss, setMiss] = useState(false);
@@ -43,18 +51,32 @@ export default function LedgerTab({ resident, highlight }) {
   }, [highlight, state.loading]);
 
   const set = (k) => (e) => { setPage(1); setF((x) => ({ ...x, [k]: e.target.value })); };
+  const picked = f.groups ? f.groups.split(",") : [];
+  const flip = (g) => { setPage(1); setF((x) => ({ ...x, groups: (picked.includes(g) ? picked.filter((y) => y !== g) : [...picked, g]).join(",") })); };
+  const preset = (k) => { const [a, b] = PRESETS[k](); setPage(1); setF((x) => ({ ...x, date_from: a, date_to: b })); };
+  const which = !f.date_from && !f.date_to ? "all" : ["week", "month"].find((k) => PRESETS[k]().join() === `${f.date_from},${f.date_to}`);
   const pages = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
 
   return (
     <div data-testid="fin-ledger-tab" className="p-5 space-y-3">
+      <div className="flex flex-wrap items-center gap-2" data-testid="fin-ledger-date-bar">
+        <span className="nds-label-dim text-[9px]">Date</span>
+        {[["week", "This week"], ["month", "This month"], ["all", "All dates"]].map(([k, l]) => (
+          <button key={k} type="button" onClick={() => preset(k)} data-testid={`fin-ledger-date-${k}`} className={chip(which === k)}>{l}</button>))}
+        <input type="date" value={f.date_from} onChange={set("date_from")} data-testid="fin-ledger-filter-from" aria-label="From date" className={field} />
+        <span className="text-nex-muted text-xs">to</span>
+        <input type="date" value={f.date_to} onChange={set("date_to")} data-testid="fin-ledger-filter-to" aria-label="To date" className={field} />
+      </div>
+      <div className="flex flex-wrap items-center gap-2" data-testid="fin-ledger-groups">
+        <span className="nds-label-dim text-[9px]">Show</span>
+        {GROUPS.map(([k, l]) => <button key={k} type="button" onClick={() => flip(k)} aria-pressed={picked.includes(k)} data-testid={`fin-ledger-group-${k}`} className={chip(picked.includes(k))}>{l}</button>)}
+        {picked.length > 0 && <button type="button" onClick={() => { setPage(1); setF((x) => ({ ...x, groups: "" })); }} data-testid="fin-ledger-group-clear" className="text-[11px] text-nex-muted hover:text-nex-gold">Clear</button>}
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <select value={f.bucket} onChange={set("bucket")} data-testid="fin-ledger-filter-bucket" aria-label="Bucket" className={field}>
           <option value="">All buckets</option>
           {LEDGER_BUCKETS.map((b) => <option key={b} value={b}>{BUCKET_LABEL[b]}</option>)}
         </select>
-        <input type="date" value={f.date_from} onChange={set("date_from")} data-testid="fin-ledger-filter-from" aria-label="From date" className={field} />
-        <span className="text-nex-muted text-xs">to</span>
-        <input type="date" value={f.date_to} onChange={set("date_to")} data-testid="fin-ledger-filter-to" aria-label="To date" className={field} />
         <span data-testid="fin-ledger-total" className="ml-auto font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted">{state.total} rows</span>
       </div>
       {state.error && <p data-testid="fin-ledger-tab-error" className="text-red-300 text-sm">{state.error}</p>}
