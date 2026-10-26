@@ -57,17 +57,33 @@ def wanted(p: dict) -> dict:
 
 
 async def _void(db, t: dict, why: str) -> None:
-    """Counter-book on the original's own date so no other week moves."""
-    row = await post_row(db, SYS, resident_id=t["resident_id"], type="correction", bucket="loan", amount=t["amount"],
+    """Counter-book on the original's own date so no other week moves (and its Rent / CM pair with it)."""
+    row = await post_row(db, SYS, resident_id=t["resident_id"], type="correction", bucket=t["bucket"], amount=t["amount"],
                          direction="credit" if t["direction"] == "debit" else "debit", description=f"Void · {t.get('description') or ''}"[:300],
                          reference_id=t.get("reference_id"), reference_type=t.get("reference_type"), reason=why, original_txn_id=t["id"], void_of=t["id"],
                          created_at=t["created_at"])
     await db[C["transactions"]].update_one({"id": t["id"]}, {"$set": {"voided": True, "voided_by_txn": row["id"]}})
+    async for p in db[C["transactions"]].find({"pair_of": t["id"], "voided": {"$ne": True}}, {"_id": 0}):
+        await _void(db, p, why)
+
+
+async def _pair(db, rid: str, loan: dict) -> bool:
+    return bool(await db[C["transactions"]].find_one({"resident_id": rid, "pair_of": loan["id"], "voided": {"$ne": True}}, {"_id": 1}))
+
+
+_LOCKS: dict = {}
 
 
 async def sync(db, rid: str, p: dict) -> dict:
-    """Make the ledger's weekly LOC lines equal the plan; void old arrears lines. Returns counts."""
+    async with _LOCKS.setdefault(rid, asyncio.Lock()):
+        return await _sync(db, rid, p)
+
+
+async def _sync(db, rid: str, p: dict) -> dict:
+    """Make the ledger's weekly LOC lines equal the plan; void old arrears lines. Weeks that got a Monday charge in Rent / CM
+    also move the shortfall out of that bucket (or the repayment into it) so the line is a balanced pair. Returns counts."""
     want, have, n = wanted(p), {}, {"voided_old": 0, "posted": 0, "voided": 0}
+    assessed = {(a["week"], a["kind"]) async for a in db.fin_assessments.find({"resident_id": rid}, {"_id": 0, "week": 1, "kind": 1})}
     async for t in db[C["transactions"]].find({"resident_id": rid, "bucket": "loan", "voided": {"$ne": True}, "void_of": None, "excluded_from_balance": {"$ne": True}}, {"_id": 0}):
         if t.get("reference_type") == REF:
             have.setdefault((t["week_loc_week"], t["week_loc_kind"], t["direction"]), []).append(t)
@@ -76,7 +92,7 @@ async def sync(db, rid: str, p: dict) -> dict:
             n["voided_old"] += 1
     for key in set(want) | set(have):
         rows = have.get(key, [])
-        if len(rows) == 1 and abs(rows[0]["amount"] - want.get(key, 0)) < 0.005:
+        if len(rows) == 1 and abs(rows[0]["amount"] - want.get(key, 0)) < 0.005 and await _pair(db, rid, rows[0]) == ((key[0], key[1]) in assessed):
             continue
         for t in rows:
             await _void(db, t, "Week recalculated")
@@ -84,10 +100,14 @@ async def sync(db, rid: str, p: dict) -> dict:
         if want.get(key):
             w, k, d = key
             wk = date.fromisoformat(w)
+            at = charged_at(wk) if d == "debit" else arrived_at(wk)
             desc = f"Weekly LOC · {LABEL[k]} unpaid · week ending {w}" if d == "debit" else f"Weekly LOC repaid · {LABEL[k]} paid above the week's charge · week ending {w}"
-            await post_row(db, SYS, resident_id=rid, type="loan_taken" if d == "debit" else "loan_repaid", bucket="loan", amount=want[key], direction=d,
-                           description=desc, reference_type=REF, reference_id=f"{rid}:{w}:{k}", week_loc_week=w, week_loc_kind=k,
-                           created_at=charged_at(wk) if d == "debit" else arrived_at(wk))
+            row = await post_row(db, SYS, resident_id=rid, type="loan_taken" if d == "debit" else "loan_repaid", bucket="loan", amount=want[key], direction=d,
+                                 description=desc, reference_type=REF, reference_id=f"{rid}:{w}:{k}", week_loc_week=w, week_loc_kind=k, created_at=at)
+            if (w, k) in assessed:
+                await post_row(db, SYS, resident_id=rid, type="transfer", bucket={"rent": "escrow", "cm": "program_fee"}[k], amount=want[key],
+                               direction="credit" if d == "debit" else "debit", description=f"{desc} · {'moved out of' if d == 'debit' else 'paid from'} {LABEL[k]}",
+                               reference_type=f"{REF}_pair", reference_id=f"{rid}:{w}:{k}", pair_of=row["id"], week_loc_week=w, week_loc_kind=k, created_at=at)
             n["posted"] += 1
     return n
 

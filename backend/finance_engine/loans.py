@@ -36,6 +36,18 @@ def _need(user: dict) -> None:
         raise HTTPException(status_code=403, detail="Only a super admin or staff with the Line of Credit permission can change line of credit balances")
 
 
+async def straight_to_loc(db, user, t: dict, why: str) -> None:
+    """A penalty-bucket charge goes onto the LOC on its own date (no verify step): balanced penalty credit + loan debit."""
+    what = t.get("description") or "Penalty"
+    ids = [(await post_row(db, user, resident_id=t["resident_id"], type="correction", bucket="penalty", amount=t["amount"], direction="credit",
+                           description=f"Moved to line of credit · {what}", reason=why, original_txn_id=t["id"], reference_id=t["id"],
+                           reference_type="penalty_verify", created_at=t["created_at"]))["id"]]
+    ids.append((await post_row(db, user, resident_id=t["resident_id"], type="loan_taken", bucket="loan", amount=t["amount"], direction="debit",
+                               description=f"Penalty added to line of credit · {what}", reason=why, reference_id=t.get("reference_id"),
+                               reference_type="penalty_to_loc", original_txn_id=t["id"], created_at=t["created_at"]))["id"])
+    await db[C["transactions"]].update_one({"id": t["id"]}, {"$set": {"to_loan": {"action": "add", "note": why, "by": actor(user), "at": now(), "txn_ids": ids}}})
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/loans", tags=["finance-engine"])
 

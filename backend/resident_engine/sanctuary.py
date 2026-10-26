@@ -296,7 +296,8 @@ def build(db, get_user, send_sms=None) -> APIRouter:
 
     @r.post("/incidents/{iid}/ncn", status_code=201)
     async def assign_ncn(iid: str, body: NcnIn, user=Depends(get_user)):
-        """Non Compliance Notice: $10 restitution per resident, waits in 'Penalties to verify' until a session adds it to the loan."""
+        """Non Compliance Notice: $10 restitution per resident, straight onto the line of credit in the NCN's week."""
+        from finance_engine.loans import straight_to_loc  # noqa: PLC0415
         from finance_engine.penalties import PenaltyIn, issue  # noqa: PLC0415
         if not (is_sa(user) or has(user, "case_manager")):
             raise HTTPException(status_code=403, detail="Only Super Admins and case managers can assign NCNs")
@@ -311,6 +312,9 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         for rid in dict.fromkeys(body.resident_ids):
             pen = await issue(db, user, PenaltyIn(resident_id=rid, penalty_type="restitution", amount=NCN_AMOUNT, reason=label,
                                                   reference_id=iid, reference_type="re_incidents"))
+            t = await db.fin_transactions.find_one({"id": pen["ledger_txn_id"]}, {"_id": 0})
+            if t:
+                await straight_to_loc(db, user, {**t, "description": label}, "NCN restitution")
             ncns.append({"id": new_id(), "resident_id": rid, "penalty_id": pen["id"], "amount": NCN_AMOUNT, "reason": reason, "by": actor(user), "at": now()})
         await I.update_one({"id": iid}, {"$push": {"ncns": {"$each": ncns},
                                                    "history": _hist(user, inc["status"], inc["status"], f"{len(ncns)} NCN(s) · ${NCN_AMOUNT * len(ncns):,.2f} restitution · {reason}")}})

@@ -1,6 +1,6 @@
 """Weekly fixed assessments: every Monday 12:01 AM (Eastern) post $125 Case Management and $175 Rent charges on each active
-resident's ledger. Last week's unpaid charges roll onto the Line of Credit first; paychecks that later pay those weeks settle
-the rolled amount back off the Line of Credit. Charges are non-cash, so the Finance Report's money flow ignores them."""
+resident's ledger. The weekly Line of Credit (week_loc) moves each week's shortfall out of Rent / Case Management onto the
+Line of Credit. Charges are non-cash, so the Finance Report's money flow ignores them."""
 import asyncio
 import hmac
 import logging
@@ -35,8 +35,8 @@ async def _arrears_left(db, rid: str, kind: str) -> float:
 
 
 async def settle(db, user: dict, rid: str) -> int:
-    """After a paycheck pays Rent / Case Management: anything above zero in those buckets repays the rolled arrears."""
-    if not await db[COLL].find_one({"resident_id": rid}):
+    """Retired: the weekly Line of Credit (week_loc) books shortfalls and repayments per week now."""
+    if True:  # noqa: SIM108
         return 0
     bal, n = await derive_balances(rid, db), 0
     for kind, bucket, _, label in KINDS:
@@ -57,18 +57,11 @@ async def _opening(db, rid: str, wk: date, charged: dict) -> None:
         if abs(bal[bucket]) > 0.004:
             await post_row(db, SYSTEM, resident_id=rid, type="assessment", bucket=bucket, amount=abs(bal[bucket]), direction="debit" if bal[bucket] > 0 else "credit",
                            description=f"Opening balance applied to earlier {label} weeks (weekly charges start)", reference_type="weekly_assessment")
-    old = round(-bal["loan"] - line["other_credit"], 2)
-    if abs(old) > 0.004:
-        await post_row(db, SYSTEM, resident_id=rid, type="assessment_roll", bucket="loan", amount=abs(old), direction="credit" if old > 0 else "debit", arrears_kind=None,
-                       description="Accrued weekly arrears · old arrears lines replaced by the per-week Rent / Case Management shortfall", reference_type="weekly_assessment")
     for kind, bucket, _, label in KINDS:
         owed = round(line["cm_behind" if kind == "cm" else "rent_behind"] - charged[kind], 2)
         if owed < -0.004:
             await post_row(db, SYSTEM, resident_id=rid, type="assessment", bucket=bucket, amount=-owed, direction="credit",
                            description=f"Already paid toward this week's {label}", reference_type="weekly_assessment")
-        elif owed > 0.004:
-            await post_row(db, SYSTEM, resident_id=rid, type="assessment_roll", bucket="loan", amount=owed, direction="debit", arrears_kind=kind,
-                           description=f"Accrued weekly arrears · {label} unpaid before weekly charges started", reference_type="weekly_assessment")
 
 
 async def run_week(db, wk: date, rid: Optional[str] = None) -> dict:
@@ -82,14 +75,6 @@ async def run_week(db, wk: date, rid: Optional[str] = None) -> dict:
         first = not await db[COLL].find_one({"resident_id": x["id"]})
         if first:
             await _opening(db, x["id"], wk, {k: 0 if (x["id"], k) in dfr else amt for k, _, amt, _ in KINDS})
-        elif not await db[COLL].find_one({"resident_id": x["id"], "week": week_end.isoformat()}):
-            bal = await derive_balances(x["id"], db)
-            for kind, bucket, _, label in KINDS:
-                if bal[bucket] < -0.004:
-                    for b, d in ((bucket, "credit"), ("loan", "debit")):
-                        await post_row(db, SYSTEM, resident_id=x["id"], type="assessment_roll", bucket=b, amount=-bal[bucket], direction=d, arrears_kind=kind,
-                                       description=f"Accrued weekly arrears · {label} unpaid after last week's paychecks", reference_type="weekly_assessment")
-                    rolled += 1
         for kind, bucket, amt, label in KINDS:
             key = {"resident_id": x["id"], "week": week_end.isoformat(), "kind": kind}
             if (x["id"], kind) in dfr or await db[COLL].find_one(key):

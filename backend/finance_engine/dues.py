@@ -228,11 +228,19 @@ async def _other_loan(db, rid: str | None = None) -> list:
     return [t for t in rows if t.get("created_at") and not replaced(t)]
 
 
+PEN_ROW = re.compile(r"^(Restitution Fee|NCN|Penalty added to line of credit)")
+
+
 def _loc_weeks(rows: list) -> dict:
-    """week Friday → {owed, paid} from the non-week LOC rows, by their Eastern date."""
-    out = defaultdict(lambda: {"owed": 0.0, "paid": 0.0})
+    """week Friday → {owed, paid, ncn, behalf} from the non-week LOC rows, by their Eastern date."""
+    out = defaultdict(lambda: {"owed": 0.0, "paid": 0.0, "ncn": 0.0, "behalf": 0.0})
     for t in rows:
-        out[friday(_et(t["created_at"]))]["owed" if t["direction"] == "debit" else "paid"] += t.get("amount") or 0
+        v, a = out[friday(_et(t["created_at"]))], t.get("amount") or 0
+        if t["direction"] == "debit":
+            v["owed"] += a
+            v["ncn" if PEN_ROW.match(t.get("description") or "") else "behalf"] += a
+        else:
+            v["paid"] += a
     return out
 
 
@@ -385,11 +393,11 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
         if due:
             br += (0 if dr else RENT) - v["rent"] - v["rent_pending"]
             bc += (0 if dc else CM) - v["cm"] - v["cm_pending"]
-        o, pw = lw.get(w, {"owed": 0.0, "paid": 0.0}), lp.get(w) or {"rent_owed": 0, "cm_owed": 0, "rent_repaid": 0, "cm_repaid": 0}
+        o, pw = lw.get(w, {"owed": 0.0, "paid": 0.0, "ncn": 0.0, "behalf": 0.0}), lp.get(w) or {"rent_owed": 0, "cm_owed": 0, "rent_repaid": 0, "cm_repaid": 0}
         lo = {"owed": o["owed"] + pw["rent_owed"] + pw["cm_owed"], "paid": o["paid"] + pw["rent_repaid"] + pw["cm_repaid"]}
         lb += lo["owed"] - lo["paid"]
         rows.append({"week_rent_owed": pw["rent_owed"], "week_cm_owed": pw["cm_owed"], "week_rent_repaid": pw["rent_repaid"], "week_cm_repaid": pw["cm_repaid"],
-                     "loc_other_owed": round(o["owed"], 2), "loc_other_paid": round(o["paid"], 2),
+                     "loc_other_owed": round(o["owed"], 2), "loc_other_paid": round(o["paid"], 2), "loc_ncn": round(o["ncn"], 2), "loc_behalf": round(o["behalf"], 2),
                      "paycheck_logged": round(logged.get(w, 0.0), 2), "cash_in_hand": round(cash.get(w, 0.0), 2),"week_ending": w.isoformat(), "due": due, "paycheck": bool(v["source"]), "source": v["source"], "override": bool(v.get("override")),
                      "invoices": v["invoices"], "rent_deferred": dr, "cm_deferred": dc, "rent_waived": (w, "rent") in waived, "cm_waived": (w, "cm") in waived,
                      "rent_paid": round(v["rent"], 2), "cm_paid": round(v["cm"], 2), "rent_pending": round(v["rent_pending"], 2), "cm_pending": round(v["cm_pending"], 2),

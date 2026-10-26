@@ -163,6 +163,9 @@ function WeekCard({ w, busy, onDefer, onDone, rid, weeks }) {
         <span>LOC owed <span className="font-mono text-amber-200" data-testid={`flow-duesr-loc-owed-${w.week_ending}`}>{money(w.loc_owed)}</span></span>
         <span>LOC paid <span className="font-mono text-emerald-300" data-testid={`flow-duesr-loc-paid-${w.week_ending}`}>{money(w.loc_paid)}</span></span>
         <span>Balance <span className="font-mono text-nex-silver" data-testid={`flow-duesr-loc-balance-${w.week_ending}`}>{money(w.loc_balance)}</span></span></div>
+      {w.loc_owed > 0 && <div className="flex flex-wrap gap-x-3 text-[10px] font-mono text-nex-muted" data-testid={`flow-duesr-loc-pieces-${w.week_ending}`}>
+        {[["rent", "Rent short", w.week_rent_owed], ["cm", "CM short", w.week_cm_owed], ["ncn", "NCN & penalties", w.loc_ncn], ["behalf", "Paid on behalf", w.loc_behalf]].map(([k, l, v]) => (
+          <span key={k} data-testid={`flow-duesr-loc-${k}-${w.week_ending}`} className={v > 0 ? "text-amber-200/80" : ""}>{l} {money(v || 0)}</span>))}</div>}
       {w.due && <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-white/5">
         {w.rent_waived ? <span className="text-[11px] text-emerald-300">Rent cleared</span> : <DeferBox on={w.rent_deferred} label="rent" busy={busy} onToggle={() => onDefer(w, "rent", !w.rent_deferred)} testid={`flow-duesr-defer-rent-${w.week_ending}`} />}
         {w.cm_waived ? <span className="text-[11px] text-emerald-300">Case mgmt cleared</span> : <DeferBox on={w.cm_deferred} label="case mgmt" busy={busy} onToggle={() => onDefer(w, "cm", !w.cm_deferred)} testid={`flow-duesr-defer-cm-${w.week_ending}`} />}
