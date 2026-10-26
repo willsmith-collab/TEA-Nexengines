@@ -26,6 +26,7 @@ export default function MemoCompose({ side, onDone, onCancel }) {
   }, [staff]);
   const [kind, id] = f.to.split(":");
   const partner = kind === "p" ? partners.find((p) => p.id === id) : null;
+  const person = kind === "s" ? staffList.find((u) => u.id === id) : null;
   const ok = f.subject.trim() && f.body.trim() && (!staff || id);
   const send = async () => {
     setErr(null); setBusy(true);
@@ -53,7 +54,7 @@ export default function MemoCompose({ side, onDone, onCancel }) {
         </select>
       </div>
       <input value={f.subject} onChange={set("subject")} placeholder="Subject" maxLength={200} data-testid="pmemo-subject" className={inputCls} />
-      <textarea rows={6} value={f.body} onChange={set("body")} placeholder={staff ? "Message to the partner…" : "Message to TEA staff…"} data-testid="pmemo-body" className={inputCls} />
+      <textarea rows={6} value={f.body} onChange={set("body")} placeholder={`Message to ${partner ? "the partner" : person ? person.name : "TEA staff"}…`} data-testid="pmemo-body" className={inputCls} />
       <FileChips files={files} onRemove={(id) => setFiles(files.filter((x) => x.id !== id))} testid="pmemo-compose-files" />
       <div className="flex flex-wrap items-center gap-4">
         <AttachButton onAdd={(x) => setFiles((fs) => [...fs, x])} testid="pmemo-attach" />
@@ -68,7 +69,7 @@ export default function MemoCompose({ side, onDone, onCancel }) {
         )}
         <GoldButton onClick={send} disabled={!ok || busy} data-testid="pmemo-send" className="ml-auto"><Send className="h-3 w-3" /> Send memo</GoldButton>
       </div>
-      {!staff && <p className="text-[11px] text-nex-muted">{id ? "They get a text when your memo arrives." : "TEA staff get a text when your memo arrives."}</p>}
+      {!staff && <p className="text-[11px] text-nex-muted">{!id ? "TEA staff get a text when your memo arrives." : person?.has_phone ? "They get a text when your memo arrives." : "They'll see it next time they sign in (no phone on file)."}</p>}
       <ErrorLine testId="pmemo-compose-error">{err}</ErrorLine>
     </div>
   );

@@ -1,0 +1,36 @@
+{
+  "summary": "Partner Memos staff-recipients feature tested end-to-end with no real SMS sent (partner memos targeted QA SA with no phone; internal memos used send_text=false and a temporary staff user test-memo-staff-0001 with no phone, deleted afterwards). Backend: 14/14 new tests pass (test_partner_memos_staff.py). The 16/16 legacy regression tests (test_partner_memos.py) also pass. I patched one legacy test so its partner memo targets QA SA instead of 'Any TEA staff', which would otherwise text real admins on every run. Frontend: staff compose 'To' select has Partners optgroup (p:<id>) and TEA staff optgroup (s:<id>), with self excluded. The send-text checkbox is labeled 'Text them' and can be unchecked; a staff->staff memo sent from the UI landed as kind=internal with sms not_requested. Who lines are correct ('Staff · A → B', 'QA Partner → QA Super Admin'), and so is pmemo-thread-who. The kind filter (''/partner/internal) filters correctly and only appears on the staff side. Opening an unread internal memo clears its dot and lowers the badge count (2→1). Partner compose shows 'Any TEA staff' as the default plus the TEA staff list (QA SA hidden), with no send-text box and the right hint text; the partner form was not submitted, per the SMS safety note. Partners cannot see internal memos. The Resident Memo Board 'Memos about this resident' lists the linked internal memo and clicking it opens the thread. No page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/par/memos/{id}/close (internal)", "issue": "Closing an internal memo does not update read_by, and _staff_unread_q has no status filter. A closed internal memo therefore still counts as unread for the recipient in /memos/unread-count and the badge (verified: tmp user count stayed 1 after the author closed it). The legacy partner flow behaves the same way for the other side, so this may be intended."},
+      {"endpoint": "GET /api/par/memos/staff", "issue": "Data: two active 'Heather Alexander' users (ids 34b698b8... and 27026dd8..., same phone). Both show in the To list, so partners and staff cannot tell which one to pick. Titles differ, which helps a little."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "MemoCompose (staff)", "issues": ["Body placeholder always says 'Message to the partner…' even when a TEA staff recipient is picked."]},
+      {"screen": "MemoCompose (partner)", "issues": ["The hint 'They get a text when your memo arrives.' shows even when the picked staff has no phone (e.g. Tim Boatright has an empty mobile_phone_number), so the promise is misleading."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_partner_memos_staff.py", "/app/backend/tests/test_partner_memos.py", "/app/test_reports/pytest/pytest_results_memos_staff.xml"],
+  "action_items": [
+    "Optional: decide whether closing an internal memo should mark it read for both participants (or exclude closed memos from unread-count)",
+    "Optional: placeholder text 'Message to the staff member…' when an s: recipient is selected",
+    "Optional: partner hint text should reflect whether the chosen staff has a phone",
+    "Optional data cleanup: duplicate Heather Alexander staff accounts"
+  ],
+  "critical_code_review_comments": [
+    "The legacy test_partner_memos.py::test_partner_with_assignment sent a partner memo with no to_staff_id, which triggers alert_staff (texts real admins). I fixed it to target QA SA. Keep this in mind for any future test that has a partner create a memo.",
+    "The kind filter is client-side only (no backend kind param). That is fine for now since the list is capped at 500.",
+    "_staff_user does not hide TEST_EMAILS, so a partner can still target QA SA by id via the API. This is intentional and useful for safe testing."
+  ],
+  "updated_files": ["/app/backend/tests/test_partner_memos_staff.py", "/app/backend/tests/test_partner_memos.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary user test-memo-staff-0001 (test.memo.staff@example.org, PIN 135792) and TEST_ memos were created and then deleted. Tests create and remove them automatically.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run with -n 0: pytest /app/backend/tests/test_partner_memos_staff.py /app/backend/tests/test_partner_memos.py -n 0 (pytest.ini adds xdist). The staff test inserts and removes a temporary staff user with a bcrypt pin_hash directly in db.users and signs it in via /api/auth/sign-in. List responses hide 'sms', so check db.par_memos for sms status. Never let partner memos default to 'Any TEA staff'. Andrew McDonald gets real SMS."
+}

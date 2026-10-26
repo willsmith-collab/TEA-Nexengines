@@ -190,6 +190,7 @@ class TestPartnerCompose:
             assert up.status_code == 201
             before = sa.get(f"{API}/par/memos/unread-count").json()
             r = pt.post(f"{API}/par/memos", json={"partner_id": "ignored-other", "subject": "TEST_partner memo", "body": "From partner",
+                                                   "to_staff_id": "293dc85d-6327-46de-923c-db55950ff745",  # QA SA (no phone) — avoid texting real admins
                                                    "resident_id": RESIDENT_ID, "attachment_ids": [up.json()["id"]]})
             assert r.status_code == 201, r.text
             m = r.json()

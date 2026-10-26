@@ -254,8 +254,8 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
         side, _, _ = await _who(user)
         flt = {"role": {"$nin": list(STAFF_ROLES)}, "disabled": {"$ne": True}, "status": {"$ne": "disabled"},
                **({"email": {"$nin": list(TEST_EMAILS)}} if side == "partner" else {})}
-        rows = await db.users.find(flt, {"_id": 0, "id": 1, "name": 1, "email": 1, "title": 1, "role_title": 1}).sort("name", 1).to_list(500)
-        return {"staff": [{"id": u["id"], "name": u.get("name") or u.get("email"), "title": u.get("title") or u.get("role_title") or ""} for u in rows if u.get("id")]}
+        rows = await db.users.find(flt, {"_id": 0, "id": 1, "name": 1, "email": 1, "title": 1, "role_title": 1, "mobile_phone_number": 1}).sort("name", 1).to_list(500)
+        return {"staff": [{"id": u["id"], "name": u.get("name") or u.get("email"), "title": u.get("title") or u.get("role_title") or "", "has_phone": bool(u.get("mobile_phone_number"))} for u in rows if u.get("id")]}
 
     @r.get("/memos/residents")
     async def residents(user=Depends(get_user)):

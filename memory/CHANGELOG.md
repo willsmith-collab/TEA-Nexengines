@@ -18,3 +18,9 @@
 - "Paycheck went to" splits on week cards + backfill (pc_place.py, PlacementPanel.jsx).
 - "What makes up this number" expander for Cash in Hand (CashExplain.jsx).
 - SA inline hand-typing of any money number on the week board → books a "Moved by staff" adjusting line (WeekEdit.jsx, week_fixes.py adj_field).
+
+## 2026-06 — Partner Memos: staff recipients — DONE, tested (iteration_237: BE 14/14 + 16/16 regression, FE 100%)
+- "To" picker: partners choose "Any TEA staff" or a specific staff member (only that person is texted); staff choose a partner or another staff member.
+- Staff→staff memos (`kind: "internal"`, no partner, never visible to partners); per-user unread via `read_by` for participants. All staff can still read every memo.
+- `GET /api/par/memos/staff` (has_phone flag; QA test SA hidden from partners). Staff list filter: Partners + staff / With partners / Staff only.
+- Testing safety: SMS is LIVE in preview — tests must target QA SA (no phone) and use send_text=false. Earlier test runs sent ~9 test texts to Andrew McDonald (+19197371956).
