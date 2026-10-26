@@ -74,9 +74,23 @@ async def _pair(db, rid: str, loan: dict) -> bool:
 _LOCKS: dict = {}
 
 
-async def sync(db, rid: str, p: dict) -> dict:
+async def sync(db, rid: str, p: dict, deferred: set = frozenset()) -> dict:
     async with _LOCKS.setdefault(rid, asyncio.Lock()):
+        await _charges(db, rid, deferred)
         return await _sync(db, rid, p)
+
+
+async def _charges(db, rid: str, deferred: set) -> None:
+    """A deferred week owes nothing: take back that week's Monday Rent / CM charge (on its own date); un-deferring books it again."""
+    async for a in db.fin_assessments.find({"resident_id": rid}, {"_id": 0}):
+        t = await db[C["transactions"]].find_one({"id": a["txn_id"]}, {"_id": 0})
+        off = (date.fromisoformat(a["week"]), a["kind"]) in deferred
+        if t and off and not t.get("voided"):
+            await _void(db, t, "Week deferred")
+        elif t and not off and t.get("voided"):
+            row = await post_row(db, SYS, resident_id=rid, type=t["type"], bucket=t["bucket"], amount=t["amount"], direction=t["direction"],
+                                 description=t["description"], reference_type=t.get("reference_type"), reason="Week no longer deferred", created_at=t["created_at"])
+            await db.fin_assessments.update_one({"resident_id": rid, "week": a["week"], "kind": a["kind"]}, {"$set": {"txn_id": row["id"]}})
 
 
 async def _sync(db, rid: str, p: dict) -> dict:

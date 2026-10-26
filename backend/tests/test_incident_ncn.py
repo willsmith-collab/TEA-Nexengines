@@ -3,6 +3,7 @@ import asyncio
 import os
 import uuid
 
+import bcrypt
 import pytest
 import requests
 from dotenv import load_dotenv
@@ -14,6 +15,7 @@ load_dotenv(os.path.join(HERE, "..", "..", "frontend", ".env"))
 BASE = os.environ["REACT_APP_BACKEND_URL"].rstrip("/") + "/api"
 TAG = f"Z-TEST-ncn{uuid.uuid4().hex[:5]}"
 PW = "NcnTest#2026"
+PIN = "482913"
 
 
 def _db(fn):
@@ -22,10 +24,12 @@ def _db(fn):
     return asyncio.run(run())
 
 
-def _login(email, pw):
-    r = requests.post(f"{BASE}/auth/login", json={"email": email, "password": pw}, timeout=30)
+def _login(email, pin):
+    # passwords retired: PIN sign-in
+    r = requests.post(f"{BASE}/auth/sign-in", json={"identifier": email, "pin": pin}, timeout=30)
     assert r.status_code == 200, r.text
-    return {"Authorization": f"Bearer {r.json()['token']}"}
+    d = r.json()
+    return {"Authorization": f"Bearer {d.get('token') or d.get('access_token')}"}
 
 
 def call(c, who, method, path, body=None):
@@ -34,14 +38,16 @@ def call(c, who, method, path, body=None):
 
 @pytest.fixture(scope="module")
 def c():
-    ctx = {"sa": _login("qa.sa@theexchangealliance.org", "QaSuper2026!x")}
+    ctx = {"sa": _login("qa.sa@theexchangealliance.org", "246810")}
     for who, perms in (("cm", ["case_manager"]), ("hm", ["house_manager"]), ("plain", [])):
         email = f"{TAG.lower()}_{who}@example.com"
         u = requests.post(f"{BASE}/admin/users", headers=ctx["sa"], timeout=30,
                           json={"email": email, "password": PW, "name": f"TEST_NCN {who}"}).json()["user"]
         for k in perms:
             call(ctx, "sa", "put", f"/re/sa/staff/{u['id']}/permissions", {"key": k, "granted": True})
-        ctx[who], ctx[f"{who}_id"] = _login(email, PW), u["id"]
+        h = bcrypt.hashpw(PIN.encode(), bcrypt.gensalt()).decode()
+        _db(lambda db, uid=u["id"], h=h: db.users.update_one({"id": uid}, {"$set": {"pin_hash": h, "status": "active"}}))
+        ctx[who], ctx[f"{who}_id"] = _login(email, PIN), u["id"]
     ctx["p"] = call(ctx, "sa", "post", "/re/sanctuary/properties", {"property_name": f"{TAG} House", "total_beds": 3}).json()
     for n in ("A", "B", "C"):
         ctx[f"r{n}"] = call(ctx, "sa", "post", "/re/residents", {"first_name": TAG, "last_name": n}).json()["id"]
@@ -107,12 +113,24 @@ def test_ncn_assign_two(c):
         assert t["bucket"] == "penalty" and t["direction"] == "debit" and t["amount"] == 10.0
 
 
-# Pending 'Penalties to verify'
-def test_ncn_in_pending(c):
+# New behaviour: NCN goes straight onto the LOC in its week (no 'Penalties to verify' step)
+def test_ncn_straight_to_loc(c):
     rows = call(c, "sa", "get", f"/fin/loans/{c['rA']}/pending").json()["rows"]
-    assert any(r["amount"] == 10.0 and "NCN" in (r.get("description") or "") for r in rows), rows
+    assert not any("NCN" in (r.get("description") or "") for r in rows), rows
     pen = call(c, "sa", "get", f"/fin/penalties?resident_id={c['rB']}").json()["penalties"]
     assert len(pen) == 1 and pen[0]["amount"] == 10.0
+    for rid in (c["rA"], c["rB"]):
+        txs = _db(lambda db, rid=rid: db.fin_transactions.find({"resident_id": rid}, {"_id": 0}).to_list(50))
+        orig = [t for t in txs if t["bucket"] == "penalty" and t["direction"] == "debit"]
+        assert len(orig) == 1 and orig[0]["to_loan"]["action"] == "add"
+        cr = [t for t in txs if t["bucket"] == "penalty" and t["direction"] == "credit"]
+        ln = [t for t in txs if t["bucket"] == "loan" and t["direction"] == "debit"]
+        assert len(cr) == 1 and cr[0]["amount"] == 10.0 and cr[0]["created_at"] == orig[0]["created_at"]
+        assert len(ln) == 1 and ln[0]["amount"] == 10.0 and ln[0]["created_at"] == orig[0]["created_at"]
+        assert ln[0]["description"].startswith("Penalty added to line of credit · NCN")
+        assert set(orig[0]["to_loan"]["txn_ids"]) == {cr[0]["id"], ln[0]["id"]}
+        b = call(c, "sa", "get", f"/fin/residents/{rid}/balances").json()["balances"]
+        assert round(b["loan"], 2) == -10.0 and round(b["penalty"], 2) == 0.0, b
 
 
 # Case manager can assign; appends (second NCN for A)

@@ -1022,3 +1022,12 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - finance_engine/defer_loc.py: deferring a week books a "Deferred week" loan correction (reference_type defer_reversal) that takes back that pay period's arrears (only deferred kind, parsed from 'Rent short $X · CM short $Y'); un-deferring voids it. Hooked into POST /fin/flow/dues/{rid}/defer. One-time sweep defer_loc_sweep_v1 (only Amber Furr affected: 2 x $175 for pay period 2026-08-07, LOC 1241.88 -> 891.88).
 - dues._loc_weeks: arrears shown under their pay-period week, voided pairs skipped, defer reversals net against owed. ARREARS_ROWS includes 'Deferred week'.
 - Backlog: LedgerTab hidden date filter when opened from ticker highlight (no way to clear) — LOW.
+
+## 2026-06 — Weekly Line of Credit engine (iterations 229–230)
+- finance_engine/week_loc.py owns rent/CM LOC: per week shortfall (charge − paid that week, deferred = 0) posted as 'Weekly LOC' loan debit dated Monday 12:01 AM ET; surplus = repayment dated in arrival week. Synced on every resident week-board GET (per-resident lock) + every 10 min for active residents. Old arrears lines (Auto/Partial/Paycheck arrears, legacy reconciliation, sit-down 'Loan/Penalty added … rent/case management', defer reversals, weekly_assessment rolls) are voided on their own date. Weeks charged by the Monday weekly-dues job get a balanced Rent/CM bucket pair (pair_of); deferring voids that week's Monday charge, un-deferring re-books it.
+- assessments.py: Monday job only posts charges now; rolls + settle() retired.
+- dues.weeks_for: loc pieces per week (week_rent_owed, week_cm_owed, loc_ncn, loc_behalf), paycheck_logged, cash_in_hand; ledger_loc(upto) counts by week and skips voided pairs so past periods match the week board.
+- Fix this week: new 'Move money between buckets' (week_fixes action 'bucket', preview → OK, balanced pair dated in the week, note ≥5 letters, earlier weeks guarded).
+- NCN: new NCNs go straight to LOC in their week (loans.straight_to_loc). ncn_backfill.py (Amber Furr only, approved): 19 × $10 NCN + $20 demerit → Amber LOC $2,643.44.
+- Switch-over log in sys_migrations key week_loc_v1 (40 active residents changed; total 21,309.00 → 42,772.10 at switch).
+- Known: case manager gets 404 assigning NCN on incidents they didn't file (inc_scope) — pre-existing. Other residents may also be missing NCN fees (user chose Amber only for now).

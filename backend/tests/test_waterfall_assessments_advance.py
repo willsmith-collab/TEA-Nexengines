@@ -128,58 +128,63 @@ class TestAdvance:
         assert f"advance_missing_info:{tid}" not in {p["id"] for p in _problems(sa, "advance_missing_info")}
 
 
-# Weekly assessments
+# Weekly assessments (rolls retired: week_loc books per-week shortfalls; Monday job only posts charges). Uses a throwaway TEST_ resident.
+TRID = "test-assess-qa-0001"
+
+
+@pytest.fixture(scope="class")
+def tres():
+    def wipe():
+        for c in ("fin_transactions", "fin_assessments", "fin_dues_deferrals", "fin_dues_first_week"):
+            DB[c].delete_many({"resident_id": TRID})
+        DB.re_residents.delete_many({"id": TRID})
+    wipe()
+    DB.re_residents.insert_one({"id": TRID, "first_name": "TEST_Assess", "last_name": "QA", "status": "active",
+                                "intake_date": "2026-10-05", "created_at": "2026-10-05T12:00:00+00:00"})
+    yield TRID
+    wipe()
+
+
 class TestAssessments:
     def test_cron_bad_bearer(self):
         assert requests.post(f"{BASE_URL}/api/cron/weekly-dues", headers={"Authorization": "Bearer nope"}, json={}).status_code == 401
         assert requests.post(f"{BASE_URL}/api/cron/weekly-dues", json={}).status_code == 401
 
     def test_partner_cannot_run(self, partner):
-        assert partner.post(f"{BASE_URL}/api/fin/assessments/run", json={"monday": "2026-10-19", "resident_id": RID}).status_code == 403
+        assert partner.post(f"{BASE_URL}/api/fin/assessments/run", json={"monday": "2026-10-19", "resident_id": TRID}).status_code == 403
 
-    def test_run_and_idempotent(self, sa):
+    def test_settle_retired(self):
+        import asyncio, sys
+        sys.path.insert(0, "/app/backend")
+        from finance_engine.assessments import settle
+        assert asyncio.run(settle(None, {}, TRID)) == 0
+
+    def test_run_idempotent_no_rolls(self, sa, tres):
         S["flow_before"] = sa.get(f"{BASE_URL}/api/fin/flow?week=2026-10-23").json()["summary"]
-        S["bal_before"] = _bal(sa)
-        r = sa.post(f"{BASE_URL}/api/fin/assessments/run", json={"monday": "2026-10-19", "resident_id": RID})
+        r = sa.post(f"{BASE_URL}/api/fin/assessments/run", json={"monday": "2026-10-19", "resident_id": tres})
         assert r.status_code == 200, r.text
-        assert r.json()["posted"] == 2
-        rows = list(DB.fin_transactions.find({"resident_id": RID, "reference_type": "weekly_assessment"}, {"_id": 0}))
+        assert r.json()["posted"] == 2 and r.json()["rolled"] == 0
+        rows = list(DB.fin_transactions.find({"resident_id": tres, "reference_type": "weekly_assessment"}, {"_id": 0}))
         fees = [t for t in rows if t["description"].startswith("Weekly")]
         assert sorted((t["bucket"], t["amount"], t["direction"]) for t in fees) == [("escrow", 175.0, "debit"), ("program_fee", 125.0, "debit")]
-        assert all(t["type"] in ("assessment", "assessment_roll") for t in rows)
-        print("assessment rows", [(t["type"], t["bucket"], t["amount"], t["direction"], t["description"][:60]) for t in rows])
-        r2 = sa.post(f"{BASE_URL}/api/fin/assessments/run", json={"monday": "2026-10-19", "resident_id": RID})
-        assert r2.json()["posted"] == 0
+        assert not [t for t in rows if t["type"] == "assessment_roll"]
+        assert sa.post(f"{BASE_URL}/api/fin/assessments/run", json={"monday": "2026-10-19", "resident_id": tres}).json()["posted"] == 0
 
-    def test_flow_unchanged(self, sa):
+    def test_flow_unchanged(self, sa, tres):
         after = sa.get(f"{BASE_URL}/api/fin/flow?week=2026-10-23").json()["summary"]
         for k in ("in", "out", "internal", "held"):
             assert after.get(k) == S["flow_before"].get(k), (k, after.get(k), S["flow_before"].get(k))
 
-    def test_balances_after(self, sa):
-        b = _bal(sa)
-        print("bal before", S["bal_before"], "after", b)
-        assert round(b["program_fee"], 2) == -125.0 and round(b["escrow"], 2) == -175.0
-        # LOC (ledger) now = dues board line up to last week (old other credit + cm/rent arrears)
-        S["bal_after"] = b
-
-    def test_verified_paycheck_settles_arrears(self, sa):
-        b0 = _bal(sa)
-        r = _pc(sa, {"case_management": 225, "rent": 175}, emp="TEST_Settle")
-        assert r.status_code == 201
-        pid = r.json()["id"]
-        v = sa.patch(f"{BASE_URL}/api/fin/paychecks/{pid}/verify")
-        assert v.status_code == 200, v.text
-        b1 = _bal(sa)
-        print("settle", b0, b1)
-        # CM 225 pays 125 this week; the extra (up to rolled CM arrears) repays the LOC; rent 175 just this week
-        arr = sum(t["amount"] * (1 if t["direction"] == "debit" else -1) for t in DB.fin_transactions.find(
-            {"resident_id": RID, "bucket": "loan", "type": "assessment_roll", "arrears_kind": "cm"}))
-        rolled_cm = round(arr + (-b0["loan"]) - (-b1["loan"]), 2)  # arrears before settle
-        x = round(min(100, rolled_cm), 2)
-        assert abs((-b0["loan"]) - (-b1["loan"]) - x) < 0.01
-        assert round(b1["program_fee"], 2) == round(100 - x, 2) and round(b1["escrow"], 2) == 0
-        assert abs(arr) < 0.01 or x == 100
+    def test_week_loc_pairs_charged_week(self, sa, tres):
+        d = sa.get(f"{BASE_URL}/api/fin/flow/dues/{tres}").json()  # syncs week_loc
+        w = {x["week_ending"]: x for x in d["weeks_detail"]}
+        assert w["2026-10-23"]["week_rent_owed"] == 175 and w["2026-10-23"]["week_cm_owed"] == 125
+        pairs = list(DB.fin_transactions.find({"resident_id": tres, "reference_type": "week_loc_pair", "week_loc_week": "2026-10-23", "voided": {"$ne": True}}, {"_id": 0}))
+        assert sorted((t["bucket"], t["amount"], t["direction"]) for t in pairs) == [("escrow", 175.0, "credit"), ("program_fee", 125.0, "credit")]
+        b = sa.get(f"{BASE_URL}/api/fin/residents/{tres}/balances").json()["balances"]
+        assert round(b["escrow"], 2) == 0 and round(b["program_fee"], 2) == 0
+        assert round(-b["loan"], 2) == d["line_of_credit"]
+        assert not DB.fin_transactions.find_one({"resident_id": tres, "type": "assessment_roll"})
 
 
 # Service value (KPI)

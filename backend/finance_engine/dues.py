@@ -5,7 +5,7 @@ Line of Credit with The Exchange Alliance. Rent collected is held for the landlo
 import math
 import re
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -210,11 +210,16 @@ async def apply_moves(db, out, rid: str | None = None, extra: list | None = None
 
 
 async def ledger_loc(db, rid: str | None = None, upto: date | None = None) -> dict:
-    """resident_id → Line of Credit owed (positive) straight from the ledger loan bucket — same rows as the resident's balances."""
+    """resident_id → Line of Credit owed (positive) from the ledger loan bucket — same rows as the resident's balances. As of a
+    past date it counts by week like the week board: weekly LOC lines by their week, everything else by the week it's dated in;
+    voided lines and their voids are left out so a later correction never changes an earlier week."""
     out = defaultdict(float)
-    by = {"created_at": {"$lte": datetime.combine(upto, time.max, ET).astimezone(timezone.utc).isoformat()}} if upto else {}
-    async for t in db[C["transactions"]].find({**({"resident_id": rid} if rid else {"resident_id": {"$ne": None}}), **by, "bucket": "loan", "excluded_from_balance": {"$ne": True}},
-                                               {"_id": 0, "resident_id": 1, "amount": 1, "direction": 1}):
+    q = {**({"resident_id": rid} if rid else {"resident_id": {"$ne": None}}), "bucket": "loan", "excluded_from_balance": {"$ne": True}}
+    if upto:
+        q.update({"voided": {"$ne": True}, "void_of": None})
+    async for t in db[C["transactions"]].find(q, {"_id": 0, "resident_id": 1, "amount": 1, "direction": 1, "created_at": 1, "week_loc_week": 1}):
+        if upto and (t["week_loc_week"] > upto.isoformat() if t.get("week_loc_week") else not t.get("created_at") or friday(_et(t["created_at"])) > upto):
+            continue
         out[t["resident_id"]] += (t.get("amount") or 0) * (1 if t.get("direction") == "debit" else -1)
     return out
 
@@ -370,8 +375,8 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     lp = week_loc.plan([{"week": w, "charge": {k: (0 if (w, k) in dfr or w not in x["weeks"] else rate) for k, rate in (("rent", RENT), ("cm", CM))},
                          "paid": {k: (paid.get(w) or _blank())[k] + (paid.get(w) or _blank())[f"{k}_pending"] for k in ("rent", "cm")}} for w in weeks_all])
     if not upto and not sim and x["status"] == "active":
-        await week_loc.sync(db, rid, lp)
-    others = [t for t in await _other_loan(db, rid) + list((sim or {}).get("loan_rows") or []) if not upto or friday(_et(t["created_at"])) <= friday(upto)]
+        await week_loc.sync(db, rid, lp, dfr)
+    others = [t for t in await _other_loan(db, rid) + list((sim or {}).get("loan_rows") or []) if not upto or friday(_et(t["created_at"])) <= upto]
     other = round(sum((t.get("amount") or 0) * (1 if t["direction"] == "debit" else -1) for t in others), 2)
     lw = _loc_weeks(others)
     logged, cash = await _week_cash(db, rid)

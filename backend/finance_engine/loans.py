@@ -46,6 +46,9 @@ async def straight_to_loc(db, user, t: dict, why: str) -> None:
                                description=f"Penalty added to line of credit · {what}", reason=why, reference_id=t.get("reference_id"),
                                reference_type="penalty_to_loc", original_txn_id=t["id"], created_at=t["created_at"]))["id"])
     await db[C["transactions"]].update_one({"id": t["id"]}, {"$set": {"to_loan": {"action": "add", "note": why, "by": actor(user), "at": now(), "txn_ids": ids}}})
+    if t.get("reference_type") == "fin_penalties" and t.get("reference_id"):
+        await db[C["penalties"]].update_one({"id": t["reference_id"], "status": "issued"}, {"$set": {
+            "status": "paid", "reviewed_by": actor(user), "reviewed_at": now(), "review_notes": f"Added to line of credit · {why}"}})
 
 
 def build(db, get_user) -> APIRouter:
