@@ -390,9 +390,12 @@ LEDGER_BUCKET = {"gross": "payroll", "cm": "program_fee", "rent": "escrow", "lan
                  "loan_taken": "loan", "loan_repaid": "loan", "spend": "overhead"}
 
 
-async def statement_paid(db, paid: dict, rid: str | None = None) -> None:
-    """Dues: for weeks inside a locked statement month, rent / case management paid come from the statement."""
+async def statement_paid(db, paid: dict, rid: str | None = None, placed: dict | None = None) -> None:
+    """Dues: for weeks inside a locked statement month, rent / case management paid come from the statement. A line placed
+    on its paycheck's week (fin_pc_placement, approved) counts there instead of the week it was posted."""
     from .dues import _blank  # noqa: PLC0415
+    if placed is None:
+        placed = {x["row_id"]: date.fromisoformat(x["to_week"]) async for x in db.fin_pc_placement.find({"status": "placed", **({"resident_id": rid} if rid else {})}, {"_id": 0})}
     stmts = await locked(db)
     if not stmts:
         return
@@ -410,6 +413,7 @@ async def statement_paid(db, paid: dict, rid: str | None = None) -> None:
         w = friday(d)
         if w > date.fromisoformat(st["header"]["period_end"]):
             w -= timedelta(days=7)
+        w = placed.get(x["id"], w)
         v = paid[x["resident_id"]][w] if isinstance(paid.get(x["resident_id"]), dict) and w in paid[x["resident_id"]] else None
         if v is None:
             paid.setdefault(x["resident_id"], {})[w] = v = _blank()
@@ -459,7 +463,8 @@ async def statement_rows(db, stmts: list, f: str, t: str, cards: bool = False) -
                 lb = "life_llc"  # bills paid to LIFE LLC come out of the LIFE LLC account (still counted as program spending)
             out.append({"ledger_bucket": lb, "id": f"stmt:{st['id']}:{x['n']}", "statement_id": st["id"], "from_statement": True, "effective_date": d, "earned_date": x["date_earned"] or d, "created_at": f"{d}T12:00:00+00:00",
                         "resident_id": r.get("id"), "resident_name": r.get("name") or x["resident"] or "—", "category": cat, "direction": dirn, "amount": x["amount"],
-                        "bucket": cat, "type": x["kind"], "type_label": x["category"], "description": f"{x['description']}{' · #' + x['reference'] if x['reference'] else ''}"})
+                        "bucket": cat, "type": x["kind"], "type_label": x["category"], "reference": x["reference"] or "",
+                        "description": f"{x['description']}{' · #' + x['reference'] if x['reference'] else ''}"})
     return out
 
 

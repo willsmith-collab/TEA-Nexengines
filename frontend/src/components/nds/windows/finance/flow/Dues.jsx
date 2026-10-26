@@ -11,6 +11,7 @@ import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck"
 import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
 import { useAuth } from "@/lib/auth";
 import { FixLog, FixWeek } from "@/components/nds/windows/finance/flow/FixWeek";
+import { PlacementPanel } from "@/components/nds/windows/finance/flow/PlacementPanel";
 
 const PanelBtn = ({ onClick, testid, label = "Financial page" }) => (
   <button type="button" onClick={(e) => { e.stopPropagation(); onClick(); }} data-testid={testid}
@@ -142,6 +143,19 @@ function InvoicePay({ w, onDone }) {
       <ReceivePaymentForm inv={i} onDone={onDone} tid={`flow-duesr-receive-${i.id}`} /></div>))}</div>;
 }
 
+function WentTo({ w }) {
+  if (!w.paychecks_went?.length) return null;
+  return (
+    <div className="space-y-0.5 text-[10px] font-mono text-nex-muted break-words" data-testid={`flow-duesr-went-${w.week_ending}`}>
+      {w.paychecks_went.map((p) => (
+        <div key={p.paycheck_id} data-testid={`flow-duesr-went-${w.week_ending}-${p.paycheck_id.slice(0, 8)}`}>
+          Paycheck went to · {money(p.gross)} → {Object.entries(p.parts).map(([k, v]) => `${k} ${money(v)}`).join(" · ") || "nothing on the ledger"}
+          {Math.abs(p.unplaced) > 0.004 && <span className="text-yellow-300" data-testid={`flow-duesr-unplaced-${p.paycheck_id.slice(0, 8)}`}> · Unplaced {money(p.unplaced)}</span>}
+        </div>))}
+    </div>
+  );
+}
+
 function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name }) {
   const offR = w.rent_deferred || w.rent_waived, offC = w.cm_deferred || w.cm_waived;
   const short = w.due && ((!offR && w.rent_paid + w.rent_pending < 175) || (!offC && w.cm_paid + w.cm_pending < 125));
@@ -158,10 +172,12 @@ function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name }) {
       {(w.invoices?.length > 0 || w.source === "paycheck" || w.override) && <div className="text-[10px] font-mono text-nex-muted break-words" data-testid={`flow-duesr-source-${w.week_ending}`}>
         {w.source === "paycheck" ? "From logged paycheck" : w.source === "override" ? "Old-site amount" : w.invoices.map((i) => `#${i.number} ${money(i.amount)}${i.settled ? "" : " (pending)"}`).join(" · ")}{w.override && w.source !== "override" ? " · old-site amount" : ""}</div>}
       <InvoicePay w={w} onDone={onDone} />
+      <WentTo w={w} />
       {w.refs?.length > 0 && <div className="text-[10px] font-mono text-sky-200/80 break-words" data-testid={`flow-duesr-moved-${w.week_ending}`}>{w.refs.map((r) => r.label).join(" · ")}</div>}
-      <div className="grid grid-cols-3 gap-2 text-[11px] text-nex-muted pt-1 border-t border-white/5" data-testid={`flow-duesr-loc-${w.week_ending}`}>
+      <div className="grid grid-cols-4 gap-2 text-[11px] text-nex-muted pt-1 border-t border-white/5" data-testid={`flow-duesr-loc-${w.week_ending}`}>
         <span>LOC owed <span className="font-mono text-amber-200" data-testid={`flow-duesr-loc-owed-${w.week_ending}`}>{money(w.loc_owed)}</span></span>
         <span>LOC paid <span className="font-mono text-emerald-300" data-testid={`flow-duesr-loc-paid-${w.week_ending}`}>{money(w.loc_paid)}</span></span>
+        <span>Savings <span className="font-mono text-sky-200" data-testid={`flow-duesr-savings-${w.week_ending}`}>{money(w.savings_to_date || 0)}</span></span>
         <span>Balance <span className="font-mono text-nex-silver" data-testid={`flow-duesr-loc-balance-${w.week_ending}`}>{money(w.loc_balance)}</span></span></div>
       {w.loc_owed > 0 && <div className="flex flex-wrap gap-x-3 text-[10px] font-mono text-nex-muted" data-testid={`flow-duesr-loc-pieces-${w.week_ending}`}>
         {[["rent", "Rent short", w.week_rent_owed], ["cm", "CM short", w.week_cm_owed], ["ncn", "NCN & penalties", w.loc_ncn], ["behalf", "Paid on behalf", w.loc_behalf]].map(([k, l, v]) => (
@@ -206,6 +222,7 @@ export function DuesResident({ rid, quiet, params }) {
         <Box label="Rent · behind (week board)" value={d.rent_weeks_behind ? money(d.rent_behind) : "Paid up"} sub={`Settled ${money(d.rent_paid)} + ${money(d.rent_pending)} pending of ${money(d.rent_owed)} · ${d.weeks} weeks${d.rent_deferred ? ` · ${money(d.rent_deferred)} deferred` : ""}`} tone={d.rent_weeks_behind ? "text-amber-200" : "text-emerald-300"} testid="flow-duesr-rent" />
         <Box label="Case mgmt · behind (week board)" value={d.cm_weeks_behind ? money(d.cm_behind) : "Paid up"} sub={`Settled ${money(d.cm_paid)} + ${money(d.cm_pending)} pending of ${money(d.cm_owed)}${d.cm_deferred ? ` · ${money(d.cm_deferred)} deferred` : ""}`} tone={d.cm_weeks_behind ? "text-amber-200" : "text-emerald-300"} testid="flow-duesr-cm" />
       </div>
+      <PlacementPanel rid={rid} weeks={d.weeks_detail} onDone={refresh} />
       <div className={`grid gap-2 ${quiet ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>{d.weeks_detail.map((w) => <WeekCard key={w.week_ending} w={w} busy={busy} onDefer={onDefer} onDone={refresh} rid={rid} weeks={d.weeks_detail} name={d.name} />)}</div>
     </div>
   );

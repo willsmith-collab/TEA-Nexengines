@@ -377,7 +377,7 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
         x = cut(x, upto)
     from .statements import statement_paid  # noqa: PLC0415
     allp = await _paid(db, rid)
-    await statement_paid(db, allp, rid)
+    await statement_paid(db, allp, rid, (sim or {}).get("placed"))
     await apply_moves(db, allp, rid, extra=(sim or {}).get("fixes"))
     paid, dfr = allp.get(rid, {}), (await _deferred(db, rid)).get(rid, set())
     weeks_all = sorted(set(x["weeks"]) | {w for w, v in paid.items() if v["source"] and (not upto or w <= upto)})
@@ -389,6 +389,11 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     other = round(sum((t.get("amount") or 0) * (1 if t["direction"] == "debit" else -1) for t in others), 2)
     lw = _loc_weeks(others)
     logged, cash = await _week_cash(db, rid)
+    from .pc_place import went_to  # noqa: PLC0415
+    went = await went_to(db, rid)
+    sav = sorted([(friday(_et(t["created_at"])), t["amount"] if t["direction"] == "credit" else -t["amount"])
+                  async for t in db[C["transactions"]].find({"resident_id": rid, "bucket": "savings", "excluded_from_balance": {"$ne": True}}, {"_id": 0, "amount": 1, "direction": 1, "created_at": 1})
+                  if t.get("created_at")], key=lambda z: z[0])
     if x["status"] == "active":
         loc = round(other + sum(v["rent_owed"] + v["cm_owed"] - v["rent_repaid"] - v["cm_repaid"] for v in lp.values()), 2)
     else:
@@ -412,7 +417,8 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
         lb += lo["owed"] - lo["paid"]
         rows.append({"week_rent_owed": pw["rent_owed"], "week_cm_owed": pw["cm_owed"], "week_rent_repaid": pw["rent_repaid"], "week_cm_repaid": pw["cm_repaid"],
                      "loc_other_owed": round(o["owed"], 2), "loc_other_paid": round(o["paid"], 2), "loc_ncn": round(o["ncn"], 2), "loc_behalf": round(o["behalf"], 2),
-                     "paycheck_logged": round(logged.get(w, 0.0), 2), "cash_in_hand": round(cash.get(w, 0.0), 2),"week_ending": w.isoformat(), "due": due, "paycheck": bool(v["source"]), "source": v["source"], "override": bool(v.get("override")),
+                     "paycheck_logged": round(logged.get(w, 0.0), 2), "cash_in_hand": round(cash.get(w, 0.0), 2),
+                     "paychecks_went": went.get(w.isoformat(), []), "savings_to_date": round(sum(a for d_, a in sav if d_ <= w), 2),"week_ending": w.isoformat(), "due": due, "paycheck": bool(v["source"]), "source": v["source"], "override": bool(v.get("override")),
                      "invoices": v["invoices"], "rent_deferred": dr, "cm_deferred": dc, "rent_waived": (w, "rent") in waived, "cm_waived": (w, "cm") in waived,
                      "rent_paid": round(v["rent"], 2), "cm_paid": round(v["cm"], 2), "rent_pending": round(v["rent_pending"], 2), "cm_pending": round(v["cm_pending"], 2),
                      "rent_balance": round(br, 2), "cm_balance": round(bc, 2),

@@ -22,7 +22,7 @@ const remove = async ([kind, ids], action, notes) => {
 const target = (x) => (["archived", "negative"].includes(x.kind) ? null : x.kind === "duplicate" ? ["ledger", x.txn_ids.slice(1)] : x.txn_ids?.length ? ["ledger", x.txn_ids] : x.source && ARCHIVE_KIND[x.source.collection] ? [ARCHIVE_KIND[x.source.collection], [x.source.id]] : null);
 
 const KIND = { vendor_variance: ["Vendor check difference", Scale, "yellow"], duplicate: ["Possible duplicate", Copy, "orange"], split: ["Split doesn't add up", Scale, "yellow"], negative: ["Below $0", TrendingDown, "red"],
-  archived: ["Archived resident", UserX, "purple"], clearinghouse: ["Clearinghouse", Landmark, "blue"], overdue: ["Overdue", AlertTriangle, "red"] };
+  archived: ["Archived resident", UserX, "purple"], clearinghouse: ["Clearinghouse", Landmark, "blue"], overdue: ["Overdue", AlertTriangle, "red"], placement: ["Paycheck placement unclear", Scale, "yellow"] };
 
 function Item({ x, onOpen, onReviewed, picked, onPick }) {
   const [label, Icon, tone] = KIND[x.kind];

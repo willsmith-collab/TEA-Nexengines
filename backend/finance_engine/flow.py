@@ -701,6 +701,11 @@ def build(db, get_user) -> APIRouter:
                               "detail": f"{p.get('employer') or 'Paycheck'} · week ending {p['pay_period_end']}", "amount": _r(p["gross_amount"] - s),
                               "resident_id": p["resident_id"], "resident_name": (await names([p["resident_id"]])).get(p["resident_id"], {}).get("name", "—"),
                               "source": {"collection": "paychecks", "id": p["id"]}})
+        async for x in db.fin_pc_placement.find({"status": "unclear"}, {"_id": 0}):
+            items.append({"key": f"place:{x['row_id']}", "kind": "placement", "title": f"Paycheck placement unclear · ${x['amount']:,.2f} {'rent' if x['kind'] == 'rent' else 'CM'}",
+                          "detail": f"Statement line posted week ending {x['from_week']}{' · #' + x['reference'] if x.get('reference') else ''} · fix it with me on the resident's week board → Paycheck placement",
+                          "amount": x["amount"], "resident_id": x["resident_id"], "resident_name": (await names([x["resident_id"]])).get(x["resident_id"], {}).get("name", "—"),
+                          "source": {"collection": "pc_placement", "id": x["row_id"]}})
         chs = await clearinghouse_enrich(db, await db[C["clearinghouse"]].find({"status": {"$ne": "voided"}, "period_start": {"$lte": t}, "period_end": {"$gte": f}}, {"_id": 0}).to_list(500))
         for c in chs:
             if abs(c.get("total_variance") or 0) > 0.005:
@@ -735,7 +740,7 @@ def build(db, get_user) -> APIRouter:
                           "detail": f"{c['employer']} check ${c['amount']:,.2f} on {c['check_date']} vs paychecks ${c['selected_total']:,.2f} · {c.get('note') or ''}".strip(" ·")})
         seen = set(await db.fin_flow_reviews.distinct("key", {"key": {"$regex": "^vc:"}}))
         items = [x for x in items if x["key"] not in seen]
-        order = {"duplicate": 0, "split": 1, "negative": 2, "archived": 3, "clearinghouse": 4, "overdue": 5, "vendor_variance": 6}
+        order = {"placement": 1, "duplicate": 0, "split": 1, "negative": 2, "archived": 3, "clearinghouse": 4, "overdue": 5, "vendor_variance": 6}
         return {"month": month, "week": week and t, "items": sorted(items, key=lambda x: (order[x["kind"]], -abs(x.get("amount") or 0)))}
 
     @r.post("/review")
