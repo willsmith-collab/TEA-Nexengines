@@ -350,6 +350,11 @@ def _in_period(r: dict, paid: dict, dfr: set, f: date, t: date, other: float) ->
 
 async def _week_cash(db, rid: str) -> tuple:
     """week Friday → paychecks logged (gross) and what reached Cash in Hand from them (ledger checking rows), by received week."""
+    logged, cash, recv = await _week_cash_map(db, rid)
+    return logged, cash
+
+
+async def _week_cash_map(db, rid: str) -> tuple:
     logged, cash, recv = defaultdict(float), defaultdict(float), {}
     async for p in db[C["paychecks"]].find({"resident_id": rid}, {"_id": 0, "id": 1, "status": 1, "archived": 1, "gross_amount": 1, "vendor_status": 1, "vendor_received_at": 1,
                                                                    "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1}):
@@ -362,7 +367,7 @@ async def _week_cash(db, rid: str) -> tuple:
     async for t in db[C["transactions"]].find({"resident_id": rid, "bucket": "checking", "excluded_from_balance": {"$ne": True}, "reference_id": {"$in": list(recv)}},
                                               {"_id": 0, "amount": 1, "direction": 1, "reference_id": 1}):
         cash[recv[t["reference_id"]]] += t["amount"] if t["direction"] == "credit" else -t["amount"]
-    return logged, cash
+    return logged, cash, recv
 
 
 async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = None) -> dict:

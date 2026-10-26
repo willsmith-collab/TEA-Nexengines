@@ -144,4 +144,40 @@ def build(db, get_user) -> APIRouter:
                                                                      "note": body.note.strip(), "by": actor(user), "at": now()}}, upsert=True)
         return await dry_run(db, rid)
 
+    @r.get("/{rid}/cash/{week}")
+    async def cash_explain(rid: str, week: str, user=Depends(get_user)):
+        """Every ledger line behind one week's Cash in Hand figure (same rows and week mapping as the board), plus other Cash in
+        Hand lines dated that week that the figure doesn't count. Archived lines are listed but left out of the total."""
+        if user.get("role") in ("partner_user", "resident"):
+            raise HTTPException(status_code=403, detail="Staff only")
+        from .dues import _et, _week_cash_map  # noqa: PLC0415
+        wk = date.fromisoformat(week)
+        _, cash, recv = await _week_cash_map(db, rid)
+        mine = [pid for pid, w in recv.items() if w == wk]
+        rows = await db[C["transactions"]].find({"resident_id": rid, "bucket": "checking", "$or": [{"reference_id": {"$in": mine}}, {"created_at": {
+            "$gte": f"{(wk - timedelta(days=7)).isoformat()}", "$lt": f"{(wk + timedelta(days=2)).isoformat()}"}}]}, {"_id": 0}).sort("created_at", 1).to_list(500)
+        names = {p["id"]: p async for p in db[C["paychecks"]].find({"id": {"$in": mine}}, {"_id": 0, "id": 1, "employer": 1, "gross_amount": 1})}
+        signed = lambda t: round(t["amount"] if t["direction"] == "credit" else -t["amount"], 2)  # noqa: E731
+        figure, other = [], []
+        for t in rows:
+            row = {**t, "label": label(t), "signed": signed(t), "archived": bool(t.get("archived") or t.get("excluded_from_balance"))}
+            if t.get("reference_id") in mine:
+                figure.append(row)
+            elif t.get("reference_id") not in recv and t.get("created_at") and friday(_et(t["created_at"])) == wk:
+                other.append(row)
+        total = round(sum(x["signed"] for x in figure if not x["archived"]), 2)
+        fig = round(cash.get(wk, 0.0), 2)
+        unplaced = [{"paycheck_id": p["paycheck_id"], "employer": p["employer"], "gross": p["gross"], "unplaced": p["unplaced"]}
+                    for p in (await went_to(db, rid)).get(week, []) if abs(p["unplaced"]) > 0.004]
+        return {"week": week, "figure": fig, "total": total, "unexplained": round(fig - total, 2), "lines": figure, "other": other,
+                "unplaced": unplaced, "paychecks": list(names.values())}
+
     return r
+
+
+def label(t: dict) -> str:
+    rt, ty, d = t.get("reference_type") or "", t.get("type") or "", (t.get("description") or "").lower()
+    return ("Moved by staff" if rt in ("dues_week_bucket", "resident_move") or ty == "transfer" else "Paycheck correction" if rt == "paycheck_correction"
+            else "Paycheck placement" if ty == "paycheck_split" or rt in ("fin_paychecks", "legacy:paycheck_backfill") else "Advance" if "advance" in ty or "advance" in d
+            else "NCN penalty" if "ncn" in d or "restitution" in d else "Weekly charge" if ty == "assessment" else "Correction" if ty == "correction"
+            else ty.replace("_", " ").capitalize() or "Ledger line")

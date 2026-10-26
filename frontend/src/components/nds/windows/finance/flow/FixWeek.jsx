@@ -27,7 +27,7 @@ function WeekSummary({ x }) {
 }
 
 /** Super admin 'Fix this week': step 1 logs a paycheck for the picked week (normal waterfall), step 2 moves money. */
-export function FixWeek({ rid, w, weeks, name, onDone }) {
+export function FixWeek({ rid, w, weeks, name, onDone, label = "Fix this week", first = "pay", testid }) {
   const sa = useIsSuper();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState("pay");
@@ -37,17 +37,18 @@ export function FixWeek({ rid, w, weeks, name, onDone }) {
   const x = weeks.find((y) => y.week_ending === wk);
   const refresh = () => { onDone?.(); window.dispatchEvent(new CustomEvent("fin:money-changed")); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); };
   const close = () => { setOpen(false); if (saved.current) refresh(); saved.current = false; };
-  const start = () => { setWk(w.week_ending); setStep("pay"); saved.current = false; setOpen(true); };
+  const start = () => { setWk(w.week_ending); setStep(first); saved.current = false; setOpen(true); };
+  const big = !!testid;
   return (
     <>
-      <button type="button" onClick={start} data-testid={`flow-duesr-fix-${w.week_ending}`} className="inline-flex items-center gap-1 text-[11px] text-nex-muted hover:text-nex-gold"><Wrench className="h-3 w-3" />Fix this week</button>
+      <button type="button" onClick={start} data-testid={testid || `flow-duesr-fix-${w.week_ending}`} className={big ? "inline-flex items-center gap-1.5 px-3 py-1.5 border border-nex-gold/60 text-nex-gold rounded-sm text-[11px] font-mono uppercase tracking-[0.12em]" : "inline-flex items-center gap-1 text-[11px] text-nex-muted hover:text-nex-gold"}><Wrench className="h-3 w-3" />{label}</button>
       <Dialog open={open} onOpenChange={(v) => !v && close()}>
         <DialogContent className="bg-[#0b0f1f] border-white/10 text-nex-silver max-w-xl max-h-[90vh] overflow-y-auto" data-testid="flow-fixweek-dialog">
           <DialogHeader><DialogTitle className="font-serif text-nex-silver">{step === "pay" ? "Step 1 · Log paycheck" : "Step 2 · Move money"}</DialogTitle></DialogHeader>
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span className="text-nex-silver" data-testid="fixw-resident">{name}</span><span className="text-nex-muted">·</span>
-              {step === "pay" ? <select value={wk} onChange={(e) => setWk(e.target.value)} data-testid="fixw-week" className={field}>
+              {step === "pay" || first === "move" ? <select value={wk} onChange={(e) => setWk(e.target.value)} data-testid="fixw-week" className={field}>
                 {weeks.filter((y) => y.due).map((y) => <option key={y.week_ending} value={y.week_ending}>{`Week ending ${day(y.week_ending)}`}</option>)}</select>
                 : <span data-testid="fixw-week-label">Week ending {day(wk)}</span>}
             </div>
