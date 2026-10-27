@@ -1,0 +1,41 @@
+{
+  "summary": "Pay Source Board inside Paycheck Review plus the Life Pass invoice prefill, tested end-to-end. Backend: 8 of 9 pytest tests pass and 1 is skipped (tests/test_pay_source_board.py). Checked: board shape and counts (they match the rows; archived/exited/graduated residents never show), the cap_fin_review metric string matches the counts, and the pin flow invoiced -> self_logs -> auto. The pin flow moved the group, set pinned/pin.set_by/set_at and the no_invoice flag, wrote history and console audit (kind=pay_source_pin), and left the ledger unchanged (txn count, paycheck count and derived balances identical). Invalid mode returns 422 and an unknown resident 404. Partner gets 403 on GET, pin and remind. Remind on a resident who is not missing returns 409. Life Pass prefill was tested on a TEST labor invoice for test-video-qa-0001 (ELKO POOL AND SPA, 20h x $20 = $400): prefill shape and locks are correct. A changed gross, rent, CM, a loan > 0 or an unbalanced split each return 422. A balanced move of Cash in Hand to savings 30 / tithe 20 returns 201 and creates a pending_verification paycheck with source_info.line_id/invoice_id and source_app=life_pass_app, with no ledger rows. The line then leaves paychecks-owed, prefill returns null, a re-post returns 409, and the board status becomes to_verify. Frontend (SA /admin): the card subtitle shows '5 INVOICED · 17 SELF-LOGS · 0 MISSING' and updates live after a pin. The 6 tabs show counts and the old owed/dupes/all tabs still work. ps-missing-count, ps-search, ps-filter-missing (empty state), ps-week, rows, group, detail ('ELKO POOL AND SPA · $400.00 · pay date Oct 30' and 'Last check Oct 16 · $125.00 · verified'), status chip with tooltip, and the pin control all work. Pinning to self_logs moved the row to the Self-logs tab with Pinned and HAS OPEN INVOICE flags, and Auto moved it back. Open invoice opens Landlord Invoicing on that invoice's detail. Open intake opens Paycheck Intake on that resident. ps-name opens Campus Residents on that resident, but not on the Financial tab (see the bug below). Remind UI was checked with a mocked missing status on the test resident: the confirm text is correct, Cancel sends no request, and Send for the test resident was refused by the backend 409 guard (toast shown); no SMS. Life Pass /portal/resident (mobile): the prefill banner shows; period, employer, gross, rent and CM are read-only; savings, tithe and checking can be edited; 'This is a different paycheck' switches to a blank, unlocked form; submitting moved 50/30/20 and showed the toast and '1 waiting for staff'. Cleanup: all TEST paychecks were voided (never verified), the TEST invoice 7327CDA9 was voided, the pin is back to Auto (no pin doc), and welcome_seen_at was unset again.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/nex-os/capability-metrics (cap_fin_review)", "issue": "metric() calls board(db) without the user, so a partner given cap_fin_review would see global INVOICED/SELF-LOGS/MISSING counts in the card subtitle, while their board is scoped to their assigned residents."},
+      {"endpoint": "POST /api/fin/pay-source/{rid}/remind", "issue": "No dedupe or rate limit. Staff can send the same text again and again in a week; the confirm step is the only guard. Consider blocking a second remind for the same resident and week (fin_audit_log already has pay_source_remind entries)."},
+      {"endpoint": "pay_source._pc_day", "issue": "Paychecks created from invoice lines (owed/Life Pass) have no pay_date or for_week, so their 'day' is self_reported_at. Logging an OLD invoice line late makes a self-logs resident show 'To verify' for the current week."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PaySourceRow name link -> Campus Residents", "issue": "openWindow passes focus {residentId, tab:'financial'}, but ResidentDetail.jsx ignores focus.tab (useState(null) and setTab(null) on residentId change). The window opens on the resident's card grid instead of the Financial tab. Fix: initialise and reset tab with focus?.tab. PaychecksTab editInCampus has the same pre-existing issue.", "selector": "[data-testid^='ps-name-']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Life Pass Money -> Log paycheck screen (PortalScreen overlay)", "issues": ["The overlay background is semi-transparent: Money tab tiles and text ('My paychecks', '$0.00', 'Savings') show through behind the form inputs on mobile 390px. Make the screen background opaque."]},
+      {"screen": "Paycheck Review card and window", "issues": ["The card description and window subtitle still say 'Flagged paychecks across all residents (likely duplicates)...'. The metric line shows the counts as asked, but the description no longer matches what the window does."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_pay_source_board.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "ResidentDetail: honour focus.tab so ps-name (and PaychecksTab edit) open the Financial tab directly",
+    "Scope the cap_fin_review metric to the requesting user (partner sees only their residents' counts) or hide it for partners",
+    "Optional: dedupe /remind per resident per week",
+    "Optional: make the Life Pass PortalScreen background opaque; update the Paycheck Review card description"
+  ],
+  "critical_code_review_comments": [
+    "pay_source.can_view: a partner whose role grants all cards (visible_cards None) is denied, because the partner branch needs CAP explicitly in the list. This is conservative and matches the spec, but be aware of it.",
+    "A pinned 'invoiced' resident with no invoice falls into the self-logs missing/expected logic. Acceptable, but the status note says 'usually paid <day>' rather than referring to the missing invoice.",
+    "lifepass_money._from_invoice correctly ignores the client period/employer and enforces gross, rent, CM and loan=0. The balance check reuses _balanced, so the only possible move is checking -> savings/tithe. Good.",
+    "board() runs the full resident/invoice/paycheck aggregation for every capability-metrics call and for every remind or pin (_row). Fine at 45 residents, but consider a lighter single-resident path."
+  ],
+  "updated_files": ["/app/backend/tests/test_pay_source_board.py"],
+  "success_rate": {"backend": "100% (8 passed, 1 skipped: remind 422 no-phone needs the test resident in 'missing' status, which could not be produced safely; code path was reviewed)", "frontend": "95% (all flows work; ps-name does not land on the Financial tab)"},
+  "seed_data_creation": "Temporary only. TEST labor invoice 7327CDA9 (id dec12f23-f1b2-4e87-bc52-c77ecf4e46ea, ELKO POOL AND SPA, test-video-qa-0001) was VOIDED. Paychecks 0081f39f... and 66bc4e7b... were VOIDED and never verified. Pins were reset to Auto. re_residents.welcome_seen_at was set temporarily for the LP UI test and then unset. No real resident was pinned or reminded.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: KEEP_TEST_INVOICE=1 pytest tests/test_pay_source_board.py -n 0 keeps the TEST invoice for UI work (its id is written to /tmp/ps_test_invoice); without the variable the teardown voids it. The board only has residents in self_logs/invoiced 'expected' or 'not_expected' states and 0 missing, so the remind UI was checked by mocking GET /api/fin/pay-source with page.route (status=missing for test-video-qa-0001). The backend 409 guard blocks any real send. Life Pass UI needs two things: (a) set re_residents.welcome_seen_at for the test resident (unset it afterwards), and (b) mock /portal/resident/baseline to required:false via page.route. Then open /portal/resident?token=..&tab=money. Creating a labor invoice triggers invoice_truth, which deletes self-logged paychecks for the same resident and pay week, so use a period with no existing paychecks (2026-10-19..25 was safe).",
+  "rca of the issue": "ps-name lands on the card grid because ResidentDetail.jsx line ~55 has `const [tab, setTab] = useState(null); useEffect(() => setTab(null), [residentId]);` and never reads focus.tab."
+}

@@ -52,8 +52,8 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
   const granted = user?.partner_permissions || [];
   const tabs = user?.role === "partner_user"
     ? TABS.filter(([id]) => granted.includes(PARTNER_PERM[id])).map(([id, l, C]) => [id, l, id === "financial" ? PartnerFinance : C]) : TABS;
-  const [tab, setTab] = useState(null);
-  useEffect(() => setTab(null), [residentId]);
+  const [tab, setTab] = useState(focus?.tab || null);
+  useEffect(() => setTab(focus?.tab || null), [residentId, focus?.tab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [docCount, setDocCount] = useState(null);
   const load = () => {

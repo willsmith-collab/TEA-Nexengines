@@ -24,3 +24,13 @@
 - Staff→staff memos (`kind: "internal"`, no partner, never visible to partners); per-user unread via `read_by` for participants. All staff can still read every memo.
 - `GET /api/par/memos/staff` (has_phone flag; QA test SA hidden from partners). Staff list filter: Partners + staff / With partners / Staff only.
 - Testing safety: SMS is LIVE in preview — tests must target QA SA (no phone) and use send_text=false. Earlier test runs sent ~9 test texts to Andrew McDonald (+19197371956).
+
+## 2026-10-27 — Paycheck Review = Pay Source Board + Life Pass invoice prefill — DONE, tested (iteration_238: BE 8/8 (+1 skipped), FE 95% → focus-tab bug fixed after)
+- User asked NOT to create a new card: built into existing `cap_fin_review` Paycheck Review. Card subtitle now "N INVOICED · N SELF-LOGS · N MISSING" (nex_os metric → finance_engine/pay_source.metric).
+- New tabs Invoiced / Self-logs / Unassigned (next to Owed / Duplicates / Flagged) + "N missing this week", Missing-only filter, name search.
+- Backend finance_engine/pay_source.py: GET /api/fin/pay-source (derived groups from fin_invoices + fin_invoice_lines + fin_paychecks, ET Mon–Sun week, status paid/to_verify/expected/missing/not_expected/none), POST /pins/{rid} {mode auto|invoiced|self_logs} (fin_pay_source_pins, audit in fin_audit_log + sys_console_audit kind pay_source_pin), GET /pins/{rid}/history, POST /{rid}/remind (SMS only, fixed text, once per resident per week, logged to nex_activity "Recent activity").
+- Older open invoices only count while that resident's line has no paycheck; legacy-import invoices only if pay date ≥ this week.
+- Access: SA; staff whose role cards include cap_fin_review (or no card restriction); partners only with cap_fin_review card + only assigned residents. Pins need staff perm `pay_source_pins` (new in STAFF_PERMS). Pins never touch money.
+- Deep links: Landlord Invoicing accepts payload.invoiceId; Paycheck Intake accepts payload.residentId; Campus Residents now honours focus.tab (opens Financial tab).
+- Life Pass Log paycheck: GET /api/lp/portal/resident/financials/paycheck-prefill (oldest owed invoice line, reuses paychecks_owed.owed_rows/default_split). POST with line_id locks check amount, Rent, CM (and loan=0); resident may only move Cash in Hand to Savings/Tithe; creates the paycheck through paychecks_owed.create_one (pending verification). "This is a different paycheck" → normal manual form.
+- Known minor: card subtitle counts are global (a partner given the card sees global counts in the subtitle; the board itself is scoped).

@@ -1,7 +1,7 @@
 """Pay Source Board (inside Paycheck Review): which residents are paid through invoices TEA creates, which log their own paychecks,
 and who is missing this week. Read-only on money — the only writes are the per-resident pin and a logged reminder text."""
 from collections import Counter
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from resident_engine.access import has
 
-from .common import C, RESIDENTS, actor, new_id, now
+from .common import C, RESIDENTS, actor, new_id, now, pay_friday
 from .dues import ET
 
 PINS = "fin_pay_source_pins"
@@ -61,6 +61,9 @@ def _pc_day(p: dict) -> Optional[str]:
         return p["pay_date"][:10]
     if p.get("for_week"):
         return p["for_week"][:10]
+    work_end = (p.get("source_info") or {}).get("work_end")
+    if work_end:
+        return pay_friday(work_end, False)  # invoice-line paycheck: the invoice's own pay date
     ts = p.get("self_reported_at") or p.get("created_at")
     return datetime.fromisoformat(ts).astimezone(ET).date().isoformat() if ts else None
 
@@ -229,6 +232,11 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         row = await _row(rid, user)
         if row["status"] != "missing":
             raise HTTPException(status_code=409, detail="Only residents missing a paycheck this week can be reminded")
+        mon = week_bounds(datetime.now(ET).date())[0]
+        since = datetime(mon.year, mon.month, mon.day, tzinfo=ET).astimezone(timezone.utc).isoformat()
+        prev = await db.fin_audit_log.find_one({"action": "pay_source_remind", "resident_id": rid, "at": {"$gte": since}}, {"_id": 0, "at": 1, "by": 1})
+        if prev:
+            raise HTTPException(status_code=409, detail=f"Already reminded this week by {(prev.get('by') or {}).get('name') or 'staff'}")
         res = await db[RESIDENTS].find_one({"id": rid}, {"_id": 0, "first_name": 1, "preferred_name": 1, "mobile_phone_enc": 1})
         from resident_engine.common import decrypt  # noqa: PLC0415
         try:

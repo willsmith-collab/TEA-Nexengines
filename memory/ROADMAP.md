@@ -9,6 +9,8 @@
 - Google Sheets export hook for `case_notes` once the user provides the sheet.
 - Partner Memos follow-ups (optional): email alert option, memo templates, fetch single memo beyond 500-list cap.
 
+- Paycheck Review: scope the card subtitle counts to a partner's residents when a partner is given the card.
+
 ## P2
 - Partner Tile suggestions (Active Placements, Satisfaction…) when building out the Partner Portal.
 - Sync "Custom Picks" to backend (`nex_user_prefs`) instead of localStorage.
