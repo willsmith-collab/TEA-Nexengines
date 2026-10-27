@@ -11,8 +11,8 @@ import ArrangeGrid from "@/components/nds/ArrangeGrid";
 import { toast } from "sonner";
 import { useDemoMode } from "@/lib/demoMode";
 import MoveToDialog from "@/components/nds/MoveToDialog";
-import { capAction, capsForVertical, useIsSuperAdmin, usePlacedItems } from "@/lib/placement";
-import { migrateOrder } from "@/lib/residentActions";
+import { capAction, capsForVertical, useIsSuperAdmin, usePlacedItems, useResidentActionCaps } from "@/lib/placement";
+import { RESIDENT_ACTIONS_ID, folderSummary, migrateOrder } from "@/lib/residentActions";
 
 /** localStorage keys for operator preferences persisted per-browser. */
 const CUSTOM_PICKS_KEY = "nex_os_custom_picks_v1";
@@ -97,7 +97,11 @@ const counterText = (cfg, ops) => {
 
 export default function CapabilityRoadmap() {
   const partnerDesk = useAuth().user?.role === "partner_user";
-  const { currentVertical, capMetrics } = useNexOs();
+  const { currentVertical, capMetrics: rawMetrics } = useNexOs();
+  const raKids = useResidentActionCaps();
+  const raKey = raKids.map((c) => c.id).join(",");
+  const capMetrics = useMemo(() => (rawMetrics?.[RESIDENT_ACTIONS_ID]
+    ? { ...rawMetrics, [RESIDENT_ACTIONS_ID]: { ...rawMetrics[RESIDENT_ACTIONS_ID], metric: folderSummary(rawMetrics, raKey.split(",")) } } : rawMetrics), [rawMetrics, raKey]);
   const { fireTileAction, openTileEditor } = useNdsEditor();
   const ops = useOps();
   const demoMode = useDemoMode();

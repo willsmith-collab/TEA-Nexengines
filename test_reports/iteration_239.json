@@ -1,0 +1,35 @@
+{
+  "summary": "Resident Actions folder card (cap_fin_res_actions) tested end-to-end. Backend: 7/7 pytest pass (metric '10 to verify · 1 pending · 1 open' matches children cap_fin_02=10 TO VERIFY, cap_fin_03=1 + cap_fin_11=0 pending, cap_fin_04=1 OPEN, cap_fin_review 0 MISSING; _res_actions_summary 'All clear' / zero-skip; migrate_order; schema entry modal_kind fin_resident_actions + exact description; card-layouts board; partner PUT 403). Frontend (SA, Finance Engine): folder tile with POP/FULL and metric present; six children absent from main grid; cap_fin_05/06/07 present; All (17) = Financial (17) = 17 tiles rendered. Folder window shows the six child cards with live metrics matching capability-metrics; each child POP opens its normal window (fin_fund_requests, fin_paychecks, fin_paycheck_review, fin_ledger, fin_savings, fin_penalties); Full links present. Arrange inside folder: drag Fund Requests to first -> Done -> API order saved, persists on close/reopen and on reload; Reset+Done restored order []. Main grid Arrange: folder card draggable to first position (cancelled, nothing saved). RBAC: temp staff role cards=['cap_fin_04'] -> only Finance Engine tab, grid shows only the folder, inside only Penalties, no Arrange button. Partner qa.partner: no folder or finance cards on any tab. Live update: mocked capability-metrics response changed and folder summary refreshed after 30s poll without reload. Problems Inbox paycheck_flagged 'Take me there' still opens Campus Residents financial window directly.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/nex-os/capability-metrics", "issue": "cap_fin_res_actions summary is program-wide across all six children; a staff user whose role allows only cap_fin_04 still sees '10 TO VERIFY · 1 PENDING' (paycheck/savings/fund counts they cannot open). The endpoint already returns every child metric to any staff, so it is not a new leak, but the summary should be built from the children the viewer may open (client-side from per-child metrics, or server-side filtered by visible_cards)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ResidentActionsContent default order", "issue": "With no saved arrange order the folder shows cards in schema order (Resident Ledger, Paycheck Intake, Savings, Paycheck Review, Penalties, Fund Requests) instead of the spec order (Fund Requests, Paycheck Intake, Paycheck Review, Resident Ledger, Savings, Penalties) that RESIDENT_ACTION_CAPS lists. Fix: in useResidentActionCaps sort by RESIDENT_ACTION_CAPS index.", "selector": "[data-testid='resident-actions-board']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin Tier 4 header", "issues": ["Header still says 'Modular Capabilities · 20-card roadmap' / '20 CAPABILITIES' even though the Finance tab shows 17 and a restricted user sees 1 (pre-existing hardcoded copy)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_resident_actions_folder.py", "/app/backend/tests/rbac_temp_setup.py", "/app/test_reports/pytest/resident_actions.xml"],
+  "action_items": [
+    "Optional: build the Resident Actions summary only from children the viewer may open (penalties-only staff currently sees paycheck/savings counts).",
+    "Optional: sort folder children by RESIDENT_ACTION_CAPS order when no saved arrange order exists."
+  ],
+  "critical_code_review_comments": [
+    "placement.jsx useResidentActionCaps filters schema.capabilities_template, so order comes from schema not RESIDENT_ACTION_CAPS.",
+    "Folder metric is a single server string; no per-role filtering. Consider composing it client-side from the allowed children's metrics.",
+    "migrate_order (backend) and migrateOrder (frontend) are consistent; both tested/observed (custom picks + layout order)."
+  ],
+  "updated_files": ["/app/backend/tests/test_resident_actions_folder.py", "/app/backend/tests/rbac_temp_setup.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% of requested flows (2 low-priority observations)"},
+  "test_credentials": "SA qa.sa@theexchangealliance.org / 246810; Partner qa.partner@theexchangealliance.org / 123456. Temp staff test.ra.staff@example.com / 135790 (deleted).",
+  "seed_data_creation": "Temp role 'TEST_RA Penalties Only' and user test-ra-staff-0001 created and deleted via `python tests/rbac_temp_setup.py up|down`. nex_card_layouts board resident_actions left with order [] hidden [] (reset). Main-grid arrange was cancelled (no save). No paychecks/savings/fund requests touched, no SMS.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login in Playwright by POST /api/auth/sign-in then localStorage 'nex_token'. UI sign-in requires clicking 'Staff' choice first. Floating windows: nds-floating-window-<kind>, close nds-floating-window-close-<kind>; close child windows before popping the next folder child (they overlap the folder window). Drag via mouse down/move steps on nds-arrange-handle-<id>. Metrics poll every 30s (nexOs.jsx); test live update by page.route mocking /api/nex-os/capability-metrics."
+}

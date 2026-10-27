@@ -17,6 +17,17 @@ export const migrateOrder = (order) => {
 
 export const isResidentActionChild = (id) => CHILD.has(id);
 
+const num = (m, re) => Number(((m?.metric || "").match(re) || [])[1] || 0);
+
+/** Folder summary built only from the child cards this viewer may open (labels kept separate, ledger rows never included). */
+export const folderSummary = (metrics, allowedIds) => {
+  const ok = new Set(allowedIds);
+  const pick = (id, re) => (ok.has(id) ? num(metrics?.[id], re) : 0);
+  const parts = [[pick("cap_fin_02", /^(\d+)/), "to verify"], [pick("cap_fin_03", /^(\d+)/) + pick("cap_fin_11", /^(\d+)/), "pending"],
+    [pick("cap_fin_04", /^(\d+)/), "open"], [pick("cap_fin_review", /(\d+) MISSING/), "missing"]].filter(([n]) => n > 0);
+  return parts.map(([n, l]) => `${n} ${l}`).join(" · ") || "All clear";
+};
+
 /** Main-grid view of cards: hide the six children; show the folder only if at least one child is allowed (never new access). */
 export const groupResidentActions = (caps, allowed, notDeleted) => {
   const anyChild = caps.some((c) => CHILD.has(c.id) && allowed(c));

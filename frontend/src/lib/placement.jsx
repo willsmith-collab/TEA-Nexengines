@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { apiClient, useAuth } from "@/lib/auth";
 import { useNexOs } from "@/lib/nexOs";
 import { useOps } from "@/lib/opsCards";
-import { groupResidentActions, isResidentActionChild } from "@/lib/residentActions";
+import { RESIDENT_ACTION_CAPS, groupResidentActions, isResidentActionChild } from "@/lib/residentActions";
 
 export const SYSTEM_CONSOLE_ID = "system_console";
 
@@ -68,7 +68,8 @@ export function useResidentActionCaps() {
   const { user } = useAuth();
   const vis = isSuperAdminUser(user) ? null : user?.visible_cards;
   return useMemo(() => (schema?.capabilities_template || [])
-    .filter((c) => isResidentActionChild(c.id) && !ops.cards[c.id]?.deleted_at && (!vis || vis.includes(c.id))), [schema, ops.cards, vis]);
+    .filter((c) => isResidentActionChild(c.id) && !ops.cards[c.id]?.deleted_at && (!vis || vis.includes(c.id)))
+    .sort((a, b) => RESIDENT_ACTION_CAPS.indexOf(a.id) - RESIDENT_ACTION_CAPS.indexOf(b.id)), [schema, ops.cards, vis]);
 }
 
 export const capsForVertical = (items, vid) => (vid === "all_engines"

@@ -34,3 +34,9 @@
 - Deep links: Landlord Invoicing accepts payload.invoiceId; Paycheck Intake accepts payload.residentId; Campus Residents now honours focus.tab (opens Financial tab).
 - Life Pass Log paycheck: GET /api/lp/portal/resident/financials/paycheck-prefill (oldest owed invoice line, reuses paychecks_owed.owed_rows/default_split). POST with line_id locks check amount, Rent, CM (and loan=0); resident may only move Cash in Hand to Savings/Tithe; creates the paycheck through paychecks_owed.create_one (pending verification). "This is a different paycheck" → normal manual form.
 - Known minor: card subtitle counts are global (a partner given the card sees global counts in the subtitle; the board itself is scoped).
+
+## 2026-10-27 — Resident Actions folder card — DONE, tested (iteration_239: BE 7/7, FE 100%; 2 low items fixed after)
+- New cap `cap_fin_res_actions` (Finance Engine, financial category, modal `fin_resident_actions`) holds cap_fin_11, cap_fin_02, cap_fin_review, cap_fin_01, cap_fin_03, cap_fin_04 (frontend/src/lib/residentActions.js). Children hidden from the main grid via usePlacedItems → groupResidentActions; folder shows only if the viewer may open ≥1 child; folder window (ResidentActionsContent) lists only allowed children in spec order, shared arrange board `resident_actions`.
+- Summary: backend `_res_actions_summary` + client `folderSummary` (built only from children the viewer may open): "N to verify · N pending (savings+fund) · N open · N missing", "All clear" when zero; ledger rows never included.
+- Saved orders migrated (nex_user_layouts on startup via nex_os.migrate_order; localStorage custom order / picks via migrateOrder client-side).
+- Children keep their own windows, routes, permissions and deep links (openWindow direct).
