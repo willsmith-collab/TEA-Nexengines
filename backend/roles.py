@@ -172,6 +172,7 @@ async def partner_resident_ok(db, request, user: dict) -> bool:
     cand = [c for c in cand if c not in allowed]
     if not cand:
         return True
+    db = getattr(db, "_raw", db)  # security gate: read unfiltered so test residents' ids/records are still recognised and blocked
     if await db.re_residents.count_documents({"id": {"$in": cand}}):
         return False
     # A record id (case note, document, intake, session…): it must belong to one of the partner's residents.

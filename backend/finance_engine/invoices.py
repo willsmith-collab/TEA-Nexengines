@@ -190,7 +190,8 @@ def build(db, get_user) -> APIRouter:
         inv = await get_or_404(db, "invoices", iid, "Invoice")
         lines = await _lines(iid)
         hidden = await db._raw[line_c].count_documents({"invoice_id": iid}) - len(lines) if hasattr(db, "_raw") else 0
-        extra = {"test_lines_hidden": hidden, "total_amount": round(sum(x["line_total"] for x in lines), 2)} if hidden else {"test_lines_hidden": 0}
+        real = round(sum(x["line_total"] for x in lines), 2)
+        extra = {"test_lines_hidden": hidden, "total_amount": real, "balance_due": round(real - (inv.get("paid_amount") or 0), 2)} if hidden else {"test_lines_hidden": 0}
         return {**(await _with_vendor([inv]))[0], "lines": lines, **extra}
 
     @r.post("/{iid}/lines", status_code=201)

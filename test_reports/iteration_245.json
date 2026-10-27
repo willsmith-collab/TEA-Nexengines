@@ -1,0 +1,98 @@
+{
+  "summary": "Tested the test-accounts feature (re_residents.is_test plus the FilteredDB wrapper) end to end. Ran the one-time Z- backfill through the UI as QA SA (Campus Resident window -> Review -> Confirm), checked totals before and after through the API and the UI, tested the flag switch, the single-record bypass, partner scope, invoice test_lines_hidden and the Problems Inbox, and re-ran some older suites to look for regressions. Core feature works. Found and fixed one security regression: a partner could open any test resident's file. Four issues are left for the main agent: (1) Finance Report / Recap statement lines for Z- residents are counted as org money instead of being left out; (2) Problems cleared with reason 'test account' are flipped to 'resolved' on every GET /api/problems; (3) on an invoice detail, Total is real-only but Balance due and the list row still include test lines; (4) some resident-linked collections are not filtered (Room Assignments card still says '49 HOUSED'). Final state: all 4 Z- residents are flagged as test; raw fin_transactions is 5908 (no rows changed); no money was moved and no SMS was sent.",
+  "before_after_numbers": {
+    "Residents active": "45 -> 41",
+    "Residents archived/exited": "89 -> 89",
+    "Ledger rows": "5908 -> 5764 (-144; raw fin_transactions still 5908)",
+    "Paychecks to verify": "10 -> 10",
+    "Paychecks flagged": "7 -> 7",
+    "Savings pending": "1 -> 1",
+    "Documents pending signature": "1211 -> 1138",
+    "Partner assignments": "11 -> 9",
+    "Invoices open": "32 -> 32",
+    "Problems agreement_unsigned": "44 -> 40",
+    "Problems no_pin": "37 -> 36",
+    "Problems conduct_low": "16 -> 15",
+    "Problems paycheck_flagged": "6 -> 6",
+    "Problems invoice_overpaid": "3 -> 3",
+    "Problems waterfall_break": "1 -> 1",
+    "Problems total": "107 -> 101",
+    "Tier1 Residents housed": "44 -> 40",
+    "Tier1 Residents employed": "11 -> 10",
+    "Residents earned": "$94,813 -> $93,121",
+    "Residents saved": "$7,091 -> $6,943",
+    "Pulse dues charged": "13500 -> 12300",
+    "Pulse LOC owed": "43378.66 (40 res) -> 42080.66 (36 res)",
+    "Pillars possible": "176 -> 160",
+    "Pay-source counts": "self_logs 18->17, unassigned 23->20, rows 45->41",
+    "Schedule picker": "45 -> 41",
+    "cap_sch_01 next 7 days": "32 -> 26",
+    "cap_re_intake": "41 -> 37",
+    "cap_re_room_assignments": "49 -> 49 (NOT filtered)",
+    "Real resident Justin Oneil Baker balances": "total -640 before and after; ledger 24 rows before and after"
+  },
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "partner gate roles.partner_resident_ok (all /api/re/residents/{rid}... routes for partner_user)", "issue": "FIXED BY TESTER. A partner with no assignments got 200 on GET /api/re/residents/<Z id> (real residents got 404). Cause: re_residents.count_documents({'id': {'$in': cand}}) went through FilteredDB, so a test resident's id was not recognised as a resident id and the gate let it through (same for the RESIDENT_RECORDS record checks). Fix: the gate now reads db._raw. Verified: 404 after the fix.", "priority": "CRITICAL"},
+      {"endpoint": "GET /api/fin/recap and Finance Report (finance_engine/flow.bucket_balances + statements.statement_rows/_residents)", "issue": "Locked-statement lines are matched to residents by name through statements._residents(), which reads filtered re_residents. Z- names no longer match, so those lines get resident_id=None and are counted as ORG money. After the backfill, the org column changed (checking 858.55->856.55, loan 0->-436, escrow -23518.06->-23343.06, program_fee 0->125, payout 0->-200, payroll 2138.85->2638.85) while the 'all' column did not change at all. recent[] still lists 'Z-WILL SMITH' lines (resident_id null). Test money is put on the org instead of being left out.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/problems -> problems_obsolete.resolve_fixed", "issue": "The 'test account' obsolete records are created as status 'cleared', but the next GET /api/problems computes live keys without test residents and flips them to 'resolved' (system). Every flag action adds another cleared+resolved pair to history (Z-Tim no_pin now has 10 history entries). 'Cleared as obsolete' shows 0, so the audit trail of why these problems vanished is lost. Fix: compute live_keys for resolve_fixed with include_tests(True), or skip reason=='test account'."},
+      {"endpoint": "GET /api/fin/invoices/{iid} and the invoice list", "issue": "Checked with a temporary TEST_ invoice (one Z line of $50 and one real line of $100). test_lines_hidden=1 and total_amount=100 are correct, and the UI shows 'includes 1 test line hidden'. But balance_due is still 150 (raw), and the list row and by-status totals show $150. Total and balance due disagree on the same card."},
+      {"endpoint": "test_accounts.RESIDENT_KEY coverage", "issue": "These collections hold Z- rows but are not filtered: re_room_assignments (4 active; cap_re_room_assignments still '49 HOUSED'), fin_rent_roll, fin_assessments, fin_dues_first_week, case_sessions (17; scheduler counts), re_campus_checkouts/campus_checkouts (1 open; Life Pass off-property), re_room_ready/room_ready_checkins, re_case_notes, re_memos, re_intake, sanctuary_incidents, sys_glitch_reports, financial_transactions (legacy)."},
+      {"endpoint": "POST /api/fin/invoices (create_invoice) and other $in validation", "issue": "From code review, not run: re_residents.count_documents({'id': {'$in': rids}}) is filtered, so linking a test resident returns 422 'not found'. Any $in-based existence or permission check now treats test residents as missing."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "InvoiceDetailsTab", "issue": "Total $100.00 ('includes 1 test line hidden') but Balance due $150.00", "selector": "[data-testid='fin-inv-detail-balance']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "passed_ui_checks": [
+    "test-accounts-bar visible for SA; show-test-accounts is off by default",
+    "test-backfill-review -> preview shows 4 rows (Z-WILL SMITH 64, Z-Andrew McDonald 25, Z-Heather Alexander 25, Z-Tim Boatright 30) -> confirm -> test-backfill-result table plus toast '4 residents marked as test accounts'",
+    "List 45 -> 41 with no Z- rows; toggle on -> 45 with 4 test-badge",
+    "Z- file opens (profile cards, Financial card balances) and shows the test-account-banner 'Test account - not counted in any totals' and a checked test-account-switch",
+    "Switch unflag -> banner gone; re-flag -> banner back (ends flagged)",
+    "Problems Inbox shows 101 open with no Z- names; How to fix / Fix it with me buttons render",
+    "Header problems chip refreshed to 101"
+  ],
+  "test_report_links": [
+    "/app/backend/tests/test_test_accounts.py",
+    "/app/backend/tests/snapshot_test_accounts.py",
+    "/app/backend/tests/ui_seed_test_invoice.py",
+    "/app/test_reports/pytest/pytest_test_accounts.xml",
+    "/app/test_reports/pytest/pytest_regress_245.xml"
+  ],
+  "action_items": [
+    "Finance Report/Recap: in statements._residents use the raw db (or include_tests), and in statement_rows/bucket_balances skip lines whose matched resident is_test_resident(), so Z- statement money is left out rather than counted as org",
+    "Problems: stop resolve_fixed from flipping the 'test account' cleared records to resolved (compute live keys with include_tests(True) or skip reason='test account')",
+    "Invoice detail: when test_lines_hidden>0, also return a real-only balance_due (and decide whether the list/by-status totals should be real-only)",
+    "Add re_room_assignments, fin_rent_roll, fin_assessments, case_sessions, re_campus_checkouts, re_room_ready, re_case_notes, re_memos, re_intake, sys_glitch_reports and others to RESIDENT_KEY, or document why they are left out",
+    "Audit the other $in-based permission and existence checks (like the partner gate fixed here) so they use db._raw",
+    "Stale tests, not caused by this feature: test_ops_layout.py uses the retired password login (410); test_card_layouts::test_get_default_empty expects no 'saved' key; test_problems_obsolete reclear uses an old agreement key hash"
+  ],
+  "critical_code_review_comments": [
+    "FilteredDB bypasses any query with a string 'id' equality. Combined with resident_scope ($and id $in allowed), the partner list scope still holds, but every gate that uses $in is silently weakened. The security gates should read raw.",
+    "aggregate() only filters when the first stage is $match or is missing; $lookup into filtered collections inside pipelines is not filtered",
+    "_IDS is per process with a 60s refresh. Fine with --workers 1; with more workers, the other workers would keep counting test residents for up to 60s after a flag",
+    "list_residents sets the include_tests contextvar without resetting it (safe per request task, but a bit fragile)",
+    "confirm accepts any resident_ids, not just the Z- candidates. That is acceptable for SA, but it is not checked against the preview"
+  ],
+  "updated_files": [
+    "/app/backend/roles.py (partner_resident_ok reads db._raw - security fix)",
+    "/app/backend/tests/test_test_accounts.py (new)",
+    "/app/backend/tests/snapshot_test_accounts.py (new)",
+    "/app/backend/tests/ui_seed_test_invoice.py (new)",
+    "/app/backend/tests/test_sch_resident_grid.py (expected active set now excludes is_test)"
+  ],
+  "success_rate": {"backend": "85% (17/17 new tests pass after the partner-gate fix; Recap/statement and problems-history issues open)", "frontend": "95%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810; QA Partner qa.partner@theexchangealliance.org PIN 123456 (no active assignments)",
+  "seed_data_creation": "A temporary TEST_inv_testlines_0001 invoice plus 2 lines and a temporary TEST_ par_assignment were created and deleted. 4 Z- residents are left flagged is_test=True (desired).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backfill DONE; the 4 Z- ids are in tests/test_test_accounts.py. Run: cd /app/backend && python -m pytest tests/test_test_accounts.py -n0 -v (it unflags and re-flags Z-Tim and ends flagged). Snapshot: python tests/snapshot_test_accounts.py /tmp/x.json. Invoice note check: python tests/ui_seed_test_invoice.py seed|clean, then Finance Engine -> nds-cap-pop-cap_fin_05 -> fin-inv-row-TEST_inv_testlines_0001. Campus Resident window: Resident Engine tab -> nds-cap-pop-cap_00. Partner UI/API: localStorage nex_token from /api/auth/sign-in. For the older suites, export the backend .env and REACT_APP_BACKEND_URL first.",
+  "rca of the issue": "Partner leak: roles.partner_resident_ok used db.re_residents.count_documents({'id': {'$in': cand}}). FilteredDB added is_test != true (not a string-equality query), so the count was 0, the id was treated as a non-resident record, and the gate returned True. get_resident uses {'id': rid}, which bypasses the filter, so it returned 200. Repro: sign in as QA partner -> GET /api/re/residents/deca1816-c1e9-46b7-8105-fec506831842 -> 200 (expected 404). Fixed by reading db._raw in the gate. Recap: statements._residents uses filtered re_residents for name matching, so test names do not resolve and their lines are counted as org money."
+}

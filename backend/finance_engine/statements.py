@@ -147,9 +147,10 @@ def _refs(*vals) -> set:
 
 async def _residents(db) -> dict:
     out = {}
-    async for r in db[RESIDENTS].find({}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "status": 1}):
+    raw = getattr(db, "_raw", db)  # test residents must still be recognised by name so their lines can be left out (not booked to the org)
+    async for r in raw[RESIDENTS].find({}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "status": 1, "is_test": 1}):
         nm = f"{r.get('first_name', '')} {r.get('last_name', '')}".strip()
-        out[_norm(nm)] = {"id": r["id"], "name": nm, "status": r.get("status")}
+        out[_norm(nm)] = {"id": r["id"], "name": nm, "status": r.get("status"), "is_test": bool(r.get("is_test"))}
     return out
 
 
@@ -218,9 +219,10 @@ async def compare(db, st: dict) -> dict:
     f, t = date.fromisoformat(st["header"]["period_start"]), date.fromisoformat(st["header"]["period_end"])
     fs, ts = f.isoformat(), (t + timedelta(days=1)).isoformat()
     res = await _residents(db)
-    rid_of = lambda nm: (res.get(_norm(nm)) or {}).get("id")  # noqa: E731
+    rid_of = lambda nm: (lambda v: None if v.get("is_test") else v.get("id"))(res.get(_norm(nm)) or {})  # noqa: E731
     name_of = {v["id"]: v["name"] for v in res.values()}
-    lines = [x for x in st.get("lines") or [] if not x.get("removed") and x["kind"] != "track" and not (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or ""))]
+    lines = [x for x in st.get("lines") or [] if not x.get("removed") and x["kind"] != "track" and not (x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or ""))
+             and not (res.get(_norm(x["resident"])) or {}).get("is_test")]
     skipped = len(st.get("lines") or []) - len(lines)
     # paycheck groups from the PDF: gross + payout + rent / cm / savings withheld share one reference
     groups, other = {}, []
@@ -458,6 +460,8 @@ async def statement_rows(db, stmts: list, f: str, t: str, cards: bool = False) -
             else:
                 cat, dirn = ("hours", "debit") if x["kind"] == "spend" and SKIP_PAYROLL.search(x["description"] or "") else LINE_CAT[x["kind"]]
             r = res.get(_norm(x["resident"])) or {}
+            if r.get("is_test"):
+                continue  # test account: left out of every total, like its ledger rows
             lb = LEDGER_BUCKET.get(x["kind"]) or BUCKET_OF.get(re.sub(r"^bucket\s*·\s*", "", x["from_to"].lower()).strip(), "checking")
             if x["kind"] == "spend" and x["from_to"].strip().upper() == "LIFE LLC":
                 lb = "life_llc"  # bills paid to LIFE LLC come out of the LIFE LLC account (still counted as program spending)

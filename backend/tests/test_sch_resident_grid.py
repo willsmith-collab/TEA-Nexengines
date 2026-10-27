@@ -104,7 +104,7 @@ class TestPicker:
         d = r.json()
         ids = {x["id"] for x in d["residents"]}
         assert {A, B, C3, D} <= ids and X not in ids
-        active = set(_db(lambda db: db.re_residents.distinct("id", {"status": "active"})))
+        active = set(_db(lambda db: db.re_residents.distinct("id", {"status": "active", "is_test": {"$ne": True}})))
         assert ids == active
         row = next(x for x in d["residents"] if x["id"] == A)
         assert set(row) >= {"id", "name", "house", "phase", "case_manager"} and row["name"] == "TEST_Alpha Grid" and row["phase"] == "I"
@@ -172,7 +172,7 @@ class TestGrid:
         assert self._grid(ctx["res"], [A]).status_code == 403
 
     def test_all_active_fast(self, ctx):
-        ids = _db(lambda db: db.re_residents.distinct("id", {"status": "active"}))
+        ids = _db(lambda db: db.re_residents.distinct("id", {"status": "active", "is_test": {"$ne": True}}))
         t = time.time()
         r = self._grid(ctx["sa"], ids)
         dt = time.time() - t

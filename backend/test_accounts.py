@@ -19,6 +19,7 @@ RESIDENT_KEY = {  # collection → field holding the resident id
     "re_conduct_ledger": "resident_id", "conduct_demerit_ledger": "resident_id", "re_check_ins": "resident_id", "re_weekly_checkins": "resident_id",
     "re_incidents": "resident_id", "par_assignments": "resident_id", "document_signatures": "resident_id", "doc_requests": "person_id",
     "resident_pdf_vault": "resident_id", "re_homework_tasks": "resident_id", "re_touchpoint_sessions": "resident_id",
+    "re_room_assignments": "resident_id", "re_case_notes": "resident_id", "re_phase_history": "resident_id",
 }
 
 

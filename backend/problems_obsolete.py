@@ -132,7 +132,7 @@ async def restore(db, user: dict, body: RestoreIn) -> dict:
 
 async def resolve_fixed(db, live_keys: set) -> None:
     """A cleared problem whose record got fixed resolves normally, so a later new problem on it shows as open again."""
-    gone = [k for k in await db[COLL].distinct("key", {"status": "cleared"}) if k not in live_keys]
+    gone = [k for k in await db[COLL].distinct("key", {"status": "cleared", "reason": {"$ne": "test account"}}) if k not in live_keys]
     if gone:
         ts = _now()
         await db[COLL].update_many({"key": {"$in": gone}, "status": "cleared"},
@@ -142,7 +142,7 @@ async def resolve_fixed(db, live_keys: set) -> None:
 async def cleared_view(db, live_keys: set) -> list:
     """Cleared problems whose record is still a problem (fixed ones resolve normally and drop out)."""
     rows = await db[COLL].find({"status": "cleared"}, {"_id": 0}).sort("cleared_at", -1).to_list(2000)
-    return [x for x in rows if x["key"] in live_keys]
+    return [x for x in rows if x["key"] in live_keys or x.get("reason") == "test account"]
 
 
 async def startup(db) -> None:
