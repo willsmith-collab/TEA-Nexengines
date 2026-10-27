@@ -76,7 +76,7 @@ export default function OpsProblemsContent() {
       </div>
       {d.can_obsolete && !showCleared && rows.length > 0 && (
         <label className="inline-flex items-center gap-2 text-[11px] text-nex-muted" data-testid="problems-select-all-label">
-          <input type="checkbox" checked={allOn} onChange={() => setPicked(allOn ? [] : rows.map((p) => p.id))} data-testid="problems-select-all" />
+          <input type="checkbox" checked={allOn} onChange={() => setPicked(allOn ? [] : rows.map((p) => p.id))} data-testid="problems-select-all" className="accent-[#d4a017] h-3.5 w-3.5" />
           Select all on this filter ({rows.length})
         </label>
       )}
@@ -92,7 +92,7 @@ export default function OpsProblemsContent() {
           <li key={p.id} data-testid={`problem-${p.id}`} className="px-4 py-3 space-y-1.5">
             <div className="flex flex-wrap items-baseline gap-2">
               {d.can_obsolete && <input type="checkbox" checked={sel.includes(p.id)} onChange={() => toggle(p.id)} aria-label={`Select ${p.title}`}
-                data-testid={`problem-select-${p.id.replace(/[^\w-]/g, "-")}`} className="self-center" />}
+                data-testid={`problem-select-${p.id.replace(/[^\w-]/g, "-")}`} className="self-center accent-[#d4a017] h-3.5 w-3.5" />}
               <span className="text-sm text-amber-200 font-medium">{p.title}</span>
               {p.resident_name && <span className="text-sm text-nex-silver">· {p.resident_name}</span>}
               {p.resident_id && <OpenResidentButton residentId={p.resident_id} name={p.resident_name} testid={`open-resident-problem-${p.id}`} />}

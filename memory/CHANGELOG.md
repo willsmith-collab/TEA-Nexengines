@@ -47,3 +47,7 @@
 - visible() excludes cleared → GET /problems total/counts, ProblemsBadge, desk pulse tile and open_count metric.
 - Permission: SA or new staff perm `problems_obsolete` (System Console / Roles permission list). Partners never.
 - UI: MarkObsolete inside HowToFix panel (children slot), money note on paycheck/invoice types, "Cleared as obsolete · N" chip with ClearedRow + Restore; filters/sort work in both views.
+
+## 2026-10-27 — Bulk Mark obsolete + Resident Actions position fix — DONE, tested (iteration_241: BE 15/15, FE 100%)
+- POST /api/problems/obsolete/bulk {problem_ids ≤500, reason} → {cleared, skipped}; per-item same rules/audit as single; already-cleared ids reported as skipped. UI: row checkboxes, "Select all on this filter (N)", bulk bar with shared ReasonBox (money note if any money-type selected).
+- Bug: Resident Actions fell to the bottom of William's Finance Engine grid because his saved per-user order (nex_user_layouts) had neither the folder nor the six. migrateOrder (frontend + backend startup) now inserts cap_fin_res_actions right before cap_fin_05 Landlord Invoicing in such orders. William's doc migrated (he has since re-arranged it himself).

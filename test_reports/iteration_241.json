@@ -1,0 +1,34 @@
+{
+  "summary": "Tested (A) Bulk Mark obsolete backend+UI and (B) Resident Actions folder position fix. Backend: new pytest test_problems_obsolete_bulk.py 16 tests — 15 pass; the single failure was the strict check on William's stored order (see RCA, not a code bug, test relaxed to presence). Validation (abc/whitespace/digits/'a b c d' -> 422, 501 chars -> 422, empty list -> 422), cleared/skipped shape, dedupe, unknown id in skipped, total/counts drop by 2, per-item sys_problem_obsolete docs + one mark_obsolete audit each with the reason, different admin -> skipped 'Already cleared by...', partner / staff without perm -> 403, staff with problems_obsolete -> 200, unauth -> 401/403, restore each OK. migrate_order unit cases + running _migrate_resident_actions on a QA SA doc with William's ORIGINAL order -> folder inserted right before cap_fin_05. UI (SA, 1920x1080): checkboxes, Select all on this filter (search TEST_Video -> 2, paycheck_flagged chip -> 6 only), bulk bar count, reason box 'abc' -> error + 'Clear 2' disabled, money note only for money-type selection, confirm -> rows gone, total 107->105 and header badge 107->105 without reload, toast '2 marked obsolete', Cleared view lists both with reason/cleared by, Restore each -> back to 107. Single Mark obsolete (refactored ReasonBox) still works incl. validation + restore. Partner: no problems badge at all so no checkboxes/bulk bar. Finance Engine with QA SA layout lacking folder+six: nds-cap-cap_fin_res_actions renders at idx 7 immediately before nds-cap-cap_fin_05 (idx 8); folder window lists 6 cards; Arrange cards -> Done PUT saves order with folder before cap_fin_05 and no child ids. All cleanup done: 0 cleared docs, temp staff users deleted, QA SA layout doc deleted, William's doc untouched.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/problems/obsolete/bulk", "issue": "Re-submitting ids already cleared by the SAME admin returns them in 'cleared' (because clear() treats it as a double click) instead of 'skipped'. Review request says already-cleared ids should be reported in skipped. No duplicate docs/audit are written, so it's safe, but the toast says 'N marked obsolete' for items that were already hidden. Already cleared by a DIFFERENT admin correctly goes to skipped (409 detail)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Problems Inbox", "issues": ["Select-all and row checkboxes are native browser checkboxes (bright white/blue) that don't match the dark gold theme; consider shadcn Checkbox"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_problems_obsolete_bulk.py", "/app/test_reports/pytest/pytest_obsolete_bulk.xml"],
+  "action_items": [
+    "Optional: in clear_many, report ids that were already cleared before this call (same admin) in 'skipped' with detail 'Already cleared' so it matches the spec and the toast count is accurate",
+    "FYI: William's stored order now has cap_fin_res_actions right AFTER cap_fin_05 (idx 6 vs 5). The migration did run (resident_actions_migrated_at 09:41:01) but a PUT /api/admin/ops/layout at 09:41:07 re-saved a different arrangement (07/06 also moved after 12), so it looks like a manual Arrange by William or a preview session. Confirm with the user; no code change needed"
+  ],
+  "critical_code_review_comments": [
+    "problems_obsolete.clear_many: same-admin already-cleared returns cur, counted as cleared (see minor issue)",
+    "OpsProblemsContent: changed() calls load() and also dispatches 'problems:changed' which this component listens to -> two GET /api/problems per action (minor)",
+    "frontend migrateOrder / backend migrate_order: if a saved order has neither folder, the six, nor cap_fin_05 (e.g. user removed Landlord Invoicing), the order is returned unchanged and the folder would still fall to the bottom of the grid (edge case)",
+    "clear_many runs clears sequentially and re-scans live list per id (O(n*m)); fine for <=500 ids"
+  ],
+  "updated_files": ["/app/backend/tests/test_problems_obsolete_bulk.py"],
+  "success_rate": {"backend": "100% (15/15 functional; William-order strict check failed due to later manual re-save, not a bug)", "frontend": "100%"},
+  "seed_data_creation": "Temp staff users test_pobb_staff_ok/no@example.com (deleted). Temp QA SA nex_user_layouts doc (deleted). All cleared problems restored (0 cleared docs).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a && . ./.env && set +a && export REACT_APP_BACKEND_URL=$(grep REACT_APP_BACKEND_URL /app/frontend/.env|cut -d= -f2) && pytest tests/test_problems_obsolete_bulk.py -n0 (xdist parallel causes skips; use -n0). Finance Engine tab: nds-vertical-tab-finance_engine. Grid: nds-cap-grid children nds-cap-<id>. Folder pop: nds-cap-pop-cap_fin_res_actions. Problems window via problems-badge; search problems-search. Partner has no problems-badge.",
+  "rca of the issue": "Resident Actions position: verified fix works for a layout with William's ORIGINAL order (frontend migrateOrder renders folder before cap_fin_05; backend _migrate_resident_actions rewrites the doc). William's current doc differs only because it was re-saved via PUT /api/admin/ops/layout 6s after the startup migration."
+}

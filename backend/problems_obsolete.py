@@ -100,7 +100,11 @@ async def clear_many(db, user: dict, live: list, body: BulkObsoleteIn) -> dict:
     if _letters(body.reason.strip()) < 5:
         raise HTTPException(status_code=422, detail="Reason needs at least 5 letters")
     cleared, skipped = [], []
+    hidden, by_id = await cleared_keys(db), {x["id"]: x for x in live}
     for pid in dict.fromkeys(body.problem_ids):
+        if pid in by_id and key_of(by_id[pid]) in hidden:
+            skipped.append({"problem_id": pid, "detail": "Already cleared as obsolete"})
+            continue
         try:
             await clear(db, user, live, ObsoleteIn(problem_id=pid, reason=body.reason))
             cleared.append(pid)
