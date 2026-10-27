@@ -40,3 +40,10 @@
 - Summary: backend `_res_actions_summary` + client `folderSummary` (built only from children the viewer may open): "N to verify · N pending (savings+fund) · N open · N missing", "All clear" when zero; ledger rows never included.
 - Saved orders migrated (nex_user_layouts on startup via nex_os.migrate_order; localStorage custom order / picks via migrateOrder client-side).
 - Children keep their own windows, routes, permissions and deep links (openWindow direct).
+
+## 2026-10-27 — Problems Inbox "Mark obsolete" — DONE, tested (iteration_240: BE 18/18, FE 100%; 4 minor items fixed after, self-verified)
+- backend/problems_obsolete.py + problems.py: POST /api/problems/obsolete {problem_id, reason ≥5 letters, ≤500}, POST /api/problems/obsolete/restore {key}. Collection sys_problem_obsolete (unique key; status cleared|restored|resolved; reason, cleared_by, cleared_at, snapshot, full history). Idempotent for same admin, 409 "Already cleared by NAME" for others. Audit in sys_console_audit (kind problem_obsolete: mark_obsolete / restore_problem).
+- Key = problem id (record-specific); agreement_unsigned also hashes the sorted pending document set. Cleared problems whose record gets fixed auto-resolve (status resolved) so a later problem on it shows fresh.
+- visible() excludes cleared → GET /problems total/counts, ProblemsBadge, desk pulse tile and open_count metric.
+- Permission: SA or new staff perm `problems_obsolete` (System Console / Roles permission list). Partners never.
+- UI: MarkObsolete inside HowToFix panel (children slot), money note on paycheck/invoice types, "Cleared as obsolete · N" chip with ClearedRow + Restore; filters/sort work in both views.

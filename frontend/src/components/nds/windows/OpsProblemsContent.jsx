@@ -28,6 +28,11 @@ export default function OpsProblemsContent() {
     evs.forEach((e) => window.addEventListener(e, load));
     return () => { clearInterval(t); evs.forEach((e) => window.removeEventListener(e, load)); };
   }, []);
+  useEffect(() => {
+    if (!d || !code) return;
+    const list = view === "cleared" ? (d.cleared || []) : d.problems;
+    if (!list.some((x) => x.code === code)) setCode("");
+  }, [d, view, code]);
   if (!d) return <div className="p-6 flex items-center gap-2 text-nex-muted text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
   const changed = () => { load(); window.dispatchEvent(new Event("problems:changed")); };
   const dropOpen = (pid) => setD((x) => {
@@ -43,7 +48,7 @@ export default function OpsProblemsContent() {
   const counts = showCleared ? clearedCounts : d.counts;
   const chip = (k, label, n) => (
     <button key={k || "all"} type="button" onClick={() => setCode(k)} data-testid={`problems-filter-${k || "all"}`} aria-pressed={code === k}
-      className={`px-2.5 py-1 rounded-full border font-mono text-[9px] tracking-[0.16em] uppercase transition-colors ${code === k && (k || !showCleared) ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{label} · {n}</button>
+      className={`px-2.5 py-1 rounded-full border font-mono text-[9px] tracking-[0.16em] uppercase transition-colors ${code === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{label} · {n}</button>
   );
   return (
     <div data-testid="problems-inbox" className="p-5 space-y-4">
@@ -55,7 +60,9 @@ export default function OpsProblemsContent() {
       {d.error && <p data-testid="problems-error" className="text-sm text-red-300">Couldn't load problems. Press refresh to try again.</p>}
       <ListTools prefix="problems" q={q} setQ={setQ} sort={sort} setSort={setSort} get={GET} />
       <div className="flex flex-wrap gap-1.5">
-        <span onClickCapture={() => setView("open")}>{chip("", "All", d.total)}</span>
+        {showCleared && <button type="button" onClick={() => { setView("open"); setCode(""); }} data-testid="problems-back-open"
+          className="px-2.5 py-1 rounded-full border border-white/10 text-nex-muted hover:text-nex-silver font-mono text-[9px] tracking-[0.16em] uppercase">← Open problems · {d.total}</button>}
+        {chip("", showCleared ? "All cleared" : "All", showCleared ? cleared.length : d.total)}
         {Object.entries(counts).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([k, n]) => chip(k, FIX_GUIDES[k]?.title || k, n))}
         {d.can_obsolete && (
           <button type="button" onClick={() => { setView("cleared"); setCode(""); }} data-testid="problems-filter-cleared" aria-pressed={showCleared}

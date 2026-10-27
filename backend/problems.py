@@ -55,7 +55,7 @@ async def collect(db) -> list:
     for rid, r in res.items():
         if has_pack:
             if pack.get(rid):
-                add("agreement_unsigned", rid, "Required documents not signed", f"{len(pack[rid])} waiting: {', '.join(pack[rid][:4])}", rid, r.get("created_at"))
+                add("agreement_unsigned", rid, "Required documents not signed", f"{len(pack[rid])} waiting: {', '.join(pack[rid][:4])}", rid, r.get("created_at"), docs=sorted(pack[rid]))
         elif not r.get("program_agreement_signed_at") and rid not in signed:
             add("agreement_unsigned", rid, "Program agreement not signed", "No signed agreement on file", rid, r.get("created_at"))
         if not r.get("pin_hash"):
@@ -117,8 +117,10 @@ def build(db, get_user) -> APIRouter:
         for x in rows:
             counts[x["code"]] = counts.get(x["code"], 0) + 1
         out = {"problems": rows, "counts": counts, "total": len(rows), "can_obsolete": ob.can(user)}
+        live_keys = {ob.key_of(x) for x in live}
+        await ob.resolve_fixed(db, live_keys)
         if out["can_obsolete"]:
-            out["cleared"] = await ob.cleared_view(db, {ob.key_of(x) for x in live})
+            out["cleared"] = await ob.cleared_view(db, live_keys)
         return out
 
     @r.post("/obsolete")

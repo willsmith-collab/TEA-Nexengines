@@ -1,0 +1,35 @@
+{
+  "summary": "Problems Inbox 'Mark obsolete' tested end-to-end. Backend 18/18 pytest pass (run with -n 0): validation (abc, 'a b c 1 2', spaces, digits-only, 501 chars -> 422; unknown -> 404), clear -> total/counts drop, cleared[] shape (key, code, reason, cleared_by{id,name}, cleared_at, snapshot{title,detail,resident_name}, history), same-admin double click -> 200 same doc (1 doc, history unchanged), different admin -> 409 'Already cleared by QA Super Admin' (and vice versa naming TEST staff), restore -> restored + still_open true + history cleared/restored, 2nd restore 409, unknown key 404, clear->restore->clear history +3, audit kind=problem_obsolete has mark_obsolete (with reason) and restore_problem, partner 403 on both + can_obsolete false/no cleared, temp staff without perm 403/no cleared, temp staff WITH problems_obsolete can clear/restore, perm listed in /console/meta, desk pulse problems tile 107->106, nex-os capability-metrics cap_ops_problems 106 OPEN after clear (cache cleared), paycheck_flagged clear leaves resident balances, fin_transactions count and paycheck doc unchanged. UI (SA, 1920x1080): badge -> inbox, toggle panel shows steps + Take me there + Explain, Mark obsolete box with warning, no money note on no_pin, money note on paycheck_flagged, Confirm disabled + inline error for 'abc', disabled for 'a b c 1 2 3', enabled for valid; confirm -> row gone, problems-total 107->106, type chip 37->36, cleared chip 0->1, header badge 107->106 without reload; reload persists; cleared list row shows title, resident, detail, reason, who/when; type chips filter cleared view; all 5 sort options + search work in cleared view; Restore x2 -> counts rise back to 107, empty state shown, row back in open list. Everything restored; sys_problem_obsolete has 0 'cleared' docs; temp users deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "problems_obsolete.cleared_keys / visible()", "issue": "A cleared doc whose record got fixed stays status='cleared' forever. If the same record becomes a problem again later (e.g. no_pin after a PIN reset via DELETE /console/users/{uid}/pin or resident PIN cleared, paycheck re-flagged), it stays hidden with no notice and comes back straight into the Cleared list instead of the open list. Think about auto-closing (status 'resolved') cleared docs once their key is no longer live, e.g. in GET /problems or cleared_view."},
+      {"endpoint": "key_of agreement_unsigned", "issue": "The key hashes the whole detail string ('11 waiting: …'). When the resident signs even one document from the same set, the detail changes and the hidden problem comes back as a new open item. This matches 'keyed by document set' only loosely; it would be safer to hash the sorted pending library ids."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "OpsProblemsContent chips (cleared view)", "issue": "In the cleared view the 'All · N' chip shows the OPEN total (e.g. 105) while the list shows 2 cleared rows, and clicking it leaves the cleared view. This is confusing. Either show the cleared count or label it clearly.", "selector": "[data-testid='problems-filter-all']", "priority": "LOW"},
+      {"component": "OpsProblemsContent type filter", "issue": "If a type filter is active and its last item is cleared or restored, the chip disappears but `code` stays selected, so the user sees an empty list with no active chip to unselect.", "selector": "[data-testid^='problems-filter-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_problems_obsolete.py", "/app/test_reports/pytest/pytest_problems_obsolete.xml"],
+  "action_items": [
+    "Optional: auto-resolve cleared docs whose key is no longer live, so a record that becomes a problem again shows as open instead of staying silently hidden",
+    "Optional: key agreement_unsigned on the set of pending library ids instead of the detail text",
+    "Optional: fix the 'All · N' chip in the cleared view (count/label), and reset the code filter when its chip disappears"
+  ],
+  "critical_code_review_comments": [
+    "Concurrency is handled well: the unique index on key plus an upsert with {status != cleared} and DuplicateKeyError -> 409/idempotent works.",
+    "pydantic max_length=500 is checked on the untrimmed reason. The frontend checks the same thing (reason.length), so they agree.",
+    "The test file must run with -n 0 (pytest.ini uses xdist). Under xdist the module fixtures in parallel workers restore each other's clears and cause a false failure."
+  ],
+  "updated_files": ["/app/backend/tests/test_problems_obsolete.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temp staff test_pob_staff_ok@example.com / test_pob_staff_no@example.com are created and deleted by the fixtures. Restored history docs remain in sys_problem_obsolete for agreement_unsigned:test-video-qa-0001#…, no_pin:test-video-qa-0001 and paycheck_flagged:2f29a9d4-… (all status 'restored').",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a && . /app/frontend/.env && . ./.env && set +a && pytest tests/test_problems_obsolete.py -n 0. UI login: POST /api/auth/sign-in, then set localStorage nex_token and go to /admin. Open list rows: problem-<id>. Fix testid: problem-fix-<id with ':' replaced by '-'>. Cleared rows: cleared-<key> (raw key with ':' and '#'). Desk pulse tile: GET /api/desk/pulse/money?only=problems."
+}

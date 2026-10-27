@@ -25,7 +25,11 @@ class RestoreIn(BaseModel):
 
 
 def key_of(p: dict) -> str:
-    return f"{p['id']}#{hashlib.sha1((p.get('detail') or '').encode()).hexdigest()[:12]}" if p["code"] in BY_DETAIL else p["id"]
+    if p["code"] not in BY_DETAIL:
+        return p["id"]
+    docs = (p.get("ctx") or {}).get("docs")
+    sig = "|".join(docs) if docs else (p.get("detail") or "")
+    return f"{p['id']}#{hashlib.sha1(sig.encode()).hexdigest()[:12]}"
 
 
 def can(user: dict) -> bool:
@@ -98,6 +102,15 @@ async def restore(db, user: dict, body: RestoreIn) -> dict:
         raise HTTPException(status_code=409, detail=f"Already restored by {(cur.get('restored_by') or {}).get('name') or 'another admin'}")
     await _audit(db, user, "restore_problem", doc)
     return doc
+
+
+async def resolve_fixed(db, live_keys: set) -> None:
+    """A cleared problem whose record got fixed resolves normally, so a later new problem on it shows as open again."""
+    gone = [k for k in await db[COLL].distinct("key", {"status": "cleared"}) if k not in live_keys]
+    if gone:
+        ts = _now()
+        await db[COLL].update_many({"key": {"$in": gone}, "status": "cleared"},
+                                   {"$set": {"status": "resolved", "resolved_at": ts}, "$push": {"history": {"action": "resolved", "by": {"id": None, "name": "system"}, "at": ts}}})
 
 
 async def cleared_view(db, live_keys: set) -> list:
