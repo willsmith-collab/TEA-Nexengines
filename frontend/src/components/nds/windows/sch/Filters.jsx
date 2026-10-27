@@ -2,6 +2,7 @@ import React from "react";
 import { X } from "lucide-react";
 import { colorOf } from "@/lib/schApi";
 import { field } from "@/components/nds/windows/finance/parts";
+import ResidentMultiPicker from "@/components/nds/windows/sch/ResidentMultiPicker";
 
 /** Multi-pick of whose schedules to overlay; "me" is labelled My schedule. */
 function PeoplePick({ label, testid, list, picked, me, onChange, empty }) {
@@ -43,7 +44,7 @@ export function ScheduleFields({ meta, value, onChange, me }) {
   return (
     <>
       <PeoplePick label="Staff" testid="staff" list={meta.staff} picked={value.staff_ids || []} me={me} empty={!(value.resident_ids || []).length} onChange={(v) => set("staff_ids", v)} />
-      <PeoplePick label="Residents" testid="resident" list={meta.residents} picked={value.resident_ids || []} onChange={(v) => set("resident_ids", v)} />
+      <ResidentMultiPicker value={value.resident_ids || []} onChange={(v) => set("resident_ids", v)} />
       <select data-testid="sch-filter-location" className={`${field} w-full`} value={value.location || ""} onChange={(e) => set("location", e.target.value)}>
         <option value="">Any location</option>{meta.locations.map((l) => <option key={l}>{l}</option>)}
       </select>

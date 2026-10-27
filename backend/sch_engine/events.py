@@ -9,6 +9,9 @@ from .common import C, CATEGORIES, EVENT_TYPES, VISIBILITY, actor, audit, is_adm
 from .availability import build as build_availability
 from .tasks import build as build_tasks
 from .logic import evaluate, expand
+from .payouts import sync_payouts
+
+MAX_BOOKING = 25
 
 
 class RecurIn(BaseModel):
@@ -60,7 +63,13 @@ def build(db, get_user) -> APIRouter:
             out[x["id"]] = x.get("name") or x["email"]
         return out
 
-    async def _validate_people(body: EventIn):
+    async def _validate_people(body: EventIn, user: Optional[dict] = None, before: Optional[dict] = None):
+        rids = set(body.assigned_resident_ids)
+        allowed = (user or {}).get("allowed_resident_ids")
+        if allowed is not None and rids - set(allowed) - set((before or {}).get("assigned_resident_ids") or []):
+            raise HTTPException(status_code=403, detail="You can only book residents assigned to you")
+        if len(rids) > MAX_BOOKING and len(rids) > len((before or {}).get("assigned_resident_ids") or []):
+            raise HTTPException(status_code=422, detail=f"One booking can include at most {MAX_BOOKING} residents ({len(rids)} selected)")
         if body.assigned_resident_ids:
             found = await db.re_residents.count_documents({"id": {"$in": body.assigned_resident_ids}})
             if found != len(set(body.assigned_resident_ids)):
@@ -189,7 +198,7 @@ def build(db, get_user) -> APIRouter:
     @r.post("/events", status_code=201)
     async def create(body: EventIn, user=Depends(get_user)):
         s, e = _times(body)
-        await _validate_people(body)
+        await _validate_people(body, user)
         rule = body.recurring.model_dump() if body.recurring.enabled else {"enabled": False}
         series_id = new_id() if rule["enabled"] else None
         base = _fields(body)
@@ -204,8 +213,9 @@ def build(db, get_user) -> APIRouter:
                          "updated_at": now(), "cancel_reason": None})
         await db[C["events"]].insert_many([dict(d) for d in docs])
         for d in docs:
-            await audit(db, user, "create", after=d)
+            await audit(db, user, "create", after=d, note=f"group booking · {len(d['assigned_resident_ids'])} residents" if len(d["assigned_resident_ids"]) > 1 else "")
             await _log_exceptions(user, d, d["conflicts"])
+            await sync_payouts(db, d, user)
         return {"events": docs, "count": len(docs), "series_id": series_id}
 
     async def _targets(ev: dict, apply_to: str) -> list:
@@ -222,7 +232,7 @@ def build(db, get_user) -> APIRouter:
         if ev["status"] != "active":
             raise HTTPException(status_code=400, detail=f"A {ev['status']} event cannot be edited")
         s, e = _times(body)
-        await _validate_people(body)
+        await _validate_people(body, user, ev)
         targets = await _targets(ev, body.apply_to)
         shift_s = _delta(ev["start_time"], s)
         dur = _delta(s, e)
@@ -242,6 +252,7 @@ def build(db, get_user) -> APIRouter:
             after = {**before, **patch}
             await audit(db, user, "update", before=before, after=after)
             await _log_exceptions(user, after, [c for c in accepted if c["occurrence_start"] == o["start_time"]])
+            await sync_payouts(db, after, user)
             out.append(after)
         return {"events": out, "count": len(out)}
 
@@ -258,6 +269,7 @@ def build(db, get_user) -> APIRouter:
                      "cancelled_at": now(), "updated_at": now()}
             await db[C["events"]].update_one({"id": t["id"]}, {"$set": patch})
             await audit(db, user, "cancel", before=t, after={**t, **patch}, note=body.reason)
+            await sync_payouts(db, {**t, **patch}, user)
             out.append({**t, **patch})
         return {"events": out, "count": len(out)}
 

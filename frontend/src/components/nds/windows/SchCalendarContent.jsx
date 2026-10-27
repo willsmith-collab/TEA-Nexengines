@@ -13,9 +13,12 @@ import TasksBar from "@/components/nds/windows/sch/TasksBar";
 import { openEventDetail, openEventForm, openTaskForm, useSchChanged } from "@/components/nds/windows/sch/SchWindows";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { useAuth } from "@/lib/auth";
+import ResidentGrid from "@/components/nds/windows/sch/ResidentGrid";
 
-const RANGE = { month: monthRange, week: weekRange, day: dayRange };
-const STEP = { month: addMonths, week: addWeeks, day: addDays };
+const RANGE = { month: monthRange, week: weekRange, day: dayRange, grid: weekRange };
+const STEP = { month: addMonths, week: addWeeks, day: addDays, grid: addWeeks };
+const SEL_KEY = (me) => `tea_sch_residents_${me}`;
+const loadSel = (me) => { try { return JSON.parse(sessionStorage.getItem(SEL_KEY(me)) || "[]"); } catch { return []; } };
 
 function query(view, anchor, f, me) {
   let [s, e] = RANGE[view](anchor);
@@ -38,9 +41,15 @@ export default function SchCalendarContent({ residentId }) {
   const [filters, setFiltersState] = useState(() => {
     if (locked) return { staff_ids: [], resident_ids: [residentId] };
     const { staff_id, resident_id, staff_ids, resident_ids, ...rest } = schPref.get("filters", {}); // eslint-disable-line no-unused-vars
-    return { ...rest, staff_ids: [me], resident_ids: [] };
+    const sel = loadSel(me);
+    return { ...rest, staff_ids: sel.length ? [] : [me], resident_ids: sel };
   });
-  const setFilters = (v) => { const { staff_ids, resident_ids, ...rest } = v; if (!locked) schPref.set("filters", rest); setFiltersState(v); }; // eslint-disable-line no-unused-vars
+  const setFilters = (v) => { // eslint-disable-next-line no-unused-vars
+    const { staff_ids, resident_ids, ...rest } = v;
+    if (!locked) { schPref.set("filters", rest); sessionStorage.setItem(SEL_KEY(me), JSON.stringify(resident_ids || [])); }
+    setFiltersState(v);
+  };
+  const [gridDay, setGridDay] = useState(false);
   const clearFilters = () => setFilters({ staff_ids: [me], resident_ids: [] });
   const [showFilters, setShowFilters] = useState(true);
   const ct0 = useCardTabs("calendar");
@@ -60,7 +69,7 @@ export default function SchCalendarContent({ residentId }) {
   if (meta.loading && !meta.data) return <Loading testid="sch-loading" />;
   if (meta.error) return <ErrorBox testid="sch-error" error={meta.error} onRetry={reloadMeta} />;
   const events = evs.data?.events || [];
-  const title = view === "month" ? format(anchor, "MMMM yyyy") : view === "week" ? `Week of ${format(weekRange(anchor)[0], "MMM d, yyyy")}` : format(anchor, "EEEE, MMM d, yyyy");
+  const title = view === "month" ? format(anchor, "MMMM yyyy") : view === "grid" && gridDay ? format(anchor, "EEEE, MMM d, yyyy") : view === "week" || view === "grid" ? `Week of ${format(weekRange(anchor)[0], "MMM d, yyyy")}` : format(anchor, "EEEE, MMM d, yyyy");
   const names = Object.fromEntries([...meta.data.staff, ...meta.data.partners].map((p) => [p.id, p.name]));
   if (ct.compact && (ct.deck || ct.tab !== "calendar")) {
     const wk = week.data?.events || [];
@@ -102,15 +111,23 @@ export default function SchCalendarContent({ residentId }) {
         <CalendarDays className="h-4 w-4 text-nex-gold" />
         {!ct.compact && !locked && <button type="button" onClick={() => setShowFilters((v) => !v)} data-testid="sch-toggle-filters" className="p-1.5 text-nex-muted hover:text-nex-gold"><SlidersHorizontal className="h-4 w-4" /></button>}
         <button type="button" onClick={() => setAnchor(new Date())} data-testid="sch-today" className={btnGold}>Today</button>
-        <button type="button" onClick={() => setAnchor((a) => STEP[view](a, -1))} data-testid="sch-prev" className="p-1 text-nex-silver"><ChevronLeft className="h-4 w-4" /></button>
-        <button type="button" onClick={() => setAnchor((a) => STEP[view](a, 1))} data-testid="sch-next" className="p-1 text-nex-silver"><ChevronRight className="h-4 w-4" /></button>
+        <button type="button" onClick={() => setAnchor((a) => (view === "grid" && gridDay ? addDays : STEP[view])(a, -1))} data-testid="sch-prev" className="p-1 text-nex-silver"><ChevronLeft className="h-4 w-4" /></button>
+        <button type="button" onClick={() => setAnchor((a) => (view === "grid" && gridDay ? addDays : STEP[view])(a, 1))} data-testid="sch-next" className="p-1 text-nex-silver"><ChevronRight className="h-4 w-4" /></button>
         <h3 data-testid="sch-title" className="text-sm font-semibold text-white mr-2">{title}</h3>
         <div className="inline-flex border border-white/10 rounded-sm overflow-hidden">
-          {["month", "week", "day"].map((v) => (
+          {[...["month", "week", "day"], ...(locked ? [] : ["grid"])].map((v) => (
             <button key={v} type="button" onClick={() => setView(v)} data-testid={`sch-view-${v}`} aria-pressed={view === v}
               className={`px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.15em] ${view === v ? "bg-nex-gold text-black" : "text-nex-muted hover:text-white"}`}>{v}</button>
           ))}
         </div>
+        {view === "grid" && (
+          <div className="inline-flex border border-white/10 rounded-sm overflow-hidden" data-testid="sch-grid-mode">
+            {[[false, "Week"], [true, "Day"]].map(([dm, l]) => (
+              <button key={l} type="button" onClick={() => setGridDay(dm)} aria-pressed={gridDay === dm} data-testid={`sch-grid-mode-${l.toLowerCase()}`}
+                className={`px-2 py-1 font-mono text-[10px] uppercase tracking-[0.15em] ${gridDay === dm ? "bg-white/10 text-white" : "text-nex-muted hover:text-white"}`}>{l}</button>
+            ))}
+          </div>
+        )}
         <span data-testid="sch-count" className="text-xs text-nex-muted">{evs.loading ? "Loading…" : `${events.length} event${events.length === 1 ? "" : "s"}`}</span>
         {!locked && <button type="button" onClick={() => openTaskForm(openWindow, { date: format(view === "month" ? new Date() : anchor, "yyyy-MM-dd") })} data-testid="sch-new-task" className={`${btnGold} ml-auto inline-flex items-center gap-1`}><ListTodo className="h-3 w-3" /> New task</button>}
         <button type="button" onClick={() => newEvent()} data-testid="sch-new" className={`${btnGold} ${locked ? "ml-auto" : ""} inline-flex items-center gap-1`}><Plus className="h-3 w-3" /> New event</button>
@@ -121,6 +138,7 @@ export default function SchCalendarContent({ residentId }) {
         <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
           {!locked && <TasksBar view={view} anchor={anchor} data={tasks.data} names={names} onChanged={reloadTasks} onAdd={(d) => openTaskForm(openWindow, { date: d })} onEdit={(t) => openTaskForm(openWindow, { task: t })} />}
           {evs.error ? <ErrorBox testid="sch-events-error" error={evs.error} onRetry={reload} />
+            : view === "grid" ? <ResidentGrid anchor={anchor} dayMode={gridDay} residentIds={filters.resident_ids || []} onBook={(ids, startAt) => openEventForm(openWindow, { residentIds: ids, startAt })} />
             : view === "month" ? <MonthView anchor={anchor} events={events} tasks={locked ? null : tasks.data} onOpen={showEvent} onPickDay={(d) => { setAnchor(d); setView("day"); }} />
             : <TimeGridView anchor={anchor} days={view === "week" ? 7 : 1} events={events} onOpen={showEvent} onSlot={newEvent} />}
         </div>
