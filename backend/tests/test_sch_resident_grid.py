@@ -18,6 +18,7 @@ load_dotenv(os.path.join(HERE, "..", "..", "frontend", ".env"))
 API = f"{os.environ['REACT_APP_BACKEND_URL'].rstrip('/')}/api"
 P = "test-sch-"
 A, B, C3, D, X = (f"{P}a", f"{P}b", f"{P}c", f"{P}d", f"{P}x")
+E = f"{P}e"  # has case_manager_id → resolved to a users name
 RESUSER = f"{P}resuser"
 IMPORTED_EV = f"{P}ev-imported"
 EV_IDS = []
@@ -42,6 +43,9 @@ async def _seed(db):
     for rid, st, fn in ((A, "active", "TEST_Alpha"), (B, "active", "TEST_Bravo"), (C3, "active", "TEST_Charlie"), (D, "active", "TEST_Delta"), (X, "archived", "TEST_Xray")):
         docs.append({"id": rid, "first_name": fn, "last_name": "Grid", "status": st, "current_phase": "I", "housing": {"property_id": prop},
                      "case_manager": {"name": "TEST_CM Grid"}, "created_at": datetime.now(timezone.utc).isoformat()})
+    sa_u = await db.users.find_one({"email": "qa.sa@theexchangealliance.org"}, {"_id": 0, "id": 1, "name": 1})
+    docs.append({"id": E, "first_name": "TEST_Echo", "last_name": "Grid", "status": "active", "current_phase": "II", "housing": {"property_id": prop},
+                 "case_manager_id": sa_u["id"], "created_at": datetime.now(timezone.utc).isoformat()})
     await db.re_residents.insert_many(docs)
     await db.resident_employment_schedules.insert_one({"id": f"{P}emp-a", "resident_id": A, "week_identifier": "2026-10-26",
         "weekly_template": {"mon": {"scheduled": True, "start_time": "09:00", "end_time": "17:00"}, "tue": {"scheduled": False}}})
@@ -111,6 +115,12 @@ class TestPicker:
             assert set(g["ids"]) <= active and g["key"].startswith(g["kind"] + ":")
         cm = next(g for g in d["groups"] if g["key"] == "case_manager:TEST_CM Grid")
         assert sorted(cm["ids"]) == sorted([A, B, C3, D])
+        # case_manager_id resolved to the user's name, no lumped 'Assigned' chip
+        sa_name = _db(lambda db: db.users.find_one({"email": "qa.sa@theexchangealliance.org"}, {"_id": 0, "name": 1, "email": 1}))
+        erow = next(x for x in d["residents"] if x["id"] == E)
+        assert erow["case_manager"] == (sa_name.get("name") or sa_name.get("email")), erow
+        assert not any(g["label"] == "Assigned" for g in d["groups"] if g["kind"] == "case_manager")
+        assert any(g["kind"] == "case_manager" and E in g["ids"] and g["label"] == erow["case_manager"] for g in d["groups"])
 
     def test_partner_scoped(self, ctx):
         r = requests.get(f"{API}/sch/residents-picker", headers=ctx["par"], timeout=30)
@@ -143,6 +153,11 @@ class TestGrid:
 
     def test_range_too_long(self, ctx):
         assert self._grid(ctx["sa"], [A], "2026-10-01", "2026-11-15").status_code == 422
+
+    def test_bad_date_422(self, ctx):
+        for s0, e0 in (("26-10-2026", "2026-11-01"), ("2026-10-26", "nope"), ("2026-13-01", "2026-13-02")):
+            r = self._grid(ctx["sa"], [A], s0, e0)
+            assert r.status_code == 422, (s0, e0, r.status_code, r.text)
 
     def test_partner_unassigned_403(self, ctx):
         assert self._grid(ctx["par"], [A]).status_code == 403
@@ -212,9 +227,29 @@ class TestBooking:
         EV_IDS.append(eid)
         assert requests.put(f"{API}/sch/events/{eid}", json=ev_body([A], day="2026-11-04"), headers=h, timeout=30).status_code == 200
         assert requests.put(f"{API}/sch/events/{eid}", json=ev_body([A, B], day="2026-11-04"), headers=h, timeout=30).status_code == 200
-        net_b = sum(x["amount"] for x in payouts(eid) if x["resident_id"] == B)
+        p = payouts(eid)
+        net_b = sum(x["amount"] for x in p if x["resident_id"] == B)
         print("net payout for re-added resident:", net_b)
         assert net_b == 75.0, f"re-added resident net payout {net_b}"
+        keys = sorted(x["payout_key"] for x in p if x["resident_id"] == B and x["source"] == "sch_case_session")
+        assert keys == [f"{eid}:{B}", f"{eid}:{B}:1"], keys
+        assert len([x for x in p if x["resident_id"] == B and x["source"] == "sch_case_session_reversal"]) == 1
+        assert len(p) == 4
+        # week_key from session date (2026-11-04 ET → 2026-W45), not now()
+        assert {x["week_key"] for x in p} == {"2026-W45"}, {x["week_key"] for x in p}
+        # re-save without change → nothing new
+        assert requests.put(f"{API}/sch/events/{eid}", json=ev_body([A, B], day="2026-11-04"), headers=h, timeout=30).status_code == 200
+        assert len(payouts(eid)) == 4
+        # remove + re-add again → :2, net still +75
+        assert requests.put(f"{API}/sch/events/{eid}", json=ev_body([A], day="2026-11-04"), headers=h, timeout=30).status_code == 200
+        assert requests.put(f"{API}/sch/events/{eid}", json=ev_body([A, B], day="2026-11-04"), headers=h, timeout=30).status_code == 200
+        p = payouts(eid)
+        assert len(p) == 6 and sum(x["amount"] for x in p if x["resident_id"] == B) == 75.0
+        assert f"{eid}:{B}:2" in {x["payout_key"] for x in p}
+        assert sum(x["amount"] for x in p if x["resident_id"] == A) == 75.0
+        # cancel → net 0 overall
+        assert requests.post(f"{API}/sch/events/{eid}/cancel", json={"reason": "test"}, headers=h, timeout=30).status_code == 200
+        assert round(sum(x["amount"] for x in payouts(eid)), 2) == 0
 
     def test_non_case_management_no_payouts(self, ctx):
         r = requests.post(f"{API}/sch/events", json=ev_body([A, B], et=next_non_cm(ctx), day="2026-11-05"), headers=ctx["sa"], timeout=30)

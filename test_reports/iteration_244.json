@@ -1,0 +1,35 @@
+{
+  "summary": "Retest of the iteration_243 fixes for the scheduler multi-resident picker, resident grid, group booking and case_session_payouts. Backend: 17/17 pytest pass in test_sch_resident_grid.py, which now has added assertions. Removing a resident and adding them back creates a new row keyed '<ev>:<rid>:1', the reversal is kept and the net is +$75. A second remove and re-add gives ':2' and the net is still +$75. Re-saving without changes adds no rows, and cancelling brings the net to 0. week_key comes from the session date (2026-11-04 → 2026-W45, not now W44). A bad grid date returns 422. A case_manager_id is resolved to the user's name, and on real data there is no 'Assigned' chip (Andrew T. McDonald 6, HEATHER 13, Tim 16, Will Smith 2, No case manager 8). UI (SA, browser in UTC): the grid title reads 'Week of Oct 26, 2026' (Monday), the event counter is hidden in grid view, and picker rows show 'Phase I · BRIGHT VOCATIONAL RESIDENT'. A week booking (cell plus a row pick) clears both picks after Book. It saved start_time 2026-10-27T13:00Z (09:00 EDT), and the grid refreshed to show the event in the cells right after the save. A day-mode booking from the 2PM cell saved 18:00Z and shows in the 2PM column. Switching Week→Day clears cell and row picks. The resident file Calendar card with tea_sch_view='grid' opens in Month, with no Grid button and Month highlighted. Partner UI: picker shows 0 selected and the grid shows its empty message. All test data was cleaned up.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/sch/residents-picker", "issue": "Case-manager groups are still keyed by the resolved label, so two different CMs with the same display name would merge into one chip. Low risk."},
+      {"endpoint": "GET /api/sch/resident-grid, POST /api/sch/events (partner)", "issue": "Known and accepted: a real UUID returns 404 from the middleware instead of 403."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Event form opened from Grid Book", "issues": ["The datetime-local Start/End fields show BROWSER-local time (toLocalInput), while the grid is in ET. With a UTC browser, a 09:00 ET pick shows as 13:00 in the form. The saved value is correct (13:00Z = 09:00 ET), but a user outside ET sees a different hour than the one they picked. Consider labelling the field's time zone or showing ET."]},
+      {"screen": "Resident file Calendar card", "issues": ["Clicking Month/Week/Day in the locked card writes the shared tea_sch_view pref, which overwrites the main calendar's 'grid' choice. Minor side effect."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_resident_grid.py", "/app/backend/tests/ui_seed_sch_grid.py", "/app/test_reports/pytest/pytest_sch_grid.xml"],
+  "action_items": [
+    "Optional: show ET (or a time zone label) in the EventForm start/end fields when opened from the Grid",
+    "Optional: don't persist the view pref from the locked resident Calendar card",
+    "Optional: key CM picker groups by case_manager_id"
+  ],
+  "critical_code_review_comments": [
+    "payouts.py: nth counts the earlier SOURCE rows per resident, so keys are deterministic (':1', ':2'). Concurrent saves dedupe through the unique payout_key. OK.",
+    "ResidentGrid etDate: the two-pass Intl correction is correct outside the DST-transition hour.",
+    "SchCalendarContent: the locked fallback only runs in the initial state, which is fine because the locked card has no Grid button."
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_resident_grid.py"],
+  "success_rate": {"backend": "100% (17/17)", "frontend": "100% of the retested flows"},
+  "seed_data_creation": "Temporary test-sch-* residents (now also test-sch-e, which has case_manager_id = QA SA user) seeded by the pytest fixture and ui_seed_sch_grid.py. All removed (verified 0 residents, events and payouts).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run `cd /app/backend && python -m pytest tests/test_sch_resident_grid.py -n0 -v` (must use -n0). UI seed: `python tests/ui_seed_sch_grid.py seed|clean`. Each Playwright call is a fresh browser, so re-select Grid and the chip sch-respick-group-case_manager-TEST_CM-Grid every time (it now holds 4 residents, since test-sch-e is under the QA SA CM chip). For the partner UI, set localStorage nex_token from the /api/auth/sign-in token. The browser runs in UTC."
+}
