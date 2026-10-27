@@ -2,10 +2,16 @@
 export const RESIDENT_ACTIONS_ID = "cap_fin_res_actions";
 export const RESIDENT_ACTION_CAPS = ["cap_fin_11", "cap_fin_02", "cap_fin_review", "cap_fin_01", "cap_fin_03", "cap_fin_04"];
 const CHILD = new Set(RESIDENT_ACTION_CAPS);
+const ANCHOR = "cap_fin_05";
 
 /** The folder takes the place of the first of its six cards in a saved order; the other five drop out. */
 export const migrateOrder = (order) => {
-  if (!Array.isArray(order) || !order.some((id) => CHILD.has(id))) return order;
+  if (!Array.isArray(order) || order.includes(RESIDENT_ACTIONS_ID)) return order;
+  if (!order.some((id) => CHILD.has(id))) {
+    // Saved before the folder existed and without the six: it belongs right before Landlord Invoicing, where the six used to sit.
+    const i = order.indexOf(ANCHOR);
+    return i < 0 ? order : [...order.slice(0, i), RESIDENT_ACTIONS_ID, ...order.slice(i)];
+  }
   let placed = order.includes(RESIDENT_ACTIONS_ID);
   return order.flatMap((id) => {
     if (!CHILD.has(id)) return [id];

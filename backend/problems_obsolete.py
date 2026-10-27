@@ -3,6 +3,7 @@ Only a hide flag — never touches money, documents or scores. One doc per probl
 import hashlib
 import uuid
 from datetime import datetime, timezone
+from typing import List
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -17,6 +18,11 @@ BY_DETAIL = {"agreement_unsigned"}  # resident-level problems tied to a document
 
 class ObsoleteIn(BaseModel):
     problem_id: str
+    reason: str = Field(..., max_length=500)
+
+
+class BulkObsoleteIn(BaseModel):
+    problem_ids: List[str] = Field(..., min_length=1, max_length=500)
     reason: str = Field(..., max_length=500)
 
 
@@ -85,6 +91,22 @@ async def clear(db, user: dict, live: list, body: ObsoleteIn) -> dict:
         raise HTTPException(status_code=409, detail=f"Already cleared by {(cur.get('cleared_by') or {}).get('name') or 'another admin'}")
     await _audit(db, user, "mark_obsolete", doc, reason)
     return doc
+
+
+async def clear_many(db, user: dict, live: list, body: BulkObsoleteIn) -> dict:
+    """Same rules as one-at-a-time, applied to each ticked problem with one shared reason; bad ones are reported, not fatal."""
+    if not can(user):
+        raise HTTPException(status_code=403, detail="Only super admins (or roles granted 'Clear problems as obsolete') can do this")
+    if _letters(body.reason.strip()) < 5:
+        raise HTTPException(status_code=422, detail="Reason needs at least 5 letters")
+    cleared, skipped = [], []
+    for pid in dict.fromkeys(body.problem_ids):
+        try:
+            await clear(db, user, live, ObsoleteIn(problem_id=pid, reason=body.reason))
+            cleared.append(pid)
+        except HTTPException as e:
+            skipped.append({"problem_id": pid, "detail": e.detail})
+    return {"cleared": cleared, "skipped": skipped}
 
 
 async def restore(db, user: dict, body: RestoreIn) -> dict:

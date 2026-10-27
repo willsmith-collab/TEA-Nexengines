@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 
-from problems_obsolete import ObsoleteIn, RestoreIn  # noqa: F401
+from problems_obsolete import BulkObsoleteIn, ObsoleteIn, RestoreIn  # noqa: F401
 from resident_engine.lifepass import _due_at
 
 ACTIVE = {"status": {"$ne": "archived"}}
@@ -129,6 +129,13 @@ def build(db, get_user) -> APIRouter:
         doc = await ob.clear(db, user, await collect(db), body)
         _count.clear()
         return doc
+
+    @r.post("/obsolete/bulk")
+    async def bulk_obsolete(body: BulkObsoleteIn, user=Depends(get_user)):
+        import problems_obsolete as ob  # noqa: PLC0415
+        out = await ob.clear_many(db, user, await collect(db), body)
+        _count.clear()
+        return out
 
     @r.post("/obsolete/restore")
     async def restore_obsolete(body: RestoreIn, user=Depends(get_user)):

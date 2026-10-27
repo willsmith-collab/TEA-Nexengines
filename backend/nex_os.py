@@ -1380,8 +1380,11 @@ def _res_actions_summary(to_verify: int, pending: int, open_: int, missing: int)
 
 def migrate_order(order: list) -> list:
     """Saved card order: the Resident Actions folder takes the place of the first of its six cards; the others drop out."""
-    if not order or not any(c in RESIDENT_ACTION_CAPS for c in order):
+    if not order or RESIDENT_ACTIONS_ID in order:
         return order
+    if not any(c in RESIDENT_ACTION_CAPS for c in order):
+        i = order.index("cap_fin_05") if "cap_fin_05" in order else -1  # the six sat right before Landlord Invoicing
+        return order if i < 0 else [*order[:i], RESIDENT_ACTIONS_ID, *order[i:]]
     out, placed = [], RESIDENT_ACTIONS_ID in order
     for c in order:
         if c in RESIDENT_ACTION_CAPS:
@@ -1394,7 +1397,7 @@ def migrate_order(order: list) -> list:
 
 
 async def _migrate_resident_actions(db) -> None:
-    async for d in db.nex_user_layouts.find({"order": {"$in": RESIDENT_ACTION_CAPS}}, {"_id": 0, "user_id": 1, "order": 1}):
+    async for d in db.nex_user_layouts.find({"order": {"$in": [*RESIDENT_ACTION_CAPS, "cap_fin_05"], "$nin": [RESIDENT_ACTIONS_ID]}}, {"_id": 0, "user_id": 1, "order": 1}):
         await db.nex_user_layouts.update_one({"user_id": d["user_id"]}, {"$set": {"order": migrate_order(d["order"]), "resident_actions_migrated_at": _now_iso()}})
 
 

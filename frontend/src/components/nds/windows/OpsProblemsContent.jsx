@@ -5,7 +5,7 @@ import { FIX_GUIDES } from "@/lib/fixGuides";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 import { ListTools, sortRows } from "@/components/nds/ListTools";
-import { ClearedRow, MarkObsolete } from "@/components/nds/ProblemObsolete";
+import { BulkObsolete, ClearedRow, MarkObsolete } from "@/components/nds/ProblemObsolete";
 
 const GET = { name: (p) => p.resident_name || p.title, date: (p) => p.since };
 const GET_CLEARED = { name: (c) => c.snapshot?.resident_name || c.snapshot?.title, date: (c) => c.cleared_at };
@@ -20,6 +20,7 @@ export default function OpsProblemsContent() {
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("urgent");
   const [view, setView] = useState("open");
+  const [picked, setPicked] = useState([]);
   const load = () => axios.get(API, { headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } }).then((r) => setD(r.data)).catch(() => setD({ problems: [], counts: {}, total: 0, error: true }));
   useEffect(() => {
     load();
@@ -35,10 +36,11 @@ export default function OpsProblemsContent() {
   }, [d, view, code]);
   if (!d) return <div className="p-6 flex items-center gap-2 text-nex-muted text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
   const changed = () => { load(); window.dispatchEvent(new Event("problems:changed")); };
-  const dropOpen = (pid) => setD((x) => {
-    const p = x.problems.find((y) => y.id === pid);
-    if (!p) return x;
-    return { ...x, problems: x.problems.filter((y) => y.id !== pid), total: x.total - 1, counts: { ...x.counts, [p.code]: (x.counts[p.code] || 1) - 1 } };
+  const dropOpen = (...pids) => setD((x) => {
+    const gone = x.problems.filter((y) => pids.includes(y.id));
+    const counts = { ...x.counts };
+    gone.forEach((p) => { counts[p.code] = (counts[p.code] || 1) - 1; });
+    return { ...x, problems: x.problems.filter((y) => !pids.includes(y.id)), total: x.total - gone.length, counts };
   });
   const cleared = d.cleared || [];
   const showCleared = view === "cleared" && d.can_obsolete;
@@ -46,6 +48,9 @@ export default function OpsProblemsContent() {
   const rows = sortRows(d.problems.filter((p) => !code || p.code === code), GET, sort, q);
   const crows = sortRows(cleared.filter((c) => !code || c.code === code), GET_CLEARED, sort, q);
   const counts = showCleared ? clearedCounts : d.counts;
+  const sel = picked.filter((id) => rows.some((p) => p.id === id));
+  const allOn = rows.length > 0 && rows.every((p) => sel.includes(p.id));
+  const toggle = (id) => setPicked((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const chip = (k, label, n) => (
     <button key={k || "all"} type="button" onClick={() => setCode(k)} data-testid={`problems-filter-${k || "all"}`} aria-pressed={code === k}
       className={`px-2.5 py-1 rounded-full border font-mono text-[9px] tracking-[0.16em] uppercase transition-colors ${code === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{label} · {n}</button>
@@ -69,6 +74,13 @@ export default function OpsProblemsContent() {
             className={`px-2.5 py-1 rounded-full border font-mono text-[9px] tracking-[0.16em] uppercase transition-colors ${showCleared ? "border-sky-400 text-sky-300 bg-sky-500/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>Cleared as obsolete · {cleared.length}</button>
         )}
       </div>
+      {d.can_obsolete && !showCleared && rows.length > 0 && (
+        <label className="inline-flex items-center gap-2 text-[11px] text-nex-muted" data-testid="problems-select-all-label">
+          <input type="checkbox" checked={allOn} onChange={() => setPicked(allOn ? [] : rows.map((p) => p.id))} data-testid="problems-select-all" />
+          Select all on this filter ({rows.length})
+        </label>
+      )}
+      {d.can_obsolete && !showCleared && <BulkObsolete selected={sel} problems={rows} onRefresh={load} onDone={(ids) => { dropOpen(...ids); setPicked([]); changed(); }} />}
       {showCleared ? (
         <ul className="border border-white/10 rounded-sm divide-y divide-white/5" data-testid="problems-cleared-list">
           {crows.map((c) => <ClearedRow key={c.key} c={c} onRestored={changed} onRefresh={load} />)}
@@ -79,6 +91,8 @@ export default function OpsProblemsContent() {
         {rows.map((p) => (
           <li key={p.id} data-testid={`problem-${p.id}`} className="px-4 py-3 space-y-1.5">
             <div className="flex flex-wrap items-baseline gap-2">
+              {d.can_obsolete && <input type="checkbox" checked={sel.includes(p.id)} onChange={() => toggle(p.id)} aria-label={`Select ${p.title}`}
+                data-testid={`problem-select-${p.id.replace(/[^\w-]/g, "-")}`} className="self-center" />}
               <span className="text-sm text-amber-200 font-medium">{p.title}</span>
               {p.resident_name && <span className="text-sm text-nex-silver">· {p.resident_name}</span>}
               {p.resident_id && <OpenResidentButton residentId={p.resident_id} name={p.resident_name} testid={`open-resident-problem-${p.id}`} />}
