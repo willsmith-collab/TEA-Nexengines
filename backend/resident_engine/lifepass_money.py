@@ -9,6 +9,8 @@ from pydantic import BaseModel, Field
 from finance_engine.common import C as FC, derive_balances
 from finance_engine.paychecks import PaycheckIn, Split
 from finance_engine.paychecks import build as build_paychecks
+from finance_engine.paychecks_owed import CreateIn as OwedIn, owed_rows
+from finance_engine.paychecks_owed import build as build_owed
 from finance_engine.savings import RequestIn, ReviewIn
 from finance_engine.savings import build as build_savings
 
@@ -27,6 +29,7 @@ class PaycheckAppIn(BaseModel):
     gross_amount: float = Field(gt=0)
     split: Optional[Split] = None
     notes: str = ""
+    line_id: Optional[str] = None
 
 
 class WithdrawIn(BaseModel):
@@ -46,6 +49,37 @@ def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/lp", tags=["life-pass-money"])
     pay, sav = build_paychecks(db, get_user), build_savings(db, get_user)
     submit_paycheck, submit_request = ep(pay, "submit_paycheck"), ep(sav, "submit_request")
+    owed_create = ep(build_owed(db, get_user), "create_one")
+
+    async def _prefill(rid: str) -> Optional[dict]:
+        rows = [x for x in await owed_rows(db, [rid]) if not x["legacy"]]
+        if not rows:
+            return None
+        x = rows[-1]  # oldest invoice line still waiting for a paycheck
+        return {"line_id": x["line_id"], "invoice_number": x["invoice_number"], "vendor_name": x["vendor_name"], "pay_period_start": x["period_start"],
+                "pay_period_end": x["period_end"], "employer": x["vendor_name"], "gross_amount": x["line_pay"], "split": x["split"],
+                "locked": ["gross_amount", "rent", "case_management"], "waiting": len(rows)}
+
+    async def _from_invoice(res: dict, body: PaycheckAppIn) -> dict:
+        row = next((x for x in await owed_rows(db, [res["id"]]) if x["line_id"] == body.line_id and not x["legacy"]), None)
+        if not row:
+            raise HTTPException(status_code=409, detail="This invoice paycheck was already logged. Reload.")
+        split = {k: round(v, 2) for k, v in (body.split or Split(**row["split"])).model_dump().items()}
+        if abs(round(body.gross_amount, 2) - row["line_pay"]) > 0.005:
+            raise HTTPException(status_code=422, detail=f"The check amount comes from the invoice (${row['line_pay']:,.2f}) and can't be changed")
+        for k, label in (("rent", "Rent"), ("case_management", "Case management")):
+            if abs(split[k] - row["split"][k]) > 0.005:
+                raise HTTPException(status_code=422, detail=f"{label} is set from the invoice (${row['split'][k]:,.2f}) and can't be changed")
+        if split.get("loan"):
+            raise HTTPException(status_code=422, detail="Only Cash in Hand can be moved — to Savings or Tithe")
+        doc = await owed_create(line_id=row["line_id"], body=OwedIn(split=Split(**split)), user=resident_actor(res))
+        await db[FC["paychecks"]].update_one({"id": doc["id"]}, {"$set": {"source_app": "life_pass_app"}})
+        return doc
+
+    @r.get("/portal/resident/financials/paycheck-prefill")
+    async def paycheck_prefill(token: Optional[str] = None):
+        res = await token_resident(db, token)
+        return {"prefill": await _prefill(res["id"])}
     approve, deny, void = ep(sav, "approve_request"), ep(sav, "deny_request"), ep(sav, "void_request")
 
     async def _paychecks(rid: str, limit: int = 100) -> list:
@@ -89,6 +123,10 @@ def build(db, get_user) -> APIRouter:
     @r.post("/portal/resident/financials/paychecks", status_code=201)
     async def report_paycheck(body: PaycheckAppIn, token: Optional[str] = None):
         res = await token_resident(db, token)
+        if body.line_id:
+            doc = await _from_invoice(res, body)
+            doc.pop("history", None)
+            return {"ok": True, "paycheck": doc}
         split = body.split or Split(checking=body.gross_amount)
         notes = body.notes.strip() or ("" if body.split else "Reported from the Life Pass app — staff set the split when verifying")
         doc = await submit_paycheck(body=PaycheckIn(resident_id=res["id"], pay_period_start=body.pay_period_start, pay_period_end=body.pay_period_end,

@@ -323,7 +323,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_fin_01", "Resident Ledger",     "LIVE",             "live",   "book-open",       "Append-only resident financial ledger with derived balances",                  "fin_ledger",  "/admin",                       1, 0),
         ("cap_fin_02", "Paycheck Intake",     "LIVE",             "live",   "wallet",          "Resident paycheck self-reporting and split verification",                       "fin_paychecks", "/admin",                     1, 0),
         ("cap_fin_03", "Savings and Withdrawals", "LIVE",         "live",   "piggy-bank",      "Resident savings balances and withdrawal approval workflow",                    "fin_savings", "/admin",                       1, 0),
-        ("cap_fin_review", "Paycheck Review", "LIVE",             "live",   "copy-check",      "Paychecks owed to residents from vendor invoices, plus flagged duplicates to keep, edit, correct or void", "fin_paycheck_review", "/admin", 1, 0),
+        ("cap_fin_review", "Paycheck Review", "LIVE",             "live",   "copy-check",      "Who is paid through our invoices, who logs their own paychecks and who is missing this week — plus paychecks owed from invoices and flagged duplicates", "fin_paycheck_review", "/admin", 1, 0),
         ("cap_fin_04", "Penalties",           "LIVE",             "live",   "gavel",           "NCN, breach, restitution and forfeiture ledger",                            "fin_penalties", "/admin",                     1, 0),
         ("cap_fin_05", "Landlord Invoicing",  "LIVE",             "live",   "file-text",       "Labor and landlord invoice management with automated pay-date calculation",    "fin_invoicing", "/admin",                     1, 0),
         ("cap_fin_06", "Case Session Payouts", "LIVE",            "live",   "hand-coins",      "Staff payouts for facilitating case management and life-skills sessions",      "fin_session_payouts", "/admin",               1, 0),
@@ -898,6 +898,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         lp_out         = await safe_count(db.re_campus_checkouts, {"returned_at": None, "left_at": {"$gte": (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()}})
         pillar_review  = await safe_count(db.re_pillar_assignments, {"status": "resident_submitted", "archived": {"$ne": True}, "resident_id": {"$in": _active_ids}})
         from finance_engine.obligations import summarize_obligations
+        from finance_engine.pay_source import metric as _pay_source_metric
         from finance_engine.session_payouts import payout_summary
         fin_po   = await payout_summary(db)
         fin_rent = await summarize_obligations(db, "rent_roll", "rent_roll", "payment")
@@ -992,6 +993,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_re_incidents": {"metric": f"{re_inc} OPEN / ESCALATED", "is_live": True},
             "cap_fin_01": {"metric": pill(fin_rows, "ledger row"),   "is_live": True},
             "cap_fin_02": {"metric": f"{fin_pc_pending} TO VERIFY",   "is_live": True},
+            "cap_fin_review": {"metric": await _pay_source_metric(db),  "is_live": True},
             "cap_fin_03": {"metric": f"{fin_sv_pending} PENDING",     "is_live": True},
             "cap_fin_04": {"metric": f"{fin_pen_open} OPEN",          "is_live": True},
             "cap_18": {"metric": pill(distributions, "distribution"),"is_live": distributions > 0},

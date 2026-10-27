@@ -3340,6 +3340,16 @@ api.include_router(_par_memos.build(db, get_current_user, _par_memo_sms, send_ad
 @app.on_event("startup")
 async def _par_memos_startup():
     await _par_memos.startup(db)
+    await _pay_source.startup(db)
+
+
+from finance_engine import pay_source as _pay_source  # noqa: E402
+
+
+async def _pay_source_sms(phone: str, name: str, rid: str, body: str, actor_email) -> dict:
+    return await sms_engine.send(recipient_phone=normalize_e164(phone), recipient_name=name, recipient_user_id=rid, recipient_kind="resident",
+                                 message_body=body, category="paycheck_reminder", related_entity={"type": "pay_source", "id": rid}, actor_email=actor_email)
+api.include_router(_pay_source.build(db, get_current_user, _pay_source_sms))  # /api/fin/pay-source
 
 # Central Scheduler — sch_* collections (/api/sch/*)
 from sch_engine import build_sch_portals, build_sch_router, startup as _sch_startup

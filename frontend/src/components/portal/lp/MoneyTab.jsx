@@ -48,28 +48,48 @@ function Withdraw({ api, savings, onDone }) {
 const SPLIT = [["tithe", "Tithe"], ["rent", "Rent"], ["case_management", "Case management"], ["savings", "Savings"], ["checking", "Cash in Hand"]];
 const blankPay = () => ({ pay_period_start: "", pay_period_end: "", employer: "", gross_amount: "", split: { tithe: "", rent: "", case_management: "", savings: "", checking: "" } });
 
+const LOCKED = ["rent", "case_management"];
+const str = (v) => (v ? String(v) : "");
+
 function LogPaycheck({ api, onDone }) {
   const [f, setF] = useState(blankPay);
   const [busy, setBusy] = useState(false);
+  const [pre, setPre] = useState(null);
+  useEffect(() => {
+    api.get("/portal/resident/financials/paycheck-prefill").then(({ prefill: p }) => {
+      if (!p) return;
+      setPre(p);
+      setF({ pay_period_start: p.pay_period_start, pay_period_end: p.pay_period_end, employer: p.employer, gross_amount: String(p.gross_amount),
+        split: { tithe: "", savings: "", rent: str(p.split.rent), case_management: str(p.split.case_management), checking: str(p.split.checking) } });
+    }).catch(() => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const lock = !!pre;
   const placed = Object.values(f.split).reduce((a, v) => a + (Number(v) || 0), 0);
   const left = Math.round(((Number(f.gross_amount) || 0) - placed) * 100) / 100;
   const send = async (e) => {
     e.preventDefault(); setBusy(true);
     try {
       const split = Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0]));
-      await api.post("/portal/resident/financials/paychecks", { ...f, gross_amount: Number(f.gross_amount), split });
+      await api.post("/portal/resident/financials/paychecks", { ...f, gross_amount: Number(f.gross_amount), split, ...(lock ? { line_id: pre.line_id } : {}) });
       toast.success("Paycheck logged — staff will verify it"); setF(blankPay()); onDone();
     } catch (err) { toast.error(lpErr(err)); } finally { setBusy(false); }
   };
   return (
     <form onSubmit={send} className="space-y-3" data-testid="money-paycheck-form">
+      {lock && (
+        <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm space-y-1" data-testid="money-paycheck-prefill">
+          <div className="text-emerald-200">From invoice #{pre.invoice_number} · {pre.vendor_name}</div>
+          <div className="text-xs text-white/60">The check amount, Rent and Case management come from the invoice. You can move Cash in Hand to Savings or Tithe.</div>
+          <button type="button" className="text-xs text-white/50 underline" data-testid="money-paycheck-not-invoice" onClick={() => { setPre(null); setF(blankPay()); }}>This is a different paycheck</button>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs text-white/50">Period start<input type="date" className={input} required value={f.pay_period_start} onChange={(e) => setF({ ...f, pay_period_start: e.target.value })} data-testid="money-paycheck-start" /></label>
-        <label className="text-xs text-white/50">Period end<input type="date" className={input} required value={f.pay_period_end} onChange={(e) => setF({ ...f, pay_period_end: e.target.value })} data-testid="money-paycheck-end" /></label>
+        <label className="text-xs text-white/50">Period start<input type="date" className={input} required readOnly={lock} value={f.pay_period_start} onChange={(e) => setF({ ...f, pay_period_start: e.target.value })} data-testid="money-paycheck-start" /></label>
+        <label className="text-xs text-white/50">Period end<input type="date" className={input} required readOnly={lock} value={f.pay_period_end} onChange={(e) => setF({ ...f, pay_period_end: e.target.value })} data-testid="money-paycheck-end" /></label>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <input className={input} placeholder="Employer" value={f.employer} onChange={(e) => setF({ ...f, employer: e.target.value })} data-testid="money-paycheck-employer" />
-        <input className={input} type="number" min="0.01" step="0.01" placeholder="Total take-home $" required value={f.gross_amount} onChange={(e) => setF({ ...f, gross_amount: e.target.value })} data-testid="money-paycheck-gross" />
+        <input className={input} placeholder="Employer" readOnly={lock} value={f.employer} onChange={(e) => setF({ ...f, employer: e.target.value })} data-testid="money-paycheck-employer" />
+        <input className={input} type="number" min="0.01" step="0.01" placeholder="Total take-home $" required readOnly={lock} value={f.gross_amount} onChange={(e) => setF({ ...f, gross_amount: e.target.value })} data-testid="money-paycheck-gross" />
       </div>
       <div className={`${card} space-y-2`}>
         <div className="flex justify-between text-sm"><span className={h2}>Where every dollar goes</span>
@@ -77,7 +97,8 @@ function LogPaycheck({ api, onDone }) {
         {SPLIT.map(([k, label]) => (
           <label key={k} className="flex items-center gap-3 text-sm">
             <span className="flex-1">{label}</span>
-            <input className={`${input} !w-32 text-right`} type="number" min="0" step="0.01" placeholder="0.00" value={f.split[k]}
+            <input className={`${input} !w-32 text-right ${lock && LOCKED.includes(k) ? "opacity-60" : ""}`} type="number" min="0" step="0.01" placeholder="0.00" value={f.split[k]}
+              readOnly={lock && LOCKED.includes(k)}
               onChange={(e) => setF({ ...f, split: { ...f.split, [k]: e.target.value } })} data-testid={`money-paycheck-split-${k}`} />
           </label>
         ))}

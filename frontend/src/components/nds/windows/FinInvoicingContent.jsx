@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { FileText, Building2 } from "lucide-react";
 import InvoicesView from "@/components/nds/windows/finance/InvoicesView";
 import VendorsView from "@/components/nds/windows/finance/VendorsView";
@@ -7,9 +7,10 @@ import FinVendorDetail from "@/components/nds/windows/finance/FinVendorDetail";
 
 const VIEWS = [["invoices", "Invoices", FileText], ["vendors", "Vendors", Building2]];
 
-export default function FinInvoicingContent() {
+export default function FinInvoicingContent({ win }) {
   const [view, setView] = useState("invoices");
-  const [selected, setSelected] = useState(null);
+  const [selected, setSelected] = useState(win?.payload?.invoiceId ? { kind: "invoice", id: win.payload.invoiceId } : null);
+  useEffect(() => { if (win?.payload?.invoiceId) setSelected({ kind: "invoice", id: win.payload.invoiceId }); }, [win?.payload?.invoiceId, win?.payload?.nonce]);
 
   if (selected?.kind === "invoice") return <FinInvoiceDetail invoiceId={selected.id} onBack={() => setSelected(null)} />;
   if (selected?.kind === "vendor") return <FinVendorDetail vendorId={selected.id} onBack={() => setSelected(null)} onOpenInvoice={(id) => setSelected({ kind: "invoice", id })} />;

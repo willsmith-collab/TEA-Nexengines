@@ -5,7 +5,7 @@ import { finApi } from "@/lib/financeApi";
 import { Chip, ErrorBox, FinRoster, Loading, PAYCHECK_CHIP, useLoad, useView } from "@/components/nds/windows/finance/parts";
 import FinPaycheckDetail from "@/components/nds/windows/finance/FinPaycheckDetail";
 
-export default function FinPaycheckContent() {
+export default function FinPaycheckContent({ win }) {
   const [view, setView] = useView("paycheck_view");
   const [selected, setSelected] = React.useState(null);
   const [state, load] = useLoad(() => Promise.all([finApi.get("/residents", { status: view }), finApi.get("/paychecks")])
@@ -16,6 +16,11 @@ export default function FinPaycheckContent() {
     }), [view]);
 
   const { openWindow } = useFloatingWindows();
+  const focusId = win?.payload?.residentId;
+  useEffect(() => {
+    const r = focusId && state.data?.residents?.find((x) => x.id === focusId);
+    if (r) setSelected(r);
+  }, [focusId, win?.payload?.nonce, state.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = useCallback(() => load(), [load]);
   useEffect(() => { window.addEventListener("fin:paycheck-logged", refresh); return () => window.removeEventListener("fin:paycheck-logged", refresh); }, [refresh]);
   if (selected) return <FinPaycheckDetail resident={selected} onBack={() => { setSelected(null); load(); }} />;
