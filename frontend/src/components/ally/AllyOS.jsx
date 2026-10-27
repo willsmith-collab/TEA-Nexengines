@@ -7,6 +7,7 @@ import { apiClient, useAuth } from "@/lib/auth";
 import { useAllyCurrent } from "@/lib/allyContext";
 import { readScreen } from "./screen";
 import BuildList, { PromptBox } from "./BuildList";
+import { ScopeToggle, TraceCard } from "./Trace";
 
 const err = (e) => e?.response?.data?.detail || "Ally couldn't answer right now";
 const MODES = [["fix", "Fix or improve", Wrench], ["ask", "Ask a question", MessageCircleQuestion], ["list", "Build List", ListChecks]];
@@ -20,6 +21,7 @@ function Options({ m, onPick, picked }) {
           <div className="flex items-center gap-2"><span className="text-sm text-slate-100 font-medium">{o.title}</span>
             {m.recommended === o.id && <span data-testid={`ally-recommended-${o.id}`} className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[9px] uppercase tracking-[0.14em]">Recommended</span>}</div>
           <div className="text-xs text-slate-300 mt-1">{o.how}</div>
+          {o.where && <div className="text-[11px] text-amber-200/90 mt-1">Change made in: {o.where}</div>}
           <div className="text-[11px] text-slate-500 mt-1">Tradeoff: {o.tradeoff}</div>
         </button>))}
       {m.why && <p className="text-[11px] text-slate-400">{m.why}</p>}
@@ -27,7 +29,7 @@ function Options({ m, onPick, picked }) {
   );
 }
 
-function Chat({ mode, getScreen, onSaved, msgs, setMsgs, pick, setPick }) {
+function Chat({ mode, getScreen, onSaved, msgs, setMsgs, pick, setPick, scope, setScope }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef(null);
@@ -35,23 +37,28 @@ function Chat({ mode, getScreen, onSaved, msgs, setMsgs, pick, setPick }) {
   const problem = msgs.filter((m) => m.role === "user").map((m) => m.content).join(" / ");
   const send = async () => {
     const q = text.trim(); if (!q) return;
-    const next = [...msgs, { role: "user", content: q }]; setMsgs(next); setText(""); setBusy(true); setPick(null);
+    const next = [...msgs, { role: "user", content: q, scope }]; setMsgs(next); setText(""); setBusy(true); setPick(null);
     const screen = getScreen();
     try {
-      const { data } = await apiClient.post("/ally/chat", { mode, screen, messages: next.map(({ role, content }) => ({ role, content: content.slice(0, 4000) })) });
+      const { data } = await apiClient.post("/ally/chat", { mode, scope, screen, messages: next.map(({ role, content }) => ({ role, content: content.slice(0, 4000) })) });
       const content = mode === "ask" ? data.answer : [data.reply, data.question].filter(Boolean).join(" ");
-      setMsgs([...next, { role: "ally", content, ...(mode === "fix" ? { options: data.options, recommended: data.recommended, why: data.why, engine: data.engine } : {}) }]);
+      setMsgs([...next, { role: "ally", content, scope: data.scope, trace: data.trace, ...(mode === "fix" ? { options: data.options, recommended: data.recommended, why: data.why, engine: data.engine } : {}) }]);
     } catch (e) { toast.error(err(e)); setMsgs(next); } finally { setBusy(false); }
   };
   const choose = async (m, o) => {
     setPick({ id: o.id, msg: m, option: o, prompt: null }); setBusy(true);
     const screen = getScreen();
-    try { const { data } = await apiClient.post("/ally/prompt", { screen, problem, option: o }); setPick({ id: o.id, msg: m, option: o, prompt: data.prompt }); }
+    try {
+      const { data } = await apiClient.post("/ally/prompt", { screen, problem, option: o, scope: m.scope || "screen", trace: m.trace || {} });
+      setPick({ id: o.id, msg: m, option: o, prompt: data.prompt });
+    }
     catch (e) { toast.error(err(e)); setPick(null); } finally { setBusy(false); }
   };
   const save = async () => {
     try {
-      await apiClient.post("/ally/build-list", { screen: getScreen(), engine: pick.msg.engine || "Platform", problem, option: pick.option, prompt: pick.prompt });
+      const plat = pick.msg.scope === "platform";
+      await apiClient.post("/ally/build-list", { screen: getScreen(), engine: (plat && pick.msg.trace?.root_cause?.engine) || pick.msg.engine || "Platform", problem,
+        option: pick.option, prompt: pick.prompt, scope: pick.msg.scope || "screen", trace: plat ? pick.msg.trace : {} });
       toast.success("Saved to the build list"); setPick({ ...pick, saved: true }); onSaved();
     } catch (e) { toast.error(err(e)); }
   };
@@ -61,7 +68,9 @@ function Chat({ mode, getScreen, onSaved, msgs, setMsgs, pick, setPick }) {
       <div className="space-y-3" data-testid={`ally-${mode}-thread`}>
         {msgs.map((m, i) => (
           <div key={i} className={m.role === "user" ? "flex justify-end" : ""}>
-            <div className={`max-w-[92%] text-sm whitespace-pre-wrap rounded-lg px-3 py-2 ${m.role === "user" ? "bg-brand-cyan/15 text-slate-100" : "bg-white/[0.04] text-slate-200"}`} data-testid={`ally-msg-${m.role}-${i}`}>{m.content}</div>
+            <div className={`max-w-[92%] text-sm whitespace-pre-wrap rounded-lg px-3 py-2 ${m.role === "user" ? "bg-brand-cyan/15 text-slate-100" : "bg-white/[0.04] text-slate-200"}`} data-testid={`ally-msg-${m.role}-${i}`}>
+              {m.scope && <span data-testid={`ally-msg-scope-${i}`} className="block mb-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-slate-500">{m.scope === "platform" ? "Platform" : "Screen"}</span>}{m.content}</div>
+            {m.role === "ally" && m.scope === "platform" && <TraceCard trace={m.trace} testid={`ally-trace-${i}`} />}
             {m.options?.length > 0 && <div className="mt-2"><Options m={m} picked={pick?.msg === m ? pick : null} onPick={(o) => choose(m, o)} /></div>}
           </div>))}
         {busy && <div className="flex items-center gap-2 text-xs text-slate-400" data-testid="ally-thinking"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Ally is thinking…</div>}
@@ -75,11 +84,15 @@ function Chat({ mode, getScreen, onSaved, msgs, setMsgs, pick, setPick }) {
           </div>)}
         <div ref={end} />
       </div>
-      <div className="flex gap-2 sticky bottom-0 bg-[#0b0f1f] pt-2">
+      <div className="sticky bottom-0 bg-[#0b0f1f] pt-2 space-y-1.5">
+      <div className="flex items-center gap-2 text-[10px] text-slate-500"><ScopeToggle scope={scope} setScope={setScope} testid={`ally-${mode}-scope`} />
+        <span>{scope === "platform" ? "Traces it across every engine" : "Just this screen — fastest"}</span></div>
+      <div className="flex gap-2">
         <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
           placeholder={mode === "fix" ? "e.g. The paychecks list is hard to scan…" : "e.g. Why is Money out higher than last week?"} data-testid={`ally-${mode}-input`}
           className="flex-1 resize-none rounded-md bg-navy-950 border border-white/10 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-brand-cyan/60" />
         <button type="button" disabled={busy || !text.trim()} onClick={send} data-testid={`ally-${mode}-send`} className="px-3 rounded-md border border-brand-cyan/50 text-brand-cyan hover:bg-brand-cyan/10 disabled:opacity-40"><Send className="h-4 w-4" /></button>
+      </div>
       </div>
     </div>
   );
@@ -97,6 +110,7 @@ export default function AllyOS() {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState("fix");
   const [tick, setTick] = useState(0);
+  const [scope, setScope] = useState("platform");
   const [threads, setThreads] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem("ally_threads")) || EMPTY; } catch { return EMPTY; }
   });
@@ -134,8 +148,8 @@ export default function AllyOS() {
                 className={`flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 rounded font-mono text-[10px] uppercase tracking-[0.14em] transition-colors ${mode === k ? "bg-brand-cyan/15 text-brand-cyan" : "text-slate-400 hover:text-slate-200"}`}>
                 <Icon className="h-3.5 w-3.5" />{l}</button>))}
           </div>
-          <div className={mode === "fix" ? "" : "hidden"}><Chat mode="fix" getScreen={getScreen} onSaved={() => setTick((n) => n + 1)} {...thread("fix")} /></div>
-          <div className={mode === "ask" ? "" : "hidden"}><Chat mode="ask" getScreen={getScreen} onSaved={() => {}} {...thread("ask")} /></div>
+          <div className={mode === "fix" ? "" : "hidden"}><Chat mode="fix" getScreen={getScreen} onSaved={() => setTick((n) => n + 1)} scope={scope} setScope={setScope} {...thread("fix")} /></div>
+          <div className={mode === "ask" ? "" : "hidden"}><Chat mode="ask" getScreen={getScreen} onSaved={() => {}} scope={scope} setScope={setScope} {...thread("ask")} /></div>
           {mode === "list" && <BuildList tick={tick} />}
         </SheetContent>
       </Sheet>

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, Check, Copy, Layers, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { apiClient } from "@/lib/auth";
+import { TraceCard } from "./Trace";
 
 export const copy = (t) => navigator.clipboard.writeText(t).then(() => toast.success("Copied — paste it to the agent")).catch(() => toast.error("Couldn't copy"));
 const err = (e) => e?.response?.data?.detail || "Something went wrong";
@@ -24,7 +25,8 @@ function Item({ x, first, last, onMove, onChanged }) {
       <div className="flex items-start gap-2">
         <div className="flex-1 min-w-0">
           <div className="text-sm text-slate-100 leading-snug">{x.problem}</div>
-          <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500 mt-0.5">{day(x.created_at)} · {x.screen?.title}{x.option?.title ? ` · ${x.option.title}` : ""}</div>
+          <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500 mt-0.5">{day(x.created_at)} · {x.screen?.title}{x.option?.title ? ` · ${x.option.title}` : ""}
+            {x.scope === "platform" && <span data-testid={`ally-item-platform-${x.id}`} className="ml-1.5 text-amber-300">· Platform</span>}</div>
         </div>
         {!x.done && <div className="flex flex-col">
           <button type="button" disabled={first} onClick={() => onMove(-1)} data-testid={`ally-item-up-${x.id}`} className="p-0.5 text-slate-500 hover:text-slate-200 disabled:opacity-20"><ArrowUp className="h-3.5 w-3.5" /></button>
@@ -37,6 +39,7 @@ function Item({ x, first, last, onMove, onChanged }) {
         <button type="button" onClick={() => act(() => apiClient.patch(`/ally/build-list/${x.id}`, { done: !x.done }))} data-testid={`ally-item-done-${x.id}`} className="inline-flex items-center gap-1 text-emerald-300 hover:underline">{x.done ? <><RotateCcw className="h-3 w-3" /> Reopen</> : <><Check className="h-3 w-3" /> Mark done</>}</button>
         <button type="button" onClick={() => window.confirm("Delete this item?") && act(() => apiClient.delete(`/ally/build-list/${x.id}`))} data-testid={`ally-item-delete-${x.id}`} className="inline-flex items-center gap-1 text-red-300 hover:underline"><Trash2 className="h-3 w-3" /> Delete</button>
       </div>
+      {open && x.trace && <TraceCard trace={x.trace} testid={`ally-item-trace-${x.id}`} />}
       {open && <PromptBox text={x.prompt} testid={`ally-item-promptbox-${x.id}`} />}
     </li>
   );
