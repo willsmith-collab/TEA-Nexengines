@@ -5,8 +5,10 @@ import { FIX_GUIDES } from "@/lib/fixGuides";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 import { ListTools, sortRows } from "@/components/nds/ListTools";
+import { ClearedRow, MarkObsolete } from "@/components/nds/ProblemObsolete";
 
 const GET = { name: (p) => p.resident_name || p.title, date: (p) => p.since };
+const GET_CLEARED = { name: (c) => c.snapshot?.resident_name || c.snapshot?.title, date: (c) => c.cleared_at };
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/problems`;
 const when = (v) => (v ? String(v).slice(0, 10) : "");
@@ -17,6 +19,7 @@ export default function OpsProblemsContent() {
   const [code, setCode] = useState("");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("urgent");
+  const [view, setView] = useState("open");
   const load = () => axios.get(API, { headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } }).then((r) => setD(r.data)).catch(() => setD({ problems: [], counts: {}, total: 0, error: true }));
   useEffect(() => {
     load();
@@ -26,10 +29,21 @@ export default function OpsProblemsContent() {
     return () => { clearInterval(t); evs.forEach((e) => window.removeEventListener(e, load)); };
   }, []);
   if (!d) return <div className="p-6 flex items-center gap-2 text-nex-muted text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>;
+  const changed = () => { load(); window.dispatchEvent(new Event("problems:changed")); };
+  const dropOpen = (pid) => setD((x) => {
+    const p = x.problems.find((y) => y.id === pid);
+    if (!p) return x;
+    return { ...x, problems: x.problems.filter((y) => y.id !== pid), total: x.total - 1, counts: { ...x.counts, [p.code]: (x.counts[p.code] || 1) - 1 } };
+  });
+  const cleared = d.cleared || [];
+  const showCleared = view === "cleared" && d.can_obsolete;
+  const clearedCounts = cleared.reduce((a, c) => ({ ...a, [c.code]: (a[c.code] || 0) + 1 }), {});
   const rows = sortRows(d.problems.filter((p) => !code || p.code === code), GET, sort, q);
+  const crows = sortRows(cleared.filter((c) => !code || c.code === code), GET_CLEARED, sort, q);
+  const counts = showCleared ? clearedCounts : d.counts;
   const chip = (k, label, n) => (
     <button key={k || "all"} type="button" onClick={() => setCode(k)} data-testid={`problems-filter-${k || "all"}`} aria-pressed={code === k}
-      className={`px-2.5 py-1 rounded-full border font-mono text-[9px] tracking-[0.16em] uppercase transition-colors ${code === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{label} · {n}</button>
+      className={`px-2.5 py-1 rounded-full border font-mono text-[9px] tracking-[0.16em] uppercase transition-colors ${code === k && (k || !showCleared) ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>{label} · {n}</button>
   );
   return (
     <div data-testid="problems-inbox" className="p-5 space-y-4">
@@ -41,9 +55,19 @@ export default function OpsProblemsContent() {
       {d.error && <p data-testid="problems-error" className="text-sm text-red-300">Couldn't load problems. Press refresh to try again.</p>}
       <ListTools prefix="problems" q={q} setQ={setQ} sort={sort} setSort={setSort} get={GET} />
       <div className="flex flex-wrap gap-1.5">
-        {chip("", "All", d.total)}
-        {Object.entries(d.counts).sort((a, b) => b[1] - a[1]).map(([k, n]) => chip(k, FIX_GUIDES[k]?.title || k, n))}
+        <span onClickCapture={() => setView("open")}>{chip("", "All", d.total)}</span>
+        {Object.entries(counts).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([k, n]) => chip(k, FIX_GUIDES[k]?.title || k, n))}
+        {d.can_obsolete && (
+          <button type="button" onClick={() => { setView("cleared"); setCode(""); }} data-testid="problems-filter-cleared" aria-pressed={showCleared}
+            className={`px-2.5 py-1 rounded-full border font-mono text-[9px] tracking-[0.16em] uppercase transition-colors ${showCleared ? "border-sky-400 text-sky-300 bg-sky-500/10" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>Cleared as obsolete · {cleared.length}</button>
+        )}
       </div>
+      {showCleared ? (
+        <ul className="border border-white/10 rounded-sm divide-y divide-white/5" data-testid="problems-cleared-list">
+          {crows.map((c) => <ClearedRow key={c.key} c={c} onRestored={changed} onRefresh={load} />)}
+          {!crows.length && <li data-testid="problems-cleared-empty" className="p-8 text-center text-sm text-nex-muted">Nothing cleared as obsolete.</li>}
+        </ul>
+      ) : (
       <ul className="border border-white/10 rounded-sm divide-y divide-white/5">
         {rows.map((p) => (
           <li key={p.id} data-testid={`problem-${p.id}`} className="px-4 py-3 space-y-1.5">
@@ -54,11 +78,14 @@ export default function OpsProblemsContent() {
               <span className="ml-auto font-mono text-[10px] text-nex-muted">{when(p.since)}</span>
             </div>
             {p.detail && <div className="text-xs text-nex-muted">{p.detail}</div>}
-            <HowToFix code={p.code} ctx={{ ...p.ctx, problemId: p.id }} details={`${p.title} · ${p.resident_name || ""} · ${p.detail}`} testid={`problem-fix-${p.id.replace(/[^\w-]/g, "-")}`} />
+            <HowToFix code={p.code} ctx={{ ...p.ctx, problemId: p.id }} details={`${p.title} · ${p.resident_name || ""} · ${p.detail}`} testid={`problem-fix-${p.id.replace(/[^\w-]/g, "-")}`}>
+              {d.can_obsolete && <MarkObsolete problem={p} testid={`problem-fix-${p.id.replace(/[^\w-]/g, "-")}`} onCleared={(pid) => { dropOpen(pid); changed(); }} onRefresh={load} />}
+            </HowToFix>
           </li>
         ))}
         {!rows.length && <li data-testid="problems-empty" className="p-8 text-center text-sm text-nex-muted">Nothing open here. Nice work.</li>}
       </ul>
+      )}
     </div>
   );
 }

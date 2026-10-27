@@ -19,6 +19,7 @@ STAFF_PERMS = {
     "move_people": "Move people — add a staff member, partner or resident as another type (both records stay linked)",
     "defer_dues": "Defer dues — see weekly rent & case management and defer a week off a resident's total",
     "manage_loans": "Line of Credit — add to a resident's line of credit and record repayments (in a sit-down session)",
+    "problems_obsolete": "Clear problems as obsolete — hide a stale Problems Inbox item for one record, and restore it (never changes money, documents or scores)",
     "pay_source_pins": "Paycheck Review pins — pin a resident to Invoiced or Self-logs on the pay source board (grouping only, never money)",
     "move_money": "Move money — on a resident's Financial page: move between buckets, add to / pay down line of credit, hand out cash, pay bills on their behalf",
     "sms_view_log": "View SMS log — see every text sent, skipped or failed (phone numbers masked unless they can also manage SMS)",

@@ -119,8 +119,8 @@ async def money(db, user: dict, only: set | None = None) -> dict:
         return {"value": await db.re_incidents.count_documents(q), "sub": f"{await db.re_incidents.count_documents({'status': 'escalated'})} escalated"}
 
     async def problems():
-        from problems import collect  # noqa: PLC0415
-        items = await collect(db)
+        from problems import visible  # noqa: PLC0415
+        items = await visible(db)
         old = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
         return {"value": len(items), "sub": f"{sum(1 for x in items if x.get('since') and str(x['since']) < old)} older than 7 days"}
 

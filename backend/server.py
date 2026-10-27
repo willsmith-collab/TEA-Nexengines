@@ -3341,6 +3341,8 @@ api.include_router(_par_memos.build(db, get_current_user, _par_memo_sms, send_ad
 async def _par_memos_startup():
     await _par_memos.startup(db)
     await _pay_source.startup(db)
+    from problems_obsolete import startup as _pob_startup  # noqa: PLC0415
+    await _pob_startup(db)
 
 
 from finance_engine import pay_source as _pay_source  # noqa: E402

@@ -6,8 +6,8 @@ import { FIX_GUIDES } from "@/lib/fixGuides";
 import { FIX_FLOWS } from "@/lib/fixFlows";
 
 /** "How to fix" under any flag: written numbered steps, a Take me there button, and an AI explanation for anything unusual. */
-export function HowToFix({ code, ctx = {}, details = "", testid }) {
-  const g = FIX_GUIDES[code];
+export function HowToFix({ code, ctx = {}, details = "", testid, children }) {
+  const g = FIX_GUIDES[code] || (children ? { title: "This problem", steps: [] } : null);
   const [open, setOpen] = useState(false);
   const [ai, setAi] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -47,6 +47,7 @@ export function HowToFix({ code, ctx = {}, details = "", testid }) {
             {!ai && <button type="button" disabled={busy} onClick={ask} data-testid={`${id}-explain`}
               className="inline-flex items-center gap-1 px-2.5 py-1 border border-white/15 text-nex-muted font-mono text-[9px] tracking-[0.16em] uppercase rounded-sm hover:text-nex-silver disabled:opacity-50">
               {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />} Explain this case</button>}
+            {children}
           </div>
         </div>
       )}

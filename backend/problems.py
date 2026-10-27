@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 
+from problems_obsolete import ObsoleteIn, RestoreIn  # noqa: F401
 from resident_engine.lifepass import _due_at
 
 ACTIVE = {"status": {"$ne": "archived"}}
@@ -71,6 +72,13 @@ async def collect(db) -> list:
     return out
 
 
+async def visible(db) -> list:
+    """Open problems minus the ones a super admin marked obsolete (for that exact record)."""
+    from problems_obsolete import cleared_keys, key_of  # noqa: PLC0415
+    hidden = await cleared_keys(db)
+    return [x for x in await collect(db) if key_of(x) not in hidden]
+
+
 ORDER = ["system_glitch", "checkout_overdue", "paycheck_flagged", "paycheck_duplicate", "waterfall_break", "advance_missing_info", "invoice_overpaid", "clearinghouse_flagged", "pillar_review",
          "pillar_overdue", "conduct_low", "agreement_unsigned", "no_pin"]
 _count = {}
@@ -80,7 +88,7 @@ async def open_count(db) -> int:
     """Cached count for the desktop card metric (60s)."""
     import time  # noqa: PLC0415
     if _count.get("exp", 0) < time.time():
-        _count.update(n=len(await collect(db)), exp=time.time() + 60)
+        _count.update(n=len(await visible(db)), exp=time.time() + 60)
     return _count["n"]
 
 
@@ -98,14 +106,34 @@ def build(db, get_user) -> APIRouter:
         return {"ok": True}
 
     @r.get("")
-    async def problems(user=Depends(get_user)):  # noqa: ARG001
-        rows = await collect(db)
+    async def problems(user=Depends(get_user)):
+        import problems_obsolete as ob  # noqa: PLC0415
+        live = await collect(db)
+        hidden = await ob.cleared_keys(db)
+        rows = [x for x in live if ob.key_of(x) not in hidden]
         rows.sort(key=lambda x: str(x.get("since") or ""), reverse=True)
         rows.sort(key=lambda x: ORDER.index(x["code"]) if x["code"] in ORDER else len(ORDER))
         counts = {}
         for x in rows:
             counts[x["code"]] = counts.get(x["code"], 0) + 1
-        return {"problems": rows, "counts": counts, "total": len(rows)}
+        out = {"problems": rows, "counts": counts, "total": len(rows), "can_obsolete": ob.can(user)}
+        if out["can_obsolete"]:
+            out["cleared"] = await ob.cleared_view(db, {ob.key_of(x) for x in live})
+        return out
+
+    @r.post("/obsolete")
+    async def mark_obsolete(body: ObsoleteIn, user=Depends(get_user)):
+        import problems_obsolete as ob  # noqa: PLC0415
+        doc = await ob.clear(db, user, await collect(db), body)
+        _count.clear()
+        return doc
+
+    @r.post("/obsolete/restore")
+    async def restore_obsolete(body: RestoreIn, user=Depends(get_user)):
+        import problems_obsolete as ob  # noqa: PLC0415
+        doc = await ob.restore(db, user, body)
+        _count.clear()
+        return {**doc, "still_open": any(ob.key_of(x) == doc["key"] for x in await collect(db))}
 
     @r.get("/duplicate/{pid}")
     async def duplicate(pid: str, user=Depends(get_user)):  # noqa: ARG001

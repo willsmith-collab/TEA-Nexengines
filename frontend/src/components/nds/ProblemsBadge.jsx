@@ -12,7 +12,8 @@ export function ProblemsBadge() {
       .then((r) => setN(r.data.total)).catch(() => {});
     load();
     const t = setInterval(load, 60000);
-    return () => clearInterval(t);
+    window.addEventListener("problems:changed", load);
+    return () => { clearInterval(t); window.removeEventListener("problems:changed", load); };
   }, []);
   if (n === null) return null;
   return (
