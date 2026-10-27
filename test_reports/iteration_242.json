@@ -1,0 +1,24 @@
+{
+  "summary": "Ally OS Platform mode tested end-to-end. Backend 17/17 pytest passed: partner 403 on chat/prompt/build-list, fix+platform returns trace{appears_on, root_cause{engine,where,why}, connected[]} and options with 'where', screen scope returns old shape (no trace/where), default scope 'screen', ask+platform returns {answer, scope, trace}, invalid scope 422, platform prompt has the 'Appears on', 'Root cause' and 'Connected engines' sections, screen prompt works, build-list stores scope plus a cleaned-up trace (extra keys dropped, garbage root_cause becomes empty strings, connected lists only dicts, engine cut to 60 chars), screen save gives trace null, done toggle, combine, delete then a second delete returns 404. Resident digest masking checked against the DB: only 'T. Q. (id test-vid)' plus counts and balances, no name/phone/email. UI (SA /admin): launcher opens the panel; Platform is selected by default in the Fix and Ask toggles; a Platform send shows the scope labels, trace card (appears/root/connected) and 3 options with 'Change made in:'; picking an option gives a prompt with all 3 sections; save works; the Build List item shows the Platform tag and a trace card after Agent prompt; Screen mode sends without trace or 'Change made in:'. Cleanup: every TEST item and the one UI-saved item were deleted, so the build list is back to its 18 real items.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "/api/ally/chat (platform)", "issue": "The LLM sometimes lists the root-cause engine again under 'connected' (e.g. root Finance Engine, connected includes Finance Engine). Cosmetic. Could be filtered in _trace or asked for in PLATFORM_SYS."}
+  ]},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_ally_platform.py", "/app/backend/tests/test_ally_platform_mask.py", "/app/test_reports/pytest/ally_platform.xml"],
+  "action_items": [
+    "Optional: drop connected entries whose engine equals root_cause.engine, or tell the model not to repeat it",
+    "Optional PII hardening: _ctx keeps context.resident_name and the raw screen text, which holds full resident names (desk ticker showed 'TEST_Video QA' and it was echoed in the trace). The resident digest is masked, but names on screen still reach the LLM in both scopes. This is how screen mode already worked; mask names if the requirement covers all LLM context."
+  ],
+  "critical_code_review_comments": [
+    "ally.py _ctx keep-list includes 'resident_name', so the full name goes to the LLM in both modes. REDACT only covers SSN, phone, DOB and email, not names.",
+    "Scope state is shared between the Fix and Ask tabs (one useState in AllyOS), so changing it in one tab changes the other. Fine if intended.",
+    "Scope isn't saved across reloads; it resets to platform, which matches the requirement.",
+    "PUT /build-list/order does one update per id with no check that the ids exist. Fine at this scale."
+  ],
+  "updated_files": ["/app/backend/tests/test_ally_platform.py", "/app/backend/tests/test_ally_platform_mask.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None kept. TEST_ build-list items and one UI-saved item (7735735b...) were created and deleted. 18 real items untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login UI: /admin/login, click 'Staff', then signin-identifier and signin-pin (type the PIN), then signin-submit. Each LLM call takes about 10-20s. test_ally_platform.py makes about 6 LLM calls including combine. The build-list delete confirm uses window.confirm, so you need a dialog handler (import asyncio, or use page.on('dialog', lambda d: d.accept()) in sync form)."
+}

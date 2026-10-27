@@ -121,7 +121,8 @@ def _ctx(s: Screen) -> str:
 def _trace(t) -> dict:
     t = t if isinstance(t, dict) else {}
     rc = t.get("root_cause") if isinstance(t.get("root_cause"), dict) else {}
-    con = [c for c in (t.get("connected") or []) if isinstance(c, dict)][:6]
+    con = [c for c in (t.get("connected") or []) if isinstance(c, dict)
+           and str(c.get("engine") or "").strip().lower() != str(rc.get("engine") or "").strip().lower()][:6]
     return {"appears_on": str(t.get("appears_on") or "")[:300],
             "root_cause": {k: str(rc.get(k) or "")[:600] for k in ("engine", "where", "why")},
             "connected": [{"engine": str(c.get("engine") or "")[:60], "how": str(c.get("how") or "")[:300]} for c in con]}
