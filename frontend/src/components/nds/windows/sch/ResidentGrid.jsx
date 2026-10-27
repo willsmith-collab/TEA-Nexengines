@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { addDays, format } from "date-fns";
 import { AlertTriangle, CalendarPlus } from "lucide-react";
 import { schApi, schErr } from "@/lib/schApi";
+import { useSchChanged } from "@/components/nds/windows/sch/SchWindows";
 import { btnGold } from "@/components/nds/windows/finance/parts";
 
 const SRC = { work: ["Work", "border-sky-400/50 bg-sky-500/10 text-sky-100"], calendar: ["Calendar", "border-violet-400/50 bg-violet-500/10 text-violet-100"],
@@ -11,6 +12,17 @@ const ymd = (iso) => iso.slice(0, 10);
 const hm = (iso) => iso.slice(11, 16);
 const hourOf = (iso) => Number(iso.slice(11, 13));
 export const MAX_BOOK = 25;
+
+/** A wall-clock time in America/New_York as a real Date, whatever the browser's time zone. */
+const etDate = (day, hour) => {
+  const [y, m, d] = day.split("-").map(Number);
+  let t = Date.UTC(y, m - 1, d, hour + 5);
+  for (let i = 0; i < 2; i += 1) {
+    const h = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(new Date(t)));
+    t += (hour - h) * 3600000;
+  }
+  return new Date(t);
+};
 
 const Item = ({ it }) => {
   const [label, cls] = SRC[it.source] || SRC.event;
@@ -38,12 +50,14 @@ export default function ResidentGrid({ anchor, dayMode, residentIds, onBook }) {
   const start = dayMode ? format(anchor, "yyyy-MM-dd") : cols[0].key;
   const end = dayMode ? start : cols[6].key;
   const ids = residentIds.join(",");
+  const [tick, setTick] = useState(0);
+  useSchChanged(useCallback(() => { setTick((n) => n + 1); setCells([]); setRows([]); }, []));
   useEffect(() => {
     if (!ids) { setD({ residents: [] }); return; }
-    setD(null); setErr(null);
+    setErr(null);
     schApi.get("/resident-grid", { resident_ids: ids, start, end }).then(setD).catch((e) => setErr(schErr(e)));
-  }, [ids, start, end]);
-  useEffect(() => { setCells([]); }, [start, end, dayMode]);
+  }, [ids, start, end, tick]);
+  useEffect(() => { setCells([]); setRows([]); }, [start, end, dayMode]);
   if (!ids) return <p data-testid="sch-grid-empty" className="p-6 text-sm text-nex-muted">Pick residents (or a quick group) in the filters to compare their schedules side by side.</p>;
   if (err) return <p data-testid="sch-grid-error" className="p-6 text-sm text-red-300">{err}</p>;
   if (!d) return <p data-testid="sch-grid-loading" className="p-6 text-sm text-nex-muted">Loading schedules…</p>;
@@ -54,8 +68,9 @@ export default function ResidentGrid({ anchor, dayMode, residentIds, onBook }) {
   const pickedResidents = [...new Set([...rows, ...cells.map((k) => k.split("|")[0])])];
   const book = () => {
     const first = cells.map((k) => k.split("|")[1]).sort()[0];
-    const startAt = first ? new Date(first.length > 10 ? `${first}:00:00` : `${first}T09:00:00`) : new Date(dayMode ? `${start}T09:00:00` : `${start}T09:00:00`);
+    const startAt = first ? etDate(first.slice(0, 10), first.length > 10 ? Number(first.slice(11, 13)) : 9) : etDate(start, 9);
     onBook(pickedResidents, startAt);
+    setCells([]); setRows([]);
   };
   const over = pickedResidents.length > MAX_BOOK;
   return (

@@ -57,7 +57,7 @@ export default function ResidentMultiPicker({ value, onChange }) {
           <li key={r.id}>
             <label className="flex items-center gap-2 px-2 py-1.5 cursor-pointer hover:bg-white/[0.03]">
               <input type="checkbox" checked={sel.has(r.id)} onChange={() => onChange(sel.has(r.id) ? value.filter((x) => x !== r.id) : [...value, r.id])} data-testid={`sch-respick-row-${r.id}`} className="accent-[#d4a017]" />
-              <span className="min-w-0"><span className="block text-white/90 truncate">{r.name}</span><span className="block text-[10px] text-nex-muted truncate">{r.house} · Phase {r.phase}</span></span>
+              <span className="min-w-0"><span className="block text-white/90 truncate">{r.name}</span><span className="block text-[10px] text-nex-muted truncate">Phase {r.phase} · {r.house}</span></span>
             </label>
           </li>
         ))}

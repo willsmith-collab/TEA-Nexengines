@@ -33,7 +33,7 @@ function query(view, anchor, f, me) {
 
 /** Scheduler calendar. With residentId: locked to that resident (no filters, no cards, no tasks). */
 export default function SchCalendarContent({ residentId }) {
-  const [view, setViewState] = useState(() => schPref.get("view", "month"));
+  const [view, setViewState] = useState(() => { const v = schPref.get("view", "month"); return residentId && v === "grid" ? "month" : v; });
   const setView = (v) => { schPref.set("view", v); setViewState(v); };
   const [anchor, setAnchor] = useState(new Date());
   const me = useAuth().user?.id;
@@ -69,7 +69,7 @@ export default function SchCalendarContent({ residentId }) {
   if (meta.loading && !meta.data) return <Loading testid="sch-loading" />;
   if (meta.error) return <ErrorBox testid="sch-error" error={meta.error} onRetry={reloadMeta} />;
   const events = evs.data?.events || [];
-  const title = view === "month" ? format(anchor, "MMMM yyyy") : view === "grid" && gridDay ? format(anchor, "EEEE, MMM d, yyyy") : view === "week" || view === "grid" ? `Week of ${format(weekRange(anchor)[0], "MMM d, yyyy")}` : format(anchor, "EEEE, MMM d, yyyy");
+  const title = view === "month" ? format(anchor, "MMMM yyyy") : view === "grid" && gridDay ? format(anchor, "EEEE, MMM d, yyyy") : view === "grid" ? `Week of ${format(addDays(anchor, -((anchor.getDay() + 6) % 7)), "MMM d, yyyy")}` : view === "week" ? `Week of ${format(weekRange(anchor)[0], "MMM d, yyyy")}` : format(anchor, "EEEE, MMM d, yyyy");
   const names = Object.fromEntries([...meta.data.staff, ...meta.data.partners].map((p) => [p.id, p.name]));
   if (ct.compact && (ct.deck || ct.tab !== "calendar")) {
     const wk = week.data?.events || [];
@@ -128,7 +128,7 @@ export default function SchCalendarContent({ residentId }) {
             ))}
           </div>
         )}
-        <span data-testid="sch-count" className="text-xs text-nex-muted">{evs.loading ? "Loading…" : `${events.length} event${events.length === 1 ? "" : "s"}`}</span>
+        <span data-testid="sch-count" className={`text-xs text-nex-muted ${view === "grid" ? "hidden" : ""}`}>{evs.loading ? "Loading…" : `${events.length} event${events.length === 1 ? "" : "s"}`}</span>
         {!locked && <button type="button" onClick={() => openTaskForm(openWindow, { date: format(view === "month" ? new Date() : anchor, "yyyy-MM-dd") })} data-testid="sch-new-task" className={`${btnGold} ml-auto inline-flex items-center gap-1`}><ListTodo className="h-3 w-3" /> New task</button>}
         <button type="button" onClick={() => newEvent()} data-testid="sch-new" className={`${btnGold} ${locked ? "ml-auto" : ""} inline-flex items-center gap-1`}><Plus className="h-3 w-3" /> New event</button>
       </div>

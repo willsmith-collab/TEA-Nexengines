@@ -40,13 +40,14 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=403, detail="Staff only")
         res = await _active(user)
         props = {p["id"]: p.get("name") or p["id"] async for p in db.re_properties.find({}, {"_id": 0, "id": 1, "name": 1})}
+        cm_ids = list({x["case_manager_id"] for x in res if x.get("case_manager_id")})
+        cm_names = {u["id"]: u.get("name") or u.get("email") async for u in db.users.find({"id": {"$in": cm_ids}}, {"_id": 0, "id": 1, "name": 1, "email": 1})}
         rows, houses, cms, phases = [], {}, {}, {}
         for x in sorted(res, key=lambda y: _name(y).lower()):
             pid = (x.get("housing") or {}).get("property_id")
             cm = x.get("case_manager") or {}
-            cmk = x.get("case_manager_id") or cm.get("email") or cm.get("name")
             row = {"id": x["id"], "name": _name(x), "house": props.get(pid, "No house") if pid else "No house", "phase": x.get("current_phase") or "I",
-                   "case_manager": cm.get("name") or ("Assigned" if cmk else "No case manager")}
+                   "case_manager": cm_names.get(x.get("case_manager_id")) or cm.get("name") or cm.get("email") or "No case manager"}
             rows.append(row)
             houses.setdefault(row["house"], []).append(x["id"])
             cms.setdefault(row["case_manager"], []).append(x["id"])
@@ -64,7 +65,10 @@ def build(db, get_user) -> APIRouter:
         allowed = user.get("allowed_resident_ids")
         if allowed is not None and any(i not in allowed for i in ids):
             raise HTTPException(status_code=403, detail="You can only view residents assigned to you")
-        d0, d1 = date.fromisoformat(start), date.fromisoformat(end)
+        try:
+            d0, d1 = date.fromisoformat(start), date.fromisoformat(end)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="start and end must be YYYY-MM-DD") from None
         if (d1 - d0).days > 31 or d1 < d0:
             raise HTTPException(status_code=422, detail="Date range must be 0–31 days")
         lo = datetime(d0.year, d0.month, d0.day, tzinfo=ET)

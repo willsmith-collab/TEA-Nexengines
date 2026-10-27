@@ -1,0 +1,49 @@
+{
+  "summary": "Scheduler multi-resident picker (Step 1) + resident Grid with group booking/payouts (Step 2). Backend: 15/16 pytest passed in the new test_sch_resident_grid.py. Picker: only active residents, rows and groups correct, partner gets 0, resident role 403. Grid: merges work, calendar and event items; an imported calendar item shows once, as the event; ET offsets correct (-04:00); conflict and unconfirmed flags right; archived ids come back in 'dropped'; >31 days 422; partner 403; resident 403; 49 ids in 0.12s. Booking: a 3-resident case_management booking makes one event, the audit note 'group booking · 3 residents' and 3 payout rows (75/31.25/43.75, pending, unique payout_key). Reschedule and re-save add no rows. Removing a resident adds 1 negative reversal; cancel reverses the rest (net 0). Non-CM events make no payouts; 26 residents get 422; partner booking 403; single-resident booking and the resident_id filter still work. FAILED: removing a resident and adding them back leaves that resident's net payout at 0. UI (SA desktop): picker chips, search, select-all-shown, clear, count and row checkboxes all work. The selection survives closing and reopening the window through sessionStorage, and nex_user_layouts is untouched. Grid week and day views, the items, conflict and unconfirmed tags, 'Free' cells, sticky first column, horizontal scroll, prev/next/today (day steps in day mode), Book with prefilled residents and time, and the over-25 message plus disabled Book all work. Problems count stayed at 115. Partner UI: picker shows 0 residents and the grid shows its empty message. Found 1 regression and 3 grid UX/timezone bugs (see action items).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PUT /api/sch/events/{id} (sch_engine/payouts.py sync_payouts)", "issue": "Remove a resident from a case_management event, then add them back: no new payout row is created, so the resident's net payout is $0 when it should be +$75. The new row reuses payout_key f'{event}:{rid}', which already exists from the reversed original, and $setOnInsert turns the upsert into a no-op. Fix: when the original row was reversed, give the re-add its own key (for example a suffix with a counter or the reversal id).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/sch/resident-grid, POST /api/sch/events (partner)", "issue": "Partner + unassigned REAL resident (UUID id) returns 404 'Resident not found' from the roles.partner_resident_ok middleware, not the 403 in the spec. Non-UUID ids do get 403 from the endpoint. Still secure, but the status code is inconsistent."},
+      {"endpoint": "GET /api/sch/residents-picker", "issue": "Case-manager groups are keyed by label. Residents with a case_manager_id but no case_manager.name are all merged into one 'Assigned' chip (6 residents, possibly several different CMs). Key the group by cmk and resolve the CM name from users."},
+      {"endpoint": "GET /api/sch/resident-grid", "issue": "A bad start/end format (not YYYY-MM-DD) raises ValueError → 500. It should return 422."},
+      {"endpoint": "sch_engine/payouts.py", "issue": "week_key is taken from now() instead of the session date, and case_manager_id is the booking user. Confirm this matches what finance expects."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SchCalendarContent (resident file Calendar card, locked)", "issue": "REGRESSION: the view comes from the shared localStorage pref tea_sch_view. Once a user picks Grid on the main calendar, the resident file Calendar card opens in the Grid (Week/Day toggle, Book button) and no view button is highlighted. Fix: when locked && view==='grid', fall back to month (or don't read the shared pref when locked).", "selector": "[data-testid=sch-grid] inside resident-card-calendar", "priority": "HIGH"},
+      {"component": "ResidentGrid", "issue": "The grid does not refresh after a booking is saved ('Created 1 event(s)' toast shows, but the cells still say Free until the window is reopened). ResidentGrid needs to subscribe to useSchChanged, or take a reload key from the parent.", "selector": "[data-testid^=sch-grid-cell-]", "priority": "MEDIUM"},
+      {"component": "ResidentGrid book()", "issue": "Grid columns and hours are ET, but the prefilled start is new Date(`${day}T09:00:00`) in BROWSER-local time. With a UTC browser, a 09:00 pick was saved as 09:00Z, which shows as 05:00 ET in the grid. A day-mode pick at 10 AM against an existing 10:00 ET event got no conflict prompt because it was saved at 06:00 ET. Build the start as ET (e.g. date-fns-tz zonedTimeToUtc) and make the form show ET.", "selector": "[data-testid=sch-grid-book]", "priority": "MEDIUM"},
+      {"component": "ResidentGrid", "issue": "Row picks (sch-grid-rowpick) are not cleared after Book/save or when switching Week↔Day (cells are cleared). In testing, the next booking silently included a resident from the previous booking.", "selector": "[data-testid^=sch-grid-rowpick-]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Calendar window, Grid week mode", "issues": ["The title says 'Week of Oct 25, 2026' (Sunday, from weekRange) but the grid columns run Mon 26–Sun 1, and the grid fetches Mon–Sun.", "The 'N events' counter in the toolbar counts calendar events, not grid content, which is confusing in the grid.", "In the narrow sidebar, picker rows cut off 'house · Phase X', so the phase is hidden for long house names."]},
+      {"screen": "Picker chips", "issues": ["Turning off a chip removes all of its ids, including residents that are also in another chip that is still on (Phase I off after TEST_CM on → 0 selected). Acceptable, but the other chip then looks off."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_resident_grid.py", "/app/backend/tests/ui_seed_sch_grid.py", "/app/test_reports/pytest/pytest_sch_grid.xml"],
+  "action_items": [
+    "Fix sync_payouts re-add after removal: a re-added resident must get a fresh +75 row (unique key per live cycle)",
+    "Resident file Calendar (locked): never render the grid view; fall back to month when the stored pref is 'grid'",
+    "ResidentGrid: reload after save (useSchChanged) and clear row picks after booking and on mode change",
+    "Grid Book: build the prefilled start/end in America/New_York, not browser-local time",
+    "Grid week title should match the Mon–Sun columns",
+    "Optional: picker CM groups keyed by id, not the 'Assigned' label; resident-grid bad date → 422; consider 403 vs 404 for partners with real UUIDs"
+  ],
+  "critical_code_review_comments": [
+    "payouts.py: the payout_key reuse plus $setOnInsert blocks re-adding a resident (see the critical issue)",
+    "grid.py: imported ids are found with distinct() over all legacy sch_events on every request. Fine now (0.12s for 49 residents), but scope it to the residents/range as data grows",
+    "grid.py: multi-day items only show on their start day in week mode; day mode also misses items that started the day before",
+    "SchCalendarContent: the selection is read from sessionStorage in the useState initializer using `me`. If auth is not loaded on first render, the key becomes tea_sch_residents_undefined",
+    "events.py: the 25 cap is skipped on PUT when the event already has more than 25 residents (intentional), and the partner check exempts residents already on the event; both look correct"
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_resident_grid.py", "/app/backend/tests/ui_seed_sch_grid.py"],
+  "success_rate": {"backend": "94% (15/16)", "frontend": "~80% (core flows work; 1 regression + 3 grid bugs)"},
+  "seed_data_creation": "Temporary test-sch-a..d (active) + test-sch-x (archived) residents, plus a work schedule, a pending confirmation, 2 calendar items, 1 imported sch_event and a temp role=resident user test-sch-resuser (JWT minted for the 403 check). Everything was deleted afterwards (residents, events, payouts, audit, schedules, confirmations, calendar items, user); verified 0 left.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run `cd /app/backend && python -m pytest tests/test_sch_resident_grid.py -n0 -v` (it MUST run with -n0: module fixture seeds Mongo; xdist workers collide). UI seed: `python tests/ui_seed_sch_grid.py seed` / `clean`. SA UI login: /admin/login → click 'Staff' → signin-identifier, press_sequentially PIN into signin-pin, signin-submit. The partner UI login returned 401 in Playwright (API sign-in works), so set localStorage nex_token from the /api/auth/sign-in token and go to /admin. Calendar: nds-vertical-tab-scheduler_engine → nds-cap-pop-cap_sch_01; close with nds-floating-window-close-sch_calendar. CM chip for the seed: sch-respick-group-case_manager-TEST_CM-Grid. Resident file: nds-cap-pop-cap_00 → campus-residents-search → campus-resident-row-<id> → resident-card-calendar. The Playwright browser runs in UTC, which exposes the ET/local time bug."
+}
