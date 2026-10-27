@@ -78,7 +78,8 @@ if RESEND_API_KEY:
 # Mongo
 mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ["DB_NAME"]]
+from test_accounts import FilteredDB  # noqa: E402
+db = FilteredDB(client[os.environ["DB_NAME"]])  # test residents (re_residents.is_test) are filtered out of every read, in one place
 
 # SMS engine (SMSGate Cloud) — silent no-op until SMS_ENABLED=true and creds present
 from sms_engine import SmsNotificationEngine, template_new_lead_alert, normalize_e164
@@ -3335,6 +3336,19 @@ async def _par_memo_sms(phone: str, body: str, uid: str) -> dict:
     return await sms_engine.send(recipient_phone=normalize_e164(phone), recipient_name=None, recipient_user_id=uid, recipient_kind="partner",
                                  message_body=body, category="partner_memo", related_entity={"type": "partner_memo"}, sms_alerts_enabled=True)
 api.include_router(_par_memos.build(db, get_current_user, _par_memo_sms, send_admin_sms_alert))  # /api/par/memos
+
+
+@app.on_event("startup")
+async def _test_accounts_startup():
+    import asyncio as _aio  # noqa: PLC0415
+    import test_accounts as _ta  # noqa: PLC0415
+    await _ta.refresh(db)
+    await db._raw.re_residents.create_index("is_test")
+    _aio.get_event_loop().create_task(_ta.refresher(db))
+
+
+from test_accounts_api import build as _build_test_accounts  # noqa: E402
+api.include_router(_build_test_accounts(db, get_current_user))  # /api/re/test-accounts
 
 
 @app.on_event("startup")

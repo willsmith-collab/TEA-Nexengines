@@ -6,6 +6,7 @@ import { ArchiveViewChips, countViews, inView, normView } from "@/components/nds
 import { BulkArchiveBar } from "@/components/nds/BulkArchiveBar";
 import { StartSessionButton } from "@/components/nds/StartSessionButton";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { TestAccountsBar, TestBadge } from "@/components/nds/windows/resident/TestAccounts";
 
 const fullName = (r) => `${r.first_name} ${r.last_name}`;
 const byName = (a, b) => fullName(a).localeCompare(fullName(b));
@@ -63,7 +64,7 @@ function ResidentRow({ r, onOpen, checked, onCheck }) {
         className="flex-1 min-w-0 text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
         <div className="h-9 w-9 rounded-full grid place-items-center bg-nex-gold/15 text-nex-gold"><User2 className="h-4 w-4" /></div>
         <div className="flex-1 min-w-0">
-          <div className="text-nex-silver font-medium truncate">{fullName(r)}{r.preferred_name ? ` “${r.preferred_name}”` : ""}</div>
+          <div className="text-nex-silver font-medium truncate">{fullName(r)}{r.preferred_name ? ` “${r.preferred_name}”` : ""}{r.is_test && <TestBadge />}</div>
           <div className="font-mono text-[10px] tracking-[0.14em] uppercase text-nex-muted truncate">{r.housing_label || "No housing"}</div>
         </div>
         <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full border border-white/15 font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">Phase {r.current_phase}</span>
@@ -88,17 +89,18 @@ export default function CampusResidentContent({ win }) {
   const [sel, setSel] = useState([]);
   const [arch, setArch] = useState(null);
   const isSuper = useIsSuper();
+  const [showTests, setShowTests] = useState(false);
   useEffect(() => { reApi.get("/residents/archive/reasons").then(setArch).catch(() => {}); }, []);
   useEffect(() => { setSel([]); }, [rawView, attempt]);
   const toggle = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
   useEffect(() => {
     let alive = true;
-    reApi.get("/residents", { status: "all" })
+    reApi.get("/residents", { status: "all", ...(showTests ? { include_tests: true } : {}) })
       .then((d) => alive && setState({ loading: false, rows: d.residents, error: null }))
       .catch((e) => alive && setState({ loading: false, rows: [], error: { message: errMsg(e) } }));
     return () => { alive = false; };
-  }, [attempt]);
+  }, [attempt, showTests]);
 
   if (selected) {
     return <ResidentDetail residentId={selected} focus={focus?.residentId === selected ? focus : null} onBack={() => { setSelected(null); setAttempt((n) => n + 1); }} />;
@@ -113,6 +115,7 @@ export default function CampusResidentContent({ win }) {
 
   return (
     <div data-testid="campus-residents-content" className="flex flex-col h-full" style={{ minHeight: "460px" }}>
+      {isSuper && <TestAccountsBar show={showTests} setShow={setShowTests} onChanged={() => setAttempt((n) => n + 1)} />}
       <div className="px-5 pt-4 pb-3 border-b border-white/10 flex items-center gap-3">
         <div className="relative flex-1">
           <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-nex-muted" />

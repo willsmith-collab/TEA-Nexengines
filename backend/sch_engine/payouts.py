@@ -12,7 +12,8 @@ SOURCE, REVERSAL = "sch_case_session", "sch_case_session_reversal"
 
 async def sync_payouts(db, ev: dict, user: dict) -> None:
     from finance import CASE_SESSION_AGENCY_ID, CASE_SESSION_AMOUNT, CASE_SESSION_RESIDENT_SHARE  # noqa: PLC0415
-    want = set(ev.get("assigned_resident_ids") or []) if ev.get("event_type") in PAY_TYPES and ev.get("status") != "cancelled" else set()
+    from test_accounts import test_ids  # noqa: PLC0415
+    want = set(ev.get("assigned_resident_ids") or []) - test_ids() if ev.get("event_type") in PAY_TYPES and ev.get("status") != "cancelled" else set()
     rows = await db.case_session_payouts.find({"session_id": ev["id"], "source": {"$in": [SOURCE, REVERSAL]}}, {"_id": 0}).to_list(500)
     reversed_ids = {x.get("reversal_of") for x in rows if x["source"] == REVERSAL}
     live = {x["resident_id"]: x for x in rows if x["source"] == SOURCE and x["id"] not in reversed_ids}

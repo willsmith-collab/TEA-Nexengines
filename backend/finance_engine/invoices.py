@@ -1,5 +1,6 @@
 """fin_invoices + fin_invoice_lines — landlord/labor invoices: draft → submitted → approved → paid (or voided)."""
 import asyncio
+from test_accounts import _INCLUDE, include_tests
 from datetime import date
 from collections import defaultdict
 from typing import List, Optional
@@ -93,7 +94,11 @@ def build(db, get_user) -> APIRouter:
         return await db[line_c].find({"invoice_id": invoice_id}, {"_id": 0}).sort("created_at", 1).to_list(1000)
 
     async def _retotal(invoice_id: str) -> None:
-        total = round(sum(x["line_total"] for x in await _lines(invoice_id)), 2)
+        tok = include_tests(True)  # the stored total always covers every line; test lines are only hidden on read
+        try:
+            total = round(sum(x["line_total"] for x in await _lines(invoice_id)), 2)
+        finally:
+            _INCLUDE.reset(tok)
         await db[inv_c].update_one({"id": invoice_id}, {"$set": {"total_amount": total, "updated_at": now()}})
 
     async def _move(inv: dict, frm: str, to: str, fields: dict) -> dict:
@@ -183,7 +188,10 @@ def build(db, get_user) -> APIRouter:
     @r.get("/{iid}")
     async def get_invoice(iid: str, user=Depends(get_user)):  # noqa: ARG001
         inv = await get_or_404(db, "invoices", iid, "Invoice")
-        return {**(await _with_vendor([inv]))[0], "lines": await _lines(iid)}
+        lines = await _lines(iid)
+        hidden = await db._raw[line_c].count_documents({"invoice_id": iid}) - len(lines) if hasattr(db, "_raw") else 0
+        extra = {"test_lines_hidden": hidden, "total_amount": round(sum(x["line_total"] for x in lines), 2)} if hidden else {"test_lines_hidden": 0}
+        return {**(await _with_vendor([inv]))[0], "lines": lines, **extra}
 
     @r.post("/{iid}/lines", status_code=201)
     async def add_line(iid: str, body: LineIn, user=Depends(get_user)):  # noqa: ARG001

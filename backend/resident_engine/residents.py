@@ -128,7 +128,10 @@ def build(db, get_user) -> APIRouter:
         return {"ok": True, "vocation": (await db.re_residents.find_one({"id": rid}, {"_id": 0, "vocation": 1})).get("vocation")}
 
     @r.get("")
-    async def list_residents(status: str = Query("all"), q: str = "", user=Depends(get_user)):  # noqa: ARG001
+    async def list_residents(status: str = Query("all"), q: str = "", include_tests: bool = False, user=Depends(get_user)):  # noqa: ARG001
+        if include_tests and user.get("role") == "super_admin":
+            from test_accounts import include_tests as _inc  # noqa: PLC0415
+            _inc(True)  # 'Show test accounts' (super admin only) — this request only
         flt = {} if status == "all" else {"status": {"$ne": "active"}} if status == "inactive" else {"status": status}
         flt.update(resident_scope(user))
         docs = await db[C["residents"]].find(flt, {"_id": 0}).sort("last_name", 1).to_list(2000)

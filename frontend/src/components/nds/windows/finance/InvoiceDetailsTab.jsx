@@ -40,7 +40,7 @@ export default function InvoiceDetailsTab({ inv, reload, onDeleted }) {
           <div data-testid="fin-inv-detail-paydate" className="font-mono text-2xl text-nex-gold">{inv.pay_date}</div>
         </div>
         <div className="ml-auto grid grid-cols-3 gap-6 text-right">
-          <Field label="Total" testid="fin-inv-detail-total">{money(inv.total_amount)}</Field>
+          <Field label="Total" testid="fin-inv-detail-total">{money(inv.total_amount)}{inv.test_lines_hidden > 0 && <span data-testid="fin-inv-test-lines-note" className="ml-1.5 text-[10px] text-fuchsia-300">includes {inv.test_lines_hidden} test line{inv.test_lines_hidden === 1 ? "" : "s"} hidden</span>}</Field>
           <Field label="Paid" testid="fin-inv-detail-paid">{money(inv.paid_amount)}</Field>
           <Field label="Balance due" testid="fin-inv-detail-balance">{money(inv.balance_due)}</Field>
         </div>

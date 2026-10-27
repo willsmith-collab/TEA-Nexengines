@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { MovePersonButton } from "@/components/nds/MovePerson";
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { TestAccountBanner } from "@/components/nds/windows/resident/TestAccounts";
 import { ArrowLeft, Loader2, User2 } from "lucide-react";
 import { reApi, errMsg, INTAKE_LABEL, INTAKE_TONE } from "@/lib/residentApi";
 import { Pill } from "./ui";
@@ -63,6 +65,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
   useEffect(() => { load(); }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const refresh = () => { load(); onChanged?.(); };
+  const isSuper = useIsSuper();
   const [, tabLabel, Active] = tabs.find(([id]) => id === tab) || [];
   const cards = !Active;
   const scroller = React.useRef(null);
@@ -97,6 +100,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
                 <Pill tone={INTAKE_TONE[resident.intake_status || "not_started"]} data-testid="resident-detail-intake">Intake · {INTAKE_LABEL[resident.intake_status || "not_started"]}</Pill>
                 {docCount != null && <Pill tone="dim" data-testid="resident-detail-doc-count">{docCount} active doc{docCount === 1 ? "" : "s"}</Pill>}
               </div>
+              <TestAccountBanner resident={resident} isSuper={isSuper} onChanged={refresh} />
             </div>
             <MovePersonButton kind="resident" id={resident.id} onDone={refresh} />
             {resident.status === "active" && <StartSessionButton residentId={resident.id} name={`${resident.first_name} ${resident.last_name}`} />}
