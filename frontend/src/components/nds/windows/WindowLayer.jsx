@@ -52,6 +52,7 @@ import ReConductContent from "@/components/nds/windows/ReConductContent";
 import ReCaseNotesContent from "@/components/nds/windows/ReCaseNotesContent";
 import ReMemosContent from "@/components/nds/windows/ReMemosContent";
 import PartnerMemosContent from "@/components/nds/windows/partner/memos/PartnerMemosContent";
+import ResidentActionsContent from "@/components/nds/windows/finance/ResidentActionsContent";
 import PaycheckReviewContent from "@/components/nds/windows/finance/PaycheckReviewContent";
 import ReSaControlsContent from "@/components/nds/windows/ReSaControlsContent";
 import RePropertiesContent from "@/components/nds/windows/RePropertiesContent";
@@ -127,6 +128,7 @@ export const KIND_MAP = {
   re_lifepass: { Content: LifePassContent, kicker: "// RESIDENT · LIFE PASS" },
   re_memos: { Content: ReMemosContent, kicker: "// RESIDENT · MEMO BOARD" },
   par_memos: { Content: PartnerMemosContent, kicker: "// PARTNER · MEMOS" },
+  fin_resident_actions: { Content: ResidentActionsContent, kicker: "// FINANCE · RESIDENT ACTIONS" },
   fin_paycheck_review: { Content: PaycheckReviewContent, kicker: "// FINANCE · PAYCHECK REVIEW" },
   fix_duplicate: { Content: FixDuplicateContent, kicker: "// FIX IT WITH ME · DUPLICATE PAYCHECK" },
   fix_guided: { Content: FixGuidedContent, kicker: "// FIX IT WITH ME" },

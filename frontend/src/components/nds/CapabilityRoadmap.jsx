@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { useDemoMode } from "@/lib/demoMode";
 import MoveToDialog from "@/components/nds/MoveToDialog";
 import { capAction, capsForVertical, useIsSuperAdmin, usePlacedItems } from "@/lib/placement";
+import { migrateOrder } from "@/lib/residentActions";
 
 /** localStorage keys for operator preferences persisted per-browser. */
 const CUSTOM_PICKS_KEY = "nex_os_custom_picks_v1";
@@ -52,7 +53,7 @@ const CAP_CATEGORY = {
   cap_13: "comms",    cap_14: "content",   cap_15: "people",   cap_16: "data",
   cap_17: "financial",cap_18: "financial", cap_19: "financial",cap_20: "system",
   cap_21: "custom",   cap_22: "custom",    cap_23: "custom",   cap_24: "custom",
-  cap_25: "financial", cap_p1: "people", cap_p2: "ops", cap_p3: "content", cap_p4: "comms", cap_fin_01: "financial", cap_fin_02: "financial", cap_fin_03: "financial", cap_fin_04: "financial", cap_fin_05: "financial", cap_fin_06: "financial", cap_fin_07: "financial", cap_fin_08: "financial", cap_fin_09: "financial", cap_fin_10: "financial", cap_fin_11: "financial", cap_fin_12: "financial", cap_fin_13: "financial", cap_fin_14: "financial", cap_fin_15: "financial", cap_fin_16: "financial", cap_fin_17: "financial", cap_par_01: "people", cap_re_intake: "people", cap_re_portal_as: "content", cap_re_checkin: "people", cap_re_docs: "people", cap_re_sa: "system", cap_re_properties: "people", cap_re_room_assignments: "people", cap_re_incidents: "people", cap_par_02: "people", cap_par_03: "people", cap_par_04: "financial", cap_par_05: "system", cap_doc_01: "content", cap_doc_02: "content", cap_doc_03: "comms", cap_doc_04: "comms", cap_doc_05: "data", cap_sch_01: "ops", cap_sch_02: "ops", cap_sch_03: "data",
+  cap_25: "financial", cap_p1: "people", cap_p2: "ops", cap_p3: "content", cap_p4: "comms", cap_fin_res_actions: "financial", cap_fin_01: "financial", cap_fin_02: "financial", cap_fin_03: "financial", cap_fin_04: "financial", cap_fin_05: "financial", cap_fin_06: "financial", cap_fin_07: "financial", cap_fin_08: "financial", cap_fin_09: "financial", cap_fin_10: "financial", cap_fin_11: "financial", cap_fin_12: "financial", cap_fin_13: "financial", cap_fin_14: "financial", cap_fin_15: "financial", cap_fin_16: "financial", cap_fin_17: "financial", cap_par_01: "people", cap_re_intake: "people", cap_re_portal_as: "content", cap_re_checkin: "people", cap_re_docs: "people", cap_re_sa: "system", cap_re_properties: "people", cap_re_room_assignments: "people", cap_re_incidents: "people", cap_par_02: "people", cap_par_03: "people", cap_par_04: "financial", cap_par_05: "system", cap_doc_01: "content", cap_doc_02: "content", cap_doc_03: "comms", cap_doc_04: "comms", cap_doc_05: "data", cap_sch_01: "ops", cap_sch_02: "ops", cap_sch_03: "data",
 };
 
 /** Flat dollar price per tier. The row chip surfaces this so the client
@@ -168,7 +169,7 @@ export default function CapabilityRoadmap() {
     setGroup("all");
   }, [verticalId]);
 
-  const customSet = useMemo(() => new Set(customPicks), [customPicks]);
+  const customSet = useMemo(() => new Set(migrateOrder(customPicks)), [customPicks]);
   const GROUPS = useMemo(() => ({
     all:       null,
     financial: new Set(["financial"]),
@@ -183,7 +184,7 @@ export default function CapabilityRoadmap() {
   const [arr, setArr] = useState(null);
   const hiddenSet = useMemo(() => new Set(arr?.hidden || ops.layout.hidden || []), [arr, ops.layout]);
   const masterOrder = () => {
-    const src = ops.layout.order.length ? ops.layout.order : (customOrder || []);
+    const src = migrateOrder(ops.layout.order.length ? ops.layout.order : (customOrder || []));
     const rank = new Map(src.map((id, i) => [id, i]));
     caps.filter(freshPlaced).forEach((c) => rank.delete(c.id));
     return caps.map((c) => c.id).sort((a, b) => (rank.has(a) ? rank.get(a) : 1e9) - (rank.has(b) ? rank.get(b) : 1e9));
@@ -221,7 +222,7 @@ export default function CapabilityRoadmap() {
     // ...then, if the operator has drag-reordered the picker list, respect
     // that order. Ids missing from the saved order (e.g. new caps added by
     // an admin after the reorder) fall to the bottom in schema order.
-    const orderSrc = arr?.order || (ops.layout.order.length ? ops.layout.order : customOrder);
+    const orderSrc = migrateOrder(arr?.order || (ops.layout.order.length ? ops.layout.order : customOrder));
     if (!orderSrc || !orderSrc.length) return passing;
     const rank = new Map(orderSrc.map((id, i) => [id, i]));
     if (!arr) caps.filter(freshPlaced).forEach((c) => rank.delete(c.id));
@@ -631,6 +632,18 @@ function TierPriceChip({ tier, price, chip }) {
     >
       ${price?.toLocaleString?.() || price}
     </div>
+  );
+}
+
+/** A desk card rendered elsewhere (e.g. inside the Resident Actions folder): same tile, live badge, Pop and Full. */
+export function DeskCapTile({ cap }) {
+  const { capMetrics } = useNexOs();
+  const { fireTileAction, openTileEditor } = useNdsEditor();
+  const metric = capMetrics?.[cap.id];
+  return (
+    <CapabilityTile cap={cap} target={null} category={CATEGORIES[CAP_CATEGORY[cap.id] || "system"]} metric={metric}
+      isLive={metric?.is_live !== undefined ? metric.is_live : cap.tone === "live"} onEdit={openTileEditor}
+      onAction={() => fireTileAction({ kind: cap.modal_kind || "open_module", title: cap.label, description: cap.description, href: cap.href })} />
   );
 }
 

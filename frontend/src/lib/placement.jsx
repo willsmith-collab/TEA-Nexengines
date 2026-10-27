@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { apiClient, useAuth } from "@/lib/auth";
 import { useNexOs } from "@/lib/nexOs";
 import { useOps } from "@/lib/opsCards";
+import { groupResidentActions, isResidentActionChild } from "@/lib/residentActions";
 
 export const SYSTEM_CONSOLE_ID = "system_console";
 
@@ -50,14 +51,24 @@ export function usePlacedItems() {
   const vis = isSuperAdminUser(user) ? null : user?.visible_cards;
   return useMemo(() => {
     const all = [...(schema?.capabilities_template || []), ...CONSOLE_CAPS];
-    return all
-      .filter((c) => !ops.cards[c.id]?.deleted_at && (!vis || vis.includes(c.id)))
+    const notDeleted = (c) => !ops.cards[c.id]?.deleted_at;
+    return groupResidentActions(all, (c) => notDeleted(c) && (!vis || vis.includes(c.id)), notDeleted)
       .map((c) => {
         const cfg = ops.cards[c.id];
         return cfg?.vertical_id ? { ...c, vertical_id: cfg.vertical_id, placed_at: cfg.placed_at } : c;
       })
       .sort((a, b) => (a.placed_at || "").localeCompare(b.placed_at || ""));
   }, [schema, ops.cards, vis]);
+}
+
+/** The six cards inside the Resident Actions folder that this user may open. */
+export function useResidentActionCaps() {
+  const { schema } = useNexOs();
+  const ops = useOps();
+  const { user } = useAuth();
+  const vis = isSuperAdminUser(user) ? null : user?.visible_cards;
+  return useMemo(() => (schema?.capabilities_template || [])
+    .filter((c) => isResidentActionChild(c.id) && !ops.cards[c.id]?.deleted_at && (!vis || vis.includes(c.id))), [schema, ops.cards, vis]);
 }
 
 export const capsForVertical = (items, vid) => (vid === "all_engines"

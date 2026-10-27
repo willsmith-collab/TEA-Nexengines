@@ -61,6 +61,7 @@ const DEFAULT_SIZE = {
   re_case_notes: { w: 900, h: 760 },
   re_memos: { w: 900, h: 760 },
   par_memos: { w: 860, h: 760 },
+  fin_resident_actions: { w: 1000, h: 720 },
   re_lifepass: { w: 980, h: 760 },
   fin_paycheck_review: { w: 1040, h: 780 },
   re_sa_controls: { w: 1000, h: 780 },

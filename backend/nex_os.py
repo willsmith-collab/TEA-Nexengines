@@ -320,6 +320,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_20", "Retention Loops",        "WIP",              "wip",    "repeat",          "Auto-fired sequences — 6-month recall, upsell nudges, NPS surveys.",             "open_module", None,                           4, 640),
         ("cap_04", "Stripe Payments",        "LIVE IN SESSION",  "live",   "credit-card",     "Capture a payment against any customer or brief — routed through your Stripe account.", "fin_stripe_payments", "/admin/finance",           5, 850),
         ("cap_25", "Credit Billing",         "LIVE",             "live",   "coins",           "Log credit usage or record a credit purchase without leaving the board.",        "fin_credit_billing", "/admin/billing",               1, 40),
+        ("cap_fin_res_actions", "Resident Actions", "LIVE",           "live",   "folder-open",     "Everything you do for or about a resident: fund requests, paychecks, ledger, savings and penalties.", "fin_resident_actions", "/admin", 1, 0),
         ("cap_fin_01", "Resident Ledger",     "LIVE",             "live",   "book-open",       "Append-only resident financial ledger with derived balances",                  "fin_ledger",  "/admin",                       1, 0),
         ("cap_fin_02", "Paycheck Intake",     "LIVE",             "live",   "wallet",          "Resident paycheck self-reporting and split verification",                       "fin_paychecks", "/admin",                     1, 0),
         ("cap_fin_03", "Savings and Withdrawals", "LIVE",         "live",   "piggy-bank",      "Resident savings balances and withdrawal approval workflow",                    "fin_savings", "/admin",                       1, 0),
@@ -375,7 +376,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     ]
     vertical_of = {
         **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_notes", "cap_re_memos", "cap_re_lifepass", "cap_re_portal_as", "cap_re_conduct", "cap_ops_problems", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], "resident_engine"),
-        **dict.fromkeys(["cap_fin_01", "cap_fin_02", "cap_fin_review", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
+        **dict.fromkeys(["cap_fin_res_actions", "cap_fin_01", "cap_fin_02", "cap_fin_review", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
                          "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05", "cap_par_06"], "partner_engine"),
         **dict.fromkeys(["cap_sch_01", "cap_sch_02", "cap_sch_03"], SCH_VERTICAL_ID),
@@ -898,7 +899,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         lp_out         = await safe_count(db.re_campus_checkouts, {"returned_at": None, "left_at": {"$gte": (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()}})
         pillar_review  = await safe_count(db.re_pillar_assignments, {"status": "resident_submitted", "archived": {"$ne": True}, "resident_id": {"$in": _active_ids}})
         from finance_engine.obligations import summarize_obligations
-        from finance_engine.pay_source import metric as _pay_source_metric
+        from finance_engine.pay_source import board as _pay_source_board
         from finance_engine.session_payouts import payout_summary
         fin_po   = await payout_summary(db)
         fin_rent = await summarize_obligations(db, "rent_roll", "rent_roll", "payment")
@@ -911,6 +912,8 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             ("cap_fin_12", "TO PAY", "payroll", "approved", "total_net"),
             ("cap_fin_14", "PENDING", "agency_distributions", "pending", "amount"),
             ("cap_fin_17", "UNRECONCILED", "bank_ledger", "unreconciled", "amount"))]
+        _fund_pending = next(v["count"] for cid, _l, v in fin_wf if cid == "cap_fin_11")
+        _ps = (await _pay_source_board(db))["counts"]
         fin_ch_open    = await safe_count(db.fin_clearinghouse, {"status": "open"})
         fin_ch_flag    = await safe_count(db.fin_clearinghouse, {"status": "flagged"})
         from partner_engine.sponsorships import sponsorship_totals
@@ -993,7 +996,8 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
             "cap_re_incidents": {"metric": f"{re_inc} OPEN / ESCALATED", "is_live": True},
             "cap_fin_01": {"metric": pill(fin_rows, "ledger row"),   "is_live": True},
             "cap_fin_02": {"metric": f"{fin_pc_pending} TO VERIFY",   "is_live": True},
-            "cap_fin_review": {"metric": await _pay_source_metric(db),  "is_live": True},
+            "cap_fin_review": {"metric": f"{_ps['invoiced']} INVOICED · {_ps['self_logs']} SELF-LOGS · {_ps['missing']} MISSING", "is_live": True},
+            "cap_fin_res_actions": {"metric": _res_actions_summary(fin_pc_pending, fin_sv_pending + _fund_pending, fin_pen_open, _ps["missing"]), "is_live": True},
             "cap_fin_03": {"metric": f"{fin_sv_pending} PENDING",     "is_live": True},
             "cap_fin_04": {"metric": f"{fin_pen_open} OPEN",          "is_live": True},
             "cap_18": {"metric": pill(distributions, "distribution"),"is_live": distributions > 0},
@@ -1365,7 +1369,37 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
 # ============================================================
 # STARTUP — seed / migrate
 # ============================================================
+RESIDENT_ACTION_CAPS = ["cap_fin_11", "cap_fin_02", "cap_fin_review", "cap_fin_01", "cap_fin_03", "cap_fin_04"]
+RESIDENT_ACTIONS_ID = "cap_fin_res_actions"
+
+
+def _res_actions_summary(to_verify: int, pending: int, open_: int, missing: int) -> str:
+    parts = [f"{n} {label}" for n, label in ((to_verify, "to verify"), (pending, "pending"), (open_, "open"), (missing, "missing")) if n > 0]
+    return " · ".join(parts) or "All clear"
+
+
+def migrate_order(order: list) -> list:
+    """Saved card order: the Resident Actions folder takes the place of the first of its six cards; the others drop out."""
+    if not order or not any(c in RESIDENT_ACTION_CAPS for c in order):
+        return order
+    out, placed = [], RESIDENT_ACTIONS_ID in order
+    for c in order:
+        if c in RESIDENT_ACTION_CAPS:
+            if not placed:
+                out.append(RESIDENT_ACTIONS_ID)
+                placed = True
+            continue
+        out.append(c)
+    return out
+
+
+async def _migrate_resident_actions(db) -> None:
+    async for d in db.nex_user_layouts.find({"order": {"$in": RESIDENT_ACTION_CAPS}}, {"_id": 0, "user_id": 1, "order": 1}):
+        await db.nex_user_layouts.update_one({"user_id": d["user_id"]}, {"$set": {"order": migrate_order(d["order"]), "resident_actions_migrated_at": _now_iso()}})
+
+
 async def ensure_nex_os_schema(db) -> None:
+    await _migrate_resident_actions(db)
     existing = await db.nex_os_schema.find_one({"version": 1}, {"_id": 0})
     if not existing or existing.get("schema_version") != SCHEMA_VERSION:
         await db.nex_os_schema.replace_one({"version": 1}, _default_schema(), upsert=True)
