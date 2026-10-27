@@ -1,5 +1,6 @@
 # Test accounts (re_residents.is_test): SA preview/counts/flag API, list filtering, single-record bypass, partner scope, totals.
 # Expects the 4 Z- residents already FLAGGED (backfill done in iteration 245). Leaves them flagged.
+import json
 import os
 import uuid
 from datetime import datetime, timezone
@@ -108,7 +109,8 @@ def test_totals_exclude_z(sa):
     for p in ["/api/problems", "/api/fin/pay-source", "/api/sch/residents-picker", "/api/fin/residents", "/api/fin/recap"]:
         r = sa.get(f"{BASE}{p}", timeout=120)
         assert r.status_code == 200, p
-        assert not any(z in r.text for z in ZIDS), f"Z id leaked in {p}"
+        body = {k: v for k, v in r.json().items() if k != "cleared"}  # cleared[] lists the 'test account' audit records by design
+        assert not any(z in json.dumps(body) for z in ZIDS), f"Z id leaked in {p}"
 
 
 def test_problem_obsolete_records():

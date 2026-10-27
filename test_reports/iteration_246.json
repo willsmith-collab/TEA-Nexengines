@@ -1,0 +1,44 @@
+{
+  "summary": "Backend retest of the test-accounts fixes (from iteration 245). All 4 requested fixes pass. (1) GET /api/fin/recap: the org column again equals the pre-flag values (checking 858.55, loan 0, escrow -23518.06, program_fee 0, payout 0, payroll 2138.85). There are no Z- names or ids in recent[] for any scope. statement_rows now leaves out all 54 locked-statement lines that name Z- residents (net per bucket: loan -436, payroll +500, payout -200, checking -2, program_fee +125, escrow +175), so the 'all' column no longer counts them. The statement review compare also ignores them. (2) The 6 'test account' cleared records stay 'cleared' across 3 repeated GET /api/problems calls, with no new history entries, and appear in cleared[]. (3) Invoice detail with 1 hidden test line: total 100, paid 30, balance_due 70. (4) Room Assignments shows '45 HOUSED'. Regression counts all match (active 45->41, ledger 5908->5764, docs 1211->1138, partner assignments 11->9, agreement_unsigned 44->40, no_pin 37->36, conduct_low 16->15). Z- files open for SA (200). Partner gets 404 on all 4 Z- ids. The Life Pass portal works for a real resident. Paycheck Review, the schedule picker (41) and Mark obsolete -> restore all work. NEW REGRESSION caused by fix (2): when a resident is unflagged and then flagged again, PATCH /api/re/test-accounts/{rid} returns 500 (DuplicateKeyError). While the resident is unflagged, their real problems also stay hidden.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PATCH /api/re/test-accounts/{rid} {is_test:true} (test_accounts_api._obsolete_open_problems)", "issue": "Returns 500 with pymongo DuplicateKeyError on sys_problem_obsolete key_1 when re-flagging a resident who was unflagged earlier. Cause: the 'test account' records now stay status 'cleared' (resolve_fixed skips them), and the upsert filter {key, status: {$ne: 'cleared'}} matches nothing, so the upsert tries to insert a duplicate key. The flag, audit and refresh are written before the error, so data ends correct, but the UI switch shows an error. The same code runs for POST /confirm, so re-running the backfill on an already-cleared resident would also fail. Repro: PATCH Z-Tim (74490b99-...) is_test=false, then is_test=true -> 500. Fix: upsert on {key} only and skip if the record is already cleared with reason 'test account' (or catch DuplicateKeyError).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "PATCH /api/re/test-accounts/{rid} {is_test:false}", "issue": "Unflagging does not restore the 'test account' cleared records. After unflagging Z-Tim, his real agreement_unsigned and no_pin problems stay hidden (inbox total stays 101 instead of 103) because the records are still 'cleared', and resolve_fixed and cleared_view keep them forever. On unflag, restore (status 'restored' + history) the records with reason 'test account' for that resident."},
+      {"endpoint": "GET /api/fin/invoices (list)", "issue": "The list row still shows the raw total_amount and balance_due (150/150 for an invoice with a $50 hidden test line), while the detail shows 100. This was not part of the fix scope. Decide whether the list and by-status totals should be real-only."},
+      {"endpoint": "finance_engine/statements.statement_rows docstring", "issue": "The docstring says the cards 'count every line exactly as the PDF does, staff payroll and test lines included', but the code now skips is_test lines in cards mode too, so the trend and totals cards exclude Z- lines. Update the docstring, or decide which behaviour is intended."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [
+    "/app/backend/tests/test_test_accounts_retest.py",
+    "/app/backend/tests/stmt_test_lines_delta.py",
+    "/app/backend/tests/test_test_accounts.py",
+    "/app/backend/tests/test_problems_obsolete_bulk.py",
+    "/app/test_reports/pytest/pytest_test_accounts_retest.xml"
+  ],
+  "action_items": [
+    "Fix the 500 on re-flag: in _obsolete_open_problems, do not upsert with filter status != 'cleared'. Match on key only, skip records that are already cleared as 'test account', or catch DuplicateKeyError",
+    "On unflag (is_test=false), restore that resident's 'test account' cleared records so their real problems come back",
+    "Optional: make the invoice list row and by-status totals real-only when test lines are hidden; fix the statement_rows docstring"
+  ],
+  "critical_code_review_comments": [
+    "set_flag writes the flag, audit and refresh before _obsolete_open_problems, with no try/except, so a failure there gives a 500 even though the flag change succeeded",
+    "cleared_view returns 'test account' records unconditionally, even after the resident is unflagged, which makes them permanent",
+    "tests/test_problems_obsolete_bulk._restore_all restored ALL cleared records, including the 6 'test account' ones (I hit this during this run and reverted it in the DB). It now skips them"
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_test_accounts_retest.py (new)",
+    "/app/backend/tests/stmt_test_lines_delta.py (new helper)",
+    "/app/backend/tests/test_test_accounts.py (test_totals_exclude_z ignores cleared[] in /api/problems, which lists test-account audit records by design)",
+    "/app/backend/tests/test_problems_obsolete_bulk.py (_restore_all and the cleared-count asserts skip reason 'test account')"
+  ],
+  "success_rate": {"backend": "97% (55/56 across the retest, the 245 suite and the obsolete-bulk suite; the failure is the real re-flag 500 in test_test_accounts::test_unflag_then_reflag)", "frontend": "not tested (backend only)"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810; QA Partner qa.partner@theexchangealliance.org PIN 123456",
+  "seed_data_creation": "Temporary TEST_inv_testlines_0246 and TEST_inv_testlines_0001 invoices with their lines were created and deleted (0 TEST_ invoices left). One problem was marked obsolete with reason 'TEST_ retest 246' and then restored. A new portal token was issued for test-video-qa-0001. Z-Tim was unflagged and re-flagged during the tests. Final state: all 4 Z- residents are is_test=True, 6 'test account' records are cleared, raw fin_transactions is 5908. No money changes and no SMS.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && set -a && . ./.env && set +a && python -m pytest tests/test_test_accounts_retest.py tests/test_test_accounts.py tests/test_problems_obsolete_bulk.py -n0. test_unflag_then_reflag stays red until the DuplicateKeyError is fixed (it still ends flagged). After any run, check sys_problem_obsolete {reason:'test account', status:'cleared'} == 6.",
+  "rca of the issue": "Re-flag 500: test_accounts_api._obsolete_open_problems runs update_one({'key': k, 'status': {'$ne': 'cleared'}}, ..., upsert=True). Before the fix, resolve_fixed flipped these records to 'resolved', so the filter matched and updated them. Now they stay 'cleared', nothing matches, Mongo tries to insert a new document with the same key, and the unique index key_1 raises DuplicateKeyError -> 500. Repro: PATCH /api/re/test-accounts/74490b99-3db6-46ea-b815-2989fe133349 with {is_test:false}, then {is_test:true}."
+}

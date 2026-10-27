@@ -93,7 +93,10 @@ def build(db, get_user) -> APIRouter:
         ts, who = datetime.now(timezone.utc).isoformat(), {"id": user.get("id"), "name": user.get("name") or user.get("email")}
         for p in live:
             snap = {k: p.get(k) for k in ("title", "detail", "resident_name", "resident_id", "since")}
-            await raw[COLL].update_one({"key": key_of(p), "status": {"$ne": "cleared"}},
+            cur = await raw[COLL].find_one({"key": key_of(p)}, {"_id": 0, "status": 1})
+            if (cur or {}).get("status") == "cleared":
+                continue  # already hidden — nothing to add
+            await raw[COLL].update_one({"key": key_of(p)},
                                        {"$set": {"key": key_of(p), "problem_id": p["id"], "code": p["code"], "status": "cleared", "reason": "test account",
                                                  "cleared_by": who, "cleared_at": ts, "snapshot": snap},
                                         "$push": {"history": {"action": "cleared", "by": who, "at": ts, "reason": "test account"}}}, upsert=True)
@@ -115,6 +118,11 @@ def build(db, get_user) -> APIRouter:
         await ta.refresh(db)
         if body.is_test:
             await _obsolete_open_problems(user, [rid])
+        else:  # unflagged: its real problems come back (history kept)
+            ts = datetime.now(timezone.utc).isoformat()
+            await raw.sys_problem_obsolete.update_many({"snapshot.resident_id": rid, "reason": "test account", "status": "cleared"},
+                                                       {"$set": {"status": "restored", "restored_by": who, "restored_at": ts},
+                                                        "$push": {"history": {"action": "restored", "by": who, "at": ts, "reason": "no longer a test account"}}})
         return {"ok": True, "is_test": body.is_test}
 
     return r

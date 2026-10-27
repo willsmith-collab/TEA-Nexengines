@@ -35,7 +35,7 @@ def _probs(s):
 
 
 def _restore_all(s):
-    for d in mdb.sys_problem_obsolete.find({"status": "cleared"}, {"key": 1}):
+    for d in mdb.sys_problem_obsolete.find({"status": "cleared", "reason": {"$ne": "test account"}}, {"key": 1}):  # keep test-account audit records
         s.post(f"{API}/problems/obsolete/restore", json={"key": d["key"]})
 
 
@@ -78,7 +78,7 @@ class TestBulkValidation:
     def test_short_reason(self, sa, reason):
         r = sa.post(f"{API}/problems/obsolete/bulk", json={"problem_ids": [NO_PIN], "reason": reason})
         assert r.status_code == 422, r.text
-        assert mdb.sys_problem_obsolete.count_documents({"status": "cleared"}) == 0
+        assert mdb.sys_problem_obsolete.count_documents({"status": "cleared", "reason": {"$ne": "test account"}}) == 0
 
     def test_too_long(self, sa):
         assert sa.post(f"{API}/problems/obsolete/bulk", json={"problem_ids": [NO_PIN], "reason": "a" * 501}).status_code == 422
@@ -105,7 +105,7 @@ class TestBulkFlow:
         assert NO_PIN in ckeys and AGR in ckeys
         for pid in (NO_PIN, AGR):
             assert ckeys[pid]["reason"] == "TEST bulk old records"
-        assert mdb.sys_problem_obsolete.count_documents({"status": "cleared"}) == 2
+        assert mdb.sys_problem_obsolete.count_documents({"status": "cleared", "reason": {"$ne": "test account"}}) == 2
         ents = [e for e in sa.get(f"{API}/console/audit", params={"kind": "problem_obsolete", "limit": 200}).json()["entries"] if e["id"] not in a0]
         mk = [e for e in ents if e["action"] == "mark_obsolete"]
         assert {e["target_id"] for e in mk} == {ckeys[NO_PIN]["key"], ckeys[AGR]["key"]}, ents
@@ -114,7 +114,7 @@ class TestBulkFlow:
         r2 = sa.post(f"{API}/problems/obsolete/bulk", json={"problem_ids": [NO_PIN, AGR], "reason": "TEST bulk again"})
         assert r2.status_code == 200
         print("re-bulk same admin:", r2.json())
-        assert mdb.sys_problem_obsolete.count_documents({"status": "cleared"}) == 2
+        assert mdb.sys_problem_obsolete.count_documents({"status": "cleared", "reason": {"$ne": "test account"}}) == 2
         assert mdb.sys_problem_obsolete.find_one({"key": NO_PIN})["reason"] == "TEST bulk old records"
         # different admin: already cleared -> skipped with 409 detail
         r3 = staff_ok.post(f"{API}/problems/obsolete/bulk", json={"problem_ids": [NO_PIN], "reason": "TEST other admin"})
@@ -126,7 +126,7 @@ class TestBulkFlow:
             rr = sa.post(f"{API}/problems/obsolete/restore", json={"key": c["key"]})
             assert rr.status_code == 200 and rr.json()["still_open"] is True
         back = _probs(sa)
-        assert back["total"] == before["total"] and not back["cleared"]
+        assert back["total"] == before["total"] and not [c for c in back["cleared"] if c.get("reason") != "test account"]
 
 
 class TestBulkPermissions:
@@ -180,4 +180,4 @@ class TestMigrateOrder:
 
 
 def test_zz_no_cleared_left():
-    assert mdb.sys_problem_obsolete.count_documents({"status": "cleared"}) == 0
+    assert mdb.sys_problem_obsolete.count_documents({"status": "cleared", "reason": {"$ne": "test account"}}) == 0

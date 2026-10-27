@@ -1,6 +1,6 @@
 """fin_invoices + fin_invoice_lines — landlord/labor invoices: draft → submitted → approved → paid (or voided)."""
 import asyncio
-from test_accounts import _INCLUDE, include_tests
+from test_accounts import _INCLUDE, include_tests, test_ids
 from datetime import date
 from collections import defaultdict
 from typing import List, Optional
@@ -120,6 +120,12 @@ def build(db, get_user) -> APIRouter:
         ids = list({i["vendor_id"] for i in invs})
         vendors = {v["id"]: v async for v in db[C["vendors"]].find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "name": 1,
                                                                                         "type": 1})}
+        hidden = {}
+        if test_ids() and hasattr(db, "_raw"):  # test residents' lines are left out of every invoice total shown
+            async for g in db._raw[line_c].aggregate([{"$match": {"invoice_id": {"$in": [i["id"] for i in invs]}, "resident_id": {"$in": list(test_ids())}}},
+                                                      {"$group": {"_id": "$invoice_id", "amt": {"$sum": "$line_total"}, "n": {"$sum": 1}}}]):
+                hidden[g["_id"]] = g
+        invs = [{**i, "total_amount": round(i["total_amount"] - hidden[i["id"]]["amt"], 2), "test_lines_hidden": hidden[i["id"]]["n"]} if i["id"] in hidden else i for i in invs]
         return [{**_view(i), "vendor_name": vendors.get(i["vendor_id"], {}).get("name", "—"),
                  "vendor_type": vendors.get(i["vendor_id"], {}).get("type")} for i in invs]
 
