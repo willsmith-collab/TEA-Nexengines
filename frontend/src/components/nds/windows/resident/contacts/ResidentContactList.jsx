@@ -39,12 +39,14 @@ export function ResidentContactList() {
   const [prop, setProp] = useState("all");
   const [selected, setSelected] = useState(() => new Set());
   const loadRecent = () => reApi.get("/contacts/recent").then((d) => setRecent(d.downloads)).catch(() => {});
-  useEffect(() => { setData(null); reApi.get("/contacts/residents", { include_archived: archived }).then(setData).catch((e) => setError(errMsg(e))); }, [archived]);
+  useEffect(() => { setData(null); reApi.get("/contacts/residents", { include_archived: archived }).then((d) => { setData(d); const ok = new Set(d.residents.map((r) => r.id)); setSelected((s) => new Set([...s].filter((id) => ok.has(id)))); }).catch((e) => setError(errMsg(e))); }, [archived]);
   useEffect(() => { loadRecent(); }, []);
   const all = data?.residents || [];
   const statuses = useMemo(() => [...new Set(all.map((r) => r.status))].sort(), [all]);
   const props = useMemo(() => [...new Set(all.map((r) => r.property))].sort((a, b) => (a === "Unassigned") - (b === "Unassigned") || a.localeCompare(b)), [all]);
   const rows = all.filter((r) => (status === "all" || r.status === status) && (prop === "all" || r.property === prop) && (!q || r.name.toLowerCase().includes(q.toLowerCase())));
+  const hidden = [...selected].filter((id) => !rows.some((r) => r.id === id)).length;
+  useEffect(() => { setInfo(null); }, [q, status, prop, archived]);
   const allOn = rows.length > 0 && rows.every((r) => selected.has(r.id));
   const toggle = (id) => setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const toggleAll = () => setSelected((s) => { const n = new Set(s); rows.forEach((r) => (allOn ? n.delete(r.id) : n.add(r.id))); return n; });
@@ -80,6 +82,7 @@ export function ResidentContactList() {
       <div className="flex flex-wrap items-center gap-3">
         <span data-testid="contacts-selected-count" className="font-mono text-xs text-nex-gold">{selected.size} selected</span>
         <span data-testid="contacts-shown-count" className="text-xs text-nex-muted">{data ? `${rows.length} shown` : "Loading…"}</span>
+        {hidden > 0 && <span data-testid="contacts-hidden-count" className="text-xs text-amber-300">{hidden} selected hidden by filters</span>}
         {selected.size > 0 && <button type="button" onClick={() => setSelected(new Set())} data-testid="contacts-clear" className="text-[11px] text-nex-muted underline hover:text-nex-silver">Clear</button>}
         <div className="ml-auto flex gap-2">{["csv", "pdf"].map((f) => (
           <button key={f} type="button" disabled={!selected.size || over || !!busy} onClick={() => download(f)} data-testid={`contacts-download-${f}`}

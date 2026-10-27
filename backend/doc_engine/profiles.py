@@ -48,11 +48,16 @@ def intake_getter(intake: dict):
     return lambda *ks: next((_clean(flat[k]) for k in ks if _clean(flat.get(k))), "")
 
 
+PLACEHOLDER = {"", "none", "n/a", "na", "-", "--", "null", "unknown", "nil", "no", "0"}
+
+
 def contact_fields(r: dict, intake: dict) -> dict:
     """DOB + phone: the resident profile first, the intake personal section when the profile is blank (raw values)."""
     get = intake_getter(intake)
-    phone = decrypt(r["mobile_phone_enc"]) if r.get("mobile_phone_enc") else ""
-    return {"dob": _clean(r.get("dob") or r.get("date_of_birth")) or get("date_of_birth", "dob"), "phone": phone or get("phone")}
+    real = lambda v: "" if str(v or "").strip().lower() in PLACEHOLDER else str(v).strip()  # noqa: E731
+    phone = real(decrypt(r["mobile_phone_enc"]) if r.get("mobile_phone_enc") else "")
+    dob = real(_clean(r.get("dob") or r.get("date_of_birth")))
+    return {"dob": dob or real(get("date_of_birth", "dob")), "phone": phone or real(get("phone"))}
 
 
 async def resident_info(db, rid: str) -> dict:

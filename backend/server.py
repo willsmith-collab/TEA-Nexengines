@@ -140,6 +140,10 @@ async def get_current_user(authorization: Optional[str] = Header(None), request:
         user = await apply_staff_role(db, user)
         if user.get("role") == "partner_user" and request is not None:
             from roles import partner_resident_ok  # noqa: PLC0415
+            if request.url.path.startswith("/api/re/contacts"):
+                from resident_contacts import audit as _contacts_audit  # noqa: PLC0415
+                await _contacts_audit(db, user, "denied", filters={"path": request.url.path})
+                raise HTTPException(status_code=403, detail="Not available for partner accounts")
             if not partner_path_ok(request.url.path, user, request.method):
                 raise HTTPException(status_code=403, detail="Not available for partner accounts")
             if user.get("allowed_resident_ids") is not None and not await partner_resident_ok(db, request, user):

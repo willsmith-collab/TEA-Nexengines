@@ -46,7 +46,7 @@ def fmt_phone(v: str) -> str:
 
 def safe_cell(v: str) -> str:
     s = str(v or "")
-    return "'" + s if s[:1] in ("=", "+", "-", "@") else s
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r") else s
 
 
 class ExportIn(BaseModel):
@@ -140,19 +140,20 @@ def to_pdf(rows: list, by: str) -> bytes:
     return out.getvalue()
 
 
+async def audit(db, user: dict, outcome: str, fmt: Optional[str] = None, ids: Optional[list] = None, filters: Optional[dict] = None) -> None:
+    ids = ids or []
+    await db.sys_console_audit.insert_one({"id": new_id(), "at": now(), "actor": actor(user), "target_kind": "resident_contacts", "target_id": None,
+                                           "target_label": f"{len(ids)} resident(s)", "action": ACTION, "outcome": outcome,
+                                           "format": fmt, "count": len(ids),
+                                           "changes": {"format": fmt, "count": len(ids), "resident_ids": ids, "filters": filters or {}}})
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re/contacts", tags=["resident-contacts"])
 
-    async def audit(user: dict, outcome: str, fmt: Optional[str] = None, ids: Optional[list] = None, filters: Optional[dict] = None) -> None:
-        ids = ids or []
-        await db.sys_console_audit.insert_one({"id": new_id(), "at": now(), "actor": actor(user), "target_kind": "resident_contacts", "target_id": None,
-                                               "target_label": f"{len(ids)} resident(s)", "action": ACTION, "outcome": outcome,
-                                               "format": fmt, "count": len(ids),
-                                               "changes": {"format": fmt, "count": len(ids), "resident_ids": ids, "filters": filters or {}}})
-
     async def guard(user: dict, **kw) -> None:
         if not can_export(user):
-            await audit(user, "denied", **kw)
+            await audit(db, user, "denied", **kw)
             raise HTTPException(status_code=403, detail="You don't have permission to export resident contacts")
 
     @r.get("/residents")
@@ -177,7 +178,7 @@ def build(db, get_user) -> APIRouter:
         if not rows:
             raise HTTPException(status_code=422, detail="None of the selected residents could be read")
         skipped = len(ids) - len(rows)
-        await audit(user, "allowed", fmt=fmt, ids=[x["id"] for x in rows], filters={**filters, "skipped": skipped})
+        await audit(db, user, "allowed", fmt=fmt, ids=[x["id"] for x in rows], filters={**filters, "skipped": skipped})
         stamp = datetime.now(TZ).strftime("%Y%m%d-%H%M")
         content = to_csv(rows) if fmt == "csv" else to_pdf(rows, user.get("name") or user.get("email") or "staff")
         media = "text/csv; charset=utf-8" if fmt == "csv" else "application/pdf"

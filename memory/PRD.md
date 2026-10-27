@@ -1053,3 +1053,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Week card hand-typed amounts (iteration 235)
 - Super admin pencil on Rent settled, CM settled, Cash in Hand, LOC owed, LOC paid, Savings (WeekEdit.jsx). Saves POST /fin/flow/dues/{rid}/fix action 'adjust' → one dated correction line (reference_type dues_week_adjust, dues_week, adj_field) for the difference; Rent/CM count as paid that week (apply_moves); LOC typed lines classify by adj_field (_loc_weeks, piece 'Typed on card'); Cash in Hand typed lines count in the week figure. week_loc._void now copies dues_week/adj_field.
 - Paycheck logged is not typeable (it's the paycheck record, not a money line).
+
+
+## 2026-06 update
+- DONE: Resident Contact List export in SA Controls (see CHANGELOG.md). Backlog unchanged (see ROADMAP.md).

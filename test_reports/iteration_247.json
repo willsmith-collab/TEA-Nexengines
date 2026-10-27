@@ -1,0 +1,42 @@
+{
+  "summary": "Tested the Resident Contact List feature (SA Controls) on both the backend and the frontend. Backend: 20 of 20 pytest tests passed. They cover listing (42 active non-test, include_archived adds 89 archived, rows sorted by last name), CSV export (UTF-8 BOM, exact header, X-Skipped-Count and X-Row-Count headers, archived and is_test ids skipped), the PDF (portrait Letter, title, Generated stamp, Confidential line, 'Page 1 of N'), 422 for more than 500 ids, empty ids and a bad format, the formula guard and phone/DOB formatting, the audit row (format, count, resident_ids, filters, actor and at, with no DOB or phone values), /recent (last 10), and read-only behaviour (counts in fin_transactions, ledger_entries, billing_ledger, sms_*, re_residents, re_intake and re_room_assignments, plus the Problems Inbox total, are unchanged after 3 downloads). RBAC: partner gets 403, unauthenticated gets 401, staff without the permission gets 403 and denied rows are written, and a role grant or a direct user staff_permissions grant both work. Three residents' DOB, phone, property and status match an independent read of re_residents, re_intake and re_room_assignments. Frontend: SA tabs (residents, agreement, intake, staff, roles, contacts) work, and the compact deck card sa-cards-contacts opens the list and Back works. Filters default to Active and All properties, the archived switch is off by default, search works, select-all works on a filtered view, the download buttons are disabled until something is selected, CSV and PDF downloads arrive with the BOM, and contacts-info and contacts-recent update. The missing-data note and the data-missing rows (9) show. A staff user with the permission sees only the contact list and can download; without it they see 'SA Controls are for Super Admins only.'",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/re/contacts/*", "issue": "Partner (partner_user) attempts are not logged as denied in sys_console_audit. get_current_user -> partner_path_ok returns 403 before the router's guard() runs. The spec says denied attempts are logged. Fix: add /api/re/contacts to a hook that audits before the partner 403, or let the route reach guard() for partners."},
+      {"endpoint": "/api/re/contacts/residents", "issue": "Placeholder intake values come through as real phone numbers. James Brooks and Jamar Holmes have intake personal.phone='none', so the list and the CSV show the phone as 'none' and these residents are not flagged as missing. Treat none, n/a, na, '-' and similar values as empty in contact_fields or fmt_phone."},
+      {"endpoint": "/api/re/contacts/export", "issue": "Validation errors from Pydantic (resident_ids or format missing) return 422 before guard(), so an unauthorized user's malformed request is never audited as denied. Very low impact."},
+      {"endpoint": "resident_contacts.safe_cell", "issue": "The formula guard covers = + - @ only. OWASP also lists a leading tab (\\t) and carriage return (\\r). Optional hardening."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ResidentContactList selection", "issue": "Selections stay active after changing the filters, search or archived switch, even when the selected rows are hidden. Example: with 1 selected, switching the status to archived still shows '1 selected' and the download stays enabled, so the user can download rows they can't see. Consider showing a 'N hidden by filters' hint, or pruning the selection when the archived switch turns off.", "selector": "[data-testid=contacts-selected-count]", "priority": "LOW"},
+      {"component": "ResidentContactList info", "issue": "The contacts-info success message stays on screen after the filters change. Minor.", "selector": "[data-testid=contacts-info]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Contact list on mobile (390px)", "issues": ["The table scrolls sideways (min-w 640px), so the Phone, Property and Status columns are cut off until you scroll. This is acceptable but worth noting."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_resident_contacts.py", "/app/test_reports/pytest/pytest_resident_contacts.xml"],
+  "action_items": [
+    "DATA: these residents have TEST_ names but no is_test flag, so they appear in the contact list and downloads even though the user chose 'test accounts never included': TEST_Video QA (active, id test-video-qa-0001), and TEST_ArchBuddy, TEST_ArchCascade, TEST_Actuals R, TEST_Legacy R and TEST_Fin Resident (archived). Only 4 residents have is_test=true. Flag these as test accounts through the Test accounts tool. Also note that the 'locally 42 active' count includes TEST_Video QA.",
+    "Audit partner_user denied attempts on /api/re/contacts (they are currently stopped by the partner_path_ok middleware before guard()).",
+    "Treat placeholder phone and DOB values such as 'none' and 'n/a' as missing in contact_fields or fmt_phone, so those residents are highlighted and their cells are left empty.",
+    "Optional: handle stale selections hidden by filters or the archived switch."
+  ],
+  "critical_code_review_comments": [
+    "contact_rows loads every re_properties row on every call. That's fine at today's size; you could filter by the assigned property ids.",
+    "If a resident has more than one active room assignment, the last one returned wins and the choice isn't deterministic. That is unlikely given the 'one active room' rule.",
+    "Frontend canExport depends on user.staff_permissions from the auth context, which already includes role-merged permissions (verified with a direct grant). The backend re-checks the permission, so this is safe.",
+    "ResidentContactList.download uses raw axios with localStorage nex_token instead of the shared reApi client. That works, but it duplicates the auth handling."
+  ],
+  "updated_files": ["/app/backend/tests/test_resident_contacts.py"],
+  "success_rate": {"backend": "100% (20/20)", "frontend": "100% of the requested flows; 2 low-priority UX notes"},
+  "seed_data_creation": "Temporary staff users (test-contacts-*, test-contacts-ui-0001) and the role 'TEST_Contacts Role' were created and then deleted (verified 0 remain). About 20 resident_contact_export audit rows (allowed and denied) were added to sys_console_audit by the tests. They are audit logs and were left in place. No resident, ledger or SMS data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_resident_contacts.py -n 0 (run it serially: the audit-count assertions race under xdist). The test creates a temporary staff user directly in db.users with a bcrypt pin_hash and signs in through /api/auth/sign-in. Open the SA Controls window with [data-testid=nds-cap-pop-cap_re_sa] on /admin.",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810; QA Partner qa.partner@theexchangealliance.org / 123456 (from /app/memory/test_credentials.md)"
+}
