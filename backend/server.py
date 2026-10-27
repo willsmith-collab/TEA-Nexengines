@@ -3349,6 +3349,8 @@ async def _test_accounts_startup():
 
 from test_accounts_api import build as _build_test_accounts  # noqa: E402
 api.include_router(_build_test_accounts(db, get_current_user))  # /api/re/test-accounts
+from resident_contacts import build as _build_resident_contacts  # noqa: E402
+api.include_router(_build_resident_contacts(db, get_current_user))  # /api/re/contacts
 
 
 @app.on_event("startup")

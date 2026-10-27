@@ -41,13 +41,25 @@ def _date(v: str) -> str:
         return str(v or "")
 
 
+def intake_getter(intake: dict):
+    flat = {re.sub(r"_[0-9a-f]{6}$", "", k): v for k, v in ((intake or {}).get("answers") or {}).items()}
+    for sec in ((intake or {}).get("sections") or {}).values():
+        flat.update(sec or {})
+    return lambda *ks: next((_clean(flat[k]) for k in ks if _clean(flat.get(k))), "")
+
+
+def contact_fields(r: dict, intake: dict) -> dict:
+    """DOB + phone: the resident profile first, the intake personal section when the profile is blank (raw values)."""
+    get = intake_getter(intake)
+    phone = decrypt(r["mobile_phone_enc"]) if r.get("mobile_phone_enc") else ""
+    return {"dob": _clean(r.get("dob") or r.get("date_of_birth")) or get("date_of_birth", "dob"), "phone": phone or get("phone")}
+
+
 async def resident_info(db, rid: str) -> dict:
     r = await db.re_residents.find_one({"id": rid}, {"_id": 0}) or {}
     intake = await db.re_intake.find_one({"resident_id": rid}, {"_id": 0}, sort=[("created_at", -1)]) or {}
-    flat = {re.sub(r"_[0-9a-f]{6}$", "", k): v for k, v in (intake.get("answers") or {}).items()}
-    for sec in (intake.get("sections") or {}).values():
-        flat.update(sec or {})
-    get = lambda *ks: next((_clean(flat[k]) for k in ks if _clean(flat.get(k))), "")  # noqa: E731
+    get = intake_getter(intake)
+    cf = contact_fields(r, intake)
     h = r.get("housing") or {}
     prop = await db.re_properties.find_one({"id": h.get("property_id")}, {"_id": 0}) if h.get("property_id") else None
     room = next((x for x in (prop or {}).get("rooms", []) if x["id"] == h.get("room_id")), {})
@@ -56,8 +68,8 @@ async def resident_info(db, rid: str) -> dict:
     cm = r.get("case_manager") or {}
     return {"legal_name": f"{r.get('first_name', '')} {r.get('last_name', '')}".strip() or get("legal_name"),
             "preferred_name": r.get("preferred_name") or get("preferred_name"),
-            "dob": _date(get("date_of_birth", "dob")) if get("date_of_birth", "dob") else "",
-            "phone": (decrypt(r["mobile_phone_enc"]) if r.get("mobile_phone_enc") else "") or get("phone"),
+            "dob": _date(cf["dob"]) if cf["dob"] else "",
+            "phone": cf["phone"],
             "email": r.get("email") or get("email"), "address": get("last_known_address", "address"),
             "emergency_contact": ec, "platform_id": f"TEA-{rid[:6].upper()}" if rid else "",
             "house": ", ".join(x for x in ((prop or {}).get("property_name") or (prop or {}).get("name"), (prop or {}).get("address")) if x),

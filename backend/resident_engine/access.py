@@ -23,6 +23,7 @@ STAFF_PERMS = {
     "pay_source_pins": "Paycheck Review pins — pin a resident to Invoiced or Self-logs on the pay source board (grouping only, never money)",
     "move_money": "Move money — on a resident's Financial page: move between buckets, add to / pay down line of credit, hand out cash, pay bills on their behalf",
     "sms_view_log": "View SMS log — see every text sent, skipped or failed (phone numbers masked unless they can also manage SMS)",
+    "export_resident_contacts": "Export resident contacts — download the Resident Contact List (name, date of birth, phone, property, status) as CSV or PDF",
     "sms_manage": "Manage SMS recipients — switch texting on or off per person and see full phone numbers",
 }
 

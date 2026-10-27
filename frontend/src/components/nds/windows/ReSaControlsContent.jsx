@@ -8,11 +8,16 @@ import { RolesBoard } from "@/components/nds/windows/resident/RolesBoard";
 import { ArchiveViewChips, countViews, inView, normView } from "@/components/nds/ArchiveView";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
+import { Contact } from "lucide-react";
+import { useAuth } from "@/lib/auth";
+import { ResidentContactList } from "@/components/nds/windows/resident/contacts/ResidentContactList";
 
-const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"], ["roles", "Roles"]];
+const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"], ["roles", "Roles"], ["contacts", "Resident Contact List"]];
 
 export default function ReSaControlsContent() {
   const isSuper = useIsSuper();
+  const { user } = useAuth();
+  const canExport = isSuper || (user?.role !== "partner_user" && (user?.staff_permissions || []).includes("export_resident_contacts"));
   const ct = useCardTabs(rePref.get("sa_tab", "residents"), (v) => rePref.set("sa_tab", v));
   const tab = ct.tab;
   const [intake, setIntake] = useState(() => rePref.get("sa_intake", "all"));
@@ -25,6 +30,7 @@ export default function ReSaControlsContent() {
   const load = () => reApi.get("/sa/residents").then(setData).catch((e) => setError(errMsg(e)));
   useEffect(() => { if (isSuper) load(); }, [isSuper]);
   useEffect(() => { if (isSuper && tab === "residents") reApi.get("/sa/staff").then((d) => setStaff(d.staff)).catch(() => {}); }, [isSuper, tab]);
+  if (!isSuper && canExport) return <div data-testid="sa-controls-content" className="h-full overflow-y-auto p-5"><ResidentContactList /></div>;
   if (!isSuper) return <Empty testId="sa-forbidden">SA Controls are for Super Admins only.</Empty>;
   const setTab = ct.open;
   const setI = (v) => { rePref.set("sa_intake", v); setIntake(v); };
@@ -38,6 +44,7 @@ export default function ReSaControlsContent() {
     { id: "intake", tone: "data", desc: "Intake progress across residents", stat: data ? notDone : null, note: "intake not complete", alert: notDone > 0 },
     { id: "staff", tone: "system", desc: "Staff roles and what they can open" },
     { id: "roles", tone: "system", desc: "Create roles like Leadership, pick what they can do and see, assign people" },
+    { id: "contacts", tone: "people", icon: Contact, desc: "Pick residents and download name, date of birth, phone, property and status as CSV or PDF" },
   ].map((c) => ({ ...c, label: TABS.find(([k]) => k === c.id)[1] }));
   return (
     <div data-testid="sa-controls-content" className="flex flex-col h-full">
@@ -49,7 +56,7 @@ export default function ReSaControlsContent() {
         {ct.deck && <CardDeck testid="sa-cards" items={cards} onOpen={setTab} />}
         {ct.compact && !ct.deck && <CardsBack testid="sa-cards-back" className="" label={TABS.find(([k]) => k === tab)[1]} onClick={ct.close} />}
         {!ct.deck && <>
-        {tab !== "staff" && tab !== "roles" && <ArchiveViewChips prefix="sa-residents" view={view} setView={setView} counts={countViews(all)} size="sm" />}
+        {!["staff", "roles", "contacts"].includes(tab) && <ArchiveViewChips prefix="sa-residents" view={view} setView={setView} counts={countViews(all)} size="sm" />}
         {tab === "residents" && (
           <ul data-testid="sa-residents" className="divide-y divide-white/5 border border-white/5 rounded-sm">
             {rows.map((r) => (
@@ -78,6 +85,7 @@ export default function ReSaControlsContent() {
         </>)}
         {tab === "staff" && <StaffAccess />}
         {tab === "roles" && <RolesBoard />}
+        {tab === "contacts" && <ResidentContactList />}
         </>}
       </div>
     </div>
