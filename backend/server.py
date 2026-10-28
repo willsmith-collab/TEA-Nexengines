@@ -148,6 +148,8 @@ async def get_current_user(authorization: Optional[str] = Header(None), request:
                 raise HTTPException(status_code=403, detail="Not available for partner accounts")
             if user.get("allowed_resident_ids") is not None and not await partner_resident_ok(db, request, user):
                 raise HTTPException(status_code=404, detail="Resident not found")
+        import card_access as _ca  # noqa: PLC0415
+        await _ca.enforce(db, user, request)
         return user
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
@@ -1106,6 +1108,7 @@ def _user_public(u: dict) -> dict:
         "role_id": u.get("role_id"),
         "role_title": u.get("role_title"),
         "visible_cards": u.get("visible_cards"),
+        "card_access": u.get("card_access"),
         "partner_id": u.get("partner_id"),
         "partner_permissions": u.get("partner_permissions"),
         "allowed_resident_ids": u.get("allowed_resident_ids"),
@@ -3353,6 +3356,15 @@ async def _test_accounts_startup():
 
 from test_accounts_api import build as _build_test_accounts  # noqa: E402
 api.include_router(_build_test_accounts(db, get_current_user))  # /api/re/test-accounts
+from access_matrix import build as _build_access_matrix, run_migration as _run_access_migration  # noqa: E402
+api.include_router(_build_access_matrix(db, get_current_user))  # /api/access
+
+
+@app.on_event("startup")
+async def _access_matrix_startup():
+    await _run_access_migration(db)
+
+
 from resident_contacts import build as _build_resident_contacts  # noqa: E402
 api.include_router(_build_resident_contacts(db, get_current_user))  # /api/re/contacts
 

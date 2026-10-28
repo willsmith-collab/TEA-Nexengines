@@ -7,6 +7,7 @@ import React from "react";
 import { Maximize2, X } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import FloatingWindow from "@/components/nds/windows/FloatingWindow";
+import { CardAccessGate } from "@/components/nds/windows/CardAccessGate";
 import CompactWindow from "@/components/nds/windows/CompactWindow";
 import { useCompactLayout } from "@/lib/compactLayout";
 import QuickEditContent from "@/components/nds/windows/QuickEditContent";
@@ -209,7 +210,7 @@ export default function WindowLayer() {
     return (
       <CompactWindow key={top.id} win={top} windows={windows} panel={panel} kicker={entry.kicker} title={titleFor(top)}
         subtitle={subtitleFor(top)} popoutHref={popoutHrefFor(top)} titleFor={titleFor}>
-        <Content win={top} />
+        <CardAccessGate kind={top.kind}><Content win={top} /></CardAccessGate>
       </CompactWindow>
     );
   }
@@ -232,7 +233,7 @@ export default function WindowLayer() {
               subtitle={subtitleFor(win)}
               popoutHref={popoutHrefFor(win)}
             >
-              <Content win={win} />
+              <CardAccessGate kind={win.kind}><Content win={win} /></CardAccessGate>
             </FloatingWindow>
           );
         })}

@@ -46,10 +46,30 @@ async def apply_staff_role(db, user: dict) -> dict:
     if user.get("role") == "partner_user":
         return await apply_partner_desk(db, user)
     role = user.get("role_id") and await db[COLL].find_one({"id": user["role_id"], "audience": "staff"}, {"_id": 0})
+    out = legacy_staff(user, role)
+    if user.get("role") == "super_admin":
+        return {**out, "visible_cards": None, "card_access": None}
+    return {**out, **(await resolve_access(db, user, role, out.get("visible_cards"), set(out.get("staff_permissions") or [])))}
+
+
+def legacy_staff(user: dict, role: Optional[dict]) -> dict:
     if not role:
-        return user
+        return {**user, "visible_cards": None}
     return {**user, "staff_permissions": sorted(set(user.get("staff_permissions") or []) | set(role["permissions"])),
             "role_title": role["title"], "visible_cards": None if user.get("role") == "super_admin" else role.get("cards")}
+
+
+async def resolve_access(db, user: dict, role: Optional[dict], legacy_visible, perms: set, partner: bool = False) -> dict:
+    """A person's own card_access beats their role's default, which beats the legacy visible-cards rule."""
+    import card_access as ca  # noqa: PLC0415
+    access = user.get("card_access")
+    if access is None and role and role.get("card_access") is not None:
+        access = role["card_access"]
+    if access is None:
+        access = ca.derive(legacy_visible, perms, [c["id"] for c in await ca.all_cards(db)], partner)
+    if partner:
+        access = {c: v for c, v in access.items() if c not in ca.SA_ONLY}
+    return {"card_access": access, "visible_cards": sorted(access)}
 
 
 async def partner_role_defaults(db, partner: dict) -> Optional[set]:
@@ -223,8 +243,10 @@ async def apply_partner_desk(db, user: dict) -> dict:
     cards = None if base is None and role else sorted(set(base or []) | set(p.get("extra_cards") or []))
     perms = [*(["case_manager"] if "view_resident_profile" in granted else []), *(["view_resident_phi"] if "view_resident_phi" in granted else [])]
     allowed = None if "access_all_residents" in granted else await db.par_assignments.distinct("resident_id", {"partner_id": p["id"], "status": "active"})
-    return {**user, "staff_permissions": perms, "partner_permissions": sorted(granted), "visible_cards": cards,
-            "allowed_resident_ids": allowed, "role_title": role["title"] if role else "Partner", "role_id": p.get("role_id")}
+    out = {**user, "staff_permissions": perms, "partner_permissions": sorted(granted), "visible_cards": cards,
+           "allowed_resident_ids": allowed, "role_title": role["title"] if role else "Partner", "role_id": p.get("role_id"),
+           "partner_name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip(), "partner_type": p.get("type")}
+    return {**out, **(await resolve_access(db, user, role, cards, granted, partner=True))}
 
 
 class CardsIn(BaseModel):
