@@ -16,7 +16,7 @@ function DiffRow({ x, on, onToggle }) {
       <td className="pr-2 font-mono">{money(x.old_rent)} → {money(x.new_rent)}</td>
       <td className="pr-2 font-mono">{money(x.old_cm)} → {money(x.new_cm)}</td>
       <td className="pr-2 text-nex-muted">{x.old_source || "—"}</td>
-      <td className="text-nex-muted">{done ? `${x.decision.decision === "post" ? "Posted" : "Left as ledger"} · ${x.decision.by?.name || ""}` : "Open"}</td>
+      <td className="text-nex-muted">{done ? `${x.decision.decision === "post" ? "Posted" : "Left as ledger"} · ${x.decision.by?.name || ""}` : x.rent_gap + x.cm_gap > 0 ? "Open" : "Open · ledger higher or corrected · leave only"}</td>
     </tr>
   );
 }

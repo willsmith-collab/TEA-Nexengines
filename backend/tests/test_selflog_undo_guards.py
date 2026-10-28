@@ -47,8 +47,8 @@ def test_tina_oct16_relinked(sa):
     w = week(sa, TINA, "2026-10-16")
     assert w["rent_paid"] == 0 and w["cm_paid"] == 0
     assert w["rent_pending"] == 175 and w["cm_pending"] == 125
-    assert w["paycheck_logged"] == 0 and w["paychecks_went"] == []
-    assert w["relinked"] is True
+    assert w["paycheck_logged"] == 0 and all(p.get("pending") for p in w["paychecks_went"])  # only the invoice's own pay, awaiting employer
+    assert w["ledger"] is True
     assert w["invoices"][0]["number"] == "18D28435" and w["invoices"][0]["settled"] is False
 
 
@@ -114,7 +114,7 @@ def test_b1_override(sa):
 def test_b2_fix_guard(sa):
     r = sa.post(f"{BASE_URL}/api/fin/flow/dues/{TINA}/fix", json={"action": "adjust", "week": "2026-10-23", "field": "rent_paid", "target": 999, "note": "QA guard test"})
     print(r.text)
-    assert r.status_code == 422 and "8218BA10" in r.json()["detail"]
+    assert r.status_code == 422 and ("8218BA10" in r.json()["detail"] or "reads only the ledger" in r.json()["detail"])
 
 
 # Part B3: waterfall enforcement

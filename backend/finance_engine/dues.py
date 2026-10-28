@@ -402,6 +402,7 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     """One resident's week-by-week rent & case management picture (also feeds the paycheck waterfall).
     sim = {"fixes": [...], "loan_rows": [...]} previews a change without writing anything."""
     from . import week_loc  # noqa: PLC0415
+    from .ledger_weeks import ledger_week  # noqa: PLC0415
     x = next((y for y in await _residents(db) if y["id"] == rid), None)
     if not x:
         raise HTTPException(status_code=404, detail="Resident not found")
@@ -442,6 +443,8 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
         due = w in x["weeks"]
         dr, dc = (w, "rent") in dfr, (w, "cm") in dfr
         v = paid.get(w) or _blank()
+        if not v.get("ledger") and ledger_week(w):  # an empty week from the cutover is still a ledger week
+            v = {**_blank(), "ledger": True, "logged": 0.0, "cash": 0.0, "went": []}
         if v.get("ledger"):
             logged[w], cash[w] = v["logged"], v["cash"]
         if due:
@@ -454,14 +457,14 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
                      "loc_other_owed": round(o["owed"], 2), "loc_other_paid": round(o["paid"], 2), "loc_ncn": round(o["ncn"], 2), "loc_behalf": round(o["behalf"], 2), "loc_typed": round(o["typed"], 2),
                      "paycheck_logged": round(logged.get(w, 0.0), 2), "cash_in_hand": round(cash.get(w, 0.0), 2),
                      "paychecks_went": v["went"] if v.get("ledger") else went.get(w.isoformat(), []), "ledger": bool(v.get("ledger")), "awaiting": bool(v.get("awaiting")),
-                     "old_rent": v.get("old_rent"), "old_cm": v.get("old_cm"), "hold_rent": v.get("hold_rent") or 0.0, "hold_cm": v.get("hold_cm") or 0.0,
+                     "old_rent": v.get("old_rent"), "old_cm": v.get("old_cm"), "hold_rent": v.get("hold_rent") or 0.0, "hold_cm": v.get("hold_cm") or 0.0, "gap_rent": v.get("gap_rent") or 0.0, "gap_cm": v.get("gap_cm") or 0.0,
                      "not_in_ledger": [f["id"] for f in fixes.get(w.isoformat(), []) if v.get("ledger") and f["action"] in ("adjust", "move")], "savings_to_date": round(sum(a for d_, a in sav if d_ <= w), 2),"week_ending": w.isoformat(), "relinked": bool(v.get("relinked")), "due": due, "paycheck": bool(v["source"]), "source": v["source"], "override": bool(v.get("override")),
                      "invoices": v["invoices"], "rent_deferred": dr, "cm_deferred": dc, "rent_waived": (w, "rent") in waived, "cm_waived": (w, "cm") in waived,
                      "rent_paid": round(v["rent"], 2), "cm_paid": round(v["cm"], 2), "rent_pending": round(v["rent_pending"], 2), "cm_pending": round(v["cm_pending"], 2),
                      "rent_balance": round(br, 2), "cm_balance": round(bc, 2),
                      "loc_owed": round(lo["owed"], 2), "loc_paid": round(lo["paid"], 2), "loc_balance": round(lb, 2),
                      "refs": [r for r in v.get("refs", []) if r["kind"] in ("moved_in", "moved_out")], "fixes": fixes.get(w.isoformat(), [])})
-    hold = {k: round(sum((v.get(f"hold_{k}") or 0) for v in paid.values()), 2) for k in ("rent", "cm")}
+    hold = {k: round(sum((v.get(f"gap_{k}") or 0) for v in paid.values()), 2) for k in ("rent", "cm")}
     return {**_line(x, paid, dfr, other, loc), "ledger_line_of_credit": round(loc, 2), "undecided_hold": hold, "weeks_detail": rows[::-1]}
 
 

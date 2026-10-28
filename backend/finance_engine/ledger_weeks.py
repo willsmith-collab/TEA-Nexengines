@@ -27,6 +27,24 @@ def ledger_week(w: date) -> bool:
     return w >= CUTOVER
 
 
+_PRE: dict = {}
+
+
+async def _pre_refs(db) -> set:
+    """Statement references counted in weeks before the cutover; cached until any statement changes."""
+    sig = tuple(sorted([(st["id"], len(st.get("log") or []), st.get("updated_at") or "") async for st in db["fin_statements"].find(
+        {"status": "ready", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "log": 1, "updated_at": 1})]))
+    if _PRE.get("sig") != sig:
+        pre = set()
+        async for st in db["fin_statements"].find({"status": "ready", "archived": {"$ne": True}}, {"_id": 0, "lines": 1}):
+            for ln in st["lines"]:
+                dd = ln.get("date_moved") or ln.get("date_earned")
+                if ln.get("kind") in ("rent", "cm") and not ln.get("removed") and dd and wk_of(date.fromisoformat(dd[:10])) < CUTOVER:
+                    pre.add((ln.get("reference") or "").upper())
+        _PRE.update(sig=sig, refs=pre)
+    return _PRE["refs"]
+
+
 async def ledger_map(db, rid: str | None = None) -> dict:
     """{rid: {week: {rent, cm, rent_pending, cm_pending, cash, savings, logged, went, invoices, refs, source, ledger}}} for ledger weeks."""
     q = {"resident_id": rid} if rid else {"resident_id": {"$ne": None}}
@@ -43,12 +61,7 @@ async def ledger_map(db, rid: str | None = None) -> dict:
     lpc = {x["id"]: x.get("paycheck_id") async for x in db[C["invoice_lines"]].find(q, {"_id": 0, "id": 1, "paycheck_id": 1})}
     inv_wk = {lpc[x["id"]]: pins.get(x["id"]) or pay_week(x["inv"]) for x in await lines_for(db, rid) if lpc.get(x["id"])}  # employer-invoice pay lands in the invoice's pay week
     from .selflog_undo import _refs  # noqa: PLC0415
-    pre = set()  # paychecks the old statements already counted before the cutover: their rows must not count twice
-    async for st in db["fin_statements"].find({"status": "ready", "archived": {"$ne": True}}, {"_id": 0, "lines": 1}):
-        for ln in st["lines"]:
-            dd = ln.get("date_moved") or ln.get("date_earned")
-            if ln.get("kind") in ("rent", "cm") and not ln.get("removed") and dd and wk_of(date.fromisoformat(dd[:10])) < CUTOVER:
-                pre.add((ln.get("reference") or "").upper())
+    pre = await _pre_refs(db)  # paychecks the old statements already counted before the cutover: their rows must not count twice
     pre_pc = {pid for pid, p in pcs.items() if _refs(p) & pre}
     first = {}  # a paycheck's week = the week its waterfall rows are dated; corrections to it land there too
     for t in rows:
@@ -140,7 +153,8 @@ async def ledger_override(db, out: dict, rid: str | None = None) -> None:
                 was = round((old.get(k) or 0) + (old.get(f"{k}_pending") or 0), 2)
                 now_ = round(new[k] + new[f"{k}_pending"], 2)
                 new[f"old_{k}"] = was
-                new[f"hold_{k}"] = round(max(was - now_, 0), 2) if not d else 0.0
+                new[f"hold_{k}"] = round(was - now_, 2) if not d else 0.0  # keeps the LOC roll on the old amount until decided
+                new[f"gap_{k}"] = round(max(was - max(now_, 0), 0), 2) if not d else 0.0
             new["relinked"] = bool(old.get("relinked"))
             mine[w] = new
 
@@ -164,11 +178,11 @@ async def diff_rows(db) -> list:
                 continue
             o, n = (old.get(rid) or {}).get(w) or {}, (new.get(rid) or {}).get(w) or {}
             vals = {f"{s}_{k}": round((src.get(k) or 0) + (src.get(f"{k}_pending") or 0), 2) for s, src in (("old", o), ("new", n)) for k in ("rent", "cm")}
-            if abs(vals["old_rent"] - vals["new_rent"]) < 0.005 and abs(vals["old_cm"] - vals["new_cm"]) < 0.005:
-                continue
             d = dec.get((rid, w.isoformat()))
+            if not d and abs(vals["old_rent"] - vals["new_rent"]) < 0.005 and abs(vals["old_cm"] - vals["new_cm"]) < 0.005:
+                continue
             out.append({"resident_id": rid, "resident": x["name"], "status": x["status"], "week": w.isoformat(), **vals, "old_source": o.get("source"),
-                        "rent_gap": round(max(vals["old_rent"] - vals["new_rent"], 0), 2), "cm_gap": round(max(vals["old_cm"] - vals["new_cm"], 0), 2),
+                        "rent_gap": round(max(vals["old_rent"] - max(vals["new_rent"], 0), 0), 2), "cm_gap": round(max(vals["old_cm"] - max(vals["new_cm"], 0), 0), 2),
                         "decision": d and {k: d.get(k) for k in ("decision", "by", "at", "note", "txn_ids")}})
     return sorted(out, key=lambda r: (r["resident"], r["week"]))
 

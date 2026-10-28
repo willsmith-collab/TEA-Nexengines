@@ -170,11 +170,12 @@ export const Behind = ({ v, testid }) => (v < -0.004
   ? <span className="font-mono text-emerald-300" data-testid={testid}>Credit {money(-v)}</span>
   : <span className={`font-mono ${v > 0 ? "text-amber-200" : "text-emerald-300"}`} data-testid={testid}>{money(v)}</span>);
 
-const LedgerNote = ({ w }) => (w.ledger && (w.hold_rent || w.hold_cm || w.not_in_ledger?.length) ? (
-  <div className="text-[10px] font-mono text-amber-200/80 break-words" data-testid={`flow-duesr-ledger-note-${w.week_ending}`}>
-    {w.not_in_ledger?.length > 0 && "Typed fix not in ledger · "}
-    {(w.hold_rent || w.hold_cm) ? `Old board showed Rent ${money(w.old_rent)} · CM ${money(w.old_cm)} — waiting for a decision in the ledger difference report (Line of Credit unchanged until then)` : ""}
-  </div>) : null);
+const LedgerNote = ({ w }) => {
+  const parts = [w.not_in_ledger?.length > 0 && "Typed fix not in ledger",
+    (w.gap_rent || w.gap_cm) ? `Old board showed Rent ${money(w.old_rent)} · CM ${money(w.old_cm)} — waiting for a decision in the ledger difference report (Line of Credit unchanged until then)`
+      : (w.hold_rent || w.hold_cm) ? `Ledger differs from the old board (Rent ${money(w.old_rent)} · CM ${money(w.old_cm)}) — decide it in the ledger difference report (Line of Credit unchanged until then)` : null].filter(Boolean);
+  return w.ledger && parts.length ? <div className="text-[10px] font-mono text-amber-200/80 break-words" data-testid={`flow-duesr-ledger-note-${w.week_ending}`}>{parts.join(" · ")}</div> : null;
+};
 
 function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name, focus }) {
   const offR = w.rent_deferred || w.rent_waived, offC = w.cm_deferred || w.cm_waived;

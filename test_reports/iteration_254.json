@@ -1,0 +1,46 @@
+{
+  "summary": "Tested the ledger-only week board (from the Oct 1, 2026 cutover) and the SA-only 'Old board vs ledger' difference report, through the API and the UI. Backend: 14 of 15 pytest pass. Everything below was verified. Amber Oct 16: ledger true, 0/0/0/0, logged 0, hold 175/125, chip 'No pay · on credit', amber note text matches. Amber Oct 23: 235.55 / 250 / cash 287.45, money split from ledger rows, no Unplaced. Amber Oct 2: CM 125. Sep 25: ledger false, source statement. Tina Oct 16: 0+175 pending, 0+125 pending, logged 0, chip 'Awaiting employer', line reads 'Awaiting employer · will go to'. Loads of 6 boards, the month board and ledger-diff write nothing to fin_transactions. Typed adjust and move on ledger weeks return 422 with the exact message. Ledger weeks have no inline pencil. The diff report works: cutover 2026-10-01, 54 open, staff 403 on GET and decide, note and decision checks 422, preview with confirm:false writes nothing. Voiding a verified paycheck takes its money out of the week right away. Problems counts (waterfall_break 2, invoice_overpaid 3) unchanged by loads. Undo self-log preview returns a clear 409. 'Credit $X' shows for negative behind. Did ONE real post through the UI (the confirm dialog was cancelled once first, and nothing posted): Amber 2026-10-16 posted escrow 175 (txn 0b6424f3-e124-4c8e-a9d4-0be840becfe3) and program_fee 125 (txn 1396f838-6dae-44d0-a523-2dea1373d3f3), reference_type ledger_catchup, dues_week 2026-10-16. fin_ledger_diff id 29ebf52e-2716-4f26-bf12-e2aaea67aa28, audit row written. The board now shows 175/125 Covered with hold 0. A second decide returned decided 0 and posted 0 rows. Found 2 bugs (posted row disappears from the report; empty ledger weeks get ledger=false) and a few minor issues.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/fin/ledger-diff", "issue": "A decided 'post' row disappears from the report instead of showing 'Posted'. After posting, old == ledger, so diff_rows() skips the row ('continue' when the gaps are below 0.005) before it looks at the decision. The Amber 2026-10-16 row disappeared after the post (open count went 54 → 53), so the UI can never show 'Posted · by'. 'Leave' rows still show because the gap remains. Fix: in diff_rows, keep the row when dec.get((rid, week)) exists, even if old == new.", "priority": "HIGH"},
+      {"endpoint": "GET /api/fin/flow/dues/{rid} (weeks_for / ledger_override)", "issue": "A week after the cutover with no money in either the ledger or the old board comes back with ledger=false. ledger_override only loops over weeks already in the old paid map or in ledger_map; empty stay weeks keep _blank() with no 'ledger' flag. Seen in 25 of 74 such weeks across 15 residents, e.g. Tina Mills 2026-10-30. Effects: (a) the UI shows inline-edit pencils for Rent, CM, Cash, LOC and Savings on those weeks, and saving gets a 422 'reads only the ledger'; (b) paychecks_went, paycheck_logged and cash_in_hand fall back to placements (went_to / _week_cash), which breaks 'Unplaced only from real rows'. Fix: treat ledger_week(w) as ledger for every week from the cutover (in weeks_for use v.get('ledger') or ledger_week(w)), or have ledger_override loop over all stay weeks from the cutover.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "ledger_override hold / LedgerNote", "issue": "A negative ledger week creates a hold the old board never showed. Amber 2026-10-09: paycheck_correction adf9f755 debits escrow 175 but no rent credit was ever posted, so new_rent is -175, old_rent is 0 and hold_rent is 175. The note says 'Old board showed Rent $0.00 …' and the LOC box says the board 'lacks Rent $175' the old board showed, which is misleading. Posting that row would credit 175 of rent the old board never had. Consider clamping the hold to old minus max(new, 0), or using different wording for negative ledger weeks."},
+      {"endpoint": "GET /api/fin/ledger-diff", "issue": "Rows where the ledger has more than the old board (rent_gap 0 and cm_gap 0, e.g. Amber 2026-10-02 CM $0 → $125) count as 'open' and can be ticked, but posting them does nothing. Consider leaving them out of the open count or labelling them 'Ledger higher · info only'."},
+      {"endpoint": "Performance", "issue": "ledger_map scans every ready fin_statements document (all lines) on every single-resident board load, and diff_rows rebuilds the whole board. A load takes about 0.5 s now and will slow down as statements grow."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Dues.jsx WeekCard (EditMoney)", "issue": "Inline-edit pencils show on ledger weeks that have no money, e.g. Tina Mills week ending Oct 30. Clicking one ends in a 422. The cause is the backend ledger=false bug above.", "selector": "[data-testid='flow-duesr-week-2026-10-30']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Ledger diff → Post", "issue": "After the post, the toast and reload work, but the posted row disappears from the table instead of showing 'Posted · QA Super Admin' (backend diff_rows bug).", "affected_selectors": ["ledger-diff-row-1cfca123-2931-4e58-aa8c-b5077754e48f:2026-10-16"]}
+    ],
+    "design_issues": [
+      {"screen": "Week card LedgerNote", "issues": ["When the only reason for the note is not_in_ledger, it reads 'Typed fix not in ledger ·' with a trailing separator and nothing after it (Tina Oct 16)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ledger_week_board.py", "/app/test_reports/pytest/pytest_ledger_week_board.xml"],
+  "action_items": [
+    "diff_rows: keep decided rows (post or leave) in the report even when old == ledger, so 'Posted' shows",
+    "weeks_for and ledger_override: mark every stay week from the cutover as ledger=true, even with no rows, so there are no pencils and no fallback to placements or statements",
+    "Clamp or re-word the hold for negative ledger weeks (Amber Oct 9 correction case)",
+    "Optional: leave ledger-higher rows (gap 0) out of the 'open' count; remove the trailing ' · ' in LedgerNote"
+  ],
+  "critical_code_review_comments": [
+    "ledger_weeks.diff_rows skips equal rows before checking the decision, so decided 'post' rows never come back",
+    "ledger_override only covers weeks in the old map or the ledger map; empty weeks from the cutover are not marked ledger",
+    "decide() runs diff_rows over the whole board on every preview and confirm; fine for SA use but heavy",
+    "ledger_map loads every ready statement on each call; consider caching the 'pre' reference set"
+  ],
+  "updated_files": ["/app/backend/tests/test_ledger_week_board.py"],
+  "success_rate": {"backend": "93% (14/15)", "frontend": "90%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810. Staff 403 checks use a JWT minted with JWT_SECRET for andrew.m@theexchangealliance.com (id 073dc3c9-1f35-4593-82c6-c030ea0b349d, role staff).",
+  "seed_data_creation": "ONE real ledger-diff post: Amber Furr 2026-10-16. fin_ledger_diff 29ebf52e-2716-4f26-bf12-e2aaea67aa28; fin_transactions 0b6424f3-e124-4c8e-a9d4-0be840becfe3 (escrow +175) and 1396f838-6dae-44d0-a523-2dea1373d3f3 (program_fee +125), reference_type ledger_catchup. Test paychecks for Jeffrey Duane Childers (fc1cb169), both voided via void-posted with ledger reversed: 73ee861d-99fa-46eb-b091-223c20b1c947 and 7454a6f1-3968-4961-9395-142ea0f091cc.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: REACT_APP_BACKEND_URL=... pytest tests/test_ledger_week_board.py -p no:xdist -o addopts=''. test_diff_report_sa fails until diff_rows keeps decided rows. The Amber 2026-10-16 decision is already posted, so do not post it again; the tests switch to posted-state checks automatically. test_paycheck_void_drops_out creates and voids (void-posted) a 300 paycheck for Jeffrey each run. An SA-logged employer_paycheck with vendor_status waiting lands as pending_employer, so it shows as pending, not settled or logged (by design). Login UI: /admin/login → Staff → signin-identifier/signin-pin/signin-submit; /admin/w/fin_reports → flow-open-dues → ledger-diff-load.",
+  "rca of the issue": "1) diff_rows: `if abs(old-new)<0.005 for rent and cm: continue` runs before `d = dec.get(...)`, so a 'post' that closes the gap removes the row. 2) ledger_override builds the set of weeks from `{w in mine if ledger_week(w)} | set(led[r_])`. weeks_for then loops over x['weeks'] and uses paid.get(w) or _blank(); _blank has no 'ledger' key, so ledger=false and the code falls back to went_to placements and _week_cash. Reproduce: GET /api/fin/flow/dues/9423e474-... → the 2026-10-30 week has ledger:false, and the UI shows pencils."
+}
