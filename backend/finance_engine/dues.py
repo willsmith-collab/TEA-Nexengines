@@ -187,7 +187,7 @@ async def _paid(db, rid: str | None = None) -> dict:
     return out
 
 
-async def apply_moves(db, out, rid: str | None = None, extra: list | None = None, skip: list | None = None, pins: list | None = None) -> None:
+async def apply_moves(db, out, rid: str | None = None, extra: list | None = None, skip: list | None = None, pins: list | None = None, ledger: bool = True) -> None:
     """Staff 'Fix this week' moves, applied last (after statements) so they always win. Bucket moves into / out of Rent or
     Case Management count as paid / unpaid in the week they're dated."""
     from .funding import pending_paychecks  # noqa: PLC0415
@@ -232,6 +232,9 @@ async def apply_moves(db, out, rid: str | None = None, extra: list | None = None
         dst["source"] = dst["source"] or "moved"
     from .selflog_undo import apply_pins  # noqa: PLC0415
     await apply_pins(db, out, rid, pins)
+    if ledger:  # weeks from the cutover on read only the ledger
+        from .ledger_weeks import ledger_override  # noqa: PLC0415
+        await ledger_override(db, out, rid)
 
 
 async def ledger_loc(db, rid: str | None = None, upto: date | None = None) -> dict:
@@ -353,7 +356,7 @@ def _line(r: dict, paid: dict, dfr: set, other: float = 0.0, loc: float | None =
             "line_of_credit": round(loc if loc is not None else max(br, 0) + max(bc, 0) + other, 2)}
 
 
-SRC_LABEL = {"invoice": "Employer labor invoices", "outside": "Residents' outside work (logged paychecks)", "statement": "From the statement PDF", "override": "Old-site amounts"}
+SRC_LABEL = {"ledger": "Ledger (money actually posted)", "invoice": "Employer labor invoices", "outside": "Residents' outside work (logged paychecks)", "statement": "From the statement PDF", "override": "Old-site amounts"}
 
 
 def _in_period(r: dict, paid: dict, dfr: set, f: date, t: date, other: float) -> dict:
@@ -395,7 +398,7 @@ async def _week_cash_map(db, rid: str) -> tuple:
     return logged, cash, recv
 
 
-async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = None) -> dict:
+async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = None, sync: bool = False) -> dict:
     """One resident's week-by-week rent & case management picture (also feeds the paycheck waterfall).
     sim = {"fixes": [...], "loan_rows": [...]} previews a change without writing anything."""
     from . import week_loc  # noqa: PLC0415
@@ -412,8 +415,8 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     paid, dfr = allp.get(rid, {}), (await _deferred(db, rid)).get(rid, set())
     weeks_all = sorted(set(x["weeks"]) | {w for w, v in paid.items() if v["source"] and (not upto or w <= upto)})
     lp = week_loc.plan([{"week": w, "charge": {k: (0 if (w, k) in dfr or w not in x["weeks"] else rate) for k, rate in (("rent", RENT), ("cm", CM))},
-                         "paid": {k: (paid.get(w) or _blank())[k] + (paid.get(w) or _blank())[f"{k}_pending"] for k in ("rent", "cm")}} for w in weeks_all])
-    if not upto and not sim and x["status"] == "active":
+                         "paid": {k: (paid.get(w) or _blank())[k] + (paid.get(w) or _blank())[f"{k}_pending"] + ((paid.get(w) or {}).get(f"hold_{k}") or 0) for k in ("rent", "cm")}} for w in weeks_all])
+    if sync and not upto and not sim and x["status"] == "active":  # only the scheduled roll writes; a board load never does
         await week_loc.sync(db, rid, lp, dfr)
     others = [t for t in await _other_loan(db, rid) + list((sim or {}).get("loan_rows") or []) if not upto or friday(_et(t["created_at"])) <= upto]
     other = round(sum((t.get("amount") or 0) * (1 if t["direction"] == "debit" else -1) for t in others), 2)
@@ -439,6 +442,8 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
         due = w in x["weeks"]
         dr, dc = (w, "rent") in dfr, (w, "cm") in dfr
         v = paid.get(w) or _blank()
+        if v.get("ledger"):
+            logged[w], cash[w] = v["logged"], v["cash"]
         if due:
             br += (0 if dr else RENT) - v["rent"] - v["rent_pending"]
             bc += (0 if dc else CM) - v["cm"] - v["cm_pending"]
@@ -448,13 +453,16 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
         rows.append({"week_rent_owed": pw["rent_owed"], "week_cm_owed": pw["cm_owed"], "week_rent_repaid": pw["rent_repaid"], "week_cm_repaid": pw["cm_repaid"],
                      "loc_other_owed": round(o["owed"], 2), "loc_other_paid": round(o["paid"], 2), "loc_ncn": round(o["ncn"], 2), "loc_behalf": round(o["behalf"], 2), "loc_typed": round(o["typed"], 2),
                      "paycheck_logged": round(logged.get(w, 0.0), 2), "cash_in_hand": round(cash.get(w, 0.0), 2),
-                     "paychecks_went": went.get(w.isoformat(), []), "savings_to_date": round(sum(a for d_, a in sav if d_ <= w), 2),"week_ending": w.isoformat(), "relinked": bool(v.get("relinked")), "due": due, "paycheck": bool(v["source"]), "source": v["source"], "override": bool(v.get("override")),
+                     "paychecks_went": v["went"] if v.get("ledger") else went.get(w.isoformat(), []), "ledger": bool(v.get("ledger")), "awaiting": bool(v.get("awaiting")),
+                     "old_rent": v.get("old_rent"), "old_cm": v.get("old_cm"), "hold_rent": v.get("hold_rent") or 0.0, "hold_cm": v.get("hold_cm") or 0.0,
+                     "not_in_ledger": [f["id"] for f in fixes.get(w.isoformat(), []) if v.get("ledger") and f["action"] in ("adjust", "move")], "savings_to_date": round(sum(a for d_, a in sav if d_ <= w), 2),"week_ending": w.isoformat(), "relinked": bool(v.get("relinked")), "due": due, "paycheck": bool(v["source"]), "source": v["source"], "override": bool(v.get("override")),
                      "invoices": v["invoices"], "rent_deferred": dr, "cm_deferred": dc, "rent_waived": (w, "rent") in waived, "cm_waived": (w, "cm") in waived,
                      "rent_paid": round(v["rent"], 2), "cm_paid": round(v["cm"], 2), "rent_pending": round(v["rent_pending"], 2), "cm_pending": round(v["cm_pending"], 2),
                      "rent_balance": round(br, 2), "cm_balance": round(bc, 2),
                      "loc_owed": round(lo["owed"], 2), "loc_paid": round(lo["paid"], 2), "loc_balance": round(lb, 2),
                      "refs": [r for r in v.get("refs", []) if r["kind"] in ("moved_in", "moved_out")], "fixes": fixes.get(w.isoformat(), [])})
-    return {**_line(x, paid, dfr, other, loc), "ledger_line_of_credit": round(loc, 2), "weeks_detail": rows[::-1]}
+    hold = {k: round(sum((v.get(f"hold_{k}") or 0) for v in paid.values()), 2) for k in ("rent", "cm")}
+    return {**_line(x, paid, dfr, other, loc), "ledger_line_of_credit": round(loc, 2), "undecided_hold": hold, "weeks_detail": rows[::-1]}
 
 
 DUES = {}  # the Rent & case management board, for read-only reuse (desk pulse)

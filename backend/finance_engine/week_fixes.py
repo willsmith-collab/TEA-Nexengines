@@ -137,7 +137,7 @@ def build(db, get_user) -> APIRouter:
                 await db[FIXES].update_one({"id": f["id"]}, {"$set": {"undone": True, "undone_reason": "Batch move failed — rolled back"}})
             detail = e.detail if isinstance(e, HTTPException) else "Couldn't post the moves"
             raise HTTPException(status_code=getattr(e, "status_code", 500), detail=f"Nothing was moved · {detail}") from None
-        return {"ok": True, "fixes": done, "board": await weeks_for(db, rid)}
+        return {"ok": True, "fixes": done, "board": await weeks_for(db, rid, sync=True)}
 
     @r.post("/{rid}/fix")
     async def fix(rid: str, body: FixIn, user=Depends(get_user)):
@@ -151,6 +151,10 @@ def build(db, get_user) -> APIRouter:
         stay = {w.isoformat() for w in x["weeks"]}
         fid, who, ts = str(uuid.uuid4()), actor(user), now()
         doc = {"id": fid, "resident_id": rid, "action": body.action, "note": note, "by": who, "at": ts}
+        from .ledger_weeks import ledger_week  # noqa: PLC0415
+        if body.action in ("adjust", "move") and any(v and ledger_week(_fri(v, "week")) for v in (body.week, body.source_week, body.target_week)):
+            raise HTTPException(status_code=422, detail="From Oct 1, 2026 the week board reads only the ledger, so a typed amount can't change it. "
+                                                        "Use Move money (from Cash in Hand, Savings or Line of Credit) so balanced ledger rows post")
 
         if body.action == "adjust":
             w = _fri(body.week, "week")

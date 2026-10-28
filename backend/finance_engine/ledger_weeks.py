@@ -1,0 +1,235 @@
+"""Ledger-only week board (weeks ending on/after the Oct 1, 2026 cutover). Each week runs Monday 12:00 AM ET to the next Monday.
+Rent / CM settled, Cash in Hand, Savings and 'Paycheck went to' come only from fin_transactions; typed fixes and saved placements
+are never money here. Voided rows and their void counters drop out together; partial counters count. Nothing is written."""
+import re
+from collections import defaultdict
+from datetime import date, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+from pymongo.errors import DuplicateKeyError
+
+from .common import C, actor, new_id, now, post_row, require_super
+from .flow import _et
+
+CUTOVER = date(2026, 10, 1)
+NOT_MONEY = {"weekly_assessment", "week_loc", "week_loc_pair", "dues_week_adjust"}  # charges, LOC rolls and typed-fix mirrors
+PAY_REFS = {"fin_paychecks", "legacy:paycheck_backfill", "paycheck_correction", "selflog_undo"}
+PART = {"program_fee": "Case management", "escrow": "Rent", "loan": "Line of Credit", "checking": "Cash in Hand", "savings": "Savings", "tithe": "Tithe"}
+DIFF = "fin_ledger_diff"
+
+
+def wk_of(d: date) -> date:
+    return d - timedelta(days=d.weekday()) + timedelta(days=4)
+
+
+def ledger_week(w: date) -> bool:
+    return w >= CUTOVER
+
+
+async def ledger_map(db, rid: str | None = None) -> dict:
+    """{rid: {week: {rent, cm, rent_pending, cm_pending, cash, savings, logged, went, invoices, refs, source, ledger}}} for ledger weeks."""
+    q = {"resident_id": rid} if rid else {"resident_id": {"$ne": None}}
+    since = (CUTOVER - timedelta(days=7)).isoformat()
+    pcs = {p["id"]: p async for p in db[C["paychecks"]].find(q, {"_id": 0, "id": 1, "resident_id": 1, "status": 1, "gross_amount": 1, "employer": 1, "archived": 1, "legacy.source_id": 1, "legacy.id": 1, "statement_ref": 1})}
+    rows = await db[C["transactions"]].find({**q, "bucket": {"$in": list(PART) + ["payroll"]}, "excluded_from_balance": {"$ne": True}, "voided": {"$ne": True}, "void_of": None,
+                                             "$or": [{"created_at": {"$gte": since}}, {"dues_week": {"$gte": CUTOVER.isoformat()}}, {"reference_id": {"$in": list(pcs)}}]},
+                                            {"_id": 0, "legacy": 0}).to_list(200000)
+    fund = {}
+    async for e in db["fin_funding_events"].find({"txn_id": {"$in": [t["id"] for t in rows if t["bucket"] in ("escrow", "program_fee")]}}, {"_id": 0, "txn_id": 1, "status": 1, "changed_at": 1}).sort("changed_at", 1):
+        fund[e["txn_id"]] = e["status"]
+    from .selflog_undo import lines_for, pay_week, pinned  # noqa: PLC0415
+    pins = {p["line_id"]: date.fromisoformat(p["week"]) for p in await pinned(db, rid)}
+    lpc = {x["id"]: x.get("paycheck_id") async for x in db[C["invoice_lines"]].find(q, {"_id": 0, "id": 1, "paycheck_id": 1})}
+    inv_wk = {lpc[x["id"]]: pins.get(x["id"]) or pay_week(x["inv"]) for x in await lines_for(db, rid) if lpc.get(x["id"])}  # employer-invoice pay lands in the invoice's pay week
+    from .selflog_undo import _refs  # noqa: PLC0415
+    pre = set()  # paychecks the old statements already counted before the cutover: their rows must not count twice
+    async for st in db["fin_statements"].find({"status": "ready", "archived": {"$ne": True}}, {"_id": 0, "lines": 1}):
+        for ln in st["lines"]:
+            dd = ln.get("date_moved") or ln.get("date_earned")
+            if ln.get("kind") in ("rent", "cm") and not ln.get("removed") and dd and wk_of(date.fromisoformat(dd[:10])) < CUTOVER:
+                pre.add((ln.get("reference") or "").upper())
+    pre_pc = {pid for pid, p in pcs.items() if _refs(p) & pre}
+    first = {}  # a paycheck's week = the week its waterfall rows are dated; corrections to it land there too
+    for t in rows:
+        if t.get("reference_id") in pcs and t.get("reference_type") in ("fin_paychecks", "legacy:paycheck_backfill"):
+            d = _et(t["created_at"])
+            first[t["reference_id"]] = min(first.get(t["reference_id"], d), d)
+    out = defaultdict(lambda: defaultdict(lambda: {"rent": 0.0, "cm": 0.0, "rent_pending": 0.0, "cm_pending": 0.0, "cash": 0.0, "savings": 0.0, "logged": 0.0,
+                                                   "went": {}, "invoices": [], "refs": [], "source": None, "ledger": True}))
+    for t in rows:
+        pid = t.get("reference_id") if t.get("reference_id") in pcs else None
+        if t.get("dues_week"):
+            w = date.fromisoformat(t["dues_week"])
+        elif pid and inv_wk.get(pid):
+            w = inv_wk[pid]
+        elif pid and pid in first:
+            w = wk_of(first[pid])
+        else:
+            w = wk_of(_et(t["created_at"]))
+        if not ledger_week(w) or t.get("reference_type") in NOT_MONEY or t.get("type") == "assessment" or (pid in pre_pc and t["bucket"] in ("escrow", "program_fee")):
+            continue
+        v, a = out[t["resident_id"]][w], (t["amount"] if t["direction"] == "credit" else -t["amount"])
+        if t["bucket"] in ("escrow", "program_fee"):
+            k = "rent" if t["bucket"] == "escrow" else "cm"
+            v[f"{k}_pending" if fund.get(t["id"]) == "pending_employer" else k] += a
+            v["source"] = v["source"] or "ledger"
+            v["refs"].append({"kind": "ledger", "id": t["id"], "label": (t.get("description") or "")[:120], "rent": a if k == "rent" else 0.0, "cm": a if k == "cm" else 0.0,
+                              "funding": fund.get(t["id"]) or "received", "date": t["created_at"][:10]})
+        elif t["bucket"] == "checking" and (pid or t.get("reference_type") in PAY_REFS):
+            v["cash"] += a
+        elif t["bucket"] == "savings":
+            v["savings"] += a
+        if pid and t["bucket"] != "payroll":
+            g = v["went"].setdefault(pid, {"paycheck_id": pid, "employer": pcs[pid].get("employer") or "Paycheck", "gross": pcs[pid].get("gross_amount") or 0, "parts": {}, "unplaced": 0.0, "pending": False})
+            g["pending"] = g["pending"] or fund.get(t["id"]) == "pending_employer"
+            g["parts"][PART[t["bucket"]]] = round(g["parts"].get(PART[t["bucket"]], 0) + a, 2)
+    for r_, weeks in out.items():
+        for w, v in weeks.items():
+            for pid in v["went"]:
+                if pcs[pid]["status"] == "verified" and not pcs[pid].get("archived") and not v["went"][pid]["pending"]:  # awaiting-employer pay isn't logged money yet
+                    v["logged"] += pcs[pid].get("gross_amount") or 0
+            v["went"] = [{**g, "parts": {k: a for k, a in g["parts"].items() if abs(a) > 0.004}} for g in v["went"].values()]
+    await _awaiting(db, out, rid)
+    return out
+
+
+async def _awaiting(db, out, rid) -> None:
+    """An unpaid employer invoice line paid in this week with no settled money behind it reads Awaiting employer."""
+    from .selflog_undo import lines_for, pay_week, pinned, split_line, unpaid  # noqa: PLC0415
+    pins = {p["line_id"]: date.fromisoformat(p["week"]) for p in await pinned(db, rid)}
+    pcs = {p["id"]: p["status"] async for p in db[C["paychecks"]].find({"id": {"$in": [x.get("paycheck_id") for x in await db[C["invoice_lines"]].find(
+        {"resident_id": rid} if rid else {"resident_id": {"$ne": None}}, {"_id": 0, "paycheck_id": 1}).to_list(50000) if x.get("paycheck_id")]}}, {"_id": 0, "id": 1, "status": 1})}
+    lp = {x["id"]: x.get("paycheck_id") async for x in db[C["invoice_lines"]].find({"resident_id": rid} if rid else {"resident_id": {"$ne": None}}, {"_id": 0, "id": 1, "paycheck_id": 1})}
+    due = {i["id"]: i.get("due_date") async for i in db[C["invoices"]].find({"flow": "receivable"}, {"_id": 0, "id": 1, "due_date": 1})}
+    for x in await lines_for(db, rid):
+        w = pins.get(x["id"]) or pay_week(x["inv"])
+        if not w or not ledger_week(w):
+            continue
+        v = out[x["resident_id"]][w]
+        paid = x["inv"]["status"] == "paid"
+        v["invoices"].append({"id": x["inv"]["id"], "number": x["inv"]["invoice_number"], "amount": round(x.get("line_pay") or 0, 2), "settled": paid,
+                              "can_mark_paid": x["inv"]["status"] == "approved", "invoice_date": x["inv"].get("invoice_date"), "due_date": due.get(x["inv"]["id"]),
+                              "balance_due": round((x["inv"].get("total_amount") or 0) - (x["inv"].get("paid_amount") or 0), 2)})
+        if unpaid(x["inv"]) and pcs.get(lp.get(x["id"])) != "verified":
+            cm, rent = split_line(x.get("line_pay") or 0)
+            v["rent_pending"] += max(rent - max(v["rent"], 0), 0)
+            v["cm_pending"] += max(cm - max(v["cm"], 0), 0)
+            v["source"] = v["source"] or "invoice"
+            v["awaiting"] = True
+
+
+async def decisions(db, rid: str | None = None) -> dict:
+    return {(d["resident_id"], d["week"]): d async for d in db[DIFF].find({"resident_id": rid} if rid else {}, {"_id": 0})}
+
+
+async def ledger_override(db, out: dict, rid: str | None = None) -> None:
+    """Replace ledger weeks with ledger money. The old shown amount the ledger lacks is held for the Line of Credit roll
+    until a super admin decides it in the difference report (so nothing new rolls or posts on its own)."""
+    led, dec = await ledger_map(db, rid), await decisions(db, rid)
+    for r_ in set(out) | set(led):
+        if rid and r_ != rid:
+            continue
+        mine = out.setdefault(r_, {})
+        for w in {w for w in mine if ledger_week(w)} | set(led.get(r_, {})):
+            old = mine.get(w) or {}
+            new = dict(led.get(r_, {}).get(w) or {"rent": 0.0, "cm": 0.0, "rent_pending": 0.0, "cm_pending": 0.0, "cash": 0.0, "savings": 0.0, "logged": 0.0, "went": [],
+                                                   "invoices": [], "refs": [], "source": None, "ledger": True})
+            d = dec.get((r_, w.isoformat()))
+            for k in ("rent", "cm"):
+                was = round((old.get(k) or 0) + (old.get(f"{k}_pending") or 0), 2)
+                now_ = round(new[k] + new[f"{k}_pending"], 2)
+                new[f"old_{k}"] = was
+                new[f"hold_{k}"] = round(max(was - now_, 0), 2) if not d else 0.0
+            new["relinked"] = bool(old.get("relinked"))
+            mine[w] = new
+
+
+async def diff_rows(db) -> list:
+    """Every resident-week (from the cutover) where the old board's Rent / CM differs from the ledger."""
+    from .dues import _paid, _residents, apply_moves, friday  # noqa: PLC0415
+    from .statements import statement_paid  # noqa: PLC0415
+    old = await _paid(db)
+    await statement_paid(db, old)
+    await apply_moves(db, old, ledger=False)
+    new, dec = await ledger_map(db), await decisions(db)
+    names = {x["id"]: x for x in await _residents(db)}
+    today, out = friday(date.today()), []
+    for rid in set(old) | set(new):
+        x = names.get(rid)
+        if not x:
+            continue
+        for w in sorted({w for w in (old.get(rid) or {}) if ledger_week(w)} | set(new.get(rid) or {})):
+            if w > today:
+                continue
+            o, n = (old.get(rid) or {}).get(w) or {}, (new.get(rid) or {}).get(w) or {}
+            vals = {f"{s}_{k}": round((src.get(k) or 0) + (src.get(f"{k}_pending") or 0), 2) for s, src in (("old", o), ("new", n)) for k in ("rent", "cm")}
+            if abs(vals["old_rent"] - vals["new_rent"]) < 0.005 and abs(vals["old_cm"] - vals["new_cm"]) < 0.005:
+                continue
+            d = dec.get((rid, w.isoformat()))
+            out.append({"resident_id": rid, "resident": x["name"], "status": x["status"], "week": w.isoformat(), **vals, "old_source": o.get("source"),
+                        "rent_gap": round(max(vals["old_rent"] - vals["new_rent"], 0), 2), "cm_gap": round(max(vals["old_cm"] - vals["new_cm"], 0), 2),
+                        "decision": d and {k: d.get(k) for k in ("decision", "by", "at", "note", "txn_ids")}})
+    return sorted(out, key=lambda r: (r["resident"], r["week"]))
+
+
+class DecideIn(BaseModel):
+    rows: list[dict]
+    decision: str  # "post" | "leave"
+    note: str
+    confirm: bool = False
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/fin/ledger-diff", tags=["finance-flow"])
+
+    @r.get("")
+    async def report(user=Depends(get_user)):
+        require_super(user, "see the ledger difference report")
+        rows = await diff_rows(db)
+        open_ = [x for x in rows if not x["decision"]]
+        return {"cutover": CUTOVER.isoformat(), "rows": rows, "open": len(open_), "open_rent_gap": round(sum(x["rent_gap"] for x in open_), 2),
+                "open_cm_gap": round(sum(x["cm_gap"] for x in open_), 2)}
+
+    @r.post("/decide")
+    async def decide(body: DecideIn, user=Depends(get_user)):
+        require_super(user, "post old board amounts to the ledger")
+        note = body.note.strip()
+        if len(re.findall(r"[A-Za-z]", note)) < 5:
+            raise HTTPException(status_code=422, detail="Write a reason of at least 5 letters")
+        if body.decision not in ("post", "leave"):
+            raise HTTPException(status_code=422, detail="Pick Post to ledger or Leave as ledger")
+        want = {(x.get("resident_id"), x.get("week")) for x in body.rows}
+        rows = [x for x in await diff_rows(db) if (x["resident_id"], x["week"]) in want and not x["decision"]]
+        total = {"rows": len(rows), "rent": round(sum(x["rent_gap"] for x in rows), 2), "cm": round(sum(x["cm_gap"] for x in rows), 2)}
+        if not body.confirm:
+            return {"preview": True, **total}
+        who, done = actor(user), []
+        for x in rows:
+            try:
+                await db[DIFF].insert_one({"id": new_id(), "resident_id": x["resident_id"], "week": x["week"], "decision": body.decision, "note": note, "by": who, "at": now(),
+                                           "old_rent": x["old_rent"], "new_rent": x["new_rent"], "old_cm": x["old_cm"], "new_cm": x["new_cm"], "txn_ids": []})
+            except DuplicateKeyError:
+                continue
+            ids = []
+            if body.decision == "post":
+                for bucket, amt, lbl in (("escrow", x["rent_gap"], "Rent"), ("program_fee", x["cm_gap"], "Case Management")):
+                    if amt > 0.004:
+                        row = await post_row(db, user, resident_id=x["resident_id"], type="deposit", bucket=bucket, amount=amt, direction="credit",
+                                             description=f"{lbl} from the old board posted to the ledger · week ending {x['week']} · {note}"[:300],
+                                             reference_type="ledger_catchup", reference_id=f"{x['resident_id']}:{x['week']}", reason=note, dues_week=x["week"])
+                        ids.append(row["id"])
+                await db[DIFF].update_one({"resident_id": x["resident_id"], "week": x["week"]}, {"$set": {"txn_ids": ids}})
+            await db.fin_audit_log.insert_one({"id": new_id(), "action": f"ledger_diff.{body.decision}", "by": who, "at": now(), "resident_id": x["resident_id"], "week": x["week"],
+                                               "reason": note, "old_rent": x["old_rent"], "new_rent": x["new_rent"], "old_cm": x["old_cm"], "new_cm": x["new_cm"], "txn_ids": ids})
+            done.append(x["resident_id"])
+        from .dues import weeks_for  # noqa: PLC0415
+        for rid in set(done):  # a decided week now rolls to the Line of Credit like any other
+            await weeks_for(db, rid, sync=True)
+        return {"ok": True, **total, "decided": len(done)}
+
+    return r
+
+
+async def startup(db) -> None:
+    await db[DIFF].create_index([("resident_id", 1), ("week", 1)], unique=True)

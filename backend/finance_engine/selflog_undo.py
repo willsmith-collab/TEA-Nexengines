@@ -298,7 +298,7 @@ async def run(db, user: dict, rid: str, body: UndoIn) -> dict:
     await evaluate(db, user, rid, "early self-log undone")
     from problems import _count  # noqa: PLC0415
     _count.clear()
-    return {"ok": True, "id": uid, "posted": len(posted), "board": await weeks_for(db, rid)}
+    return {"ok": True, "id": uid, "posted": len(posted), "board": await weeks_for(db, rid, sync=True)}
 
 
 async def candidates(db) -> list:

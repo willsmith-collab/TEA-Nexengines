@@ -131,7 +131,7 @@ async def sync_all(db) -> dict:
     tot = {"residents": 0}
     for r in await db.re_residents.find({"status": "active"}, {"_id": 0, "id": 1}).to_list(5000):
         try:
-            await weeks_for(db, r["id"])
+            await weeks_for(db, r["id"], sync=True)
             tot["residents"] += 1
         except Exception:  # noqa: BLE001
             log.exception("weekly LOC sync failed for %s", r["id"])
