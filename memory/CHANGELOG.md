@@ -112,3 +112,10 @@
 ## 2026-06 · Landlord tick can be unticked
 - `passed()` now: no rent collected that week → never "paid to landlord"; a staff tick/untick (fin_landlord_passthrough key=tick, checked bool, soft `cleared`) overrides; else weeks ≤ paid-through date count. Unticking a week with rent adds it back to "Rent · to landlord" owed. Re-ticking a pre-cutoff week clears the override (soft).
 - LandlordTick.jsx: pre-Sept-1 weeks no longer locked; "no rent collected" weeks show unticked and locked.
+
+## 2026-06 · Stabilization Roadmap in the Life Pass (Amy Cook case)
+- Root cause: 30/60-Day Stabilization Roadmaps were a frozen import from the old platform (intake_flows → re_residents.roadmap.stabilization); the Life Pass never built a task for them, so the only way in was the old 10/12 text link. Test flag (is_test) is NOT checked by PIN sign-in or single-record reads — not the cause, left unchanged.
+- New `backend/resident_engine/stabilization.py`: GET /api/lp/portal/resident/roadmap-tasks, POST /api/lp/portal/resident/roadmap-tasks/{stage}/answer (min chars + AI check gpt-6-luna; writes re_residents.roadmap.stabilization[i].questions[j].answer {value, accepted, attempts, ai}, mirrors intake_flows; all accepted → completed + history), POST /api/re/residents/{rid}/roadmap/{stage}/resend (fresh rp_ token, reminder_count+1, resends[], history roadmap_resent; no SMS).
+- Life Pass: home banner (home-roadmap-banner) → Program > Homework shows RoadmapTasks.jsx; Homework tile counts roadmaps.
+- Staff RoadmapTab: ansText normalizer fixes '[object Object]' (all 52 saved answers were {value,…}); 'Resend roadmap' button per open stage. 'Edit roadmap answers' unchanged (still baseline scores only).
+- Tested: iteration_255 (100% backend + frontend).
