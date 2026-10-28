@@ -1059,3 +1059,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - DONE: Resident Contact List export in SA Controls (see CHANGELOG.md). Backlog unchanged (see ROADMAP.md).
 - DONE: Per-person Access matrix + server card enforcement (see CHANGELOG.md).
 - DONE: Duplicate Records card with hard delete (see CHANGELOG.md).
+- DONE: Funding status Received vs Awaiting employer (see CHANGELOG.md).
+- Production: run the funding backfill dry run + confirm in prod (POST /api/fin/funding/backfill) — no UI button yet.

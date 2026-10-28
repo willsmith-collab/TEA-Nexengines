@@ -5,7 +5,7 @@ from datetime import date, timedelta
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .common import C, actor, new_id, now
+from .common import C, RESIDENTS, actor, new_id, now
 
 EVENTS = "fin_funding_events"
 BUCKETS = ("escrow", "program_fee")
@@ -98,8 +98,12 @@ async def evaluate(db, user: dict | None, rid: str, reason: str, protect_receive
     plan = await plan_resident(db, rid)
     cur = await latest(db, [p[0]["id"] for p in plan])
     who, ts, changed = actor(user) if user else {"id": None, "name": "System"}, now(), []
-    for t, st, iid, lid, why in plan:
-        was = (cur.get(t["id"]) or {}).get("status")
+    for i, (t, st, iid, lid, why) in enumerate(plan):
+        e = cur.get(t["id"]) or {}
+        was = e.get("status")
+        if e.get("override"):  # a super admin's decision is never replaced automatically
+            plan[i] = (t, was, e.get("invoice_id"), e.get("invoice_line_id"), "decided by super admin")
+            continue
         if was == st or (protect_received and was == "received" and st != "received"):
             continue
         changed.append({"id": new_id(), "txn_id": t["id"], "resident_id": rid, "bucket": t["bucket"], "amount": t["amount"], "reference_id": t.get("reference_id"),
@@ -136,6 +140,7 @@ def build(db, get_user) -> APIRouter:
 
     async def _all(write: bool, user):
         rids = await db[C["transactions"]].distinct("resident_id", {"bucket": {"$in": list(BUCKETS)}, "resident_id": {"$ne": None}})
+        names = {x["id"]: x.get("name") or " ".join(filter(None, [x.get("first_name"), x.get("last_name")])) async for x in db[RESIDENTS].find({"id": {"$in": rids}}, {"_id": 0, "id": 1, "name": 1, "first_name": 1, "last_name": 1})}
         tot, review, changed = {s: {"rows": 0, "amount": 0.0} for s in STATUSES}, [], 0
         for rid in rids:
             res = await evaluate(db, user, rid, "backfill", protect_received=False, write=write)
@@ -145,7 +150,7 @@ def build(db, get_user) -> APIRouter:
                 tot[st]["rows"] += 1
                 tot[st]["amount"] = round(tot[st]["amount"] + sign * t["amount"], 2)
                 if "needs review" in why or "unassigned" in why:
-                    review.append({"txn_id": t["id"], "resident_id": rid, "bucket": t["bucket"], "amount": t["amount"], "created_at": t["created_at"], "reason": why, "invoice_id": iid})
+                    review.append({"txn_id": t["id"], "resident_id": rid, "resident": names.get(rid) or "—", "bucket": t["bucket"], "amount": t["amount"], "created_at": t["created_at"], "reason": why, "invoice_id": iid})
         return {"totals": tot, "needs_review": review[:500], "needs_review_count": len(review), "would_change" if not write else "changed": changed}
 
     @r.get("/backfill")

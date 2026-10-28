@@ -95,3 +95,11 @@
 - Permission hard_delete_duplicates (grantable) + /api/dupes mapped to cap_re_sa in card_access ROUTES.
 - Frontend: SA Controls tab "Duplicate Records" (resident/dupes/DuplicateRecords.jsx + DupeCompare.jsx). Staff with only the permission see it inside SA Controls.
 - Tested: iteration_249 (100% both). Run tests/test_dupes.py with -n 0 (random params).
+
+## 2026-06 — Funding status: Received vs Awaiting employer (Finance)
+- backend/finance_engine/funding.py: append-only fin_funding_events (txn_id, status received|pending_employer|not_applicable, invoice_id, invoice_line_id, changed_at, changed_by, reason); latest event = current status; ledger never edited. classify(): closest employer invoice (unpaid → pending, paid → received; partial pay covers CM first), vendor check waiting → pending, verified self-log → received; void rows mirror the row they cancel; legacy → received; debits/advances/NCN → not_applicable. evaluate() is idempotent and never downgrades 'received' except on invoice reversal/void or vendor check reversal.
+- Hooks: paycheck verify/flag/void, invoice pay/receive/reverse/void, vendor check record/reverse, money moves, pay-source pin change. Week-fix guard: Cash in Hand can't pay a week with an unpaid employer invoice (USER CHOICE).
+- /api/fin/funding: GET/POST backfill (SA, dry run then confirm; run locally), POST override (SA, note ≥5 letters → fin_audit_log), GET rows/{rid}.
+- Board (dues.py): pending paychecks count as awaiting; period/to_date add safe_to_write_check, paid_ahead_of_funds, floating_rent, cm_available_for_operations. dues_check: per-entry funding + invoice link, received/pending totals, awaiting unpaid-invoice list. Desk pulse dues tile: received + awaiting.
+- Frontend: Dues.jsx (Received labels, Safe to write check, Floating rent, Paid ahead), DuesCheck.jsx (badges, filter, awaiting list, Open invoice → fin_invoicing reused window).
+- Tested: iteration_250/251 + tests/test_fin_funding_status.py (14/14, run -n 0).

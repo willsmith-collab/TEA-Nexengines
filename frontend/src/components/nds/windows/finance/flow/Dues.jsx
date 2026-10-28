@@ -14,6 +14,7 @@ import { FixLog, FixWeek } from "@/components/nds/windows/finance/flow/FixWeek";
 import { PlacementPanel } from "@/components/nds/windows/finance/flow/PlacementPanel";
 import { CashExplain } from "@/components/nds/windows/finance/flow/CashExplain";
 import { EditMoney } from "@/components/nds/windows/finance/flow/WeekEdit";
+import { FundingBackfill } from "@/components/nds/windows/finance/flow/FundingBackfill";
 
 const PanelBtn = ({ onClick, testid, label = "Financial page" }) => (
   <button type="button" onClick={(e) => { e.stopPropagation(); onClick(); }} data-testid={testid}
@@ -70,7 +71,7 @@ function LandlordBox({ d, p, label }) {
   const [open, setOpen] = useState(false);
   const checks = (d.landlord_checks || []).filter((c) => c.date >= p.date_from && c.date <= p.date_to);
   return (
-    <div data-testid="flow-dues-landlord" className={`p-4 rounded-md border border-white/10 bg-white/[0.03] col-span-2 ${open ? "xl:col-span-2" : "xl:col-span-1"}`}>
+    <div data-testid="flow-dues-landlord" className={`p-4 rounded-md border border-white/10 bg-white/[0.03] sm:col-span-2 ${open ? "xl:col-span-2" : "xl:col-span-1"}`}>
       <div className="nds-label-dim text-[9px]">Rent owed to landlord · this {label}</div>
       <div className="font-mono text-xl tabular-nums text-orange-200" data-testid="flow-dues-landlord-owed">{money(p.safe_to_write_check ?? Math.max(p.owed_to_landlord, 0))}</div>
       <div className="text-[11px] text-emerald-300 font-semibold" data-testid="flow-dues-safe-check">Safe to write check: {money(p.safe_to_write_check ?? Math.max(p.owed_to_landlord, 0))}</div>
@@ -110,12 +111,13 @@ export function DuesView({ params, onResident, onCheck }) {
     <div className="space-y-5" data-testid="flow-dues">
       {onCheck && <button type="button" onClick={onCheck} data-testid="flow-dues-open-check" className="w-full text-left p-4 rounded-md border border-nex-gold/30 bg-nex-gold/[0.04] hover:bg-nex-gold/10 transition-colors flex items-center gap-3">
         <FileCheck2 className="h-5 w-5 text-nex-gold" /><div className="flex-1"><div className="text-nex-silver font-semibold">Check against the statement PDF</div><div className="text-xs text-nex-muted">See every entry counted as rent or case management this month, which aren't in the PDF, and archive or delete them</div></div></button>}
-      <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
-        <Box testid="flow-dues-rent-month" label={`Rent received this ${per} · real money`} value={money(m.rent_collected)} sub={`+ ${money(m.rent_pending)} awaiting employer (floating) · due ${money(m.rent_expected)} · $175 / week${m.rent_deferred ? ` · ${money(m.rent_deferred)} deferred` : ""}`} tone="text-sky-200" />
+      <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+        <Box testid="flow-dues-rent-month" label={`Rent received this ${per} · real money`} value={money(m.rent_collected)} sub={`+ ${money(m.rent_pending)} awaiting employer (floating) on this ${per}'s paychecks · due ${money(m.rent_expected)} · $175 / week${m.rent_deferred ? ` · ${money(m.rent_deferred)} deferred` : ""}`} tone="text-sky-200" />
         <LandlordBox d={d.to_date} p={P} label={per} />
-        <Box testid="flow-dues-cm-month" label={`Case mgmt received this ${per} · available for operations`} value={money(m.cm_collected)} sub={`+ ${money(m.cm_pending)} awaiting employer (floating) · due ${money(m.cm_expected)} · $125 / week${m.cm_deferred ? ` · ${money(m.cm_deferred)} deferred` : ""}`} tone="text-emerald-300" />
+        <Box testid="flow-dues-cm-month" label={`Case mgmt received this ${per} · available for operations`} value={money(m.cm_collected)} sub={`+ ${money(m.cm_pending)} awaiting employer (floating) on this ${per}'s paychecks · due ${money(m.cm_expected)} · $125 / week${m.cm_deferred ? ` · ${money(m.cm_deferred)} deferred` : ""}`} tone="text-emerald-300" />
         <Box testid="flow-dues-loc-added" label={`Line of Credit added this ${per}`} value={money(P.line_of_credit_added)} sub={`Running total ${money(d.line_of_credit)} · case mgmt collected to date ${money(d.to_date.cm_collected)}`} tone="text-amber-200" />
       </div>
+      <FundingBackfill />
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-3">
         <Box testid="flow-dues-count-rent" label={`Late on rent this ${per}`} value={`${P.rent_late} of ${P.due}`} sub={`${d.counts.rent_unpaid} carry rent on their Line of Credit overall`} tone="text-amber-200" />
         <Box testid="flow-dues-count-cm" label={`Late on case mgmt this ${per}`} value={`${P.cm_late} of ${P.due}`} sub={`${d.counts.cm_unpaid} carry case mgmt on their Line of Credit overall`} tone="text-amber-200" />

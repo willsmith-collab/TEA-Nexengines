@@ -62,7 +62,7 @@ def _amt(e: dict, k: str, st: str) -> float:
     pending = (e.get("funding") or "received") == "pending_employer"
     if st == "received":
         return 0.0 if pending else e.get(k) or 0
-    return (e.get(k) or 0) + (e.get(f"{k}_pending") or 0) if pending else 0.0
+    return e.get(k) or 0 if pending else 0.0
 
 
 def _near(e: dict, g: dict) -> bool:
@@ -108,7 +108,7 @@ async def check(db, month: str) -> dict:
               "app_rent": _r(sum(e["rent"] for e in entries)), "app_cm": _r(sum(e["cm"] for e in entries)),
               **{f"app_{k}_{st}": _r(sum(_amt(e, k, st) for e in entries)) for k in ("rent", "cm") for st in ("received", "pending")}}
     for k in ("rent", "cm"):
-        totals[f"app_{k}_pending"] = _r(totals[f"app_{k}_pending"] + sum(e.get(f"{k}_pending") or 0 for e in awaiting))
+        totals[f"app_{k}_invoice_pending"] = _r(sum(e.get(f"{k}_pending") or 0 for e in awaiting))
     order = {"app_only": 0, "diff": 1, "pdf_only": 2, "match": 3}
     return {"month": month, "statement": {"id": st["id"], "filename": st.get("filename"), "locked": bool(st.get("locked"))}, "counts": counts, "totals": totals,
             "items": sorted(items, key=lambda x: (order[x["state"]], x["resident"] or "", x["date"] or "")),

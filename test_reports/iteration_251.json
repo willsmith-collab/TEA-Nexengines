@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only retest of the funding status UI (Finance Report > Rent & case management > Statement check, Oct 2026) as QA SA. All requested pieces are now implemented and working. Checked: totals dues-check-funding-total-rent/cm ('Received $4,486.10 · Awaiting employer $6,697.50' and 'Received $3,639.29 · Awaiting employer $5,440.25'); the dues-check-awaiting list (44 rows, 44 'Open invoice' links); per-item badges dues-check-funding-{key} (17 = 16 Received + 1 Awaiting employer); filter chips all/received/pending (aria-pressed is set, Received shows only RECEIVED badges, pending shows 1 item, combined with the Matches tab: 10). Open invoice (awaiting-invoice-0) opens the Landlord Invoicing window on invoice 9F50001F. awaiting-invoice-1 opens 5ACCE876. The one pending item is a TEST_Video QA self-log whose vendor check is still waiting. It has no invoice_id, so it has no Open invoice link, as intended. Board (Month): labels 'Rent received this month · real money' + 'awaiting employer (floating)' and 'Case mgmt received this month · available for operations'. Safe check is shown. Floating rent shows $175 (>0). Paid-ahead is hidden at 0. Board (Week ending Oct 30): loads; safe check $0.00 shown; floating and paid-ahead hidden. Mobile 390px: board and check have no horizontal overflow (scrollWidth 390). No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DuesCheck InvoiceLink", "issue": "Each 'Open invoice' click opens a NEW stacked Landlord Invoicing window instead of reusing the open one, so clicking down the list piles up windows. At 1920px the window also covers the right part of the awaiting list, including later rows' Open invoice links.", "selector": "[data-testid^='dues-check-awaiting-invoice-']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Board vs Statement check (Oct 2026)", "issue": "The board says '+ $175.00 awaiting employer (floating)' for rent and '+ $125.00' for CM. For the same month the Statement check says 'Awaiting employer $6,697.50' rent / $5,440.25 CM and lists 44 awaiting rows. Users will see two very different 'awaiting employer' figures for the same month. Either reconcile them or label them clearly (for example, the board counts only PDF-window/pay-date weeks).", "affected_selectors": ["flow-dues-rent-month", "flow-dues-cm-month", "dues-check-funding-total-rent", "dues-check-funding-total-cm"]},
+      {"flow": "Statement check totals", "issue": "The same box shows 'App $4,661.10' next to 'Received $4,486.10 · Awaiting employer $6,697.50', and received + awaiting doesn't add up to App (known from iteration_250 backend minor). This is confusing on screen.", "affected_selectors": ["dues-check-total-rent", "dues-check-total-cm"]}
+    ],
+    "design_issues": [
+      {"screen": "Board mobile 390px", "issues": ["The rent box sits alone at half width in the 2-col grid (LandlordBox is col-span-2), leaving an empty half beside it. Consider grid-cols-1 on mobile."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Reconcile or explain the board's 'awaiting employer (floating)' figure ($175/$125) vs the Statement check's Awaiting employer total ($6,697.50/$5,440.25) for the same month",
+    "Make app_rent/app_cm reconcile with received+pending in the dues-check totals, or relabel them",
+    "Optional: reuse the existing fin_invoicing window when 'Open invoice' is clicked again",
+    "Optional: check the awaiting-row week to invoice mapping. Week ending 2026-10-02 links to invoice 9F50001F (period 09-13 to 09-19) and week 10-09 to 5ACCE876 (09-20 to 09-26), a 13-day offset. Confirm this is the intended pay-week rule."
+  ],
+  "critical_code_review_comments": [
+    "DuesCheck filter 'received' uses funding !== 'pending_employer', so app items with no funding field count as Received. That's fine today but implicit.",
+    "InvoiceLink calls openWindow with a new nonce each time. FinInvoicingContent handles the payload change, but the window manager still spawns a new window."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend only)", "frontend": "100% of requested checks pass; 2 consistency concerns reported"},
+  "seed_data_creation": "None. No finance data modified (only filters/navigation; no archive/delete/keep actions).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "UI path: /admin/login -> 'Staff' -> signin-identifier/pin (qa.sa@theexchangealliance.org / 246810) -> /admin/w/fin_reports -> flow-open-dues -> flow-dues-open-check. API: /api/fin/flow/dues-check?month=2026-10 (Bearer token from /api/auth/sign-in) returns 77 items, 44 awaiting, 1 pending item (TEST_Video QA self-log, no invoice_id). Switching Month/Week inside the check view returns to the board."
+}

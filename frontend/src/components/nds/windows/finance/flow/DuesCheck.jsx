@@ -45,7 +45,7 @@ function Awaiting({ list }) {
   if (!list?.length) return null;
   return (
     <div data-testid="dues-check-awaiting" className="p-3 rounded-md border border-orange-400/30 bg-orange-500/[0.04] space-y-1 max-h-64 overflow-y-auto">
-      <div className="nds-label-dim text-[9px]">Awaiting employer · not counted as real money yet</div>
+      <div className="nds-label-dim text-[9px]">Unpaid employer invoices for this month&apos;s weeks · not counted as money yet · the board uses the statement PDF for these weeks</div>
       {list.map((a, i) => <div key={i} className="flex flex-wrap items-center gap-2 text-xs text-nex-silver" data-testid={`dues-check-awaiting-${i}`}>
         <Chip tone="orange">Awaiting employer</Chip><span>{a.resident} · week ending {a.week} · {a.label}</span><span className="font-mono text-orange-200">{money(a.rent_pending)} rent · {money(a.cm_pending)} CM</span>
         <InvoiceLink id={a.invoice_id} testid={`dues-check-awaiting-invoice-${i}`} /></div>)}
@@ -85,7 +85,7 @@ function Totals({ t }) {
         <div className="nds-label-dim text-[9px]">{l} · month</div>
         <div className="font-mono text-sm text-nex-silver mt-1">PDF {money(t[`pdf_${k}`])} · App {money(t[`app_${k}`])}</div>
         <div className={`font-mono text-lg ${gap ? "text-orange-200" : "text-emerald-300"}`}>{gap ? `${gap > 0 ? "+" : "−"}${money(Math.abs(gap))} in the app` : "Matches"}</div>
-        {t[`app_${k}_received`] != null && <div className="text-[11px] text-nex-muted mt-1" data-testid={`dues-check-funding-total-${k}`}>Received {money(t[`app_${k}_received`])} · Awaiting employer {money(t[`app_${k}_pending`])}</div>}
+        {t[`app_${k}_received`] != null && <div className="text-[11px] text-nex-muted mt-1" data-testid={`dues-check-funding-total-${k}`}>Of the app&apos;s {money(t[`app_${k}`])}: received {money(t[`app_${k}_received`])} · awaiting employer {money(t[`app_${k}_pending`])}{t[`app_${k}_invoice_pending`] > 0 ? ` · plus ${money(t[`app_${k}_invoice_pending`])} on unpaid employer invoices (not counted until paid)` : ""}</div>}
       </div>);
   };
   return <div className="grid gap-3 sm:grid-cols-2">{box("rent", "Rent collected")}{box("cm", "Case mgmt collected")}</div>;
