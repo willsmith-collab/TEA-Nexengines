@@ -76,6 +76,8 @@ def build(db, get_user) -> APIRouter:
                                         "from_to": body.payee.strip() or name, "description": f"{what} · {name} · {note}", "amount": amt, "status": "paid",
                                         "resident_id": rid, "resident_move": body.kind, "txn_id": rows[0]["id"], "source": "resident_financial_page",
                                         "created_at": now(), "created_by": actor(user)})
+        from .funding import evaluate  # noqa: PLC0415
+        await evaluate(db, user, rid, f"money move · {body.kind}")
         return {"rows": rows, "balances": await derive_balances(rid, db)}
 
     return r

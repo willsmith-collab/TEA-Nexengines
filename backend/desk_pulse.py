@@ -101,8 +101,10 @@ async def money(db, user: dict, only: set | None = None) -> dict:
         m = b["month_totals"]
         charged = round(m["rent_expected"] + m["cm_expected"], 2)
         got = round(m["rent_collected"] + m["cm_collected"], 2)
+        floating = round(m["rent_pending"] + m["cm_pending"], 2)
         return {"value": got, "charged": charged, "pct": round(got / charged * 100) if charged else None, "week": b["week"],
-                "sub": f"{round(got / charged * 100) if charged else 0}% collected · week ending {b['week']} · rolled to Line of Credit counts as not collected"}
+                "rent_received": round(m["rent_collected"], 2), "cm_received": round(m["cm_collected"], 2), "rent_pending": round(m["rent_pending"], 2), "cm_pending": round(m["cm_pending"], 2),
+                "sub": f"{round(got / charged * 100) if charged else 0}% received · ${floating:,.2f} awaiting employer · week ending {b['week']} · rolled to Line of Credit counts as not collected"}
 
     async def loc():
         owed, n = 0.0, 0

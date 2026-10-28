@@ -147,19 +147,22 @@ async def _paid(db, rid: str | None = None) -> dict:
         v, need = out[r][w], {"cm": CM, "rent": RENT}
         v["source"] = "invoice"
         for amt, i in sorted(items, key=lambda z: -z[0]):
-            left, done, got = amt, i["status"] == "paid", {}
+            left, done, got, pend = amt, i["status"] == "paid", {}, {}
             for k in ("cm", "rent"):
                 take = min(left, need[k])
                 need[k] -= take
                 left -= take
                 v[k if done else f"{k}_pending"] += take
                 got[k] = take if done else 0.0
-            v["refs"].append({"kind": "invoice", "id": i["id"], "label": f"Labor invoice #{i.get('invoice_number')}", **got})
+                pend[f"{k}_pending"] = 0.0 if done else take
+            v["refs"].append({"kind": "invoice", "id": i["id"], "label": f"Labor invoice #{i.get('invoice_number')}", "funding": "received" if done else "pending_employer", "invoice_id": i["id"], **got, **pend})
             v["invoices"].append({"id": i["id"], "number": i.get("invoice_number"), "amount": round(amt, 2), "settled": done,
                                   "can_mark_paid": i.get("flow") == "receivable" and i["status"] == "approved", "invoice_date": i.get("invoice_date"),
                                   "balance_due": round((i.get("total_amount") or 0) - (i.get("paid_amount") or 0), 2)})
+    from .funding import pending_paychecks  # noqa: PLC0415
+    pend = await pending_paychecks(db, rid)
     async for p in db[C["paychecks"]].find({**q, "status": "verified", "archived": {"$ne": True}, "for_week": None}, {"_id": 0, "id": 1, "employer": 1, "gross_amount": 1, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1, "vendor_status": 1, "vendor_received_at": 1}):
-        wait = p.get("vendor_status") == "waiting"  # waiting on the vendor check: shows as pending, not collected
+        wait = p.get("vendor_status") == "waiting" or p["id"] in pend  # vendor check or employer invoice not paid yet: pending, not collected
         sp = p.get("split") or {}
         d = _d(p["vendor_received_at"]) if p.get("vendor_received_at") and not wait else received(p)
         pe = _d(p.get("pay_period_end"))
@@ -170,7 +173,7 @@ async def _paid(db, rid: str | None = None) -> dict:
             v["source"] = "paycheck"
             v["rent_pending" if wait else "rent"] += sp.get("rent", 0) or 0
             v["cm_pending" if wait else "cm"] += sp.get("case_management", 0) or 0
-            v["refs"].append({"kind": "paycheck", "waiting": wait, "id": p["id"], "label": f"{p.get('employer') or 'Paycheck'} · gross ${p.get('gross_amount') or 0:,.2f} · period ending {p.get('pay_period_end')}",
+            v["refs"].append({"kind": "paycheck", "waiting": wait, "funding": "pending_employer" if wait else "received", "id": p["id"], "label": f"{p.get('employer') or 'Paycheck'} · gross ${p.get('gross_amount') or 0:,.2f} · period ending {p.get('pay_period_end')}",
                               "rent": sp.get("rent", 0) or 0, "cm": sp.get("case_management", 0) or 0})
     async for o in db[OVR].find({**q, "deleted_at": None, "column": {"$in": ["rent_collected", "cm_collected"]}, "value": {"$gt": 0}}, {"_id": 0}):
         k = "rent" if o["column"] == "rent_collected" else "cm"
@@ -186,13 +189,15 @@ async def _paid(db, rid: str | None = None) -> dict:
 async def apply_moves(db, out, rid: str | None = None, extra: list | None = None) -> None:
     """Staff 'Fix this week' moves, applied last (after statements) so they always win. Bucket moves into / out of Rent or
     Case Management count as paid / unpaid in the week they're dated."""
+    from .funding import pending_paychecks  # noqa: PLC0415
+    pend = await pending_paychecks(db, rid)
     async for p in db[C["paychecks"]].find({**({"resident_id": rid} if rid else {}), "status": "verified", "archived": {"$ne": True}, "for_week": {"$nin": [None, ""]}},
                                            {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "gross_amount": 1, "split": 1, "pay_period_end": 1, "for_week": 1, "vendor_status": 1}):
-        wait, sp = p.get("vendor_status") == "waiting", p.get("split") or {}
+        wait, sp = p.get("vendor_status") == "waiting" or p["id"] in pend, p.get("split") or {}
         v = out[p["resident_id"]][date.fromisoformat(p["for_week"])]  # logged in 'Fix this week': counts in the picked week, on top of any statement
         v["rent_pending" if wait else "rent"] += sp.get("rent", 0) or 0
         v["cm_pending" if wait else "cm"] += sp.get("case_management", 0) or 0
-        v["refs"].append({"kind": "paycheck", "waiting": wait, "id": p["id"], "label": f"{p.get('employer') or 'Paycheck'} · gross ${p.get('gross_amount') or 0:,.2f} · logged in Fix this week",
+        v["refs"].append({"kind": "paycheck", "waiting": wait, "funding": "pending_employer" if wait else "received", "id": p["id"], "label": f"{p.get('employer') or 'Paycheck'} · gross ${p.get('gross_amount') or 0:,.2f} · logged in Fix this week",
                           "rent": sp.get("rent", 0) or 0, "cm": sp.get("case_management", 0) or 0})
         v["source"] = v["source"] or "paycheck"
     found = await db[FIXES].find({**({"resident_id": rid} if rid else {}), "action": {"$in": ["move", "bucket", "adjust"]}, "undone": {"$ne": True}}, {"_id": 0}).to_list(5000)
@@ -484,6 +489,8 @@ def build(db, get_user) -> APIRouter:
                     m["rent_pending"] += v["rent_pending"]
                     m["cm_pending"] += v["cm_pending"]
         rent_all = sum(v["rent"] for wp in paid.values() for w, v in wp.items() if LANDLORD_START <= w <= t)
+        rent_float_all = sum(v["rent_pending"] for wp in paid.values() for w, v in wp.items() if LANDLORD_START <= w <= t)
+        cm_float_all = sum(v["cm_pending"] for wp in paid.values() for w, v in wp.items() if w <= t)
         cm_all = sum(v["cm"] for wp in paid.values() for w, v in wp.items() if w <= t)
         landlord_ids = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
         checks = [{"id": e["id"], "date": e["occurred_at"][:10], "amount": round(e.get("amount") or 0, 2), "notes": e.get("notes") or "", "legacy": bool(e.get("legacy_import")), "keep": e.get("source") == "pay_landlord"}
@@ -499,7 +506,11 @@ def build(db, get_user) -> APIRouter:
                  for x in res if in_stay(x, t)]
         in_p = [c for c in checks if f.isoformat() <= c["date"] <= t.isoformat()]
         p_paid, p_ded = sum(c["amount"] for c in in_p if not c["deduction"]), sum(c["amount"] for c in in_p if c["deduction"])
+        safe = round(m["rent_collected"] - p_paid - p_ded, 2)
         pt = {"rent_collected": round(m["rent_collected"], 2), "landlord_paid": round(p_paid, 2), "deducted": round(p_ded, 2),
+              "rent_received": round(m["rent_collected"], 2), "rent_pending": round(m["rent_pending"], 2), "cm_received": round(m["cm_collected"], 2), "cm_pending": round(m["cm_pending"], 2),
+              "safe_to_write_check": max(safe, 0.0), "paid_ahead_of_funds": round(max(-safe, 0.0), 2), "floating_rent": round(m["rent_pending"], 2),
+              "cm_available_for_operations": round(m["cm_collected"], 2),
               "owed_to_landlord": round(m["rent_collected"] - p_paid - p_ded, 2), "cm_collected": round(m["cm_collected"], 2),
               "line_of_credit_added": round(sum(x["period"]["added"] for x in lines), 2), "late": sum(1 for x in lines if x["period"]["late"]),
               "rent_late": sum(1 for x in lines if x["period"]["rent_short"] > 0), "cm_late": sum(1 for x in lines if x["period"]["cm_short"] > 0),
@@ -508,6 +519,8 @@ def build(db, get_user) -> APIRouter:
         return {"month": month, "week": week and t.isoformat(), "rates": {"rent": RENT, "cm": CM}, "month_totals": {k: round(v, 2) for k, v in m.items()},
                 "to_date": {"rent_collected": round(rent_all, 2), "landlord_paid": round(landlord_paid, 2), "owed_to_landlord": round(rent_all - landlord_paid - deducted, 2),
                             "deducted": round(deducted, 2), "since": LANDLORD_START.isoformat(),
+                            "rent_pending": round(rent_float_all, 2), "cm_pending": round(cm_float_all, 2),
+                            "safe_to_write_check": round(max(rent_all - landlord_paid - deducted, 0.0), 2), "paid_ahead_of_funds": round(max(landlord_paid + deducted - rent_all, 0.0), 2),
                             "landlord_tracked": bool(landlord_ids), "report": report, "landlord_checks": checks, "cm_collected": round(cm_all, 2)},
                 "period": {"date_from": f.isoformat(), "date_to": t.isoformat(), **pt},
                 "counts": {"active": len(lines), "rent_unpaid": sum(1 for x in lines if x["rent_weeks_behind"] >= 1), "cm_unpaid": sum(1 for x in lines if x["cm_weeks_behind"] >= 1)}, "line_of_credit": round(sum(x["line_of_credit"] for x in lines), 2),

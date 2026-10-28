@@ -45,12 +45,24 @@ async def _app_entries(db, f: date, t: date) -> list:
     for rid, wk in (await _paid(db)).items():
         for w, v in wk.items():
             if f <= w <= t:
-                out += [{**x, "rid": rid, "week": w.isoformat()} for x in v["refs"] if (x.get("rent") or 0) + (x.get("cm") or 0) > 0.005]
+                out += [{**x, "rid": rid, "week": w.isoformat()} for x in v["refs"] if (x.get("rent") or 0) + (x.get("cm") or 0) + (x.get("rent_pending") or 0) + (x.get("cm_pending") or 0) > 0.005]
+    out = [x for x in out if (x.get("rent") or 0) + (x.get("cm") or 0) > 0.005] + [{**x, "awaiting_only": True} for x in out if (x.get("rent") or 0) + (x.get("cm") or 0) <= 0.005]
     pcs = {p["id"]: p async for p in db[C["paychecks"]].find({"id": {"$in": [x["id"] for x in out if x["kind"] == "paycheck"]}}, {"_id": 0, "id": 1, "legacy": 1, "statement_ref": 1})}
     for x in out:
         p = pcs.get(x["id"]) or {}
         x["refs"] = _refs(x["id"], (p.get("legacy") or {}).get("source_id"), (p.get("legacy") or {}).get("id")) | ({p["statement_ref"]} if p.get("statement_ref") else set())
     return out
+
+
+def _fund(e: dict) -> dict:
+    return {"funding": e.get("funding") or "received", "invoice_id": e.get("invoice_id"), "rent_pending": _r(e.get("rent_pending") or 0), "cm_pending": _r(e.get("cm_pending") or 0)}
+
+
+def _amt(e: dict, k: str, st: str) -> float:
+    pending = (e.get("funding") or "received") == "pending_employer"
+    if st == "received":
+        return 0.0 if pending else e.get(k) or 0
+    return (e.get(k) or 0) + (e.get(f"{k}_pending") or 0) if pending else 0.0
 
 
 def _near(e: dict, g: dict) -> bool:
@@ -65,6 +77,8 @@ async def check(db, month: str) -> dict:
     res = await _residents(db)
     name_of = {v["id"]: v["name"] for v in res.values()}
     groups, entries = _pdf_groups(st, res), await _app_entries(db, date.fromisoformat(fs), date.fromisoformat(ts))
+    awaiting = [e for e in entries if e.get("awaiting_only")]
+    entries = [e for e in entries if not e.get("awaiting_only")]
     used, items = set(), []
     same = lambda e, g: abs(e["rent"] - g["rent"]) < 0.01 and abs(e["cm"] - g["cm"]) < 0.01  # noqa: E731
     for g in groups:
@@ -76,14 +90,14 @@ async def check(db, month: str) -> dict:
         if e:
             used.add(id(e))
             diffs = [k for k in ("rent", "cm") if abs(e[k] - g[k]) > 0.005]
-            it.update(state="diff" if diffs else "match", diffs=diffs, type=e["kind"], label=e["label"], app={"kind": e["kind"], "id": e["id"], "week": e["week"], "rent": _r(e["rent"]), "cm": _r(e["cm"])})
+            it.update(state="diff" if diffs else "match", diffs=diffs, type=e["kind"], label=e["label"], app={"kind": e["kind"], "id": e["id"], "week": e["week"], "rent": _r(e["rent"]), "cm": _r(e["cm"]), **_fund(e)})
         else:
             it.update(state="pdf_only", type="paycheck", label="Rent / case management withheld from a paycheck")
         items.append(it)
     for e in entries:
         if id(e) not in used:
             items.append({"key": f"dues:app:{e['kind']}:{e['id']}:{e['rid']}", "state": "app_only", "type": e["kind"], "resident": name_of.get(e["rid"], "—"), "resident_id": e["rid"],
-                          "date": e["week"], "label": e["label"], "app": {"kind": e["kind"], "id": e["id"], "week": e["week"], "rent": _r(e["rent"]), "cm": _r(e["cm"])}})
+                          "date": e["week"], "label": e["label"], "app": {"kind": e["kind"], "id": e["id"], "week": e["week"], "rent": _r(e["rent"]), "cm": _r(e["cm"]), **_fund(e)}})
     resol = st.get("resolutions") or {}
     for it in items:
         if it["key"] in resol:
@@ -91,10 +105,15 @@ async def check(db, month: str) -> dict:
     counts = {k: sum(1 for x in items if x["state"] == k and not x.get("resolved")) for k in ("diff", "pdf_only", "app_only", "match")}
     counts["resolved"] = sum(1 for x in items if x.get("resolved"))
     totals = {"pdf_rent": _r(sum(g["rent"] for g in groups)), "pdf_cm": _r(sum(g["cm"] for g in groups)),
-              "app_rent": _r(sum(e["rent"] for e in entries)), "app_cm": _r(sum(e["cm"] for e in entries))}
+              "app_rent": _r(sum(e["rent"] for e in entries)), "app_cm": _r(sum(e["cm"] for e in entries)),
+              **{f"app_{k}_{st}": _r(sum(_amt(e, k, st) for e in entries)) for k in ("rent", "cm") for st in ("received", "pending")}}
+    for k in ("rent", "cm"):
+        totals[f"app_{k}_pending"] = _r(totals[f"app_{k}_pending"] + sum(e.get(f"{k}_pending") or 0 for e in awaiting))
     order = {"app_only": 0, "diff": 1, "pdf_only": 2, "match": 3}
     return {"month": month, "statement": {"id": st["id"], "filename": st.get("filename"), "locked": bool(st.get("locked"))}, "counts": counts, "totals": totals,
-            "items": sorted(items, key=lambda x: (order[x["state"]], x["resident"] or "", x["date"] or ""))}
+            "items": sorted(items, key=lambda x: (order[x["state"]], x["resident"] or "", x["date"] or "")),
+            "awaiting": [{"resident": name_of.get(e["rid"], "—"), "resident_id": e["rid"], "week": e["week"], "label": e["label"], "invoice_id": e.get("invoice_id"),
+                          "rent_pending": _r(e.get("rent_pending") or 0), "cm_pending": _r(e.get("cm_pending") or 0)} for e in awaiting]}
 
 
 def build(db, get_user) -> APIRouter:

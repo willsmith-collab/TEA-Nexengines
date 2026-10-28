@@ -216,6 +216,8 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         await db.fin_audit_log.insert_one({"id": new_id(), "action": "pay_source_pin", "by": who, "at": ts, "resident_id": rid, "from": frm, "to": to})
         await db.sys_console_audit.insert_one({"id": new_id(), "at": ts, "actor": who, "target_kind": "pay_source_pin", "target_id": rid,
                                                "target_label": _name(res), "action": "pin" if to != "auto" else "unpin", "changes": {"pay_source": {"from": frm, "to": to}}})
+        from .funding import evaluate  # noqa: PLC0415
+        await evaluate(db, user, rid, f"pay source pin changed {frm} → {to}")
         return await _row(rid, user)
 
     @r.get("/pins/{rid}/history")

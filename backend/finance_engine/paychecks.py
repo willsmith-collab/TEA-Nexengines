@@ -206,6 +206,8 @@ def build(db, get_user) -> APIRouter:
                                  reference_id=pid, reference_type="fin_paychecks")
             ids.append(row["id"])
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"ledger_txn_ids": ids}})
+        from .funding import evaluate  # noqa: PLC0415
+        await evaluate(db, user, pc["resident_id"], "paycheck verified")
         from .assessments import settle  # noqa: PLC0415
         await settle(db, user, pc["resident_id"])
         return await get_or_404(db, "paychecks", pid, "Paycheck")
@@ -218,7 +220,10 @@ def build(db, get_user) -> APIRouter:
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"status": "flagged", "notes": body.notes.strip(),
                                                                    "flagged_by": actor(user), "flagged_at": now()},
                                                           "$push": {"history": history_entry(user, pc["status"], "flagged", body.notes.strip())}})
-        return await get_or_404(db, "paychecks", pid, "Paycheck")
+        out = await get_or_404(db, "paychecks", pid, "Paycheck")
+        from .funding import evaluate  # noqa: PLC0415
+        await evaluate(db, user, out["resident_id"], "paycheck flagged")
+        return out
 
     @r.patch("/{pid}")
     async def edit_paycheck(pid: str, body: PaycheckPatch, user=Depends(get_user)):
@@ -308,7 +313,10 @@ def build(db, get_user) -> APIRouter:
             "$push": {"history": history_entry(user, pc["status"], "voided", note)}})
         if not res.modified_count:
             raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")
-        return await get_or_404(db, "paychecks", pid, "Paycheck")
+        out = await get_or_404(db, "paychecks", pid, "Paycheck")
+        from .funding import evaluate  # noqa: PLC0415
+        await evaluate(db, user, out["resident_id"], "paycheck voided")
+        return out
 
     @r.post("/{pid}/void-posted")
     async def void_posted(pid: str, body: FlagIn, user=Depends(get_user)):

@@ -282,6 +282,8 @@ def build(db, get_user) -> APIRouter:
             txn_ids.append(row["id"])
         await db[inv_c].update_one({"id": iid}, {"$push": {"payments": {
             "amount": amount, "txn_ids": txn_ids, "paid_by": actor(user), "paid_at": ts}}})
+        from .funding import evaluate_invoice  # noqa: PLC0415
+        await evaluate_invoice(db, user, iid, "invoice payment recorded")
         return _view(await get_or_404(db, "invoices", iid, "Invoice"))
 
     @r.post("/{iid}/receive")
@@ -308,6 +310,8 @@ def build(db, get_user) -> APIRouter:
                      "pay_date": body.received_on, "updated_at": ts}, "$push": {"payments": pay}})
         if not res.modified_count:
             raise HTTPException(status_code=409, detail="Invoice changed — reload and try again")
+        from .funding import evaluate_invoice  # noqa: PLC0415
+        await evaluate_invoice(db, user, iid, "employer paid invoice")
         return _view(await get_or_404(db, "invoices", iid, "Invoice"))
 
     @r.post("/{iid}/payments/{idx}/reverse")
@@ -342,6 +346,8 @@ def build(db, get_user) -> APIRouter:
             f"payments.{idx}.reversed_by": actor(user), f"payments.{idx}.reversed_at": ts, f"payments.{idx}.reverse_reason": reason}})
         if not res.modified_count:
             raise HTTPException(status_code=409, detail="Invoice changed — reload and try again")
+        from .funding import evaluate_invoice  # noqa: PLC0415
+        await evaluate_invoice(db, user, iid, "invoice payment reversed")
         return _view(await get_or_404(db, "invoices", iid, "Invoice"))
 
     @r.delete("/{iid}")
@@ -377,6 +383,8 @@ def build(db, get_user) -> APIRouter:
                                  reference_type=REF, reason=reason, original_txn_id=txn["id"], void_of=txn["id"])
             await db[C["transactions"]].update_one({"id": txn["id"]},
                                                    {"$set": {"voided": True, "voided_by_txn": row["id"]}})
+        from .funding import evaluate_invoice  # noqa: PLC0415
+        await evaluate_invoice(db, user, iid, "invoice voided")
         return _view(inv)
 
     return r

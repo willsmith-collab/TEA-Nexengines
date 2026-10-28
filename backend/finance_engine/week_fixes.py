@@ -190,6 +190,11 @@ def build(db, get_user) -> APIRouter:
                 raise HTTPException(status_code=422, detail=f"{BUCKETS[src]} only has ${(max(bal[src], 0) or 0.0):,.2f}")
             if dst == "loan" and amt > round(-bal["loan"], 2) + 0.005:
                 raise HTTPException(status_code=422, detail=f"That's more than the Line of Credit owed (${max(-bal['loan'], 0):,.2f})")
+            if src == "checking" and dst in ("escrow", "program_fee"):
+                from .dues import _paid  # noqa: PLC0415
+                wkv = (await _paid(db, rid)).get(rid, {}).get(w) or {}
+                if any(not i.get("settled") for i in wkv.get("invoices") or []):
+                    raise HTTPException(status_code=422, detail="Cash in Hand can't pay a week whose employer invoice isn't paid yet — pick another week (it also lowers the Line of Credit there)")
             at, wk = arrived_at(w), w.isoformat()
             move = {"id": fid, "resident_id": rid, "action": "bucket", "week": wk, "from_bucket": src, "to_bucket": dst, "amount": amt}
             loan = [{"resident_id": rid, "amount": amt, "direction": "debit" if b == src else "credit", "created_at": at} for b in (src, dst) if b == "loan"]
