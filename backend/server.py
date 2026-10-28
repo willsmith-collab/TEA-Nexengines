@@ -3356,6 +3356,8 @@ async def _test_accounts_startup():
 
 from test_accounts_api import build as _build_test_accounts  # noqa: E402
 api.include_router(_build_test_accounts(db, get_current_user))  # /api/re/test-accounts
+from dupes import build as _build_dupes  # noqa: E402
+api.include_router(_build_dupes(db, get_current_user))  # /api/dupes
 from access_matrix import build as _build_access_matrix, run_migration as _run_access_migration  # noqa: E402
 api.include_router(_build_access_matrix(db, get_current_user))  # /api/access
 

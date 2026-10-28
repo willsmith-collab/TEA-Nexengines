@@ -30,6 +30,7 @@ STAFF_PERM_CARDS = {
     "clear_mistakes": ["cap_ops_problems"],
     "problems_obsolete": ["cap_ops_problems"],
     "sms_manage": ["cap_sms"],
+    "hard_delete_duplicates": ["cap_re_sa"],
 }
 # Permissions that only need See on a card (never grant Edit). view_resident_pin stays a separate special permission.
 STAFF_PERM_VIEW = {"view_resident_phi": ["cap_00", "cap_re_intake", "cap_re_notes", "cap_re_docs", "cap_re_memos", "cap_re_checkin"],
@@ -47,7 +48,7 @@ CARD_SECTIONS = {
     "cap_re_notes": ["Case notes"], "cap_re_memos": ["Memo board"], "cap_re_conduct": ["Conduct ledger", "Demerits"],
     "cap_re_docs": ["Resident files", "Signed PDFs"], "cap_re_properties": ["Properties", "Rooms and beds"],
     "cap_re_room_assignments": ["Room assignments", "Move in / move out"], "cap_re_incidents": ["Incident reports"],
-    "cap_ops_problems": ["Problems Inbox", "Fix it with me"], "cap_re_sa": ["Status and phase", "Magic links", "Audits", "Staff access", "Roles", "Resident Contact List", "Access matrix"],
+    "cap_ops_problems": ["Problems Inbox", "Fix it with me"], "cap_re_sa": ["Status and phase", "Magic links", "Audits", "Staff access", "Roles", "Resident Contact List", "Duplicate Records", "Access matrix"],
     "cap_re_lifepass": ["Life Pass", "PIN resets"], "cap_re_portal_as": ["Use the portal as a resident"],
     "cap_fin_01": ["Resident ledger", "Balances", "Corrections"], "cap_fin_02": ["Paycheck intake", "Paycheck lines"],
     "cap_fin_review": ["Paycheck review", "Pay source board"], "cap_fin_03": ["Savings", "Withdrawals"],
@@ -77,6 +78,7 @@ RES = ["cap_00"]
 ROUTES = [  # first match wins: keep specific rules above the general ones (e.g. /api/fin/statements above ^/api/fin/)
     _r(r"^/api/re/contacts(/|$)", ["cap_re_sa"], force_view=True),
     _r(r"^/api/re/sa/", ["cap_re_sa"]),
+    _r(r"^/api/dupes(/|$)", ["cap_re_sa"]),
     _r(r"^/api/re/case-notes(/|$)|^/api/lp/residents/[^/]+/notes(/|$)", ["cap_re_notes", *RES]),
     _r(r"^/api/re/memos(/|$)", ["cap_re_memos", *RES]),
     _r(r"^/api/re/(check-ins|checkins|checkin-board|checkin-questions)(/|$)|^/api/lp/residents/[^/]+/(ambassador-checkins?|spiritual-checkins?)(/|$)", ["cap_re_checkin", *RES], PILLARS, write=["cap_re_checkin", *PILLARS]),

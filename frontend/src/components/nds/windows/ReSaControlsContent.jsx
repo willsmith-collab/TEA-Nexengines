@@ -13,14 +13,18 @@ import { useAuth } from "@/lib/auth";
 import { ResidentContactList } from "@/components/nds/windows/resident/contacts/ResidentContactList";
 import { AccessMatrix } from "@/components/nds/windows/resident/access/AccessMatrix";
 import { MyAccess } from "@/components/nds/windows/resident/access/MigrationReport";
-import { Grid3x3 } from "lucide-react";
+import { Grid3x3, CopyX } from "lucide-react";
+import { DuplicateRecords } from "@/components/nds/windows/resident/dupes/DuplicateRecords";
 
-const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"], ["roles", "Roles"], ["contacts", "Resident Contact List"], ["access", "Access matrix"]];
+const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"], ["roles", "Roles"], ["contacts", "Resident Contact List"], ["access", "Access matrix"], ["dupes", "Duplicate Records"]];
 
 export default function ReSaControlsContent() {
   const isSuper = useIsSuper();
   const { user } = useAuth();
-  const canExport = isSuper || (user?.role !== "partner_user" && (user?.staff_permissions || []).includes("export_resident_contacts"));
+  const perms = user?.role === "partner_user" ? [] : user?.staff_permissions || [];
+  const canExport = isSuper || perms.includes("export_resident_contacts");
+  const canDupes = isSuper || perms.includes("hard_delete_duplicates");
+  const [limitedTab, setLimitedTab] = useState(null);
   const ct = useCardTabs(rePref.get("sa_tab", "residents"), (v) => rePref.set("sa_tab", v));
   const tab = ct.tab;
   const [intake, setIntake] = useState(() => rePref.get("sa_intake", "all"));
@@ -33,7 +37,15 @@ export default function ReSaControlsContent() {
   const load = () => reApi.get("/sa/residents").then(setData).catch((e) => setError(errMsg(e)));
   useEffect(() => { if (isSuper) load(); }, [isSuper]);
   useEffect(() => { if (isSuper && tab === "residents") reApi.get("/sa/staff").then((d) => setStaff(d.staff)).catch(() => {}); }, [isSuper, tab]);
-  if (!isSuper && canExport) return <div data-testid="sa-controls-content" className="h-full overflow-y-auto p-5"><ResidentContactList /></div>;
+  if (!isSuper && (canExport || canDupes)) {
+    const lt = limitedTab || (canExport ? "contacts" : "dupes");
+    return (
+      <div data-testid="sa-controls-content" className="h-full overflow-y-auto p-5 space-y-3">
+        {canExport && canDupes && <div className="flex gap-1">{[["contacts", "Resident Contact List"], ["dupes", "Duplicate Records"]].map(([k, l]) => <button key={k} type="button" onClick={() => setLimitedTab(k)} data-testid={`sa-limited-tab-${k}`} className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.16em] border-b-2 ${lt === k ? "border-nex-gold text-nex-gold" : "border-transparent text-nex-muted"}`}>{l}</button>)}</div>}
+        {lt === "contacts" ? <ResidentContactList /> : <DuplicateRecords />}
+      </div>
+    );
+  }
   if (!isSuper) return <div className="p-5"><Empty testId="sa-forbidden">SA Controls are for Super Admins only.</Empty><MyAccess /></div>;
   const setTab = ct.open;
   const setI = (v) => { rePref.set("sa_intake", v); setIntake(v); };
@@ -47,6 +59,7 @@ export default function ReSaControlsContent() {
     { id: "intake", tone: "data", desc: "Intake progress across residents", stat: data ? notDone : null, note: "intake not complete", alert: notDone > 0 },
     { id: "staff", tone: "system", desc: "Staff roles and what they can open" },
     { id: "roles", tone: "system", desc: "Create roles like Leadership, pick what they can do and see, assign people" },
+    { id: "dupes", tone: "data", icon: CopyX, desc: "Possible duplicate residents, files, notes, check-ins, staff and partners — compare and hard delete" },
     { id: "access", tone: "system", icon: Grid3x3, desc: "Per-person See / Edit for every card, staff and partners" },
     { id: "contacts", tone: "people", icon: Contact, desc: "Pick residents and download name, date of birth, phone, property and status as CSV or PDF" },
   ].map((c) => ({ ...c, label: TABS.find(([k]) => k === c.id)[1] }));
@@ -60,7 +73,7 @@ export default function ReSaControlsContent() {
         {ct.deck && <CardDeck testid="sa-cards" items={cards} onOpen={setTab} />}
         {ct.compact && !ct.deck && <CardsBack testid="sa-cards-back" className="" label={TABS.find(([k]) => k === tab)[1]} onClick={ct.close} />}
         {!ct.deck && <>
-        {!["staff", "roles", "contacts", "access"].includes(tab) && <ArchiveViewChips prefix="sa-residents" view={view} setView={setView} counts={countViews(all)} size="sm" />}
+        {!["staff", "roles", "contacts", "access", "dupes"].includes(tab) && <ArchiveViewChips prefix="sa-residents" view={view} setView={setView} counts={countViews(all)} size="sm" />}
         {tab === "residents" && (
           <ul data-testid="sa-residents" className="divide-y divide-white/5 border border-white/5 rounded-sm">
             {rows.map((r) => (
@@ -91,6 +104,7 @@ export default function ReSaControlsContent() {
         {tab === "roles" && <RolesBoard />}
         {tab === "contacts" && <ResidentContactList />}
         {tab === "access" && <AccessMatrix />}
+        {tab === "dupes" && <DuplicateRecords />}
         </>}
       </div>
     </div>
