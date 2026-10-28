@@ -45,6 +45,7 @@ import FinAgencyDistributionsContent from "@/components/nds/windows/FinAgencyDis
 import FinFlowContent from "@/components/nds/windows/finance/flow/FinFlowContent";
 import FinRecapContent from "@/components/nds/windows/FinRecapContent";
 import FinBankLedgerContent from "@/components/nds/windows/FinBankLedgerContent";
+import FinLandlordPayablesContent from "@/components/nds/windows/FinLandlordPayablesContent";
 import ParDirectoryContent from "@/components/nds/windows/ParDirectoryContent";
 import ReIntakeFormContent from "@/components/nds/windows/ReIntakeFormContent";
 import ReCheckinsContent from "@/components/nds/windows/ReCheckinsContent";
@@ -119,6 +120,7 @@ export const KIND_MAP = {
   fin_reports: { Content: FinFlowContent, kicker: "// FINANCE · REPORT" },
   fin_recap: { Content: FinRecapContent, kicker: "// FINANCE · RECAP" },
   fin_bank_ledger: { Content: FinBankLedgerContent, kicker: "// FINANCE · MANUAL BANK LEDGER" },
+  fin_landlord_payables: { Content: FinLandlordPayablesContent, kicker: "// FINANCE · INVOICE FUNDING & LANDLORD PAYABLES" },
   par_directory: { Content: ParDirectoryContent, kicker: "// PARTNER · DIRECTORY" },
   re_intake_form: { Content: ReIntakeFormContent, kicker: "// RESIDENT · INTAKE FORM" },
   re_checkins: { Content: ReCheckinsContent, kicker: "// RESIDENT · WEEKLY CHECK-IN" },

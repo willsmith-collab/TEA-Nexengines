@@ -32,8 +32,8 @@ function Residents({ all, value, onChange }) {
   );
 }
 
-function PayForm({ d, onSaved }) {
-  const [f, setF] = useState({ date: today(), amount: "", method: "check", check_number: "", vendor_id: d.landlords[0]?.id || "", payee: "", covers_from: "", covers_to: "", resident_ids: [], memo: "" });
+function PayForm({ d, onSaved, prefill }) {
+  const [f, setF] = useState({ date: today(), amount: "", method: "check", check_number: "", vendor_id: d.landlords[0]?.id || "", payee: "", covers_from: "", covers_to: "", resident_ids: [], memo: "", ...(prefill || {}) });
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e?.target ? e.target.value : e }));
   const save = async () => {
@@ -81,7 +81,7 @@ function Recent({ rows, onChanged }) {
   );
 }
 
-function PayLandlordDialog({ onClose, onChanged }) {
+function PayLandlordDialog({ onClose, onChanged, prefill }) {
   const [state, load] = useLoad(() => finApi.get("/landlord/pay"), []);
   const [n, setN] = useState(0);
   const d = state.data;
@@ -94,7 +94,7 @@ function PayLandlordDialog({ onClose, onChanged }) {
         {state.error && <ErrorBox testid="pay-ll-error" error={state.error} onRetry={load} />}
         {d && <div className="space-y-4 min-w-0">
           <Owed o={d.owed} />
-          <PayForm key={n} d={d} onSaved={changed} />
+          <PayForm key={n} d={d} onSaved={changed} prefill={n ? null : prefill} />
           <div className="pt-2 border-t border-white/10 space-y-2"><div className="text-xs text-nex-silver">Payments recorded here</div><Recent rows={d.recent} onChanged={changed} /></div>
         </div>}
       </DialogContent>
@@ -103,7 +103,7 @@ function PayLandlordDialog({ onClose, onChanged }) {
 }
 
 /** "Pay landlord" button + dialog. `as="span"` lets it sit inside a clickable card. */
-export function PayLandlordButton({ as = "button", onChanged, testid = "pay-landlord-btn" }) {
+export function PayLandlordButton({ as = "button", onChanged, testid = "pay-landlord-btn", label = "Pay landlord", prefill }) {
   const [open, setOpen] = useState(false);
   const Tag = as;
   const click = (e) => { e.stopPropagation(); e.preventDefault(); setOpen(true); };
@@ -111,9 +111,9 @@ export function PayLandlordButton({ as = "button", onChanged, testid = "pay-land
     <>
       <Tag {...(as === "button" ? { type: "button" } : { role: "button", tabIndex: 0 })} onClick={click} onKeyDown={(e) => e.key === "Enter" && click(e)} data-testid={testid}
         className="inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-nex-gold/50 text-nex-gold font-mono text-[10px] uppercase tracking-[0.14em] hover:bg-nex-gold/10 transition-colors cursor-pointer">
-        <Landmark className="h-3 w-3" />Pay landlord
+        <Landmark className="h-3 w-3" />{label}
       </Tag>
-      {open && <span onClick={(e) => e.stopPropagation()}><PayLandlordDialog onClose={() => setOpen(false)} onChanged={onChanged} /></span>}
+      {open && <span onClick={(e) => e.stopPropagation()}><PayLandlordDialog onClose={() => setOpen(false)} onChanged={onChanged} prefill={prefill} /></span>}
     </>
   );
 }

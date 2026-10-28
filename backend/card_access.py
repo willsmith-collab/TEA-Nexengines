@@ -9,9 +9,9 @@ from fastapi import HTTPException
 
 LEVELS = ("view", "edit")
 WRITE = ("POST", "PUT", "PATCH", "DELETE")
-SA_ONLY = {"cap_re_sa", "cap_10", "cap_11", "cap_sms", "cap_fin_17"}  # never grantable to partners
+SA_ONLY = {"cap_re_sa", "cap_10", "cap_11", "cap_sms", "cap_fin_17", "cap_fin_18"}  # never grantable to partners
 PILLARS = ["cap_pillar_board", "cap_p1", "cap_p2", "cap_p3", "cap_p4"]
-FIN_ALL = ["cap_fin_res_actions", *[f"cap_fin_{i:02d}" for i in range(1, 18)], "cap_fin_review", "cap_18", "cap_19", "cap_04", "cap_25"]
+FIN_ALL = ["cap_fin_res_actions", *[f"cap_fin_{i:02d}" for i in range(1, 19)], "cap_fin_review", "cap_18", "cap_19", "cap_04", "cap_25"]
 
 # Action permission → cards it needs Edit on (an action works only when the permission AND Edit on one of these cards are both true).
 STAFF_PERM_CARDS = {
@@ -114,6 +114,7 @@ ROUTES = [  # first match wins: keep specific rules above the general ones (e.g.
     _r(r"^/api/fin/(reports|portal-reports)(/|$)|^/api/finance/reports(/|$)", ["cap_fin_15"], ["cap_fin_16"]),
     _r(r"^/api/fin/recap(/|$)", ["cap_fin_16"]),
     _r(r"^/api/fin/bank-ledger(/|$)|^/api/finance/bank-accounts(/|$)", ["cap_fin_17"]),
+    _r(r"^/api/fin/landlord-payables(/|$)", ["cap_fin_18"]),
     _r(r"^/api/finance/distributions(/|$)", ["cap_18"]),
     _r(r"^/api/finance/forecast(/|$)", ["cap_19"]),
     _r(r"^/api/fin/statements(/|$)", ["cap_fin_01", "cap_fin_res_actions"], [*RES, "cap_fin_15"], write=["cap_fin_01", "cap_fin_res_actions"]),
