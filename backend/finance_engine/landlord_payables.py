@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends
 
 from .common import C
 from .dues import RESIDENTS
+from .selflog_undo import split_line  # no paystub yet: expected rent from the line's pay, CM $125 first then Rent up to $175
 
 CHECKS_FROM, CHECKS_TO = "2026-05-01", "2026-10-28"  # every check to the landlord in this window is taken off what's owed
 
@@ -44,7 +45,8 @@ def build(db, get_user) -> APIRouter:
             stub = pc and pc.get("status") not in ("voided", "rejected")
             by_inv.setdefault(x["invoice_id"], []).append({"resident_id": x.get("resident_id"), "resident": res.get(x.get("resident_id")) or x.get("resident_name") or "—",
                                                            "amount": _r(x.get("line_total") or x.get("line_pay")), "pay": _r(x.get("line_pay")),
-                                                           "rent": _r(((pc.get("split") or {}).get("rent") or 0) if stub else 0), "paystub": bool(stub), "paycheck_id": x.get("paycheck_id")})
+                                                           "rent": _r(((pc.get("split") or {}).get("rent") or 0) if stub else split_line(x.get("line_pay") or 0)[1]),
+                                                           "paystub": bool(stub), "paycheck_id": x.get("paycheck_id")})
         open_, funded = {}, []
         for i in invs:
             rows = by_inv.get(i["id"], [])

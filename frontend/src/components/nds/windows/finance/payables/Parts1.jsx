@@ -40,11 +40,11 @@ export function Awaiting({ a }) {
 
 export function Payables({ a, p, landlord }) {
   return (
-    <Section n="2" t="Landlord payables" sub={`rent share of paystubs already issued · ${landlord}`} testid="lp-payables">
+    <Section n="2" t="Landlord payables" sub={`rent share of paystubs already issued (expected rent where no paystub yet) · ${landlord}`} testid="lp-payables">
       {a.employers.flatMap((e) => e.invoices).map((i) => (
         <div key={i.id} className="flex flex-wrap items-center gap-2 text-[11px] border-t border-white/5 py-1" data-testid={`lp-payable-${i.number}`}>
           <span className="font-mono text-nex-silver">#{i.number}</span><span className="text-nex-muted">{i.employer}</span>
-          {i.no_paystub > 0 && <span className="text-amber-200/80">{i.no_paystub} line(s) with no paystub yet</span>}
+          {i.no_paystub > 0 && <span className="text-amber-200/80">{i.no_paystub} line(s) with no paystub yet · expected rent counted</span>}
           <span className="ml-auto font-mono">{money(i.rent)}</span>
         </div>))}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-xs">
