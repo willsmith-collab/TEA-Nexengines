@@ -108,3 +108,7 @@
 - Bug: locked monthly statements (old platform) post many paycheck withholdings on one batch date (e.g. 9/26), so a single week got 4 paychecks of Rent/CM (Angelia Glover wk 9/25: $625.51 / $500) and week_loc booked the excess as fake "LOC repaid".
 - Fix (`finance_engine/statements.py` statement_paid): when `fin_settings{key: statement_by_pay_period, on: true}`, each rent/cm row counts in its "pay period ending <date>" week (Sat end → prior Friday, never before move-in week), deduped per paycheck #ref across statements, and capped at $175 rent / $125 CM per week (extra rolls to the next week with room). Rows without a pay period stay on posted date. source_check keeps posting-date (by_period=False).
 - Preview/apply script: `backend/scripts/stmt_period_preview.py [--apply]`. Applied with user approval: 15 residents changed, weekly LOC lines re-synced, audit entry `statement_by_pay_period_on`.
+
+## 2026-06 · Landlord tick can be unticked
+- `passed()` now: no rent collected that week → never "paid to landlord"; a staff tick/untick (fin_landlord_passthrough key=tick, checked bool, soft `cleared`) overrides; else weeks ≤ paid-through date count. Unticking a week with rent adds it back to "Rent · to landlord" owed. Re-ticking a pre-cutoff week clears the override (soft).
+- LandlordTick.jsx: pre-Sept-1 weeks no longer locked; "no rent collected" weeks show unticked and locked.

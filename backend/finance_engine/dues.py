@@ -467,7 +467,7 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     from .landlord_payables import passed, passthrough  # noqa: PLC0415
     pt, ticks = await passthrough(db, rid)
     for row in rows:
-        row["landlord_paid"], row["landlord_through"] = passed(pt, ticks, rid, row["week_ending"]), row["week_ending"] <= pt
+        row["landlord_paid"], row["landlord_through"] = passed(pt, ticks, rid, row["week_ending"], row.get("rent_paid") or 0), row["week_ending"] <= pt and (rid, row["week_ending"]) not in ticks
     hold = {k: round(sum((v.get(f"gap_{k}") or 0) for v in paid.values()), 2) for k in ("rent", "cm")}
     return {**_line(x, paid, dfr, other, loc), "ledger_line_of_credit": round(loc, 2), "undecided_hold": hold, "weeks_detail": rows[::-1]}
 

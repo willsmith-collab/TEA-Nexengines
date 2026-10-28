@@ -23,13 +23,16 @@ PASS = "fin_landlord_passthrough"  # what rent has already been passed to the la
 
 async def passthrough(db, rid: Optional[str] = None) -> tuple:
     cfg = await db[PASS].find_one({"key": "paid_through"}, {"_id": 0}) or {}
-    q = {"key": "tick", "checked": True, **({"resident_id": rid} if rid else {})}
-    ticks = {(t["resident_id"], t["week"]) async for t in db[PASS].find(q, {"_id": 0, "resident_id": 1, "week": 1})}
+    q = {"key": "tick", "cleared": {"$ne": True}, **({"resident_id": rid} if rid else {})}
+    ticks = {(t["resident_id"], t["week"]): bool(t.get("checked")) async for t in db[PASS].find(q, {"_id": 0, "resident_id": 1, "week": 1, "checked": 1})}
     return cfg.get("date") or "2026-09-01", ticks
 
 
-def passed(pt: str, ticks: set, rid: str, wk: str) -> bool:
-    return wk <= pt or (rid, wk) in ticks
+def passed(pt: str, ticks: dict, rid: str, wk: str, rent: float) -> bool:
+    """No rent collected → nothing could reach the landlord. A staff tick / untick wins; else weeks up to the paid-through date count."""
+    if rent <= 0.004:
+        return False
+    return ticks.get((rid, wk), wk <= pt)
 
 
 class ThroughIn(BaseModel):
@@ -148,7 +151,7 @@ def build(db, get_user) -> APIRouter:
         t = friday(date.today())
         pt, ticks = await passthrough(db)
         rec = {rid: _r(sum(v["rent"] for w, v in wp.items() if LANDLORD_START <= w <= t)) for rid, wp in paid.items()}
-        gone = {rid: _r(sum(v["rent"] for w, v in wp.items() if LANDLORD_START <= w <= t and passed(pt, ticks, rid, w.isoformat()))) for rid, wp in paid.items()}
+        gone = {rid: _r(sum(v["rent"] for w, v in wp.items() if LANDLORD_START <= w <= t and passed(pt, ticks, rid, w.isoformat(), v["rent"]))) for rid, wp in paid.items()}
         ll = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
         named, all_checks = {}, 0.0
         async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$gte": LANDLORD_START.isoformat()},
@@ -179,16 +182,17 @@ def build(db, get_user) -> APIRouter:
     async def tick(body: TickIn, user=Depends(get_user)):
         require_super(user, "mark rent as paid to the landlord")
         from .dues import weeks_for  # noqa: PLC0415
-        pt, _ = await passthrough(db)
-        if body.week <= pt:
-            raise HTTPException(status_code=409, detail=f"Weeks up to {pt} are already marked paid to the landlord")
         w = next((x for x in (await weeks_for(db, body.resident_id))["weeks_detail"] if x["week_ending"] == body.week), None)
         if not w:
             raise HTTPException(status_code=404, detail="Week not found for this resident")
         if body.checked and (w.get("rent_paid") or 0) <= 0.004:
             raise HTTPException(status_code=409, detail="No rent received this week yet" + (" — it's still waiting on the employer invoice" if (w.get("rent_pending") or 0) > 0 else ""))
-        await db[PASS].update_one({"key": "tick", "resident_id": body.resident_id, "week": body.week},
-                                  {"$set": {"checked": body.checked, "rent": w.get("rent_paid"), "by": actor(user), "at": now()}}, upsert=True)
+        pt, _ = await passthrough(db)
+        if body.checked and body.week <= pt:  # back to the paid-through default
+            await db[PASS].update_one({"key": "tick", "resident_id": body.resident_id, "week": body.week}, {"$set": {"cleared": True, "by": actor(user), "at": now()}})
+        else:
+            await db[PASS].update_one({"key": "tick", "resident_id": body.resident_id, "week": body.week},
+                                      {"$set": {"checked": body.checked, "cleared": False, "rent": w.get("rent_paid"), "by": actor(user), "at": now()}}, upsert=True)
         await db.fin_audit_log.insert_one({"id": new_id(), "action": "landlord_week_tick", "by": actor(user), "at": now(), "resident_id": body.resident_id, "week": body.week,
                                            "checked": body.checked, "rent": w.get("rent_paid")})
         return {"ok": True}
