@@ -1,0 +1,22 @@
+{
+  "summary": "Duplicate Records (SA Controls) tested on backend and frontend. Backend: 23/23 pytest passed (tests/test_dupes.py, run with -n 0). Covered: summary counts, groups for all 6 kinds, the linked preview (resident + fin_transactions; check-in payout -> fin_transactions + fin_session_payouts), the 422s (confirm, same id, not in same group, bad kind), RBAC (partner 403; staff without perm 403 + denied audit; perm + See-only cap_re_sa can GET but POST is 403; perm + Edit deletes), hard deletes for resident/note/document/checkin/partner/staff with linked-row removal and the kept copy left alone, duplicate_hard_delete audit (kept_id/deleted_id/removed), and /log/recent. Ad-hoc check: deleting your own staff account gives 422. Frontend (SA token): sa-tab-dupes, counts, kind switching, compare with two cards, keep radio switching, linked counts, delete button only enabled on exact DELETE, group gone after delete, count went 4->3, toast, dupes-recent row. Also checked: the limited non-SA staff view with the permission, the mobile deck card sa-cards-dupes, and regression of the Resident Contact List and Access matrix tabs. All synthetic data was cleaned up. No real records were deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/dupes/delete (staff)", "issue": "A non-SA staff member with hard_delete_duplicates can hard delete a super_admin user account when it has a same-name/email twin, as long as it isn't the last super admin. Verified: TEST staff deleted a TEST super_admin with 200. Consider restricting deletion of super_admin rows to super admins."},
+      {"endpoint": "GET /api/dupes/checkin", "issue": "The re_checkins key uses day, not week_number. re_checkins has a unique (resident_id, week_number) index, so true dupes there are impossible and two different weeks submitted on the same day get flagged (false positive). The re_check_ins type+status+day key also groups legitimate repeat checks such as room_ready pass twice in one day. 330 groups is likely mostly noise."},
+      {"endpoint": "par_partners / users", "issue": "par_partners has a unique email index, so the 'same email' partner match can never fire except on case/whitespace variants. Informational."},
+      {"endpoint": "GET /api/dupes", "issue": "The summary runs all 6 full scans, including re_check_ins with about 1500 docs, on every load. Fine now but O(n) per request."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_dupes.py", "/app/backend/tests/ui_dupes_fixture.py", "/app/test_reports/pytest/pytest_dupes.xml"],
+  "action_items": ["Optional: block non-super-admin staff from deleting super_admin user rows via dupes", "Optional: tighten the check-in duplicate key (include week_number for re_checkins; reconsider room_ready-type checks in re_check_ins)"],
+  "critical_code_review_comments": ["dupes.py: staff branch only guards self and last SA; no role-rank check", "confirm uses .strip() so ' DELETE ' is accepted server-side (UI requires exact). Harmless.", "Resident hard delete removes rows from every collection with resident_id (except sys_console_audit/sys_migrations), including logs. This is intended per the spec."],
+  "updated_files": ["/app/backend/tests/test_dupes.py", "/app/backend/tests/ui_dupes_fixture.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Synthetic TEST_dupe_* residents/notes/docs/check-ins/partners/staff/fin rows created and fully removed (verified no TEST_dupe rows left in any collection).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_dupes.py -n 0 (xdist breaks parametrized ids). Note the unique indexes: re_checkins (resident_id, week_number) and par_partners email, so use re_check_ins and distinct emails for synthetic dupes. UI: python tests/ui_dupes_fixture.py seed|clean creates two TEST_Dupe Uiresident residents; inject nex_token, open nds-cap-pop-cap_re_sa > sa-tab-dupes."
+}

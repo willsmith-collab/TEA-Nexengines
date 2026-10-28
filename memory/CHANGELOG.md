@@ -88,3 +88,10 @@
 - backend/access_matrix.py (/api/access): catalog, people, person GET/PUT (audit per card change, last changed stamp; SA matrix can't be saved), roles (Save as role), migration report, me, denied. Startup migration card_access_v1 (USER CHOICE: Edit only where a matching action permission exists, otherwise Read only; 'all cards' people got every current card) — report in sys_migrations, nobody lost a visible card.
 - Frontend: SA Controls tab "Access matrix" (resident/access/AccessMatrix.jsx, EngineRows.jsx, MigrationReport.jsx incl. MyAccess for non-SA). CardAccessGate wraps every floating window: read-only banner + write-looking buttons disabled; no See → "You don't have access". ResidentDashboard hides tiles for cards without See.
 - Tested: iteration_248 (backend 100%, frontend 100% after hoisting an inline component that broke clicks in floating windows).
+
+
+## 2026-06 — Duplicate Records (SA Controls)
+- backend/dupes.py (/api/dupes): possible duplicates for residents (same name / phone / name+DOB), re_documents (same resident+file name+size), re_case_notes (same resident, day, text), check-ins (re_checkins week_number, re_check_ins same type+status+minute, re_weekly_checkins program_week), staff users and par_partners (same name/email). Linked-row preview, POST /delete (type DELETE, both ids must be in the same group) hard deletes the copy and everything linked (USER CHOICE: money rows too). Guards: no self-delete, no last super admin, only SA can delete an SA. Audit duplicate_hard_delete / _denied; GET /log/recent.
+- Permission hard_delete_duplicates (grantable) + /api/dupes mapped to cap_re_sa in card_access ROUTES.
+- Frontend: SA Controls tab "Duplicate Records" (resident/dupes/DuplicateRecords.jsx + DupeCompare.jsx). Staff with only the permission see it inside SA Controls.
+- Tested: iteration_249 (100% both). Run tests/test_dupes.py with -n 0 (random params).

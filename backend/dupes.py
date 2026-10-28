@@ -82,13 +82,14 @@ async def find(raw, kind: str) -> list:
         names = await _names(raw)
         items = []
         for coll in CHECKIN_COLLS:
-            async for c in raw[coll].find({}, {"_id": 0, "id": 1, "resident_id": 1, "checkin_date": 1, "occurred_at": 1, "type": 1, "kind": 1, "program_week": 1, "status": 1, "created_at": 1, "submitted_at": 1, "payout_id": 1}):
+            async for c in raw[coll].find({}, {"_id": 0, "id": 1, "resident_id": 1, "checkin_date": 1, "occurred_at": 1, "type": 1, "kind": 1, "program_week": 1, "status": 1, "created_at": 1, "submitted_at": 1, "payout_id": 1, "week_number": 1}):
                 day = c.get("checkin_date") or str(c.get("occurred_at") or c.get("submitted_at") or c.get("created_at") or "")[:10]
                 sub = c.get("type") or c.get("kind") or "weekly"
-                key = f"{coll}|{c.get('resident_id')}|{sub}|{c.get('status')}|{c.get('program_week') if coll == 're_weekly_checkins' else day}"
+                when = {"re_weekly_checkins": c.get("program_week"), "re_checkins": c.get("week_number"), "re_check_ins": str(c.get("occurred_at") or "")[:16]}[coll]
+                key = f"{coll}|{c.get('resident_id')}|{sub}|{c.get('status')}|{when}" if when else ""
                 items.append(({"id": f"{coll}:{c['id']}", "resident_id": c.get("resident_id"), "resident": names.get(c.get("resident_id"), "—"), "type": sub.replace("_", " "),
                                "date": day, "status": c.get("status"), "paid": bool(c.get("payout_id")), "created_at": c.get("created_at") or c.get("submitted_at")},
-                              [("same check-in, same day", key if c.get("resident_id") and day else "")]))
+                              [("same check-in entered twice", key if c.get("resident_id") else "")]))
         return _groups(items, None)
     if kind == "staff":
         items = [({"id": u["id"], "name": u.get("name"), "email": u.get("email"), "role": u.get("role"), "status": u.get("status"), "created_at": u.get("created_at")},
@@ -233,6 +234,8 @@ def build(db, get_user) -> APIRouter:
         if body.kind == "staff":
             if body.delete_id == user.get("id"):
                 raise HTTPException(status_code=422, detail="You can't delete your own account")
+            if gone.get("role") == "super_admin" and user.get("role") != "super_admin":
+                raise HTTPException(status_code=403, detail="Only a super admin can delete a super admin account")
             if gone.get("role") == "super_admin" and await raw.users.count_documents({"role": "super_admin", "status": {"$ne": "disabled"}}) <= 1:
                 raise HTTPException(status_code=422, detail="You can't delete the last super admin")
         counts = await hard_delete(raw, body.kind, body.delete_id)

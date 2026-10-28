@@ -1058,3 +1058,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 update
 - DONE: Resident Contact List export in SA Controls (see CHANGELOG.md). Backlog unchanged (see ROADMAP.md).
 - DONE: Per-person Access matrix + server card enforcement (see CHANGELOG.md).
+- DONE: Duplicate Records card with hard delete (see CHANGELOG.md).
