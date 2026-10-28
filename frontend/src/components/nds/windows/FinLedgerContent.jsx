@@ -6,7 +6,17 @@ import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 
 
-function ResidentRow({ r, onOpen }) {
+function RentAwaiting({ r, a }) {
+  const v = a?.amount || 0;
+  return (
+    <div className="min-w-0" title={a?.invoices?.length ? `Invoices not paid yet: #${[...new Set(a.invoices)].join(", #")}` : "No unpaid employer invoice"}>
+      <div className="font-mono text-[8px] tracking-[0.16em] uppercase text-nex-muted truncate">Rent · awaiting inv.</div>
+      <div data-testid={`fin-ledger-rent-awaiting-${r.id}`} className={`font-mono text-[11px] truncate ${v > 0 ? "text-sky-300" : "text-nex-muted"}`}>{money(v)}</div>
+    </div>
+  );
+}
+
+function ResidentRow({ r, onOpen, awaiting }) {
   return (
     <li>
       <button type="button" onClick={() => onOpen(r)} data-testid={`fin-ledger-row-${r.id}`}
@@ -17,13 +27,14 @@ function ResidentRow({ r, onOpen }) {
           <span className={`inline-flex mt-1 px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-[0.2em] uppercase ${
             r.status === "active" ? "border-emerald-400/40 text-emerald-300" : r.status === "archived" ? "border-amber-400/40 text-amber-300" : "border-white/15 text-nex-muted"}`}>{r.status}</span>
         </div>
-        <div className="flex-1 w-full grid grid-cols-4 sm:grid-cols-7 gap-2">
+        <div className="flex-1 w-full grid grid-cols-4 sm:grid-cols-8 gap-2">
           {LEDGER_BUCKETS.map((b) => (
             <div key={b} className="min-w-0">
               <div className="font-mono text-[8px] tracking-[0.16em] uppercase text-nex-muted truncate">{BUCKET_LABEL[b]}</div>
               <div data-testid={`fin-ledger-bal-${r.id}-${b}`} className={`font-mono text-[11px] truncate ${r.balances[b] < 0 ? "text-red-300" : r.balances[b] > 0 ? "text-nex-gold" : "text-nex-muted"}`}>{money(r.balances[b])}</div>
             </div>
           ))}
+          <RentAwaiting r={r} a={awaiting} />
         </div>
         <ArrowRight className="hidden sm:block h-3.5 w-3.5 text-nex-muted shrink-0" />
       </button>
@@ -39,6 +50,7 @@ export default function FinLedgerContent({ win }) {
   const [selected, setSelected] = useState(null);
   const [notice, setNotice] = useState(null);
   const jumped = useRef(false);
+  const [awaiting, setAwaiting] = useState({});
 
   const setView = (v) => { finPref.set("ledger_view", v); setViewState(v); };
   const load = useCallback(() => {
@@ -47,7 +59,7 @@ export default function FinLedgerContent({ win }) {
       .then((d) => setState({ loading: false, residents: d.residents, counts: d.counts, error: null }))
       .catch((e) => setState((s) => ({ ...s, loading: false, error: finErr(e) })));
   }, [view]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); finApi.get("/rent-awaiting-invoice").then((d) => setAwaiting(d.residents)).catch(() => setAwaiting({})); }, [load]);
   useEffect(() => {
     if (!hl || jumped.current || state.loading) return;
     jumped.current = true;
@@ -77,7 +89,7 @@ export default function FinLedgerContent({ win }) {
         </div>
       ) : (
         <ul data-testid="fin-ledger-list" className="flex-1 overflow-y-auto divide-y divide-white/5">
-          {list.map((r) => <ResidentRow key={r.id} r={r} onOpen={setSelected} />)}
+          {list.map((r) => <ResidentRow key={r.id} r={r} onOpen={setSelected} awaiting={awaiting[r.id]} />)}
           {!list.length && <li data-testid="fin-ledger-empty" className="px-5 py-10 text-center text-sm text-nex-muted">No residents match.</li>}
         </ul>
       )}

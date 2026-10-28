@@ -22,9 +22,9 @@ def _rname(x: dict) -> str:
 
 
 def build(db, get_user) -> APIRouter:
-    r = APIRouter(prefix="/fin/landlord-payables", tags=["finance-landlord"])
+    r = APIRouter(tags=["finance-landlord"])
 
-    @r.get("")
+    @r.get("/fin/landlord-payables")
     async def card(checks_from: Optional[str] = None, checks_to: Optional[str] = None, user=Depends(get_user)):
         cf, ct = checks_from or CHECKS_FROM, checks_to or CHECKS_TO
         ll = await db[C["vendors"]].find_one({"type": "landlord", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "name": 1}) or {"id": None, "name": "Landlord"}
@@ -89,5 +89,21 @@ def build(db, get_user) -> APIRouter:
                 "funding_log": funded[::-1], "funded_rent": funded_rent,
                 "write_check": {"landlord_id": ll["id"], "landlord": ll["name"], "gross": funded_rent, "less_checks": written, "less_reimbursements": owed_back,
                                 "net": max(due_now, 0.0), "ahead": _r(max(-due_now, 0.0))}}
+
+    @r.get("/fin/rent-awaiting-invoice")
+    async def rent_awaiting(user=Depends(get_user)):
+        """Per resident: rent on employer invoices not paid yet (paystub rent, or expected rent when no paystub)."""
+        invs = {i["id"]: i["invoice_number"] async for i in db[C["invoices"]].find({"flow": "receivable", "voided": {"$ne": True}, "archived": {"$ne": True},
+                                                                                    "status": {"$nin": ["voided", "rejected", "paid"]}}, {"_id": 0, "id": 1, "invoice_number": 1})}
+        lines = await db[C["invoice_lines"]].find({"invoice_id": {"$in": list(invs)}, "resident_id": {"$ne": None}}, {"_id": 0, "invoice_id": 1, "resident_id": 1, "line_pay": 1, "paycheck_id": 1}).to_list(50000)
+        pcs = {p["id"]: p async for p in db[C["paychecks"]].find({"id": {"$in": [x["paycheck_id"] for x in lines if x.get("paycheck_id")]}}, {"_id": 0, "id": 1, "status": 1, "split": 1})}
+        out = {}
+        for x in lines:
+            pc = pcs.get(x.get("paycheck_id"))
+            rent = ((pc.get("split") or {}).get("rent") or 0) if pc and pc.get("status") not in ("voided", "rejected") else split_line(x.get("line_pay") or 0)[1]
+            o = out.setdefault(x["resident_id"], {"amount": 0.0, "invoices": []})
+            o["amount"] = _r(o["amount"] + rent)
+            o["invoices"].append(invs[x["invoice_id"]])
+        return {"residents": out}
 
     return r
