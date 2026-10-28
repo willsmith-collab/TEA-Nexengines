@@ -33,6 +33,7 @@ import PortalMemos from "@/components/portal/PortalMemos";
 import AddToHomeScreen, { useResidentHomeScreen } from "@/components/portal/AddToHomeScreen";
 import { WelcomeTour } from "@/components/portal/welcome/WelcomeTour";
 import WeeklyQuestions from "@/components/portal/WeeklyQuestions";
+import RoadmapTasks, { RoadmapBanner, useRoadmapTasks } from "@/components/portal/lp/RoadmapTasks";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/re`;
 const errOf = (e) => e?.response?.data?.detail || "Something went wrong. Please try again.";
@@ -106,6 +107,7 @@ export default function ResidentPortalPage() {
   const [gate, setGate] = useState(null);
   const [seen, setSeen] = useState(null);
   const [replay, setReplay] = useState(false);
+  const [rmTasks, setRmTasks] = useRoadmapTasks(token);
   const load = () => axios.get(`${API}/portal`, { params: { token } }).then((r) => {
     setData(r.data);
     axios.get(`${API}/portal/resident/baseline`, { params: { token } }).then((b) => setGate(b.data.required)).catch(() => setGate(false));
@@ -128,7 +130,7 @@ export default function ResidentPortalPage() {
   const open = gate === false && seen === true;
 
   const tab = TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "home";
-  const go = (k) => { const p = new URLSearchParams(params); p.set("tab", k); setParams(p, { replace: true }); window.scrollTo({ top: 0 }); };
+  const go = (k, sub) => { const p = new URLSearchParams(params); p.set("tab", k); sub ? p.set("screen", sub) : p.delete("screen"); setParams(p, { replace: true }); window.scrollTo({ top: 0 }); };
   const tabBtn = (k, label, Icon, cls, id = `portal-tab-${k}`) => (
     <button key={k} type="button" onClick={() => go(k)} data-testid={id} aria-current={tab === k ? "page" : undefined}
       className={`${cls} ${tab === k ? "text-[#d4a017]" : "text-white/50 hover:text-white"}`}><Icon className="h-5 w-5" /><span>{label}</span></button>
@@ -158,6 +160,7 @@ export default function ResidentPortalPage() {
                 <p className="text-white/60 text-sm">Phase {data.resident.current_phase} · Day {data.participant_state.program_day_current} · {data.participant_state.completion_pct}% of the program complete</p>
                 <AddToHomeScreen />
                 <DocsWaitingBanner token={token} onOpen={() => go("more")} />
+                <RoadmapBanner tasks={rmTasks} onOpen={() => go("program", "homework")} />
                 <WeeklyQuestions token={token} />
                 <LifePassCard token={token} />
                 <RoomReadyCard token={token} />
@@ -172,10 +175,13 @@ export default function ResidentPortalPage() {
             {tab === "money" && <MoneyTab token={token} />}
             {tab === "calendar" && <CalendarTab token={token} rid={data.resident.id} />}
             {tab === "program" && (
-              <ProgramTab token={token} taskCount={data.assignments.length} lessonCount={data.assignments.filter((a) => a.locked).length}
-                lessons={(openTasks) => (data.assignments.filter((a) => a.locked).length ? data.assignments.filter((a) => a.locked).map((a) => (
-                  <LessonGate key={a.id} a={a} pillar={data.pillars.find((p) => p.id === a.pillar_id)} token={token} onDone={load} onUnlocked={openTasks} />
-                )) : <p data-testid="portal-no-lessons" className="text-white/60">No homework lessons waiting. New ones appear with each week's pillar question.</p>)}
+              <ProgramTab token={token} startScreen={params.get("screen")} taskCount={data.assignments.length} lessonCount={data.assignments.filter((a) => a.locked).length} roadmapCount={(rmTasks || []).length}
+                lessons={(openTasks) => (<>
+                  <RoadmapTasks token={token} tasks={rmTasks} setTasks={setRmTasks} />
+                  {data.assignments.filter((a) => a.locked).length ? data.assignments.filter((a) => a.locked).map((a) => (
+                    <LessonGate key={a.id} a={a} pillar={data.pillars.find((p) => p.id === a.pillar_id)} token={token} onDone={load} onUnlocked={openTasks} />
+                  )) : <p data-testid="portal-no-lessons" className="text-white/60">No homework lessons waiting. New ones appear with each week's pillar question.</p>}
+                </>)}
                 progress={<PillarProgress pillars={data.pillars} state={data.participant_state} testPrefix="portal-progress" />}
                 tasks={data.assignments.length ? data.assignments.map((a) => (
                   <TaskCard key={a.id} a={a} pillar={data.pillars.find((p) => p.id === a.pillar_id)} token={token} residentId={data.resident.id} onDone={load} />

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { reApi, errMsg } from "@/lib/residentApi";
 import { EditToggle } from "./ui";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { toast } from "sonner";
 import { Row } from "./ProfileTab";
 
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
@@ -16,16 +17,30 @@ const Section = ({ title, testId, children }) => (
   </div>
 );
 
-const Stabilization = ({ stage }) => (
+const ansText = (a) => (a == null ? "" : typeof a === "object" ? String(a.value ?? a.text ?? a.answer ?? "") : String(a));
+
+function ResendRoadmap({ rid, stage, onDone }) {
+  const [busy, setBusy] = useState(false);
+  if (["complete", "completed"].includes(stage.status)) return null;
+  const go = async () => {
+    setBusy(true);
+    try { await reApi.post(`/residents/${rid}/roadmap/${stage.stage}/resend`); toast.success("Roadmap resent · it's on their Life Pass Homework now"); onDone?.(); }
+    catch (e) { toast.error(errMsg(e)); }
+    setBusy(false);
+  };
+  return <button type="button" onClick={go} disabled={busy} data-testid={`roadmap-resend-${stage.stage}`} className="ml-auto text-[11px] border border-nex-gold/50 text-nex-gold px-2 py-0.5 hover:bg-nex-gold/10 disabled:opacity-50">{busy ? "Resending…" : "Resend roadmap"}</button>;
+}
+
+const Stabilization = ({ stage, rid, onChanged }) => (
   <div data-testid={`roadmap-stage-${stage.stage}`} className="border border-white/10 p-3 space-y-2">
-    <div className="text-sm text-nex-silver">{stage.title || words(stage.stage)} · <span className="text-nex-gold">{words(stage.status)}</span></div>
+    <div className="flex items-center gap-2 text-sm text-nex-silver"><span>{stage.title || words(stage.stage)} · <span className="text-nex-gold">{words(stage.status)}</span></span><ResendRoadmap rid={rid} stage={stage} onDone={onChanged} /></div>
     <div className="text-xs text-nex-muted">
       Sent {fmt(stage.sent_at)} by {stage.sent_by || "—"} · {stage.reminder_count} reminders (last {fmt(stage.reminder_last_at)}) · completed {fmt(stage.completed_at)}
     </div>
     {stage.questions.map((x, i) => (
       <div key={i} data-testid={`roadmap-stage-q-${i}`} className="text-xs py-1 border-b border-white/5">
         <span className="text-nex-silver">{x.label}:</span> <span className="text-nex-muted">{x.prompt}</span>
-        <div className={x.answer ? "text-nex-silver mt-0.5" : "text-nex-muted italic mt-0.5"}>{x.answer ? String(x.answer.text ?? x.answer) : "Not answered"}</div>
+        <div data-testid={`roadmap-stage-a-${stage.stage}-${i}`} className={ansText(x.answer) ? "text-nex-silver mt-0.5" : "text-nex-muted italic mt-0.5"}>{ansText(x.answer) || "Not answered"}{x.answer?.accepted === false && <span className="text-amber-300 not-italic"> · needs more</span>}</div>
       </div>
     ))}
   </div>
@@ -146,7 +161,7 @@ export default function RoadmapTab({ resident, onChanged }) {
         {r.baseline ? <Baseline b={r.baseline} /> : <><BaselineProgress rid={resident.id} /><div className="text-sm text-nex-muted">Not done yet</div></>}
       </Section>
       <Section title="Stabilization roadmap" testId="roadmap-stabilization">
-        {(r.stabilization || []).length ? r.stabilization.map((s) => <Stabilization key={s.stage} stage={s} />)
+        {(r.stabilization || []).length ? r.stabilization.map((s) => <Stabilization key={s.stage} stage={s} rid={resident.id} onChanged={onChanged} />)
           : <div className="text-sm text-nex-muted">None</div>}
       </Section>
     </div>

@@ -24,9 +24,10 @@ function Roadmap({ api, empty }) {
   );
 }
 
-export default function ProgramTab({ token, progress, tasks, taskCount, lessons, lessonCount }) {
+export default function ProgramTab({ token, progress, tasks, taskCount, lessons, lessonCount, roadmapCount = 0, startScreen }) {
   const api = lpApi(token);
-  const [screen, setScreen] = useState(null);
+  const [screen, setScreen] = useState(startScreen === "homework" ? "homework" : null);
+  const todo = [roadmapCount && `${roadmapCount} roadmap`, lessonCount && `${lessonCount} lesson${lessonCount > 1 ? "s" : ""}`].filter(Boolean).join(" · ");
   const close = () => setScreen(null);
   const vtUrl = `${process.env.REACT_APP_BACKEND_URL}/api/re/portal/resident/vocation-track`;
   const [vt, setVt] = useState(null);
@@ -44,7 +45,7 @@ export default function ProgramTab({ token, progress, tasks, taskCount, lessons,
         <Tile icon={Flag} label="My Roadmap" sub="Your pillars, progress and milestones" accent onClick={() => setScreen("roadmap")} testid="program-tile-roadmap" />
         <div className="grid grid-cols-2 gap-2">
           <Tile icon={Target} label="Pillar tasks" sub={`${taskCount} open`} onClick={() => setScreen("tasks")} testid="program-tile-tasks" />
-          <Tile icon={NotebookPen} label="Homework" sub={lessonCount ? `${lessonCount} lesson${lessonCount > 1 ? "s" : ""} to do` : "All done"} onClick={() => setScreen("homework")} testid="program-tile-homework" />
+          <Tile icon={NotebookPen} label="Homework" sub={todo ? `${todo} to do` : "All done"} onClick={() => setScreen("homework")} testid="program-tile-homework" />
           <Tile icon={Briefcase} label="Vocation Track" sub={vt?.selected ? `${vt.completed}/4 phases · ${vt.selected.name.split(" (")[0]}` : "Pick your career"} onClick={() => setScreen("vocation")} testid="program-tile-vocation" />
           <Tile icon={BookOpenCheck} label="Study Work" sub={vt?.selected ? "Coming soon for your track" : "Pick a track first"} onClick={() => setScreen("study")} testid="program-tile-study" />
         </div>

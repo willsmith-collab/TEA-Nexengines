@@ -1,0 +1,138 @@
+"""30/60-Day Stabilization Roadmap: open stages show as Life Pass homework (any portal token, PIN included); answers are AI-checked and
+written to re_residents.roadmap.stabilization (the record the staff Roadmap card reads), mirrored to the old intake_flows doc."""
+import asyncio
+import json
+import logging
+import os
+import uuid
+from typing import Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from .access import history_entry, log_resident
+from .common import C, actor, now
+from .portal import issue_token, resident_for_token, staff_stamp
+
+log = logging.getLogger("stabilization")
+MODEL = ("openai", "gpt-6-luna")
+DONE = ("complete", "completed")
+SYSTEM = (
+    "You review a resident's written reflection for a faith-based recovery and re-entry housing program's 30-Day Stabilization Roadmap. "
+    "Accept it if it honestly answers the question with a real, specific example from their week (spelling and grammar don't matter). "
+    "Ask for more if it is off-topic, vague, copied filler, or doesn't answer what was asked. Reply ONLY with JSON: "
+    "{\"verdict\": \"accepted\"|\"needs_more\", \"feedback\": \"if needs_more: one or two kind, plain sentences telling them what to add; else empty\"}")
+
+
+def ans_text(a) -> str:
+    """Saved answers are {value, accepted, ...} (old platform) — older rows may be plain text or {text}."""
+    if a is None:
+        return ""
+    if isinstance(a, dict):
+        return str(a.get("value") or a.get("text") or a.get("answer") or "")
+    return str(a)
+
+
+class AnswerIn(BaseModel):
+    index: int
+    text: str
+
+
+async def ai_check(label: str, prompt: str, help_: str, text: str) -> dict:
+    from emergentintegrations.llm.chat import LlmChat, UserMessage  # noqa: PLC0415
+    try:
+        chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=f"stab-{uuid.uuid4().hex[:10]}", system_message=SYSTEM).with_model(*MODEL)
+        out = await asyncio.wait_for(chat.send_message(UserMessage(text=f"Skill: {label}\nQuestion: {prompt}\nGuidance: {help_}\nTheir answer: {text}")), timeout=60)
+        d = json.JSONDecoder(strict=False).raw_decode(out[out.index("{"):])[0]
+        ok = d.get("verdict") == "accepted"
+        return {"verdict": "accepted" if ok else "needs_more", "feedback": "" if ok else str(d.get("feedback") or "Please add a little more about what happened."),
+                "source": "ai", "at": now(), "forced": False}
+    except Exception as e:  # noqa: BLE001
+        log.warning("stabilization ai check failed: %s", e)
+        return {"verdict": "accepted", "feedback": "", "source": "ai_unavailable", "at": now(), "forced": True}
+
+
+def _open(res: dict) -> list:
+    out = []
+    for s in (res.get("roadmap") or {}).get("stabilization") or []:
+        if s.get("status") in DONE:
+            continue
+        qs = [{"index": i, "label": q.get("label"), "prompt": q.get("prompt"), "help": q.get("help"), "min_chars": q.get("min_chars") or 60,
+               "answer": ans_text(q.get("answer")), "accepted": bool((q.get("answer") or {}).get("accepted")) if isinstance(q.get("answer"), dict) else bool(q.get("answer")),
+               "feedback": ((q.get("answer") or {}).get("ai") or {}).get("feedback", "") if isinstance(q.get("answer"), dict) else ""} for i, q in enumerate(s.get("questions") or [])]
+        out.append({"stage": s["stage"], "title": s.get("title") or "Stabilization Roadmap", "sent_at": s.get("sent_at"), "questions": qs,
+                    "answered": sum(1 for q in qs if q["accepted"]), "of": len(qs)})
+    return out
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(tags=["stabilization-roadmap"])
+    R = db[C["residents"]]
+
+    def _stage(res: dict, stage: str) -> tuple:
+        st = (res.get("roadmap") or {}).get("stabilization") or []
+        si = next((i for i, s in enumerate(st) if s.get("stage") == stage), None)
+        if si is None:
+            raise HTTPException(status_code=404, detail="That roadmap wasn't found")
+        return si, st[si]
+
+    @r.get("/lp/portal/resident/roadmap-tasks")
+    async def tasks(token: Optional[str] = None):
+        if not token:
+            raise HTTPException(status_code=401, detail="Missing portal token")
+        return {"tasks": _open(await resident_for_token(db, token))}
+
+    @r.post("/lp/portal/resident/roadmap-tasks/{stage}/answer")
+    async def answer(stage: str, body: AnswerIn, token: Optional[str] = None):
+        if not token:
+            raise HTTPException(status_code=401, detail="Missing portal token")
+        res = await resident_for_token(db, token)
+        si, s = _stage(res, stage)
+        if s.get("status") in DONE:
+            raise HTTPException(status_code=409, detail="This roadmap is already complete")
+        qs = s.get("questions") or []
+        if not 0 <= body.index < len(qs):
+            raise HTTPException(status_code=404, detail="Question not found")
+        q, text = qs[body.index], body.text.strip()
+        need = q.get("min_chars") or 60
+        if len(text) < need:
+            raise HTTPException(status_code=422, detail=f"Please write at least {need} characters")
+        prev = q.get("answer") if isinstance(q.get("answer"), dict) else {}
+        ai = await ai_check(q.get("label", ""), q.get("prompt", ""), q.get("help", ""), text)
+        ok = ai["verdict"] == "accepted"
+        ans = {"value": text, "accepted": ok, "attempts": (prev.get("attempts") or 0) + 1, "answered_at": now(), "ai": ai, "source": "lifepass", **staff_stamp()}
+        qs[body.index] = {**q, "answer": ans}
+        done = all(isinstance(x.get("answer"), dict) and x["answer"].get("accepted") for x in qs)
+        upd = {f"roadmap.stabilization.{si}.questions.{body.index}.answer": ans, f"roadmap.stabilization.{si}.activity_at": now()}
+        if done:
+            upd.update({f"roadmap.stabilization.{si}.status": "completed", f"roadmap.stabilization.{si}.flow_status": "completed", f"roadmap.stabilization.{si}.completed_at": now()})
+        await R.update_one({"id": res["id"]}, {"$set": upd})
+        kind = f"roadmap_{stage.replace('day', '')}"
+        flow = await db.intake_flows.find_one({"resident_id": res["id"], "kind": kind}, {"_id": 0, "id": 1, "steps": 1})
+        if flow and body.index < len(flow.get("steps") or []):
+            fu = {f"steps.{body.index}.answer": ans, "activity_at": now(), "updated_at": now()}
+            if done:
+                fu.update({"status": "completed", "completed_at": now()})
+            await db.intake_flows.update_one({"id": flow["id"]}, {"$set": fu})
+        if done:
+            await log_resident(db, res["id"], history_entry(None, "roadmap_completed", "in_progress", "completed", f"{s.get('title') or stage} finished in the Life Pass"))
+        return {"accepted": ok, "feedback": ai["feedback"], "completed": done, "tasks": _open(await R.find_one({"id": res["id"]}, {"_id": 0}))}
+
+    @r.post("/re/residents/{rid}/roadmap/{stage}/resend")
+    async def resend(rid: str, stage: str, user=Depends(get_user)):
+        res = await R.find_one({"id": rid}, {"_id": 0})
+        if not res or res.get("status") != "active":
+            raise HTTPException(status_code=404, detail="Only active residents can get a roadmap")
+        si, s = _stage(res, stage)
+        if s.get("status") in DONE:
+            raise HTTPException(status_code=409, detail="This roadmap is already complete")
+        link = await issue_token(db, rid, actor(user))
+        ts = now()
+        await R.update_one({"id": rid}, {"$set": {f"roadmap.stabilization.{si}.status": "in_progress", f"roadmap.stabilization.{si}.reminder_last_at": ts},
+                                         "$inc": {f"roadmap.stabilization.{si}.reminder_count": 1},
+                                         "$push": {f"roadmap.stabilization.{si}.resends": {"at": ts, "by": actor(user), "channel": "life_pass_task"},
+                                                   "history": history_entry(user, "roadmap_resent", s.get("status"), "in_progress",
+                                                                            f"{s.get('title') or stage} resent — fresh link + Life Pass homework task")}})
+        return {"ok": True, "path": link["path"], "tasks": _open(await R.find_one({"id": rid}, {"_id": 0}))}
+
+    return r
