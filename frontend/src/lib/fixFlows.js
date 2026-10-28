@@ -146,6 +146,14 @@ export const FIX_FLOWS = {
         confirm: (v, c) => `Record that ${c.name} signed the program agreement on paper on ${v.signed_on}.`,
         run: (v, c, api) => api("post", `/problems/agreement/${c.rid}/mark-signed`, v) }] },
   ],
+  selflog_unpaid_invoice: [
+    { title: "See what happened",
+      say: () => "This pay was logged by hand while the employer invoice for that work is still unpaid, so the week looks paid with no money behind it.",
+      info: (c) => [["Paycheck", `${c.d.paycheck?.employer || "Paycheck"} · ${usd(c.d.paycheck?.gross_amount)}`], ["Week", day(c.p?.ctx?.week)], ["Invoice", `#${c.p?.ctx?.invoiceNumber || "—"} · not paid yet`]] },
+    { title: "Undo it with the preview",
+      say: () => "Open the week on the resident's Financial page. The Undo early self-log preview shows every counter-entry before anything posts; press Confirm to void the self-log and re-link the week to the invoice.",
+      go: (c) => campus(c.rid, "financial", { undoWeek: c.p?.ctx?.week, undoPaycheckId: c.p?.ctx?.paycheckId }), goLabel: "Open the Undo preview" },
+  ],
   waterfall_break: [
     { title: "See what went wrong",
       say: () => "Paychecks pay Case Management first, then Rent, then the Line of Credit, and only then Cash in Hand. This one skipped that order.",

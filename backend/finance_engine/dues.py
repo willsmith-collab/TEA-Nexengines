@@ -133,12 +133,13 @@ async def _paid(db, rid: str | None = None) -> dict:
     old-site SA amounts override a column."""
     q = {"resident_id": rid} if rid else {}
     out = defaultdict(lambda: defaultdict(_blank))
-    lines = await db["fin_invoice_lines"].find(q or {"resident_id": {"$ne": None}}, {"_id": 0, "resident_id": 1, "invoice_id": 1, "line_pay": 1}).to_list(20000)
+    lines = await db["fin_invoice_lines"].find(q or {"resident_id": {"$ne": None}}, {"_id": 0, "id": 1, "resident_id": 1, "invoice_id": 1, "line_pay": 1}).to_list(20000)
     inv = {i["id"]: i async for i in db[C["invoices"]].find({"id": {"$in": list({x["invoice_id"] for x in lines})}, "flow": "receivable", "voided": {"$ne": True}, "status": {"$ne": "voided"}},
                                                               {"_id": 0, "id": 1, "status": 1, "period_start": 1, "period_end": 1, "pay_date": 1, "invoice_date": 1, "invoice_number": 1, "flow": 1, "legacy_import": 1, "total_amount": 1, "paid_amount": 1})}
     groups, worked = defaultdict(list), defaultdict(list)
+    relinked = set(await db["fin_selflog_undo"].distinct("line_id", {**q, "status": "done"}))
     for x in lines:
-        i = inv.get(x["invoice_id"])
+        i = inv.get(x["invoice_id"]) if x.get("id") not in relinked else None
         end = i and (_d(i.get("period_end")) or _d(i.get("invoice_date")))
         if end:
             worked[x["resident_id"]].append((_d(i.get("period_start")) or end, end))
@@ -186,7 +187,7 @@ async def _paid(db, rid: str | None = None) -> dict:
     return out
 
 
-async def apply_moves(db, out, rid: str | None = None, extra: list | None = None) -> None:
+async def apply_moves(db, out, rid: str | None = None, extra: list | None = None, skip: list | None = None, pins: list | None = None) -> None:
     """Staff 'Fix this week' moves, applied last (after statements) so they always win. Bucket moves into / out of Rent or
     Case Management count as paid / unpaid in the week they're dated."""
     from .funding import pending_paychecks  # noqa: PLC0415
@@ -201,7 +202,7 @@ async def apply_moves(db, out, rid: str | None = None, extra: list | None = None
                           "rent": sp.get("rent", 0) or 0, "cm": sp.get("case_management", 0) or 0})
         v["source"] = v["source"] or "paycheck"
     found = await db[FIXES].find({**({"resident_id": rid} if rid else {}), "action": {"$in": ["move", "bucket", "adjust"]}, "undone": {"$ne": True}}, {"_id": 0}).to_list(5000)
-    for m in found + list(extra or []):
+    for m in [f for f in found if f["id"] not in set(skip or [])] + list(extra or []):
         if m["action"] == "adjust":
             k = {"rent_paid": "rent", "cm_paid": "cm"}.get(m["field"])
             if k:  # a typed Rent / CM settled amount counts as paid that week
@@ -229,6 +230,8 @@ async def apply_moves(db, out, rid: str | None = None, extra: list | None = None
         src["refs"].append({"kind": "moved_out", "id": m["id"], "label": f"{lbl} → week ending {m['target_week']}", "rent": -(m.get("rent") or 0), "cm": -(m.get("cm") or 0)})
         dst["refs"].append({"kind": "moved_in", "id": m["id"], "label": f"{lbl} ← week ending {m['source_week']}", "rent": m.get("rent") or 0, "cm": m.get("cm") or 0})
         dst["source"] = dst["source"] or "moved"
+    from .selflog_undo import apply_pins  # noqa: PLC0415
+    await apply_pins(db, out, rid, pins)
 
 
 async def ledger_loc(db, rid: str | None = None, upto: date | None = None) -> dict:
@@ -405,7 +408,7 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     from .statements import statement_paid  # noqa: PLC0415
     allp = await _paid(db, rid)
     await statement_paid(db, allp, rid, (sim or {}).get("placed"))
-    await apply_moves(db, allp, rid, extra=(sim or {}).get("fixes"))
+    await apply_moves(db, allp, rid, extra=(sim or {}).get("fixes"), skip=(sim or {}).get("skip_fixes"), pins=(sim or {}).get("pins"))
     paid, dfr = allp.get(rid, {}), (await _deferred(db, rid)).get(rid, set())
     weeks_all = sorted(set(x["weeks"]) | {w for w, v in paid.items() if v["source"] and (not upto or w <= upto)})
     lp = week_loc.plan([{"week": w, "charge": {k: (0 if (w, k) in dfr or w not in x["weeks"] else rate) for k, rate in (("rent", RENT), ("cm", CM))},

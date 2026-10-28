@@ -64,6 +64,13 @@ async def collect(db) -> list:
                                           "resident_id": {"$in": list(res)}}, {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "gross_amount": 1, "pay_period_end": 1, "waterfall": 1, "created_at": 1}):
         add("waterfall_break", p["id"], "Paycheck split skipped the payment order",
             f"{p.get('employer') or 'Paycheck'} · ${p.get('gross_amount', 0):,.2f} · {' · '.join(b['text'] for b in p['waterfall']['breaks'])}", p["resident_id"], p.get("created_at"), paycheckId=p["id"])
+    from finance_engine.selflog_undo import candidates  # noqa: PLC0415
+    for c in await candidates(db):
+        p = c["paycheck"]
+        if p["resident_id"] in res:
+            add("selflog_unpaid_invoice", p["id"], "Self-log on unpaid invoice",
+                f"Week ending {c['week']} · self-logged {p.get('employer') or 'paycheck'} ${p.get('gross_amount', 0):,.2f} · invoice #{c['invoice']['invoice_number']} not paid yet",
+                p["resident_id"], p.get("created_at"), paycheckId=p["id"], week=c["week"], invoiceNumber=c["invoice"]["invoice_number"], exactMatch=c["exact"])
     async for t in db.fin_transactions.find({"reference_type": "resident_advance", "voided": {"$ne": True}, "advance_reviewed": None, "resident_id": {"$in": list(res)},
                                              "$or": [{"category": {"$in": [None, ""]}}, {"reason": {"$in": [None, ""]}}]}, {"_id": 0}):
         add("advance_missing_info", t["id"], "Resident advance is missing its category or note", f"${t['amount']:,.2f} · {t.get('description') or ''}", t["resident_id"], t.get("created_at"), txnId=t["id"])
@@ -79,7 +86,7 @@ async def visible(db) -> list:
     return [x for x in await collect(db) if key_of(x) not in hidden]
 
 
-ORDER = ["system_glitch", "checkout_overdue", "paycheck_flagged", "paycheck_duplicate", "waterfall_break", "advance_missing_info", "invoice_overpaid", "clearinghouse_flagged", "pillar_review",
+ORDER = ["system_glitch", "checkout_overdue", "paycheck_flagged", "paycheck_duplicate", "selflog_unpaid_invoice", "waterfall_break", "advance_missing_info", "invoice_overpaid", "clearinghouse_flagged", "pillar_review",
          "pillar_overdue", "conduct_low", "agreement_unsigned", "no_pin"]
 _count = {}
 
@@ -205,7 +212,7 @@ def build(db, get_user) -> APIRouter:
             ctx["checkout"] = {k: o.get(k) for k in ("id", "destination", "expected_return", "left_at", "left_at_local", "returned_at", "resident_id")}
             ctx["checkout"]["overdue_minutes"] = int((datetime.now(timezone.utc) - due).total_seconds() // 60) if due else None
             ctx["properties"] = [{"id": p["id"], "name": p.get("property_name") or p.get("name")} async for p in db.re_properties.find({}, {"_id": 0, "id": 1, "name": 1, "property_name": 1})]
-        elif code == "waterfall_break":
+        elif code in ("waterfall_break", "selflog_unpaid_invoice"):
             ctx["paycheck"] = await one("fin_paychecks", {"id": ref})
         elif code == "advance_missing_info":
             ctx["advance"] = await one("fin_transactions", {"id": ref})

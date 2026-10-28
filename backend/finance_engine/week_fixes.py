@@ -167,6 +167,11 @@ def build(db, get_user) -> APIRouter:
             delta = round(body.target - (row.get(body.field) or 0), 2)
             if abs(delta) < 0.005:
                 raise HTTPException(status_code=422, detail="That's already the amount")
+            if delta > 0 and body.field in ("rent_paid", "cm_paid"):
+                from .selflog_undo import week_unpaid_invoice  # noqa: PLC0415
+                num = await week_unpaid_invoice(db, rid, wk)
+                if num:
+                    raise HTTPException(status_code=422, detail=f"This week is on invoice #{num} and not paid yet — it stays Awaiting employer. Mark the invoice paid, move real money in, or defer the week instead")
             bucket, up, label = spec
             weeks = {y["week_ending"] for y in b0["weeks_detail"] if y["week_ending"] >= wk}
             before = _snap(b0, weeks)

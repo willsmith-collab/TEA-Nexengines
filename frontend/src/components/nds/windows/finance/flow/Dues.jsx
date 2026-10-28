@@ -11,6 +11,7 @@ import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck"
 import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
 import { useAuth } from "@/lib/auth";
 import { FixLog, FixWeek } from "@/components/nds/windows/finance/flow/FixWeek";
+import { UndoSelfLog } from "@/components/nds/windows/finance/flow/UndoSelfLog";
 import { PlacementPanel } from "@/components/nds/windows/finance/flow/PlacementPanel";
 import { CashExplain } from "@/components/nds/windows/finance/flow/CashExplain";
 import { EditMoney } from "@/components/nds/windows/finance/flow/WeekEdit";
@@ -163,7 +164,7 @@ function WentTo({ w }) {
   );
 }
 
-function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name }) {
+function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name, focus }) {
   const offR = w.rent_deferred || w.rent_waived, offC = w.cm_deferred || w.cm_waived;
   const short = w.due && ((!offR && w.rent_paid + w.rent_pending < 175) || (!offC && w.cm_paid + w.cm_pending < 125));
   const pending = w.rent_pending + w.cm_pending > 0;
@@ -193,13 +194,13 @@ function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name }) {
       {w.due && <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-white/5">
         {w.rent_waived ? <span className="text-[11px] text-emerald-300">Rent cleared</span> : <DeferBox on={w.rent_deferred} label="rent" busy={busy} onToggle={() => onDefer(w, "rent", !w.rent_deferred)} testid={`flow-duesr-defer-rent-${w.week_ending}`} />}
         {w.cm_waived ? <span className="text-[11px] text-emerald-300">Case mgmt cleared</span> : <DeferBox on={w.cm_deferred} label="case mgmt" busy={busy} onToggle={() => onDefer(w, "cm", !w.cm_deferred)} testid={`flow-duesr-defer-cm-${w.week_ending}`} />}
-        <span className="ml-auto"><FixWeek rid={rid} w={w} weeks={weeks} name={name} onDone={onDone} /></span></div>}
+        <span className="ml-auto flex items-center gap-3"><UndoSelfLog rid={rid} w={w} onDone={onDone} autoPaycheck={focus?.undoWeek === w.week_ending ? focus.undoPaycheckId : null} /><FixWeek rid={rid} w={w} weeks={weeks} name={name} onDone={onDone} /></span></div>}
       <FixLog w={w} />
     </div>);
 }
 
 /** One resident: every week of their stay, what was due and paid, running Line of Credit, and Defer toggles. */
-export function DuesResident({ rid, quiet, params }) {
+export function DuesResident({ rid, quiet, params, focus }) {
   const [s, load] = useLoad(() => finApi.get(`/flow/dues/${rid}`, params), [rid, JSON.stringify(params || {})]);
   const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState(false);
@@ -236,7 +237,7 @@ export function DuesResident({ rid, quiet, params }) {
           <FixWeek rid={rid} w={d.weeks_detail.find((x) => x.due)} weeks={d.weeks_detail} name={d.name} onDone={refresh} label="Move money" first="move" testid="flow-duesr-move-money" /></>}
         <PlacementPanel rid={rid} weeks={d.weeks_detail} onDone={refresh} />
       </div>
-      <div className={`grid gap-2 ${quiet ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>{d.weeks_detail.map((w) => <WeekCard key={w.week_ending} w={w} busy={busy} onDefer={onDefer} onDone={refresh} rid={rid} weeks={d.weeks_detail} name={d.name} />)}</div>
+      <div className={`grid gap-2 ${quiet ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>{d.weeks_detail.map((w) => <WeekCard key={w.week_ending} w={w} busy={busy} onDefer={onDefer} onDone={refresh} rid={rid} weeks={d.weeks_detail} name={d.name} focus={focus} />)}</div>
     </div>
   );
 }

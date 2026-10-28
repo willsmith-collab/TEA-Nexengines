@@ -79,6 +79,15 @@ export const FIX_GUIDES = {
     ],
     go: (c) => campus(c.residentId, "profile"),
   },
+  selflog_unpaid_invoice: {
+    title: "Self-log on unpaid invoice",
+    steps: [
+      "A paycheck was logged by hand for work that is on an employer invoice that isn't paid yet.",
+      "Open the week on the resident's Financial page and press Undo early self-log.",
+      "Check the preview, write the reason and press Confirm. The week then shows Awaiting employer until the invoice is marked paid.",
+    ],
+    go: (c) => campus(c.residentId, "financial", { undoWeek: c.week, undoPaycheckId: c.paycheckId }),
+  },
   waterfall_break: {
     title: "Paycheck split skipped the payment order",
     steps: [

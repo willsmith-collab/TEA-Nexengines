@@ -192,7 +192,7 @@ export default function FinancialTab({ resident, focus }) {
   const CARDS = [
     canDefer && ["weeks", "Every week of the stay", CalendarRange, "financial", "Rent & case management week by week, Line of Credit",
       d.dues ? money(d.dues.line_of_credit) : "—", d.dues ? `${d.dues.rent_weeks_behind}R / ${d.dues.cm_weeks_behind}CM wks behind` : "", d.dues && d.dues.line_of_credit > 0,
-      <DuesResident rid={resident.id} quiet />],
+      <DuesResident rid={resident.id} quiet focus={focus} />],
     staffish && ["log", "Log paycheck", Banknote, "ops", "Enter a paycheck; it fills the payment order for you",
       lastPc ? lastPc.pay_period_end : "None yet", lastPc ? "last pay period" : "", false,
       <StaffLogPaycheck residentId={resident.id} label="Log paycheck" where="from the Financial board" startOpen onCancel={close} onDone={() => { changedPc(); close(); }} />],
