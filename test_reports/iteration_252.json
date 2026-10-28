@@ -1,0 +1,32 @@
+{
+  "summary": "Tested the Funding Status backfill review list and super admin override (backend + UI). Backend: 6/6 pytest pass. Non-SA gets 403. Dry run returns totals and a needs_review list with resident names (15 rows before testing). Override returns 422 for a bad status or a short note and 404 for an unknown txn. The KEY RULE holds: an overridden row drops out of needs_review, is counted under its new status (received +1 row, +$175), does not count toward would_change, and POST /backfill (run once) kept the override:true event as the latest one (checked via /funding/rows). UI: the backfill box, Dry run, totals and review details all render. Clicking 'Awaiting employer' opens window.prompt, shows the toast 'Marked Awaiting employer', removes the row and drops the count 14 -> 13. A second dry run still shows 13. Mobile 390: 1-column grid, no horizontal overflow, labels say 'awaiting employer (floating) on this month's paychecks'. Regression: the statement check loads totals and the awaiting list, and Open invoice opens the Landlord Invoicing window (only one window).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "FundingBackfill decide", "issue": "After a decision, funding-backfill-total-* and the 'Confirm · write N change(s)' label stay stale until the next Dry run. Only the review count/list update. Example: a row decided as Received still shows under the old Awaiting employer total.", "affected_selectors": ["[data-testid^='funding-backfill-total-']", "[data-testid='funding-backfill-confirm']"]}
+    ],
+    "design_issues": [
+      {"screen": "Dues board, tablet 768px", "issues": ["LandlordBox is sm:col-span-2, so the Rent box sits alone in row 1 with an empty half-width cell next to it. Options: make the rent box sm:col-span-2 too, or move LandlordBox first, or use grid-flow-dense."]},
+      {"screen": "FundingBackfill review rows, mobile 390px", "issues": ["The Received / Awaiting employer buttons sit inline, which squeezes the text column to about 70px (name, date, amount and reason wrap one word per line). Put the buttons on their own line on mobile (e.g. text span basis-full sm:basis-auto)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_funding_review.py", "/app/test_reports/pytest/pytest_funding_review.xml"],
+  "action_items": [
+    "CLEANUP: delete the fin_funding_events with override:true (and the matching fin_audit_log action=funding_override) for txn 36032097-3c21-446b-ae4b-84af4a08defe (TEST_Video QA rent $175, overridden to received via API) and txn d72adc60-5d4d-40af-afbf-c9d8fe064e12 (TEST_Video QA case mgmt $125, overridden to pending_employer via UI).",
+    "Mirror rows (void_of) in plan_resident copy the PLANNED status of the original, not the SA override. If an overridden row (e.g. received) is later voided, the void mirror gets the auto status (pending_employer), so the bucket totals stop netting. In evaluate(), make void rows take the override status of the original.",
+    "Optional: after a decision, refresh the totals (or re-run the dry run) in FundingBackfill.",
+    "Optional: fix the 768px grid gap and the cramped mobile review rows."
+  ],
+  "critical_code_review_comments": [
+    "funding.py evaluate(): an override is respected for the overridden txn itself, but void mirrors are computed in plan_resident before the override is known (o[1] is the planned status).",
+    "funding.py _all(): needs_review is capped at 500 but needs_review_count is the full total. The UI decrements the count client-side, which is fine, but the list can be shorter than the count with no hint.",
+    "FundingBackfill.jsx: the note is collected with window.prompt and only validated on the server. A short note returns 422 and shows an error toast, which is acceptable, but a small inline dialog would be better UX and easier to test."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_funding_review.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% (functional); 2 minor design issues"},
+  "seed_data_creation": "None created. Two override events were appended (txn_ids listed in action_items). POST /api/fin/funding/backfill was run once; the follow-up dry run showed would_change 0.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "test_fin_funding_review.py uses TXN 36032097-... which is now decided. test_02/04/05 will fail on rerun until the main agent deletes that override event, or switch TXN to another TEST_Video QA needs-review row. After testing: needs_review_count is 13, totals received 1371 rows $93,322.95 / pending 88 rows $6,100.57 / not_applicable 240 rows -$52,789.82. Dry run takes about 0.5s. UI path: /admin/login -> Staff -> /admin/w/fin_reports -> flow-open-dues -> funding-backfill-dry -> details summary -> funding-review-{status}-{txn_id} (handle the dialog with page.on('dialog'))."
+}

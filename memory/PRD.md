@@ -1061,3 +1061,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - DONE: Duplicate Records card with hard delete (see CHANGELOG.md).
 - DONE: Funding status Received vs Awaiting employer (see CHANGELOG.md).
 - Production: run the funding backfill dry run + confirm in prod (POST /api/fin/funding/backfill) — no UI button yet.
+
+## 2026-10-28 · Funding Status finished
+- Backfill review list: rows the backfill can't match to an invoice are held as Awaiting employer and listed for the super admin, who decides each one (Received / Awaiting employer, note required) through POST /api/fin/funding/override.
+- Decisions are never replaced by later backfills or automatic checks. Rows that cancel a decided row take the same status.
+- After each decision the totals refresh. Board: 1 column on mobile, dense grid on tablet, and the floating labels say "on this period's paychecks".
+- Tested in iteration_252 (backend 100%, UI 100%). QA override events were removed afterwards.

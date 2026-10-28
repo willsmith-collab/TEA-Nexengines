@@ -98,11 +98,18 @@ async def evaluate(db, user: dict | None, rid: str, reason: str, protect_receive
     plan = await plan_resident(db, rid)
     cur = await latest(db, [p[0]["id"] for p in plan])
     who, ts, changed = actor(user) if user else {"id": None, "name": "System"}, now(), []
+    eff = {}
     for i, (t, st, iid, lid, why) in enumerate(plan):
+        e, o = cur.get(t["id"]) or {}, eff.get(t.get("void_of"))
+        if e.get("override"):  # a super admin's decision is never replaced automatically
+            plan[i] = (t, e["status"], e.get("invoice_id"), e.get("invoice_line_id"), "decided by super admin")
+        elif o and o[4] == "decided by super admin":
+            plan[i] = (t, o[1], o[2], o[3], "mirrors the row it cancels")
+        eff[t["id"]] = plan[i]
+    for t, st, iid, lid, why in plan:
         e = cur.get(t["id"]) or {}
         was = e.get("status")
-        if e.get("override"):  # a super admin's decision is never replaced automatically
-            plan[i] = (t, was, e.get("invoice_id"), e.get("invoice_line_id"), "decided by super admin")
+        if e.get("override"):
             continue
         if was == st or (protect_received and was == "received" and st != "received"):
             continue

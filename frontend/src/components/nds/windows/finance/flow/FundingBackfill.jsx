@@ -19,7 +19,7 @@ function ReviewRow({ x, onDone }) {
   const b = (st, text) => <button type="button" disabled={busy} onClick={() => decide(st)} data-testid={`funding-review-${st}-${x.txn_id}`} className={`${btnGold} !py-0.5`}>{text}</button>;
   return (
     <li data-testid={`funding-review-row-${x.txn_id}`} className="flex flex-wrap items-center gap-2 py-1 border-t border-white/5 text-nex-muted">
-      <span className="flex-1 min-w-0 break-words"><span className="text-nex-silver">{x.resident}</span> · {x.created_at?.slice(0, 10)} · {x.bucket === "escrow" ? "Rent" : "Case mgmt"} <span className="font-mono">{money(x.amount)}</span> · {x.reason}</span>
+      <span className="basis-full sm:basis-auto sm:flex-1 min-w-0 break-words"><span className="text-nex-silver">{x.resident}</span> · {x.created_at?.slice(0, 10)} · {x.bucket === "escrow" ? "Rent" : "Case mgmt"} <span className="font-mono">{money(x.amount)}</span> · {x.reason}</span>
       {b("received", "Received")}{b("pending_employer", "Awaiting employer")}
     </li>
   );
@@ -40,7 +40,7 @@ export function FundingBackfill() {
     } catch (e) { toast.error(finErr(e)); }
     setBusy(false);
   };
-  const decided = (id) => setD((p) => ({ ...p, needs_review: p.needs_review.filter((x) => x.txn_id !== id), needs_review_count: p.needs_review_count - 1 }));
+  const decided = () => finApi.get("/funding/backfill").then(setD).catch((e) => toast.error(finErr(e)));
   return (
     <div data-testid="funding-backfill" className="p-3 rounded-md border border-white/10 bg-white/[0.02] space-y-2 text-xs">
       <div className="flex flex-wrap items-center gap-2">
@@ -50,7 +50,7 @@ export function FundingBackfill() {
         {d?.done && <span className="text-emerald-300" data-testid="funding-backfill-done">Backfill has run before — a new run only fixes rows that changed, never your decisions</span>}
       </div>
       {d && <div className="flex flex-wrap gap-x-4 gap-y-1" data-testid="funding-backfill-totals">{Object.entries(d.totals).map(([k, v]) => <span key={k} className="text-nex-silver" data-testid={`funding-backfill-total-${k}`}>{LABEL[k]}: {v.rows} rows · {money(v.amount)}</span>)}</div>}
-      {d && (d.needs_review_count > 0 ? <details data-testid="funding-backfill-review"><summary className="cursor-pointer text-amber-300">{d.needs_review_count} row(s) couldn&apos;t be matched to an invoice · held as Awaiting employer until you decide</summary>
+      {d && (d.needs_review_count > 0 ? <details data-testid="funding-backfill-review"><summary className="cursor-pointer text-amber-300">{d.needs_review_count} row(s) couldn&apos;t be matched to an invoice · held as Awaiting employer until you decide{d.needs_review_count > d.needs_review.length ? ` · showing first ${d.needs_review.length}` : ""}</summary>
         <ul className="mt-1 max-h-64 overflow-y-auto">{d.needs_review.map((x) => <ReviewRow key={x.txn_id} x={x} onDone={decided} />)}</ul></details>
         : <div className="text-emerald-300" data-testid="funding-backfill-review-empty">Every row is matched or decided — nothing to review.</div>)}
     </div>

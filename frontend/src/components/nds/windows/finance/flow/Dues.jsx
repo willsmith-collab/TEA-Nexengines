@@ -111,7 +111,7 @@ export function DuesView({ params, onResident, onCheck }) {
     <div className="space-y-5" data-testid="flow-dues">
       {onCheck && <button type="button" onClick={onCheck} data-testid="flow-dues-open-check" className="w-full text-left p-4 rounded-md border border-nex-gold/30 bg-nex-gold/[0.04] hover:bg-nex-gold/10 transition-colors flex items-center gap-3">
         <FileCheck2 className="h-5 w-5 text-nex-gold" /><div className="flex-1"><div className="text-nex-silver font-semibold">Check against the statement PDF</div><div className="text-xs text-nex-muted">See every entry counted as rent or case management this month, which aren't in the PDF, and archive or delete them</div></div></button>}
-      <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 sm:grid-flow-row-dense xl:grid-cols-4">
         <Box testid="flow-dues-rent-month" label={`Rent received this ${per} · real money`} value={money(m.rent_collected)} sub={`+ ${money(m.rent_pending)} awaiting employer (floating) on this ${per}'s paychecks · due ${money(m.rent_expected)} · $175 / week${m.rent_deferred ? ` · ${money(m.rent_deferred)} deferred` : ""}`} tone="text-sky-200" />
         <LandlordBox d={d.to_date} p={P} label={per} />
         <Box testid="flow-dues-cm-month" label={`Case mgmt received this ${per} · available for operations`} value={money(m.cm_collected)} sub={`+ ${money(m.cm_pending)} awaiting employer (floating) on this ${per}'s paychecks · due ${money(m.cm_expected)} · $125 / week${m.cm_deferred ? ` · ${money(m.cm_deferred)} deferred` : ""}`} tone="text-emerald-300" />
