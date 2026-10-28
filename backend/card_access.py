@@ -74,7 +74,7 @@ def _r(pattern, cards, read_extra=(), read_open=False, force_view=False, write=N
 
 
 RES = ["cap_00"]
-ROUTES = [
+ROUTES = [  # first match wins: keep specific rules above the general ones (e.g. /api/fin/statements above ^/api/fin/)
     _r(r"^/api/re/contacts(/|$)", ["cap_re_sa"], force_view=True),
     _r(r"^/api/re/sa/", ["cap_re_sa"]),
     _r(r"^/api/re/case-notes(/|$)|^/api/lp/residents/[^/]+/notes(/|$)", ["cap_re_notes", *RES]),
@@ -91,7 +91,11 @@ ROUTES = [
     _r(r"^/api/re/(pillar[a-z-]*|ai-review|impact-flow|review-jobs|baseline)(/|$)|^/api/re/residents/[^/]+/(pillar[a-z-]*|reviews|vocation[a-z-]*|lesson-results|life-skills|baseline|service-value)(/|$)",
        [*PILLARS, *RES], write=PILLARS),
     _r(r"^/api/re/residents/[^/]+/(archive|unarchive)(/|$)", RES),
+    _r(r"^/api/re/phase-history(/|$)", RES),
+    _r(r"^/api/re/resident-dashboard(/|$)", RES, read_open=True),
+    _r(r"^/api/re/sanctuary/", ["cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], RES, write=["cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"]),
     _r(r"^/api/re/residents(/|$)", RES, read_open=True),
+    _r(r"^/api/lp/residents/[^/]+/", RES),
     _r(r"^/api/fin/penalties(/|$)", ["cap_fin_04"], ["cap_fin_01", "cap_fin_res_actions", *RES]),
     _r(r"^/api/fin/(paychecks|paycheck-lines|paychecks-owed|expected-paychecks|pay-source)(/|$)", ["cap_fin_02", "cap_fin_review"], ["cap_fin_01", "cap_fin_res_actions", *RES], write=["cap_fin_02", "cap_fin_review"]),
     _r(r"^/api/fin/savings(/|$)", ["cap_fin_03"], ["cap_fin_01", "cap_fin_res_actions", *RES]),
@@ -123,6 +127,7 @@ ROUTES = [
     _r(r"^/api/sch/audit(/|$)", ["cap_sch_03"]),
     _r(r"^/api/sch/(events|tasks|availability|resident-grid|stats|meta)(/|$)|^/api/lp/calendar(/|$)|^/api/lp/residents/[^/]+/(calendar-events|work-schedule)(/|$)",
        ["cap_sch_01", "cap_sch_02"], [*RES, "cap_sch_03"], write=["cap_sch_01", "cap_sch_02"]),
+    _r(r"^/api/sch/(?!portal|public|residents-picker)", ["cap_sch_01", "cap_sch_02"], [*RES, "cap_sch_03"], write=["cap_sch_01", "cap_sch_02"]),
     _r(r"^/api/sms/(log|log\.csv|people|rules|webhooks|simulate-reply)(/|$)", ["cap_sms"]),
     _r(r"^/api/problems(/|$)", ["cap_ops_problems"]),
     _r(r"^/api/crm/", ["cap_15", "cap_03"], write=["cap_15", "cap_03"]),

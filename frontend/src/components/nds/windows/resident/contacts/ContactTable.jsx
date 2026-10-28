@@ -36,16 +36,17 @@ export function ContactTable({ rows, selected, toggle, allOn, toggleAll }) {
   );
 }
 
+const Line = ({ list, what, id }) => list.length > 0 && (
+  <div data-testid={`contacts-missing-${id}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <span className="text-amber-300">{list.length} resident{list.length === 1 ? " is" : "s are"} missing a {what}:</span>
+    {list.map((r) => <span key={r.id} className="inline-flex items-center gap-1 text-nex-silver">{r.name}<OpenResidentButton residentId={r.id} name={r.name} testid={`contacts-missing-${id}-open-${r.id}`} /></span>)}
+  </div>
+);
+
 export function MissingNote({ rows }) {
   const noPhone = rows.filter((r) => !r.phone);
   const noDob = rows.filter((r) => !r.dob);
   if (!noPhone.length && !noDob.length) return null;
-  const Line = ({ list, what, id }) => list.length > 0 && (
-    <div data-testid={`contacts-missing-${id}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="text-amber-300">{list.length} resident{list.length === 1 ? " is" : "s are"} missing a {what}:</span>
-      {list.map((r) => <span key={r.id} className="inline-flex items-center gap-1 text-nex-silver">{r.name}<OpenResidentButton residentId={r.id} name={r.name} testid={`contacts-missing-${id}-open-${r.id}`} /></span>)}
-    </div>
-  );
   return (
     <div className="text-xs border border-amber-400/20 bg-amber-500/[0.05] rounded-sm px-3 py-2 space-y-1.5" data-testid="contacts-missing-note">
       <Line list={noPhone} what="phone number" id="phone" />

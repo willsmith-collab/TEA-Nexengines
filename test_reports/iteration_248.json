@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the per-person Access matrix (SA Controls) and server-side card access enforcement on both the backend and the frontend. Backend: 30 of 30 pytest tests passed. They cover the catalog, people, person, save with persistence and per-card audit (from/to), the 422 cases (super admin, partner with SA-only cards, bad level, unknown card), save-as-role with the 409 duplicate, non-SA 403s, /access/me for staff and partner, enforcement with a temp staff user (case notes see-only gives 200 on GET and 403 'Read only on this card' on POST with a denied audit row; edit lets the request through to a 422; finance view-only gives 200 on GET /fin/residents and 403 on the flow txn void/move and penalties void; no card gives 403 'You don't have access to this card'), SA regressions, partner card_access matching /auth/me, edit on a card still blocks an unassigned resident, and the migration report with lost == [] for all 7 rows. Frontend: found and fixed one CRITICAL bug (a real mouse click on a person in the matrix did nothing). After the fix, every matrix flow passed, as did the read-only gate and the non-SA SA Controls screen.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "card_access.ROUTES", "issue": "Coverage gaps: any route not in ROUTES is not enforced at all (e.g. other /api/lp/residents/{id}/* subpaths, /api/re/sanctuary/* paths other than room-assignments/incidents/properties, /api/sch/* paths outside the listed ones). Read-only users can still write through these. Consider a default-deny or a coverage audit of mounted routes."},
+      {"endpoint": "PUT /api/access/person/partner/{id} (non-active partner)", "issue": "Upserts a users doc par-<id> with status 'active' for a pending partner. It can't sign in (apply_partner_desk rejects inactive partners), but status 'active' on that desk doc is misleading."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AccessMatrix People list", "issue": "FIXED by testing agent. A real mouse click on a person (am-person-staff-*/am-person-partner-*) did nothing: no request was sent and the 'Pick a staff member' hint stayed. RCA: Group was a component defined inside People's render, so it got a new identity on every render. The mousedown on the window caused a re-render (window focus), which remounted the button before mouseup, so 'click' never fired. A JS el.click() worked, which confirmed it. Fix: moved Group to module level.", "selector": "[data-testid^=am-person-]", "priority": "CRITICAL"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Desk for restricted staff", "issues": ["The Campus stat tiles at the top (Intake 18 need action, Incidents, Portal Access) still show for a user who has no See on those cards. This is minor information leakage and inconsistent with the matrix."]},
+      {"screen": "AccessMatrix", "issues": ["The 'Copy from' select keeps its last value after you switch person, so picking the same source again doesn't re-trigger the copy. Reset copy state in pick()."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_access_matrix.py", "/app/test_reports/pytest/pytest_access_matrix.xml"],
+  "action_items": [
+    "Review the testing agent's fix in AccessMatrix.jsx (Group hoisted out of People). Check other windows for the same pattern: inline components defined inside render break clicks in floating windows.",
+    "Decide on default-deny or full coverage for routes that are not in card_access.ROUTES.",
+    "Hide the Campus stat tiles for cards the user can't See.",
+    "Reset the copy-from select when the selected person changes."
+  ],
+  "critical_code_review_comments": [
+    "card_access.enforce only covers paths listed in ROUTES; everything else is open to any staff or partner_user (partners still go through partner_path_ok first).",
+    "rule_for uses the first match, so order matters (e.g. /api/fin/statements must stay above the generic ^/api/fin/ rule). Add a comment or tests to keep it that way.",
+    "The all_cards cache is 60s per process; a newly added schema card can 422 as 'Unknown card' for up to 60s."
+  ],
+  "updated_files": ["/app/frontend/src/components/nds/windows/resident/access/AccessMatrix.jsx", "/app/backend/tests/test_access_matrix.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% after the People-click fix (it was blocked before)"},
+  "seed_data_creation": "None kept. The temp users (TEST_cardaccess_*, TEST_ui_staff_1), TEST_ roles and their audit rows were deleted. card_access for Heather (both), Andrew, Tim and par-QA Partner was checked as identical to the pre-test backup.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run serially: cd /app/backend && python -m pytest tests/test_access_matrix.py -n 0. The temp staff user is created directly in db.users and its token is minted with PyJWT using JWT_SECRET (iat must not be in the future). UI: inject nex_token in localStorage, open SA Controls via [data-testid=nds-cap-pop-cap_re_sa], then sa-tab-access. Mutate only temp users in the matrix; for the read-only gate, open nds-cap-pop-cap_re_notes as a view-only user, then pick a resident; note-add gets data-readonly-locked=true once text is typed."
+}

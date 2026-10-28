@@ -1,3 +1,6 @@
+import { useAuth } from "@/lib/auth";
+import { useNexOs } from "@/lib/nexOs";
+import { levelForKind } from "@/components/nds/windows/CardAccessGate";
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import ArrangeBoard from "@/components/nds/ArrangeBoard";
@@ -95,7 +98,10 @@ function CardSheet({ c, onClose, onChanged }) {
 
 /** Tier 3: the Sanctuary Dashboard pills totaled for every active resident, grouped by the engine you'd work out of. */
 export default function ResidentDashboard() {
-  const [d, setD] = useState(null);
+  const { user } = useAuth();
+  const { schema } = useNexOs();
+  const [raw, setD] = useState(null);
+  const d = raw?.cards ? { ...raw, cards: raw.cards.filter((c) => levelForKind(user, schema, c.window) !== "none") } : raw;
   const [open, setOpen] = useState(null);
   const load = useCallback(() => reApi.get("/resident-dashboard").then(setD).catch(() => setD({ error: true })), []);
   useEffect(() => { load(); }, [load]);

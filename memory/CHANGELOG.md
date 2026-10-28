@@ -80,3 +80,11 @@
 - New staff permission export_resident_contacts (resident_engine/access.py STAFF_PERMS). Super admin by default; partner_user/residents always 403. Every allowed/denied attempt → sys_console_audit action resident_contact_export (outcome allowed/denied, no DOB/phone). Partner attempts audited in server.get_current_user.
 - Frontend: SA Controls tab/card "Resident Contact List" (resident/contacts/ResidentContactList.jsx + ContactTable.jsx). Staff with only the permission see just this list inside SA Controls.
 - Tested: iteration_247 (backend 20/20, frontend all flows).
+
+
+## 2026-06 — Per-person Access matrix (SA Controls)
+- backend/card_access.py: config tables STAFF_PERM_CARDS / STAFF_PERM_VIEW / PARTNER_PERM_CARDS (action permission → owning cards), CARD_SECTIONS, CONSOLE_ITEMS, ROUTES (route → card; first match wins). enforce() runs inside server.get_current_user: reads need view/edit on any listed card, writes need edit on the owning card(s); 403 "Read only on this card" / "You don't have access to this card", logged as sys_console_audit card_access_denied. Super admins bypass. Unlisted routes are not card-checked.
+- roles.py: apply_staff_role/apply_partner_desk → resolve_access (own users.card_access > role.card_access > legacy derive); visible_cards = keys. Partners never get SA_ONLY cards (cap_re_sa, cap_10, cap_11, cap_sms, cap_fin_17).
+- backend/access_matrix.py (/api/access): catalog, people, person GET/PUT (audit per card change, last changed stamp; SA matrix can't be saved), roles (Save as role), migration report, me, denied. Startup migration card_access_v1 (USER CHOICE: Edit only where a matching action permission exists, otherwise Read only; 'all cards' people got every current card) — report in sys_migrations, nobody lost a visible card.
+- Frontend: SA Controls tab "Access matrix" (resident/access/AccessMatrix.jsx, EngineRows.jsx, MigrationReport.jsx incl. MyAccess for non-SA). CardAccessGate wraps every floating window: read-only banner + write-looking buttons disabled; no See → "You don't have access". ResidentDashboard hides tiles for cards without See.
+- Tested: iteration_248 (backend 100%, frontend 100% after hoisting an inline component that broke clicks in floating windows).

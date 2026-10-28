@@ -137,7 +137,7 @@ def build(db, get_user) -> APIRouter:
             u = await partner_desk_user(db, p)
         elif kind == "partner":
             await db.users.update_one({"id": u["id"]}, {"$set": {"role": "partner_user", "partner_id": pid, "email": f"{pid}@partner.desk",
-                                                                  "name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip(), "status": "active"},
+                                                                  "name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip(), "status": p.get("status") or "pending"},
                                                          "$setOnInsert": {"created_at": ca.now(), "password_hash": None, "staff_permissions": []}}, upsert=True)
         stamp = {"by": _who(user), "at": ca.now()}
         await db.users.update_one({"id": u["id"]}, {"$set": {"card_access": new, "visible_cards": sorted(new), "card_access_updated": stamp}})

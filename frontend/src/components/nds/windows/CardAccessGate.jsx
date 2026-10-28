@@ -8,14 +8,18 @@ const SKIP_KINDS = new Set(["open_module", "quickForms", "quickEdit", "cardConfi
 const WRITE_RE = /^\s*(\+|save|add|new|create|delete|remove|post|submit|void|verify|approve|reject|sign|upload|edit|move|pay|record|assign|unassign|archive|unarchive|mark|flag|send|apply|confirm|book|restore|issue|reset|correct|defer|hand out|update|import|publish|schedule|reschedule|cancel event|check in)\b/i;
 
 /** Highest level the user has on any card that opens this window kind: "edit" | "view" | "none" | null (no gate). */
-export function useWindowLevel(kind) {
-  const { user } = useAuth();
-  const { schema } = useNexOs();
+export function levelForKind(user, schema, kind) {
   if (!user || isSuperAdminUser(user) || !user.card_access || SKIP_KINDS.has(kind)) return null;
   const ids = (schema?.capabilities_template || []).filter((c) => c.modal_kind === kind).map((c) => c.id);
   if (!ids.length) return null;
   const lv = ids.map((id) => user.card_access[id]);
   return lv.includes("edit") ? "edit" : lv.includes("view") ? "view" : "none";
+}
+
+export function useWindowLevel(kind) {
+  const { user } = useAuth();
+  const { schema } = useNexOs();
+  return levelForKind(user, schema, kind);
 }
 
 function useReadOnlyGuard(ref, on) {

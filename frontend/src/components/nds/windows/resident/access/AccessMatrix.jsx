@@ -9,8 +9,9 @@ import { MigrationReport } from "./MigrationReport";
 const selCls = "px-2 py-1.5 bg-black/40 border border-white/10 text-nex-silver text-xs rounded-sm outline-none focus:border-nex-gold/60";
 const btn = "px-3 py-1.5 border rounded-sm font-mono text-[10px] tracking-[0.16em] uppercase transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
 
-function People({ people, sel, pick }) {
-  const Group = ({ title, list, kind }) => (
+// Group lives outside People: defined inline it remounted on every parent render, so a real mouse click (mousedown → window focus re-render → mouseup) never fired.
+function Group({ title, list, kind, sel, pick }) {
+  return (
     <div><div className="font-mono text-[9px] tracking-[0.22em] uppercase text-nex-muted mb-1.5">{title}</div>
       <ul className="space-y-0.5">{list.map((p) => (
         <li key={p.id}><button type="button" onClick={() => pick(kind, p.id)} data-testid={`am-person-${kind}-${p.id}`}
@@ -19,7 +20,10 @@ function People({ people, sel, pick }) {
           <div className="text-[10px] text-nex-muted">{kind === "staff" ? (p.is_super_admin ? "Super admin" : "Staff") : `${pretty(p.type)} · ${pretty(p.status)}`}</div>
         </button></li>))}</ul></div>
   );
-  return <div data-testid="am-people" className="space-y-4"><Group title="Staff" list={people.staff} kind="staff" /><Group title="Partners" list={people.partners} kind="partner" /></div>;
+}
+
+function People({ people, sel, pick }) {
+  return <div data-testid="am-people" className="space-y-4"><Group title="Staff" list={people.staff} kind="staff" sel={sel} pick={pick} /><Group title="Partners" list={people.partners} kind="partner" sel={sel} pick={pick} /></div>;
 }
 
 const roleMap = (r) => r.card_access || Object.fromEntries((r.cards || []).map((c) => [c, "view"]));
@@ -37,7 +41,7 @@ export function AccessMatrix() {
   const loadPeople = () => apiClient.get("/access/people").then((r) => setPeople(r.data));
   useEffect(() => { Promise.all([apiClient.get("/access/catalog").then((r) => setCat(r.data)), loadPeople()]).catch((e) => setError(errMsg(e))); }, []);
   const pick = (kind, id) => {
-    setSel({ kind, id }); setPerson(null); setError(null);
+    setSel({ kind, id }); setPerson(null); setError(null); setCopy("");
     apiClient.get(`/access/person/${kind}/${id}`).then((r) => { setPerson(r.data); setDraft(r.data.card_access || {}); }).catch((e) => setError(errMsg(e)));
   };
   const engines = useMemo(() => (cat?.engines || []).map((e) => ({ ...e, cards: e.cards.filter((c) => !(sel?.kind === "partner" && c.sa_only)) })).filter((e) => e.cards.length), [cat, sel]);

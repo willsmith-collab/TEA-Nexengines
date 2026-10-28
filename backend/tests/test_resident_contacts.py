@@ -270,7 +270,7 @@ class TestRBAC:
     def test_role_grant_works(self, sa, temp_staff, listing):
         cat = requests.get(f"{BASE_URL}/api/roles", headers=H(sa), timeout=30)
         print("roles list", cat.status_code)
-        rr = requests.post(f"{BASE_URL}/api/roles", json={"title": "TEST_Contacts Role", "audience": "staff", "permissions": ["export_resident_contacts"], "cards": []},
+        rr = requests.post(f"{BASE_URL}/api/roles", json={"title": "TEST_Contacts Role", "audience": "staff", "permissions": ["export_resident_contacts"], "cards": ["cap_re_sa"]},
                            headers=H(sa), timeout=30)
         assert rr.status_code == 201, rr.text
         rid = rr.json()["id"]
