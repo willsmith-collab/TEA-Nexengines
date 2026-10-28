@@ -65,11 +65,13 @@ async def apply_pins(db, paid: dict, rid: Optional[str] = None, extra: Optional[
         done = i.get("status") == "paid"
         cm, rent = split_line(p["line_pay"])
         v = paid.setdefault(p["resident_id"], {}).setdefault(date.fromisoformat(p["week"]), _blank())
-        v.update(rent=rent if done else 0.0, cm=cm if done else 0.0, rent_pending=0.0 if done else rent, cm_pending=0.0 if done else cm, source="invoice", relinked=True,
-                 invoices=[{"id": i.get("id"), "number": i.get("invoice_number"), "amount": p["line_pay"], "settled": done, "can_mark_paid": i.get("flow") == "receivable" and i.get("status") == "approved",
-                            "invoice_date": i.get("invoice_date"), "balance_due": round((i.get("total_amount") or 0) - (i.get("paid_amount") or 0), 2)}],
-                 refs=[{"kind": "invoice", "id": i.get("id"), "label": f"Labor invoice #{i.get('invoice_number')} · re-linked", "funding": "received" if done else "pending_employer",
-                        "invoice_id": i.get("id"), "rent": rent if done else 0.0, "cm": cm if done else 0.0, "rent_pending": 0.0 if done else rent, "cm_pending": 0.0 if done else cm}])
+        v["rent" if done else "rent_pending"] += rent
+        v["cm" if done else "cm_pending"] += cm
+        v.update(source=v.get("source") or "invoice", relinked=True)
+        v["invoices"] = list(v.get("invoices") or []) + [{"id": i.get("id"), "number": i.get("invoice_number"), "amount": p["line_pay"], "settled": done, "can_mark_paid": i.get("flow") == "receivable" and i.get("status") == "approved",
+                            "invoice_date": i.get("invoice_date"), "balance_due": round((i.get("total_amount") or 0) - (i.get("paid_amount") or 0), 2)}]
+        v.setdefault("refs", []).append({"kind": "invoice", "id": i.get("id"), "label": f"Labor invoice #{i.get('invoice_number')} · re-linked", "funding": "received" if done else "pending_employer",
+                                         "invoice_id": i.get("id"), "rent": rent if done else 0.0, "cm": cm if done else 0.0, "rent_pending": 0.0 if done else rent, "cm_pending": 0.0 if done else cm})
 
 
 async def week_unpaid_invoice(db, rid: str, wk: str) -> Optional[str]:
@@ -176,10 +178,14 @@ async def plan(db, rid: str, body: UndoIn) -> dict:
                           "included": inc, "rows": [{**txn[i], "amount": back} for i in f.get("txn_ids") or [] if i in txn and not txn[i].get("voided")]})
     stmts = []
     refs = _refs(pc)
+    own = await db[C["paychecks"]].find_one({"id": (await db[C["invoice_lines"]].find_one({"id": line["id"]}, {"_id": 0, "paycheck_id": 1}) or {}).get("paycheck_id") or "-"}, {"_id": 0, "history": 0})
+    own_refs = _refs(own) if own and own["resident_id"] == rid else set()
+    refs |= own_refs
     async for st in db["fin_statements"].find({"status": "ready", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "header": 1, "lines": 1}):
         for ln in st["lines"]:
             if ln.get("kind") in ("rent", "cm") and not ln.get("removed") and (ln.get("reference") or "").upper() in refs:
-                stmts.append({"statement_id": st["id"], "month": st["header"]["month"], "n": ln["n"], "kind": ln["kind"], "amount": ln["amount"], "date": ln.get("date_moved") or ln.get("date_earned"), "reference": ln.get("reference")})
+                stmts.append({"statement_id": st["id"], "month": st["header"]["month"], "n": ln["n"], "kind": ln["kind"], "amount": ln["amount"], "date": ln.get("date_moved") or ln.get("date_earned"), "reference": ln.get("reference"),
+                              "why": "the invoice line's own paycheck — the re-link counts it instead" if (ln.get("reference") or "").upper() in own_refs else "this self-log"})
     delta = {}
     for c in counters + [dict(r_, direction="debit" if r_["direction"] == "credit" else "credit") for f in reverts + moves if f["included"] for r_ in f["rows"]]:
         if c.get("excluded_from_balance"):
@@ -200,6 +206,7 @@ async def plan(db, rid: str, body: UndoIn) -> dict:
     pin = {"resident_id": rid, "week": wk, "invoice_id": inv["id"], "line_id": line["id"], "line_pay": round(line.get("line_pay") or 0, 2)}
     b0 = await weeks_for(db, rid)
     b1 = await weeks_for(db, rid, sim={"pins": [pin], "skip_fixes": [f["fix_id"] for f in reverts + moves if f["included"] and (f["kind"] == "revert_fix" or f["reverse_amount"] >= f["amount"])], "loan_rows": loc_rows})
+    after["loan"] = round(after["loan"] - (b1["line_of_credit"] - b0["line_of_credit"]), 2)
     row = lambda b: next(({k: r_.get(k) for k in ("rent_paid", "rent_pending", "cm_paid", "cm_pending", "rent_balance", "cm_balance", "loc_balance")} for r_ in b["weeks_detail"] if r_["week_ending"] == wk), None)  # noqa: E731
     cm, rent = split_line(pin["line_pay"])
     return {"resident": x, "paycheck": pc, "invoice": {"id": inv["id"], "number": inv["invoice_number"], "status": inv["status"], "line_id": line["id"], "line_pay": pin["line_pay"],
@@ -285,7 +292,7 @@ async def run(db, user: dict, rid: str, body: UndoIn) -> dict:
                 ln["removed"] = mark
         await db["fin_statements"].update_one({"id": sid}, {"$set": {"lines": st["lines"]}, "$push": {"log": {"action": "remove_lines", "lines": sorted(ns), "note": note, "by": who, "at": now(), "via": "selflog_undo"}}})
         await _audit(db, who, rid, wk, "statement_lines", note, statement_id=sid, lines=sorted(ns))
-    await db[COLL].update_one({"id": uid}, {"$set": {"status": "done", "txn_ids": posted, "done_at": now(), "preview": {k: v for k, v in _view(p).items() if k not in ("counters",)}}})
+    await db[COLL].update_one({"id": uid}, {"$set": {"own_lines_fixed": True, "status": "done", "txn_ids": posted, "done_at": now(), "preview": {k: v for k, v in _view(p).items() if k not in ("counters",)}}})
     await _audit(db, who, rid, wk, "relink", note, invoice_id=p["invoice"]["id"], line_id=p["invoice"]["line_id"], rent_pending=p["invoice"]["rent_pending"], cm_pending=p["invoice"]["cm_pending"])
     from .funding import evaluate  # noqa: PLC0415
     await evaluate(db, user, rid, "early self-log undone")
@@ -298,6 +305,7 @@ async def candidates(db) -> list:
     """Every verified self-logged paycheck sitting on an unpaid employer invoice line (not undone yet)."""
     lines = await lines_for(db)
     done = set(await db[COLL].distinct("paycheck_id"))
+    used = set(await db[COLL].distinct("line_id", {"status": "done"}))
     res = {r["id"]: r async for r in db["re_residents"].find({"status": {"$nin": list(GONE)}}, {"_id": 0, "id": 1})}
     from .pc_place import pc_week  # noqa: PLC0415
     out = []
@@ -306,7 +314,8 @@ async def candidates(db) -> list:
             continue
         w = pc_week(pc)
         line = match_line(pc, lines, w)
-        if w and line and unpaid(line["inv"]):
+        if w and line and unpaid(line["inv"]) and line["id"] not in used:
+            used.add(line["id"])
             out.append({"paycheck": pc, "week": w.isoformat(), "invoice": line["inv"], "line": line, "exact": abs((line.get("line_pay") or 0) - (pc.get("gross_amount") or 0)) < 0.01})
     return out
 
@@ -324,6 +333,11 @@ def build(db, get_user) -> APIRouter:
         require_super(user, "undo an early self-log")
         return await run(db, user, rid, body)
 
+    @r.post("/undo-selflog/repair")
+    async def repair(user=Depends(get_user)):
+        require_super(user, "repair re-linked weeks")
+        return {"repaired": await repair_own_lines(db, user)}
+
     @r.get("/{rid}/undo-selflog/options")
     async def options(rid: str, week: str, user=Depends(get_user)):
         require_super(user, "undo an early self-log")
@@ -331,6 +345,28 @@ def build(db, get_user) -> APIRouter:
                               for c in await candidates(db) if c["paycheck"]["resident_id"] == rid and c["week"] == week]}
 
     return r
+
+
+async def repair_own_lines(db, user: dict) -> list:
+    """Undos done before the re-link became additive: take out the invoice line's own paycheck statement lines (once)."""
+    out = []
+    for u in await db[COLL].find({"status": "done", "own_lines_fixed": {"$ne": True}}, {"_id": 0}).to_list(500):
+        lp = (await db[C["invoice_lines"]].find_one({"id": u["line_id"]}, {"_id": 0, "paycheck_id": 1}) or {}).get("paycheck_id")
+        own = lp and await db[C["paychecks"]].find_one({"id": lp, "resident_id": u["resident_id"]}, {"_id": 0, "history": 0})
+        refs, n = _refs(own) if own else set(), []
+        async for st in db["fin_statements"].find({"status": "ready", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "lines": 1}):
+            ns = {ln["n"] for ln in st["lines"] if ln.get("kind") in ("rent", "cm") and not ln.get("removed") and (ln.get("reference") or "").upper() in refs}
+            if ns:
+                mark = {"at": now(), "by": actor(user), "reason": "Re-linked invoice line's own paycheck — counted by the re-link", "via": "selflog_undo"}
+                for ln in st["lines"]:
+                    if ln["n"] in ns:
+                        ln["removed"] = mark
+                await db["fin_statements"].update_one({"id": st["id"]}, {"$set": {"lines": st["lines"]}, "$push": {"log": {"action": "remove_lines", "lines": sorted(ns), "note": mark["reason"], "by": actor(user), "at": now(), "via": "selflog_undo"}}})
+                await _audit(db, actor(user), u["resident_id"], u["week"], "statement_lines", mark["reason"], statement_id=st["id"], lines=sorted(ns), undo_id=u["id"])
+                n += sorted(ns)
+        await db[COLL].update_one({"id": u["id"]}, {"$set": {"own_lines_fixed": True}})
+        out.append({"undo_id": u["id"], "resident_id": u["resident_id"], "week": u["week"], "lines": n})
+    return out
 
 
 async def startup(db) -> None:

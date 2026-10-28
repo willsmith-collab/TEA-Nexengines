@@ -67,10 +67,7 @@ async def invoice_block(db, user: dict, rid: str, ppe: str, gross: float, reason
     msg = f"This week is on invoice #{hit['inv']['invoice_number']} and not paid yet. Mark the invoice paid instead."
     if not _override_ok(user, reason):
         raise HTTPException(status_code=422, detail=msg + (" A super admin can override with a written reason (5+ letters)." if user.get("role") == "super_admin" else ""))
-    ov = {"invoice_id": hit["inv"]["id"], "invoice_number": hit["inv"]["invoice_number"], "reason": reason.strip(), "by": actor(user), "at": now()}
-    await db.fin_audit_log.insert_one({"id": new_id(), "action": "selflog_on_unpaid_invoice_override", "by": actor(user), "at": now(), "resident_id": rid, "paycheck_id": pid,
-                                       "pay_period_end": ppe, "gross": gross, "invoice_id": hit["inv"]["id"], "reason": reason.strip()})
-    return ov
+    return {"invoice_id": hit["inv"]["id"], "invoice_number": hit["inv"]["invoice_number"], "reason": reason.strip(), "by": actor(user), "at": now()}
 
 
 def _balanced(split: dict, gross: float) -> None:
@@ -180,6 +177,9 @@ def build(db, get_user) -> APIRouter:
         if inv_ov:
             doc["invoice_override"] = inv_ov
         await db[C["paychecks"]].insert_one(dict(doc))
+        if inv_ov:
+            await db.fin_audit_log.insert_one({"id": new_id(), "action": "selflog_on_unpaid_invoice_override", "by": actor(user), "at": now(), "resident_id": body.resident_id, "paycheck_id": doc["id"],
+                                               "pay_period_end": body.pay_period_end, "gross": doc["gross_amount"], "invoice_id": inv_ov["invoice_id"], "reason": inv_ov["reason"]})
         return doc
 
     @r.get("")

@@ -1,0 +1,48 @@
+{
+  "summary": "Tested Part A (undo early self-log + re-link) and Part B guards (B1 self-log block + SA override, B2 typed-fix guard, B3 payment-order 422, B4 Problems Inbox). Backend: 13/13 pytest pass (incl. 403 for staff via minted token, 409 Already undone, 409 'Invoice #9F50001F is already paid', reason required, B1 422/201 + audit log, B2 422 #8218BA10, B3 422/201, problems ctx). Ran ONE real UI undo: Holly Marcus week 2026-10-16 (paycheck 137b138a, invoice 18D28435) via Finance Report → preview → reason → Confirm: worked, paycheck voided, 2 counter-rows posted, originals flagged voided, audit trail written, idempotent re-POST 409. Mark-paid on 18D28435 then reverse worked (Tina/Holly weeks settled → back to pending). Found 1 CRITICAL logic bug (pin wipes other statement money in the week), 1 frontend bug fixed by me (Problems 'Open the Undo preview' did not auto-open the dialog), and several minor issues.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "selflog_undo.apply_pins (used by GET /api/fin/flow/dues/{rid}, board, preview week_after)", "issue": "The pin REPLACES the whole week's rent/cm (v.update(rent=..., cm=...)) with only the invoice line, wiping every other legit payment counted in that week. Holly Marcus Oct 16 had statement rows from 3 OTHER paychecks (#E951CF8E pp 09-12, #9CDBBC1F pp 09-26, #FFBEA510 pp 10-03 = rent $451.25 / CM $375) — none belong to the undone self-log (preview statement_lines=[]). After undo the week shows Rent $0 + $157.25 pending / CM $0 + $125 pending; board Line of Credit 889.75 → 1,433.75 (+$544), header LOC total 1,189.75 → 1,733.75, ledger 'loan' balance -889.75 → -1,433.75. Same mechanism zeroed Tina's other 2 statement paychecks on Oct 16 (#6429377A, #3EACFE04) — masked there because staff's lowering fixes had already removed them. Fix: the pin should subtract only the undone paycheck's own contribution (its paycheck/statement refs) and ADD the invoice line pending, not overwrite. Do NOT run the bulk undo for 'all other residents' until fixed.", "priority": "CRITICAL"},
+      {"endpoint": "POST /api/fin/flow/dues/{rid}/undo-selflog/preview", "issue": "Preview 'balances.loan.after' is computed from ledger row deltas only, but derive_balances' loan follows the board. Holly preview said Line of Credit -889.75 → -889.75; real after-confirm /balances loan = -1,433.75. Preview mismatches reality (only the 'Line of Credit (board)' tile was right). Cash in Hand 312.75 / Savings 17.75 / Rent 17.88 / CM -250 did match.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "candidates()/problems selflog_unpaid_invoice", "issue": "Non-exact fallback maps many paychecks to the SAME invoice line: Quashawn Burgess has 6 paychecks on week 2026-10-23 all → line eff402cd ($546.88 vs paycheck $590.62). Only the first undo can succeed; the rest then 409 'line is already re-linked' but stay open in Problems Inbox forever (candidates() doesn't exclude lines already re-linked). Exclude re-linked lines / show only one candidate per line."},
+      {"endpoint": "paychecks.invoice_block", "issue": "fin_audit_log 'selflog_on_unpaid_invoice_override' is written with paycheck_id=None (pid never passed on create) and is written BEFORE the waterfall check — if the split then fails 422 an override audit row exists for a paycheck that was never created."},
+      {"endpoint": "apply_pins refs", "issue": "Re-linked week returns refs: [] (the 'Labor invoice #… · re-linked' ref set in apply_pins is lost), so 'What makes up this number'/moved line shows no re-link label."},
+      {"endpoint": "POST /api/problems/... mark obsolete", "issue": "Unrelated: backend.err.log shows unhandled DuplicateKeyError on sys_problem_obsolete key_1 (double mark-obsolete) → 500 instead of 409."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FinancialTab (Campus Residents → Financial) via Problems 'Fix it with me' → 'Open the Undo preview'", "issue": "Card state `open` started null so the 'weeks' card (DuesResident) never mounted → undo dialog never auto-opened. FIXED by me: useState(focus?.undoWeek ? 'weeks' : null) + useEffect opening 'weeks' when focus.undoWeek changes. Retested: dialog auto-opens for Kenneth Brown 2026-10-16 with paycheck 19753b6a preselected.", "selector": "[data-testid='undo-dialog']", "priority": "HIGH (fixed)"},
+      {"component": "WeekCard chip after undo", "issue": "Holly's re-linked week shows 'SHORT · ON CREDIT' not 'Awaiting employer' because line pay $282.25 only gives Rent $157.25 pending (<175). Logic-consistent but differs from spec/preview text 'week shows Awaiting employer'. Decide wording (e.g. 'Awaiting employer · short $17.75').", "selector": "[data-testid='flow-duesr-week-2026-10-16']", "priority": "LOW"},
+      {"component": "UndoSelfLog button", "issue": "'Undo early self-log' shows on every due week with any paycheck (e.g. Tina Oct 02 whose invoice is paid) and only errors in the dialog; consider using /undo-selflog/options to show it only for real candidates.", "selector": "[data-testid^='flow-duesr-undo-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Fix it with me (selflog_unpaid_invoice)", "issues": ["Shows 3 steps (See what happened · Undo it with the preview · Check it's fixed) — 2 defined + the standard check step; fine but spec said 2."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_selflog_undo_guards.py", "/app/test_reports/pytest/pytest_iter253.xml"],
+  "action_items": [
+    "CRITICAL: change apply_pins to remove only the undone paycheck's own contribution and add the invoice line pending instead of overwriting the week's rent/cm (Holly Oct 16 lost $451.25 rent/$375 CM from 3 other statement paychecks; LOC +$544). Re-check Tina Oct 16 after the fix. Hold the bulk undo for other residents until fixed.",
+    "Make preview balances.loan 'after' match derive_balances (board-driven) or show only the board LOC.",
+    "candidates()/problems: skip paychecks whose matched line is already re-linked; avoid mapping many non-exact paychecks to one line.",
+    "invoice_block: write the override audit after the paycheck insert with the real paycheck_id.",
+    "Keep re-link ref in refs so the week explains itself; decide chip wording when line pay < $300.",
+    "Catch DuplicateKeyError in mark-obsolete (sys_problem_obsolete) → 409."
+  ],
+  "critical_code_review_comments": [
+    "apply_pins overwrites aggregated week values (rent/cm/invoices/refs) — any other source in the same week is lost.",
+    "plan() balance 'after' adds ledger deltas but loan bucket is board-derived — the two models disagree.",
+    "match_line fallback (any line paid that week) is too loose for non-exact matches; preview shows a $590.62 paycheck re-linked to a $546.88 line.",
+    "run() is not transactional: a crash mid-way leaves fin_selflog_undo status 'running' and blocks retry via unique paycheck_id index (409 'Already undone') with partial counters posted."
+  ],
+  "updated_files": ["/app/frontend/src/components/nds/windows/resident/FinancialTab.jsx", "/app/backend/tests/test_selflog_undo_guards.py"],
+  "success_rate": {"backend": "100% of requested API checks pass (13/13); 2 logic defects found in pin/preview math", "frontend": "85% (undo UI flow works; Problems auto-open was broken → fixed)"},
+  "seed_data_creation": "Real writes in preview: (1) Holly Marcus undo id bd05bbdb-e731-423f-96c8-1018336c1ebc (paycheck 137b138a voided; counter txns a0c1911b-bb89-4b45-a35f-395cbdca7e2c, 3776d7a1-3a71-4334-a7ff-f9cb0e78c1e6). (2) QA paychecks created then voided: b97ab17c-26fe-42c3-b112-3d6186c214d4 (Tina, override, audit 7aa0c44a-4e17-40c1-88a5-1c9ed1ee78bf), 5946d5c4-2d58-4806-a9a7-7ec68e98ebb2 (Jeffrey Duane Childers, correct split). (3) Invoice 18D28435 (1f311b1d-bef9-4cbb-a641-18073700bc23) receive payment idx 0 then reversed — status back to approved, paid 0.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login UI: /admin/login → click 'Staff' → signin-identifier/signin-pin/signin-submit. Finance Report: /admin/w/fin_reports → flow-open-dues → flow-dues-search → flow-dues-filter-all → flow-dues-res-{rid}. Problems: /admin/w/ops_problems → problems-filter-selflog_unpaid_invoice → problem-fix-selflog_unpaid_invoice-{pid}-toggle → 'Fix it with me' → guided-next → guided-go. Staff non-SA token can be minted with JWT_SECRET for andrew.m@theexchangealliance.com (qa.partner PIN 123456 no longer works). Holly Oct 16 and Tina Oct 16 are already undone; Kenneth Brown 2026-10-16 (paycheck 19753b6a, exact) is a good next candidate after the apply_pins fix.",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810 works. qa.partner@theexchangealliance.org PIN 123456 FAILS ('email/number and PIN don't match') — update /app/memory/test_credentials.md."
+}

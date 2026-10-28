@@ -151,7 +151,8 @@ export default function FinancialTab({ resident, focus }) {
   const canMove = sa || (user?.staff_permissions || []).includes("move_money");
   const canDefer = sa || (user?.staff_permissions || []).includes("defer_dues");
   const inSession = !!useSessionCheckin();
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(focus?.undoWeek ? "weeks" : null);
+  useEffect(() => { if (focus?.undoWeek) setOpen("weeks"); }, [focus?.undoWeek, focus?.undoPaycheckId]);
   const [views, setViews] = useState({ ledger: "active", savings: "active", expense: "active" });
   const setView = (k) => (v) => setViews((x) => ({ ...x, [k]: v }));
   const bump = () => setTick((n) => n + 1);
