@@ -103,3 +103,8 @@
 - Board (dues.py): pending paychecks count as awaiting; period/to_date add safe_to_write_check, paid_ahead_of_funds, floating_rent, cm_available_for_operations. dues_check: per-entry funding + invoice link, received/pending totals, awaiting unpaid-invoice list. Desk pulse dues tile: received + awaiting.
 - Frontend: Dues.jsx (Received labels, Safe to write check, Floating rent, Paid ahead), DuesCheck.jsx (badges, filter, awaiting list, Open invoice → fin_invoicing reused window).
 - Tested: iteration_250/251 + tests/test_fin_funding_status.py (14/14, run -n 0).
+
+## 2026-06 · Statement rent / CM counted in the pay-period week
+- Bug: locked monthly statements (old platform) post many paycheck withholdings on one batch date (e.g. 9/26), so a single week got 4 paychecks of Rent/CM (Angelia Glover wk 9/25: $625.51 / $500) and week_loc booked the excess as fake "LOC repaid".
+- Fix (`finance_engine/statements.py` statement_paid): when `fin_settings{key: statement_by_pay_period, on: true}`, each rent/cm row counts in its "pay period ending <date>" week (Sat end → prior Friday, never before move-in week), deduped per paycheck #ref across statements, and capped at $175 rent / $125 CM per week (extra rolls to the next week with room). Rows without a pay period stay on posted date. source_check keeps posting-date (by_period=False).
+- Preview/apply script: `backend/scripts/stmt_period_preview.py [--apply]`. Applied with user approval: 15 residents changed, weekly LOC lines re-synced, audit entry `statement_by_pay_period_on`.

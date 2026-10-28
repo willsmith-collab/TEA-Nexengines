@@ -392,10 +392,45 @@ LEDGER_BUCKET = {"gross": "payroll", "cm": "program_fee", "rent": "escrow", "lan
                  "loan_taken": "loan", "loan_repaid": "loan", "spend": "overhead"}
 
 
-async def statement_paid(db, paid: dict, rid: str | None = None, placed: dict | None = None) -> None:
+PERIOD_RE = re.compile(r"pay period ending (\d{4}-\d{2}-\d{2})")
+BY_PERIOD_KEY = "statement_by_pay_period"
+
+
+def period_week(desc: str) -> date | None:
+    """'pay period ending <Sat>' → the Friday-ending week the work fell in (Sat end → the Friday before)."""
+    m = PERIOD_RE.search(desc or "")
+    return friday(date.fromisoformat(m.group(1)) - timedelta(days=1)) if m else None
+
+
+async def by_period_on(db) -> bool:
+    return bool(await db.fin_settings.find_one({"key": BY_PERIOD_KEY, "on": True}, {"_id": 1}))
+
+
+def _cap(weeks: dict, blank) -> None:
+    """No week holds more than one week's Rent / CM; the extra rolls to the next week that has room."""
+    from .dues import CM, RENT  # noqa: PLC0415
+    for k, lim in (("rent", RENT), ("cm", CM)):
+        for w in sorted(weeks):
+            extra = round(weeks[w][k] - lim, 2)
+            if extra <= 0.004:
+                continue
+            weeks[w][k] = lim
+            n = w
+            while extra > 0.004:
+                n += timedelta(days=7)
+                v = weeks.setdefault(n, blank())
+                v["source"] = v["source"] or "statement"
+                room = max(lim - v[k], 0.0)
+                v[k], extra = round(v[k] + min(room, extra), 2), round(extra - min(room, extra), 2)
+
+
+async def statement_paid(db, paid: dict, rid: str | None = None, placed: dict | None = None, by_period: bool | None = None) -> None:
     """Dues: for weeks inside a locked statement month, rent / case management paid come from the statement. A line placed
-    on its paycheck's week (fin_pc_placement, approved) counts there instead of the week it was posted."""
+    on its paycheck's week (fin_pc_placement, approved) counts there instead of the week it was posted. With by_period on,
+    a line counts in its own pay-period week (once per paycheck), capped at one week's Rent / CM."""
     from .dues import _blank  # noqa: PLC0415
+    if by_period is None:
+        by_period = await by_period_on(db)
     if placed is None:
         placed = {x["row_id"]: date.fromisoformat(x["to_week"]) async for x in db.fin_pc_placement.find({"status": "placed", **({"resident_id": rid} if rid else {})}, {"_id": 0})}
     stmts = await locked(db)
@@ -407,6 +442,10 @@ async def statement_paid(db, paid: dict, rid: str | None = None, placed: dict | 
             for w, v in weeks.items():
                 if ps <= w <= pe:
                     v.update(rent=0.0, cm=0.0, rent_pending=0.0, cm_pending=0.0, source="statement", invoices=[])
+    seen, touched = set(), set()
+    if by_period:
+        from .dues import _residents  # noqa: PLC0415
+        first = {r["id"]: friday(r["move_in"]) for r in await _residents(db)}
     for x in await statement_rows(db, stmts, "0000-01-01", "9999-12-31"):
         if x["type"] not in ("rent", "cm") or not x["resident_id"] or (rid and x["resident_id"] != rid):
             continue
@@ -415,12 +454,22 @@ async def statement_paid(db, paid: dict, rid: str | None = None, placed: dict | 
         w = friday(d)
         if w > date.fromisoformat(st["header"]["period_end"]):
             w -= timedelta(days=7)
+        if by_period:
+            tag = (x["resident_id"], x["type"], (re.search(r"#([0-9A-F]{8})\s*$", x.get("description") or "") or [None, x["id"]])[1])
+            if tag in seen:
+                continue
+            seen.add(tag)
+            pw = period_week(x.get("description"))
+            w = max(pw, first.get(x["resident_id"], pw)) if pw else w
+            touched.add(x["resident_id"])
         w = placed.get(x["id"], w)
         v = paid[x["resident_id"]][w] if isinstance(paid.get(x["resident_id"]), dict) and w in paid[x["resident_id"]] else None
         if v is None:
             paid.setdefault(x["resident_id"], {})[w] = v = _blank()
         v[x["type"]] += x["amount"]
         v["source"] = "statement"
+    for r in touched:
+        _cap(paid[r], _blank)
 
 
 async def statement_checks(db, checks: list, upto: str) -> list:
