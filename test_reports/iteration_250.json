@@ -1,0 +1,46 @@
+{
+  "summary": "Funding status (fin_funding_events) tested end-to-end with synthetic data (3 TEST_FUND residents, 2 receivable invoices, 3 paychecks) + UI check of Finance Report board and Statement check. Backend 12/14 new pytest pass. Works: SA-only backfill dry run/confirm (idempotent, changed 0, events count unchanged), partner 403 on /fin/funding/* and board, verify paycheck on unpaid invoice -> both rows pending_employer linked to invoice, receive -> received + fin_audit_log funding_status, re-evaluate adds no events, pin change does not downgrade received, reverse payment -> pending, receive again -> received, void -> pending, partial paid_amount 125 covers CM first (rent stays pending), override 422 (short note / bad status) / 404 / valid -> event+funding_override audit, week-fix guard 422 Cash in Hand on /fix and /fix/moves, dues-check totals + awaiting list fields, desk tile dues_week fields. Board Oct 2026 baseline matched (9558.75 rent, 7574.0 cm, unpaid 38/38, late 36/36, LOC 41990.66) and identical after cleanup; ledger count/sums identical after cleanup (5908 rows; credit 611443.66, debit 397406.53); funding events back to 1675. FAILED: self-log paycheck with no invoice is pending (vendor check not received), and recording a vendor check never flips it to received. Frontend: board labels/safe check/floating/paid-ahead hidden at 0 OK; Statement check view has NONE of the new funding UI.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/fin/vendor-checks (and /{cid}/reverse)", "issue": "Doesn't re-run funding.evaluate. A verified paycheck stays pending_employer ('vendor check not received') after its vendor check is recorded. dues._paid uses wait = vendor_status=='waiting' OR id in pending_paychecks(), so the board/check keep it pending forever, until a pin change or money move happens to re-evaluate. Reproduced: test_13. Fix: call evaluate(db,user,rid,'vendor check recorded/reversed') for each affected resident in record() and reverse().", "priority": "HIGH"},
+      {"endpoint": "POST /api/fin/paychecks + PATCH verify (self-log, no invoice)", "issue": "The spec says 'self-log with no invoice -> received immediately', but rows come out pending_employer because submit always sets vendor_status 'waiting' and classify() checks vendor_status before the 'verified self-log' branch. Decide which is intended (spec vs vendor-check flow) and make code and spec match. Reproduced: test_12.", "priority": "HIGH"},
+      {"endpoint": "funding.classify fallback", "issue": "The fallback links any unpaid invoice whose period_end >= pay_period_end-14, even when that invoice ended before the paycheck period. Repro: after INV1 (Oct 12-16) was voided, paycheck 1 (pe Oct 16) got linked to INV2 (Sep 28-Oct 2) for the same resident. INV2's partial payment (125) then covered paycheck 1's CM row and not paycheck 2's. Also, near[] takes the first match, not the closest one, so adjacent weekly invoices (±6-day windows overlap) can match the wrong week depending on insertion order. Fix: pick the closest invoice by period distance and drop or limit the backward fallback.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "funding.classify", "issue": "The pin == 'unassigned' branch is dead code: pay_source MODES = (auto, invoiced, self_logs)."},
+      {"endpoint": "dues._paid / pending_paychecks", "issue": "A paycheck counts as wholly pending if any of its rows is pending. A partly paid invoice is also shown as fully pending in the invoice refs (done = status=='paid'), while the funding events mark CM as received. Board and funding events disagree for partial pays."},
+      {"endpoint": "GET /api/fin/flow/dues-check", "issue": "Vendor-waiting paycheck refs still carry rent/cm = full split, so app_rent (4661.10) includes amounts that are pending. app_rent_received 4186.10 + app_rent_pending 6997.50 do not reconcile with app_rent. Confusing totals."},
+      {"endpoint": "old regression tests", "issue": "test_fin_dues*.py (16 failures) have stale hard-coded local numbers (e.g. owed_to_landlord 16146.8 vs 14649.8, counts 46 vs 42, statement source). These are data drift, not caused by this feature, but the tests need refreshing. They need REACT_APP_BACKEND_URL exported."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DuesCheck.jsx (Statement check view)", "issue": "The funding UI is not implemented: no dues-check-funding-{key} badges, no dues-check-fund-all/received/pending filter, no dues-check-awaiting list, no 'Open invoice' links opening fin_invoicing {invoiceId}. The Totals boxes don't show app_rent_received/pending or app_cm_received/pending. Verified in the file (117 lines, no 'funding'/'awaiting' references) and in the browser (0 matches).", "selector": "[data-testid^='dues-check-funding-'], [data-testid='dues-check-awaiting']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Rent & case management board", "issues": ["flow-dues-safe-check and flow-dues-floating-rent always render, even at $0. Only paid-ahead is conditional. Confirm that's intended (the request implies only-when->0)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_funding_status.py", "/app/test_reports/pytest/funding_status.xml"],
+  "action_items": [
+    "Build the DuesCheck funding UI: per-item funding badge (dues-check-funding-{key}), filter (dues-check-fund-all/received/pending), awaiting list (dues-check-awaiting) with an 'Open invoice' link calling openWindow('fin_invoicing', {invoiceId}), and received/pending in the totals",
+    "Call funding.evaluate in vendor_checks record() and reverse() for each affected resident",
+    "Resolve self-log semantics: verified self-log with no invoice -> received (per spec), or update the spec. Right now vendor_status 'waiting' makes it pending",
+    "Fix classify(): choose the closest invoice by period, and don't fall back to unpaid invoices that ended before the paycheck period",
+    "Optional: make the board's partial-invoice handling match the funding events. Remove the dead 'unassigned' pin branch"
+  ],
+  "critical_code_review_comments": [
+    "funding.classify near-match uses list order, not distance. Overlapping ±6-day windows for weekly invoices make it non-deterministic",
+    "vendor_checks.py has no funding hook, but dues._paid ORs pending_paychecks, so stale pending events override a received vendor check",
+    "evaluate_invoice runs with protect_received=False for every resident on the invoice. That's fine for invoice events, but if one resident is on several invoices, a single invoice event re-plans all of that resident's rows (it can flip rows tied to other invoices because of the fallback)",
+    "Week-fix guard works for /fix and /fix/moves (the moves path returns 'Nothing was moved · Cash in Hand ...')"
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_funding_status.py"],
+  "success_rate": {"backend": "86% (12/14 new tests)", "frontend": "50% (board OK; statement check funding UI missing)"},
+  "seed_data_creation": "Synthetic TEST_FUND_R1/R2/R3 residents, TEST_FUND_INV1/INV2 invoices + lines, paychecks, fin_transactions, funding events, vendor check, audit rows: all deleted by the test teardown. Verified the ledger and board baseline were restored.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend/tests && python -m pytest test_fin_funding_status.py -n 0 -p no:randomly -s. The tests are ordered and share state, and they self-clean (TEST_FUND_* ids). Baselines: board Oct 2026 rent 9558.75 / cm 7574.0 / LOC 41990.66; ledger 5908 rows; funding events 1675. UI: /admin/login -> click 'Staff' -> signin-identifier/pin -> /admin/w/fin_reports -> 'Rent & case management' -> flow-dues-open-check.",
+  "rca of the issue": "test_13: vendor_checks.record sets vendor_status 'received' but never appends a funding event, and dues._paid treats `p.id in pending_paychecks()` as waiting. test_12: submit_paycheck hardcodes vendor_status 'waiting', and classify checks it before the 'verified self-log' branch. Wrong-invoice coverage: classify's fallback `period_end >= pe-14` matches older unpaid invoices for the same resident."
+}

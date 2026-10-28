@@ -37,15 +37,18 @@ async def _invoices(db, rid: str) -> list:
 def classify(pc: dict, invs: list, pin: str | None) -> tuple:
     """(status, invoice, reason) for one paycheck's rent/CM rows."""
     pe = _d(pc.get("pay_period_end"))
-    near = [i for i in invs if pe and (_d(i.get("period_start")) or _d(i.get("period_end")) or date.min) - timedelta(days=6) <= pe <= (_d(i.get("period_end")) or _d(i.get("invoice_date")) or date.min) + timedelta(days=6)]
-    hit = near[0] if near else next((i for i in sorted(invs, key=lambda z: z.get("period_end") or "", reverse=True)
-                                     if i["status"] != "paid" and pe and _d(i.get("period_end")) and _d(i["period_end"]) >= pe - timedelta(days=14)), None)
+
+    def gap(i):
+        a, z = _d(i.get("period_start")) or _d(i.get("period_end")), _d(i.get("period_end")) or _d(i.get("invoice_date"))
+        return 0 if a and z and a <= pe <= z else min(abs((pe - a).days) if a else 99, abs((pe - z).days) if z else 99)
+
+    near = sorted((i for i in invs if pe and gap(i) <= 6), key=gap)
+    hit = near[0] if near else next((i for i in sorted(invs, key=lambda z: z.get("period_end") or "")
+                                     if i["status"] != "paid" and pe and _d(i.get("period_end")) and pe <= _d(i["period_end"]) <= pe + timedelta(days=14)), None)
     if hit:
         return ("received", hit, "invoice paid") if hit["status"] == "paid" else ("pending_employer", hit, "employer invoice not paid yet")
     if pc.get("vendor_status") == "waiting":
         return "pending_employer", None, "vendor check not received"
-    if pin == "unassigned":
-        return "pending_employer", None, "unassigned pay source"
     if pin == "invoiced":
         return "pending_employer", None, "invoiced pay source · no invoice yet"
     return ("received", None, "verified self-log") if pc.get("status") == "verified" else ("pending_employer", None, "needs review")

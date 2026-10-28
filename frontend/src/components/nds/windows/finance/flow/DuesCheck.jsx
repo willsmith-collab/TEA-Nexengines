@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, btnRed, Chip, Empty, ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { PaycheckInline } from "@/components/nds/windows/finance/flow/PaycheckInline";
+import { useFloatingWindows } from "@/lib/floatingWindows";
 
 const STATE = { diff: ["yellow", "Different"], pdf_only: ["blue", "Missing in app"], app_only: ["red", "Not in PDF"], match: ["green", "Matches"] };
 const TYPE = { paycheck: "Paycheck", override: "Old-site amount", invoice: "Labor invoice" };
@@ -28,6 +29,30 @@ function Values({ it }) {
   );
 }
 
+function InvoiceLink({ id, testid }) {
+  const { openWindow } = useFloatingWindows();
+  if (!id) return null;
+  return <button type="button" data-testid={testid} onClick={() => openWindow("fin_invoicing", { title: "Landlord Invoicing", invoiceId: id, nonce: Date.now() })} className="text-[11px] text-nex-gold hover:underline">Open invoice</button>;
+}
+
+function FundBadge({ it }) {
+  if (!it.app) return null;
+  const pend = it.app.funding === "pending_employer";
+  return <span className="inline-flex items-center gap-1.5" data-testid={`dues-check-funding-${it.key}`}><Chip tone={pend ? "orange" : "green"}>{pend ? "Awaiting employer" : "Received"}</Chip>{pend && <InvoiceLink id={it.app.invoice_id} testid={`dues-check-invoice-${it.key}`} />}</span>;
+}
+
+function Awaiting({ list }) {
+  if (!list?.length) return null;
+  return (
+    <div data-testid="dues-check-awaiting" className="p-3 rounded-md border border-orange-400/30 bg-orange-500/[0.04] space-y-1 max-h-64 overflow-y-auto">
+      <div className="nds-label-dim text-[9px]">Awaiting employer · not counted as real money yet</div>
+      {list.map((a, i) => <div key={i} className="flex flex-wrap items-center gap-2 text-xs text-nex-silver" data-testid={`dues-check-awaiting-${i}`}>
+        <Chip tone="orange">Awaiting employer</Chip><span>{a.resident} · week ending {a.week} · {a.label}</span><span className="font-mono text-orange-200">{money(a.rent_pending)} rent · {money(a.cm_pending)} CM</span>
+        <InvoiceLink id={a.invoice_id} testid={`dues-check-awaiting-invoice-${i}`} /></div>)}
+    </div>
+  );
+}
+
 function Item({ it, run, checked, onCheck, onDone }) {
   const [tone, label] = STATE[it.state];
   const b = (cls, action, icon, text) => <button type="button" onClick={() => run([it], action)} data-testid={`dues-check-${action}-${it.key}`} className={`${cls} inline-flex items-center gap-1`}>{icon}{text}</button>;
@@ -35,7 +60,7 @@ function Item({ it, run, checked, onCheck, onDone }) {
     <div data-testid={`dues-check-item-${it.key}`} className={`p-4 rounded-md border bg-white/[0.02] space-y-2.5 min-w-0 ${it.resolved ? "border-white/10 opacity-70" : it.state === "match" ? "border-emerald-400/20" : "border-white/15"}`}>
       <div className="flex flex-wrap items-center gap-2">
         {onCheck && <input type="checkbox" checked={checked} onChange={() => onCheck(it.key)} data-testid={`dues-check-box-${it.key}`} className="h-4 w-4 accent-[#c9a961] cursor-pointer" />}
-        <Chip tone={tone}>{label}</Chip><span className="text-[10px] font-mono uppercase tracking-[0.14em] text-nex-muted">{TYPE[it.type] || it.type}</span>
+        <Chip tone={tone}>{label}</Chip><FundBadge it={it} /><span className="text-[10px] font-mono uppercase tracking-[0.14em] text-nex-muted">{TYPE[it.type] || it.type}</span>
         {it.reference && <span className="text-[10px] font-mono text-nex-muted">#{it.reference}</span>}<span className="ml-auto text-[11px] font-mono text-nex-muted">{it.app?.week ? `week ending ${it.app.week}` : it.date || "—"}</span></div>
       <div className="text-sm text-nex-silver break-words"><span className="font-semibold">{it.resident} · </span>{it.label}</div>
       <Values it={it} />
@@ -60,6 +85,7 @@ function Totals({ t }) {
         <div className="nds-label-dim text-[9px]">{l} · month</div>
         <div className="font-mono text-sm text-nex-silver mt-1">PDF {money(t[`pdf_${k}`])} · App {money(t[`app_${k}`])}</div>
         <div className={`font-mono text-lg ${gap ? "text-orange-200" : "text-emerald-300"}`}>{gap ? `${gap > 0 ? "+" : "−"}${money(Math.abs(gap))} in the app` : "Matches"}</div>
+        {t[`app_${k}_received`] != null && <div className="text-[11px] text-nex-muted mt-1" data-testid={`dues-check-funding-total-${k}`}>Received {money(t[`app_${k}_received`])} · Awaiting employer {money(t[`app_${k}_pending`])}</div>}
       </div>);
   };
   return <div className="grid gap-3 sm:grid-cols-2">{box("rent", "Rent collected")}{box("cm", "Case mgmt collected")}</div>;
@@ -71,12 +97,14 @@ export function DuesCheck({ month }) {
   const [tab, setTab] = useState("todo");
   const [sel, setSel] = useState(new Set());
   const [busy, setBusy] = useState(false);
+  const [fund, setFund] = useState("all");
   if (s.loading && !s.data) return <Loading testid="dues-check-loading" />;
   if (s.error) return <ErrorBox testid="dues-check-error" error={s.error} onRetry={load} />;
   const d = s.data;
   if (!d.statement) return <Empty testid="dues-check-no-pdf">No statement PDF uploaded for {month} yet. Upload it in Monthly statement check first.</Empty>;
   const c = d.counts;
-  const rows = d.items.filter((it) => (tab === "resolved" ? it.resolved : tab === "match" ? it.state === "match" && !it.resolved : it.state !== "match" && !it.resolved));
+  const rows = d.items.filter((it) => (tab === "resolved" ? it.resolved : tab === "match" ? it.state === "match" && !it.resolved : it.state !== "match" && !it.resolved))
+    .filter((it) => fund === "all" || (it.app && (fund === "pending" ? it.app.funding === "pending_employer" : it.app.funding !== "pending_employer")));
   const run = async (list, action) => {
     const note = action === "reopen" ? "" : ask(action, list.length);
     if (note === null) return;
@@ -99,6 +127,9 @@ export function DuesCheck({ month }) {
     <div className={`space-y-4 ${busy ? "opacity-60 pointer-events-none" : ""}`} data-testid="dues-check">
       <div className="text-xs text-nex-muted">Compared with <span className="text-nex-silver">{d.statement.filename}</span>{" — the Finance Report already uses the PDF numbers"}. Archive or delete what isn't in the PDF so the app's own records match it too.</div>
       <Totals t={d.totals} />
+      <Awaiting list={d.awaiting} />
+      <div className="flex flex-wrap gap-1.5" data-testid="dues-check-funding-filter">{[["all", "All entries"], ["received", "Received"], ["pending", "Awaiting employer"]].map(([k, l]) => (
+        <button key={k} type="button" onClick={() => setFund(k)} aria-pressed={fund === k} data-testid={`dues-check-fund-${k}`} className={`px-2.5 py-1 rounded-full border font-mono text-[9px] uppercase tracking-[0.14em] ${fund === k ? "border-nex-gold text-nex-gold" : "border-white/10 text-nex-muted"}`}>{l}</button>))}</div>
       <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">{["app_only", "diff", "pdf_only", "match"].map((k) => (
         <div key={k} className="p-3 rounded-md border border-white/10 bg-white/[0.03]" data-testid={`dues-check-count-${k}`}><div className="nds-label-dim text-[9px]">{STATE[k][1]}</div><div className="font-mono text-xl text-nex-silver">{c[k] || 0}</div></div>))}</div>
       <div className="flex flex-wrap gap-2">{TABS.map(([k, l]) => <button key={k} type="button" onClick={() => { setTab(k); setSel(new Set()); }} data-testid={`dues-check-tab-${k}`} className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] uppercase tracking-[0.14em] ${tab === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted"}`}>{l}{k === "resolved" ? ` · ${c.resolved || 0}` : ""}</button>)}</div>

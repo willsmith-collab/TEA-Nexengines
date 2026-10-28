@@ -75,7 +75,7 @@ function LandlordBox({ d, p, label }) {
       <div className="font-mono text-xl tabular-nums text-orange-200" data-testid="flow-dues-landlord-owed">{money(p.safe_to_write_check ?? Math.max(p.owed_to_landlord, 0))}</div>
       <div className="text-[11px] text-emerald-300 font-semibold" data-testid="flow-dues-safe-check">Safe to write check: {money(p.safe_to_write_check ?? Math.max(p.owed_to_landlord, 0))}</div>
       {p.paid_ahead_of_funds > 0 && <div className="text-[11px] text-red-300" data-testid="flow-dues-paid-ahead">Paid ahead of funds: {money(p.paid_ahead_of_funds)}</div>}
-      <div className="text-[11px] text-amber-200" data-testid="flow-dues-floating-rent">Floating rent, not yet payable: {money(p.floating_rent || 0)} · comes in once employer invoices are paid</div>
+      {p.floating_rent > 0 && <div className="text-[11px] text-amber-200" data-testid="flow-dues-floating-rent">Floating rent, not yet payable: {money(p.floating_rent)} · comes in once employer invoices are paid</div>}
       <div className="text-[11px] text-nex-muted mt-0.5" data-testid="flow-dues-landlord-math">Rent received {money(p.rent_collected)} − checks to Kingston Hilton {money(p.landlord_paid)}{p.deducted ? ` − costs the landlord reimburses (Wi-Fi etc.) ${money(p.deducted)}` : ""}</div>
       <div className="text-[11px] text-nex-muted" data-testid="flow-dues-landlord-running">Running total since {day(d.since)}: <span className="font-mono text-orange-200">{money(d.owed_to_landlord)}</span>{d.report ? ` · report through ${d.report.range_end}` : ""}</div>
       <button type="button" onClick={() => setOpen(!open)} data-testid="flow-dues-landlord-toggle" className="mt-2 flex items-center gap-1 text-[11px] text-nex-gold hover:underline">

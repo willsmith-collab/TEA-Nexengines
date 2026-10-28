@@ -125,6 +125,9 @@ def build(db, get_user) -> APIRouter:
                "status": "recorded", "created_at": ts, "created_by": who}
         await db[CHECKS].insert_one(dict(doc))
         await db.fin_audit_log.insert_one({"id": new_id(), "action": "vendor_check_recorded", "check_id": cid, "amount": doc["amount"], "paychecks": len(ids), "by": who, "at": ts})
+        from .funding import evaluate  # noqa: PLC0415
+        for rid in await db[C["paychecks"]].distinct("resident_id", {"id": {"$in": ids}}):
+            await evaluate(db, user, rid, "vendor check recorded")
         return doc
 
     @r.post("/{cid}/reverse")
@@ -141,6 +144,9 @@ def build(db, get_user) -> APIRouter:
         await db[CHECKS].insert_one({"id": new_id(), "kind": "reversal", "reverses": cid, "amount": -chk["amount"], "check_date": chk["check_date"], "employer": chk["employer"],
                                      "paycheck_ids": chk["paycheck_ids"], "status": "reversal", "note": body.reason.strip(), "created_at": ts, "created_by": who})
         await db.fin_audit_log.insert_one({"id": new_id(), "action": "vendor_check_reversed", "check_id": cid, "reason": body.reason.strip(), "by": who, "at": ts})
+        from .funding import evaluate  # noqa: PLC0415
+        for rid in await db[C["paychecks"]].distinct("resident_id", {"id": {"$in": chk["paycheck_ids"]}}):
+            await evaluate(db, user, rid, "vendor check reversed", protect_received=False)
         return {"ok": True, "returned_to_waiting": len(chk["paycheck_ids"])}
 
     return r
