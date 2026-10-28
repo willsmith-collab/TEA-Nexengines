@@ -12,6 +12,7 @@ import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
 import { useAuth } from "@/lib/auth";
 import { FixLog, FixWeek } from "@/components/nds/windows/finance/flow/FixWeek";
 import { UndoSelfLog } from "@/components/nds/windows/finance/flow/UndoSelfLog";
+import { LandlordTick } from "@/components/nds/windows/finance/flow/LandlordTick";
 import { PlacementPanel } from "@/components/nds/windows/finance/flow/PlacementPanel";
 import { CashExplain } from "@/components/nds/windows/finance/flow/CashExplain";
 import { EditMoney } from "@/components/nds/windows/finance/flow/WeekEdit";
@@ -196,6 +197,7 @@ function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name, focus }) {
       <InvoicePay w={w} onDone={onDone} />
       <WentTo w={w} />
       <LedgerNote w={w} />
+      <LandlordTick rid={rid} w={w} onDone={onDone} />
       {w.refs?.length > 0 && <div className="text-[10px] font-mono text-sky-200/80 break-words" data-testid={`flow-duesr-moved-${w.week_ending}`}>{w.refs.map((r) => r.label).join(" · ")}</div>}
       <div className="grid grid-cols-4 gap-2 text-[11px] text-nex-muted pt-1 border-t border-white/5" data-testid={`flow-duesr-loc-${w.week_ending}`}>
         <span>LOC owed <span data-testid={`flow-duesr-loc-owed-${w.week_ending}`}><EditMoney rid={rid} w={w} field="loc_owed" value={w.loc_owed} className="text-amber-200" onDone={onDone} /></span></span>

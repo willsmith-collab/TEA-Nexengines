@@ -4,13 +4,43 @@ owes back, and a funding log of invoices marked funded with the net landlord che
 from datetime import date
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+import re
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from .common import actor, new_id, now, require_super
 
 from .common import C
 from .dues import RESIDENTS
 from .selflog_undo import split_line  # no paystub yet: expected rent from the line's pay, CM $125 first then Rent up to $175
 
 CHECKS_FROM, CHECKS_TO = "2026-05-01", "2026-10-28"  # every check to the landlord in this window is taken off what's owed
+
+
+PASS = "fin_landlord_passthrough"  # what rent has already been passed to the landlord: one 'paid through' date + per-week ticks
+
+
+async def passthrough(db, rid: Optional[str] = None) -> tuple:
+    cfg = await db[PASS].find_one({"key": "paid_through"}, {"_id": 0}) or {}
+    q = {"key": "tick", "checked": True, **({"resident_id": rid} if rid else {})}
+    ticks = {(t["resident_id"], t["week"]) async for t in db[PASS].find(q, {"_id": 0, "resident_id": 1, "week": 1})}
+    return cfg.get("date") or "2026-09-01", ticks
+
+
+def passed(pt: str, ticks: set, rid: str, wk: str) -> bool:
+    return wk <= pt or (rid, wk) in ticks
+
+
+class ThroughIn(BaseModel):
+    date: str
+    note: str = ""
+
+
+class TickIn(BaseModel):
+    resident_id: str
+    week: str
+    checked: bool
 
 
 def _r(x: float) -> float:
@@ -116,7 +146,9 @@ def build(db, get_user) -> APIRouter:
         await statement_paid(db, paid)
         await apply_moves(db, paid)
         t = friday(date.today())
+        pt, ticks = await passthrough(db)
         rec = {rid: _r(sum(v["rent"] for w, v in wp.items() if LANDLORD_START <= w <= t)) for rid, wp in paid.items()}
+        gone = {rid: _r(sum(v["rent"] for w, v in wp.items() if LANDLORD_START <= w <= t and passed(pt, ticks, rid, w.isoformat()))) for rid, wp in paid.items()}
         ll = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
         named, all_checks = {}, 0.0
         async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$gte": LANDLORD_START.isoformat()},
@@ -125,9 +157,40 @@ def build(db, get_user) -> APIRouter:
             ids = e.get("resident_ids") or []
             for rid in ids:  # a check naming several residents is split evenly between them
                 named[rid] = named.get(rid, 0.0) + (e.get("amount") or 0) / len(ids)
-        out = {rid: {"received": a, "checks": _r(named.get(rid)), "owed": _r(a - named.get(rid, 0.0))} for rid, a in rec.items() if a or named.get(rid)}
-        tot = _r(sum(rec.values()))
-        return {"since": LANDLORD_START.isoformat(), "residents": out,
-                "totals": {"received": tot, "checks": _r(all_checks), "owed": _r(tot - all_checks), "checks_named": _r(sum(named.values()))}}
+        out = {rid: {"received": a, "passed": gone.get(rid, 0.0), "owed": _r(a - gone.get(rid, 0.0))} for rid, a in rec.items() if a}
+        tot, gtot = _r(sum(rec.values())), _r(sum(gone.values()))
+        return {"since": LANDLORD_START.isoformat(), "paid_through": pt, "residents": out,
+                "totals": {"received": tot, "passed": gtot, "owed": _r(tot - gtot), "checks": _r(all_checks), "check_gap": _r(gtot - all_checks)}}
+
+    @r.post("/fin/landlord-passthrough/paid-through")
+    async def set_through(body: ThroughIn, user=Depends(get_user)):
+        require_super(user, "set the landlord paid-through date")
+        try:
+            date.fromisoformat(body.date)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Pick a date") from None
+        old_ = await db[PASS].find_one({"key": "paid_through"}, {"_id": 0, "date": 1}) or {}
+        await db[PASS].update_one({"key": "paid_through"}, {"$set": {"date": body.date, "by": actor(user), "at": now()},
+                                                            "$push": {"history": {"from": old_.get("date"), "to": body.date, "by": actor(user), "at": now(), "note": body.note}}}, upsert=True)
+        await db.fin_audit_log.insert_one({"id": new_id(), "action": "landlord_paid_through", "by": actor(user), "at": now(), "from": old_.get("date"), "to": body.date, "reason": body.note})
+        return {"ok": True, "paid_through": body.date}
+
+    @r.post("/fin/landlord-passthrough/tick")
+    async def tick(body: TickIn, user=Depends(get_user)):
+        require_super(user, "mark rent as paid to the landlord")
+        from .dues import weeks_for  # noqa: PLC0415
+        pt, _ = await passthrough(db)
+        if body.week <= pt:
+            raise HTTPException(status_code=409, detail=f"Weeks up to {pt} are already marked paid to the landlord")
+        w = next((x for x in (await weeks_for(db, body.resident_id))["weeks_detail"] if x["week_ending"] == body.week), None)
+        if not w:
+            raise HTTPException(status_code=404, detail="Week not found for this resident")
+        if body.checked and (w.get("rent_paid") or 0) <= 0.004:
+            raise HTTPException(status_code=409, detail="No rent received this week yet" + (" — it's still waiting on the employer invoice" if (w.get("rent_pending") or 0) > 0 else ""))
+        await db[PASS].update_one({"key": "tick", "resident_id": body.resident_id, "week": body.week},
+                                  {"$set": {"checked": body.checked, "rent": w.get("rent_paid"), "by": actor(user), "at": now()}}, upsert=True)
+        await db.fin_audit_log.insert_one({"id": new_id(), "action": "landlord_week_tick", "by": actor(user), "at": now(), "resident_id": body.resident_id, "week": body.week,
+                                           "checked": body.checked, "rent": w.get("rent_paid")})
+        return {"ok": True}
 
     return r

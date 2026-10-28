@@ -4,6 +4,8 @@ import { finApi, finErr, finPref, money, LEDGER_BUCKETS, BUCKET_LABEL } from "@/
 import FinLedgerDetail from "@/components/nds/windows/finance/FinLedgerDetail";
 import { ArchiveViewChips, normView } from "@/components/nds/ArchiveView";
 import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
+import { toast } from "sonner";
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 
 
 function RentAwaiting({ r, a }) {
@@ -19,14 +21,30 @@ function RentAwaiting({ r, a }) {
 function RentToLandlord({ r, a }) {
   const v = a?.owed || 0;
   return (
-    <div className="min-w-0" title={a ? `Rent received ${money(a.received)} − checks naming this resident ${money(a.checks)}` : "No rent received yet"}>
+    <div className="min-w-0" title={a ? `Rent received ${money(a.received)} − already paid to landlord ${money(a.passed)}` : "No rent received yet"}>
       <div className="font-mono text-[8px] tracking-[0.16em] uppercase text-nex-muted truncate">Rent · to landlord</div>
       <div data-testid={`fin-ledger-rent-to-landlord-${r.id}`} className={`font-mono text-[11px] truncate ${v > 0 ? "text-nex-gold" : "text-nex-muted"}`}>{money(v)}</div>
     </div>
   );
 }
 
-function RentTotals({ awaiting, toLL, rows }) {
+function PaidThrough({ value, onSaved }) {
+  const sa = useIsSuper();
+  const [v, setV] = useState(value);
+  if (!sa) return null;
+  const save = async () => {
+    try { await finApi.post("/landlord-passthrough/paid-through", { date: v, note: "Set from the Resident Ledger" }); toast.success(`Landlord paid through ${v}`); onSaved?.(); }
+    catch (e) { toast.error(finErr(e)); }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px] text-nex-muted">
+      Landlord paid through <input type="date" value={v} onChange={(e) => setV(e.target.value)} data-testid="fin-ledger-paid-through" className="bg-black/40 border border-white/10 rounded-sm px-1.5 py-0.5 text-nex-silver" />
+      {v !== value && <button type="button" onClick={save} data-testid="fin-ledger-paid-through-save" className="text-nex-gold hover:underline">Save</button>}
+    </div>
+  );
+}
+
+function RentTotals({ awaiting, toLL, rows, onReload }) {
   const ids = new Set(rows.map((r) => r.id));
   const aw = Object.entries(awaiting).filter(([k]) => ids.has(k)).reduce((s, [, v]) => s + (v.amount || 0), 0);
   const t = toLL?.totals;
@@ -40,7 +58,10 @@ function RentTotals({ awaiting, toLL, rows }) {
       <div className="p-3 rounded-md border border-nex-gold/30 bg-nex-gold/[0.04]" data-testid="fin-ledger-total-to-landlord">
         <div className="font-mono text-[9px] tracking-[0.16em] uppercase text-nex-muted">Rent · to landlord · total</div>
         <div className={`font-mono text-lg ${t?.owed < 0 ? "text-emerald-300" : "text-nex-gold"}`}>{t ? (t.owed < 0 ? `Paid ahead ${money(-t.owed)}` : money(t.owed)) : "—"}</div>
-        {t && <div className="text-[10px] text-nex-muted">Rent received {money(t.received)} since {toLL.since} − landlord checks {money(t.checks)} (all residents · checks don't name residents, so each row shows rent received)</div>}
+        {t && <div className="text-[10px] text-nex-muted">Rent received {money(t.received)} since {toLL.since} − already paid to landlord {money(t.passed)} (through {toLL.paid_through} + ticked weeks)</div>}
+        {t && <div className={`text-[10px] font-mono ${Math.abs(t.check_gap) > 0.004 ? "text-amber-200" : "text-emerald-300"}`} data-testid="fin-ledger-check-gap">
+          Checks written {money(t.checks)} · {Math.abs(t.check_gap) < 0.005 ? "matches the rent marked paid" : t.check_gap > 0 ? `${money(t.check_gap)} more rent marked paid than checks written` : `${money(-t.check_gap)} more in checks than rent marked paid`}</div>}
+        {toLL && <PaidThrough value={toLL.paid_through} onSaved={onReload} />}
       </div>
     </div>
   );
@@ -113,7 +134,7 @@ export default function FinLedgerContent({ win }) {
         <button type="button" onClick={load} data-testid="fin-ledger-refresh" aria-label="Refresh" className="p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>
       {notice && <div data-testid="fin-ledger-notice" className="px-5 py-2 text-xs text-amber-200 bg-amber-500/10 border-b border-amber-400/30">{notice}</div>}
-      {!state.loading && !state.error && <div className="px-5 pt-3"><RentTotals awaiting={awaiting} toLL={toLL} rows={list} /></div>}
+      {!state.loading && !state.error && <div className="px-5 pt-3"><RentTotals awaiting={awaiting} toLL={toLL} rows={list} onReload={() => finApi.get("/rent-to-landlord").then(setToLL)} /></div>}
       {state.loading ? (
         <div data-testid="fin-ledger-loading" className="flex-1 flex items-center justify-center gap-2 p-10 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading ledger…</div>
       ) : state.error ? (
