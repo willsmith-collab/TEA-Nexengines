@@ -106,4 +106,28 @@ def build(db, get_user) -> APIRouter:
             o["invoices"].append(invs[x["invoice_id"]])
         return {"residents": out}
 
+    @r.get("/fin/rent-to-landlord")
+    async def rent_to_landlord(user=Depends(get_user)):
+        """Per resident: rent actually received (paid invoices, verified self-logged paychecks, old statements) since the landlord start date,
+        minus landlord checks naming that resident. The total takes off every landlord check, same as Pay landlord's 'owed'."""
+        from .dues import LANDLORD_START, _paid, apply_moves, friday  # noqa: PLC0415
+        from .statements import statement_paid  # noqa: PLC0415
+        paid = await _paid(db)
+        await statement_paid(db, paid)
+        await apply_moves(db, paid)
+        t = friday(date.today())
+        rec = {rid: _r(sum(v["rent"] for w, v in wp.items() if LANDLORD_START <= w <= t)) for rid, wp in paid.items()}
+        ll = [v["id"] async for v in db[C["vendors"]].find({"type": "landlord"}, {"_id": 0, "id": 1})]
+        named, all_checks = {}, 0.0
+        async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$gte": LANDLORD_START.isoformat()},
+                                                        "$or": [{"vendor_id": {"$in": ll}}, {"vendor_id": None}]}, {"_id": 0, "amount": 1, "resident_ids": 1}):
+            all_checks += e.get("amount") or 0
+            ids = e.get("resident_ids") or []
+            for rid in ids:  # a check naming several residents is split evenly between them
+                named[rid] = named.get(rid, 0.0) + (e.get("amount") or 0) / len(ids)
+        out = {rid: {"received": a, "checks": _r(named.get(rid)), "owed": _r(a - named.get(rid, 0.0))} for rid, a in rec.items() if a or named.get(rid)}
+        tot = _r(sum(rec.values()))
+        return {"since": LANDLORD_START.isoformat(), "residents": out,
+                "totals": {"received": tot, "checks": _r(all_checks), "owed": _r(tot - all_checks), "checks_named": _r(sum(named.values()))}}
+
     return r

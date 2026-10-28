@@ -16,7 +16,37 @@ function RentAwaiting({ r, a }) {
   );
 }
 
-function ResidentRow({ r, onOpen, awaiting }) {
+function RentToLandlord({ r, a }) {
+  const v = a?.owed || 0;
+  return (
+    <div className="min-w-0" title={a ? `Rent received ${money(a.received)} − checks naming this resident ${money(a.checks)}` : "No rent received yet"}>
+      <div className="font-mono text-[8px] tracking-[0.16em] uppercase text-nex-muted truncate">Rent · to landlord</div>
+      <div data-testid={`fin-ledger-rent-to-landlord-${r.id}`} className={`font-mono text-[11px] truncate ${v > 0 ? "text-nex-gold" : "text-nex-muted"}`}>{money(v)}</div>
+    </div>
+  );
+}
+
+function RentTotals({ awaiting, toLL, rows }) {
+  const ids = new Set(rows.map((r) => r.id));
+  const aw = Object.entries(awaiting).filter(([k]) => ids.has(k)).reduce((s, [, v]) => s + (v.amount || 0), 0);
+  const t = toLL?.totals;
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4" data-testid="fin-ledger-rent-totals">
+      <div className="p-3 rounded-md border border-sky-400/20 bg-sky-500/[0.04]" data-testid="fin-ledger-total-awaiting">
+        <div className="font-mono text-[9px] tracking-[0.16em] uppercase text-nex-muted">Rent · awaiting invoice · total</div>
+        <div className="font-mono text-lg text-sky-300">{money(aw)}</div>
+        <div className="text-[10px] text-nex-muted">Rent on employer invoices not paid yet — not ready for the landlord</div>
+      </div>
+      <div className="p-3 rounded-md border border-nex-gold/30 bg-nex-gold/[0.04]" data-testid="fin-ledger-total-to-landlord">
+        <div className="font-mono text-[9px] tracking-[0.16em] uppercase text-nex-muted">Rent · to landlord · total</div>
+        <div className={`font-mono text-lg ${t?.owed < 0 ? "text-emerald-300" : "text-nex-gold"}`}>{t ? (t.owed < 0 ? `Paid ahead ${money(-t.owed)}` : money(t.owed)) : "—"}</div>
+        {t && <div className="text-[10px] text-nex-muted">Rent received {money(t.received)} since {toLL.since} − landlord checks {money(t.checks)} (all residents · checks don't name residents, so each row shows rent received)</div>}
+      </div>
+    </div>
+  );
+}
+
+function ResidentRow({ r, onOpen, awaiting, toLL }) {
   return (
     <li>
       <button type="button" onClick={() => onOpen(r)} data-testid={`fin-ledger-row-${r.id}`}
@@ -27,7 +57,7 @@ function ResidentRow({ r, onOpen, awaiting }) {
           <span className={`inline-flex mt-1 px-2 py-0.5 rounded-full border font-mono text-[9px] tracking-[0.2em] uppercase ${
             r.status === "active" ? "border-emerald-400/40 text-emerald-300" : r.status === "archived" ? "border-amber-400/40 text-amber-300" : "border-white/15 text-nex-muted"}`}>{r.status}</span>
         </div>
-        <div className="flex-1 w-full grid grid-cols-4 sm:grid-cols-8 gap-2">
+        <div className="flex-1 w-full grid grid-cols-4 sm:grid-cols-9 gap-2">
           {LEDGER_BUCKETS.map((b) => (
             <div key={b} className="min-w-0">
               <div className="font-mono text-[8px] tracking-[0.16em] uppercase text-nex-muted truncate">{BUCKET_LABEL[b]}</div>
@@ -35,6 +65,7 @@ function ResidentRow({ r, onOpen, awaiting }) {
             </div>
           ))}
           <RentAwaiting r={r} a={awaiting} />
+          <RentToLandlord r={r} a={toLL} />
         </div>
         <ArrowRight className="hidden sm:block h-3.5 w-3.5 text-nex-muted shrink-0" />
       </button>
@@ -51,6 +82,7 @@ export default function FinLedgerContent({ win }) {
   const [notice, setNotice] = useState(null);
   const jumped = useRef(false);
   const [awaiting, setAwaiting] = useState({});
+  const [toLL, setToLL] = useState(null);
 
   const setView = (v) => { finPref.set("ledger_view", v); setViewState(v); };
   const load = useCallback(() => {
@@ -59,7 +91,8 @@ export default function FinLedgerContent({ win }) {
       .then((d) => setState({ loading: false, residents: d.residents, counts: d.counts, error: null }))
       .catch((e) => setState((s) => ({ ...s, loading: false, error: finErr(e) })));
   }, [view]);
-  useEffect(() => { load(); finApi.get("/rent-awaiting-invoice").then((d) => setAwaiting(d.residents)).catch(() => setAwaiting({})); }, [load]);
+  useEffect(() => { load(); finApi.get("/rent-awaiting-invoice").then((d) => setAwaiting(d.residents)).catch(() => setAwaiting({}));
+    finApi.get("/rent-to-landlord").then(setToLL).catch(() => setToLL(null)); }, [load]);
   useEffect(() => {
     if (!hl || jumped.current || state.loading) return;
     jumped.current = true;
@@ -80,6 +113,7 @@ export default function FinLedgerContent({ win }) {
         <button type="button" onClick={load} data-testid="fin-ledger-refresh" aria-label="Refresh" className="p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
       </div>
       {notice && <div data-testid="fin-ledger-notice" className="px-5 py-2 text-xs text-amber-200 bg-amber-500/10 border-b border-amber-400/30">{notice}</div>}
+      {!state.loading && !state.error && <div className="px-5 pt-3"><RentTotals awaiting={awaiting} toLL={toLL} rows={list} /></div>}
       {state.loading ? (
         <div data-testid="fin-ledger-loading" className="flex-1 flex items-center justify-center gap-2 p-10 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading ledger…</div>
       ) : state.error ? (
@@ -89,7 +123,7 @@ export default function FinLedgerContent({ win }) {
         </div>
       ) : (
         <ul data-testid="fin-ledger-list" className="flex-1 overflow-y-auto divide-y divide-white/5">
-          {list.map((r) => <ResidentRow key={r.id} r={r} onOpen={setSelected} awaiting={awaiting[r.id]} />)}
+          {list.map((r) => <ResidentRow key={r.id} r={r} onOpen={setSelected} awaiting={awaiting[r.id]} toLL={toLL?.residents?.[r.id]} />)}
           {!list.length && <li data-testid="fin-ledger-empty" className="px-5 py-10 text-center text-sm text-nex-muted">No residents match.</li>}
         </ul>
       )}
