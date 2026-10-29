@@ -1,0 +1,40 @@
+{
+  "summary": "Tested TEA Organization Ledger v2 (Month/All-Time, self-pay rows, archived exclusion, landlord payables, rent/CM pencil edits). Backend: new tests/test_org_ledger_v2.py 7/8 pass. GET month=all and every month: shape OK incl. landlord; totals=sum(weeks), held=received-distributed, outstanding=rent_owed-paid; sum of months == all-time (totals + rent_owed); no archived resident rows; received+no-paycheck invoice rows = 175/125; self_pay rows 175/125, has_paycheck true, paycheck verified & not invoice-linked. All-time totals unchanged vs agent note (88656.8/70269.39/19710.16; landlord 25319.26/26493.06/-1173.80). Adjust: unauth 401/403, unknown key 404, blank reason 4xx, no-change 422, negative 422; no-paycheck row -> note 'No paycheck yet — saved on this ledger only', adjusted=true, landlord rent_owed drops by delta; paycheck row CM -5 -> paycheck split CM changes, checking +5, correction txns posted, distributed +5; increase beyond checking -> 422; revert restored split exactly. FAIL: self-pay rows whose real paycheck split is rent 0/CM 0 and gross < 300 cannot be edited at all (even lowering rent to 0 returns 422 'Not enough cash in hand to cover the increase'). Frontend (1920): Month default Oct 2026 with select; All-Time hides select, totals + landlord ('Landlord payables · all time') match API exactly; back to Month and July select update; week 2026-09-25 expands with Received/Self-pay/Waiting badges; pencil -> input/reason/save/cancel; save disabled until reason; save shows toast, row shows $170 + 'edited · reason', landlord rent_owed updated live; cancel closes; no page errors. Mobile 390: no page overflow, tables scroll horizontally, inline edit usable. All test edits reverted and the fin_org_ledger_adj docs created by tests deleted (collection empty again).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/fin/org-ledger/adjust (self_pay rows)", "issue": "For self-pay rows the ledger shows rent 175/CM 125 but the real paycheck split is often 0/0 (16 of 58 self-pay rows differ). adjust() builds the new split from item rent/CM (175/125) for the field NOT being edited, so ANY edit tries to move 175+125 out of checking. Example pc:87d9163c-abe2-4acc-8440-0ad407ac2983 (Brian Williams O, gross 78.26, split checking 78.26): rent -> 0 returns 422 'Not enough in this paycheck's cash in hand ($78.26) to cover the increase'. Row is un-editable. Also for rows with enough cash (e.g. pc:3d9e608a Angela Davis Kinkle split 0/0, checking 247) a CM-only edit silently also sets paycheck rent to 175.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/fin/org-ledger", "issue": "9 rows have NEGATIVE 'distributed' (self-pay gross < 300 with forced 175/125, e.g. Brian Williams O -221.74, Adam Watts -175). This lowers Total distributed and inflates held/TEA net. Matches 'always 175/125' choice but should be confirmed or clamped/flagged."},
+      {"endpoint": "POST /api/fin/org-ledger/adjust", "issue": "If a row has a paycheck but the new split equals the current split (e.g. self-pay paycheck already 175/125 and the edit only matches it), changed=None so the response says 'No paycheck yet — saved on this ledger only', which is wrong."},
+      {"endpoint": "fin_org_ledger_adj", "issue": "A paycheck-row adj doc overrides the paycheck split forever. If the paycheck is later corrected elsewhere, the ledger keeps showing the stale adj value. Reverting to the original value still leaves adjusted=true with an 'edited · test revert' label (no way to clear an edit)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Landlord summary at 390px", "issues": ["The '=' sign sits at the end of the first line and 'Outstanding' wraps to the next line. Looks a little odd but is readable."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_org_ledger_v2.py", "/app/test_reports/pytest/org_ledger_v2.xml"],
+  "action_items": [
+    "Fix adjust() for rows with a paycheck: work out the untouched field from the paycheck's real split (or only change the edited bucket), so editing one field never moves the other, and lowering rent/CM on self-pay 0/0 rows works.",
+    "Decide whether self-pay rows with gross < 300 should show negative distributed amounts. Clamp, flag, or use the real split.",
+    "Only return the 'No paycheck yet' note when the row has no paycheck_ids.",
+    "Optional: let users clear an adjustment (delete the adj doc when the value goes back to the original), and drop stale adj values on paycheck rows."
+  ],
+  "critical_code_review_comments": [
+    "org_ledger.adjust: rent/cm defaults come from item (ledger view, 175/125 for self-pay) and not from the paycheck split. This is the root cause of the 422 and of the hidden rent change.",
+    "_items runs on every adjust call (it loads everything), which is OK at this data size.",
+    "Old tests/test_org_ledger.py _check_math asserts status in (received, waiting) and distributed == gross-rent-cm. Both are now invalid (self_pay status; received+no-paycheck rows have rent 175 with gross 0). That file needs updating or retiring."
+  ],
+  "updated_files": ["/app/backend/tests/test_org_ledger_v2.py"],
+  "success_rate": {"backend": "87.5% (7/8)", "frontend": "100%"},
+  "test_credentials": "qa.sa@theexchangealliance.org PIN 246810",
+  "seed_data_creation": "None. Test edits were reverted via API/UI ('test revert') and the resulting fin_org_ledger_adj docs were deleted. The paycheck for Angelia Glover-type invoice row (first single-paycheck invoice row) got 2 correction history entries (net zero).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_org_ledger_v2.py -n0 -q -s. UI: /admin/login -> signin-identifier/signin-pin/signin-submit -> /admin/w/fin_org_ledger. All-Time week 2026-09-25 contains Kenneth Brown no-paycheck row tid 17895622-b3ca-40f4-b8bb-88c62b4ad03e-72362656-6137-4d05-9269-2bb3d551b2c7. Self-pay bug repro key pc:87d9163c-abe2-4acc-8440-0ad407ac2983.",
+  "rca of the issue": "adjust(): rent = item['rent'] if body.rent is None. For self_pay rows item rent/CM are forced to 175/125 (not the paycheck split), so want_r/want_c = 175/125 for the untouched field and delta includes it, which leaves cash < 0 -> 422. Repro: POST /api/fin/org-ledger/adjust {key:'pc:87d9163c-...', rent:0, reason:'x'} -> 422. Fix: for the untouched field use the paycheck's current split value (sp), or compute delta only for the field in the body."
+}

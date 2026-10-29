@@ -162,3 +162,10 @@
 - finance_engine/org_ledger.py GET /api/fin/org-ledger?month=YYYY-MM. Read-only. Rows = pay week (Friday of invoice period_end) for receivable invoices (submitted/approved/paid, not voided/archived).
 - Invoiced by invoice_date; Received = non-reversed invoice payments by received_on/paid_at; Distributed = verified invoice-linked paychecks gross − rent − CM, dated pay_date or pay_period_end (verified_at is migration date). Net/Held = received − distributed.
 - Expanding a week lists residents on its invoices (rent, CM, distributed) with Received/Waiting badge (invoice paid or not). Tested iteration_262 (100%).
+
+## 2026-06 — TEA Organization Ledger v2
+- Rows = per resident per pay week (invoice rows key inv:{invoice}:{rid}; self-pay rows key pc:{pid} for verified non-invoice paychecks). Archived residents excluded everywhere. Invoiced = line_bill; received = payments prorated by line share.
+- Defaults: received invoice + no paycheck → rent 175 / CM 125; self-pay always 175/125 (unless edited); distributed clamped ≥ 0 with "short" flag.
+- Self-pay counts in every total (invoiced = received = gross). Landlord summary (follows Month/All-Time): rent owed (received invoices + self-pay) − fin_landlord_escrow debits = outstanding.
+- POST /api/fin/org-ledger/adjust {key, rent|case_management, reason}: invoice/self-pay rows with a paycheck → apply_correction on real split (only edited field; checking absorbs); no paycheck → ledger-only (fin_org_ledger_adj). Returning to the default clears the edit.
+- Tested iteration_263 + manual fixes for self-pay edits.

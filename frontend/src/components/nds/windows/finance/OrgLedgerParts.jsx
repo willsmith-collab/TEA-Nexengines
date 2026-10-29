@@ -49,7 +49,8 @@ export function OrgLedgerResidents({ rows, onSaved }) {
         {["Resident", "Invoice", "Paycheck", "Rent", "Case Mgmt", "Distributed", "Employer payment"].map((h, i) => <th key={h} className={`px-3 py-1.5 font-normal ${i > 1 && i < 6 ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((x) => (
         <tr key={x.key} data-testid={`org-ledger-res-${tid(x)}`} className="border-t border-white/5 align-top">
-          <td className="px-3 py-1.5 text-nex-silver">{x.name || "Resident"}{x.adjusted && <div className="text-[10px] text-nex-gold" title={x.adjust_note}>edited · {x.adjust_note}</div>}</td>
+          <td className="px-3 py-1.5 text-nex-silver">{x.name || "Resident"}{x.adjusted && <div className="text-[10px] text-nex-gold" title={x.adjust_note}>edited · {x.adjust_note}</div>}
+            {x.short && <div data-testid={`org-ledger-short-${tid(x)}`} className="text-[10px] text-amber-300">Pay is under rent + CM · distributed shown as $0</div>}</td>
           <td className="px-3 py-1.5 text-nex-muted">{x.invoice_number ? `#${x.invoice_number}` : "Own paycheck"} · {x.vendor || "—"}</td>
           <td className="px-3 py-1.5 text-right font-mono">{x.has_paycheck ? money(x.gross) : <span className="text-nex-muted">none yet</span>}</td>
           <td className="px-3 py-1.5 text-right"><EditAmount x={x} field="rent" onSaved={onSaved} /></td>

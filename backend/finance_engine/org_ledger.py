@@ -43,7 +43,7 @@ async def _items(db) -> list:
     vendors = {v["id"]: v.get("name") async for v in db[C["vendors"]].find({}, {"_id": 0, "id": 1, "name": 1})}
     by_id = {i["id"]: i for i in invs}
     by_short = {**{i["id"][:8].upper(): i for i in invs}, **{str(i.get("invoice_number") or "").upper(): i for i in invs}}
-    adj = {a["key"]: a async for a in db[ADJ].find({}, {"_id": 0})}
+    adj = {a["key"]: a async for a in db[ADJ].find({"cleared": {"$ne": True}}, {"_id": 0})}
     inv_pcs, self_pcs = defaultdict(list), []
     q = {"status": "verified", "archived": {"$ne": True}, "source": {"$ne": "outside_income"}, "resident_id": {"$nin": list(gone)}}
     async for p in db[C["paychecks"]].find(q, {"_id": 0, "history": 0, "legacy": 0}):
@@ -66,12 +66,12 @@ async def _items(db) -> list:
             ln, ps = lines.get((inv["id"], rid), []), inv_pcs.get((inv["id"], rid), [])
             billed = round(sum(x.get("line_bill") or 0 for x in ln), 2) or round(sum(p.get("gross_amount") or 0 for p in ps), 2)
             gross = round(sum(p.get("gross_amount") or 0 for p in ps), 2)
-            rent, cm = (_sp(ps, "rent"), _sp(ps, "case_management")) if ps else ((STD_RENT, STD_CM) if received else (0.0, 0.0))
+            base = (_sp(ps, "rent"), _sp(ps, "case_management")) if ps else ((STD_RENT, STD_CM) if received else (0.0, 0.0))
             key = f"inv:{inv['id']}:{rid}"
             a = adj.get(key)
-            rent, cm = (a.get("rent", rent), a.get("case_management", cm)) if a else (rent, cm)
+            rent, cm = (a["rent"], a["case_management"]) if a and not ps else base
             share = billed / total if total else 0
-            dist = round(gross - rent - cm, 2) if ps else 0.0
+            dist = max(round(gross - rent - cm, 2), 0.0) if ps else 0.0
             last_pay = max((d for d, _ in pays), default="")
             ev = [(_d(inv.get("invoice_date")), "invoiced", billed)] + [(d, "received", amt * share) for d, amt in pays]
             if ps:
@@ -81,15 +81,15 @@ async def _items(db) -> list:
             out.append({"key": key, "kind": "invoice", "week": _week(inv), "resident_id": rid, "name": (ln[0].get("resident_name") if ln else None) or names.get(rid),
                         "invoice_id": inv["id"], "invoice_number": inv.get("invoice_number"), "vendor": vendors.get(inv.get("vendor_id")), "billed": billed, "gross": gross,
                         "rent": round(rent, 2), "case_management": round(cm, 2), "distributed": dist, "has_paycheck": bool(ps), "paycheck_ids": [p["id"] for p in ps],
-                        "status": "received" if received else "waiting", "adjusted": bool(a), "adjust_note": (a or {}).get("reason"), "events": ev})
+                        "status": "received" if received else "waiting", "adjusted": bool(a), "base": base, "adjust_note": (a or {}).get("reason"), "events": ev})
     for p in self_pcs:
         key = f"pc:{p['id']}"
         a = adj.get(key)
-        rent, cm = (a.get("rent", STD_RENT), a.get("case_management", STD_CM)) if a else (STD_RENT, STD_CM)
+        rent, cm = (a["rent"], a["case_management"]) if a else (STD_RENT, STD_CM)
         gross, d = round(p.get("gross_amount") or 0, 2), _pc_date(p)
         wk = work_week(p)
-        dist = round(gross - rent - cm, 2)
-        out.append({"key": key, "kind": "self_pay", "week": wk.isoformat() if wk else "", "resident_id": p["resident_id"], "name": names.get(p["resident_id"]),
+        dist = max(round(gross - rent - cm, 2), 0.0)
+        out.append({"key": key, "kind": "self_pay", "base": (STD_RENT, STD_CM), "short": gross < rent + cm, "week": wk.isoformat() if wk else "", "resident_id": p["resident_id"], "name": names.get(p["resident_id"]),
                     "invoice_id": None, "invoice_number": None, "vendor": p.get("employer"), "billed": gross, "gross": gross, "rent": rent, "case_management": cm,
                     "distributed": dist, "has_paycheck": True, "paycheck_ids": [p["id"]], "status": "self_pay", "adjusted": bool(a), "adjust_note": (a or {}).get("reason"),
                     "events": [(d, "invoiced", gross), (d, "received", gross), (d, "distributed", dist), (d, "rent_owed", rent)]})
@@ -161,24 +161,27 @@ def build(db, get_user) -> APIRouter:
             pcs = await db[C["paychecks"]].find({"id": {"$in": item["paycheck_ids"]}}, {"_id": 0}).sort("pay_period_end", 1).to_list(50)
             pc, others = pcs[-1], pcs[:-1]
             sp = {k: float(v or 0) for k, v in (pc.get("split") or {}).items()}
-            want_r, want_c = round(rent - _sp(others, "rent"), 2), round(cm - _sp(others, "case_management"), 2)
+            want_r = round(rent - _sp(others, "rent"), 2) if body.rent is not None else sp.get("rent", 0)
+            want_c = round(cm - _sp(others, "case_management"), 2) if body.case_management is not None else sp.get("case_management", 0)
             if want_r < 0 or want_c < 0:
                 raise HTTPException(status_code=422, detail="That's less than the other paychecks on this row already hold")
             delta = (want_r - sp.get("rent", 0)) + (want_c - sp.get("case_management", 0))
             cash = round(sp.get("checking", 0) - delta, 2)
-            if cash < 0:
+            if cash < 0 and not (item["kind"] == "self_pay" and (rent, cm) == tuple(item["base"])):
                 raise HTTPException(status_code=422, detail=f"Not enough in this paycheck's cash in hand (${sp.get('checking', 0):,.2f}) to cover the increase")
             new = {**sp, "rent": want_r, "case_management": want_c, "checking": cash}
-            if new != sp:
+            if new != sp and cash >= 0:
                 changed = await apply_correction(db, user, pc, {"split": new}, f"TEA Organization Ledger · {reason}")
                 from .funding import evaluate  # noqa: PLC0415
                 await evaluate(db, user, item["resident_id"], "org ledger rent/CM edit")
+        real = item["kind"] == "invoice" and item["has_paycheck"]
         await db[ADJ].update_one({"key": body.key}, {"$set": {"key": body.key, "rent": rent, "case_management": cm, "reason": reason, "by": actor(user), "at": now(),
+                                                              "cleared": not real and (rent, cm) == tuple(item["base"]),
                                                               "resident_id": item["resident_id"]},
                                                      "$push": {"history": {"id": new_id(), "at": now(), "by": actor(user), "reason": reason,
                                                                            "from": {"rent": item["rent"], "case_management": item["case_management"]},
                                                                            "to": {"rent": rent, "case_management": cm}, "paycheck_changed": bool(changed)}}}, upsert=True)
-        return {"ok": True, "rent": rent, "case_management": cm, "paycheck_changed": bool(changed),
-                "note": None if changed else "No paycheck yet — saved on this ledger only"}
+        note = None if changed else ("Saved · the paycheck already matched" if item["has_paycheck"] else "No paycheck yet — saved on this ledger only")
+        return {"ok": True, "rent": rent, "case_management": cm, "paycheck_changed": bool(changed), "note": note}
 
     return r
