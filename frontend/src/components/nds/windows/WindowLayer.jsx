@@ -82,6 +82,7 @@ import FixGuidedContent from "@/components/nds/windows/FixGuidedContent";
 import DocsCenterContent from "@/components/nds/windows/DocsCenterContent";
 import DocsFieldsContent from "@/components/nds/windows/DocsFieldsContent";
 import SchAuditContent from "@/components/nds/windows/SchAuditContent";
+import SchAvailabilityContent from "@/components/nds/windows/SchAvailabilityContent";
 import SessionContent from "@/components/nds/windows/session/SessionContent";
 import { usePublishWindows } from "@/lib/allyContext";
 import { GrantReportContent, GrantTileContent } from "@/components/nds/grants/GrantWindows";
@@ -160,6 +161,7 @@ export const KIND_MAP = {
   sch_task_form: { Content: SchTaskFormWindow, kicker: "// SCHEDULER · DAY TASK" },
   sch_conflicts: { Content: SchConflictsContent, kicker: "// SCHEDULER · CONFLICTS & OVERRIDES" },
   sch_audit: { Content: SchAuditContent, kicker: "// SCHEDULER · AUDIT LOG" },
+  sch_availability: { Content: SchAvailabilityContent, kicker: "// SCHEDULER · AVAILABILITY" },
   grant_report: { Content: GrantReportContent, kicker: "// GRANTS · FUNDER REPORT" },
   grant_tile: { Content: GrantTileContent, kicker: "// GRANTS · FUNDER OUTCOMES" },
 };
