@@ -5,6 +5,7 @@ import { errMsg } from "@/lib/residentApi";
 import { showApi } from "./showKit";
 import ShowcasePlayer from "./ShowcasePlayer";
 import VoicePicker from "./VoicePicker";
+import PublicLinks from "./PublicLinks";
 
 const mins = (s) => Math.round(s.scenes.reduce((a, x) => a + x.say.split(" ").length, 0) / 150 + s.scenes.length * 0.05);
 
@@ -48,6 +49,7 @@ export default function ShowcaseLauncher() {
           </div>
         </section>
       ))}
+      <PublicLinks segments={show.segments} />
       {play && <ShowcasePlayer show={show} segIdx={play} onExit={() => setPlay(null)} />}
     </div>
   );
