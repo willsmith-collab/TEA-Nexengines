@@ -16,9 +16,10 @@ from finance_engine.savings import build as build_savings
 
 from .common import C, new_id, now
 from .lp_common import ep, resident_actor, staff_resident, token_resident
-from .portal import staff_stamp
+from .portal import acting_staff, staff_stamp
 
 EXPENSES = "fin_resident_expenses"
+REVIEW_MSG = "Your balance is being reviewed by your case manager. Check back soon."
 EXPENSE_CATEGORIES = ("food", "transportation", "phone", "clothing", "hygiene", "medical", "debt", "family", "entertainment", "other")
 
 
@@ -45,8 +46,45 @@ class ExpenseIn(BaseModel):
     spent_on: Optional[str] = None
 
 
+class FinReviewIn(BaseModel):
+    on: bool
+
+
+def under_review(res: dict) -> bool:
+    """Resident sees no money while staff review their balance; staff sessions still see everything."""
+    return bool(res.get("financial_review")) and not acting_staff()
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/lp", tags=["life-pass-money"])
+
+    async def money_resident(token: Optional[str]) -> dict:
+        res = await token_resident(db, token)
+        if under_review(res):
+            raise HTTPException(status_code=423, detail=REVIEW_MSG)
+        return res
+
+    @r.get("/portal/resident/financial-review")
+    async def review_status(token: Optional[str] = None):
+        res = await token_resident(db, token)
+        return {"on": under_review(res), "staff_view": bool(res.get("financial_review") and acting_staff()), "message": REVIEW_MSG}
+
+    @r.get("/residents/{rid}/financial-review")
+    async def review_get(rid: str, user=Depends(get_user)):
+        await staff_resident(db, user, rid)
+        res = await db[C["residents"]].find_one({"id": rid}, {"_id": 0, "financial_review": 1, "financial_review_at": 1, "financial_review_by": 1})
+        return {"on": bool(res.get("financial_review")), "at": res.get("financial_review_at"), "by": res.get("financial_review_by")}
+
+    @r.put("/residents/{rid}/financial-review")
+    async def review_set(rid: str, body: FinReviewIn, user=Depends(get_user)):
+        await staff_resident(db, user, rid)
+        from .access import history_entry  # noqa: PLC0415
+        from .common import actor  # noqa: PLC0415
+        old = await db[C["residents"]].find_one({"id": rid}, {"_id": 0, "financial_review": 1})
+        await db[C["residents"]].update_one({"id": rid}, {"$set": {"financial_review": body.on, "financial_review_at": now(), "financial_review_by": actor(user)},
+                                                        "$push": {"history": history_entry(user, "financial_review", bool(old.get("financial_review")), body.on,
+                                                                                           "Financial review turned on" if body.on else "Financial review turned off")}})
+        return await review_get(rid, user)
     pay, sav = build_paychecks(db, get_user), build_savings(db, get_user)
     submit_paycheck, submit_request = ep(pay, "submit_paycheck"), ep(sav, "submit_request")
     owed_create = ep(build_owed(db, get_user), "create_one")
@@ -78,7 +116,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/portal/resident/financials/paycheck-prefill")
     async def paycheck_prefill(token: Optional[str] = None):
-        res = await token_resident(db, token)
+        res = await money_resident(token)
         return {"prefill": await _prefill(res["id"])}
     approve, deny, void = ep(sav, "approve_request"), ep(sav, "deny_request"), ep(sav, "void_request")
 
@@ -97,7 +135,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/portal/resident/financials/v2")
     async def overview(token: Optional[str] = None):
-        res = await token_resident(db, token)
+        res = await money_resident(token)
         bal = await derive_balances(res["id"], db)
         reqs, exp = await _requests(res["id"]), await _expenses(res["id"])
         return {"balances": bal, "savings": bal["savings"], "checking": bal["checking"], "loan": bal["loan"],
@@ -106,7 +144,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/portal/resident/savings")
     async def savings(token: Optional[str] = None):
-        res = await token_resident(db, token)
+        res = await money_resident(token)
         bal = await derive_balances(res["id"], db)
         reqs = await _requests(res["id"])
         pending = round(sum(x["amount"] for x in reqs if x["status"] == "pending"), 2)
@@ -116,13 +154,13 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/portal/resident/financials/paychecks")
     async def paychecks(token: Optional[str] = None):
-        res = await token_resident(db, token)
+        res = await money_resident(token)
         rows = await _paychecks(res["id"])
         return {"paychecks": rows, "rows": rows}
 
     @r.post("/portal/resident/financials/paychecks", status_code=201)
     async def report_paycheck(body: PaycheckAppIn, token: Optional[str] = None):
-        res = await token_resident(db, token)
+        res = await money_resident(token)
         if body.line_id:
             doc = await _from_invoice(res, body)
             doc.pop("history", None)
@@ -138,13 +176,13 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/portal/savings/withdrawal-history")
     async def withdrawal_history(token: Optional[str] = None):
-        res = await token_resident(db, token)
+        res = await money_resident(token)
         rows = await _requests(res["id"])
         return {"requests": rows, "rows": rows}
 
     @r.post("/portal/savings/request-withdrawal", status_code=201)
     async def request_withdrawal(body: WithdrawIn, token: Optional[str] = None):
-        res = await token_resident(db, token)
+        res = await money_resident(token)
         info = await savings(token)
         if round(body.amount, 2) > info["available"]:
             raise HTTPException(status_code=422, detail=f"You can request up to ${info['available']:,.2f} right now")
@@ -155,13 +193,13 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/portal/resident/financials/expenses")
     async def expenses(token: Optional[str] = None):
-        res = await token_resident(db, token)
+        res = await money_resident(token)
         rows = await _expenses(res["id"])
         return {"expenses": rows, "rows": rows, "this_month_total": _month_total(rows), "categories": list(EXPENSE_CATEGORIES)}
 
     @r.post("/portal/resident/financials/expenses", status_code=201)
     async def add_expense(body: ExpenseIn, token: Optional[str] = None):
-        res = await token_resident(db, token)
+        res = await money_resident(token)
         if body.category not in EXPENSE_CATEGORIES:
             raise HTTPException(status_code=422, detail=f"category must be one of {list(EXPENSE_CATEGORIES)}")
         try:
@@ -175,7 +213,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.delete("/portal/resident/financials/expenses/{xid}")
     async def delete_expense(xid: str, token: Optional[str] = None):
-        res = await token_resident(db, token)
+        res = await money_resident(token)
         out = await db[EXPENSES].update_one({"id": xid, "resident_id": res["id"], "deleted": {"$ne": True}}, {"$set": {"deleted": True, "deleted_at": now()}})
         if not out.modified_count:
             raise HTTPException(status_code=404, detail="Expense not found")

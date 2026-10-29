@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Banknote, History, PiggyBank, Receipt } from "lucide-react";
+import { Banknote, History, Hourglass, PiggyBank, Receipt } from "lucide-react";
 import { lpApi, lpErr, money, day, card, h2, input, btn, ghost } from "@/components/portal/lp/lpApi";
 import { PortalScreen, Tile } from "@/components/portal/lp/PortalScreen";
 
@@ -155,14 +155,29 @@ function Expenses({ api, d, onDone }) {
   );
 }
 
+function ReviewHold({ message }) {
+  return (
+    <div data-testid="money-review-hold" className={`${card} flex flex-col items-center text-center gap-3 py-10 px-6`}>
+      <span className="h-14 w-14 grid place-items-center rounded-full bg-white/5 ring-1 ring-white/10"><Hourglass className="h-6 w-6 text-white/60" /></span>
+      <p data-testid="money-review-message" className="text-white/80 text-base leading-relaxed max-w-xs">{message || "Your balance is being reviewed by your case manager. Check back soon."}</p>
+    </div>
+  );
+}
+
 export default function MoneyTab({ token }) {
   const api = lpApi(token);
   const [s, setS] = useState(null);
   const [screen, setScreen] = useState(null);
-  const load = useCallback(() => Promise.all([
-    api.get("/portal/resident/financials/v2"), api.get("/portal/resident/savings"), api.get("/portal/resident/financials/paychecks"), api.get("/portal/resident/financials/expenses"),
-  ]).then(([o, sv, p, x]) => setS({ o, sv, p: p.paychecks, x })).catch((e) => toast.error(lpErr(e))), [token]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [review, setReview] = useState(null);
+  const load = useCallback(() => api.get("/portal/resident/financial-review").then((rv) => {
+    setReview(rv);
+    if (rv.on) return null;
+    return Promise.all([
+      api.get("/portal/resident/financials/v2"), api.get("/portal/resident/savings"), api.get("/portal/resident/financials/paychecks"), api.get("/portal/resident/financials/expenses"),
+    ]).then(([o, sv, p, x]) => setS({ o, sv, p: p.paychecks, x }));
+  }).catch((e) => (e?.response?.status === 423 ? setReview({ on: true, message: e.response.data?.detail }) : toast.error(lpErr(e)))), [token]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
+  if (review?.on) return <ReviewHold message={review.message} />;
   if (!s) return <p className="text-white/50 text-sm">Loading your money…</p>;
   const close = () => setScreen(null);
   const SCREENS = {
@@ -174,6 +189,7 @@ export default function MoneyTab({ token }) {
   const pending = s.p.filter((p) => p.status === "pending_verification").length;
   return (
     <div className="space-y-4" data-testid="tab-money">
+      {review?.staff_view && <p data-testid="money-review-staff-note" className="text-[11px] px-3 py-2 rounded-lg bg-amber-400/15 text-amber-200 border border-amber-300/30">Staff view · Financial Review is on, so the resident sees a holding message here.</p>}
       <Balances d={s.o} />
       <div className="grid grid-cols-2 gap-2">
         <Tile icon={Banknote} label="Log paycheck" sub="Put every dollar where it goes" accent onClick={() => setScreen("paycheck")} testid="money-tile-paycheck" />

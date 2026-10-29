@@ -13,6 +13,7 @@ import { ComingUp } from "@/components/nds/windows/finance/ExpectedPaychecks";
 import { DuesResident } from "@/components/nds/windows/finance/flow/Dues";
 import { reApi } from "@/lib/residentApi";
 import { BulkBar, RowTools } from "@/components/nds/windows/resident/RowTools";
+import FinancialReviewToggle from "@/components/nds/windows/resident/FinancialReviewToggle";
 import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
 import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
 import { CardTile } from "@/components/nds/windows/resident/ResidentCards";
@@ -249,6 +250,7 @@ export default function FinancialTab({ resident, focus }) {
   const active = CARDS.find((c) => c[0] === open);
   return (
     <div data-testid="financial-tab" className="space-y-6">
+      {staffish && <FinancialReviewToggle rid={resident.id} />}
       {sa && <p className="text-[11px] text-nex-muted">Super admins can edit, archive or permanently delete any money line here. Archiving takes it out of balances; unarchiving puts it back.</p>}
       <div data-testid="financial-balances" className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-4">
         {BUCKETS.map(([k, l]) => <BalanceTile key={k} k={k} label={l} v={d.balances[k]} />)}
