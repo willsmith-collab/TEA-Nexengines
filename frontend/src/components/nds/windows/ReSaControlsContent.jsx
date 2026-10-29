@@ -13,10 +13,11 @@ import { useAuth } from "@/lib/auth";
 import { ResidentContactList } from "@/components/nds/windows/resident/contacts/ResidentContactList";
 import { AccessMatrix } from "@/components/nds/windows/resident/access/AccessMatrix";
 import { MyAccess } from "@/components/nds/windows/resident/access/MigrationReport";
-import { Grid3x3, CopyX } from "lucide-react";
+import { Grid3x3, CopyX, Clapperboard } from "lucide-react";
+import ShowcaseLauncher from "@/components/nds/windows/showcase/ShowcaseLauncher";
 import { DuplicateRecords } from "@/components/nds/windows/resident/dupes/DuplicateRecords";
 
-const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"], ["roles", "Roles"], ["contacts", "Resident Contact List"], ["access", "Access matrix"], ["dupes", "Duplicate Records"]];
+const TABS = [["residents", "Residents"], ["agreement", "Agreement audit"], ["intake", "Intake audit"], ["staff", "Staff access"], ["roles", "Roles"], ["contacts", "Resident Contact List"], ["access", "Access matrix"], ["dupes", "Duplicate Records"], ["showcase", "Platform Showcase"]];
 
 export default function ReSaControlsContent() {
   const isSuper = useIsSuper();
@@ -62,6 +63,7 @@ export default function ReSaControlsContent() {
     { id: "dupes", tone: "data", icon: CopyX, desc: "Possible duplicate residents, files, notes, check-ins, staff and partners — compare and hard delete" },
     { id: "access", tone: "system", icon: Grid3x3, desc: "Per-person See / Edit for every card, staff and partners" },
     { id: "contacts", tone: "people", icon: Contact, desc: "Pick residents and download name, date of birth, phone, property and status as CSV or PDF" },
+    { id: "showcase", tone: "content", icon: Clapperboard, desc: "Cinematic, narrated presentation of every engine and a resident impact story — for investor and leadership meetings" },
   ].map((c) => ({ ...c, label: TABS.find(([k]) => k === c.id)[1] }));
   return (
     <div data-testid="sa-controls-content" className="flex flex-col h-full">
@@ -73,7 +75,7 @@ export default function ReSaControlsContent() {
         {ct.deck && <CardDeck testid="sa-cards" items={cards} onOpen={setTab} />}
         {ct.compact && !ct.deck && <CardsBack testid="sa-cards-back" className="" label={TABS.find(([k]) => k === tab)[1]} onClick={ct.close} />}
         {!ct.deck && <>
-        {!["staff", "roles", "contacts", "access", "dupes"].includes(tab) && <ArchiveViewChips prefix="sa-residents" view={view} setView={setView} counts={countViews(all)} size="sm" />}
+        {!["staff", "roles", "contacts", "access", "dupes", "showcase"].includes(tab) && <ArchiveViewChips prefix="sa-residents" view={view} setView={setView} counts={countViews(all)} size="sm" />}
         {tab === "residents" && (
           <ul data-testid="sa-residents" className="divide-y divide-white/5 border border-white/5 rounded-sm">
             {rows.map((r) => (
@@ -105,6 +107,7 @@ export default function ReSaControlsContent() {
         {tab === "contacts" && <ResidentContactList />}
         {tab === "access" && <AccessMatrix />}
         {tab === "dupes" && <DuplicateRecords />}
+        {tab === "showcase" && <ShowcaseLauncher />}
         </>}
       </div>
     </div>
