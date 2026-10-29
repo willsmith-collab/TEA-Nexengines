@@ -77,6 +77,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.put("/residents/{rid}/financial-review")
     async def review_set(rid: str, body: FinReviewIn, user=Depends(get_user)):
+        if user.get("role") in ("partner_user", "resident"):
+            raise HTTPException(status_code=403, detail="Only staff can change Financial Review")
         await staff_resident(db, user, rid)
         from .access import history_entry  # noqa: PLC0415
         from .common import actor  # noqa: PLC0415

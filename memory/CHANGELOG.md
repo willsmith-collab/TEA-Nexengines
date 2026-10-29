@@ -153,3 +153,7 @@
 - Review: fin_pc_truth rows (open/reviewed/cleared, gross_gap flag) → Problems Inbox code paycheck_superseded with Fix-it flow (Looks right / Keep). API: GET /api/fin/pc-truth, POST /run (SA), /{cid}/reviewed, /{cid}/keep/{pid}.
 - Preview run: 43 weeks resolved (27 belong to archived residents, shown with "(archived)"). Tested iteration_260 (100%).
 - Known: legacy imports often have unlinked savings/checking rows (only linked rows can be hidden).
+
+## 2026-06 — Financial Review toggle
+- re_residents.financial_review (+_at/_by, history). Staff toggle at top of resident Financial card (FinancialReviewToggle.jsx) → PUT/GET /api/lp/residents/{rid}/financial-review (partners/residents 403).
+- While on: every resident-token money endpoint in lifepass_money.py returns 423 with "Your balance is being reviewed by your case manager. Check back soon."; MoneyTab shows ReviewHold. Staff portal sessions (embedded Life Pass card) bypass and show real figures + staff note. Tested iteration_261 (100%).

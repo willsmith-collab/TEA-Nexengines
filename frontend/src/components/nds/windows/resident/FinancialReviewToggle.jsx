@@ -22,7 +22,7 @@ export default function FinancialReviewToggle({ rid }) {
       <input type="checkbox" checked={d.on} disabled={busy} onChange={(e) => set(e.target.checked)} data-testid="financial-review-checkbox" className="h-5 w-5 accent-[#d4a017]" />
       <EyeOff className={`h-4 w-4 shrink-0 ${d.on ? "text-amber-300" : "text-nex-muted"}`} />
       <span className="text-sm text-nex-silver font-semibold">Financial Review</span>
-      <span data-testid="financial-review-status" className="text-xs text-nex-muted min-w-0">
+      <span data-testid="financial-review-status" className={`text-xs min-w-0 ${d.on ? "text-amber-200" : "text-nex-muted"}`}>
         {d.on ? `On · resident sees "being reviewed" instead of money${d.by?.name ? ` · by ${d.by.name}` : ""}` : "Off · resident sees their live money"}
       </span>
     </label>

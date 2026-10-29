@@ -1,0 +1,33 @@
+{
+  "summary": "Tested the Financial Review toggle end to end. Backend: 25 of 25 pytest pass, 1 skipped (the qa.partner PIN is retired, so that sign-in test skips; partner checks run with minted JWTs instead). Covered: SA PUT/GET of /api/lp/residents/{rid}/financial-review (on/at/by set); the resident-token GET /api/lp/portal/resident/financial-review returns on:true, staff_view:false and the message; with the toggle ON, all money endpoints for the resident token return 423 with the exact message (financials/v2, savings, financials/paychecks, financials/expenses, paycheck-prefill, withdrawal-history, POST request-withdrawal, POST paychecks, POST expenses); /me, /roadmap and /milestones show no money fields; with the toggle OFF every money endpoint returns 200 and v2 has balances; bad body gives 422, unknown resident 404, no auth 401/403; plain staff (minted JWT, on a TEST resident) can toggle (200); an unassigned partner gets 404; an assigned partner gets 403 on PUT. UI: the SA Financial card shows the toggle. Turning it ON shows the toast 'Financial Review on · Life Pass money hidden', the status changes to 'On · ... by QA Super Admin', and the state is kept after reload. The admin balances are still shown. The resident Life Pass at 390px shows only money-review-hold with the exact message: 0 tiles, no balances, no $ figures on the Home, Program or More tabs. The staff-embedded Life Pass iframe shows the real balances, 4 tiles and money-review-staff-note. Turning it OFF shows the toast and the status flips. The resident Money tab shows balances and 4 tiles again. The toggle was left OFF, and the rp_ token still works.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/lp/residents/{rid}/financial-review", "issue": "No explicit staff-only role check. staff_resident() only scopes residents, so a partner_user assigned to the resident is blocked today only by card_access ('Read only on this card' 403). If an SA gives a partner write access on that card, the partner could toggle Financial Review. An assigned partner can also GET the review state (200)."},
+      {"endpoint": "GET /api/lp/residents/{rid}/financial/expenses", "issue": "This is an existing issue, not new in this change. An assigned partner_user with no Finance card gets 200 with the resident's expense amounts, because /api/lp is not in PARTNER_BLOCKED, unlike /api/fin."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin Financial card · financial-review-toggle", "issues": ["The status text (text-nex-muted, xs) is low contrast on the amber-tinted ON background. Consider amber-200 when ON."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_financial_review_toggle.py", "/app/backend/tests/test_financial_review_roles.py", "/app/test_reports/pytest/pytest_fin_review.xml"],
+  "action_items": [
+    "Optional hardening: in review_set (and maybe review_get), reject role == 'partner_user' with 403 instead of relying on card_access.",
+    "Optional: add /api/lp/residents/ to the partner money block, or check for a cap_fin card, so partners without a Finance card can't read expenses."
+  ],
+  "critical_code_review_comments": [
+    "under_review() uses acting_staff() correctly, so the staff iframe session sees real figures and resident tokens get 423. The MoneyTab 423 fallback is good.",
+    "MoneyTab only checks the review state when it mounts. If staff turn the review on while the resident has the Money tab open, the resident keeps seeing figures until the tab remounts. This is acceptable.",
+    "FinancialReviewToggle: if the GET fails, it quietly shows OFF ({on:false}). That can mislead staff when the review is actually ON. Better to show an error state."
+  ],
+  "updated_files": ["/app/backend/tests/test_financial_review_toggle.py", "/app/backend/tests/test_financial_review_roles.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None kept. A temporary par_assignments doc TEST_finreview_asg was created and deleted. The staff-toggle test runs on archived TEST_Fin resident 2cf21d2a-... and cleans up after itself. Two early history entries on Rebecca from the minted staff JWT (andrew.m) were removed, and financial_review_by was restored to QA SA.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with -n 0 (xdist breaks the ON→OFF order): cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_financial_review_toggle.py tests/test_financial_review_roles.py -n 0 -p no:randomly. The toggle test leaves Rebecca's review OFF. test-video-qa-0001 no longer exists. qa.partner PIN 123456 fails ('Too many wrong PINs' / retired), so use minted JWTs for par-355712ac-... (an active partner). UI: /admin/login → Staff → signin-* → /admin/w/campus_residents → campus-resident-row-{rid} → resident-card-financial → financial-review-checkbox."
+}
