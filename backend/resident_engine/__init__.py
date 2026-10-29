@@ -11,7 +11,7 @@ __all__ = ["build_resident_engine", "startup"]
 
 def build_resident_engine(db, get_current_user, send_sms=None) -> list[APIRouter]:
     return [sanctuary.build(db, get_current_user, send_sms), memos.build(db, get_current_user, send_sms),
-            lifepass_staff.build(db, get_current_user, send_sms)] + [m.build(db, get_current_user) for m in
+            lifepass_staff.build(db, get_current_user, send_sms), showcase.build_public(db)] + [m.build(db, get_current_user) for m in
             (card_summary, baseline, welcome, impact_flow, checkin_board, triage, resident_dashboard, hw_ai, residents, intake, case_notes, check_ins, conduct, phase_history, documents, properties, pillars, pillar_board, reviews, lifepass, lifepass_portal, lifepass_calendar, lifepass_money, lifepass_house, lessons, lesson_voice, portal,
              intake_v2, weekly_checkins, sa_controls, archive, vocation_track, mistakes, welcome_video, stabilization, ged, showcase)]
 

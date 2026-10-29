@@ -169,3 +169,7 @@
 - Self-pay counts in every total (invoiced = received = gross). Landlord summary (follows Month/All-Time): rent owed (received invoices + self-pay) − fin_landlord_escrow debits = outstanding.
 - POST /api/fin/org-ledger/adjust {key, rent|case_management, reason}: invoice/self-pay rows with a paycheck → apply_correction on real split (only edited field; checking absorbs); no paycheck → ledger-only (fin_org_ledger_adj). Returning to the default clears the edit.
 - Tested iteration_263 + manual fixes for self-pay edits.
+
+## 2026-06 — Public "Watch the Platform"
+- Button (components/WatchPlatformButton.jsx) next to "See it live" in the public hero — live "/" renders legacy/components/Hero.jsx (also added to pages/HomePage.jsx hero). Opens ShowcasePlayer full-screen (all 12 segments) with publicShowApi.
+- Backend resident_engine/showcase.py build_public: GET /api/public/showcase, GET /api/public/showcase/audio/{seg}/{scene} — no auth; daily frozen snapshot (db.showcase_public, aggregates only + model resident) so narration is recorded once per day (background pre-record on refresh). Uses the SA-selected voice.

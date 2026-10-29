@@ -266,3 +266,49 @@ def build(db, get_user) -> APIRouter:
         return {"ok": True}
 
     return r
+
+
+async def public_snapshot(db) -> dict:
+    """Once-a-day frozen copy of the numbers and script, so public narration is recorded once and replayed."""
+    today = date.today().isoformat()
+    snap = await db.showcase_public.find_one({"key": "snapshot"}, {"_id": 0})
+    if snap and snap.get("day") == today:
+        return snap
+    _cache.pop("live", None)
+    d = await live(db)
+    snap = {"key": "snapshot", "day": today, "data": d, "segments": await script(db, d), "voice": await voice_of(db)}
+    await db.showcase_public.replace_one({"key": "snapshot"}, snap, upsert=True)
+    if not _cache.get("public_rec") == today:
+        _cache["public_rec"] = today
+
+        async def rec():
+            for s in snap["segments"]:
+                for sc in s["scenes"]:
+                    try:
+                        await speak(db, sc["say"], snap["voice"])
+                    except Exception as e:  # noqa: BLE001
+                        log.warning("public showcase narration failed: %s", e)
+        asyncio.get_event_loop().create_task(rec())
+    return snap
+
+
+def build_public(db) -> APIRouter:
+    r = APIRouter(prefix="/public/showcase", tags=["platform-showcase-public"])
+
+    @r.get("")
+    async def public_show():
+        s = await public_snapshot(db)
+        return {"data": s["data"], "segments": s["segments"], "voice": s["voice"].title(), "day": s["day"]}
+
+    @r.get("/audio/{seg}/{scene}")
+    async def public_audio(seg: int, scene: int):
+        s = await public_snapshot(db)
+        try:
+            if seg < 0 or scene < 0:
+                raise IndexError
+            text = s["segments"][seg]["scenes"][scene]["say"]
+        except IndexError:
+            raise HTTPException(status_code=404, detail="No such scene") from None
+        return Response(await speak(db, text, s["voice"]), media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=3600"})
+
+    return r

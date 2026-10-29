@@ -11,6 +11,11 @@ export const showApi = {
   audio: (seg, scene) => axios.get(`${BASE}/audio/${seg}/${scene}`, { headers: headers(), responseType: "blob", timeout: 120000 }).then((r) => URL.createObjectURL(r.data)),
 };
 
+export const publicShowApi = {
+  get: () => axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/public/showcase`).then((r) => r.data),
+  audio: (seg, scene) => axios.get(`${process.env.REACT_APP_BACKEND_URL}/api/public/showcase/audio/${seg}/${scene}`, { responseType: "blob", timeout: 120000 }).then((r) => URL.createObjectURL(r.data)),
+};
+
 const MONEY = new Set(["savings_total", "avg_gross"]);
 const fmtNum = (k, v) => (typeof v !== "number" ? v : MONEY.has(k) ? `$${v.toLocaleString()}` : v.toLocaleString());
 

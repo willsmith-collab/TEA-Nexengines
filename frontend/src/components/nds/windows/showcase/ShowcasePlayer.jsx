@@ -35,7 +35,7 @@ function Caption({ text, t, dur }) {
   );
 }
 
-export default function ShowcasePlayer({ show, segIdx, onExit }) {
+export default function ShowcasePlayer({ show, segIdx, onExit, api = showApi }) {
   const queue = useMemo(() => segIdx.flatMap((si) => [{ si, card: true }, ...show.segments[si].scenes.map((_, ci) => ({ si, ci }))]), [show, segIdx]);
   const [at, setAt] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -53,7 +53,7 @@ export default function ShowcasePlayer({ show, segIdx, onExit }) {
   const scene = item.card ? null : seg.scenes[item.ci];
   const key = (q) => `${q.si}-${q.ci}`;
   const fetchUrl = (q) => {
-    if (q && !q.card && !urls.current[key(q)]) urls.current[key(q)] = showApi.audio(q.si, q.ci).catch(() => showApi.audio(q.si, q.ci)).catch(() => null);
+    if (q && !q.card && !urls.current[key(q)]) urls.current[key(q)] = api.audio(q.si, q.ci).catch(() => api.audio(q.si, q.ci)).catch(() => null);
     return q && !q.card ? urls.current[key(q)] : null;
   };
   const atRef = useRef(0);

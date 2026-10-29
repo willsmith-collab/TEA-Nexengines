@@ -8,6 +8,7 @@ import { TeaWordmark } from "@/components/TeaWordmark";
 import { TeaLogo } from "@/components/TeaLogo";
 import { Link } from "react-router-dom";
 import { Editable } from "@/lib/editable";
+import WatchPlatformButton from "@/components/WatchPlatformButton";
 import {
   HeartHandshake, ArrowRight, Play, Heart, Users, Briefcase, Columns3, Home,
   ArrowUpRight, Building2, HandCoins, Receipt, ClipboardList, ShieldCheck,
@@ -163,6 +164,8 @@ const Hero = () => (
             style={{ background: C.gold, color: C.ink, boxShadow: `0 10px 30px ${C.gold}4D` }}>
             <Play className="h-4 w-4 fill-current" /> See it live <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </a>
+          <WatchPlatformButton className="group inline-flex items-center gap-2.5 bg-transparent border px-8 py-4 rounded-full font-semibold tracking-tight text-base backdrop-blur-sm transition-all hover:bg-white/10 hover:scale-[1.02] disabled:opacity-70"
+            style={{ borderColor: C.gold, color: C.gold }} />
         </div>
 
         <div data-testid="hero-tag-row" className="mt-10 flex flex-wrap items-center gap-x-7 gap-y-3 tea-mono text-[10px] tracking-[0.25em] uppercase text-white/70">
