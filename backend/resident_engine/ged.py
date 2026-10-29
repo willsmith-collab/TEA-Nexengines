@@ -83,7 +83,7 @@ async def generate(db, lid: str) -> dict:
     hit = await db[L].find_one({"id": lid}, {"_id": 0})
     if hit:
         return hit
-    subject, n = lid.rsplit("-", 1)
+    subject, _, n = lid.rpartition("-")
     if subject not in TOPICS or not n.isdigit() or not 1 <= int(n) <= len(TOPICS[subject]):
         raise HTTPException(status_code=404, detail="Lesson not found")
     async with _locks.setdefault(lid, asyncio.Lock()):
@@ -132,7 +132,7 @@ def summary(p: dict) -> dict:
     ls = p.get("lessons") or {}
     lessons = {k: [{**x, "segments": {s: bool((ls.get(x["id"]) or {}).get(f"{s}_at")) for s in ("learn", "try", "prove")},
                     "done": bool((ls.get(x["id"]) or {}).get("completed_at")), "prove_score": (ls.get(x["id"]) or {}).get("prove_score")} for x in lessons_for(k)] for k in ORDER}
-    fs = [s for s in p.get("scores") or [] if s["subject"] == focus]
+    fs = sorted([s for s in p.get("scores") or [] if s["subject"] == focus], key=lambda x: (x.get("taken_on") or "", x.get("at") or ""))
     auto = [lp_done, bool(focus), bool(focus) and all(x["done"] for x in lessons[focus]),
             len(fs) >= 2 and any(s["score"] >= 145 for s in fs[1:]), bool(p.get("ready"))]
     ms = p.get("milestones") or {}
@@ -161,6 +161,11 @@ def build(db, get_user) -> APIRouter:
         if body.subject not in SUBJECTS:
             raise HTTPException(status_code=422, detail="Unknown subject")
         when = body.taken_on or date.today().isoformat()
+        try:
+            if date.fromisoformat(when[:10]) > date.today():
+                raise HTTPException(status_code=422, detail="The test date can't be in the future")
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Use a real test date") from None
         await save(rid, {}, {"scores": {"id": uuid.uuid4().hex, "subject": body.subject, "score": body.score, "taken_on": when[:10], "entered_by": who, "at": now()}})
 
     @r.get("/lp/portal/resident/ged")
@@ -267,6 +272,8 @@ def build(db, get_user) -> APIRouter:
     @r.put("/re/residents/{rid}/ged/ready")
     async def ready(rid: str, body: FlagIn, user=Depends(get_user)):
         res = await resident_for(db, user, rid)
+        if body.done and not summary(await progress(db, rid))["ready_eligible"]:
+            raise HTTPException(status_code=409, detail="A 145+ practice score is needed before flagging ready for the official exam")
         await save(rid, {"ready": {"at": now(), "by": actor(user)} if body.done else None})
         await db[C["residents"]].update_one({"id": rid}, {"$push": {"history": history_entry(user, "ged_ready", None, body.done,
                                                                                                "Ready for the official GED exam" if body.done else "GED ready flag removed")}})

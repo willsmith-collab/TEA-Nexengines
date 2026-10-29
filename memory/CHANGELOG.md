@@ -119,3 +119,9 @@
 - Life Pass: home banner (home-roadmap-banner) → Program > Homework shows RoadmapTasks.jsx; Homework tile counts roadmaps.
 - Staff RoadmapTab: ansText normalizer fixes '[object Object]' (all 52 saved answers were {value,…}); 'Resend roadmap' button per open stage. 'Edit roadmap answers' unchanged (still baseline scores only).
 - Tested: iteration_255 (100% backend + frontend).
+
+## 2026-06 · GED Pathway (Life Pass module)
+- Per-resident opt-in: re_residents.ged_enabled (super admin toggle "GED Pathway enabled" on the staff GED Pathway card; history logged). Off → tile hidden, portal endpoints 404.
+- Backend `resident_engine/ged.py`: ged_progress (launchpad, scores[], lessons{}, milestones{}, ready), ged_lessons (12 AI lessons, gpt-6-luna, generated on demand + background warm). Endpoints /api/lp/portal/resident/ged[/launchpad/{part}|/scores|/lessons/{lid}|/lessons/{lid}/segment|/audio/{key}] and /api/re/residents/{rid}/ged[/enabled|/scores|/milestones/{n}|/ready]. Ready flag requires a 145+ score (409). Voice: OpenAI tts-1-hd "echo" (soft male), cached in object storage nex-engines/ged/.
+- Frontend `components/portal/lp/ged/*`: Launchpad (5 question types, TI-30XS-style calculator on exact fractions, charts/main idea), Baseline (bands red/yellow/green, strongest first), Study Roadmap (5 steps), 5+5+5 lesson player with per-segment save + resume. Staff `resident/GedTab.jsx` + card summary.
+- Tested: iteration_256 (all flows pass; fixed: server 145+ ready check, bad lesson id 404, future test date 422, Prove double-tap, saved prove score on reopen, Launchpad busy state, local date default).

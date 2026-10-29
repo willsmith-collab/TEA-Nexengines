@@ -16,7 +16,10 @@ const PARTS = [
 
 export default function Launchpad({ d, api, voice, onChange }) {
   const [open, setOpen] = useState(null);
+  const [busy, setBusy] = useState(false);
   const finish = async (k) => {
+    if (busy) return;
+    setBusy(true);
     try {
       const s = await api.post(`/portal/resident/ged/launchpad/${k}`);
       onChange(s);
@@ -24,6 +27,7 @@ export default function Launchpad({ d, api, voice, onChange }) {
       voice.play(s.launchpad_done ? "launchpad_done" : "right");
       toast.success("Part complete");
     } catch (e) { toast.error(lpErr(e)); }
+    setBusy(false);
   };
   const cur = PARTS.find((p) => p[0] === open);
   return (
@@ -42,6 +46,7 @@ export default function Launchpad({ d, api, voice, onChange }) {
         );
       })}
       {cur && <PortalScreen title={cur[1]} onBack={() => setOpen(null)} testid={`ged-screen-${cur[0]}`}>
+        {busy && <p data-testid="ged-lp-saving" className="text-base text-white/70">Saving…</p>}
         {React.createElement(cur[4], { voice, onDone: () => finish(cur[0]) })}
       </PortalScreen>}
     </div>

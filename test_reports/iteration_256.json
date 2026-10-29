@@ -1,0 +1,41 @@
+{
+  "summary": "GED Pathway end-to-end. Backend: 15 pytest checks, 13 pass. Failures: (1) the server does not enforce the 145+ rule for the ready flag, (2) GET /lessons/<id> with no dash returns 500. Frontend Life Pass at 390px: tile gating, home with stepbar and 3 areas, Launchpad Parts 1-3 (all 5 question types, all 7 calculator tasks: 7/8, 0.875, -6+10=4, SYNTAX ERROR, sqrt144=12, 2^5=32, (-3)^2=9), all 3 chart items, done marks, Baseline add/order/colors/focus badge, Study steps, lesson Learn→Try→Prove with resume at the right segment, green check and prove score. All passed. Staff desktop: GED card, toggle, focus, ready flag on/off, add score re-orders subjects, mark/unmark milestone, toggle off hides the Life Pass tile. All passed. Found one UI bug: double-tapping an answer in Prove misaligns the answers.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PUT /api/re/residents/{rid}/ged/ready", "issue": "Spec says the ready flag requires a 145+ score, but only the UI enforces it (button disabled). The API accepts {done:true} with no scores (returns 200). Add a server check: if body.done and not summary(...)['ready_eligible'], return 400/409.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/lp/portal/resident/ged/lessons/{lid} (also /segment and /audio/lesson-{lid})", "issue": "A lid with no '-' (e.g. 'math') causes a 500 ValueError in generate(): lid.rsplit('-',1) unpacking. Validate the format and return 404."},
+      {"endpoint": "POST .../ged/scores", "issue": "taken_on is not validated (any string, future dates). Step 4 'retake 145+' uses fs[1:] in insertion order, not taken_on order, so a back-dated entry could count as a retake."},
+      {"endpoint": "PUT /ged/enabled (non-super-admin 403)", "issue": "NOT TESTED: no non-SA staff login available (QA partner sign-in fails with PIN 123456). Code path is_sa→403 looks correct."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "GedLesson Prove", "issue": "Choice buttons stay enabled during the 250ms auto-advance timeout. A double-tap (or fast taps) appends extra answers. Reproduced: dblclick on Q1 → submitted answers [0,0,0,0,0,0] (6 answers for 5 questions), so every later answer shifts one slot and is graded against the wrong question. Fix: ignore taps while a pick for index i exists (if (ans.length > i) return) or disable buttons until advance.", "selector": "[data-testid^=ged-choice-]", "priority": "MEDIUM"},
+      {"component": "GedLesson Done (reopen)", "issue": "Reopening a completed lesson shows 'Lesson complete' but not the prove score or dots. The API returns prove_score ('2/5'), but Done only renders the in-session result.", "selector": "[data-testid=ged-prove-score]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Launchpad part finish / ScoreForm date", "issues": ["No busy state on 'Finish Part N'. The screen stays open until the POST returns, so it can look unresponsive and be tapped twice.", "ScoreForm default date uses toISOString() (UTC), so it can show tomorrow's date for US evening users."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ged_pathway.py", "/app/test_reports/pytest/ged_results.xml"],
+  "action_items": [
+    "Enforce 145+ eligibility server-side in PUT /re/residents/{rid}/ged/ready",
+    "Guard against double-tap in Prove (GedLesson.jsx Prove.choose)",
+    "Return 404 for malformed lesson ids instead of 500 (ged.generate)",
+    "Optional: show the stored prove_score when reopening a done lesson; busy state on Launchpad finish; local date default in ScoreForm"
+  ],
+  "critical_code_review_comments": [
+    "ged.py state(): asyncio.get_event_loop().create_task(warm(db)) keeps no reference to the task, so it can be garbage-collected. It also shares the _locks dict ('warm': True) with the per-lesson asyncio locks, which is fragile.",
+    "Prove segment can be resubmitted endlessly, overwriting prove_score. Fine for practice, but completed_at stays from the first run.",
+    "QuestionTypes/Charts/Calculator logic is correct; calcEngine handles neg vs minus, fractions and exact roots well."
+  ],
+  "updated_files": ["/app/backend/tests/test_ged_pathway.py"],
+  "success_rate": {"backend": "87% (13/15)", "frontend": "95% (all requested flows pass; 1 double-tap bug)"},
+  "seed_data_creation": "Amy Cook GED progress: Launchpad 3/3, scores math 150, rla 138, science 128 (resident), social 147 (staff), lessons math-1 and math-2 done, rla-1 opened. GED left ENABLED for Amy. James Shaw (ab858666...) is used by the pytest suite; its ged_progress is deleted and ged_enabled unset at teardown.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... pytest tests/test_ged_pathway.py -n 0. Staff UI: /admin/login → click 'Staff' text first → signin-identifier/signin-pin/signin-submit → /admin/w/campus_residents → campus-resident-row-{rid} → resident-card-ged. Life Pass: POST /api/re/residents/{rid}/portal-session → /portal/resident?token=...&tab=program → program-tile-ged. All 12 lessons are now cached in ged_lessons. Note: stepbar testid is ged-stepbar (home); ged-steps is the step list in Study."
+}

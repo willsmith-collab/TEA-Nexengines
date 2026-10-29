@@ -67,7 +67,7 @@ function Try({ items, voice, onDone }) {
 function Prove({ items, onDone }) {
   const [i, setI] = useState(0);
   const [ans, setAns] = useState([]);
-  const choose = (j) => { const a = [...ans, j]; setAns(a); setTimeout(() => (i + 1 < items.length ? setI(i + 1) : onDone(a)), 250); };
+  const choose = (j) => { if (ans.length > i) return; const a = [...ans, j]; setAns(a); setTimeout(() => (i + 1 < items.length ? setI(i + 1) : onDone(a)), 250); };
   return (
     <div className="space-y-3" data-testid="ged-seg-prove">
       <p className="text-sm text-white/60">Rapid fire. No hints. Trust yourself.</p>
@@ -76,12 +76,12 @@ function Prove({ items, onDone }) {
   );
 }
 
-function Done({ result, onClose }) {
+function Done({ result, saved, onClose }) {
   return (
     <div className="text-center space-y-4 py-6" data-testid="ged-lesson-done">
       <CheckCircle2 className="h-24 w-24 mx-auto text-emerald-400 animate-in zoom-in duration-500" />
       <h2 className="text-2xl font-bold">Lesson complete</h2>
-      {result && <p className="text-lg" data-testid="ged-prove-score">Prove score: {result.score} of {result.of}</p>}
+      {result ? <p className="text-lg" data-testid="ged-prove-score">Prove score: {result.score} of {result.of}</p> : saved && <p className="text-lg" data-testid="ged-prove-score">Prove score: {saved.replace("/", " of ")}</p>}
       {result && <div className="flex justify-center gap-2">{result.right.map((r, i) => <span key={i} className={`h-4 w-4 rounded-full ${r ? "bg-emerald-400" : "bg-red-400"}`} />)}</div>}
       <button type="button" onClick={onClose} className={bigBtn} data-testid="ged-lesson-close">Back to my roadmap</button>
     </div>
@@ -117,7 +117,7 @@ export default function GedLesson({ lid, token, voice, onSummary, onClose }) {
       {seg === "learn" && <Learn c={d.learn} voice={voice} lid={lid} onDone={() => save("learn")} />}
       {seg === "try" && <Try items={d.try} voice={voice} onDone={(r) => save("try", r)} />}
       {seg === "prove" && <Prove items={d.prove} onDone={(a) => save("prove", a)} />}
-      {seg === "done" && <Done result={result} onClose={onClose} />}
+      {seg === "done" && <Done result={result} saved={d.prove_score} onClose={onClose} />}
     </div>
   );
 }

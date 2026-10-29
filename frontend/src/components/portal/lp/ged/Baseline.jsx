@@ -30,7 +30,7 @@ export function SubjectCards({ subjects, focus, light }) {
 export function ScoreForm({ subjects, onSave, testid = "ged-score-form" }) {
   const [subject, setSubject] = useState(subjects[0]?.key || "math");
   const [score, setScore] = useState("");
-  const [taken, setTaken] = useState(new Date().toISOString().slice(0, 10));
+  const [taken, setTaken] = useState(new Date().toLocaleDateString("en-CA"));
   const [busy, setBusy] = useState(false);
   const n = Number(score);
   const ok = Number.isInteger(n) && n >= 100 && n <= 200;
@@ -48,7 +48,7 @@ export function ScoreForm({ subjects, onSave, testid = "ged-score-form" }) {
       </select>
       <div className="grid grid-cols-2 gap-2">
         <input inputMode="numeric" placeholder="Score 100–200" value={score} onChange={(e) => setScore(e.target.value.replace(/\D/g, ""))} className={field} data-testid={`${testid}-score`} />
-        <input type="date" value={taken} onChange={(e) => setTaken(e.target.value)} className={field} data-testid={`${testid}-date`} />
+        <input type="date" max={new Date().toLocaleDateString("en-CA")} value={taken} onChange={(e) => setTaken(e.target.value)} className={field} data-testid={`${testid}-date`} />
       </div>
       <button type="button" onClick={save} disabled={!ok || busy} className={bigBtn} data-testid={`${testid}-save`}>{busy ? "Saving…" : "Save score"}</button>
       <div className="flex flex-wrap gap-2 text-xs"><span className="rounded-full bg-red-500/20 px-2 py-1">100–133 Review</span><span className="rounded-full bg-amber-400/20 px-2 py-1">134–144 Close</span><span className="rounded-full bg-emerald-500/20 px-2 py-1">145–200 Likely pass</span></div>
