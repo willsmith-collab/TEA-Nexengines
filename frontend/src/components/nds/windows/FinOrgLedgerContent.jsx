@@ -35,7 +35,7 @@ function Residents({ rows }) {
           <td className="px-3 py-1.5 text-right font-mono">{money(x.rent)}</td>
           <td className="px-3 py-1.5 text-right font-mono">{money(x.case_management)}</td>
           <td className="px-3 py-1.5 text-right font-mono">{money(x.distributed)}</td>
-          <td className="px-3 py-1.5"><span data-testid={`org-ledger-res-status-${x.resident_id}`} className={`inline-block px-2 py-0.5 rounded-sm font-mono text-[9px] uppercase tracking-[0.12em] ${x.status === "received" ? "bg-emerald-500/15 text-emerald-300 border border-emerald-400/30" : "bg-amber-400/15 text-amber-200 border border-amber-300/30"}`}>{x.status === "received" ? "Received" : "Waiting"}</span></td>
+          <td className="px-3 py-1.5"><span data-testid={`org-ledger-res-status-${x.invoice_id}-${x.resident_id}`} className={`inline-block px-2 py-0.5 rounded-sm font-mono text-[9px] uppercase tracking-[0.12em] ${x.status === "received" ? "bg-emerald-500/15 text-emerald-300 border border-emerald-400/30" : "bg-amber-400/15 text-amber-200 border border-amber-300/30"}`}>{x.status === "received" ? "Received" : "Waiting"}</span></td>
         </tr>))}</tbody>
     </table>
   );
@@ -66,9 +66,9 @@ export default function FinOrgLedgerContent() {
   if (!s.data) return null;
   const d = s.data;
   return (
-    <div data-testid="org-ledger" className="space-y-5">
+    <div data-testid="org-ledger" className="space-y-5 p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-xs text-nex-muted flex-1 min-w-[240px]">TEA's own money, separate from resident balances. Each amount counts in the month it happened. Distributed is pay minus rent and case management.</p>
+        <p className="text-xs text-nex-muted flex-1 min-w-[240px]">TEA's own money, separate from resident balances. Each amount counts in the month it happened. Distributed is pay minus rent and case management. Opening a week lists everyone on that week's invoices, all months included.</p>
         <select value={month || d.month} onChange={(e) => setMonth(e.target.value)} data-testid="org-ledger-month" className="[color-scheme:dark] bg-black/40 border border-white/10 text-nex-silver text-xs px-2 py-1.5 rounded-sm">
           {(d.months.length ? d.months : [d.month]).slice().reverse().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
         </select>

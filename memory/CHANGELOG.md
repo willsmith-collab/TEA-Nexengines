@@ -157,3 +157,8 @@
 ## 2026-06 — Financial Review toggle
 - re_residents.financial_review (+_at/_by, history). Staff toggle at top of resident Financial card (FinancialReviewToggle.jsx) → PUT/GET /api/lp/residents/{rid}/financial-review (partners/residents 403).
 - While on: every resident-token money endpoint in lifepass_money.py returns 423 with "Your balance is being reviewed by your case manager. Check back soon."; MoneyTab shows ReviewHold. Staff portal sessions (embedded Life Pass card) bypass and show real figures + staff note. Tested iteration_261 (100%).
+
+## 2026-06 — TEA Organization Ledger (cap_fin_19, window fin_org_ledger, SA only)
+- finance_engine/org_ledger.py GET /api/fin/org-ledger?month=YYYY-MM. Read-only. Rows = pay week (Friday of invoice period_end) for receivable invoices (submitted/approved/paid, not voided/archived).
+- Invoiced by invoice_date; Received = non-reversed invoice payments by received_on/paid_at; Distributed = verified invoice-linked paychecks gross − rent − CM, dated pay_date or pay_period_end (verified_at is migration date). Net/Held = received − distributed.
+- Expanding a week lists residents on its invoices (rent, CM, distributed) with Received/Waiting badge (invoice paid or not). Tested iteration_262 (100%).

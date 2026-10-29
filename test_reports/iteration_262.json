@@ -1,0 +1,33 @@
+{
+  "summary": "Tested TEA Organization Ledger (cap_fin_19). Backend GET /api/fin/org-ledger: 9/9 pytest pass — SA 200, unauth 401, non-SA staff 403 (minted JWT for tim.b), inactive partner 401; shape ok; default month = latest (2026-10); for EVERY month totals = sum(weeks), held = received - distributed, week net = received - distributed, resident distributed = gross - rent - cm; weeks sorted desc; 2026-07 invoiced 32663.02 matches direct fin_invoices query (receivable, submitted/approved/paid, not voided/archived, invoice_date in month); 2026-07 totals match the agent note (32663.02/15529.84/11437.78/4092.06, 9 weeks); unknown month -> empty. Frontend: card 'TEA Organization Ledger' visible in Finance Engine; POP opens window with 4 totals, month select (Oct 2026 default -> July 2026 updates totals exactly to API values and rows), 9 rows for July, clicking week 2026-07-17 expands 23 residents with Received badges, clicking again collapses. No console errors. Mobile 390 via /admin/w/fin_org_ledger: no page overflow (doc width 390), table wrapper overflow-x auto (720 scroll in 388).",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "/api/fin/org-ledger", "issue": "Week residents[] and their gross/rent/cm/distributed are NOT month-scoped: they list every resident on that week's invoices with all paychecks, so a week's resident 'distributed' sum can differ from the week's month-filtered distributed (e.g. week 2026-08-07 shown under July). Probably acceptable but may confuse; consider a note or month filter."},
+    {"endpoint": "/api/fin/org-ledger", "issue": "Status is 'waiting' for partially paid invoices (paid_amount < total) — no 'partial' state; fine per spec but worth noting."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "FinOrgLedgerContent window (desktop + mobile)", "issues": ["Root div data-testid=org-ledger has no padding (className 'space-y-5' only) — intro text, month select, total cards and table sit flush against the window edges. Sibling FinLandlordPayablesContent uses 'p-5'. Add p-5 (or p-4 on mobile)."]},
+      {"screen": "Resident sub-table", "issues": ["data-testid org-ledger-res-status-<resident_id> is not unique when a resident appears on 2 invoices in the same week (e.g. James Shaw, Richard Brazee, Matthew Hart); include invoice_id for uniqueness."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_org_ledger.py", "/app/test_reports/pytest/org_ledger.xml"],
+  "action_items": [
+    "Add padding (p-5) to FinOrgLedgerContent root container",
+    "Make org-ledger-res-status testid unique (include invoice_id)",
+    "Optional: clarify/month-scope the resident breakdown per week",
+    "Update /app/memory/test_credentials.md: qa.partner@theexchangealliance.org no longer exists in users/par_partners — PIN 123456 sign-in fails"
+  ],
+  "critical_code_review_comments": [
+    "org_ledger._load loads all live invoices/paychecks/lines on every request (to_list(20000)) — fine now, but no month pre-filter; may get slow as data grows.",
+    "Read-only endpoint confirmed; no writes in org_ledger.py. SA_ONLY includes cap_fin_19 and card_access route maps /api/fin/org-ledger -> cap_fin_19."
+  ],
+  "updated_files": ["/app/backend/tests/test_org_ledger.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% functional (1 minor padding design issue)"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810 works. qa.partner account missing; non-SA check uses minted JWT for tim.b@hoh2life.com (staff).",
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_org_ledger.py -q (pytest.ini adds xdist). UI: /admin/login -> signin-choice-staff -> Finance Engine tab (nds-vertical-tab-finance_engine) -> nds-cap-pop-cap_fin_19; or direct /admin/w/fin_org_ledger. July 2026 has 9 weeks; week 2026-07-17 has 23 residents."
+}
