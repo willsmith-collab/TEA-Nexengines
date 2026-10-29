@@ -30,6 +30,28 @@ class ArchiveIn(BaseModel):
     reason: str
 
 
+def _staff_last(m: dict) -> str:
+    """Latest moment staff wrote on this memo (the memo itself if staff started it, or a staff reply)."""
+    ats = [m["created_at"]] if m.get("from_kind", "staff") == "staff" else []
+    return max(ats + [x["at"] for x in m.get("replies") or [] if x.get("by_kind") == "staff"], default="")
+
+
+def _res_last(m: dict) -> str:
+    ats = [m["created_at"]] if m.get("from_kind") == "resident" else []
+    return max(ats + [x["at"] for x in m.get("replies") or [] if x.get("by_kind") == "resident"], default="")
+
+
+def resident_unread(m: dict) -> bool:
+    last = _staff_last(m)
+    return bool(last) and last > max(m.get("resident_seen_at") or "", m.get("tracked_from") or "")
+
+
+def staff_unread(m: dict, uid: str) -> bool:
+    mine = (m.get("to_staff") or {}).get("id") == uid or (m.get("author") or {}).get("id") == uid
+    last = _res_last(m)
+    return mine and bool(last) and last > max((m.get("staff_seen") or {}).get(uid) or "", m.get("tracked_from") or "")
+
+
 def _clean(m: dict) -> dict:
     return {k: v for k, v in m.items() if k != "_id"}
 
@@ -91,17 +113,56 @@ def build(db, get_user, send_sms=None) -> APIRouter:
 
     _HOOKS["text_staff"] = _text_staff
 
+    async def _backfill():
+        """Memos from before read-tracking count as read, so only new memos and replies lock or alert."""
+        await M.update_many({"tracked_from": {"$exists": False}}, {"$set": {"tracked_from": now()}})
+    import asyncio  # noqa: PLC0415
+    asyncio.get_event_loop().create_task(_backfill())
+
+    async def _seen_by_staff(uid: str, flt: dict) -> None:
+        await M.update_many({**flt, "$or": [{"to_staff.id": uid}, {"author.id": uid}]}, {"$set": {f"staff_seen.{uid}": now()}})
+
+    @r.get("/memos/unread-count")
+    async def staff_unread_count(user=Depends(get_user)):
+        uid = user.get("id")
+        rows = [m async for m in M.find({"status": "open", "$or": [{"to_staff.id": uid}, {"author.id": uid}]}, {"_id": 0, "sms": 0}) if staff_unread(m, uid)]
+        by = {}
+        for m in rows:
+            by[m["resident_id"]] = by.get(m["resident_id"], 0) + 1
+        names = {x["id"]: f"{x.get('preferred_name') or x.get('first_name', '')} {x.get('last_name', '')}".strip()
+                 async for x in db[C["residents"]].find({"id": {"$in": list(by)}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})}
+        return {"unread": len(rows), "residents": [{"resident_id": k, "name": names.get(k), "count": v} for k, v in by.items()]}
+
+    @r.get("/portal/memos/unread")
+    async def portal_unread(token: str):
+        res = await resident_for_token(db, token)
+        if acting_staff():
+            return {"memos": [], "staff_view": True}
+        rows = await M.find({"resident_id": res["id"], "status": "open"}, {"_id": 0, "sms": 0, "author.email": 0}).sort("created_at", 1).to_list(100)
+        return {"memos": [m for m in rows if resident_unread(m)], "staff_view": False}
+
+    @r.post("/portal/memos/{mid}/confirm")
+    async def portal_confirm(mid: str, token: str):
+        res = await resident_for_token(db, token)
+        m = await _get(mid)
+        if m["resident_id"] != res["id"]:
+            raise HTTPException(status_code=404, detail="Memo not found")
+        if not acting_staff():
+            await M.update_one({"id": mid}, {"$set": {"resident_seen_at": now()}})
+        return {"ok": True}
+
     @r.get("/memos")
     async def list_memos(resident_id: str, include_archived: bool = False, user=Depends(get_user)):
         await resident_for(db, user, resident_id)
         flt = {"resident_id": resident_id, **({} if include_archived else {"status": "open"})}
+        await _seen_by_staff(user.get("id"), {"resident_id": resident_id})
         return {"memos": await M.find(flt, {"_id": 0}).sort("created_at", -1).to_list(500)}
 
     @r.post("/memos", status_code=201)
     async def post_memo(body: MemoIn, user=Depends(get_user)):
         res = await resident_for(db, user, body.resident_id)
         doc = {"id": new_id(), "resident_id": body.resident_id, "subject": body.subject.strip(), "body": body.body.strip(),
-               "author": actor(user), "status": "open", "replies": [], "created_at": now(), "last_reply_at": None}
+               "author": actor(user), "status": "open", "replies": [], "created_at": now(), "last_reply_at": None, "tracked_from": ""}
         doc["sms"] = await _text(res, doc["subject"]) if body.send_text else {"status": "not_requested"}
         await M.insert_one(dict(doc))
         return _clean(doc)
@@ -113,7 +174,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         if m["status"] != "open":
             raise HTTPException(status_code=409, detail="Memo is archived")
         rep = {"id": new_id(), "at": now(), "by_kind": "staff", "author": actor(user), "body": body.body.strip()}
-        await M.update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": "staff"}})
+        await M.update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": "staff", f"staff_seen.{user.get('id')}": rep["at"]}})
         return await _get(mid)
 
     @r.patch("/memos/{mid}/archive")
@@ -150,7 +211,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         first = _reply_from_portal(res, body.body)
         doc = {"id": new_id(), "resident_id": res["id"], "subject": body.subject.strip(), "body": body.body.strip(),
                "author": first["author"], "from_kind": first["by_kind"], "to_staff": to, "status": "open", "replies": [],
-               "created_at": now(), "last_reply_at": None, "last_reply_by_kind": first["by_kind"]}
+               "created_at": now(), "last_reply_at": None, "last_reply_by_kind": first["by_kind"], "tracked_from": ""}
         name = res.get("preferred_name") or res.get("first_name") or "A resident"
         doc["sms"] = await _text_staff(to["id"], f"TEA memo from {name}: {doc['subject'][:80]} · open their Memo Board to read and reply.")
         await M.insert_one(dict(doc))
@@ -165,7 +226,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         if m["status"] != "open":
             raise HTTPException(status_code=409, detail="Memo is archived")
         rep = _reply_from_portal(res, body.body)
-        await M.update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": rep["by_kind"]}})
+        await M.update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": rep["by_kind"], **({} if acting_staff() else {"resident_seen_at": rep["at"]})}})
         await notify_staff_of_reply(m, res, rep)
         return {"ok": True, "reply": rep}
 

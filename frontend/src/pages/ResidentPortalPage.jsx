@@ -30,6 +30,7 @@ import { residentDocsApi } from "@/lib/docsApi";
 import { SignList } from "@/components/docs/SignList";
 import { BaselineGate } from "@/components/portal/baseline/BaselineGate";
 import PortalMemos from "@/components/portal/PortalMemos";
+import MemoGate from "@/components/portal/MemoGate";
 import AddToHomeScreen, { useResidentHomeScreen } from "@/components/portal/AddToHomeScreen";
 import { WelcomeTour } from "@/components/portal/welcome/WelcomeTour";
 import WeeklyQuestions from "@/components/portal/WeeklyQuestions";
@@ -138,6 +139,7 @@ export default function ResidentPortalPage() {
 
   return (
     <main data-testid="resident-portal" className="min-h-screen bg-[#0b0814] text-white px-4 pt-8 pb-28 sm:py-12">
+      <MemoGate token={token} />
       <div className="max-w-2xl mx-auto space-y-6">
         <div className="flex items-start justify-between gap-3">
           <TeaLogo size={48} testid="resident-portal-logo" />

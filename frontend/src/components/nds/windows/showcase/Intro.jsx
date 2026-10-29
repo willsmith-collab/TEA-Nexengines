@@ -1,7 +1,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 
-const BED = "/media/showcase/music-bed.mp3";
+const BED = "/media/showcase/music-bed-v2.mp3";
 
 /** Looping soft music bed with smooth volume fades: to(volume, seconds), pause(), resume(), stop(). */
 export function createMusic() {

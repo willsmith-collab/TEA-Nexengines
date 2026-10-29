@@ -145,3 +145,32 @@ def test_quickbook_and_clash(h):
     cr = requests.post(f"{API}/sch/events/{eid}/cancel", json={"reason": "test"}, headers=h, timeout=30)
     assert cr.status_code == 200, cr.text
     assert person(grid(h, "day"), HOUSED)["cells"][16]["free"] is True
+
+
+
+# Badge count: cell.blocks = booked 30-min blocks (day 1 per slot; week/month = blocks that day)
+def test_blocks_count(h):
+    g = grid(h, "day")
+    ho = person(g, HOUSED)
+    assert all(ho["cells"][i]["blocks"] == 1 for i in range(6, 10))
+    assert ho["cells"][5]["blocks"] == 0
+    wk = person(grid(h, "week"), HOUSED)["cells"][2]
+    assert wk["blocks"] == 4  # 9:00-11:00 work = 4 blocks
+    mo = person(grid(h, "month"), HOUSED)["cells"][17]  # Nov 18
+    assert mo["blocks"] == 4
+    # add 2 more sessions (60 + 30 min) → week cell = 4+3
+    sa = requests.get(f"{API}/auth/me", headers=h, timeout=30).json()
+    sa_id = (sa.get("user") or sa)["id"]
+    ids = []
+    for s, e in ((utc(15), utc(16)), (utc(17), utc(17, 30))):
+        r = requests.post(f"{API}/sch/events", json={"title": "TEST_blocks", "event_type": "case_management", "start_time": s, "end_time": e,
+                                                     "assigned_resident_ids": [HOUSED], "assigned_staff_ids": [sa_id], "confirm_warnings": True}, headers=h, timeout=30)
+        assert r.status_code in (200, 201), r.text
+        ev = r.json().get("event") or r.json()
+        ids.append(ev.get("id") or (r.json().get("events") or [{}])[0].get("id"))
+    CREATED.extend(ids)
+    assert person(grid(h, "week"), HOUSED)["cells"][2]["blocks"] == 7
+    d = person(grid(h, "day"), HOUSED)
+    assert d["cells"][18]["blocks"] == 1 and d["cells"][19]["blocks"] == 1 and d["cells"][22]["blocks"] == 1
+    for eid in ids:
+        requests.post(f"{API}/sch/events/{eid}/cancel", json={"reason": "test"}, headers=h, timeout=30)

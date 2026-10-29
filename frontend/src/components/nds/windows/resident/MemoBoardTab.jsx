@@ -5,6 +5,7 @@ import { reApi, errMsg, fmtDateTime } from "@/lib/residentApi";
 import { inputCls, GoldButton, Pill, Empty, ErrorLine } from "./ui";
 import { useAuth } from "@/lib/auth";
 import ResidentPartnerMemos from "@/components/nds/windows/partner/memos/ResidentPartnerMemos";
+import { MEMOS_CHANGED } from "@/components/nds/windows/partner/memos/PartnerMemosContent";
 
 const SMS = { sent: "texted", no_gateway: "text not sent · SMS not set up", queued: "text queued", no_phone: "no phone on file", sms_not_configured: "text not sent · SMS not set up", not_requested: "no text", error: "text failed" };
 
@@ -71,7 +72,7 @@ export default function MemoBoardTab({ resident, manage: manageProp, onChanged }
   const [memos, setMemos] = useState(null);
   const [archived, setArchived] = useState(false);
   const [error, setError] = useState(null);
-  const load = () => reApi.get("/memos", { resident_id: resident.id, include_archived: archived }).then((d) => setMemos(d.memos)).catch((e) => setError(errMsg(e)));
+  const load = () => reApi.get("/memos", { resident_id: resident.id, include_archived: archived }).then((d) => { setMemos(d.memos); window.dispatchEvent(new Event(MEMOS_CHANGED)); }).catch((e) => setError(errMsg(e)));
   const done = () => { load(); onChanged?.(); };
   useEffect(() => { load(); }, [resident.id, archived]); // eslint-disable-line react-hooks/exhaustive-deps
   return (

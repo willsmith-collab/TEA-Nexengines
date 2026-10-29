@@ -18,7 +18,7 @@ export const runsOf = (idx) => [...idx].sort((a, b) => a - b).reduce((out, i) =>
 }, []);
 
 /** Floating bottom-right confirm: books each unbroken run as one session between the signed-in staff member and the row's person. */
-export default function SelectConfirm({ person, idx, columns, me, onClear, onDone }) {
+export default function SelectConfirm({ person, idx, columns, me, onClear, onDone, onBooked }) {
   const [busy, setBusy] = useState(false);
   const [warn, setWarn] = useState(null);
   const runs = runsOf(idx);
@@ -36,6 +36,7 @@ export default function SelectConfirm({ person, idx, columns, me, onClear, onDon
           ...(warn ? { confirm_warnings: true } : {}),
         });
         ok += 1;
+        onBooked(Array.from({ length: b - a + 1 }, (_, k) => a + k));
       } catch (e) {
         if (e?.response?.status === 409 && e.response.data?.detail?.code === "warning") { setWarn(why(e)); setBusy(false); if (ok) window.dispatchEvent(new CustomEvent("sch:changed")); return; }
         toast.error(why(e)); setBusy(false); if (ok) window.dispatchEvent(new CustomEvent("sch:changed")); return;
@@ -46,7 +47,7 @@ export default function SelectConfirm({ person, idx, columns, me, onClear, onDon
     setBusy(false); setWarn(null); onDone();
   };
   return createPortal(
-    <div data-testid="avail-select-confirm" className="fixed bottom-4 right-4 z-[10050] flex flex-col items-end gap-1.5 max-w-[260px]">
+    <div data-testid="avail-select-confirm" className="fixed bottom-4 right-4 sm:bottom-20 z-[10050] flex flex-col items-end gap-1.5 max-w-[260px]">
       {warn && <p data-testid="avail-select-warning" className="text-[11px] leading-snug text-amber-100 bg-[#1a1408]/95 border border-amber-400/40 px-2.5 py-1.5 shadow-lg">{warn}</p>}
       <div className="flex items-center gap-1.5 bg-[#0b0f1a]/95 backdrop-blur border border-nex-gold/60 shadow-[0_8px_30px_rgba(0,0,0,0.5)] pl-3 pr-1 py-1">
         <span data-testid="avail-select-summary" className="text-[11px] text-nex-silver whitespace-nowrap inline-flex items-center gap-1.5">

@@ -74,7 +74,7 @@ export default function AvailabilityCard() {
         <div className="overflow-auto max-h-[60vh] border border-white/10" data-testid="avail-grid">
           <table className="border-collapse text-[11px]">
             <thead className="sticky top-0 z-10 bg-[#0b0f1a]">
-              <tr><th className="sticky left-0 z-20 bg-[#0b0f1a] text-left px-2 py-1.5 text-nex-muted font-normal min-w-[170px]">Person</th>
+              <tr><th className="sticky left-0 z-20 bg-[#0b0f1a] text-left px-2 py-1.5 text-nex-muted font-normal min-w-[120px] sm:min-w-[170px]">Person</th>
                 {d.columns.map((c) => <th key={c.start} className="px-0.5 py-1.5 text-nex-muted font-normal whitespace-nowrap">{c.label}</th>)}</tr>
             </thead>
             <tbody>
@@ -82,7 +82,7 @@ export default function AvailabilityCard() {
                 <tr key={p.id} data-testid={`avail-row-${p.id}`}>
                   <td onClick={() => isDay && setSel((x) => (x.pid === p.id ? x : { pid: p.id, idx: new Set() }))} data-testid={`avail-name-${p.id}`}
                     className={`sticky left-0 z-[5] px-2 py-0.5 whitespace-nowrap transition-colors ${isDay ? "cursor-pointer" : ""} ${sel.pid === p.id ? "bg-[#2a2210] text-nex-goldbright" : "bg-[#0b0f1a] text-nex-silver"}`}>
-                    {p.name} <span className={`ml-1 text-[9px] uppercase tracking-wide ${p.kind === "staff" ? "text-sky-300" : "text-nex-muted"}`}>{p.kind}</span>
+                    <span className="inline-block max-w-[96px] sm:max-w-none truncate align-bottom">{p.name}</span> <span className={`ml-1 text-[9px] uppercase tracking-wide ${p.kind === "staff" ? "text-sky-300" : "text-nex-muted"}`}>{p.kind}</span>
                     {!p.on_property && <span className="ml-1 text-[9px] text-amber-300">off property</span>}
                   </td>
                   {p.cells.map((c, i) => <td key={i} className="p-0"><Cell c={c} person={p} day={isDay} on={sel.pid === p.id && sel.idx.has(i)} onTap={() => tap(p, i)} id={`avail-cell-${p.id}-${i}`} /></td>)}
@@ -93,7 +93,8 @@ export default function AvailabilityCard() {
         </div>
       )}
       {selPerson && <div className="h-16" aria-hidden="true" />}
-      {selPerson && <SelectConfirm person={selPerson} idx={sel.idx} columns={d.columns} me={user?.id} onClear={clear} onDone={() => { clear(); reload(); }} />}
+      {selPerson && <SelectConfirm person={selPerson} idx={sel.idx} columns={d.columns} me={user?.id} onClear={clear} onDone={() => { clear(); reload(); }}
+        onBooked={(done) => setSel((x) => ({ ...x, idx: new Set([...x.idx].filter((i) => !done.includes(i))) }))} />}
     </div>
   );
 }

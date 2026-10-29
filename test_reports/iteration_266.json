@@ -1,0 +1,32 @@
+{
+  "summary": "Tested the Availability tile select-and-confirm flow end to end as QA SA, on the backend and the frontend. Backend: tests/test_sch_avail_grid.py now has 8 tests (I added test_blocks_count) and all 8 pass. cell.blocks is 1 per booked slot in day view, and week/month cells show the number of booked blocks that day (a 9:00-11:00 shift counts as 4; adding sessions of 60 and 30 minutes brings it to 7). Desktop 1920: tapping a name highlights it (gold text) and does not show Confirm yet. Tapping a green cell sets aria-pressed=true with gold styling, and tapping it again unselects it (Confirm disappears). Selecting a cell in another row resets the selection to that row. Clear works. All 110 disabled cells are grey (not-free) cells. With 2 adjacent blocks plus 1 separate block (Adam Watts, tomorrow Oct 30, 4:00, 4:30 and 6:00): count=3, summary 'Adam · 1.5h · 2 sessions'. Confirm is portaled to body, position:fixed, 16px from the right and bottom edges. The h-16 spacer is present. Booking showed the toast 'Booked 2 sessions with Adam Watts'. GET /api/sch/events showed 2 case_management events with that resident and staff=[SA id]: 20:00-21:00Z (60 min) and 22:00-22:30Z (30 min). The grid reloaded with badge 1 on each booked cell, and the cells are now disabled. Week view: the Friday badge is 3, and tapping Wed switches to Day view for Oct 28 (no popup, no selection). Month view: the Oct 30 badge is 3, and tapping it opens Day view for Oct 30. Mobile 390: the grid scrolls on both axes inside its container, Confirm stays fixed bottom-right, there is no page overflow (scrollWidth 390), and Ally OS sits above Confirm without overlapping. Booking a staff row (Tim Boatright, 2 blocks) showed 'Booked 1 session with Tim Boatright' with assigned_staff_ids=[SA, Tim]. No page errors. The 409 'Book anyway' warning path was NOT exercised: no staff-group warning came up with the test data. Cleanup: all 3 UI-created events were cancelled through the API and then deleted from sch_events. The backend tests clean up after themselves.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SelectConfirm book() partial-success retry", "issue": "Code review: the loop posts each run in turn. If run 1 books and run 2 returns a 409 warning, the button changes to 'Book anyway'. Clicking it loops over ALL runs again, so run 1 is posted a second time. It now clashes with the event just created (hard_block 409), an error toast appears, and run 2 is never booked. Also, the run 1 cells stay selected even though they are booked and grey after the reload.", "selector": "[data-testid='avail-select-book']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Availability window header", "issues": ["The window subtitle still says '... with Quick-Book', but Quick-Book has been replaced by select-and-confirm. Update the copy."]},
+      {"screen": "Desktop 1920 bottom-right", "issues": ["The floating Confirm (bottom-4 right-4, z 10050) partly covers the Ally OS launcher pill (sm:bottom-5 right-5) while blocks are selected. Consider offsetting one of them."]},
+      {"screen": "Mobile 390 day grid", "issues": ["The sticky Person column is about 231px of the 356px grid width, so only about 4 slot columns are visible. Early slots sit under the sticky column until the user scrolls. Consider truncating names or lowering min-w on mobile."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_avail_grid.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "SelectConfirm: track the runs that already succeeded (e.g. a booked set or slicing runs) so that 'Book anyway' only re-posts the remaining runs, and drop the booked indexes from the selection after a partial success.",
+    "Update the Availability window subtitle, which still mentions Quick-Book.",
+    "Avoid the Confirm overlapping the Ally OS launcher on desktop.",
+    "Optional: narrow the sticky name column on mobile."
+  ],
+  "critical_code_review_comments": [
+    "SelectConfirm.book: after a partial success, 'Book anyway' re-posts runs that already succeeded (see ui_bugs).",
+    "Hard_block 409 for an admin (can_override=true) only shows a toast error. There is no override path from this card, which may be intended."
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_avail_grid.py"],
+  "success_rate": {"backend": "100%", "frontend": "95% (all requested flows pass; the warning path was untested; one code-review bug)"},
+  "seed_data_creation": "None left behind. UI-created events 0c67e4b3..., a6f29fc3..., ea277943... were cancelled and deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: /admin/login, signin-identifier/signin-pin/signin-submit (qa.sa / 246810). Open: nds-vertical-tab-scheduler_engine, then nds-cap-pop-cap_sch_04. Use avail-next to go to tomorrow. On mobile, cells sit under the sticky name td: scrollIntoView({inline:'end'}) before clicking. Clean up: POST /api/sch/events/{id}/cancel, then delete from sch_events. Adam Watts resident id 0e9e9d5b-91cc-4368-bbed-c13d31f062bf, Tim Boatright staff id 8d3ed901-98a3-48dc-8547-e6bb43ef1aae."
+}

@@ -23,6 +23,7 @@ import AccordionSection from "@/components/nds/AccordionSection";
 import WindowLayer from "@/components/nds/windows/WindowLayer";
 import { Section } from "@/lib/dynamicEngine";
 import { PartnerWelcomeGate } from "@/components/nds/partnerWelcome/PartnerWelcome";
+import UnreadMemoBanner from "@/components/nds/UnreadMemoBanner";
 
 /**
  * NexEnginesCoreLayout — the LOCKED universal template (NDS-1).
@@ -49,6 +50,7 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
           <NdsEditorProvider>
           <OpsProvider>
             <div className="nds-scope w-full" data-testid={demoMode ? "nex-engines-demo-layout" : "nex-engines-core-layout"}>
+              {!demoMode && <UnreadMemoBanner />}
               <NdsHeader />
               <VerticalSelector />
 
