@@ -1,0 +1,41 @@
+{
+  "summary": "Tested the new Scheduler Availability card (backend grid API plus the UI). Backend: 7 of 7 pytest checks pass. Column counts are 32 for day, 7 for week and the number of days in the month (Feb has 28). Bad view or date gives 422, and no auth gives 401/403. Unhoused residents are on_property=false and never free. A work shift marks cells booked with work=true. Quick-book makes the cell busy, a clash returns 409, and cancel frees the slot again. UI at 1200x900 (compact layout): the card deck shows the Availability card. Day/week/month switching, prev/next/today, 49 rows, green and grey cells, the 4-field quick-book (resident prefilled, type defaults to case_management, confirm disabled until staff is picked), cancel, confirm with the 'Booked' toast and the badge appearing on both the resident and staff cells, and the clash error toast all work. Existing cards (category, My schedule, My calendar) still work. Main gap: on a desktop at 1920 wide the Availability card cannot be reached.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/sch/availability-grid", "issue": "The staff list is every user with role != partner_user, with no status/is_active filter, so inactive staff could show as always free. It matches /meta, so this only matters if inactive users exist."},
+      {"endpoint": "GET /api/sch/availability-grid", "issue": "Past slots (earlier today or past days) still show green and can be booked."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SchCalendarContent (desktop)", "issue": "The Availability card only shows when ct.compact is true (width < 1280 or coarse pointer). At 1920x1080 the Scheduler window opens straight into the full calendar, with no card deck and no Availability entry, so desktop users can't reach the feature at all. Confirmed: sch-cards-availability count = 0 at 1920 wide.", "selector": "[data-testid='sch-cards-availability']", "priority": "HIGH"},
+      {"component": "QuickBook clash error", "issue": "The clash toast says 'Request failed with status code 409' instead of the backend message. The backend sends detail as an object {code, message, ...} and schErr/parErr doesn't read detail.message.", "selector": "[data-sonner-toast]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Quick-book when the backend returns 409 code 'warning'", "issue": "QuickBook never sends confirm_warnings or override, so soft-warning bookings can't be made from the card at all. The user just gets the generic 409 toast.", "affected_selectors": ["[data-testid='qb-confirm']"]},
+      {"flow": "Quick-book date/time timezone", "issue": "qb-datetime prefills in the browser's timezone, while the grid labels are in America/New_York. In a UTC browser, the 2:00 slot prefilled as 18:00. The saved time is still correct. The avail date anchor also uses the browser's local date. Fine for NY users, confusing for anyone else.", "affected_selectors": ["[data-testid='qb-datetime']"]}
+    ],
+    "design_issues": [
+      {"screen": "Availability week/month", "issues": ["Cells don't fill their td because the button lacks w-full. Wider header labels (Wed 28, Thu 29, Tue 13) leave uneven gaps between columns."]},
+      {"screen": "Availability card", "issues": ["The 'View my calendar' button under the grid comes from the shared card shell. Acceptable, but it's not relevant to this card.", "qb-datetime uses the native datetime-local picker, not the shadcn calendar."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_avail_grid.py", "/app/test_reports/pytest/pytest_avail.xml"],
+  "action_items": [
+    "Make the Availability card reachable on desktop (non-compact), e.g. an 'Availability' view button in the calendar toolbar or the card deck on desktop too.",
+    "Show the backend 409 detail.message in the QuickBook error toast (handle detail as an object in schErr/parErr or in QuickBook).",
+    "Handle 409 code 'warning' in QuickBook: offer a confirm that resends with confirm_warnings:true.",
+    "Optional: render cells w-full; build the quick-book datetime in America/New_York; grey out past slots."
+  ],
+  "critical_code_review_comments": [
+    "avail_grid.py: each person's cells are worked out with a list scan over that person's events. Fine at the current size (~49 people x 31 cols x 32 sub-slots).",
+    "QuickBook sends the title as '<type label> · <resident name>' and always books 30 minutes. OK per spec."
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_avail_grid.py"],
+  "success_rate": {"backend": "100%", "frontend": "85% (all flows pass at compact width; desktop entry point missing; clash message generic)"},
+  "seed_data_creation": "pytest seeds test-avail-* residents and a work event, and removes them on teardown. The UI test booking (Adam Watts, 2026-10-30 14:00 NY, id 42ea991d-de06-492c-b063-8029eea507d4) was cancelled with reason 'QA test cleanup'.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Path: /admin, viewport 1200x900 (compact) > nds-cap-pop-cap_sch_01 > sch-cards-availability. At 1920 wide there is no deck. Cell ids are avail-cell-<personId>-<colIdx>; day col 16 = 14:00 NY. QA SA user id is 293dc85d-6327-46de-923c-db55950ff745. Playwright's browser runs in UTC."
+}

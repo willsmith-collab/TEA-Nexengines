@@ -54,7 +54,7 @@ def build(db, get_user) -> APIRouter:
         lo, hi = cols[0][1].astimezone(timezone.utc).isoformat(), cols[-1][2].astimezone(timezone.utc).isoformat()
         res = await db.re_residents.find({"status": {"$in": ["active", "on_leave"]}, **resident_scope(user)},
                                          {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "housing": 1, "status": 1}).to_list(2000)
-        staff = await db.users.find({"role": {"$ne": "partner_user"}}, {"_id": 0, "id": 1, "name": 1, "email": 1}).to_list(2000)
+        staff = await db.users.find({"role": {"$ne": "partner_user"}, "is_active": {"$ne": False}, "status": {"$nin": ["inactive", "disabled"]}}, {"_id": 0, "id": 1, "name": 1, "email": 1}).to_list(2000)
         evs = await db[C["events"]].find({"status": "active", "start_time": {"$lt": hi}, "end_time": {"$gt": lo}},
                                          {"_id": 0, "id": 1, "title": 1, "event_type": 1, "category": 1, "start_time": 1, "end_time": 1,
                                           "assigned_resident_ids": 1, "assigned_staff_ids": 1}).to_list(10000)
@@ -62,6 +62,7 @@ def build(db, get_user) -> APIRouter:
                    "on_property": bool((x.get("housing") or {}).get("property_id")) and x.get("status") == "active"} for x in res]
         people.sort(key=lambda p: p["name"].lower())
         people += sorted([{"id": x["id"], "kind": "staff", "name": x.get("name") or x["email"], "on_property": True} for x in staff], key=lambda p: p["name"].lower())
+        now = datetime.now(timezone.utc)
         for p in people:
             key = "assigned_resident_ids" if p["kind"] == "resident" else "assigned_staff_ids"
             mine = [e for e in evs if p["id"] in (e.get(key) or [])]
@@ -69,7 +70,7 @@ def build(db, get_user) -> APIRouter:
             for _, s, e in cols:
                 a, b = s.astimezone(timezone.utc).isoformat(), e.astimezone(timezone.utc).isoformat()
                 booked = [{"title": x["title"], "work": x.get("category") == "work", "start_time": x["start_time"]} for x in mine if overlaps(a, b, x["start_time"], x["end_time"])]
-                p["cells"].append({"free": p["on_property"] and _free_in(s, e, mine), "booked": booked})
+                p["cells"].append({"free": p["on_property"] and e > now and _free_in(max(s, now.astimezone(LOCAL).replace(second=0, microsecond=0)) if s < now else s, e, mine), "booked": booked})
         return {"view": view, "date": d.isoformat(), "timezone": TZ, "slot_minutes": SLOT if view == "day" else None,
                 "columns": [{"label": lbl, "start": s.isoformat(), "end": e.isoformat()} for lbl, s, e in cols], "people": people}
 

@@ -54,6 +54,7 @@ export default function SchCalendarContent({ residentId }) {
   const [gridDay, setGridDay] = useState(false);
   const clearFilters = () => setFilters({ staff_ids: [me], resident_ids: [] });
   const [showFilters, setShowFilters] = useState(true);
+  const [avail, setAvail] = useState(false);
   const ct0 = useCardTabs("calendar");
   const ct = locked ? { ...ct0, compact: false, deck: false, tab: "calendar" } : ct0;
   const { openWindow } = useFloatingWindows();
@@ -131,11 +132,14 @@ export default function SchCalendarContent({ residentId }) {
             ))}
           </div>
         )}
+        {!locked && !ct.compact && <button type="button" onClick={() => setAvail((v) => !v)} aria-pressed={avail} data-testid="sch-availability-toggle"
+          className={`inline-flex items-center gap-1 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.15em] border ${avail ? "bg-nex-gold text-black border-nex-gold" : "border-white/10 text-nex-muted hover:text-white"}`}><Grid3x3 className="h-3 w-3" /> Availability</button>}
         <span data-testid="sch-count" className={`text-xs text-nex-muted ${view === "grid" ? "hidden" : ""}`}>{evs.loading ? "Loading…" : `${events.length} event${events.length === 1 ? "" : "s"}`}</span>
         {!locked && <button type="button" onClick={() => openTaskForm(openWindow, { date: format(view === "month" ? new Date() : anchor, "yyyy-MM-dd") })} data-testid="sch-new-task" className={`${btnGold} ml-auto inline-flex items-center gap-1`}><ListTodo className="h-3 w-3" /> New task</button>}
         <button type="button" onClick={() => newEvent()} data-testid="sch-new" className={`${btnGold} ${locked ? "ml-auto" : ""} inline-flex items-center gap-1`}><Plus className="h-3 w-3" /> New event</button>
       </div>
       <div className="px-4 py-1.5 border-b border-white/10"><Legend meta={meta.data} /></div>
+      {avail && !ct.compact ? <div className="flex-1 min-h-0 overflow-auto p-4"><AvailabilityCard /></div> : (
       <div className="flex flex-1 min-h-0 flex-col md:flex-row">
         {showFilters && !ct.compact && !locked && <Filters meta={meta.data} value={filters} onChange={setFilters} me={me} onClear={clearFilters} />}
         <div className="flex-1 min-w-0 flex flex-col min-h-0 overflow-auto">
@@ -145,7 +149,7 @@ export default function SchCalendarContent({ residentId }) {
             : view === "month" ? <MonthView anchor={anchor} events={events} tasks={locked ? null : tasks.data} onOpen={showEvent} onPickDay={(d) => { setAnchor(d); setView("day"); }} />
             : <TimeGridView anchor={anchor} days={view === "week" ? 7 : 1} events={events} onOpen={showEvent} onSlot={newEvent} />}
         </div>
-      </div>
+      </div>)}
     </div>
   );
 }

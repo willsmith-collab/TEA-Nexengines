@@ -13,7 +13,7 @@ function Cell({ c, person, col, onPick, id }) {
   const tip = n ? c.booked.map((b) => b.title).join(" · ") : c.free ? "Available" : person.on_property ? "Not available" : "Not on property";
   return (
     <button type="button" title={tip} disabled={!c.free} onClick={() => onPick({ person, start: col.start })} data-testid={id}
-      className={`relative h-7 min-w-[34px] border border-black/40 ${c.free ? "bg-emerald-500/70 hover:bg-emerald-400 cursor-pointer" : "bg-white/10 cursor-default"}`}>
+      className={`relative h-7 w-full min-w-[34px] border border-black/40 ${c.free ? "bg-emerald-500/70 hover:bg-emerald-400 cursor-pointer" : "bg-white/10 cursor-default"}`}>
       {n > 0 && <span className={`absolute top-0.5 right-0.5 min-w-[14px] h-[14px] px-0.5 rounded-full text-[9px] leading-[14px] font-bold ${c.booked.some((b) => b.work) ? "bg-sky-400 text-black" : "bg-nex-gold text-black"}`}>{c.booked.some((b) => b.work) && n === 1 ? "W" : n}</span>}
     </button>
   );
@@ -24,7 +24,7 @@ export default function AvailabilityCard() {
   const [view, setView] = useState("day");
   const [anchor, setAnchor] = useState(new Date());
   const [pick, setPick] = useState(null);
-  const day = format(anchor, "yyyy-MM-dd");
+  const day = new Date(anchor).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
   const [g, reload] = useLoad(() => schApi.get("/availability-grid", { view, date: day }), [view, day]);
   const [meta] = useLoad(() => schApi.get("/meta"), []);
   useSchChanged(reload);

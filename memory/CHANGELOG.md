@@ -134,3 +134,8 @@
 - Tested: iteration_257 + fixes (Esc propagation, chart gradient id, pause desync, ledger formats, Marcus math reconciles, negative index 404).
 - 2026-06 fix: Showcase phase timeline now highlights each phase as the narration speaks it (phaseSpoken() on the caption clock; current phase glows, earlier stay lit).
 - 2026-06: Showcase voice picker (Coral, Sage, Alloy, Nova, Shimmer) with previews; choice saved in showcase_settings{key:"voice"}; PUT /api/sa/showcase/voice/{v}, GET /api/sa/showcase/voice-sample/{v}; audio cache keyed per voice; Prepare narration records in the chosen voice.
+
+## 2026-06 · Scheduler "Availability" card
+- New `backend/sch_engine/avail_grid.py`: GET /api/sch/availability-grid?view=day|week|month&date= → columns (30-min slots 6am–10pm ET, or days) × people (active residents + active staff). Free = on property (resident active with housing.property_id; staff always) AND no active sch_event (incl. Life Pass work-week shifts, category work) AND not in the past. Cells carry booked[] (work flag).
+- Frontend `sch/avail/AvailabilityCard.jsx` + `QuickBook.jsx` (4 fields: resident, staff, date & time ET, session type → POST /api/sch/events 30-min; soft warnings → "Book anyway"). Entry: new card in the compact scheduler deck + "Availability" toggle in the desktop calendar toolbar. Existing cards untouched.
+- Tested: iteration_258 + fixes (desktop entry, error messages, warnings, ET timezone, cell width, past slots, inactive staff).
