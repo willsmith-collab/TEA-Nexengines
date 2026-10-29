@@ -21,7 +21,7 @@ export default function WatchPlatformButton({ className = "", style }) {
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clapperboard className="h-4 w-4" />} {err ? "Try again" : "Watch the Platform"}
       </button>
       {busy && <div data-testid="watch-platform-loading" className="fixed inset-0 z-[9999] grid place-items-center bg-[#0B0F19] text-nex-gold"><Loader2 className="h-8 w-8 animate-spin" /></div>}
-      {show && <Suspense fallback={null}><ShowcasePlayer show={show} segIdx={show.segments.map((_, i) => i)} onExit={exit} api={publicShowApi} /></Suspense>}
+      {show && <Suspense fallback={null}><ShowcasePlayer show={show} segIdx={show.segments.map((_, i) => i)} onExit={exit} api={publicShowApi} intro /></Suspense>}
     </>
   );
 }

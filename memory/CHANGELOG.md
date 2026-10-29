@@ -177,3 +177,7 @@
 ## 2026-06 — Per-segment public showcase links
 - /watch/:slug (pages/WatchSegmentPage.jsx; slug = segment title slugified) → start screen with Play (browsers need a tap for full-screen + sound) → single segment → end screen (Replay / Next / Close). /watch → /watch/the-platform. '/watch' added to bareRoute list in App.js.
 - Slugs: the-platform, resident-engine, finance-engine, pillar-engine, document-engine, partner-engine, scheduler-engine, life-pass, marcus-arrives, the-first-paycheck, growth-week-by-week, independence.
+
+## 2026-06 — Showcase Segment 1 clip + Watch intro
+- Segment 1 clip: user's HEVC upload converted to H.264 mp4 + VP9 webm in frontend/public/media/showcase/segment-1-intro.*; ShowcasePlayer CLIPS map adds a {clip} queue item before Segment 1's title card (every time Segment 1 plays, all players). Not skippable (Next/ArrowRight disabled during clip); pause/exit allowed; onEnded → fades to title card. Source errors: only final webm failure skips.
+- Watch the Platform intro (button only, `intro` prop): IntroCard (tea-medallion on dark, ~3.8s) + startPad() Web Audio ambient pad (no file) that fades in, then fades out over 1.8s as the clip starts.
