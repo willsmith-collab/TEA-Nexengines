@@ -42,6 +42,8 @@ export default function ShowcasePlayer({ show, segIdx, onExit }) {
   const queue = useMemo(() => segIdx.flatMap((si) => [{ si, card: true }, ...show.segments[si].scenes.map((_, ci) => ({ si, ci }))]), [show, segIdx]);
   const [at, setAt] = useState(0);
   const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
   const [caps, setCaps] = useState(true);
   const [t, setT] = useState(0);
   const [dur, setDur] = useState(0);
@@ -53,16 +55,25 @@ export default function ShowcasePlayer({ show, segIdx, onExit }) {
   const seg = show.segments[item.si];
   const scene = item.card ? null : seg.scenes[item.ci];
   const key = (q) => `${q.si}-${q.ci}`;
-  const fetchUrl = (q) => { if (q && !q.card && !urls.current[key(q)]) urls.current[key(q)] = showApi.audio(q.si, q.ci).catch(() => null); return q && !q.card ? urls.current[key(q)] : null; };
+  const fetchUrl = (q) => {
+    if (q && !q.card && !urls.current[key(q)]) urls.current[key(q)] = showApi.audio(q.si, q.ci).catch(() => showApi.audio(q.si, q.ci)).catch(() => null);
+    return q && !q.card ? urls.current[key(q)] : null;
+  };
   const atRef = useRef(0);
   atRef.current = at;
   const next = useCallback(() => (atRef.current + 1 < queue.length ? setAt(atRef.current + 1) : onExit()), [queue.length, onExit]);
+  const nextRef = useRef(next);
+  nextRef.current = next;
 
   useEffect(() => {
     root.current?.requestFullscreen?.().catch(() => {});
-    const onKey = (e) => { if (e.key === "Escape") onExit(); if (e.key === " ") setPaused((p) => !p); if (e.key === "ArrowRight") next(); if (e.key === "ArrowLeft") setAt((a) => Math.max(0, a - 1)); };
-    window.addEventListener("keydown", onKey);
-    return () => { window.removeEventListener("keydown", onKey); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); audio.current?.pause(); };
+    const onKey = (e) => {
+      if (![" ", "Escape", "ArrowRight", "ArrowLeft"].includes(e.key)) return;
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      if (e.key === "Escape") onExit(); if (e.key === " ") setPaused((p) => !p); if (e.key === "ArrowRight") nextRef.current(); if (e.key === "ArrowLeft") setAt((a) => Math.max(0, a - 1));
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => { window.removeEventListener("keydown", onKey, true); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); audio.current?.pause(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -73,13 +84,17 @@ export default function ShowcasePlayer({ show, segIdx, onExit }) {
     if (item.card) { timer = setTimeout(next, 4200); return () => clearTimeout(timer); }
     fetchUrl(item).then((u) => {
       if (!alive) return;
-      if (!u) { const ms = Math.max(6000, scene.say.split(" ").length * 400); setDur(ms / 1000); const t0 = Date.now(); timer = setInterval(() => { const s = (Date.now() - t0) / 1000; setT(s); if (s * 1000 >= ms) { clearInterval(timer); next(); } }, 200); return; }
+      if (!u) {
+        const ms = Math.max(6000, scene.say.split(" ").length * 400); setDur(ms / 1000); let s = 0;
+        timer = setInterval(() => { if (pausedRef.current) return; s += 0.2; setT(s); if (s * 1000 >= ms) { clearInterval(timer); next(); } }, 200);
+        return;
+      }
       const a = new Audio(u);
       audio.current = a;
       a.onloadedmetadata = () => setDur(a.duration);
       a.ontimeupdate = () => setT(a.currentTime);
       a.onended = () => { timer = setTimeout(next, 1400); };
-      a.play().catch(() => setPaused(true));
+      if (!pausedRef.current) a.play().catch(() => setPaused(true));
     });
     return () => { alive = false; clearTimeout(timer); clearInterval(timer); };
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -97,7 +112,11 @@ export default function ShowcasePlayer({ show, segIdx, onExit }) {
         <AnimatePresence mode="wait">
           <motion.div key={at} data-testid={item.card ? `show-card-${seg.n}` : `show-scene-${seg.n}-${item.ci}`} className="absolute inset-0 flex items-center justify-center px-[6vw] pt-[8vh] pb-[18vh]"
             initial={{ opacity: 0, scale: 1.04, filter: "blur(14px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} exit={{ opacity: 0, scale: 0.97, filter: "blur(10px)" }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
-            {item.card ? <SegmentCard s={seg} /> : <Visual p={scene.p || {}} data={show.data} />}
+            {item.card ? <SegmentCard s={seg} /> : (
+              <motion.div className="w-full flex items-center justify-center" initial={{ scale: 1, x: 0 }} animate={{ scale: 1.06, x: at % 2 ? -18 : 18 }} transition={{ duration: 45, ease: "linear" }}>
+                <Visual p={scene.p || {}} data={show.data} />
+              </motion.div>
+            )}
           </motion.div>
         </AnimatePresence>
         {scene && caps && <Caption text={scene.say} t={t} dur={dur} />}

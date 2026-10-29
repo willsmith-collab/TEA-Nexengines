@@ -1,0 +1,45 @@
+{
+  "summary": "Tested the Platform Showcase (SA Controls > Platform Showcase), backend and frontend. Backend: 10/10 pytest passed, 1 skipped. GET /api/sa/showcase returns live data, the Marcus series, 12 segments with v/p/say and expanded/total 78/78. No {placeholders} are left unfilled. Each segment has about 720-775 words, roughly 5 minutes. Marcus's line of credit peaks at $1,000, reaches 0 by week 17 (loc_paid_week 17 < 26 weeks) and stays at 0. The audio endpoint returns audio/mpeg, an out-of-range scene returns 404, prepare returns {ok:true}, and no token returns 401. The non-SA 403 check was not run live because the QA partner account no longer exists; I checked by reading the code that all 3 endpoints call require_sa. Frontend: the launcher opens with play-all, prepare and segments 1-12, all at about 5 min. The player is a full-screen portal overlay (1920x800, z-index 10000) with no admin UI. The segment card shows first, then scenes. Real Coral audio played and captions advanced with it. Next, prev, captions toggle and exit all work, and exit returns to the launcher. Play-all starts on card 1, and I stepped through all 90 cards and scenes across all 12 segments: no NaN, undefined or null anywhere, and the illustrative label shows on every Act Two scene. All requested visual types render. 3 frontend bugs found: (1) Escape also closes the SA Controls window behind the player; (2) chart area gradient renders solid black; (3) going to the next scene while paused starts the audio but the button still shows Play. One transient 502 was seen on a cold audio fetch.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/sa/showcase/audio/{seg}/{scene}", "issue": "One cold fetch (audio/9/2) returned 502 through the ingress while prepare was still recording; it never reached the backend log as 200. Once recorded, it returns in 0.6s. Likely the ingress timeout (~60s) when TTS runs concurrently. The player falls back to timed captions, so this is not blocking."},
+      {"endpoint": "GET /api/sa/showcase/audio/{seg}/{scene}", "issue": "Negative indices are accepted (segs[-1] works in Python), so /audio/-1/0 returns segment 12 instead of 404."},
+      {"endpoint": "showcase.py _path/narrate", "issue": "The audio cache key is the filled narration text. Any change in a live number (savings_total, active, paychecks...) changes the text, so prepared recordings for those scenes go stale. They then need a new cold TTS call, which risks the 502 above in a live meeting. Consider rounding live numbers or keeping the prepared values stable for a set period."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ShowcasePlayer keydown handler", "issue": "Pressing Escape closes the player AND the whole SA Controls pop window. The window manager's Escape listener also fires, so the user does not return to the launcher. The show-exit button works correctly (launcher stays). Fix: register with capture (addEventListener('keydown', onKey, true)) and call e.stopPropagation()/stopImmediatePropagation() for Escape, Space and the arrow keys.", "selector": "[data-testid=showcase-player]", "priority": "HIGH"},
+      {"component": "VisualsB Chart", "issue": "The gradient id is built from the label (`g-${p.label}`, e.g. 'g-Marcus · line of credit'), which contains spaces and a '·'. As a result url(#...) does not resolve and the area under the curve renders solid black (computed fill rgb(0,0,0)), hiding the grid. Use a sanitized id, e.g. label.replace(/[^a-z0-9]/gi,'') or React useId.", "selector": "[data-testid^=show-scene-] svg path", "priority": "MEDIUM"},
+      {"component": "ShowcasePlayer pause state", "issue": "If you pause and then press show-next (or the scene auto-advances), the new scene calls a.play() regardless of the paused state. Audio plays while the button still shows the Play icon (state desync). The timer fallback path also ignores pause. Fix: check a ref to the paused state before play(), and pause or resume the fallback interval.", "selector": "[data-testid=show-pause]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Seg 10 ledger scene", "issues": ["Amount formats are mixed: '+$401' and '-$31' have no decimals, while '−$175.00' and '+$60.00' do. Format the m_* money values with 2 decimals here, or drop the decimals everywhere."]},
+      {"screen": "Act Two model-resident math", "issues": ["The $401 paycheck split already adds up (175+125+60+41), but the ledger also shows 'Line of credit repaid −$31', so the numbers don't reconcile for an auditor audience.", "The line of credit peaks at $1,000 after 2 weeks, but rent plus case management is only $300/week ($600 for 2 weeks).", "Marcus has 2-5 pillars per week (80 total), while the real platform rate is pillars_per_week=0.62. This conflicts with 'every number in his story is real'."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_platform_showcase.py", "/app/test_reports/pytest/pytest_showcase.xml"],
+  "action_items": [
+    "Stop Escape from bubbling out of ShowcasePlayer so the SA Controls window stays open (use a capture listener plus stopPropagation).",
+    "Sanitize the Chart linearGradient id so the area fill renders.",
+    "Respect the paused state when the next scene's audio starts, and in the timer fallback.",
+    "Reject negative seg/scene indices in the audio endpoint (404).",
+    "Optional: stabilize the narration text and audio cache against small changes in live numbers so prepared audio does not go stale; revoke object URLs on unmount.",
+    "Optional: reconcile the Marcus ledger/split math, the LOC accrual rate and the pillar count with the real averages."
+  ],
+  "critical_code_review_comments": [
+    "ShowcasePlayer: requestFullscreen is used, but in a real browser the first Escape only exits fullscreen (no keydown reaches the page), so the user must press it twice. Consider listening to fullscreenchange to exit or stay in sync.",
+    "ShowcasePlayer: URL.createObjectURL blobs (about 600-750 KB each, 78 scenes) are never revoked, so memory grows over a full 60-minute play.",
+    "showcase.py marcus(): the pillar series is not derived from d['pillars_per_week']; savings after payoff follows its own formula. Fine as a model, but the label says the numbers are real averages.",
+    "showcase.py audio(): every request rebuilds the script (DB read of showcase_narration plus live() from cache); acceptable."
+  ],
+  "updated_files": ["/app/backend/tests/test_platform_showcase.py"],
+  "success_rate": {"backend": "100% (10/10, 1 skipped)", "frontend": "85% (3 bugs: Escape propagation, chart gradient, pause desync)"},
+  "seed_data_creation": "None. Triggered POST /api/sa/showcase/prepare (all 78 scenes are now recorded).",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / PIN 246810 works. qa.partner@theexchangealliance.org no longer exists (sign-in fails and no account is found for a PIN code), so there is no non-SA account for 403 tests. Update test_credentials.md.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Path to the launcher: /admin > nds-cap-pop-cap_re_sa > sa-tab-showcase. Set localStorage nex_token from POST /api/auth/sign-in. All 78 scenes are recorded, so audio returns in under 1s. To check the Escape fix: play a segment, press Escape, and confirm showcase-launcher is still present. To check the chart fix: inspect show-scene-10-2 svg path fill. To check the pause fix: pause, press next, and confirm the audio stays paused."
+}

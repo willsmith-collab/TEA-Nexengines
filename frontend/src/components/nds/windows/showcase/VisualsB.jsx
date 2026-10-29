@@ -55,6 +55,7 @@ export function Chart({ p, data }) {
   const pts = s.map((v, i) => [40 + (i * (W - 60)) / Math.max(all.length - 1, 1), H - 30 - (v / max) * (H - 70)]);
   const d = pts.map(([x, y], i) => `${i ? "L" : "M"}${x},${y}`).join(" ");
   const last = s[s.length - 1] ?? 0;
+  const gid = `g-${String(p.label).replace(/[^a-z0-9]/gi, "")}`;
   return (
     <div className="w-full max-w-6xl">
       <motion.div {...rise(0)} className="flex items-end justify-between mb-4">
@@ -62,11 +63,11 @@ export function Chart({ p, data }) {
         <span className="font-serif text-5xl font-bold" style={{ color: p.color }}>${last.toLocaleString()}</span>
       </motion.div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
-        <defs><linearGradient id={`g-${p.label}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={p.color} stopOpacity="0.45" /><stop offset="1" stopColor={p.color} stopOpacity="0" /></linearGradient></defs>
+        <defs><linearGradient id={gid} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={p.color} stopOpacity="0.45" /><stop offset="1" stopColor={p.color} stopOpacity="0" /></linearGradient></defs>
         {[0, 0.25, 0.5, 0.75, 1].map((k) => <line key={k} x1="40" x2={W - 20} y1={H - 30 - k * (H - 70)} y2={H - 30 - k * (H - 70)} stroke="rgba(255,255,255,0.08)" />)}
-        <motion.path d={`${d} L${pts[pts.length - 1]?.[0]},${H - 30} L40,${H - 30} Z`} fill={`url(#g-${p.label})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 2, delay: 2.5 }} />
+        <motion.path d={`${d} L${pts[pts.length - 1]?.[0]},${H - 30} L40,${H - 30} Z`} fill={`url(#${gid})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 2, delay: 2.5 }} />
         <motion.path d={d} fill="none" stroke={p.color} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 5, delay: 0.6, ease: "easeInOut" }} style={{ filter: `drop-shadow(0 0 12px ${p.color})` }} />
-        {all.map((_, i) => i % 4 === 0 && <text key={i} x={40 + (i * (W - 60)) / Math.max(all.length - 1, 1)} y={H - 6} fill="rgba(255,255,255,0.5)" fontSize="14" textAnchor="middle">Wk {i + 1}</text>)}
+        {all.map((_, i) => i % 4 === 0 && <text key={i} x={40 + (i * (W - 60)) / Math.max(all.length - 1, 1)} y={H - 6} fill="rgba(255,255,255,0.5)" fontSize="14" textAnchor="middle">{`Wk ${i + 1}`}</text>)}
       </svg>
     </div>
   );

@@ -50,6 +50,11 @@ async def live(db) -> dict:
     async for t in db.fin_transactions.find({"type": "loan_taken", "bucket": "loan"}, {"_id": 0, "resident_id": 1, "amount": 1}):
         loans[t["resident_id"]] = loans.get(t["resident_id"], 0) + abs(t.get("amount") or 0)
     pv = await db.re_pillar_assignments.count_documents({"status": "staff_assessed"})
+    per = {}
+    async for a in db.re_pillar_assignments.find({"status": "staff_assessed"}, {"_id": 0, "resident_id": 1}):
+        per[a["resident_id"]] = per.get(a["resident_id"], 0) + 1
+    stay_of = {r["id"]: ((_d(r.get("archived_at")) or today) - _d(r["intake_date"])).days / 7 for r in res if _d(r.get("intake_date"))}
+    rates = [per.get(k, 0) / w for k, w in stay_of.items() if w >= 8]
     reached2 = len({h["resident_id"] async for h in db.re_phase_history.find({"to_phase": {"$in": ["II", "III", "IV"]}}, {"_id": 0, "resident_id": 1})})
     med = lambda xs, dflt: round(statistics.median(xs), 1) if xs else dflt  # noqa: E731
     weeks_all = sum(stays) or 1
@@ -64,41 +69,43 @@ async def live(db) -> dict:
         "avg_gross": round(med([p["gross_amount"] for p in pcs], 450)),
         "p75_gross": round(statistics.quantiles([p["gross_amount"] for p in pcs], n=4)[2]) if len(pcs) > 4 else 600,
         "long_stay_weeks": round(statistics.quantiles([x for x in stays if x >= 8], n=4)[2]) if len([x for x in stays if x >= 8]) > 4 else 30, "avg_loc_peak": round(med([v for v in loans.values() if v > 0], 900)),
-        "pillars_per_week": round(pv / weeks_all, 2) if weeks_all else 1,
+        "pillars_per_week": round(pv / weeks_all, 2) if weeks_all else 1, "pillar_rate": round(statistics.median(rates), 2) if rates else 0.6,
     }
     d["marcus"] = marcus(d)
-    _cache["live"] = (d, time.time() + 300)
+    _cache["live"] = (d, time.time() + 6 * 3600)
     return d
 
 
 def marcus(d: dict) -> dict:
-    """A model resident whose arc follows the real medians: first paycheck lag, typical gross, typical LOC peak, typical stay."""
+    """A model resident on the real medians: first-paycheck lag, typical gross (rising to the 75th percentile), long-stay length and pillar rate.
+    LOC covers $300/week until pay starts; after rent + CM, the rest splits 50% LOC / 25% savings / 25% checking, then 50 / 50 once the LOC is clear."""
     weeks = int(min(max(d["long_stay_weeks"], 26), 40))
     fp = d["first_pay_weeks"]
-    peak = d["avg_loc_peak"]
     gross, top = d["avg_gross"], max(d["p75_gross"], d["avg_gross"])
     loc, sav, pil = [], [], []
-    bal, s = 0.0, 0.0
-    paid_off, repay0 = None, None
+    bal, s, acc = 0.0, 0.0, 0.0
+    paid_off, first = None, None
     for w in range(1, weeks + 1):
         if w <= fp:
-            bal += peak / fp
+            bal += 300
         else:
-            g = gross + (top - gross) * min(1.0, (w - fp) / max(weeks / 2 - fp, 1))
-            pay = round(min(bal, max((g - 360) * 0.6, 25)), 2)
-            repay0 = repay0 or round(pay)
-            bal = max(0.0, bal - pay)
-            bal = 0.0 if bal < 0.5 else bal
-            s += 60 if bal > 0 else 60 + round(max(g - 300 - 60, 0) * 0.5)
-            if bal == 0 and paid_off is None:
+            g = gross + (top - gross) * min(1.0, (w - fp - 1) / max(weeks / 2 - fp, 1))
+            r = max(g - 300, 0)
+            pay = min(bal, round(r * 0.5)) if bal else 0
+            save = round(r * 0.25) if bal else round((r - pay) * 0.5)
+            first = first or {"gross": round(g), "repay": round(pay), "save0": round(save), "checking": round(r - pay - save)}
+            bal = round(bal - pay, 2)
+            s += save
+            if bal <= 0 and paid_off is None:
                 paid_off = w
         loc.append(round(bal))
         sav.append(round(s))
-        pil.append(min(5, 2 + (w * 3) // weeks))
-    p2, p3 = round(weeks * 0.33), round(weeks * 0.66)
-    return {"weeks": weeks, "first_pay_week": fp + 1, "gross": gross, "rent": 175, "cm": 125, "savings_cut": 60, "checking": max(gross - 360, 0), "repay": repay0 or 0, "top_gross": round(top),
-            "loc_peak": round(peak), "loc_paid_week": paid_off or weeks, "savings_end": round(s), "pillars_total": sum(pil),
-            "phase2_week": p2, "phase3_week": p3, "loc": loc, "savings": sav, "pillars": pil}
+        acc += d["pillar_rate"]
+        pil.append(int(acc) - sum(pil))
+    first = first or {"gross": gross, "repay": 0, "save0": 0, "checking": 0}
+    return {"weeks": weeks, "first_pay_week": fp + 1, **first, "rent": 175, "cm": 125, "top_gross": round(top), "loc_peak": max(loc),
+            "loc_paid_week": paid_off or weeks, "savings_end": round(s), "pillars_total": sum(pil),
+            "phase2_week": round(weeks * 0.33), "phase3_week": round(weeks * 0.66), "loc": loc, "savings": sav, "pillars": pil}
 
 
 def fmt(d: dict) -> dict:
@@ -106,7 +113,7 @@ def fmt(d: dict) -> dict:
     money = lambda v: f"${v:,.0f}"  # noqa: E731
     return {**{k: (f"{v:,}" if isinstance(v, int) else v) for k, v in d.items() if k != "marcus"},
             "savings_total": money(d["savings_total"]), "avg_gross": money(d["avg_gross"]),
-            **{f"m_{k}": (money(v) if k in ("gross", "loc_peak", "savings_end", "checking", "repay", "top_gross") else v) for k, v in m.items() if not isinstance(v, list)}}
+            **{f"m_{k}": (money(v) if k in ("gross", "loc_peak", "savings_end", "checking", "repay", "top_gross", "save0") else v) for k, v in m.items() if not isinstance(v, list)}}
 
 
 def _fill(x, f):
@@ -198,6 +205,8 @@ def build(db, get_user) -> APIRouter:
         require_sa(user, "open the Platform Showcase")
         segs = await script(db, await live(db))
         try:
+            if seg < 0 or scene < 0:
+                raise IndexError
             text = segs[seg]["scenes"][scene]["say"]
         except IndexError:
             raise HTTPException(status_code=404, detail="No such scene") from None
@@ -209,6 +218,7 @@ def build(db, get_user) -> APIRouter:
         require_sa(user, "prepare the Platform Showcase")
         if not _cache.get("preparing"):
             _cache["preparing"] = True
+            _cache.pop("live", None)
             _cache["recorded"] = 0
 
             async def run():

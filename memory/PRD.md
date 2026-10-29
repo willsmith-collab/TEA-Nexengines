@@ -1093,3 +1093,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ### 2026-06 update
 - Statement Rent/CM now placed on the paycheck's pay-period week (capped $175/$125 per week). See CHANGELOG.md.
 - 2026-06: GED Pathway module in Life Pass (opt-in per resident by super admin). See CHANGELOG.md.
+- 2026-06: Platform Showcase (SA Controls) — cinematic narrated 12-segment presentation. See CHANGELOG.md.
