@@ -181,3 +181,7 @@
 ## 2026-06 — Showcase Segment 1 clip + Watch intro
 - Segment 1 clip: user's HEVC upload converted to H.264 mp4 + VP9 webm in frontend/public/media/showcase/segment-1-intro.*; ShowcasePlayer CLIPS map adds a {clip} queue item before Segment 1's title card (every time Segment 1 plays, all players). Not skippable (Next/ArrowRight disabled during clip); pause/exit allowed; onEnded → fades to title card. Source errors: only final webm failure skips.
 - Watch the Platform intro (button only, `intro` prop): IntroCard (tea-medallion on dark, ~3.8s) + startPad() Web Audio ambient pad (no file) that fades in, then fades out over 1.8s as the clip starts.
+
+## 2026-06 — Showcase music bed
+- Real instrumental track generated once with fal.ai Stable Audio 2.5 (Universal Key), 190s soft piano/strings → frontend/public/media/showcase/music-bed.mp3 (loudnorm, fades). Replaced Web Audio tone.
+- Intro.jsx createMusic(): looping Audio with RAF volume fades. ShowcasePlayer levels: intro 0.55 (3.4s swell), clip 0 (1.6s fade out), title cards 0.22, narrated scenes 0.08; pause/resume follow player; created in mount effect (StrictMode-safe). Applies to every showcase player.

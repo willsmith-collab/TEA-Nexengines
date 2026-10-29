@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Captions, Pause, Play, X } from "lucide-react";
 import Stage from "./Stage";
-import { IntroCard, startPad } from "./Intro";
+import { IntroCard, createMusic } from "./Intro";
 import { showApi, sentences, spokenIndex, GOLD } from "./showKit";
 import { Title, Statement, Engines, Flow, Stats, Checks, Docs } from "./VisualsA";
 import { Split, Ledger, Chart, Grid, Phases, Phone, Network, Calendar } from "./VisualsB";
@@ -69,6 +69,7 @@ export default function ShowcasePlayer({ show, segIdx, onExit, api = showApi, in
   nextRef.current = next;
 
   useEffect(() => {
+    pad.current = createMusic();
     root.current?.requestFullscreen?.().catch(() => {});
     const onKey = (e) => {
       if (![" ", "Escape", "ArrowRight", "ArrowLeft"].includes(e.key)) return;
@@ -76,7 +77,7 @@ export default function ShowcasePlayer({ show, segIdx, onExit, api = showApi, in
       if (e.key === "Escape") onExit(); if (e.key === " ") setPaused((p) => !p); if (e.key === "ArrowRight" && !clipRef.current) nextRef.current(); if (e.key === "ArrowLeft") setAt((a) => Math.max(0, a - 1));
     };
     window.addEventListener("keydown", onKey, true);
-    return () => { window.removeEventListener("keydown", onKey, true); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); audio.current?.pause(); pad.current?.fadeOut(0.4); };
+    return () => { window.removeEventListener("keydown", onKey, true); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); audio.current?.pause(); pad.current?.stop(); pad.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -84,8 +85,8 @@ export default function ShowcasePlayer({ show, segIdx, onExit, api = showApi, in
     audio.current?.pause();
     let timer; let alive = true;
     fetchUrl(queue[at + 1]); fetchUrl(queue[at + 2]);
-    if (item.intro) { if (!pad.current) pad.current = startPad(); timer = setTimeout(next, 4300); return () => clearTimeout(timer); }
-    pad.current?.fadeOut(item.clip ? 1.6 : 1.2);
+    pad.current?.to(item.intro ? 0.55 : item.clip ? 0 : item.card ? 0.22 : 0.08, item.intro ? 3.4 : item.clip ? 1.6 : 1.8);
+    if (item.intro) { timer = setTimeout(next, 4300); return () => clearTimeout(timer); }
     if (item.card) { timer = setTimeout(next, 4200); return () => clearTimeout(timer); }
     if (item.clip) { setPaused(false); vid.current?.play().catch(() => setPaused(true)); return undefined; }
     fetchUrl(item).then((u) => {
@@ -105,7 +106,7 @@ export default function ShowcasePlayer({ show, segIdx, onExit, api = showApi, in
     return () => { alive = false; clearTimeout(timer); clearInterval(timer); };
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { const a = item.clip ? vid.current : audio.current; if (!a) return; paused ? a.pause() : a.play().catch(() => {}); }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const a = item.clip ? vid.current : audio.current; if (paused) pad.current?.pause(); else pad.current?.resume(); if (!a) return; paused ? a.pause() : a.play().catch(() => {}); }, [paused]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { let h; const move = () => { setIdle(false); clearTimeout(h); h = setTimeout(() => setIdle(true), 2500); }; move(); window.addEventListener("mousemove", move); return () => { clearTimeout(h); window.removeEventListener("mousemove", move); }; }, []);
 
   const Visual = scene ? V[scene.v] || Title : null;

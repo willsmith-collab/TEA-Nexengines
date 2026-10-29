@@ -1,34 +1,31 @@
 import React from "react";
 import { motion } from "framer-motion";
 
-/** Soft warm pad made in the browser (no file): slow fade in, fadeOut(sec) ramps to silence and stops. */
-export function startPad() {
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return { fadeOut: () => {} };
-  const ctx = new Ctx();
-  ctx.resume().catch(() => {});
-  const out = ctx.createGain();
-  out.gain.setValueAtTime(0, ctx.currentTime);
-  out.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 3.4);
-  const lp = ctx.createBiquadFilter();
-  lp.type = "lowpass"; lp.frequency.value = 900; lp.Q.value = 0.3;
-  lp.connect(out); out.connect(ctx.destination);
-  const lfo = ctx.createOscillator(); const lfoGain = ctx.createGain();
-  lfo.frequency.value = 0.12; lfoGain.gain.value = 260; lfo.connect(lfoGain); lfoGain.connect(lp.frequency); lfo.start();
-  const oscs = [[110, "sine", 0.5], [164.81, "sine", 0.32], [220, "triangle", 0.18], [277.18, "sine", 0.16], [329.63, "sine", 0.1]].flatMap(([f, type, g]) => [-4, 4].map((cents) => {
-    const o = ctx.createOscillator(); const og = ctx.createGain();
-    o.type = type; o.frequency.value = f; o.detune.value = cents; og.gain.value = g / 2;
-    o.connect(og); og.connect(lp); o.start();
-    return o;
-  }));
-  let done = false;
+const BED = "/media/showcase/music-bed.mp3";
+
+/** Looping soft music bed with smooth volume fades: to(volume, seconds), pause(), resume(), stop(). */
+export function createMusic() {
+  const a = new Audio(BED);
+  a.loop = true; a.volume = 0; a.preload = "auto";
+  let raf = 0; let target = 0; let held = false;
+  const to = (vol, sec = 1.5) => {
+    cancelAnimationFrame(raf);
+    target = vol;
+    if (vol > 0 && a.paused && !held) a.play().catch(() => {});
+    const from = a.volume; const t0 = performance.now();
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / (sec * 1000));
+      a.volume = Math.max(0, Math.min(1, from + (vol - from) * k));
+      if (k < 1) raf = requestAnimationFrame(step);
+      else if (vol === 0) a.pause();
+    };
+    raf = requestAnimationFrame(step);
+  };
   return {
-    fadeOut(sec = 1.8) {
-      if (done) return; done = true;
-      const t = ctx.currentTime;
-      out.gain.cancelScheduledValues(t); out.gain.setValueAtTime(out.gain.value, t); out.gain.linearRampToValueAtTime(0, t + sec);
-      setTimeout(() => { [...oscs, lfo].forEach((o) => { try { o.stop(); } catch { /* already stopped */ } }); ctx.close().catch(() => {}); }, sec * 1000 + 200);
-    },
+    to,
+    pause() { held = true; cancelAnimationFrame(raf); a.pause(); },
+    resume() { if (!held) return; held = false; if (target > 0) to(target, 0.6); },
+    stop() { cancelAnimationFrame(raf); a.pause(); },
   };
 }
 
