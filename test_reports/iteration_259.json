@@ -1,0 +1,34 @@
+{
+  "summary": "Tested the Life Pass card in the resident admin file and the fix that hides voided and archived paychecks. Backend: 7/7 pytest passed, 1 skipped (partner sign-in no longer works). All checks were run on Rebecca Snider: the 'Life Pass' card shows stat 'Live'; POST portal-session returns 201 with an rs_ token, path /portal/resident?token=..., and the resident's name; /api/re/portal works with the token; it returns 401 without auth and 404 for an unknown resident; DELETE ends the session and the portal then rejects the token. To test the paycheck filter, three temp paychecks were inserted (voided, archived, active). The voided and archived ones are excluded from /financials/paychecks and /financials/v2 recent_paychecks, and the active one is shown. The temp docs were deleted by id. Frontend at 1920: the card opens lifepass-tab with the gold bar, the phone frame and an iframe that renders Rebecca's real Life Pass home (not a login screen). Inside the iframe, navigation works: Money > My paychecks shows the 1 verified paycheck, the same as the DB (only 1 non-voided paycheck exists). The Program tab and roadmap tile work. GED is not enabled for Rebecca, so it was not tested. Reload sends DELETE then POST and the iframe gets a new token. Going back to All cards sends DELETE /api/re/portal-session (200). There were no console errors. At 390 mobile the phone frame is 350px wide and there is no horizontal scroll.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/re/residents/{rid}/portal-session (card_access.py line 91)", "issue": "Writes need Edit on cap_re_portal_as or cap_re_sa. A non-SA staff member with only cap_00 (Campus Resident) Edit can open the resident file and see the Life Pass card, but gets 403 'You don't have access to this card' in the tab. This contradicts the requirement 'any staff who can open the resident file can use it'. Found by code review; not reproduced with a real non-SA staff user."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident file > Life Pass tab (1920x1080)", "issues": ["The phone frame (bottom around y=1146) is taller than the viewport, so the iframe's bottom tab bar (Home/Money/Calendar/Program/More) is below the fold. You have to scroll the outer page to reach it. Consider h-[min(760px,calc(100vh-300px))] or similar."]},
+      {"screen": "Life Pass tab (390 mobile)", "issues": ["The gold bar text is truncated ('changes are real and recorded a...').", "The floating Ally OS button covers part of the embedded Life Pass content."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_lifepass_card_iter259.py", "/app/test_reports/pytest/pytest_iter259.xml"],
+  "action_items": [
+    "Decide whether the portal-session card_access rule should also allow cap_00 Edit (RES), so that any staff who can open the resident file can use the Life Pass card. Otherwise hide the card for staff without cap_re_portal_as / cap_re_sa.",
+    "Optional: fit the phone frame within 1080px so the iframe's bottom nav is visible without scrolling the outer page."
+  ],
+  "critical_code_review_comments": [
+    "LifePassTab: in dev StrictMode, each open creates 2 sessions and ends the first one right away (handled by the gone flag). This is OK.",
+    "Sessions stay unrevoked when the browser or context is closed without a pagehide event (seen in testing). They expire after 4h. This is acceptable, but note it.",
+    "The partner path is protected in two ways: the frontend PARTNER_PERM has no lifepass key, so the tab is filtered out, and the backend needs Edit on cap_re_portal_as or cap_re_sa. Not verified live because the QA partner sign-in failed (par_partners record not found)."
+  ],
+  "updated_files": ["/app/backend/tests/test_lifepass_card_iter259.py"],
+  "success_rate": {"backend": "100% (7/7, 1 skipped)", "frontend": "100%"},
+  "test_credentials": "QA SA works. The QA Partner (qa.partner@theexchangealliance.org / 123456) no longer signs in, and no par_partners record exists. test_credentials.md needs updating.",
+  "seed_data_creation": "Inserted 3 temporary TEST_pc_* paychecks for Rebecca and deleted them by id. Revoked 4 leftover staff_session tokens that the testing agent's browser runs had created.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "UI path: /admin/login > signin-identifier/signin-pin/signin-submit > /admin/w/campus_residents > campus-resident-row-{rid} > resident-card-lifepass > lifepass-tab-frame (frame_locator). Scroll the outer window (window.scrollTo(0, 99999)) before clicking portal-tab-* inside the iframe at 1920x1080. Money sub-screens hide the bottom nav; click 'Back' first."
+}

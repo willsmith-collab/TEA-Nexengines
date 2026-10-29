@@ -139,3 +139,9 @@
 - New `backend/sch_engine/avail_grid.py`: GET /api/sch/availability-grid?view=day|week|month&date= → columns (30-min slots 6am–10pm ET, or days) × people (active residents + active staff). Free = on property (resident active with housing.property_id; staff always) AND no active sch_event (incl. Life Pass work-week shifts, category work) AND not in the past. Cells carry booked[] (work flag).
 - Frontend `sch/avail/AvailabilityCard.jsx` + `QuickBook.jsx` (4 fields: resident, staff, date & time ET, session type → POST /api/sch/events 30-min; soft warnings → "Book anyway"). Entry: new card in the compact scheduler deck + "Availability" toggle in the desktop calendar toolbar. Existing cards untouched.
 - Tested: iteration_258 + fixes (desktop entry, error messages, warnings, ET timezone, cell width, past slots, inactive staff).
+
+## 2026-06 — Life Pass paycheck fix + Life Pass card
+- Life Pass paychecks (/api/lp/portal/resident/financials/paychecks and /v2 recent_paychecks) now exclude status "voided" and archived paychecks.
+- New "Life Pass" card in resident admin file (LifePassTab.jsx): phone-frame iframe of the resident's live Life Pass via staff portal session (rs_ token, 4h). Changes stamped as staff-for-resident; logged in re_portal_staff_actions. Session ends on leaving the card.
+- card_access: portal-session open/close allowed for cap_00 (resident file) Edit; magic links (portal-token) still restricted.
+- Tested: iteration_259 (100%). Redeploy dispatched.
