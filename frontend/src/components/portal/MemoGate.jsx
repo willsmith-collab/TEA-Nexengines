@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import axios from "axios";
 import { CheckCircle2, Loader2, Lock, Mail } from "lucide-react";
 
@@ -19,8 +20,8 @@ export default function MemoGate({ token }) {
     setBusy(true);
     axios.post(`${API}/portal/memos/${m.id}/confirm`, null, { params: { token } }).then(() => setMemos((x) => x.slice(1))).catch(load).finally(() => setBusy(false));
   };
-  return (
-    <div data-testid="memo-gate" role="dialog" aria-modal="true" className="fixed inset-0 z-[9000] bg-[#0b0814] text-white overflow-y-auto">
+  return createPortal(
+    <div data-testid="memo-gate" aria-modal="true" aria-label="Unread memos" className="fixed inset-0 z-[9000] bg-[#0b0814] text-white overflow-y-auto" style={{ width: "100vw", height: "100dvh" }}>
       <div className="max-w-xl mx-auto px-5 py-10 space-y-5">
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.3em] text-[#d4a017]"><Lock className="h-3.5 w-3.5" /> Read before you continue</div>
         <h1 className="text-3xl font-bold leading-tight">You have {memos.length} unread memo{memos.length === 1 ? "" : "s"}</h1>
@@ -46,6 +47,7 @@ export default function MemoGate({ token }) {
           {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />} I've read this{memos.length > 1 ? ` · ${memos.length - 1} more` : ""}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

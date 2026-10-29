@@ -188,3 +188,9 @@
 
 ## 2026-06 — Availability tile on Scheduler Engine board
 - cap_sch_04 "Availability" (window sch_availability → SchAvailabilityContent wraps existing AvailabilityCard), migration add_cap_sch_04 inserts before cap_sch_03. card_access: availability-grid readable with cap_sch_01/04; case_manager gets cap_sch_04. Calendar window's Availability tab unchanged. Tested iteration_265 (100%).
+
+## 2026-06 — Availability select & confirm, memo enforcement, clean music
+- Availability (Day view): tap row name/blocks to select (gold), tap again to unselect; floating SelectConfirm (portal, bottom-right, sm:bottom-20 above Ally) books each unbroken run as one case_management session between the signed-in user and the row person; 409 warning → "Book anyway"; booked runs drop from selection. Week/Month: tap a day → Day view. Badge = booked 30-min blocks (avail_grid cell.blocks). Tested iteration_266/267.
+- Showcase music: replaced Stable Audio bed (static artifacts) with clean ElevenLabs music (fal-ai/elevenlabs/music, Universal Key) → /media/showcase/music-bed-v2.mp3 (peak -3.2 dB, fades). Tested iteration_267.
+- Memos (resident_engine/memos.py): resident_seen_at / staff_seen.{uid} / tracked_from (existing memos backfilled as read). GET /api/re/portal/memos/unread (staff session → []), POST /api/re/portal/memos/{mid}/confirm, GET /api/re/memos/unread-count (memos to/from me with newer resident activity). Staff opening a resident's memo board or replying marks read; resident replying confirms.
+- Life Pass MemoGate (portal to body, full-screen, no role=dialog because of global dialog max-height CSS) blocks until each unread memo confirmed. Admin UnreadMemoBanner (red, sticky top) = partner unread + resident memos to me; links open par_memos / re_memos (ReMemosContent accepts payload.residentId).

@@ -1,0 +1,41 @@
+{
+  "summary": "Iteration 267: tested the showcase music fix (A), memo enforcement (B1-B3) and availability follow-ups (C1). Backend: 6/6 pytest pass. Frontend: A1, B2 staff view, B3 and C1 pass. B2 resident gate FAILS on mobile/tablet: a global CSS rule stops the gate at 92dvh, so the bottom tab bar and page content show below it and can be clicked.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/re/portal/memos", "issue": "The QA SA (qa.sa@) is in TEST_EMAILS, so a resident memo addressed to it returns 404 'Pick a staff member'. B3 as written cannot be run with the QA SA. I tested it another way: an SA-authored memo plus a resident reply. That made unread-count 1 for Rebecca, and opening the board cleared it. This is expected behavior, not a bug."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MemoGate (Life Pass blocking screen)", "issue": "The gate does not cover the whole screen on viewports of 1279px or less, or on touch devices. index.css:549 has `[role=\"dialog\"]:not([data-window-id]) { max-width: calc(100vw - 1rem) !important; max-height: 92dvh; }`, and MemoGate uses role=dialog. At 390x844 the gate is 776px tall, not 844. portal-tabs-bottom (z-40) and the 'Room ready' card show through the bottom 68px. Playwright clicked portal-tab-home while the gate was up. elementFromPoint(195,800) is portal-tab-calendar. A 16px strip on the right is also uncovered because of max-width. Residents can switch tabs underneath the gate. Fix: exclude the gate from the rule, e.g. `[role=\"dialog\"]:not([data-window-id]):not([data-testid=\"memo-gate\"])`, or remove role=dialog and keep the full-screen fixed div. Alternatively render the gate through a portal to body with inline maxWidth/maxHeight 'none' (the max-width rule is !important, so it needs the CSS exclusion).", "selector": "[data-testid='memo-gate']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin header", "issues": ["While the red banner says '1 unread memo · Rebecca Snider (1)', the header chip still shows '0 MEMOS'. Users may find the two counts confusing (the chip probably counts partner memos only)."]}
+    ]
+  },
+  "passed_tests": [
+    "A1: /media/showcase/music-bed-v2.mp3 returns 200 audio/mpeg, 3,602,434 bytes, duration 150.05s, no MediaError, readyState 4",
+    "A1: one non-paused music element. Volume ramps 0.17 → 0.41 → 0.55 during show-intro-scene, goes to 0 and pauses while show-clip-video plays (0-30s), then 0.22 on show-card-1 and 0.08 on show-scene-1-0. No console errors. Nothing in src references the old music-bed.mp3. A second element (paused, volume 0) comes from React StrictMode double-mounting in dev and is harmless.",
+    "B1: SA memo shows in /portal/memos/unread; confirm removes it; a staff reply makes it unread again; a resident reply also confirms it; confirming an unknown memo returns 404",
+    "B1: portal-session token unread returns {memos:[], staff_view:true}; confirming with the staff token does not mark the resident as having seen it",
+    "B2: the gate shows memos one at a time ('I've read this · 1 more' → memo 2 → gate gone); body overflow is restored; no gate after reload; the staff portal-session view shows no gate even with an unread memo",
+    "B3: unread-count needs auth (401/403). The red banner (rgb 185,28,28, sticky top, 36px) shows count 1 and the Rebecca Snider (1) link. Scheduler engine navigation works while it is shown. Clicking the link opens the 'Memos · Rebecca Snider' window and the banner disappears.",
+    "C1: selecting 2 blocks for Adam Watts on Oct 30 and confirming showed the toast 'Booked 1 session with Adam Watts'. The confirm panel's bottom is at 1000px and Ally OS starts at 1012px, so they do not overlap at 1920. The window subtitle reads 'tap blocks to book'."
+  ],
+  "test_report_links": ["/app/backend/tests/test_memo_enforcement.py", "/app/backend/tests/memo_ui_helper.py", "/app/backend/tests/cleanup_iter267_sch.py", "/app/test_reports/pytest/pytest_iter267.xml"],
+  "action_items": [
+    "HIGH: make MemoGate cover the whole viewport on mobile and tablet. Exclude it from the index.css:549 [role=dialog] max-width/max-height rule, then check that portal-tabs-bottom cannot be clicked at 390px."
+  ],
+  "critical_code_review_comments": [
+    "ReMemosContent does not dispatch MEMOS_CHANGED after list/reply. The banner cleared right away in the test, but if that depends on a focus event, a slow GET /memos could still race the reload. Consider dispatching MEMOS_CHANGED after list_memos resolves.",
+    "_backfill runs asyncio.get_event_loop().create_task at router build time. This works, but a startup hook would be cleaner.",
+    "SelectConfirm: once one run returns a warning and the user confirms, confirm_warnings stays true for every remaining run. That is acceptable, but it skips warnings on those later runs.",
+    "MemoGate loads once on mount and does not poll. A memo sent while the resident has the Life Pass open will not lock it until they reload."
+  ],
+  "updated_files": ["/app/backend/tests/test_memo_enforcement.py", "/app/backend/tests/memo_ui_helper.py", "/app/backend/tests/cleanup_iter267_sch.py"],
+  "success_rate": {"backend": "100%", "frontend": "83% (B2 mobile gate coverage fails)"},
+  "seed_data_creation": "None kept. All TEST_ memos for Rebecca are archived ('test cleanup'), and unread counts are 0 on both the resident and SA sides. The UI-booked sch event 9ab69100 (Adam, Oct 30 10:00-11:00Z) was cancelled and deleted. NOTE: my cleanup filter also deleted sch_events 42ea991d-de06-492c-b063-8029eea507d4 (Adam case_management, Oct 30 18:00-18:30Z, created 2026-10-29T10:40Z, cancel returned 400 so it was probably already cancelled). It looks like an earlier test leftover. Restore it if it was real.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Sign in as SA by API (POST /api/auth/sign-in), then set localStorage nex_token and go to /admin. /admin/login shows a role picker first. QA SA cannot be the target of a resident memo (TEST_EMAILS), so use an SA-authored memo plus a resident reply to produce staff unread. memo_ui_helper.py has create N, staffsession, unread and cleanup commands. Retest: MemoGate at 390x844 should be 844px tall and elementFromPoint(195,800) should be inside the gate.",
+  "rca of the issue": "MemoGate uses role='dialog'. The global mobile CSS (index.css:549, media max-width 1279px or pointer coarse) caps every non-window dialog at max-height 92dvh and max-width 100vw-1rem (!important). The fixed inset-0 gate is therefore cut short, leaving the bottom ~8% (where the z-40 bottom tab nav sits) and a 16px right strip uncovered and clickable."
+}
