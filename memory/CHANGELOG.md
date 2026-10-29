@@ -132,3 +132,4 @@
 - Marcus Webb = model resident from real medians (first-pay lag, median & p75 gross, long-stay length, pillar rate); LOC $300/wk until pay, then rent+CM, remainder 50% LOC / 25% savings / 25% checking (50/50 after LOC clear). Labelled on screen as a model resident.
 - Voice samples in frontend/public/showcase-samples/. Production needs one "Prepare narration" click (narration cache is per database).
 - Tested: iteration_257 + fixes (Esc propagation, chart gradient id, pause desync, ledger formats, Marcus math reconciles, negative index 404).
+- 2026-06 fix: Showcase phase timeline now highlights each phase as the narration speaks it (phaseSpoken() on the caption clock; current phase glows, earlier stay lit).

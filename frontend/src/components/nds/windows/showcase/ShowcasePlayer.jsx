@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Captions, Pause, Play, X } from "lucide-react";
 import Stage from "./Stage";
-import { showApi, sentences, GOLD } from "./showKit";
+import { showApi, sentences, spokenIndex, GOLD } from "./showKit";
 import { Title, Statement, Engines, Flow, Stats, Checks, Docs } from "./VisualsA";
 import { Split, Ledger, Chart, Grid, Phases, Phone, Network, Calendar } from "./VisualsB";
 
@@ -24,10 +24,7 @@ function SegmentCard({ s }) {
 
 function Caption({ text, t, dur }) {
   const parts = useMemo(() => sentences(text), [text]);
-  const total = parts.reduce((a, s) => a + s.length, 0) || 1;
-  let acc = 0;
-  const k = dur ? t / dur : 0;
-  const i = Math.max(0, parts.findIndex((s) => { acc += s.length; return k <= acc / total; }));
+  const i = spokenIndex(parts, t, dur);
   return (
     <div className="absolute inset-x-0 bottom-[7vh] flex justify-center px-6 pointer-events-none" data-testid="show-caption">
       <AnimatePresence mode="wait">
@@ -103,6 +100,8 @@ export default function ShowcasePlayer({ show, segIdx, onExit }) {
   useEffect(() => { let h; const move = () => { setIdle(false); clearTimeout(h); h = setTimeout(() => setIdle(true), 2500); }; move(); window.addEventListener("mousemove", move); return () => { clearTimeout(h); window.removeEventListener("mousemove", move); }; }, []);
 
   const Visual = scene ? V[scene.v] || Title : null;
+  const sceneParts = useMemo(() => (scene ? sentences(scene.say) : []), [scene]);
+  const spoken = sceneParts.slice(0, spokenIndex(sceneParts, t, dur) + 1).join(" ");
   const segScenes = queue.filter((q) => q.si === item.si && !q.card).length;
   const segPos = item.card ? 0 : item.ci + (dur ? Math.min(t / dur, 1) : 0);
   return createPortal(
@@ -114,7 +113,7 @@ export default function ShowcasePlayer({ show, segIdx, onExit }) {
             initial={{ opacity: 0, scale: 1.04, filter: "blur(14px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} exit={{ opacity: 0, scale: 0.97, filter: "blur(10px)" }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
             {item.card ? <SegmentCard s={seg} /> : (
               <motion.div className="w-full flex items-center justify-center" initial={{ scale: 1, x: 0 }} animate={{ scale: 1.06, x: at % 2 ? -18 : 18 }} transition={{ duration: 45, ease: "linear" }}>
-                <Visual p={scene.p || {}} data={show.data} />
+                <Visual p={scene.p || {}} data={show.data} spoken={spoken} />
               </motion.div>
             )}
           </motion.div>

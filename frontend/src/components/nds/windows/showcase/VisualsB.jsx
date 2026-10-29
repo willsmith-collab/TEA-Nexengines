@@ -1,7 +1,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { Lock } from "lucide-react";
-import { GOLD, resolve } from "./showKit";
+import { GOLD, phaseSpoken, resolve } from "./showKit";
 import { rise } from "./VisualsA";
 
 const ease = [0.22, 1, 0.36, 1];
@@ -95,19 +95,21 @@ export function Grid({ p, data }) {
   );
 }
 
-export function Phases({ p }) {
+export function Phases({ p, spoken = "" }) {
+  const active = phaseSpoken(spoken, p.active);
   return (
-    <div className="w-full max-w-6xl">
+    <div className="w-full max-w-6xl" data-testid="show-phases" data-active={active}>
       <div className="relative grid grid-cols-4 gap-4">
         <div className="absolute left-[12.5%] right-[12.5%] top-8 h-[3px] bg-white/10" />
-        <motion.div initial={{ width: 0 }} animate={{ width: `${(Math.max(p.active - 1, 0) / 3) * 75}%` }} transition={{ duration: 2.4, delay: 0.6, ease }} className="absolute left-[12.5%] top-8 h-[3px]" style={{ background: GOLD, boxShadow: `0 0 20px ${GOLD}` }} />
+        <motion.div initial={{ width: 0 }} animate={{ width: `${(Math.max(active - 1, 0) / 3) * 75}%` }} transition={{ duration: 1.6, ease }} className="absolute left-[12.5%] top-8 h-[3px]" style={{ background: GOLD, boxShadow: `0 0 20px ${GOLD}` }} />
         {p.items.map((t, i) => {
-          const on = i < p.active;
+          const on = i < active;
+          const now = i === active - 1;
           return (
-            <motion.div key={t} {...rise(i, 0.5)} className="relative flex flex-col items-center text-center gap-4">
-              <motion.span animate={on && i === p.active - 1 ? { scale: [1, 1.15, 1] } : {}} transition={{ duration: 2, repeat: Infinity }}
-                className="w-16 h-16 rounded-full grid place-items-center font-serif text-2xl font-bold border-2" style={{ borderColor: on ? GOLD : "rgba(255,255,255,0.2)", background: on ? `${GOLD}33` : "#05070d", color: on ? "#fff" : "rgba(255,255,255,0.4)" }}>{i + 1}</motion.span>
-              <span className={`text-lg md:text-2xl ${on ? "text-white" : "text-white/40"}`}>{t}</span>
+            <motion.div key={t} {...rise(i, 0.5)} data-testid={`show-phase-${i + 1}`} data-on={on} className="relative flex flex-col items-center text-center gap-4">
+              <motion.span animate={now ? { scale: [1, 1.2, 1] } : { scale: 1 }} transition={now ? { duration: 2, repeat: Infinity } : { duration: 0.5 }}
+                className="w-16 h-16 rounded-full grid place-items-center font-serif text-2xl font-bold border-2 transition-colors duration-700" style={{ borderColor: on ? GOLD : "rgba(255,255,255,0.2)", background: now ? GOLD : on ? `${GOLD}33` : "#05070d", color: now ? "#000" : on ? "#fff" : "rgba(255,255,255,0.4)", boxShadow: now ? `0 0 50px ${GOLD}` : "none" }}>{i + 1}</motion.span>
+              <span className={`text-lg md:text-2xl transition-colors duration-700 ${now ? "text-[#d4a017] font-semibold" : on ? "text-white" : "text-white/40"}`}>{t}</span>
             </motion.div>
           );
         })}

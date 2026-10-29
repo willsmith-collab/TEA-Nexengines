@@ -26,5 +26,21 @@ export function resolve(x, data) {
 
 export const sentences = (t) => (t.match(/[^.!?]+[.!?]+["”’]?\s*|[^.!?]+$/g) || [t]).map((s) => s.trim()).filter(Boolean);
 
+/** Index of the sentence being spoken now, by share of characters read (same clock the captions use). */
+export function spokenIndex(parts, t, dur) {
+  const total = parts.reduce((a, s) => a + s.length, 0) || 1;
+  const k = dur ? t / dur : 0;
+  let acc = 0;
+  return Math.max(0, parts.findIndex((s) => { acc += s.length; return k <= acc / total; }));
+}
+
+const PHASE_RE = [/phase (one|i)\b/i, /phase (two|ii)\b/i, /phase (three|iii)\b/i];
+/** Highest phase the narration has reached so far (never below the scene's own starting phase). */
+export function phaseSpoken(spoken, base = 1) {
+  let n = base;
+  PHASE_RE.forEach((re, i) => { if (re.test(spoken)) n = Math.max(n, i + 1); });
+  return n;
+}
+
 export const GOLD = "#d4a017";
 export const ENGINES = [["Resident", "#f472b6"], ["Finance", "#34d399"], ["Pillar", "#a78bfa"], ["Document", "#38bdf8"], ["Partner", "#f59e0b"], ["Scheduler", "#22d3ee"], ["Life Pass", "#fb7185"], ["Main Desk", "#d4a017"]];
