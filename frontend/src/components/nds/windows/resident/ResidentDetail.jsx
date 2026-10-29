@@ -20,6 +20,7 @@ import FinancialTab from "./FinancialTab";
 import PartnerFinance from "./PartnerFinance";
 import ReviewsTab from "./ReviewsTab";
 import ImpactTab from "./ImpactTab";
+import LifePassTab from "./LifePassTab";
 import { ArchivePanel } from "./ArchivePanel";
 import ResidentArchiveTab from "./ResidentArchiveTab";
 import { LifePassPin } from "@/components/nds/windows/pillar/LifePassPin";
@@ -29,6 +30,7 @@ import { useAuth } from "@/lib/auth";
 
 const TABS = [
   ["profile", "Profile", ProfileTab],
+  ["lifepass", "Life Pass", LifePassTab],
   ["vocation", "Vocation", VocationTab],
   ["roadmap", "Roadmap", RoadmapTab],
   ["ged", "GED Pathway", GedTab],

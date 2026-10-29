@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Archive, BookOpen, CalendarDays, ChevronRight, ClipboardCheck, FileText, Flag, GraduationCap, MessagesSquare, NotebookPen, Route, Star, User2, Wallet, Briefcase, HandHeart } from "lucide-react";
+import { Archive, BookOpen, CalendarDays, ChevronRight, ClipboardCheck, FileText, Flag, GraduationCap, MessagesSquare, NotebookPen, Route, Smartphone, Star, User2, Wallet, Briefcase, HandHeart } from "lucide-react";
 import { reApi } from "@/lib/residentApi";
 import ArrangeBoard from "@/components/nds/ArrangeBoard";
 
@@ -16,6 +16,7 @@ const TONES = {
 
 const META = {
   profile: [User2, "people", "Personal details, contacts, housing and intake"],
+  lifepass: [Smartphone, "system", "Their live Life Pass — use it exactly as the resident does"],
   vocation: [Briefcase, "ops", "Employer, trade track, readiness and job placements"],
   roadmap: [Route, "data", "C2C baseline roadmap — where they are and where they're going"],
   ged: [GraduationCap, "content", "GED focus subject, practice scores, milestones and exam readiness"],

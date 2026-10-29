@@ -83,7 +83,7 @@ def build(db, get_user) -> APIRouter:
     approve, deny, void = ep(sav, "approve_request"), ep(sav, "deny_request"), ep(sav, "void_request")
 
     async def _paychecks(rid: str, limit: int = 100) -> list:
-        return await db[FC["paychecks"]].find({"resident_id": rid}, {"_id": 0, "history": 0, "legacy": 0}).sort("pay_period_end", -1).to_list(limit)
+        return await db[FC["paychecks"]].find({"resident_id": rid, "status": {"$ne": "voided"}, "archived": {"$ne": True}}, {"_id": 0, "history": 0, "legacy": 0}).sort("pay_period_end", -1).to_list(limit)
 
     async def _requests(rid: str) -> list:
         return await db[FC["savings_requests"]].find({"resident_id": rid}, {"_id": 0}).sort("created_at", -1).to_list(200)
