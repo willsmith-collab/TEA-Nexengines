@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from . import (card_summary, baseline, welcome, impact_flow, checkin_board, triage, resident_dashboard, hw_ai, archive, case_notes, check_ins, conduct, memos, documents, intake, intake_v2, phase_history, lifepass, lifepass_calendar, lifepass_house, lessons, lesson_voice, lifepass_money, lifepass_pin, lifepass_portal, lifepass_staff, pillar_board, pillars, portal, properties, residents,
-               reviews, sa_controls, sanctuary, stabilization, vocation_track, weekly_checkins, mistakes, welcome_video)
+               reviews, sa_controls, sanctuary, stabilization, ged, vocation_track, weekly_checkins, mistakes, welcome_video)
 from .access import history_entry
 from .common import ensure_indexes
 from .pillar_seed import seed_pillars, seed_templates
@@ -13,7 +13,7 @@ def build_resident_engine(db, get_current_user, send_sms=None) -> list[APIRouter
     return [sanctuary.build(db, get_current_user, send_sms), memos.build(db, get_current_user, send_sms),
             lifepass_staff.build(db, get_current_user, send_sms)] + [m.build(db, get_current_user) for m in
             (card_summary, baseline, welcome, impact_flow, checkin_board, triage, resident_dashboard, hw_ai, residents, intake, case_notes, check_ins, conduct, phase_history, documents, properties, pillars, pillar_board, reviews, lifepass, lifepass_portal, lifepass_calendar, lifepass_money, lifepass_house, lessons, lesson_voice, portal,
-             intake_v2, weekly_checkins, sa_controls, archive, vocation_track, mistakes, welcome_video, stabilization)]
+             intake_v2, weekly_checkins, sa_controls, archive, vocation_track, mistakes, welcome_video, stabilization, ged)]
 
 
 async def startup(db) -> None:

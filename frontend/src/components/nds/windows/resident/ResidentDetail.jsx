@@ -13,6 +13,7 @@ import PhaseTab from "./PhaseTab";
 import DocumentsTab from "./DocumentsTab";
 import VocationTab from "./VocationTab";
 import RoadmapTab from "./RoadmapTab";
+import GedTab from "./GedTab";
 import CalendarTab from "./CalendarTab";
 import LifeSkillsTab from "./LifeSkillsTab";
 import FinancialTab from "./FinancialTab";
@@ -30,6 +31,7 @@ const TABS = [
   ["profile", "Profile", ProfileTab],
   ["vocation", "Vocation", VocationTab],
   ["roadmap", "Roadmap", RoadmapTab],
+  ["ged", "GED Pathway", GedTab],
   ["calendar", "Calendar", CalendarTab],
   ["lifeskills", "Life Skills", LifeSkillsTab],
   ["financial", "Financial", FinancialTab],

@@ -18,6 +18,7 @@ const META = {
   profile: [User2, "people", "Personal details, contacts, housing and intake"],
   vocation: [Briefcase, "ops", "Employer, trade track, readiness and job placements"],
   roadmap: [Route, "data", "C2C baseline roadmap — where they are and where they're going"],
+  ged: [GraduationCap, "content", "GED focus subject, practice scores, milestones and exam readiness"],
   calendar: [CalendarDays, "ops", "Upcoming and past sessions on their schedule"],
   lifeskills: [GraduationCap, "data", "Life skills chapters, lessons and homework"],
   financial: [Wallet, "financial", "Balances, paychecks, savings, expenses and ledger"],

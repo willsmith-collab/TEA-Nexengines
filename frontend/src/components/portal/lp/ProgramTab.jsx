@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { toast } from "sonner";
-import { BookOpenCheck, Briefcase, Flag, NotebookPen, Target } from "lucide-react";
+import { BookOpenCheck, Briefcase, Flag, GraduationCap, NotebookPen, Target } from "lucide-react";
 import VocationTrackPicker, { TrackPhases } from "@/components/portal/lp/VocationTrack";
+import GedPathway, { useGed } from "@/components/portal/lp/ged/GedPathway";
 import { PortalScreen, Tile } from "@/components/portal/lp/PortalScreen";
 import { lpApi, card, h2 } from "@/components/portal/lp/lpApi";
 
@@ -32,6 +33,7 @@ export default function ProgramTab({ token, progress, tasks, taskCount, lessons,
   const vtUrl = `${process.env.REACT_APP_BACKEND_URL}/api/re/portal/resident/vocation-track`;
   const [vt, setVt] = useState(null);
   const [vtErr, setVtErr] = useState(false);
+  const [ged, setGed] = useGed(token);
   const loadVt = () => { setVtErr(false); axios.get(vtUrl, { params: { token } }).then((r) => setVt(r.data)).catch(() => setVtErr(true)); };
   useEffect(loadVt, [token]); // eslint-disable-line react-hooks/exhaustive-deps
   const pickTrack = async (track_id) => {
@@ -49,7 +51,9 @@ export default function ProgramTab({ token, progress, tasks, taskCount, lessons,
           <Tile icon={Briefcase} label="Vocation Track" sub={vt?.selected ? `${vt.completed}/4 phases · ${vt.selected.name.split(" (")[0]}` : "Pick your career"} onClick={() => setScreen("vocation")} testid="program-tile-vocation" />
           <Tile icon={BookOpenCheck} label="Study Work" sub={vt?.selected ? "Coming soon for your track" : "Pick a track first"} onClick={() => setScreen("study")} testid="program-tile-study" />
         </div>
+        {ged?.enabled && <Tile icon={GraduationCap} label="GED Pathway" sub={ged.ready ? "Ready for the official exam" : `Step ${Math.min(ged.current_step, 5)} of 5 · ${ged.steps.filter((s) => s.done).length * 20}% done`} accent onClick={() => setScreen("ged")} testid="program-tile-ged" />}
       </div>
+      {screen === "ged" && ged?.enabled && <PortalScreen title="GED Pathway" onBack={close} testid="program-screen-ged"><GedPathway token={token} d={ged} setD={setGed} /></PortalScreen>}
       {screen === "tasks" && <PortalScreen title="Pillar tasks" onBack={close} testid="program-screen-tasks">{tasks}</PortalScreen>}
       {screen === "homework" && <PortalScreen title="Homework" onBack={close} testid="program-screen-homework">{typeof lessons === "function" ? lessons(() => setScreen("tasks")) : lessons}</PortalScreen>}
       {screen === "roadmap" && <PortalScreen title="My Roadmap" onBack={close} testid="program-screen-roadmap">{progress}{vt?.selected && <TrackPhases d={vt} testid="roadmap-vt" />}<Roadmap api={api} empty /></PortalScreen>}

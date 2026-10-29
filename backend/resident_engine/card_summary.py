@@ -24,6 +24,16 @@ def _ago(iso):
     return "today" if d <= 0 else "1 day ago" if d == 1 else f"{d} days ago"
 
 
+async def _ged(db, rid, res):
+    from .ged import progress, summary  # noqa: PLC0415
+    if not res.get("ged_enabled"):
+        return {"stat": "Off", "note": "GED Pathway not enabled"}
+    s = summary(await progress(db, rid))
+    f = next((x for x in s["subjects"] if x["key"] == s["focus"]), None)
+    return {"stat": f"Step {min(s['current_step'], 5)}/5" if not s["ready"] else "Exam ready",
+            "note": f"Focus {f['name']} · {f['score']}" if f else "No baseline scores yet", "alert": s["ready_eligible"] and not s["ready"]}
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/re/residents", tags=["resident-engine"])
 
@@ -70,6 +80,7 @@ def build(db, get_user) -> APIRouter:
             "reviews": {"stat": str(rv_n), "note": f"last {_ago(rv['reviewed_at'])}" if rv else "no reviews yet"},
             "impact": {"stat": f"${pv * 75:,.0f}", "note": f"{pv} verified pillar{'s' if pv != 1 else ''} · ${pv * 37.5:,.2f} program / ${pv * 37.5:,.2f} resident"},
             "archive": {"stat": str(arch), "note": "archived items"},
+            "ged": await _ged(db, rid, res),
         }
         if partner:
             granted = set(user.get("partner_permissions") or [])
