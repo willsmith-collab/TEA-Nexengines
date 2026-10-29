@@ -8,6 +8,7 @@ import Footer from "@/components/Footer";
 import ScrollToTop from "@/components/ScrollToTop";
 
 import HomePage from "@/pages/HomePage";
+import WatchSegmentPage from "@/pages/WatchSegmentPage";
 import EnginesPage from "@/pages/EnginesPage";
 import DemoPage from "@/pages/DemoPage";
 import CaseStudyPage from "@/pages/CaseStudyPage";
@@ -109,6 +110,7 @@ const AppRoutes = () => {
     pathname.startsWith("/consent/") ||
     pathname.startsWith("/welcome/") ||
     pathname.startsWith("/schedule") ||
+    pathname.startsWith("/watch") ||
     pathname === "/privacy" ||
     pathname === "/login";
 
@@ -162,6 +164,8 @@ const AppRoutes = () => {
           <Route path="/os" element={<ProtectedRoute><OsPage /></ProtectedRoute>} />
           {/* Public NDS-1 prospect demo — same layout as /os, sandboxed writes */}
           <Route path="/demo" element={<Navigate to="/" replace />} />
+          <Route path="/watch" element={<Navigate to="/watch/the-platform" replace />} />
+          <Route path="/watch/:slug" element={<WatchSegmentPage />} />
           {/* Client Demo Directory — public list → unlock → client page */}
           <Route path="/demos" element={<Navigate to="/" replace />} />
           <Route path="/demos/:slug/unlock" element={<DemoUnlockPage />} />

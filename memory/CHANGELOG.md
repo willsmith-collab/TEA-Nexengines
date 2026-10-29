@@ -173,3 +173,7 @@
 ## 2026-06 — Public "Watch the Platform"
 - Button (components/WatchPlatformButton.jsx) next to "See it live" in the public hero — live "/" renders legacy/components/Hero.jsx (also added to pages/HomePage.jsx hero). Opens ShowcasePlayer full-screen (all 12 segments) with publicShowApi.
 - Backend resident_engine/showcase.py build_public: GET /api/public/showcase, GET /api/public/showcase/audio/{seg}/{scene} — no auth; daily frozen snapshot (db.showcase_public, aggregates only + model resident) so narration is recorded once per day (background pre-record on refresh). Uses the SA-selected voice.
+
+## 2026-06 — Per-segment public showcase links
+- /watch/:slug (pages/WatchSegmentPage.jsx; slug = segment title slugified) → start screen with Play (browsers need a tap for full-screen + sound) → single segment → end screen (Replay / Next / Close). /watch → /watch/the-platform. '/watch' added to bareRoute list in App.js.
+- Slugs: the-platform, resident-engine, finance-engine, pillar-engine, document-engine, partner-engine, scheduler-engine, life-pass, marcus-arrives, the-first-paycheck, growth-week-by-week, independence.
