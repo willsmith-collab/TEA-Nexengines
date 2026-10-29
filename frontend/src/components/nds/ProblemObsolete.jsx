@@ -5,7 +5,7 @@ import { EyeOff } from "lucide-react";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/problems`;
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
-const MONEY = new Set(["paycheck_flagged", "paycheck_duplicate", "invoice_overpaid"]);
+const MONEY = new Set(["paycheck_flagged", "paycheck_duplicate", "paycheck_superseded", "invoice_overpaid"]);
 const letters = (s) => (s.trim().match(/\p{L}/gu) || []).length;
 
 /** Reason box shared by single and bulk clearing: ≥5 letters, ≤500 chars, warning (+ money note), Confirm disabled until valid. */

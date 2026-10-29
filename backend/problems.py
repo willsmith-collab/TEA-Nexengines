@@ -64,6 +64,11 @@ async def collect(db) -> list:
                                           "resident_id": {"$in": list(res)}}, {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "gross_amount": 1, "pay_period_end": 1, "waterfall": 1, "created_at": 1}):
         add("waterfall_break", p["id"], "Paycheck split skipped the payment order",
             f"{p.get('employer') or 'Paycheck'} · ${p.get('gross_amount', 0):,.2f} · {' · '.join(b['text'] for b in p['waterfall']['breaks'])}", p["resident_id"], p.get("created_at"), paycheckId=p["id"])
+    async for c in db.fin_pc_truth.find({"status": "open", "resident_id": {"$in": list(res)}}, {"_id": 0}):
+        lost = [x for x in c.get("superseded") or [] if not x.get("kept")]
+        add("paycheck_superseded", c["id"], "Paycheck week resolved — please review",
+            f"Week of {c['week']} · kept {c['winner']['source'].lower()} ${c['winner'].get('gross_amount') or 0:,.2f} · set aside "
+            + ", ".join(f"{x['source'].lower()} ${x.get('gross_amount') or 0:,.2f}" for x in lost), c["resident_id"], c.get("created_at"), truthId=c["id"], week=c["week"])
     from finance_engine.selflog_undo import candidates  # noqa: PLC0415
     for c in await candidates(db):
         p = c["paycheck"]
@@ -86,7 +91,7 @@ async def visible(db) -> list:
     return [x for x in await collect(db) if key_of(x) not in hidden]
 
 
-ORDER = ["system_glitch", "checkout_overdue", "paycheck_flagged", "paycheck_duplicate", "selflog_unpaid_invoice", "waterfall_break", "advance_missing_info", "invoice_overpaid", "clearinghouse_flagged", "pillar_review",
+ORDER = ["system_glitch", "checkout_overdue", "paycheck_flagged", "paycheck_duplicate", "paycheck_superseded", "selflog_unpaid_invoice", "waterfall_break", "advance_missing_info", "invoice_overpaid", "clearinghouse_flagged", "pillar_review",
          "pillar_overdue", "conduct_low", "agreement_unsigned", "no_pin"]
 _count = {}
 
@@ -218,6 +223,8 @@ def build(db, get_user) -> APIRouter:
             ctx["advance"] = await one("fin_transactions", {"id": ref})
             from finance_engine.moves import ADVANCE_CATS  # noqa: PLC0415
             ctx["categories"] = list(ADVANCE_CATS)
+        elif code == "paycheck_superseded":
+            ctx["truth"] = await one("fin_pc_truth", {"id": ref})
         elif code in ("paycheck_flagged", "paycheck_duplicate"):
             ctx["paycheck"] = await one("fin_paychecks", {"id": ref})
         elif code == "invoice_overpaid":

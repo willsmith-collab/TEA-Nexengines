@@ -631,6 +631,8 @@ async def _add(db, user: dict, st: dict, it: dict) -> str | None:
                                      description=f"{doc['employer'] or 'Paycheck'} · {key.replace('_', ' ')} · {doc['pay_period_start']}→{end}", reference_id=pid, reference_type="fin_paychecks")
                 ids.append(row["id"])
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"ledger_txn_ids": ids}})
+        from .pc_truth import after_change  # noqa: PLC0415
+        await after_change(db, it["resident_id"])
         return pid
     x = lines[it["lines"][0]]
     if it["type"] == "move" and it.get("restore"):

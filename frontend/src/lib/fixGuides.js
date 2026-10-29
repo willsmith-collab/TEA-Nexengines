@@ -13,6 +13,15 @@ export const FIX_GUIDES = {
     ],
     go: (c) => campus(c.residentId, "financial", { paycheckId: c.paycheckId }),
   },
+  paycheck_superseded: {
+    title: "Paycheck week resolved — please review",
+    steps: [
+      "Two or more paychecks covered the same work week, so the most trusted one was kept: invoice-backed first, then self-logged / staff / statement, then old portal import.",
+      "The others were set aside: still in the records, but no longer counted in balances, rent, case management, Line of Credit, savings or reports.",
+      "Use Fix it with me to check the amounts. Press Looks right, or Keep it if a set-aside paycheck is real separate pay.",
+    ],
+    go: (c) => campus(c.residentId, "financial"),
+  },
   paycheck_duplicate: {
     title: "This paycheck looks like a duplicate",
     steps: [

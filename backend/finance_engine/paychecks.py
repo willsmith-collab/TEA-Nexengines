@@ -132,6 +132,11 @@ async def apply_correction(db, user: dict, pc: dict, new: dict, reason: str, bal
     return {"paycheck": await get_or_404(db, "paychecks", pc["id"], "Paycheck"), "rows": rows}
 
 
+async def truth(db, rid: str) -> None:
+    from .pc_truth import after_change  # noqa: PLC0415
+    await after_change(db, rid)
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/paychecks", tags=["finance-engine"])
 
@@ -215,6 +220,7 @@ def build(db, get_user) -> APIRouter:
             await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]}, {
                 "$set": {"status": "verified", "verified_by": actor(user), "verified_at": now()},
                 "$push": {"history": history_entry(user, pc["status"], "verified", "Kept · money already in the ledger, nothing posted")}})
+            await truth(db, pc["resident_id"])
             return await get_or_404(db, "paychecks", pid, "Paycheck")
         _balanced(pc["split"], pc["gross_amount"])
         claim = await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]},
@@ -245,6 +251,7 @@ def build(db, get_user) -> APIRouter:
         await evaluate(db, user, pc["resident_id"], "paycheck verified")
         from .assessments import settle  # noqa: PLC0415
         await settle(db, user, pc["resident_id"])
+        await truth(db, pc["resident_id"])
         return await get_or_404(db, "paychecks", pid, "Paycheck")
 
     @r.patch("/{pid}/flag")
@@ -351,6 +358,7 @@ def build(db, get_user) -> APIRouter:
         out = await get_or_404(db, "paychecks", pid, "Paycheck")
         from .funding import evaluate  # noqa: PLC0415
         await evaluate(db, user, out["resident_id"], "paycheck voided")
+        await truth(db, out["resident_id"])
         return out
 
     @r.post("/{pid}/void-posted")
@@ -379,6 +387,7 @@ def build(db, get_user) -> APIRouter:
             n += 1
         await db.fin_expected_paychecks.update_many({"paycheck_id": pid, "status": "posted"}, {"$set": {"status": "expected", "locked_at": None, "reopened_at": now()},
                                                                                               "$unset": {"paycheck_id": 1, "ledger_txn_ids": 1, "posted_amount": 1, "posted_at": 1}})
+        await truth(db, pc["resident_id"])
         return {**await get_or_404(db, "paychecks", pid, "Paycheck"), "reversed_rows": n}
 
     return r
