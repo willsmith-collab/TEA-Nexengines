@@ -272,14 +272,15 @@ async def public_snapshot(db) -> dict:
     """Once-a-day frozen copy of the numbers and script, so public narration is recorded once and replayed."""
     today = date.today().isoformat()
     snap = await db.showcase_public.find_one({"key": "snapshot"}, {"_id": 0})
-    if snap and snap.get("day") == today:
+    voice = await voice_of(db)
+    if snap and snap.get("day") == today and snap.get("voice") == voice:
         return snap
     _cache.pop("live", None)
     d = await live(db)
-    snap = {"key": "snapshot", "day": today, "data": d, "segments": await script(db, d), "voice": await voice_of(db)}
+    snap = {"key": "snapshot", "day": today, "data": d, "segments": await script(db, d), "voice": voice}
     await db.showcase_public.replace_one({"key": "snapshot"}, snap, upsert=True)
-    if not _cache.get("public_rec") == today:
-        _cache["public_rec"] = today
+    if not _cache.get("public_rec") == f"{today}:{voice}":
+        _cache["public_rec"] = f"{today}:{voice}"
 
         async def rec():
             for s in snap["segments"]:
