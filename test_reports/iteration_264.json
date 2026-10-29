@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only test of SA Controls > Platform Showcase public links (PublicLinks.jsx). Logged in as QA SA (/admin/login > Staff > email+PIN), opened /admin/w/re_sa_controls > Platform Showcase. showcase-public-links renders exactly 12 rows (no row 13); each showcase-link-url-N equals <origin>/watch/<slug> for all 12 expected slugs, titles correct, showcase-link-open-N href matches the URL and target=_blank. Copy (row 3) shows 'Link copied' toast and the clipboard has the exact URL. 'Copy all 12 links' puts 12 lines 'N. Title — URL' on the clipboard and shows the toast. Play on row 9 opens a new tab at /watch/marcus-arrives. In a fresh context with no login, /watch/marcus-arrives, the-platform, independence and growth-week-by-week each show watch-start with the right title/segment number and a watch-play button. The existing controls still render: showcase-play-all, showcase-seg-1..12, showcase-voices, showcase-prep. 1920 layout is clean. At 390 there is no horizontal overflow (scrollWidth 390) and the Copy/Play buttons fit inside the row. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "SA Controls > Platform Showcase > Public links (mobile 390)", "issues": [
+        "The URL input showcase-link-url-N shows in a much larger font on mobile (probably a global mobile input font-size rule of about 16px overriding text-[11px]), so only 'https://dynam…' is visible and the slug is cut off. Suggest showing the slug-only path (/watch/<slug>) on small screens or forcing the small font size.",
+        "The floating 'Ally OS' button (bottom-right) covers the Play button of whichever row is under it while scrolling (seen on row 06). This floating button was already there before this change. The rows stay usable after scrolling."
+      ]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: make the public-link URL readable on mobile (font-size override or show the slug only)."
+  ],
+  "critical_code_review_comments": [
+    "PublicLinks.jsx: 'Copy all 12 links' label is hardcoded; use segments.length so it stays correct if segments change.",
+    "The clipboard copy relies on navigator.clipboard (needs a secure context). There is an error toast fallback, which is fine."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: /admin/login -> click 'Staff' -> signin-identifier/signin-pin/signin-submit (qa.sa@theexchangealliance.org / 246810). Go to /admin/w/re_sa_controls. At 1920 click sa-tab-showcase; on mobile the tabs are replaced by a card deck, so click the text 'Platform Showcase'. /watch/<slug> is public (watch-start, watch-play)."
+}

@@ -19,7 +19,7 @@ export default function PublicLinks({ segments }) {
               <span className="font-serif text-lg text-nex-gold/70 w-7 shrink-0">{String(s.n).padStart(2, "0")}</span>
               <span className="min-w-0 flex-1">
                 <span className="block text-sm text-nex-silver font-semibold">{s.title}</span>
-                <input readOnly value={url} onFocus={(e) => e.target.select()} data-testid={`showcase-link-url-${s.n}`} className="w-full bg-transparent font-mono text-[11px] text-nex-muted outline-none truncate" />
+                <span data-testid={`showcase-link-url-${s.n}`} className="block font-mono text-[11px] text-nex-muted break-all select-all">{url}</span>
               </span>
               <button type="button" onClick={() => copy(url)} data-testid={`showcase-link-copy-${s.n}`} title="Copy link" className="shrink-0 inline-flex items-center gap-1 border border-white/15 px-2 py-1 text-xs text-nex-silver hover:border-nex-gold/50 hover:text-nex-gold transition-colors"><Copy className="h-3 w-3" /> Copy</button>
               <a href={url} target="_blank" rel="noopener noreferrer" data-testid={`showcase-link-open-${s.n}`} title="Open in a new tab" className="shrink-0 inline-flex items-center gap-1 border border-nex-gold/40 px-2 py-1 text-xs text-nex-gold hover:bg-nex-gold/10 transition-colors"><ExternalLink className="h-3 w-3" /> Play</a>
