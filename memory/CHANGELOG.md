@@ -133,3 +133,4 @@
 - Voice samples in frontend/public/showcase-samples/. Production needs one "Prepare narration" click (narration cache is per database).
 - Tested: iteration_257 + fixes (Esc propagation, chart gradient id, pause desync, ledger formats, Marcus math reconciles, negative index 404).
 - 2026-06 fix: Showcase phase timeline now highlights each phase as the narration speaks it (phaseSpoken() on the caption clock; current phase glows, earlier stay lit).
+- 2026-06: Showcase voice picker (Coral, Sage, Alloy, Nova, Shimmer) with previews; choice saved in showcase_settings{key:"voice"}; PUT /api/sa/showcase/voice/{v}, GET /api/sa/showcase/voice-sample/{v}; audio cache keyed per voice; Prepare narration records in the chosen voice.

@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { errMsg } from "@/lib/residentApi";
 import { showApi } from "./showKit";
 import ShowcasePlayer from "./ShowcasePlayer";
+import VoicePicker from "./VoicePicker";
 
 const mins = (s) => Math.round(s.scenes.reduce((a, x) => a + x.say.split(" ").length, 0) / 150 + s.scenes.length * 0.05);
 
@@ -32,6 +33,7 @@ export default function ShowcaseLauncher() {
           <span>Prepare once before a meeting so playback never waits.</span>
         </div>
       </div>
+      <VoicePicker show={show} onChanged={load} />
       {acts.map(([a, label]) => (
         <section key={a} className="space-y-2">
           <div className="font-mono text-[10px] tracking-[0.25em] uppercase text-nex-gold">{label}</div>

@@ -17,8 +17,19 @@ from .showcase_script import SEGMENTS
 from .welcome import narrate
 
 log = logging.getLogger("showcase")
-VOICE, BACKUP = "openai_hd:coral", "openai:coral"
+VOICES = ["coral", "sage", "alloy", "nova", "shimmer"]
+SAMPLE = "Every person who walks through our doors carries a story. The Exchange Alliance turns that story into a plan, and that plan into lasting independence."
 _cache: dict = {}
+
+
+async def voice_of(db) -> str:
+    v = await db.showcase_settings.find_one({"key": "voice"}, {"_id": 0, "voice": 1})
+    return (v or {}).get("voice") or "coral"
+
+
+async def speak(db, text: str, voice: str | None = None) -> bytes:
+    v = voice or await voice_of(db)
+    return await narrate(_path(text, v), f"openai_hd:{v}", f"openai:{v}", text)
 
 
 def _d(s):
@@ -185,8 +196,8 @@ async def script(db, d: dict) -> list:
     return _fill(segs, fmt(d))
 
 
-def _path(text: str) -> str:
-    return f"nex-engines/showcase/{hashlib.sha1((VOICE + text).encode()).hexdigest()[:16]}.mp3"
+def _path(text: str, voice: str) -> str:
+    return f"nex-engines/showcase/{hashlib.sha1((f'openai_hd:{voice}' + text).encode()).hexdigest()[:16]}.mp3"
 
 
 def build(db, get_user) -> APIRouter:
@@ -197,8 +208,24 @@ def build(db, get_user) -> APIRouter:
         require_sa(user, "open the Platform Showcase")
         d = await live(db)
         total = sum(len(x["scenes"]) for x in SEGMENTS)
-        return {"data": d, "segments": await script(db, d), "voice": "Coral", "expanded": await db.showcase_narration.count_documents({}), "total": total,
+        return {"data": d, "segments": await script(db, d), "voice": (await voice_of(db)).title(), "voice_key": await voice_of(db), "voices": VOICES,
+                "expanded": min(await db.showcase_narration.count_documents({}), total), "total": total,
                 "preparing": bool(_cache.get("preparing")), "recorded": _cache.get("recorded", 0)}
+
+    @r.put("/voice/{voice}")
+    async def set_voice(voice: str, user=Depends(get_user)):
+        require_sa(user, "change the Platform Showcase voice")
+        if voice not in VOICES:
+            raise HTTPException(status_code=422, detail="Unknown voice")
+        await db.showcase_settings.update_one({"key": "voice"}, {"$set": {"key": "voice", "voice": voice, "by": user.get("email"), "at": time.time()}}, upsert=True)
+        return {"voice": voice}
+
+    @r.get("/voice-sample/{voice}")
+    async def sample(voice: str, user=Depends(get_user)):
+        require_sa(user, "open the Platform Showcase")
+        if voice not in VOICES:
+            raise HTTPException(status_code=404, detail="Unknown voice")
+        return Response(await speak(db, SAMPLE, voice), media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=86400"})
 
     @r.get("/audio/{seg}/{scene}")
     async def audio(seg: int, scene: int, user=Depends(get_user)):
@@ -210,7 +237,7 @@ def build(db, get_user) -> APIRouter:
             text = segs[seg]["scenes"][scene]["say"]
         except IndexError:
             raise HTTPException(status_code=404, detail="No such scene") from None
-        return Response(await narrate(_path(text), VOICE, BACKUP, text), media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=3600"})
+        return Response(await speak(db, text), media_type="audio/mpeg", headers={"Cache-Control": "private, max-age=3600"})
 
     @r.post("/prepare")
     async def prepare(user=Depends(get_user)):
@@ -225,10 +252,11 @@ def build(db, get_user) -> APIRouter:
                 try:
                     await expand_all(db)
                     segs = await script(db, await live(db))
+                    v = await voice_of(db)
                     for s in segs:
                         for sc in s["scenes"]:
                             try:
-                                await narrate(_path(sc["say"]), VOICE, BACKUP, sc["say"])
+                                await speak(db, sc["say"], v)
                                 _cache["recorded"] = _cache.get("recorded", 0) + 1
                             except Exception as e:  # noqa: BLE001
                                 log.warning("showcase narration failed: %s", e)

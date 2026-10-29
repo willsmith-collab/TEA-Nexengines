@@ -6,6 +6,8 @@ const headers = () => ({ Authorization: `Bearer ${localStorage.getItem("nex_toke
 export const showApi = {
   get: () => axios.get(BASE, { headers: headers() }).then((r) => r.data),
   prepare: () => axios.post(`${BASE}/prepare`, {}, { headers: headers() }).then((r) => r.data),
+  setVoice: (v) => axios.put(`${BASE}/voice/${v}`, {}, { headers: headers() }).then((r) => r.data),
+  sample: (v) => axios.get(`${BASE}/voice-sample/${v}`, { headers: headers(), responseType: "blob", timeout: 60000 }).then((r) => URL.createObjectURL(r.data)),
   audio: (seg, scene) => axios.get(`${BASE}/audio/${seg}/${scene}`, { headers: headers(), responseType: "blob", timeout: 120000 }).then((r) => URL.createObjectURL(r.data)),
 };
 
