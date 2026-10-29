@@ -9,7 +9,7 @@ export function startPad() {
   ctx.resume().catch(() => {});
   const out = ctx.createGain();
   out.gain.setValueAtTime(0, ctx.currentTime);
-  out.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 2.2);
+  out.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 3.4);
   const lp = ctx.createBiquadFilter();
   lp.type = "lowpass"; lp.frequency.value = 900; lp.Q.value = 0.3;
   lp.connect(out); out.connect(ctx.destination);
@@ -36,9 +36,10 @@ export function IntroCard() {
   return (
     <div data-testid="show-intro" className="absolute inset-0 bg-[#030408] flex items-center justify-center">
       <motion.div className="absolute w-[60vmin] h-[60vmin] rounded-full" style={{ background: "radial-gradient(circle, rgba(212,160,23,0.16), transparent 65%)", filter: "blur(40px)" }}
-        initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1.1 }} transition={{ duration: 4, ease: "easeOut" }} />
+        initial={{ opacity: 0, scale: 0.3 }} animate={{ opacity: 1, scale: 1.1 }} exit={{ opacity: 0, scale: 0.3 }} transition={{ duration: 3.4, ease: "easeInOut" }} />
       <motion.img src="/tea-medallion.png" alt="The Exchange Alliance" data-testid="show-intro-logo" className="relative w-[34vmin] h-[34vmin] object-contain drop-shadow-[0_0_40px_rgba(212,160,23,0.25)]"
-        initial={{ opacity: 0, scale: 0.92, filter: "blur(8px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} transition={{ duration: 1.6, ease: [0.22, 1, 0.36, 1] }} />
+        initial={{ opacity: 0, scale: 0.35 }} animate={{ opacity: 1, scale: 1, transition: { scale: { duration: 3.4, ease: [0.45, 0, 0.25, 1] }, opacity: { duration: 1.2 } } }}
+        exit={{ opacity: 0, scale: 0.35, transition: { duration: 1.6, ease: [0.55, 0, 0.75, 0.4] } }} />
     </div>
   );
 }

@@ -84,8 +84,8 @@ export default function ShowcasePlayer({ show, segIdx, onExit, api = showApi, in
     audio.current?.pause();
     let timer; let alive = true;
     fetchUrl(queue[at + 1]); fetchUrl(queue[at + 2]);
-    if (item.intro) { if (!pad.current) pad.current = startPad(); timer = setTimeout(next, 3800); return () => clearTimeout(timer); }
-    pad.current?.fadeOut(item.clip || item.card ? 1.8 : 1.2);
+    if (item.intro) { if (!pad.current) pad.current = startPad(); timer = setTimeout(next, 4300); return () => clearTimeout(timer); }
+    pad.current?.fadeOut(item.clip ? 1.6 : 1.2);
     if (item.card) { timer = setTimeout(next, 4200); return () => clearTimeout(timer); }
     if (item.clip) { setPaused(false); vid.current?.play().catch(() => setPaused(true)); return undefined; }
     fetchUrl(item).then((u) => {
@@ -117,9 +117,10 @@ export default function ShowcasePlayer({ show, segIdx, onExit, api = showApi, in
     <div ref={root} data-testid="showcase-player" className={`fixed inset-0 z-[10000] text-white ${idle ? "cursor-none" : ""}`}>
       <Stage hue={HUE[item.si] || GOLD}>
         <div className="absolute top-[4vh] inset-x-0 h-[3px] bg-white/5"><motion.div className="h-full" style={{ background: GOLD }} animate={{ width: `${(100 * segPos) / Math.max(segScenes, 1)}%` }} transition={{ duration: 0.3 }} /></div>
+        {(item.intro || item.clip) && <div className="absolute inset-0 bg-[#030408]" />}
         <AnimatePresence mode="wait">
           <motion.div key={at} data-testid={item.intro ? "show-intro-scene" : item.clip ? `show-clip-${seg.n}` : item.card ? `show-card-${seg.n}` : `show-scene-${seg.n}-${item.ci}`} className="absolute inset-0 flex items-center justify-center px-[6vw] pt-[8vh] pb-[18vh]"
-            initial={{ opacity: 0, scale: 1.04, filter: "blur(14px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} exit={{ opacity: 0, scale: 0.97, filter: "blur(10px)" }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
+            initial={{ opacity: 0, scale: 1.04, filter: "blur(14px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }} exit={item.intro ? { opacity: 0, transition: { duration: 1.6, ease: "easeIn" } } : { opacity: 0, scale: 0.97, filter: "blur(10px)" }} transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
             {item.intro ? <IntroCard /> : item.clip ? (
               <div className="absolute inset-0 bg-black">
                 <video ref={vid} autoPlay playsInline preload="auto" onEnded={next} onError={(e) => { const v = vid.current; if (v && (v.error || v.networkState === 3) && !e.target.src?.endsWith(".mp4")) next(); }}
