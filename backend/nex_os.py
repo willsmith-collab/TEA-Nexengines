@@ -340,6 +340,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
         ("cap_fin_16", "Finance Recap",       "LIVE",             "live",   "layout-dashboard", "Financial snapshot by all time, month or week: balances, trend, open items and recent activity", "fin_recap", "/admin",               1, 0),
         ("cap_fin_17", "Manual Bank Ledger",  "LIVE",             "live",   "landmark",        "Standalone manual bank register for statement reconciliation (not posted to the ledger)", "fin_bank_ledger", "/admin",       1, 0),
         ("cap_fin_18", "Invoice Funding & Landlord Payables", "LIVE", "live", "receipt", "Open employer invoices waiting on funding, rent owed to the landlord once they fund, checks already written, reimbursements and the net check to write", "fin_landlord_payables", "/admin", 1, 0),
+        ("cap_fin_19", "TEA Organization Ledger", "LIVE", "live", "building-2", "TEA's own money by pay week: invoiced to employers, received from employers, distributed to residents and held by TEA", "fin_org_ledger", "/admin", 1, 0),
         ("cap_par_01", "Partner Directory",   "LIVE",             "live",   "contact",         "Mentors, caseworkers and ambassadors with invites and per-partner permissions", "par_directory", "/admin",          1, 0),
         ("cap_par_02", "Assignments",         "LIVE",             "live",   "link-2",          "Assign partners to residents or program-wide; scopes what they can see",         "par_assignments", "/admin",        1, 0),
         ("cap_par_03", "Referrals",           "LIVE",             "live",   "user-plus",       "Ambassador referrals for prospective residents with one-click convert",          "par_referrals", "/admin",          1, 0),
@@ -378,7 +379,7 @@ def _capabilities_template() -> List[Dict[str, Any]]:
     vertical_of = {
         **dict.fromkeys(["cap_00", "cap_re_intake", "cap_re_checkin", "cap_re_notes", "cap_re_memos", "cap_re_lifepass", "cap_re_portal_as", "cap_re_conduct", "cap_ops_problems", "cap_re_sa", "cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], "resident_engine"),
         **dict.fromkeys(["cap_fin_res_actions", "cap_fin_01", "cap_fin_02", "cap_fin_review", "cap_fin_03", "cap_fin_04", "cap_fin_05", "cap_fin_06", "cap_fin_07", "cap_fin_08", "cap_fin_09", "cap_fin_10",
-                         "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_fin_18", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
+                         "cap_fin_11", "cap_fin_12", "cap_fin_13", "cap_fin_14", "cap_fin_15", "cap_fin_16", "cap_fin_17", "cap_fin_18", "cap_fin_19", "cap_04", "cap_18", "cap_19", "cap_25"], "finance_engine"),
         **dict.fromkeys(["cap_par_01", "cap_par_02", "cap_par_03", "cap_par_04", "cap_par_05", "cap_par_06"], "partner_engine"),
         **dict.fromkeys(["cap_sch_01", "cap_sch_02", "cap_sch_03"], SCH_VERTICAL_ID),
         **dict.fromkeys(["cap_doc_center", "cap_re_docs"], DOC_VERTICAL_ID),
@@ -786,7 +787,7 @@ def build_nex_os_router(*, db, get_current_user, require_partner):
         for mig, cap_id in (("add_cap_re_conduct", "cap_re_conduct"), ("add_cap_re_notes", "cap_re_notes"),
                             ("add_cap_re_memos", "cap_re_memos"), ("add_cap_fin_review", "cap_fin_review"),
                             ("add_cap_pillar_board", "cap_pillar_board"), ("add_cap_re_lifepass", "cap_re_lifepass"),
-                            ("add_cap_ops_problems", "cap_ops_problems"), ("add_cap_fin_18", "cap_fin_18")):
+                            ("add_cap_ops_problems", "cap_ops_problems"), ("add_cap_fin_18", "cap_fin_18"), ("add_cap_fin_19", "cap_fin_19")):
             if mig in doc.get("migrations", []):
                 continue
             tpl = doc.get("capabilities_template", [])

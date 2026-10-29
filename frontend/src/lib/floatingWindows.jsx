@@ -51,6 +51,7 @@ const DEFAULT_SIZE = {
   fin_agency_distributions: { w: 920, h: 740 },
   fin_reports: { w: 1040, h: 780 },
   fin_recap: { w: 1000, h: 780 },
+  fin_org_ledger: { w: 1100, h: 800 },
   fin_bank_ledger: { w: 920, h: 740 },
   par_directory: { w: 960, h: 760 },
   re_intake_form: { w: 980, h: 800 },
