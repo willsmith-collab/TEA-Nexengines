@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from .common import C, CATEGORIES, EVENT_TYPES, VISIBILITY, actor, audit, is_admin, is_group, new_id, now, to_utc
 from .availability import build as build_availability
+from .avail_grid import build as build_avail_grid
 from .tasks import build as build_tasks
 from .logic import evaluate, expand
 from .payouts import sync_payouts
@@ -286,6 +287,7 @@ def build(db, get_user) -> APIRouter:
         return {**ev, **patch}
 
     r.include_router(build_availability(db, get_user))
+    r.include_router(build_avail_grid(db, get_user))
     r.include_router(build_tasks(db, get_user))
     return r
 

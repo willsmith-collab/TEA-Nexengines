@@ -14,6 +14,8 @@ import { openEventDetail, openEventForm, openTaskForm, useSchChanged } from "@/c
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { useAuth } from "@/lib/auth";
 import ResidentGrid from "@/components/nds/windows/sch/ResidentGrid";
+import AvailabilityCard from "@/components/nds/windows/sch/avail/AvailabilityCard";
+import { Grid3x3 } from "lucide-react";
 
 const RANGE = { month: monthRange, week: weekRange, day: dayRange, grid: weekRange };
 const STEP = { month: addMonths, week: addWeeks, day: addDays, grid: addWeeks };
@@ -88,6 +90,7 @@ export default function SchCalendarContent({ residentId }) {
       { id: "schedule", label: "My schedule", icon: UserSearch, tone: "system", desc: "Add staff or residents, pick a location and a date range", stat: who.length ? who.length : "Me", note: who.join(", ") || "just my schedule" },
       { id: "calendar_open", label: "My calendar", icon: CalendarRange, tone: "financial", desc: "Day, week and month views with New event and New task",
         stat: week.data ? wk.filter((e) => e.start_time && format(new Date(e.start_time), "yyyy-MM-dd") === today).length : "…", note: `today · ${wk.length} this week` },
+      { id: "availability", label: "Availability", icon: Grid3x3, tone: "people", desc: "Who's free at a glance · tap a green slot to quick-book", stat: "Day · Week · Month", note: "staff and residents" },
     ];
     const cur = cards.find((c) => c.id === ct.tab);
     return (
@@ -96,7 +99,7 @@ export default function SchCalendarContent({ residentId }) {
         {ct.deck ? <CardDeck testid="sch-cards" items={cards} onOpen={(id) => ct.open(id === "calendar_open" ? "calendar" : id)} />
           : <>
             <CardsBack testid="sch-cards-back" label={cur?.label} onClick={ct.close} />
-            {ct.tab === "schedule" ? <div data-testid="sch-cards-schedule" className="space-y-3"><ScheduleFields meta={meta.data} value={filters} onChange={setFilters} me={me} />
+            {ct.tab === "availability" ? <AvailabilityCard /> : ct.tab === "schedule" ? <div data-testid="sch-cards-schedule" className="space-y-3"><ScheduleFields meta={meta.data} value={filters} onChange={setFilters} me={me} />
               <button type="button" onClick={clearFilters} data-testid="sch-filters-clear" className="text-nex-gold text-[10px] font-mono uppercase tracking-[0.18em]">Reset to just me</button></div>
               : <div data-testid={`sch-cards-types-${ct.tab}`} className="divide-y divide-white/5"><TypeChecklist big meta={meta.data} category={ct.tab} value={filters} onChange={setFilters} /></div>}
             <button type="button" onClick={() => ct.open("calendar")} data-testid="sch-cards-view-calendar" className={`${btnGold} w-full py-2.5 mt-2`}>View my calendar</button>
