@@ -38,6 +38,17 @@ def _free_in(s: datetime, e: datetime, busy: list) -> bool:
     return False
 
 
+def _blocks(s: datetime, e: datetime, busy: list) -> int:
+    """How many 30-minute blocks between s and e are booked."""
+    n, t = 0, s
+    while t < e:
+        a, b = t.astimezone(timezone.utc).isoformat(), (t + timedelta(minutes=SLOT)).astimezone(timezone.utc).isoformat()
+        n += any(overlaps(a, b, x["start_time"], x["end_time"]) for x in busy)
+        t += timedelta(minutes=SLOT)
+    return n
+
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter()
 
@@ -70,7 +81,8 @@ def build(db, get_user) -> APIRouter:
             for _, s, e in cols:
                 a, b = s.astimezone(timezone.utc).isoformat(), e.astimezone(timezone.utc).isoformat()
                 booked = [{"title": x["title"], "work": x.get("category") == "work", "start_time": x["start_time"]} for x in mine if overlaps(a, b, x["start_time"], x["end_time"])]
-                p["cells"].append({"free": p["on_property"] and e > now and _free_in(max(s, now.astimezone(LOCAL).replace(second=0, microsecond=0)) if s < now else s, e, mine), "booked": booked})
+                p["cells"].append({"free": p["on_property"] and e > now and _free_in(max(s, now.astimezone(LOCAL).replace(second=0, microsecond=0)) if s < now else s, e, mine), "booked": booked,
+                                   "blocks": _blocks(s, e, mine) if booked else 0})
         return {"view": view, "date": d.isoformat(), "timezone": TZ, "slot_minutes": SLOT if view == "day" else None,
                 "columns": [{"label": lbl, "start": s.isoformat(), "end": e.isoformat()} for lbl, s, e in cols], "people": people}
 
