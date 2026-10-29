@@ -185,3 +185,6 @@
 ## 2026-06 — Showcase music bed
 - Real instrumental track generated once with fal.ai Stable Audio 2.5 (Universal Key), 190s soft piano/strings → frontend/public/media/showcase/music-bed.mp3 (loudnorm, fades). Replaced Web Audio tone.
 - Intro.jsx createMusic(): looping Audio with RAF volume fades. ShowcasePlayer levels: intro 0.55 (3.4s swell), clip 0 (1.6s fade out), title cards 0.22, narrated scenes 0.08; pause/resume follow player; created in mount effect (StrictMode-safe). Applies to every showcase player.
+
+## 2026-06 — Availability tile on Scheduler Engine board
+- cap_sch_04 "Availability" (window sch_availability → SchAvailabilityContent wraps existing AvailabilityCard), migration add_cap_sch_04 inserts before cap_sch_03. card_access: availability-grid readable with cap_sch_01/04; case_manager gets cap_sch_04. Calendar window's Availability tab unchanged. Tested iteration_265 (100%).
