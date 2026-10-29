@@ -64,7 +64,7 @@ async def plan(db, rid: str | None = None) -> list:
 
 
 async def _hide(db, p: dict, winner: dict) -> dict:
-    rows = await db[C["transactions"]].find({**_rows_q(p), "excluded_from_balance": {"$ne": True}}, {"_id": 0, "id": 1, "amount": 1, "direction": 1, "bucket": 1}).to_list(2000)
+    rows = await db[C["transactions"]].find({**_rows_q(p), "excluded_from_balance": {"$ne": True}, "bucket": {"$ne": "penalty"}}, {"_id": 0, "id": 1, "amount": 1, "direction": 1, "bucket": 1}).to_list(2000)
     if rows:
         await db[C["transactions"]].update_many({"id": {"$in": [r["id"] for r in rows]}}, {"$set": {
             "excluded_from_balance": True, "exclusion_reason": "superseded_paycheck", "superseded_by_paycheck": winner["id"], "pc_truth_hidden": True}})
@@ -90,14 +90,21 @@ async def apply(db, rid: str | None = None, run_id: str | None = None) -> dict:
         if p["id"] not in keep_out:
             await _restore(db, p)
             await db[C["paychecks"]].update_one({"id": p["id"]}, {"$set": {"archived": False, "superseded.auto": False, "superseded.restored_at": now()}})
-            await db[COLL].update_many({"superseded.id": p["id"], "status": "open"}, {"$set": {"status": "cleared", "cleared_at": now(), "cleared_note": "Winning paycheck no longer valid; this paycheck counts again"}})
+            await db[COLL].update_many({"superseded.id": p["id"], "status": "open"}, {"$set": {"superseded.$[x].restored": True}}, array_filters=[{"x.id": p["id"]}])
+            await db[COLL].update_many({"status": "open", "superseded": {"$not": {"$elemMatch": {"restored": {"$ne": True}, "kept": {"$ne": True}}}}, "superseded.id": p["id"]},
+                                       {"$set": {"status": "cleared", "cleared_at": now(), "cleared_note": "Winning paycheck no longer valid; the set-aside paycheck counts again"}})
             restored += 1
     resolved = 0
     for winner, losers, week in want:
         fresh = [lo for lo in losers if not (lo.get("superseded") or {}).get("auto")]
-        if not fresh:
+        moved = [lo for lo in losers if (lo.get("superseded") or {}).get("auto") and lo["superseded"].get("by") != winner["id"]]
+        if not fresh and not moved:
             continue
         done = []
+        for lo in moved:
+            sp = lo["superseded"]
+            await db[C["paychecks"]].update_one({"id": lo["id"]}, {"$set": {"superseded.by": winner["id"], "superseded.winner_tier": tier(winner), "superseded.run_id": run_id}})
+            done.append({**_brief(lo), "hidden_rows": sp.get("hidden_rows", 0), "hidden_net": sp.get("hidden_net", 0)})
         for lo in fresh:
             money = await _hide(db, lo, winner)
             note = f"Superseded by {TIER_LABEL[tier(winner)].lower()} paycheck {winner['id'][:8]} (week of {week}, ${winner.get('gross_amount', 0):,.2f})"
@@ -108,7 +115,9 @@ async def apply(db, rid: str | None = None, run_id: str | None = None) -> dict:
             done.append({**_brief(lo), **money})
         await db[COLL].update_one({"resident_id": winner["resident_id"], "week": week, "status": "open"}, {
             "$setOnInsert": {"id": str(uuid4()), "resident_id": winner["resident_id"], "week": week, "created_at": now(), "status": "open"},
-            "$set": {"winner": _brief(winner), "run_id": run_id, "updated_at": now()}, "$push": {"superseded": {"$each": done}}}, upsert=True)
+            "$set": {"winner": _brief(winner), "run_id": run_id, "updated_at": now(),
+                     "gross_gap": abs((winner.get("gross_amount") or 0) - max(x.get("gross_amount") or 0 for x in done)) > max(0.25 * (winner.get("gross_amount") or 0), 50)},
+            "$push": {"superseded": {"$each": done}}}, upsert=True)
         resolved += 1
     return {"run_id": run_id, "weeks_resolved": resolved, "paychecks_superseded": sum(len([lo for lo in ls if not (lo.get("superseded") or {}).get("auto")]) for _, ls, _ in want), "restored": restored}
 
@@ -182,7 +191,7 @@ def build(db, get_user):
     @r.post("/{cid}/keep/{pid}")
     async def keep_one(cid: str, pid: str, body: NoteIn, user=Depends(get_user)):
         c = await db[COLL].find_one({"id": cid}, {"_id": 0})
-        if not c or pid not in [x["id"] for x in c.get("superseded") or []]:
+        if not c or c["status"] != "open" or pid not in [x["id"] for x in c.get("superseded") or []]:
             raise HTTPException(status_code=404, detail="That paycheck isn't part of this week's review")
         out = await keep(db, pid, actor(user))
         left = [x for x in c["superseded"] if x["id"] != pid and not x.get("kept")]

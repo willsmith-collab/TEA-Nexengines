@@ -64,11 +64,16 @@ async def collect(db) -> list:
                                           "resident_id": {"$in": list(res)}}, {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "gross_amount": 1, "pay_period_end": 1, "waterfall": 1, "created_at": 1}):
         add("waterfall_break", p["id"], "Paycheck split skipped the payment order",
             f"{p.get('employer') or 'Paycheck'} · ${p.get('gross_amount', 0):,.2f} · {' · '.join(b['text'] for b in p['waterfall']['breaks'])}", p["resident_id"], p.get("created_at"), paycheckId=p["id"])
-    async for c in db.fin_pc_truth.find({"status": "open", "resident_id": {"$in": list(res)}}, {"_id": 0}):
-        lost = [x for x in c.get("superseded") or [] if not x.get("kept")]
+    truth = await db.fin_pc_truth.find({"status": "open"}, {"_id": 0}).to_list(5000)
+    gone = {r["id"]: f"{r['first_name']} {r['last_name']} (archived)" async for r in db.re_residents.find(
+        {"id": {"$in": [c["resident_id"] for c in truth if c["resident_id"] not in res]}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
+    for c in truth:
+        lost = [x for x in c.get("superseded") or [] if not x.get("kept") and not x.get("restored")]
         add("paycheck_superseded", c["id"], "Paycheck week resolved — please review",
-            f"Week of {c['week']} · kept {c['winner']['source'].lower()} ${c['winner'].get('gross_amount') or 0:,.2f} · set aside "
+            ("Amounts differ a lot — check this one · " if c.get("gross_gap") else "") + f"Week of {c['week']} · kept {c['winner']['source'].lower()} ${c['winner'].get('gross_amount') or 0:,.2f} · set aside "
             + ", ".join(f"{x['source'].lower()} ${x.get('gross_amount') or 0:,.2f}" for x in lost), c["resident_id"], c.get("created_at"), truthId=c["id"], week=c["week"])
+        if c["resident_id"] in gone:
+            out[-1]["resident_name"] = gone[c["resident_id"]]
     from finance_engine.selflog_undo import candidates  # noqa: PLC0415
     for c in await candidates(db):
         p = c["paycheck"]

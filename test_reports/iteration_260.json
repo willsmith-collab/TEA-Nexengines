@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the paycheck source of truth (fin_pc_truth) end to end. Backend: 11/11 pytest pass in /app/backend/tests/test_pc_truth.py. Covered: review list fields and filters, last_run, the /run endpoint (idempotent, 0 new; 403 for a staff user), checks that every superseded paycheck is archived with superseded.auto set and no ledger rows left in balances, superseded paychecks dropping out of the default /fin/paychecks list and out of Life Pass, Problems items plus item context.truth, keep (balance goes up by the restored amount, review becomes 'reviewed', a rerun does not supersede it again), reviewed twice (200 then 404), the verify hook superseding, and void-posted on the winner (the loser comes back, balance restored, review 'cleared'). Frontend: on the Problems Inbox on /admin, the Fix it with me guide shows Kept / Set aside rows; the 'Keep a set-aside paycheck' select+note action works and its check step shows cleared; the 'Looks right' action works. All mutating tests ran on dedicated TEST residents only. No real resident data was changed apart from harmless /run calls that returned 0.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/problems (paycheck_superseded)", "issue": "27 of the 43 real open review weeks belong to ARCHIVED residents. Problems only lists ACTIVE residents, so only 17 real items show and those 27 weeks can never be reviewed from the inbox. Their balances were still changed (rows hidden). Decide: skip archived residents in plan()/run_all, or show them somewhere."},
+      {"endpoint": "pc_truth.apply restore path", "issue": "Cascade risk (code review, not reproduced because tier-1 invoice paychecks can't be made through the API). Say a week has invoice > self-logged > legacy and the invoice is voided. The self-logged paycheck is restored, and the whole review row is marked 'cleared' (update_many on superseded.id). The legacy loser stays auto-superseded and hidden, but it is not 'fresh', so no new open review row is made. Result: hidden rows with no open review. Fix: when restoring, also re-open or recreate a review row for the remaining losers under the new winner."},
+      {"endpoint": "pc_truth._hide", "issue": "hidden_net can be negative (Richard Brazee week 2026-05-29: -125). It hid a 'Case management still owed (non-compliance)' penalty debit linked to the legacy import, which wipes a CM arrears. Also tier-3 legacy imports often hide only payroll/fee/correction rows (e.g. 125 of 615.21), because their savings/checking were never linked by reference_id. Staff may misread the 'taken out of balances' amount."},
+      {"endpoint": "Data sanity", "issue": "Several tier-2 losers have a gross much larger than the tier-1 invoice winner (Latifah Wright $2162.44 vs $492.25; Gloria Wright $2123.52 vs $181.25; George Jordan $953.48 vs $79.46; Jeffery Cofer $849.99 vs $56.25). These may be real separate or multi-week pay, so they are good candidates for staff 'Keep'. Consider a gross-mismatch warning on the review row."},
+      {"endpoint": "POST /api/fin/pc-truth/{cid}/keep/{pid}", "issue": "Doesn't check c.status. You can keep from an already-reviewed or cleared review. Harmless, but it doesn't match the inbox semantics."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FixGuided paycheck_superseded step 2", "issue": "When Keep is used on the only set-aside paycheck, the backend marks the review 'reviewed', but the 'Looks right' action is still shown and enabled. Pressing it would 404 ('Already reviewed or not found'). Consider hiding 'reviewed' once all are kept (actions.hidden).", "selector": "[data-testid='guided-action-reviewed-start']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_pc_truth.py", "/app/test_reports/pytest/pytest_pc_truth.xml"],
+  "action_items": [
+    "Decide how archived residents are handled: 27 open review weeks are invisible in the Problems Inbox.",
+    "Handle the cascade restore so remaining losers keep an open review row under the new winner.",
+    "Optional: hide the 'Looks right' action after all set-aside paycheck(s) are kept; consider warning on big gross mismatches and on negative hidden_net."
+  ],
+  "critical_code_review_comments": [
+    "pc_truth.start() runs run_all on every startup in each worker. With several workers, concurrent upserts on fin_pc_truth ({resident_id, week, status:'open'}) can race and double-$push 'superseded'. Consider a lock or a unique index.",
+    "GET /fin/pc-truth has no role check beyond get_user (any staff or partner_user can read every resident's review). The reviewed/keep endpoints also have no role gate beyond a staff session.",
+    "plan() treats pending (unverified) lower-tier paychecks as losers too. That's fine, but they get archived, so a resident's pending self-log silently disappears from Life Pass."
+  ],
+  "updated_files": ["/app/backend/tests/test_pc_truth.py"],
+  "success_rate": {"backend": "100% (11/11)", "frontend": "100%"},
+  "seed_data_creation": "Created TEST residents 'TEST_PcTruth <hex>' (archived at teardown, each pytest run makes one) and 'TEST_PcTruthUI 67842' (id 420d7791-43ec-4a09-960b-8cf4c9a2f4ca, archived after the UI test), each with TEST paychecks. A TEST void-posted reversal was done only on TEST paychecks. A portal token was issued only for the TEST resident. No real resident review rows or paychecks were changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_pc_truth.py (it uses pymongo for invariants and mints a staff JWT for the 403 check; qa.partner PIN 123456 no longer works). Problems Inbox UI: /admin/login → click 'Staff' → signin-identifier / signin-pin → problems-badge → problem-fix-paycheck_superseded-<cid>-toggle → -guide → guided-next → guided-action-keep-field-pid / -field-note / -start / -confirm-yes; guided-action-reviewed-start. Real data: 43 real open weeks (38 invoice beats self-log, 5 self-log beats legacy), 58 rows hidden, of which 17 are active-resident weeks."
+}

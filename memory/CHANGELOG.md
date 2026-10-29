@@ -145,3 +145,11 @@
 - New "Life Pass" card in resident admin file (LifePassTab.jsx): phone-frame iframe of the resident's live Life Pass via staff portal session (rs_ token, 4h). Changes stamped as staff-for-resident; logged in re_portal_staff_actions. Session ends on leaving the card.
 - card_access: portal-session open/close allowed for cap_00 (resident file) Edit; magic links (portal-token) still restricted.
 - Tested: iteration_259 (100%). Redeploy dispatched.
+
+## 2026-06 — Paycheck source of truth (per resident per week)
+- finance_engine/pc_truth.py: tiers 1 invoice-backed (source_info.kind=invoice) > 2 self-logged/staff/statement > 3 old portal import (legacy_import/legacy_backfill/legacy.*). Week = Friday of pay-period midpoint. Winner must be verified.
+- Losers: archived=True + superseded{auto,by,week,tier,run_id,hidden_rows,hidden_net}; linked fin_transactions (reference_id/paycheck_id/ledger_txn_ids/correction_txn_ids, not penalty bucket) set excluded_from_balance=True, pc_truth_hidden=True. Never deleted.
+- Runs platform-wide on every startup (idempotent) + after verify/void/void-posted/statement add. Winner voided → losers restored. Staff "keep" sets supersede_override=keep.
+- Review: fin_pc_truth rows (open/reviewed/cleared, gross_gap flag) → Problems Inbox code paycheck_superseded with Fix-it flow (Looks right / Keep). API: GET /api/fin/pc-truth, POST /run (SA), /{cid}/reviewed, /{cid}/keep/{pid}.
+- Preview run: 43 weeks resolved (27 belong to archived residents, shown with "(archived)"). Tested iteration_260 (100%).
+- Known: legacy imports often have unlinked savings/checking rows (only linked rows can be hidden).
