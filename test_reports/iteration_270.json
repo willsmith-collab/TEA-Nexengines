@@ -1,0 +1,14 @@
+{
+  "summary": "Read-only frontend retest of the iteration_269 fixes on /admin/w/fin_reports, Sept 2026, Paychecks, signed in as QA SA. (1) Mobile 390x844: flow-category clientWidth and scrollWidth are both 350. The widest card wrapper is 350px (it was 833px). Document scrollWidth is 390, which equals the viewport. No overflowing elements inside flow-category. The amount (e.g. +$463.25) and the Received chip (x 305-366, inside the card) are visible. (2) The strip shows 'No file 1' (flow-status-none). Tapping the row No file chip highlights it (border-nex-gold) and shows 'Showing 1 of 109 rows'. Tapping 'On list' clears the filter. Tapping the strip No file button directly also filters to 1 row. (3) Desktop 1920: On list 34 / Active 14 / Archived 20 / No file 1. Active gives 53 of 109 rows, all chips Active. Archived gives 55 of 109, all chips Archived. No file gives 1 of 109. Earned $45,745.99, Taken back $0.00, Received $45,745.99 and Waiting $0.00 are the same under every filter. All gives 109 rows. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": ["The min-w-0 wrapper fix in CategoryList.jsx line 64 is confirmed.", "The No file chip shows when noFile > 0 or value === 'none', so it stays visible while that filter is active even if the count drops to 0. Good."],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Sign in with POST /api/auth/sign-in (qa.sa, PIN 246810) and set localStorage nex_token. Go to /admin/w/fin_reports, set flow-month-select to 2026-09, then open flow-cat-paychecks. Sept 2026 has 109 rows: 53 Active, 55 Archived, 1 No file (Z-Will Smith, $500)."
+}
