@@ -5,6 +5,7 @@ import { Empty, ErrorBox, field, Loading, useLoad } from "@/components/nds/windo
 import { TxnCard } from "@/components/nds/windows/finance/flow/TxnCard";
 import { PayLandlordButton } from "@/components/nds/windows/finance/flow/PayLandlord";
 import { LineDialog, MatchInvoices } from "@/components/nds/windows/finance/flow/LineDialog";
+import { StatusChip, StatusStrip, statusOf } from "@/components/nds/windows/finance/flow/ResidentStatus";
 
 /** Every entry in one category for the month, as cards. */
 export function CategoryList({ cat, params, onOpen, part: partIn, onPart }) {
@@ -13,6 +14,7 @@ export function CategoryList({ cat, params, onOpen, part: partIn, onPart }) {
   const [dir, setDir] = useState("all");
   const [showVoid, setShowVoid] = useState(false);
   const [vs, setVs] = useState("all");
+  const [st, setSt] = useState("all");
   const [partOwn, setPartOwn] = useState(null);
   const [line, setLine] = useState(null);
   const part = partIn ?? partOwn;
@@ -28,6 +30,9 @@ export function CategoryList({ cat, params, onOpen, part: partIn, onPart }) {
   const sum = (d, st) => rows.filter((x) => x.direction === d && !x.voided && !x.void_of && (!parts.length || x.pay_status !== "waiting") && (!st || (x.vendor_status || "received") === st)).reduce((s, x) => s + x.amount, 0);
   const unpaid = rows.filter((x) => parts.length && x.pay_status === "waiting" && x.direction === "credit" && !x.voided && !x.void_of).reduce((s, x) => s + x.amount, 0);
   const pay = cat.key === "paychecks";
+  const smap = state.data.resident_status || {};
+  const shown = pay && st !== "all" ? rows.filter((x) => statusOf(smap, x) === st) : rows;
+  const badge = (x) => <StatusChip st={statusOf(smap, x)} onPick={setSt} testid={`flow-row-status-${x.id}`} />;
   return (
     <div className="space-y-4" data-testid="flow-category">
       {!!parts.length && <div className="flex flex-wrap items-center gap-2" data-testid="flow-cat-parts">
@@ -48,15 +53,17 @@ export function CategoryList({ cat, params, onOpen, part: partIn, onPart }) {
         {[["all", "All"], ["received", "Received"], ["waiting", "Waiting"]].map(([k, l]) => (
           <button key={k} type="button" onClick={() => setVs(k)} data-testid={`flow-cat-vs-${k}`} className={`px-2 py-1 rounded-sm border font-mono text-[10px] uppercase tracking-[0.14em] ${vs === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted"}`}>{l}</button>))}
       </div>}
+      {pay && <p className="text-[11px] text-nex-muted -mt-2" data-testid="flow-cat-totals-note">Totals are for the whole list.</p>}
+      {pay && <StatusStrip rows={rows} map={smap} value={st} onChange={setSt} shown={shown.length} />}
       <div className="flex flex-wrap gap-2">
         <div className="relative flex-1 min-w-[200px]"><Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-nex-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search resident, note or amount" data-testid="flow-cat-search" className={`${field} w-full pl-8`} /></div>
         {[["all", "All"], ["credit", cat.in_label], ["debit", cat.out_label]].map(([k, l]) => (
           <button key={k} type="button" onClick={() => setDir(k)} data-testid={`flow-cat-dir-${k}`} className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] uppercase tracking-[0.14em] ${dir === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted"}`}>{l}</button>))}
       </div>
       {!!hidden && <button type="button" onClick={() => setShowVoid(!showVoid)} data-testid="flow-cat-show-void" className="text-xs text-nex-muted hover:text-nex-gold">{showVoid ? "Hide" : "Show"} {hidden} voided {hidden === 1 ? "entry" : "entries"} and reversals</button>}
-      {!rows.length ? <Empty testid="flow-cat-empty">No entries.</Empty> : <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{rows.map((x) => (pay ? <div key={x.id} className="relative">
+      {!shown.length ? <Empty testid="flow-cat-empty">No entries.</Empty> : <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{shown.map((x) => (pay ? <div key={x.id} className="relative">
           <span data-testid={`flow-cat-chip-${x.id}`} className={`absolute top-1 right-1 z-10 px-1.5 py-0.5 rounded-sm font-mono text-[9px] uppercase tracking-[0.12em] ${x.vendor_status === "waiting" ? "bg-amber-500/20 text-amber-200" : "bg-emerald-500/15 text-emerald-200"}`}>{x.vendor_status === "waiting" ? "Waiting" : "Received"}</span>
-          <TxnCard t={x} onOpen={x.from_vendor ? () => {} : onOpen} /></div> : <TxnCard key={x.id} t={x} onOpen={onOpen} onLine={parts.length ? setLine : null} />))}</div>}
+          <TxnCard t={x} badge={badge(x)} onOpen={x.from_vendor ? () => {} : onOpen} /></div> : <TxnCard key={x.id} t={x} onOpen={onOpen} onLine={parts.length ? setLine : null} />))}</div>}
       {line && <LineDialog t={line} rows={all} onClose={() => setLine(null)} onChanged={load} />}
     </div>
   );

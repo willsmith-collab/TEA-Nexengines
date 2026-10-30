@@ -22,7 +22,7 @@ export function TxnFlags({ t }) {
 }
 
 /** One ledger row as a card. */
-export function TxnCard({ t, onOpen, onLine }) {
+export function TxnCard({ t, onOpen, onLine, badge }) {
   const credit = t.direction === "credit";
   const Icon = credit ? ArrowDownLeft : ArrowUpRight;
   return (
@@ -31,7 +31,7 @@ export function TxnCard({ t, onOpen, onLine }) {
       <div className="flex items-start gap-3">
         <span className={`grid place-items-center h-8 w-8 rounded-full shrink-0 ${credit ? "bg-emerald-500/10 text-emerald-300" : "bg-red-500/10 text-red-300"}`}><Icon className="h-4 w-4" /></span>
         <div className="flex-1 min-w-0">
-          <div className="text-nex-silver font-medium truncate">{t.resident_name}</div>
+          <div className="flex items-center gap-1.5 min-w-0"><span className="text-nex-silver font-medium truncate">{t.resident_name}</span>{badge}</div>
           <div className="text-xs text-nex-muted truncate">{t.description || t.type_label}</div>
           {t.from_statement && <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-violet-200/80">{t.statement_id ? "From statement" : t.type_label}</div>}
           {t.origin && <div className="text-[11px] text-nex-silver/80 leading-snug" data-testid={`flow-txn-origin-${t.id}`}>{t.origin}</div>}

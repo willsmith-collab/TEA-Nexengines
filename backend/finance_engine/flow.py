@@ -497,8 +497,13 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=404, detail="Unknown category")
         f, t, *_ = custom_period(start, end) if start and end else period(month, week)
         rows = await category_rows(key, f, t)
-        return {"category": key, "parts": [{"key": k, "label": lbl, "limit": lim} for k, lbl, _, lim in PARTS.get(key, [])],
-                "month": month, "week": week and t, "transactions": rows}
+        out = {"category": key, "parts": [{"key": k, "label": lbl, "limit": lim} for k, lbl, _, lim in PARTS.get(key, [])],
+               "month": month, "week": week and t, "transactions": rows}
+        if key == "paychecks":  # read-only, one batched lookup of each resident's current status
+            ids = list({x.get("resident_id") for x in rows if x.get("resident_id")})
+            found = {x["id"]: x.get("status") async for x in db[RESIDENTS].find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "status": 1})}
+            out["resident_status"] = {i: ("none" if i not in found else "active" if found[i] == "active" else "archived") for i in ids}
+        return out
 
     async def category_rows(key: str, f: str, t: str) -> list:
         if key == "fronted":  # money handed to residents (payout / cash in hand) on paychecks whose employer invoice isn't paid yet
