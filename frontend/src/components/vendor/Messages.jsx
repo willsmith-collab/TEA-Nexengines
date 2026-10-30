@@ -12,7 +12,7 @@ const Thread = ({ m, onDone }) => {
   const [body, setBody] = useState("");
   const [txt, setTxt] = useState(true);
   const send = async () => {
-    try { const r = await cvApi.post(`/memos/${m.id}/replies`, { body, send_text: txt }); toast.success(`Reply sent${r.sms_status === "sent" ? " · texted" : ""}`); setBody(""); onDone(); } catch (e) { toast.error(cvErr(e)); }
+    try { const r = await cvApi.post(`/memos/${m.id}/replies`, { body, send_text: txt }); toast.success(`Reply sent${r.sms_status === "sent" ? " · texted" : ""}`); setBody(""); setTxt(true); onDone(); } catch (e) { toast.error(cvErr(e)); }
   };
   return (
     <li className="rounded-lg border border-white/10 p-4 space-y-2" data-testid={`vendor-memo-${m.id}`}>

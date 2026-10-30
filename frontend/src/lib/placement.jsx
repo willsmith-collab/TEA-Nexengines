@@ -24,6 +24,7 @@ const CONSOLE_LINKS = [
   ["/admin/layout", "workflow", "Layout Rules", "Section visibility + workflow logic"],
   ["/admin/labels", "tag", "Labels Editor", "Every UI string in one place"],
   ["/admin/settings", "key-round", "PIN & Security", "Set your admin PIN"],
+  ["/admin/contract-vendors", "hard-hat", "Contract Vendors", "Invite vendors · assign their workers · review hours & invoices"],
 ];
 
 export const CONSOLE_CAPS = CONSOLE_LINKS.map(([to, icon, label, desc, sa]) => ({

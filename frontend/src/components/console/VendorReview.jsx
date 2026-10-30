@@ -1,22 +1,26 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { apiClient, formatApiError } from "@/lib/auth";
-import { Btn } from "./kit";
+import { Btn, Modal, inputCls } from "./kit";
 
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
 
 const Row = ({ kind, x, onDone }) => {
+  const [back, setBack] = useState(false);
+  const [note, setNote] = useState("");
   const act = async (action) => {
-    const note = action === "return" ? window.prompt("Why are you sending it back?") : "";
-    if (action === "return" && !note) return;
-    try { await apiClient.post(`/cv/admin/${kind}/${x.id}/review`, { action, note }); toast.success(action === "approve" ? "Approved" : "Sent back"); onDone(); } catch (e) { toast.error(formatApiError(e)); }
+    try { await apiClient.post(`/cv/admin/${kind}/${x.id}/review`, { action, note: action === "return" ? note : "" }); toast.success(action === "approve" ? "Approved" : "Sent back"); setBack(false); onDone(); } catch (e) { toast.error(formatApiError(e)); }
   };
   return (
     <tr className="border-t border-white/5" data-testid={`cv-review-${kind}-${x.id}`}>
       <td className="p-2">{x.company}</td><td className="p-2">{x.resident_name}</td>
       <td className="p-2">{kind === "hours" ? `${x.date} · ${x.hours} h` : `${x.period_start} → ${x.period_end} · ${money(x.amount)}`}</td>
       <td className="p-2 text-white/50 max-w-[220px] truncate">{x.notes || x.description}</td>
-      <td className="p-2 text-right whitespace-nowrap">{x.status === "submitted" ? <><Btn className="mr-1" data-testid={`cv-approve-${x.id}`} onClick={() => act("approve")}>Approve</Btn><Btn tone="red" data-testid={`cv-return-${x.id}`} onClick={() => act("return")}>Send back</Btn></> : <span className="text-[11px] text-white/50">{x.status}</span>}</td>
+      <td className="p-2 text-right whitespace-nowrap">{x.status === "submitted" ? <><Btn className="mr-1" data-testid={`cv-approve-${x.id}`} onClick={() => act("approve")}>Approve</Btn><Btn tone="red" data-testid={`cv-return-${x.id}`} onClick={() => setBack(true)}>Send back</Btn></> : <span className="text-[11px] text-white/50">{x.status}</span>}
+        {back && <Modal open onClose={() => setBack(false)} title="Send back to the vendor" testId={`cv-return-dialog-${x.id}`}>
+          <div className="space-y-3 text-left"><textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why are you sending it back?" data-testid={`cv-return-note-${x.id}`} className={inputCls} />
+            <div className="flex justify-end gap-2"><Btn tone="muted" onClick={() => setBack(false)}>Cancel</Btn><Btn tone="red" disabled={!note.trim()} data-testid={`cv-return-confirm-${x.id}`} onClick={() => act("return")}>Send back</Btn></div></div>
+        </Modal>}</td>
     </tr>
   );
 };

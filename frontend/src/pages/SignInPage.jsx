@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Briefcase, Handshake, Home, KeyRound, Loader2, Mail } from "lucide-react";
+import { ArrowLeft, ArrowRight, Briefcase, Handshake, HardHat, Home, KeyRound, Loader2, Mail } from "lucide-react";
 import { useAuth, formatApiError } from "@/lib/auth";
 import { TeaLogo } from "@/components/TeaLogo";
 import { TeaWordmark } from "@/components/TeaWordmark";
@@ -43,6 +43,12 @@ function Choices({ onPick }) {
           <span className="flex-1 min-w-0"><span className="block font-semibold">{label}</span><span className="block text-xs text-white/50">{sub}</span></span>
           <ArrowRight className="h-4 w-4 text-white/30 group-hover:text-[#d4a017] group-hover:translate-x-0.5 transition-transform" />
         </button>))}
+      <Link to="/vendor/login" data-testid="signin-choice-vendor"
+        className="group w-full flex items-center gap-4 p-4 rounded-lg border border-white/10 bg-white/[0.03] hover:border-[#d4a017]/60 hover:bg-[#d4a017]/[0.06] text-left transition-colors">
+        <span className="grid place-items-center h-11 w-11 rounded-md bg-[#d4a017]/15 text-[#d4a017] shrink-0"><HardHat className="h-5 w-5" /></span>
+        <span className="flex-1 min-w-0"><span className="block font-semibold">Contract Vendor</span><span className="block text-xs text-white/50">Employers of TEA residents: hours, invoices & memos</span></span>
+        <ArrowRight className="h-4 w-4 text-white/30 group-hover:text-[#d4a017] group-hover:translate-x-0.5 transition-transform" />
+      </Link>
     </div>
   );
 }

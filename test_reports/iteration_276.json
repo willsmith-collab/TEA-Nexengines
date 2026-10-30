@@ -1,0 +1,45 @@
+{
+  "summary": "Tested Contract Vendors end to end. Backend: 29 of 29 pytest tests pass (tests/test_contract_vendors.py). Covered: sign-in through /api/auth/sign-in with group contract_vendor (cv_ token, wrong PIN 401, staff sign-in still works, cv_ token gets 401 on /api/re/residents and /api/cv/admin), portal gate and resident scope (only the assigned resident is returned, another resident 404, resident_ids [] takes effect at once). Docs: a required library PDF gave 1 pending, docs_waiting 1, the 'Needs documents' chip and 403 on residents and hours. Signing it brought docs_waiting to 0, and the doc was archived afterwards. Hours, invoices and memos work: memos are texted by default (send_text false gives not_requested), they appear on the resident Memo Board, the resident Life Pass shows them as unread, and resident replies show in the vendor portal. Review: approve, return (note required, 422 without), and a second review gets 409. Permissions: andrew.m gets 403. Invites: mismatched PINs 422; duplicate mobile 409 against a vendor, a staff member and a resident; a successful invite redacts the PIN in the SMS audit (••••••). The shared POST /api/accounts/login-pin works for contract_vendor (409 on a taken number). Onboarding was checked by API: it creates fin_vendors type labor with the tax ID encrypted and fills the profile. Frontend: the /vendor/login label reads 'Mobile number'; wrong PIN shows an error; sign-in opens the /vendor portal with all 5 tabs; worker detail, hours form, invoice form, memo send ('Also text them' checked by default), reply, Agreements and sign out all work. The console Contract Vendors tab, chips, PIN status, the Set login & PIN dialog, Edit (set inactive -> Inactive chip), Invite (mismatch warning, Invite & text), approve and send back work. /admin/contract-vendors loads for SA. The Staff, Partner and Resident tabs still load. FAILED: /login has no 'Contract Vendor' choice.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/cv/admin/{kind}/{sid}/review", "issue": "An unknown sid returns 409 'Already reviewed' instead of 404 (update_one modified_count 0 covers both cases)"},
+      {"endpoint": "POST /api/cv/admin/vendors", "issue": "The vendor is inserted before login_pin.apply_for runs. If apply_for raises, an orphan vendor is left without a PIN. Run apply_for checks first or roll back on failure."},
+      {"endpoint": "PATCH /api/cv/admin/vendors/{vid}", "issue": "EditIn has no min_length, so name and company can be saved as empty strings"},
+      {"endpoint": "docs_waiting() in vendor_portal.py", "issue": "Calls doc_engine ensure() (DB writes) for every vendor row on GET /cv/admin/vendors and on every portal request (gate). Could be slow with many vendors."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SignInPage (/login)", "issue": "The 'Contract Vendor' choice is missing. /login renders SignInPage.jsx, whose GROUPS has only staff, partner and resident. The vendor entry was added to PortalLoginPage.jsx, which is now only routed at /login/resident-help. Add a vendor entry to SignInPage GROUPS that links to /vendor/login (testid signin-choice-vendor), or handle kind contract_vendor in useFinish.", "selector": "[data-testid=signin-choice-vendor] (absent) / portal-login-choice-vendor not on /login", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Non-SA staff with manage_contract_vendors", "issue": "Nothing in the app links to /admin/contract-vendors (no nav item or console card found by grep), so staff with the permission can't find the page", "affected_selectors": ["cv-page-denied", "cv-tab"]}
+    ],
+    "design_issues": [
+      {"screen": "Console Contract Vendors review list", "issues": ["'Send back' uses the browser's native window.prompt for the note. Use a shadcn Dialog with a textarea instead (matches the rest of the console)."]},
+      {"screen": "Vendor portal Memos", "issues": ["After you send a reply, that thread's 'Also text them' checkbox stays unchecked if you unticked it. It does not reset to on."]},
+      {"screen": "Invite vendor dialog", "issues": ["The resident picker (/cv/admin/residents) hides TEST_ residents, so QA can't assign the TEST_VendorWorker resident from the UI. This may be intentional."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_contract_vendors.py", "/app/test_reports/pytest/cv_results.xml"],
+  "action_items": [
+    "HIGH: Add the 'Contract Vendor' choice to /login (SignInPage.jsx GROUPS -> /vendor/login)",
+    "Add a nav entry or console card for /admin/contract-vendors for staff with manage_contract_vendors",
+    "Replace window.prompt in VendorReview 'Send back' with an in-app dialog",
+    "Minor backend: 404 for unknown review id; validate non-empty name/company on edit; avoid an orphan vendor if apply_for fails"
+  ],
+  "critical_code_review_comments": [
+    "vendor_portal.review: a missing record and an already-reviewed record both return 409",
+    "vendor_portal.invite: login_taken runs before portal_url and email validation (fine), but the insert happens before apply_for with no rollback",
+    "docs_waiting -> ensure() writes on every read path (list_vendors, gate). Consider caching or only calling ensure when library docs change.",
+    "partner_user block was checked in code only: staff_ok rejects role partner_user. The existing partner desk user is inactive, so the minted JWT got 401 before reaching it."
+  ],
+  "updated_files": ["/app/backend/tests/test_contract_vendors.py"],
+  "success_rate": {"backend": "100% (29/29)", "frontend": "~92% (the /login vendor choice is missing; everything else passed)"},
+  "seed_data_creation": "None kept. Test-created hours, invoices, memos, invitee vendors (TEST_CV Invitee, TEST_UI Invitee, TEST_Onb Vendor plus its fin_vendor and doc_profile) were deleted. 2 'TEST_CV Agreement' library docs were uploaded and archived (0 active contract_vendor library docs remain); their signed doc_requests for the test vendor remain. A portal token was issued for the TEST_VendorWorker resident. The test vendor was restored to PIN 445566, active, with the TEST_VendorWorker resident assigned. Main agent's pre-existing hours row (2026-10-29, 7.5h) and 'TEST_ shift' memo were left as they were.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_contract_vendors.py -n0. The suite cleans up its own data, archives its library doc and restores the test vendor's residents and PIN. andrew.m uses a JWT minted with JWT_SECRET. The sms_dispatch_audit category vendor_invite is checked for PIN redaction. For UI checks use /vendor/login with (843) 555-0177 / 445566 directly. The Document Engine window opens through the NDS floating window (docs_center), so the audience was checked at API level only (/api/docs/library and /api/docs/grid with audience contract_vendor both return 200).",
+  "rca of the issue": "The Contract Vendor login choice was added to PortalLoginPage.jsx, the old chooser that is now routed only at /login/resident-help. The live /login route (App.js line 182) renders SignInPage.jsx, which has its own GROUPS array without a vendor entry. Repro: open /login and see only Staff, Partner and Resident. Fix: add a vendor group to SignInPage.jsx that navigates to /vendor/login."
+}

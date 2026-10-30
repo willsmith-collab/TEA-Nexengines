@@ -201,11 +201,16 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
         if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             raise HTTPException(status_code=422, detail="Enter a valid email or leave it blank")
         vid, ts = new_id(), _now()
+        rids = await clean_residents(body.resident_ids)
         who = {"id": user.get("id"), "name": user.get("name"), "email": user.get("email")}
         await db[V].insert_one({"id": vid, "name": body.name.strip(), "company": body.company.strip(), "email": email, "status": "active",
-                                "resident_ids": await clean_residents(body.resident_ids), "fin_vendor_id": None, "onboarded_at": None,
+                                "resident_ids": rids, "fin_vendor_id": None, "onboarded_at": None,
                                 "created_at": ts, "created_by": who, "updated_at": ts})
-        await login_pin.apply_for(AUD, vid, phone, body.pin, body.pin_confirm, "vendor_invite", user)
+        try:
+            await login_pin.apply_for(AUD, vid, phone, body.pin, body.pin_confirm, "vendor_invite", user)
+        except HTTPException:
+            await db[V].update_one({"id": vid}, {"$set": {"status": "inactive", "invite_failed": True}})
+            raise
         url = body.portal_url.rstrip("/") + "/vendor/login"
         st = await text(phone, f"TEA: Hi {body.name.split()[0]}, you're set up as a Contract Vendor. Sign in at {url} · Mobile number: {fmt_phone(phone)} · PIN: {body.pin}. "
                                f"First time in, you'll add your business details and sign your agreements.", body.name, "vendor_invite", redact=body.pin)
@@ -217,6 +222,8 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
         if not v:
             raise HTTPException(status_code=404, detail="Vendor not found")
         upd = {k: x.strip() for k, x in body.model_dump(exclude_unset=True).items() if isinstance(x, str) and x is not None}
+        if any(k in upd and not upd[k] for k in ("name", "company")):
+            raise HTTPException(status_code=422, detail="Name and company can't be blank")
         if "status" in upd and upd["status"] not in ("active", "inactive"):
             raise HTTPException(status_code=422, detail="Status must be active or inactive")
         if "email" in upd:
@@ -249,6 +256,8 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
                                                                                      "review_note": body.note.strip(), "reviewed_at": _now(),
                                                                                      "reviewed_by": {"id": user.get("id"), "name": user.get("name")}}})
         if not res.modified_count:
+            if not await db[coll].find_one({"id": sid}, {"_id": 1}):
+                raise HTTPException(status_code=404, detail="Not found")
             raise HTTPException(status_code=409, detail="Already reviewed")
         return await db[coll].find_one({"id": sid}, {"_id": 0})
 
