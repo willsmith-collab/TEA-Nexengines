@@ -108,6 +108,16 @@ def build(db, get_user, send_sms) -> APIRouter:
     async def desk_audio(i: int, user=Depends(get_user)):
         return await _audio_response(i)
 
+    @r.get("/prospect-welcome/site")
+    async def site():
+        """Public website: the same resident welcome, no login, nothing recorded."""
+        _kick_warm()
+        return {"first_name": "friend", "version": VERSION, "steps": STEPS}
+
+    @r.get("/prospect-welcome/site/audio/{i}")
+    async def site_audio(i: int):
+        return await _audio_response(i)
+
     @r.post("/par/questionnaires/{qid}/welcome-watched")
     async def watched_in_person(qid: str, user=Depends(get_user)):
         await own_q(qid, user)

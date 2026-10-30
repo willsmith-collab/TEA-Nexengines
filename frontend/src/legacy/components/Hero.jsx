@@ -19,6 +19,7 @@ import { ArrowRight, HeartHandshake, Play } from "lucide-react";
 import { DEMO_URL, trackDemo } from "./Header";
 import { MetalWordmark } from "./MetalWordmark";
 import WatchPlatformButton from "@/components/WatchPlatformButton";
+import { ResidentWelcomeButton } from "@/components/ResidentWelcomeButton";
 import { TAGLINE_LINE_1, TAGLINE_LINE_2, TAGLINE_SCRIPTURE } from "../brand";
 
 const HERO_IMG_URL = "https://images.pexels.com/photos/3184339/pexels-photo-3184339.jpeg?auto=compress&cs=tinysrgb&w=2400";
@@ -163,6 +164,7 @@ export default function Hero() {
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </a>
             <WatchPlatformButton className="group inline-flex items-center gap-2.5 bg-transparent border border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37]/10 px-8 py-4 rounded-full font-semibold tracking-tight text-base backdrop-blur-sm transition-all duration-300 hover:scale-[1.02] disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]" />
+            <ResidentWelcomeButton testid="hero-resident-welcome" className="group inline-flex items-center gap-2.5 bg-transparent border border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37]/10 px-8 py-4 rounded-full font-semibold tracking-tight text-base backdrop-blur-sm transition-all duration-300 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]" />
           </div>
 
           {/* Mini tag row — keeps the brand's three-color signature */}

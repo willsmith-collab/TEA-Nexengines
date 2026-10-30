@@ -41,6 +41,7 @@
 import { useEffect } from "react";
 import Header from "../components/Header";
 import Hero from "../components/Hero";
+import WelcomeVideoSection from "../components/WelcomeVideoSection";
 import CareerDestinations from "../components/CareerDestinations";
 import NonprofitsBreakdown from "../components/NonprofitsBreakdown";
 import EmployerBenefits from "../components/EmployerBenefits";
@@ -85,6 +86,7 @@ export default function Landing() {
           translucent stats strip docked to the bottom of the hero so
           they sit inside the initial viewport with zero scroll. */}
       <Hero />
+      <WelcomeVideoSection />
 
       {/* 📊 Homepage Impact Ticker — live "$X raised · N residents active"
           pulse rail that rides right under the hero so donors feel the
