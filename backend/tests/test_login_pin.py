@@ -99,7 +99,7 @@ class TestResident:
         assert s.json()["kind"] == "resident" and s.json()["resident"]["id"] == resident
         CREATED["res_phone"] = ph
         a = last_audit(resident, "login_pin_set")
-        assert a and a["changes"]["login"]["to"] == e and a["changes"]["source"] == "pytest"
+        assert a and a["changes"]["login"]["to"] == e and a["changes"]["source"] == {"from": None, "to": "pytest"}
         assert "135790" not in str(a)
 
     def test_reset_same_login_no_login_change_revokes_sessions(self, sa, resident):
@@ -133,7 +133,7 @@ class TestValidation:
     def test_mismatch_422(self, sa, resident):
         r = set_pin(sa, "resident", resident, CREATED["res_phone"], "111111", "222222")
         assert r.status_code == 422
-        assert last_audit(resident, "login_pin_refused")["changes"]["status_code"] == 422
+        assert last_audit(resident, "login_pin_refused")["changes"]["status_code"]["to"] == 422
 
     @pytest.mark.parametrize("pin", ["12345", "1234567", "12a456", ""])
     def test_not_six_digits_422(self, sa, resident, pin):
@@ -142,13 +142,13 @@ class TestValidation:
     def test_archived_resident_409(self, sa):
         r = set_pin(sa, "resident", ARCHIVED_RES, phone())
         assert r.status_code == 409, r.text
-        assert last_audit(ARCHIVED_RES, "login_pin_refused")["changes"]["status_code"] == 409
+        assert last_audit(ARCHIVED_RES, "login_pin_refused")["changes"]["status_code"]["to"] == 409
 
     def test_login_taken_other_staff_email_case_insensitive(self, sa, staff):
         sid, _ = staff
         r = set_pin(sa, "staff", sid, "QA.SA@TheExchangeAlliance.org")
         assert r.status_code == 409, r.text
-        assert last_audit(sid, "login_pin_refused")["changes"]["status_code"] == 409
+        assert last_audit(sid, "login_pin_refused")["changes"]["status_code"]["to"] == 409
 
     def test_resident_phone_taken_409(self, sa, staff):
         # a second resident trying to use the first one's phone
@@ -176,7 +176,7 @@ class TestStaffAndPermissions:
         r = set_pin(tok, "resident", resident, CREATED["res_phone"])
         assert r.status_code == 403, r.text
         a = last_audit(resident, "login_pin_refused")
-        assert a["changes"]["status_code"] == 403 and a["actor"]["id"] == staff[0]
+        assert a["changes"]["status_code"]["to"] == 403 and a["actor"]["id"] == staff[0]
         st = requests.get(f"{API}/accounts/login-pin/resident/{resident}", headers=hdr(tok), timeout=30)
         if st.status_code == 200:
             assert st.json()["can_set"] is False and st.json()["login"] is None

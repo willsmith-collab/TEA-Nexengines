@@ -1,0 +1,29 @@
+{
+  "summary": "Retested the 6 fixes for 'Set login & PIN' from iteration_273 and ran a quick regression. All fixes are verified. BACKEND: 22/22 pytest pass (17 in test_login_pin.py plus 5 new in test_login_pin_fixes.py). (1) Notice: for a new TEST resident the notice reads 'PIN saved. Life Pass access stays limited until 11 agreement pack(s) are signed.' This matches that resident's own pending required doc_requests (11), the doc_requests total is unchanged after the save (no inserts), and the wording is unchanged. (2) Partner: a partner stored as 'TEST.LoginPin.Mixed+x@Example.org' (active) with the same login is lowercased in par_partners on save. changes.login is not written because only the case differs. /api/auth/sign-in then works with both the lowercase and the mixed-case identifier (role partner_user). (3) Audit: reason, status_code and source are stored as {from:null,to:value}, and no PIN appears. Regression: Life Pass sign-in 200, old PIN 401 after reset, staff without permission 403, partner_user 403, duplicate login 409 (staff email in different case, and another resident's phone), archived 409, mismatch 422. FRONTEND (Playwright, SA): (4) Race: with the GET /accounts/login-pin/resident/{id} prefetch delayed 2.5s via page.route, I typed the login immediately. It stayed '(843) 555-0161' after the fetch resolved, and Save was enabled. Saving showed the notice, the Resident portal cell changed to 'Set changed ...', and Life Pass sign-in with the new phone and PIN returned 200 kind resident. (5) Audit tab shows 'reason: ∅ → That login is already used by another account', 'status_code: ∅ → 409' and 'source: ∅ → console_users_resident'. (6) Resident file: after saving in the Profile 'Login & PIN' row, three things updated without a refresh: the Life Pass PIN sign-in panel went from 'NO PIN · none on file yet' to 'PIN SET · ending 0162 · PIN set ... by QA Super Admin', Profile 'Phone number' went from '—' to '(843) 555-0162', and the row now shows 'Set · changed ... · login ••• 0162'. (7) Resident portal tab: 101 archived rows have a disabled button with the tooltip and 0 login-pin-blocked-* messages, and Edit sits on the same line. The Profile card row for an archived resident still shows the disabled button plus 'Archived residents can't get a new PIN'. No page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/accounts/login-pin (notice)", "issue": "The count is pending required DOCUMENTS, but the wording says 'agreement pack(s)'. The wording was kept on purpose, as requested. Flagging only in case the owner wants it to say 'document(s)'."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident portal tab / Profile row", "issues": ["The tooltip text starts lowercase ('archived residents can't get a new PIN'), while the Profile note is capitalized. This is cosmetic."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_login_pin.py", "/app/backend/tests/test_login_pin_fixes.py", "/app/test_reports/pytest/pytest_login_pin_r2.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "login_pin.py: _apply still calls problems._count.clear(), a private module-level cache, from another module. It works, but consider a public invalidate() helper.",
+    "LoginPin.jsx: useLoginPinRefresh still registers its effect with no deps, so it re-subscribes on every render. Harmless.",
+    "login_taken for phones still compares users.mobile_phone_number to E.164 exactly. This carries over from iteration_273."
+  ],
+  "updated_files": ["/app/backend/tests/test_login_pin.py (audit assertions updated to the new {from,to} format)", "/app/backend/tests/test_login_pin_fixes.py (new)"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "TEST residents created: TEST_LoginPinUI Res x2 (ba5d00a0-277a-467a-8689-26204f2514e2 phone 0161, 8688c032-610a-4f18-bde4-f496460d43bb phone 0162), now set to archived. TEST_LoginPinFix Res (a796e3c6-..., phone 0142) is archived. The test_login_pin.py fixtures create and clean up their own data. The temporary TEST_ partners were removed (0 remain).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_login_pin.py tests/test_login_pin_fixes.py -n0 -q. Audit changes are now {from,to} for every key. The race test uses page.route to delay /api/accounts/login-pin/resident/**. The Life Pass panel shows when the Profile card is open: /admin/w/campus_residents > show-test-accounts > campus-residents-filter-all > search > campus-resident-row-<rid> > resident-card-profile. Fake phones used so far: 0125, 0142, 0161, 0162, 0166, 0181."
+}

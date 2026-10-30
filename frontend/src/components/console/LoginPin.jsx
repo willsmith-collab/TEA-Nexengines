@@ -73,7 +73,7 @@ export const LoginPinButton = ({ kind, id, name, login, status, source, classNam
   const blocked = kind === "resident" && ["archived", "exited"].includes(status);
   return (
     <>
-      <Btn tone="muted" className={className} disabled={blocked} title={blocked ? `${status} residents can't get a new PIN` : undefined}
+      <Btn tone="muted" className={className} disabled={blocked} title={blocked ? `${status === "archived" ? "Archived" : "Exited"} residents can't get a new PIN` : undefined}
         data-testid={`login-pin-btn-${kind}-${id}`} onClick={() => setOpen(true)}><KeyRound size={12} /> Set login &amp; PIN</Btn>
       {blocked && note && <div className="text-[10px] text-white/40 mt-1" data-testid={`login-pin-blocked-${id}`}>{status === "archived" ? "Archived" : "Exited"} residents can't get a new PIN</div>}
       {open && <LoginPinDialog kind={kind} id={id} name={name} login={login} source={source} onClose={() => setOpen(false)} />}
