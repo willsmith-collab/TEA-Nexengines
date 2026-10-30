@@ -3,6 +3,8 @@ import { Pencil, Save, X } from "lucide-react";
 import { reApi, errMsg, fmtDate, pretty } from "@/lib/residentApi";
 import { inputCls, labelCls, GoldButton, GhostButton, ErrorLine } from "./ui";
 import HousingSelect from "./HousingSelect";
+import { IntakeDetails } from "./IntakeDetails";
+import { useAuth } from "@/lib/auth";
 
 const GOV = [["ss_card", "Social Security Card"], ["birth_certificate", "Birth Certificate"], ["state_id", "State ID"], ["dd214", "DD-214"]];
 const GOV_STATUS = ["missing", "in_progress", "recovered"];
@@ -27,9 +29,9 @@ function ProfileView({ resident, housingLabel }) {
   return (
     <div className="space-y-5">
       <div className="grid sm:grid-cols-2 gap-3">
-        <Row label="Intake date" testId="profile-intake-date">{fmtDate(resident.intake_date)}</Row>
+        <Row label="Move-in / intake date" testId="profile-intake-date">{fmtDate(resident.intake_date)}</Row>
         <Row label="Case manager" testId="profile-case-manager">{[resident.case_manager?.name, resident.case_manager?.email].filter(Boolean).join(" · ")}</Row>
-        <Row label="Housing" testId="profile-housing">{housingLabel}</Row>
+        <Row label="Housing (unit · room · bed)" testId="profile-housing">{housingLabel}</Row>
         <Row label="SSN" testId="profile-ssn">{g.ssn_last4 ? `•••-••-${g.ssn_last4}` : null}</Row>
       </div>
       <div>
@@ -60,7 +62,7 @@ function ProfileForm({ form, setForm, props }) {
     <div className="space-y-4">
       <div className="grid sm:grid-cols-3 gap-3">{field("first_name", "First name")}{field("last_name", "Last name")}{field("preferred_name", "Preferred name")}</div>
       <div className="grid sm:grid-cols-3 gap-3">
-        {field("intake_date", "Intake date", "date")}
+        {field("intake_date", "Move-in / intake date", "date")}
         <div><label className={labelCls}>Status</label>
           <div data-testid="profile-status-readonly" className={`${inputCls} text-nex-muted`}>{pretty(form.status)} · change in SA Controls</div></div>
         <div><label className={labelCls}>New SSN (optional)</label>
@@ -85,14 +87,18 @@ function ProfileForm({ form, setForm, props }) {
 }
 
 export default function ProfileTab({ resident, onChanged }) {
+  const sa = useAuth().user?.role === "super_admin";
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(() => toForm(resident));
+  const [details, setDetails] = useState(null);
+  const [dv, setDv] = useState({});
   const [props, setProps] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => { reApi.get("/properties").then((d) => setProps(d.properties)).catch(() => {}); }, []);
   useEffect(() => { setForm(toForm(resident)); }, [resident]);
+  useEffect(() => { if (sa) reApi.get(`/residents/${resident.id}/details`).then((d) => { setDetails(d); setDv(d.values); }).catch(() => {}); }, [sa, resident]);
 
   const p = props.find((x) => x.id === resident.housing?.property_id);
   const room = p?.rooms.find((r) => r.id === resident.housing?.room_id);
@@ -108,6 +114,8 @@ export default function ProfileTab({ resident, onChanged }) {
         status: form.status, intake_date: form.intake_date || null, case_manager: form.case_manager, housing: h,
         government_ids: { ...form.gov, ...(form.ssn ? { ssn: form.ssn } : {}) },
       });
+      const diff = details ? Object.fromEntries(Object.entries(dv).filter(([k, v]) => (v ?? "") !== (details.values[k] ?? ""))) : {};
+      if (Object.keys(diff).length) { const d = await reApi.put(`/residents/${resident.id}/details`, { values: diff }); setDetails(d); setDv(d.values); }
       setEditing(false); onChanged();
     } catch (e) { setError(errMsg(e)); } finally { setSaving(false); }
   };
@@ -116,12 +124,13 @@ export default function ProfileTab({ resident, onChanged }) {
     <div data-testid="profile-tab" className="space-y-4">
       <div className="flex justify-end gap-2">
         {editing ? (<>
-          <GhostButton data-testid="profile-cancel" onClick={() => { setEditing(false); setForm(toForm(resident)); setError(null); }}><X className="h-3 w-3" /> Cancel</GhostButton>
+          <GhostButton data-testid="profile-cancel" onClick={() => { setEditing(false); setForm(toForm(resident)); setDv(details?.values || {}); setError(null); }}><X className="h-3 w-3" /> Cancel</GhostButton>
           <GoldButton data-testid="profile-save" onClick={save} disabled={saving}><Save className="h-3 w-3" /> Save</GoldButton>
         </>) : <GhostButton data-testid="profile-edit" onClick={() => setEditing(true)}><Pencil className="h-3 w-3" /> Edit profile</GhostButton>}
       </div>
       <ErrorLine testId="profile-error">{error}</ErrorLine>
       {editing ? <ProfileForm form={form} setForm={setForm} props={props} /> : <ProfileView resident={resident} housingLabel={housingLabel} />}
+      {sa && <IntakeDetails data={details} values={editing ? dv : details?.values || {}} onChange={editing ? (k, v) => setDv((x) => ({ ...x, [k]: v })) : null} />}
     </div>
   );
 }

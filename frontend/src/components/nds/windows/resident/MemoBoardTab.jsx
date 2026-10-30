@@ -55,7 +55,7 @@ const Memo = ({ m, manage, info, onDone }) => {
       {manage && m.status === "open" && replying && <MemoReply m={m} info={info} onCancel={() => setReplying(false)} onSent={() => { setReplying(false); onDone(); }} />}
       {manage && m.status === "open" && (
         <div className="flex flex-wrap gap-2 pt-1">
-          {!replying && <button type="button" onClick={() => setReplying(true)} data-testid={`memo-reply-open-${m.id}`} className="font-mono text-[10px] uppercase text-nex-gold">Reply</button>}
+          {!replying && info && <button type="button" onClick={() => setReplying(true)} data-testid={`memo-reply-open-${m.id}`} className="font-mono text-[10px] uppercase text-nex-gold">Reply</button>}
           {!closing && <button type="button" onClick={() => setClosing(true)} data-testid={`memo-close-${m.id}`} className="inline-flex items-center gap-1 font-mono text-[10px] uppercase text-nex-muted hover:text-nex-silver"><Archive className="h-3 w-3" /> Close memo</button>}
         </div>
       )}

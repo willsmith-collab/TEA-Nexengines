@@ -11,9 +11,9 @@ from .common import C, now
 MODEL = ("anthropic", "claude-sonnet-5-5")
 AUDIT = "sys_console_audit"
 PLACEHOLDER = re.compile(r"\[STAFF:\s*confirm", re.I)
-CRISIS = re.compile(r"\b(suicid\w*|kill(ing)? myself|end(ing)? (my|it all)|self[- ]?harm\w*|cut(ting)? myself|hurt(ing)? myself|want to die|don'?t want to (live|be here)|"
-                    r"overdos\w*|\bOD\b|emergency|911|ambulance|chest pain|can'?t breathe|bleeding|unconscious|assault\w*|attack(ed)?|being abused|"
-                    r"gun|weapon|in danger|not safe|unsafe|threaten\w*|kill (him|her|them|someone))", re.I)
+CRISIS = re.compile(r"(suicid\w*|kill(ing)? myself|end(ing)? (my life|it all)|self[- ]?harm\w*|cut(ting)? myself|hurt(ing)? myself|want to die|don'?t want to (live|be here)|"
+                    r"overdos\w*|\bemergency\b|\b911\b|ambulance|chest pain|can'?t breathe|bleeding|unconscious|assault(ed)?|being abused|abusing me|"
+                    r"\bgun\b|weapon|in danger|not safe|threaten(ed|ing)? (me|to)|kill (him|her|them|someone))", re.I)
 NEEDS = "NEEDS_PERSON"
 
 SYSTEM = (
@@ -23,8 +23,9 @@ SYSTEM = (
     "GUARDRAILS (strict):\n"
     "- No medical, mental-health medication, or legal advice. Suggest talking with their case manager or a professional instead.\n"
     "- Never promise or imply money, payments, refunds, loans, rent changes, deferrals, or balances.\n"
-    "- Never invent program policy, rules, dates, deadlines or commitments. If the reply needs a fact you were not given, write a placeholder "
-    "like [STAFF: confirm the date] for staff to fill in.\n"
+    "- Never invent program policy, rules, dates, deadlines or commitments. If the reply needs a fact you were not given, put a placeholder "
+    "like [STAFF: confirm the date] inline inside a natural sentence (e.g. 'We can meet on [STAFF: confirm the date].'). Never mention placeholders, "
+    "staff instructions, or that you lack information — every sentence must read naturally to the resident once placeholders are filled.\n"
     "- Use only the facts in the thread and resident snapshot. Be encouraging, respectful and brief.\n"
     f"- If the thread mentions an emergency, danger, abuse, self-harm or suicide, output only the single word {NEEDS}."
 )
@@ -48,7 +49,10 @@ def thread_text(m: dict) -> str:
 
 
 def is_crisis(m: dict) -> bool:
-    return bool(CRISIS.search(thread_text(m)))
+    """Scan only what the resident wrote (staff notes like 'in an emergency call…' shouldn't block)."""
+    parts = [f"{m.get('subject', '')}\n{m.get('body', '')}"] if m.get("from_kind") == "resident" else []
+    parts += [r.get("body", "") for r in m.get("replies") or [] if r.get("by_kind") == "resident"]
+    return bool(CRISIS.search("\n".join(parts)))
 
 
 async def snapshot(db, res: dict) -> dict:

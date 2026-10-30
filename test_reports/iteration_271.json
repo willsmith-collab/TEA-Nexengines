@@ -1,0 +1,36 @@
+{
+  "summary": "Memo system upgrades tested end-to-end on archived test resident TEST_Actuals R_0a51a5 only (send_text=false everywhere). BACKEND (pytest tests/test_memo_ai_draft.py, 9/9 run passed, 1 skipped by design): compose-info returns first_name 'TEST_Actuals', signature {name:'QA Super Admin', title:''}, can_draft true for SA, sms {available:false, reason:'No mobile number on file'}. For staff andrew.m (case_manager, no memo_ai_draft): compose-info can_draft false and signature includes the title; POST /draft returns 403 'You don't have memo drafting permission'. Real LLM draft is letter-style ('Hi TEST_Actuals,' / paragraphs / 'Warmly,' / 'QA Super Admin') with \\n\\n paragraph breaks and a [STAFF: confirm ...] placeholder. Crisis memo returns {needs_person:true, draft:''}. Unknown memo id returns 404. Replies containing '[STAFF: confirm' (any case or spacing) get 422. A reply with \\n\\n is stored exactly as sent. sys_console_audit rows are written with target_kind resident_memo: memo_ai_draft, memo_ai_draft_blocked (reason crisis_keywords), memo_reply_sent (ai_assisted true). FRONTEND (Playwright, /admin/w/campus_residents > Show test accounts > ALL > TEST_Actuals > Memo Board): reply textarea is pre-filled 'Hi TEST_Actuals,\\n\\n\\n\\nWarmly,\\nQA Super Admin'. Send is disabled while only the template is there. The box grows from 200px to 450px with 12 typed lines and shrinks back after a shorter draft. Draft reply on a template-only box fills the draft directly and shows 'AI draft — review before sending.' With custom text, the replace-ask appears: 'Keep mine' keeps the text, 'Replace' swaps it. The placeholder warning shows and Approve and Send is disabled while [STAFF: confirm] is present. After the placeholder is filled in, 'Approve and Send' posts with a 'Reply sent' toast, and the reply renders with paragraph line breaks. On the crisis memo the 'Needs a person now' banner shows, the textarea is empty and send is disabled. Cancel then reopen resets to the template and clears the AI label. On the new memo form, memo-send-text is disabled and unchecked, and memo-send-text-reason reads 'No mobile number on file'. Posting still works and the toast reads 'Memo posted · text not sent · No mobile number on file'. RESIDENT PORTAL: could NOT be live-tested. POST portal-token works, but GET /api/re/portal/memos returns 401 'This link is no longer active.' because resident_for_token only serves status=active residents and TEST_Actuals is archived. Verified by code review only: PortalMemos and MemoGate render replies with whitespace-pre-wrap; the portal API excludes sms/author.email; the stored reply object has no ai_assisted field (it lives only in the audit row); no AI label in the portal components. Also confirmed via API that portal-shaped memo data contains no ai_assisted or 'AI draft' text.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/re/memos/{mid}/draft", "issue": "Prompt quality: one real draft contained meta-text addressed to staff, inside the resident-facing body: 'I don't have the date and time in front of me, so here is a placeholder for staff to fill in: [STAFF: confirm ...]'. If staff only fill in the bracket, that sentence still reaches the resident. Tighten the SYSTEM prompt: placeholders go inline inside natural sentences, and the draft never mentions placeholders or staff."},
+      {"endpoint": "memo_draft.CRISIS regex", "issue": "Broad matching gives false 'Needs a person' blocks. It scans the whole thread, including staff-written memo bodies and replies, so a staff note like 'in an emergency call the house manager' blocks drafting on that memo. 'end my lease' matches end(ing)? (my|it all). \\bOD\\b with re.I matches 'od'. 'attack' matches 'panic attack'. Consider scanning only resident-authored text and narrowing the patterns."},
+      {"endpoint": "POST /api/re/memos/{mid}/replies", "issue": "The backend accepts a template-only body ('Hi X,\\n\\n\\n\\nWarmly,\\nName'). Only the frontend blocks it. Low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MemoReply", "issue": "Race: if staff click Reply before /memos/compose-info resolves, useState(letter(info)) seeds 'Hi ,\\n\\n\\n\\nWarmly,\\n' and never updates. That stale template no longer counts as 'blank', so Send is enabled on an empty letter and Draft asks to replace. Seed or refresh the text when info arrives, while the box is still untouched.", "selector": "[data-testid^=memo-reply-input-]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_memo_ai_draft.py", "/app/test_reports/pytest/memo_ai_draft.xml"],
+  "action_items": [
+    "Tighten the AI draft prompt so drafts never include staff-facing meta-text such as 'here is a placeholder for staff to fill in'",
+    "Optional: narrow the CRISIS regex and scan only resident-authored text, to avoid false 'Needs a person' blocks",
+    "Optional: refresh the MemoReply template when compose-info arrives after the box opened",
+    "Resident portal rendering was not live-verified (test resident is archived, so portal returns 401). Verify on an active test resident if needed."
+  ],
+  "critical_code_review_comments": [
+    "ai_assisted is client-asserted; staff can't spoof it to hide AI use, because it only flips true after a draft. Acceptable, but note it stays true even if staff rewrite the whole draft.",
+    "No rate limit on POST /draft (real LLM call per click). Consider a simple per-user throttle.",
+    "Permission 'memo_ai_draft' is in STAFF_PERMS, so it appears automatically in the role/staff permission UIs (console_admin, sa_controls). SA gets it via is_sa."
+  ],
+  "updated_files": ["/app/backend/tests/test_memo_ai_draft.py"],
+  "success_rate": {"backend": "100% (9/9 run; portal test skipped: archived resident)", "frontend": "100% of staff-side flows; portal UI not live-tested"},
+  "seed_data_creation": "TEST_ memos created on TEST_Actuals (1f499734-...): 0e2bf127 'TEST_UI reply flow' (1 AI-assisted reply), 08b90396, d9e1e094, 81ae6f60 'TEST_ai draft regression', e5ce225c 'TEST_crisis draft', d86d27c9 'TEST_send_text no phone', plus 'TEST_UI new memo no text'. Each pytest run creates 3 more. A portal token was issued for TEST_Actuals. Left in place for main-agent cleanup.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_memo_ai_draft.py -o addopts=''. pytest.ini adds xdist, which hides prints; -k 'not letter' skips the LLM call. The non-permitted staff test mints a JWT for andrew.m (073dc3c9..., case_manager, no memo_ai_draft) using JWT_SECRET; read-only calls only. UI path: /admin/w/campus_residents > show-test-accounts > 'ALL · N' filter > search TEST_Actuals > campus-resident-row-<rid> > resident-card-memos. Sign in by fetch /api/auth/sign-in and set localStorage nex_token. Portal endpoints need status=active residents."
+}
