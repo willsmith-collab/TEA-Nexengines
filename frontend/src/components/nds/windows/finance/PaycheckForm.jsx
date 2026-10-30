@@ -23,9 +23,10 @@ export default function PaycheckForm({ residentId, onDone, onCancel }) {
     e.preventDefault();
     setBusy(true);
     try {
-      await finApi.post("/paychecks", { ...f, resident_id: residentId, gross_amount: Number(f.gross_amount),
+      const pc = await finApi.post("/paychecks", { ...f, resident_id: residentId, gross_amount: Number(f.gross_amount),
         split: Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0])) });
       toast.success("Paycheck submitted for verification");
+      if (pc.notice) toast.info(pc.notice, { id: "pc-invoice-pending" });
       onDone();
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };

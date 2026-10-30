@@ -58,16 +58,16 @@ def _override_ok(user: dict, reason: Optional[str]) -> bool:
     return user.get("role") == "super_admin" and len(re.findall(r"[A-Za-z]", reason or "")) >= 5
 
 
-async def invoice_block(db, user: dict, rid: str, ppe: str, gross: float, reason: Optional[str], pid: Optional[str] = None) -> Optional[dict]:
-    """A self-log for an Invoiced resident on an unpaid invoice line is blocked; a super admin may override with a written reason."""
+PENDING_NOTICE = "Invoice not yet paid — paycheck logged as pending vendor payment."
+
+
+async def invoice_pending(db, user: dict, rid: str, ppe: str, gross: float) -> Optional[dict]:
+    """A paycheck on an unpaid invoice line is allowed; it's tagged as pending vendor payment."""
     from .selflog_undo import unpaid_line_on  # noqa: PLC0415
     hit = await unpaid_line_on(db, rid, ppe, gross)
     if not hit:
         return None
-    msg = f"This week is on invoice #{hit['inv']['invoice_number']} and not paid yet. Mark the invoice paid instead."
-    if not _override_ok(user, reason):
-        raise HTTPException(status_code=422, detail=msg + (" A super admin can override with a written reason (5+ letters)." if user.get("role") == "super_admin" else ""))
-    return {"invoice_id": hit["inv"]["id"], "invoice_number": hit["inv"]["invoice_number"], "reason": reason.strip(), "by": actor(user), "at": now()}
+    return {"invoice_id": hit["inv"]["id"], "invoice_number": hit["inv"]["invoice_number"], "invoice_status": hit["inv"]["status"], "by": actor(user), "at": now()}
 
 
 def _balanced(split: dict, gross: float) -> None:
@@ -149,7 +149,7 @@ def build(db, get_user) -> APIRouter:
         split = {k: round(v, 2) for k, v in body.split.model_dump().items()}
         _balanced(split, body.gross_amount)
         await resident_or_404(db, body.resident_id)
-        inv_ov = await invoice_block(db, user, body.resident_id, body.pay_period_end, body.gross_amount, body.override_reason) if body.source == "employer_paycheck" else None
+        inv_ov = await invoice_pending(db, user, body.resident_id, body.pay_period_end, body.gross_amount) if body.source == "employer_paycheck" else None
         if split["loan"]:
             owed = round(-(await derive_balances(body.resident_id, db))["loan"], 2)
             if split["loan"] > owed + 0.005:
@@ -180,11 +180,12 @@ def build(db, get_user) -> APIRouter:
                                                             f"Press Apply payment order — CM ${ex['case_management']:,.2f} · Rent ${ex['rent']:,.2f} · LOC ${ex['loan']:,.2f} · Cash ${ex['checking']:,.2f}.")
             doc["waterfall"]["reviewed"] = {"by": actor(user), "at": now(), "note": f"Super admin override at logging · {body.override_reason.strip()}"}
         if inv_ov:
-            doc["invoice_override"] = inv_ov
+            doc["invoice_pending"] = inv_ov
         await db[C["paychecks"]].insert_one(dict(doc))
         if inv_ov:
-            await db.fin_audit_log.insert_one({"id": new_id(), "action": "selflog_on_unpaid_invoice_override", "by": actor(user), "at": now(), "resident_id": body.resident_id, "paycheck_id": doc["id"],
-                                               "pay_period_end": body.pay_period_end, "gross": doc["gross_amount"], "invoice_id": inv_ov["invoice_id"], "reason": inv_ov["reason"]})
+            await db.fin_audit_log.insert_one({"id": new_id(), "action": "paycheck_on_unpaid_invoice", "by": actor(user), "at": now(), "resident_id": body.resident_id, "paycheck_id": doc["id"],
+                                               "pay_period_end": body.pay_period_end, "gross": doc["gross_amount"], "invoice_id": inv_ov["invoice_id"]})
+            doc["notice"] = PENDING_NOTICE
         return doc
 
     @r.get("")
@@ -211,11 +212,6 @@ def build(db, get_user) -> APIRouter:
     @r.patch("/{pid}/verify")
     async def verify_paycheck(pid: str, user=Depends(get_user)):
         pc = await _editable(db, pid)
-        if pc.get("source") == "employer_paycheck" and not pc.get("invoice_id") and not pc.get("invoice_override") and not pc.get("ledger_already_posted"):
-            from .selflog_undo import unpaid_line_on  # noqa: PLC0415
-            hit = await unpaid_line_on(db, pc["resident_id"], pc["pay_period_end"], pc["gross_amount"])
-            if hit:
-                raise HTTPException(status_code=409, detail=f"This week is on invoice #{hit['inv']['invoice_number']} and not paid yet. Mark the invoice paid instead.")
         if pc.get("ledger_already_posted"):
             await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]}, {
                 "$set": {"status": "verified", "verified_by": actor(user), "verified_at": now()},

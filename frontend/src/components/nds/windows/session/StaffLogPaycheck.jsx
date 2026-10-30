@@ -95,7 +95,7 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
         const mark = () => finApi.post(`/expected-paychecks/${pick.id}/posted`, { paycheck_id: pc.id, amount: Number(f.gross_amount) });
         await mark().catch(mark); locked = false;
       }
-      toast.success(`Paycheck ${money(pc.gross_amount)} logged and posted to the ledger`); setF(blank()); setTouched(false); setPick(null); setOpen(false); onSaved?.(pc); onDone?.();
+      toast.success(`Paycheck ${money(pc.gross_amount)} logged and posted to the ledger`); if (pc.notice) toast.info(pc.notice, { id: "pc-invoice-pending" }); setF(blank()); setTouched(false); setPick(null); setOpen(false); onSaved?.(pc); onDone?.();
     } catch (err) {
       if (locked && !pcId) finApi.post(`/expected-paychecks/${pick.id}/unlock`).catch(() => {});
       toast.error(finErr(err));

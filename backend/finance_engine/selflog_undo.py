@@ -310,7 +310,7 @@ async def candidates(db) -> list:
     from .pc_place import pc_week  # noqa: PLC0415
     out = []
     async for pc in db[C["paychecks"]].find({"status": "verified", "archived": {"$ne": True}, "invoice_id": None, "resident_id": {"$in": list(res)}}, {"_id": 0, "history": 0, "legacy": 0}):
-        if pc["id"] in done:
+        if pc["id"] in done or pc.get("invoice_pending"):
             continue
         w = pc_week(pc)
         line = match_line(pc, lines, w)

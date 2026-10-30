@@ -1103,3 +1103,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Statement Rent/CM now placed on the paycheck's pay-period week (capped $175/$125 per week). See CHANGELOG.md.
 - 2026-06: GED Pathway module in Life Pass (opt-in per resident by super admin). See CHANGELOG.md.
 - 2026-06: Platform Showcase (SA Controls) — cinematic narrated 12-segment presentation. See CHANGELOG.md.
+
+## 2026-06 · Paycheck logging on unpaid invoices
+- Removed the "invoice must be paid" block on paycheck submit and verify (`finance_engine/paychecks.py`). A paycheck on an unpaid invoice line now gets an `invoice_pending` tag, an audit row (`paycheck_on_unpaid_invoice`), and returns `notice` "Invoice not yet paid — paycheck logged as pending vendor payment." This is shown as a toast in StaffLogPaycheck and PaycheckForm.
+- These tagged paychecks are left out of the "Self-log on unpaid invoice" problem list (`selflog_undo.candidates`). Existing records are unchanged. NOT redeployed yet.
+- Next: Partner Preview (view-only, super admin views the desktop as a partner).
