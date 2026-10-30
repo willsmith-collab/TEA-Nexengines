@@ -13,6 +13,7 @@ export function LifePassPin({ residentId }) {
   const [busy, setBusy] = useState(false);
   const load = () => pillarApi.get(`/residents/${residentId}/lifepass-pin`).then(setS).catch(() => setS(null));
   useEffect(() => { load(); }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const f = (e) => { if (e.detail?.id === residentId) load(); }; window.addEventListener("accounts:login-pin-changed", f); return () => window.removeEventListener("accounts:login-pin-changed", f); }, [residentId]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
     setBusy(true); setError(null);
     try {

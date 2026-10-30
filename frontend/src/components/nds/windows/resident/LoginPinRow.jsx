@@ -16,7 +16,7 @@ export function LoginPinRow({ resident }) {
     <Row label="Login & PIN" testId="profile-login-pin">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span data-testid="profile-login-pin-status">{s.has_pin ? "Set" : "Not set"}{s.pin_changed_at ? ` · changed ${new Date(s.pin_changed_at).toLocaleDateString()}` : ""}{s.phone_last4 ? ` · login ••• ${s.phone_last4}` : ""}</span>
-        {s.can_set && <div><LoginPinButton kind="resident" id={resident.id} name={`${resident.first_name} ${resident.last_name}`} login={s.login} status={s.status} source="resident_profile_card" /></div>}
+        {s.can_set && <div><LoginPinButton kind="resident" id={resident.id} name={`${resident.first_name} ${resident.last_name}`} login={s.login} status={s.status} source="resident_profile_card" note /></div>}
       </div>
     </Row>
   );

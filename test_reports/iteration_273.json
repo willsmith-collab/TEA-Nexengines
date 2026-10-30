@@ -1,0 +1,44 @@
+{
+  "summary": "Tested the 'Set login & PIN' feature (POST /api/accounts/login-pin) on the backend and frontend. BACKEND: new tests/test_login_pin.py passed 17/17, and the extra probe script passed every check. Resident set: returns 200, the login is normalized to E.164, then /api/auth/sign-in with the phone returns kind resident. It clears auth_pin_attempts and lp_pin_attempts, revokes old pin_login tokens (the old PIN gives 401, the new one 200), clears no_pin from GET /api/problems right away (verified before and after), keeps pin_enc, and returns the agreement-pack notice. Refusals: mismatch 422, non 6-digit 422, bad phone or email 422, unknown kind 422, unknown id 404, archived TEST_Actuals 409, taken staff email in different case 409, another resident's phone 409, a staff login set to an active partner's email 409. Permissions: staff with case_manager+view_resident_pin get 403. A partner_user (test active partner) gets 403. A delegated staff with set_login_pin can set a resident (200) but gets 403 on a Super Admin target. Every refusal writes login_pin_refused and every success writes login_pin_set. changes.login appears only when the login changes, and no PIN appears anywhere in the audit. Console users, partners and residents rows include has_pin, pin_label and pin_changed_at, and never pin_hash or pin_enc. Staff without a PIN show 'Google sign-in'. Pending partner: the set returns 200, status stays pending, sign-in gives 401 and there are no assignments. FRONTEND (Playwright, SA): /admin/users has 6 staff, 6 partner and 141 resident rows, each with login-pin-btn-* and a *-pin-<id> cell. Archived rows have a disabled button and login-pin-blocked-<id>. The dialog strips non-digits and caps at 6, login-pin-mismatch shows and Save stays disabled until the PINs match, the taken-login error toast shows, and the notice plus Done work. The row cell turns Set without a refresh, and the Life Pass sign-in works. Staff and partner dialogs prefill the email, and Cancel works. Regression: Edit, Move to and Cards dialogs open, and the Audit tab loads. Resident Profile card: profile-login-pin shows Not set, the dialog saves, the row updates to 'Set · changed · login ••• 0113' without a refresh, and Profile edit (details-form) still opens. No page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/accounts/login-pin (notice)", "issue": "The notice counts pending required DOCUMENTS from doc_engine.packs.resident_pending, not packs. A new resident gets 'until 11 agreement pack(s) are signed'. Check whether the number or the wording should be docs/packs. resident_pending(db) also scans every resident on each save, which is a performance concern."},
+      {"endpoint": "POST /api/accounts/login-pin (partner)", "issue": "When the login is unchanged, a stored mixed-case par_partners.email is not lowercased. /auth/sign-in looks up par_partners by exact lowercased email, so a partner stored with uppercase letters still cannot sign in after the PIN is set. Lowercase the stored email on every save, or make the sign-in lookup case-insensitive."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LoginPinDialog (resident)", "issue": "Race condition. The useEffect fetches /accounts/login-pin/resident/{id} and calls setLogin(data.login || '') when the response arrives. That overwrites whatever the user already typed: for a resident with no phone it wipes the field to '' and Save stays disabled. Reproduced by typing right after the dialog opened. Only set the login if the user has not edited the field yet (or if the current value is empty).", "selector": "[data-testid='login-pin-login']", "priority": "MEDIUM"},
+      {"component": "Console Audit tab", "issue": "login_pin_set and login_pin_refused rows render reason, status_code and source as '∅ → ∅'. These changes are stored as plain values, not {from,to}, so the refusal reason is invisible in the UI. Store them as {from:null,to:value} or render scalar values directly.", "selector": "console-tab-audit", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Resident file: save in Profile 'Login & PIN' row", "issue": "The 'Life Pass PIN sign-in' panel above the cards (the old NO PIN badge and phone/PIN inputs) does not listen to accounts:login-pin-changed. After saving it still shows 'NO PIN · none on file yet' until a refresh. Profile 'Phone number' also stays '—' even though the login phone was set. Two separate set-PIN UIs on the same screen is also confusing.", "affected_selectors": ["profile-login-pin-status", "Life Pass PIN sign-in panel"]}
+    ],
+    "design_issues": [
+      {"screen": "/admin/users Resident portal tab", "issues": ["On archived rows the block-level login-pin-blocked message inside the whitespace-nowrap actions cell pushes the Edit button onto a second line. The rows become tall and uneven, and the message repeats 93 times. Consider a tooltip or inline icon instead."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_login_pin.py", "/app/backend/tests/probe_login_pin_extra.py", "/app/test_reports/pytest/pytest_login_pin.xml"],
+  "action_items": [
+    "Fix the LoginPinDialog prefetch race that overwrites the typed login",
+    "Render the scalar audit changes (reason, status_code, source) in the Audit tab, or store them as {from,to}",
+    "Refresh the resident 'Life Pass PIN sign-in' panel and the profile phone on the accounts:login-pin-changed event, or remove the duplicate panel",
+    "Check the notice count wording: documents vs agreement packs",
+    "Lowercase the stored partner email on save, or make partner sign-in case-insensitive",
+    "Tidy the blocked-message layout for archived resident rows"
+  ],
+  "critical_code_review_comments": [
+    "login_pin.py: login_taken for phones compares users.mobile_phone_number to the E.164 string. Staff phones stored in another format will not be detected.",
+    "login_pin.py: resident_pending(db) builds a map of all residents on every save. Add a per-resident query.",
+    "LoginPin.jsx: useLoginPinRefresh registers its effect with no deps, so the listener is re-added on every render. It works, but use a ref or deps.",
+    "A delegated staff member with set_login_pin cannot open /admin/users (SA-only console), so their only entry point is the Profile card. Confirm that this is intended."
+  ],
+  "updated_files": ["/app/backend/tests/test_login_pin.py", "/app/backend/tests/probe_login_pin_extra.py"],
+  "success_rate": {"backend": "100%", "frontend": "90%"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810 works. NOTE: QA Partner (327abddd...) and QA Ambassador (1ebf00e3-aeb4-4d46-869f-a3f6d16a9672) no longer exist in par_partners (only 6 real partners), so test partners were inserted directly into the DB and deleted afterwards. test_credentials.md needs updating.",
+  "seed_data_creation": "Residents TEST_LoginPin Res e5e87b75-7ee0-4419-a078-7bc745cd9944 (left ACTIVE, PIN set, phone ending 0128). Others archived: 361542f1 (0113), cbd95157, c4bf4d0b (0177), 5c9d0027 (0112), f14c950e, 0eef7865. Test staff test.loginpin+*@example.org and delegated test.loginpin.deleg+*@example.org were removed via DELETE /console/users. Two TEST_LoginPin partners (pending and active) were inserted into par_partners and deleted together with their par-<id> desk users. Real accounts were not changed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_login_pin.py -v -n0 (pytest.ini adds xdist; the tests are order-dependent, so -n0 is needed). Probe: PYTHONPATH=/app/backend python tests/probe_login_pin_extra.py. UI: /admin/users tabs console-tab-staff/partners/residents/audit. Profile: /admin/w/campus_residents > show-test-accounts > ALL > campus-resident-row-<rid> > resident-card-profile. Wait about 1.5s after the dialog opens before typing the login (race bug). Free fake phones: +1843555011x and above; 0166 is already used by a TEST resident."
+}

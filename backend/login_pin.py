@@ -51,7 +51,7 @@ def build(db, get_user, hash_password: Callable, owner_email: str) -> APIRouter:
     async def audit(user: dict, body: LoginPinIn, action: str, label: str, changes: dict) -> None:
         await db[AUDIT].insert_one({"id": str(uuid.uuid4()), "at": _now(), "actor": {"id": user.get("id"), "name": user.get("name"), "email": user.get("email")},
                                     "target_kind": body.kind, "target_id": body.id, "target_label": label, "action": action,
-                                    "changes": {**changes, "source": body.source[:40]}})
+                                    "changes": {**changes, "source": {"from": None, "to": body.source[:40]}}})
 
     async def login_taken(login: str, kind: str, tid: str) -> bool:
         """Any OTHER account of any type already using this login (case-insensitive)."""
@@ -97,7 +97,7 @@ def build(db, get_user, hash_password: Callable, owner_email: str) -> APIRouter:
                 upd.update(mobile_phone_enc=encrypt(login), mobile_phone_hash=phone_hash(login), mobile_phone_last4=login[-4:])
         else:
             upd["pin_updated_at"] = ts
-            if login != old:
+            if login != (doc.get("email") or ""):
                 upd["email"] = login
         await db[STORE[kind]].update_one({"id": doc["id"]}, {"$set": upd})
         # clear failed-attempt lockouts on every key this account signs in with (old and new login)
@@ -110,8 +110,9 @@ def build(db, get_user, hash_password: Callable, owner_email: str) -> APIRouter:
             await db.re_portal_tokens.update_many({"resident_id": doc["id"], "source": "pin_login", "revoked_at": None}, {"$set": {"revoked_at": ts, "revoked_by": who}})
             import problems  # noqa: PLC0415
             problems._count.clear()  # no_pin is computed live; drop the cached count so the inbox clears now
-            from doc_engine.packs import resident_pending  # noqa: PLC0415
-            n = len((await resident_pending(db)).get(doc["id"]) or [])
+            from doc_engine.packs import REQ, required_ids  # noqa: PLC0415
+            ids = await required_ids(db, "resident")
+            n = await db[REQ].count_documents({"person_type": "resident", "person_id": doc["id"], "status": "pending", "library_id": {"$in": ids}}) if ids else 0
             if n:
                 notice = f"PIN saved. Life Pass access stays limited until {n} agreement pack(s) are signed."
         changes = {"pin": {"from": "set" if doc.get("pin_hash") else "not set", "to": "set"}}
@@ -136,7 +137,7 @@ def build(db, get_user, hash_password: Callable, owner_email: str) -> APIRouter:
                 raise HTTPException(status_code=403, detail="Only a Super Admin can set a Super Admin's login and PIN")
             return await _apply(body, user, doc)
         except HTTPException as e:
-            await audit(user, body, "login_pin_refused", label, {"reason": str(e.detail)[:200], "status_code": e.status_code})
+            await audit(user, body, "login_pin_refused", label, {"reason": {"from": None, "to": str(e.detail)[:200]}, "status_code": {"from": None, "to": e.status_code}})
             raise
 
     @r.get("/login-pin/resident/{rid}")

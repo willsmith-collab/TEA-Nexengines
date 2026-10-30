@@ -101,6 +101,10 @@ export default function ProfileTab({ resident, onChanged }) {
   useEffect(() => { reApi.get("/properties").then((d) => setProps(d.properties)).catch(() => {}); }, []);
   useEffect(() => { setForm(toForm(resident)); }, [resident]);
   useEffect(() => { if (sa) reApi.get(`/residents/${resident.id}/details`).then((d) => { setDetails(d); setDv(d.values); }).catch(() => {}); }, [sa, resident]);
+  useEffect(() => {
+    const f = (e) => { if (sa && e.detail?.id === resident.id) reApi.get(`/residents/${resident.id}/details`).then((d) => { setDetails(d); if (!editing) setDv(d.values); }).catch(() => {}); };
+    window.addEventListener("accounts:login-pin-changed", f); return () => window.removeEventListener("accounts:login-pin-changed", f);
+  }, [sa, resident.id, editing]);
 
   const p = props.find((x) => x.id === resident.housing?.property_id);
   const room = p?.rooms.find((r) => r.id === resident.housing?.room_id);

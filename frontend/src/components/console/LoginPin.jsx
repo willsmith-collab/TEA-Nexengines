@@ -24,7 +24,7 @@ export const LoginPinDialog = ({ kind, id, name, login: login0, source, onClose 
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   useEffect(() => {
-    if (kind === "resident" && !login0) apiClient.get(`/accounts/login-pin/resident/${id}`).then(({ data }) => setLogin(data.login || "")).catch(() => {});
+    if (kind === "resident" && !login0) apiClient.get(`/accounts/login-pin/resident/${id}`).then(({ data }) => setLogin((cur) => cur || data.login || "")).catch(() => {});
   }, [kind, id, login0]);
   const mismatch = pin2.length === 6 && pin !== pin2;
   const ok = login.trim() && pin.length === 6 && pin === pin2;
@@ -66,7 +66,7 @@ export const LoginPinDialog = ({ kind, id, name, login: login0, source, onClose 
 };
 
 /** Row button. Hidden for anyone without set_login_pin; disabled (with reason) for archived / exited residents. */
-export const LoginPinButton = ({ kind, id, name, login, status, source, className = "" }) => {
+export const LoginPinButton = ({ kind, id, name, login, status, source, className = "", note = false }) => {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
   if (!canSetLoginPin(user)) return null;
@@ -75,7 +75,7 @@ export const LoginPinButton = ({ kind, id, name, login, status, source, classNam
     <>
       <Btn tone="muted" className={className} disabled={blocked} title={blocked ? `${status} residents can't get a new PIN` : undefined}
         data-testid={`login-pin-btn-${kind}-${id}`} onClick={() => setOpen(true)}><KeyRound size={12} /> Set login &amp; PIN</Btn>
-      {blocked && <div className="text-[10px] text-white/40 mt-1" data-testid={`login-pin-blocked-${id}`}>{status === "archived" ? "Archived" : "Exited"} residents can't get a new PIN</div>}
+      {blocked && note && <div className="text-[10px] text-white/40 mt-1" data-testid={`login-pin-blocked-${id}`}>{status === "archived" ? "Archived" : "Exited"} residents can't get a new PIN</div>}
       {open && <LoginPinDialog kind={kind} id={id} name={name} login={login} source={source} onClose={() => setOpen(false)} />}
     </>
   );
