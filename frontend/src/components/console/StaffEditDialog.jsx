@@ -48,8 +48,14 @@ export const StaffEditDialog = ({ user, meta, me, onClose, onSaved }) => {
     setSecret(data.temporary_password); setSent(data.email_sent ? user.email : "");
   }, "PIN cleared · setup email sent");
   const clearPin = () => window.confirm("Clear this user's PIN?") && act(() => apiClient.delete(`/console/users/${user.id}/pin`), "PIN cleared");
-  const remove = () => window.confirm(`Remove ${user.name}? They lose all access immediately.`) &&
-    act(async () => { await apiClient.delete(`/console/users/${user.id}`); onClose(); }, "User removed");
+  const remove = async () => {
+    if (!window.confirm(`Remove ${user.name}? They lose all access immediately, and any residents they case-manage will have no case manager until you pick someone.`)) return;
+    try {
+      const { data } = await apiClient.delete(`/console/users/${user.id}`);
+      toast.success(`User removed${data.case_manager_cleared ? ` · case manager cleared on ${data.case_manager_cleared} resident(s)` : ""}`);
+      onSaved(); onClose();
+    } catch (e) { toast.error(formatApiError(e)); }
+  };
 
   return (
     <Modal open onClose={onClose} title={isNew ? "Add team member" : `Edit · ${user.name}`} testId="staff-edit-dialog">

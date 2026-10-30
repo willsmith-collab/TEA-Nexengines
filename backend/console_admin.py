@@ -1,5 +1,6 @@
 """System Console · Accounts (Super Admin only): edit staff users, partner portal and resident portal accounts.
 Every change is appended to sys_console_audit (insert-only; secrets are never recorded)."""
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Callable, List, Optional
@@ -14,6 +15,18 @@ from resident_engine.common import C as RC, RESIDENT_STATUSES
 from resident_engine.portal import issue_token
 from resident_engine.sa_controls import apply_status_change
 from login_pin import pin_status
+
+
+async def clear_case_manager(db, staff: dict, by: dict) -> int:
+    """Removed staff member → no longer case manager on any resident (past records keep their name)."""
+    email = (staff.get("email") or "").strip()
+    ors = [{"case_manager_id": staff["id"]}]
+    if email:
+        ors.append({"case_manager.email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}})
+    entry = history_entry(by, "case_manager_cleared", None, None, f"Case manager {staff.get('name') or email} removed from staff")
+    res = await db[RC["residents"]].update_many({"$or": ors}, {"$set": {"case_manager_id": None, "case_manager": None, "updated_at": entry["at"]},
+                                                              "$push": {"history": entry}})
+    return res.modified_count
 
 ROLES = ("staff", "partner", "super_admin")
 USER_STATUSES = ("active", "disabled")
@@ -261,9 +274,11 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
         if cur.get("role") == "super_admin" and not await active_sa_count(uid):
             raise HTTPException(status_code=409, detail="Can't remove the last active Super Admin")
         await db.users.delete_one({"id": uid})
+        cm = await clear_case_manager(db, cur, user)
         await audit(user, "staff", uid, cur["email"], "removed",
-                    {k: {"from": cur.get(k), "to": None} for k in ("name", "email", "role")})
-        return {"removed": True}
+                    {**{k: {"from": cur.get(k), "to": None} for k in ("name", "email", "role")},
+                     **({"case_manager_cleared_on": {"from": None, "to": f"{cm} resident(s)"}} if cm else {})})
+        return {"removed": True, "case_manager_cleared": cm}
 
     # ---------- partner portal accounts ----------
     async def load_partner(pid: str) -> dict:

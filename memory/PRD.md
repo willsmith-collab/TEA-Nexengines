@@ -6,6 +6,7 @@
 - Set login & PIN: backend/login_pin.py POST /api/accounts/login-pin (staff/partner/resident), perm set_login_pin, console Users tabs + Profile row (LoginPin.jsx, LoginPinRow.jsx), window event accounts:login-pin-changed. Resident PIN keeps existing encrypted pin_enc copy (readable via view_resident_pin). iter 273-274.
 - Assign to partner from resident file (Profile card 'Partners' row, PartnersRow.jsx): /api/par/resident-partners/{rid} GET/POST, /{aid}/end — reuses assignments._create/_end_fields; perm assign_partners; archived/exited blocked. iter 275. Not deployed yet.
 - Archived leftover TEST_LoginPin residents (4) via archive endpoint (reason lost_contact).
+- Staff Remove (DELETE /api/console/users/{uid}) now also clears case_manager + case_manager_id on residents they managed (match by id or email, case-insensitive), adds resident history 'case_manager_cleared', audit notes count. Past records keep names. Not deployed yet.
 
 ## Original Problem Statement
 Evolve the "NEX — Custom Business Engines" product into a fully customizable "Dynamic Engine" CRM. Convert the first VEROOGLE build into a reusable demo-template engine, launch "The Exchange Alliance" demo from scratch using that template system, build an automated ElevenLabs voice tour for the Exchange Alliance, and build out the internal Admin OS (NexOS) with dynamic capability grids, quick-action popups, document vaults, and a message center.
