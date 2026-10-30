@@ -21,7 +21,7 @@ const PortalMemo = ({ m, token, onDone }) => {
       <p className="text-sm text-white/80 whitespace-pre-wrap">{m.body}</p>
       {(m.replies || []).map((r) => (
         <p key={r.id} className={`text-xs pl-3 border-l ${r.by_kind === "resident" ? "border-emerald-400/50 text-emerald-100/80" : "border-amber-300/40 text-white/60"}`}>
-          {r.by_kind === "resident" ? "You" : r.author?.name} · {when(r.at)} — {r.body}
+          {r.by_kind === "resident" ? "You" : r.author?.name} · {when(r.at)}<span className="block mt-0.5 whitespace-pre-wrap leading-relaxed">{r.body}</span>
         </p>
       ))}
       <div className="flex gap-2 pt-1">

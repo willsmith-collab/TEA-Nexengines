@@ -2,7 +2,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .access import resident_for
+from . import memo_draft as ai
+from .access import has, resident_for
 from .common import C, actor, decrypt, new_id, now
 from .portal import acting_staff, resident_for_token
 
@@ -24,6 +25,10 @@ class ResidentMemoIn(BaseModel):
 
 class ReplyIn(BaseModel):
     body: str = Field(..., min_length=1, max_length=5000)
+
+
+class StaffReplyIn(ReplyIn):
+    ai_assisted: bool = False
 
 
 class ArchiveIn(BaseModel):
@@ -167,14 +172,58 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         await M.insert_one(dict(doc))
         return _clean(doc)
 
+    async def _sms_check(res: dict) -> dict:
+        """Can this resident get a memo text right now? Read-only."""
+        from sms_engine import SmsNotificationEngine  # noqa: PLC0415
+        from sms_panel import PREFS, normalize_e164  # noqa: PLC0415
+        eng = SmsNotificationEngine(db)
+        if not send_sms or not eng.enabled or not eng.has_credentials():
+            return {"available": False, "reason": "Texting isn't set up yet"}
+        phone = decrypt(res.get("mobile_phone_enc") or "") if res.get("mobile_phone_enc") else None
+        if not phone:
+            return {"available": False, "reason": "No mobile number on file"}
+        pref = await db[PREFS].find_one({"phone": normalize_e164(phone) or phone}, {"_id": 0, "opted_out": 1, "sms_on": 1})
+        if pref and pref.get("opted_out"):
+            return {"available": False, "reason": "Resident opted out of texts (replied STOP)"}
+        if pref and pref.get("sms_on") is False:
+            return {"available": False, "reason": "Texting is switched off for this resident"}
+        return {"available": True, "reason": ""}
+
+    @r.get("/memos/compose-info")
+    async def compose_info(resident_id: str, user=Depends(get_user)):
+        res = await resident_for(db, user, resident_id)
+        return {"first_name": res.get("preferred_name") or res.get("first_name") or "", "signature": ai.signature(user),
+                "can_draft": has(user, "memo_ai_draft"), "sms": await _sms_check(res)}
+
+    @r.post("/memos/{mid}/draft")
+    async def ai_draft(mid: str, user=Depends(get_user)):
+        m = await _get(mid)
+        res = await resident_for(db, user, m["resident_id"])
+        if not has(user, "memo_ai_draft"):
+            raise HTTPException(status_code=403, detail="You don't have memo drafting permission")
+        if m["status"] != "open":
+            raise HTTPException(status_code=409, detail="Memo is archived")
+        if ai.is_crisis(m):
+            await ai.audit(db, user, "memo_ai_draft_blocked", m, {"reason": "crisis_keywords"})
+            return {"needs_person": True, "draft": ""}
+        text = await ai.draft(m, await ai.snapshot(db, res), ai.signature(user))
+        if ai.NEEDS in text:
+            await ai.audit(db, user, "memo_ai_draft_blocked", m, {"reason": "model_flagged"})
+            return {"needs_person": True, "draft": ""}
+        await ai.audit(db, user, "memo_ai_draft", m, {"draft_chars": len(text), "has_placeholder": bool(ai.PLACEHOLDER.search(text))})
+        return {"needs_person": False, "draft": text}
+
     @r.post("/memos/{mid}/replies", status_code=201)
-    async def staff_reply(mid: str, body: ReplyIn, user=Depends(get_user)):
+    async def staff_reply(mid: str, body: StaffReplyIn, user=Depends(get_user)):
         m = await _get(mid)
         await resident_for(db, user, m["resident_id"])
         if m["status"] != "open":
             raise HTTPException(status_code=409, detail="Memo is archived")
+        if ai.PLACEHOLDER.search(body.body):
+            raise HTTPException(status_code=422, detail="Fill in every [STAFF: confirm…] placeholder before sending")
         rep = {"id": new_id(), "at": now(), "by_kind": "staff", "author": actor(user), "body": body.body.strip()}
         await M.update_one({"id": mid}, {"$push": {"replies": rep}, "$set": {"last_reply_at": rep["at"], "last_reply_by_kind": "staff", f"staff_seen.{user.get('id')}": rep["at"]}})
+        await ai.audit(db, user, "memo_reply_sent", m, {"reply_id": rep["id"], "ai_assisted": body.ai_assisted, "chars": len(rep["body"])})
         return await _get(mid)
 
     @r.patch("/memos/{mid}/archive")

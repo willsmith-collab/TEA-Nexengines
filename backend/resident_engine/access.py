@@ -26,6 +26,7 @@ STAFF_PERMS = {
     "hard_delete_duplicates": "Duplicate Records — compare records entered twice and permanently delete one copy and everything linked to it (cannot be undone)",
     "export_resident_contacts": "Export resident contacts — download the Resident Contact List (name, date of birth, phone, property, status) as CSV or PDF",
     "sms_manage": "Manage SMS recipients — switch texting on or off per person and see full phone numbers",
+    "memo_ai_draft": "Draft memo replies with AI — get a letter-style reply draft to review, edit and approve before sending",
 }
 
 
