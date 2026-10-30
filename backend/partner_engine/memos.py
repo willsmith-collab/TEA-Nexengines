@@ -32,6 +32,11 @@ class MemoIn(BaseModel):
     send_text: bool = True
 
 
+class BulkIn(MemoIn):
+    partner_ids: List[str] = []
+    staff_ids: List[str] = []
+
+
 class ReplyIn(BaseModel):
     body: str = Field(..., min_length=1, max_length=5000)
     attachment_ids: List[str] = []
@@ -126,10 +131,19 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
             raise HTTPException(status_code=404, detail="Pick a staff member")
         return {"kind": "staff", "id": u["id"], "name": u.get("name") or u.get("email")}
 
-    async def _new(body: MemoIn, author: dict, partner: Optional[dict], res: Optional[dict], to: Optional[dict]) -> dict:
+    async def _clone(files: list) -> list:
+        """Fresh copies of the file records (same stored object) so each individual memo owns its own attachments."""
+        out = []
+        for f in await F.find({"id": {"$in": [x["id"] for x in files]}}, {"_id": 0}).to_list(20):
+            doc = {**f, "id": new_id(), "memo_id": None, "created_at": now()}
+            await F.insert_one(dict(doc))
+            out.append({k: v for k, v in doc.items() if k != "storage_path"})
+        return out
+
+    async def _new(body: MemoIn, author: dict, partner: Optional[dict], res: Optional[dict], to: Optional[dict], files: Optional[list] = None) -> dict:
         if body.priority not in ("normal", "urgent"):
             raise HTTPException(status_code=422, detail="priority must be normal or urgent")
-        files = await _files(body.attachment_ids, author)
+        files = files if files is not None else await _files(body.attachment_ids, author)
         staff_side = author["kind"] == "staff"
         internal = partner is None
         doc = {"id": new_id(), "kind": "internal" if internal else "partner", "partner_id": None if internal else partner["id"],
@@ -280,6 +294,33 @@ def build(db, get_user, send_sms=None, alert_staff=None) -> APIRouter:
                     raise HTTPException(status_code=404, detail="Pick an active partner")
         doc = await _new(body, who, p, await _resident(body.resident_id, p if side == "partner" else None), to)
         return _out(doc, side, user.get("id"))
+
+    @r.post("/memos/bulk", status_code=201)
+    async def bulk_memo(body: BulkIn, user=Depends(get_user)):
+        """Write once, deliver an individual memo to each picked partner / staff member."""
+        side, who, me_p = await _who(user)
+        pids = list(dict.fromkeys(body.partner_ids)) if side == "staff" else []
+        sids = [s for s in dict.fromkeys(body.staff_ids) if s and s != who["id"]]
+        if not pids and not sids:
+            raise HTTPException(status_code=422, detail="Pick at least one recipient")
+        if len(pids) + len(sids) > 300:
+            raise HTTPException(status_code=422, detail="Too many recipients (max 300)")
+        if body.priority not in ("normal", "urgent"):
+            raise HTTPException(status_code=422, detail="priority must be normal or urgent")
+        tos = [await _staff_user(s) for s in sids]
+        ps = []
+        for pid in pids:
+            p = await db[C["partners"]].find_one({"id": pid, "status": "active"}, {"_id": 0})
+            if not p:
+                raise HTTPException(status_code=404, detail="Pick an active partner")
+            ps.append(p)
+        files = await _files(body.attachment_ids, who)
+        res = await _resident(body.resident_id, me_p if side == "partner" else None)
+        targets = [(p, None) for p in ps] + [(me_p, t) for t in tos]
+        copies = [files] + [await _clone(files) if files else [] for _ in targets[1:]]
+        docs = [await _new(body, who, p, res, t, fs) for (p, t), fs in zip(targets, copies)]
+        return {"sent": len(docs), "memos": [_out(d, side, user.get("id")) for d in docs],
+                "texted": sum(1 for d in docs if (d.get("sms") or {}).get("status") == "sent")}
 
     @r.post("/memos/files", status_code=201)
     async def upload(file: UploadFile = File(...), user=Depends(get_user)):

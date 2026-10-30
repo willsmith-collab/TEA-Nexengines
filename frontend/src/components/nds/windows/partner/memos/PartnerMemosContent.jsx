@@ -24,7 +24,7 @@ export default function PartnerMemosContent({ win }) {
   return (
     <div data-testid="partner-memos-content" className="h-full overflow-y-auto p-5 space-y-4">
       <ErrorLine testId="pmemo-error">{err}</ErrorLine>
-      {view === "compose" && <MemoCompose side={data.side} onCancel={() => setView("list")} onDone={(m) => { changed(); setView({ thread: m.id }); }} />}
+      {view === "compose" && <MemoCompose side={data.side} onCancel={() => setView("list")} onDone={(m) => { changed(); setView(m ? { thread: m.id } : "list"); }} />}
       {thread && <MemoThread memo={thread} side={data.side} onBack={() => setView("list")} onChanged={changed} />}
       {view === "list" && (
         <>
