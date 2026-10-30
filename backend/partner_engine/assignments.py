@@ -99,6 +99,9 @@ def build_resident(db, get_user) -> APIRouter:
     @r.post("/{rid}", status_code=201)
     async def assign(rid: str, body: ResidentAssignIn, user=Depends(get_user)):
         _need(user)
+        res = await resident_or_404(db, rid)
+        if (res or {}).get("status") in ("archived", "exited"):
+            raise HTTPException(status_code=409, detail="Archived and exited residents can't be assigned to a partner")
         fields = await _create(db, AssignmentIn(partner_id=body.partner_id, resident_id=rid, end_date=body.end_date, notes=body.notes), user)
         doc = {"id": new_id(), **fields, "status": "active", "void_reason": None, "document_url": None, "history": [history_entry(user, None, "active", "Assigned from the resident file")],
                "created_by": actor(user), "engine_recommendation": ENGINE, "created_at": now()}

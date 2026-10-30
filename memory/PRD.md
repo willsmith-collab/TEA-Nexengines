@@ -4,6 +4,8 @@
 - Memo upgrades: letter-style auto-growing staff reply (Hi <first>, … Warmly, name/title), AI "Draft reply" (Claude Sonnet 5.5, perm memo_ai_draft) with guardrails, crisis block (resident-authored text), [STAFF: confirm] send block, audit rows in sys_console_audit; "Also text the resident" disabled with reason. resident_engine/memo_draft.py, MemoReply.jsx. iter 271.
 - Resident file intake details (SA only): resident_engine/profile_details.py GET/PUT /api/re/residents/{rid}/details; writes back to intake v2 sections / legacy answers / resident phone+phase. IntakeDetails.jsx. iter 272.
 - Set login & PIN: backend/login_pin.py POST /api/accounts/login-pin (staff/partner/resident), perm set_login_pin, console Users tabs + Profile row (LoginPin.jsx, LoginPinRow.jsx), window event accounts:login-pin-changed. Resident PIN keeps existing encrypted pin_enc copy (readable via view_resident_pin). iter 273-274.
+- Assign to partner from resident file (Profile card 'Partners' row, PartnersRow.jsx): /api/par/resident-partners/{rid} GET/POST, /{aid}/end — reuses assignments._create/_end_fields; perm assign_partners; archived/exited blocked. iter 275. Not deployed yet.
+- Archived leftover TEST_LoginPin residents (4) via archive endpoint (reason lost_contact).
 
 ## Original Problem Statement
 Evolve the "NEX — Custom Business Engines" product into a fully customizable "Dynamic Engine" CRM. Convert the first VEROOGLE build into a reusable demo-template engine, launch "The Exchange Alliance" demo from scratch using that template system, build an automated ElevenLabs voice tour for the Exchange Alliance, and build out the internal Admin OS (NexOS) with dynamic capability grids, quick-action popups, document vaults, and a message center.

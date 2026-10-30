@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the resident-file Partners row (assign/end a partner from the Profile card). Backend: 19 of 19 pytest tests pass (tests/test_resident_partners.py). These cover the SA list (can_assign, non-inactive partners, already-assigned partners left out), andrew.m (no assign_partners: can_assign false, no partners key, 403 on assign and end), the partner_user rejection, duplicate -> 409, inactive -> 409, unknown partner -> 404, ended_by/ended_at/end_date set on end, second end -> 409, the 'Assigned from the resident file' history entry, the row showing in GET /api/par/assignments, and /api/par/assignments staying SA-only (andrew gets 403). Partner desk: the temp partner's allowed_resident_ids (/api/auth/me) includes the resident after assign and drops it after end. Frontend (SA): the Profile card shows the profile-partners row and the Login & PIN row is still there. Assign-open -> select (lists partners and pending marks) -> save (disabled until a partner is picked) added the row profile-partner-<aid> with a success toast. End -> confirm dialog ('End TEST_RP Partner's assignment to TEST_Actuals?') -> row removed, empty state shown, 'Assignment ended' toast.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET/POST /api/par/resident-partners/{rid} (partner_user)", "issue": "A partner who is not assigned to the resident gets 404 'Resident not found': the desk scope guard in get_current_user runs before the route's 403. A partner who is assigned gets 403 'Staff only' as specified. Access is denied either way, but the status code is not consistently 403."},
+      {"endpoint": "POST /api/par/resident-partners/{rid}", "issue": "Assigning to an archived resident is allowed (TEST_Actuals is archived). The Login & PIN row blocks archived residents, but partner assignment does not. The partner portal /par/portal/residents uses id $in scope with no status filter, so a partner would see the archived resident. Decide whether this is intended."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PartnersRow assign()", "issue": "run() catches errors itself and resolves anyway, so .then(() => {setPick(''); setAdding(false)}) also runs on failure (e.g. 409). The form closes and the choice is cleared even when the assign failed.", "selector": "[data-testid='profile-partner-assign-save']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident file > Profile > Partners row", "issues": ["Empty state: 'No partners assigned' and '+ Assign to partner' sit on the same line with no gap (inline span next to an inline-flex button). With assignments, the button is on its own line. Make it block or add a gap so both states look the same."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_resident_partners.py", "/app/test_reports/pytest/resident_partners.xml"],
+  "action_items": [
+    "Optional: return 403 consistently for partner_user on /api/par/resident-partners/* (e.g. in partner_path_ok, deny the /api/par/resident-partners prefix before the resident scope check)",
+    "Decide whether archived residents can be assigned to partners. If not, reject in build_resident.assign (or in _create)",
+    "PartnersRow: only reset/close the assign form when the assign succeeds",
+    "PartnersRow: fix the inline spacing of the empty state and the Assign button"
+  ],
+  "critical_code_review_comments": [
+    "assignments.py build_resident reuses _create/_end_fields correctly. The end uses a conditional update on status:active, which guards against races. Good.",
+    "list_for returns partners with only safe fields (no email or pin_hash). Verified.",
+    "The partners dropdown includes 'pending' partners. _create only blocks inactive partners, so a pending partner can be assigned but cannot sign in yet. This matches the engine window."
+  ],
+  "updated_files": ["/app/backend/tests/test_resident_partners.py"],
+  "success_rate": {"backend": "100% (19/19)", "frontend": "100% of SA flows tested"},
+  "seed_data_creation": "Temp partners test-rp-partner (active, PIN 135792, test.rp.partner@example.com) and test-rp-inactive were inserted with /tmp/seed_tp.py. Everything was removed afterwards: the par_partners rows, their par_assignments rows, and the users doc par-test-rp-partner created by partner sign-in. The 6 real partners were not touched. TEST_Actuals has 0 assignments.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the tests: python /tmp/seed_tp.py seed (recreate it if /tmp is gone; it inserts the 2 test partners with hash_pw from partner_engine.auth), then cd /app/backend && python -m pytest tests/test_resident_partners.py -n0, then clean up par_partners/par_assignments for test-rp-* and users id par-test-rp-partner. The andrew.m token is a JWT minted with JWT_SECRET from backend/.env (his PIN is unknown). The UI check as andrew was not possible because the roster's show-test-accounts toggle is SA-only, so TEST_Actuals is hidden from him. His can_assign=false was verified at the API level only.",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810"
+}
