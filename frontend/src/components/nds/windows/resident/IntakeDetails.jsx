@@ -2,11 +2,14 @@ import React from "react";
 import { Lock } from "lucide-react";
 import { inputCls, labelCls } from "./ui";
 import { Row } from "./ProfileTab";
+import { fmtDate } from "@/lib/residentApi";
 
 const show = (f, v) => {
   if (v === true) return "Yes";
   if (v === false) return "No";
   if (v === null || v === undefined || v === "") return null;
+  if (f.type === "date" && /^\d{4}-\d{2}-\d{2}/.test(String(v))) return fmtDate(v);
+  if (f.type === "phone") { const d = String(v).replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); if (d.length === 10) return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`; }
   return f.options?.find((o) => o[0] === v)?.[1] ?? String(v);
 };
 

@@ -13,6 +13,7 @@ from resident_engine.access import STAFF_PERMS, history_entry, log_resident
 from resident_engine.common import C as RC, RESIDENT_STATUSES
 from resident_engine.portal import issue_token
 from resident_engine.sa_controls import apply_status_change
+from login_pin import pin_status
 
 ROLES = ("staff", "partner", "super_admin")
 USER_STATUSES = ("active", "disabled")
@@ -76,7 +77,7 @@ def staff_row(u: dict) -> dict:
             "sms_alerts_enabled": bool(u.get("sms_alerts_enabled")), "has_pin": bool(u.get("pin_hash")),
             "staff_permissions": u.get("staff_permissions") or [], "created_at": u.get("created_at"),
             "must_change_password": bool(u.get("must_change_password")),
-            "is_owner": False}
+            "is_owner": False, **pin_status("staff", u)}
 
 
 class AccessIn(BaseModel):
@@ -275,7 +276,7 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
     async def list_partners():
         rows = await db[PC["partners"]].find({}, {"_id": 0, "password_hash": 0, "history": 0}).sort(
             "created_at", -1).to_list(2000)
-        return {"partners": rows}
+        return {"partners": [{**{k: v for k, v in x.items() if k not in ("pin_hash", "pin_enc")}, **pin_status("partner", x)} for x in rows]}
 
     @r.get("/partners/{pid}")
     async def get_partner(pid: str):
@@ -349,11 +350,11 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
     @r.get("/residents")
     async def list_residents():
         rows = await db[RC["residents"]].find({}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1,
-                                                   "preferred_name": 1, "status": 1, "current_phase": 1}
+                                                   "preferred_name": 1, "status": 1, "current_phase": 1, "pin_hash": 1, "pin_set_at": 1, "mobile_phone_last4": 1}
                                               ).sort("last_name", 1).to_list(5000)
         toks = {t["resident_id"]: t async for t in db[RC["portal_tokens"]].find(
             {"revoked_at": None}, {"_id": 0, "resident_id": 1, "created_at": 1, "last_used_at": 1})}
-        return {"residents": [{**x, "portal_active": x["id"] in toks,
+        return {"residents": [{**{k: v for k, v in x.items() if k not in ("pin_hash", "pin_set_at")}, **pin_status("resident", x), "portal_active": x["id"] in toks,
                                "portal_created_at": toks.get(x["id"], {}).get("created_at"),
                                "portal_last_used_at": toks.get(x["id"], {}).get("last_used_at")} for x in rows]}
 

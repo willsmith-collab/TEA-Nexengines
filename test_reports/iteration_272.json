@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the SA 'all intake details' edit on archived test resident TEST_Actuals only (1f499734-...). BACKEND (new tests/test_profile_details.py, 12/12 passed). GET /details: SA gets sections personal, program, housing, employment, health and questions (the resident has both a v2 and a legacy intake doc). Questions exclude the EC and referral legacy keys, and sensitive questions are flagged phi. Non-SA staff andrew.m gets 403 on GET and PUT. An unknown rid returns 404. PUT rejects invalid options (gender, employment_status, phase) and unknown keys with 422. A PUT of 13 fields saved gender, dob, email, EC name/phone/relationship, referral, v.health.current_medications, v.employment, v.housing number and q.* (incl. sensitive boolean/select). Values match on re-GET, and storage is correct: v2 personal, health stored as phi:, legacy answers.dob and referring_agency updated, sensitive legacy answers stored as phi:. The resident history gets one profile_edit entry that lists the labels. A phase change writes re_phase_history. Setting phone '(843) 555-0199' gives +18435550199, and lifepass-pin shows phone_last4 0199 with has_phone true. A duplicate active-resident phone returns 409 and the phone is unchanged. Clearing the phone returns 422, and a bad format returns 422. The existing PATCH /residents/{rid} works (preferred_name set, then reverted). The intake-form GET returns the same values. FRONTEND (Playwright, SA): Profile card shows the 'Move-in / intake date' label and details-view with all 6 sections, with values matching the API. Edit profile shows details-form. Changing gender, current_medications, EC relationship and employment_status, then Save, persists: the view updates and the API confirms. Cancel discards the edit both in the view and on reopen. The Intake form window (IntakeEditor) shows the same personal, health and employment values. No console errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/re/residents/{rid}/details (current_phase)", "issue": "Phase change here skips the rules used by SA Controls POST /residents/{rid}/phase: no required reason, no override:true flag, and no phase_override_* history entry (only a generic profile_edit). That leaves two inconsistent paths for the same action."},
+      {"endpoint": "PUT /api/re/residents/{rid}/details (phone)", "issue": "Changing the sign-in phone does not revoke existing Life Pass PIN sessions or clear the old phone's lockout row. POST lifepass-pin does both."},
+      {"endpoint": "IntakeEditor PUT /residents/{rid}/intake-form (personal.phone)", "issue": "Editing the phone in the Intake form only updates sections.personal.phone, not mobile_phone_*. /details prefers mobile_phone_enc, so the two screens can drift and show different numbers. Either route the phone through the same Life Pass update or make it read-only there."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "ProfileTab save", "issue": "Save PATCHes the resident first, then PUTs details. If the PUT fails (e.g. 409 duplicate phone), the PATCH part has already saved. The form stays in edit mode and shows the error, so the save is not atomic. Low risk.", "affected_selectors": ["[data-testid=profile-save]", "[data-testid=profile-error]"]}
+    ],
+    "design_issues": [
+      {"screen": "Profile > details-view", "issues": ["Phone shows raw E.164 '+18435550199'; format it as (843) 555-0199", "DOB / date values show as raw ISO (1990-02-03); the rest of the app uses fmtDate", "Date inputs use the native browser date picker, not the shadcn calendar", "Save and Cancel sit only at the top of a very long edit form; consider a sticky footer"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_profile_details.py", "/app/test_reports/pytest/profile_details.xml"],
+  "action_items": [
+    "Optional: align details phase change with SA Controls phase override (reason / override flag / history type)",
+    "Optional: revoke PIN sessions when the sign-in phone changes via /details",
+    "Optional: keep IntakeEditor's phone in sync with mobile_phone_* (or make it read-only there)",
+    "Optional: format phone and dates in details-view",
+    "NOTE: TEST_Actuals now HAS a phone (+18435550199). test_memo_ai_draft.py::test_compose_info asserts sms.available False and will now fail. Memo posts with send_text=true on this resident would now try to text a fake 555 number. Update that test or unset the phone after this feature is accepted."
+  ],
+  "critical_code_review_comments": [
+    "profile_details.py is clean and validates keys against the catalog, so non-PHI SAs can't write health or sensitive questions (unknown key -> 422).",
+    "The duplicate phone check only covers status=active, matching lifepass_pin.set_pin. An archived resident's number can be reused.",
+    "v.* values for non-option text/number fields are not type-validated (e.g. a string in the number field prior_shelter_count is accepted)."
+  ],
+  "updated_files": ["/app/backend/tests/test_profile_details.py"],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "TEST_Actuals intake values now: gender female, dob 1990-02-03, email TEST_actuals@example.com, EC TEST_Mom (843) 555-0100 Sister, referral TEST_Agency, meds 'TEST_meds UI', employment full_time, prior_shelter_count 2, veteran 'Not a Veteran', prescribed med Yes, suicidality 'No Ideation'; phone +18435550199; phase left at I (two phase_history rows I->II->I added); preferred_name restored.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_profile_details.py -o addopts='' -v. The non-SA JWT is minted for andrew.m using JWT_SECRET. UI path: /admin/w/campus_residents > show-test-accounts > 'ALL ·' > campus-resident-row-<rid> > resident-card-profile. Intake editor: /admin/w/re_intake_form > re-intake-picker-view-filter-all > search > re-intake-picker-row-<rid>. Sign in with fetch /api/auth/sign-in and set localStorage nex_token."
+}

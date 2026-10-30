@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { MovePersonButton } from "@/components/nds/MovePerson";
-import { Pencil, ShieldCheck, UserPlus } from "lucide-react";
+import { Pencil, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import { Btn, Pill } from "./kit";
 import { StaffEditDialog } from "./StaffEditDialog";
+import { LoginPinButton, PinStatus, useLoginPinRefresh } from "./LoginPin";
 
 export const StaffTab = ({ meta }) => {
   const { user: me } = useAuth();
@@ -12,6 +13,7 @@ export const StaffTab = ({ meta }) => {
   const [edit, setEdit] = useState(null);
   const load = () => apiClient.get("/console/users").then(({ data }) => setRows(data.users)).catch((e) => toast.error(formatApiError(e)));
   useEffect(() => { load(); }, []);
+  useLoginPinRefresh(load);
   return (
     <div className="space-y-4" data-testid="console-staff-tab">
       <div className="flex justify-between items-center">
@@ -31,8 +33,8 @@ export const StaffTab = ({ meta }) => {
                 <td className="p-3"><Pill v={u.role} /></td>
                 <td className="p-3"><Pill v={u.status} testId={`staff-status-${u.id}`} /></td>
                 <td className="p-3 text-[11px] text-white/60 font-mono max-w-[220px]">{u.role === "super_admin" ? "all" : u.staff_permissions.join(", ") || "—"}</td>
-                <td className="p-3">{u.has_pin ? <ShieldCheck size={14} className="text-[#d4a017]" /> : <span className="text-white/30">—</span>}</td>
-                <td className="p-3 text-right whitespace-nowrap"><MovePersonButton kind="staff" id={u.id} onDone={load} className="mr-2" /><Btn tone="muted" data-testid={`staff-edit-${u.id}`} onClick={() => setEdit(u)}><Pencil size={12} /> Edit</Btn></td>
+                <td className="p-3"><PinStatus row={u} testId={`staff-pin-${u.id}`} /></td>
+                <td className="p-3 text-right whitespace-nowrap"><LoginPinButton kind="staff" id={u.id} name={u.name} login={u.email} source="console_users_staff" className="mr-2" /><MovePersonButton kind="staff" id={u.id} onDone={load} className="mr-2" /><Btn tone="muted" data-testid={`staff-edit-${u.id}`} onClick={() => setEdit(u)}><Pencil size={12} /> Edit</Btn></td>
               </tr>
             ))}
           </tbody>

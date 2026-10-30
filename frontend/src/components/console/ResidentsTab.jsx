@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { apiClient, formatApiError } from "@/lib/auth";
 import { Btn, Pill, inputCls, when } from "./kit";
 import { ResidentEditDialog } from "./ResidentEditDialog";
+import { LoginPinButton, PinStatus, useLoginPinRefresh } from "./LoginPin";
 
 export const ResidentsTab = ({ meta }) => {
   const [rows, setRows] = useState([]);
@@ -14,6 +15,7 @@ export const ResidentsTab = ({ meta }) => {
     setEdit((cur) => cur && data.residents.find((r) => r.id === cur.id));
   }).catch((e) => toast.error(formatApiError(e)));
   useEffect(() => { load(); }, []);
+  useLoginPinRefresh(load);
   const shown = rows.filter((r) => `${r.first_name} ${r.last_name} ${r.preferred_name || ""}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="space-y-4" data-testid="console-residents-tab">
@@ -25,7 +27,7 @@ export const ResidentsTab = ({ meta }) => {
       <div className="overflow-x-auto border border-white/10 rounded-sm">
         <table className="w-full text-sm">
           <thead><tr className="text-left border-b border-white/10 font-mono text-[10px] tracking-[0.18em] uppercase text-white/50">
-            <th className="p-3">Resident</th><th className="p-3">Status</th><th className="p-3">Phase</th><th className="p-3">Portal</th><th className="p-3" />
+            <th className="p-3">Resident</th><th className="p-3">Status</th><th className="p-3">Phase</th><th className="p-3">Portal</th><th className="p-3">PIN</th><th className="p-3" />
           </tr></thead>
           <tbody>
             {shown.map((r) => (
@@ -34,7 +36,8 @@ export const ResidentsTab = ({ meta }) => {
                 <td className="p-3"><Pill v={r.status} /></td>
                 <td className="p-3 font-mono text-[11px] text-white/70">{r.current_phase || "—"}</td>
                 <td className="p-3 text-[11px] text-white/60">{r.portal_active ? `active · used ${when(r.portal_last_used_at)}` : "—"}</td>
-                <td className="p-3 text-right"><Btn tone="muted" data-testid={`resident-edit-${r.id}`} onClick={() => setEdit(r)}><Pencil size={12} /> Edit</Btn></td>
+                <td className="p-3 text-[11px]"><PinStatus row={r} testId={`resident-pin-${r.id}`} /></td>
+                <td className="p-3 text-right whitespace-nowrap align-top"><LoginPinButton kind="resident" id={r.id} name={`${r.first_name} ${r.last_name}`} status={r.status} source="console_users_resident" className="mr-2" /><Btn tone="muted" data-testid={`resident-edit-${r.id}`} onClick={() => setEdit(r)}><Pencil size={12} /> Edit</Btn></td>
               </tr>
             ))}
           </tbody>

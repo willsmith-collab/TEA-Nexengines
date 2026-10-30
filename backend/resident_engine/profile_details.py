@@ -179,6 +179,10 @@ def build(db, get_user) -> APIRouter:
                 await I.update_one({"id": doc["id"]}, {"$set": v2_set})
         if leg_set:
             await I.update_one({"id": leg["id"]}, {"$set": {**leg_set, "updated_at": ts, "updated_by": who}})
+        if "mobile_phone_hash" in res_set:  # same as a Life Pass number change: old sessions out, old lockout cleared
+            await db[C["portal_tokens"]].update_many({"resident_id": rid, "source": "pin_login", "revoked_at": None}, {"$set": {"revoked_at": ts, "revoked_by": who}})
+            if res.get("mobile_phone_hash"):
+                await db["lp_pin_attempts"].update_one({"key": f"phone:{res['mobile_phone_hash']}"}, {"$set": {"count": 0, "locked_until": None, "cleared_at": ts}})
         if "current_phase" in res_set:
             await db[C["phase_history"]].insert_one({"id": new_id(), "resident_id": rid, "from_phase": res.get("current_phase"), "to_phase": res_set["current_phase"],
                                                      "reason": "Edited in resident file", "changed_by": who, "changed_at": ts, "created_at": ts})

@@ -4,6 +4,7 @@ import { reApi, errMsg, fmtDate, pretty } from "@/lib/residentApi";
 import { inputCls, labelCls, GoldButton, GhostButton, ErrorLine } from "./ui";
 import HousingSelect from "./HousingSelect";
 import { IntakeDetails } from "./IntakeDetails";
+import { LoginPinRow } from "./LoginPinRow";
 import { useAuth } from "@/lib/auth";
 
 const GOV = [["ss_card", "Social Security Card"], ["birth_certificate", "Birth Certificate"], ["state_id", "State ID"], ["dd214", "DD-214"]];
@@ -33,6 +34,7 @@ function ProfileView({ resident, housingLabel }) {
         <Row label="Case manager" testId="profile-case-manager">{[resident.case_manager?.name, resident.case_manager?.email].filter(Boolean).join(" · ")}</Row>
         <Row label="Housing (unit · room · bed)" testId="profile-housing">{housingLabel}</Row>
         <Row label="SSN" testId="profile-ssn">{g.ssn_last4 ? `•••-••-${g.ssn_last4}` : null}</Row>
+        <LoginPinRow resident={resident} />
       </div>
       <div>
         <div className={labelCls}>Government IDs</div>
