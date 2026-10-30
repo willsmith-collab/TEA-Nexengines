@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
-import { Briefcase, Handshake, Loader2, UserRound } from "lucide-react";
+import { Briefcase, Handshake, HardHat, Loader2, UserRound } from "lucide-react";
 import { TeaLogo } from "@/components/TeaLogo";
 import { TeaWordmark } from "@/components/TeaWordmark";
 import { goldBtn, inputCls } from "@/pages/partner/PartnerLoginPage";
@@ -14,6 +14,7 @@ const CHOICES = [
   ["staff", "Staff", "Admin OS for the TEA team", Briefcase, "/admin/login"],
   ["resident", "Resident", "Your tasks, schedule, memos and documents", UserRound, null],
   ["partner", "Partner", "Churches, employers and program partners", Handshake, "/partner/login"],
+  ["vendor", "Contract Vendor", "Employers who hired TEA residents: hours, invoices, memos", HardHat, "/vendor/login"],
 ];
 
 function ResidentForm() {

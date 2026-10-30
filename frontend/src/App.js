@@ -25,6 +25,9 @@ import AuthCallback from "@/pages/admin/AuthCallback";
 import PinSettingsPage from "@/pages/admin/PinSettingsPage";
 import BillingPage from "@/pages/admin/BillingPage";
 import ConsoleAccountsPage from "@/pages/admin/ConsoleAccountsPage";
+import VendorLoginPage from "@/pages/vendor/VendorLoginPage";
+import VendorPortalPage from "@/pages/vendor/VendorPortalPage";
+import ContractVendorsPage from "@/pages/admin/ContractVendorsPage";
 import SmsConsolePage from "@/pages/admin/SmsConsolePage";
 import FinanceOverview from "@/pages/admin/finance/OverviewPage";
 import FinanceTransactions from "@/pages/admin/finance/TransactionsPage";
@@ -106,6 +109,7 @@ const AppRoutes = () => {
     pathname.startsWith("/new-brief") ||
     pathname.startsWith("/portal/") ||
     pathname.startsWith("/partner") ||
+    pathname.startsWith("/vendor") ||
     pathname.startsWith("/doc/") ||
     pathname.startsWith("/consent/") ||
     pathname.startsWith("/welcome/") ||
@@ -179,6 +183,9 @@ const AppRoutes = () => {
           <Route path="/login/resident-help" element={<PortalLoginPage />} />
           <Route path="/portal/resident" element={<ResidentPortalPage />} />
           <Route path="/partner/login" element={<SignInPage />} />
+          <Route path="/vendor/login" element={<VendorLoginPage />} />
+          <Route path="/vendor" element={<VendorPortalPage />} />
+          <Route path="/admin/contract-vendors" element={<ProtectedRoute><ContractVendorsPage /></ProtectedRoute>} />
           <Route path="/consent/:token" element={<ConsentPage />} />
           <Route path="/welcome/:token" element={<ProspectWelcomePage />} />
           <Route path="/partner/set-pin" element={<PartnerSetPinPage />} />

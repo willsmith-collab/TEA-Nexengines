@@ -37,8 +37,8 @@ class ArchiveIn(BaseModel):
 
 def _staff_last(m: dict) -> str:
     """Latest moment staff wrote on this memo (the memo itself if staff started it, or a staff reply)."""
-    ats = [m["created_at"]] if m.get("from_kind", "staff") == "staff" else []
-    return max(ats + [x["at"] for x in m.get("replies") or [] if x.get("by_kind") == "staff"], default="")
+    ats = [m["created_at"]] if m.get("from_kind", "staff") in ("staff", "vendor") else []
+    return max(ats + [x["at"] for x in m.get("replies") or [] if x.get("by_kind") in ("staff", "vendor")], default="")
 
 
 def _res_last(m: dict) -> str:
@@ -75,6 +75,10 @@ _HOOKS = {}
 
 async def notify_staff_of_reply(m: dict, res: dict, rep: dict) -> None:
     """Text the staff member on a memo thread when the resident (not staff viewing-as) replies."""
+    if rep["by_kind"] == "resident" and m.get("vendor") and _HOOKS.get("text_vendor"):
+        name = res.get("preferred_name") or res.get("first_name") or "Your worker"
+        await _HOOKS["text_vendor"](m["vendor"]["id"], f"TEA: {name} replied to \"{m['subject'][:60]}\" · open your Contract Vendor portal to read it.")
+        return
     if rep["by_kind"] == "resident" and _HOOKS.get("text_staff"):
         staff_id = (m.get("to_staff") or {}).get("id") or (m.get("author") or {}).get("id")
         name = res.get("preferred_name") or res.get("first_name") or "A resident"

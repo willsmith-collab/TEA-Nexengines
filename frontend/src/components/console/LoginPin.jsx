@@ -47,8 +47,8 @@ export const LoginPinDialog = ({ kind, id, name, login: login0, source, onClose 
         </div>
       ) : (
         <div className="space-y-4">
-          <Field label={kind === "resident" ? "Login (mobile number)" : "Login (email)"}>
-            <input data-testid="login-pin-login" className={inputCls} value={login} onChange={(e) => setLogin(e.target.value)} placeholder={kind === "resident" ? "(843) 555-0123" : "name@example.org"} /></Field>
+          <Field label={["resident", "contract_vendor"].includes(kind) ? "Login (mobile number)" : "Login (email)"}>
+            <input data-testid="login-pin-login" className={inputCls} value={login} onChange={(e) => setLogin(e.target.value)} placeholder={["resident", "contract_vendor"].includes(kind) ? "(843) 555-0123" : "name@example.org"} /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="New PIN (6 digits)"><input data-testid="login-pin-pin" type="password" inputMode="numeric" autoComplete="new-password" className={inputCls} value={pin} onChange={(e) => setPin(pinOnly(e.target.value))} /></Field>
             <Field label="Confirm PIN"><input data-testid="login-pin-confirm" type="password" inputMode="numeric" autoComplete="new-password" className={inputCls} value={pin2} onChange={(e) => setPin2(pinOnly(e.target.value))} /></Field>

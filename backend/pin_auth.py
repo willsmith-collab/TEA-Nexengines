@@ -81,6 +81,9 @@ def build(db, create_access_token, user_public, hash_password, verify_password, 
         return out
 
     async def session_for(kind: str, doc: dict) -> dict:
+        if kind == "contract_vendor":
+            from vendor_portal import vendor_session  # noqa: PLC0415
+            return await vendor_session(db, doc)
         return await (staff_session(doc) if kind == "staff" else partner_session(doc) if kind == "partner" else resident_session(doc))
 
     @r.post("/sign-in")
@@ -101,7 +104,8 @@ def build(db, create_access_token, user_public, hash_password, verify_password, 
             ph = ident
             cands = [("resident", x) async for x in db.re_residents.find({"mobile_phone_hash": phone_hash(ph), "status": "active", "pin_hash": {"$exists": True}}, {"_id": 0})]
             cands += [("staff", u) async for u in db.users.find({"mobile_phone_number": ph, "pin_hash": {"$nin": [None, ""]}, "status": {"$ne": "disabled"}}, {"_id": 0})]
-        if body.group in ("staff", "partner", "resident"):
+            cands += [("contract_vendor", v) async for v in db.cv_vendors.find({"mobile_phone_hash": phone_hash(ph), "status": "active", "pin_hash": {"$nin": [None, ""]}}, {"_id": 0})]
+        if body.group in ("staff", "partner", "resident", "contract_vendor"):
             cands = [(k, d) for k, d in cands if k == body.group]
         for kind, d in cands:
             if verify_password(body.pin, d["pin_hash"]):

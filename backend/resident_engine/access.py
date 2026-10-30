@@ -28,6 +28,7 @@ STAFF_PERMS = {
     "sms_manage": "Manage SMS recipients — switch texting on or off per person and see full phone numbers",
     "memo_ai_draft": "Draft memo replies with AI — get a letter-style reply draft to review, edit and approve before sending",
     "set_login_pin": "Set login & PIN — change the sign-in login and set a new PIN for staff, partner and resident accounts (separate from seeing PINs)",
+    "manage_contract_vendors": "Manage contract vendors — invite Contract Vendor accounts, assign residents to them and review their hours and invoices",
     "assign_partners": "Assign partners — assign a resident to a partner (or end it) from the resident file's Profile card",
 }
 

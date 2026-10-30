@@ -168,7 +168,7 @@ async def seed_leadership(db) -> None:
                                "created_at": _now(), "updated_at": _now()})
 
 
-PARTNER_BLOCKED = ("/api/console", "/api/admin", "/api/roles", "/api/people", "/api/re/sa/", "/api/re/mistakes", "/api/fin",
+PARTNER_BLOCKED = ("/api/console", "/api/cv/admin", "/api/admin", "/api/roles", "/api/people", "/api/re/sa/", "/api/re/mistakes", "/api/fin",
                    "/api/lp/admin", "/api/problems", "/api/re/intake", "/api/re/properties", "/api/sch/audit")
 PARTNER_READ_OK = ("/api/admin/ops/cards", "/api/admin/ops/layout", "/api/admin/ops/forms", "/api/admin/ops/counters")
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")

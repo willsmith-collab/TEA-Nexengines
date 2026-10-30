@@ -21,7 +21,7 @@ from .common import actor, is_sa, new_id, now, require_pmc, require_sa
 from .profiles import KEYS, get_profile, merge_values, save_profile
 
 LIB, REQ = "doc_library", "doc_requests"
-AUDIENCES = ("resident", "staff", "partner")
+AUDIENCES = ("resident", "staff", "partner", "contract_vendor")
 KINDS = ("sign", "read")
 MAX_BYTES = 15 * 1024 * 1024
 TZ = ZoneInfo("America/New_York")
@@ -95,6 +95,9 @@ async def people(db, aud: str, pid: Optional[str] = None) -> list:
     if aud == "staff":
         return [{"id": u["id"], "name": u.get("name") or u["email"], "email": u.get("email")}
                 async for u in db.users.find({**one, "status": {"$ne": "disabled"}, "role": {"$in": ["staff", "super_admin"]}}, {"_id": 0, "id": 1, "name": 1, "email": 1}).sort("name", 1)]
+    if aud == "contract_vendor":
+        return [{"id": v["id"], "name": " · ".join(x for x in (v.get("name"), v.get("company")) if x) or "Contract Vendor", "email": v.get("email")}
+                async for v in db.cv_vendors.find({**one, "status": "active"}, {"_id": 0, "id": 1, "name": 1, "company": 1, "email": 1}).sort("name", 1)]
     return [{"id": p["id"], "name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip() or p.get("organization") or "Partner", "email": p.get("email")}
             async for p in db.par_partners.find({**one, "status": {"$nin": ["archived", "voided", "inactive"]}, "archived": {"$ne": True}}, {"_id": 0}).sort("last_name", 1)]
 
@@ -420,7 +423,7 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
             raise HTTPException(status_code=409, detail="Nothing to remind about, it's already done")
         emailed = False
         if q.get("person_email") and q["person_type"] != "resident":
-            where = "your partner portal" if q["person_type"] == "partner" else "the admin site (Documents card → To sign)"
+            where = {"partner": "your partner portal", "contract_vendor": "your Contract Vendor portal"}.get(q["person_type"], "the admin site (Documents card → To sign)")
             emailed = bool(await send_email(q["person_email"], f"Please sign: {q['title']}",
                                             f"<p>Hi {q['person_name']},</p><p>The Exchange Alliance needs you to {'sign' if q['kind'] == 'sign' else 'read and acknowledge'} "
                                             f"<b>{q['title']}</b>. Sign in to {where} to do it in under a minute.</p>"))
@@ -629,4 +632,6 @@ def build(db, get_user, get_partner, send_email) -> APIRouter:
     from partner_engine.common import perm_dep  # noqa: PLC0415
     recipient_routes("partner", "partner", perm_dep(db, get_partner, "view_documents"))
     recipient_routes("resident", "resident", resident_dep)
+    from vendor_portal import vendor_dep  # noqa: PLC0415
+    recipient_routes("vendor", "contract_vendor", vendor_dep(db))
     return r

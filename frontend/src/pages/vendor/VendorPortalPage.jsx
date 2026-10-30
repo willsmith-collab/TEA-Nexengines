@@ -1,0 +1,64 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { LogOut, Users, Clock, Receipt, MessageSquare, FileSignature } from "lucide-react";
+import { TeaLogo } from "@/components/TeaLogo";
+import { SignList } from "@/components/docs/SignList";
+import { vendorDocsApi } from "@/lib/docsApi";
+import { VENDOR_TOKEN_KEY, cvApi, signOutVendor } from "@/lib/vendorApi";
+import { VendorOnboard } from "@/components/vendor/VendorOnboard";
+import { WorkerDetail, WorkerList } from "@/components/vendor/Workers";
+import { HoursTab, InvoicesTab } from "@/components/vendor/HoursInvoices";
+import { MessagesTab } from "@/components/vendor/Messages";
+
+const TABS = [["workers", "My workers", Users], ["hours", "Hours", Clock], ["invoices", "Invoices", Receipt], ["messages", "Memos", MessageSquare], ["docs", "Agreements", FileSignature]];
+
+const Body = ({ me, reload }) => {
+  const [tab, setTab] = useState("workers");
+  const [open, setOpen] = useState(null);
+  const [to, setTo] = useState("");
+  const [workers, setWorkers] = useState([]);
+  const onCount = useCallback((n) => { if (n === 0) reload(); }, [reload]);
+  useEffect(() => { if (me.ready) cvApi.get("/residents").then((d) => setWorkers(d.residents)).catch(() => {}); }, [me.ready]);
+  if (!me.onboarded) return <VendorOnboard me={me} onDone={reload} />;
+  if (!me.ready) return (
+    <div className="space-y-4" data-testid="vendor-docs-gate">
+      <div className="rounded-lg border border-amber-400/40 bg-amber-500/10 p-4 text-sm text-amber-100">Please sign your Contract Vendor agreements first ({me.docs_waiting} waiting). Your workers appear here as soon as they're done.</div>
+      <SignList api={vendorDocsApi} base="/vendor" prefix="vendor-docs" onCount={onCount} />
+      <button type="button" onClick={reload} data-testid="vendor-docs-recheck" className="text-sm text-[#d4a017]">I've signed them — continue</button>
+    </div>
+  );
+  const message = (id) => { setTo(id); setTab("messages"); setOpen(null); };
+  return (
+    <div className="space-y-6">
+      <nav className="flex flex-wrap gap-2" data-testid="vendor-tabs">
+        {TABS.map(([k, l, Icon]) => (
+          <button key={k} type="button" onClick={() => { setTab(k); setOpen(null); }} data-testid={`vendor-tab-${k}`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm border transition-colors ${tab === k ? "bg-[#d4a017] text-black border-[#d4a017]" : "border-white/15 text-white/70 hover:text-white"}`}><Icon className="h-4 w-4" /> {l}</button>))}
+      </nav>
+      {tab === "workers" && (open ? <WorkerDetail id={open} onBack={() => setOpen(null)} onMessage={message} /> : <WorkerList rows={workers} onOpen={setOpen} />)}
+      {tab === "hours" && <HoursTab workers={workers} />}
+      {tab === "invoices" && <InvoicesTab workers={workers} />}
+      {tab === "messages" && <MessagesTab workers={workers} to={to} />}
+      {tab === "docs" && <SignList api={vendorDocsApi} base="/vendor" prefix="vendor-docs" />}
+    </div>
+  );
+};
+
+export default function VendorPortalPage() {
+  const nav = useNavigate();
+  const [me, setMe] = useState(null);
+  const load = useCallback(() => cvApi.get("/me").then(setMe).catch(() => { signOutVendor(); nav("/vendor/login"); }), [nav]);
+  useEffect(() => { if (!localStorage.getItem(VENDOR_TOKEN_KEY)) nav("/vendor/login"); else load(); }, [load, nav]);
+  if (!me) return <div className="min-h-screen bg-[#07080a]" />;
+  return (
+    <div className="min-h-screen bg-[#07080a] text-white" data-testid="vendor-portal">
+      <header className="border-b border-white/10 px-5 sm:px-10 py-4 flex items-center gap-3">
+        <TeaLogo size={36} testid="vendor-portal-logo" />
+        <div className="flex-1 min-w-0"><div className="font-mono text-[10px] tracking-[0.3em] uppercase text-[#d4a017]">Contract Vendor Portal</div>
+          <div className="font-semibold truncate" data-testid="vendor-portal-name">{me.vendor.company || me.vendor.name}</div></div>
+        <button type="button" onClick={() => { signOutVendor(); nav("/vendor/login"); }} data-testid="vendor-signout" className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white"><LogOut className="h-4 w-4" /> Sign out</button>
+      </header>
+      <main className="max-w-4xl mx-auto px-5 sm:px-10 py-8"><Body me={me} reload={load} /></main>
+    </div>
+  );
+}

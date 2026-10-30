@@ -14,7 +14,8 @@ TZ = ZoneInfo("America/New_York")
 PARTNER_TITLE = {"org_ambassador": "Ambassador", "volunteer_mentor": "Volunteer Mentor", "agency_caseworker": "Caseworker"}
 BASE = [("legal_name", "Legal name", True), ("preferred_name", "Preferred name", False), ("phone", "Mobile phone", True), ("email", "Email", True)]
 FIELDS = {"staff": [*BASE, ("job_title", "Job title", True)],
-          "partner": [*BASE, ("organization", "Organization", True), ("title", "Your role (e.g. Ambassador)", True)]}
+          "partner": [*BASE, ("organization", "Organization", True), ("title", "Your role (e.g. Ambassador)", True)],
+          "contract_vendor": [*BASE, ("organization", "Company name", True), ("address", "Business address", True)]}
 
 # Everything a document blank can be filled with (key → label shown in the setup screen).
 KEYS = {
@@ -88,6 +89,11 @@ async def defaults(db, kind: str, pid: str) -> dict:
     if kind == "staff":
         u = await db.users.find_one({"id": pid}, {"_id": 0, "name": 1, "email": 1}) or {}
         return {"legal_name": u.get("name", ""), "email": u.get("email", "")}
+    if kind == "contract_vendor":
+        from resident_engine.common import decrypt  # noqa: PLC0415
+        v = await db.cv_vendors.find_one({"id": pid}, {"_id": 0}) or {}
+        return {"legal_name": v.get("name", ""), "phone": decrypt(v["mobile_phone_enc"]) if v.get("mobile_phone_enc") else "", "email": v.get("email", ""),
+                "organization": v.get("company", ""), "title": "Contract Vendor"}
     p = await db.par_partners.find_one({"id": pid}, {"_id": 0}) or {}
     return {"legal_name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip(), "phone": p.get("phone", ""), "email": p.get("email", ""),
             "organization": p.get("organization", ""), "title": PARTNER_TITLE.get(p.get("type"), "Partner"), "partner_type": p.get("type")}
@@ -137,6 +143,9 @@ async def merge_values(db, kind: str, pid: str) -> dict:
         title = "Resident"
     elif kind == "staff":
         role, detail, title = "Staff", v.get("job_title", ""), v.get("job_title", "")
+    elif kind == "contract_vendor":
+        title = "Contract Vendor"
+        role, detail = title, " of ".join(x for x in (title, v.get("organization")) if x)
     else:
         title = v.get("title", "")
         role, detail = f"Partner · {title}" if title else "Partner", " of ".join(x for x in (title, v.get("organization")) if x)

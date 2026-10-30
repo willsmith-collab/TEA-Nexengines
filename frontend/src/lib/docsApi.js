@@ -25,10 +25,11 @@ const bearer = (key) => () => { const t = localStorage.getItem(key); return { he
 /** Staff (admin site). */
 export const docsApi = client(bearer("nex_token"));
 export const partnerDocsApi = client(bearer(PARTNER_TOKEN_KEY));
+export const vendorDocsApi = client(bearer("tea_vendor_token"));
 const residentCache = {};
 export const residentDocsApi = (token) => (residentCache[token] ||= client(() => ({ headers: {}, params: { token } })));
 export const docsErr = (e) => {
   const d = e?.response?.data?.detail;
   return typeof d === "string" ? d : Array.isArray(d) ? d.map((x) => x.msg).join("; ") : "Something went wrong. Try again.";
 };
-export const AUD_LABEL = { resident: "Residents", staff: "Staff", partner: "Partners" };
+export const AUD_LABEL = { resident: "Residents", staff: "Staff", partner: "Partners", contract_vendor: "Contract Vendor agreements" };

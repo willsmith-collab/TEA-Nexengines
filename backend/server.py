@@ -3298,7 +3298,10 @@ api.include_router(build_snapshot_router(db, get_current_user))  # /api/admin/sn
 from console_admin import build as build_console_router
 api.include_router(build_console_router(db, get_current_user, hash_password, lambda raw: (lambda e: e if e and is_valid_e164(e) else None)(normalize_e164(raw)), ADMIN_EMAIL.lower(), send_email_safe))  # /api/console/*
 from login_pin import build as build_login_pin_router  # noqa: E402
-api.include_router(build_login_pin_router(db, get_current_user, hash_password, ADMIN_EMAIL.lower()))  # /api/accounts/login-pin
+_login_pin_router = build_login_pin_router(db, get_current_user, hash_password, ADMIN_EMAIL.lower())
+api.include_router(_login_pin_router)  # /api/accounts/login-pin
+from vendor_portal import build as build_vendor_router, startup as _cv_startup  # noqa: E402
+api.include_router(build_vendor_router(db, get_current_user, sms_engine, _login_pin_router))  # /api/cv/*
 
 # Super-Admin inline content editing (public reads · SA writes)
 from content_labels import build_content_router
@@ -3327,6 +3330,7 @@ api.include_router(_lp_pin.build(db, get_current_user, hash_password, verify_pas
 @app.on_event("startup")
 async def _resident_engine_startup():
     await _re_startup(db)
+    await _cv_startup(db)
     await seed_platform_settings(db)
 
 # Finance Engine — clean fin_* collections (/api/fin/*)

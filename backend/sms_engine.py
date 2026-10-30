@@ -168,6 +168,7 @@ class SmsNotificationEngine:
         related_entity: Optional[Dict[str, Any]] = None,
         actor_email: Optional[str] = None,
         trigger: Optional[str] = None,
+        redact: Optional[str] = None,
     ) -> Dict[str, Any]:
         wire_body = self.brand(message_body)
         audit: Dict[str, Any] = {
@@ -177,7 +178,7 @@ class SmsNotificationEngine:
             "recipient_kind": recipient_kind,
             "recipient_name": recipient_name,
             "recipient_phone": recipient_phone,
-            "message_preview": (wire_body or "")[:240],
+            "message_preview": ((wire_body or "").replace(redact, "••••••") if redact else (wire_body or ""))[:240],
             "message_length": len(wire_body or ""),
             "raw_body_length": len(message_body or ""),
             "sender_label": self.sender_label if self.sender_label_enabled else None,
