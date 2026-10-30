@@ -1,0 +1,22 @@
+{
+  "summary": "Tested the Finance Report Paychecks status strip (backend and frontend). The feature is read-only, and no ledger or paycheck data was written. Backend: new tests/test_fin_flow_paycheck_status.py gave 8 passed and 1 skipped. The skip happened because the qa.partner PIN no longer works, so I checked the 403 separately with a minted staff JWT. Results: (a) resident_status keys equal the distinct resident_ids. (b) Each value matches re_residents.status (active -> active, any other status -> archived, missing record -> none). (c) 2026-09: 34 residents (14 active, 20 archived), 0 with no file record, and 1 row with no resident_id. 2026-10: 24 residents (16 active, 8 archived). (d) rent and savings return no resident_status. (e) Unknown category -> 404. (f) The overview /api/fin/flow is stable. (g) Unauthenticated -> 401. Non-super-admin staff (andrew.m, minted JWT) -> 403 on both the category and overview endpoints. Frontend (/admin/w/fin_reports, Sept 2026, Paychecks): the strip shows On list 34 / Active 14 / Archived 20. Active -> 'Showing 53 of 109 rows', and every row chip says Active. Archived -> 'Showing 55 of 109 rows', and every row chip says Archived. 53 + 55 + 1 No-file = 109. On list clears the 'Showing' text and all 109 rows return. Earned, Taken back, Received and Waiting stay exactly the same with the status filter on or off. The note 'Totals are for the whole list.' is shown. Tapping the No file row chip filters to 1 row. Tapping an Active row chip filters to 53 rows and opens no dialog or detail view. Counts react to the Waiting chip (0/0/0), Received/All (34/14/20) and the search box ('Jeffery Cofer' -> 1/0/1, and Archived with that search -> 'Showing 4 of 4 rows'). October gives 24/16/8, matching the API. Rent has no strip, no row chips and no note. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CategoryList paychecks cards (mobile 390px)", "issue": "Problem already there before this change, not caused by the new chips. On mobile each Paychecks card is 833px wide inside a 350px grid. The right side is cut off, so the amount and the Received/Waiting chip are hidden. Hiding the new badges leaves the width at 833px. Likely cause: the paychecks-only wrapper <div className=\"relative\"> is a grid item with no min-w-0, so the truncated description grows it. Fix: add min-w-0 to that wrapper.", "selector": "[data-testid=flow-category] .grid > .relative", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Paychecks status strip", "issues": ["When the No file filter is active (picked from a row chip), no strip button is highlighted. Only the 'Showing 1 of 109 rows' text shows that a filter is on. Consider a 'No file' chip in the strip, or a clear button next to 'Showing'.", "'Totals are for the whole list.' could mislead: the totals do still change with search, Earned/Taken back and Received/Waiting. They only ignore the status filter."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_flow_paycheck_status.py", "/app/test_reports/pytest/pytest_paycheck_status.xml"],
+  "action_items": ["Optional: add min-w-0 to the paychecks card wrapper div in CategoryList.jsx (line 64) to fix the mobile overflow", "Optional: show which filter is active when No file is picked"],
+  "critical_code_review_comments": ["flow.py category(): a single batched $in lookup with projection, _id excluded. Good.", "StatusStrip counts come from `rows`, which already has search, direction, vendor-status and voided filters applied. This matches the spec.", "StatusChip stopPropagation stops the card from opening. Verified."],
+  "updated_files": ["/app/backend/tests/test_fin_flow_paycheck_status.py"],
+  "success_rate": {"backend": "100% (8/8 run, plus a manual 403 check)", "frontend": "100% of the requested flows"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with -n 0. The qa.partner PIN 123456 no longer works. For non-SA checks, mint a JWT with server.create_access_token('073dc3c9-1f35-4593-82c6-c030ea0b349d','andrew.m@theexchangealliance.com') (role staff). UI: set localStorage nex_token from POST /api/auth/sign-in, then go to /admin/w/fin_reports -> flow-month-select (values like 2026-09) -> flow-cat-paychecks. In October the TEST_PcTruth* rows are from_vendor, so clicking those cards does nothing on purpose."
+}

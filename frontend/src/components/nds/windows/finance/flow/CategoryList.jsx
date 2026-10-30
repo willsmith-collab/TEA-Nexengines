@@ -61,7 +61,7 @@ export function CategoryList({ cat, params, onOpen, part: partIn, onPart }) {
           <button key={k} type="button" onClick={() => setDir(k)} data-testid={`flow-cat-dir-${k}`} className={`px-3 py-1.5 rounded-sm border font-mono text-[10px] uppercase tracking-[0.14em] ${dir === k ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/10 text-nex-muted"}`}>{l}</button>))}
       </div>
       {!!hidden && <button type="button" onClick={() => setShowVoid(!showVoid)} data-testid="flow-cat-show-void" className="text-xs text-nex-muted hover:text-nex-gold">{showVoid ? "Hide" : "Show"} {hidden} voided {hidden === 1 ? "entry" : "entries"} and reversals</button>}
-      {!shown.length ? <Empty testid="flow-cat-empty">No entries.</Empty> : <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{shown.map((x) => (pay ? <div key={x.id} className="relative">
+      {!shown.length ? <Empty testid="flow-cat-empty">No entries.</Empty> : <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">{shown.map((x) => (pay ? <div key={x.id} className="relative min-w-0">
           <span data-testid={`flow-cat-chip-${x.id}`} className={`absolute top-1 right-1 z-10 px-1.5 py-0.5 rounded-sm font-mono text-[9px] uppercase tracking-[0.12em] ${x.vendor_status === "waiting" ? "bg-amber-500/20 text-amber-200" : "bg-emerald-500/15 text-emerald-200"}`}>{x.vendor_status === "waiting" ? "Waiting" : "Received"}</span>
           <TxnCard t={x} badge={badge(x)} onOpen={x.from_vendor ? () => {} : onOpen} /></div> : <TxnCard key={x.id} t={x} onOpen={onOpen} onLine={parts.length ? setLine : null} />))}</div>}
       {line && <LineDialog t={line} rows={all} onClose={() => setLine(null)} onChanged={load} />}

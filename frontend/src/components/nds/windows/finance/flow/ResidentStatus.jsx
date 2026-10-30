@@ -22,6 +22,8 @@ export function StatusChip({ st, onPick, testid }) {
 export function StatusStrip({ rows, map, value, onChange, shown }) {
   const ids = (st) => new Set(rows.filter((x) => x.resident_id && (!st || statusOf(map, x) === st)).map((x) => x.resident_id)).size;
   const opts = [["all", "On list", ids()], ["active", "Active", ids("active")], ["archived", "Archived", ids("archived")]];
+  const noFile = rows.filter((x) => statusOf(map, x) === "none").length;
+  if (noFile || value === "none") opts.push(["none", "No file", noFile]);
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="flow-status-strip">
       {opts.map(([k, l, n]) => (
