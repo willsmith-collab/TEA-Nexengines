@@ -1,5 +1,5 @@
 # PRD — The Exchange Alliance (formerly NEX / NexEngines)
-> Newer work: see CHANGELOG.md (implemented, dated) and ROADMAP.md (backlog). Latest: Partner Memos (2026-06).
+> Newer work: see CHANGELOG.md (implemented, dated) and ROADMAP.md (backlog). Latest: Partner Memos (2026-06). 2026-06: Multi-recipient memo compose — checkbox list of partners + staff (search, All partners/All staff), POST /api/par/memos/bulk creates one individual memo per recipient (attachments cloned per memo). Tested iteration_268.
 
 ## Original Problem Statement
 Evolve the "NEX — Custom Business Engines" product into a fully customizable "Dynamic Engine" CRM. Convert the first VEROOGLE build into a reusable demo-template engine, launch "The Exchange Alliance" demo from scratch using that template system, build an automated ElevenLabs voice tour for the Exchange Alliance, and build out the internal Admin OS (NexOS) with dynamic capability grids, quick-action popups, document vaults, and a message center.

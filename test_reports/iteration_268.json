@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the multi-recipient memo compose on the backend and frontend. Backend: new tests/test_partner_memos_bulk.py has 17 tests; 16 pass and 1 is skipped on purpose. The skipped test is partner -> any TEA staff, which sends real alert SMS. POST /api/par/memos/bulk was checked for: no recipients -> 422; inactive partner -> 404; self-only -> 422; self among others is ignored (sent=1); bad priority -> 422; unknown staff or partner_user id -> 404. Duplicate partner ids are de-duplicated. A 2-partner/2-staff send gives sent=3 (1 partner + 2 internal), texted=0 and sms.status=not_requested. Each recipient sees their own unread copy. The partner recipient sees only its own memos. Attachments are cloned: 3 different file ids, each memo_id set, every copy downloads (200, %PDF). The partner can download its own copy and gets 404 on a staff copy. A claimed file can't be reused (422). Partner bulk with only partner_ids -> 422. Partner bulk to 2 staff -> 2 partner-kind memos, with sms hidden from the partner. Frontend, as SA at 1920 on /admin/w/par_memos: pmemo-to has Partners and Staff groups, and self is not in the list. Search filters both groups. Staff select-all only acts on the filtered rows and its label switches to 'Clear'. pmemo-pick-count is correct and ticks persist after clearing the search. Send is disabled until there is a recipient, a subject and a body. Placeholder reads 'Message to N recipients…'. Sending to 3 people with an attachment and Text them unchecked -> POST /bulk 201, toast 'Memo sent to 3 people', the window returns to the list showing 3 individual memos, each with 1 attachment. Sending to 1 staff member -> toast 'Memo sent to 1 person' and that thread opens. Partner side, using a temporary TEST partner: only the Staff group shows, there is no Text them checkbox, Send is enabled with no ticks, POST /api/par/memos returns 201 with toast 'Memo sent to TEA staff', and the thread opens. WARNING: real SMS were sent. The partner -> 'Any TEA staff' path was required by the review request, and it was run twice (pytest TEST_any_staff and UI TEST_UI partner any). Each run called send_admin_sms_alert, which texted the opted-in staff alert phones +19197371956 and +19196419562 (4 SMS sent in total; 6318390033 failed as invalid_phone). That path ignores send_text. The test is now skipped by default.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/par/memos (partner -> any staff) and /bulk from partner", "issue": "Partner-authored memos always text staff (send_admin_sms_alert when no staff is targeted). send_text is ignored for partner side, so there is no way to test without real SMS. This is how it already worked, not a regression."},
+      {"endpoint": "POST /api/par/memos/bulk", "issue": "Partner side: _staff_user does not exclude TEST_EMAILS (qa.sa) although /memos/staff hides it from partners. Minor."},
+      {"endpoint": "POST /api/par/memos/bulk", "issue": "Up to 300 recipients run sequentially (each memo may also do an SMS call), so large 'All staff + All partners' sends may be slow. Not atomic: if an SMS/DB failure happens mid-loop, part of the send is already delivered."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "MemoCompose (staff)", "issues": ["'Text them' is ticked by default. With 'All partners'/'All staff' one click can mass-text every real person. Consider defaulting it off for multi-recipient sends, or confirming first ('Text N people?').", "Recipient box max-h-56 cuts off a row half-way in the Staff group. Fine, but a scroll hint would help."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_partner_memos_bulk.py", "/app/backend/tests/bulk_memo_seed.py", "/app/test_reports/pytest/pytest_memos_bulk.xml"],
+  "action_items": [
+    "Tell the owner that 4 test alert SMS ('TEA partner memo from TEST_Bulk Active: \"TEST_any_staff\" / \"TEST_UI partner any\"') went to the staff alert phones +19197371956 and +19196419562 on 2026-10-30 ~09:00 UTC.",
+    "Optional: default send_text off (or confirm) when more than 1 recipient is ticked, to avoid accidental mass SMS.",
+    "Optional: exclude TEST_EMAILS in _staff_user when side == partner (bulk + single).",
+    "Note: old regression suites test_partner_memos.py / test_partner_memos_staff.py now fail or skip because seed data is missing. The QA partner 327abddd... and resident test-video-qa-0001 are not in the DB, and the temp staff user has no card_access for cap_par_06. These failures come from the environment, not from this change."
+  ],
+  "critical_code_review_comments": [
+    "memos.py bulk_memo: validation runs before any write (good). _clone shares storage_path across copies (fine, nothing deletes objects). The original files are claimed by the first memo and clones by the others; verified.",
+    "MemoCompose: send_text for bulk uses partner?.has_phone only when exactly 1 partner is picked; for bulk the backend reports no_phone per memo. OK.",
+    "MemoCompose: staff single-recipient now goes through /bulk rather than /memos; the thread opens via r.memos[0]. Behaviour is the same as before."
+  ],
+  "updated_files": ["/app/backend/tests/test_partner_memos_bulk.py", "/app/backend/tests/bulk_memo_seed.py"],
+  "success_rate": {"backend": "100% (16/16 run, 1 skipped by design)", "frontend": "100%"},
+  "seed_data_creation": "Temporary data, all removed afterwards: staff users test-bulk-staff-0001/0002 (no phone, PIN 135792); partners test-bulk-partner-0001 (active, test.bulk.partner@example.org PIN 123456, no phone) and -0002 (inactive); a partner_user desk account created on sign-in. After sign-in the desk account needs card_access cap_par_06=edit. All TEST_ par_memos and par_memo_files were deleted.",
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810 works. qa.partner@theexchangealliance.org / 123456 does NOT exist in this DB (sign-in fails); use bulk_memo_seed.py seed + partneraccess instead.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with -n 0 (xdist races the module seed fixture). Open memos with /admin/w/par_memos after setting localStorage nex_token from POST /api/auth/sign-in. bulk_memo_seed.py commands: seed | partneraccess (after the partner signs in once) | memos | cleanup. NEVER send partner-authored memos to 'any staff', because they text the real staff alert phones regardless of send_text. Partner->specific temp staff (no phone) is safe."
+}
