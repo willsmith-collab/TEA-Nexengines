@@ -9,7 +9,7 @@ __all__ = ["build_partner_engine", "startup"]
 def build_partner_engine(db, get_current_user, send_email) -> list[APIRouter]:
     get_partner = auth.build_dependency(db)
     return [auth.build(db, get_partner), partners.build(db, get_current_user, send_email),
-            assignments.build(db, get_current_user), referrals.build(db, get_current_user),
+            assignments.build(db, get_current_user), assignments.build_resident(db, get_current_user), referrals.build(db, get_current_user),
             sponsorships.build(db, get_current_user), stats.build(db, get_current_user), portal.build(db, get_partner)]
 
 
