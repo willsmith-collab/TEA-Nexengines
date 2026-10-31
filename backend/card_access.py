@@ -61,7 +61,7 @@ CARD_SECTIONS = {
     "cap_par_02": ["Assignments"], "cap_par_03": ["Referrals", "Questionnaires"], "cap_par_04": ["Sponsorships"],
     "cap_par_05": ["Program stats"], "cap_par_06": ["Partner memos"], "cap_sms": ["SMS log", "Rules", "Recipients and opt-outs"],
     "cap_pillar_board": ["Pillar board", "Verification"],
-    BANK: ["Bank accounts", "TEA-First Reliance ...1403", "Citizens ...5039", "Petty Cash", "Deposits"],
+    BANK: ["Bank accounts", "Citizens ...5039 (primary)", "TEA-First Reliance ...1403", "Petty Cash", "Deposits"],
     DEBT: ["Nov 1 cutover", "Exhibit A / B debt schedule", "Bills", "Monthly outflow calendar", "Operating reimbursements"],
 }
 

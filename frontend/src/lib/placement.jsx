@@ -25,7 +25,7 @@ const CONSOLE_LINKS = [
   ["/admin/labels", "tag", "Labels Editor", "Every UI string in one place"],
   ["/admin/settings", "key-round", "PIN & Security", "Set your admin PIN"],
   ["/admin/contract-vendors", "hard-hat", "Contract Vendors", "Invite vendors · assign their workers · review hours & invoices"],
-  ["/admin/finance/bank", "landmark", "Bank", "TEA-First Reliance ...1403 · Citizens ...5039 · Petty Cash · deposits", false, "finance_engine"],
+  ["/admin/finance/bank", "landmark", "Bank", "Citizens ...5039 (primary) · TEA-First Reliance ...1403 · Petty Cash · deposits", false, "finance_engine"],
   ["/admin/finance/debt", "receipt", "Debt", "Nov 1 cutover · Exhibit A / B debt schedule · bills · monthly outflows", false, "finance_engine"],
   ["/admin/finance/distributions", "pie-chart", "Month-End Close-out & Distributions", "Super Admin · October close-out · PMC 25% shares · Nov 1 opening ledger", true, "finance_engine"],
 ];
