@@ -249,6 +249,8 @@ async def apply_partner_desk(db, user: dict) -> dict:
     p = await db.par_partners.find_one({"id": user.get("partner_id")}, {"_id": 0})
     if not p or p.get("status") != "active":
         raise HTTPException(status_code=401, detail="Your partner account is not active")
+    if p.get("desk_login") is False:
+        raise HTTPException(status_code=401, detail="Partner sign-in is turned off for this person — use the staff sign-in")
     granted = {k for k, v in (await effective_permissions(db, p)).items() if v["granted"]}
     role = p.get("role_id") and await db[COLL].find_one({"id": p["role_id"], "audience": "partner"}, {"_id": 0})
     base = (role.get("cards") if role and role.get("cards") is not None else None) if role else DEFAULT_PARTNER_CARDS

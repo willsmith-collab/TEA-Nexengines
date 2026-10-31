@@ -286,7 +286,7 @@ const DistributionsPage = () => {
           <div className="mt-8">
             <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
               <div className="mono-label">// DISTRIBUTION HISTORY</div>
-              {user?.is_partner && (
+              {(
                 <label className="flex items-center gap-2 text-nex-chrome text-xs cursor-pointer select-none">
                   <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} data-testid="dist-show-archived" className="accent-nex-gold" />
                   Show archived

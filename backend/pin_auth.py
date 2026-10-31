@@ -76,7 +76,7 @@ def build(db, create_access_token, user_public, hash_password, verify_password, 
     async def accounts(email: str) -> list:
         """Every account (staff, partner, resident) that uses this email — one person can be several types."""
         out = [("staff", u) async for u in db.users.find({"email": email, "status": {"$ne": "disabled"}, "role": {"$ne": "partner_user"}}, {"_id": 0})]
-        out += [("partner", p) async for p in db.par_partners.find({"email": email, "status": "active"}, {"_id": 0})]
+        out += [("partner", p) async for p in db.par_partners.find({"email": email, "status": "active", "desk_login": {"$ne": False}}, {"_id": 0})]
         out += [("resident", x) async for x in db.re_residents.find({"email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}, "status": "active"}, {"_id": 0})]
         return out
 

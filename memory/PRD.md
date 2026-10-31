@@ -1167,3 +1167,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - A super admin grants them as See + Edit through the Roles board ("Bank & Debt access" switches → role.special_cards, staff and partner roles) or per person in the Access matrix.
 - Server gating (card_access.ROUTES): Bank covers /api/finance/bank-accounts and /api/fin/cash/register|petty; Debt covers /api/fin/cutover, /api/fin/recurring and /api/finance/bills (Debt can also read bank accounts so bills can be paid). Removed the hardcoded SA-only checks in cutover/cash_ledger/recurring.
 - Tests: backend/tests/test_bank_debt_cards.py, iteration_278 (all passed). Redeploy queued.
+
+## 2026-06 · Owner Distributions full view for Andrew & Heather
+- Staff with Owner Distributions (cap_18) — Andrew McDonald, Heather Alexander — now see the full Distributions page incl. the October close-out (4-way 25% split + opening ledger) and archived history, read-only. Lock / Record payout / record distributions stay super admin (or legacy partner) only.
+- Andrew's partner sign-in removed: par_partners.desk_login=false (pin_auth.accounts skips it; apply_partner_desk rejects), his partner desk user disabled. PMC partner record stays active for the distribution split. One-time startup migration `andrew_staff_only_2026_10` in server.py.
+- Bank card description now leads with Citizens ...5039 (primary).

@@ -79,8 +79,7 @@ def build(db, get_user) -> APIRouter:
         return month
 
     @r.get("/{month}")
-    async def get_closeout(month: str, user=Depends(get_user)):
-        _sa(user)
+    async def get_closeout(month: str, user=Depends(get_user)):  # Owner Distributions (cap_18) viewers — gated by card_access.enforce
         c = await db[COLL].find_one({"month": _month(month)}, {"_id": 0}) or {**await compute(db, user, month), "locked": False}
         return {**c, "opening_ledger": await opening_ledger(db, c)}
 

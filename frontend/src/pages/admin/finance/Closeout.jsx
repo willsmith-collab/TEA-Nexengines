@@ -17,7 +17,7 @@ const Shares = ({ c, onPay, busy }) => (
         <div className="serif-head text-2xl mt-2" data-testid={`closeout-share-amount-${i}`}>{fmtUsd(s.amount)}</div>
         {s.kind === "pmc" && c.locked && (s.paid?.date
           ? <div className="mono-label text-[10px] text-emerald-400 mt-2" data-testid={`closeout-share-paid-${i}`}>Paid {s.paid.date} · from ...1403</div>
-          : <button type="button" disabled={busy} onClick={() => onPay(s)} className="tick-btn-primary text-[11px] !py-1.5 !px-2 mt-2 self-start" data-testid={`closeout-payout-btn-${i}`}>Record payout</button>)}
+          : onPay && <button type="button" disabled={busy} onClick={() => onPay(s)} className="tick-btn-primary text-[11px] !py-1.5 !px-2 mt-2 self-start" data-testid={`closeout-payout-btn-${i}`}>Record payout</button>)}
       </div>
     ))}
   </div>
@@ -44,9 +44,10 @@ export const CloseoutCard = () => {
   const [c, setC] = useState(null);
   const [busy, setBusy] = useState(false);
   const sa = user?.role === "super_admin";
+  const viewer = sa || !!user?.card_access?.cap_18;
   const load = useCallback(() => apiClient.get(`/fin/closeout/${MONTH}`).then((r) => setC(r.data)).catch(() => {}), []);
-  useEffect(() => { if (sa) load(); }, [sa, load]);
-  if (!sa || !c) return null;
+  useEffect(() => { if (viewer) load(); }, [viewer, load]);
+  if (!viewer || !c) return null;
 
   const lock = async () => {
     setBusy(true);
@@ -70,9 +71,9 @@ export const CloseoutCard = () => {
         </div>
         {c.locked
           ? <span className="mono-label text-emerald-400 flex items-center gap-1 shrink-0" data-testid="closeout-locked"><Lock size={12} /> Locked {c.locked_at?.slice(0, 10)}</span>
-          : <button type="button" disabled={busy} onClick={lock} className="tick-btn-primary text-xs !py-2 !px-3 shrink-0" data-testid="closeout-lock-btn">{busy ? "Locking…" : "Lock October figures"}</button>}
+          : sa && <button type="button" disabled={busy} onClick={lock} className="tick-btn-primary text-xs !py-2 !px-3 shrink-0" data-testid="closeout-lock-btn">{busy ? "Locking…" : "Lock October figures"}</button>}
       </div>
-      <Shares c={c} onPay={pay} busy={busy} />
+      <Shares c={c} onPay={sa ? pay : null} busy={busy} />
       <Ledger l={c.opening_ledger} />
     </div>
   );

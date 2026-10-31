@@ -3379,6 +3379,13 @@ api.include_router(_build_access_matrix(db, get_current_user))  # /api/access
 @app.on_event("startup")
 async def _access_matrix_startup():
     await _run_access_migration(db)
+    # Andrew McDonald signs in as staff only — PMC partner record stays (distribution split), partner sign-in removed.
+    if not await db.migrations.find_one({"id": "andrew_staff_only_2026_10"}):
+        pids = await db.par_partners.distinct("id", {"email": "andrew.m@theexchangealliance.com"})
+        await db.par_partners.update_many({"id": {"$in": pids}}, {"$set": {"desk_login": False}})
+        await db.users.update_many({"role": "partner_user", "$or": [{"partner_id": {"$in": pids}}, {"name": {"$regex": "^Andrew (T\\. )?McDonald", "$options": "i"}}]},
+                                   {"$set": {"status": "disabled", "disabled_reason": "Partner sign-in removed — uses staff sign-in", "disabled_at": datetime.now(timezone.utc).isoformat()}})
+        await db.migrations.insert_one({"id": "andrew_staff_only_2026_10", "at": datetime.now(timezone.utc).isoformat()})
 
 
 from resident_contacts import build as _build_resident_contacts  # noqa: E402
