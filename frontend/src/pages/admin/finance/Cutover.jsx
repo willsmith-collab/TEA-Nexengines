@@ -6,7 +6,7 @@ import { fmtUsd } from "./FinanceLayout";
 
 export const ExhibitPill = ({ bill }) => bill.exhibit ? (
   <span data-testid={`bill-exhibit-${bill.id}`} className={`mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 ${bill.exhibit === "A" ? "bg-sky-500/15 text-sky-300" : "bg-amber-500/15 text-amber-300"}`}>
-    {bill.exhibit_label}{bill.amount_needed ? " · amount needed" : ""}
+    {bill.exhibit_label}{bill.amount_needed ? " · amount needed" : ""}{bill.autopay === true ? " · auto-pay" : bill.autopay === false ? " · manual" : ""}
   </span>
 ) : null;
 
@@ -25,7 +25,7 @@ export const CutoverCard = ({ onDone }) => {
     catch (e) { toast.error(formatApiError(e)); } finally { setBusy(false); }
   };
 
-  if (s.done) return (
+  if (s.done && s.up_to_date) return (
     <div className="card-industrial p-4 mb-6 flex flex-wrap items-center gap-3 text-sm" data-testid="cutover-done">
       <CheckCircle2 size={16} className="text-emerald-400" />
       <span>Nov 1, 2026 cutover is set up: TEA-First Reliance ...1403 {s.account?.is_primary ? "is the primary account" : "becomes primary on Nov 1"} · {s.pmc_partners.length} PMC partners · {s.debts.length} debts</span>
@@ -38,7 +38,7 @@ export const CutoverCard = ({ onDone }) => {
         <div className="flex items-center gap-2 font-semibold"><CalendarClock size={15} /> Nov 1, 2026 financial cutover</div>
         <p className="text-nex-muted text-xs mt-1">Adds TEA-First Reliance ...1403 ($1,875.00 opening deposit, primary from Nov 1), keeps Citizens for reconciliation, adds the 3 PMC partner records, starts distribution tracking and creates the monthly debt bills (Exhibit A Founding Debt and Exhibit B Active Lines).</p>
       </div>
-      <button type="button" disabled={busy} onClick={go} className="tick-btn-primary text-xs !py-2 !px-3 shrink-0" data-testid="cutover-run-btn">{busy ? "Setting up…" : "Run cutover setup"}</button>
+      <button type="button" disabled={busy} onClick={go} className="tick-btn-primary text-xs !py-2 !px-3 shrink-0" data-testid="cutover-run-btn">{busy ? "Setting up…" : s.done ? "Apply updated debt schedule" : "Run cutover setup"}</button>
     </div>
   );
 };

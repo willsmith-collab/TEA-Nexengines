@@ -17,23 +17,24 @@ PMC = [
     ("andrew.m@theexchangealliance.com", "Andrew", "McDonald, J.D.", "PMC Lead", "Legal, Residential & Logistics", "The Exchange Alliance"),
 ]
 MID = 15
-# key, lender, account ref, amount, due day, exhibit, minimum payment
+VERSION = 2
+# key, lender, account ref, amount, due day, exhibit, minimum payment, current balance, auto-pay (True / False / None = not recorded)
 DEBTS = [
-    ("best-egg-6617", "Best Egg Loan", "...6617", 939.05, 10, "A", False),
-    ("discover-3333", "Discover Loan", "...3333", 820.68, 27, "A", False),
-    ("upstart", "Upstart Network", "", 579.33, MID, "A", False),
-    ("prosper", "Prosper Marketplace", "", 851.61, MID, "A", False),
-    ("fnbo-2832", "FNBO Line", "...2832", 450.75, 4, "A", False),
-    ("reprise", "Reprise Financial", "", 296.16, MID, "A", False),
-    ("upgrade", "Upgrade, Inc.", "", 946.67, MID, "A", False),
-    ("amex-loan-51001", "Amex Personal Loan", "...51001", 650.32, 7, "A", False),
-    ("airbnb-construction", "Airbnb Construction Loan", "", 577.05, MID, "A", False),
-    ("lendmark", "Lendmark Financial", "", 397.86, MID, "A", False),
-    ("marriott-amex-41005", "Marriott Bonvoy Amex", "...41005", 322.51, 5, "B", True),
-    ("corporate-line", "Active Corporate Line", "", 240.27, 28, "B", True),
-    ("td-bank-card", "TD Bank Credit Card", "", 100.00, MID, "B", False),
-    ("best-egg-card-6311", "Best Egg Credit Card", "...6311", 0.0, MID, "B", True),
-    ("capital-one-5397", "Capital One Quicksilver", "...5397", 0.0, MID, "B", True),
+    ("fnbo-2832", "FNBO Credit Line", "...2832", 450.75, 4, "A", False, None, None),
+    ("amex-loan-51001", "Personal Loan (Amex)", "...51001", 650.32, 7, "A", False, None, None),
+    ("best-egg-6617", "Best Egg Loan", "...6617", 939.05, 10, "A", False, 23585.63, True),
+    ("upgrade", "Upgrade, Inc. Loan", "", 946.67, MID, "A", False, None, None),
+    ("prosper", "Prosper Marketplace Loan", "", 851.61, MID, "A", False, None, None),
+    ("upstart", "Upstart Network Loan", "", 579.33, MID, "A", False, None, None),
+    ("airbnb-construction", "Airbnb Construction Loan", "", 577.05, MID, "A", False, None, None),
+    ("lendmark", "Lendmark Financial Loan", "", 397.86, MID, "A", False, None, None),
+    ("reprise", "Reprise Financial Loan", "", 296.16, MID, "A", False, None, None),
+    ("discover-3333", "Discover Loan", "...3333", 820.68, 27, "A", False, None, None),
+    ("best-egg-card-6311", "Best Egg Credit Card", "...6311", 54.78, 22, "B", True, 1361.88, False),
+    ("capital-one-0842", "Capital One Quicksilver", "...0842", 41.00, MID, "B", True, 1320.17, None),
+    ("marriott-amex-41005", "Marriott Bonvoy Amex", "...41005", 322.51, 5, "B", True, 9659.32, None),
+    ("corporate-line", "Active Corporate Line", "", 240.27, 28, "B", True, 7341.09, None),
+    ("td-bank-card", "TD Bank Credit Card", "", 100.00, MID, "B", False, 2355.70, None),
 ]
 EXHIBIT = {"A": "Exhibit A · Founding Debt", "B": "Exhibit B · Active Line"}
 
@@ -62,6 +63,15 @@ async def apply_scheduled_primary(db) -> None:
         await db.bank_accounts.update_one({"id": acct["id"]}, {"$set": {"is_primary": True, "primary_applied_at": _now(), "updated_at": _now()}})
 
 
+def _bill_fields(d: dict, y: int, m: int) -> dict:
+    """The parts of a monthly debt bill that follow the registry (kept in sync on pending bills)."""
+    return {"vendor_name": d["lender"] + (f" {d['account_ref']}" if d.get("account_ref") else ""), "amount": d["amount"],
+            "due_date": f"{y:04d}-{m:02d}-{d['due_day']:02d}", "memo": f"{d['exhibit_label']} · {'minimum payment' if d['minimum'] else 'monthly payment'}"
+            + {True: " · auto-pay on", False: " · manual pay"}.get(d.get("autopay"), ""), "category": "debt_service", "excluded_from_program_overhead": True,
+            "exhibit": d["exhibit"], "exhibit_label": d["exhibit_label"], "amount_needed": False, "autopay": d.get("autopay"),
+            "recurring": {"frequency": "monthly", "due_day": d["due_day"], "period": f"{y:04d}-{m:02d}"}}
+
+
 async def ensure_debt_bills(db) -> int:
     """One pending bill per active debt for every month from Nov 2026 through next month (Eastern). Never touches existing bills."""
     debts = await db.fin_debts.find({"active": True}, {"_id": 0}).to_list(100)
@@ -73,27 +83,47 @@ async def ensure_debt_bills(db) -> int:
     for y, m in _months(nxt):
         for d in debts:
             bid = f"debt-{d['key']}-{y:04d}-{m:02d}"
-            doc = {"id": bid, "vendor_name": d["lender"] + (f" {d['account_ref']}" if d.get("account_ref") else ""), "amount": d["amount"],
-                   "due_date": f"{y:04d}-{m:02d}-{d['due_day']:02d}", "memo": f"{d['exhibit_label']} · {'minimum payment' if d['minimum'] else 'monthly payment'}"
-                   + (" · amount needed" if not d["amount"] else ""), "document_id": None, "contact_id": None, "status": "pending",
-                   "category": "debt_service", "excluded_from_program_overhead": True, "debt_id": d["id"], "debt_key": d["key"], "exhibit": d["exhibit"],
-                   "exhibit_label": d["exhibit_label"], "amount_needed": not d["amount"], "default_account_id": ACCOUNT_ID,
-                   "recurring": {"frequency": "monthly", "due_day": d["due_day"], "period": f"{y:04d}-{m:02d}"},
-                   "created_at": _now(), "created_by": "nov-2026-cutover", "updated_at": _now()}
+            doc = {"id": bid, **_bill_fields(d, y, m), "document_id": None, "contact_id": None, "status": "pending", "debt_id": d["id"], "debt_key": d["key"],
+                   "default_account_id": ACCOUNT_ID, "created_at": _now(), "created_by": "nov-2026-cutover", "updated_at": _now()}
             r = await db.bills.update_one({"id": bid}, {"$setOnInsert": doc}, upsert=True)
             made += 1 if r.upserted_id else 0
     return made
 
 
+async def sync_debts(db, by: str) -> dict:
+    """Make the registry exactly the approved 15; pending (unpaid) debt bills follow it, unlisted ones are removed. Paid bills are never changed."""
+    ts, keys, updated = _now(), [x[0] for x in DEBTS], 0
+    for i, (key, lender, ref, amt, day, ex, minimum, bal, auto) in enumerate(DEBTS):
+        await db.fin_debts.update_one({"key": key}, {"$set": {"lender": lender, "account_ref": ref, "amount": amt, "due_day": day, "due_label": f"Due {day}",
+                                                              "exhibit": ex, "exhibit_label": EXHIBIT[ex], "minimum": minimum, "current_balance": bal,
+                                                              "balance_as_of": "2026-10-31" if bal is not None else None, "autopay": auto, "category": "debt_service",
+                                                              "excluded_from_program_overhead": True, "active": True, "order": i, "pay_from_account_id": ACCOUNT_ID,
+                                                              "updated_at": ts, "updated_by": by},
+                                                     "$setOnInsert": {"id": str(uuid.uuid4()), "key": key, "starts": START, "created_at": ts, "created_by": by}}, upsert=True)
+    gone = [d["key"] async for d in db.fin_debts.find({"key": {"$nin": keys}, "active": True}, {"_id": 0, "key": 1})]
+    if gone:
+        await db.fin_debts.update_many({"key": {"$in": gone}}, {"$set": {"active": False, "removed_at": ts, "removed_by": by, "removed_reason": "Not in the approved Exhibit A / B schedule"}})
+    removed = (await db.bills.update_many({"category": "debt_service", "debt_key": {"$nin": keys}, "status": {"$ne": "paid"}, "archived": {"$ne": True}},
+                                          {"$set": {"archived": True, "status": "cancelled", "archived_at": ts, "archived_by": by,
+                                                    "archive_reason": "Not in the approved Exhibit A / B schedule"}})).modified_count
+    reg = {d["key"]: d async for d in db.fin_debts.find({"active": True}, {"_id": 0})}
+    async for b in db.bills.find({"category": "debt_service", "status": "pending", "debt_key": {"$in": keys}}, {"_id": 0, "id": 1, "debt_key": 1, "recurring": 1}):
+        y, m = (int(x) for x in b["recurring"]["period"].split("-"))
+        await db.bills.update_one({"id": b["id"]}, {"$set": {**_bill_fields(reg[b["debt_key"]], y, m), "updated_at": ts}})
+        updated += 1
+    return {"bills_updated": updated, "bills_removed": removed, "debts_removed": gone}
+
+
 async def _status(db) -> dict:
     acct = await db.bank_accounts.find_one({"id": ACCOUNT_ID}, {"_id": 0})
     pmc = await db.par_partners.find({"cutover_key": KEY}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "role_title": 1, "focus": 1, "linked_user_id": 1}).to_list(10)
-    debts = await db.fin_debts.find({}, {"_id": 0}).sort("order", 1).to_list(100)
+    debts = await db.fin_debts.find({"active": True}, {"_id": 0}).sort("order", 1).to_list(100)
     run = await db.fin_settings.find_one({"key": KEY}, {"_id": 0})
-    return {"done": bool(run), "run": run, "account": acct, "pmc_partners": pmc, "debts": debts,
+    return {"done": bool(run), "run": run, "up_to_date": bool(run) and run.get("version") == VERSION, "account": acct, "pmc_partners": pmc, "debts": debts,
             "distributions": await db.fin_settings.find_one({"key": "pmc_distributions"}, {"_id": 0}),
             "debt_bills": await db.bills.count_documents({"category": "debt_service"}),
-            "monthly_total": {x: round(sum(d["amount"] for d in debts if d["exhibit"] == x), 2) for x in ("A", "B")}}
+            "monthly_total": {x: round(sum(d["amount"] for d in debts if d["exhibit"] == x), 2) for x in ("A", "B")},
+            "balance_total": {x: round(sum(d.get("current_balance") or 0 for d in debts if d["exhibit"] == x), 2) for x in ("A", "B")}}
 
 
 async def run(db, user: dict) -> dict:
@@ -127,18 +157,13 @@ async def run(db, user: dict) -> dict:
     pmc_ids = [p["id"] async for p in db.par_partners.find({"cutover_key": KEY}, {"_id": 0, "id": 1})]
     await db.fin_settings.update_one({"key": "pmc_distributions"}, {"$setOnInsert": {"key": "pmc_distributions", "on": True, "start": START, "partner_ids": pmc_ids,
                                                                                      "kinds": ["equity", "draw", "operational"], "at": ts, "by": by}}, upsert=True)
-    for i, (key, lender, ref, amt, day, ex, minimum) in enumerate(DEBTS):
-        await db.fin_debts.update_one({"key": key}, {"$setOnInsert": {"id": str(uuid.uuid4()), "key": key, "lender": lender, "account_ref": ref, "amount": amt,
-                                                                      "due_day": day, "due_label": "Mid-month" if day == MID else f"Due {day}", "exhibit": ex,
-                                                                      "exhibit_label": EXHIBIT[ex], "minimum": minimum, "category": "debt_service",
-                                                                      "excluded_from_program_overhead": True, "starts": START, "active": True, "order": i,
-                                                                      "pay_from_account_id": ACCOUNT_ID, "created_at": ts, "created_by": by}}, upsert=True)
+    sync = await sync_debts(db, by)
     made = await ensure_debt_bills(db)
     await apply_scheduled_primary(db)
-    await db.fin_settings.update_one({"key": KEY}, {"$setOnInsert": {"key": KEY, "on": True, "at": ts, "by": by}}, upsert=True)
+    await db.fin_settings.update_one({"key": KEY}, {"$set": {"version": VERSION, "synced_at": ts, "synced_by": by}, "$setOnInsert": {"key": KEY, "on": True, "at": ts, "by": by}}, upsert=True)
     await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "action": "finance_cutover_2026_11", "actor": by, "at": ts, "target_kind": "finance",
-                                           "target_id": KEY, "target_label": "Nov 1 2026 financial cutover", "changes": {"bills_created": made}})
-    return {**await _status(db), "bills_created": made}
+                                           "target_id": KEY, "target_label": "Nov 1 2026 financial cutover", "changes": {"bills_created": made, **sync, "version": VERSION}})
+    return {**await _status(db), "bills_created": made, **sync}
 
 
 def build(db, get_user) -> APIRouter:
