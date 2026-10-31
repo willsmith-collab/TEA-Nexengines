@@ -7,14 +7,17 @@ import { fmtUsd } from "./FinanceLayout";
 const MONTH = "2026-10";
 const TONE = { operating: "text-nex-silver", restricted: "text-sky-300", receivable: "text-amber-300", scheduled: "text-nex-muted" };
 
-const Shares = ({ c }) => (
+const Shares = ({ c, onPay, busy }) => (
   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="closeout-shares">
     {c.shares.map((s, i) => (
-      <div key={s.name} className="border border-nex-border/60 p-3" data-testid={`closeout-share-${i}`}>
+      <div key={s.name} className="border border-nex-border/60 p-3 flex flex-col" data-testid={`closeout-share-${i}`}>
         <div className="mono-label text-[10px]">{s.kind === "reserve" ? "Retained · 25%" : "PMC partner · 25%"}</div>
         <div className="text-sm mt-1">{s.name}</div>
         <div className="text-nex-muted text-[11px]">{s.kind === "reserve" ? `Stays in ${s.stays_in}` : s.organization}</div>
         <div className="serif-head text-2xl mt-2" data-testid={`closeout-share-amount-${i}`}>{fmtUsd(s.amount)}</div>
+        {s.kind === "pmc" && c.locked && (s.paid?.date
+          ? <div className="mono-label text-[10px] text-emerald-400 mt-2" data-testid={`closeout-share-paid-${i}`}>Paid {s.paid.date} · from ...1403</div>
+          : <button type="button" disabled={busy} onClick={() => onPay(s)} className="tick-btn-primary text-[11px] !py-1.5 !px-2 mt-2 self-start" data-testid={`closeout-payout-btn-${i}`}>Record payout</button>)}
       </div>
     ))}
   </div>
@@ -51,6 +54,13 @@ export const CloseoutCard = () => {
     catch (e) { toast.error(formatApiError(e)); } finally { setBusy(false); }
   };
 
+  const pay = async (s) => {
+    if (!window.confirm(`Record ${fmtUsd(s.amount)} paid to ${s.name} from TEA-First Reliance ...1403?`)) return;
+    setBusy(true);
+    try { const r = await apiClient.post(`/fin/closeout/${MONTH}/payout/${s.partner_id}`); setC(r.data); toast.success(`${s.name} · ${fmtUsd(s.amount)} payout recorded`); }
+    catch (e) { toast.error(formatApiError(e)); } finally { setBusy(false); }
+  };
+
   return (
     <div className="card-industrial corner-tick p-5 mb-8" data-testid="closeout-card">
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 mb-4">
@@ -62,7 +72,7 @@ export const CloseoutCard = () => {
           ? <span className="mono-label text-emerald-400 flex items-center gap-1 shrink-0" data-testid="closeout-locked"><Lock size={12} /> Locked {c.locked_at?.slice(0, 10)}</span>
           : <button type="button" disabled={busy} onClick={lock} className="tick-btn-primary text-xs !py-2 !px-3 shrink-0" data-testid="closeout-lock-btn">{busy ? "Locking…" : "Lock October figures"}</button>}
       </div>
-      <Shares c={c} />
+      <Shares c={c} onPay={pay} busy={busy} />
       <Ledger l={c.opening_ledger} />
     </div>
   );

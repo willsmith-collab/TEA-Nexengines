@@ -1,0 +1,174 @@
+"""Cash ledger for TEA-First Reliance ...1403 (operating) and Petty Cash Clearing (the $2,000 imprest drawer).
+Every posting is one row in fin_cash_register (account, signed amount, running balance) and moves bank_accounts.balance.
+Automatic flows count from Nov 1 2026 (Eastern): self-pay check deposits (+gross to 1403, cash-back out of Petty Cash),
+payday float on invoiced weeks (−net from 1403), employer invoice payments (+), landlord escrow payments (−). PMC payouts,
+drawer replenishments and close-out funding are explicit super-admin actions. Each posting is recorded once (kind + ref)."""
+import uuid
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+REG = "fin_cash_register"
+OPERATING = "acct-tea-first-reliance-1403"
+PETTY = "acct-petty-cash-clearing"
+IMPREST = 2000.00
+START = "2026-11-01"
+ET = ZoneInfo("America/New_York")
+r2 = lambda v: round(v + 0.0, 2)  # noqa: E731
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def et_day(iso: str | None = None) -> str:
+    if not iso:
+        return datetime.now(ET).date().isoformat()
+    if len(iso) == 10:
+        return iso
+    return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(ET).date().isoformat()
+
+
+async def post(db, account_id: str, amount: float, kind: str, ref: str, memo: str, by: str, on: str | None = None, auto: bool = True, extra: dict | None = None):
+    """Signed amount (+ in, − out). Automatic flows before START are left out. Returns the register row, or None if skipped / already posted."""
+    day = et_day(on)
+    amount = r2(amount)
+    if (auto and day < START) or abs(amount) < 0.005:
+        return None
+    key = f"{account_id}|{kind}|{ref}"
+    if await db[REG].find_one({"key": key}, {"_id": 1}):
+        return None
+    acct = await db.bank_accounts.find_one_and_update({"id": account_id}, {"$inc": {"balance": amount}, "$set": {"updated_at": _now()}},
+                                                      projection={"_id": 0, "balance": 1, "nickname": 1}, return_document=True)
+    if not acct:
+        return None
+    row = {"id": str(uuid.uuid4()), "key": key, "account_id": account_id, "account": acct["nickname"], "amount": amount, "kind": kind, "ref": ref,
+           "memo": memo, "date": day, "balance_after": r2(acct["balance"]), "by": by, "at": _now(), **(extra or {})}
+    await db[REG].insert_one(dict(row))
+    return row
+
+
+async def note_opening(db, account_id: str, amount: float, day: str, memo: str, by: str) -> None:
+    """Register row for a balance the account already holds (no balance change)."""
+    key = f"{account_id}|opening_deposit|open"
+    if await db[REG].find_one({"key": key}, {"_id": 1}):
+        return
+    acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0, "nickname": 1})
+    await db[REG].insert_one({"id": str(uuid.uuid4()), "key": key, "account_id": account_id, "account": acct["nickname"], "amount": r2(amount), "kind": "opening_deposit",
+                              "ref": "open", "memo": memo, "date": day, "balance_after": r2(amount), "by": by, "at": f"{day}T12:00:00+00:00"})
+
+
+async def reverse(db, kind: str, ref: str, by: str, reason: str) -> int:
+    """Undo every posting for (kind, ref) on any account — used when the source record is voided or reversed."""
+    n = 0
+    async for x in db[REG].find({"kind": kind, "ref": ref}, {"_id": 0}):
+        if await post(db, x["account_id"], -x["amount"], f"{kind}_reversal", ref, f"Reversed · {reason}", by, auto=False, extra={"reverses": x["id"]}):
+            n += 1
+    return n
+
+
+def floor_split(gross: float, cm_need: float = 125.0, rent_need: float = 175.0) -> dict:
+    """Prorated Safety Floor: if gross − (rent + CM due) would leave the resident under 30% of gross, Rent and CM take 35% each."""
+    g = r2(max(gross, 0))
+    if g > 0 and g - (cm_need + rent_need) < 0.30 * g - 0.005:
+        full = cm_need + rent_need >= 0.70 * g - 0.005  # a full week: exactly 35% / 35% even if CM goes past its usual $125
+        cm, rent = (r2(g * 0.35), r2(g * 0.35)) if full else (r2(min(cm_need, g * 0.35)), r2(min(rent_need, g * 0.35)))
+        return {"rule": "safety_floor", "rent": rent, "case_management": cm, "net": r2(g - cm - rent)}
+    cm, rent = r2(min(cm_need, g)), r2(min(rent_need, max(g - cm_need, 0)))
+    return {"rule": "standard", "rent": rent, "case_management": cm, "net": r2(g - cm - rent)}
+
+
+def cash_out(split: dict) -> float:
+    """Money handed to the resident: Cash in Hand (+ any tithe given from it). Rent, CM, savings and LoC payback stay with TEA."""
+    return r2((split.get("checking") or 0) + (split.get("tithe") or 0))
+
+
+async def is_invoiced(db, pc: dict) -> bool:
+    if (pc.get("source_info") or {}).get("kind") == "invoice" or pc.get("invoice_pending") or pc.get("invoice_id"):
+        return True
+    from finance_engine.selflog_undo import lines_for, match_line, _d  # noqa: PLC0415
+    from finance_engine.dues import friday  # noqa: PLC0415
+    end = _d(pc.get("pay_period_end"))
+    return bool(match_line(pc, await lines_for(db, pc["resident_id"]), friday(end) if end else None))
+
+
+async def on_paycheck_verified(db, pc: dict, by: str) -> None:
+    on, g, n = pc.get("verified_at") or _now(), pc["gross_amount"], cash_out(pc["split"])
+    who = f"{pc.get('employer') or 'Paycheck'} · {pc['pay_period_start']}→{pc['pay_period_end']}"
+    meta = {"resident_id": pc["resident_id"], "paycheck_id": pc["id"]}
+    if await is_invoiced(db, pc):
+        await post(db, OPERATING, -n, "payroll_float", pc["id"], f"Payday float · net pay fronted before the employer pays · {who}", by, on, extra=meta)
+        return
+    await post(db, OPERATING, g, "check_deposit", pc["id"], f"Self-pay check deposited · {who}", by, on, extra=meta)
+    await post(db, PETTY, -n, "cash_back", pc["id"], f"Cash-back to resident · {who}", by, on, extra=meta)
+
+
+async def on_paycheck_voided(db, pid: str, by: str, reason: str) -> None:
+    for k in ("payroll_float", "check_deposit", "cash_back"):
+        await reverse(db, k, pid, by, f"paycheck voided · {reason}")
+
+
+async def on_invoice_payment(db, inv: dict, idx: int, amount: float, on: str, by: str) -> None:
+    if inv.get("flow") == "receivable":
+        await post(db, OPERATING, amount, "employer_payment", f"{inv['id']}:{idx}", f"Employer paid invoice #{inv.get('invoice_number')} · repays the payroll float, settles Rent & CM", by, on,
+                   extra={"invoice_id": inv["id"]})
+
+
+async def ensure_petty(db, by: str) -> dict:
+    if not await db.bank_accounts.find_one({"id": PETTY}):
+        ts = _now()
+        await db.bank_accounts.insert_one({"id": PETTY, "nickname": "Petty Cash Clearing", "institution": "Cash drawer (imprest)", "last4": "CASH", "balance": 0.0,
+                                           "is_primary": False, "kind": "petty_cash", "imprest": IMPREST, "source": "manual", "created_at": ts, "created_by": by, "updated_at": ts})
+        await post(db, PETTY, IMPREST, "imprest_open", "petty-open", f"Imprest float opened at ${IMPREST:,.2f}", by, auto=False)
+    return await db.bank_accounts.find_one({"id": PETTY}, {"_id": 0})
+
+
+async def transfer(db, src: str, dst: str, amount: float, kind: str, ref: str, memo: str, by: str) -> list:
+    a = await post(db, src, -amount, kind, ref, memo, by, auto=False)
+    b = await post(db, dst, amount, kind, ref, memo, by, auto=False) if a else None
+    return [x for x in (a, b) if x]
+
+
+class ReplenishIn(BaseModel):
+    amount: float | None = Field(default=None, gt=0)
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/fin/cash", tags=["finance-cash"])
+
+    def _sa(user):
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Super admins only")
+
+    @r.get("/register")
+    async def register(account_id: str = OPERATING, user=Depends(get_user)):
+        _sa(user)
+        acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0})
+        rows = await db[REG].find({"account_id": account_id}, {"_id": 0, "key": 0}).sort("at", -1).to_list(300)
+        return {"account": acct, "rows": rows}
+
+    @r.get("/split-preview")
+    async def split_preview(gross: float, user=Depends(get_user)):  # noqa: ARG001
+        return {"gross": r2(gross), **floor_split(gross), "threshold": round(300 / 0.7, 2)}
+
+    @r.post("/petty/open")
+    async def open_petty(user=Depends(get_user)):
+        _sa(user)
+        return await ensure_petty(db, user.get("email"))
+
+    @r.post("/petty/replenish")
+    async def replenish(body: ReplenishIn, user=Depends(get_user)):
+        _sa(user)
+        petty = await ensure_petty(db, user.get("email"))
+        short = r2(petty.get("imprest", IMPREST) - petty["balance"])
+        amount = r2(body.amount or short)
+        if short <= 0:
+            raise HTTPException(status_code=422, detail="The drawer is already at its $2,000.00 float")
+        if amount > short + 0.005:
+            raise HTTPException(status_code=422, detail=f"Replenishing more than ${short:,.2f} would put the drawer over its $2,000.00 float")
+        rows = await transfer(db, OPERATING, PETTY, amount, "petty_replenish", str(uuid.uuid4()), f"Petty Cash replenished from TEA-First Reliance ...1403 · ${amount:,.2f}", user.get("email"))
+        return {"amount": amount, "rows": rows}
+
+    return r

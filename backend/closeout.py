@@ -87,4 +87,41 @@ def build(db, get_user) -> APIRouter:
                                                "changes": {"pool": c["pool"], "rent_settled": c["rent"]["settled"], "shares": [s["amount"] for s in c["shares"]]}})
         return {**c, "opening_ledger": await opening_ledger(db, c)}
 
+    @r.post("/{month}/payout/{partner_id}")
+    async def payout(month: str, partner_id: str, user=Depends(get_user)):
+        """Pay one PMC partner's 25% share out of TEA-First Reliance ...1403. The first payout moves the month's settled CM pool
+        into ...1403 from the account it was collected in (Citizens Operating) so the opening ledger matches the bank."""
+        _sa(user)
+        from finance_engine.cash_ledger import OPERATING, et_day, post, transfer  # noqa: PLC0415
+        c = await db[COLL].find_one({"month": _month(month), "locked": True}, {"_id": 0})
+        if not c:
+            raise HTTPException(status_code=409, detail=f"Lock the {month} close-out first")
+        i, share = next(((i, s) for i, s in enumerate(c["shares"]) if s.get("partner_id") == partner_id), (None, None))
+        if share is None:
+            raise HTTPException(status_code=404, detail="That partner has no share in this close-out")
+        if share.get("paid"):
+            raise HTTPException(status_code=409, detail=f"{share['name']} was already paid on {share['paid']['date']}")
+        by, ts, day = user.get("email"), datetime.now(timezone.utc).isoformat(), et_day()
+        claim = await db[COLL].update_one({"month": month, f"shares.{i}.paid": None}, {"$set": {f"shares.{i}.paid": {"pending": True}}})
+        if not claim.modified_count:
+            raise HTTPException(status_code=409, detail="Payout already in progress — reload")
+        if not c.get("funded"):
+            src = await db.bank_accounts.find_one({"retained_for": {"$exists": True}}, {"_id": 0, "id": 1, "nickname": 1})
+            if src:
+                await transfer(db, src["id"], OPERATING, c["pool"], "closeout_funding", month,
+                               f"{month} settled Case Management moved from {src['nickname']} for the {c['distribution_date']} distribution", by)
+            await db[COLL].update_one({"month": month}, {"$set": {"funded": {"at": ts, "by": by, "from": (src or {}).get("nickname"), "amount": c["pool"]}}})
+        p = await db.par_partners.find_one({"id": partner_id}, {"_id": 0, "email": 1})
+        row = await post(db, OPERATING, -share["amount"], "pmc_payout", f"{month}:{partner_id}", f"PMC distribution · {share['name']} · 25% of {month} Case Management", by, auto=False,
+                         extra={"partner_id": partner_id, "closeout_month": month})
+        dist = {"id": str(uuid.uuid4()), "partner_email": (p or {}).get("email"), "partner_id": partner_id, "amount": share["amount"], "paid_at": day,
+                "note": f"{month} close-out · 25% Case Management share", "kind": "operational", "closeout_month": month, "cash_register_id": (row or {}).get("id"),
+                "recorded_by": by, "created_at": ts}
+        await db.fin_distributions.insert_one(dict(dist))
+        await db[COLL].update_one({"month": month}, {"$set": {f"shares.{i}.paid": {"date": day, "at": ts, "by": by, "distribution_id": dist["id"], "cash_register_id": dist["cash_register_id"]}}})
+        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "action": "pmc_payout", "actor": by, "at": ts, "target_kind": "partner", "target_id": partner_id,
+                                               "target_label": share["name"], "changes": {"amount": share["amount"], "month": month}})
+        c = await db[COLL].find_one({"month": month}, {"_id": 0})
+        return {**c, "opening_ledger": await opening_ledger(db, c)}
+
     return r

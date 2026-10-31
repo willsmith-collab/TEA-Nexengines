@@ -17,7 +17,7 @@ PMC = [
     ("andrew.m@theexchangealliance.com", "Andrew", "McDonald, J.D.", "PMC Lead", "Legal, Residential & Logistics", "The Exchange Alliance"),
 ]
 MID = 15
-VERSION = 3
+VERSION = 4
 # key, lender, account ref, amount, due day, exhibit, minimum payment, current balance, auto-pay (True / False / None = not recorded)
 DEBTS = [
     ("fnbo-2832", "FNBO Credit Line", "...2832", 450.75, 4, "A", False, 17965.54, None),
@@ -157,6 +157,9 @@ async def run(db, user: dict) -> dict:
     pmc_ids = [p["id"] async for p in db.par_partners.find({"cutover_key": KEY}, {"_id": 0, "id": 1})]
     await db.fin_settings.update_one({"key": "pmc_distributions"}, {"$setOnInsert": {"key": "pmc_distributions", "on": True, "start": START, "partner_ids": pmc_ids,
                                                                                      "kinds": ["equity", "draw", "operational"], "at": ts, "by": by}}, upsert=True)
+    from finance_engine.cash_ledger import ensure_petty, note_opening  # noqa: PLC0415
+    await note_opening(db, ACCOUNT_ID, ACCOUNT["opening_deposit"], ACCOUNT["opened_on"], "Opening deposit · account opened", by)
+    await ensure_petty(db, by)
     sync = await sync_debts(db, by)
     made = await ensure_debt_bills(db)
     await apply_scheduled_primary(db)

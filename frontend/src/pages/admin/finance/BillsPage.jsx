@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import FinanceLayout, { fmtUsd } from "./FinanceLayout";
 import { CutoverCard, ExhibitPill } from "./Cutover";
+import { CashLedgerCard } from "./CashLedger";
 import {
   Plus, Loader2, Trash2, Building2, Landmark, Wallet, Receipt,
   AlertTriangle, CheckCircle2, DollarSign, Star, StarOff,
@@ -232,6 +233,7 @@ const BillsPage = () => {
 
       {/* ── SUMMARY STRIP ── */}
       <CutoverCard onDone={load} />
+      <CashLedgerCard onChange={load} />
       <div className="grid md:grid-cols-4 gap-3 mb-6" data-testid="bills-summary">
         <SummaryCard label="Pending bills"    value={summary.pending_count}                     tone="amber"   Icon={Receipt} />
         <SummaryCard label="Pending total"    value={fmtUsd(summary.pending_total)}             tone="silver"  Icon={DollarSign} />

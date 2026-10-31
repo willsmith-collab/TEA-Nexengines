@@ -243,6 +243,8 @@ def build(db, get_user) -> APIRouter:
                                  reference_id=pid, reference_type="fin_paychecks")
             ids.append(row["id"])
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"ledger_txn_ids": ids}})
+        from .cash_ledger import on_paycheck_verified  # noqa: PLC0415
+        await on_paycheck_verified(db, {**pc, "verified_at": now()}, user.get("email"))
         from .funding import evaluate  # noqa: PLC0415
         await evaluate(db, user, pc["resident_id"], "paycheck verified")
         from .assessments import settle  # noqa: PLC0415
@@ -383,6 +385,8 @@ def build(db, get_user) -> APIRouter:
             n += 1
         await db.fin_expected_paychecks.update_many({"paycheck_id": pid, "status": "posted"}, {"$set": {"status": "expected", "locked_at": None, "reopened_at": now()},
                                                                                               "$unset": {"paycheck_id": 1, "ledger_txn_ids": 1, "posted_amount": 1, "posted_at": 1}})
+        from .cash_ledger import on_paycheck_voided  # noqa: PLC0415
+        await on_paycheck_voided(db, pid, user.get("email"), note)
         await truth(db, pc["resident_id"])
         return {**await get_or_404(db, "paychecks", pid, "Paycheck"), "reversed_rows": n}
 

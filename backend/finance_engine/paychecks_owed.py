@@ -24,9 +24,9 @@ class DismissIn(BaseModel):
 
 
 def default_split(gross: float) -> dict:
-    rent = min(RENT, gross)
-    cm = min(CM, round(gross - rent, 2))
-    return {"tithe": 0.0, "rent": round(rent, 2), "case_management": round(cm, 2), "savings": 0.0, "checking": round(gross - rent - cm, 2)}
+    from .cash_ledger import floor_split  # noqa: PLC0415
+    f = floor_split(gross, CM, RENT)
+    return {"tithe": 0.0, "rent": f["rent"], "case_management": f["case_management"], "savings": 0.0, "checking": f["net"]}
 
 
 def _days(a: str, b: str) -> int:

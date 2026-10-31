@@ -90,6 +90,8 @@ def build(db, get_user) -> APIRouter:
                "memo": (body.memo or "").strip() or None, "resident_id": None, "created_at": now(), "created_by": actor(user)}
         await db[COLL].insert_one(doc)
         await db.fin_audit_log.insert_one({"id": new_id(), "action": "landlord_payment", "by": actor(user), "at": now(), "payment_id": doc["id"], "amount": doc["amount"]})
+        from .cash_ledger import OPERATING, post as cash_post  # noqa: PLC0415
+        await cash_post(db, OPERATING, -doc["amount"], "landlord_escrow", doc["id"], f"Landlord escrow remittance · {payee}", user.get("email"), body.date)
         return {"ok": True, "payment": _view(doc), "owed": await owed(user)}
 
     @r.post("/{pid}/void")
@@ -102,6 +104,8 @@ def build(db, get_user) -> APIRouter:
         if not res.matched_count:
             raise HTTPException(status_code=404, detail="Payment not found or already voided")
         await db.fin_audit_log.insert_one({"id": new_id(), "action": "landlord_payment_void", "by": actor(user), "at": now(), "payment_id": pid, "reason": body.reason.strip()})
+        from .cash_ledger import reverse as cash_reverse  # noqa: PLC0415
+        await cash_reverse(db, "landlord_escrow", pid, user.get("email"), f"landlord payment voided · {body.reason.strip()}")
         return {"ok": True, "owed": await owed(user)}
 
     return r

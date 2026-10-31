@@ -1,0 +1,86 @@
+import React, { useCallback, useEffect, useState } from "react";
+import { apiClient, formatApiError, useAuth } from "@/lib/auth";
+import { toast } from "sonner";
+import { Wallet, Calculator } from "lucide-react";
+import { fmtUsd } from "./FinanceLayout";
+
+const OPERATING = "acct-tea-first-reliance-1403";
+const PETTY = "acct-petty-cash-clearing";
+const KIND = { check_deposit: "Self-pay check deposit", payroll_float: "Payday float", employer_payment: "Employer invoice payment", landlord_escrow: "Landlord escrow", bill_payment: "Bill payment",
+  pmc_payout: "PMC payout", closeout_funding: "Close-out funding", petty_replenish: "Petty Cash replenish", cash_back: "Resident cash-back", imprest_open: "Imprest float opened", opening_deposit: "Opening deposit", manual_deposit: "Deposit" };
+
+const SplitSample = ({ gross }) => {
+  const [s, setS] = useState(null);
+  useEffect(() => { apiClient.get("/fin/cash/split-preview", { params: { gross } }).then((r) => setS(r.data)).catch(() => {}); }, [gross]);
+  if (!s) return null;
+  return (
+    <div className="border border-nex-border/60 p-3" data-testid={`split-sample-${gross}`}>
+      <div className="flex justify-between items-baseline"><span className="serif-head text-xl">{fmtUsd(s.gross)}</span>
+        <span className={`mono-label text-[10px] ${s.rule === "safety_floor" ? "text-amber-300" : "text-emerald-400"}`}>{s.rule === "safety_floor" ? "Safety floor · 35 / 35 / 30" : "Standard · $175 / $125"}</span></div>
+      <div className="text-xs mt-2 space-y-1">
+        <div className="flex justify-between"><span>Rent Escrow</span><span>{fmtUsd(s.rent)}</span></div>
+        <div className="flex justify-between"><span>Case Management</span><span>{fmtUsd(s.case_management)}</span></div>
+        <div className="flex justify-between font-semibold"><span>Resident take-home</span><span>{fmtUsd(s.net)}</span></div>
+      </div>
+    </div>
+  );
+};
+
+const Register = ({ title, data, testid }) => (
+  <div data-testid={testid}>
+    <div className="flex justify-between items-baseline mb-1">
+      <span className="mono-label">{title}</span>
+      <span className="serif-head text-xl" data-testid={`${testid}-balance`}>{fmtUsd(data?.account?.balance || 0)}</span>
+    </div>
+    <div className="max-h-56 overflow-y-auto border border-nex-border/40">
+      {(data?.rows || []).length === 0 && <div className="p-3 text-xs text-nex-muted">No postings yet. Automatic postings start Nov 1, 2026.</div>}
+      {(data?.rows || []).map((x) => (
+        <div key={x.id} className="flex justify-between gap-3 px-3 py-2 border-b border-nex-border/30 text-xs">
+          <span><span className="text-nex-muted">{x.date}</span> · {KIND[x.kind] || x.kind.replace(/_/g, " ")}<span className="text-nex-muted block">{x.memo}</span></span>
+          <span className={`tabular-nums shrink-0 ${x.amount < 0 ? "text-red-300" : "text-emerald-300"}`}>{fmtUsd(x.amount)}<span className="text-nex-muted block text-right">{fmtUsd(x.balance_after)}</span></span>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
+export const CashLedgerCard = ({ onChange }) => {
+  const { user } = useAuth();
+  const [op, setOp] = useState(null);
+  const [petty, setPetty] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const sa = user?.role === "super_admin";
+  const load = useCallback(() => {
+    apiClient.get("/fin/cash/register", { params: { account_id: OPERATING } }).then((r) => setOp(r.data)).catch(() => {});
+    apiClient.get("/fin/cash/register", { params: { account_id: PETTY } }).then((r) => setPetty(r.data)).catch(() => {});
+  }, []);
+  useEffect(() => { if (sa) load(); }, [sa, load]);
+  if (!sa) return null;
+
+  const act = async (path, msg) => {
+    setBusy(true);
+    try { const r = await apiClient.post(path, {}); toast.success(msg(r.data)); load(); onChange?.(); }
+    catch (e) { toast.error(formatApiError(e)); } finally { setBusy(false); }
+  };
+  const short = petty?.account ? Math.max((petty.account.imprest || 2000) - petty.account.balance, 0) : 0;
+
+  return (
+    <div className="card-industrial p-5 mb-6" data-testid="cash-ledger-card">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2 font-semibold"><Wallet size={16} className="text-nex-gold" /> Cash ledger · TEA-First Reliance ...1403 & Petty Cash</div>
+        {petty?.account
+          ? <button type="button" disabled={busy || short < 0.005} onClick={() => act("/fin/cash/petty/replenish", (d) => `Petty Cash replenished · ${fmtUsd(d.amount)}`)} className="tick-btn-primary text-xs !py-2 !px-3" data-testid="petty-replenish-btn">
+              {short < 0.005 ? "Drawer at $2,000 float" : `Replenish drawer · ${fmtUsd(short)}`}</button>
+          : <button type="button" disabled={busy} onClick={() => act("/fin/cash/petty/open", () => "Petty Cash Clearing opened at $2,000.00")} className="tick-btn-primary text-xs !py-2 !px-3" data-testid="petty-open-btn">Open Petty Cash ($2,000 float)</button>}
+      </div>
+      <div className="grid lg:grid-cols-2 gap-5">
+        <Register title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" />
+        <Register title="Petty Cash Clearing · imprest $2,000" data={petty} testid="register-petty" />
+      </div>
+      <div className="mt-5">
+        <div className="mono-label mb-2 flex items-center gap-2"><Calculator size={13} /> Paycheck split · Prorated Safety Floor (under $428.57 → 35% Rent · 35% CM · 30% resident)</div>
+        <div className="grid grid-cols-2 gap-3"><SplitSample gross={350} /><SplitSample gross={600} /></div>
+      </div>
+    </div>
+  );
+};

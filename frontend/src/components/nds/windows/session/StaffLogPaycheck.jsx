@@ -9,7 +9,19 @@ const LBL = Object.fromEntries(SPLIT_KEYS);
 // Payment order: Case Management → Rent → Line of Credit → Cash in Hand (savings / tithe only if staff choose).
 const KEYS = [["case_management", LBL.case_management], ["rent", LBL.rent], ["loan", "Line of Credit payback"], ["savings", LBL.savings], ["checking", LBL.checking], ["tithe", LBL.tithe]];
 const r2 = (v) => Math.round(v * 100) / 100;
+// Prorated Safety Floor: if gross − (Rent + CM due) leaves under 30%, Rent and CM take 35% each and the resident keeps the rest.
+export const floorSplit = (gross, cmNeed = 125, rentNeed = 175) => {
+  const g = r2(Math.max(Number(gross) || 0, 0));
+  if (g > 0 && g - (cmNeed + rentNeed) < 0.3 * g - 0.005) {
+    const full = cmNeed + rentNeed >= 0.7 * g - 0.005;
+    const cm = r2(full ? g * 0.35 : Math.min(cmNeed, g * 0.35)), rent = r2(full ? g * 0.35 : Math.min(rentNeed, g * 0.35));
+    return { rule: "safety_floor", case_management: cm, rent, net: r2(g - cm - rent) };
+  }
+  return null;
+};
 export const allocate = (gross, need) => {
+  const fl = floorSplit(gross, need.case_management || 0, need.rent || 0);
+  if (fl) return { tithe: "", savings: "", loan: "", case_management: fl.case_management ? String(fl.case_management) : "", rent: fl.rent ? String(fl.rent) : "", checking: fl.net ? String(fl.net) : "" };
   let left = r2(Number(gross) || 0);
   const out = { tithe: "", savings: "" };
   for (const k of ["case_management", "rent", "loan"]) { const x = r2(Math.min(left, need[k] || 0)); out[k] = x ? String(x) : ""; left = r2(left - x); }
@@ -18,6 +30,8 @@ export const allocate = (gross, need) => {
 };
 export const orderBreaks = (split, need) => {
   const n = (k) => Number(split[k]) || 0;
+  const fl = floorSplit(Object.keys(split).reduce((a, k) => a + n(k), 0), need.case_management || 0, need.rent || 0);
+  if (fl && n("case_management") >= fl.case_management - 0.005 && n("rent") >= fl.rent - 0.005) return [];
   const cmShort = n("case_management") < (need.case_management || 0) - 0.005;
   const rentShort = n("rent") < (need.rent || 0) - 0.005;
   const out = [];

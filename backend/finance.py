@@ -991,11 +991,9 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         if not acct:
             raise HTTPException(status_code=404, detail="Account not found")
         deposit_date = payload.date or _now_iso()[:10]
-        # Bump the running balance
-        await db.bank_accounts.update_one(
-            {"id": account_id},
-            {"$inc": {"balance": float(payload.amount)}, "$set": {"updated_at": _now_iso()}},
-        )
+        from finance_engine.cash_ledger import post as cash_post  # noqa: PLC0415
+        await cash_post(db, account_id, float(payload.amount), "manual_deposit", str(uuid.uuid4()), (payload.memo or f"Deposit · {acct['nickname']}").strip(),
+                        current["email"], deposit_date, auto=False)
         # Ledger entry so it lands in Transactions + reserve rule fires
         await _upsert_transaction(db, {
             "external_id": None,
@@ -1179,11 +1177,9 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             raise HTTPException(status_code=404, detail="Bank account not found")
 
         paid_at = (payload.paid_at or _now_iso()[:10])
-        # Decrement the running balance
-        await db.bank_accounts.update_one(
-            {"id": acct["id"]},
-            {"$inc": {"balance": -amount}, "$set": {"updated_at": _now_iso()}},
-        )
+        from finance_engine.cash_ledger import post as cash_post  # noqa: PLC0415
+        await cash_post(db, acct["id"], -amount, "bill_payment", bill_id, f"Bill paid · {bill['vendor_name']}" + (" · debt service" if bill.get("category") == "debt_service" else ""),
+                        current["email"], paid_at, auto=False, extra={"bill_id": bill_id})
         # Write the corresponding ledger entry
         tx = await _upsert_transaction(db, {
             "external_id": None,
