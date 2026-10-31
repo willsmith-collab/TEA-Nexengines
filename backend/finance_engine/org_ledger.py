@@ -107,6 +107,12 @@ class AdjustIn(BaseModel):
     reason: str
 
 
+async def rent_escrow_received(db, f: str, t: str) -> float:
+    """Rent escrow actually received between f and t (inclusive), by the day the money landed: the employer's invoice payment date,
+    or the pay date of a self-pay paycheck. The single source for landlord payables (Org Ledger and Finance Report)."""
+    return round(sum(amt for x in await _items(db) for d, col, amt in x["events"] if col == "rent_owed" and d and f <= d[:10] <= t), 2)
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/org-ledger", tags=["finance-org-ledger"])
 

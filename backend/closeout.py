@@ -33,6 +33,16 @@ async def compute(db, user: dict, month: str) -> dict:
             "pool": pool, "shares": shares, "distribution_date": f"{_next_month(month)}-01"}
 
 
+async def _escrow_left(db, c: dict) -> float:
+    """Same cash-basis rule as the TEA Organization Ledger landlord payables: rent escrow received in the month − landlord payments in the month."""
+    from finance_engine.org_ledger import rent_escrow_received  # noqa: PLC0415
+    f, t = c["period"]["from"], c["period"]["to"]
+    got = await rent_escrow_received(db, f, t)
+    paid = sum([e.get("amount") or 0 async for e in db.fin_landlord_escrow.find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True},
+                                                                               "occurred_at": {"$gte": f, "$lt": f"{t}T99"}}, {"_id": 0, "amount": 1})])
+    return round(got - paid, 2)
+
+
 async def opening_ledger(db, c: dict) -> dict:
     acct = await db.bank_accounts.find_one({"id": "acct-tea-first-reliance-1403"}, {"_id": 0, "nickname": 1, "last4": 1, "opening_deposit": 1}) or {}
     opening = (acct.get("opening_deposit") or {}).get("amount", 0.0)
@@ -47,7 +57,7 @@ async def opening_ledger(db, c: dict) -> dict:
                 {"key": "pmc_distributions", "label": "PMC distributions scheduled Nov 1 (3 × 25%)", "amount": -paid_out, "group": "operating"},
                 {"key": "operating_cash", "label": "Operating cash entering the month", "amount": round(opening + c["pool"] - paid_out, 2), "group": "operating", "total": True,
                  "note": f"includes the {RESERVE_LABEL} of ${reserve:,.2f}"},
-                {"key": "escrow", "label": "Landlord Escrow · settled rent (restricted)", "amount": c["rent"]["settled"], "group": "restricted"},
+                {"key": "escrow", "label": "Landlord Escrow · received in the month, not yet paid to the landlord (restricted)", "amount": await _escrow_left(db, c), "group": "restricted"},
                 {"key": "ar_cm", "label": f"Receivable · Case Management on unpaid employer invoices → {c['case_management']['pending_rolls_to']} close-out", "amount": c["case_management"]["pending_receivable"], "group": "receivable"},
                 {"key": "ar_rent", "label": "Receivable · Rent on unpaid employer invoices → Landlord Escrow when paid", "amount": c["rent"]["pending_receivable"], "group": "receivable"},
                 {"key": "ar_total", "label": "Accounts receivable", "amount": ar, "group": "receivable", "total": True},

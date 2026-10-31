@@ -524,12 +524,14 @@ def build(db, get_user) -> APIRouter:
                  for x in res if in_stay(x, t)]
         in_p = [c for c in checks if f.isoformat() <= c["date"] <= t.isoformat()]
         p_paid, p_ded = sum(c["amount"] for c in in_p if not c["deduction"]), sum(c["amount"] for c in in_p if c["deduction"])
-        safe = round(m["rent_collected"] - p_paid - p_ded, 2)
-        pt = {"rent_collected": round(m["rent_collected"], 2), "landlord_paid": round(p_paid, 2), "deducted": round(p_ded, 2),
+        from .org_ledger import rent_escrow_received  # noqa: PLC0415
+        esc = await rent_escrow_received(db, f.isoformat(), t.isoformat())  # monthly landlord payables follow the money (same as the TEA Organization Ledger)
+        safe = round(esc - p_paid - p_ded, 2) + 0.0
+        pt = {"rent_collected": round(m["rent_collected"], 2), "landlord_paid": round(p_paid, 2), "deducted": round(p_ded, 2), "rent_escrow_received": esc,
               "rent_received": round(m["rent_collected"], 2), "rent_pending": round(m["rent_pending"], 2), "cm_received": round(m["cm_collected"], 2), "cm_pending": round(m["cm_pending"], 2),
-              "safe_to_write_check": max(safe, 0.0), "paid_ahead_of_funds": round(max(-safe, 0.0), 2), "floating_rent": round(m["rent_pending"], 2),
+              "safe_to_write_check": max(safe, 0.0), "paid_ahead_of_funds": round(max(-safe, 0.0), 2) + 0.0, "floating_rent": round(m["rent_pending"], 2),
               "cm_available_for_operations": round(m["cm_collected"], 2),
-              "owed_to_landlord": round(m["rent_collected"] - p_paid - p_ded, 2), "cm_collected": round(m["cm_collected"], 2),
+              "owed_to_landlord": safe, "cm_collected": round(m["cm_collected"], 2),
               "line_of_credit_added": round(sum(x["period"]["added"] for x in lines), 2), "late": sum(1 for x in lines if x["period"]["late"]),
               "rent_late": sum(1 for x in lines if x["period"]["rent_short"] > 0), "cm_late": sum(1 for x in lines if x["period"]["cm_short"] > 0),
               "due": sum(1 for x in lines if x["period"]["weeks"]), "checks": len(in_p),
