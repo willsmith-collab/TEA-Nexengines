@@ -1160,3 +1160,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Noticed: future-dated weekly LOC rows (created_at 2026-11-02) exist for Kelsea — pre-existing scheduler behaviour, not investigated.
 - 2026-10-31 · PMC payouts now come straight from TEA-First Reliance ...1403 (owner's decision). The closeout_funding transfer from Citizens was removed. The opening ledger no longer adds the $2,805 pool: 1403 = 1,875 − 2,103.75 = −228.75 after payouts. Owner confirmed Amber Furr $235.55 and David Esser $350 rent are correct. Kelsea's $419.50 is a November week (the floor applies then anyway).
 - 2026-10-31 · Preview: Angela Davis Kinkle's $247 Shift smat paycheck (wk ending 10-23, id 3d9e608a) was voided as logged under the wrong resident and re-logged for Kelsea Housand (d2f0642a), split 86.45 rent / 86.45 CM / 74.10 cash, verified. Oct escrow received is now 7,672.00 vs 8,225 paid → 553.00 paid ahead (both screens). The locked close-out is unaffected (CM 2,805). Payouts stay as cards; the owner pays them in the app later. LIVE must repeat the void + re-log.
+
+## 2026-06 · Bank & Debt cards as grantable permissions
+- Split the old "Debt Schedule & Bank Accounts" console card into two Finance Engine cards: **Bank** (sys_admin_finance_bank → /admin/finance/bank) and **Debt** (sys_admin_finance_debt → /admin/finance/debt).
+- Super admins always have them. Nobody else gets them automatically (card_access.GRANT_ONLY, kept out of derive()/"All cards").
+- A super admin grants them as See + Edit through the Roles board ("Bank & Debt access" switches → role.special_cards, staff and partner roles) or per person in the Access matrix.
+- Server gating (card_access.ROUTES): Bank covers /api/finance/bank-accounts and /api/fin/cash/register|petty; Debt covers /api/fin/cutover, /api/fin/recurring and /api/finance/bills (Debt can also read bank accounts so bills can be paid). Removed the hardcoded SA-only checks in cutover/cash_ledger/recurring.
+- Tests: backend/tests/test_bank_debt_cards.py, iteration_278 (all passed). Redeploy queued.

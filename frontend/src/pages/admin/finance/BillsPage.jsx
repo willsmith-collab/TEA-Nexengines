@@ -219,7 +219,7 @@ const BillsPage = ({ view }) => {
       {/* ── HEADER ── */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
         <div>
-          <div className="mono-label mb-2">// ACCOUNTS PAYABLE</div>
+          <div className="mono-label mb-2">{view === "bank" ? "// BANKING" : "// ACCOUNTS PAYABLE"}</div>
           <h1 className="serif-head text-3xl" data-testid="bills-page-title">{view === "bank" ? "Bank" : view === "debt" ? "Debt" : <>Bills &amp; Banking</>}</h1>
           <p className="text-nex-chrome mt-1 text-sm">
             {view === "bank" ? "Bank accounts, balances, deposits and Petty Cash." : "Track every bill, pay from your bank, keep the ledger tight. Bills of $1,000+ require a partner to pay."}

@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend testing of the Bank / Debt permissions on the Roles board, the Access Matrix, the SA desktop link cards and the /admin/finance/bank|debt|bills views. Everything requested passed. Backend regression tests/test_bank_debt_cards.py was re-run and passed (1/1).",
+  "verified": [
+    "SA desktop shows the nds-cap-sys_admin_finance_bank card ('Bank', TEA-First Reliance ...1403 · Citizens ...5039 · Petty Cash · deposits) and the nds-cap-sys_admin_finance_debt card ('Debt'). The old sys_admin_finance_bills card is gone. FULL opens /admin/finance/bank or /admin/finance/debt in a new tab. POP opens a window whose nds-open-module-go link goes to the right route.",
+    "Roles board (SA Controls POP -> sa-tab-roles): I created TEST_BankDebt_staff (staff) and TEST_BankDebt_partner (partner). Each one shows role-grants-{id} 'Bank & Debt access (off unless you turn it on)' with both switches unchecked by default. Bank and Debt do not appear in the role-card-* chips (the staff role uses All cards; the partner role has 81 chips, none of them bank, debt or bills).",
+    "Toggling persists after a full reload: staff Bank+Debt on, partner Bank only on, then staff Bank turned off again. GET /api/roles special_cards matched the UI. Both TEST_ roles were deleted through role-delete-{id} with the confirm dialog, and only Leadership is left (its special_cards were never touched).",
+    "Access Matrix: Bank and Debt are listed under am-engine-finance_engine for a non-SA staff member (Andrew) and for a partner (Adam Bagley), shown as No access (See and Edit unchecked). For QA SA both are See+Edit checked. There is no leftover sys_admin_finance_bills row. Nothing was saved.",
+    "/admin/finance/bank: title 'Bank', with accounts-grid, cash-ledger-card and add-account-btn. There is no cutover card, outflow calendar, bills-summary, bills-table or add-bill-btn.",
+    "/admin/finance/debt: title 'Debt', with cutover-done, outflow-calendar, bills-summary, bills-table and add-bill-btn. There is no accounts-grid, cash ledger or add-account-btn.",
+    "/admin/finance/bills: title 'Bills & Banking' and shows all of the above for SA."
+  ],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin/finance/bank and /debt", "issues": ["The eyebrow still reads '// ACCOUNTS PAYABLE' on the Bank view (cosmetic).", "The Debt subtitle is the generic 'Track every bill, pay from your bank...' text (fine).", "The finance header shows 'qa.sa@... · PARTNER' for the SA. This is pre-existing and not part of this change."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_bank_debt_cards.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "roles.resolve_access merges role special_cards on top of the person's own card_access. If an SA unticks Bank/Debt for one person in the Access Matrix while that person's role grants it, they keep access. Consider letting an explicit person-level override win, or document this.",
+    "card_access.derive: when visible is not None (a legacy explicit cards list), GRANT_ONLY ids in that list are not filtered and get 'edit'. The Roles chips exclude them so this is unlikely today. Filtering GRANT_ONLY out of visible is a cheap hardening step.",
+    "Old id sys_admin_finance_bills: no users or par_partners card_access/cards references remain (checked in the DB), so no migration is needed."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (1/1 regression re-run)", "frontend": "100%"},
+  "seed_data_creation": "Created and then deleted TEST_BankDebt_staff (080b9d3e-...) and TEST_BankDebt_partner (353cb902-...). No other data was changed. No money actions were run.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Auth: POST /api/auth/sign-in {identifier:qa.sa@theexchangealliance.org, pin:246810} -> token. Set localStorage nex_token and go to /admin. SA Controls opens via nds-cap-pop-cap_re_sa (clicking the card body does not open it), then sa-tab-roles or sa-tab-access. Switches expose data-state checked/unchecked. Role delete uses window.confirm, so accept the dialog."
+}
