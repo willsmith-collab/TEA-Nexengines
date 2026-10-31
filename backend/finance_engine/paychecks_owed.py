@@ -23,9 +23,9 @@ class DismissIn(BaseModel):
     note: str
 
 
-def default_split(gross: float) -> dict:
-    from .cash_ledger import floor_split  # noqa: PLC0415
-    f = floor_split(gross, CM, RENT)
+def default_split(gross: float, rid: str | None = None) -> dict:
+    from .cash_ledger import floor_on, floor_split  # noqa: PLC0415
+    f = floor_split(gross, CM, RENT, floor_on(rid))
     return {"tithe": 0.0, "rent": f["rent"], "case_management": f["case_management"], "savings": 0.0, "checking": f["net"]}
 
 
@@ -71,7 +71,7 @@ async def owed_rows(db, resident_ids: Optional[List[str]] = None) -> List[dict]:
         out.append({"line_id": ln["id"], "prev_paycheck_id": ln.get("paycheck_id"), "invoice_id": inv["id"], "invoice_number": inv["invoice_number"], "vendor_name": vendors.get(inv["vendor_id"], "—"),
                     "resident_id": ln["resident_id"], "resident_name": f"{res.get('preferred_name') or res.get('first_name', '')} {res.get('last_name', '')}".strip(),
                     "period_start": inv["period_start"], "period_end": inv["period_end"], "reg_hours": ln.get("reg_hours"), "ot_hours": ln.get("ot_hours"),
-                    "pay_rate": ln.get("pay_rate"), "line_pay": ln["line_pay"], "legacy": bool(inv.get("legacy_import")), "split": default_split(ln["line_pay"])})
+                    "pay_rate": ln.get("pay_rate"), "line_pay": ln["line_pay"], "legacy": bool(inv.get("legacy_import")), "split": default_split(ln["line_pay"], ln.get("resident_id"))})
     return sorted(out, key=lambda x: (x["period_start"], x["resident_name"]), reverse=True)
 
 

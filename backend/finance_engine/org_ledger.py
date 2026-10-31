@@ -71,7 +71,7 @@ async def _items(db) -> list:
             a = adj.get(key)
             rent, cm = (a["rent"], a["case_management"]) if a and not ps else base
             share = billed / total if total else 0
-            dist = max(round(gross - rent - cm, 2), 0.0) if ps else 0.0
+            dist = round(gross - rent - cm, 2) if ps else 0.0
             last_pay = max((d for d, _ in pays), default="")
             ev = [(_d(inv.get("invoice_date")), "invoiced", billed)] + [(d, "received", amt * share) for d, amt in pays]
             if ps:
@@ -85,11 +85,12 @@ async def _items(db) -> list:
     for p in self_pcs:
         key = f"pc:{p['id']}"
         a = adj.get(key)
-        rent, cm = (a["rent"], a["case_management"]) if a else (STD_RENT, STD_CM)
         gross, d = round(p.get("gross_amount") or 0, 2), _pc_date(p)
+        base = (_sp([p], "rent"), _sp([p], "case_management"))  # the logged paycheck is the source of truth
+        rent, cm = (a["rent"], a["case_management"]) if a else base
         wk = work_week(p)
-        dist = max(round(gross - rent - cm, 2), 0.0)
-        out.append({"key": key, "kind": "self_pay", "base": (STD_RENT, STD_CM), "short": gross < rent + cm, "week": wk.isoformat() if wk else "", "resident_id": p["resident_id"], "name": names.get(p["resident_id"]),
+        dist = round(gross - rent - cm, 2)  # cash in hand + Line of Credit paydown + savings (+ tithe) — every row balances
+        out.append({"key": key, "kind": "self_pay", "base": base, "week": wk.isoformat() if wk else "", "resident_id": p["resident_id"], "name": names.get(p["resident_id"]),
                     "invoice_id": None, "invoice_number": None, "vendor": p.get("employer"), "billed": gross, "gross": gross, "rent": rent, "case_management": cm,
                     "distributed": dist, "has_paycheck": True, "paycheck_ids": [p["id"]], "status": "self_pay", "adjusted": bool(a), "adjust_note": (a or {}).get("reason"),
                     "events": [(d, "invoiced", gross), (d, "received", gross), (d, "distributed", dist), (d, "rent_owed", rent)]})

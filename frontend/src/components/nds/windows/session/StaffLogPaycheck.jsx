@@ -20,7 +20,7 @@ export const floorSplit = (gross, cmNeed = 125, rentNeed = 175) => {
   return null;
 };
 export const allocate = (gross, need) => {
-  const fl = floorSplit(gross, need.case_management || 0, need.rent || 0);
+  const fl = need.floor ? floorSplit(gross, need.case_management || 0, need.rent || 0) : null;
   if (fl) return { tithe: "", savings: "", loan: "", case_management: fl.case_management ? String(fl.case_management) : "", rent: fl.rent ? String(fl.rent) : "", checking: fl.net ? String(fl.net) : "" };
   let left = r2(Number(gross) || 0);
   const out = { tithe: "", savings: "" };
@@ -30,7 +30,7 @@ export const allocate = (gross, need) => {
 };
 export const orderBreaks = (split, need) => {
   const n = (k) => Number(split[k]) || 0;
-  const fl = floorSplit(Object.keys(split).reduce((a, k) => a + n(k), 0), need.case_management || 0, need.rent || 0);
+  const fl = need.floor ? floorSplit(Object.keys(split).reduce((a, k) => a + n(k), 0), need.case_management || 0, need.rent || 0) : null;
   if (fl && n("case_management") >= fl.case_management - 0.005 && n("rent") >= fl.rent - 0.005) return [];
   const cmShort = n("case_management") < (need.case_management || 0) - 0.005;
   const rentShort = n("rent") < (need.rent || 0) - 0.005;

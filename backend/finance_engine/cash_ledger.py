@@ -105,10 +105,18 @@ async def reverse(db, kind: str, ref: str, by: str, reason: str) -> int:
     return n
 
 
-def floor_split(gross: float, cm_need: float = 125.0, rent_need: float = 175.0) -> dict:
+FLOOR_EARLY = {"337a37cc-17aa-4dcb-a3ec-31d0059af512"}  # Kelsea Housand — on the safety floor from her October paycheck (owner's call)
+
+
+def floor_on(rid: str | None) -> bool:
+    """The Prorated Safety Floor applies to everyone from Nov 1 2026 (Eastern); October stays as logged except FLOOR_EARLY."""
+    return et_day() >= START or rid in FLOOR_EARLY
+
+
+def floor_split(gross: float, cm_need: float = 125.0, rent_need: float = 175.0, on: bool = True) -> dict:
     """Prorated Safety Floor: if gross − (rent + CM due) would leave the resident under 30% of gross, Rent and CM take 35% each."""
     g = r2(max(gross, 0))
-    if g > 0 and g - (cm_need + rent_need) < 0.30 * g - 0.005:
+    if on and g > 0 and g - (cm_need + rent_need) < 0.30 * g - 0.005:
         full = cm_need + rent_need >= 0.70 * g - 0.005  # a full week: exactly 35% / 35% even if CM goes past its usual $125
         cm, rent = (r2(g * 0.35), r2(g * 0.35)) if full else (r2(min(cm_need, g * 0.35)), r2(min(rent_need, g * 0.35)))
         return {"rule": "safety_floor", "rent": rent, "case_management": cm, "net": r2(g - cm - rent)}

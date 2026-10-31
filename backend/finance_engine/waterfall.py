@@ -24,7 +24,7 @@ def allocate(amount: float, need: dict) -> dict:
     """Safety floor first (short week: Rent & CM 35% each, resident keeps 30%); otherwise CM → Rent → Line of Credit → Cash in Hand."""
     from .cash_ledger import floor_split  # noqa: PLC0415
     left, split = round(amount, 2), {"tithe": 0.0, "savings": 0.0}
-    f = floor_split(amount, need["case_management"], need["rent"])
+    f = floor_split(amount, need["case_management"], need["rent"], need.get("floor", False))
     if f["rule"] == "safety_floor":
         return {**split, "case_management": f["case_management"], "rent": f["rent"], "loan": 0.0, "checking": f["net"]}
     for k, _ in STEPS:
@@ -36,7 +36,7 @@ def allocate(amount: float, need: dict) -> dict:
 
 def breaks(split: dict, need: dict) -> list:
     from .cash_ledger import floor_split  # noqa: PLC0415
-    f = floor_split(sum(split.values()), need["case_management"], need["rent"])
+    f = floor_split(sum(split.values()), need["case_management"], need["rent"], need.get("floor", False))
     if f["rule"] == "safety_floor" and split.get("case_management", 0) >= f["case_management"] - 0.005 and split.get("rent", 0) >= f["rent"] - 0.005:
         return []
     cm_short = split.get("case_management", 0) < need["case_management"] - 0.005
@@ -51,7 +51,8 @@ def breaks(split: dict, need: dict) -> list:
 
 
 async def check(db, rid: str, split: dict, week: str | None = None) -> dict:
-    need = await needs(db, rid, week)
+    from .cash_ledger import floor_on  # noqa: PLC0415
+    need = {**await needs(db, rid, week), "floor": floor_on(rid)}
     return {"needs": need, "expected": allocate(sum(split.values()), need), "breaks": breaks(split, need), "at": now()}
 
 
@@ -66,7 +67,8 @@ def build(db, get_user) -> APIRouter:
     async def plan(rid: str, amount: float = 0, week: str | None = None, user=Depends(get_user)):
         if user.get("role") in ("partner_user", "resident"):
             raise HTTPException(status_code=403, detail="Staff only")
-        need = await needs(db, rid, week)
+        from .cash_ledger import floor_on  # noqa: PLC0415
+        need = {**await needs(db, rid, week), "floor": floor_on(rid)}
         return {"needs": need, "split": allocate(max(amount, 0), need), "order": [{"key": k, "label": label} for k, label in STEPS]}
 
     @r.post("/paychecks/{pid}/waterfall-review")
