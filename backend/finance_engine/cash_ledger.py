@@ -69,15 +69,15 @@ async def note_opening(db, account_id: str, amount: float, day: str, memo: str, 
                               "ref": "open", "memo": memo, "date": day, "balance_after": r2(amount), "by": by, "at": f"{day}T12:00:00+00:00"})
 
 
-async def set_opening(db, account_id: str, amount: float, as_of: str, by: str, label: str) -> dict | None:
+async def set_opening(db, account_id: str, amount: float, as_of: str, by: str, label: str, detail: dict | None = None) -> dict | None:
     """Lock a verified opening balance: the account's register starts fresh at `amount` on `as_of`. Earlier register rows and bills
     paid from the account before that date are archived (kept, hidden). Runs once per account."""
     acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0})
     if not acct:
         return None
     lock = acct.get("opening_balance") or {}
-    if lock.get("locked") and "previous_balance" not in lock and lock.get("clean"):
-        return None
+    if lock.get("locked") and "previous_balance" not in lock and lock.get("clean") and lock.get("amount") == r2(amount) and lock.get("detail") == detail:
+        return None  # already locked at this figure; a changed figure in code is an intentional restatement
     ts, amount = _now(), r2(amount)
     old = r2(acct.get("balance") or 0) if not lock.get("locked") else lock.get("previous_balance")
     await db[REG].update_many({"account_id": account_id, "archived": {"$ne": True}, "$or": [{"date": {"$lt": as_of}}, {"kind": "opening_balance"}]},
@@ -86,10 +86,10 @@ async def set_opening(db, account_id: str, amount: float, as_of: str, by: str, l
                                {"$set": {"archived": True, "archived_at": ts, "archive_reason": f"Paid from this account before its verified {as_of} opening balance"}})
     rid = str(uuid.uuid4())
     await db[REG].insert_one({"id": rid, "key": f"{account_id}|opening_balance|{as_of}|{rid}", "account_id": account_id, "account": acct["nickname"], "amount": amount,
-                              "kind": "opening_balance", "ref": as_of, "memo": f"{label} · verified opening balance", "date": as_of, "balance_after": amount, "by": by, "at": f"{as_of}T04:00:00+00:00"})
+                              "kind": "opening_balance", "ref": as_of, "memo": f"{label} · verified opening balance" + (f" · {detail['note']}" if detail else ""), "date": as_of, "balance_after": amount, "by": by, "at": f"{as_of}T04:00:00+00:00"})
     # Any postings already made after the opening date stay on top of the opening balance.
     after = sum([x["amount"] async for x in db[REG].find({"account_id": account_id, "archived": {"$ne": True}, "kind": {"$ne": "opening_balance"}}, {"_id": 0, "amount": 1})])
-    new = {"amount": amount, "as_of": as_of, "locked": True, "verified": True, "clean": True, "locked_by": by, "locked_at": ts, "register_id": rid}
+    new = {"amount": amount, "as_of": as_of, "locked": True, "verified": True, "clean": True, "locked_by": by, "locked_at": ts, "register_id": rid, "detail": detail}
     await db.bank_accounts.update_one({"id": account_id}, {"$set": {"opening_balance": new, "balance": r2(amount + after), "updated_at": ts}})
     await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "action": "opening_balance_locked", "actor": by, "at": ts, "target_kind": "bank_account", "target_id": account_id,
                                            "target_label": acct["nickname"], "changes": {"opening": amount, "as_of": as_of, "replaced_balance": old}})
