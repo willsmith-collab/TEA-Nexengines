@@ -1108,3 +1108,12 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Removed the "invoice must be paid" block on paycheck submit and verify (`finance_engine/paychecks.py`). A paycheck on an unpaid invoice line now gets an `invoice_pending` tag, an audit row (`paycheck_on_unpaid_invoice`), and returns `notice` "Invoice not yet paid — paycheck logged as pending vendor payment." This is shown as a toast in StaffLogPaycheck and PaycheckForm.
 - These tagged paychecks are left out of the "Self-log on unpaid invoice" problem list (`selflog_undo.candidates`). Existing records are unchanged. NOT redeployed yet.
 - Next: Partner Preview (view-only, super admin views the desktop as a partner).
+
+## 2026-10-30 · Nov 1 2026 financial cutover (one-click, super admin)
+- `backend/cutover.py`: GET /api/fin/cutover/2026-11 (status) · POST /api/fin/cutover/2026-11/run (safe to re-run). UI card on /admin/finance/bills (`pages/admin/finance/Cutover.jsx`).
+- New bank account `acct-tea-first-reliance-1403` (TEA-First Reliance, First Reliance Bank ...1403). Opened 2026-10-28; the $1,875 opening deposit is recorded as its starting balance, not as income. `primary_from` 2026-11-01: `apply_scheduled_primary` switches primary on GET bank-accounts once, and later manual changes stick. Citizens is tagged `retained_for` "Reconciliation of pending transfers".
+- PMC partners: par_partners type `pmc_lead` (new type) linked to the existing staff users via linked_user_id/linked_accounts. No PIN of their own, so staff sign-in is unchanged.
+- fin_settings `pmc_distributions` (start 2026-11-01, kinds equity/draw/operational). /finance/distributions/paid accepts PMC partner emails plus `kind`. The 2026+ summary includes the PMC partners.
+- `fin_debts` registry (15 items; Exhibit A = 10 founding loans incl. FNBO; Exhibit B = Marriott Amex, Corporate Line, TD Bank, Best Egg Card ...6311, Capital One ...5397). Best Egg Card and Capital One are $0, flagged "amount needed". Mid-month due date = the 15th.
+- `ensure_debt_bills` (runs on GET /finance/bills) keeps one pending bill per debt per month from Nov 2026 through next month. Bill ids `debt-{key}-{YYYY-MM}`, category `debt_service`, `excluded_from_program_overhead`. Paying one writes a bank transaction with category `debt_service`.
+- Preview: cutover already run. Live: publish, then press "Run cutover setup" on the Bills page.

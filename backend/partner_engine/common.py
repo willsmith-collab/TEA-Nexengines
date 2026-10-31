@@ -4,7 +4,7 @@ from fastapi import HTTPException
 ENGINE = "Partner Engine"
 C = {n: f"par_{n}" for n in ("partners", "assignments", "referrals", "sponsorships", "permissions",
                               "invite_tokens", "login_attempts")}
-TYPES = ("volunteer_mentor", "agency_caseworker", "org_ambassador")
+TYPES = ("volunteer_mentor", "agency_caseworker", "org_ambassador", "pmc_lead")
 RESIDENT_TYPES = ("volunteer_mentor", "agency_caseworker")
 
 # Extensible: add a key here (with a label) and it becomes grantable/deniable everywhere — no schema change.
@@ -29,6 +29,7 @@ TYPE_DEFAULTS = {
     "agency_caseworker": {"view_resident_profile", "view_resident_pillar", "view_resident_phi",
                           "view_agency_distributions", "book_resident_sessions", "submit_referrals", *PORTAL_BASICS},
     "org_ambassador": {"view_program_stats", "submit_referrals", "manage_sponsorships", *PORTAL_BASICS},
+    "pmc_lead": {"view_program_stats", *PORTAL_BASICS},
 }
 
 

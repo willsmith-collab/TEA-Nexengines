@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import FinanceLayout, { fmtUsd } from "./FinanceLayout";
+import { CutoverCard, ExhibitPill } from "./Cutover";
 import {
   Plus, Loader2, Trash2, Building2, Landmark, Wallet, Receipt,
   AlertTriangle, CheckCircle2, DollarSign, Star, StarOff,
@@ -230,6 +231,7 @@ const BillsPage = () => {
       </div>
 
       {/* ── SUMMARY STRIP ── */}
+      <CutoverCard onDone={load} />
       <div className="grid md:grid-cols-4 gap-3 mb-6" data-testid="bills-summary">
         <SummaryCard label="Pending bills"    value={summary.pending_count}                     tone="amber"   Icon={Receipt} />
         <SummaryCard label="Pending total"    value={fmtUsd(summary.pending_total)}             tone="silver"  Icon={DollarSign} />
@@ -341,6 +343,7 @@ const BillsPage = () => {
                       <td className="px-4 py-3 text-nex-silver font-medium">
                         <div className="flex items-center gap-2">
                           {bill.vendor_name}
+                          <ExhibitPill bill={bill} />
                           {bill.archived && <span className="mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 bg-nex-border/40 text-nex-muted">Archived</span>}
                         </div>
                       </td>

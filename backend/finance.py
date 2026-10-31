@@ -205,6 +205,7 @@ class DistributionPaidIn(BaseModel):
     amount: float = Field(gt=0)
     paid_at: Optional[str] = None
     note: Optional[str] = ""
+    kind: Optional[str] = None  # equity | draw | operational (PMC distributions from Nov 2026)
 
 
 class PublicTokenIn(BaseModel):
@@ -655,6 +656,9 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         # Partners known to the system — dedupe by name so accounts with
         # multiple emails (e.g. workspace + personal) count once.
         raw_partners = await db.users.find({"role": "partner"}, {"_id": 0, "email": 1, "name": 1}).to_list(length=10)
+        if year >= 2026:
+            raw_partners += [{"email": p["email"], "name": f"{p['first_name']} {p['last_name']}"}
+                             async for p in db.par_partners.find({"type": "pmc_lead", "status": "active"}, {"_id": 0, "email": 1, "first_name": 1, "last_name": 1}).sort("pmc_order", 1)]
         partners_by_name: dict = {}
         for p in raw_partners:
             key = (p.get("name") or p["email"]).strip().lower()
@@ -704,7 +708,9 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         partner_email = payload.partner_email.lower().strip()
         # Validate partner_email against known partners so distributions can't be silently
         # attributed to a stranger's mailbox (would silently vanish from the summary rollup).
-        target = await db.users.find_one({"email": partner_email, "role": "partner"})
+        target = await db.users.find_one({"email": partner_email, "role": "partner"}) or await db.par_partners.find_one({"email": partner_email, "type": "pmc_lead", "status": "active"})
+        if payload.kind and payload.kind not in ("equity", "draw", "operational"):
+            raise HTTPException(status_code=422, detail="kind must be equity, draw or operational")
         if not target:
             raise HTTPException(
                 status_code=400,
@@ -716,6 +722,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             "amount": float(payload.amount),
             "paid_at": payload.paid_at or datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             "note": payload.note or "",
+            "kind": payload.kind,
             "recorded_by": current["email"],
             "created_at": _now_iso(),
         }
@@ -926,6 +933,8 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
     # ─────────────────────────────────────────────────────────
     @router.get("/bank-accounts")
     async def list_bank_accounts(_=Depends(get_current_user)):
+        from cutover import apply_scheduled_primary  # noqa: PLC0415
+        await apply_scheduled_primary(db)
         docs = await db.bank_accounts.find({}, {"_id": 0}).sort([("is_primary", -1), ("nickname", 1)]).to_list(length=100)
         return {"items": docs}
 
@@ -1016,6 +1025,8 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         include_archived: bool = False,
         _=Depends(get_current_user),
     ):
+        from cutover import ensure_debt_bills  # noqa: PLC0415
+        await ensure_debt_bills(db)
         q: dict = {}
         if status:
             q["status"] = status
@@ -1181,7 +1192,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             "direction": "out",
             "date": paid_at,
             "name": f"Bill · {bill['vendor_name']}",
-            "category": "other_expense",
+            "category": "debt_service" if bill.get("category") == "debt_service" else "other_expense",
             "account": acct["nickname"],
             "bank_account_id": acct["id"],
             "bill_id": bill_id,

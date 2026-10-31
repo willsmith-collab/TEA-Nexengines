@@ -3225,6 +3225,8 @@ from ops_forms import build_ops_router
 from messaging import build_messaging_router
 api.include_router(build_messaging_router(db=db, get_current_user=get_current_user, sms_engine=sms_engine, send_email=send_email_safe, normalize_e164=normalize_e164))  # /api/admin/messages/*
 api.include_router(build_ops_router(db=db, get_current_user=get_current_user))  # /api/admin/ops/*
+from cutover import build as build_cutover  # noqa: E402
+api.include_router(build_cutover(db, get_current_user))  # /api/fin/cutover/*
 api.include_router(build_share_router(db=db, get_current_user=get_current_user))  # /api/admin/share-links + /api/share/*
 
 # Mount Documents router (file upload + object storage) — init storage once on load

@@ -35,7 +35,7 @@ export const parPref = {
   set: (k, v) => localStorage.setItem(KEY(k), v),
 };
 
-export const PARTNER_TYPES = [["volunteer_mentor", "Volunteer / Mentor"], ["agency_caseworker", "Agency Caseworker"], ["org_ambassador", "Org Ambassador"]];
+export const PARTNER_TYPES = [["volunteer_mentor", "Volunteer / Mentor"], ["agency_caseworker", "Agency Caseworker"], ["org_ambassador", "Org Ambassador"], ["pmc_lead", "PMC Lead"]];
 export const typeLabel = (t) => (PARTNER_TYPES.find(([k]) => k === t) || [, t])[1];
 export const parErr = (e) => {
   const d = e?.response?.data?.detail;
