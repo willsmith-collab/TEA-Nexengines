@@ -978,6 +978,9 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
 
     @router.delete("/bank-accounts/{account_id}")
     async def delete_bank_account(account_id: str, _=Depends(require_partner)):
+        from finance_engine.cash_ledger import protected_account  # noqa: PLC0415
+        if await protected_account(db, account_id):
+            raise HTTPException(status_code=409, detail="This account is part of the cash ledger (it has postings or is a cutover / petty cash account) and can't be deleted")
         result = await db.bank_accounts.delete_one({"id": account_id})
         if not result.deleted_count:
             raise HTTPException(status_code=404, detail="Account not found")
@@ -990,6 +993,8 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         acct = await db.bank_accounts.find_one({"id": account_id})
         if not acct:
             raise HTTPException(status_code=404, detail="Account not found")
+        if acct.get("kind") == "petty_cash":
+            raise HTTPException(status_code=409, detail="Petty Cash is topped up with 'Replenish drawer' (a transfer from TEA-First Reliance), not a deposit")
         deposit_date = payload.date or _now_iso()[:10]
         from finance_engine.cash_ledger import post as cash_post  # noqa: PLC0415
         await cash_post(db, account_id, float(payload.amount), "manual_deposit", str(uuid.uuid4()), (payload.memo or f"Deposit · {acct['nickname']}").strip(),

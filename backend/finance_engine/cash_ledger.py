@@ -40,13 +40,20 @@ async def post(db, account_id: str, amount: float, kind: str, ref: str, memo: st
     key = f"{account_id}|{kind}|{ref}"
     if await db[REG].find_one({"key": key}, {"_id": 1}):
         return None
-    acct = await db.bank_accounts.find_one_and_update({"id": account_id}, {"$inc": {"balance": amount}, "$set": {"updated_at": _now()}},
-                                                      projection={"_id": 0, "balance": 1, "nickname": 1}, return_document=True)
+    from pymongo.errors import DuplicateKeyError  # noqa: PLC0415
+    acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0, "nickname": 1})
     if not acct:
         return None
     row = {"id": str(uuid.uuid4()), "key": key, "account_id": account_id, "account": acct["nickname"], "amount": amount, "kind": kind, "ref": ref,
-           "memo": memo, "date": day, "balance_after": r2(acct["balance"]), "by": by, "at": _now(), **(extra or {})}
-    await db[REG].insert_one(dict(row))
+           "memo": memo, "date": day, "balance_after": None, "by": by, "at": _now(), **(extra or {})}
+    try:
+        await db[REG].insert_one(dict(row))  # unique key claims the posting before money moves
+    except DuplicateKeyError:
+        return None
+    acct = await db.bank_accounts.find_one_and_update({"id": account_id}, {"$inc": {"balance": amount}, "$set": {"updated_at": _now()}},
+                                                      projection={"_id": 0, "balance": 1}, return_document=True)
+    row["balance_after"] = r2(acct["balance"])
+    await db[REG].update_one({"id": row["id"]}, {"$set": {"balance_after": row["balance_after"]}})
     return row
 
 
@@ -133,6 +140,18 @@ async def transfer(db, src: str, dst: str, amount: float, kind: str, ref: str, m
 
 class ReplenishIn(BaseModel):
     amount: float | None = Field(default=None, gt=0)
+
+
+async def startup(db) -> None:
+    await db[REG].create_index("key", unique=True)
+    await db[REG].create_index([("account_id", 1), ("at", -1)])
+
+
+async def protected_account(db, account_id: str) -> bool:
+    """Accounts the cash ledger depends on (or with postings) can't be deleted."""
+    acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0, "cutover_key": 1, "kind": 1, "retained_for": 1}) or {}
+    return account_id in (OPERATING, PETTY) or bool(acct.get("cutover_key") or acct.get("kind") == "petty_cash" or acct.get("retained_for")) \
+        or bool(await db[REG].find_one({"account_id": account_id}, {"_id": 1}))
 
 
 def build(db, get_user) -> APIRouter:

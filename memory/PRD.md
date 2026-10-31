@@ -1127,3 +1127,17 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - UI: `pages/admin/finance/Closeout.jsx` card at the top of /admin/finance/distributions. No fin_distributions rows have been written; distributions are scheduled, not yet recorded as paid.
 - Live: after publishing, press "Lock October figures". Live numbers may differ from preview.
 - 2026-10-31 · Desktop access: two super-admin cards in the FINANCE ENGINE tab ('Debt Schedule & Bank Accounts' → /admin/finance/bills, 'Month-End Close-out & Distributions' → /admin/finance/distributions) via CONSOLE_LINKS in lib/placement.jsx (6th tuple element = vertical). FULL opens the page in a new tab; POP shows an 'Open live module' button.
+
+## 2026-10-31 · Cash ledger connected to TEA-First Reliance ...1403 (see memory/CASH_FLOW_ARCHITECTURE.md)
+- `finance_engine/cash_ledger.py`: `fin_cash_register` (unique `key` = account|kind|ref; the row is inserted before the balance $inc). Every posting moves `bank_accounts.balance`.
+- Automatic from 2026-11-01 ET (skipped before then):
+  - Self-pay paycheck verify → 1403 +gross (check_deposit) and Petty −cash-back (checking + tithe).
+  - Invoiced-week paycheck verify (source_info invoice / invoice_pending / matching invoice line) → 1403 −net (payroll_float).
+  - Employer receivable payment (pay_invoice / receive_payment) → +.
+  - Landlord pay → −.
+  - Voids and reversals post opposite rows.
+- Always posted: bill payments and manual deposits (any account), PMC payouts, petty replenish, close-out funding.
+- Petty Cash Clearing (`acct-petty-cash-clearing`), $2,000 imprest, created by cutover v4. Replenish = transfer from 1403, capped at the float; deposits into petty are blocked. Ledger accounts can't be deleted.
+- Safety floor (`floor_split`): if G − (rent + CM due) < 30% G → 35% / 35% / 30%; a full week is exactly 35% even if CM goes above $125. Used by waterfall.allocate/breaks, paychecks_owed.default_split and the StaffLogPaycheck auto-fill. Short-week shortfall stays owed on the dues board (Line of Credit).
+- Close-out payout: POST /api/fin/closeout/{month}/payout/{partner_id}. The first payout moves the pool ($2,805) from Citizens into 1403 once. Each payout: 1403 −701.25, a fin_distributions row (kind operational), share marked paid; the claim is rolled back on failure.
+- UI: CashLedger.jsx card (registers + Replenish + $350/$600 samples) on the Bills page; Record payout buttons on the Closeout card. iteration_277: 100%.

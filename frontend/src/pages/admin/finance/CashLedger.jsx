@@ -55,7 +55,7 @@ export const CashLedgerCard = ({ onChange }) => {
     apiClient.get("/fin/cash/register", { params: { account_id: PETTY } }).then((r) => setPetty(r.data)).catch(() => {});
   }, []);
   useEffect(() => { if (sa) load(); }, [sa, load]);
-  if (!sa) return null;
+  if (!sa || !op || !petty) return null;
 
   const act = async (path, msg) => {
     setBusy(true);

@@ -100,11 +100,23 @@ def build(db, get_user) -> APIRouter:
         if share is None:
             raise HTTPException(status_code=404, detail="That partner has no share in this close-out")
         if share.get("paid"):
+            if share["paid"].get("pending"):
+                raise HTTPException(status_code=409, detail=f"{share['name']}'s payout is still being recorded — reload in a moment")
             raise HTTPException(status_code=409, detail=f"{share['name']} was already paid on {share['paid']['date']}")
         by, ts, day = user.get("email"), datetime.now(timezone.utc).isoformat(), et_day()
         claim = await db[COLL].update_one({"month": month, f"shares.{i}.paid": None}, {"$set": {f"shares.{i}.paid": {"pending": True}}})
         if not claim.modified_count:
             raise HTTPException(status_code=409, detail="Payout already in progress — reload")
+        try:
+            await _pay(c, i, share, partner_id, month, by, ts, day)
+        except Exception:
+            await db[COLL].update_one({"month": month, f"shares.{i}.paid.pending": True}, {"$set": {f"shares.{i}.paid": None}})
+            raise
+        c = await db[COLL].find_one({"month": month}, {"_id": 0})
+        return {**c, "opening_ledger": await opening_ledger(db, c)}
+
+    async def _pay(c, i, share, partner_id, month, by, ts, day):
+        from finance_engine.cash_ledger import OPERATING, post, transfer  # noqa: PLC0415
         if not c.get("funded"):
             src = await db.bank_accounts.find_one({"retained_for": {"$exists": True}}, {"_id": 0, "id": 1, "nickname": 1})
             if src:
@@ -121,7 +133,5 @@ def build(db, get_user) -> APIRouter:
         await db[COLL].update_one({"month": month}, {"$set": {f"shares.{i}.paid": {"date": day, "at": ts, "by": by, "distribution_id": dist["id"], "cash_register_id": dist["cash_register_id"]}}})
         await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "action": "pmc_payout", "actor": by, "at": ts, "target_kind": "partner", "target_id": partner_id,
                                                "target_label": share["name"], "changes": {"amount": share["amount"], "month": month}})
-        c = await db[COLL].find_one({"month": month}, {"_id": 0})
-        return {**c, "opening_ledger": await opening_ledger(db, c)}
 
     return r

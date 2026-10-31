@@ -1,0 +1,37 @@
+{
+  "summary": "Read-only testing of the Cash ledger (TEA-First Reliance ...1403 + Petty Cash Clearing), the Prorated Safety Floor split, close-out payout access and the deposit regression. Backend: 12/12 pytest passed. split-preview 350→safety_floor 122.5/122.5/105, 600→standard 175/125/300, 428.56→safety_floor 150/150/128.56, 428.57→standard, 300→105/105/90, threshold 428.57. Waterfall for TEST_VendorWorker Res (full-week dues 125/175, week 2026-11-06) at amount=350 gives CM 122.5 / Rent 122.5 / loan 0 / checking 105. Register for 1403 shows balance 1875 with an opening_deposit row; Petty shows 2000 with an imprest_open row; no _id or key fields are returned. Replenish {} returns 422 'already at its $2,000.00 float'. A staff token (andrew.m, role staff, minted with the app JWT secret) gets 403 on register (both accounts), petty/replenish and closeout payout. Unauthenticated register is 401/403. A deposit into a temporary TEST_ bank account increments the balance and writes exactly one manual_deposit register row with the correct balance_after; that account was then deleted. Frontend: Bills page shows the cutover-done card, register-operating-balance $1,875.00, register-petty-balance $2,000.00, the replenish button disabled ('Drawer at $2,000 float') and split-sample-350/600 tiles with the expected numbers. Distributions page shows the closeout card LOCKED 2026-10-31, closeout-payout-btn-0/1/2 (Will Smith, Heather Alexander, Andrew McDonald, $701.25 each), the reserve $701.25 with no button, and the opening ledger (1875 + 2805 - 2103.75 = 2576.25). The payout buttons were not clicked. Staff Log Paycheck (Finance Report > Rent & CM > TEST_VendorWorker > Log paycheck): gross 350 auto-fills CM 122.5 / Rent 122.5 / Cash 105 with no warning and 'All placed'; 600 auto-fills 125 / 175 / Cash 300 (LoC need is $0 this week) with no warning. Cancel closed the form and nothing was submitted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "cash_ledger.post()", "issue": "Idempotency is check-then-insert on fin_cash_register.key and there is no unique index (only _id_). Two concurrent calls (e.g. a double-clicked verify, or parallel payout requests) can both pass find_one and double-post / double-$inc the balance. Add a unique index on key and insert the row before the $inc (or catch DuplicateKeyError)."},
+      {"endpoint": "POST /api/fin/closeout/{month}/payout/{partner_id}", "issue": "If anything raises after the claim sets shares.i.paid={pending:True}, the share stays pending forever. The next call then hits share['paid']['date'] → KeyError → 500 instead of a clean 409. Handle the pending state or roll back the claim on failure."},
+      {"endpoint": "DELETE /api/finance/bank-accounts/{id}", "issue": "Deleting a bank account leaves orphan fin_cash_register rows (seen with the temp TEST account; the test cleaned them up). Nothing stops deleting Petty Cash Clearing or TEA-First Reliance ...1403 from the Bills page trash icon, which would break the ledger and close-out payouts. Consider blocking delete for accounts that have register rows / cutover_key / kind=petty_cash."},
+      {"endpoint": "POST /api/finance/bank-accounts/{id}/deposit", "issue": "Any authenticated user (get_current_user) can deposit, and the generic Deposit button works on Petty Cash, so the drawer can go over its $2,000 imprest float with no guard. This is pre-existing behaviour; noted for review."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Bills page CashLedgerCard", "issues": ["SplitSample and the Register calls swallow errors (catch(() => {})) and show no loading state. The tiles pop in late; on a slow first load the 350 tile was briefly missing and petty read $0.00 before its data arrived."]},
+      {"screen": "StaffLogPaycheck", "issues": ["Period start/end/pay date use native <input type=date> pickers rather than the shadcn calendar (pre-existing)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_cash_ledger_floor_split.py", "/app/test_reports/pytest/pytest_cash_ledger.xml"],
+  "action_items": [
+    "Add a unique index on fin_cash_register.key and make post() atomic (insert first, then $inc; ignore DuplicateKeyError)",
+    "Payout route: handle a stuck {pending: True} share (roll back on exception, or return 409 without a KeyError)",
+    "Protect the Petty Cash / 1403 bank accounts from deletion (and from ad-hoc Deposit over the float) on the Bills page"
+  ],
+  "critical_code_review_comments": [
+    "floor_split, waterfall.allocate/breaks and the frontend floorSplit/allocate/orderBreaks agree on all tested amounts, including the 428.56/428.57 edges",
+    "post() skips automatic flows before 2026-11-01 Eastern as intended. Explicit actions (auto=False) bypass the date check.",
+    "is_invoiced() does a lazy import and a DB lookup on every verify. That is fine, but if the invoice match is ambiguous a self-pay check could be treated as invoiced; consider storing the decision on the paycheck."
+  ],
+  "updated_files": ["/app/backend/tests/test_cash_ledger_floor_split.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary bank account TEST_TempDeposit was created and deleted by the test. Its orphan fin_cash_register row and fin_bank_transactions row were removed manually. fin_cash_register is back to its 2 original rows.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && pytest tests/test_cash_ledger_floor_split.py -v. The staff 403 test mints a JWT for andrew.m (id 073dc3c9-..., role staff) with JWT_SECRET from backend/.env. The deposit test leaves an orphan register row plus a fin_bank_transactions row (account 'TEST_TempDeposit'); delete them afterwards. UI path to StaffLogPaycheck: localStorage nex_token → /admin → pulse-tile-rent_paid → flow-back (until flow-open-dues is present) → flow-open-dues → flow-dues-filter-all → flow-dues-search 'TEST_VendorWorker' → flow-dues-res-5ce83c84-1d8b-4ac1-9df5-59031d1645f6 → flow-duesr-actions ss-log-paycheck-open. Do NOT click closeout-payout-btn-* (the user wants to do it himself). Env date is 2026-10-31, so automatic postings are skipped."
+}

@@ -3387,6 +3387,8 @@ api.include_router(_build_resident_contacts(db, get_current_user))  # /api/re/co
 async def _par_memos_startup():
     await _par_memos.startup(db)
     await _pay_source.startup(db)
+    from finance_engine.cash_ledger import startup as _cash_startup  # noqa: PLC0415
+    await _cash_startup(db)
     from problems_obsolete import startup as _pob_startup  # noqa: PLC0415
     await _pob_startup(db)
 
