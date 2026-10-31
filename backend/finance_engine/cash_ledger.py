@@ -70,16 +70,30 @@ async def note_opening(db, account_id: str, amount: float, day: str, memo: str, 
 
 
 async def set_opening(db, account_id: str, amount: float, as_of: str, by: str, label: str) -> dict | None:
-    """Lock a verified opening balance: one adjusting register row brings the balance to `amount` as of `as_of`. Never runs twice."""
+    """Lock a verified opening balance: the account's register starts fresh at `amount` on `as_of`. Earlier register rows and bills
+    paid from the account before that date are archived (kept, hidden). Runs once per account."""
     acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0})
-    if not acct or (acct.get("opening_balance") or {}).get("locked"):
+    if not acct:
         return None
-    was = r2(acct.get("balance") or 0)
-    row = await post(db, account_id, amount - was, "opening_balance", as_of, f"{label} · verified opening balance ${amount:,.2f} as of {as_of} (ledger showed ${was:,.2f})", by, as_of, auto=False)
-    lock = {"amount": r2(amount), "as_of": as_of, "locked": True, "verified": True, "locked_by": by, "locked_at": _now(), "previous_balance": was,
-            "register_id": (row or {}).get("id")}
-    await db.bank_accounts.update_one({"id": account_id}, {"$set": {"opening_balance": lock}})
-    return lock
+    lock = acct.get("opening_balance") or {}
+    if lock.get("locked") and "previous_balance" not in lock and lock.get("clean"):
+        return None
+    ts, amount = _now(), r2(amount)
+    old = r2(acct.get("balance") or 0) if not lock.get("locked") else lock.get("previous_balance")
+    await db[REG].update_many({"account_id": account_id, "archived": {"$ne": True}, "$or": [{"date": {"$lt": as_of}}, {"kind": "opening_balance"}]},
+                              {"$set": {"archived": True, "archived_at": ts, "archive_reason": f"Before the verified {as_of} opening balance"}})
+    await db.bills.update_many({"paid_from_account_id": account_id, "status": "paid", "paid_at": {"$lt": as_of}, "archived": {"$ne": True}},
+                               {"$set": {"archived": True, "archived_at": ts, "archive_reason": f"Paid from this account before its verified {as_of} opening balance"}})
+    rid = str(uuid.uuid4())
+    await db[REG].insert_one({"id": rid, "key": f"{account_id}|opening_balance|{as_of}|{rid}", "account_id": account_id, "account": acct["nickname"], "amount": amount,
+                              "kind": "opening_balance", "ref": as_of, "memo": f"{label} · verified opening balance", "date": as_of, "balance_after": amount, "by": by, "at": f"{as_of}T04:00:00+00:00"})
+    # Any postings already made after the opening date stay on top of the opening balance.
+    after = sum([x["amount"] async for x in db[REG].find({"account_id": account_id, "archived": {"$ne": True}, "kind": {"$ne": "opening_balance"}}, {"_id": 0, "amount": 1})])
+    new = {"amount": amount, "as_of": as_of, "locked": True, "verified": True, "clean": True, "locked_by": by, "locked_at": ts, "register_id": rid}
+    await db.bank_accounts.update_one({"id": account_id}, {"$set": {"opening_balance": new, "balance": r2(amount + after), "updated_at": ts}})
+    await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "action": "opening_balance_locked", "actor": by, "at": ts, "target_kind": "bank_account", "target_id": account_id,
+                                           "target_label": acct["nickname"], "changes": {"opening": amount, "as_of": as_of, "replaced_balance": old}})
+    return new
 
 
 async def reverse(db, kind: str, ref: str, by: str, reason: str) -> int:
@@ -182,7 +196,7 @@ def build(db, get_user) -> APIRouter:
         from recurring import refresh as recurring_refresh  # noqa: PLC0415
         await recurring_refresh(db)
         acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0})
-        rows = await db[REG].find({"account_id": account_id}, {"_id": 0, "key": 0}).sort("at", -1).to_list(300)
+        rows = await db[REG].find({"account_id": account_id, "archived": {"$ne": True}}, {"_id": 0, "key": 0}).sort("at", -1).to_list(300)
         return {"account": acct, "rows": rows}
 
     @r.get("/split-preview")
