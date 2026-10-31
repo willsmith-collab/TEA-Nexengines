@@ -17,7 +17,7 @@ PMC = [
     ("andrew.m@theexchangealliance.com", "Andrew", "McDonald, J.D.", "PMC Lead", "Legal, Residential & Logistics", "The Exchange Alliance"),
 ]
 MID = 15
-VERSION = 4
+VERSION = 5
 # key, lender, account ref, amount, due day, exhibit, minimum payment, current balance, auto-pay (True / False / None = not recorded)
 DEBTS = [
     ("fnbo-2832", "FNBO Credit Line", "...2832", 450.75, 4, "A", False, 17965.54, None),
@@ -123,7 +123,8 @@ async def _status(db) -> dict:
             "distributions": await db.fin_settings.find_one({"key": "pmc_distributions"}, {"_id": 0}),
             "debt_bills": await db.bills.count_documents({"category": "debt_service"}),
             "monthly_total": {x: round(sum(d["amount"] for d in debts if d["exhibit"] == x), 2) for x in ("A", "B")},
-            "balance_total": {x: round(sum(d.get("current_balance") or 0 for d in debts if d["exhibit"] == x), 2) for x in ("A", "B")}}
+            "balance_total": {x: round(sum(d.get("current_balance") or 0 for d in debts if d["exhibit"] == x), 2) for x in ("A", "B")},
+            "overhead_total": round(sum(o["amount"] for o in await db.fin_recurring_overhead.find({"active": True}, {"_id": 0, "amount": 1}).to_list(100)), 2)}
 
 
 async def run(db, user: dict) -> dict:
@@ -162,6 +163,9 @@ async def run(db, user: dict) -> dict:
     await ensure_petty(db, by)
     sync = await sync_debts(db, by)
     made = await ensure_debt_bills(db)
+    from recurring import ensure_overhead_bills, sync_overhead  # noqa: PLC0415
+    sync = {**sync, **await sync_overhead(db, by)}
+    made += await ensure_overhead_bills(db)
     await apply_scheduled_primary(db)
     await db.fin_settings.update_one({"key": KEY}, {"$set": {"version": VERSION, "synced_at": ts, "synced_by": by}, "$setOnInsert": {"key": KEY, "on": True, "at": ts, "by": by}}, upsert=True)
     await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "action": "finance_cutover_2026_11", "actor": by, "at": ts, "target_kind": "finance",

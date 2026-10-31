@@ -3231,6 +3231,8 @@ from closeout import build as build_closeout  # noqa: E402
 api.include_router(build_closeout(db, get_current_user))  # /api/fin/closeout/*
 from finance_engine.cash_ledger import build as build_cash  # noqa: E402
 api.include_router(build_cash(db, get_current_user))  # /api/fin/cash/*
+from recurring import build as build_recurring  # noqa: E402
+api.include_router(build_recurring(db, get_current_user))  # /api/fin/recurring/*
 api.include_router(build_share_router(db=db, get_current_user=get_current_user))  # /api/admin/share-links + /api/share/*
 
 # Mount Documents router (file upload + object storage) — init storage once on load

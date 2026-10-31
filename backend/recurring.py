@@ -1,0 +1,188 @@
+"""Recurring Operating Overhead / Fleet & Facilities: 12 approved monthly charges paid from TEA-First Reliance ...1403 from Nov 2026.
+Kept apart from Exhibit A/B debt service and Kingston Hilton rent escrow. Each month's bill auto-drafts from ...1403 on its due date (Eastern).
+A legacy draft that still hit Citizens during the cutover is recorded as an Operating Reimbursement: the draft out of Citizens plus an exact
+matching transfer ...1403 → Citizens, so the cost lands on ...1403 only once."""
+import calendar
+import uuid
+from datetime import date, datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from cutover import ACCOUNT_ID, START, _months, today_et
+
+REG = "fin_recurring_overhead"
+VERSION = 1
+LABEL = "Operating Overhead / Fleet & Facilities"
+# key, vendor, amount, due day, purpose
+OVERHEAD = [
+    ("google-workspace", "Google Workspace (HOH2)", 230.21, 1, "Enterprise email, drive, user licenses"),
+    ("quickbooks", "Intuit QuickBooks Online", 28.73, 2, "General ledger and corporate accounting"),
+    ("t-mobile", "T-Mobile (PCS SVC)", 300.00, 8, "Organization and fleet mobile lines"),
+    ("hp-instant-ink", "HP Instant Ink", 15.00, 10, "Office printer ink replenishment"),
+    ("usaa", "USAA Insurance", 266.59, 14, "General / commercial vehicle insurance"),
+    ("cloudflare", "Cloudflare", 52.30, 14, "Web DNS, security, and hosting infrastructure"),
+    ("loan-3335-draft", "Loan Acct Ending ...3335 Draft", 733.81, 15, "Monthly recurring loan auto-transfer"),
+    ("domain-com", "Domain.com / Network Solutions", 30.00, 18, "Core domain and web hosting services"),
+    ("resend", "Resend", 20.00, 18, "Transactional system email service"),
+    ("emergent", "Emergent Platform Build & Maintenance", 750.00, 20, "Software development and maintenance"),
+    ("elevenlabs", "ElevenLabs.io", 23.76, 25, "Voice AI and operational tools subscription"),
+    ("dominion-energy", "Dominion Energy (DOMENERGYSC)", 223.36, 29, "Campus natural gas utility service"),
+]
+EXCLUDED = ["Santee Cooper", "The Mini Storage C", "Monday.com", "Walmart+ Membership", "Grand Strand Water & Sewer", "Netflix"]
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def due_on(y: int, m: int, day: int) -> str:
+    return f"{y:04d}-{m:02d}-{min(day, calendar.monthrange(y, m)[1]):02d}"
+
+
+def _next_month() -> str:
+    t = date.fromisoformat(today_et())
+    return f"{t.year + (t.month == 12):04d}-{t.month % 12 + 1:02d}"
+
+
+def _bill_fields(o: dict, y: int, m: int) -> dict:
+    return {"vendor_name": o["vendor"], "amount": o["amount"], "due_date": due_on(y, m, o["due_day"]), "memo": f"{LABEL} · {o['purpose']} · auto-draft from ...1403",
+            "category": "operating_overhead", "classification_label": LABEL, "autopay": True, "default_account_id": ACCOUNT_ID,
+            "recurring": {"frequency": "monthly", "due_day": o["due_day"], "period": f"{y:04d}-{m:02d}"}}
+
+
+async def sync_overhead(db, by: str) -> dict:
+    ts, keys = _now(), [x[0] for x in OVERHEAD]
+    for i, (key, vendor, amt, day, purpose) in enumerate(OVERHEAD):
+        await db[REG].update_one({"key": key}, {"$set": {"vendor": vendor, "amount": amt, "due_day": day, "purpose": purpose, "category": "operating_overhead",
+                                                         "classification_label": LABEL, "pay_from_account_id": ACCOUNT_ID, "autopay": True, "active": True, "order": i,
+                                                         "updated_at": ts, "updated_by": by},
+                                                "$setOnInsert": {"id": str(uuid.uuid4()), "key": key, "starts": START, "created_at": ts, "created_by": by}}, upsert=True)
+    await db[REG].update_many({"key": {"$nin": keys}, "active": True}, {"$set": {"active": False, "removed_at": ts, "removed_by": by}})
+    reg = {o["key"]: o async for o in db[REG].find({"active": True}, {"_id": 0})}
+    async for b in db.bills.find({"category": "operating_overhead", "status": "pending", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "overhead_key": 1, "recurring": 1}):
+        if b["overhead_key"] in reg:
+            y, m = (int(x) for x in b["recurring"]["period"].split("-"))
+            await db.bills.update_one({"id": b["id"]}, {"$set": {**_bill_fields(reg[b["overhead_key"]], y, m), "updated_at": ts}})
+        else:
+            await db.bills.update_one({"id": b["id"]}, {"$set": {"archived": True, "status": "cancelled", "archived_at": ts, "archive_reason": "Not on the approved overhead schedule"}})
+    await db.fin_settings.update_one({"key": "overhead_schedule"}, {"$set": {"key": "overhead_schedule", "version": VERSION, "excluded": EXCLUDED, "synced_at": ts, "synced_by": by,
+                                                                             "monthly_total": round(sum(x[2] for x in OVERHEAD), 2)}}, upsert=True)
+    return {"overhead_items": len(OVERHEAD), "excluded": EXCLUDED}
+
+
+async def ensure_overhead_bills(db) -> int:
+    items = await db[REG].find({"active": True}, {"_id": 0}).to_list(100)
+    made = 0
+    for y, m in _months(_next_month()):
+        for o in items:
+            bid = f"opx-{o['key']}-{y:04d}-{m:02d}"
+            doc = {"id": bid, **_bill_fields(o, y, m), "overhead_key": o["key"], "overhead_id": o["id"], "document_id": None, "contact_id": None, "status": "pending",
+                   "created_at": _now(), "created_by": "recurring-overhead", "updated_at": _now()}
+            r = await db.bills.update_one({"id": bid}, {"$setOnInsert": doc}, upsert=True)
+            made += 1 if r.upserted_id else 0
+    return made
+
+
+async def autopay_due(db) -> int:
+    """Auto-draft every pending overhead bill whose due date has arrived (Eastern) from ...1403."""
+    from finance import settle_bill  # noqa: PLC0415
+    acct = await db.bank_accounts.find_one({"id": ACCOUNT_ID}, {"_id": 0})
+    if not acct:
+        return 0
+    n = 0
+    async for b in db.bills.find({"category": "operating_overhead", "autopay": True, "status": "pending", "archived": {"$ne": True},
+                                  "due_date": {"$lte": today_et(), "$gte": START}}, {"_id": 0}):
+        try:
+            await settle_bill(db, b, acct, "auto-draft", b["due_date"], "Auto-draft", auto=True)
+            n += 1
+        except HTTPException:
+            continue  # paid by someone else in the meantime
+    return n
+
+
+async def refresh(db) -> None:
+    if await db[REG].find_one({"active": True}, {"_id": 1}):
+        await ensure_overhead_bills(db)
+        await autopay_due(db)
+
+
+class ReimburseIn(BaseModel):
+    bill_id: str | None = None
+    amount: float | None = Field(default=None, gt=0)
+    date: str | None = None
+    payee: str | None = None
+    note: str | None = ""
+
+
+def build(db, get_user) -> APIRouter:
+    r = APIRouter(prefix="/fin/recurring", tags=["finance-recurring"])
+
+    def _sa(user):
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Super admins only")
+
+    @r.get("/calendar")
+    async def outflow_calendar(month: str = "2026-11", user=Depends(get_user)):
+        _sa(user)
+        await refresh(db)
+        bills = await db.bills.find({"category": {"$in": ["debt_service", "operating_overhead"]}, "recurring.period": month, "archived": {"$ne": True}},
+                                    {"_id": 0, "id": 1, "vendor_name": 1, "amount": 1, "due_date": 1, "category": 1, "exhibit": 1, "exhibit_label": 1, "status": 1,
+                                     "autopay": 1, "paid_from_account_id": 1, "reimbursement": 1}).sort([("due_date", 1), ("category", 1), ("vendor_name", 1)]).to_list(200)
+        days, run = {}, 0.0
+        for b in bills:
+            days.setdefault(b["due_date"], []).append(b)
+        out = []
+        for d, items in days.items():
+            tot = round(sum(x["amount"] for x in items), 2)
+            run = round(run + tot, 2)
+            out.append({"date": d, "items": items, "total": tot, "cumulative": run})
+        tot = lambda cat, ex=None: round(sum(b["amount"] for b in bills if b["category"] == cat and (ex is None or b.get("exhibit") == ex)), 2)  # noqa: E731
+        acct = await db.bank_accounts.find_one({"id": ACCOUNT_ID}, {"_id": 0, "balance": 1})
+        return {"month": month, "days": out, "totals": {"debt_service": tot("debt_service"), "exhibit_a": tot("debt_service", "A"), "exhibit_b": tot("debt_service", "B"),
+                                                         "operating_overhead": tot("operating_overhead"), "all": round(run, 2)},
+                "account_balance": (acct or {}).get("balance"), "excluded": EXCLUDED}
+
+    @r.post("/reimburse")
+    async def reimburse(body: ReimburseIn, user=Depends(get_user)):
+        """A legacy draft hit Citizens: record it there, then move the exact amount ...1403 → Citizens."""
+        _sa(user)
+        from finance import settle_bill  # noqa: PLC0415
+        from finance_engine.cash_ledger import et_day, post, reverse, transfer  # noqa: PLC0415
+        by, day = user.get("email"), body.date or et_day()
+        cz = await db.bank_accounts.find_one({"retained_for": {"$exists": True}}, {"_id": 0})
+        if not cz:
+            raise HTTPException(status_code=409, detail="No legacy Citizens account is set up for reconciliation")
+        ref = body.bill_id or str(uuid.uuid4())
+        if body.bill_id:
+            b = await db.bills.find_one({"id": body.bill_id}, {"_id": 0})
+            if not b or b.get("category") not in ("debt_service", "operating_overhead"):
+                raise HTTPException(status_code=404, detail="Recurring bill not found")
+            if b.get("reimbursement"):
+                raise HTTPException(status_code=409, detail="This bill is already recorded as an operating reimbursement")
+            amount = b["amount"]
+            if b.get("status") == "paid":
+                if b.get("paid_from_account_id") == ACCOUNT_ID:  # it was auto-drafted from ...1403 — undo that first so ...1403 is charged once
+                    await reverse(db, "bill_payment", b["id"], by, "draft actually hit Citizens")
+                await post(db, cz["id"], -amount, "legacy_draft", b["id"], f"Legacy draft hit {cz['nickname']} · {b['vendor_name']}", by, day, auto=False)
+                await db.bills.update_one({"id": b["id"]}, {"$set": {"paid_from_account_id": cz["id"], "paid_at": day}})
+                if b.get("transaction_id"):
+                    await db.fin_bank_transactions.update_one({"id": b["transaction_id"]}, {"$set": {"bank_account_id": cz["id"], "account": cz["nickname"], "date": day}})
+            else:
+                await settle_bill(db, b, cz, by, day, "Legacy draft · Citizens")
+            payee = b["vendor_name"]
+        else:
+            if not body.amount or not (body.payee or "").strip():
+                raise HTTPException(status_code=422, detail="Enter the amount and who the draft paid")
+            amount, payee = round(body.amount, 2), body.payee.strip()
+            await post(db, cz["id"], -amount, "legacy_draft", ref, f"Legacy draft hit {cz['nickname']} · {payee}", by, day, auto=False)
+        rows = await transfer(db, ACCOUNT_ID, cz["id"], amount, "operating_reimbursement", ref,
+                              f"Operating reimbursement · {payee} draft on {cz['nickname']} covered by TEA-First Reliance ...1403", by)
+        info = {"amount": amount, "payee": payee, "date": day, "by": by, "at": _now(), "note": (body.note or "").strip(), "from": ACCOUNT_ID, "to": cz["id"]}
+        if body.bill_id:
+            await db.bills.update_one({"id": body.bill_id}, {"$set": {"reimbursement": info}})
+        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "action": "operating_reimbursement", "actor": by, "at": info["at"], "target_kind": "finance",
+                                               "target_id": ref, "target_label": payee, "changes": info})
+        return {**info, "rows": rows}
+
+    return r

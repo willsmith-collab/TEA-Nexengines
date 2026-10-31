@@ -1141,3 +1141,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Safety floor (`floor_split`): if G − (rent + CM due) < 30% G → 35% / 35% / 30%; a full week is exactly 35% even if CM goes above $125. Used by waterfall.allocate/breaks, paychecks_owed.default_split and the StaffLogPaycheck auto-fill. Short-week shortfall stays owed on the dues board (Line of Credit).
 - Close-out payout: POST /api/fin/closeout/{month}/payout/{partner_id}. The first payout moves the pool ($2,805) from Citizens into 1403 once. Each payout: 1403 −701.25, a fin_distributions row (kind operational), share marked paid; the claim is rolled back on failure.
 - UI: CashLedger.jsx card (registers + Replenish + $350/$600 samples) on the Bills page; Record payout buttons on the Closeout card. iteration_277: 100%.
+
+## 2026-10-31 · Recurring Operating Overhead / Fleet & Facilities (12 items, $2,673.76/mo)
+- `backend/recurring.py`: registry `fin_recurring_overhead`; bills `opx-{key}-{YYYY-MM}`, category `operating_overhead`, autopay, from ...1403. Due days are clamped to the end of the month. Excluded list (Santee Cooper, Mini Storage C, Monday.com, Walmart+, Grand Strand Water & Sewer, Netflix) is stored in fin_settings `overhead_schedule`.
+- `refresh()` (called on GET bills / bank-accounts / cash register / calendar) creates the bills and auto-drafts any pending overhead bill whose due date (ET) ≥ 2026-11-01 has arrived, via `finance.settle_bill` (shared with pay_bill). It is lazy: postings are dated the due date.
+- POST /api/fin/recurring/reimburse {bill_id | amount+payee, date}: posts the legacy draft out of Citizens (if the bill was auto-drafted from 1403, that is reversed first), then transfers 1403 → Citizens for the same amount. Once per bill.
+- GET /api/fin/recurring/calendar?month=2026-11 → Nov total $9,941.80 (debt $7,268.04 + overhead $2,673.76). UI: OutflowCalendar.jsx + "Record as Operating Reimbursement" button on recurring bill rows. Cutover VERSION 5 also syncs overhead.
+- The Citizens account in the data shows last4 7891, not 5039 (user said ...5039) — not changed.

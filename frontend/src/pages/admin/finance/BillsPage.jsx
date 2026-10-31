@@ -3,6 +3,7 @@ import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import FinanceLayout, { fmtUsd } from "./FinanceLayout";
 import { CutoverCard, ExhibitPill } from "./Cutover";
 import { CashLedgerCard } from "./CashLedger";
+import { OutflowCalendar, ReimburseButton } from "./OutflowCalendar";
 import {
   Plus, Loader2, Trash2, Building2, Landmark, Wallet, Receipt,
   AlertTriangle, CheckCircle2, DollarSign, Star, StarOff,
@@ -234,6 +235,7 @@ const BillsPage = () => {
       {/* ── SUMMARY STRIP ── */}
       <CutoverCard onDone={load} />
       <CashLedgerCard onChange={load} />
+      <OutflowCalendar reloadKey={bills.length} />
       <div className="grid md:grid-cols-4 gap-3 mb-6" data-testid="bills-summary">
         <SummaryCard label="Pending bills"    value={summary.pending_count}                     tone="amber"   Icon={Receipt} />
         <SummaryCard label="Pending total"    value={fmtUsd(summary.pending_total)}             tone="silver"  Icon={DollarSign} />
@@ -372,6 +374,7 @@ const BillsPage = () => {
                         {bill.status === "paid" && (
                           <span className="mono-body text-[10px] text-emerald-300 mr-2">Paid {bill.paid_at}</span>
                         )}
+                        <ReimburseButton bill={bill} onDone={load} />
                         {user?.is_partner && (
                           <>
                             <button onClick={() => openEditBill(bill)} className="text-nex-chrome hover:text-nex-gold mr-3" data-testid={`edit-bill-${bill.id}`} title="Edit"><Pencil size={14} /></button>

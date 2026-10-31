@@ -53,6 +53,8 @@ async def post(db, account_id: str, amount: float, kind: str, ref: str, memo: st
     acct = await db.bank_accounts.find_one_and_update({"id": account_id}, {"$inc": {"balance": amount}, "$set": {"updated_at": _now()}},
                                                       projection={"_id": 0, "balance": 1}, return_document=True)
     row["balance_after"] = r2(acct["balance"])
+    if row["balance_after"] != acct["balance"]:
+        await db.bank_accounts.update_one({"id": account_id}, {"$inc": {"balance": row["balance_after"] - acct["balance"]}})
     await db[REG].update_one({"id": row["id"]}, {"$set": {"balance_after": row["balance_after"]}})
     return row
 
@@ -164,6 +166,8 @@ def build(db, get_user) -> APIRouter:
     @r.get("/register")
     async def register(account_id: str = OPERATING, user=Depends(get_user)):
         _sa(user)
+        from recurring import refresh as recurring_refresh  # noqa: PLC0415
+        await recurring_refresh(db)
         acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0})
         rows = await db[REG].find({"account_id": account_id}, {"_id": 0, "key": 0}).sort("at", -1).to_list(300)
         return {"account": acct, "rows": rows}

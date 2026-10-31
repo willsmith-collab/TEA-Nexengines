@@ -935,6 +935,8 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
     async def list_bank_accounts(_=Depends(get_current_user)):
         from cutover import apply_scheduled_primary  # noqa: PLC0415
         await apply_scheduled_primary(db)
+        from recurring import refresh as recurring_refresh  # noqa: PLC0415
+        await recurring_refresh(db)
         docs = await db.bank_accounts.find({}, {"_id": 0}).sort([("is_primary", -1), ("nickname", 1)]).to_list(length=100)
         return {"items": docs}
 
@@ -1030,6 +1032,8 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
     ):
         from cutover import ensure_debt_bills  # noqa: PLC0415
         await ensure_debt_bills(db)
+        from recurring import refresh as recurring_refresh  # noqa: PLC0415
+        await recurring_refresh(db)
         q: dict = {}
         if status:
             q["status"] = status
@@ -1182,48 +1186,35 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             raise HTTPException(status_code=404, detail="Bank account not found")
 
         paid_at = (payload.paid_at or _now_iso()[:10])
-        from finance_engine.cash_ledger import post as cash_post  # noqa: PLC0415
-        await cash_post(db, acct["id"], -amount, "bill_payment", bill_id, f"Bill paid · {bill['vendor_name']}" + (" · debt service" if bill.get("category") == "debt_service" else ""),
-                        current["email"], paid_at, auto=False, extra={"bill_id": bill_id})
-        # Write the corresponding ledger entry
-        tx = await _upsert_transaction(db, {
-            "external_id": None,
-            "source": "bill_pay",
-            "amount": amount,
-            "direction": "out",
-            "date": paid_at,
-            "name": f"Bill · {bill['vendor_name']}",
-            "category": "debt_service" if bill.get("category") == "debt_service" else "other_expense",
-            "account": acct["nickname"],
-            "bank_account_id": acct["id"],
-            "bill_id": bill_id,
-            "pending": False,
-            "removed": False,
-            "raw": None,
-        })
-        # Mark the bill paid
-        await db.bills.update_one(
-            {"id": bill_id},
-            {"$set": {
-                "status": "paid",
-                "paid_at": paid_at,
-                "paid_by": current["email"],
-                "paid_from_account_id": acct["id"],
-                "reference": (payload.reference or "").strip(),
-                "transaction_id": tx.get("id"),
-                "updated_at": _now_iso(),
-            }},
-        )
-        # Sync the Doc Center invoice status if linked
-        if bill.get("document_id"):
-            await db.documents.update_one(
-                {"id": bill["document_id"]},
-                {"$set": {"invoice_status": "paid", "invoice_status_updated_at": _now_iso(),
-                          "invoice_status_updated_by": current["email"]}},
-            )
+        tx = await settle_bill(db, bill, acct, current["email"], paid_at, payload.reference)
         return {"success": True, "transaction_id": tx.get("id")}
 
     return router
+
+
+BILL_CATEGORIES = {"debt_service": "debt service", "operating_overhead": "operating overhead"}
+
+
+async def settle_bill(db, bill: dict, acct: dict, by: str, paid_at: str, reference: Optional[str] = None, auto: bool = False) -> dict:
+    """Pay a bill from one bank account: cash register + balance, finance transaction, bill marked paid, Doc Center synced."""
+    amount = float(bill["amount"])
+    cat = bill.get("category") if bill.get("category") in BILL_CATEGORIES else None
+    claim = await db.bills.update_one({"id": bill["id"], "status": {"$ne": "paid"}}, {"$set": {"status": "paid", "paid_at": paid_at, "paid_by": by, "paid_from_account_id": acct["id"],
+                                                                                           "reference": (reference or "").strip(), "auto_paid": auto, "updated_at": _now_iso()}})
+    if not claim.modified_count:
+        raise HTTPException(status_code=400, detail="Bill already paid")
+    from finance_engine.cash_ledger import post as cash_post  # noqa: PLC0415
+    await cash_post(db, acct["id"], -amount, "bill_payment", bill["id"], f"{'Auto-draft' if auto else 'Bill paid'} · {bill['vendor_name']}" + (f" · {BILL_CATEGORIES[cat]}" if cat else ""),
+                    by, paid_at, auto=False, extra={"bill_id": bill["id"], "category": cat})
+    tx = await _upsert_transaction(db, {
+        "external_id": None, "source": "bill_pay", "amount": amount, "direction": "out", "date": paid_at, "name": f"Bill · {bill['vendor_name']}",
+        "category": cat or "other_expense", "account": acct["nickname"], "bank_account_id": acct["id"], "bill_id": bill["id"],
+        "pending": False, "removed": False, "raw": None,
+    })
+    await db.bills.update_one({"id": bill["id"]}, {"$set": {"transaction_id": tx.get("id")}})
+    if bill.get("document_id"):
+        await db.documents.update_one({"id": bill["document_id"]}, {"$set": {"invoice_status": "paid", "invoice_status_updated_at": _now_iso(), "invoice_status_updated_by": by}})
+    return tx
 
 
 async def migrate_legacy_expense_categories(db):

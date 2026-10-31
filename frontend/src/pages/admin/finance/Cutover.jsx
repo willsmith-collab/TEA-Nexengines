@@ -8,6 +8,8 @@ export const ExhibitPill = ({ bill }) => bill.exhibit ? (
   <span data-testid={`bill-exhibit-${bill.id}`} className={`mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 ${bill.exhibit === "A" ? "bg-sky-500/15 text-sky-300" : "bg-amber-500/15 text-amber-300"}`}>
     {bill.exhibit_label}{bill.amount_needed ? " · amount needed" : ""}{bill.autopay === true ? " · auto-pay" : bill.autopay === false ? " · manual" : ""}
   </span>
+) : bill.classification_label ? (
+  <span data-testid={`bill-class-${bill.id}`} className="mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 bg-teal-500/15 text-teal-300">{bill.classification_label} · auto-draft</span>
 ) : null;
 
 export const CutoverCard = ({ onDone }) => {
@@ -29,7 +31,7 @@ export const CutoverCard = ({ onDone }) => {
     <div className="card-industrial p-4 mb-6 flex flex-wrap items-center gap-3 text-sm" data-testid="cutover-done">
       <CheckCircle2 size={16} className="text-emerald-400" />
       <span>Nov 1, 2026 cutover is set up: TEA-First Reliance ...1403 {s.account?.is_primary ? "is the primary account" : "becomes primary on Nov 1"} · {s.pmc_partners.length} PMC partners · {s.debts.length} debts</span>
-      <span className="text-nex-muted text-xs">Exhibit A {fmtUsd(s.monthly_total.A)}/mo · Exhibit B {fmtUsd(s.monthly_total.B)}/mo</span>
+      <span className="text-nex-muted text-xs">Exhibit A {fmtUsd(s.monthly_total.A)}/mo · Exhibit B {fmtUsd(s.monthly_total.B)}/mo · Operating overhead {fmtUsd(s.overhead_total || 0)}/mo</span>
       <span className="text-nex-muted text-xs" data-testid="cutover-balance-total">Balances: A {fmtUsd(s.balance_total.A)} · B {fmtUsd(s.balance_total.B)} · Total {fmtUsd(s.balance_total.A + s.balance_total.B)}</span>
     </div>
   );
