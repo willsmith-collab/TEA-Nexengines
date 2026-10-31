@@ -45,6 +45,18 @@ async def rent_waiting(f: str, t: str) -> dict:
     return {"waiting": round(sum(x["amount"] for x in w), 2), "count": len(w)}
 
 
+async def claim_outstanding_check(db, amount: float, payment_id: str, by: str) -> dict | None:
+    """A payment matching a check already taken out of an account's locked opening balance is that check — never deduct it twice."""
+    acct = await db.bank_accounts.find_one({"opening_balance.detail.outstanding_checks": {"$elemMatch": {"amount": round(amount, 2), "recorded": None}}}, {"_id": 0, "id": 1, "nickname": 1, "last4": 1, "opening_balance": 1})
+    if not acct:
+        return None
+    checks = acct["opening_balance"]["detail"]["outstanding_checks"]
+    i = next(i for i, c in enumerate(checks) if c["amount"] == round(amount, 2) and not c.get("recorded"))
+    r = await db.bank_accounts.update_one({"id": acct["id"], f"opening_balance.detail.outstanding_checks.{i}.recorded": None},
+                                          {"$set": {f"opening_balance.detail.outstanding_checks.{i}.recorded": {"payment_id": payment_id, "by": by, "at": now()}}})
+    return {"account_id": acct["id"], "account": f"{acct['nickname']} ...{acct.get('last4')}", "index": i, "memo": checks[i].get("memo")} if r.modified_count else None
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/landlord/pay", tags=["finance-landlord"])
 
@@ -90,6 +102,11 @@ def build(db, get_user) -> APIRouter:
                "memo": (body.memo or "").strip() or None, "resident_id": None, "created_at": now(), "created_by": actor(user)}
         await db[COLL].insert_one(doc)
         await db.fin_audit_log.insert_one({"id": new_id(), "action": "landlord_payment", "by": actor(user), "at": now(), "payment_id": doc["id"], "amount": doc["amount"]})
+        match = await claim_outstanding_check(db, doc["amount"], doc["id"], user.get("email"))
+        if match:
+            await db[COLL].update_one({"id": doc["id"]}, {"$set": {"outstanding_check": match}})
+            return {"ok": True, "payment": _view(doc), "owed": await owed(user),
+                    "notice": f"Matched the outstanding {match['memo'] or 'check'} already taken out of {match['account']}'s opening balance — not deducted again"}
         from .cash_ledger import OPERATING, post as cash_post  # noqa: PLC0415
         await cash_post(db, OPERATING, -doc["amount"], "landlord_escrow", doc["id"], f"Landlord escrow remittance · {payee}", user.get("email"), body.date)
         return {"ok": True, "payment": _view(doc), "owed": await owed(user)}
@@ -104,6 +121,10 @@ def build(db, get_user) -> APIRouter:
         if not res.matched_count:
             raise HTTPException(status_code=404, detail="Payment not found or already voided")
         await db.fin_audit_log.insert_one({"id": new_id(), "action": "landlord_payment_void", "by": actor(user), "at": now(), "payment_id": pid, "reason": body.reason.strip()})
+        pay_doc = await db[COLL].find_one({"id": pid}, {"_id": 0, "outstanding_check": 1})
+        if (pay_doc or {}).get("outstanding_check"):
+            m = pay_doc["outstanding_check"]
+            await db.bank_accounts.update_one({"id": m["account_id"]}, {"$set": {f"opening_balance.detail.outstanding_checks.{m['index']}.recorded": None}})
         from .cash_ledger import reverse as cash_reverse  # noqa: PLC0415
         await cash_reverse(db, "landlord_escrow", pid, user.get("email"), f"landlord payment voided · {body.reason.strip()}")
         return {"ok": True, "owed": await owed(user)}

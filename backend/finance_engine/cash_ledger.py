@@ -76,7 +76,7 @@ async def set_opening(db, account_id: str, amount: float, as_of: str, by: str, l
     if not acct:
         return None
     lock = acct.get("opening_balance") or {}
-    if lock.get("locked") and "previous_balance" not in lock and lock.get("clean") and lock.get("amount") == r2(amount) and lock.get("detail") == detail:
+    if lock.get("locked") and "previous_balance" not in lock and lock.get("clean") and lock.get("amount") == r2(amount) and (lock.get("detail") or {}).get("note") == (detail or {}).get("note"):
         return None  # already locked at this figure; a changed figure in code is an intentional restatement
     ts, amount = _now(), r2(amount)
     old = r2(acct.get("balance") or 0) if not lock.get("locked") else lock.get("previous_balance")

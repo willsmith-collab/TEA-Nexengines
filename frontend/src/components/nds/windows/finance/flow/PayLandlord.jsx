@@ -41,6 +41,7 @@ function PayForm({ d, onSaved, prefill }) {
     try {
       const r = await finApi.post("/landlord/pay", { ...f, amount: Number(f.amount), vendor_id: f.vendor_id || null });
       toast.success(`Recorded ${money(r.payment.amount)} to ${r.payment.payee} · owed now ${money(r.owed.owed_to_landlord)}`);
+      if (r.notice) toast.info(r.notice, { duration: 9000 });
       onSaved();
     } catch (e) { toast.error(finErr(e)); setBusy(false); }
   };
