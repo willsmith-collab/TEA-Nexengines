@@ -17,7 +17,7 @@ PMC = [
     ("andrew.m@theexchangealliance.com", "Andrew", "McDonald, J.D.", "PMC Lead", "Legal, Residential & Logistics", "The Exchange Alliance"),
 ]
 MID = 15
-VERSION = 5
+VERSION = 6
 # key, lender, account ref, amount, due day, exhibit, minimum payment, current balance, auto-pay (True / False / None = not recorded)
 DEBTS = [
     ("fnbo-2832", "FNBO Credit Line", "...2832", 450.75, 4, "A", False, 17965.54, None),
@@ -36,6 +36,8 @@ DEBTS = [
     ("corporate-line", "Active Corporate Line", "", 240.27, 28, "B", True, 7341.09, None),
     ("td-bank-card", "TD Bank Credit Card", "", 100.00, MID, "B", False, 2355.70, None),
 ]
+CITIZENS = {"last4": "5039", "legal_name": "Learning Institute FE LLC", "opening": 4900.00}
+PETTY_OPENING = 1082.00
 EXHIBIT = {"A": "Exhibit A · Founding Debt", "B": "Exhibit B · Active Line"}
 
 
@@ -161,6 +163,12 @@ async def run(db, user: dict) -> dict:
     from finance_engine.cash_ledger import ensure_petty, note_opening  # noqa: PLC0415
     await note_opening(db, ACCOUNT_ID, ACCOUNT["opening_deposit"], ACCOUNT["opened_on"], "Opening deposit · account opened", by)
     await ensure_petty(db, by)
+    from finance_engine.cash_ledger import PETTY, set_opening  # noqa: PLC0415
+    cz = await db.bank_accounts.find_one({"retained_for": {"$exists": True}}, {"_id": 0, "id": 1})
+    if cz:
+        await db.bank_accounts.update_one({"id": cz["id"]}, {"$set": {"last4": CITIZENS["last4"], "legal_name": CITIZENS["legal_name"], "updated_at": ts}})
+        await set_opening(db, cz["id"], CITIZENS["opening"], START, by, "Citizens ...5039 · Learning Institute FE LLC")
+    await set_opening(db, PETTY, PETTY_OPENING, START, by, "Petty Cash Clearing · physical cash on hand")
     sync = await sync_debts(db, by)
     made = await ensure_debt_bills(db)
     from recurring import ensure_overhead_bills, sync_overhead  # noqa: PLC0415

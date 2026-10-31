@@ -967,6 +967,10 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         updates = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
         if not updates:
             return {"success": True}
+        if "balance" in updates:
+            from finance_engine.cash_ledger import protected_account  # noqa: PLC0415
+            if await protected_account(db, account_id):
+                raise HTTPException(status_code=409, detail="This account's balance comes from its cash ledger (locked opening balance + postings) and can't be typed over")
         if updates.get("is_primary"):
             await db.bank_accounts.update_many(
                 {"is_primary": True, "id": {"$ne": account_id}},

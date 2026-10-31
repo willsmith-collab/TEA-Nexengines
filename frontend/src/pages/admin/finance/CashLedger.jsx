@@ -29,7 +29,7 @@ const SplitSample = ({ gross }) => {
 const Register = ({ title, data, testid }) => (
   <div data-testid={testid}>
     <div className="flex justify-between items-baseline mb-1">
-      <span className="mono-label">{title}</span>
+      <span className="mono-label">{title}{data?.account?.opening_balance?.locked && <span className="text-emerald-400 normal-case tracking-normal ml-2" data-testid={`${testid}-opening-locked`}>· opening {fmtUsd(data.account.opening_balance.amount)} locked {data.account.opening_balance.as_of}</span>}</span>
       <span className="serif-head text-xl" data-testid={`${testid}-balance`}>{fmtUsd(data?.account?.balance || 0)}</span>
     </div>
     <div className="max-h-56 overflow-y-auto border border-nex-border/40">
@@ -48,11 +48,16 @@ export const CashLedgerCard = ({ onChange }) => {
   const { user } = useAuth();
   const [op, setOp] = useState(null);
   const [petty, setPetty] = useState(null);
+  const [cz, setCz] = useState(null);
   const [busy, setBusy] = useState(false);
   const sa = user?.role === "super_admin";
   const load = useCallback(() => {
     apiClient.get("/fin/cash/register", { params: { account_id: OPERATING } }).then((r) => setOp(r.data)).catch(() => {});
     apiClient.get("/fin/cash/register", { params: { account_id: PETTY } }).then((r) => setPetty(r.data)).catch(() => {});
+    apiClient.get("/finance/bank-accounts").then((r) => {
+      const c = (r.data.items || []).find((a) => a.retained_for);
+      if (c) apiClient.get("/fin/cash/register", { params: { account_id: c.id } }).then((x) => setCz(x.data));
+    }).catch(() => {});
   }, []);
   useEffect(() => { if (sa) load(); }, [sa, load]);
   if (!sa || !op || !petty) return null;
@@ -73,9 +78,11 @@ export const CashLedgerCard = ({ onChange }) => {
               {short < 0.005 ? "Drawer at $2,000 float" : `Replenish drawer · ${fmtUsd(short)}`}</button>
           : <button type="button" disabled={busy} onClick={() => act("/fin/cash/petty/open", () => "Petty Cash Clearing opened at $2,000.00")} className="tick-btn-primary text-xs !py-2 !px-3" data-testid="petty-open-btn">Open Petty Cash ($2,000 float)</button>}
       </div>
-      <div className="grid lg:grid-cols-2 gap-5">
+      <div className="mb-4 text-sm" data-testid="cash-total">Starting cash across active accounts: <span className="font-semibold">{fmtUsd((op.account?.balance || 0) + (petty.account?.balance || 0) + (cz?.account?.balance || 0))}</span></div>
+      <div className="grid lg:grid-cols-3 gap-5">
         <Register title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" />
-        <Register title="Petty Cash Clearing · imprest $2,000" data={petty} testid="register-petty" />
+        {cz && <Register title={`${cz.account.nickname} ...${cz.account.last4} · ${cz.account.legal_name || "legacy"}`} data={cz} testid="register-citizens" />}
+        <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" />
       </div>
       <div className="mt-5">
         <div className="mono-label mb-2 flex items-center gap-2"><Calculator size={13} /> Paycheck split · Prorated Safety Floor (under $428.57 → 35% Rent · 35% CM · 30% resident)</div>

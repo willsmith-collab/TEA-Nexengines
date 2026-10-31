@@ -69,6 +69,19 @@ async def note_opening(db, account_id: str, amount: float, day: str, memo: str, 
                               "ref": "open", "memo": memo, "date": day, "balance_after": r2(amount), "by": by, "at": f"{day}T12:00:00+00:00"})
 
 
+async def set_opening(db, account_id: str, amount: float, as_of: str, by: str, label: str) -> dict | None:
+    """Lock a verified opening balance: one adjusting register row brings the balance to `amount` as of `as_of`. Never runs twice."""
+    acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0})
+    if not acct or (acct.get("opening_balance") or {}).get("locked"):
+        return None
+    was = r2(acct.get("balance") or 0)
+    row = await post(db, account_id, amount - was, "opening_balance", as_of, f"{label} · verified opening balance ${amount:,.2f} as of {as_of} (ledger showed ${was:,.2f})", by, as_of, auto=False)
+    lock = {"amount": r2(amount), "as_of": as_of, "locked": True, "verified": True, "locked_by": by, "locked_at": _now(), "previous_balance": was,
+            "register_id": (row or {}).get("id")}
+    await db.bank_accounts.update_one({"id": account_id}, {"$set": {"opening_balance": lock}})
+    return lock
+
+
 async def reverse(db, kind: str, ref: str, by: str, reason: str) -> int:
     """Undo every posting for (kind, ref) on any account — used when the source record is voided or reversed."""
     n = 0
