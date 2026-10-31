@@ -17,19 +17,19 @@ PMC = [
     ("andrew.m@theexchangealliance.com", "Andrew", "McDonald, J.D.", "PMC Lead", "Legal, Residential & Logistics", "The Exchange Alliance"),
 ]
 MID = 15
-VERSION = 2
+VERSION = 3
 # key, lender, account ref, amount, due day, exhibit, minimum payment, current balance, auto-pay (True / False / None = not recorded)
 DEBTS = [
-    ("fnbo-2832", "FNBO Credit Line", "...2832", 450.75, 4, "A", False, None, None),
-    ("amex-loan-51001", "Personal Loan (Amex)", "...51001", 650.32, 7, "A", False, None, None),
+    ("fnbo-2832", "FNBO Credit Line", "...2832", 450.75, 4, "A", False, 17965.54, None),
+    ("amex-loan-51001", "Personal Loan (Amex)", "...51001", 650.32, 7, "A", False, 7064.88, True),
     ("best-egg-6617", "Best Egg Loan", "...6617", 939.05, 10, "A", False, 23585.63, True),
-    ("upgrade", "Upgrade, Inc. Loan", "", 946.67, MID, "A", False, None, None),
-    ("prosper", "Prosper Marketplace Loan", "", 851.61, MID, "A", False, None, None),
-    ("upstart", "Upstart Network Loan", "", 579.33, MID, "A", False, None, None),
-    ("airbnb-construction", "Airbnb Construction Loan", "", 577.05, MID, "A", False, None, None),
-    ("lendmark", "Lendmark Financial Loan", "", 397.86, MID, "A", False, None, None),
-    ("reprise", "Reprise Financial Loan", "", 296.16, MID, "A", False, None, None),
-    ("discover-3333", "Discover Loan", "...3333", 820.68, 27, "A", False, None, None),
+    ("upgrade", "Upgrade, Inc. Loan", "", 946.67, MID, "A", False, 7179.49, None),
+    ("prosper", "Prosper Marketplace Loan", "", 851.61, MID, "A", False, 19254.77, None),
+    ("upstart", "Upstart Network Loan", "", 579.33, MID, "A", False, 21258.35, None),
+    ("airbnb-construction", "Airbnb Construction Loan", "", 577.05, MID, "A", False, 7061.25, None),
+    ("lendmark", "Lendmark Financial Loan", "", 397.86, MID, "A", False, 6852.00, None),
+    ("reprise", "Reprise Financial Loan", "", 296.16, MID, "A", False, 8345.25, None),
+    ("discover-3333", "Discover Personal Loan", "...3333", 820.68, 27, "A", False, 23430.43, None),
     ("best-egg-card-6311", "Best Egg Credit Card", "...6311", 54.78, 22, "B", True, 1361.88, False),
     ("capital-one-0842", "Capital One Quicksilver", "...0842", 41.00, MID, "B", True, 1320.17, None),
     ("marriott-amex-41005", "Marriott Bonvoy Amex", "...41005", 322.51, 5, "B", True, 9659.32, None),

@@ -30,6 +30,7 @@ export const CutoverCard = ({ onDone }) => {
       <CheckCircle2 size={16} className="text-emerald-400" />
       <span>Nov 1, 2026 cutover is set up: TEA-First Reliance ...1403 {s.account?.is_primary ? "is the primary account" : "becomes primary on Nov 1"} · {s.pmc_partners.length} PMC partners · {s.debts.length} debts</span>
       <span className="text-nex-muted text-xs">Exhibit A {fmtUsd(s.monthly_total.A)}/mo · Exhibit B {fmtUsd(s.monthly_total.B)}/mo</span>
+      <span className="text-nex-muted text-xs" data-testid="cutover-balance-total">Balances: A {fmtUsd(s.balance_total.A)} · B {fmtUsd(s.balance_total.B)} · Total {fmtUsd(s.balance_total.A + s.balance_total.B)}</span>
     </div>
   );
   return (
