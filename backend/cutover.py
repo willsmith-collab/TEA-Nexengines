@@ -186,18 +186,12 @@ async def run(db, user: dict) -> dict:
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/cutover", tags=["finance-cutover"])
 
-    def _sa(user):
-        if user.get("role") != "super_admin":
-            raise HTTPException(status_code=403, detail="Super admins only")
-
     @r.get("/2026-11")
-    async def status(user=Depends(get_user)):
-        _sa(user)
+    async def status(user=Depends(get_user)):  # noqa: ARG001 — Debt card checked by card_access.enforce
         return await _status(db)
 
     @r.post("/2026-11/run")
     async def go(user=Depends(get_user)):
-        _sa(user)
         return await run(db, user)
 
     return r

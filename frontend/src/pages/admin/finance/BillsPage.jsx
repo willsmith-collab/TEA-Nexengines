@@ -4,6 +4,7 @@ import FinanceLayout, { fmtUsd } from "./FinanceLayout";
 import { CutoverCard, ExhibitPill } from "./Cutover";
 import { CashLedgerCard } from "./CashLedger";
 import { OutflowCalendar, ReimburseButton } from "./OutflowCalendar";
+import { BANK_CARD, DEBT_CARD, canEditCard } from "@/lib/placement";
 import {
   Plus, Loader2, Trash2, Building2, Landmark, Wallet, Receipt,
   AlertTriangle, CheckCircle2, DollarSign, Star, StarOff,
@@ -13,8 +14,10 @@ import { toast } from "sonner";
 
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
-const BillsPage = () => {
+const BillsPage = ({ view }) => {
   const { user } = useAuth();
+  const bank = view !== "debt" && canEditCard(user, BANK_CARD);
+  const debt = view !== "bank" && canEditCard(user, DEBT_CARD);
   const [accounts, setAccounts] = useState([]);
   const [bills, setBills] = useState([]);
   const [summary, setSummary] = useState({ pending_count: 0, pending_total: 0, overdue_count: 0, paid_this_month: 0 });
@@ -60,15 +63,15 @@ const BillsPage = () => {
       if (statusFilter) params.set("status", statusFilter);
       if (showBillsArchived) params.set("include_archived", "true");
       const [a, b] = await Promise.all([
-        apiClient.get("/finance/bank-accounts"),
-        apiClient.get(`/finance/bills?${params.toString()}`),
+        bank || debt ? apiClient.get("/finance/bank-accounts") : { data: { items: [] } },
+        debt ? apiClient.get(`/finance/bills?${params.toString()}`) : { data: { items: [], summary } },
       ]);
       setAccounts(a.data.items);
       setBills(b.data.items);
       setSummary(b.data.summary);
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setLoading(false); }
-  }, [statusFilter, showBillsArchived]);
+  }, [statusFilter, showBillsArchived, bank, debt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { load(); }, [load]);
 
@@ -217,34 +220,34 @@ const BillsPage = () => {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
         <div>
           <div className="mono-label mb-2">// ACCOUNTS PAYABLE</div>
-          <h1 className="serif-head text-3xl">Bills &amp; Banking</h1>
+          <h1 className="serif-head text-3xl" data-testid="bills-page-title">{view === "bank" ? "Bank" : view === "debt" ? "Debt" : <>Bills &amp; Banking</>}</h1>
           <p className="text-nex-chrome mt-1 text-sm">
-            Track every bill, pay from your bank, keep the ledger tight. Bills of $1,000+ require a partner to pay.
+            {view === "bank" ? "Bank accounts, balances, deposits and Petty Cash." : "Track every bill, pay from your bank, keep the ledger tight. Bills of $1,000+ require a partner to pay."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button onClick={() => setShowAddAcct(true)} className="tick-btn-secondary text-xs !py-2 !px-3" data-testid="add-account-btn">
+          {bank && <button onClick={() => setShowAddAcct(true)} className="tick-btn-secondary text-xs !py-2 !px-3" data-testid="add-account-btn">
             <Landmark size={13} /> Add bank account
-          </button>
-          <button onClick={() => setShowAddBill(true)} className="tick-btn-primary text-xs !py-2 !px-3" data-testid="add-bill-btn">
+          </button>}
+          {debt && <button onClick={() => setShowAddBill(true)} className="tick-btn-primary text-xs !py-2 !px-3" data-testid="add-bill-btn">
             <Plus size={13} /> New bill
-          </button>
+          </button>}
         </div>
       </div>
 
-      {/* ── SUMMARY STRIP ── */}
-      <CutoverCard onDone={load} />
-      <CashLedgerCard onChange={load} />
-      <OutflowCalendar reloadKey={bills.length} />
-      <div className="grid md:grid-cols-4 gap-3 mb-6" data-testid="bills-summary">
+      {!bank && !debt && <div className="card-industrial p-6 text-sm text-nex-chrome" data-testid="bills-no-access">You don't have access to this card. Ask a super admin to turn it on in Roles.</div>}
+      {debt && <CutoverCard onDone={load} />}
+      {bank && <CashLedgerCard onChange={load} />}
+      {debt && <OutflowCalendar reloadKey={bills.length} />}
+      {debt && <div className="grid md:grid-cols-4 gap-3 mb-6" data-testid="bills-summary">
         <SummaryCard label="Pending bills"    value={summary.pending_count}                     tone="amber"   Icon={Receipt} />
         <SummaryCard label="Pending total"    value={fmtUsd(summary.pending_total)}             tone="silver"  Icon={DollarSign} />
         <SummaryCard label="Overdue"          value={summary.overdue_count}                     tone={summary.overdue_count ? "red" : "silver"} Icon={AlertTriangle} />
         <SummaryCard label="Paid this month"  value={fmtUsd(summary.paid_this_month)}           tone="emerald" Icon={CheckCircle2} />
-      </div>
+      </div>}
 
       {/* ── BANK ACCOUNTS ── */}
-      <div className="mb-8">
+      {bank && <div className="mb-8">
         <div className="mono-label mb-3 flex items-center gap-2">
           <Wallet size={12} /> BANK ACCOUNTS
         </div>
@@ -291,10 +294,10 @@ const BillsPage = () => {
             ))}
           </div>
         )}
-      </div>
+      </div>}
 
       {/* ── BILLS ── */}
-      <div>
+      {debt && <div>
         <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div className="mono-label flex items-center gap-2">
             <Receipt size={12} /> BILLS
@@ -397,7 +400,7 @@ const BillsPage = () => {
             </div>
           )}
         </div>
-      </div>
+      </div>}
 
       {/* ── ADD ACCOUNT MODAL ── */}
       {showAddAcct && (

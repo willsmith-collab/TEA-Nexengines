@@ -137,6 +137,8 @@ const AppRoutes = () => {
           <Route path="/admin/finance/transactions" element={<ProtectedRoute><FinanceTransactions /></ProtectedRoute>} />
           <Route path="/admin/finance/expenses" element={<ProtectedRoute><FinanceExpenses /></ProtectedRoute>} />
           <Route path="/admin/finance/bills" element={<ProtectedRoute><FinanceBills /></ProtectedRoute>} />
+          <Route path="/admin/finance/bank" element={<ProtectedRoute><FinanceBills view="bank" /></ProtectedRoute>} />
+          <Route path="/admin/finance/debt" element={<ProtectedRoute><FinanceBills view="debt" /></ProtectedRoute>} />
           <Route path="/admin/finance/distributions" element={<ProtectedRoute><FinanceDistributions /></ProtectedRoute>} />
           <Route path="/admin/finance/forecast" element={<ProtectedRoute><FinanceForecast /></ProtectedRoute>} />
           <Route path="/admin/finance/reports" element={<ProtectedRoute><FinanceReports /></ProtectedRoute>} />

@@ -25,7 +25,8 @@ const CONSOLE_LINKS = [
   ["/admin/labels", "tag", "Labels Editor", "Every UI string in one place"],
   ["/admin/settings", "key-round", "PIN & Security", "Set your admin PIN"],
   ["/admin/contract-vendors", "hard-hat", "Contract Vendors", "Invite vendors · assign their workers · review hours & invoices"],
-  ["/admin/finance/bills", "landmark", "Debt Schedule & Bank Accounts", "Super Admin · Nov 1 cutover · Exhibit A / B debts · TEA-First Reliance ...1403", true, "finance_engine"],
+  ["/admin/finance/bank", "landmark", "Bank", "TEA-First Reliance ...1403 · Citizens ...5039 · Petty Cash · deposits", false, "finance_engine"],
+  ["/admin/finance/debt", "receipt", "Debt", "Nov 1 cutover · Exhibit A / B debt schedule · bills · monthly outflows", false, "finance_engine"],
   ["/admin/finance/distributions", "pie-chart", "Month-End Close-out & Distributions", "Super Admin · October close-out · PMC 25% shares · Nov 1 opening ledger", true, "finance_engine"],
 ];
 
@@ -35,6 +36,11 @@ export const CONSOLE_CAPS = CONSOLE_LINKS.map(([to, icon, label, desc, sa, verti
 }));
 
 export const isSuperAdminUser = (u) => u?.role === "super_admin" || !!u?.is_super_admin;
+
+export const BANK_CARD = "sys_admin_finance_bank";
+export const DEBT_CARD = "sys_admin_finance_debt";
+export const SPECIAL_CARDS = [BANK_CARD, DEBT_CARD];
+export const canEditCard = (u, id) => isSuperAdminUser(u) || u?.card_access?.[id] === "edit";
 
 // Pop action for a card — honours attached quick forms from the owner card config.
 export const capAction = (cap, cfg) => {

@@ -3,7 +3,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import { Plus, Trash2, Users } from "lucide-react";
 import { errMsg, pretty } from "@/lib/residentApi";
-import { usePlacedItems } from "@/lib/placement";
+import { SPECIAL_CARDS, usePlacedItems } from "@/lib/placement";
 import { Switch } from "@/components/ui/switch";
 
 const BASE = `${process.env.REACT_APP_BACKEND_URL}/api/roles`;
@@ -32,8 +32,22 @@ function Perms({ role, catalog, save }) {
   );
 }
 
+function Grants({ role, specials, save }) {
+  const on = role.special_cards || [];
+  const toggle = (id, v) => save({ special_cards: v ? [...on, id] : on.filter((x) => x !== id) });
+  return (
+    <div className={box} data-testid={`role-grants-${role.id}`}><div className={head}>Bank &amp; Debt access (off unless you turn it on)</div>
+      {specials.map((c) => (
+        <label key={c.id} className="flex items-start gap-3 text-sm cursor-pointer">
+          <Switch checked={on.includes(c.id)} onCheckedChange={(v) => toggle(c.id, v)} data-testid={`role-grant-${role.id}-${c.id}`} />
+          <span><span className="text-nex-silver">{c.label}</span><span className="block text-[11px] text-nex-muted">See and edit · {c.sections.join(" · ")}</span></span>
+        </label>))}
+    </div>
+  );
+}
+
 function Cards({ role, save }) {
-  const items = usePlacedItems();
+  const items = usePlacedItems().filter((c) => !SPECIAL_CARDS.includes(c.id));
   const groups = useMemo(() => items.reduce((a, c) => ({ ...a, [c.vertical_id || "other"]: [...(a[c.vertical_id || "other"] || []), c] }), {}), [items]);
   const all = role.cards == null;
   const sel = new Set(role.cards || items.map((c) => c.id));
@@ -93,6 +107,7 @@ function RoleEditor({ role, d, reload }) {
         <button type="button" onClick={remove} data-testid={`role-delete-${role.id}`} className="inline-flex items-center gap-1 text-xs text-red-300 hover:text-red-200"><Trash2 className="h-3.5 w-3.5" /> Delete role</button>
       </div>
       <Perms role={role} catalog={d.catalog} save={save} />
+      <Grants role={role} specials={d.special_cards} save={save} />
       <Cards role={role} save={save} />
       <Members role={role} people={d.people} reload={reload} />
     </div>

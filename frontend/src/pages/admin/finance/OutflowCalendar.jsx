@@ -3,6 +3,7 @@ import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { CalendarDays } from "lucide-react";
 import { fmtUsd } from "./FinanceLayout";
+import { DEBT_CARD, canEditCard } from "@/lib/placement";
 
 const tone = (b) => b.category === "operating_overhead" ? "text-teal-300" : b.exhibit === "A" ? "text-sky-300" : "text-amber-300";
 const tag = (b) => b.category === "operating_overhead" ? "Overhead" : `Exhibit ${b.exhibit}`;
@@ -10,7 +11,7 @@ const tag = (b) => b.category === "operating_overhead" ? "Overhead" : `Exhibit $
 export const ReimburseButton = ({ bill, onDone }) => {
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
-  if (user?.role !== "super_admin" || !["debt_service", "operating_overhead"].includes(bill.category)) return null;
+  if (!canEditCard(user, DEBT_CARD) || !["debt_service", "operating_overhead"].includes(bill.category)) return null;
   if (bill.reimbursement) return <span className="mono-body text-[10px] text-teal-300 mr-2" data-testid={`reimbursed-${bill.id}`}>Reimbursed from ...1403 · {bill.reimbursement.date}</span>;
   const go = async () => {
     const day = window.prompt(`The ${bill.vendor_name} draft (${fmtUsd(bill.amount)}) hit Citizens instead of TEA-First Reliance?\nDate it hit Citizens (YYYY-MM-DD):`, bill.due_date);
@@ -29,7 +30,7 @@ export const ReimburseButton = ({ bill, onDone }) => {
 export const OutflowCalendar = ({ reloadKey }) => {
   const { user } = useAuth();
   const [c, setC] = useState(null);
-  const sa = user?.role === "super_admin";
+  const sa = canEditCard(user, DEBT_CARD);
   const load = useCallback(() => apiClient.get("/fin/recurring/calendar", { params: { month: "2026-11" } }).then((r) => setC(r.data)).catch((e) => toast.error(formatApiError(e))), []);
   useEffect(() => { if (sa) load(); }, [sa, load, reloadKey]);
   if (!sa || !c) return null;

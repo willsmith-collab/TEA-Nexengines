@@ -194,13 +194,8 @@ async def protected_account(db, account_id: str) -> bool:
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/cash", tags=["finance-cash"])
 
-    def _sa(user):
-        if user.get("role") != "super_admin":
-            raise HTTPException(status_code=403, detail="Super admins only")
-
     @r.get("/register")
     async def register(account_id: str = OPERATING, user=Depends(get_user)):
-        _sa(user)
         from recurring import refresh as recurring_refresh  # noqa: PLC0415
         await recurring_refresh(db)
         acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0})
@@ -213,12 +208,10 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("/petty/open")
     async def open_petty(user=Depends(get_user)):
-        _sa(user)
         return await ensure_petty(db, user.get("email"))
 
     @r.post("/petty/replenish")
     async def replenish(body: ReplenishIn, user=Depends(get_user)):
-        _sa(user)
         petty = await ensure_petty(db, user.get("email"))
         short = r2(petty.get("imprest", IMPREST) - petty["balance"])
         amount = r2(body.amount or short)

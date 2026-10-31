@@ -17,6 +17,7 @@ class RoleIn(BaseModel):
     description: str = ""
     permissions: List[str] = []
     cards: Optional[List[str]] = None  # None = sees every card
+    special_cards: List[str] = []  # Bank / Debt — only ever on when a super admin turns them on
 
 
 class RolePatch(BaseModel):
@@ -25,6 +26,7 @@ class RolePatch(BaseModel):
     permissions: Optional[List[str]] = None
     cards: Optional[List[str]] = None
     all_cards: Optional[bool] = None
+    special_cards: Optional[List[str]] = None
 
 
 class AssignIn(BaseModel):
@@ -69,6 +71,7 @@ async def resolve_access(db, user: dict, role: Optional[dict], legacy_visible, p
         access = ca.derive(legacy_visible, perms, [c["id"] for c in await ca.all_cards(db)], partner)
     if partner:
         access = {c: v for c, v in access.items() if c not in ca.SA_ONLY}
+    access = {**access, **{c: "edit" for c in (role or {}).get("special_cards") or [] if c in ca.GRANT_ONLY}}
     return {"card_access": access, "visible_cards": sorted(access)}
 
 
@@ -85,6 +88,11 @@ def build(db, require_sa) -> APIRouter:
         bad = [p for p in perms if p not in _catalog()[audience]]
         if bad:
             raise HTTPException(status_code=422, detail=f"Unknown permission(s): {', '.join(bad)}")
+
+    def _check_special(cards: Optional[List[str]]) -> None:
+        import card_access as ca  # noqa: PLC0415
+        if cards and any(c not in ca.GRANT_ONLY for c in cards):
+            raise HTTPException(status_code=422, detail="Unknown Bank / Debt card")
 
     async def _get(rid: str) -> dict:
         role = await db[COLL].find_one({"id": rid}, {"_id": 0})
@@ -103,7 +111,9 @@ def build(db, require_sa) -> APIRouter:
     async def list_roles():
         sch = await db.nex_os_schema.find_one({}, {"_id": 0, "capabilities_template": 1}) or {}
         cards = [{"id": c["id"], "label": c.get("title") or c.get("label") or c["id"], "vertical_id": c.get("vertical_id")} for c in sch.get("capabilities_template") or []]
+        import card_access as ca  # noqa: PLC0415
         return {"roles": await db[COLL].find({}, {"_id": 0}).sort("created_at", 1).to_list(200), "catalog": _catalog(), "cards": cards,
+                "special_cards": [{"id": k, "label": v, "sections": ca.CARD_SECTIONS[k]} for k, v in ca.GRANT_ONLY.items()],
                 "people": {"staff": await _people("staff"), "partner": await _people("partner")}}
 
     @r.post("", status_code=201)
@@ -114,6 +124,7 @@ def build(db, require_sa) -> APIRouter:
         if await db[COLL].find_one({"title": {"$regex": f"^{re.escape(title)}$", "$options": "i"}, "audience": body.audience}):
             raise HTTPException(status_code=409, detail="A role with that title already exists")
         _check(body.audience, body.permissions)
+        _check_special(body.special_cards)
         doc = {"id": str(uuid.uuid4()), **body.model_dump(), "title": title, "cards": body.cards if body.audience == "staff" or body.cards is not None else list(DEFAULT_PARTNER_CARDS),
                "created_by": {"id": user.get("id"), "name": user.get("name")}, "created_at": _now(), "updated_at": _now()}
         await db[COLL].insert_one(dict(doc))
@@ -125,6 +136,7 @@ def build(db, require_sa) -> APIRouter:
         upd = body.model_dump(exclude_none=True, exclude={"all_cards"})
         if "permissions" in upd:
             _check(role["audience"], upd["permissions"])
+        _check_special(upd.get("special_cards"))
         if body.all_cards:
             upd["cards"] = None
         if "title" in upd:
@@ -213,7 +225,7 @@ def partner_path_ok(path: str, user: dict, method: str = "GET") -> bool:
     if method == "GET" and path.startswith(PARTNER_READ_OK):
         return True
     cards = user.get("visible_cards")
-    if path.startswith("/api/fin") and (cards is None or any(c.startswith("cap_fin") for c in cards)):
+    if path.startswith("/api/fin") and (cards is None or any(c.startswith("cap_fin") or c.startswith("sys_admin_finance_") for c in cards)):
         return True
     return not path.startswith(PARTNER_BLOCKED)
 

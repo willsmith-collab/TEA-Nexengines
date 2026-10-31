@@ -3,6 +3,7 @@ import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { CalendarClock, CheckCircle2 } from "lucide-react";
 import { fmtUsd } from "./FinanceLayout";
+import { DEBT_CARD, canEditCard } from "@/lib/placement";
 
 export const ExhibitPill = ({ bill }) => bill.exhibit ? (
   <span data-testid={`bill-exhibit-${bill.id}`} className={`mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 ${bill.exhibit === "A" ? "bg-sky-500/15 text-sky-300" : "bg-amber-500/15 text-amber-300"}`}>
@@ -16,7 +17,7 @@ export const CutoverCard = ({ onDone }) => {
   const { user } = useAuth();
   const [s, setS] = useState(null);
   const [busy, setBusy] = useState(false);
-  const sa = user?.role === "super_admin";
+  const sa = canEditCard(user, DEBT_CARD);
 
   useEffect(() => { if (sa) apiClient.get("/fin/cutover/2026-11").then((r) => setS(r.data)).catch(() => {}); }, [sa]);
   if (!sa || !s) return null;

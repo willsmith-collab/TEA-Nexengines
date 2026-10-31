@@ -3,6 +3,7 @@ import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { Wallet, Calculator } from "lucide-react";
 import { fmtUsd } from "./FinanceLayout";
+import { BANK_CARD, canEditCard } from "@/lib/placement";
 
 const OPERATING = "acct-tea-first-reliance-1403";
 const PETTY = "acct-petty-cash-clearing";
@@ -50,7 +51,7 @@ export const CashLedgerCard = ({ onChange }) => {
   const [petty, setPetty] = useState(null);
   const [cz, setCz] = useState(null);
   const [busy, setBusy] = useState(false);
-  const sa = user?.role === "super_admin";
+  const sa = canEditCard(user, BANK_CARD);
   const load = useCallback(() => {
     apiClient.get("/fin/cash/register", { params: { account_id: OPERATING } }).then((r) => setOp(r.data)).catch(() => {});
     apiClient.get("/fin/cash/register", { params: { account_id: PETTY } }).then((r) => setPetty(r.data)).catch(() => {});

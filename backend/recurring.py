@@ -118,13 +118,8 @@ class ReimburseIn(BaseModel):
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/recurring", tags=["finance-recurring"])
 
-    def _sa(user):
-        if user.get("role") != "super_admin":
-            raise HTTPException(status_code=403, detail="Super admins only")
-
     @r.get("/calendar")
     async def outflow_calendar(month: str = "2026-11", user=Depends(get_user)):
-        _sa(user)
         await refresh(db)
         bills = await db.bills.find({"category": {"$in": ["debt_service", "operating_overhead"]}, "recurring.period": month, "archived": {"$ne": True}},
                                     {"_id": 0, "id": 1, "vendor_name": 1, "amount": 1, "due_date": 1, "category": 1, "exhibit": 1, "exhibit_label": 1, "status": 1,
@@ -146,7 +141,6 @@ def build(db, get_user) -> APIRouter:
     @r.post("/reimburse")
     async def reimburse(body: ReimburseIn, user=Depends(get_user)):
         """A legacy draft hit Citizens: record it there, then move the exact amount ...1403 → Citizens."""
-        _sa(user)
         from finance import settle_bill  # noqa: PLC0415
         from finance_engine.cash_ledger import et_day, post, reverse, transfer  # noqa: PLC0415
         by, day = user.get("email"), body.date or et_day()

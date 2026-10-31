@@ -11,6 +11,8 @@ LEVELS = ("view", "edit")
 WRITE = ("POST", "PUT", "PATCH", "DELETE")
 SA_ONLY = {"cap_re_sa", "cap_10", "cap_11", "cap_sms", "cap_fin_17", "cap_fin_18", "cap_fin_19"}  # never grantable to partners
 PILLARS = ["cap_pillar_board", "cap_p1", "cap_p2", "cap_p3", "cap_p4"]
+BANK, DEBT = "sys_admin_finance_bank", "sys_admin_finance_debt"
+GRANT_ONLY = {BANK: "Bank", DEBT: "Debt"}  # never given automatically — a super admin turns them on per role or person (See and Edit)
 FIN_ALL = ["cap_fin_res_actions", *[f"cap_fin_{i:02d}" for i in range(1, 19)], "cap_fin_review", "cap_18", "cap_19", "cap_04", "cap_25"]
 
 # Action permission → cards it needs Edit on (an action works only when the permission AND Edit on one of these cards are both true).
@@ -59,6 +61,8 @@ CARD_SECTIONS = {
     "cap_par_02": ["Assignments"], "cap_par_03": ["Referrals", "Questionnaires"], "cap_par_04": ["Sponsorships"],
     "cap_par_05": ["Program stats"], "cap_par_06": ["Partner memos"], "cap_sms": ["SMS log", "Rules", "Recipients and opt-outs"],
     "cap_pillar_board": ["Pillar board", "Verification"],
+    BANK: ["Bank accounts", "TEA-First Reliance ...1403", "Citizens ...5039", "Petty Cash", "Deposits"],
+    DEBT: ["Nov 1 cutover", "Exhibit A / B debt schedule", "Bills", "Monthly outflow calendar", "Operating reimbursements"],
 }
 
 # Desk console items (System Console) — mirrors frontend lib/placement.jsx CONSOLE_LINKS.
@@ -114,7 +118,10 @@ ROUTES = [  # first match wins: keep specific rules above the general ones (e.g.
     _r(r"^/api/fin/agency-distributions(/|$)", ["cap_fin_14"]),
     _r(r"^/api/fin/(reports|portal-reports)(/|$)|^/api/finance/reports(/|$)", ["cap_fin_15"], ["cap_fin_16"]),
     _r(r"^/api/fin/recap(/|$)", ["cap_fin_16"]),
-    _r(r"^/api/fin/bank-ledger(/|$)|^/api/finance/bank-accounts(/|$)", ["cap_fin_17"]),
+    _r(r"^/api/fin/cash/(register|petty)(/|$)", [BANK]),
+    _r(r"^/api/finance/bank-accounts(/|$)", [BANK], [DEBT]),
+    _r(r"^/api/fin/bank-ledger(/|$)", ["cap_fin_17"]),
+    _r(r"^/api/fin/(cutover|recurring)(/|$)|^/api/finance/bills(/|$)", [DEBT]),
     _r(r"^/api/fin/landlord-payables(/|$)", ["cap_fin_18"]),
     _r(r"^/api/fin/org-ledger(/|$)", ["cap_fin_19"]),
     _r(r"^/api/finance/distributions(/|$)", ["cap_18"]),
@@ -157,6 +164,7 @@ async def all_cards(db) -> list:
     cards = [{"id": c["id"], "label": c.get("label") or c["id"], "vertical_id": c.get("vertical_id") or "all_engines", "description": c.get("description") or ""}
              for c in sch.get("capabilities_template") or [] if c["id"] not in deleted]
     cards += [{"id": i, "label": label, "vertical_id": "system_console", "description": "Desk console page"} for i, label in CONSOLE_ITEMS if i not in deleted]
+    cards += [{"id": i, "label": label, "vertical_id": "finance_engine", "description": "Super admin grants this · See and Edit"} for i, label in GRANT_ONLY.items()]
     _CACHE.update(at=time.time(), cards=cards)
     return cards
 
@@ -164,8 +172,8 @@ async def all_cards(db) -> list:
 def derive(visible, perms: set, card_ids: list, partner: bool = False) -> dict:
     """Legacy visible cards → matrix: Edit where they hold a matching action permission, otherwise read-only."""
     table = PARTNER_PERM_CARDS if partner else STAFF_PERM_CARDS
-    edit = {c for p in perms for c in table.get(p, [])}
-    out = {c: ("edit" if c in edit else "view") for c in (card_ids if visible is None else visible)}
+    edit = {c for p in perms for c in table.get(p, [])} | set(GRANT_ONLY)
+    out = {c: ("edit" if c in edit else "view") for c in (card_ids if visible is None else visible) if visible is not None or c not in GRANT_ONLY}
     return {c: v for c, v in out.items() if not (partner and c in SA_ONLY)}
 
 
