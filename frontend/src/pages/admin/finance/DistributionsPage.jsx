@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import FinanceLayout, { fmtUsd } from "./FinanceLayout";
 import SmartAllocationCard from "./SmartAllocationCard";
+import { CloseoutCard } from "./Closeout";
 import { Loader2, Plus, PieChart, DollarSign, Pencil, Archive, ArchiveRestore, Trash2, X, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
@@ -148,6 +149,7 @@ const DistributionsPage = () => {
         <div className="text-center py-20"><Loader2 className="animate-spin text-nex-gold mx-auto" /></div>
       ) : (
         <>
+          <CloseoutCard />
           {/* Liquid Cash = revenue − categorized expenses (the pile). */}
           {/* Effective Net Distributable = Liquid Cash − Allocations.  */}
           <SmartAllocationCard

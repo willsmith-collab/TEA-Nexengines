@@ -1119,3 +1119,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Preview: cutover already run. Live: publish, then press "Run cutover setup" on the Bills page.
 - 2026-10-31 · Debt schedule v2 (`cutover.VERSION = 2`): the 15 approved debts are final (Exhibit B: Best Egg Card ...6311 $54.78 due 22nd manual, Capital One ...0842 $41 due 15th, Marriott ...41005, Corporate Line, TD Bank; Exhibit A: 10 loans incl. Best Egg Loan ...6617 auto-pay on, balance $23,585.63). Registry stores current_balance + autopay. Re-running applies registry changes to pending bills; debts not on the list are deactivated and their unpaid bills are archived (soft) as cancelled. Old Capital One ...5397 has been removed. The card shows "Apply updated debt schedule" when the saved version is older.
 - 2026-10-31 · v3: all 15 debts now have principal balances (Exhibit A $141,997.59 + Exhibit B $22,038.16 = $164,035.75). Discover renamed 'Discover Personal Loan'; Amex ...51001 auto-pay on. The Bills page card shows balance totals.
+
+## 2026-10-31 · Month-end close-out (October 2026 locked in preview)
+- `backend/closeout.py`: GET /api/fin/closeout/{YYYY-MM} (locked snapshot, or a live preview if not locked) and POST /{month}/lock (super admin, once per month). Stored in `fin_month_closeouts`.
+- Figures come from the Finance Report calculation (`DUES["board"]`), settled money only: CM pool $2,805.00, split 25% to each of the 3 PMC partners (rounded down to the cent) with the remainder to the Retained Operating Reserve. Rent $930.55 is locked to Landlord Escrow. Pending invoices are carried as receivables: CM $3,860.25 → Nov close-out (Dec 1), Rent $5,434.75.
+- Opening ledger is computed on read: $1,875 deposit + $2,805 − $2,103.75 = $2,576.25 operating cash; escrow $930.55; receivables $9,295.00; November debt service $7,268.04 (info).
+- UI: `pages/admin/finance/Closeout.jsx` card at the top of /admin/finance/distributions. No fin_distributions rows have been written; distributions are scheduled, not yet recorded as paid.
+- Live: after publishing, press "Lock October figures". Live numbers may differ from preview.

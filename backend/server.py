@@ -3227,6 +3227,8 @@ api.include_router(build_messaging_router(db=db, get_current_user=get_current_us
 api.include_router(build_ops_router(db=db, get_current_user=get_current_user))  # /api/admin/ops/*
 from cutover import build as build_cutover  # noqa: E402
 api.include_router(build_cutover(db, get_current_user))  # /api/fin/cutover/*
+from closeout import build as build_closeout  # noqa: E402
+api.include_router(build_closeout(db, get_current_user))  # /api/fin/closeout/*
 api.include_router(build_share_router(db=db, get_current_user=get_current_user))  # /api/admin/share-links + /api/share/*
 
 # Mount Documents router (file upload + object storage) — init storage once on load
