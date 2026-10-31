@@ -1126,3 +1126,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Opening ledger is computed on read: $1,875 deposit + $2,805 − $2,103.75 = $2,576.25 operating cash; escrow $930.55; receivables $9,295.00; November debt service $7,268.04 (info).
 - UI: `pages/admin/finance/Closeout.jsx` card at the top of /admin/finance/distributions. No fin_distributions rows have been written; distributions are scheduled, not yet recorded as paid.
 - Live: after publishing, press "Lock October figures". Live numbers may differ from preview.
+- 2026-10-31 · Desktop access: two super-admin cards in the FINANCE ENGINE tab ('Debt Schedule & Bank Accounts' → /admin/finance/bills, 'Month-End Close-out & Distributions' → /admin/finance/distributions) via CONSOLE_LINKS in lib/placement.jsx (6th tuple element = vertical). FULL opens the page in a new tab; POP shows an 'Open live module' button.

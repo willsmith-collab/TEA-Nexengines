@@ -25,11 +25,13 @@ const CONSOLE_LINKS = [
   ["/admin/labels", "tag", "Labels Editor", "Every UI string in one place"],
   ["/admin/settings", "key-round", "PIN & Security", "Set your admin PIN"],
   ["/admin/contract-vendors", "hard-hat", "Contract Vendors", "Invite vendors · assign their workers · review hours & invoices"],
+  ["/admin/finance/bills", "landmark", "Debt Schedule & Bank Accounts", "Super Admin · Nov 1 cutover · Exhibit A / B debts · TEA-First Reliance ...1403", true, "finance_engine"],
+  ["/admin/finance/distributions", "pie-chart", "Month-End Close-out & Distributions", "Super Admin · October close-out · PMC 25% shares · Nov 1 opening ledger", true, "finance_engine"],
 ];
 
-export const CONSOLE_CAPS = CONSOLE_LINKS.map(([to, icon, label, desc, sa]) => ({
+export const CONSOLE_CAPS = CONSOLE_LINKS.map(([to, icon, label, desc, sa, vertical]) => ({
   id: `sys${to.replace(/\W+/g, "_")}`, label, description: desc, icon, href: to, sys: true, superAdminOnly: !!sa,
-  modal_kind: "open_module", status: "LIVE", tone: "live", build_tier: 1, est_credits: 0, vertical_id: SYSTEM_CONSOLE_ID,
+  modal_kind: "open_module", status: "LIVE", tone: "live", build_tier: 1, est_credits: 0, vertical_id: vertical || SYSTEM_CONSOLE_ID,
 }));
 
 export const isSuperAdminUser = (u) => u?.role === "super_admin" || !!u?.is_super_admin;
