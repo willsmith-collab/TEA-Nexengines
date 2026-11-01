@@ -19,6 +19,15 @@ def pc_week(p: dict) -> date | None:
     return date.fromisoformat(p["for_week"]) if p.get("for_week") else (friday(d) if d else None)
 
 
+def order_note(p: dict) -> dict:
+    """'Logged out of order by [staff] · reason' for the week board (staff-only screens)."""
+    wf = p.get("waterfall") or {}
+    if not wf.get("order_skipped"):
+        return {}
+    by = wf.get("skipped_by") or (wf.get("reviewed") or {}).get("by") or {}
+    return {"order_note": {"by": by.get("name") or by.get("email") or "staff", "note": wf.get("note") or (wf.get("reviewed") or {}).get("note")}}
+
+
 async def went_to(db, rid: str) -> dict:
     """week → [{paycheck, gross, parts (from the ledger lines it posted), unplaced}] — not recalculated."""
     pcs = await db[C["paychecks"]].find({"resident_id": rid, "status": "verified", "archived": {"$ne": True}}, {"_id": 0, "legacy": 0, "history": 0}).to_list(2000)
@@ -40,7 +49,8 @@ async def went_to(db, rid: str) -> dict:
         if tithe > 0.004:
             pp["Tithe"] = tithe
         out.setdefault(w.isoformat(), []).append({"paycheck_id": p["id"], "employer": p.get("employer") or "Paycheck", "gross": round(p.get("gross_amount") or 0, 2),
-                                                  "parts": pp, "unplaced": round((p.get("gross_amount") or 0) - sum(pp.values()), 2)})
+                                                  "parts": pp, "unplaced": round((p.get("gross_amount") or 0) - sum(pp.values()), 2),
+                                                  **order_note(p)})
     return out
 
 

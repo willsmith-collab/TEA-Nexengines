@@ -49,7 +49,7 @@ async def ledger_map(db, rid: str | None = None) -> dict:
     """{rid: {week: {rent, cm, rent_pending, cm_pending, cash, savings, logged, went, invoices, refs, source, ledger}}} for ledger weeks."""
     q = {"resident_id": rid} if rid else {"resident_id": {"$ne": None}}
     since = (CUTOVER - timedelta(days=7)).isoformat()
-    pcs = {p["id"]: p async for p in db[C["paychecks"]].find(q, {"_id": 0, "id": 1, "resident_id": 1, "status": 1, "gross_amount": 1, "employer": 1, "archived": 1, "legacy.source_id": 1, "legacy.id": 1, "statement_ref": 1})}
+    pcs = {p["id"]: p async for p in db[C["paychecks"]].find(q, {"_id": 0, "id": 1, "resident_id": 1, "status": 1, "gross_amount": 1, "employer": 1, "archived": 1, "legacy.source_id": 1, "legacy.id": 1, "statement_ref": 1, "waterfall.order_skipped": 1, "waterfall.note": 1, "waterfall.reviewed": 1, "waterfall.skipped_by": 1})}
     rows = await db[C["transactions"]].find({**q, "bucket": {"$in": list(PART) + ["payroll"]}, "excluded_from_balance": {"$ne": True}, "voided": {"$ne": True}, "void_of": None,
                                              "$or": [{"created_at": {"$gte": since}}, {"dues_week": {"$gte": CUTOVER.isoformat()}}, {"reference_id": {"$in": list(pcs)}}]},
                                             {"_id": 0, "legacy": 0}).to_list(200000)
@@ -97,12 +97,13 @@ async def ledger_map(db, rid: str | None = None) -> dict:
             g = v["went"].setdefault(pid, {"paycheck_id": pid, "employer": pcs[pid].get("employer") or "Paycheck", "gross": pcs[pid].get("gross_amount") or 0, "parts": {}, "unplaced": 0.0, "pending": False})
             g["pending"] = g["pending"] or fund.get(t["id"]) == "pending_employer"
             g["parts"][PART[t["bucket"]]] = round(g["parts"].get(PART[t["bucket"]], 0) + a, 2)
+    from .pc_place import order_note  # noqa: PLC0415
     for r_, weeks in out.items():
         for w, v in weeks.items():
             for pid in v["went"]:
                 if pcs[pid]["status"] == "verified" and not pcs[pid].get("archived") and not v["went"][pid]["pending"]:  # awaiting-employer pay isn't logged money yet
                     v["logged"] += pcs[pid].get("gross_amount") or 0
-            v["went"] = [{**g, "parts": {k: a for k, a in g["parts"].items() if abs(a) > 0.004}} for g in v["went"].values()]
+            v["went"] = [{**g, "parts": {k: a for k, a in g["parts"].items() if abs(a) > 0.004}, **order_note(pcs[g["paycheck_id"]])} for g in v["went"].values()]
     await _awaiting(db, out, rid)
     return out
 

@@ -107,6 +107,12 @@ export default function OpsProblemsContent() {
         {!rows.length && <li data-testid="problems-empty" className="p-8 text-center text-sm text-nex-muted">Nothing open here. Nice work.</li>}
       </ul>
       )}
+      {!showCleared && d.notices?.length > 0 && <div className="space-y-1" data-testid="problems-notices">
+        <div className="nds-label-dim text-[9px]">Low priority · logged with warning · reason on file ({d.notices.length})</div>
+        <ul className="border border-white/5 rounded-sm divide-y divide-white/5">{d.notices.map((p) => (
+          <li key={p.id} data-testid={`problem-notice-${p.ctx.paycheckId}`} className="px-3 py-2 text-[11px] text-nex-muted">
+            <span className="text-nex-silver">{p.resident_name}</span> · logged with warning · reason on file · {p.detail}</li>))}</ul>
+      </div>}
     </div>
   );
 }

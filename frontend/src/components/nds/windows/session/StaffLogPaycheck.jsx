@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Banknote } from "lucide-react";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { OrderWarning, letters } from "./OrderWarning";
 
 const LBL = Object.fromEntries(SPLIT_KEYS);
 // Payment order: PACT Fee → Rent → Line of Credit → Cash in Hand (savings / tithe only if staff choose).
@@ -35,8 +37,10 @@ export const orderBreaks = (split, need) => {
   const cmShort = n("case_management") < (need.case_management || 0) - 0.005;
   const rentShort = n("rent") < (need.rent || 0) - 0.005;
   const out = [];
-  if (n("rent") > 0.005 && cmShort) out.push("Rent is getting money while PACT Fee is still due");
-  if (n("checking") + n("savings") + n("tithe") > 0.005 && (cmShort || rentShort)) out.push(`Cash / Savings are getting money while ${cmShort ? "PACT Fee" : "Rent"}${cmShort && rentShort ? " and Rent" : ""} still ${cmShort && rentShort ? "have" : "has"} a deficit`);
+  const due = `${cmShort ? `PACT Fee (${money((need.case_management || 0) - n("case_management"))} short)` : ""}${cmShort && rentShort ? " and " : ""}${rentShort ? `Rent (${money((need.rent || 0) - n("rent"))} short)` : ""}`;
+  if (n("rent") > 0.005 && cmShort) out.push(`Rent got ${money(n("rent"))} while PACT Fee was ${money((need.case_management || 0) - n("case_management"))} short`);
+  if (n("loan") > 0.005 && (cmShort || rentShort)) out.push(`Line of Credit got ${money(n("loan"))} while ${due} still had a deficit`);
+  if (n("checking") + n("savings") + n("tithe") > 0.005 && (cmShort || rentShort)) out.push(`Cash / Savings got ${money(n("checking") + n("savings") + n("tithe"))} while ${due} still had a deficit`);
   return out;
 };
 const blank = () => ({ pay_period_start: "", pay_period_end: "", pay_date: "", hours: "", note: "", employer: "", gross_amount: "", split: Object.fromEntries(KEYS.map(([k]) => [k, ""])) });
@@ -52,6 +56,11 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
   const [exp, setExp] = useState([]);
   const [pick, setPick] = useState(null);
   const [edit, setEdit] = useState(null);
+  const [anyway, setAnyway] = useState(false);
+  const [orderNote, setOrderNote] = useState("");
+  const isSuper = useIsSuper();
+  const saving = useRef(false);
+  const token = useRef(null);
   useEffect(() => {
     if (!open || !editTxnId) return;
     finApi.get(`/paycheck-lines/${editTxnId}`).then((d) => {
@@ -84,14 +93,20 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
   const warn = need ? orderBreaks(f.split, need) : [];
   const placed = Object.values(f.split).reduce((a, v) => a + (Number(v) || 0), 0);
   const left = Math.round(((Number(f.gross_amount) || 0) - placed) * 100) / 100;
+  const skipped = !edit && warn.length > 0 && left === 0;
+  const noteOk = letters(orderNote) >= 5;
+  const blockOrder = skipped && !isSuper && !(anyway && noteOk);
+  const useNormal = () => { setTouched(false); setAnyway(false); setF((x) => ({ ...x, split: allocate(x.gross_amount, capped) })); };
   const send = async (e) => {
-    e.preventDefault(); setBusy(true);
+    e.preventDefault();
+    if (saving.current) return;
+    saving.current = true; setBusy(true);
     if (edit) {
       try {
         const n = (k) => Number(f.split[k]) || 0;
         await finApi.post(`/paycheck-lines/${editTxnId}/resplit`, { split: { case_management: n("case_management"), rent: n("rent"), loan: n("loan"), savings: n("savings"), checking: n("checking") }, tithe: n("tithe"), note: f.note.trim() });
         toast.success("Paycheck split updated · balances updated"); setOpen(false); onDone?.();
-      } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
+      } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); saving.current = false; }
       return;
     }
     let locked = false;
@@ -103,17 +118,19 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
       const base0 = backfill ? "Missing old-portal paycheck added while reconciling" : `Logged by staff ${where}`;
       const changed = pick && Math.abs(Number(f.gross_amount) - pick.amount) > 0.004;
       const base = pick ? `${base0} · from invoice #${pick.invoice_number} (${pick.vendor_name})${changed ? ` · amount changed from ${money(pick.amount)}` : ""}` : base0;
-      const pc = await finApi.post("/paychecks", { ...rest, hours: hours === "" ? null : Number(hours), resident_id: residentId, gross_amount: Number(f.gross_amount), split, notes: note.trim() ? `${base} · ${note.trim()}` : base, legacy_backfill: backfill, ...(week ? { for_week: week } : {}) });
-      await finApi.patch(`/paychecks/${pc.id}/verify`); pcId = pc.id;
+      token.current = token.current || (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`);
+      const pc = await finApi.post("/paychecks", { ...rest, hours: hours === "" ? null : Number(hours), resident_id: residentId, gross_amount: Number(f.gross_amount), split, notes: note.trim() ? `${base} · ${note.trim()}` : base, legacy_backfill: backfill, ...(week ? { for_week: week } : {}),
+        ...(skipped && orderNote.trim() ? { order_note: orderNote.trim() } : {}), client_token: token.current });
+      if (pc.status !== "verified") await finApi.patch(`/paychecks/${pc.id}/verify`, {}); pcId = pc.id;
       if (pick) {
         const mark = () => finApi.post(`/expected-paychecks/${pick.id}/posted`, { paycheck_id: pc.id, amount: Number(f.gross_amount) });
         await mark().catch(mark); locked = false;
       }
-      toast.success(`Paycheck ${money(pc.gross_amount)} logged and posted to the ledger`); if (pc.notice) toast.info(pc.notice, { id: "pc-invoice-pending" }); setF(blank()); setTouched(false); setPick(null); setOpen(false); onSaved?.(pc); onDone?.();
+      toast.success(`Paycheck ${money(pc.gross_amount)} logged and posted to the ledger`); if (pc.notice) toast.info(pc.notice, { id: "pc-invoice-pending" }); setF(blank()); setTouched(false); setPick(null); setAnyway(false); setOrderNote(""); token.current = null; setOpen(false); onSaved?.(pc); onDone?.();
     } catch (err) {
       if (locked && !pcId) finApi.post(`/expected-paychecks/${pick.id}/unlock`).catch(() => {});
       toast.error(finErr(err));
-    } finally { setBusy(false); }
+    } finally { setBusy(false); saving.current = false; }
   };
   if (!open) return (
     <button type="button" onClick={() => setOpen(true)} data-testid="ss-log-paycheck-open" className={`${btnGold} inline-flex items-center gap-1.5`}>
@@ -162,11 +179,12 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
           <label key={k} className="flex items-center gap-3 text-sm"><span className="flex-1 text-nex-silver">{label}{k === "loan" && <span data-testid="ss-pc-loan-owed" className="ml-2 font-mono text-[10px] text-nex-muted">{money(owed)} owed</span>}{k === "loan" && (Number(f.split.loan) || 0) > owed + 0.005 && <span data-testid="ss-pc-loan-over" className="ml-2 font-mono text-[10px] text-yellow-300">More than the {money(owed)} owed</span>}</span>
             <input type="number" min="0" step="0.01" placeholder="0.00" value={f.split[k]} onChange={(e) => { setTouched(true); setF({ ...f, split: { ...f.split, [k]: e.target.value } }); }} data-testid={`ss-pc-split-${k}`} className={`${field} w-32 text-right`} /></label>))}
         {left > 0 && <button type="button" onClick={() => setF({ ...f, split: { ...f.split, checking: String(Math.round(((Number(f.split.checking) || 0) + left) * 100) / 100) } })} data-testid="ss-pc-rest-checking" className="font-mono text-[10px] uppercase tracking-[0.14em] text-nex-gold">Put the rest in Cash in Hand</button>}
-        {warn.map((w) => <p key={w} data-testid="ss-pc-waterfall-warn" className="text-[11px] text-yellow-300">{w} · this will show in the Problems Inbox</p>)}
+        {!edit && warn.length > 0 && left !== 0 && warn.map((w) => <p key={w} data-testid="ss-pc-waterfall-warn" className="text-[11px] text-amber-300">{w}</p>)}
+        {skipped && <OrderWarning warn={warn} split={f.split} normal={allocate(f.gross_amount, capped)} keys={KEYS} anyway={anyway} setAnyway={setAnyway} note={orderNote} setNote={setOrderNote} onNormal={useNormal} isSuper={isSuper} />}
       </div>
       <div className="flex justify-end gap-3">
         <button type="button" onClick={() => { setOpen(false); onCancel?.(); }} data-testid="ss-pc-cancel" className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
-        <button type="submit" disabled={busy || !(Number(f.gross_amount) > 0) || left !== 0 || (Number(f.split.loan) || 0) > owed + 0.005} data-testid="ss-pc-submit" className={btnGold}>{busy ? "Saving…" : edit ? "Save new split" : pick ? "Confirm paycheck" : "Log paycheck"}</button>
+        <button type="submit" disabled={busy || !(Number(f.gross_amount) > 0) || left !== 0 || (Number(f.split.loan) || 0) > owed + 0.005 || blockOrder} data-testid="ss-pc-submit" className={btnGold}>{busy ? "Saving…" : edit ? "Save new split" : pick ? "Confirm paycheck" : "Log paycheck"}</button>
       </div>
     </form>
   );

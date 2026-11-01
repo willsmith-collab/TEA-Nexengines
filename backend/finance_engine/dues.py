@@ -554,7 +554,12 @@ def build(db, get_user) -> APIRouter:
     @r.get("/{rid}")
     async def resident_weeks(rid: str, month: Optional[str] = None, week: Optional[str] = None, user=Depends(get_user)):
         _need(user)
-        return await _weeks(rid, date.fromisoformat(period(month, week)[1]) if month or week else None)
+        out = await _weeks(rid, date.fromisoformat(period(month, week)[1]) if month or week else None)
+        if user.get("role") in ("partner_user", "resident"):  # out-of-order reason is staff-only
+            for w in out.get("weeks_detail") or []:
+                for p in w.get("paychecks_went") or []:
+                    p.pop("order_note", None)
+        return out
 
     @r.post("/{rid}/defer")
     async def defer(rid: str, body: DeferIn, user=Depends(get_user)):

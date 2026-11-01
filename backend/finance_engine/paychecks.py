@@ -5,6 +5,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError
 
 from .common import BUCKETS, C, ENGINE, actor, derive_balances, get_or_404, history_entry, new_id, now, post_row, require_note, resident_or_404
 
@@ -38,6 +39,12 @@ class PaycheckIn(BaseModel):
     legacy_backfill: bool = False  # a missing old-portal paycheck added while reconciling
     for_week: Optional[str] = None  # week-ending Friday picked in 'Fix this week' — the paycheck counts in that week
     override_reason: Optional[str] = None  # super admin only: log a self-log on an unpaid invoice week, or a split out of payment order
+    order_note: Optional[str] = None  # staff reason (5+ letters) when the split skips the payment order
+    client_token: Optional[str] = None  # one save = one paycheck (double-click guard)
+
+
+class VerifyIn(BaseModel):
+    note: Optional[str] = None  # needed to approve an out-of-order split that has no reason yet
 
 
 class FlagIn(BaseModel):
@@ -68,6 +75,29 @@ async def invoice_pending(db, user: dict, rid: str, ppe: str, gross: float) -> O
     if not hit:
         return None
     return {"invoice_id": hit["inv"]["id"], "invoice_number": hit["inv"]["invoice_number"], "invoice_status": hit["inv"]["status"], "by": actor(user), "at": now()}
+
+
+def _staff_only(p: dict, user: dict) -> dict:
+    """The out-of-order reason is staff-only: partners and residents see the amounts, not the note."""
+    if user.get("role") in ("partner_user", "resident") and p.get("waterfall"):
+        p["waterfall"] = {k: v for k, v in p["waterfall"].items() if k not in ("note", "reviewed")}
+    return p
+
+
+async def _no_duplicate(db, body) -> None:
+    """Hard stop: same resident, same week ending, same employer and same total (voided / archived don't count)."""
+    from .dues import friday as _fri  # noqa: PLC0415
+
+    def wk(p):
+        try:
+            return p.get("for_week") or _fri(date.fromisoformat(p["pay_period_end"])).isoformat()
+        except (ValueError, TypeError, KeyError):
+            return None
+    mine, emp = wk(body.model_dump()), (body.employer or "").strip().lower()
+    async for p in db[C["paychecks"]].find({"resident_id": body.resident_id, "gross_amount": round(body.gross_amount, 2), "status": {"$ne": "voided"}, "archived": {"$ne": True}},
+                                           {"_id": 0, "id": 1, "for_week": 1, "pay_period_end": 1, "employer": 1}):
+        if (p.get("employer") or "").strip().lower() == emp and wk(p) == mine:
+            raise HTTPException(status_code=409, detail=f"Duplicate paycheck — {p.get('employer') or 'this employer'} ${body.gross_amount:,.2f} is already logged for the week ending {mine}")
 
 
 def _balanced(split: dict, gross: float) -> None:
@@ -149,6 +179,12 @@ def build(db, get_user) -> APIRouter:
         split = {k: round(v, 2) for k, v in body.split.model_dump().items()}
         _balanced(split, body.gross_amount)
         await resident_or_404(db, body.resident_id)
+        from .waterfall import letters, record_skip  # noqa: PLC0415
+        if body.client_token:
+            same = await db[C["paychecks"]].find_one({"client_token": body.client_token}, {"_id": 0})
+            if same:
+                return same
+        await _no_duplicate(db, body)
         inv_ov = await invoice_pending(db, user, body.resident_id, body.pay_period_end, body.gross_amount) if body.source == "employer_paycheck" else None
         if split["loan"]:
             owed = round(-(await derive_balances(body.resident_id, db))["loan"], 2)
@@ -173,15 +209,24 @@ def build(db, get_user) -> APIRouter:
                "vendor_status": "waiting", "vendor_received_at": None, "vendor_check_id": None}  # counts as Money in once its vendor check is recorded
         from .waterfall import check  # noqa: PLC0415
         doc["waterfall"] = await check(db, body.resident_id, {k: v for k, v in split.items() if k in SPLIT_BUCKET or k == "tithe"}, body.for_week)
+        skip_note = None
         if doc["waterfall"]["breaks"]:
             ex = doc["waterfall"]["expected"]
-            if not _override_ok(user, body.override_reason):
+            skip_note = (body.order_note or body.override_reason or "").strip() or None
+            if user.get("role") != "super_admin" and letters(skip_note) < 5:
                 raise HTTPException(status_code=422, detail=f"This split skips the payment order (PACT Fee → Rent → Line of Credit → Cash in Hand): {' · '.join(b['text'] for b in doc['waterfall']['breaks'])}. "
-                                                            f"Press Apply payment order — CM ${ex['case_management']:,.2f} · Rent ${ex['rent']:,.2f} · LOC ${ex['loan']:,.2f} · Cash ${ex['checking']:,.2f}.")
-            doc["waterfall"]["reviewed"] = {"by": actor(user), "at": now(), "note": f"Super admin override at logging · {body.override_reason.strip()}"}
+                                                            f"Add a reason (at least 5 letters) to log it anyway, or use the normal order — PACT Fee ${ex['case_management']:,.2f} · Rent ${ex['rent']:,.2f} · LOC ${ex['loan']:,.2f} · Cash ${ex['checking']:,.2f}.")
         if inv_ov:
             doc["invoice_pending"] = inv_ov
-        await db[C["paychecks"]].insert_one(dict(doc))
+        if body.client_token:
+            doc["client_token"] = body.client_token
+        try:
+            await db[C["paychecks"]].insert_one(dict(doc))
+        except DuplicateKeyError:
+            return await db[C["paychecks"]].find_one({"client_token": body.client_token}, {"_id": 0})
+        if doc["waterfall"]["breaks"]:
+            await record_skip(db, user, doc, skip_note, at_log=True)
+            doc = {**await get_or_404(db, "paychecks", doc["id"], "Paycheck"), **({"notice": doc["notice"]} if doc.get("notice") else {})}
         if inv_ov:
             await db.fin_audit_log.insert_one({"id": new_id(), "action": "paycheck_on_unpaid_invoice", "by": actor(user), "at": now(), "resident_id": body.resident_id, "paycheck_id": doc["id"],
                                                "pay_period_end": body.pay_period_end, "gross": doc["gross_amount"], "invoice_id": inv_ov["invoice_id"]})
@@ -190,7 +235,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("")
     async def list_paychecks(resident_id: Optional[str] = None, status: Optional[str] = None, view: str = "active",
-                             limit: int = Query(1000, ge=1, le=5000), user=Depends(get_user)):  # noqa: ARG001
+                             limit: int = Query(1000, ge=1, le=5000), user=Depends(get_user)):
         if status and status not in STATUSES:
             raise HTTPException(status_code=422, detail=f"status must be one of {sorted(STATUSES)}")
         arch = {"archived": True} if view == "archived" else {} if view == "all" else {"archived": {"$ne": True}}
@@ -203,15 +248,25 @@ def build(db, get_user) -> APIRouter:
         async for t in db[C["transactions"]].find({"bucket": "loan", "paycheck_id": {"$in": [p["id"] for p in pcs]}, "excluded_from_balance": {"$ne": True}, "archived": {"$ne": True}},
                                                   {"_id": 0, "id": 1, "paycheck_id": 1, "amount": 1, "direction": 1, "reason": 1, "description": 1, "created_by": 1, "created_at": 1}).sort("created_at", 1):
             lines.setdefault(t["paycheck_id"], []).append(t)
-        return {"paychecks": [{**p, "loan_lines": lines.get(p["id"], [])} for p in pcs]}
+        return {"paychecks": [_staff_only({**p, "loan_lines": lines.get(p["id"], [])}, user) for p in pcs]}
 
     @r.get("/{pid}")
-    async def get_paycheck(pid: str, user=Depends(get_user)):  # noqa: ARG001
-        return await get_or_404(db, "paychecks", pid, "Paycheck")
+    async def get_paycheck(pid: str, user=Depends(get_user)):
+        return _staff_only(await get_or_404(db, "paychecks", pid, "Paycheck"), user)
 
     @r.patch("/{pid}/verify")
-    async def verify_paycheck(pid: str, user=Depends(get_user)):
+    async def verify_paycheck(pid: str, body: Optional[VerifyIn] = None, user=Depends(get_user)):
         pc = await _editable(db, pid)
+        w = pc.get("waterfall") or {}
+        new_path = bool(w.get("order_skipped"))
+        if w.get("breaks") and not w.get("reviewed"):
+            from .waterfall import letters, record_skip  # noqa: PLC0415
+            note = ((body.note if body else None) or "").strip() or None
+            if user.get("role") != "super_admin" and letters(note) < 5:
+                raise HTTPException(status_code=422, detail="This paycheck's split skips the payment order — add a reason (at least 5 letters) to approve it")
+            if note or not w.get("order_skipped"):
+                await record_skip(db, user, pc, note)
+            new_path = True
         if pc.get("ledger_already_posted"):
             await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]}, {
                 "$set": {"status": "verified", "verified_by": actor(user), "verified_at": now()},
@@ -249,7 +304,8 @@ def build(db, get_user) -> APIRouter:
         await evaluate(db, user, pc["resident_id"], "paycheck verified")
         from .assessments import settle  # noqa: PLC0415
         await settle(db, user, pc["resident_id"])
-        await truth(db, pc["resident_id"])
+        if not new_path:
+            await truth(db, pc["resident_id"])
         return await get_or_404(db, "paychecks", pid, "Paycheck")
 
     @r.patch("/{pid}/flag")

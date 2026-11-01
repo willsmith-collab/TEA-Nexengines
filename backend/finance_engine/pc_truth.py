@@ -48,7 +48,7 @@ async def plan(db, rid: str | None = None) -> list:
     groups = defaultdict(list)
     async for p in db[C["paychecks"]].find(q, {"_id": 0, "history": 0}):
         w = work_week(p)
-        if w and p.get("supersede_override") != "keep":
+        if w and p.get("supersede_override") != "keep" and not (p.get("waterfall") or {}).get("order_skipped"):  # out-of-order path never supersedes
             groups[(p["resident_id"], w.isoformat())].append(p)
     out = []
     for (_, week), pcs in groups.items():

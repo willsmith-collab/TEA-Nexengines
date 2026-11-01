@@ -162,6 +162,7 @@ function WentTo({ w }) {
         <div key={p.paycheck_id} data-testid={`flow-duesr-went-${w.week_ending}-${p.paycheck_id.slice(0, 8)}`}>
           {p.pending ? "Awaiting employer · will go to" : "Paycheck went to"} · {money(p.gross)} → {Object.entries(p.parts).map(([k, v]) => `${k} ${money(v)}`).join(" · ") || "nothing on the ledger"}
           {Math.abs(p.unplaced) > 0.004 && <span className="text-yellow-300" data-testid={`flow-duesr-unplaced-${p.paycheck_id.slice(0, 8)}`}> · Unplaced {money(p.unplaced)}</span>}
+          {p.order_note && <div className="text-amber-200/90" data-testid={`flow-duesr-order-note-${p.paycheck_id.slice(0, 8)}`}>Logged out of order by {p.order_note.by} · {p.order_note.note || "no note (super admin)"}</div>}
         </div>))}
     </div>
   );

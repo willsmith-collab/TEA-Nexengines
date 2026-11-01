@@ -89,6 +89,21 @@ async def collect(db) -> list:
     return out
 
 
+async def notices(db) -> list:
+    """Low priority, not counted: out-of-order paychecks logged with a reason on file (last 30 days)."""
+    from datetime import timedelta  # noqa: PLC0415
+    since = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    res = {r["id"]: f"{r['first_name']} {r['last_name']}" async for r in db.re_residents.find(ACTIVE, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
+    out = []
+    async for p in db.fin_paychecks.find({"waterfall.order_skipped": True, "waterfall.note": {"$nin": [None, ""]}, "status": {"$ne": "voided"}, "archived": {"$ne": True},
+                                          "created_at": {"$gte": since}, "resident_id": {"$in": list(res)}}, {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "gross_amount": 1, "waterfall": 1, "created_at": 1}):
+        rv = p["waterfall"].get("reviewed") or {}
+        out.append({"id": f"paycheck_order_noted:{p['id']}", "code": "paycheck_order_noted", "title": "Paycheck logged with warning · reason on file", "priority": "low",
+                    "detail": f"{p.get('employer') or 'Paycheck'} · ${p.get('gross_amount', 0):,.2f} · logged out of order by {(rv.get('by') or {}).get('name') or 'staff'} · {p['waterfall']['note']}",
+                    "resident_id": p["resident_id"], "resident_name": res.get(p["resident_id"]), "since": p.get("created_at"), "ctx": {"residentId": p["resident_id"], "paycheckId": p["id"]}})
+    return sorted(out, key=lambda x: str(x["since"] or ""), reverse=True)
+
+
 async def visible(db) -> list:
     """Open problems minus the ones a super admin marked obsolete (for that exact record)."""
     from problems_obsolete import cleared_keys, key_of  # noqa: PLC0415
@@ -133,7 +148,7 @@ def build(db, get_user) -> APIRouter:
         counts = {}
         for x in rows:
             counts[x["code"]] = counts.get(x["code"], 0) + 1
-        out = {"problems": rows, "counts": counts, "total": len(rows), "can_obsolete": ob.can(user)}
+        out = {"problems": rows, "counts": counts, "total": len(rows), "can_obsolete": ob.can(user), "notices": await notices(db)}
         live_keys = {ob.key_of(x) for x in live}
         await ob.resolve_fixed(db, live_keys)
         if out["can_obsolete"]:

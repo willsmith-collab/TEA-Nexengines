@@ -172,3 +172,4 @@ async def ensure_indexes(db) -> None:
         await db[C[name]].create_index("id", unique=True)
         await db[C[name]].create_index([("resident_id", 1), ("created_at", -1)])
         await db[C[name]].create_index("status")
+    await db[C["paychecks"]].create_index("client_token", unique=True, partialFilterExpression={"client_token": {"$type": "string"}})

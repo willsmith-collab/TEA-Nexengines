@@ -44,6 +44,8 @@ def breaks(split: dict, need: dict) -> list:
     out = []
     if split.get("rent", 0) > 0.005 and cm_short:
         out.append({"code": "rent_before_cm", "text": f"${split['rent']:,.2f} went to Rent while ${need['case_management'] - split.get('case_management', 0):,.2f} of PACT Fee was still due"})
+    if split.get("loan", 0) > 0.005 and (cm_short or rent_short):
+        out.append({"code": "loc_before_dues", "text": f"${split['loan']:,.2f} went to Line of Credit while {'PACT Fee' if cm_short else ''}{' and ' if cm_short and rent_short else ''}{'Rent' if rent_short else ''} still had a deficit"})
     released = round(sum(split.get(k, 0) for k in ("checking", "savings", "tithe")), 2)
     if released > 0.005 and (cm_short or rent_short):
         out.append({"code": "released_with_deficit", "text": f"${released:,.2f} went to Cash / Savings while {'PACT Fee' if cm_short else ''}{' and ' if cm_short and rent_short else ''}{'Rent' if rent_short else ''} still had a deficit"})
@@ -54,6 +56,28 @@ async def check(db, rid: str, split: dict, week: str | None = None) -> dict:
     from .cash_ledger import floor_on  # noqa: PLC0415
     need = {**await needs(db, rid, week), "floor": floor_on(rid)}
     return {"needs": need, "expected": allocate(sum(split.values()), need), "breaks": breaks(split, need), "at": now()}
+
+
+def letters(s: str | None) -> int:
+    return sum(c.isalpha() for c in (s or ""))
+
+
+async def record_skip(db, user: dict, pc: dict, note: str | None, at_log: bool = False) -> None:
+    """Out-of-order split: note + flag on the paycheck, fin_pc_placement (week record) and fin_audit_log. Never touches ledger rows."""
+    from .common import new_id  # noqa: PLC0415
+    from .pc_place import pc_week  # noqa: PLC0415
+    w = pc["waterfall"]
+    wk = pc.get("for_week") or (pc_week(pc) or friday(datetime.fromisoformat(pc["pay_period_end"]).date())).isoformat()
+    who, ts = actor(user), now()
+    reviewed = {"by": who, "at": ts, "note": note, "at_log": at_log} if note else None  # no note (super admin) stays a real problem until someone adds the reason
+    await db[C["paychecks"]].update_one({"id": pc["id"]}, {"$set": {"waterfall.reviewed": reviewed, "waterfall.order_skipped": True, "waterfall.note": note, "waterfall.skipped_by": who}})
+    await db.fin_pc_placement.update_one({"row_id": f"order:{pc['id']}"}, {"$set": {"row_id": f"order:{pc['id']}", "kind": "order_note", "status": "order_note", "resident_id": pc["resident_id"],
+                                                                                   "paycheck_id": pc["id"], "to_week": wk, "order_skipped": True, "note": note, "by": who, "at": ts}}, upsert=True)
+    await db.fin_audit_log.insert_one({"id": new_id(), "action": "paycheck_logged_out_of_order", "resident_id": pc["resident_id"], "paycheck_id": pc["id"], "week_ending": wk,
+                                       "staff_user": who, "by": who, "at": ts, "placement": pc["split"], "normal_order": w.get("expected"), "breaks": w.get("breaks"),
+                                       "order_skipped": True, "note": note, "at_log": at_log})
+    from problems import _count  # noqa: PLC0415
+    _count.clear()
 
 
 class ReviewIn(BaseModel):
@@ -76,10 +100,12 @@ def build(db, get_user) -> APIRouter:
         if user.get("role") in ("partner_user", "resident"):
             raise HTTPException(status_code=403, detail="Staff only")
         note = require_note(body.note, "mark the split reviewed")
-        res = await db[C["paychecks"]].update_one({"id": pid, "waterfall.breaks.0": {"$exists": True}},
-                                                  {"$set": {"waterfall.reviewed": {"by": actor(user), "at": now(), "note": note}}})
-        if not res.matched_count:
+        if letters(note) < 5:
+            raise HTTPException(status_code=422, detail="The reason needs at least 5 letters")
+        pc = await db[C["paychecks"]].find_one({"id": pid, "waterfall.breaks.0": {"$exists": True}}, {"_id": 0})
+        if not pc:
             raise HTTPException(status_code=404, detail="No waterfall alert on this paycheck")
+        await record_skip(db, user, pc, note)
         from problems import _count  # noqa: PLC0415
         _count.clear()
         return {"ok": True}
