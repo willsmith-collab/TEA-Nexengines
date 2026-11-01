@@ -104,7 +104,8 @@ export default function Hero() {
           </p>
 
           {/* CTAs */}
-          <div className="mt-10 flex flex-wrap items-center justify-center sm:justify-start gap-4" data-testid="hero-ctas">
+          <div className="mt-10 flex flex-col items-center gap-4 sm:w-fit" data-testid="hero-ctas">
+          <div className="flex flex-wrap items-center justify-center gap-4" data-testid="hero-ctas-top">
             <Link
               to="/intake"
               data-testid="hero-primary-cta"
@@ -140,11 +141,12 @@ export default function Hero() {
               Partner With Us · Donate
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
             </Link>
-
-            
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-4" data-testid="hero-ctas-bottom">
             <CommercialCta source="hero" className="group inline-flex items-center gap-2.5 bg-[#D4AF37] hover:bg-[#F4D88A] text-[#0A0612] px-8 py-4 rounded-full font-semibold tracking-tight text-base transition-all duration-300 shadow-lg shadow-[#D4AF37]/30 hover:shadow-xl hover:shadow-[#F4D88A]/40 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]" />
             <WatchPlatformButton className="group inline-flex items-center gap-2.5 bg-transparent border border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37]/10 px-8 py-4 rounded-full font-semibold tracking-tight text-base backdrop-blur-sm transition-all duration-300 hover:scale-[1.02] disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]" />
             <ResidentWelcomeButton testid="hero-resident-welcome" className="group inline-flex items-center gap-2.5 bg-transparent border border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37]/10 px-8 py-4 rounded-full font-semibold tracking-tight text-base backdrop-blur-sm transition-all duration-300 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]" />
+          </div>
           </div>
 
           {/* Mini tag row — keeps the brand's three-color signature */}
