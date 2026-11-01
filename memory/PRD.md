@@ -1209,3 +1209,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Re-timed all scenes by visual density (sparse scenes shorter, card-heavy scenes longer; proof scene 20s -> 14s). Total still 2:00.
 - Voiceover lines and SFX moved with their scenes in scripts/commercial_build.py (VO, SFX_AT); soundtrack re-mixed from cached recordings (no regeneration). timeline.js SCENES/HITS and proof slam times updated to match.
 - Any custom (non-default) commercial voice already stored in production must be re-selected after the next deploy so it is re-mixed with the new timing.
+- Call scene (105-114.8s): big FUND / HIRE / SERVE words pulse in and out in time with each spoken line (CALL_WORDS in MotionScenes.jsx); heart icon fades out while a word is showing and back in between lines.

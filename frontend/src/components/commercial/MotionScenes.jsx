@@ -127,6 +127,19 @@ function Proof({ t }) {
   );
 }
 
+const CALL_WORDS = [[105.2, 108.2, "Fund"], [108.6, 111.8, "Hire"], [112, 114.8, "Serve"]];
+function CallWord({ t }) {
+  const w = CALL_WORDS.find(([a, b]) => t >= a && t < b);
+  if (!w) return null;
+  const d = w[1] - w[0];
+  return (
+    <div className="absolute inset-0 flex items-center justify-center" data-testid="commercial-call-word">
+      <motion.div key={w[2]} className="tea-cm-word" initial={{ opacity: 0, scale: 0.85 }}
+        animate={{ opacity: [0, 1, 1, 0], scale: [0.85, 1.06, 1, 1.12] }} transition={{ duration: d, times: [0, 0.18, 0.75, 1], ease: "easeInOut" }}>{w[2]}</motion.div>
+    </div>
+  );
+}
+
 const Pillar = ({ p }) => (
   <div className="absolute left-14 top-10 tea-cm-pillar z-10" key={p[0]} data-testid="commercial-pillar"><span className="tea-cm-pillar-n">Pillar {p[0]}</span><span className="tea-cm-pillar-t">{p[1]}</span></div>
 );
@@ -153,7 +166,7 @@ export function MotionScene({ s, t }) {
     proof: <Proof t={t} />,
     thrive: <Wrap top={56}><Card d={0.1}><EarningsCard run={run} active /></Card><Card d={0.4}><RosterCard run={run} active /></Card></Wrap>,
     journey: <Journey />,
-    call: <><Motes /><div className="absolute inset-0 flex items-center justify-center opacity-40"><HeartHandshake className="w-56 h-56 text-[#D4AF37]" /></div></>,
+    call: <><Motes /><div className={`absolute inset-0 flex items-center justify-center transition-opacity duration-500 ${CALL_WORDS.some(([a, b]) => t >= a && t < b - 0.4) ? "opacity-0" : "opacity-40"}`}><HeartHandshake className="w-56 h-56 text-[#D4AF37]" /></div><CallWord t={t} /></>,
     close: <div className="absolute inset-0 flex flex-col items-center justify-center gap-8" data-testid="commercial-close"><Motes /><Medallion logoUrl={LOGO} sweep delay={0} />
       <TypedTitle text="THE EXCHANGE ALLIANCE" testId="commercial-close-title" /><div className="tea-cm-close-s">The infrastructure of human restoration.</div></div>,
     black: null,

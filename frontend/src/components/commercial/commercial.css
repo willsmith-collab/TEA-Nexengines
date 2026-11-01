@@ -12,6 +12,7 @@
 .tea-cm-sub { margin-top: 12px; font-family: ui-monospace, monospace; font-weight: 400; letter-spacing: .2em; text-transform: uppercase; font-size: 14px; color: #fff; text-shadow: none; }
 .tea-cm-proof { font-family: "Playfair Display", Georgia, serif; font-weight: 800; font-size: 72px; color: #fff; line-height: 1; animation: tea-cm-slam 260ms cubic-bezier(.2,.9,.3,1.5) both; }
 .tea-cm-proof:nth-child(odd) { color: #F4D88A; }
+.tea-cm-word { font-family: "Playfair Display", Georgia, serif; font-weight: 800; font-size: 200px; line-height: 1; letter-spacing: .04em; text-transform: uppercase; color: #F4D88A; text-shadow: 0 0 60px rgba(212,175,55,.6), 0 8px 40px rgba(0,0,0,.7); }
 .tea-cm-logo { animation: tea-cm-flash 4.4s ease-out both; background: rgba(10,6,18,.65); }
 .tea-cm-close-t { font-family: "Playfair Display", Georgia, serif; font-weight: 800; color: #F4D88A; font-size: 64px; animation: tea-cm-pop 600ms ease-out both; }
 .tea-cm-close-s { font-family: ui-monospace, monospace; letter-spacing: .25em; text-transform: uppercase; color: #fff; font-size: 16px; animation: tea-cm-up 900ms ease-out both; }
