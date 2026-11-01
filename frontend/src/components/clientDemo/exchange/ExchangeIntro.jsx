@@ -163,7 +163,7 @@ export default function ExchangeIntro({ logoUrl, musicUrl, narrationUrl, onClose
           {at("subtitle") && (
             <motion.p key="sub" data-testid="exchange-intro-subtitle" className="mt-4 font-mono text-xs sm:text-sm uppercase text-[#F4D88A]/90"
               initial={{ opacity: 0, letterSpacing: "0.7em" }} animate={{ opacity: 1, letterSpacing: "0.34em" }} transition={{ duration: 0.9 }}>
-              UCMS Life Pass Platform
+              PACT Life Pass Platform
             </motion.p>
           )}
         </AnimatePresence>

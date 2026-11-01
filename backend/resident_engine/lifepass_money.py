@@ -1,4 +1,4 @@
-"""Life Pass app — money screens. Resident (portal token): balances, savings, paychecks (self-report), withdrawal requests, expenses.
+"""PACT Life Pass app — money screens. Resident (portal token): balances, savings, paychecks (self-report), withdrawal requests, expenses.
 Staff (Bearer): withdrawal approval queue. Paychecks and withdrawals reuse the Finance Engine's own routes; money only moves when staff approve."""
 from datetime import date
 from typing import Optional
@@ -107,7 +107,7 @@ def build(db, get_user) -> APIRouter:
         split = {k: round(v, 2) for k, v in (body.split or Split(**row["split"])).model_dump().items()}
         if abs(round(body.gross_amount, 2) - row["line_pay"]) > 0.005:
             raise HTTPException(status_code=422, detail=f"The check amount comes from the invoice (${row['line_pay']:,.2f}) and can't be changed")
-        for k, label in (("rent", "Rent"), ("case_management", "Case management")):
+        for k, label in (("rent", "Rent"), ("case_management", "PACT Fee")):
             if abs(split[k] - row["split"][k]) > 0.005:
                 raise HTTPException(status_code=422, detail=f"{label} is set from the invoice (${row['split'][k]:,.2f}) and can't be changed")
         if split.get("loan"):
@@ -168,7 +168,7 @@ def build(db, get_user) -> APIRouter:
             doc.pop("history", None)
             return {"ok": True, "paycheck": doc}
         split = body.split or Split(checking=body.gross_amount)
-        notes = body.notes.strip() or ("" if body.split else "Reported from the Life Pass app — staff set the split when verifying")
+        notes = body.notes.strip() or ("" if body.split else "Reported from the PACT Life Pass app — staff set the split when verifying")
         doc = await submit_paycheck(body=PaycheckIn(resident_id=res["id"], pay_period_start=body.pay_period_start, pay_period_end=body.pay_period_end,
                                                     employer=body.employer, gross_amount=body.gross_amount, split=split, notes=notes),
                                     user=resident_actor(res))

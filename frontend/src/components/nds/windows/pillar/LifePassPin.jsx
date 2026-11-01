@@ -18,11 +18,11 @@ export function LifePassPin({ residentId }) {
     setBusy(true); setError(null);
     try {
       setS(await pillarApi.post(`/residents/${residentId}/lifepass-pin`, { pin, phone }));
-      setPin(""); setPhone(""); toast.success("Life Pass PIN saved — tell the resident their PIN in person");
+      setPin(""); setPhone(""); toast.success("PACT Life Pass PIN saved — tell the resident their PIN in person");
     } catch (e) { setError(pillarErr(e)); } finally { setBusy(false); }
   };
   const remove = async () => {
-    if (!window.confirm("Remove this resident's Life Pass PIN? They won't be able to sign in with it until you set a new one.")) return;
+    if (!window.confirm("Remove this resident's PACT Life Pass PIN? They won't be able to sign in with it until you set a new one.")) return;
     try { setS(await pillarApi.del(`/residents/${residentId}/lifepass-pin`)); toast.success("PIN removed"); } catch (e) { setError(pillarErr(e)); }
   };
   if (!s) return null;
@@ -30,7 +30,7 @@ export function LifePassPin({ residentId }) {
     <div data-testid="lifepass-pin" className="p-3 border border-white/10 rounded-sm space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <KeyRound className="h-3.5 w-3.5 text-nex-gold" />
-        <span className={labelCls + " !mb-0"}>Life Pass PIN sign-in</span>
+        <span className={labelCls + " !mb-0"}>PACT Life Pass PIN sign-in</span>
         <Pill tone={s.has_pin ? "green" : "dim"} data-testid="lifepass-pin-status">{s.has_pin ? "PIN set" : "no PIN"}</Pill>
         {s.reset_requested_at && <Pill tone="yellow" data-testid="lifepass-pin-reset-requested">forgot PIN · asked {pillarDate(s.reset_requested_at)}</Pill>}
         {s.locked_until && <Pill tone="red" data-testid="lifepass-pin-locked">locked until {new Date(s.locked_until).toLocaleTimeString()}</Pill>}

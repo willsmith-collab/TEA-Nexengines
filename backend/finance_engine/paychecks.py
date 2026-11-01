@@ -176,7 +176,7 @@ def build(db, get_user) -> APIRouter:
         if doc["waterfall"]["breaks"]:
             ex = doc["waterfall"]["expected"]
             if not _override_ok(user, body.override_reason):
-                raise HTTPException(status_code=422, detail=f"This split skips the payment order (Case Management → Rent → Line of Credit → Cash in Hand): {' · '.join(b['text'] for b in doc['waterfall']['breaks'])}. "
+                raise HTTPException(status_code=422, detail=f"This split skips the payment order (PACT Fee → Rent → Line of Credit → Cash in Hand): {' · '.join(b['text'] for b in doc['waterfall']['breaks'])}. "
                                                             f"Press Apply payment order — CM ${ex['case_management']:,.2f} · Rent ${ex['rent']:,.2f} · LOC ${ex['loan']:,.2f} · Cash ${ex['checking']:,.2f}.")
             doc["waterfall"]["reviewed"] = {"by": actor(user), "at": now(), "note": f"Super admin override at logging · {body.override_reason.strip()}"}
         if inv_ov:

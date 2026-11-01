@@ -1,4 +1,4 @@
-"""Life Pass app — house screens: room-ready taps + staff results, weekly ambassador & spiritual check-ins (question sets from the old site)."""
+"""PACT Life Pass app — house screens: room-ready taps + staff results, weekly ambassador & spiritual check-ins (question sets from the old site)."""
 from datetime import datetime
 from typing import List, Optional
 from zoneinfo import ZoneInfo

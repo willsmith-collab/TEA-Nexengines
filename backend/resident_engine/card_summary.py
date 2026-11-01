@@ -81,7 +81,7 @@ def build(db, get_user) -> APIRouter:
             "impact": {"stat": f"${pv * 75:,.0f}", "note": f"{pv} verified pillar{'s' if pv != 1 else ''} · ${pv * 37.5:,.2f} program / ${pv * 37.5:,.2f} resident"},
             "archive": {"stat": str(arch), "note": "archived items"},
             "ged": await _ged(db, rid, res),
-            "lifepass": {"stat": "Live" if res.get("status") == "active" else "Off", "note": "open their Life Pass as they see it"},
+            "lifepass": {"stat": "Live" if res.get("status") == "active" else "Off", "note": "open their PACT Life Pass as they see it"},
         }
         if partner:
             granted = set(user.get("partner_permissions") or [])

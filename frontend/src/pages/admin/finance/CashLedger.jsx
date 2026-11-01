@@ -20,7 +20,7 @@ const SplitSample = ({ gross }) => {
         <span className={`mono-label text-[10px] ${s.rule === "safety_floor" ? "text-amber-300" : "text-emerald-400"}`}>{s.rule === "safety_floor" ? "Safety floor · 35 / 35 / 30" : "Standard · $175 / $125"}</span></div>
       <div className="text-xs mt-2 space-y-1">
         <div className="flex justify-between"><span>Rent Escrow</span><span>{fmtUsd(s.rent)}</span></div>
-        <div className="flex justify-between"><span>Case Management</span><span>{fmtUsd(s.case_management)}</span></div>
+        <div className="flex justify-between"><span>PACT Fee</span><span>{fmtUsd(s.case_management)}</span></div>
         <div className="flex justify-between font-semibold"><span>Resident take-home</span><span>{fmtUsd(s.net)}</span></div>
       </div>
     </div>

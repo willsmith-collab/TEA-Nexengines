@@ -10,7 +10,7 @@ from .common import actor, derive_balances, new_id, now, post_row, require_note,
 
 PERM = "move_money"
 HOLD = ("checking", "savings", "escrow", "program_fee")
-LABEL = {"checking": "Cash in Hand", "savings": "Savings", "escrow": "Rent", "program_fee": "Case Management", "loan": "Line of Credit"}
+LABEL = {"checking": "Cash in Hand", "savings": "Savings", "escrow": "Rent", "program_fee": "PACT Fee", "loan": "Line of Credit"}
 SPEND = "fin_program_spend"
 ADVANCE_CATS = ("Work supplies", "Prescription co-pay", "Transportation", "Clothing", "Food", "Phone", "Other")
 

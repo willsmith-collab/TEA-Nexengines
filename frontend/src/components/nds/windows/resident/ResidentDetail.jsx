@@ -30,7 +30,7 @@ import { useAuth } from "@/lib/auth";
 
 const TABS = [
   ["profile", "Profile", ProfileTab],
-  ["lifepass", "Life Pass", LifePassTab],
+  ["lifepass", "PACT Life Pass", LifePassTab],
   ["vocation", "Vocation", VocationTab],
   ["roadmap", "Roadmap", RoadmapTab],
   ["ged", "GED Pathway", GedTab],

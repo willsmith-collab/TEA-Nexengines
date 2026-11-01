@@ -47,7 +47,7 @@ export function PaycheckEdit({ pc, onDone, onCancel, correct = false, anywhere =
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         {SPLIT_KEYS.map(([k, label]) => (
-          <label key={k} className="space-y-1"><span className="nds-label-dim text-[9px] block truncate" title={label}>{label === "Case management" ? "Case mgmt" : label}</span>
+          <label key={k} className="space-y-1"><span className="nds-label-dim text-[9px] block truncate" title={label}>{label === "PACT Fee" ? "Case mgmt" : label}</span>
             <input type="number" min="0" step="0.01" value={f.split[k]} onChange={setSplit(k)} data-testid={`fin-paycheck-edit-split-${k}-${id}`} className={`${field} w-full`} /></label>
         ))}
       </div>

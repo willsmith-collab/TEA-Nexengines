@@ -96,7 +96,7 @@ const rep = (rg, extra, title) => ({ ...(rg?.report || {}), ...extra, title: `Fi
 const MONEY = [
   ["total_cash", "TOTAL CASH COLLECTED", Banknote, "currency", (o, t, rg) => o("fin_reports", rep(rg, { cat: "paychecks", catLabel: "Paychecks" }, "Money in")), "cash", true],
   ["rent_paid", "RENT COLLECTED", Home, "currency", (o, t, rg) => o("fin_reports", rep(rg, { cat: "accounts", catLabel: "Cash & rent escrow" }, "Rent")), "cash", true],
-  ["cm_paid", "CM COLLECTED", ClipboardCheck, "currency", (o, t, rg) => o("fin_reports", rep(rg, { cat: "fees", catLabel: "Program fees" }, "Case management")), "cash", true],
+  ["cm_paid", "CM COLLECTED", ClipboardCheck, "currency", (o, t, rg) => o("fin_reports", rep(rg, { cat: "fees", catLabel: "Program fees" }, "PACT Fee")), "cash", true],
   ["loc_paid", "LOC PAID", Landmark, "currency", (o, t, rg) => o("fin_reports", rep(rg, { cat: "loans", catLabel: "Line of Credit" }, "Line of Credit")), "cash", true],
   ["cash_on_hand", "CASH IN HAND · NOW", DollarSign, "currency", (o) => o("fin_reports", {}), "ops", true],
   ["dues_week", "DUES COLLECTED VS CHARGED · THIS WEEK", Wallet, "currency", (o, t) => o("fin_reports", { week: t?.week, view: "dues", title: "Finance Report · Rent & case management" }), "money", true],

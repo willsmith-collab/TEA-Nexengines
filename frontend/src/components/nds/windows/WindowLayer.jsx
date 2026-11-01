@@ -131,7 +131,7 @@ export const KIND_MAP = {
   re_documents: { Content: ReDocumentsContent, kicker: "// DOCUMENT · RESIDENT FILES" },
   re_conduct: { Content: ReConductContent, kicker: "// RESIDENT · CONDUCT" },
   re_case_notes: { Content: ReCaseNotesContent, kicker: "// RESIDENT · CASE NOTES" },
-  re_lifepass: { Content: LifePassContent, kicker: "// RESIDENT · LIFE PASS" },
+  re_lifepass: { Content: LifePassContent, kicker: "// RESIDENT · PACT LIFE PASS" },
   re_memos: { Content: ReMemosContent, kicker: "// RESIDENT · MEMO BOARD" },
   par_memos: { Content: PartnerMemosContent, kicker: "// PARTNER · MEMOS" },
   fin_resident_actions: { Content: ResidentActionsContent, kicker: "// FINANCE · RESIDENT ACTIONS" },

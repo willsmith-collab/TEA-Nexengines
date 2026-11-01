@@ -67,7 +67,7 @@ export const CloseoutCard = () => {
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-3 mb-4">
         <div>
           <div className="flex items-center gap-2 font-semibold"><CalendarCheck size={16} className="text-nex-gold" /> October 2026 close-out · distribution {c.distribution_date}</div>
-          <p className="text-nex-muted text-xs mt-1">Settled only. Case Management pool {fmtUsd(c.pool)} · Rent {fmtUsd(c.rent.settled)} locked to Landlord Escrow. Pending employer invoices ({fmtUsd(c.case_management.pending_receivable)} Case Management, {fmtUsd(c.rent.pending_receivable)} Rent) stay receivable for the {c.case_management.pending_rolls_to} close-out.</p>
+          <p className="text-nex-muted text-xs mt-1">Settled only. PACT Fee pool {fmtUsd(c.pool)} · Rent {fmtUsd(c.rent.settled)} locked to Landlord Escrow. Pending employer invoices ({fmtUsd(c.case_management.pending_receivable)} PACT Fee, {fmtUsd(c.rent.pending_receivable)} Rent) stay receivable for the {c.case_management.pending_rolls_to} close-out.</p>
         </div>
         {c.locked
           ? <span className="mono-label text-emerald-400 flex items-center gap-1 shrink-0" data-testid="closeout-locked"><Lock size={12} /> Locked {c.locked_at?.slice(0, 10)}</span>

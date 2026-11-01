@@ -16,7 +16,7 @@ const TONES = {
 
 const META = {
   profile: [User2, "people", "Personal details, contacts, housing and intake"],
-  lifepass: [Smartphone, "system", "Their live Life Pass — use it exactly as the resident does"],
+  lifepass: [Smartphone, "system", "Their live PACT Life Pass — use it exactly as the resident does"],
   vocation: [Briefcase, "ops", "Employer, trade track, readiness and job placements"],
   roadmap: [Route, "data", "C2C baseline roadmap — where they are and where they're going"],
   ged: [GraduationCap, "content", "GED focus subject, practice scores, milestones and exam readiness"],

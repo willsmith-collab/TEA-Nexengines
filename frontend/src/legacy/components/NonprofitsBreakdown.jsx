@@ -58,7 +58,7 @@ const PHASES = [
     mission: "Where the Last are first in line — paid placement with one of 250+ partner employers, a real paycheck, and a path to homeownership.",
     bullets: [
       "Direct placement with pre-certified employer roster",
-      "Inline payroll + compliance via our Universal Case Management System",
+      "Inline payroll + compliance via our Personal Advancement and Career Training",
       "Phase-III homeownership pathway for residents who make the run",
     ],
     to:      "/employers",

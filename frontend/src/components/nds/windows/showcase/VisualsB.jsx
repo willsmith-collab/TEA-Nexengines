@@ -125,7 +125,7 @@ export function Phone({ p }) {
         className="relative w-[300px] h-[600px] max-h-[62vh] rounded-[48px] border-[10px] border-[#1c2233] bg-[#0b0814] shadow-[0_40px_120px_rgba(212,160,23,0.25)] overflow-hidden">
         <div className="absolute top-3 left-1/2 -translate-x-1/2 w-24 h-6 rounded-full bg-black" />
         <div className="pt-14 px-4 space-y-3">
-          <div className="font-mono text-[10px] tracking-[0.3em]" style={{ color: GOLD }}>LIFE PASS</div>
+          <div className="font-mono text-[10px] tracking-[0.3em]" style={{ color: GOLD }}>PACT LIFE PASS</div>
           {p.screens.map((s, i) => (
             <motion.div key={s} initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.7, delay: 1 + i * 0.8, ease }}
               className={`rounded-xl p-4 border ${i === 0 ? "border-[#d4a017]/60 bg-[#d4a017]/10" : "border-white/10 bg-white/[0.04]"}`}>

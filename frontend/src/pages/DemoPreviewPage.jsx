@@ -43,7 +43,7 @@ function TapCover({ slug, onBegin }) {
         <h1 className="mt-6 text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight">
           <TeaWordmark testid="demo-preview-wordmark" />
         </h1>
-        <p className="mt-3 text-slate-300">Sound on — see how one Life Pass moves people from crisis to self-sufficiency.</p>
+        <p className="mt-3 text-slate-300">Sound on — see how a portable care passport people carry and control helps them move from crisis to self-sufficiency.</p>
         <motion.button type="button" onClick={onBegin} data-testid="demo-preview-begin"
           className="mt-10 inline-flex items-center gap-3 rounded-full bg-gradient-to-r from-[#C9A227] via-[#F4D88A] to-[#C9A227] px-10 py-5 text-lg font-extrabold text-[#0A0612] hover:brightness-110 active:scale-95 transition-[filter,transform]"
           animate={{ boxShadow: ["0 0 0 0 rgba(244,216,138,0.6)", "0 0 0 24px rgba(244,216,138,0)"] }} transition={{ duration: 1.8, repeat: Infinity }}>

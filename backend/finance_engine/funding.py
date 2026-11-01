@@ -1,4 +1,4 @@
-"""Funding status for Rent (escrow) and Case Management (program_fee) ledger rows: received | pending_employer | not_applicable.
+"""Funding status for Rent (escrow) and PACT Fee (program_fee) ledger rows: received | pending_employer | not_applicable.
 Append-only fin_funding_events (latest event = current status); the ledger itself is never edited."""
 from datetime import date, timedelta
 

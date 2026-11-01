@@ -1,5 +1,5 @@
 """Availability card grid (/api/sch/availability-grid): everyone down the side, 30-minute slots (day) or days (week / month) across.
-Free = on property (resident housed per their Life Pass file; staff always) and no work shift or other active booking in that time."""
+Free = on property (resident housed per their PACT Life Pass file; staff always) and no work shift or other active booking in that time."""
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query

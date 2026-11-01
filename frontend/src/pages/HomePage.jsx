@@ -57,7 +57,7 @@ const NAV = [
   { label: "Impact", href: "#impact" },
   { label: "Employers", href: "#employers-anchor" },
   { label: "Non-Profit Alliances", href: "#alliances-anchor" },
-  { label: "Universal Case Management", href: "#ucms-anchor" },
+  { label: "Personal Advancement and Career Training", href: "#ucms-anchor" },
   { label: "Supporters", href: "#partners" },
   { label: "Live Demo", href: DEMO_URL, external: true },
 ];
@@ -451,7 +451,7 @@ const PHASES = [
     plate: "Phase 03 · Months 13 – 24", kicker: "PLACEMENT · CAREER · INDEPENDENCE",
     title: "Career & Independence",
     body: "Where the Last are first in line — paid placement with one of 250+ partner employers, a real paycheck, and a path to homeownership.",
-    bullets: ["Direct placement with pre-certified employer roster", "Inline payroll + compliance via our Universal Case Management System", "Phase-III homeownership pathway for residents who make the run"],
+    bullets: ["Direct placement with pre-certified employer roster", "Inline payroll + compliance via our Personal Advancement and Career Training", "Phase-III homeownership pathway for residents who make the run"],
     img: "https://images.unsplash.com/photo-1758691737246-95bf8f09a997?auto=format&fit=crop&w=1200&q=80",
     alt: "Office workers collaborating candidly around a shared screen.",
   },
@@ -521,7 +521,7 @@ const PhaseCards = () => (
 );
 
 // ===================================================
-// UCMS — 6 TOOLS
+// PACT — 6 TOOLS
 // ===================================================
 const UCMS_TOOLS = [
   ["smartphone_receipt_capture", Receipt, "Smartphone Receipt Capture", "Crews snap receipts; we OCR, classify, and route to your accounting in real time. Audit-trail attached, no spreadsheet sprawl."],
@@ -533,7 +533,7 @@ const UCMS_TOOLS = [
 ];
 const Ucms = () => (
   <>
-    <h2 id="ucms-anchor" className="sr-only">Universal Case Management System (UCMS)</h2>
+    <h2 id="ucms-anchor" className="sr-only">Personal Advancement and Career Training (PACT)</h2>
     <section data-testid="employer-benefits" className="py-24 lg:py-28 border-t" style={{ background: C.bgCreamAlt, borderColor: `${C.ink}0D` }}>
       <div className="px-6 md:px-12 lg:px-24 max-w-[1400px] mx-auto">
         <div className="mb-14 lg:mb-18 max-w-3xl">
@@ -544,7 +544,7 @@ const Ucms = () => (
             Six tools that turn TEA placements into <span style={{ color: C.pine }}>your most reliable hires.</span>
           </h2>
           <p className="mt-6 text-base md:text-lg leading-relaxed" style={{ color: `${C.ink}B3` }}>
-            Our Universal Case Management System (UCMS) doesn't stop at placement — it follows your worker through every pay period, every compliance check, every promotion eligibility window.
+            Our Personal Advancement and Career Training (PACT) doesn't stop at placement — it keeps coordinating support through pay periods, compliance checks, and promotion windows, with less paperwork for your team.
           </p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -727,7 +727,7 @@ const Footer = () => (
           <div className="tea-display font-black text-lg tracking-tight"><TeaWordmark text="THE EXCHANGE ALLIANCE" testid="home-footer-wordmark" /></div>
         </div>
         <p className="text-sm text-white/70 leading-relaxed max-w-md">
-          Serving the Last, the Least and the Lost. A Universal Case Management System moving residents from crisis to self-sufficiency — operated by The Life Foundation.
+          Serving the Last, the Least and the Lost. A Personal Advancement and Career Training moving residents from crisis to self-sufficiency — operated by The Life Foundation.
         </p>
       </div>
       <div>

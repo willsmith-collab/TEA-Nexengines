@@ -1,4 +1,4 @@
-"""GED Pathway (Life Pass module, per-resident opt-in by a super admin): Launchpad orientation, diagnostic baseline scores,
+"""GED Pathway (PACT Life Pass module, per-resident opt-in by a super admin): Launchpad orientation, diagnostic baseline scores,
 5-step study roadmap with AI-made 15-minute 5+5+5 lessons, soft male narration, and a coach / case manager overview."""
 import asyncio
 import hashlib

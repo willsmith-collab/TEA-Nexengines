@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { money } from "@/lib/financeApi";
 import { reApi, errMsg } from "@/lib/residentApi";
 
-const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Line of Credit"], ["escrow", "Rent"], ["program_fee", "Case Management"]];
+const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Line of Credit"], ["escrow", "Rent"], ["program_fee", "PACT Fee"]];
 
 /** Read-only money view for a partner with Resident financial records access. */
 export default function PartnerFinance({ resident }) {

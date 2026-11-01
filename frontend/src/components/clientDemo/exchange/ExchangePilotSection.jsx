@@ -4,7 +4,7 @@ import { BarChart3, FileCheck2, Rocket, Sparkles } from "lucide-react";
 import ExchangePilotForm from "./ExchangePilotForm";
 
 const STEPS = [
-  { id: "launch", Icon: Rocket, when: "Week 2", title: "Launch", body: "Life Pass live for your first residents and partners." },
+  { id: "launch", Icon: Rocket, when: "Week 2", title: "Launch", body: "PACT Life Pass live for your first residents and partners." },
   { id: "dashboards", Icon: BarChart3, when: "Day 30", title: "Live dashboards", body: "Cost avoidance, beds, and outcomes in real time." },
   { id: "report", Icon: FileCheck2, when: "Day 90", title: "Outcomes report", body: "A board-ready report on every dollar and every life." },
 ];
@@ -46,7 +46,7 @@ export default function ExchangePilotSection() {
           <h2 className="mt-2 text-3xl md:text-5xl font-extrabold tracking-tight bg-gradient-to-b from-white to-[#F4D88A] bg-clip-text text-transparent">
             From crisis to self-sufficiency.
           </h2>
-          <p className="mt-3 max-w-xl text-slate-300">Every partner, every resident, one Life Pass. Let&apos;s prove it in your community with a 90-day pilot.</p>
+          <p className="mt-3 max-w-xl text-slate-300">Every partner, every resident, one PACT Life Pass. Let&apos;s prove it in your community with a 90-day pilot.</p>
           <Steps />
           {!open && (
             <button type="button" data-testid="exchange-pilot-cta" onClick={() => setOpen(true)}

@@ -14,11 +14,11 @@ log = logging.getLogger("week_loc")
 ET = ZoneInfo("America/New_York")
 REF = "week_loc"
 SYS = {"id": None, "name": "System · weekly Line of Credit"}
-LABEL = {"rent": "Rent", "cm": "Case Management"}
+LABEL = {"rent": "Rent", "cm": "PACT Fee"}
 OLD_REFS = {"legacy:weekly_arrears_auto", "legacy:weekly_arrears_partial", "legacy:portal_paycheck_arrears", "legacy:arrears_materialised",
             "legacy:patch300_weekly_column_override", "legacy:balance_reconciliation", "defer_reversal", "weekly_assessment"}
 OLD_DESC = re.compile(r"^(Auto-arrears|Partial arrears|Paycheck arrears|Accrued weekly arrears|Legacy balance reconciliation|Deferred week)")
-SIT = re.compile(r"^(Loan|Penalty) added.*(rent|case management)", re.I)
+SIT = re.compile(r"^(Loan|Penalty) added.*(rent|case management|pact fee)", re.I)
 
 
 def replaced(t: dict) -> bool:
@@ -27,8 +27,11 @@ def replaced(t: dict) -> bool:
     return t.get("reference_type") in OLD_REFS or bool(OLD_DESC.match(d)) or (t.get("reference_type") == "sit_down_session" and bool(SIT.match(d)))
 
 
+FRIDAY_FROM = date(2026, 11, 13)  # weeks ending on/after this post on the Friday itself; earlier weeks keep their Monday stamp
+
+
 def charged_at(w: date) -> str:
-    return datetime.combine(w - timedelta(days=4), time(0, 1), ET).astimezone(timezone.utc).isoformat()
+    return datetime.combine(w if w >= FRIDAY_FROM else w - timedelta(days=4), time(0, 1), ET).astimezone(timezone.utc).isoformat()
 
 
 def arrived_at(w: date) -> str:
@@ -97,6 +100,8 @@ async def _sync(db, rid: str, p: dict) -> dict:
     """Make the ledger's weekly LOC lines equal the plan; void old arrears lines. Weeks that got a Monday charge in Rent / CM
     also move the shortfall out of that bucket (or the repayment into it) so the line is a balanced pair. Returns counts."""
     want, have, n = wanted(p), {}, {"voided_old": 0, "posted": 0, "voided": 0}
+    now_ = datetime.now(timezone.utc)
+    want = {k: v for k, v in want.items() if k[2] != "debit" or date.fromisoformat(k[0]) < FRIDAY_FROM or datetime.fromisoformat(charged_at(date.fromisoformat(k[0]))) <= now_}  # a week's shortfall books once its charge time arrives
     assessed = {(a["week"], a["kind"]) async for a in db.fin_assessments.find({"resident_id": rid}, {"_id": 0, "week": 1, "kind": 1})}
     async for t in db[C["transactions"]].find({"resident_id": rid, "bucket": "loan", "voided": {"$ne": True}, "void_of": None, "excluded_from_balance": {"$ne": True}}, {"_id": 0}):
         if t.get("reference_type") == REF:

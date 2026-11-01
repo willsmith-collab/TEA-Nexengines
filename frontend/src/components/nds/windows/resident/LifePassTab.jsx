@@ -6,7 +6,7 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const endSession = (token) => fetch(`${API}/re/portal-session?token=${encodeURIComponent(token)}`, {
   method: "DELETE", keepalive: true, headers: { Authorization: `Bearer ${localStorage.getItem("nex_token") || ""}` } }).catch(() => {});
 
-/** The resident's real Life Pass in a phone frame; every change is recorded as the staff member, for the resident. */
+/** The resident's real PACT Life Pass in a phone frame; every change is recorded as the staff member, for the resident. */
 export default function LifePassTab({ resident }) {
   const [session, setSession] = useState(null);
   const [error, setError] = useState(null);
@@ -24,7 +24,7 @@ export default function LifePassTab({ resident }) {
     return () => { gone = true; window.removeEventListener("pagehide", onHide); onHide(); };
   }, [resident.id, resident.status, nonce]);
 
-  if (resident.status !== "active") return <p data-testid="lifepass-tab-inactive" className="text-sm text-nex-muted">Only active residents have a Life Pass.</p>;
+  if (resident.status !== "active") return <p data-testid="lifepass-tab-inactive" className="text-sm text-nex-muted">Only active residents have a PACT Life Pass.</p>;
   return (
     <div data-testid="lifepass-tab" className="flex flex-col items-center gap-3">
       <div data-testid="lifepass-tab-bar" className="w-full max-w-[400px] flex items-center gap-2 px-3 py-1.5 rounded-sm bg-nex-gold text-black">
@@ -38,7 +38,7 @@ export default function LifePassTab({ resident }) {
         <div className="h-[min(760px,calc(100vh-300px))] min-h-[460px] bg-[#0B1220] rounded-[1.4rem] overflow-hidden">
           {error ? <p data-testid="lifepass-tab-error" className="p-5 text-sm text-red-300">{error}</p>
             : !session ? <div className="h-full grid place-items-center text-nex-muted"><Loader2 className="h-5 w-5 animate-spin" /></div>
-            : <iframe key={session.token} data-testid="lifepass-tab-frame" title={`Life Pass · ${session.resident.name}`} src={session.path} className="w-full h-full border-0" />}
+            : <iframe key={session.token} data-testid="lifepass-tab-frame" title={`PACT Life Pass · ${session.resident.name}`} src={session.path} className="w-full h-full border-0" />}
         </div>
       </div>
     </div>

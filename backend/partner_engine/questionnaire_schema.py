@@ -52,7 +52,7 @@ SECTIONS = [
         F("license_status", "Driver's license status", "choice", [["active", "Active"], ["suspended", "Suspended"], ["revoked", "Revoked"], ["never", "Never issued"]], True),
         F("license_state", "Issuing state"), F("license_number", "License number", phi=True),
         F("financial_ack", "Applicant verified agreement to T.E.A.'s financial model", "yesno", YN, True,
-          hint="Applicant has been fully briefed: mandatory $300/week program fee ($175 Housing + $125 Case Management), mandatory $300 weekly revenue floor, and $500 paycheck savings cap into escrow.")]},
+          hint="Applicant has been fully briefed: mandatory $300/week program fee ($175 Housing + $125 PACT Fee), mandatory $300 weekly revenue floor, and $500 paycheck savings cap into escrow.")]},
     {"key": "compliance", "no": 6, "label": "Compliance, Motivation & Platform Rules Screening", "fields": [
         F("ncn", "Non-Compliance Notice (NCN) system", "choice", AGREE, True, hint="Accountability structure: each NCN carries a $10 restitution charge, and repeated NCNs lead to PMC review and discharge."),
         F("one_hour", "\"One-Hour Rule\" responsiveness", "choice", AGREE, True, hint="Mandatory 60-minute response time to digital check-ins and staff contacts."),

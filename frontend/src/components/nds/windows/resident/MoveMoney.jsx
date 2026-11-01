@@ -6,7 +6,7 @@ import { btnGold, field } from "@/components/nds/windows/finance/parts";
 
 const KINDS = [["transfer", "Move between buckets"], ["loan_repay", "Pay down Line of Credit"], ["advance", "Post resident advance"],
   ["withdraw", "Hand cash to resident"], ["pay_for", "Pay a bill for the resident"]];
-const NAMES = { checking: "Cash in Hand", savings: "Savings", escrow: "Rent", program_fee: "Case Management", loan: "Line of Credit" };
+const NAMES = { checking: "Cash in Hand", savings: "Savings", escrow: "Rent", program_fee: "PACT Fee", loan: "Line of Credit" };
 const HOLD = ["checking", "savings", "escrow", "program_fee"];
 const FROM = { transfer: HOLD, loan_repay: HOLD, withdraw: ["checking", "savings"], pay_for: [...HOLD, "loan"], advance: [] };
 const ADVANCE_CATS = ["Work supplies", "Prescription co-pay", "Transportation", "Clothing", "Food", "Phone", "Other"];

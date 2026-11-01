@@ -51,7 +51,7 @@ CARD_SECTIONS = {
     "cap_re_docs": ["Resident files", "Signed PDFs"], "cap_re_properties": ["Properties", "Rooms and beds"],
     "cap_re_room_assignments": ["Room assignments", "Move in / move out"], "cap_re_incidents": ["Incident reports"],
     "cap_ops_problems": ["Problems Inbox", "Fix it with me"], "cap_re_sa": ["Status and phase", "Magic links", "Audits", "Staff access", "Roles", "Resident Contact List", "Duplicate Records", "Access matrix"],
-    "cap_re_lifepass": ["Life Pass", "PIN resets"], "cap_re_portal_as": ["Use the portal as a resident"],
+    "cap_re_lifepass": ["PACT Life Pass", "PIN resets"], "cap_re_portal_as": ["Use the portal as a resident"],
     "cap_fin_01": ["Resident ledger", "Balances", "Corrections"], "cap_fin_02": ["Paycheck intake", "Paycheck lines"],
     "cap_fin_review": ["Paycheck review", "Pay source board"], "cap_fin_03": ["Savings", "Withdrawals"],
     "cap_fin_04": ["NCN notices", "$10 restitution"], "cap_fin_05": ["Landlord invoices", "Vendor checks"],

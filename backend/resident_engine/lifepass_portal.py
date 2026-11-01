@@ -1,4 +1,4 @@
-"""Life Pass app — resident screens (portal token): homework, pillar answers, memos, roadmap/milestones, calendar."""
+"""PACT Life Pass app — resident screens (portal token): homework, pillar answers, memos, roadmap/milestones, calendar."""
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 

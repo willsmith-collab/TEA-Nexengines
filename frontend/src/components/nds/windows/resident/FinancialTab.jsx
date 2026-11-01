@@ -27,7 +27,7 @@ const Tools = ({ on, kind, row, onChanged, children, sel }) => (on
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
 const words = (s) => (s ? String(s).replace(/_/g, " ") : "—");
 const labelCls = "font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted mb-2";
-const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Line of Credit · ledger"], ["escrow", "Rent"], ["program_fee", "Case Management"]];
+const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Line of Credit · ledger"], ["escrow", "Rent"], ["program_fee", "PACT Fee"]];
 
 const TILE_ICON = { checking: Wallet, savings: PiggyBank, loan: Landmark, escrow: Home, program_fee: Briefcase };
 
@@ -214,9 +214,9 @@ export default function FinancialTab({ resident, focus }) {
             main={`${words(r.request_type)} · ${r.status}`} sub={`${r.reason} · requested ${fmt(r.requested_at)} · reviewed ${fmt(r.reviewed_at)} by ${r.reviewed_by?.name || "—"}`} /></Tools>
         )) : <Empty>No savings requests.</Empty>}
       </Section>],
-    ["expenses", "Life Pass expenses", ShoppingBag, "comms", "What the resident logged spending in Life Pass",
+    ["expenses", "PACT Life Pass expenses", ShoppingBag, "comms", "What the resident logged spending in PACT Life Pass",
       money(d.expenses.this_month_total || 0), `this month · ${d.expenses.expenses.length}`, false,
-      <Section title={`Expenses logged in Life Pass · ${money(d.expenses.this_month_total || 0)} this month`} testId="financial-app-expenses">
+      <Section title={`Expenses logged in PACT Life Pass · ${money(d.expenses.this_month_total || 0)} this month`} testId="financial-app-expenses">
         {sa && <ArchiveViewChips prefix="financial-expenses" view={views.expense} setView={setView("expense")} size="sm" />}
         {bulk("expense", d.expenses.expenses)}
         {d.expenses.expenses.length ? d.expenses.expenses.map((x) => (
@@ -236,7 +236,7 @@ export default function FinancialTab({ resident, focus }) {
         )) : <Empty>{lf.groups || lf.date_from || lf.date_to ? "No ledger entries match these filters." : "No ledger entries."}</Empty>}
         {rows.length < (d.ledger?.total || 0) && <p className="text-[11px] text-nex-muted">Showing the latest {rows.length} of {d.ledger.total}.</p>}
       </Section>],
-    !inSession && ["fees", "Program fees", Landmark, "content", "Case management slices per verified homework",
+    !inSession && ["fees", "Program fees", Landmark, "content", "PACT Fee slices per verified homework",
       money(feeTotal), "attributed", false, <FeeRows fees={d.fees} />],
     ["payouts", "Old platform payouts", History, "system", "Staff session payouts — history only, not payable",
       String(payouts.length), money(payouts.reduce((a, p) => a + (p.amount || 0), 0)), false,

@@ -1,4 +1,4 @@
-"""Shared helpers for the Life Pass compat modules: reuse existing engine endpoints and mixed resident-token / staff-JWT auth."""
+"""Shared helpers for the PACT Life Pass compat modules: reuse existing engine endpoints and mixed resident-token / staff-JWT auth."""
 from typing import Optional
 
 from fastapi import HTTPException

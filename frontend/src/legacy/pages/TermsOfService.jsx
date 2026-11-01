@@ -20,7 +20,7 @@ export default function TermsOfService() {
     >
       <div className="callout">
         <strong>Acceptance</strong>
-        By accessing theexchangealliance.com, the Universal Case Management System, the
+        By accessing theexchangealliance.com, the Personal Advancement and Career Training, the
         Resident Portal, Vendor Portal, Landlord Portal, Employer Portal, or any
         other surface operated by <em>The Learning Institute for Empowerment, LLC</em>
         {" "}("LIFE LLC"), you accept these Terms.
@@ -85,7 +85,7 @@ export default function TermsOfService() {
 
       <h2>7. Intellectual Property</h2>
       <p>
-        The Platform, including UCMS software, brand marks (LIFE LLC, The Exchange
+        The Platform, including PACT software, brand marks (LIFE LLC, The Exchange
         Alliance, theexchangealliance.com), the Program Management Committee methodology, and
         all supporting content, is the property of LIFE LLC and its chartering
         non-profit. Nothing in these Terms transfers ownership.

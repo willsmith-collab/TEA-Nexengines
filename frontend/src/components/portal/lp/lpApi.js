@@ -2,7 +2,7 @@ import axios from "axios";
 
 const BASE = `${process.env.REACT_APP_BACKEND_URL}/api/lp`;
 
-/** Life Pass API for the resident website portal — every call carries the resident's rp_ token. */
+/** PACT Life Pass API for the resident website portal — every call carries the resident's rp_ token. */
 export const lpApi = (token) => {
   const cfg = (params) => ({ params: { ...(params || {}), token } });
   return {

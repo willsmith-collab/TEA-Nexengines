@@ -43,7 +43,7 @@ export function IntakeDetails({ data, values, onChange }) {
             {s.fields.map((f) => onChange ? (
               <div key={f.key}><label className={labelCls}>{f.label}{f.phi && <Lock className="inline h-2.5 w-2.5 ml-1" />}</label>
                 <Input f={f} value={values[f.key]} onChange={(v) => onChange(f.key, v)} />
-                {f.key === "phone" && <p className="text-[10px] text-nex-muted mt-1">Also their Life Pass sign-in number and the number texts go to.</p>}</div>
+                {f.key === "phone" && <p className="text-[10px] text-nex-muted mt-1">Also their PACT Life Pass sign-in number and the number texts go to.</p>}</div>
             ) : <Row key={f.key} label={f.label} testId={`details-${f.key.replace(/\./g, "-")}`}>{show(f, values[f.key])}</Row>)}
           </div>
         </div>

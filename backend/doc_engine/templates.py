@@ -108,7 +108,7 @@ def build(db, get_user) -> APIRouter:
     return r
 
 
-_FEE = ("Reference TEA's standard Program Fee: $300 flat weekly, split $175 Rent plus $125 Case Management, and the "
+_FEE = ("Reference TEA's standard Program Fee: $300 flat weekly, split $175 Rent plus $125 PACT Fee, and the "
         "$500 weekly Earnings Cap (anything above auto-diverts to the resident's savings).")
 STARTERS = [
     {"seed_key": "starter_program_agreement", "template_name": "Resident Program Agreement", "document_type": "Program Agreement",

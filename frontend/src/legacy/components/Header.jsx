@@ -18,7 +18,7 @@ const NAV = [
   { to: "/impact",                   label: "Impact" },
   { to: "/employers",                label: "Employers" },
   { to: "/alliances",                label: "Non-Profit Alliances" },
-  { to: "/universal-case-management", label: "Universal Case Management" },
+  { to: "/personal-advancement-career-training", label: "Personal Advancement and Career Training" },
   { to: "/supporters",               label: "Supporters" },
   { href: DEMO_URL, label: "Live Demo" },
 ];

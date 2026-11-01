@@ -29,7 +29,7 @@ TYPES = {
     "recoupment": "Agency or foundation recoupment",
     "archive_sweep": "Resident archived: balance moved to Archived Funds",
     "archive_return": "Resident unarchived: balance returned from Archived Funds",
-    "assessment": "Weekly Rent / Case Management charge (non-cash)",
+    "assessment": "Weekly Rent / PACT Fee charge (non-cash)",
     "assessment_roll": "Unpaid weekly charge moved to / repaid off the Line of Credit (non-cash)",
     "archive_redirect": "Archived Funds redirected to program fees or administrative cost",
 }

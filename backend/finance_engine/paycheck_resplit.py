@@ -73,7 +73,7 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail=f"Line of Credit + loan payoff can't be more than the ${owed:,.2f} owed")
         short = [k for k, v in STD.items() if new[k] < v - 0.004]
         if short and len(re.findall(r"[A-Za-z]", body.note)) < 5:
-            raise HTTPException(status_code=422, detail="Case management or rent is below the standard — add a note of at least 5 letters")
+            raise HTTPException(status_code=422, detail="The PACT Fee or rent is below the standard — add a note of at least 5 letters")
         who, ts = actor(user), now()
         txc = db[C["transactions"]]
         old = await txc.find({"id": {"$in": d["line_ids"]}}, {"_id": 0}).to_list(200)

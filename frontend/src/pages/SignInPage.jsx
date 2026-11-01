@@ -30,7 +30,7 @@ function useFinish() {
 const GROUPS = [
   { key: "staff", label: "Staff", sub: "TEA team & leadership", Icon: Briefcase, idLabel: "Work email", idType: "email" },
   { key: "partner", label: "Partner / Referring agency", sub: "Caseworkers, agencies, mentors & businesses", Icon: Handshake, idLabel: "Email", idType: "email" },
-  { key: "resident", label: "Resident", sub: "Your LifePass portal", Icon: Home, idLabel: "Mobile number", idType: "tel" },
+  { key: "resident", label: "Resident", sub: "Your PACT Life Pass portal", Icon: Home, idLabel: "Mobile number", idType: "tel" },
 ];
 
 function Choices({ onPick }) {

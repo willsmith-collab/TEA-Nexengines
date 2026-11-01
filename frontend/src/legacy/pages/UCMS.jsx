@@ -8,7 +8,7 @@ import { Cpu, Lock, FileLock2, Receipt, Activity, Eye, EyeOff, ShieldCheck, Arro
 const API = process.env.REACT_APP_BACKEND_URL;
 
 /**
- * Universal Case Management System — public product showcase.
+ * Personal Advancement and Career Training — public product showcase.
  *
  * The "wireframe panel" now reads live aggregate stats from
  * /api/v1/public/community-impact (ucms_wireframe block). No PII —
@@ -17,10 +17,10 @@ const API = process.env.REACT_APP_BACKEND_URL;
  */
 export default function UCMS() {
   useDocumentMeta({
-    title:       "Universal Case Management System (UCMS) · Encrypted Care Coordination | The Exchange Alliance",
-    description: "UCMS is the encrypted operating system behind the Exchange Alliance: HIPAA-grade resident phase tracking, secure document vault, live weekly spending ledger, and multi-agency expense allocation.",
-    keywords:    "Universal Case Management System, UCMS, HIPAA case management software, encrypted resident records, transitional workforce housing tracking, organizational care synchronization",
-    canonical:   "https://theexchangealliance.com/universal-case-management",
+    title:       "Personal Advancement and Career Training (PACT) · Encrypted Care Coordination | The Exchange Alliance",
+    description: "PACT is a secure bridge connecting independent clinics, shelters, and food assistance programs: consent-based care coordination, a secure document vault, a weekly spending ledger, and multi-agency expense allocation.",
+    keywords:    "Personal Advancement and Career Training, PACT, HIPAA case management software, encrypted resident records, transitional workforce housing coordination, consent-based care coordination",
+    canonical:   "https://theexchangealliance.com/personal-advancement-career-training",
   });
   useEffect(() => { window.scrollTo(0, 0); }, []);
 
@@ -50,17 +50,18 @@ export default function UCMS() {
       <section className="pt-32 pb-16 sm:pt-40 sm:pb-24 border-b border-[#E8E5DA]">
         <div className="mx-auto max-w-6xl px-6 lg:px-8">
           <div className="font-mono text-[10px] tracking-[0.22em] uppercase text-[#C9A227] mb-3 flex items-center gap-2">
-            <Cpu className="h-3 w-3"/> Universal Case Management System · UCMS
+            <Cpu className="h-3 w-3"/> Personal Advancement and Career Training · PACT
           </div>
           <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-6xl tracking-tight text-[#0A0612] leading-[1.05] max-w-4xl">
-            One platform.<br/>
+            A secure bridge.<br/>
             <span className="text-[#6B6F76]">Three phases.</span><br/>
             Encrypted end-to-end.
           </h1>
           <p className="max-w-2xl text-base sm:text-lg text-[#6B6F76] mt-6 leading-relaxed">
-            UCMS is the live operating system behind every Exchange Alliance resident, every alliance
-            partner, and every dollar that moves through the Clearinghouse. Built for transparency
-            with auditors — built for absolute privacy of the Last, the Least and the Lost we serve.
+            PACT is a secure switchboard between independent community partners — a coordination
+            utility that saves case managers redundant phone calls and spares people from retelling
+            their story at every stop. Residents may choose who can see their records. Built for
+            transparency with auditors — built for the privacy of the Last, the Least and the Lost we serve.
           </p>
         </div>
       </section>
@@ -171,7 +172,7 @@ export default function UCMS() {
       <section className="py-20 sm:py-28 bg-[#0A0612] text-white">
         <div className="mx-auto max-w-3xl px-6 lg:px-8 text-center">
           <div className="font-mono text-[10px] tracking-[0.22em] uppercase text-[#D4AF37] mb-3">For Alliance-Curious Agencies</div>
-          <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight mb-5">See UCMS running on your caseload.</h2>
+          <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight mb-5">See PACT running on your caseload.</h2>
           <p className="text-white/65 text-base max-w-xl mx-auto leading-relaxed">
             Apply for Alliance Partnership and the CAO will schedule a live walkthrough on your own
             (de-identified) data set. Within 30 days your agency can be linked in and reading from
@@ -228,9 +229,9 @@ function buildBars(ucms) {
 }
 
 const PROTOCOLS = [
-  { icon: Activity, accent: "#7C3AED", title: "Resident Phase Tracking",
-    body: "Every resident moves through I → V across stabilization, training, and Launch Verification. Phase transitions are timestamped, audited, and visible across every member agency without anyone re-keying data.",
-    detail: "AES field-level encryption · Audit trail · Cross-agency reads" },
+  { icon: Activity, accent: "#7C3AED", title: "Training & Workforce Readiness Milestones",
+    body: "Every resident moves through I → V across stabilization, training, and Launch Verification. Phase transitions are timestamped and audited, and shared only with the member agencies the resident has chosen to collaborate with — without anyone re-keying data.",
+    detail: "AES field-level encryption · Audit trail · Participant-permissioned sharing" },
   { icon: FileLock2, accent: "#C9A227", title: "Secure Document Vault",
     body: "Lease addenda, signed consents, IDs, and clinical paperwork sit in a per-resident vault with role-based unlock + tamper-evident hashes. Documents stay encrypted at rest with a key the database operator never sees.",
     detail: "SHA-256 integrity hash · Per-document RBAC unlock" },

@@ -3,7 +3,7 @@ import { apiClient, useAuth } from "@/lib/auth";
 import { LoginPinButton, useLoginPinRefresh } from "@/components/console/LoginPin";
 import { Row } from "./ProfileTab";
 
-/** Profile card row: Life Pass login & PIN status (never the PIN) + the shared Set login & PIN action. */
+/** Profile card row: PACT Life Pass login & PIN status (never the PIN) + the shared Set login & PIN action. */
 export function LoginPinRow({ resident }) {
   const { user } = useAuth();
   const staff = user && user.role !== "partner_user" && user.role !== "resident";

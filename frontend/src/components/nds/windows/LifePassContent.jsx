@@ -30,7 +30,7 @@ function CloseForm({ o, onDone }) {
   if (!open) return <button type="button" onClick={() => setOpen(true)} data-testid={`lp-close-${o.id}`} className="px-2 py-1 border border-nex-gold/50 rounded-sm font-mono text-[9px] tracking-[0.16em] uppercase text-nex-gold hover:bg-nex-gold/10">Close pass</button>;
   const save = async () => {
     setBusy(true);
-    try { await post(`/${o.id}/close`, { returned_at: at, note }); toast.success(`Life Pass closed for ${o.resident_name}`); onDone(); }
+    try { await post(`/${o.id}/close`, { returned_at: at, note }); toast.success(`PACT Life Pass closed for ${o.resident_name}`); onDone(); }
     catch (e) { toast.error(e.response?.data?.detail || e.message); } finally { setBusy(false); }
   };
   return (
@@ -113,7 +113,7 @@ export default function LifePassContent() {
   const load = useCallback(() => get("/board").then((x) => { setD(x); setErr(null); }).catch((e) => setErr(e.response?.data?.detail || e.message)), []);
   useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
   if (err) return <p data-testid="lp-error" className="p-6 text-sm text-red-300">{err}</p>;
-  if (!d) return <div data-testid="lp-loading" className="p-10 flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading Life Pass…</div>;
+  if (!d) return <div data-testid="lp-loading" className="p-10 flex items-center gap-2 text-nex-muted"><Loader2 className="h-4 w-4 animate-spin" /> Loading PACT Life Pass…</div>;
   const out = d.off_campus.filter((o) => o.minutes_out < DAY);
   const stale = d.off_campus.filter((o) => o.minutes_out >= DAY);
   const late = out.filter((o) => o.overdue_minutes > 0).length;
@@ -135,13 +135,13 @@ export default function LifePassContent() {
       </section>
       {!!stale.length && (
         <details data-testid="lp-stale" className="border border-red-400/30 rounded-sm">
-          <summary className="px-4 py-2 cursor-pointer text-xs text-red-200">{stale.length} Life Passes were never closed (out more than 24 hours) — tap to see</summary>
+          <summary className="px-4 py-2 cursor-pointer text-xs text-red-200">{stale.length} PACT Life Passes were never closed (out more than 24 hours) — tap to see</summary>
           <ul className="divide-y divide-white/5">{stale.map((o) => <OutRow key={o.id} o={o} stale onDone={load} />)}</ul>
         </details>
       )}
       <PinResetRequests />
       <History />
-      <p className="text-[11px] text-nex-muted">Residents check out and back in from the Life Pass app. Geofence: {d.geofence.radius_m / 1000} km around campus.</p>
+      <p className="text-[11px] text-nex-muted">Residents check out and back in from the PACT Life Pass app. Geofence: {d.geofence.radius_m / 1000} km around campus.</p>
     </div>
   );
 }

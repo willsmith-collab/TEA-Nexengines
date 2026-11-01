@@ -76,7 +76,7 @@ export default function EmployerBenefits() {
             <span className="text-[#1B4332]">your most reliable hires.</span>
           </h2>
           <p className="mt-6 text-base md:text-lg text-[#0A0612]/70 leading-relaxed">
-            Our Universal Case Management System (UCMS) doesn&apos;t stop at
+            Our Personal Advancement and Career Training (PACT) doesn&apos;t stop at
             placement — it follows your worker through every pay period, every
             compliance check, every promotion eligibility window.
           </p>

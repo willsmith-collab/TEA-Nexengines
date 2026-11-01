@@ -7,7 +7,7 @@ export const INTAKE_CUES = [
   { phrase: "Intake Queue", target: "exchange-intake-card-queue" },
   { phrase: "full profile", target: "exchange-intake-card-profile" },
   { phrase: "C2C Vision Baseline", target: "exchange-intake-card-c2c" },
-  { phrase: "Life Pass goes live", target: "exchange-intake-card-lifepass" },
+  { phrase: "PACT Life Pass goes live", target: "exchange-intake-card-lifepass" },
 ];
 const CARDS = [IntakeQueueCard, ProfileBedCard, VisionBaselineCard, LifePassCard];
 
@@ -32,12 +32,12 @@ export default function ExchangeIntakeSection() {
           {CARDS.map((Card, i) => <Card key={i} run={runs[i]} active={live && cue === i} />)}
         </div>
         <aside data-testid="exchange-intake-dock" className="hidden xl:flex w-[440px] shrink-0 rounded-2xl border border-dashed border-[#D4AF37]/25 bg-[#D4AF37]/[0.03] p-6 flex-col justify-center">
-          <div className="font-mono text-[10px] tracking-[0.24em] uppercase text-[#C9A227]">From application to Life Pass</div>
+          <div className="font-mono text-[10px] tracking-[0.24em] uppercase text-[#C9A227]">From application to PACT Life Pass</div>
           <ol className="mt-4 space-y-3 text-sm text-slate-300 list-decimal list-inside">
             <li>Triage the Intake Queue, urgent first</li>
             <li>Build the profile and lock in a bed</li>
             <li>Capture the C2C Vision Baseline</li>
-            <li>Activate the Life Pass and Sprint Phase 1</li>
+            <li>Activate the PACT Life Pass and Sprint Phase 1</li>
           </ol>
         </aside>
       </div>

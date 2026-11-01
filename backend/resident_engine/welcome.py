@@ -47,7 +47,7 @@ STEPS = [
       "When all thirty questions are done, tap Set my starting line. That's the moment your portal unlocks. "
       "Let me show you what you'll find inside, so you know exactly where everything lives."),
     S("portal", "home", "Your portal · Home", "Home",
-      "This is your Home tab. It greets you every day, shows your program day and how far along you are, and holds your Life Pass and your room status. "
+      "This is your Home tab. It greets you every day, shows your program day and how far along you are, and holds your PACT Life Pass and your room status. "
       "From here you can also book a class or session, and read memos from staff."),
     S("portal", "money", "Your portal · Money", "Money",
       "The Money tab is where you take control of your finances. Log each paycheck and decide where every dollar goes. "

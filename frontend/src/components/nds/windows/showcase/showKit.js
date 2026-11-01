@@ -50,4 +50,4 @@ export function phaseSpoken(spoken, base = 1) {
 }
 
 export const GOLD = "#d4a017";
-export const ENGINES = [["Resident", "#f472b6"], ["Finance", "#34d399"], ["Pillar", "#a78bfa"], ["Document", "#38bdf8"], ["Partner", "#f59e0b"], ["Scheduler", "#22d3ee"], ["Life Pass", "#fb7185"], ["Main Desk", "#d4a017"]];
+export const ENGINES = [["Resident", "#f472b6"], ["Finance", "#34d399"], ["Pillar", "#a78bfa"], ["Document", "#38bdf8"], ["Partner", "#f59e0b"], ["Scheduler", "#22d3ee"], ["PACT Life Pass", "#fb7185"], ["Main Desk", "#d4a017"]];

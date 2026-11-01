@@ -48,7 +48,7 @@ async def resident_for_token(db, token: str) -> dict:
 
 
 async def issue_token(db, rid: str, who: dict) -> dict:
-    """Mint a new rp_ resident portal token; every previous active magic link is revoked (Life Pass PIN sessions stay signed in)."""
+    """Mint a new rp_ resident portal token; every previous active magic link is revoked (PACT Life Pass PIN sessions stay signed in)."""
     await db[C["portal_tokens"]].update_many({"resident_id": rid, "revoked_at": None, "source": {"$nin": ["pin_login", STAFF_SESSION]}},
                                              {"$set": {"revoked_at": now(), "revoked_by": who}})
     token = f"rp_{secrets.token_urlsafe(32)}"

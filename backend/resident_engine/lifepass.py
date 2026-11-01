@@ -1,4 +1,4 @@
-"""Life Pass (off-property check-out) — compatibility API for the Life Pass phone app under /api/lp, mirroring the old site's paths.
+"""PACT Life Pass (off-property check-out) — compatibility API for the PACT Life Pass phone app under /api/lp, mirroring the old site's paths.
 Residents use their portal token (?token=rp_…); staff use their Bearer login. History lives in re_campus_checkouts."""
 import math
 from datetime import datetime, timedelta, timezone
@@ -92,9 +92,9 @@ def build(db, get_user) -> APIRouter:
     async def leaving(body: LeaveIn, token: Optional[str] = None):
         res = await resident(token)
         if not body.destination.strip():
-            raise HTTPException(status_code=422, detail="Destination / reason is required for a Life Pass.")
+            raise HTTPException(status_code=422, detail="Destination / reason is required for a PACT Life Pass.")
         if await open_row(res["id"]):
-            raise HTTPException(status_code=409, detail="You already have an open Life Pass — return to campus first.")
+            raise HTTPException(status_code=409, detail="You already have an open PACT Life Pass — return to campus first.")
         ts = now()
         has_geo = body.lat is not None and body.lng is not None
         dist = _distance_m(body.lat, body.lng) if has_geo else None
@@ -112,7 +112,7 @@ def build(db, get_user) -> APIRouter:
         res = await resident(token)
         row = await open_row(res["id"])
         if not row:
-            raise HTTPException(status_code=409, detail="No open Life Pass to close.")
+            raise HTTPException(status_code=409, detail="No open PACT Life Pass to close.")
         ts = now()
         upd = {"returned_at": ts, "returned_at_local": _local(ts), "returned_source": "life_pass_app",
                "returned_by_id": res["id"], "returned_by_name": row["resident_name"]}
@@ -142,12 +142,12 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("/admin/campus-checkout/{cid}/close")
     async def close(cid: str, body: CloseIn, user=Depends(get_user)):
-        """Staff close a Life Pass the resident never closed, with when they actually returned and a note."""
+        """Staff close a PACT Life Pass the resident never closed, with when they actually returned and a note."""
         row = await db[CHECKOUTS].find_one({"id": cid}, {"_id": 0})
         if not row:
-            raise HTTPException(status_code=404, detail="Life Pass not found")
+            raise HTTPException(status_code=404, detail="PACT Life Pass not found")
         if row.get("returned_at"):
-            raise HTTPException(status_code=409, detail="This Life Pass is already closed")
+            raise HTTPException(status_code=409, detail="This PACT Life Pass is already closed")
         if not body.note.strip():
             raise HTTPException(status_code=422, detail="Add a note explaining when and how they returned")
         try:

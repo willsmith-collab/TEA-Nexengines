@@ -66,7 +66,7 @@ export const FIX_GUIDES = {
     steps: [
       "Open the Documents card → Who's missing what, and pick Residents.",
       "Tap the ⏳ box for this resident and press Remind.",
-      "Ask the resident to open Life Pass → More → Your documents and sign each one (about a minute each).",
+      "Ask the resident to open PACT Life Pass → More → Your documents and sign each one (about a minute each).",
       "Once everything is signed, this flag clears on its own.",
     ],
     go: () => ["docs_center", { title: "Documents" }],
@@ -80,9 +80,9 @@ export const FIX_GUIDES = {
     ],
   },
   no_pin: {
-    title: "Resident has no Life Pass PIN",
+    title: "Resident has no PACT Life Pass PIN",
     steps: [
-      "Open the resident in Campus Residents (Take me there) and, in the Life Pass PIN panel, type their mobile number and a 6-digit PIN.",
+      "Open the resident in Campus Residents (Take me there) and, in the PACT Life Pass PIN panel, type their mobile number and a 6-digit PIN.",
       "Press Save PIN.",
       "Give the resident the PIN in person (never by text) and have them sign in once to check it works.",
     ],
@@ -100,9 +100,9 @@ export const FIX_GUIDES = {
   waterfall_break: {
     title: "Paycheck split skipped the payment order",
     steps: [
-      "Paychecks pay Case Management first, then Rent, then the Line of Credit, then Cash in Hand.",
+      "Paychecks pay PACT Fee first, then Rent, then the Line of Credit, then Cash in Hand.",
       "Open the paycheck in the resident's Financial page.",
-      "Use Ledger correction to move money into Case Management and Rent first, or press Mark reviewed with the reason.",
+      "Use Ledger correction to move money into PACT Fee and Rent first, or press Mark reviewed with the reason.",
     ],
     go: (c) => campus(c.residentId, "financial", { paycheckId: c.paycheckId }),
   },

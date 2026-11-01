@@ -7,13 +7,19 @@ crons:
     method: POST
     enabled: true
   - name: weekly-dues
-    description: "Posts the $125 Case Management and $175 Rent weekly charges every Monday 12:01 AM Eastern"
-    cron: "1 0 * * 1"
+    description: "Posts the $125 Case Management and $175 Rent weekly charges every Friday 12:01 AM Eastern"
+    cron: "1 0 * * 5"
     timezone: "America/New_York"
     # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
     endpoint: "{{BASE_URL}}/api/cron/weekly-dues"
     method: POST
     enabled: true
+  - name: weekly-dues-nov2
+    description: "One-time: posts the week ending Nov 6 Rent and CM charges on Monday Nov 2, 12:01 AM Eastern (old Monday timing)"
+    at: "2026-11-02T05:01:00Z"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/weekly-dues"
+    method: POST
   - name: live-mirror
     description: "Nightly 2 AM Eastern: preview copies live data so it mirrors live (no-op unless turned on)"
     cron: "0 2 * * *"

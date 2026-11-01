@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { BedDouble, MapPin } from "lucide-react";
 import { lpApi, lpErr, when, card, h2, input, btn, ghost } from "@/components/portal/lp/lpApi";
 
-/** Life Pass check-out / back-in, the same flow as the phone app. */
+/** PACT Life Pass check-out / back-in, the same flow as the phone app. */
 export function LifePassCard({ token }) {
   const api = lpApi(token);
   const [s, setS] = useState(null);
@@ -11,18 +11,18 @@ export function LifePassCard({ token }) {
   const load = useCallback(() => api.get("/portal/resident/campus-status").then(setS).catch(() => setS({ error: true })), [token]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
   if (!s) return <section className={`${card} h-[120px] animate-pulse`} data-testid="home-lifepass-loading" />;
-  if (s.error) return <section className={`${card} text-sm text-red-300`} data-testid="home-lifepass-error">Couldn't load your Life Pass. <button type="button" className="underline" onClick={load}>Try again</button></section>;
+  if (s.error) return <section className={`${card} text-sm text-red-300`} data-testid="home-lifepass-error">Couldn't load your PACT Life Pass. <button type="button" className="underline" onClick={load}>Try again</button></section>;
   const out = s.status === "off_campus";
   const co = s.active_checkout || {};
   const leave = async (e) => {
     e.preventDefault();
-    try { await api.post("/portal/resident/leaving-campus", { destination: f.destination, expected_return: f.expected_return ? new Date(f.expected_return).toISOString() : null }); toast.success("Life Pass opened — be safe"); setF({ destination: "", expected_return: "" }); load(); }
+    try { await api.post("/portal/resident/leaving-campus", { destination: f.destination, expected_return: f.expected_return ? new Date(f.expected_return).toISOString() : null }); toast.success("PACT Life Pass opened — be safe"); setF({ destination: "", expected_return: "" }); load(); }
     catch (err) { toast.error(lpErr(err)); }
   };
   const back = async () => { try { await api.post("/portal/resident/return-to-campus"); toast.success("Welcome back"); load(); } catch (err) { toast.error(lpErr(err)); } };
   return (
     <section className={`${card} space-y-3`} data-testid="home-lifepass">
-      <div className="flex items-center gap-2"><MapPin className="h-4 w-4 text-[#d4a017]" /><h2 className={h2}>Life Pass</h2>
+      <div className="flex items-center gap-2"><MapPin className="h-4 w-4 text-[#d4a017]" /><h2 className={h2}>PACT Life Pass</h2>
         <span data-testid="home-lifepass-status" className={`ml-auto text-xs ${out ? "text-amber-300" : "text-emerald-300"}`}>{out ? "Off property" : "On property"}</span></div>
       {out ? (
         <>

@@ -25,7 +25,7 @@ import SmsPrivacyPolicy from "./pages/sms/SmsPrivacyPolicy";
 import SmsTerms from "./pages/sms/SmsTerms";
 import SmsSubscribe from "./pages/sms/SmsSubscribe";
 
-export const LEGACY_PREFIXES = ["/home", "/alliances", "/employers", "/universal-case-management", "/impact", "/labor",
+export const LEGACY_PREFIXES = ["/home", "/alliances", "/employers", "/personal-advancement-career-training", "/impact", "/labor",
   "/intake", "/roadmap", "/four-pillars", "/donate", "/legal/", "/events", "/life-empowerment", "/supporters", "/sms/"];
 
 export const isLegacyPath = (p) => p === "/" || LEGACY_PREFIXES.some((x) => p === x || p.startsWith(x.endsWith("/") ? x : `${x}/`));
@@ -55,7 +55,7 @@ export default function LegacySite() {
         <Route path="/alliances" element={<Alliances />} />
         <Route path="/alliances/verified" element={<VerifiedPartnershipsPage />} />
         <Route path="/employers" element={<Employers />} />
-        <Route path="/universal-case-management" element={<UCMS />} />
+        <Route path="/personal-advancement-career-training" element={<UCMS />} />
         <Route path="/impact" element={<PublicImpact />} />
         <Route path="/labor" element={<LaborCalculator />} />
         <Route path="/intake" element={<IntakeWizard />} />

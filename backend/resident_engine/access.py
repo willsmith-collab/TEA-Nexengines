@@ -12,7 +12,7 @@ STAFF_PERMS = {
     "cao": "CAO — sees all properties, rooms and incidents; gets incident SMS",
     "pmc": "PMC lead — edit, finalize and assign any Document Engine document",
     "archive_records": "Archive & unarchive records — residents and their information",
-    "view_resident_pin": "See resident Life Pass PINs — to remind a resident who forgot theirs",
+    "view_resident_pin": "See resident PACT Life Pass PINs — to remind a resident who forgot theirs",
     "ledger_corrections": "Ledger corrections — post corrections on verified paychecks",
     "clear_mistakes": "Clear as mistake — void the records behind any alert",
     "void_ncn": "Void NCNs — remove an NCN and its $10 restitution",

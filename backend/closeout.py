@@ -1,5 +1,5 @@
-"""Month-end close-out: lock the settled Rent / Case Management figures from the Finance Report for a month and split the settled
-Case Management pool 4 ways (3 PMC partners + operating reserve, 25% each). Pending employer invoices stay as receivables for the next close-out."""
+"""Month-end close-out: lock the settled Rent / PACT Fee figures from the Finance Report for a month and split the settled
+PACT Fee pool 4 ways (3 PMC partners + operating reserve, 25% each). Pending employer invoices stay as receivables for the next close-out."""
 import uuid
 from datetime import date, datetime, timezone
 
@@ -53,11 +53,11 @@ async def opening_ledger(db, c: dict) -> dict:
     return {"as_of": c["distribution_date"], "account": f"{acct.get('nickname', 'TEA-First Reliance')} ...{acct.get('last4', '1403')}",
             "lines": [
                 {"key": "opening_deposit", "label": "Opening deposit (Oct 28)", "amount": opening, "group": "operating"},
-                {"key": "pmc_distributions", "label": f"PMC distributions from ...1403 on Nov 1 (3 × 25% of the {c['month']} ${c['pool']:,.2f} Case Management pool)", "amount": -paid_out, "group": "operating"},
+                {"key": "pmc_distributions", "label": f"PMC distributions from ...1403 on Nov 1 (3 × 25% of the {c['month']} ${c['pool']:,.2f} PACT Fee pool)", "amount": -paid_out, "group": "operating"},
                 {"key": "operating_cash", "label": "Operating cash in ...1403 after the payouts", "amount": round(opening - paid_out, 2), "group": "operating", "total": True,
                  "note": f"the {RESERVE_LABEL} share (${reserve:,.2f}) is not a separate deposit"},
                 {"key": "escrow", "label": "Landlord Escrow · received in the month, not yet paid to the landlord (restricted)", "amount": await _escrow_left(db, c), "group": "restricted"},
-                {"key": "ar_cm", "label": f"Receivable · Case Management on unpaid employer invoices → {c['case_management']['pending_rolls_to']} close-out", "amount": c["case_management"]["pending_receivable"], "group": "receivable"},
+                {"key": "ar_cm", "label": f"Receivable · PACT Fee on unpaid employer invoices → {c['case_management']['pending_rolls_to']} close-out", "amount": c["case_management"]["pending_receivable"], "group": "receivable"},
                 {"key": "ar_rent", "label": "Receivable · Rent on unpaid employer invoices → Landlord Escrow when paid", "amount": c["rent"]["pending_receivable"], "group": "receivable"},
                 {"key": "ar_total", "label": "Accounts receivable", "amount": ar, "group": "receivable", "total": True},
                 {"key": "debt_service", "label": f"Debt service scheduled this month ({len(debts)} bills, paid from operating cash as due)", "amount": round(sum(d["amount"] for d in debts), 2), "group": "scheduled"},
@@ -126,10 +126,10 @@ def build(db, get_user) -> APIRouter:
     async def _pay(c, i, share, partner_id, month, by, ts, day):
         from finance_engine.cash_ledger import OPERATING, post  # noqa: PLC0415
         p = await db.par_partners.find_one({"id": partner_id}, {"_id": 0, "email": 1})
-        row = await post(db, OPERATING, -share["amount"], "pmc_payout", f"{month}:{partner_id}", f"PMC distribution · {share['name']} · 25% of {month} Case Management", by, auto=False,
+        row = await post(db, OPERATING, -share["amount"], "pmc_payout", f"{month}:{partner_id}", f"PMC distribution · {share['name']} · 25% of {month} PACT Fee", by, auto=False,
                          extra={"partner_id": partner_id, "closeout_month": month})
         dist = {"id": str(uuid.uuid4()), "partner_email": (p or {}).get("email"), "partner_id": partner_id, "amount": share["amount"], "paid_at": day,
-                "note": f"{month} close-out · 25% Case Management share", "kind": "operational", "closeout_month": month, "cash_register_id": (row or {}).get("id"),
+                "note": f"{month} close-out · 25% PACT Fee share", "kind": "operational", "closeout_month": month, "cash_register_id": (row or {}).get("id"),
                 "recorded_by": by, "created_at": ts}
         await db.fin_distributions.insert_one(dict(dist))
         await db[COLL].update_one({"month": month}, {"$set": {f"shares.{i}.paid": {"date": day, "at": ts, "by": by, "distribution_id": dist["id"], "cash_register_id": dist["cash_register_id"]}}})

@@ -1,7 +1,7 @@
 import React from "react";
 import { money } from "@/lib/financeApi";
 
-const NAMES = { escrow: "Rent", program_fee: "Case Management", checking: "Cash in Hand", savings: "Savings", loan: "Line of Credit", payroll: "Gross pay", overhead: "Agency overhead" };
+const NAMES = { escrow: "Rent", program_fee: "PACT Fee", checking: "Cash in Hand", savings: "Savings", loan: "Line of Credit", payroll: "Gross pay", overhead: "Agency overhead" };
 const sign = (r) => `${r.direction === "credit" ? "+" : "−"}${money(r.amount)}`;
 
 function WeekBox({ label, x, testid }) {

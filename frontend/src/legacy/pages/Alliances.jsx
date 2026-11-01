@@ -9,8 +9,8 @@ import { Network, HeartHandshake, ShieldCheck, Database, ArrowDownRight } from "
 export default function Alliances() {
   useDocumentMeta({
     title:       "Non-Profit Alliance Network · Coordinated Care | The Exchange Alliance",
-    description: "Join the Exchange Alliance non-profit network. Regional housing, mental health, substance support, and food-security agencies share one credentialed Universal Case Management System for coordinated client care.",
-    keywords:    "non-profit alliance network, coordinated care, regional non-profit partnership, alliance recruitment, UCMS partner, shared case management",
+    description: "Join the Exchange Alliance non-profit network. Regional housing, mental health, substance support, and food-security agencies connect through a secure bridge for consent-based, coordinated client care.",
+    keywords:    "non-profit alliance network, coordinated care, regional non-profit partnership, alliance recruitment, PACT partner, consent-based care coordination",
     canonical:   "https://theexchangealliance.com/alliances",
   });
   useEffect(() => { window.scrollTo(0, 0); }, []);
@@ -34,7 +34,7 @@ export default function Alliances() {
             Regional non-profits joining the Exchange Alliance share one mandate — serving the Last,
             the Least and the Lost — along with the resources, coordinated care, and shared client
             record to carry it out without duplicating intake, paperwork, or case notes.
-            One credentialed seat in our Universal Case Management System unifies your team with ours.
+            One credentialed seat in our Personal Advancement and Career Training unifies your team with ours.
           </p>
         </div>
       </section>
@@ -48,15 +48,15 @@ export default function Alliances() {
         <div className="commitment__shell">
           <div className="commitment__eyebrow">Why Member Agencies Join</div>
           <p className="commitment__caption">
-            Stop running parallel intakes. Stop chasing duplicate consents. One credentialed seat in the
-            Universal Case Management System turns every Alliance partner into a co-author on the same
-            client record — with role-based access, encrypted documents, and shared resource visibility.
+            Stop running parallel intakes. Stop the redundant phone calls. One credentialed seat in the
+            Personal Advancement and Career Training connects your agency to the partners a client has chosen to
+            work with — with role-based access, encrypted documents, and sharing the participant controls.
           </p>
 
           <div className="commitment__frame">
             <img
               src="https://images.pexels.com/photos/3184418/pexels-photo-3184418.jpeg?auto=compress&cs=tinysrgb&w=1600"
-              alt="Real photograph: case managers, housing specialists, and outreach workers from multiple non-profit agencies stacking hands together over a shared case file, laptop, and coordination notes — one client, many partners, one coordinated record."
+              alt="Real photograph: case managers, housing specialists, and outreach workers from multiple non-profit agencies stacking hands together over a shared case file, laptop, and coordination notes — one client, many independent partners, coordinating with the client's permission."
               className="commitment__img"
               loading="lazy"
               decoding="async"
@@ -97,9 +97,9 @@ export default function Alliances() {
             <div className="font-mono text-[10px] tracking-[0.22em] uppercase text-[#C9A227] mb-3">Why Member Agencies Join</div>
             <h2 className="font-display font-bold text-3xl sm:text-4xl tracking-tight text-[#0A0612] leading-tight">A trusted seat at the table — not a vendor relationship.</h2>
             <p className="mt-5 text-[#6B6F76] text-base leading-relaxed">
-              The Alliance is not a referral list. Member non-profits operate inside one shared case
-              management system with role-based access, encrypted documents, and live financial
-              reconciliation — so coordination happens the day a client walks in, not three weeks later.
+              The Alliance is not a referral list. Member non-profits stay independent and connect through
+              a secure bridge with role-based access, encrypted documents, and financial reconciliation —
+              so, when a client chooses to share, coordination happens the day they walk in, not three weeks later.
             </p>
           </div>
           <ul className="space-y-5">
@@ -141,16 +141,16 @@ export default function Alliances() {
 
 const PILLARS = [
   { icon: HeartHandshake, accent: "#1B4332", title: "Coordinated Care",
-    body: "One shared resident record across The Life Foundation and every member agency that comes alongside us — no duplicate intakes, no fragmented files." },
+    body: "Participants can choose to link their existing care records across The Life Foundation and the member agencies they pick — fewer duplicate intakes, no retelling their story at every stop." },
   { icon: ShieldCheck, accent: "#C9A227", title: "HIPAA-Grade Access",
     body: "Role-based access matrices keep clinical notes, financial details, and identity records visible only to the staff credentialed for each scope. Audited per access." },
-  { icon: Database, accent: "#1E40AF", title: "Live Resource Pool",
-    body: "Bed availability, vocational tracks, and shared overhead reconcile in real time. When a partner agency moves a client, the rest of the alliance sees it immediately." },
+  { icon: Database, accent: "#1E40AF", title: "Shared Resource Pool",
+    body: "Bed availability, vocational tracks, and shared overhead stay current across partners. Client details move between agencies only when the client has chosen to share them." },
 ];
 
 const BENEFITS = [
   { title: "Skip redundant case-management infrastructure", body: "Plug into a proven platform instead of building your own EMR. No license fees for Alliance members in good standing." },
-  { title: "Unified weekly spending logs", body: "Every dollar moved on a shared client posts to the same ledger. Audit-ready for every funder, every quarter." },
-  { title: "Cross-agency resident phases", body: "When your client graduates Phase II at one partner, the entire Alliance sees it — no email chain, no portal hopping." },
+  { title: "Coordinated weekly spending logs", body: "Joint program dollars reconcile in one ledger, so partners skip the paperwork. Audit-ready for every funder, every quarter." },
+  { title: "Cross-agency resident phases", body: "When your client graduates Phase II and has chosen to share it, the partners they work with see it — no email chain, no portal hopping." },
   { title: "Built-in expense allocation", body: "Joint costs split fractionally across member agencies via the live Clearinghouse. No reconciliation meetings." },
 ];

@@ -16,7 +16,7 @@ from .statements import BUCKET_OF, _norm, statement_paid
 CAP = 200
 CAT_LABEL = {c[0]: c[1] for c in CATS}
 # tab → (category, ledger bucket, board/statement kind, label)
-TABS = {"rent": ("accounts", "escrow", "rent", "Rent escrow"), "cm": ("fees", "program_fee", "cm", "Case management"),
+TABS = {"rent": ("accounts", "escrow", "rent", "Rent escrow"), "cm": ("fees", "program_fee", "cm", "PACT Fee"),
         "cash": ("accounts", "checking", None, "Cash in hand"), "overhead": ("fees", "overhead", None, "Overhead")}
 _MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -248,7 +248,7 @@ async def reasons(db, f, t, bucket, kind, cat, part, all_rows, vis, hrows, names
                     if other else f"No {word} money sits in another bucket or category for this period", tot if other else None,
                     parts={k: {a: _r(b) for a, b in v.items()} for k, v in other.items()})})
     else:
-        out.append(_not("bucket", "Money posted outside this tab", "Only checked for the Rent escrow and Case management tabs"))
+        out.append(_not("bucket", "Money posted outside this tab", "Only checked for the Rent escrow and PACT Fee tabs"))
     # 3 · flags vs postings
     if hrows:
         by = defaultdict(float)

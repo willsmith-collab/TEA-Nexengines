@@ -13,7 +13,7 @@ from .common import C, actor, derive_balances, new_id, now, post_row, require_su
 from .dues import CM, DEFER, FIXES, RENT, _blank, _d, _residents, friday, weeks_for
 
 COLL = "fin_selflog_undo"
-NAMES = {"escrow": "Rent", "program_fee": "Case Management", "checking": "Cash in Hand", "savings": "Savings", "loan": "Line of Credit", "payroll": "Gross pay", "overhead": "Agency overhead"}
+NAMES = {"escrow": "Rent", "program_fee": "PACT Fee", "checking": "Cash in Hand", "savings": "Savings", "loan": "Line of Credit", "payroll": "Gross pay", "overhead": "Agency overhead"}
 GONE = ("archived", "exited", "discharged")
 
 

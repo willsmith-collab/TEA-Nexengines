@@ -10,7 +10,7 @@ function Toggle({ d, isSuper, onSet }) {
     <label data-testid="ged-enabled-toggle" className={`flex items-center gap-3 border border-white/10 p-3 ${isSuper ? "cursor-pointer" : "opacity-70"}`}>
       <input type="checkbox" checked={d.enabled} disabled={!isSuper} onChange={(e) => onSet(e.target.checked)} data-testid="ged-enabled-checkbox" className="h-5 w-5 accent-[#d4a017]" />
       <span className="text-sm text-nex-silver font-semibold">GED Pathway enabled</span>
-      <span className="text-xs text-nex-muted">{d.enabled ? "Shows on their Life Pass" : "Hidden from their Life Pass"}{!isSuper ? " · Super Admin only" : ""}</span>
+      <span className="text-xs text-nex-muted">{d.enabled ? "Shows on their PACT Life Pass" : "Hidden from their PACT Life Pass"}{!isSuper ? " · Super Admin only" : ""}</span>
     </label>
   );
 }

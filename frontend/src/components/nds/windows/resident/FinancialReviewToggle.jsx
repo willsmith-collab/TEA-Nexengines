@@ -6,14 +6,14 @@ import { EyeOff } from "lucide-react";
 const url = (rid) => `${process.env.REACT_APP_BACKEND_URL}/api/lp/residents/${rid}/financial-review`;
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
 
-/** Staff switch: while on, the resident's Life Pass shows a holding message instead of any money. */
+/** Staff switch: while on, the resident's PACT Life Pass shows a holding message instead of any money. */
 export default function FinancialReviewToggle({ rid }) {
   const [d, setD] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { axios.get(url(rid), auth()).then((r) => setD(r.data)).catch(() => setD({ on: false })); }, [rid]);
   const set = (on) => {
     setBusy(true);
-    axios.put(url(rid), { on }, auth()).then((r) => { setD(r.data); toast.success(on ? "Financial Review on · Life Pass money hidden" : "Financial Review off · Life Pass shows live money"); })
+    axios.put(url(rid), { on }, auth()).then((r) => { setD(r.data); toast.success(on ? "Financial Review on · PACT Life Pass money hidden" : "Financial Review off · PACT Life Pass shows live money"); })
       .catch((e) => toast.error(e?.response?.data?.detail || "Couldn't change Financial Review")).finally(() => setBusy(false));
   };
   if (!d) return null;

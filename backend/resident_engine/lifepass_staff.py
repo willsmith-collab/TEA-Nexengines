@@ -1,4 +1,4 @@
-"""Life Pass app — staff tools (Bearer): resident list/profile, case notes, demerits, incidents, work schedule. Each write runs the web Admin OS's
+"""PACT Life Pass app — staff tools (Bearer): resident list/profile, case notes, demerits, incidents, work schedule. Each write runs the web Admin OS's
 own route (same permissions, validation and conduct record); work schedule = the resident's work-category events in the Central Scheduler."""
 from datetime import date, datetime, timedelta
 from typing import List, Optional
@@ -88,7 +88,7 @@ def build(db, get_user, send_sms=None) -> APIRouter:
         return await update_note(note_id=nid, body=body, user=user)
 
     @r.delete("/residents/{rid}/notes/{nid}")
-    async def remove_note(rid: str, nid: str, reason: str = "Removed from the Life Pass app", user=Depends(get_user)):
+    async def remove_note(rid: str, nid: str, reason: str = "Removed from the PACT Life Pass app", user=Depends(get_user)):
         await _note_of(rid, nid)
         return await archive_note(note_id=nid, body=case_notes.ArchiveIn(reason=reason), user=user)
 

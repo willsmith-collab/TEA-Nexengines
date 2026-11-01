@@ -56,7 +56,7 @@ const SCREENS = {
   home: (name) => (<>
     <div className="text-2xl font-semibold">Hi {name}.</div>
     <p className="text-[11px] text-white/55">Phase 1 · Day 12 · 18% of the program complete</p>
-    <div className={`${card} flex justify-between text-sm`}><span>Life Pass</span><span className="text-[#d4a017]">Active</span></div>
+    <div className={`${card} flex justify-between text-sm`}><span>PACT Life Pass</span><span className="text-[#d4a017]">Active</span></div>
     <div className={`${card} flex justify-between text-sm`}><span>Room ready</span><span className="text-emerald-300">Passed</span></div>
     <div className="grid grid-cols-2 gap-2"><MTile icon={CalendarPlus} label="Book a session" sub="Open classes & sessions" accent /><MTile icon={MessageSquare} label="Memos" sub="Messages from staff" /></div>
   </>),

@@ -24,7 +24,7 @@ function ResendRoadmap({ rid, stage, onDone }) {
   if (["complete", "completed"].includes(stage.status)) return null;
   const go = async () => {
     setBusy(true);
-    try { await reApi.post(`/residents/${rid}/roadmap/${stage.stage}/resend`); toast.success("Roadmap resent · it's on their Life Pass Homework now"); onDone?.(); }
+    try { await reApi.post(`/residents/${rid}/roadmap/${stage.stage}/resend`); toast.success("Roadmap resent · it's on their PACT Life Pass Homework now"); onDone?.(); }
     catch (e) { toast.error(errMsg(e)); }
     setBusy(false);
   };

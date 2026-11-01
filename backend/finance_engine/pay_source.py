@@ -20,7 +20,7 @@ PAUSED = ("on_leave", "suspended")
 GONE = ("archived", "exited", "graduated")
 WORKING_READINESS = ("vocational_prep", "launch_verified")
 DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
-REMIND = "Hi {first}, it's TEA. We haven't received your paycheck for this week yet. Please log it in your Life Pass app today. Thank you!"
+REMIND = "Hi {first}, it's TEA. We haven't received your paycheck for this week yet. Please log it in your PACT Life Pass app today. Thank you!"
 
 
 class PinIn(BaseModel):

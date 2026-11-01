@@ -1,4 +1,4 @@
-"""30/60-Day Stabilization Roadmap: open stages show as Life Pass homework (any portal token, PIN included); answers are AI-checked and
+"""30/60-Day Stabilization Roadmap: open stages show as PACT Life Pass homework (any portal token, PIN included); answers are AI-checked and
 written to re_residents.roadmap.stabilization (the record the staff Roadmap card reads), mirrored to the old intake_flows doc."""
 import asyncio
 import json
@@ -115,7 +115,7 @@ def build(db, get_user) -> APIRouter:
                 fu.update({"status": "completed", "completed_at": now()})
             await db.intake_flows.update_one({"id": flow["id"]}, {"$set": fu})
         if done:
-            await log_resident(db, res["id"], history_entry(None, "roadmap_completed", "in_progress", "completed", f"{s.get('title') or stage} finished in the Life Pass"))
+            await log_resident(db, res["id"], history_entry(None, "roadmap_completed", "in_progress", "completed", f"{s.get('title') or stage} finished in the PACT Life Pass"))
         return {"accepted": ok, "feedback": ai["feedback"], "completed": done, "tasks": _open(await R.find_one({"id": res["id"]}, {"_id": 0}))}
 
     @r.post("/re/residents/{rid}/roadmap/{stage}/resend")
@@ -132,7 +132,7 @@ def build(db, get_user) -> APIRouter:
                                          "$inc": {f"roadmap.stabilization.{si}.reminder_count": 1},
                                          "$push": {f"roadmap.stabilization.{si}.resends": {"at": ts, "by": actor(user), "channel": "life_pass_task"},
                                                    "history": history_entry(user, "roadmap_resent", s.get("status"), "in_progress",
-                                                                            f"{s.get('title') or stage} resent — fresh link + Life Pass homework task")}})
+                                                                            f"{s.get('title') or stage} resent — fresh link + PACT Life Pass homework task")}})
         return {"ok": True, "path": link["path"], "tasks": _open(await R.find_one({"id": rid}, {"_id": 0}))}
 
     return r

@@ -1,4 +1,4 @@
-"""Life Pass app — calendar writes. Residents (portal token) add events and change only the ones they created; staff (Bearer) can change any
+"""PACT Life Pass app — calendar writes. Residents (portal token) add events and change only the ones they created; staff (Bearer) can change any
 event on that resident's calendar. Every write goes through the Central Scheduler's own create/update/cancel, so its conflict rules apply;
 from the app a clash is always blocked (no override) and returned as 409 with the clash details."""
 from datetime import date, datetime, timedelta, timezone
@@ -273,7 +273,7 @@ def build(db, get_user) -> APIRouter:
     async def remove_event(rid: str, eid: str, token: Optional[str] = None, authorization: Optional[str] = Header(None)):
         kind, who = await caller(db, get_user, rid, token, authorization)
         await _event(rid, eid, kind)
-        out = await cancel(eid=eid, body=CancelIn(reason="Removed from the Life Pass app"), user=await _who(kind, who))
+        out = await cancel(eid=eid, body=CancelIn(reason="Removed from the PACT Life Pass app"), user=await _who(kind, who))
         return {"ok": True, "event": out["events"][0]}
 
     return r

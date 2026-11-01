@@ -139,16 +139,18 @@ def _fill(x, f):
 
 FACTS = ("Platform facts you may use: append-only double-entry ledger (fin_transactions) is the only source of balances; corrections are counter entries with a reason; "
          "paycheck waterfall: rent $175/week, case management $125/week, then savings, then the resident's checking; line of credit covers rent and case management until paychecks arrive; "
-         "field-level encryption; role- and card-level permissions; full audit trail; phases I (stabilize), II (build), III (launch); 30-question C2C baseline; 30-day stabilization roadmap answered in the Life Pass and checked by AI; "
+         "field-level encryption; role- and card-level permissions; full audit trail; phases I (stabilize), II (build), III (launch); 30-question C2C baseline; 30-day stabilization roadmap answered in the PACT Life Pass and checked by AI; "
          "weekly pillar questions unlocked by a 5-part narrated homework lesson; staff verify pillars; each verified pillar = $75 service value split 50/50 program/resident; "
          "documents signed in-app and stored in secure object storage; partner portal with per-resident permissions; labor invoices to employers; scheduler with sessions assigned to residents; "
-         "Life Pass: PIN sign-in, narrated welcome tour, Money tab, Program tab (roadmap, pillar tasks, homework, vocation track, GED Pathway), calendar, documents.")
+         "PACT Life Pass: PIN sign-in, narrated welcome tour, Money tab, Program tab (roadmap, pillar tasks, homework, vocation track, GED Pathway), calendar, documents.")
 EXPAND = ("You write narration for a cinematic investor and community-leadership film about The Exchange Alliance platform, read aloud by a warm female narrator. "
           "Rewrite the given scene narration at about {n} words. Keep its sentences, meaning and order, and weave in new sentences that deepen THE SAME POINT: "
           "what it looks and feels like for a resident, a case manager, a funder or a partner, and why it matters. Do not bring in any topic the given narration doesn't mention; "
           "never recap other engines, the ledger, encryption or permissions unless this narration is about them. Tone: confident, clear, mission-driven, warm. "
           "Short spoken sentences, varied rhythm. No headings, lists, emojis or stage directions. Keep every {{placeholder}} in curly braces exactly as written. "
-          "Do not invent numbers, statistics, names or features. The facts below are only so you never contradict the platform. Reply with the narration text only.")
+          "Do not invent numbers, statistics, names or features. The facts below are only so you never contradict the platform. "
+          "Privacy voice: describe the platform as a secure bridge or switchboard between independent community partners, never a central repository, master record or tracking system; "
+          "sharing is the participant's choice (residents may choose who can see their records); never imply care or food depends on using it; it is a coordination utility that cuts paperwork and redundant phone calls. Reply with the narration text only.")
 _sem = asyncio.Semaphore(4)
 
 

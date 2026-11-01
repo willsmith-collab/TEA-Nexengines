@@ -129,7 +129,7 @@ export default function PillarResidentDetail({ residentId, residentName, pillar,
     { id: "assignments", icon: ClipboardList, tone: "ops", desc: "Assigned questions for this pillar and the resident's answers", stat: summary ? mine(summary.assignments).length : null, note: "assignments" },
     { id: "homework", icon: BookOpen, tone: "data", desc: "Homework tasks, submissions and verification", stat: summary ? hwOpen : null, note: "open homework", alert: hwOpen > 0 },
     { id: "touchpoints", icon: Handshake, tone: "comms", desc: "Touchpoint sessions logged with the resident", stat: summary ? mine(summary.touchpoints).length : null, note: "touchpoints" },
-    { id: "progress", icon: TrendingUp, tone: "financial", desc: "Pace, expected week, Life Pass PIN and lesson results", stat: st ? `${st.completion_pct}%` : null, note: st ? `day ${st.program_day_current} · ${label(st.pace_status)}` : "", alert: st?.pace_status === "BEHIND" },
+    { id: "progress", icon: TrendingUp, tone: "financial", desc: "Pace, expected week, PACT Life Pass PIN and lesson results", stat: st ? `${st.completion_pct}%` : null, note: st ? `day ${st.program_day_current} · ${label(st.pace_status)}` : "", alert: st?.pace_status === "BEHIND" },
   ].map((c) => ({ ...c, label: TABS.find(([id]) => id === c.id)[1] }));
   return (
     <div data-testid="pillar-resident-detail" className="flex flex-col h-full">

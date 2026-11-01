@@ -1,4 +1,4 @@
-"""Life Pass PIN sign-in. Staff set a resident's 6-digit PIN + phone in the Admin OS; the app signs in with {identifier: phone, pin}.
+"""PACT Life Pass PIN sign-in. Staff set a resident's 6-digit PIN + phone in the Admin OS; the app signs in with {identifier: phone, pin}.
 Residents get an rp_ portal token (source pin_login — magic links stay valid); staff with a PIN on their account get their normal JWT.
 5 wrong tries on one phone/email → locked 15 minutes."""
 import hashlib
@@ -160,7 +160,7 @@ def build(db, get_user, hash_password, verify_password, create_access_token, use
         cm = await db.users.find_one({"id": res.get("case_manager_id")}, {"_id": 0, "id": 1, "mobile_phone_number": 1}) if res.get("case_manager_id") else None
         if send_sms and cm and cm.get("mobile_phone_number"):
             try:
-                await send_sms(cm["mobile_phone_number"], f"TEA: {name} asked for a new Life Pass PIN. Set it in the Pillar Engine on their page.", cm["id"])
+                await send_sms(cm["mobile_phone_number"], f"TEA: {name} asked for a new PACT Life Pass PIN. Set it in the Pillar Engine on their page.", cm["id"])
                 doc["texted"] = True
             except Exception:  # noqa: BLE001
                 doc["texted"] = False

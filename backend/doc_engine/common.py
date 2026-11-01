@@ -27,7 +27,7 @@ LEADERSHIP = [
     "Andrew T. McDonald, J.D.: Secretary / Treasurer, Legal Advocacy and Empowerment PMC Lead",
 ]
 PROGRAM_RULES = [
-    "Program Fee: $300 flat weekly, split $175 Rent plus $125 Case Management",
+    "Program Fee: $300 flat weekly, split $175 Rent plus $125 PACT Fee",
     "Earnings Cap: $500 weekly; anything above auto-diverts to resident savings",
     "C2C Initiative: post-graduate step-down and career transition track",
     "100-Point Demerit System, One-Hour Rule, 6-to-10 Immersion Protocol",

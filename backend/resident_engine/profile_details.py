@@ -131,7 +131,7 @@ def build(db, get_user) -> APIRouter:
         if "phone" in vals:
             if not vals["phone"]:
                 if res.get("mobile_phone_hash"):
-                    raise HTTPException(status_code=422, detail="Phone number can't be removed — they sign in to Life Pass with it")
+                    raise HTTPException(status_code=422, detail="Phone number can't be removed — they sign in to PACT Life Pass with it")
             else:
                 ph = e164(vals["phone"])
                 h = phone_hash(ph)
@@ -179,7 +179,7 @@ def build(db, get_user) -> APIRouter:
                 await I.update_one({"id": doc["id"]}, {"$set": v2_set})
         if leg_set:
             await I.update_one({"id": leg["id"]}, {"$set": {**leg_set, "updated_at": ts, "updated_by": who}})
-        if "mobile_phone_hash" in res_set:  # same as a Life Pass number change: old sessions out, old lockout cleared
+        if "mobile_phone_hash" in res_set:  # same as a PACT Life Pass number change: old sessions out, old lockout cleared
             await db[C["portal_tokens"]].update_many({"resident_id": rid, "source": "pin_login", "revoked_at": None}, {"$set": {"revoked_at": ts, "revoked_by": who}})
             if res.get("mobile_phone_hash"):
                 await db["lp_pin_attempts"].update_one({"key": f"phone:{res['mobile_phone_hash']}"}, {"$set": {"count": 0, "locked_until": None, "cleared_at": ts}})

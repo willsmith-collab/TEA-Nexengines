@@ -15,7 +15,7 @@ from .flow import _et
 CUTOVER = date(2026, 10, 1)
 NOT_MONEY = {"weekly_assessment", "week_loc", "week_loc_pair", "dues_week_adjust"}  # charges, LOC rolls and typed-fix mirrors
 PAY_REFS = {"fin_paychecks", "legacy:paycheck_backfill", "paycheck_correction", "selflog_undo"}
-PART = {"program_fee": "Case management", "escrow": "Rent", "loan": "Line of Credit", "checking": "Cash in Hand", "savings": "Savings", "tithe": "Tithe"}
+PART = {"program_fee": "PACT Fee", "escrow": "Rent", "loan": "Line of Credit", "checking": "Cash in Hand", "savings": "Savings", "tithe": "Tithe"}
 DIFF = "fin_ledger_diff"
 
 
@@ -227,7 +227,7 @@ def build(db, get_user) -> APIRouter:
                 continue
             ids = []
             if body.decision == "post":
-                for bucket, amt, lbl in (("escrow", x["rent_gap"], "Rent"), ("program_fee", x["cm_gap"], "Case Management")):
+                for bucket, amt, lbl in (("escrow", x["rent_gap"], "Rent"), ("program_fee", x["cm_gap"], "PACT Fee")):
                     if amt > 0.004:
                         row = await post_row(db, user, resident_id=x["resident_id"], type="deposit", bucket=bucket, amount=amt, direction="credit",
                                              description=f"{lbl} from the old board posted to the ledger · week ending {x['week']} · {note}"[:300],

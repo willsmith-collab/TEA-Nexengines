@@ -2048,7 +2048,7 @@ async def seed_client_demos():
         now = datetime.now(timezone.utc).isoformat()
         await db.demo_directory.insert_one({
             "id": str(uuid.uuid4()), "slug": "exchange-alliance", "business_name": "The Exchange Alliance",
-            "access_code": "00002", "notes": "UCMS Life Pass Platform", "archived": False,
+            "access_code": "00002", "notes": "PACT Life Pass Platform", "archived": False,
             "template": EXCHANGE_KEY, "accent_color": "#D4AF37", "brief_id": None, "phase_titles": [],
             "created_at": now, "updated_at": now,
         })
@@ -2457,22 +2457,22 @@ async def delete_demo_directory(demo_id: str, _=Depends(get_current_user)):
 DEFAULT_ACCENT = "#D4AF37"
 
 
-# The Exchange Alliance — fully independent template (UCMS Life Pass).
+# The Exchange Alliance — fully independent template (PACT Life Pass).
 EXCHANGE_KEY = "exchange"
 _EXCHANGE_TOUR_LINES = [
-    ("HY", "Welcome to The Exchange Alliance, powered by the UCMS Life Pass. Once a PMC Project Management Director clicks Demo, you'll watch the whole network come alive: government agencies tracking real cost avoidance, partners sharing data securely, bed capacity updating live across every facility, and every grant dollar accounted for. Sit back and watch it work."),
+    ("HY", "Welcome to The Exchange Alliance, powered by the PACT Life Pass. Once a PMC Project Management Director clicks Demo, you'll watch a community network come alive: independent agencies coordinating care, partners collaborating only where a resident has chosen to share, bed availability kept current across facilities, and every grant dollar accounted for. Sit back and watch it work."),
     ("IN", "Serving the last, the least, and the lost. His mission. His mandate. This is The Exchange Alliance. Get ready to see how an entire community rises together."),
-    ("01", "The Exchange Alliance is a full-spectrum platform built to move people from crisis to self-sufficiency. What you are about to see is how government agencies, faith organizations, employers, service providers, and residents all connect through one unified system and one digital identity. \nThis is the UCMS Life Pass. And it starts where the stakes are highest — with the government agencies and municipalities who carry the cost of crisis every single day."),
-    ("02", "For government and municipalities, the platform delivers real-time cost avoidance tracking, HIPAA-compliant inter-agency data sharing, live bed capacity across every regional facility, and automated HUD-compatible grant compliance reporting. But government can't do it alone. That's where the church comes in."),
-    ("CH", "For churches and nonprofits, the congregation becomes a volunteer network, with every hour logged and every mentor matched to a resident. The donor and tithe ledger shows exactly what each gift accomplishes, down to the cost of a life changed. A shared pantry and clothing closet keeps every family supplied, with restock alerts before the shelves run dry. And spiritual care and mentorship are tracked session by session, so every milestone is celebrated. And the final partner is the one that turns transformation into a paycheck: commerce."),
+    ("01", "The Exchange Alliance is a coordination platform built to help people move from crisis to self-sufficiency. What you are about to see is a secure bridge connecting independent clinics, shelters, and food assistance programs, alongside government agencies, faith organizations, and employers. Participants can choose to link their existing care records across providers. \nThis is the PACT Life Pass: a portable care passport you carry and control when seeking support. And it starts where the stakes are highest — with the government agencies and municipalities who carry the cost of crisis every single day."),
+    ("02", "For government and municipalities, the platform delivers cost avoidance reporting, consent-based coordination between independent agencies, current bed availability across regional facilities, and automated HUD-compatible grant compliance reporting. Case managers spend less time on redundant phone calls and more time with people. But government can't do it alone. That's where the church comes in."),
+    ("CH", "For churches and nonprofits, the congregation becomes a volunteer network, with volunteer hours logged and mentors matched to residents who ask for one. The donor and tithe ledger shows exactly what each gift accomplishes, down to the cost of a life changed. A shared pantry and clothing closet keeps families supplied, with restock alerts before the shelves run dry, and no one needs the app to receive food or care. And spiritual care and mentorship sessions are coordinated in one calendar, so every milestone is celebrated. And the final partner is the one that turns transformation into a paycheck: commerce."),
     ("CM", "For corporations and small businesses, the talent pipeline delivers pre-certified, work-ready candidates with proven ninety-day retention. Every eligible hire is flagged for WOTC hiring tax credits, with the filings automated. Corporate sponsors see exactly which beds they fund, with ESG impact reports ready for the board. And the local business marketplace keeps resident spending right here in the neighborhood. But numbers only matter when lives change, and every life we touch is built on four pillars."),
-    ("PL", "Everything rests on four pillars. Commitment to Career is a twenty-four month, whole-person transformation. Pillar one, Inner Strength: case managers rebuild identity and track every milestone, because you cannot pour from an empty cup. Pillar two, Vocation: apprenticeships, financial literacy, and real-life skills, because dignity is earned in the doing. Pillar three, Christ-centered spiritual counseling: the anchor that holds them. And pillar four, the Daily Touchpoint: accountability made visible, every single day."),
-    ("03", "Every journey starts at intake. Applications land in the Intake Queue, where urgent cases are flagged and triaged first. Each resident gets a full profile, from their referring agency to their exact house, room, and bed. The C2C Vision Baseline captures where they are today and where they want to be. And their UCMS Life Pass goes live, launching Sprint Phase 1 and alerting their care team instantly."),
-    ("04", "Inside the Sanctuary, every campus runs from one dashboard. Incidents are filed in seconds, and leadership is alerted by text before the report is even closed. The Work-Ready board shows every resident's pillar progress at a glance. The campus calendar keeps shifts and appointments in one place. And the campus pulse gives directors a live view of every house, every bed, and every resident."),
-    ("05", "Then comes the sprint to career. Every resident is pre-certified before an employer ever meets them. Career destinations in hospitality, logistics, skilled trades, and healthcare match them to real jobs with real wages. Employers get one live roster, with hours, compliance, and pay periods reported in real time. And every resident watches their own earnings, rent, and savings grow, shift by shift."),
+    ("PL", "Everything rests on four pillars. Commitment to Career is a twenty-four month, whole-person transformation. Pillar one, Inner Strength: case managers help rebuild identity and celebrate every milestone, because you cannot pour from an empty cup. Pillar two, Vocation: apprenticeships, financial literacy, and real-life skills, because dignity is earned in the doing. Pillar three, Christ-centered spiritual counseling: the anchor that holds them. And pillar four, the Daily Touchpoint: steady encouragement, every single day."),
+    ("03", "Every journey starts at intake. Applications land in the Intake Queue, where urgent cases are triaged first. Each resident gets a participant-permissioned profile, where they decide which agencies can collaborate, from their referring agency to their house, room, and bed. The C2C Vision Baseline captures where they are today and where they want to be. And their PACT Life Pass opens, launching Sprint Phase 1 and connecting them with their care team, so they never have to retell their story at every stop."),
+    ("04", "Inside the Sanctuary, each campus coordinates from one dashboard. Incidents are filed in seconds, and leadership is alerted by text before the report is even closed. The Work-Ready board shows pillar progress so staff know who needs support. The campus calendar keeps shifts and appointments in one place. And the campus pulse gives directors a current view of houses and open beds."),
+    ("05", "Then comes the sprint to career. Every resident is pre-certified before an employer ever meets them. Career destinations in hospitality, logistics, skilled trades, and healthcare match them to real jobs with real wages. Employers get one roster for hours, compliance, and pay periods, with far less paperwork. And every resident watches their own earnings, rent, and savings grow, shift by shift."),
     ("06", "Then comes financial freedom. Every paycheck flows through the Clearinghouse and splits automatically into rent, savings, and cash in hand. Rent is recouped across every property, and landlords are paid on time. Residents watch their savings bucket grow and their loans disappear, until their funds are released for a home of their own. And every dollar is accounted for, from the first grant to the final surplus. But the real proof isn't in the ledger. It's in a single life."),
-    ("07", "Now follow one life all the way through. Every day has structure: up at seven for personal space and care, devotion at eight, then work on self, employment, life skills, and certifications. At ninety days, Marcus opens his first bank account and begins financial literacy. At one hundred eighty days, he is managing himself with proficiency. At twelve months, he moves out of shared space and into his own room. At eighteen months, he moves into his own apartment, paying his own bills, governed by the Alliance with very little oversight. And at twenty-four months, he is fully on his own, everything in his control, with a family that keeps supporting him whenever he needs it. But not every path looks the same. When a resident needs more than we can give, like Dana, she is handed off to a higher level of care, with her records and her dignity intact. Every outcome is tracked. Every life is accounted for."),
-    ("PI", "From crisis to self-sufficiency. That is The Exchange Alliance — every partner, every resident, one Life Pass. Now let's prove it in your community. Book a ninety-day pilot, and watch it work."),
+    ("07", "Now follow one life all the way through. Every day has structure: up at seven for personal space and care, devotion at eight, then work on self, employment, life skills, and certifications. At ninety days, Marcus opens his first bank account and begins financial literacy. At one hundred eighty days, he is managing himself with proficiency. At twelve months, he moves out of shared space and into his own room. At eighteen months, he moves into his own apartment, paying his own bills, supported by the Alliance with very little oversight. And at twenty-four months, he is fully on his own, everything in his control, with a family that keeps supporting him whenever he needs it. But not every path looks the same. When a resident needs more than we can give, like Dana, she is connected to a higher level of care, and with her permission her records go with her, her dignity intact. Every outcome is reported. Every life matters."),
+    ("PI", "From crisis to self-sufficiency. That is The Exchange Alliance — independent partners coordinating care, and a portable care passport every resident carries and controls. Now let's prove it in your community. Book a ninety-day pilot, and watch it work."),
     ("OU", "The Exchange Alliance. Serving the last, the least, and the lost. One path. One proven result. His mission. His mandate."),
 ]
 
@@ -2512,30 +2512,15 @@ def _tour_defaults(demo: dict) -> dict:
     return {s: t.replace(f"{token}'s", poss).replace(token, name) for s, t in tpl["lines"]}
 
 
-async def _active_voice_id(slug: Optional[str] = None) -> str:
-    if slug:
-        demo = await db.demo_directory.find_one({"slug": slug}, {"_id": 0, "voice_id": 1})
-        if demo and demo.get("voice_id"):
-            return demo["voice_id"]
-    doc = await db.demo_tour_settings.find_one({"key": "voice"}, {"_id": 0})
-    return (doc or {}).get("active") or os.environ.get("ELEVENLABS_VOICE_ID")
+async def _active_voice_id(slug: Optional[str] = None) -> str:  # noqa: ARG001
+    """Tour narration uses the Platform Showcase's OpenAI voice."""
+    from resident_engine.showcase import voice_of  # noqa: PLC0415
+    return f"openai_hd:{await voice_of(db)}"
 
 
 def _synth_tour_audio_sync(text: str, voice_id: str) -> bytes:
-    api_key = os.environ.get("ELEVENLABS_API_KEY")
-    if not api_key or not voice_id:
-        raise HTTPException(status_code=500, detail="ElevenLabs credentials not configured")
-    from elevenlabs import ElevenLabs, VoiceSettings
-    client = ElevenLabs(api_key=api_key)
-    settings = VoiceSettings(stability=0.5, similarity_boost=0.75, style=0.0, use_speaker_boost=True)
-    audio_iter = client.text_to_speech.convert(
-        text=text,
-        voice_id=voice_id,
-        model_id="eleven_multilingual_v2",
-        voice_settings=settings,
-        output_format="mp3_44100_128",
-    )
-    return b"".join(chunk for chunk in audio_iter)
+    from resident_engine.lesson_voice import speak_as  # noqa: PLC0415
+    return asyncio.run(speak_as(voice_id, text))
 
 
 def _step_file(slug: str, step_id: str):
@@ -3379,6 +3364,8 @@ api.include_router(_build_access_matrix(db, get_current_user))  # /api/access
 @app.on_event("startup")
 async def _access_matrix_startup():
     await _run_access_migration(db)
+    from rebrand_pact import startup as _pact_startup  # noqa: PLC0415
+    await _pact_startup(db)
     # Andrew McDonald signs in as staff only — PMC partner record stays (distribution split), partner sign-in removed.
     if not await db.migrations.find_one({"id": "andrew_staff_only_2026_10"}):
         pids = await db.par_partners.distinct("id", {"email": "andrew.m@theexchangealliance.com"})

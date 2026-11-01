@@ -1,5 +1,5 @@
 """Super-admin row tools for the resident file's money lists: edit, archive (out of balances), unarchive, hard delete.
-Covers ledger lines, savings requests and Life Pass expenses (paychecks use their own edit/archive/delete tools)."""
+Covers ledger lines, savings requests and PACT Life Pass expenses (paychecks use their own edit/archive/delete tools)."""
 from collections import defaultdict
 from datetime import date
 from typing import Optional

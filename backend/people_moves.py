@@ -1,5 +1,5 @@
 """Move people between account types: staff ↔ partner ↔ resident. Both records stay active and are linked to each other.
-Super admins, or roles given 'move_people'. Staff/partners get a temporary password, residents a 6-digit Life Pass PIN + mobile."""
+Super admins, or roles given 'move_people'. Staff/partners get a temporary password, residents a 6-digit PACT Life Pass PIN + mobile."""
 from datetime import datetime, timezone
 from typing import Literal, Optional
 import uuid
@@ -124,7 +124,7 @@ def build(db, get_user, hash_password) -> APIRouter:
                                               "created_by": by, "created_at": ts, "updated_at": ts})
         else:
             if not ((body.pin or "").isdigit() and len(body.pin) == 6):
-                raise HTTPException(status_code=422, detail="Life Pass PIN must be exactly 6 digits")
+                raise HTTPException(status_code=422, detail="PACT Life Pass PIN must be exactly 6 digits")
             ph = e164(body.phone or p["phone"] or "")
             h = phone_hash(ph)
             if await db.re_residents.find_one({"mobile_phone_hash": h, "status": "active"}, {"_id": 1}):

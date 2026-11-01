@@ -1,4 +1,4 @@
-"""Super-admin 'Fix this week' on the resident Rent / Case management / Line of Credit week board.
+"""Super-admin 'Fix this week' on the resident Rent / PACT Fee / Line of Credit week board.
 Move a payment from one week to another, waive (clear) a deferral, or re-open it. Every change posts a memo debit/credit
 pair on the ledger (net zero, kept out of balances and the Finance Report flow), writes a before/after change log, and
 never edits or deletes an existing ledger line."""
@@ -17,7 +17,7 @@ from .week_loc import _void, arrived_at, charged_at
 BUCKET = {"rent": "escrow", "cm": "program_fee"}
 LABEL = {"rent": "rent", "cm": "case management"}
 SNAP = ("rent_paid", "cm_paid", "rent_deferred", "cm_deferred", "rent_waived", "cm_waived", "rent_balance", "cm_balance", "loc_owed", "loc_paid", "loc_balance", "cash_in_hand")
-BUCKETS = {"checking": "Cash in Hand", "savings": "Savings", "loan": "Line of Credit", "escrow": "Rent", "program_fee": "Case Management"}
+BUCKETS = {"checking": "Cash in Hand", "savings": "Savings", "loan": "Line of Credit", "escrow": "Rent", "program_fee": "PACT Fee"}
 
 
 class FixIn(BaseModel):

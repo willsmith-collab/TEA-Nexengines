@@ -59,8 +59,8 @@ import { ArrowRight, Briefcase, Home as HomeIcon, Columns3 } from "lucide-react"
 export default function Landing() {
   useDocumentMeta({
     title:       "Serving the Last, the Least and the Lost: HIS Mission, HIS Mandate | The Exchange Alliance",
-    description: "The Exchange Alliance serves the Last, the Least and the Lost — coordinating regional non-profit partnerships and employer networks through our Universal Case Management System (UCMS) to move people from the streets to stable housing and careers.",
-    keywords:    "Universal Case Management System, UCMS, non-profit alliance network, transitional workforce housing tracking, organizational care synchronization, the exchange alliance, serving the last the least and the lost",
+    description: "The Exchange Alliance serves the Last, the Least and the Lost — coordinating regional non-profit partnerships and employer networks through our Personal Advancement and Career Training (PACT) to move people from the streets to stable housing and careers.",
+    keywords:    "Personal Advancement and Career Training, PACT, non-profit alliance network, transitional workforce housing coordination, consent-based care coordination, the exchange alliance, serving the last the least and the lost",
     canonical:   "https://theexchangealliance.com/",
   });
   useEffect(() => {
@@ -116,7 +116,7 @@ export default function Landing() {
 
       {/* 🤝 Employer Benefits — partner-facing tools that REPLACE the
           legacy bottom-ticker jargon */}
-      <h2 id="ucms-anchor" className="sr-only">Universal Case Management System (UCMS)</h2>
+      <h2 id="ucms-anchor" className="sr-only">Personal Advancement and Career Training (PACT)</h2>
       <EmployerBenefits />
 
       {/* Partners + lead capture + footer — existing surfaces, restyled

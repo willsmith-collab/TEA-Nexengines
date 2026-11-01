@@ -47,7 +47,7 @@ _TYPE_HOME = {"loan_taken": "loan", "loan_repaid": "loan", "savings_deposit": "s
 FLOW = {}
 # Views inside a category: (key, label, buckets, "Check amount" limit per line / resident-week)
 PARTS = {"accounts": [("rent", "Rent escrow", ("escrow",), 175.0), ("cash", "Cash in hand", None, None)],
-         "fees": [("cm", "Case management", ("program_fee",), 125.0), ("overhead", "Overhead", None, None)]}
+         "fees": [("cm", "PACT Fee", ("program_fee",), 125.0), ("overhead", "Overhead", None, None)]}
 
 
 def tag_parts(key: str, rows: list) -> None:
@@ -408,7 +408,7 @@ def build(db, get_user) -> APIRouter:
 
     def internal(agg: dict) -> list:
         return [{"key": k, "label": lbl, "amount": _r(v)} for k, lbl, v in (
-            ("rent", "Rent withheld from pay", agg["rent"]["in"]), ("cm", "Case management & program fees", agg["fees"]["in"] - agg["fees"]["out"]),
+            ("rent", "Rent withheld from pay", agg["rent"]["in"]), ("cm", "PACT Fee & program fees", agg["fees"]["in"] - agg["fees"]["out"]),
             ("saved", "Saved", agg["savings"]["in"]), ("unsaved", "Savings withdrawn", agg["savings"]["out"]),
             ("loc_out", "Line of credit extended", agg["loans"]["out"]), ("loc_in", "Line of credit repaid", agg["loans"]["in"]),
             ("deposit", "Resident account deposits", agg["accounts"]["in"]), ("withdrawal", "Resident account withdrawals", agg["accounts"]["out"]),
@@ -421,7 +421,7 @@ def build(db, get_user) -> APIRouter:
         return summary(await month_cats(f, t, await received_map(db)))
 
     async def collected(f: str, t: str) -> dict:
-        """Real money that landed in Rent / Case Management / Line of Credit, from the same rows as the report (voids and their
+        """Real money that landed in Rent / PACT Fee / Line of Credit, from the same rows as the report (voids and their
         reversals both drop out, so corrections show at once). Weekly charges and rolls are non-cash and never counted."""
         out = {"rent": 0.0, "cm": 0.0, "loc": 0.0}
         for x in await card_rows(f, t, {"voided": {"$ne": True}, "void_of": None}, None,

@@ -104,12 +104,12 @@ const SPRINT = ["Right to work", "Sobriety", "Drug screening", "Program complian
 
 export function LifePassCard({ run, active }) {
   return (
-    <CardFrame id="lifepass" n={4} title="Life Pass Activation" Icon={QrCode} active={active}>
+    <CardFrame id="lifepass" n={4} title="PACT Life Pass Activation" Icon={QrCode} active={active}>
       <div key={run} className="grid grid-cols-[150px_1fr] gap-3">
         <motion.div initial={{ rotateY: 90, opacity: 0 }} animate={{ rotateY: 0, opacity: 1 }} transition={{ duration: 0.7 }}
           data-testid="exchange-intake-lifepass"
           className="rounded-xl p-3 bg-gradient-to-br from-[#C9A227] via-[#F4D88A] to-[#C9A227] text-[#0A0612] shadow-[0_0_24px_rgba(212,175,55,0.35)]">
-          <div className="font-mono text-[8px] tracking-[0.2em] font-bold">UCMS · LIFE PASS</div>
+          <div className="font-mono text-[8px] tracking-[0.2em] font-bold">PACT · PACT LIFE PASS</div>
           <div className="mt-2 font-bold text-sm">Marcus T.</div>
           <div className="font-mono text-[9px]">ID TEA-04821</div>
           <div className="mt-2 flex items-end justify-between">

@@ -34,7 +34,7 @@ export default function ExchangeHero({ name, accent, beats, logoUrl }) {
             className="mt-5 font-mono text-xs sm:text-sm uppercase"
             style={{ color: accent }}
           >
-            UCMS Life Pass Platform
+            PACT Life Pass Platform
           </motion.p>
         </motion.div>
 

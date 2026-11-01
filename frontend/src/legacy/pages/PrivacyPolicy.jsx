@@ -34,8 +34,8 @@ export default function PrivacyPolicy() {
       <h2>1. Scope of this Policy</h2>
       <p>
         This Privacy Policy governs all data collected through the
-        <strong> theexchangealliance.com </strong>marketing site, the Universal Case Management
-        System (UCMS), the Resident Portal, Vendor Portal, Landlord Portal, Employer
+        <strong> theexchangealliance.com </strong>marketing site, the Personal Advancement and Career Training
+        System (PACT), the Resident Portal, Vendor Portal, Landlord Portal, Employer
         Portal, and any related sub-domain, mobile web experience, or partner
         integration surface operated by LIFE LLC (collectively, the "Platform").
       </p>

@@ -139,7 +139,7 @@ export default function Employers() {
           <PublicLeadForm
             kind="employer_partnership"
             title="Employer Partnership Inquiry"
-            subtitle="The Vocational Liaison will reach out within 2 business days to scope your hiring needs and walk through the alliance-friendly employer agreement."
+            subtitle="The Vocational Liaison will reach out within 2 business days to scope your hiring needs, share where candidates stand on their training and workforce readiness milestones, and walk through the alliance-friendly employer agreement."
             serviceOptions={[
               { value: "housing",             label: "Construction · Trades · Skilled Labor" },
               { value: "mental_health",       label: "Healthcare · Allied Health" },
@@ -160,7 +160,7 @@ export default function Employers() {
 
 const WHY = [
   { icon: Award,      accent: "#C9A227", title: "Pre-certified",  body: "Every candidate clears OSHA-10, ServSafe, and trade-specific credentials before the first shift." },
-  { icon: Users,      accent: "#7C3AED", title: "Backed by a team",body: "A case manager monitors performance, transportation, and stability for the first 90 days on every placement." },
+  { icon: Users,      accent: "#7C3AED", title: "Backed by a team",body: "A case manager supports transportation, stability, and on-the-job success for the first 90 days on every placement." },
   { icon: TrendingUp, accent: "#1E40AF", title: "92% retention",   body: "Alliance graduates outperform regional retention benchmarks by more than 2× at the 6-month mark." },
   { icon: Briefcase,  accent: "#15803D", title: "Tax incentives",  body: "Most placements qualify for Work Opportunity Tax Credit (WOTC). We file the paperwork." },
 ];

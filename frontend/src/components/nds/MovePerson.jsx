@@ -48,8 +48,8 @@ function MoveForm({ kind, id, onDone }) {
         <p className="text-xs text-white/50" data-testid="move-pin-note">They sign in with this email: on the sign-in page they tap "Get a code by email" and choose their own 6-digit PIN (or use Google).</p>
       </>}
       {f.to_kind === "resident" && <>
-        <input value={f.phone} onChange={set("phone")} placeholder="Mobile number (their Life Pass sign-in)" data-testid="move-phone" className={input} />
-        <input value={f.pin} onChange={set("pin")} inputMode="numeric" maxLength={6} placeholder="Temporary 6-digit Life Pass PIN" data-testid="move-pin" className={input} />
+        <input value={f.phone} onChange={set("phone")} placeholder="Mobile number (their PACT Life Pass sign-in)" data-testid="move-phone" className={input} />
+        <input value={f.pin} onChange={set("pin")} inputMode="numeric" maxLength={6} placeholder="Temporary 6-digit PACT Life Pass PIN" data-testid="move-pin" className={input} />
       </>}
       {f.to_kind === "partner" && (
         <select value={f.partner_type} onChange={set("partner_type")} data-testid="move-partner-type" className={input}>

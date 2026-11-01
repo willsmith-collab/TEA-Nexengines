@@ -20,7 +20,7 @@ function WeekSummary({ x }) {
         <span>CM short <span className="font-mono text-nex-silver">{money(x.week_cm_owed || 0)}</span></span>
         <span>LOC owed <span className="font-mono text-nex-silver">{money(x.loc_owed || 0)}</span></span>
         <span>Paycheck logged <span className="font-mono text-nex-silver">{money(x.paycheck_logged || 0)}</span></span></div>
-      {(x.rent_deferred || x.cm_deferred) && <p className="text-sky-200" data-testid="fixw-deferred-note">{both ? "This week is deferred — nothing is owed." : `${x.rent_deferred ? "Rent" : "Case management"} is deferred this week — not owed.`}</p>}
+      {(x.rent_deferred || x.cm_deferred) && <p className="text-sky-200" data-testid="fixw-deferred-note">{both ? "This week is deferred — nothing is owed." : `${x.rent_deferred ? "Rent" : "PACT Fee"} is deferred this week — not owed.`}</p>}
       {x.paycheck_logged > 0 && <p className="text-yellow-300" data-testid="fixw-already-logged">A paycheck of {money(x.paycheck_logged)} is already logged for this week. Add another or skip.</p>}
     </div>
   );
@@ -58,7 +58,7 @@ export function FixWeek({ rid, w, weeks, name, onDone, label = "Fix this week", 
                 onSaved={() => { saved.current = true; setStep("move"); }} />
               <button type="button" onClick={() => setStep("move")} data-testid="fixw-skip-paycheck" className="text-[11px] text-nex-muted hover:text-nex-gold underline">No paycheck this week, just move money</button>
             </> : <>
-              {(x?.rent_deferred || x?.cm_deferred) && <p className="text-xs text-sky-200" data-testid="fixw-deferred-note-2">{x.rent_deferred && x.cm_deferred ? "This week is deferred — nothing is owed." : `${x.rent_deferred ? "Rent" : "Case management"} is deferred this week — not owed.`}</p>}
+              {(x?.rent_deferred || x?.cm_deferred) && <p className="text-xs text-sky-200" data-testid="fixw-deferred-note-2">{x.rent_deferred && x.cm_deferred ? "This week is deferred — nothing is owed." : `${x.rent_deferred ? "Rent" : "PACT Fee"} is deferred this week — not owed.`}</p>}
               <FixMoves rid={rid} week={wk} onSkip={close} onDone={() => { saved.current = true; close(); }} />
             </>}
           </div>

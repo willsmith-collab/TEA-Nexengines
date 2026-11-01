@@ -45,7 +45,7 @@ function Withdraw({ api, savings, onDone }) {
   );
 }
 
-const SPLIT = [["tithe", "Tithe"], ["rent", "Rent"], ["case_management", "Case management"], ["savings", "Savings"], ["checking", "Cash in Hand"]];
+const SPLIT = [["tithe", "Tithe"], ["rent", "Rent"], ["case_management", "PACT Fee"], ["savings", "Savings"], ["checking", "Cash in Hand"]];
 const blankPay = () => ({ pay_period_start: "", pay_period_end: "", employer: "", gross_amount: "", split: { tithe: "", rent: "", case_management: "", savings: "", checking: "" } });
 
 const LOCKED = ["rent", "case_management"];
@@ -79,7 +79,7 @@ function LogPaycheck({ api, onDone }) {
       {lock && (
         <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-3 text-sm space-y-1" data-testid="money-paycheck-prefill">
           <div className="text-emerald-200">From invoice #{pre.invoice_number} · {pre.vendor_name}</div>
-          <div className="text-xs text-white/60">The check amount, Rent and Case management come from the invoice. You can move Cash in Hand to Savings or Tithe.</div>
+          <div className="text-xs text-white/60">The check amount, Rent and PACT Fee come from the invoice. You can move Cash in Hand to Savings or Tithe.</div>
           <button type="button" className="text-xs text-white/50 underline" data-testid="money-paycheck-not-invoice" onClick={() => { setPre(null); setF(blankPay()); }}>This is a different paycheck</button>
         </div>
       )}

@@ -19,7 +19,7 @@ export default function ConsoleAccountsPage() {
   const [meta, setMeta] = useState(null);
   const sa = user?.role === "super_admin";
   const ct = useCardTabs("staff");
-  const DESC = { staff: "TEA staff and admin logins, roles and access", partners: "Partner portal accounts", residents: "Resident portal and Life Pass accounts", vendors: "Employers who hired residents: logins, workers, agreements, hours & invoices", audit: "Every account change, who made it and when" };
+  const DESC = { staff: "TEA staff and admin logins, roles and access", partners: "Partner portal accounts", residents: "Resident portal and PACT Life Pass accounts", vendors: "Employers who hired residents: logins, workers, agreements, hours & invoices", audit: "Every account change, who made it and when" };
   const Cur = TABS.find(([k]) => k === ct.tab)[2];
   useEffect(() => { if (sa) apiClient.get("/console/meta").then(({ data }) => setMeta(data)).catch((e) => toast.error(formatApiError(e))); }, [sa]);
   return (

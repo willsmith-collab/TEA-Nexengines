@@ -6,7 +6,7 @@ import { CheckCircle2, Loader2, Lock, Mail } from "lucide-react";
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/re`;
 const when = (s) => new Date(s).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
-/** Full blocking screen: the Life Pass stays locked until every unread staff memo is confirmed. Staff viewing never see it. */
+/** Full blocking screen: the PACT Life Pass stays locked until every unread staff memo is confirmed. Staff viewing never see it. */
 export default function MemoGate({ token }) {
   const [memos, setMemos] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -25,7 +25,7 @@ export default function MemoGate({ token }) {
       <div className="max-w-xl mx-auto px-5 py-10 space-y-5">
         <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.3em] text-[#d4a017]"><Lock className="h-3.5 w-3.5" /> Read before you continue</div>
         <h1 className="text-3xl font-bold leading-tight">You have {memos.length} unread memo{memos.length === 1 ? "" : "s"}</h1>
-        <p className="text-sm text-white/60">Your Life Pass opens again once you've read and confirmed each one.</p>
+        <p className="text-sm text-white/60">Your PACT Life Pass opens again once you've read and confirmed each one.</p>
         <article data-testid={`memo-gate-memo-${m.id}`} className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 space-y-3">
           <div className="flex items-start gap-3">
             <Mail className="h-5 w-5 text-[#d4a017] mt-0.5 shrink-0" />

@@ -1,5 +1,5 @@
 """Set login & PIN — one function for staff, partner and resident accounts (System Console Users page + resident Profile card).
-PINs are only ever stored hashed (plus the resident's existing encrypted copy for 'See resident Life Pass PINs'); never logged."""
+PINs are only ever stored hashed (plus the resident's existing encrypted copy for 'See resident PACT Life Pass PINs'); never logged."""
 import re
 import uuid
 from datetime import datetime, timezone
@@ -122,7 +122,7 @@ def build(db, get_user, hash_password: Callable, owner_email: str) -> APIRouter:
             ids = await required_ids(db, "resident")
             n = await db[REQ].count_documents({"person_type": "resident", "person_id": doc["id"], "status": "pending", "library_id": {"$in": ids}}) if ids else 0
             if n:
-                notice = f"PIN saved. Life Pass access stays limited until {n} agreement pack(s) are signed."
+                notice = f"PIN saved. PACT Life Pass access stays limited until {n} agreement pack(s) are signed."
         changes = {"pin": {"from": "set" if doc.get("pin_hash") else "not set", "to": "set"}}
         if login != old:
             changes["login"] = {"from": old, "to": login}

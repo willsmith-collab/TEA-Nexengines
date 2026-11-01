@@ -42,7 +42,7 @@ export const PILLARS = [
     bullets: [
       "Case managers assigning weekly STS Road-Map homework nodes — trauma-informed prompts anchoring personal goals",
       "Emotional-identity rebuilt through structured homework submissions, milestone reviews, and accountability partners",
-      "Compliance-board tracking on housing stability, sobriety benchmarks, and family reunification progress",
+      "Coordinated support on housing stability, sobriety goals, and family reunification progress",
     ],
   },
   {

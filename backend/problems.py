@@ -59,7 +59,7 @@ async def collect(db) -> list:
         elif not r.get("program_agreement_signed_at") and rid not in signed:
             add("agreement_unsigned", rid, "Program agreement not signed", "No signed agreement on file", rid, r.get("created_at"))
         if not r.get("pin_hash"):
-            add("no_pin", rid, "No Life Pass PIN", "Resident can't sign in to Life Pass with a PIN", rid, r.get("created_at"))
+            add("no_pin", rid, "No PACT Life Pass PIN", "Resident can't sign in to PACT Life Pass with a PIN", rid, r.get("created_at"))
     async for p in db.fin_paychecks.find({"waterfall.breaks.0": {"$exists": True}, "waterfall.reviewed": None, "status": {"$ne": "voided"}, "archived": {"$ne": True},
                                           "resident_id": {"$in": list(res)}}, {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "gross_amount": 1, "pay_period_end": 1, "waterfall": 1, "created_at": 1}):
         add("waterfall_break", p["id"], "Paycheck split skipped the payment order",

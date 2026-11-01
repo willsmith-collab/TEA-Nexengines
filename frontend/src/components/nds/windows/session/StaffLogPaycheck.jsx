@@ -6,7 +6,7 @@ import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
 
 const LBL = Object.fromEntries(SPLIT_KEYS);
-// Payment order: Case Management → Rent → Line of Credit → Cash in Hand (savings / tithe only if staff choose).
+// Payment order: PACT Fee → Rent → Line of Credit → Cash in Hand (savings / tithe only if staff choose).
 const KEYS = [["case_management", LBL.case_management], ["rent", LBL.rent], ["loan", "Line of Credit payback"], ["savings", LBL.savings], ["checking", LBL.checking], ["tithe", LBL.tithe]];
 const r2 = (v) => Math.round(v * 100) / 100;
 // Prorated Safety Floor: if gross − (Rent + CM due) leaves under 30%, Rent and CM take 35% each and the resident keeps the rest.
@@ -35,8 +35,8 @@ export const orderBreaks = (split, need) => {
   const cmShort = n("case_management") < (need.case_management || 0) - 0.005;
   const rentShort = n("rent") < (need.rent || 0) - 0.005;
   const out = [];
-  if (n("rent") > 0.005 && cmShort) out.push("Rent is getting money while Case Management is still due");
-  if (n("checking") + n("savings") + n("tithe") > 0.005 && (cmShort || rentShort)) out.push(`Cash / Savings are getting money while ${cmShort ? "Case Management" : "Rent"}${cmShort && rentShort ? " and Rent" : ""} still ${cmShort && rentShort ? "have" : "has"} a deficit`);
+  if (n("rent") > 0.005 && cmShort) out.push("Rent is getting money while PACT Fee is still due");
+  if (n("checking") + n("savings") + n("tithe") > 0.005 && (cmShort || rentShort)) out.push(`Cash / Savings are getting money while ${cmShort ? "PACT Fee" : "Rent"}${cmShort && rentShort ? " and Rent" : ""} still ${cmShort && rentShort ? "have" : "has"} a deficit`);
   return out;
 };
 const blank = () => ({ pay_period_start: "", pay_period_end: "", pay_date: "", hours: "", note: "", employer: "", gross_amount: "", split: Object.fromEntries(KEYS.map(([k]) => [k, ""])) });
@@ -152,7 +152,7 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
           <span data-testid="ss-pc-left" className={!(Number(f.gross_amount) > 0) ? "text-nex-muted" : left === 0 ? "text-emerald-300" : "text-yellow-300"}>{!(Number(f.gross_amount) > 0) ? "Enter the take-home first" : left === 0 ? "All placed" : left > 0 ? `${money(left)} left to place` : `${money(-left)} over — take some back`}</span></div>
         {need && <div data-testid="ss-pc-waterfall" className="text-[11px] text-nex-muted flex flex-wrap items-center gap-x-3 gap-y-1">
           <span>Payment order · due now:</span>
-          <span data-testid="ss-pc-need-cm">1. Case Management {money(need.case_management)}</span>
+          <span data-testid="ss-pc-need-cm">1. PACT Fee {money(need.case_management)}</span>
           <span data-testid="ss-pc-need-rent">2. Rent {money(need.rent)}</span>
           <span data-testid="ss-pc-need-loc">3. Line of Credit {money(capped.loan)}</span>
           <span>4. Cash in Hand gets the rest</span>

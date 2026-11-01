@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Trophy } from "lucide-react";
 import { BAND, bigBtn, gcard } from "./gedKit";
 
-/** Shared by the Life Pass and the staff overview: the four subjects, strongest first, colour-coded by GED Ready band. */
+/** Shared by the PACT Life Pass and the staff overview: the four subjects, strongest first, colour-coded by GED Ready band. */
 export function SubjectCards({ subjects, focus, light }) {
   return (
     <div className="space-y-2" data-testid="ged-subjects">

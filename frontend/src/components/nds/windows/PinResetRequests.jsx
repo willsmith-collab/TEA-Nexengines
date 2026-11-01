@@ -7,7 +7,7 @@ import { OpenResidentButton } from "@/components/nds/OpenResidentButton";
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/re`;
 const auth = () => ({ headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } });
 
-/** Life Pass board: residents who tapped "Forgot PIN". Setting a new PIN on their page closes the request. */
+/** PACT Life Pass board: residents who tapped "Forgot PIN". Setting a new PIN on their page closes the request. */
 export default function PinResetRequests() {
   const [rows, setRows] = useState(null);
   const load = useCallback(() => axios.get(`${API}/pin-reset-requests`, auth()).then((r) => setRows(r.data.requests)).catch(() => setRows(null)), []);

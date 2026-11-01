@@ -1,5 +1,5 @@
-"""Weekly fixed assessments: every Monday 12:01 AM (Eastern) post $125 Case Management and $175 Rent charges on each active
-resident's ledger. The weekly Line of Credit (week_loc) moves each week's shortfall out of Rent / Case Management onto the
+"""Weekly fixed assessments: every Friday 12:01 AM (Eastern) post (Monday for weeks before Nov 13, 2026; first charge = first Friday on/after check-in) $125 PACT Fee and $175 Rent charges on each active
+resident's ledger. The weekly Line of Credit (week_loc) moves each week's shortfall out of Rent / PACT Fee onto the
 Line of Credit. Charges are non-cash, so the Finance Report's money flow ignores them."""
 import asyncio
 import hmac
@@ -17,7 +17,7 @@ from .dues import CM, DEFER, RENT, _residents, friday, weeks_for
 log = logging.getLogger("assessments")
 COLL = "fin_assessments"
 SYSTEM = {"id": "system", "name": "Weekly assessment", "email": None}
-KINDS = (("cm", "program_fee", CM, "Case Management"), ("rent", "escrow", RENT, "Rent"))
+KINDS = (("cm", "program_fee", CM, "PACT Fee"), ("rent", "escrow", RENT, "Rent"))
 NONCASH = ("assessment", "assessment_roll")
 
 
@@ -50,7 +50,7 @@ async def settle(db, user: dict, rid: str) -> int:
 
 
 async def _opening(db, rid: str, wk: date, charged: dict) -> None:
-    """First charge for a resident: clear what's already in Rent / Case Management, swap any old arrears lines on the Line of Credit
+    """First charge for a resident: clear what's already in Rent / PACT Fee, swap any old arrears lines on the Line of Credit
     for the dues board's per-kind shortfall up to last week, so the ledger Line of Credit matches the dues board."""
     bal, line = await derive_balances(rid, db), await weeks_for(db, rid, friday(wk))
     for _, bucket, _, label in KINDS:
@@ -80,7 +80,7 @@ async def run_week(db, wk: date, rid: Optional[str] = None) -> dict:
             if (x["id"], kind) in dfr or await db[COLL].find_one(key):
                 continue
             row = await post_row(db, SYSTEM, resident_id=x["id"], type="assessment", bucket=bucket, amount=amt, direction="debit",
-                                 description=f"Weekly {label} fee · week of {wk.isoformat()}", reference_type="weekly_assessment", due_order=1 if kind == "cm" else 2)
+                                 description=f"Weekly {label} · week of {wk.isoformat()}", reference_type="weekly_assessment", due_order=1 if kind == "cm" else 2)
             await db[COLL].insert_one({**key, "monday": wk.isoformat(), "amount": amt, "txn_id": row["id"], "at": now()})
             posted += 1
     await db.app_config.update_one({"key": "assessments_last_run"}, {"$set": {"key": "assessments_last_run", "monday": wk.isoformat(), "at": now(), "posted": posted, "rolled": rolled}}, upsert=True)

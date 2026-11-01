@@ -365,7 +365,7 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
     # ── Memos with their workers (same resident Memo Board; texted by default) ──
     async def text_resident(res: dict, v: dict, subject: str) -> str:
         phone = decrypt(res["mobile_phone_enc"]) if res.get("mobile_phone_enc") else None
-        return await text(phone, f"TEA memo from {v.get('company') or v.get('name')}: {subject[:80]} · open your Life Pass to read and reply.", rname(res), "vendor_memo")
+        return await text(phone, f"TEA memo from {v.get('company') or v.get('name')}: {subject[:80]} · open your PACT Life Pass to read and reply.", rname(res), "vendor_memo")
 
     @r.get("/portal/memos")
     async def my_memos(resident_id: str = "", v=Depends(me_dep)):

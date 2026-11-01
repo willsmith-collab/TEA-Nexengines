@@ -1,4 +1,4 @@
-"""Paycheck allocation waterfall: Case Management (past due, then this week) → Rent (past due, then this week) → Line of Credit
+"""Paycheck allocation waterfall: PACT Fee (past due, then this week) → Rent (past due, then this week) → Line of Credit
 → Cash in Hand. Used to auto-fill the split; a split that breaks the order is saved with `waterfall.breaks` for the Problems Inbox."""
 from datetime import datetime
 
@@ -8,11 +8,11 @@ from pydantic import BaseModel
 from .common import C, actor, now, require_note
 from .dues import ET, friday, weeks_for
 
-STEPS = (("case_management", "Case Management (this week)"), ("rent", "Rent (this week)"), ("loan", "Line of Credit (older weeks, fees)"))
+STEPS = (("case_management", "PACT Fee (this week)"), ("rent", "Rent (this week)"), ("loan", "Line of Credit (older weeks, fees)"))
 
 
 async def needs(db, rid: str, week: str | None = None) -> dict:
-    """Current week first: that week's Case Management, then its Rent, then the Line of Credit (older weeks already sit there)."""
+    """Current week first: that week's PACT Fee, then its Rent, then the Line of Credit (older weeks already sit there)."""
     b = await weeks_for(db, rid)
     wk = week or friday(datetime.now(ET).date()).isoformat()
     row = next((x for x in b["weeks_detail"] if x["week_ending"] == wk), None)
@@ -43,10 +43,10 @@ def breaks(split: dict, need: dict) -> list:
     rent_short = split.get("rent", 0) < need["rent"] - 0.005
     out = []
     if split.get("rent", 0) > 0.005 and cm_short:
-        out.append({"code": "rent_before_cm", "text": f"${split['rent']:,.2f} went to Rent while ${need['case_management'] - split.get('case_management', 0):,.2f} of Case Management was still due"})
+        out.append({"code": "rent_before_cm", "text": f"${split['rent']:,.2f} went to Rent while ${need['case_management'] - split.get('case_management', 0):,.2f} of PACT Fee was still due"})
     released = round(sum(split.get(k, 0) for k in ("checking", "savings", "tithe")), 2)
     if released > 0.005 and (cm_short or rent_short):
-        out.append({"code": "released_with_deficit", "text": f"${released:,.2f} went to Cash / Savings while {'Case Management' if cm_short else ''}{' and ' if cm_short and rent_short else ''}{'Rent' if rent_short else ''} still had a deficit"})
+        out.append({"code": "released_with_deficit", "text": f"${released:,.2f} went to Cash / Savings while {'PACT Fee' if cm_short else ''}{' and ' if cm_short and rent_short else ''}{'Rent' if rent_short else ''} still had a deficit"})
     return out
 
 
