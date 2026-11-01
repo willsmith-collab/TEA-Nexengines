@@ -22,18 +22,5 @@ export const SCENES = [
   { from: 119.6, to: LENGTH, kind: "black" },
 ];
 
-// spoken lines shown as captions (start/end match the mixed soundtrack)
-export const CAPTIONS = [
-  { from: 21, to: 26.3, text: "What if one secure bridge changed all of that? Not a program. Not a charity. Infrastructure." },
-  { from: 38, to: 40.4, text: "Stable housing, coordinated in real time." },
-  { from: 47.5, to: 51.5, text: "Workforce readiness, connected directly to employers who are hiring." },
-  { from: 57, to: 61, text: "Community support, coordinated across every partner in the network." },
-  { from: 72, to: 77.7, text: "Case managers, employers, landlords, churches. All connected. All moving together. For the first time." },
-  { from: 88, to: 92.2, text: "This is what comes after the gap. This is what no one built. Until now." },
-  { from: 105.2, to: 107.9, text: "If you fund systems — fund the one that works.", big: true },
-  { from: 108.6, to: 111.7, text: "If you hire people — hire from people who are ready.", big: true },
-  { from: 112, to: 114.7, text: "If you serve communities — serve alongside us.", big: true },
-];
-
 // sound-effect hits: a quick flash/shake on screen
 export const HITS = [7.6, 10.4, 13.2, 16, 20, 33, 35.2, 41.2, 45, 54, 55, 64.6, 65.2, 67.4, 69.6, 85, 104.6, 119];

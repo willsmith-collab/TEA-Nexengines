@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { Bed, Building2, Church, GraduationCap, HeartHandshake, Home, KeyRound, Landmark, Phone, PhoneMissed, Stethoscope, User, UserCheck, Users, Utensils, X } from "lucide-react";
 import { Medallion, Motes, SunBurst, TypedTitle } from "@/components/clientDemo/exchange/ExchangeIntro";
@@ -8,10 +8,23 @@ import { CampusPulseCard } from "@/components/clientDemo/exchange/SanctuaryCards
 
 const LOGO = "/brand/tea-logo-512.png";
 const pop = (d = 0) => ({ initial: { opacity: 0, scale: 0.6 }, animate: { opacity: 1, scale: 1 }, transition: { delay: d, type: "spring", stiffness: 260, damping: 18 } });
-const Wrap = ({ children, cols = 2 }) => (
-  <div className="absolute inset-0 flex items-center justify-center pt-16">
-    <div className={`grid ${cols === 1 ? "grid-cols-1 w-[380px]" : "grid-cols-2 w-[720px]"} gap-5`} style={{ zoom: 1.45 }}>{children}</div>
-  </div>);
+const TOP = 170;
+function Fit({ children, top = TOP, max = 1.5 }) {
+  const area = useRef(null);
+  const inner = useRef(null);
+  const [z, setZ] = useState(1);
+  useLayoutEffect(() => {
+    const fit = () => { const a = area.current; const i = inner.current; if (a && i) setZ(Math.min(max, a.offsetWidth / i.offsetWidth, a.offsetHeight / i.offsetHeight)); };
+    const ro = new ResizeObserver(fit);
+    ro.observe(inner.current);
+    ro.observe(area.current);
+    fit();
+    return () => ro.disconnect();
+  }, [max]);
+  return <div ref={area} className="absolute left-16 right-16 bottom-[var(--cm-safe)] flex items-center justify-center" style={{ top }}><div ref={inner} className="shrink-0" style={{ transform: `scale(${z})` }}>{children}</div></div>;
+}
+const Wrap = ({ children, cols = 2, top }) => (
+  <Fit top={top}><div className={`grid ${cols === 1 ? "grid-cols-1 w-[380px]" : "grid-cols-2 w-[720px]"} gap-5`}>{children}</div></Fit>);
 const Card = ({ children, d = 0 }) => <motion.div {...pop(d)} className="w-full">{children}</motion.div>;
 
 function Rejected({ run }) {
@@ -28,7 +41,7 @@ function Rejected({ run }) {
 
 function FoodLine() {
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-6">
+    <div className="absolute inset-x-0 bottom-[var(--cm-safe)] flex flex-col items-center justify-center gap-6" style={{ top: TOP }}>
       <motion.div {...pop()} className="w-24 h-24 rounded-2xl bg-[#1E6F70]/40 border border-[#D4AF37]/50 flex items-center justify-center"><Utensils className="w-12 h-12 text-[#F4D88A]" /></motion.div>
       <div className="flex gap-2">{Array.from({ length: 16 }, (_, i) => <motion.div key={i} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 * i }}><User className="w-9 h-9 text-white/70" /></motion.div>)}</div>
       <motion.div {...pop(1.2)} className="font-mono text-[#F4D88A] tracking-[0.3em] uppercase text-sm">142 families waiting · one pantry</motion.div>
@@ -38,7 +51,7 @@ function FoodLine() {
 
 function PhoneScene() {
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-6">
+    <div className="absolute inset-x-0 bottom-[var(--cm-safe)] flex flex-col items-center justify-center gap-6" style={{ top: TOP }}>
       <motion.div animate={{ rotate: [0, -14, 14, -14, 14, 0] }} transition={{ duration: 0.6, repeat: 3, repeatDelay: 0.25 }}
         className="w-32 h-32 rounded-full bg-red-500/15 border border-red-400/50 flex items-center justify-center"><Phone className="w-16 h-16 text-red-300" /></motion.div>
       <div className="flex gap-3">{[0, 1, 2].map((i) => <motion.div key={i} {...pop(0.6 + i * 0.5)} className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-white/70 text-sm"><PhoneMissed className="w-4 h-4 text-red-300" /> Missed call</motion.div>)}</div>
@@ -66,11 +79,13 @@ function Network({ dim }) {
           initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.3 + i * 0.25, duration: 0.6 }} />)}
       </svg>
       {NODES.map(([Icon, n, x, y], i) => (
-        <motion.div key={n} {...pop(0.2 + i * 0.25)} className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-1" style={{ left: `${x}%`, top: `${y}%` }}>
-          <div className="w-14 h-14 rounded-xl bg-[#0A0612] border border-[#D4AF37]/60 flex items-center justify-center shadow-[0_0_24px_rgba(212,175,55,0.35)]"><Icon className="w-7 h-7 text-[#F4D88A]" /></div>
-          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/80">{n}</span>
-        </motion.div>))}
-      <motion.div {...pop(1.8)} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 rounded-full bg-[#D4AF37] shadow-[0_0_60px_#D4AF37]" />
+        <div key={n} className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${x}%`, top: `${y}%` }}>
+          <motion.div {...pop(0.2 + i * 0.25)} className="flex flex-col items-center gap-1">
+            <div className="w-14 h-14 rounded-xl bg-[#0A0612] border border-[#D4AF37]/60 flex items-center justify-center shadow-[0_0_24px_rgba(212,175,55,0.35)]"><Icon className="w-7 h-7 text-[#F4D88A]" /></div>
+            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/80 whitespace-nowrap">{n}</span>
+          </motion.div>
+        </div>))}
+      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"><motion.div {...pop(1.8)} className="w-16 h-16 rounded-full bg-[#D4AF37] shadow-[0_0_60px_#D4AF37]" /></div>
     </div>
   );
 }
@@ -104,8 +119,8 @@ function Proof({ t }) {
   const rows = [[65.2, "One network."], [67.4, "Three pillars."], [69.6, "Zero silos."]];
   return (
     <>
-      <Network dim />
-      <div className="absolute left-[8%] top-[18%] space-y-2">
+      <div className="absolute left-[48%] right-10 top-10 bottom-[var(--cm-safe)]"><Network dim /></div>
+      <div className="absolute left-20 w-[520px] top-0 bottom-[var(--cm-safe)] flex flex-col justify-center gap-3" data-testid="commercial-proof">
         {rows.filter(([s]) => t >= s).map(([s, x], i) => <div key={x} className="tea-cm-proof" style={{ color: i % 2 ? "#fff" : "#F4D88A" }}>{x}</div>)}
       </div>
     </>
@@ -113,7 +128,7 @@ function Proof({ t }) {
 }
 
 const Pillar = ({ p }) => (
-  <div className="absolute left-14 top-10 tea-cm-pillar z-10" key={p[0]}><span className="tea-cm-pillar-n">Pillar {p[0]}</span><span className="tea-cm-pillar-t">{p[1]}</span></div>
+  <div className="absolute left-14 top-10 tea-cm-pillar z-10" key={p[0]} data-testid="commercial-pillar"><span className="tea-cm-pillar-n">Pillar {p[0]}</span><span className="tea-cm-pillar-t">{p[1]}</span></div>
 );
 
 /** One motion-graphic scene on a 1280×720 stage. */
@@ -126,7 +141,7 @@ export function MotionScene({ s, t }) {
     foodline: <FoodLine />,
     phone: <PhoneScene />,
     alone: <Alone />,
-    network: <Network />,
+    network: <div className="absolute inset-x-0 top-6 bottom-[var(--cm-safe)]"><Network /></div>,
     logo: <div className="absolute inset-0 flex items-center justify-center"><SunBurst origin={{ x: 640, y: 360 }} /><Medallion logoUrl={LOGO} sweep delay={0} /></div>,
     lifepass: <><div className="absolute inset-x-0 top-10 text-center tea-cm-title !bg-transparent">PACT Life Pass</div><Wrap cols={1}><Card d={0.2}><LifePassCard run={run} active /></Card></Wrap></>,
     housing: <><Pillar p={s.pillar} /><Wrap><Card d={0.2}><ProfileBedCard run={run} active /></Card>
@@ -136,12 +151,12 @@ export function MotionScene({ s, t }) {
     workforce: <><Pillar p={s.pillar} /><Wrap><Card d={0.2}><PreCertCard run={run} active /></Card><Card d={0.5}><PlacementCard run={run} active /></Card></Wrap></>,
     community: <><Pillar p={s.pillar} /><Wrap><Card d={0.2}><div className="h-full flex items-center justify-center rounded-xl border border-[#D4AF37]/40 bg-[#0A0612]/80 p-6"><Crowd /></div></Card><Card d={0.5}><CampusPulseCard run={run} active /></Card></Wrap></>,
     proof: <Proof t={t} />,
-    thrive: <Wrap><Card d={0.1}><EarningsCard run={run} active /></Card><Card d={0.4}><RosterCard run={run} active /></Card></Wrap>,
+    thrive: <Wrap top={56}><Card d={0.1}><EarningsCard run={run} active /></Card><Card d={0.4}><RosterCard run={run} active /></Card></Wrap>,
     journey: <Journey />,
     call: <><Motes /><div className="absolute inset-0 flex items-center justify-center opacity-40"><HeartHandshake className="w-56 h-56 text-[#D4AF37]" /></div></>,
     close: <div className="absolute inset-0 flex flex-col items-center justify-center gap-8" data-testid="commercial-close"><Motes /><Medallion logoUrl={LOGO} sweep delay={0} />
       <TypedTitle text="THE EXCHANGE ALLIANCE" testId="commercial-close-title" /><div className="tea-cm-close-s">The infrastructure of human restoration.</div></div>,
     black: null,
   }[s.kind];
-  return <div className="absolute inset-0 tea-cm-cut" key={s.from}>{body}{s.tag && <div className="absolute left-14 top-10 tea-cm-tag">{s.tag}</div>}</div>;
+  return <div className="absolute inset-0 tea-cm-cut" key={s.from}>{body}{s.tag && <div className="absolute left-14 top-10 tea-cm-tag" data-testid="commercial-tag">{s.tag}</div>}</div>;
 }

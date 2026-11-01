@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { TeaLogo } from "@/components/TeaLogo";
-import { CAPTIONS, HITS, LENGTH, SCENES } from "./timeline";
+import { HITS, LENGTH, SCENES } from "./timeline";
 import { MotionScene } from "./MotionScenes";
 import "./commercial.css";
 
@@ -46,16 +46,14 @@ export default function CommercialPlayer({ autoPlay = false, onEnded }) {
   const pause = () => { audio.current?.pause(); setPlaying(false); };
   const restart = () => { if (audio.current) audio.current.currentTime = 0; play(); };
   const hit = HITS.some((h) => t >= h && t < h + 0.14);
-  const cap = at(CAPTIONS, t)[0];
   const dark = t < 20 || t >= 119.6;
 
   return (
     <div ref={box} data-testid="commercial-player" className="relative w-full aspect-video overflow-hidden rounded-2xl bg-black select-none shadow-2xl shadow-[#D4AF37]/10 ring-1 ring-[#D4AF37]/30">
       {src && <audio ref={audio} src={src} preload="auto" muted={muted} onEnded={() => { setPlaying(false); onEnded?.(); }} data-testid="commercial-audio" />}
       <div className={`absolute inset-0 ${dark ? "bg-black" : "tea-cm-brandbg"}`} />
-      <div className={`absolute left-0 top-0 origin-top-left ${hit ? "tea-cm-shake" : ""}`} style={{ width: W, height: 720, transform: `scale(${k})` }}>
+      <div className={`absolute left-0 top-0 origin-top-left ${hit ? "tea-cm-shake" : ""}`} style={{ width: W, height: 720, transform: `scale(${k})`, "--cm-safe": `${Math.max(64, 52 / k)}px` }}>
         {started && at(SCENES, t).map((s) => <MotionScene key={s.from} s={s} t={t} />)}
-        {cap && <div key={cap.from} className={`absolute inset-x-16 ${cap.big ? "top-1/2 -translate-y-1/2 tea-cm-call" : "bottom-20 tea-cm-cap"}`} data-testid="commercial-caption">{cap.text}</div>}
       </div>
       {hit && <div className="absolute inset-0 bg-white/20 pointer-events-none" />}
       {!started && (
