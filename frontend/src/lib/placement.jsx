@@ -28,7 +28,7 @@ const CONSOLE_LINKS = [
   ["/admin/live-users", "radio", "Live Users", "Super Admin · who is online now, where they are, how long", true],
   ["/admin/finance/bank", "landmark", "Bank", "Citizens ...5039 (primary) · TEA-First Reliance ...1403 · Petty Cash · deposits", false, "finance_engine"],
   ["/admin/finance/debt", "receipt", "Debt", "Nov 1 cutover · Exhibit A / B debt schedule · bills · monthly outflows", false, "finance_engine"],
-  ["/admin/finance/distributions", "pie-chart", "Month-End Close-out & Distributions", "Super Admin · October close-out · PMC 25% shares · Nov 1 opening ledger", true, "finance_engine"],
+  ["/admin/finance/distributions", "pie-chart", "Distributions", "Super Admin · per-partner share · record distributions paid · history", true, "finance_engine"],
 ];
 
 export const CONSOLE_CAPS = CONSOLE_LINKS.map(([to, icon, label, desc, sa, vertical]) => ({

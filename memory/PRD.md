@@ -1225,3 +1225,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Every memo box (staff Memo Board compose + reply, Partner Memos compose + thread reply, vendor Memos compose + reply, resident portal new memo + reply) has Talk (mic -> OpenAI whisper-1 -> text appended) and Fix wording (Claude, grammar/wording only, facts kept) with a Use it / Keep mine preview.
 - Backend memo_assist.py: POST /api/memo-assist/transcribe (multipart audio), POST /api/memo-assist/polish; auth via presence.identify (desk JWT, cv_, rp_); 200 calls/person/day; log in sys_memo_assist. Frontend components/memo/MemoAssist.jsx.
 - Tested: iteration_283 (backend 100%; resident link-mode token + portal reply box fixed after).
+
+## 2026-06 — Distributions page
+- Removed the October close-out / PMC 25% partner-splits tile + opening ledger (frontend Closeout.jsx deleted, removed from DistributionsPage). Per-Partner Share, Record Distribution Paid, Distribution History and Active Cash Management untouched. Backend /api/fin/closeout endpoints (closeout.py) left in place per user (investigating).
