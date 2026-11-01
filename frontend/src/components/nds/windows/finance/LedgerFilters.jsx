@@ -1,6 +1,6 @@
 import React from "react";
 
-const GROUPS = [["rent_cm", "Rent & CM"], ["savings", "Savings deposit & withdraw"], ["ncn", "NCNs"], ["corrections", "Corrections"]];
+const GROUPS = [["rent_cm", "Rent & PACT Fee"], ["savings", "Savings deposit & withdraw"], ["ncn", "NCNs"], ["corrections", "Corrections"]];
 const iso = (d) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const PRESETS = {  // worked out from today's date in New York
   week: () => { const t = iso(new Date()); const d = new Date(`${t}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return [d.toISOString().slice(0, 10), t]; },

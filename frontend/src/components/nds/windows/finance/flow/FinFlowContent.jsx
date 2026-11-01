@@ -37,7 +37,7 @@ function Parts({ parts, total, testid, onPart }) {
 function PaidBy({ rows, per }) {
   return (
     <div data-testid="flow-stat-in-paidby" className="pt-2 mt-1 border-t border-white/10 space-y-1.5">
-      <div className="nds-label-dim text-[9px]">Rent & case management paid {per === "all time" ? "in all time" : `this ${per}`} by</div>
+      <div className="nds-label-dim text-[9px]">Rent & PACT Fee paid {per === "all time" ? "in all time" : `this ${per}`} by</div>
       {rows.map((x) => (
         <div key={x.key} data-testid={`flow-stat-in-paidby-${x.key}`} className="text-[11px]">
           <div className="flex items-baseline gap-2"><span className="flex-1 text-nex-silver">{x.label}</span><span className="font-mono text-nex-silver">{money(x.rent + x.cm)}</span></div>

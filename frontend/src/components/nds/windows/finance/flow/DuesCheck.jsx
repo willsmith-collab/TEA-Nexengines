@@ -47,7 +47,7 @@ function Awaiting({ list }) {
     <div data-testid="dues-check-awaiting" className="p-3 rounded-md border border-orange-400/30 bg-orange-500/[0.04] space-y-1 max-h-64 overflow-y-auto">
       <div className="nds-label-dim text-[9px]">Unpaid employer invoices for this month&apos;s weeks · not counted as money yet · the board uses the statement PDF for these weeks</div>
       {list.map((a, i) => <div key={i} className="flex flex-wrap items-center gap-2 text-xs text-nex-silver" data-testid={`dues-check-awaiting-${i}`}>
-        <Chip tone="orange">Awaiting employer</Chip><span>{a.resident} · week ending {a.week} · {a.label}</span><span className="font-mono text-orange-200">{money(a.rent_pending)} rent · {money(a.cm_pending)} CM</span>
+        <Chip tone="orange">Awaiting employer</Chip><span>{a.resident} · week ending {a.week} · {a.label}</span><span className="font-mono text-orange-200">{money(a.rent_pending)} rent · {money(a.cm_pending)} PACT Fee</span>
         <InvoiceLink id={a.invoice_id} testid={`dues-check-awaiting-invoice-${i}`} /></div>)}
     </div>
   );
@@ -141,7 +141,7 @@ export function DuesCheck({ month }) {
           {bulk("delete", btnRed, <Trash2 className="h-3 w-3" />, "Delete", picked.filter(removable))}
           {bulk("keep", btnGold, <Check className="h-3 w-3" />, "Keep", picked)}
         </div></div>}
-      {!rows.length ? <Empty testid="dues-check-empty">{tab === "todo" ? "Nothing left to fix — rent and case management match the PDF." : "Nothing here."}</Empty>
+      {!rows.length ? <Empty testid="dues-check-empty">{tab === "todo" ? "Nothing left to fix — rent and PACT Fee match the PDF." : "Nothing here."}</Empty>
         : <div className="grid gap-2.5 lg:grid-cols-2">{rows.map((it) => <Item key={it.key} it={it} run={run} onDone={load} checked={sel.has(it.key)} onCheck={tab === "todo" ? toggle : null} />)}</div>}
     </div>
   );

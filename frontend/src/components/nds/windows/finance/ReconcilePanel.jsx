@@ -43,7 +43,7 @@ export default function ReconcilePanel({ residentId, onChanged }) {
       <p className="text-nex-muted">Compares paychecks and balances as of the old-portal snapshot ({d.snapshot_at}){d.after_snapshot ? `; ${d.after_snapshot} newer paycheck(s) are left out` : ""}. Every line must reach $0.00.</p>
       {d.week_fixes?.length > 0 && <Sec title={`Week fixes by staff · ${d.week_fixes.length} (moves between weeks don't change these totals)`} testid="reconcile-week-fixes">
         <ul className="space-y-1 text-[11px] text-nex-muted">{d.week_fixes.map((x) => <li key={x.id} data-testid={`reconcile-week-fix-${x.id}`}>
-          {x.at?.slice(0, 10)} · {x.by?.name || x.by?.email} · {x.action === "move" ? `moved ${money(x.rent)} rent / ${money(x.cm)} CM ${x.source_week} → ${x.target_week}` : `${x.action === "waive" ? "cleared" : "re-opened"} ${(x.kinds || []).join(" + ")} · ${x.week}`} · “{x.note}”</li>)}</ul></Sec>}
+          {x.at?.slice(0, 10)} · {x.by?.name || x.by?.email} · {x.action === "move" ? `moved ${money(x.rent)} rent / ${money(x.cm)} PACT Fee ${x.source_week} → ${x.target_week}` : `${x.action === "waive" ? "cleared" : "re-opened"} ${(x.kinds || []).join(" + ")} · ${x.week}`} · “{x.note}”</li>)}</ul></Sec>}
       {steps && <ol data-testid="reconcile-steps" className="list-decimal pl-5 space-y-1 text-sm text-sky-100 bg-sky-400/5 border border-sky-400/30 p-2 rounded-sm">{steps.map((s, i) => <li key={i}>{s}</li>)}</ol>}
       {d.duplicates.length > 0 && <Sec title={`Likely duplicates · ${d.duplicates.length} — void the extra copy`} testid="reconcile-dupes">
         <ul className="divide-y divide-white/10">{d.duplicates.map((x) => <PaycheckRow key={x.extra.id} pc={x.extra} onChanged={changed} inCampus />)}</ul></Sec>}
@@ -51,7 +51,7 @@ export default function ReconcilePanel({ residentId, onChanged }) {
         <ul className="divide-y divide-white/10">{d.pending.map((p) => <PaycheckRow key={p.id} pc={p} onChanged={changed} inCampus />)}</ul></Sec>}
       {gross < 0 && <Sec title={`Gross is ${money(-gross)} short — add the missing old-portal paycheck(s)`} testid="reconcile-missing">
         <StaffLogPaycheck residentId={residentId} backfill label="Log missing paycheck" onDone={changed} /></Sec>}
-      <Sec title={`Paychecks in the comparison · ${d.count} — edit a split if rent or case management is off`} testid="reconcile-all">
+      <Sec title={`Paychecks in the comparison · ${d.count} — edit a split if rent or PACT Fee is off`} testid="reconcile-all">
         <button type="button" onClick={() => setShowAll(!showAll)} data-testid="reconcile-all-toggle" className="text-nex-silver underline underline-offset-2">{showAll ? "Hide" : "Show"} paychecks</button>
         {showAll && <ul className="divide-y divide-white/10">{d.paychecks.map((p) => <PaycheckRow key={p.id} pc={p} onChanged={changed} inCampus />)}</ul>}
       </Sec>

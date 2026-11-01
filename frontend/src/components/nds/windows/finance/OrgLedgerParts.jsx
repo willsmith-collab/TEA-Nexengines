@@ -46,7 +46,7 @@ export function OrgLedgerResidents({ rows, onSaved }) {
   return (
     <table className="w-full text-left text-xs">
       <thead><tr className="font-mono text-[9px] tracking-[0.14em] uppercase text-nex-muted">
-        {["Resident", "Invoice", "Paycheck", "Rent", "Case Mgmt", "Distributed", "Employer payment"].map((h, i) => <th key={h} className={`px-3 py-1.5 font-normal ${i > 1 && i < 6 ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
+        {["Resident", "Invoice", "Paycheck", "Rent", "PACT Fee", "Distributed", "Employer payment"].map((h, i) => <th key={h} className={`px-3 py-1.5 font-normal ${i > 1 && i < 6 ? "text-right" : ""}`}>{h}</th>)}</tr></thead>
       <tbody>{rows.map((x) => (
         <tr key={x.key} data-testid={`org-ledger-res-${tid(x)}`} className="border-t border-white/5 align-top">
           <td className="px-3 py-1.5 text-nex-silver">{x.name || "Resident"}{x.adjusted && <div className="text-[10px] text-nex-gold" title={x.adjust_note}>edited · {x.adjust_note}</div>}

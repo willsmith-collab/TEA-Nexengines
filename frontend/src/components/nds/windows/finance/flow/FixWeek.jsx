@@ -17,7 +17,7 @@ function WeekSummary({ x }) {
     <div className="space-y-1.5 text-xs">
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-nex-muted" data-testid="fixw-summary">
         <span>Rent short <span className="font-mono text-nex-silver">{money(x.week_rent_owed || 0)}</span></span>
-        <span>CM short <span className="font-mono text-nex-silver">{money(x.week_cm_owed || 0)}</span></span>
+        <span>PACT Fee short <span className="font-mono text-nex-silver">{money(x.week_cm_owed || 0)}</span></span>
         <span>LOC owed <span className="font-mono text-nex-silver">{money(x.loc_owed || 0)}</span></span>
         <span>Paycheck logged <span className="font-mono text-nex-silver">{money(x.paycheck_logged || 0)}</span></span></div>
       {(x.rent_deferred || x.cm_deferred) && <p className="text-sky-200" data-testid="fixw-deferred-note">{both ? "This week is deferred — nothing is owed." : `${x.rent_deferred ? "Rent" : "PACT Fee"} is deferred this week — not owed.`}</p>}
@@ -69,7 +69,7 @@ export function FixWeek({ rid, w, weeks, name, onDone, label = "Fix this week", 
 }
 
 const NAMES = Object.fromEntries(BUCKETS);
-const what = (x) => (x.action === "revert" ? x.what || "Reverted" : x.action === "adjust" ? `Typed ${x.field.replace(/_/g, " ")} ${money(x.was)} → ${money(x.target)}` : x.action === "bucket" ? `Moved ${money(x.amount)} ${NAMES[x.from_bucket]} → ${NAMES[x.to_bucket]}` : x.action === "move" ? `Moved ${money(x.rent)} rent / ${money(x.cm)} CM from ${day(x.source_week)} to ${day(x.target_week)}${x.undeferred?.length ? " · settled the deferral" : ""}`
+const what = (x) => (x.action === "revert" ? x.what || "Reverted" : x.action === "adjust" ? `Typed ${x.field.replace(/_/g, " ")} ${money(x.was)} → ${money(x.target)}` : x.action === "bucket" ? `Moved ${money(x.amount)} ${NAMES[x.from_bucket]} → ${NAMES[x.to_bucket]}` : x.action === "move" ? `Moved ${money(x.rent)} rent / ${money(x.cm)} PACT Fee from ${day(x.source_week)} to ${day(x.target_week)}${x.undeferred?.length ? " · settled the deferral" : ""}`
   : `${x.action === "waive" ? "Cleared (waived)" : "Re-opened"} ${x.kinds.map((k) => (k === "rent" ? "rent" : "case mgmt")).join(" + ")}`);
 
 /** The change log on one week row: who, when, what it was, what it is now. */
@@ -81,7 +81,7 @@ export function FixLog({ w }) {
         const b = x.before?.weeks?.[w.week_ending]; const a = x.after?.weeks?.[w.week_ending];
         return <div key={x.id} className="text-[10px] text-nex-muted leading-snug" data-testid={`flow-duesr-fix-entry-${x.id}`}>
           <span className="text-nex-silver">{new Date(x.at).toLocaleString()} · {x.by?.name || x.by?.email}</span> · {what(x)} · “{x.note}”{x.undone && <span className="text-amber-200"> · reverted</span>}
-          {b && a && <span className="block">Was rent {money(b.rent_paid)} / CM {money(b.cm_paid)}{b.rent_deferred || b.cm_deferred ? " (deferred)" : ""} → now rent {money(a.rent_paid)} / CM {money(a.cm_paid)}{a.rent_waived || a.cm_waived ? " (waived)" : a.rent_deferred || a.cm_deferred ? " (deferred)" : ""}</span>}
+          {b && a && <span className="block">Was rent {money(b.rent_paid)} / PACT Fee {money(b.cm_paid)}{b.rent_deferred || b.cm_deferred ? " (deferred)" : ""} → now rent {money(a.rent_paid)} / PACT Fee {money(a.cm_paid)}{a.rent_waived || a.cm_waived ? " (waived)" : a.rent_deferred || a.cm_deferred ? " (deferred)" : ""}</span>}
         </div>;
       })}
     </div>

@@ -11,14 +11,14 @@ const letters = (s) => (s.match(/[A-Za-z]/g) || []).length;
 const r2 = (v) => Math.round(v * 100) / 100;
 const INTO = { escrow: "rent", program_fee: "cm" };
 
-/** Waterfall order (CM, then Rent), from Cash in Hand only — never from Savings or the Line of Credit. */
+/** Waterfall order (PACT Fee, then Rent), from Cash in Hand only — never from Savings or the Line of Credit. */
 export const suggest = (short, cash, note) => {
   const cm = r2(Math.min(short.cm, Math.max(cash, 0)));
   const rent = r2(Math.min(short.rent, Math.max(cash - cm, 0)));
   return [cm > 0 && { from_bucket: "checking", to_bucket: "program_fee", amount: String(cm), note }, rent > 0 && { from_bucket: "checking", to_bucket: "escrow", amount: String(rent), note }].filter(Boolean);
 };
 
-/** Problems per row in plain words, checked in order with running balances; plus rows that put more into Rent / CM than the week is short. */
+/** Problems per row in plain words, checked in order with running balances; plus rows that put more into Rent / PACT Fee than the week is short. */
 export const check = (rows, bal, short) => {
   const run = { ...bal }; const left = { ...short };
   return rows.map((m) => {
@@ -90,7 +90,7 @@ export function FixMoves({ rid, week, onDone, onSkip }) {
   const N = (l, v, id) => <span data-testid={`fixw-num-${id}`}>{l} <span className="font-mono text-nex-silver">{money(v || 0)}</span></span>;
   return (
     <div className="space-y-3 text-xs" data-testid="fixw-moves">
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-nex-muted">{N("Rent short", d.short.rent, "rent-short")}{N("CM short", d.short.cm, "cm-short")}{N("LOC owed", d.w.loc_owed, "loc-owed")}{N("Cash in Hand", d.bal.checking, "cash")}{N("Savings", d.bal.savings, "savings")}</div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-nex-muted">{N("Rent short", d.short.rent, "rent-short")}{N("PACT Fee short", d.short.cm, "cm-short")}{N("LOC owed", d.w.loc_owed, "loc-owed")}{N("Cash in Hand", d.bal.checking, "cash")}{N("Savings", d.bal.savings, "savings")}</div>
       {covered && !force ? <div className="space-y-2" data-testid="fixw-covered"><p className="text-emerald-300">This week is covered.</p>
         <div className="flex items-center gap-4"><button type="button" onClick={onSkip} data-testid="fixw-covered-done" className="px-3 py-1.5 border border-nex-gold/60 text-nex-gold rounded-sm">Done</button>
           <button type="button" onClick={() => { setForce(true); setRows([{ from_bucket: "checking", to_bucket: "escrow", amount: "", note }]); }} data-testid="fixw-add-anyway" className="text-nex-muted hover:text-nex-gold underline">Add a move anyway</button></div></div> : <>

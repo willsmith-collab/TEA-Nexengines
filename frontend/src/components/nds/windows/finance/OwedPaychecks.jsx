@@ -58,7 +58,7 @@ export function OwedPaychecks({ data, reload }) {
         <span className="text-sm text-nex-silver" data-testid="owed-summary">{data.count} paychecks owed · {money(data.total)}</span>
         {data.count > 0 && <button type="button" disabled={busy} onClick={all} data-testid="owed-create-all" className={`${btnGold} ml-auto inline-flex items-center gap-1.5`}><CheckCheck className="h-3 w-3" /> {busy ? "Creating…" : "Create all"}</button>}
       </div>
-      <p className="text-[11px] text-nex-muted">From each vendor invoice's resident pay. Default split: Rent $175, Case Mgmt $125, the rest Cash in Hand. New paychecks wait for verification before anything posts to the ledger.</p>
+      <p className="text-[11px] text-nex-muted">From each vendor invoice's resident pay. Default split: Rent $175, PACT Fee $125, the rest Cash in Hand. New paychecks wait for verification before anything posts to the ledger.</p>
       {data.count ? <ul className="divide-y divide-white/10">{data.owed.map((o) => <OwedRow key={o.line_id} o={o} onDone={reload} />)}</ul>
         : <p className="text-sm text-nex-muted" data-testid="owed-empty">Every invoice line has a paycheck.</p>}
     </div>

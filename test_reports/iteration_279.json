@@ -1,0 +1,40 @@
+{
+  "summary": "Frontend-only check of the PACT rebrand and privacy wording. No data was changed. All requested items PASS: /personal-advancement-career-training loads with the 'Personal Advancement and Career Training · PACT' eyebrow, the 'A secure bridge.' hero and the switchboard/'Residents may choose who can see their records' copy. The header nav link points to the new path. On /, /home, /employers, /alliances and the PACT page there is no UCMS, 'Universal Case Management', bare 'Life Pass', 'shared resident record', 'entire Alliance sees', 'Live Resource Pool' or 'central repository'. /alliances uses the 'choose' and 'bridge' wording. Demo preview shows the 'portable care passport people carry and control' line. Admin desktop loads and the cap_re_lifepass card shows 'PACT Life Pass' with no bare 'Life Pass'. /admin/finance/bank split preview shows PACT Fee $122.50 (safety floor) and $125.00 (standard). /admin/finance/distributions close-out shows 'PACT Fee pool $2,805.00' and the 'Receivable · PACT Fee' line. No console errors. /universal-case-management falls through to the home page (catch-all), as intended. Several smaller finance labels still say 'Case Mgmt', 'CM' or 'case management' for the $125 fee (see action_items).",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "backend strings", "issue": "User-visible text still says 'case management' for the $125 fee: desk_pulse.py hint ('Rent & case management board'), finance_engine/source_check.py labels, resident_engine/access.py defer_dues permission label, partner_engine/prospect_welcome.py voice script, resident_engine/showcase_script.py narration."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Finance labels for the $125 fee that were not renamed", "issues": [
+        "DeskPulse.jsx:99 KPI tile 'CM COLLECTED' (the subtitle already says 'into PACT Fee')",
+        "CashLedger.jsx:89 header 'Prorated Safety Floor (... 35% Rent · 35% CM · 30% resident)'",
+        "OrgLedgerParts.jsx:49 column header 'Case Mgmt'",
+        "OwedPaychecks.jsx:61 'Default split: Rent $175, Case Mgmt $125'",
+        "session/StaffLogPaycheck.jsx:149 placeholder 'needed if Case Management or Rent is below standard'",
+        "flow/Dues.jsx:39 card title 'Rent & case management' and :130 explainer '$175 rent + $125 case management ... case management first'",
+        "flow/FinFlowContent.jsx:40, ReconcilePanel.jsx:54, FinLedgerDetail.jsx:10, flow/DuesCheck.jsx:144 'rent and case management' wording",
+        "flow/UndoPreview.jsx:42 and flow/PlacementPanel.jsx:60 show 'CM' for the non-rent kind",
+        "Admin live ticker shows 'Weekly LOC · Case Management unpaid' from older ledger rows. week_loc.py LABEL is now 'PACT Fee', so new rows are fine. Old descriptions are data and were left alone, as instructed."
+      ]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Decide whether to rename the remaining $125-fee labels listed in design_issues ('CM COLLECTED', 'Case Mgmt' column/split text, 'Rent & case management' Dues card and explainers, the 'CM' kind label in UndoPreview/PlacementPanel, the StaffLogPaycheck placeholder) to 'PACT Fee'",
+    "Optionally update the backend user-visible strings (desk_pulse hints, source_check labels, access.py defer_dues label, prospect_welcome/showcase narration)"
+  ],
+  "critical_code_review_comments": [
+    "The rename is incomplete: the abbreviations 'CM' and 'Case Mgmt' were missed. Grep for 'Case Mgmt', '\\bCM\\b' and 'case management' in components/nds/windows/finance and DeskPulse.jsx",
+    "Pillar/scheduler 'Case Mgmt' (resident_dashboard.py, weekly_checkins.py, SanctuaryCards) are the pillar and services, not the fee, so they are correctly unchanged"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a", "frontend": "100% of requested checks; leftover minor labels reported"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810 (works)",
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Auth: POST /api/auth/sign-in, set localStorage nex_token, go to /admin. The test resident test-video-qa-0001 no longer exists (portal-token returns 404), so the resident portal Money tab was not checked in the UI; reading lp/MoneyTab.jsx shows SPLIT label 'PACT Fee'. Public page text is uppercased by CSS in inner_text.",
+  "rca of the issue": "The rename targeted the full 'Case Management' labels. The abbreviations 'CM' and 'Case Mgmt' and lowercase 'case management' in explainers were not covered by the search."
+}

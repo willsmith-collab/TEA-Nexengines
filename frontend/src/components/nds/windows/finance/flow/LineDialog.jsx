@@ -43,7 +43,7 @@ function RemoveForm({ id, paycheck, onChanged, onClose }) {
   );
 }
 
-/** Pop-up for a statement rent / CM line: where it came from, its possible duplicate, and remove. */
+/** Pop-up for a statement rent / PACT Fee line: where it came from, its possible duplicate, and remove. */
 export function LineDialog({ t, rows, onClose, onChanged }) {
   const [state, load] = useLoad(() => finApi.get("/flow/line", { id: t.id }), [t.id]);
   const d = state.data;

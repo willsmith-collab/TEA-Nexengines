@@ -86,7 +86,7 @@ export const CashLedgerCard = ({ onChange }) => {
         <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" />
       </div>
       <div className="mt-5">
-        <div className="mono-label mb-2 flex items-center gap-2"><Calculator size={13} /> Paycheck split · Prorated Safety Floor (under $428.57 → 35% Rent · 35% CM · 30% resident)</div>
+        <div className="mono-label mb-2 flex items-center gap-2"><Calculator size={13} /> Paycheck split · Prorated Safety Floor (under $428.57 → 35% Rent · 35% PACT Fee · 30% resident)</div>
         <div className="grid grid-cols-2 gap-3"><SplitSample gross={350} /><SplitSample gross={600} /></div>
       </div>
     </div>

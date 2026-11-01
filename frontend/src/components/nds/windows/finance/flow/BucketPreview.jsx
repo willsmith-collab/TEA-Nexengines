@@ -4,7 +4,7 @@ import { day } from "@/components/nds/windows/finance/flow/TxnCard";
 
 export const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Line of Credit"], ["escrow", "Rent"], ["program_fee", "PACT Fee"]];
 const NAME = Object.fromEntries(BUCKETS);
-const COLS = [["rent_paid", "Rent paid"], ["cm_paid", "CM paid"], ["loc_owed", "LOC owed"], ["loc_paid", "LOC paid"], ["loc_balance", "LOC balance"]];
+const COLS = [["rent_paid", "Rent paid"], ["cm_paid", "PACT Fee paid"], ["loc_owed", "LOC owed"], ["loc_paid", "LOC paid"], ["loc_balance", "LOC balance"]];
 
 /** What a Fix-this-week bucket move would change, before it's saved. */
 export function BucketPreview({ p }) {

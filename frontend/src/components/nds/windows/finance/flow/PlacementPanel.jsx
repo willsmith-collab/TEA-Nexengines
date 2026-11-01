@@ -7,7 +7,7 @@ import { day } from "@/components/nds/windows/finance/flow/TxnCard";
 
 const field = "bg-black/40 border border-white/10 rounded-sm px-2 py-1 text-[11px] text-nex-silver focus:outline-none focus:border-nex-gold/60 [color-scheme:dark]";
 const TAG = { auto: ["Invoice-backed · auto", "text-emerald-300"], approval: ["Self-logged · needs approval", "text-yellow-300"], unclear: ["Unclear · no paycheck match", "text-red-300"], same: ["Already on its week", "text-nex-muted"], deferred: ["Paycheck week is deferred · stays on its posted week", "text-sky-200"] };
-const COLS = [["cm_paid", "CM settled"], ["rent_paid", "Rent settled"], ["loc_paid", "LOC paid"], ["week_cm_owed", "CM short"], ["week_rent_owed", "Rent short"], ["loc_balance", "Balance"]];
+const COLS = [["cm_paid", "PACT Fee settled"], ["rent_paid", "Rent settled"], ["loc_paid", "LOC paid"], ["week_cm_owed", "PACT Fee short"], ["week_rent_owed", "Rent short"], ["loc_balance", "Balance"]];
 
 function Unclear({ rid, x, weeks, onDone }) {
   const [wk, setWk] = useState(x.to_week);
@@ -26,7 +26,7 @@ function Unclear({ rid, x, weeks, onDone }) {
   );
 }
 
-/** Super admin: place old-site statement Rent / CM lines on the week of the paycheck that paid them. Dry run first. */
+/** Super admin: place old-site statement Rent / PACT Fee lines on the week of the paycheck that paid them. Dry run first. */
 export function PlacementPanel({ rid, weeks, onDone }) {
   const sa = useIsSuper();
   const [d, setD] = useState(null);
@@ -57,13 +57,13 @@ export function PlacementPanel({ rid, weeks, onDone }) {
         <div key={x.row_id} className="space-y-1" data-testid={`placement-row-${x.row_id}`}>
           <label className="flex flex-wrap items-center gap-2">
             <input type="checkbox" disabled={x.status === "unclear"} checked={pick.has(x.row_id)} onChange={() => flip(x.row_id)} className="accent-amber-400" data-testid={`placement-pick-${x.row_id}`} />
-            <span className="font-mono">{x.kind === "rent" ? "Rent" : "CM"} {money(x.amount)}</span><span className="text-nex-muted">#{x.reference || "—"} · {day(x.from_week)} → {day(x.to_week)}</span>
+            <span className="font-mono">{x.kind === "rent" ? "Rent" : "PACT Fee"} {money(x.amount)}</span><span className="text-nex-muted">#{x.reference || "—"} · {day(x.from_week)} → {day(x.to_week)}</span>
             <span className={TAG[x.status][1]}>{TAG[x.status][0]}</span></label>
           {x.status === "unclear" && <Unclear rid={rid} x={x} weeks={weeks} onDone={(r) => { setD(r); onDone(); }} />}
         </div>))}
       {d.weeks.length > 0 && <div className="space-y-0.5 border-t border-white/5 pt-1" data-testid="placement-weeks">{d.weeks.map((w) => (
         <div key={w.week} data-testid={`placement-week-${w.week}`}><span className="text-nex-silver">{day(w.week)}</span> · <span className="text-nex-muted">{COLS.filter(([k]) => w.before?.[k] !== w.after?.[k]).map(([k, l]) => `${l} ${money(w.before?.[k] || 0)} → ${money(w.after?.[k] || 0)}`).join(" · ")}</span></div>))}</div>}
-      <div className="text-nex-muted" data-testid="placement-totals">Full-stay totals {JSON.stringify(d.totals.before) === JSON.stringify(d.totals.after) ? "unchanged" : "WOULD CHANGE"} · LOC {money(d.totals.after.line_of_credit)} · Rent behind {money(d.totals.after.rent_behind)} · CM behind {money(d.totals.after.cm_behind)}</div>
+      <div className="text-nex-muted" data-testid="placement-totals">Full-stay totals {JSON.stringify(d.totals.before) === JSON.stringify(d.totals.after) ? "unchanged" : "WOULD CHANGE"} · LOC {money(d.totals.after.line_of_credit)} · Rent behind {money(d.totals.after.rent_behind)} · PACT Fee behind {money(d.totals.after.cm_behind)}</div>
       {open.length > 0 && <button type="button" onClick={approve} disabled={busy} data-testid="placement-approve" className="px-3 py-1.5 border border-nex-gold/60 text-nex-gold rounded-sm disabled:opacity-40">Approve ticked · unticked go to Problems Inbox</button>}
     </div>
   );

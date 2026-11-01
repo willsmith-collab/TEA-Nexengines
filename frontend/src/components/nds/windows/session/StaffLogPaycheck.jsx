@@ -146,7 +146,7 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
         {L("Employer", <input value={f.employer} onChange={(e) => setF({ ...f, employer: e.target.value })} data-testid="ss-pc-employer" className={`${field} w-full`} />)}
         {L("Total take-home $", <input type="number" min="0.01" step="0.01" required readOnly={!!edit} value={f.gross_amount} onChange={(e) => setGross(e.target.value)} data-testid="ss-pc-gross" className={`${field} w-full ${edit ? "opacity-60" : ""}`} />)}
       </div>
-      {L("Note", <input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder={edit ? "Why the split changed (needed if Case Management or Rent is below standard)" : "Optional"} data-testid="ss-pc-note" className={`${field} w-full`} />)}
+      {L("Note", <input value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder={edit ? "Why the split changed (needed if the PACT Fee or Rent is below standard)" : "Optional"} data-testid="ss-pc-note" className={`${field} w-full`} />)}
       <div className="space-y-2 p-3 border border-white/10 rounded-sm">
         <div className="flex justify-between text-sm"><span className="text-nex-silver">Where every dollar goes</span>
           <span data-testid="ss-pc-left" className={!(Number(f.gross_amount) > 0) ? "text-nex-muted" : left === 0 ? "text-emerald-300" : "text-yellow-300"}>{!(Number(f.gross_amount) > 0) ? "Enter the take-home first" : left === 0 ? "All placed" : left > 0 ? `${money(left)} left to place` : `${money(-left)} over — take some back`}</span></div>

@@ -15,7 +15,7 @@ export function TxnFlags({ t }) {
       {t.corrected_from && <Chip tone="purple"><Pencil className="inline h-2.5 w-2.5 mr-0.5" />Fixed</Chip>}
       {t.moved_from && <Chip tone="purple"><MoveRight className="inline h-2.5 w-2.5 mr-0.5" />Moved in</Chip>}
       {t.legacy_import && <Chip tone="grey">Old platform</Chip>}
-      {t.dup && <span title={`Another rent / CM line for this resident in the pay week ending ${t.dup.week}`} data-testid={`flow-txn-dup-${t.id}`}><Chip tone="red">Possible duplicate</Chip></span>}
+      {t.dup && <span title={`Another rent / PACT Fee line for this resident in the pay week ending ${t.dup.week}`} data-testid={`flow-txn-dup-${t.id}`}><Chip tone="red">Possible duplicate</Chip></span>}
       {t.check_amount && <span title={t.check_reason} data-testid={`flow-txn-check-${t.id}`}><Chip tone="orange">Check amount</Chip></span>}
     </span>
   );
