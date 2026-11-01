@@ -116,7 +116,7 @@ function Journey() {
 }
 
 function Proof({ t }) {
-  const rows = [[65.2, "One network."], [67.4, "Three pillars."], [69.6, "Zero silos."]];
+  const rows = [[67.2, "One network."], [69.4, "Three pillars."], [71.6, "Zero silos."]];
   return (
     <>
       <div className="absolute left-[48%] right-10 top-10 bottom-[var(--cm-safe)]"><Network dim /></div>

@@ -1,33 +1,33 @@
 [
  {
   "key": "disrupt",
-  "start": 21.0,
-  "end": 26.28
+  "start": 20.8,
+  "end": 26.08
  },
  {
   "key": "housing",
-  "start": 38.0,
-  "end": 40.35
+  "start": 39.5,
+  "end": 41.85
  },
  {
   "key": "work",
-  "start": 47.5,
-  "end": 51.51
+  "start": 49.5,
+  "end": 53.51
  },
  {
   "key": "community",
-  "start": 57.0,
-  "end": 60.94
+  "start": 59.5,
+  "end": 63.44
  },
  {
   "key": "proof",
-  "start": 72.0,
-  "end": 77.66
+  "start": 74.0,
+  "end": 79.66
  },
  {
   "key": "transform",
-  "start": 88.0,
-  "end": 92.1
+  "start": 84.0,
+  "end": 88.1
  },
  {
   "key": "call1",
@@ -46,7 +46,7 @@
  },
  {
   "key": "close",
-  "start": 115.2,
-  "end": 118.87
+  "start": 115.0,
+  "end": 118.67
  }
 ]

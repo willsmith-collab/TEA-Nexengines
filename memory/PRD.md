@@ -1204,3 +1204,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Removed voice-synced captions (CAPTIONS) from the commercial; visuals + music + voiceover only. Scene tags, pillar titles, PACT Life Pass title, proof slams and closing line kept.
 - Visuals now render inside a measured safe area (Fit box) below the title band and above the player controls (--cm-safe scales with player size), so cards never overlap titles or run off screen on desktop or phone. Proof scene split: text left, network right. Network nodes centered correctly.
 - Not redeployed (per user).
+
+## 2026-06 — Commercial pacing pass
+- Re-timed all scenes by visual density (sparse scenes shorter, card-heavy scenes longer; proof scene 20s -> 14s). Total still 2:00.
+- Voiceover lines and SFX moved with their scenes in scripts/commercial_build.py (VO, SFX_AT); soundtrack re-mixed from cached recordings (no regeneration). timeline.js SCENES/HITS and proof slam times updated to match.
+- Any custom (non-default) commercial voice already stored in production must be re-selected after the next deploy so it is re-mixed with the new timing.

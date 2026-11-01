@@ -86,21 +86,21 @@ SFX = {
 }
 
 VO = [  # (key, text, start seconds)
-    ("disrupt", "What if one secure bridge changed all of that? Not a program. Not a charity. Infrastructure.", 21.0),
-    ("housing", "Stable housing, coordinated in real time.", 38.0),
-    ("work", "Workforce readiness, connected directly to employers who are hiring.", 47.5),
-    ("community", "Community support, coordinated across every partner in the network.", 57.0),
-    ("proof", "Case managers, employers, landlords, churches. All connected. All moving together. For the first time.", 72.0),
-    ("transform", "This is what comes after the gap. This is what no one built. Until now.", 88.0),
+    ("disrupt", "What if one secure bridge changed all of that? Not a program. Not a charity. Infrastructure.", 20.8),
+    ("housing", "Stable housing, coordinated in real time.", 39.5),
+    ("work", "Workforce readiness, connected directly to employers who are hiring.", 49.5),
+    ("community", "Community support, coordinated across every partner in the network.", 59.5),
+    ("proof", "Case managers, employers, landlords, churches. All connected. All moving together. For the first time.", 74.0),
+    ("transform", "This is what comes after the gap. This is what no one built. Until now.", 84.0),
     ("call1", "If you fund systems, fund the one that works.", 105.2),
     ("call2", "If you hire people, hire from people who are ready.", 108.6),
     ("call3", "If you serve communities, serve alongside us.", 112.0),
-    ("close", "The Exchange Alliance. The infrastructure of human restoration.", 115.2),
+    ("close", "The Exchange Alliance. The infrastructure of human restoration.", 115.0),
 ]
 
-SFX_AT = [("city", 0.0), ("stamp", 7.6), ("stamp", 10.4), ("stamp", 13.2), ("stamp", 16.0), ("hit", 20.0), ("whoosh", 31.5), ("hit", 33.0),
-          ("door_open", 35.2), ("keys", 36.6), ("lock", 41.2), ("handshake", 45.0), ("badge", 46.2), ("clockin", 54.0),
-          ("church", 55.0), ("hit", 64.6), ("stamp", 65.2), ("stamp", 67.4), ("stamp", 69.6), ("whoosh", 85.0), ("crowd", 99.0),
+SFX_AT = [("city", 0.0), ("stamp", 8.0), ("stamp", 11.0), ("stamp", 14.5), ("stamp", 17.5), ("hit", 20.0), ("whoosh", 30.5), ("hit", 32.0),
+          ("door_open", 37.2), ("keys", 38.6), ("lock", 43.2), ("handshake", 47.0), ("badge", 48.2), ("clockin", 56.0),
+          ("church", 57.0), ("hit", 66.6), ("stamp", 67.2), ("stamp", 69.4), ("stamp", 71.6), ("whoosh", 81.0), ("crowd", 97.5),
           ("hit", 104.6), ("final", 119.0)]
 
 

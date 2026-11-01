@@ -30,8 +30,8 @@ export default function CommercialPlayer({ autoPlay = false, onEnded }) {
 
   useEffect(() => {
     const api = `${process.env.REACT_APP_BACKEND_URL}/api/public/commercial`;
-    fetch(api).then((r) => r.json()).then((d) => setSrc(d.custom ? `${api}/soundtrack.mp3?v=${d.voice}` : "/commercial/soundtrack.mp3"))
-      .catch(() => setSrc("/commercial/soundtrack.mp3"));
+    fetch(api).then((r) => r.json()).then((d) => setSrc(d.custom ? `${api}/soundtrack.mp3?v=${d.voice}` : "/commercial/soundtrack.mp3?v=pace2"))
+      .catch(() => setSrc("/commercial/soundtrack.mp3?v=pace2"));
   }, []);
 
   useEffect(() => {
