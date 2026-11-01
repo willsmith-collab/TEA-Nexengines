@@ -1228,3 +1228,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 — Distributions page
 - Removed the October close-out / PMC 25% partner-splits tile + opening ledger (frontend Closeout.jsx deleted, removed from DistributionsPage). Per-Partner Share, Record Distribution Paid, Distribution History and Active Cash Management untouched. Backend /api/fin/closeout endpoints (closeout.py) left in place per user (investigating).
+- Removed the Per-Partner Share table from DistributionsPage (user: "just remove the bottom partner share"). Record Distribution Paid form, Distribution History, Tax Package distributions section, close-out payout backend and saved fin_distributions records all kept as is.

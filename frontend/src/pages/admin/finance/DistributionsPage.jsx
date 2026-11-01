@@ -203,58 +203,6 @@ const DistributionsPage = () => {
             );
           })()}
 
-          <div className="card-industrial corner-tick overflow-hidden mb-8" data-testid="partners-table">
-            {(() => {
-              const liquidCash = summary.net_distributable;
-              const effectiveNet = liquidCash - allocated.total;
-              const partnerCount = Math.max(1, (summary.partners || []).length);
-              const perPartner = effectiveNet / partnerCount;
-              return (
-                <div className="p-5 border-b border-nex-border">
-                  <div className="mono-label mb-1">// PER-PARTNER SHARE</div>
-                  <h2 className={`serif-head text-xl ${effectiveNet < 0 ? "text-red-300" : ""}`}>
-                    {summary.year} · {fmtUsd(perPartner)} each
-                  </h2>
-                  <p className="mono-body text-[10px] uppercase tracking-widest text-nex-muted mt-1">
-                    After allocation of {fmtUsd(allocated.total)} to Operating + Growth + Reserve
-                  </p>
-                </div>
-              );
-            })()}
-            <table className="w-full text-sm">
-              <thead className="bg-black/30 border-b border-nex-border">
-                <tr className="mono-body text-[10px] uppercase tracking-[0.15em] text-nex-chrome">
-                  <th className="text-left px-4 py-3">Partner</th>
-                  <th className="text-right px-4 py-3">Share</th>
-                  <th className="text-right px-4 py-3">Paid YTD</th>
-                  <th className="text-right px-4 py-3">Remaining</th>
-                </tr>
-              </thead>
-              <tbody>
-                {summary.partners.map((p) => {
-                  const liquidCash = summary.net_distributable;
-                  const effectiveNet = liquidCash - allocated.total;
-                  const partnerCount = Math.max(1, summary.partners.length);
-                  const share = effectiveNet / partnerCount;
-                  const remaining = share - (p.paid || 0);
-                  return (
-                    <tr key={p.email} className="border-b border-nex-border/50" data-testid={`partner-row-${p.email}`}>
-                      <td className="px-4 py-3">
-                        <div className="text-nex-silver">{p.name}</div>
-                        <div className="mono-body text-[10px] text-nex-muted">{p.email}</div>
-                      </td>
-                      <td className={`px-4 py-3 text-right ${share < 0 ? "text-red-300" : "text-nex-silver"}`}>{fmtUsd(share)}</td>
-                      <td className="px-4 py-3 text-right text-nex-chrome">{fmtUsd(p.paid)}</td>
-                      <td className={`px-4 py-3 text-right font-medium ${remaining < 0 ? "text-red-300" : remaining > 0 ? "text-nex-gold" : "text-emerald-300"}`}>
-                        {fmtUsd(remaining)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
           {/* Record paid — partner-only */}
           {user?.is_partner ? (
             <form onSubmit={recordPaid} className="card-industrial corner-tick p-5" data-testid="record-paid-form">
