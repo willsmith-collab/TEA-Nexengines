@@ -135,7 +135,7 @@ def mix(vo_dir: Path = WORK, out: Path = OUT / "soundtrack.mp3", timing_file: bo
     inputs, filt, labels = ["-i", str(WORK / "music.mp3")], [], []
     # music in at 0:05, 1-second pause at 0:19, gently ducked during voiceover
     duck = "+".join(f"between(t,{s - 5:.2f},{s - 5 + dur(vo_dir / f'vo_{k}.mp3'):.2f})" for k, _, s in VO)
-    filt.append(f"[0:a]volume='if(between(t,14,15),0,if({duck},0.5,0.85))':eval=frame,adelay=5000|5000[m]")
+    filt.append(f"[0:a]volume='if(between(t,14,15),0,if({duck},0.22,0.6))':eval=frame,adelay=5000|5000[m]")
     labels.append("[m]")
     i = 1
     timing = []

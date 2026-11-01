@@ -85,7 +85,8 @@ function Network({ dim }) {
             <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/80 whitespace-nowrap">{n}</span>
           </motion.div>
         </div>))}
-      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"><motion.div {...pop(1.8)} className="w-16 h-16 rounded-full bg-[#D4AF37] shadow-[0_0_60px_#D4AF37]" /></div>
+      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"><motion.img {...pop(1.8)} src={LOGO} alt="The Exchange Alliance emblem" data-testid="commercial-network-emblem"
+        className="w-24 h-24 rounded-full object-contain shadow-[0_0_60px_#D4AF37]" /></div>
     </div>
   );
 }

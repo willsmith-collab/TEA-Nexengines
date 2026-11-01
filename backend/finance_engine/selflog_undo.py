@@ -133,7 +133,7 @@ async def plan(db, rid: str, body: UndoIn) -> dict:
         raise HTTPException(status_code=409, detail=f"Already undone on {str(done.get('at'))[:10]} by {(done.get('by') or {}).get('name') or '—'} — nothing to do")
     if pc["status"] != "verified" or pc.get("archived"):
         raise HTTPException(status_code=409, detail=f"This paycheck is {pc['status']} — only a verified self-logged paycheck can be undone")
-    if pc.get("invoice_id"):
+    if not hand_logged(pc):
         raise HTTPException(status_code=409, detail="This paycheck came from the employer invoice itself — it isn't a self-log")
     wk = body.week
     from .pc_place import pc_week  # noqa: PLC0415
@@ -301,6 +301,11 @@ async def run(db, user: dict, rid: str, body: UndoIn) -> dict:
     return {"ok": True, "id": uid, "posted": len(posted), "board": await weeks_for(db, rid, sync=True)}
 
 
+def hand_logged(pc: dict) -> bool:
+    """A self-log is only a paycheck someone typed in by hand — never one made by invoice processing or a statement import."""
+    return not (pc.get("invoice_id") or (pc.get("source_info") or {}).get("kind") == "invoice" or pc.get("statement_id") or pc.get("invoice_line_id"))
+
+
 async def candidates(db) -> list:
     """Every verified self-logged paycheck sitting on an unpaid employer invoice line (not undone yet)."""
     lines = await lines_for(db)
@@ -310,7 +315,7 @@ async def candidates(db) -> list:
     from .pc_place import pc_week  # noqa: PLC0415
     out = []
     async for pc in db[C["paychecks"]].find({"status": "verified", "archived": {"$ne": True}, "invoice_id": None, "resident_id": {"$in": list(res)}}, {"_id": 0, "history": 0, "legacy": 0}):
-        if pc["id"] in done or pc.get("invoice_pending"):
+        if pc["id"] in done or pc.get("invoice_pending") or not hand_logged(pc):
             continue
         w = pc_week(pc)
         line = match_line(pc, lines, w)

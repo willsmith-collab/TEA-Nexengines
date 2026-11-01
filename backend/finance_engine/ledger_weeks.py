@@ -49,7 +49,7 @@ async def ledger_map(db, rid: str | None = None) -> dict:
     """{rid: {week: {rent, cm, rent_pending, cm_pending, cash, savings, logged, went, invoices, refs, source, ledger}}} for ledger weeks."""
     q = {"resident_id": rid} if rid else {"resident_id": {"$ne": None}}
     since = (CUTOVER - timedelta(days=7)).isoformat()
-    pcs = {p["id"]: p async for p in db[C["paychecks"]].find(q, {"_id": 0, "id": 1, "resident_id": 1, "status": 1, "gross_amount": 1, "employer": 1, "archived": 1, "legacy.source_id": 1, "legacy.id": 1, "statement_ref": 1, "waterfall.order_skipped": 1, "waterfall.note": 1, "waterfall.reviewed": 1, "waterfall.skipped_by": 1})}
+    pcs = {p["id"]: p async for p in db[C["paychecks"]].find(q, {"_id": 0, "history": 0})}
     rows = await db[C["transactions"]].find({**q, "bucket": {"$in": list(PART) + ["payroll"]}, "excluded_from_balance": {"$ne": True}, "voided": {"$ne": True}, "void_of": None,
                                              "$or": [{"created_at": {"$gte": since}}, {"dues_week": {"$gte": CUTOVER.isoformat()}}, {"reference_id": {"$in": list(pcs)}}]},
                                             {"_id": 0, "legacy": 0}).to_list(200000)
@@ -63,11 +63,13 @@ async def ledger_map(db, rid: str | None = None) -> dict:
     from .selflog_undo import _refs  # noqa: PLC0415
     pre = await _pre_refs(db)  # paychecks the old statements already counted before the cutover: their rows must not count twice
     pre_pc = {pid for pid, p in pcs.items() if _refs(p) & pre}
-    first = {}  # a paycheck's week = the week its waterfall rows are dated; corrections to it land there too
+    from .pc_place import pc_week  # noqa: PLC0415
+    first = {}  # fallback only: week of a paycheck's earliest ledger row when it has no received/for-week date
     for t in rows:
         if t.get("reference_id") in pcs and t.get("reference_type") in ("fin_paychecks", "legacy:paycheck_backfill"):
             d = _et(t["created_at"])
             first[t["reference_id"]] = min(first.get(t["reference_id"], d), d)
+    pc_wk = {pid: pc_week(p) for pid, p in pcs.items()}  # same week the board, Fix it with me and undo-selflog plan() use
     out = defaultdict(lambda: defaultdict(lambda: {"rent": 0.0, "cm": 0.0, "rent_pending": 0.0, "cm_pending": 0.0, "cash": 0.0, "savings": 0.0, "logged": 0.0,
                                                    "went": {}, "invoices": [], "refs": [], "source": None, "ledger": True}))
     for t in rows:
@@ -76,6 +78,8 @@ async def ledger_map(db, rid: str | None = None) -> dict:
             w = date.fromisoformat(t["dues_week"])
         elif pid and inv_wk.get(pid):
             w = inv_wk[pid]
+        elif pid and pc_wk.get(pid):
+            w = pc_wk[pid]
         elif pid and pid in first:
             w = wk_of(first[pid])
         else:

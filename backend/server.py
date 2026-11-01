@@ -3327,6 +3327,8 @@ async def _resident_engine_startup():
     await _re_startup(db)
     await _cv_startup(db)
     await _presence_startup(db)
+    from finance_engine.paychecks_owed import link_invoice_paychecks  # noqa: PLC0415
+    await link_invoice_paychecks(db)
     await seed_platform_settings(db)
 
 # Finance Engine — clean fin_* collections (/api/fin/*)

@@ -75,6 +75,13 @@ async def owed_rows(db, resident_ids: Optional[List[str]] = None) -> List[dict]:
     return sorted(out, key=lambda x: (x["period_start"], x["resident_name"]), reverse=True)
 
 
+async def link_invoice_paychecks(db) -> int:
+    """Paychecks made from an invoice line always carry its invoice id, so nothing treats them as hand-typed self-logs."""
+    res = await db[C["paychecks"]].update_many({"source_info.kind": "invoice", "source_info.invoice_id": {"$nin": [None, ""]}, "invoice_id": {"$in": [None, ""]}},
+                                               [{"$set": {"invoice_id": "$source_info.invoice_id", "invoice_line_id": "$source_info.line_id"}}])
+    return res.modified_count
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/paychecks-owed", tags=["finance-engine"])
     lines_c, inv_c, pc_c = C["invoice_lines"], C["invoices"], C["paychecks"]
@@ -99,6 +106,7 @@ def build(db, get_user) -> APIRouter:
                "source_info": {"kind": "invoice", "invoice_id": row["invoice_id"], "invoice_short_id": row["invoice_number"], "line_id": line_id,
                                "label": f"Labor invoice {row['invoice_number']} · work {row['period_start']} → {row['period_end']}",
                                "work_start": row["period_start"], "work_end": row["period_end"]},
+               "invoice_id": row["invoice_id"], "invoice_line_id": line_id,
                "self_reported_at": ts, "self_reported_by": actor(user), "verified_by": None, "verified_at": None, "status": "pending_verification",
                "ledger_txn_ids": [], "engine_recommendation": ENGINE, "created_at": ts,
                "history": [history_entry(user, None, "pending_verification", f"Created from labor invoice {row['invoice_number']}")]}
