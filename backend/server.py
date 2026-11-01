@@ -2513,9 +2513,9 @@ def _tour_defaults(demo: dict) -> dict:
 
 
 async def _active_voice_id(slug: Optional[str] = None) -> str:  # noqa: ARG001
-    """Tour narration uses the Platform Showcase's OpenAI voice."""
-    from resident_engine.showcase import voice_of  # noqa: PLC0415
-    return f"openai_hd:{await voice_of(db)}"
+    """Demo tour narration voice — its own setting (Platform Showcase window), independent of the Showcase and the commercial."""
+    from media_voices import voice_for  # noqa: PLC0415
+    return f"openai_hd:{await voice_for(db, 'tour')}"
 
 
 def _synth_tour_audio_sync(text: str, voice_id: str) -> bytes:
@@ -3359,6 +3359,8 @@ from dupes import build as _build_dupes  # noqa: E402
 api.include_router(_build_dupes(db, get_current_user))  # /api/dupes
 from access_matrix import build as _build_access_matrix, run_migration as _run_access_migration  # noqa: E402
 api.include_router(_build_access_matrix(db, get_current_user))  # /api/access
+from media_voices import build as _build_media_voices  # noqa: E402
+api.include_router(_build_media_voices(db, get_current_user))  # /api/sa/media-voices, /api/public/commercial
 
 
 @app.on_event("startup")

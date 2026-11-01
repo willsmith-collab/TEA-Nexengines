@@ -20,7 +20,7 @@ export default function VoicePicker({ show, onChanged }) {
   const pick = (v) => showApi.setVoice(v).then(() => { toast.success(`Narrator set to ${v[0].toUpperCase() + v.slice(1)} · click Prepare narration to record it`); onChanged(); }).catch((e) => toast.error(errMsg(e)));
   return (
     <div className="space-y-2" data-testid="showcase-voices">
-      <div className="font-mono text-[10px] tracking-[0.25em] uppercase text-nex-gold">Narrator voice</div>
+      <div className="font-mono text-[10px] tracking-[0.25em] uppercase text-nex-gold">Narrator voice · Platform Showcase only</div>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
         {show.voices.map((v) => {
           const on = v === show.voice_key;

@@ -18,14 +18,21 @@ function useStageScale(ref) {
   return k;
 }
 
-export default function CommercialPlayer({ autoPlay = false }) {
+export default function CommercialPlayer({ autoPlay = false, onEnded }) {
   const audio = useRef(null);
   const box = useRef(null);
   const k = useStageScale(box);
+  const [src, setSrc] = useState(null);
   const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [muted, setMuted] = useState(false);
   const [started, setStarted] = useState(false);
+
+  useEffect(() => {
+    const api = `${process.env.REACT_APP_BACKEND_URL}/api/public/commercial`;
+    fetch(api).then((r) => r.json()).then((d) => setSrc(d.custom ? `${api}/soundtrack.mp3?v=${d.voice}` : "/commercial/soundtrack.mp3"))
+      .catch(() => setSrc("/commercial/soundtrack.mp3"));
+  }, []);
 
   useEffect(() => {
     let raf;
@@ -33,7 +40,7 @@ export default function CommercialPlayer({ autoPlay = false }) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, []);
-  useEffect(() => { if (autoPlay) play(); }, [autoPlay]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (autoPlay && src) play(); }, [autoPlay, src]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const play = () => { setStarted(true); audio.current?.play().then(() => setPlaying(true)).catch(() => setPlaying(false)); };
   const pause = () => { audio.current?.pause(); setPlaying(false); };
@@ -44,7 +51,7 @@ export default function CommercialPlayer({ autoPlay = false }) {
 
   return (
     <div ref={box} data-testid="commercial-player" className="relative w-full aspect-video overflow-hidden rounded-2xl bg-black select-none shadow-2xl shadow-[#D4AF37]/10 ring-1 ring-[#D4AF37]/30">
-      <audio ref={audio} src="/commercial/soundtrack.mp3" preload="auto" muted={muted} onEnded={() => setPlaying(false)} data-testid="commercial-audio" />
+      {src && <audio ref={audio} src={src} preload="auto" muted={muted} onEnded={() => { setPlaying(false); onEnded?.(); }} data-testid="commercial-audio" />}
       <div className={`absolute inset-0 ${dark ? "bg-black" : "tea-cm-brandbg"}`} />
       <div className={`absolute left-0 top-0 origin-top-left ${hit ? "tea-cm-shake" : ""}`} style={{ width: W, height: 720, transform: `scale(${k})` }}>
         {started && at(SCENES, t).map((s) => <MotionScene key={s.from} s={s} t={t} />)}

@@ -119,32 +119,32 @@ def build_sfx():
         save(res["audio"]["url"], WORK / f"sfx_{k}.mp3")
 
 
-async def _vo():
+async def _vo(voice: str = "onyx", vo_dir: Path = WORK):
     from emergentintegrations.llm.openai import OpenAITextToSpeech  # noqa: PLC0415
     tts = OpenAITextToSpeech(api_key=KEY)
     for k, text, _ in VO:
-        audio = await tts.generate_speech(text=text, model="tts-1-hd", voice="onyx", speed=1.08, response_format="mp3")
-        (WORK / f"vo_{k}.mp3").write_bytes(audio)
+        audio = await tts.generate_speech(text=text, model="tts-1-hd", voice=voice, speed=1.08, response_format="mp3")
+        (vo_dir / f"vo_{k}.mp3").write_bytes(audio)
 
 
 def dur(p: Path) -> float:
     return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)]).strip())
 
 
-def mix():
+def mix(vo_dir: Path = WORK, out: Path = OUT / "soundtrack.mp3", timing_file: bool = True):
     inputs, filt, labels = ["-i", str(WORK / "music.mp3")], [], []
     # music in at 0:05, 1-second pause at 0:19, gently ducked during voiceover
-    duck = "+".join(f"between(t,{s - 5:.2f},{s - 5 + dur(WORK / f'vo_{k}.mp3'):.2f})" for k, _, s in VO)
+    duck = "+".join(f"between(t,{s - 5:.2f},{s - 5 + dur(vo_dir / f'vo_{k}.mp3'):.2f})" for k, _, s in VO)
     filt.append(f"[0:a]volume='if(between(t,14,15),0,if({duck},0.5,0.85))':eval=frame,adelay=5000|5000[m]")
     labels.append("[m]")
     i = 1
     timing = []
     for k, _, s in VO:
-        inputs += ["-i", str(WORK / f"vo_{k}.mp3")]
+        inputs += ["-i", str(vo_dir / f"vo_{k}.mp3")]
         ms = int(s * 1000)
         filt.append(f"[{i}:a]volume=1.6,adelay={ms}|{ms}[v{i}]")
         labels.append(f"[v{i}]")
-        timing.append({"key": k, "start": s, "end": round(s + dur(WORK / f"vo_{k}.mp3"), 2)})
+        timing.append({"key": k, "start": s, "end": round(s + dur(vo_dir / f"vo_{k}.mp3"), 2)})
         i += 1
     for k, s in SFX_AT:
         inputs += ["-i", str(WORK / f"sfx_{k}.mp3")]
@@ -154,8 +154,19 @@ def mix():
         i += 1
     filt.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0,alimiter=limit=0.95,atrim=0:120.5,afade=t=out:st=119.6:d=0.9[out]")
     subprocess.run(["ffmpeg", "-nostdin", "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(filt), "-map", "[out]", "-ac", "2", "-b:a", "160k",
-                    str(OUT / "soundtrack.mp3")], check=True)
-    (OUT / "vo_timing.json").write_text(json.dumps(timing, indent=1))
+                    str(out)], check=True)
+    if timing_file:
+        (OUT / "vo_timing.json").write_text(json.dumps(timing, indent=1))
+
+
+async def render_voice(voice: str) -> bytes:
+    """Same script, music and sound effects — only the voiceover is re-recorded in `voice`."""
+    import tempfile  # noqa: PLC0415
+    with tempfile.TemporaryDirectory() as d:
+        await _vo(voice, Path(d))
+        out = Path(d) / "soundtrack.mp3"
+        await asyncio.to_thread(mix, Path(d), out, False)
+        return out.read_bytes()
 
 
 if __name__ == "__main__":

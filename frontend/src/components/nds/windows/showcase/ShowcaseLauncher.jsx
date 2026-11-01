@@ -5,6 +5,7 @@ import { errMsg } from "@/lib/residentApi";
 import { showApi } from "./showKit";
 import ShowcasePlayer from "./ShowcasePlayer";
 import VoicePicker from "./VoicePicker";
+import MediaVoices from "./MediaVoices";
 import PublicLinks from "./PublicLinks";
 
 const mins = (s) => Math.round(s.scenes.reduce((a, x) => a + x.say.split(" ").length, 0) / 150 + s.scenes.length * 0.05);
@@ -35,6 +36,7 @@ export default function ShowcaseLauncher() {
         </div>
       </div>
       <VoicePicker show={show} onChanged={load} />
+      <MediaVoices />
       {acts.map(([a, label]) => (
         <section key={a} className="space-y-2">
           <div className="font-mono text-[10px] tracking-[0.25em] uppercase text-nex-gold">{label}</div>
