@@ -4,6 +4,7 @@
  * lives in this one file so it reads top-to-bottom like the live site.
  */
 import React, { useState } from "react";
+import { CommercialCta } from "@/components/commercial/CommercialCta";
 import { TeaWordmark } from "@/components/TeaWordmark";
 import { TeaLogo } from "@/components/TeaLogo";
 import { Link } from "react-router-dom";
@@ -159,11 +160,8 @@ const Hero = () => (
             className="group inline-flex items-center gap-2.5 bg-transparent border border-white/30 hover:bg-white/10 hover:border-white/50 text-white px-8 py-4 rounded-full font-semibold tracking-tight text-base backdrop-blur-sm transition-all">
             Partner With Us · Donate <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </a>
-          <a href={DEMO_URL} target="_blank" rel="noopener" onClick={() => trackDemo("hero")} data-testid="hero-demo-cta"
-            className="group inline-flex items-center gap-2.5 px-8 py-4 rounded-full font-semibold tracking-tight text-base transition-all shadow-lg hover:scale-[1.02]"
-            style={{ background: C.gold, color: C.ink, boxShadow: `0 10px 30px ${C.gold}4D` }}>
-            <Play className="h-4 w-4 fill-current" /> See it live <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </a>
+          <CommercialCta source="hero" className="group inline-flex items-center gap-2.5 px-8 py-4 rounded-full font-semibold tracking-tight text-base transition-all shadow-lg hover:scale-[1.02]"
+            style={{ background: C.gold, color: C.ink, boxShadow: `0 10px 30px ${C.gold}4D` }} />
           <WatchPlatformButton className="group inline-flex items-center gap-2.5 bg-transparent border px-8 py-4 rounded-full font-semibold tracking-tight text-base backdrop-blur-sm transition-all hover:bg-white/10 hover:scale-[1.02] disabled:opacity-70"
             style={{ borderColor: C.gold, color: C.gold }} />
         </div>
@@ -745,7 +743,7 @@ const Footer = () => (
           <li><a href="#assist" className="hover:text-white">Get Assistance</a></li>
           <li><a href="#assist" className="hover:text-white">Partner With Us</a></li>
           <li><a href="#assist" className="hover:text-white">Donate</a></li>
-          <li><a href={DEMO_URL} target="_blank" rel="noopener" onClick={() => trackDemo("footer")} data-testid="footer-demo-link" className="hover:text-white">See it Live</a></li>
+          <li><a href="#commercial" data-testid="footer-demo-link" className="hover:text-white">Watch the commercial</a></li>
         </ul>
       </div>
     </div>

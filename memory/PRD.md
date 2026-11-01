@@ -1189,3 +1189,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - pc_truth excludes order_skipped paychecks (no paycheck_superseded on this path). Week board WentTo shows "Logged out of order by X · reason". Problems GET returns `notices` (low priority, not counted, last 30 days). Note hidden from resident Life Pass (_paychecks projection drops waterfall), partner reads of /fin/paychecks and /fin/flow/dues.
 - UI: session/OrderWarning.jsx (amber box, You placed vs Normal order, Use normal order / Log anyway + note counter).
 - Tests: backend/tests/test_paycheck_out_of_order.py (2 passed); iteration_280 frontend 7/7. Test residents test-ooo-* are flagged is_test. Older waterfall tests that reuse identical TEST_WF paychecks now hit the new duplicate rule / required note by design.
+
+## 2026-11-01 · 2-minute animated commercial
+- Hero "See it live" (legacy Hero.jsx + HomePage.jsx) replaced by "Watch the commercial" → inline player (components/commercial/CommercialCta.jsx, CommercialPlayer.jsx, timeline.js, commercial.css). Footer link → #commercial (opens it).
+- Fully self-contained: 13 AI-painted scenes in frontend/public/commercial/*.jpg, one mixed soundtrack frontend/public/commercial/soundtrack.mp3 (120.5s). Visuals = timeline-synced Ken Burns cuts, kinetic type, flashes/shake on SFX hits, captions, TEA logo + PACT Life Pass.
+- Soundtrack built once by backend/scripts/commercial_build.py: fal-ai/elevenlabs/music (composition plan, 6 sections, instrumental hip-hop/R&B, starts 0:05, 1s silence at 0:19) + fal-ai/elevenlabs/sound-effects/v2 (13 SFX) via Universal Key, OpenAI tts-1-hd "onyx" voiceover, ffmpeg mix (music ducked under VO). Re-run `python -m scripts.commercial_build mix` after editing VO/SFX timing (also update timeline.js CAPTIONS).
+- Script lines adjusted to privacy wording (user choice): "one secure bridge", "coordinated in real time", "One network. Three pillars. Zero silos."

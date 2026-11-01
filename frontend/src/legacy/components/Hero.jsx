@@ -15,8 +15,8 @@
  *      rather than living in a standalone section below.
  */
 import { Link } from "react-router-dom";
-import { ArrowRight, HeartHandshake, Play } from "lucide-react";
-import { DEMO_URL, trackDemo } from "./Header";
+import { ArrowRight, HeartHandshake } from "lucide-react";
+import { CommercialCta } from "@/components/commercial/CommercialCta";
 import { MetalWordmark } from "./MetalWordmark";
 import WatchPlatformButton from "@/components/WatchPlatformButton";
 import { ResidentWelcomeButton } from "@/components/ResidentWelcomeButton";
@@ -142,27 +142,7 @@ export default function Hero() {
             </Link>
 
             
-            <a
-              href={DEMO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => trackDemo("hero")}
-              data-testid="hero-demo-cta"
-              className="
-                group inline-flex items-center gap-2.5
-                bg-[#D4AF37] hover:bg-[#F4D88A]
-                text-[#0A0612] px-8 py-4 rounded-full
-                font-semibold tracking-tight text-base
-                transition-all duration-300
-                shadow-lg shadow-[#D4AF37]/30 hover:shadow-xl hover:shadow-[#F4D88A]/40
-                hover:scale-[1.02]
-                focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0A0612]
-              "
-            >
-              <Play className="h-4 w-4 fill-current" />
-              See it live
-              <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-            </a>
+            <CommercialCta source="hero" className="group inline-flex items-center gap-2.5 bg-[#D4AF37] hover:bg-[#F4D88A] text-[#0A0612] px-8 py-4 rounded-full font-semibold tracking-tight text-base transition-all duration-300 shadow-lg shadow-[#D4AF37]/30 hover:shadow-xl hover:shadow-[#F4D88A]/40 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]" />
             <WatchPlatformButton className="group inline-flex items-center gap-2.5 bg-transparent border border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37]/10 px-8 py-4 rounded-full font-semibold tracking-tight text-base backdrop-blur-sm transition-all duration-300 hover:scale-[1.02] disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]" />
             <ResidentWelcomeButton testid="hero-resident-welcome" className="group inline-flex items-center gap-2.5 bg-transparent border border-[#D4AF37] text-[#D4AF37] hover:bg-[#D4AF37]/10 px-8 py-4 rounded-full font-semibold tracking-tight text-base backdrop-blur-sm transition-all duration-300 hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]" />
           </div>
