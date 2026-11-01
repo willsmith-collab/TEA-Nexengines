@@ -1,0 +1,49 @@
+{
+  "summary": "Tested the full-screen homepage commercial and the separate per-video voices (backend + frontend). Backend: 8/8 pytest pass (status, auth, 422 validation, sample mp3, public info). Full UI flow as QA SA: Ash re-record finished in ~60-90s, the Ash soundtrack (120.5s) is served and the homepage audio src = /api/public/commercial/soundtrack.mp3?v=ash. Then reverted to Onyx, which finished too (public = {onyx, custom:false}). Demo tour (Sage) and Showcase narrator (Sage) were never touched. FOUND + FIXED one critical bug: the full-screen overlay was rendered inside the legacy Hero's 'relative z-10' wrapper, which traps its z-index. As a result the site header and the stats band sat on top of the overlay and the X close button could not be clicked (the header captured the clicks). Fixed with createPortal(document.body). STILL OPEN: data-testid footer-demo-link does not exist on '/'. '/' renders LegacySite (legacy/components/Footer.jsx), and that footer has no 'Watch the commercial' link. The link only exists in pages/HomePage.jsx Footer, which never renders on '/'. Opening '/#commercial' directly does open the overlay, and Esc closes it and clears the hash.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/sa/media-voices/{video}/{voice}", "issue": "The response 'job' is stale: it returns the previous job, e.g. {state:'done', voice:'ash'} when picking onyx. The new create_task has not run yet, so _jobs still holds the old entry. Set _jobs[video] = {state:'running', voice, error:None} before create_task. That also closes the race where two quick PUTs both pass the 409 check."},
+      {"endpoint": "media_voices._jobs", "issue": "Job state lives in memory only. A backend restart or reload mid-render loses it, and the UI then shows no status. Also, 'voice' is saved before the render succeeds: if the render fails, the row shows the new voice while visitors still hear the old 'ready' voice."},
+      {"endpoint": "HEAD /api/public/commercial/soundtrack.mp3", "issue": "Returns 405 (GET only). Harmless for the <audio> tag."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CommercialCta overlay (legacy Hero)", "issue": "FIXED by tester: the overlay was trapped in the parent's z-10 stacking context, so the header and stats band covered it and commercial-close-btn was unclickable. It is now portaled to document.body.", "selector": "[data-testid=hero-commercial-fullscreen]", "priority": "CRITICAL (fixed)"},
+      {"component": "Public footer on '/'", "issue": "footer-demo-link (href #commercial) is missing. '/' uses legacy/components/Footer.jsx (Engage column: Get Assistance / Donate / Become an Employer). The link was added only to pages/HomePage.jsx, which does not render on '/'.", "selector": "[data-testid=footer-demo-link]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Platform Showcase > media voices", "issues": ["The Onyx card is taller than the others because 'Deep and commanding' wraps in the 8-column grid. Minor."]}
+    ]
+  },
+  "passed_checks": [
+    "hero-commercial-cta opens a fixed 1920x1080 black overlay (z 9999), commercial-player is scaled to fill the viewport, audio autoplays (headless played muted-less fine), body overflow is hidden",
+    "X close and Esc close it; the homepage and CTA are visible again; body overflow is restored",
+    "Seeking the audio to 119.5s closes the overlay automatically within about 2s, and the homepage stays",
+    "/#commercial opens the overlay; Esc clears the hash",
+    "showcase-voices picker is unchanged (Sage selected before and after)",
+    "media-voices has 2 rows (Homepage commercial · Onyx, Demo tour · Sage), each with 8 picks + 8 previews; preview returns audio/mpeg 200",
+    "Picking Ash: toast 'Homepage commercial: re-recording with Onyx/Ash · about a minute', the -running badge shows, all picks are disabled while running, then -done 'Ready · visitors now hear Ash'; the tour stays Sage",
+    "GET /api/public/commercial returned {voice:'ash', custom:true}; the soundtrack mp3 is 120.53s, 200 OK",
+    "Reverted to Onyx: done; public is {onyx, custom:false}; the homepage uses /commercial/soundtrack.mp3"
+  ],
+  "test_report_links": ["/app/backend/tests/test_media_voices_iter281.py", "/app/test_reports/pytest/iter281.xml"],
+  "action_items": [
+    "Add a 'Watch the commercial' link with data-testid footer-demo-link and href '#commercial' to legacy/components/Footer.jsx (the footer actually rendered on '/'), e.g. in the Engage column",
+    "Keep the createPortal fix in CommercialCta.jsx",
+    "Set _jobs[video] to running synchronously in set_voice before create_task (fixes the stale response and the double-submit race)"
+  ],
+  "critical_code_review_comments": [
+    "The CommercialCta overlay must be portaled. Any ancestor with z-index or transform breaks 'fixed inset-0 z-[9999]'.",
+    "CommercialCta: a fullscreenchange listener that calls setOpen(false) when not fullscreen is fine. But if requestFullscreen resolves after open, the first event has fullscreenElement set, so it is OK.",
+    "media_voices: jobs are in memory only. Consider saving the job state in the media_voices doc."
+  ],
+  "updated_files": ["/app/frontend/src/components/commercial/CommercialCta.jsx", "/app/backend/tests/test_media_voices_iter281.py"],
+  "success_rate": {"backend": "100%", "frontend": "90% (footer link missing on '/')"},
+  "seed_data_creation": "None. The commercial voice was changed to Ash and reverted to Onyx (final state: commercial onyx ready, custom false). The tour voice was never changed (Sage).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "SA login: /admin/login -> click 'Staff' -> signin-identifier/signin-pin/signin-submit. Platform Showcase: /admin/w/re_sa_controls -> sa-tab-showcase. '/' renders LegacySite (legacy/components/Hero.jsx + Footer.jsx), not pages/HomePage.jsx. Baseline voices: commercial onyx, tour sage, showcase sage. Do not change the tour voice."
+}

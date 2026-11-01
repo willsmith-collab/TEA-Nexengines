@@ -51,13 +51,14 @@ async def _render_tour() -> None:
             raise RuntimeError(server._render_jobs[slug]["error"])
 
 
-async def _run(db, video: str, voice: str) -> None:
+async def _run(db, video: str, voice: str, prev: str) -> None:
     _jobs[video] = {"state": "running", "voice": voice, "error": None}
     try:
         await (_render_commercial(db, voice) if video == "commercial" else _render_tour())
         _jobs[video]["state"] = "done"
     except Exception as e:  # noqa: BLE001
         log.warning("voice render %s/%s failed: %s", video, voice, e)
+        await db[COLL].update_one({"key": video}, {"$set": {"voice": prev}})  # visitors keep hearing the last good voice
         _jobs[video].update(state="error", error=str(e)[:300])
 
 
@@ -77,9 +78,11 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Unknown video or voice")
         if (_jobs.get(video) or {}).get("state") == "running":
             raise HTTPException(status_code=409, detail="That video is still re-recording — try again in a minute")
+        prev = (await db[COLL].find_one({"key": video}, {"_id": 0, "ready": 1}) or {}).get("ready") or await voice_for(db, video)
         await db[COLL].update_one({"key": video}, {"$set": {"key": video, "voice": voice, "by": user.get("email"), "at": time.time()}}, upsert=True)
-        asyncio.get_event_loop().create_task(_run(db, video, voice))
-        return {"video": video, "voice": voice, "job": _jobs.get(video) or {"state": "running"}}
+        _jobs[video] = {"state": "running", "voice": voice, "error": None}
+        asyncio.get_event_loop().create_task(_run(db, video, voice, prev))
+        return {"video": video, "voice": voice, "job": _jobs[video]}
 
     @r.get("/sa/media-voices/sample/{voice}")
     async def sample(voice: str, user=Depends(get_user)):

@@ -6,7 +6,7 @@ import { errMsg } from "@/lib/residentApi";
 
 const BASE = `${process.env.REACT_APP_BACKEND_URL}/api/sa/media-voices`;
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem("nex_token")}` });
-const DESC = { onyx: "Deep and commanding", echo: "Clear and direct", ash: "Bold and gritty", coral: "Warm and friendly", sage: "Calm and steady", alloy: "Neutral and even", nova: "Bright and upbeat", shimmer: "Soft and gentle" };
+const DESC = { onyx: "Deep, commanding", echo: "Clear and direct", ash: "Bold and gritty", coral: "Warm and friendly", sage: "Calm and steady", alloy: "Neutral and even", nova: "Bright and upbeat", shimmer: "Soft and gentle" };
 const cap = (v) => v[0].toUpperCase() + v.slice(1);
 
 /** Each video keeps its own narrator: picking a voice here re-records only that video. */

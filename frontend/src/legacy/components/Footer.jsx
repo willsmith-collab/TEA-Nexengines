@@ -90,6 +90,7 @@ export default function Footer() {
           ["Get Assistance", "#assist"],
           ["Donate", "#donate"],
           ["Become an Employer", "/employers"],
+          ["Watch the commercial", "/#commercial"],
         ]}/>
 
         {/* 🩹 PATCH-350 · Legal + compliance column so every page is
