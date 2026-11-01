@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
+import { MemoAssist } from "@/components/memo/MemoAssist";
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api/re`;
 const when = (v) => new Date(v).toLocaleString();
@@ -58,6 +59,7 @@ function NewMemo({ token, onSent }) {
       </select>
       <input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} placeholder="Subject" maxLength={200} data-testid="portal-memo-new-subject" className={field} />
       <textarea value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} placeholder="Your message" rows={4} data-testid="portal-memo-new-body" className={field} />
+      <MemoAssist value={f.body} onChange={(v) => setF((x) => ({ ...x, body: v }))} id="portal-memo-new" />
       <button type="button" disabled={busy || !f.staff_id || !f.subject.trim() || !f.body.trim()} onClick={send} data-testid="portal-memo-new-send"
         className="rounded-full bg-amber-300 text-black px-5 py-2 text-sm font-semibold disabled:opacity-40">{busy ? "Sending…" : "Send memo"}</button>
       {msg && <p data-testid="portal-memo-new-msg" className={`text-xs ${msg.ok ? "text-emerald-300" : "text-red-300"}`}>{msg.t}</p>}

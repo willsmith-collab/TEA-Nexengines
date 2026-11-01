@@ -6,6 +6,7 @@ import { fmtDateTime } from "@/lib/residentApi";
 import { inputCls, GoldButton, Pill } from "@/components/nds/windows/resident/ui";
 import { AttachButton, FileChips } from "./MemoFiles";
 import { whoLine } from "./MemoList";
+import { MemoAssist } from "@/components/memo/MemoAssist";
 
 const Entry = ({ e, testid }) => (
   <div data-testid={testid} className={`pl-3 border-l-2 space-y-1.5 ${e.by_kind === "partner" || e.author?.kind === "partner" ? "border-sky-400/50" : "border-nex-gold/50"}`}>
@@ -27,6 +28,7 @@ const Reply = ({ m, onSaved }) => {
   return (
     <div className="space-y-2 pt-2 border-t border-white/5" data-testid="pmemo-reply-form">
       <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write a reply…" data-testid="pmemo-reply-input" className={inputCls} />
+      <MemoAssist value={body} onChange={setBody} id="pmemo-reply" />
       <FileChips files={files} onRemove={(id) => setFiles(files.filter((x) => x.id !== id))} testid="pmemo-reply-files" />
       <div className="flex items-center gap-3">
         <AttachButton onAdd={(x) => setFiles((fs) => [...fs, x])} testid="pmemo-reply-attach" />

@@ -3,6 +3,7 @@ import { Send, Sparkles, AlertOctagon } from "lucide-react";
 import { toast } from "sonner";
 import { reApi, errMsg } from "@/lib/residentApi";
 import { inputCls, GoldButton } from "./ui";
+import { MemoAssist } from "@/components/memo/MemoAssist";
 
 const PH = /\[STAFF:\s*confirm/i;
 export const letter = (info) => `Hi ${info?.first_name || ""},\n\n\n\nWarmly,\n${[info?.signature?.name, info?.signature?.title].filter(Boolean).join("\n")}`;
@@ -46,6 +47,7 @@ export default function MemoReply({ m, info, onSent, onCancel }) {
       {needs && <div className="flex items-center gap-1.5 text-xs text-red-300 p-2 rounded-sm border border-red-400/30 bg-red-500/10" data-testid={`memo-needs-person-${m.id}`}>
         <AlertOctagon className="h-3.5 w-3.5" /> Needs a person now — this memo mentions an emergency or safety concern. Reach the resident directly.</div>}
       <textarea ref={ref} rows={8} value={text} onChange={(e) => setText(e.target.value)} data-testid={`memo-reply-input-${m.id}`} className={`${inputCls} resize-none overflow-hidden leading-relaxed min-h-[180px]`} />
+      <MemoAssist value={text} onChange={setText} id={`memo-reply-${m.id}`} />
       {ph && <p className="text-[11px] text-red-300" data-testid={`memo-reply-placeholder-${m.id}`}>Fill in every [STAFF: confirm…] placeholder before sending.</p>}
       <div className="flex items-center gap-3">
         <button type="button" onClick={onCancel} data-testid={`memo-reply-cancel-${m.id}`} className="font-mono text-[10px] uppercase text-nex-muted hover:text-nex-silver">Cancel</button>

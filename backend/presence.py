@@ -22,27 +22,31 @@ def _iso(ts: Optional[float]) -> Optional[str]:
     return datetime.fromtimestamp(ts, timezone.utc).isoformat() if ts else None
 
 
+async def identify(db, get_user, authorization: str, request: Request, staff_view_ok: bool = False) -> Optional[str]:
+    """'kind:id' for whoever holds this token — desk JWT, contract vendor (cv_) or resident portal (rp_)."""
+    from resident_engine.portal import STAFF_SESSION, _hash, resident_for_token  # noqa: PLC0415
+    tok = authorization[7:] if authorization.startswith("Bearer ") else ""
+    if tok.startswith("rp_"):
+        rec = await db.re_portal_tokens.find_one({"token_hash": _hash(tok), "revoked_at": None}, {"_id": 0, "source": 1})
+        if rec and rec.get("source") == STAFF_SESSION and not staff_view_ok:
+            return None  # staff looking through a resident's portal is not the resident
+        return f"resident:{(await resident_for_token(db, tok))['id']}"
+    if tok.startswith("cv_"):
+        from vendor_portal import vendor_for_token  # noqa: PLC0415
+        return f"vendor:{(await vendor_for_token(db, tok))['id']}"
+    u = await get_user(authorization=authorization, request=request)
+    if u.get("vendor_id"):
+        return f"vendor:{u['vendor_id']}"
+    if u.get("role") == "partner_user":
+        return f"partner:{u.get('partner_id')}"
+    return f"staff:{u['id']}"
+
+
 def build(db, get_user, require_sa) -> APIRouter:
     r = APIRouter(prefix="/presence", tags=["presence"])
 
     async def who(authorization: str, request: Request) -> Optional[str]:
-        from resident_engine.portal import STAFF_SESSION, _hash  # noqa: PLC0415
-        tok = authorization[7:] if authorization.startswith("Bearer ") else ""
-        if tok.startswith("rp_"):
-            rec = await db.re_portal_tokens.find_one({"token_hash": _hash(tok), "revoked_at": None}, {"_id": 0, "source": 1})
-            if rec and rec.get("source") == STAFF_SESSION:
-                return None  # staff looking through a resident's portal is not the resident
-            from resident_engine.portal import resident_for_token  # noqa: PLC0415
-            return f"resident:{(await resident_for_token(db, tok))['id']}"
-        if tok.startswith("cv_"):
-            from vendor_portal import vendor_for_token  # noqa: PLC0415
-            return f"vendor:{(await vendor_for_token(db, tok))['id']}"
-        u = await get_user(authorization=authorization, request=request)
-        if u.get("vendor_id"):
-            return f"vendor:{u['vendor_id']}"
-        if u.get("role") == "partner_user":
-            return f"partner:{u.get('partner_id')}"
-        return f"staff:{u['id']}"
+        return await identify(db, get_user, authorization, request)
 
     @r.post("/ping")
     async def ping(body: PingIn, request: Request, authorization: str = Header("")):

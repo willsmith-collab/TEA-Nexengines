@@ -14,7 +14,7 @@ export const setPresenceSection = (s) => {
   pingNow?.();
 };
 
-const tokenFor = (path) => {
+export const tokenFor = (path) => {
   if (path.startsWith("/vendor")) return localStorage.getItem("tea_vendor_token");
   if (path.startsWith("/portal/resident")) return localStorage.getItem("tea_resident_token");
   return localStorage.getItem("nex_token");

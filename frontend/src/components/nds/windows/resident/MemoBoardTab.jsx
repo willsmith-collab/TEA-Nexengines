@@ -6,6 +6,7 @@ import { inputCls, GoldButton, Pill, Empty, ErrorLine } from "./ui";
 import { useAuth } from "@/lib/auth";
 import ResidentPartnerMemos from "@/components/nds/windows/partner/memos/ResidentPartnerMemos";
 import MemoReply from "./MemoReply";
+import { MemoAssist } from "@/components/memo/MemoAssist";
 import { MEMOS_CHANGED } from "@/components/nds/windows/partner/memos/PartnerMemosContent";
 
 const SMS = { sent: "texted", no_gateway: "text not sent · SMS not set up", queued: "text queued", no_phone: "no phone on file", sms_not_configured: "text not sent · SMS not set up", not_requested: "no text", error: "text failed",
@@ -24,6 +25,7 @@ const PostMemo = ({ rid, sms, onDone }) => {
     <div data-testid="memo-post-form" className="p-3 border border-white/10 rounded-sm space-y-2">
       <input value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} placeholder="Subject" data-testid="memo-subject" className={inputCls} />
       <textarea rows={3} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} placeholder="Message to the resident…" data-testid="memo-body" className={inputCls} />
+      <MemoAssist value={f.body} onChange={(v) => setF((x) => ({ ...x, body: v }))} id="memo-body" />
       <div className="flex items-center gap-3">
         <label className={`text-[11px] inline-flex items-center gap-1.5 ${noText ? "text-nex-muted/60" : "text-nex-muted"}`}><input type="checkbox" checked={f.send_text && !noText} disabled={noText} onChange={(e) => setF({ ...f, send_text: e.target.checked })} data-testid="memo-send-text" /> Also text the resident</label>
         {noText && <span className="text-[11px] text-amber-300" data-testid="memo-send-text-reason">{sms.reason}</span>}

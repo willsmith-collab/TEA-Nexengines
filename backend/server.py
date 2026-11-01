@@ -3297,6 +3297,8 @@ from vendor_portal import build as build_vendor_router, startup as _cv_startup  
 api.include_router(build_vendor_router(db, get_current_user, sms_engine, _login_pin_router))  # /api/cv/*
 from presence import build as build_presence, startup as _presence_startup  # noqa: E402
 api.include_router(build_presence(db, get_current_user, require_super_admin))  # /api/presence
+from memo_assist import build as build_memo_assist  # noqa: E402
+api.include_router(build_memo_assist(db, get_current_user))  # /api/memo-assist
 
 # Super-Admin inline content editing (public reads · SA writes)
 from content_labels import build_content_router

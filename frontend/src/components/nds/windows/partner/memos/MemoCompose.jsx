@@ -6,6 +6,7 @@ import { inputCls, labelCls, GoldButton, ErrorLine } from "@/components/nds/wind
 import { AttachButton, FileChips } from "./MemoFiles";
 import { useAuth } from "@/lib/auth";
 import RecipientPicker from "./RecipientPicker";
+import { MemoAssist } from "@/components/memo/MemoAssist";
 
 const rname = (r) => `${r.preferred_name || r.first_name || ""} ${r.last_name || ""}`.trim();
 
@@ -61,6 +62,7 @@ export default function MemoCompose({ side, onDone, onCancel }) {
       </div>
       <input value={f.subject} onChange={set("subject")} placeholder="Subject" maxLength={200} data-testid="pmemo-subject" className={inputCls} />
       <textarea rows={6} value={f.body} onChange={set("body")} placeholder={`Message to ${partner ? "the partner" : person ? person.name : keys.length > 1 ? `${keys.length} recipients` : "TEA staff"}…`} data-testid="pmemo-body" className={inputCls} />
+      <MemoAssist value={f.body} onChange={(v) => setF((x) => ({ ...x, body: v }))} id="pmemo-body" />
       <FileChips files={files} onRemove={(id) => setFiles(files.filter((x) => x.id !== id))} testid="pmemo-compose-files" />
       <div className="flex flex-wrap items-center gap-4">
         <AttachButton onAdd={(x) => setFiles((fs) => [...fs, x])} testid="pmemo-attach" />

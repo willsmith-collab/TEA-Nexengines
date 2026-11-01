@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { cvApi, cvErr } from "@/lib/vendorApi";
 import { inputCls } from "@/pages/partner/PartnerLoginPage";
+import { MemoAssist } from "@/components/memo/MemoAssist";
 
 const when = (t) => (t ? new Date(t).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 const TextBox = ({ on, set, testid }) => (
@@ -25,6 +26,7 @@ const Thread = ({ m, onDone }) => {
         </div>
       ))}
       <textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Reply…" data-testid={`vendor-memo-reply-${m.id}`} className={inputCls} />
+      <MemoAssist value={body} onChange={setBody} id={`vendor-memo-reply-${m.id}`} />
       <div className="flex items-center justify-between"><TextBox on={txt} set={setTxt} testid={`vendor-memo-reply-text-${m.id}`} />
         <button type="button" disabled={!body.trim()} onClick={send} data-testid={`vendor-memo-reply-send-${m.id}`} className="rounded-md bg-[#d4a017] text-black text-sm font-semibold px-4 py-2 disabled:opacity-40">Send reply</button></div>
     </li>
@@ -50,6 +52,7 @@ export function MessagesTab({ workers, to }) {
           <option value="">To which worker?</option>{workers.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
         <input placeholder="Subject" data-testid="vendor-memo-subject" value={f.subject} onChange={(e) => setF({ ...f, subject: e.target.value })} className={inputCls} />
         <textarea rows={4} placeholder="Message" data-testid="vendor-memo-body" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} className={inputCls} />
+        <MemoAssist value={f.body} onChange={(v) => setF((x) => ({ ...x, body: v }))} id="vendor-memo-body" />
         <div className="flex items-center justify-between"><TextBox on={f.send_text} set={(v) => setF({ ...f, send_text: v })} testid="vendor-memo-text" />
           <button type="submit" disabled={!f.resident_id || !f.subject.trim() || !f.body.trim()} data-testid="vendor-memo-send" className="rounded-md bg-[#d4a017] text-black text-sm font-semibold px-4 py-2 disabled:opacity-40">Send memo</button></div>
       </form>
