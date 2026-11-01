@@ -54,7 +54,9 @@ def breaks(split: dict, need: dict) -> list:
 
 async def check(db, rid: str, split: dict, week: str | None = None) -> dict:
     from .cash_ledger import floor_on  # noqa: PLC0415
+    from .common import derive_balances  # noqa: PLC0415
     need = {**await needs(db, rid, week), "floor": floor_on(rid)}
+    need["loan"] = round(min(need["loan"], max(-(await derive_balances(rid, db))["loan"], 0)), 2)  # same cap the Log paycheck window uses
     return {"needs": need, "expected": allocate(sum(split.values()), need), "breaks": breaks(split, need), "at": now()}
 
 

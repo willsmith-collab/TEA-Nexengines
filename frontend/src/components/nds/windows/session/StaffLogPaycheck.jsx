@@ -120,7 +120,7 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
       const base = pick ? `${base0} · from invoice #${pick.invoice_number} (${pick.vendor_name})${changed ? ` · amount changed from ${money(pick.amount)}` : ""}` : base0;
       token.current = token.current || (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`);
       const pc = await finApi.post("/paychecks", { ...rest, hours: hours === "" ? null : Number(hours), resident_id: residentId, gross_amount: Number(f.gross_amount), split, notes: note.trim() ? `${base} · ${note.trim()}` : base, legacy_backfill: backfill, ...(week ? { for_week: week } : {}),
-        ...(skipped && orderNote.trim() ? { order_note: orderNote.trim() } : {}), client_token: token.current });
+        ...(skipped && noteOk ? { order_note: orderNote.trim() } : {}), client_token: token.current });
       if (pc.status !== "verified") await finApi.patch(`/paychecks/${pc.id}/verify`, {}); pcId = pc.id;
       if (pick) {
         const mark = () => finApi.post(`/expected-paychecks/${pick.id}/posted`, { paycheck_id: pc.id, amount: Number(f.gross_amount) });

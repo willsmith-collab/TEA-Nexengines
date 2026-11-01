@@ -89,7 +89,7 @@ def test_super_admin_no_note_is_real_problem():
     db.re_residents.insert_one({"id": rid, "first_name": "TEST", "last_name": "OutOfOrderSA", "status": "active", "intake_date": "2026-10-01", "created_at": "2026-10-01T12:00:00+00:00"})
     SA = {"Authorization": "Bearer " + requests.post(f"{API}/auth/sign-in", json={"identifier": "qa.sa@theexchangealliance.org", "pin": "246810"}).json()["token"]}
     try:
-        r = requests.post(f"{API}/fin/paychecks", headers=SA, json=body(rid, 400, {"rent": 175, "checking": 225}))
+        r = requests.post(f"{API}/fin/paychecks", headers=SA, json=body(rid, 400, {"rent": 175, "checking": 225}, order_note="ab c"))
         assert r.status_code == 201, r.text
         pc = r.json()
         assert pc["waterfall"]["order_skipped"] and pc["waterfall"]["reviewed"] is None

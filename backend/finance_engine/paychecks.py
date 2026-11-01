@@ -213,9 +213,11 @@ def build(db, get_user) -> APIRouter:
         if doc["waterfall"]["breaks"]:
             ex = doc["waterfall"]["expected"]
             skip_note = (body.order_note or body.override_reason or "").strip() or None
-            if user.get("role") != "super_admin" and letters(skip_note) < 5:
-                raise HTTPException(status_code=422, detail=f"This split skips the payment order (PACT Fee → Rent → Line of Credit → Cash in Hand): {' · '.join(b['text'] for b in doc['waterfall']['breaks'])}. "
-                                                            f"Add a reason (at least 5 letters) to log it anyway, or use the normal order — PACT Fee ${ex['case_management']:,.2f} · Rent ${ex['rent']:,.2f} · LOC ${ex['loan']:,.2f} · Cash ${ex['checking']:,.2f}.")
+            if letters(skip_note) < 5:
+                if user.get("role") != "super_admin":
+                    raise HTTPException(status_code=422, detail=f"This split skips the payment order (PACT Fee → Rent → Line of Credit → Cash in Hand): {' · '.join(b['text'] for b in doc['waterfall']['breaks'])}. "
+                                                                f"Add a reason (at least 5 letters) to log it anyway, or use the normal order — PACT Fee ${ex['case_management']:,.2f} · Rent ${ex['rent']:,.2f} · LOC ${ex['loan']:,.2f} · Cash ${ex['checking']:,.2f}.")
+                skip_note = None  # super admin without a real reason: stays a Problems Inbox item
         if inv_ov:
             doc["invoice_pending"] = inv_ov
         if body.client_token:

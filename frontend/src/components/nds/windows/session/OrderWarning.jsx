@@ -13,7 +13,7 @@ export function OrderWarning({ warn, split, normal, keys, anyway, setAnyway, not
     <div data-testid="ss-pc-order-warning" className="space-y-2 p-3 border border-amber-400/50 bg-amber-500/[0.06] rounded-sm text-[11px]">
       <div className="text-amber-200 font-medium">Out of the normal order · PACT Fee → Rent → Line of Credit → Cash in Hand</div>
       <ul className="space-y-0.5 text-amber-200/90" data-testid="ss-pc-order-skipped">{warn.map((w) => <li key={w}>Skipped: {w}</li>)}</ul>
-      <table className="w-full font-mono text-[10px]" data-testid="ss-pc-order-compare">
+      <table className="w-full max-w-md font-mono text-[10px]" data-testid="ss-pc-order-compare">
         <thead><tr className="text-nex-muted"><th className="text-left font-normal">Step</th><th className="text-right font-normal">You placed</th><th className="text-right font-normal">Normal order</th></tr></thead>
         <tbody>{keys.filter(([k]) => num(split[k]) || num(normal[k])).map(([k, label]) => (
           <tr key={k} className={Math.abs(num(split[k]) - num(normal[k])) > 0.004 ? "text-amber-200" : "text-nex-muted"} data-testid={`ss-pc-order-row-${k}`}>

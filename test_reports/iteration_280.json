@@ -1,0 +1,36 @@
+{
+  "summary": "Frontend E2E of out-of-order paycheck flow as QA SA on resident TEST OrderUI (test-ooo-ui-0001). Resident did NOT exist in DB at start (no re_residents doc) - tester created it (minimal active doc: TEST OrderUI, intake 2026-10-01). Path used: /admin/w/campus_residents -> Show test accounts -> search OrderUI -> resident-card-financial -> financial-card-log. All 7 requested checks pass: default split in order with no amber box; 0/175/325 split -> amber ss-pc-order-warning with 'Rent got $175.00 while PACT Fee was $125.00 short' + Cash/Savings line, compare table (You placed vs Normal order), Use normal order + Log anyway buttons; Use normal restores 125/175/200 and hides box; Log anyway shows autofocused note + counter, SA submit enabled without note, 'ab c' -> '3/5 letters' (correct: 3 letters, review request said 4), valid reason -> 'Reason OK'; submit -> success toast, paycheck verified, ledger Rent 175 / Cash 325; week board Oct 30 shows went line + 'Logged out of order by QA Super Admin · Resident asked rent first'; Problems Inbox notices list 'TEST OrderUI · logged with warning · reason on file ...' and no waterfall_break item; duplicate attempt -> 'Duplicate paycheck — TEST UI $500.00 is already logged for the week ending 2026-10-30'; unplaced split -> '$125.00 left to place', submit disabled, no amber box, plain warnings only, Cash in Hand not auto-filled. One logic bug found (SA short note).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/paychecks (paychecks.py ~L215) + StaffLogPaycheck.jsx L123", "issue": "Super admin with a too-short order_note (e.g. 'ab c', 3 letters) is accepted and stored as waterfall.note + waterfall.reviewed, so the paycheck becomes a low-priority 'reason on file' notice instead of staying a real Problems Inbox item. Verified via API: SA order_note 'ab c' -> 201, reviewed set. In UI the SA submit is enabled while counter shows 3/5 and the short note is sent. Fix: treat letters(note)<5 as no note for SA (don't set note/reviewed, keep waterfall_break), and/or frontend only send order_note when noteOk."},
+      {"endpoint": "GET /api/fin/waterfall/{rid} vs submit waterfall.expected", "issue": "When opened from Financial board (no week prop) the needs are for the current week (2026-11-06) and backend expected stored loan 200 / checking 0 (need loan 1200 from dues), while the UI 'Normal order' column capped LOC by ledger owed ($0) and showed Cash $200. The audit 'normal_order' therefore differs from what staff saw in the compare table. Also needs are evaluated for current week, not the pay period week (pay_period_end 2026-10-30)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Week board went line", "issue": "Staff-logged paycheck shows 'Awaiting employer · will go to · $500.00 → Cash in Hand $325.00 · Rent $175.00' rather than 'Paycheck went to …' because the paycheck has vendor_status='waiting' (pre-existing vendor-check semantics, Rent settled $0 + $175 pending). Order note line renders correctly. Confirm this is intended.", "affected_selectors": ["flow-duesr-went-2026-10-30-290b8b81"]}
+    ],
+    "design_issues": [
+      {"screen": "OrderWarning compare table", "issues": ["Wide 3-column table with 'You placed' and 'Normal order' far apart on desktop (full width); consider narrower max-width so columns are easy to compare."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "SA short note (<5 letters) must not count as a reason: keep waterfall_break open (backend) and don't send order_note unless letters>=5 (frontend), or disable submit when SA typed a partial note",
+    "Align UI 'Normal order' (LOC capped by ledger owed) with backend waterfall.expected (uses need.loan uncapped) so audit normal_order matches what staff saw",
+    "Confirm 'Awaiting employer · will go to' wording is intended for staff-logged paychecks with vendor_status waiting"
+  ],
+  "critical_code_review_comments": [
+    "StaffLogPaycheck.jsx L123 sends order_note whenever skipped && orderNote.trim(), regardless of noteOk",
+    "Paycheck Review Approve note (PaychecksTab fin-paycheck-verify-note-*) NOT tested in UI this iteration"
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend only; 1 API spot-check found SA short-note bug)", "frontend": "100% of requested checks (7/7)"},
+  "seed_data_creation": "Created re_residents doc id test-ooo-ui-0001 (TEST OrderUI, active, not flagged is_test - it now shows 'No PACT Life Pass PIN' in Problems Inbox). One UI paycheck left in place: 290b8b81-ac12-44f1-a6b8-caa1e9ca87c2 (TEST UI $500, 2026-10-24..30, Rent 175 / Cash 325, note 'Resident asked rent first'). Two API spot-check paychecks (TEST UI2/UI3) were deleted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login /admin/login staff, qa.sa@theexchangealliance.org PIN 246810. Open /admin/w/campus_residents, check show-test-accounts, search OrderUI, click campus-resident-row-test-ooo-ui-0001, resident-card-financial, financial-card-log (log form) or financial-card-weeks (week board). Problems inbox: /admin/w/ops_problems, problem-notice-<paycheckId>. Duplicate guard is same employer+amount+week, so use new employer names for retests.",
+  "rca of the issue": "SA short note: backend paychecks.py only enforces letters>=5 for non-super-admins, then unconditionally records skip_note as note/reviewed (record_skip), so any non-empty SA text marks it reviewed."
+}
