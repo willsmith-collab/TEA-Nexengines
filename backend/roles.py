@@ -45,6 +45,8 @@ def _catalog() -> dict:
 
 async def apply_staff_role(db, user: dict) -> dict:
     """Merge the user's role into their effective permissions and visible cards (super admins always see everything)."""
+    if user.get("role") == "partner_user" and user.get("vendor_id"):
+        return await apply_vendor_desk(db, user)
     if user.get("role") == "partner_user":
         return await apply_partner_desk(db, user)
     role = user.get("role_id") and await db[COLL].find_one({"id": user["role_id"], "audience": "staff"}, {"_id": 0})
@@ -231,6 +233,30 @@ def partner_path_ok(path: str, user: dict, method: str = "GET") -> bool:
 
 
 DEFAULT_PARTNER_CARDS = ["cap_00", "cap_sch_01", "cap_doc_center", "cap_re_intake", "cap_par_06"]  # Campus Resident, Calendar, Documents, Intake (referral questionnaire), Partner Memos
+
+
+async def vendor_desk_user(db, vendor: dict) -> dict:
+    """The TEA-desktop account behind a Contract Vendor (partner-level restrictions; only the platform cards a super admin granted)."""
+    uid = f"cv-{vendor['id']}"
+    await db.users.update_one({"id": uid}, {"$set": {"email": f"{vendor['id']}@vendor.desk", "name": vendor.get("name") or vendor.get("company") or "Contract Vendor",
+                                                    "role": "partner_user", "vendor_id": vendor["id"], "partner_id": None,
+                                                    "status": "active" if vendor.get("status") == "active" else "disabled"},
+                                           "$setOnInsert": {"created_at": _now(), "password_hash": None, "staff_permissions": []}}, upsert=True)
+    return await db.users.find_one({"id": uid}, {"_id": 0, "password_hash": 0})
+
+
+def vendor_access(user: dict) -> dict:
+    import card_access as ca  # noqa: PLC0415
+    return {c: lv for c, lv in (user.get("card_access") or {}).items() if c not in ca.SA_ONLY}
+
+
+async def apply_vendor_desk(db, user: dict) -> dict:
+    v = await db.cv_vendors.find_one({"id": user.get("vendor_id")}, {"_id": 0, "status": 1, "name": 1, "company": 1, "resident_ids": 1})
+    if not v or v.get("status") != "active":
+        raise HTTPException(status_code=401, detail="Your vendor account is not active")
+    access = vendor_access(user)
+    return {**user, "staff_permissions": [], "partner_permissions": [], "allowed_resident_ids": v.get("resident_ids") or [], "role_title": "Contract Vendor",
+            "partner_name": v.get("company") or v.get("name"), "partner_type": "contract_vendor", "card_access": access, "visible_cards": sorted(access)}
 
 
 async def partner_desk_user(db, partner: dict) -> dict:

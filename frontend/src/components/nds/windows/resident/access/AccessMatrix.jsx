@@ -17,13 +17,13 @@ function Group({ title, list, kind, sel, pick }) {
         <li key={p.id}><button type="button" onClick={() => pick(kind, p.id)} data-testid={`am-person-${kind}-${p.id}`}
           className={`w-full text-left px-2.5 py-1.5 rounded-sm text-sm transition-colors ${sel?.id === p.id ? "bg-nex-gold/10 text-nex-gold" : "text-nex-silver hover:bg-white/5"}`}>
           <div className="truncate">{p.name}</div>
-          <div className="text-[10px] text-nex-muted">{kind === "staff" ? (p.is_super_admin ? "Super admin" : "Staff") : `${pretty(p.type)} · ${pretty(p.status)}`}</div>
+          <div className="text-[10px] text-nex-muted">{kind === "staff" ? (p.is_super_admin ? "Super admin" : "Staff") : kind === "vendor" ? `${p.company || "Contract vendor"} · ${pretty(p.status)}` : `${pretty(p.type)} · ${pretty(p.status)}`}</div>
         </button></li>))}</ul></div>
   );
 }
 
 function People({ people, sel, pick }) {
-  return <div data-testid="am-people" className="space-y-4"><Group title="Staff" list={people.staff} kind="staff" sel={sel} pick={pick} /><Group title="Partners" list={people.partners} kind="partner" sel={sel} pick={pick} /></div>;
+  return <div data-testid="am-people" className="space-y-4"><Group title="Staff" list={people.staff} kind="staff" sel={sel} pick={pick} /><Group title="Partners" list={people.partners} kind="partner" sel={sel} pick={pick} /><Group title="Contract Vendors" list={people.vendors || []} kind="vendor" sel={sel} pick={pick} /></div>;
 }
 
 const roleMap = (r) => r.card_access || Object.fromEntries((r.cards || []).map((c) => [c, "view"]));
@@ -44,7 +44,7 @@ export function AccessMatrix() {
     setSel({ kind, id }); setPerson(null); setError(null); setCopy("");
     apiClient.get(`/access/person/${kind}/${id}`).then((r) => { setPerson(r.data); setDraft(r.data.card_access || {}); }).catch((e) => setError(errMsg(e)));
   };
-  const engines = useMemo(() => (cat?.engines || []).map((e) => ({ ...e, cards: e.cards.filter((c) => !(sel?.kind === "partner" && c.sa_only)) })).filter((e) => e.cards.length), [cat, sel]);
+  const engines = useMemo(() => (cat?.engines || []).map((e) => ({ ...e, cards: e.cards.filter((c) => !(c.sa_only && sel?.kind !== "staff")) })).filter((e) => e.cards.length), [cat, sel]);
   const valid = useMemo(() => new Set(engines.flatMap((e) => e.cards.map((c) => c.id))), [engines]);
   const set = (id, lv) => setDraft((d) => { const n = { ...d }; if (lv) n[id] = lv; else delete n[id]; return n; });
   const setMany = (ids, lv, isSee) => setDraft((d) => { const n = { ...d }; ids.forEach((id) => { if (!lv) delete n[id]; else if (isSee) n[id] = n[id] || "view"; else n[id] = lv; }); return n; });
@@ -82,24 +82,24 @@ export function AccessMatrix() {
         <People people={people} sel={sel} pick={pick} />
         <div className="space-y-3 min-w-0">
           <ErrorLine testId="am-error">{error}</ErrorLine>
-          {!sel && <div className="text-sm text-nex-muted" data-testid="am-pick-hint">Pick a staff member or partner to open their access matrix.</div>}
+          {!sel && <div className="text-sm text-nex-muted" data-testid="am-pick-hint">Pick a staff member, partner or contract vendor to open their access matrix.</div>}
           {sel && !person && !error && <div className="text-xs text-nex-muted">Loading…</div>}
           {person && <>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h3 data-testid="am-person-name" className="font-serif text-lg text-slate-100">{person.name}</h3>
-              <span className="text-xs text-nex-muted">{sel.kind === "partner" ? `Partner · ${pretty(person.partner_type)}` : person.is_super_admin ? "Super admin" : "Staff"}</span>
+              <span className="text-xs text-nex-muted">{sel.kind === "partner" ? `Partner · ${pretty(person.partner_type)}` : sel.kind === "vendor" ? "Contract vendor" : person.is_super_admin ? "Super admin" : "Staff"}</span>
               <span data-testid="am-last-changed" className="text-[11px] text-nex-muted ml-auto">{person.last_changed ? `Last changed by ${person.last_changed.by?.name || "—"} · ${fmtDateTime(person.last_changed.at)}` : "Never changed"}</span>
             </div>
             {person.is_super_admin ? <div data-testid="am-super-admin" className="text-sm text-emerald-300 border border-emerald-400/20 bg-emerald-500/5 rounded-sm px-3 py-2">Super admin — always has full access to every card. This can't be changed, so nobody can be locked out.</div> : <>
-              {sel.kind === "partner" && <div className="text-xs text-nex-muted">Cards only decide what they can open and edit. They still only see their assigned residents.</div>}
+              {sel.kind !== "staff" && <div className="text-xs text-nex-muted">Cards only decide what they can open and edit. They still only see their assigned residents.</div>}
               <div className="flex flex-wrap items-center gap-2">
                 <select value={copy} onChange={(e) => doCopy(e.target.value)} data-testid="am-copy-from" className={selCls} aria-label="Copy from">
                   <option value="">Copy from…</option>
                   <optgroup label="People">{others.map(([k, p]) => <option key={p.id} value={`${k}:${p.id}`}>{p.name} ({k})</option>)}</optgroup>
                   {roles.length > 0 && <optgroup label="Roles">{roles.map((r) => <option key={r.id} value={`role:${r.id}`}>{r.title}</option>)}</optgroup>}
                 </select>
-                <input value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} placeholder="Role name" data-testid="am-role-title" className={`${inputCls} !w-40 py-1.5`} />
-                <button type="button" disabled={!roleTitle.trim() || busy} onClick={saveRole} data-testid="am-save-role" className={`${btn} border-white/20 text-nex-silver hover:bg-white/5`}>Save as role</button>
+                {sel.kind !== "vendor" && <><input value={roleTitle} onChange={(e) => setRoleTitle(e.target.value)} placeholder="Role name" data-testid="am-role-title" className={`${inputCls} !w-40 py-1.5`} />
+                <button type="button" disabled={!roleTitle.trim() || busy} onClick={saveRole} data-testid="am-save-role" className={`${btn} border-white/20 text-nex-silver hover:bg-white/5`}>Save as role</button></>}
                 <button type="button" disabled={!dirty || busy} onClick={() => setDraft(person.card_access || {})} data-testid="am-reset" className={`${btn} border-white/20 text-nex-muted hover:bg-white/5 ml-auto`}>Undo</button>
                 <button type="button" disabled={!dirty || busy} onClick={save} data-testid="am-save" className={`${btn} border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10`}>{busy ? "Saving…" : "Save"}</button>
               </div>

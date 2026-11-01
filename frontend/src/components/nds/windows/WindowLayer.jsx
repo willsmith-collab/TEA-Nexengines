@@ -6,6 +6,7 @@
 import React from "react";
 import { Maximize2, X } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
+import { setPresenceSection } from "@/lib/presence";
 import FloatingWindow from "@/components/nds/windows/FloatingWindow";
 import { CardAccessGate } from "@/components/nds/windows/CardAccessGate";
 import CompactWindow from "@/components/nds/windows/CompactWindow";
@@ -207,6 +208,8 @@ export default function WindowLayer() {
   const open = windows.filter((w) => !w.minimized);
   const minimized = windows.filter((w) => w.minimized);
   usePublishWindows(open.map((w) => ({ id: w.id, kind: w.kind, title: titleFor(w), z: w.z, payload: w.payload })));
+  const topTitle = open.length ? titleFor(open.reduce((a, b) => (b.z > a.z ? b : a))) : "Desktop";
+  React.useEffect(() => { setPresenceSection(topTitle); }, [topTitle]);
 
   if (compact) {
     if (!windows.length) return null;

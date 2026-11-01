@@ -3295,6 +3295,8 @@ _login_pin_router = build_login_pin_router(db, get_current_user, hash_password, 
 api.include_router(_login_pin_router)  # /api/accounts/login-pin
 from vendor_portal import build as build_vendor_router, startup as _cv_startup  # noqa: E402
 api.include_router(build_vendor_router(db, get_current_user, sms_engine, _login_pin_router))  # /api/cv/*
+from presence import build as build_presence, startup as _presence_startup  # noqa: E402
+api.include_router(build_presence(db, get_current_user, require_super_admin))  # /api/presence
 
 # Super-Admin inline content editing (public reads · SA writes)
 from content_labels import build_content_router
@@ -3324,6 +3326,7 @@ api.include_router(_lp_pin.build(db, get_current_user, hash_password, verify_pas
 async def _resident_engine_startup():
     await _re_startup(db)
     await _cv_startup(db)
+    await _presence_startup(db)
     await seed_platform_settings(db)
 
 # Finance Engine — clean fin_* collections (/api/fin/*)

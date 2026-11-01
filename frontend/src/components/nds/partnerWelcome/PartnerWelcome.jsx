@@ -108,7 +108,7 @@ export const openPartnerWelcome = () => window.dispatchEvent(new Event("tea:part
 /** Partners on the desk: blocks the desktop until the welcome is watched once; replay via openPartnerWelcome(). */
 export function PartnerWelcomeGate({ user }) {
   const [mode, setMode] = useState(null);
-  const isPartner = user?.role === "partner_user";
+  const isPartner = user?.role === "partner_user" && !!user?.partner_id;
   useEffect(() => {
     if (!isPartner) return undefined;
     apiClient.get("/partner-welcome").then((r) => !r.data.seen && setMode("first")).catch(() => {});

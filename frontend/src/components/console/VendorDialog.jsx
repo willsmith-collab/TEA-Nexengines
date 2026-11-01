@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { Save, Search } from "lucide-react";
 import { toast } from "sonner";
-import { apiClient, formatApiError } from "@/lib/auth";
+import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import { Btn, Field, Modal, inputCls } from "./kit";
+import { VendorCards } from "./VendorCards";
 
 const pinOnly = (v) => v.replace(/\D/g, "").slice(0, 6);
 
@@ -29,6 +30,9 @@ const ResidentPicker = ({ value, onChange }) => {
 /** Invite (new) or edit a Contract Vendor. Invite sets the PIN through the shared Set login & PIN function and texts sign-in steps. */
 export const VendorDialog = ({ vendor, onClose, onSaved }) => {
   const isNew = !vendor;
+  const { user } = useAuth();
+  const isSa = user?.role === "super_admin";
+  const [cards, setCards] = useState(() => ({ portal: vendor?.portal_cards || ["workers", "docs"], access: null, orig: null }));
   const [f, setF] = useState(() => ({ name: vendor?.name || "", company: vendor?.company || "", phone: "", email: vendor?.email || "", pin: "", pin2: "",
     status: vendor?.status || "active", resident_ids: (vendor?.residents || []).map((r) => r.id) }));
   const [busy, setBusy] = useState(false);
@@ -41,7 +45,11 @@ export const VendorDialog = ({ vendor, onClose, onSaved }) => {
         const { data } = await apiClient.post("/cv/admin/vendors", { name: f.name, company: f.company, phone: f.phone, email: f.email, pin: f.pin, pin_confirm: f.pin2, resident_ids: f.resident_ids, portal_url: window.location.origin });
         toast.success(data.sms_status === "sent" ? "Vendor added · sign-in steps texted" : `Vendor added · text not sent (${String(data.sms_status).replace(/_/g, " ")})`);
       } else {
-        await apiClient.patch(`/cv/admin/vendors/${vendor.id}`, { name: f.name, company: f.company, email: f.email, status: f.status, resident_ids: f.resident_ids });
+        await apiClient.patch(`/cv/admin/vendors/${vendor.id}`, { name: f.name, company: f.company, email: f.email, status: f.status, resident_ids: f.resident_ids,
+          ...(isSa ? { portal_cards: cards.portal } : {}) });
+        if (isSa && cards.access && JSON.stringify(Object.entries(cards.access).sort()) !== JSON.stringify(Object.entries(cards.orig || {}).sort())) {
+          await apiClient.put(`/access/person/vendor/${vendor.id}`, { card_access: cards.access });
+        }
         toast.success("Vendor saved");
       }
       onSaved(); onClose();
@@ -61,6 +69,7 @@ export const VendorDialog = ({ vendor, onClose, onSaved }) => {
         </div>
         {isNew && f.pin2.length === 6 && f.pin !== f.pin2 && <p className="text-xs text-red-300" data-testid="cv-pin-mismatch">The two PINs don't match.</p>}
         <Field label="Assigned residents (their workers)"><ResidentPicker value={f.resident_ids} onChange={(v) => setF({ ...f, resident_ids: v })} /></Field>
+        {!isNew && isSa && <Field label="Cards this vendor can use (Super Admin)"><VendorCards vendorId={vendor.id} value={cards} onChange={setCards} /></Field>}
         {isNew && <p className="text-[11px] text-white/50">We text them the portal link, their mobile number and this PIN. The PIN is never shown again or kept in plain text.</p>}
         <div className="flex justify-end gap-2">
           <Btn tone="muted" data-testid="cv-cancel" onClick={onClose}>Cancel</Btn>

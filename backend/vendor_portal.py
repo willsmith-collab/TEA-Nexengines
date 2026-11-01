@@ -17,6 +17,17 @@ from resident_engine.portal import _hash
 V, SESS, HOURS, INV = "cv_vendors", "cv_sessions", "cv_hours", "cv_invoices"
 AUD = "contract_vendor"
 PERM = "manage_contract_vendors"
+PORTAL_CARDS = {"workers": "My workers", "hours": "Hours", "invoices": "Invoices", "messages": "Memos", "docs": "Agreements"}
+PORTAL_DEFAULT = ["workers", "docs"]
+
+
+def portal_cards(v: dict) -> list:
+    return v["portal_cards"] if v.get("portal_cards") is not None else list(PORTAL_DEFAULT)
+
+
+def need(v: dict, *cards: str) -> None:
+    if not set(cards) & set(portal_cards(v)):
+        raise HTTPException(status_code=403, detail="This card isn't turned on for your account")
 SAFE_RES = {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "status": 1, "current_phase": 1, "intake_date": 1,
             "email": 1, "mobile_phone_enc": 1, "housing": 1, "case_manager": 1, "platform_id": 1}
 
@@ -91,6 +102,7 @@ class EditIn(BaseModel):
     email: Optional[str] = None
     status: Optional[str] = None
     resident_ids: Optional[List[str]] = None
+    portal_cards: Optional[List[str]] = None
 
 
 class ReviewIn(BaseModel):
@@ -167,7 +179,7 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
         return {**{k: x for k, x in v.items() if k not in ("pin_hash", "mobile_phone_enc", "mobile_phone_hash")}, **pin_status(AUD, v),
                 "phone": decrypt(v["mobile_phone_enc"]) if v.get("mobile_phone_enc") else None,
                 "residents": [{"id": i, "name": nm.get(i, "Removed resident")} for i in v.get("resident_ids") or []],
-                "docs_waiting": waiting, "chip": chip(v, waiting)}
+                "docs_waiting": waiting, "chip": chip(v, waiting), "portal_cards": portal_cards(v)}
 
     async def clean_residents(ids: list) -> list:
         ids = list(dict.fromkeys(ids))
@@ -230,6 +242,15 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
             upd["email"] = upd["email"].lower()
         if body.resident_ids is not None:
             upd["resident_ids"] = await clean_residents(body.resident_ids)
+        if body.portal_cards is not None:
+            if user.get("role") != "super_admin":
+                raise HTTPException(status_code=403, detail="Only a Super Admin can change a vendor's cards")
+            bad = [c for c in body.portal_cards if c not in PORTAL_CARDS]
+            if bad:
+                raise HTTPException(status_code=422, detail=f"Unknown card: {bad[0]}")
+            upd["portal_cards"] = [c for c in PORTAL_CARDS if c in body.portal_cards]
+        if "status" in upd:
+            await db.users.update_one({"id": f"cv-{vid}"}, {"$set": {"status": "active" if upd["status"] == "active" else "disabled"}})
         if upd.get("status") == "inactive":
             await db[SESS].update_many({"vendor_id": vid, "revoked_at": None}, {"$set": {"revoked_at": _now()}})
         await db[V].update_one({"id": vid}, {"$set": {**upd, "updated_at": _now()}})
@@ -292,7 +313,25 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
         waiting = await docs_waiting(db, v["id"])
         return {"vendor": {k: v.get(k) for k in ("id", "name", "company", "email", "fin_vendor_id", "onboarded_at")},
                 "onboarded": bool(v.get("onboarded_at")), "docs_waiting": waiting, "residents": len(v.get("resident_ids") or []),
-                "ready": bool(v.get("onboarded_at")) and not waiting}
+                "ready": bool(v.get("onboarded_at")) and not waiting, "portal_cards": portal_cards(v), "platform_cards": await platform_cards(v)}
+
+    async def platform_cards(v: dict) -> list:
+        import card_access as ca  # noqa: PLC0415
+        from roles import vendor_access  # noqa: PLC0415
+        u = await db.users.find_one({"id": f"cv-{v['id']}"}, {"_id": 0, "card_access": 1}) or {}
+        access = vendor_access(u)
+        return [{"id": c["id"], "label": c["label"], "level": access[c["id"]]} for c in await ca.all_cards(db) if c["id"] in access]
+
+    @r.post("/portal/desk")
+    async def desk(v=Depends(me_dep)):
+        """Sign the vendor into the TEA desktop, where they see only the platform cards a super admin granted them."""
+        from roles import vendor_desk_user  # noqa: PLC0415
+        from server import create_access_token  # noqa: PLC0415
+        await gate(v)
+        if not await platform_cards(v):
+            raise HTTPException(status_code=403, detail="No platform cards are turned on for your account")
+        u = await vendor_desk_user(db, v)
+        return {"token": create_access_token(u["id"], u["email"])}
 
     @r.post("/portal/onboard")
     async def onboard(body: OnboardIn, v=Depends(me_dep)):
@@ -321,12 +360,14 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
 
     @r.get("/portal/residents")
     async def my_residents(v=Depends(me_dep)):
+        need(v, "workers", "hours", "invoices", "messages")
         await gate(v)
         ids = (await db[V].find_one({"id": v["id"]}, {"_id": 0, "resident_ids": 1}) or {}).get("resident_ids") or []
         return {"residents": [await card(x) async for x in db.re_residents.find({"id": {"$in": ids}}, SAFE_RES).sort("last_name", 1)]}
 
     @r.get("/portal/residents/{rid}")
     async def one_resident(rid: str, v=Depends(me_dep)):
+        need(v, "workers")
         x = await mine(v, rid)
         v2 = await db.re_intake.find_one({"resident_id": rid, "schema_version": 2}, {"_id": 0, "sections.personal": 1, "sections.employment": 1}) or {}
         per = (v2.get("sections") or {}).get("personal") or {}
@@ -335,11 +376,13 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
 
     @r.get("/portal/hours")
     async def my_hours(v=Depends(me_dep)):
+        need(v, "hours")
         await gate(v)
         return {"hours": await db[HOURS].find({"vendor_id": v["id"]}, {"_id": 0}).sort("date", -1).to_list(500)}
 
     @r.post("/portal/hours", status_code=201)
     async def log_hours(body: HoursIn, v=Depends(me_dep)):
+        need(v, "hours")
         res = await mine(v, body.resident_id)
         doc = {"id": new_id(), "vendor_id": v["id"], "vendor_name": v.get("name"), "company": v.get("company"), "resident_id": res["id"], "resident_name": rname(res),
                "date": body.date[:10], "hours": round(body.hours, 2), "notes": body.notes.strip(), "status": "submitted", "created_at": _now()}
@@ -348,11 +391,13 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
 
     @r.get("/portal/invoices")
     async def my_invoices(v=Depends(me_dep)):
+        need(v, "invoices")
         await gate(v)
         return {"invoices": await db[INV].find({"vendor_id": v["id"]}, {"_id": 0}).sort("created_at", -1).to_list(500)}
 
     @r.post("/portal/invoices", status_code=201)
     async def submit_invoice(body: InvoiceIn, v=Depends(me_dep)):
+        need(v, "invoices")
         res = await mine(v, body.resident_id)
         if body.period_end[:10] < body.period_start[:10]:
             raise HTTPException(status_code=422, detail="The period ends before it starts")
@@ -369,12 +414,14 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
 
     @r.get("/portal/memos")
     async def my_memos(resident_id: str = "", v=Depends(me_dep)):
+        need(v, "messages")
         await gate(v)
         flt = {"vendor.id": v["id"], "status": "open", **({"resident_id": resident_id} if resident_id else {})}
         return {"memos": await db.re_memos.find(flt, {"_id": 0, "sms": 0, "staff_seen": 0}).sort("created_at", -1).to_list(200)}
 
     @r.post("/portal/memos", status_code=201)
     async def new_memo(body: MemoIn, v=Depends(me_dep)):
+        need(v, "messages")
         res = await mine(v, body.resident_id)
         ts = _now()
         author = {"id": v["id"], "name": f"{v.get('name')} ({v.get('company')})"}
@@ -387,6 +434,7 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
 
     @r.post("/portal/memos/{mid}/replies", status_code=201)
     async def reply(mid: str, body: ReplyIn, v=Depends(me_dep)):
+        need(v, "messages")
         m = await db.re_memos.find_one({"id": mid, "vendor.id": v["id"]}, {"_id": 0})
         if not m:
             raise HTTPException(status_code=404, detail="Memo not found")

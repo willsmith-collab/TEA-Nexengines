@@ -7,7 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 import card_access as ca
-from roles import COLL as ROLES, DEFAULT_PARTNER_CARDS, apply_partner_desk, apply_staff_role, legacy_staff, partner_desk_user, resolve_access
+from roles import COLL as ROLES, DEFAULT_PARTNER_CARDS, apply_partner_desk, apply_staff_role, legacy_staff, partner_desk_user, resolve_access, vendor_access, vendor_desk_user
+
+Kind = Literal["staff", "partner", "vendor"]
 
 MIG = "card_access_v1"
 ENGINE_LABEL = {"all_engines": "Platform / Desk", "system_console": "Platform / Desk · System Console"}
@@ -39,8 +41,19 @@ async def _partner_people(db) -> list:
             async for p in db.par_partners.find({"status": {"$nin": ["voided", "archived"]}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "email": 1, "type": 1, "status": 1, "role_id": 1}).sort("first_name", 1)]
 
 
+async def _vendor_people(db) -> list:
+    return [{"kind": "vendor", "id": v["id"], "name": v.get("name") or v.get("company"), "company": v.get("company"), "status": v.get("status"), "type": "contract_vendor"}
+            async for v in db.cv_vendors.find({}, {"_id": 0, "id": 1, "name": 1, "company": 1, "status": 1}).sort("name", 1)]
+
+
 async def _effective(db, kind: str, pid: str) -> tuple:
-    """(desk user doc, effective user with card_access, partner doc or None)."""
+    """(desk user doc, effective user with card_access, partner/vendor doc or None)."""
+    if kind == "vendor":
+        v = await db.cv_vendors.find_one({"id": pid}, {"_id": 0, "pin_hash": 0})
+        if not v:
+            raise HTTPException(status_code=404, detail="Vendor not found")
+        u = await db.users.find_one({"id": f"cv-{pid}"}, {"_id": 0, "password_hash": 0}) or {"id": f"cv-{pid}", "role": "partner_user", "vendor_id": pid}
+        return u, {**u, "card_access": vendor_access(u), "partner_name": v.get("name") or v.get("company")}, v
     if kind == "staff":
         u = await db.users.find_one({"id": pid, "role": {"$ne": "partner_user"}}, {"_id": 0, "password_hash": 0, "pin_hash": 0})
         if not u:
@@ -111,29 +124,31 @@ def build(db, get_user) -> APIRouter:
     @r.get("/people")
     async def people(user=Depends(get_user)):
         sa(user)
-        return {"staff": await _staff_people(db), "partners": await _partner_people(db),
+        return {"staff": await _staff_people(db), "partners": await _partner_people(db), "vendors": await _vendor_people(db),
                 "roles": await db[ROLES].find({}, {"_id": 0, "id": 1, "title": 1, "audience": 1, "card_access": 1, "cards": 1}).sort("title", 1).to_list(200)}
 
     @r.get("/person/{kind}/{pid}")
-    async def person(kind: Literal["staff", "partner"], pid: str, user=Depends(get_user)):
+    async def person(kind: Kind, pid: str, user=Depends(get_user)):
         sa(user)
         u, eff, p = await _effective(db, kind, pid)
         is_sa = u.get("role") == "super_admin"
-        return {"kind": kind, "id": pid, "name": (eff.get("partner_name") or u.get("name")) if kind == "partner" else u.get("name"),
+        return {"kind": kind, "id": pid, "name": (eff.get("partner_name") or u.get("name")) if kind != "staff" else u.get("name"),
                 "is_super_admin": is_sa, "card_access": None if is_sa else eff.get("card_access") or {},
                 "source": "own" if u.get("card_access") is not None else "role/derived", "last_changed": u.get("card_access_updated"),
                 "partner_type": (p or {}).get("type"), "partner_status": (p or {}).get("status")}
 
     @r.put("/person/{kind}/{pid}")
-    async def save(kind: Literal["staff", "partner"], pid: str, body: AccessIn, user=Depends(get_user)):
+    async def save(kind: Kind, pid: str, body: AccessIn, user=Depends(get_user)):
         sa(user)
         u, eff, p = await _effective(db, kind, pid)
         if u.get("role") == "super_admin":
             raise HTTPException(status_code=422, detail="Super admins always keep full access, so their matrix can't be changed")
         valid = {c["id"] for c in await ca.all_cards(db)}
-        new = ca.clean(body.card_access, valid, kind == "partner")
+        new = ca.clean(body.card_access, valid, kind != "staff")
         old = eff.get("card_access") or {}
-        if kind == "partner" and p.get("status") == "active":
+        if kind == "vendor":
+            u = await vendor_desk_user(db, p)
+        elif kind == "partner" and p.get("status") == "active":
             u = await partner_desk_user(db, p)
         elif kind == "partner":
             await db.users.update_one({"id": u["id"]}, {"$set": {"role": "partner_user", "partner_id": pid, "email": f"{pid}@partner.desk",

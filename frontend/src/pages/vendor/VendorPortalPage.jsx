@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, Users, Clock, Receipt, MessageSquare, FileSignature } from "lucide-react";
+import { LogOut, Users, Clock, Receipt, MessageSquare, FileSignature, LayoutGrid } from "lucide-react";
+import { setPresenceSection } from "@/lib/presence";
+import { PlatformTab } from "@/components/vendor/PlatformTab";
 import { TeaLogo } from "@/components/TeaLogo";
 import { SignList } from "@/components/docs/SignList";
 import { vendorDocsApi } from "@/lib/docsApi";
@@ -10,15 +12,19 @@ import { WorkerDetail, WorkerList } from "@/components/vendor/Workers";
 import { HoursTab, InvoicesTab } from "@/components/vendor/HoursInvoices";
 import { MessagesTab } from "@/components/vendor/Messages";
 
-const TABS = [["workers", "My workers", Users], ["hours", "Hours", Clock], ["invoices", "Invoices", Receipt], ["messages", "Memos", MessageSquare], ["docs", "Agreements", FileSignature]];
+const TABS = [["workers", "My workers", Users], ["hours", "Hours", Clock], ["invoices", "Invoices", Receipt], ["messages", "Memos", MessageSquare], ["docs", "Agreements", FileSignature], ["platform", "Platform", LayoutGrid]];
+const NEEDS_WORKERS = ["workers", "hours", "invoices", "messages"];
 
 const Body = ({ me, reload }) => {
-  const [tab, setTab] = useState("workers");
+  const tabs = TABS.filter(([k]) => (k === "platform" ? (me.platform_cards || []).length > 0 : (me.portal_cards || []).includes(k)));
+  const [tab, setTab] = useState(tabs[0]?.[0] || "");
   const [open, setOpen] = useState(null);
   const [to, setTo] = useState("");
   const [workers, setWorkers] = useState([]);
   const onCount = useCallback((n) => { if (n === 0) reload(); }, [reload]);
-  useEffect(() => { if (me.ready) cvApi.get("/residents").then((d) => setWorkers(d.residents)).catch(() => {}); }, [me.ready]);
+  const loadWorkers = me.ready && (me.portal_cards || []).some((k) => NEEDS_WORKERS.includes(k));
+  useEffect(() => { if (loadWorkers) cvApi.get("/residents").then((d) => setWorkers(d.residents)).catch(() => {}); }, [loadWorkers]);
+  useEffect(() => { setPresenceSection(!me.onboarded ? "Business details" : !me.ready ? "Signing agreements" : (TABS.find(([k]) => k === tab) || [])[1]); }, [tab, me.onboarded, me.ready]);
   if (!me.onboarded) return <VendorOnboard me={me} onDone={reload} />;
   if (!me.ready) return (
     <div className="space-y-4" data-testid="vendor-docs-gate">
@@ -31,7 +37,7 @@ const Body = ({ me, reload }) => {
   return (
     <div className="space-y-6">
       <nav className="flex flex-wrap gap-2" data-testid="vendor-tabs">
-        {TABS.map(([k, l, Icon]) => (
+        {tabs.map(([k, l, Icon]) => (
           <button key={k} type="button" onClick={() => { setTab(k); setOpen(null); }} data-testid={`vendor-tab-${k}`}
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm border transition-colors ${tab === k ? "bg-[#d4a017] text-black border-[#d4a017]" : "border-white/15 text-white/70 hover:text-white"}`}><Icon className="h-4 w-4" /> {l}</button>))}
       </nav>
@@ -40,6 +46,8 @@ const Body = ({ me, reload }) => {
       {tab === "invoices" && <InvoicesTab workers={workers} />}
       {tab === "messages" && <MessagesTab workers={workers} to={to} />}
       {tab === "docs" && <SignList api={vendorDocsApi} base="/vendor" prefix="vendor-docs" />}
+      {tab === "platform" && <PlatformTab cards={me.platform_cards} />}
+      {!tabs.length && <div className="text-sm text-white/60" data-testid="vendor-no-cards">No cards are turned on for your account yet. Contact TEA staff.</div>}
     </div>
   );
 };

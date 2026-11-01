@@ -76,6 +76,8 @@ import ShareLinkPage from "@/pages/ShareLinkPage";
 import DemoPreviewPage from "@/pages/DemoPreviewPage";
 
 import { AuthProvider, ProtectedRoute } from "@/lib/auth";
+import { PresencePinger } from "@/lib/presence";
+import LiveUsersPage from "@/pages/admin/LiveUsersPage";
 import { AllyContextProvider } from "@/lib/allyContext";
 import AllyOS from "@/components/ally/AllyOS";
 import { DynamicEngineProvider } from "@/lib/dynamicEngine";
@@ -188,6 +190,7 @@ const AppRoutes = () => {
           <Route path="/vendor/login" element={<VendorLoginPage />} />
           <Route path="/vendor" element={<VendorPortalPage />} />
           <Route path="/admin/contract-vendors" element={<ProtectedRoute><ContractVendorsPage /></ProtectedRoute>} />
+          <Route path="/admin/live-users" element={<ProtectedRoute><LiveUsersPage /></ProtectedRoute>} />
           <Route path="/consent/:token" element={<ConsentPage />} />
           <Route path="/welcome/:token" element={<ProspectWelcomePage />} />
           <Route path="/partner/set-pin" element={<PartnerSetPinPage />} />
@@ -227,6 +230,7 @@ function App() {
           <ScrollToTop />
           <AllyContextProvider>
             <AppRoutes />
+            <PresencePinger />
             <AllyOS />
           </AllyContextProvider>
           <Toaster
