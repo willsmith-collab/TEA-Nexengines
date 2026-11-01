@@ -1220,3 +1220,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Commercial: music lowered (0.6 normal, 0.22 under voiceover) and remixed; network scene center circle replaced with the TEA emblem.
 - ledger_map(): paycheck rows filed under pc_week() (fallback: earliest ledger row) so the weekly board, Fix it with me link and undo-selflog plan() agree.
 - Self-log root cause: Paychecks Owed (invoice line -> paycheck) never set invoice_id, so invoice-made paychecks looked like self-logs. Now sets invoice_id + invoice_line_id; startup link_invoice_paychecks() backfills existing ones from source_info; selflog_undo.hand_logged() excludes invoice-made and statement-imported paychecks from candidates/plan.
+
+## 2026-06 — Memo Assist (talk + AI wording fix)
+- Every memo box (staff Memo Board compose + reply, Partner Memos compose + thread reply, vendor Memos compose + reply, resident portal new memo + reply) has Talk (mic -> OpenAI whisper-1 -> text appended) and Fix wording (Claude, grammar/wording only, facts kept) with a Use it / Keep mine preview.
+- Backend memo_assist.py: POST /api/memo-assist/transcribe (multipart audio), POST /api/memo-assist/polish; auth via presence.identify (desk JWT, cv_, rp_); 200 calls/person/day; log in sys_memo_assist. Frontend components/memo/MemoAssist.jsx.
+- Tested: iteration_283 (backend 100%; resident link-mode token + portal reply box fixed after).

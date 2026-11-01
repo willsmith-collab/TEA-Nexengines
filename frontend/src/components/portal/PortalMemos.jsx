@@ -31,6 +31,7 @@ const PortalMemo = ({ m, token, onDone }) => {
         <button type="button" disabled={busy || !reply.trim()} onClick={send} data-testid={`portal-memo-reply-send-${m.id}`}
           className="rounded-full bg-amber-300 text-black px-4 text-sm font-semibold disabled:opacity-40 transition-opacity">Reply</button>
       </div>
+      <MemoAssist value={reply} onChange={setReply} id={`portal-memo-reply-${m.id}`} />
       {err && <p data-testid={`portal-memo-error-${m.id}`} className="text-xs text-red-300">{err}</p>}
     </div>
   );

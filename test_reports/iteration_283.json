@@ -1,0 +1,40 @@
+{
+  "summary": "Tested Memo Assist (Talk + Fix wording) on the backend and in the UI. Backend: 16 of 16 pytest checks pass. Polish fixes the wording and keeps the facts (7:15 / Tuesday / Friday) for staff JWT, vendor cv_ and resident rp_ tokens. Text that is already correct returns changed:false. Missing or bad tokens return 401. Blank text and text over 4000 characters return 422. Transcribe works for all 3 token types; empty audio or a missing 'audio' field returns 422. [STAFF: confirm ...] placeholders survive polish, and a prompt-injection test was only grammar-fixed, not followed. Frontend: the assist row works on staff Memo Board compose and reply, Partner Memos compose and thread reply, vendor Memos compose and reply, and resident portal new memo when the resident is signed in. Fix wording is disabled when the box is empty. The preview keeps the facts. 'Use it' replaces the box text, 'Keep mine' keeps the original, and correct text shows the 'Looks good — nothing to fix' toast. Talk with fake media flags shows 'Stop · 3s', disables Fix wording while recording, shows 'Writing it out…' and then appends to the existing text. Sending memos and replies still works on staff, partner and vendor screens (no regressions). One real bug: on the resident portal opened through a magic link (?token=rp_...), Fix wording and Talk return 401.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/memo-assist/polish", "issue": "Body validation runs before the auth check, so blank text with no auth returns 422 instead of 401. Cosmetic."},
+      {"endpoint": "POST /api/memo-assist/transcribe", "issue": "Whisper returns made-up text for audio that has no speech: a 2s sine tone or the fake mic gave 'You', which got appended to the memo box. Consider dropping common filler outputs ('You', 'Thank you.', 'Thanks for watching') for very short or silent clips."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MemoAssist on resident portal (link mode)", "issue": "When the portal is opened via /portal/resident?token=rp_..., the token is never written to localStorage. tokenFor('/portal/resident') reads localStorage 'tea_resident_token', so it sends 'Bearer null', and POST /api/memo-assist/polish (and /transcribe) returns 401 'Invalid token'. Only a short error toast shows and no preview appears. It works only after a PIN sign-in. Fix: pass the token into MemoAssist (PortalMemos already has a `token` prop), or have tokenFor fall back to new URLSearchParams(location.search).get('token'). The same root cause means PresencePinger never pings for link-mode residents.", "selector": "[data-testid='portal-memo-new-fix']", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Resident portal memo reply", "issue": "The user chose 'every memo box', but the resident portal reply input (portal-memo-reply-<memoId>, a single-line <input>) has no MemoAssist row. Only the new-memo box has it.", "affected_selectors": ["[data-testid^='portal-memo-reply-']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_memo_assist.py", "/app/test_reports/pytest/memo_assist.xml"],
+  "action_items": [
+    "HIGH: Make MemoAssist work in resident portal link mode. Pass the token prop from PortalMemos (or make tokenFor fall back to the URL ?token= value for /portal/resident).",
+    "Add MemoAssist under the resident portal reply box (PortalMemo in PortalMemos.jsx) so every memo box has it.",
+    "Optional: filter Whisper filler outputs for silent or very short audio.",
+    "Optional: in MemoReply, using an AI fix doesn't set ai_assisted. Decide whether the audit should record it.",
+    "Optional: useRecorder doesn't stop the mic stream when the component unmounts (e.g. the window closes while recording). Add a cleanup that calls rec.stop() and stops the tracks."
+  ],
+  "critical_code_review_comments": [
+    "MemoAssist.jsx: auth = tokenFor(window.location.pathname) breaks for the resident magic link because the token lives only in the URL (see ui_bugs).",
+    "MemoAssist.jsx useRecorder: no unmount cleanup, so the MediaRecorder/stream can stay live and the mic indicator stays on if the memo window closes mid-recording.",
+    "MemoAssist: if the user edits the box while the preview is open, 'Use it' silently overwrites those edits with the older suggestion. Minor; could hide the preview when value changes.",
+    "memo_assist.py: good bounds (4000 characters, 24MB, timeouts, 200/day limit, 502 on LLM failure). The polish empty check runs before auth (minor)."
+  ],
+  "updated_files": ["/app/backend/tests/test_memo_assist.py"],
+  "success_rate": {"backend": "100%", "frontend": "90% (all 7 memo boxes work in normal sign-in; resident link-mode fails; portal reply box missing assist)"},
+  "seed_data_creation": "Temporary data, all removed or restored afterwards: TEST_ partner 'test-memo-assist-partner' plus its par_memo deleted; a fake baseline record for test resident 5ce83c84 deleted; welcome_* fields on 5ce83c84 unset again; vendor portal_cards restored to ['workers','docs']. Left in place, all on TEST_VendorWorker Res (no phone, nothing texted): memo 'TEST_memo assist' (7099b2b0) with a staff reply, and vendor memo 'TEST_vendor assist' (ec8cca74) with a vendor reply. A new portal token was issued for resident 5ce83c84.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: pytest /app/backend/tests/test_memo_assist.py -n 0 (it uses resident 5ce83c84 for the rp_ token; test-video-qa-0001 no longer exists). Staff UI path: /admin/login -> signin-choice-staff -> nds-cap-pop-cap_re_memos -> search TEST_VendorWorker -> 'all' filter -> re-memos-picker-row-<rid>. Partner Memos: dispatch a click on memos-badge (a toast can cover it) -> pmemo-new. The resident portal is gated by the welcome tour (POST /api/re/portal/resident/welcome/seen?token=) and by the baseline (needs a c2c_baseline_records row with superseded_at null). Then home-tile-memos. Fake mic: inside browser_automation, launch a second browser via page.context.browser.browser_type.launch(args=['--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']) with permissions=['microphone'].",
+  "rca of the issue": "Resident link-mode 401: ResidentPortalPage uses linkToken from the URL and doesn't store it. MemoAssist builds Authorization from tokenFor(pathname), which only reads localStorage.tea_resident_token, so it sends 'Bearer null' and the backend returns 401 Invalid token. Repro: open /portal/resident?token=<fresh rp_> in a clean browser -> home-tile-memos -> type text -> Fix wording -> network shows memo-assist/polish 401. Mitigation: use the token prop or fall back to the URL token."
+}

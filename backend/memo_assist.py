@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 COLL = "sys_memo_assist"
 DAILY = 200
 MAX_AUDIO = 24 * 1024 * 1024
+SILENCE = {"you", "thank you", "thanks", "thanks for watching", "thank you for watching", "bye", "okay", "so", "uh", "um"}  # what Whisper "hears" in silence
 SYSTEM = (
     "You fix the grammar, spelling, punctuation and wording of a short memo written by someone at The Exchange Alliance, a recovery-housing "
     "and workforce program. Keep the writer's meaning, tone, voice and every fact exactly: names, dates, times, amounts and numbers stay as written. "
@@ -57,6 +58,8 @@ def build(db, get_user) -> APIRouter:
         except Exception as e:  # noqa: BLE001
             raise HTTPException(status_code=502, detail="Couldn't turn that into text right now. Try again in a minute.") from e
         text = (getattr(res, "text", "") or "").strip()
+        if text.lower().strip(" .!") in SILENCE:
+            text = ""
         await log(key, "transcribe", len(text))
         return {"text": text}
 
