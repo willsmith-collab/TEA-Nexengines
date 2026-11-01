@@ -48,7 +48,7 @@ export default function WindowTabPage() {
                   </div>
                 </header>
                 <main className="flex-1 w-full max-w-[1400px] mx-auto">{entry ? <entry.Content win={win} /> : null}</main>
-                <WindowLayer />
+                <WindowLayer baseTitle={entry ? titleFor(win) : "Window tab"} />
               </div>
             </OpsProvider>
           </NdsEditorProvider>

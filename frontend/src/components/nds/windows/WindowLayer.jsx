@@ -202,13 +202,13 @@ export const popoutHrefFor = (win) => {
   }
 };
 
-export default function WindowLayer() {
+export default function WindowLayer({ baseTitle = "Desktop" }) {
   const { windows, restoreWindow, closeWindow } = useFloatingWindows();
   const { compact, panel } = useCompactLayout();
   const open = windows.filter((w) => !w.minimized);
   const minimized = windows.filter((w) => w.minimized);
   usePublishWindows(open.map((w) => ({ id: w.id, kind: w.kind, title: titleFor(w), z: w.z, payload: w.payload })));
-  const topTitle = open.length ? titleFor(open.reduce((a, b) => (b.z > a.z ? b : a))) : "Desktop";
+  const topTitle = open.length ? titleFor(open.reduce((a, b) => (b.z > a.z ? b : a))) : baseTitle;
   React.useEffect(() => { setPresenceSection(topTitle); }, [topTitle]);
 
   if (compact) {

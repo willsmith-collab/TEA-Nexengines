@@ -1,0 +1,37 @@
+{
+  "summary": "Tested Live Users (presence) and per-vendor card permissions end to end, backend and frontend. Backend: 16 of 17 pytest checks passed and 1 was skipped. The skip was because resident test-video-qa-0001 no longer exists; I covered the resident ping by curl instead, using a portal token for the vendor's worker resident, and it returned 200 and was stored. Frontend: all 12 requested flows work. Live Users table, counts, 5s refresh, 1s timer, search, type filter and online-only all work. The Live Users link is in the System Console. A window opened from the desktop shows up as the section (e.g. 'Bank'). Non-SA staff and the vendor desk account see live-denied. The Edit vendor dialog card section works for SA, saves via PATCH and PUT, and is hidden for non-SA staff. The vendor portal shows only the enabled tabs plus a Platform tab. 'Open my platform cards' lands on /admin showing only the Bank card, with no welcome video and no System Console. The Access Matrix has a Contract Vendors group, Save works and 'Save as role' is hidden. Test vendor restored to portal_cards ['workers','docs'] and card_access {}. The temporary TEST_ staff user was removed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/re/residents, GET /api/re/residents/{id}, GET /api/re/resident-dashboard (vendor desk JWT)", "issue": "A vendor desk session granted only the Bank card still gets 200 on these. The full resident record includes government_ids status, history (with staff actor emails), case_manager and housing, for their assigned workers. These routes are partner-baseline read_open, and apply_vendor_desk sets allowed_resident_ids, so vendors inherit them. This goes beyond 'only the cards SA granted' and beyond the vendor-safe SAFE_RES fields used in /cv/portal."},
+      {"endpoint": "PUT /api/access/person/vendor/{id}", "issue": "SA-only console cards marked superAdminOnly in the frontend (e.g. sys_admin_db Database Manager, sys_admin_archived_funds) are accepted for vendors (200), because backend SA_ONLY only lists cap_re_sa, cap_10, cap_11, cap_sms and cap_fin_17/18/19. VendorCards hides cards by c.sa_only from the catalog, but the API does not reject these. sys_admin_live_users returns 422 'Unknown card', so it is safe."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "WindowTabPage (/admin/w/:kind)", "issue": "When an SA opens a window as a full tab (/admin/w/re_sa_controls), Live Users shows the section as 'Desktop', not the window title. Only WindowLayer calls setPresenceSection; WindowTabPage should call setPresenceSection(title).", "selector": "live-page-staff-<id>", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Vendor desk (/admin as a contract vendor)", "issues": ["The Tier 3 Resident Dashboard (resident counts and pills for their workers) shows even when no resident card is granted. Desk users get a 'WELCOME' header button."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_live_users_vendor_cards_iter282.py", "/app/test_reports/pytest/iter282.xml"],
+  "action_items": [
+    "Decide whether vendor desk sessions should keep partner-baseline resident access (/api/re/residents*, resident-dashboard). If not, set allowed_resident_ids to [] in apply_vendor_desk, or gate these routes for vendor_id users.",
+    "Reject frontend superAdminOnly console cards (sys_admin_db, sys_admin_archived_funds, distributions, etc.) for partner/vendor in card_access.clean, or add them to SA_ONLY.",
+    "Call setPresenceSection(window title) in WindowTabPage so /admin/w/:kind tabs report the right section."
+  ],
+  "critical_code_review_comments": [
+    "PlatformTab writes the vendor desk JWT to localStorage nex_token. This silently replaces any staff session in the same browser.",
+    "presence.ping does a find, then an upsert (two round trips per ping). That is fine at this scale; a single update pipeline would avoid races between two tabs.",
+    "Tests must be run with -n 0 (xdist is on by default), because they share the vendor's portal_cards state."
+  ],
+  "updated_files": ["/app/backend/tests/test_live_users_vendor_cards_iter282.py"],
+  "success_rate": {"backend": "100% (16/16 run, 1 skipped)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "A temporary TEST_cvstaff-iter282 user (non-SA staff with manage_contract_vendors, JWT minted with JWT_SECRET) was created and deleted. Nothing else was left behind.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: pytest /app/backend/tests/test_live_users_vendor_cards_iter282.py -n 0 (it restores the vendor afterwards). SA UI login: /admin/login -> Staff -> signin-identifier/pin/submit. Vendor: /vendor/login with vendor-login-phone/pin/submit. The VendorCards portal checkboxes are sr-only, so click the parent label. The bank row is am-see-sys_admin_finance_bank; expand the finance engine with am-engine-toggle-*. To open a desktop window, use the nds-cap-pop-<id> button. The test resident test-video-qa-0001 no longer exists.",
+  "test_credentials": "From /app/memory/test_credentials.md: QA SA qa.sa@theexchangealliance.org / 246810; vendor (843) 555-0177 / 445566."
+}

@@ -78,7 +78,7 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
                 </Section>}
 
                 {/* Tier 3 — Resident Dashboard (Sanctuary pills totaled by engine) */}
-                {!demoMode && (
+                {!demoMode && !(user?.role === "partner_user" && !user?.partner_id) && (
                   <Section scope="nds_root" id="tier_3_ten_step_b" className="min-w-0 lg:[&:has([aria-expanded=true])]:col-span-3 lg:[&:has([aria-expanded=true])]:order-last">
                     <AccordionSection id="flow_b" kicker="// TIER 3" title="Resident Dashboard · Every resident at a glance">
                       <ResidentDashboard />

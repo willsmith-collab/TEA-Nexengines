@@ -9,7 +9,9 @@ from fastapi import HTTPException
 
 LEVELS = ("view", "edit")
 WRITE = ("POST", "PUT", "PATCH", "DELETE")
-SA_ONLY = {"cap_re_sa", "cap_10", "cap_11", "cap_sms", "cap_fin_17", "cap_fin_18", "cap_fin_19"}  # never grantable to partners
+SA_ONLY = {"cap_re_sa", "cap_10", "cap_11", "cap_sms", "cap_fin_17", "cap_fin_18", "cap_fin_19",
+           "sys_admin_roi", "sys_admin_pillar_health", "sys_admin_lesson_voice", "sys_admin_archived_funds", "sys_admin_db"}  # never grantable to partners or vendors
+VENDOR_BLOCKED = ("/api/re/", "/api/re-")  # vendors on the desk see resident data only through a granted card
 PILLARS = ["cap_pillar_board", "cap_p1", "cap_p2", "cap_p3", "cap_p4"]
 BANK, DEBT = "sys_admin_finance_bank", "sys_admin_finance_debt"
 GRANT_ONLY = {BANK: "Bank", DEBT: "Debt"}  # never given automatically — a super admin turns them on per role or person (See and Edit)
@@ -204,6 +206,8 @@ async def enforce(db, user: dict, request) -> None:
         return
     need = rule_for(request.method, request.url.path)
     if not need:
+        if user.get("vendor_id") and request.url.path.startswith(VENDOR_BLOCKED):
+            raise HTTPException(status_code=403, detail="You don't have access to this card")
         return
     cards, level = need
     access = user.get("card_access") or {}
