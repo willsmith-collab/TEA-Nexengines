@@ -171,6 +171,8 @@ def build(db, get_user) -> APIRouter:
             due_by = round(sum((x.get("total_amount") or 0) - (x.get("paid_amount") or 0) for x in xs if x.get("status") != "paid" and (_day(x.get("pay_date")) or today) <= end), 2)
             billed = money_metric(f"{flow}_billed", f"{label} billed", [(_day(x.get("invoice_date")), float(x.get("total_amount") or 0)) for x in xs])
             paid = money_metric(f"{flow}_paid", f"{label} paid", [(_day(x.get("pay_date") or x.get("invoice_date")), float(x.get("paid_amount") or 0)) for x in xs if x.get("paid_amount")])
+            if paid.get("projected") is not None:  # can't collect more than is owed now plus what will be billed
+                paid["projected"] = round(min(paid["projected"], out_bal + (billed.get("projected") or 0)), 2)
             return [{"label": f"{label}: approved, not yet paid", "kind": "count", "now": len(appr), "amount": round(sum((x.get('total_amount') or 0) - (x.get('paid_amount') or 0) for x in appr), 2)},
                     {"label": f"{label}: paid", "kind": "count", "now": sum(1 for x in xs if x.get("status") == "paid")},
                     {"label": f"{label}: outstanding balance (pipeline)", "kind": "money_bal", "now": out_bal, "projected_value": due_by, "note": "due on or before the horizon"},
@@ -202,6 +204,8 @@ def build(db, get_user) -> APIRouter:
         pact_proj = sections[1]["rows"][2].get("projected") or 0
         rent_proj = sections[1]["rows"][0].get("projected") or 0
         proj_cash = round(cash + pact_proj + rent_proj - (ll_due or 0) - bills_by - (exp_m["projected"] or 0) - (dist_m["projected"] or 0), 2)
+        gaps.append("Cash projection: line-of-credit draws are credit given to residents (not cash paid out), so they aren't subtracted; "
+                    "with no operating expenses recorded yet, the long-range cash figure is likely too high.")
         sections.append({"title": "Cash Position", "rows": [*[{"label": f"{a.get('nickname')} ··{a.get('last4') or ''}", "kind": "money_bal", "now": round(float(a.get('balance') or 0), 2)} for a in accts],
                                                            {"label": "Total cash (all bank accounts)", "kind": "money_bal", "now": cash, "projected_value": proj_cash,
                                                             "note": "now + projected PACT Fee and rent collected − landlord invoices due − bills due − projected expenses − projected distributions"}]})

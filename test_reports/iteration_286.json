@@ -1,0 +1,37 @@
+{
+  "summary": "Forecast Report (Program Stats) tested on backend and UI. Backend: 15/15 pytest pass (/app/backend/tests/test_forecast_report.py). All 5 horizons return 9 sections in order (Residents, Rent & PACT Fee, Line of Credit, Paychecks, Employer Invoices, Landlord Invoices, Operating Expenses & Distributions, Bills Due, Cash Position) plus 9 gaps. End dates are correct (as_of 2026-11-02: eom 11-30, eonm 12-31, eoy 12-31, 3y 2029-11-02, 5y 2031-11-02). Weeks_ahead matches. Projections never go negative and never shrink as the horizon gets longer. An invalid horizon gives 422 (JSON and PDF). The PDF gives 200, application/pdf, an attachment named TEA-Forecast-<h>.pdf, and the text contains every section title and 'Gaps to fix'. Access: SA 200. Partner previews for agency_caseworker, volunteer_mentor, org_ambassador and pmc_lead all get 200 on JSON and PDF, and cap_par_05 is in their visible_cards. A non-SA staff token gets 403, and vendor, resident and no-token requests get 401/403. UI: as SA at 1920, /admin/w/par_program_stats shows the forecast with 9 sections and 33 rows, each pill recalculates (meta end date and projected values change), Download PDF saves TEA-Forecast-5y.pdf (6.4KB), and the existing SA program stats still show below. As a partner preview (Lisa, volunteer_mentor) at 390 wide: the forecast shows without the SA-only stats, the 3y pill works, the PDF downloads, the page does not overflow (scrollWidth 390) and tables scroll inside their own box (640 vs 324). The Program Stats card shows on the partner desk.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/forecast", "issue": "Employer invoices can show more paid than billed in the projections. They are projected separately, and billed has a negative trend (-91.95/wk) while paid has a positive one (+92.96/wk). At 5y, 'paid' projects $2.46M against $396K 'billed', which is not possible. Suggest capping projected paid at outstanding plus projected billed, or projecting paid as a collection ratio of billed."},
+      {"endpoint": "GET /api/forecast", "issue": "The 'Projected' cell of the outstanding-balance pipeline rows (employer/landlord invoices) is the amount due by the horizon, not a projected outstanding balance. Invoices and bills with no pay_date/due_date count as due today. The labels are fine, but the column header 'Projected by <date>' can mislead."},
+      {"endpoint": "GET /api/forecast", "issue": "Cash projection adds the projected PACT/rent collected but ignores line-of-credit draws and repayments and employer invoice pass-through (this is listed as a gap). The 5y cash projection is $3.28M from $4.3K today, which looks very optimistic. This is a business review item."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Forecast Report on mobile (390)", "issues": ["Tables are min-w 640 and scroll sideways, but nothing shows they scroll. The Recent avg, Trend and Projected columns, the main values, are off-screen at first. Consider a fade or scroll hint, or a stacked card layout on mobile."]},
+      {"screen": "Program Stats (SA, existing view below forecast)", "issues": ["Residents by phase shows a card 'PHASE PHASE_1' next to 'PHASE I'. A raw phase value ('phase_1') in the data is not normalized. This was there before this change."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_forecast_report.py", "/app/test_reports/pytest/pytest_forecast.xml"],
+  "action_items": [
+    "Optional: keep projected employer invoices paid consistent with billed plus outstanding.",
+    "Optional: add a horizontal-scroll hint or a stacked layout for forecast tables on mobile.",
+    "Optional: normalize the 'phase_1' phase value in the program stats aggregation."
+  ],
+  "critical_code_review_comments": [
+    "forecast.py: sections[1]['rows'][2] and [0] are read by index for the cash projection. This is fragile if rows are reordered; use the rent_c/pact_c metric dicts directly.",
+    "forecast.py compute() loads all of re_residents, fin_invoices, fin_paychecks and fin_expenses into memory on every request, and the PDF endpoint runs it again. Acceptable at current volumes; consider a short cache if data grows.",
+    "Access check is role == super_admin OR (partner_user AND partner_id). It is correct, and apply_partner_desk already blocks inactive partners and partners with desk login off (401).",
+    "The forecast-row testids are 'forecast-row-<si>-<i>' as specified."
+  ],
+  "updated_files": ["/app/backend/tests/test_forecast_report.py (new)"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. Read-only tests. Partner preview tokens were minted via POST /api/access/preview/partner/<id> (may upsert desk user records as noted in iteration_285).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login page /admin/login is a chooser now (Staff/Partner/...), so for UI tests inject tokens: localStorage nex_token = SA token from POST /api/auth/sign-in; for partner preview, sessionStorage nex_preview_token = token from POST /api/access/preview/partner/<id>. Active partners: James aab5f6e1 (agency_caseworker), Lisa ea2150cd (volunteer_mentor), Adam 355712ac (org_ambassador), Will 3459aae1 (pmc_lead). pypdf is available for PDF text checks."
+}

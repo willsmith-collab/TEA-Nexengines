@@ -58,7 +58,7 @@ export default function ForecastReport() {
           <p className="text-[11px] text-nex-muted" data-testid="forecast-meta">As of {data.as_of} → <b className="text-white">{data.horizon_label}</b> ({data.end}, {data.weeks_ahead} weeks) · {data.method}{busy && " · updating…"}</p>
           {data.sections.map((s, si) => (
             <div key={s.title} className="border border-white/10 rounded-sm p-3" data-testid={`forecast-section-${si}`}>
-              <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted mb-1">{s.title}</div>
+              <div className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted mb-1">{s.title}<span className="sm:hidden normal-case tracking-normal ml-2 text-nex-gold/70">scroll → for projections</span></div>
               <div className="overflow-x-auto"><table className="w-full text-xs min-w-[640px] table-fixed">
                 <thead><tr className="text-left font-mono text-[9px] uppercase tracking-[0.16em] text-nex-muted"><th className="py-1 w-[38%]">Figure</th><th className="text-right">Now / to date</th><th className="text-right">Recent avg</th><th className="text-right">Trend</th><th className="text-right">Projected by {data.end}</th></tr></thead>
                 <tbody>{s.rows.map((r, i) => <Row key={r.label} r={r} i={`${si}-${i}`} />)}</tbody>
