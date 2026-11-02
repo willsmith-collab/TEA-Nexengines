@@ -5,7 +5,7 @@ import SignedDocs from "./SignedDocs";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { inputCls, GoldButton, GhostButton, Pill, Empty, ErrorLine, EditToggle } from "./ui";
 
-export default function DocumentsTab({ resident, manage = false }) {
+export default function DocumentsTab({ resident, manage = false, onChanged }) {
   const isSuper = useIsSuper();
   const [data, setData] = useState({ documents: null, types: [], phi_types: [], can_view_phi: false, active_count: 0 });
   const [type, setType] = useState("other");
@@ -48,7 +48,7 @@ export default function DocumentsTab({ resident, manage = false }) {
 
   return (
     <div data-testid="documents-tab" className="space-y-4">
-      {!manage && <SignedDocs resident={resident} />}
+      {!manage && <SignedDocs resident={resident} onChanged={onChanged} />}
       {!manage && <h4 className="font-mono text-[10px] uppercase tracking-wider text-nex-muted">Uploaded files</h4>}
       {!manage && data.can_edit && <EditToggle editing={editing} setEditing={(v) => { setEditing(v); setEdit(null); }} label="Edit documents" testId="documents" />}
       {!manage && (

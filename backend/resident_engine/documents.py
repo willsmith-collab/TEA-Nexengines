@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import re
 from typing import Optional
 
 from pydantic import BaseModel
@@ -121,6 +122,7 @@ def build(db, get_user) -> APIRouter:
         q = await db.doc_requests.find_one({"id": qid, "person_type": "resident", "status": "signed"}, {"_id": 0, "person_id": 1, "title": 1})
         if not q:
             raise HTTPException(status_code=404, detail="Signed document not found")
+        await _read_resident(q["person_id"], user)
         res = await db[C["residents"]].find_one({"id": q["person_id"]}, {"_id": 0, **{k: 1 for k in DETAIL_KEYS}})
         return {"title": q["title"], "details": {k: (res or {}).get(k) or "" for k in DETAIL_KEYS}}
 
@@ -142,18 +144,26 @@ def build(db, get_user) -> APIRouter:
         for k in ("first_name", "last_name"):
             if k in fix and not fix[k]:
                 raise HTTPException(status_code=422, detail=f"{k.replace('_', ' ').capitalize()} can't be empty")
-        if fix.get("email") and "@" not in fix["email"]:
+        if fix.get("email") and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", fix["email"]):
             raise HTTPException(status_code=422, detail="Enter a valid email")
+        if fix.get("dob") and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", fix["dob"]):
+            raise HTTPException(status_code=422, detail="Date of birth must be YYYY-MM-DD")
         if fix:
             await db[C["residents"]].update_one({"id": rid}, {"$set": {**fix, "updated_at": now(), "updated_by": actor(user)}})
+        if not (await db.doc_requests.delete_one({"id": qid, "status": "signed"})).deleted_count:
+            raise HTTPException(status_code=409, detail="This document was already replaced")
         if q.get("signed_path"):  # storage has no delete: overwrite the file so the wrong copy is gone for good
             await asyncio.to_thread(put_object, q["signed_path"], b"", "application/pdf")
-        await db.doc_requests.delete_one({"id": qid, "status": "signed"})
         res = await db[C["residents"]].find_one({"id": rid}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+        name, email = f"{res.get('first_name', '')} {res.get('last_name', '')}".strip(), res.get("email")
+        await db.doc_requests.update_many({"person_type": "resident", "person_id": rid, "status": "pending"}, {"$set": {"person_name": name, "person_email": email}})
         row = {"id": new_id(), "library_id": lib["id"], "title": lib["title"], "kind": lib["kind"], "version": lib["version"], "min_version": lib.get("min_version", 1),
-               "person_type": "resident", "person_id": rid, "person_name": f"{res.get('first_name', '')} {res.get('last_name', '')}".strip(), "person_email": res.get("email"),
+               "person_type": "resident", "person_id": rid, "person_name": name, "person_email": email,
                "status": "pending", "sent_at": now(), "sent_by": actor(user), "reminders": [], "replaces": qid}
-        if not await db.doc_requests.find_one({"library_id": lib["id"], "person_id": rid, "status": "pending"}):
+        existing = await db.doc_requests.find_one({"library_id": lib["id"], "person_id": rid, "status": "pending"}, {"_id": 0, "id": 1})
+        if existing:
+            row["id"] = existing["id"]
+        else:
             await db.doc_requests.insert_one(dict(row))
         await db.doc_replacements.insert_one({"id": new_id(), "deleted_request_id": qid, "new_request_id": row["id"], "resident_id": rid, "title": q["title"],
                                               "signed_at": q.get("signed_at"), "reason": body.reason.strip(), "details_fixed": sorted(fix), "by": actor(user), "at": now()})

@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the Replace signed resident document flow on TEST_Leader QA only. Backend: 10/10 pytest passed. can_replace is true for SA and false for plain staff. GET replace-info returns the 5 detail fields, and plain staff get 403 on it. POST replace returns 403 for plain staff, and 422 for a reason under 3 chars, a whitespace-only reason, a blank first or last name, and an email without '@'. After each 422 the doc is still signed and downloadable. An unknown qid returns 404. On success: the old qid is deleted (its file returns 404, and a second replace returns 404), a new pending doc_request is created for the same library with replaces=<old qid> and the updated person_name/person_email, unknown detail keys are ignored, the resident fields are updated, and a doc_replacements audit row has the correct details_fixed. UI: plain staff see no Replace button and Download still works (%PDF). For SA the Replace button shows. The dialog prefills the fields, and confirm stays disabled until the reason is at least 3 chars. Confirm shows a toast and the row disappears (empty state). The resident portal API lists the doc as pending again. I could not check the portal UI 'To sign' view because TEST_Leader's portal opens on the onboarding questionnaire gate, which I did not fill in so the resident state stays unchanged. TEST_Leader is restored: first TEST_Leader, last QA, preferred/email/dob empty, and pending doc_requests have person_name reset to 'TEST_Leader QA'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/re/documents/signed/{qid}/replace", "issue": "When details are fixed (for example last_name), only the NEW doc_request gets the corrected person_name/person_email. Other pending doc_requests for the same resident keep the old misspelled snapshot. Signing uses req['person_name'] for the certificate 'Signed by' line (doc_engine/packs.py:57) and for the PDF filename (:472). So other documents the resident signs later will still show the misspelled name, which is the exact problem the user wants to fix. Fix: after the resident is updated, update_many pending doc_requests for that person_id to set person_name/person_email."},
+      {"endpoint": "POST /api/re/documents/signed/{qid}/replace", "issue": "If a pending request for the same library already exists, no row is inserted, but the response new_request_id and the doc_replacements.new_request_id still point to the uninserted id, which doesn't exist. Return or record the existing pending id instead."},
+      {"endpoint": "POST /api/re/documents/signed/{qid}/replace", "issue": "Email check is only '@' in value ('a@' passes). dob is not format-validated. The request is not atomic: the file is overwritten before delete_one, so a failure in between leaves a signed row whose file is empty and fails the sha check with 409."},
+      {"endpoint": "GET /api/re/documents/signed/{qid}/replace", "issue": "Doesn't call _read_resident/resident_scope (only require_cm), unlike the POST. A scoped case manager could read the details of a resident outside their scope."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Resident profile header after Replace", "issue": "After the last name is changed in the Replace dialog, the profile header still shows the old name ('TEST_Leader QA' while the DB has 'QAui') until the page is reloaded. onDone only reloads the signed list, not the resident.", "selector": "SignedDocs onDone", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Replace signed dialog", "issues": ["Date of birth uses the native browser date input (type=date, mm/dd/yyyy) instead of the shadcn calendar/date picker"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_replace_signed_docs.py", "/app/backend/tests/_sign_one_testleader.py", "/app/test_reports/pytest/replace_signed.xml"],
+  "action_items": [
+    "When the replace flow fixes name/email, propagate the corrected person_name/person_email to the resident's other pending doc_requests, so later signatures don't carry the misspelling",
+    "Return/record the existing pending request id when no new row is inserted",
+    "Add resident scope check to GET /signed/{qid}/replace",
+    "Refresh the resident header/profile after a successful replace that changed details",
+    "Optional: stronger email/dob validation; consider shadcn date picker for DOB"
+  ],
+  "critical_code_review_comments": [
+    "documents.py replace_signed: person_name snapshot is only updated on the new row (see minor issue 1)",
+    "documents.py replace_signed: new_request_id can reference a non-existent row when a pending one already exists",
+    "replace_info lacks resident scope check"
+  ],
+  "updated_files": ["/app/backend/tests/test_replace_signed_docs.py", "/app/backend/tests/_sign_one_testleader.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% (portal 'To sign' UI checked via API only)"},
+  "seed_data_creation": "Signed 'Official Letter of Verification' (API test) and 'Media Photo & Testimonial Release' (UI test) for TEST_Leader using TEST_fill blanks. Both were replaced, so they are pending again: 7179fb2b-... and 68634deb-.... There are 3 doc_replacements audit rows for TEST_Leader. Resident details are restored.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && pytest tests/test_replace_signed_docs.py -n 0 (pytest.ini forces xdist, and the module fixtures need one worker). The fixture signs a pending TEST_Leader doc via /api/docs/resident/{qid}/sign, filling editable fields from /form with TEST_fill, because every library doc has required blanks. For UI, sign one with tests/_sign_one_testleader.py. UI path: /admin/login -> signin-choice-staff -> signin-identifier/pin/submit -> /admin/w/campus_residents -> search TEST_Leader -> campus-resident-row-7e57ead0-... -> resident-card-documents. The resident portal for TEST_Leader opens on the onboarding questionnaire, so check doc status via GET /api/docs/resident?token=."
+}

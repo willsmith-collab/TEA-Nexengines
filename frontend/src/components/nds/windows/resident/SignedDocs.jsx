@@ -8,7 +8,7 @@ import { ErrorLine } from "./ui";
 const fileName = (t, who) => `${[t, who].filter(Boolean).join(" - ").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "document"}-signed.pdf`;
 
 /** Signed agreements from the Document Engine, read-only for every staff member. */
-export default function SignedDocs({ resident }) {
+export default function SignedDocs({ resident, onChanged }) {
   const [rows, setRows] = useState(null);
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
@@ -49,7 +49,7 @@ export default function SignedDocs({ resident }) {
         </ul>
       )}
       {replacing && <ReplaceSigned doc={replacing} onClose={() => setReplacing(null)}
-        onDone={() => { toast.success(`Deleted. "${replacing.title}" was sent back to the resident to sign again.`); setReplacing(null); load(); }} />}
+        onDone={() => { toast.success(`Deleted. "${replacing.title}" was sent back to the resident to sign again.`); setReplacing(null); load(); onChanged?.(); }} />}
     </section>
   );
 }
