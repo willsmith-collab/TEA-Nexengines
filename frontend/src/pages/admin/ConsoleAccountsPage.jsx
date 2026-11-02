@@ -9,17 +9,18 @@ import { PartnersTab } from "@/components/console/PartnersTab";
 import { ResidentsTab } from "@/components/console/ResidentsTab";
 import { AuditTab } from "@/components/console/AuditTab";
 import { ContractVendorsTab } from "@/components/console/ContractVendorsTab";
+import { RemitToTab } from "@/components/console/RemitToTab";
 import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 
 const TABS = [["staff", "Staff & admins", StaffTab], ["partners", "Partner portal", PartnersTab],
-  ["residents", "Resident portal", ResidentsTab], ["vendors", "Contract Vendors", ContractVendorsTab], ["audit", "Audit log", AuditTab]];
+  ["residents", "Resident portal", ResidentsTab], ["vendors", "Contract Vendors", ContractVendorsTab], ["remit", "Invoice remit-to", RemitToTab], ["audit", "Audit log", AuditTab]];
 
 export default function ConsoleAccountsPage() {
   const { user } = useAuth();
   const [meta, setMeta] = useState(null);
   const sa = user?.role === "super_admin";
   const ct = useCardTabs("staff");
-  const DESC = { staff: "TEA staff and admin logins, roles and access", partners: "Partner portal accounts", residents: "Resident portal and PACT Life Pass accounts", vendors: "Employers who hired residents: logins, workers, agreements, hours & invoices", audit: "Every account change, who made it and when" };
+  const DESC = { staff: "TEA staff and admin logins, roles and access", partners: "Partner portal accounts", residents: "Resident portal and PACT Life Pass accounts", vendors: "Employers who hired residents: logins, workers, agreements, hours & invoices", remit: "Legal entity and payment details printed on every invoice PDF", audit: "Every account change, who made it and when" };
   const Cur = TABS.find(([k]) => k === ct.tab)[2];
   useEffect(() => { if (sa) apiClient.get("/console/meta").then(({ data }) => setMeta(data)).catch((e) => toast.error(formatApiError(e))); }, [sa]);
   return (

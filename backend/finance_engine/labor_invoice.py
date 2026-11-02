@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import letter
+from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen import canvas
 
 from documents import APP_NAME, put_object
@@ -17,10 +18,10 @@ from documents import APP_NAME, put_object
 from .common import C, ENGINE, RESIDENTS, actor, get_or_404, new_id, now, pay_friday
 
 OT_X = 1.5
-BILLED_BY = ["Learning Institute for Empowerment LLC", "South Carolina LLC", "Exchange Alliance Program", "7433 Springside Drive",
+BILLED_BY_DEFAULT = ["Learning Institute for Empowerment LLC", "South Carolina LLC", "Exchange Alliance Program", "7433 Springside Drive",
              "Myrtle Beach, SC 29588", "Tax ID: EIN #92-1652917", "Email: will.smith@hoh2life.com", "Phone: (843) 424-2655",
              "William Oscar Smith, Managing Member / Senior Member"]
-REMIT = [("REMIT CHECKS TO", "Learning Institute for Empowerment LLC\n7433 Springside Drive Myrtle Beach, SC 29588"),
+REMIT_DEFAULT = [("REMIT CHECKS TO", "Learning Institute for Empowerment LLC\n7433 Springside Drive Myrtle Beach, SC 29588"),
          ("ENTITY TYPE", "South Carolina LLC"), ("FEDERAL TAX ID (EIN)", "EIN #92-1652917"),
          ("FINANCIAL OPS EMAIL", "will.smith@hoh2life.com"), ("BILLING PHONE", "(843) 424-2655"),
          ("ACH / WIRE", "Provided upon written request will.smith@hoh2life.com"),
@@ -52,7 +53,21 @@ def _hrs(h: float) -> str:
     return f"{h:.2f}" if h else "—"
 
 
-def _pdf(inv: dict, vendor: dict, lines: List[dict], seal: str, generated: str) -> bytes:
+def _remit_rows(m: dict) -> tuple[list, list]:
+    """BILLED BY + REMITTANCE blocks from the super-admin remit-to settings."""
+    addr = ", ".join(v for v in (m.get("address"), m.get("city_state_zip")) if v)
+    billed = [v for v in (m.get("legal_name"), m.get("entity_type"), "Exchange Alliance Program", m.get("address"), m.get("city_state_zip"),
+                          f"Tax ID: EIN #{m['ein']}" if m.get("ein") else "", f"Email: {m['email']}" if m.get("email") else "",
+                          f"Phone: {m['phone']}" if m.get("phone") else "", m.get("managing_member")) if v]
+    remit = [(k, v) for k, v in (("REMIT PAYMENT TO", "\n".join(x for x in (m.get("legal_name"), addr) if x)), ("ENTITY TYPE", m.get("entity_type")),
+                                 ("FEDERAL TAX ID (EIN)", f"EIN #{m['ein']}" if m.get("ein") else ""), ("FINANCIAL OPS EMAIL", m.get("email")),
+                                 ("BILLING PHONE", m.get("phone")), ("PAYMENT INSTRUCTIONS", "\n".join(simpleSplit(m.get("instructions") or "", "Helvetica", 9.5, 370))),
+                                 ("MANAGING MEMBER", m.get("managing_member"))) if v]
+    return billed, remit
+
+
+def _pdf(inv: dict, vendor: dict, lines: List[dict], seal: str, generated: str, remit_cfg: dict | None = None) -> bytes:
+    BILLED_BY, REMIT = _remit_rows(remit_cfg) if remit_cfg else (BILLED_BY_DEFAULT, REMIT_DEFAULT)  # noqa: N806
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=letter)
     W, H = letter
@@ -207,7 +222,8 @@ def build(db, get_user) -> APIRouter:
         seal = hashlib.sha256(json.dumps({"n": num, "v": v["id"], "t": total, "l": [(ln["resident_id"], ln["line_bill"]) for ln in lines]},
                                          sort_keys=True).encode()).hexdigest()
         generated = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-        pdf = _pdf(inv, v, lines, seal[:16], generated)
+        from platform_settings import get_remit  # noqa: PLC0415
+        pdf = _pdf(inv, v, lines, seal[:16], generated, await get_remit(db))
         slug = "-".join(v["name"].lower().split())
         path = f"{APP_NAME}/fin/invoices/{iid}/{new_id()}.pdf"
         await asyncio.to_thread(put_object, path, pdf, "application/pdf")

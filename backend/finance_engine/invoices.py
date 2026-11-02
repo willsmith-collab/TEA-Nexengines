@@ -238,7 +238,8 @@ def build(db, get_user) -> APIRouter:
         ids = inv.get("resident_ids") or []
         res = {x["id"]: f"{x.get('first_name', '')} {x.get('last_name', '')}".strip()
                async for x in db[RESIDENTS].find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
-        data = await asyncio.to_thread(build_pdf, inv, [res.get(i, "Unknown resident") for i in ids])
+        from platform_settings import get_remit  # noqa: PLC0415
+        data = await asyncio.to_thread(build_pdf, inv, [res.get(i, "Unknown resident") for i in ids], await get_remit(db))
         name = f"Invoice-{inv.get('invoice_number') or iid[:8]}.pdf".replace('"', "").replace("/", "-")
         return Response(content=data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 

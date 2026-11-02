@@ -1,11 +1,15 @@
 """Clean one-page PDF of an invoice: vendor, number, date, period, linked residents, total, paid, balance due (Print / Download PDF)."""
 import io
 from datetime import datetime, timezone
+from pathlib import Path
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.units import inch
+from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfgen import canvas
+
+LOGO = Path(__file__).resolve().parent.parent / "brand" / "tea-medallion.png"
 
 GOLD = colors.HexColor("#B8860B")
 INK = colors.HexColor("#111827")
@@ -25,7 +29,31 @@ def _date(v) -> str:
         return str(v)
 
 
-def invoice_pdf(inv: dict, residents: list) -> bytes:
+def _remit_box(c, x, top, bw, remit: dict) -> None:
+    """REMIT PAYMENT TO — the legal for-profit entity (set by a super admin in platform settings)."""
+    lines = [(remit.get("legal_name") or "", "Helvetica-Bold", 10)]
+    lines += [(v, "Helvetica", 9) for v in (remit.get("address"), remit.get("city_state_zip")) if v]
+    meta = " · ".join(v for v in (f"EIN {remit['ein']}" if remit.get("ein") else "", remit.get("entity_type")) if v)
+    lines += [(v, "Helvetica", 9) for v in (meta, " · ".join(v for v in (remit.get("phone"), remit.get("email")) if v)) if v]
+    for t in simpleSplit(remit.get("instructions") or "", "Helvetica-Oblique", 8, bw - 24):
+        lines.append((t, "Helvetica-Oblique", 8))
+    hgt = 26 + sum(12 if sz < 10 else 14 for _, _, sz in lines)
+    c.setStrokeColor(GOLD)
+    c.setLineWidth(1)
+    c.rect(x, top - hgt, bw, hgt + 14, fill=0, stroke=1)
+    c.setFont("Helvetica-Bold", 8)
+    c.setFillColor(GOLD)
+    c.drawString(x + 12, top, "REMIT PAYMENT TO")
+    yy = top - 16
+    for t, font, sz in lines:
+        c.setFont(font, sz)
+        c.setFillColor(INK if font == "Helvetica-Bold" else MUTED)
+        c.drawString(x + 12, yy, t[:95])
+        yy -= 12 if sz < 10 else 14
+
+
+def invoice_pdf(inv: dict, residents: list, remit: dict | None = None) -> bytes:
+    remit = remit or {}
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=letter)
     c.setTitle(f"Invoice {inv.get('invoice_number') or ''}".strip())
@@ -33,12 +61,20 @@ def invoice_pdf(inv: dict, residents: list) -> bytes:
     x, y = 0.8 * inch, h - 0.9 * inch
     c.setFillColor(GOLD)
     c.rect(0, h - 0.25 * inch, w, 0.25 * inch, fill=1, stroke=0)
+    if LOGO.exists():
+        c.drawImage(ImageReader(str(LOGO)), x, y - 34, width=0.7 * inch, height=0.7 * inch, mask="auto")
+    tx = x + 0.85 * inch
     c.setFillColor(INK)
     c.setFont("Helvetica-Bold", 20)
-    c.drawString(x, y, "The Exchange Alliance")
-    c.setFont("Helvetica", 10)
+    c.drawString(tx, y, "The Exchange Alliance")
+    c.setFont("Helvetica-Bold", 10)
+    c.setFillColor(GOLD)
+    c.drawString(tx, y - 15, remit.get("legal_name") or "")
+    c.setFont("Helvetica", 8.5)
     c.setFillColor(MUTED)
-    c.drawString(x, y - 16, "Landlord & vendor invoice")
+    sub = " · ".join(v for v in ("Remitting entity", remit.get("entity_type"), f"EIN {remit['ein']}" if remit.get("ein") else "") if v)
+    c.drawString(tx, y - 27, sub)
+    c.drawString(tx, y - 38, "Landlord & vendor invoice")
     c.setFont("Helvetica-Bold", 22)
     c.setFillColor(INK)
     c.drawRightString(w - x, y, "INVOICE")
@@ -46,7 +82,7 @@ def invoice_pdf(inv: dict, residents: list) -> bytes:
     c.setFillColor(MUTED)
     c.drawRightString(w - x, y - 16, f"No. {inv.get('invoice_number') or '—'}")
 
-    y -= 0.75 * inch
+    y -= 0.95 * inch
     rows = [("Vendor", inv.get("vendor_name") or "—"), ("Invoice number", inv.get("invoice_number") or "—"),
             ("Invoice date", _date(inv.get("invoice_date"))),
             ("Period", f"{_date(inv.get('period_start'))}  →  {_date(inv.get('period_end'))}"),
@@ -83,6 +119,7 @@ def invoice_pdf(inv: dict, residents: list) -> bytes:
     c.setStrokeColor(GOLD)
     c.setLineWidth(1)
     c.rect(bx, y - 78, bw, 92, fill=0, stroke=1)
+    _remit_box(c, x, y + 14 - 14, w - 2 * x - bw - 0.25 * inch, remit)
     for i, (label, val, bold) in enumerate([("Total", inv.get("total_amount"), False), ("Paid", inv.get("paid_amount"), False),
                                             ("Balance due", inv.get("balance_due"), True)]):
         yy = y - i * 26
@@ -93,7 +130,7 @@ def invoice_pdf(inv: dict, residents: list) -> bytes:
         c.drawRightString(bx + bw - 12, yy - 4, _money(val))
     c.setFont("Helvetica", 8)
     c.setFillColor(MUTED)
-    c.drawString(x, 0.6 * inch, f"Generated {datetime.now(timezone.utc).strftime('%b %d, %Y %H:%M UTC')} · The Exchange Alliance")
+    c.drawString(x, 0.6 * inch, f"Generated {datetime.now(timezone.utc).strftime('%b %d, %Y %H:%M UTC')} · The Exchange Alliance · {remit.get('legal_name') or ''}")
     c.showPage()
     c.save()
     return buf.getvalue()
