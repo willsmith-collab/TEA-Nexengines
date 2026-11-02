@@ -1,0 +1,37 @@
+{
+  "summary": "Verified new resident sections of the Forecast Report (frontend + API data sanity + PDF). SA view at /admin/w/par_program_stats: 17 sections in the exact requested order. Flow rows (Homework assigned 1,067 | 83.25/wk | -5.46/wk | 280.59) and pct rows (Homework completion rate 80.1% | 82.5% | -3.44/wk | 62.2%) render correctly with no $. All 5 horizon pills recalc (meta + projections change; eonm==eoy since today is 2026-11-02, expected). Download PDF works (TEA-Forecast-eom.pdf); PDF (4 pages) has all new section titles and Gaps incl. 'Portal logins:' and 'Phase progression:'. Mobile 390: scrollWidth 390, tables scroll inside 324px boxes. Rent & PACT Fee/Landlord Rent unchanged (Paid to landlord $31,218.06; PACT collected 34,518.22 < charged 92,375). Backend pytest test_forecast_report.py 15/15 pass (incl. partner preview). No page errors. Found data-quality/logic issues in phase metrics and projection rounding (below).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/forecast (Phase Progression)", "issue": "Average days per phase ignores each resident's FIRST phase stay when no initial None->phase history row exists: in resident_forecast.py the loop starts with ph=None, so the first transition (e.g. 1f499734 I->II on 10/30, intake 5/19 = ~164 days in Phase I) is dropped. Fix: initialise ph from the first history row's from_phase (or 'I'). Current 'Average days in Phase I = 16' comes from only 2 stays (31 days and 0 days)."},
+      {"endpoint": "GET /api/forecast (Phase Progression)", "issue": "Flip-flop corrections are counted as real promotions/stays: resident 1f499734 went I->II->I->II->I within ~90 seconds on 2026-10-30. That makes 2 of the 3 'Phase completions' and produces 'Average days in Phase II = 0' (2 finished stays of 0 days). Suggest dropping a move that is reversed within e.g. 1 day, and ignoring 0-day stays."},
+      {"endpoint": "GET /api/forecast (flow rows)", "issue": "Count flow projections show decimals (Homework assigned 280.59, Homework completed 193.91, Portal logins 281.33, Phase completions 12.64 at eonm). Counts should be rounded to whole numbers (to_date already is whole). Applies to UI and PDF (PDF already rounds)."},
+      {"endpoint": "GET /api/forecast (long horizons)", "issue": "Negative weekly trends drive long-range resident projections to implausible values: Homework completion rate projected 0.0% at 3y/5y; Homework assigned stops growing after ~1y (3y == 5y == 679.98) while occupancy is still ~28-34. Consider flooring flows at a share of the recent avg or capping trend influence for resident metrics."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Forecast Report mobile 390px", "issues": ["Now/to date column is cut at the box edge until user scrolls (expected with min-w 640 table; 'scroll → for projections' hint present). Acceptable."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_forecast_report.py", "/app/test_reports/pytest/pytest_results_287.xml"],
+  "action_items": [
+    "resident_forecast.py phase loop: seed ph with first history from_phase so first stay is counted in 'Average days in Phase X'",
+    "Ignore phase moves reversed within a short window (and 0-day stays) when counting promotions/avg days",
+    "Round count-type flow projections (kind='flow') to whole numbers in the API or in ForecastReport.jsx Row (num -> Math.round for flow)",
+    "Optional: sanity-floor long-horizon resident projections (completion rate 0% at 3y/5y)"
+  ],
+  "critical_code_review_comments": [
+    "resident_forecast.py loads entire collections (homework, check-ins, incidents, conduct, tokens) into memory every request with no caching; fine now but will slow as data grows — consider aggregation pipelines or a short TTL cache.",
+    "Homework 'overdue' compares due_at strings to now ISO — breaks if due_at is stored as a date-only string or datetime object of different format; parse with _day instead.",
+    "Phase completions only count I..V forward moves; from_phase None->III (d1d8b4cc) is treated as intake, fine."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (15/15 pytest)", "frontend": "100% of requested checks; 4 minor data/logic issues"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "UI test: inject localStorage nex_token = token from POST /api/auth/sign-in {identifier:qa.sa@theexchangealliance.org,pin:246810} then open /admin/w/par_program_stats. Section index: 0 Residents,1 Homework,2 Phase,3 Portal Logins... row testid forecast-row-{si}-{i}. Section titles are CSS-uppercased (innerText returns uppercase). pypdf available for PDF text checks."
+}

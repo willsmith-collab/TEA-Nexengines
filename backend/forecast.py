@@ -16,6 +16,7 @@ Horizon = Literal["eom", "eonm", "eoy", "3y", "5y"]
 LABELS = {"eom": "End of This Month", "eonm": "End of Next Month", "eoy": "End of Year", "3y": "3 Years Out", "5y": "5 Years Out"}
 RECENT = 12  # weeks in the "recent average"
 PHI = 0.98  # trend damping per week
+FLOOR = 0.5  # resident activity never projects below half its recent weekly average
 
 
 def _end(h: str, today: date) -> date:
@@ -60,7 +61,7 @@ def _series(points: list, today: date) -> list:
     return weeks
 
 
-def _project(weeks: list, n_weeks: float) -> dict:
+def _project(weeks: list, n_weeks: float, floor: float = 0.0) -> dict:
     """Recent average + least-squares weekly trend over the whole history, summed over the horizon (never below zero per week)."""
     if not weeks:
         return {"weekly_avg": None, "trend_per_week": None, "projected": None, "history_weeks": 0}
@@ -75,7 +76,7 @@ def _project(weeks: list, n_weeks: float) -> dict:
     full = int(n_weeks)
     cap = 3 * max(max(weeks), avg, 0.0)  # a projected week never exceeds 3× the best week on record
     def wk(k):  # damped trend (φ=0.98): growth slows over time instead of compounding forever
-        return min(cap, max(0.0, avg + slope * PHI * (1 - PHI ** k) / (1 - PHI)))
+        return min(cap, max(floor * avg, 0.0, avg + slope * PHI * (1 - PHI ** k) / (1 - PHI)))
     total = sum(wk(k) for k in range(1, full + 1)) + wk(full + 1) * (n_weeks - full)
     return {"weekly_avg": round(avg, 2), "trend_per_week": round(slope, 2), "projected": round(total, 2), "history_weeks": n}
 
@@ -123,7 +124,9 @@ def build(db, get_user) -> APIRouter:
 
         def money_metric(key, label, points, note="", upto=None, kind="money"):
             weeks = _series(points, upto or done)
-            p = _project(weeks, n_weeks)
+            p = _project(weeks, n_weeks, FLOOR if kind == "flow" else 0.0)
+            if kind == "flow" and p["projected"] is not None:
+                p["projected"] = float(round(p["projected"]))
             to_date = round(sum(a for d, a in points if d and d <= today), 2)
             ytd = round(sum(a for d, a in points if d and d.year == today.year and d <= today), 2)
             if not points:
@@ -270,7 +273,7 @@ def build(db, get_user) -> APIRouter:
                 return None
             p = _project(weeks, 0)
             k = round(n_weeks)
-            return max(0.0, p["weekly_avg"] + p["trend_per_week"] * PHI * (1 - PHI ** k) / (1 - PHI))
+            return max(FLOOR * p["weekly_avg"], 0.0, p["weekly_avg"] + p["trend_per_week"] * PHI * (1 - PHI ** k) / (1 - PHI))
 
         def rate(key, label, num, den):
             nb, db_ = defaultdict(float), defaultdict(float)

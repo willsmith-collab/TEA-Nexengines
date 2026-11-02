@@ -51,6 +51,19 @@ async def resident_sections(db, ctx) -> list:
                 unset += 1
     if unset:
         gaps.append(f"Phase progression: {unset} active resident(s) have no phase set.")
+    def clean(hs):  # drop a move that is undone within a day (a correction, not a real phase change)
+        hs = sorted(hs, key=lambda p: str(p.get("changed_at")))
+        out_, i = [], 0
+        while i < len(hs):
+            a, b = hs[i], hs[i + 1] if i + 1 < len(hs) else None
+            da, db_ = day(a.get("changed_at")), b and day(b.get("changed_at"))
+            if b and da and db_ and (db_ - da).days <= 1 and _phase(b.get("to_phase")) == _phase(a.get("from_phase")) and a.get("from_phase"):
+                i += 2
+                continue
+            out_.append(a)
+            i += 1
+        return out_
+    hist = {rid: clean(hs) for rid, hs in hist.items()}
     promos = []
     for rid, hs in hist.items():
         for p in hs:
@@ -60,13 +73,16 @@ async def resident_sections(db, ctx) -> list:
     spent = defaultdict(list)  # phase → days spent (finished phases)
     current = defaultdict(list)  # phase → days so far (active residents)
     for x in res:
-        hs = sorted(hist.get(x["id"], []), key=lambda p: str(p.get("changed_at")))
-        start, ph = day(x.get("intake_date") or x.get("created_at")), None
+        hs = hist.get(x["id"], [])
+        start = day(x.get("intake_date") or x.get("created_at"))
+        ph = (_phase(hs[0].get("from_phase")) or "I") if hs and hs[0].get("from_phase") else None
         for p in hs:
             t, at = _phase(p.get("to_phase")), day(p.get("changed_at"))
-            if ph and start and at and at >= start:
+            if ph == t:
+                continue
+            if ph and start and at and (at - start).days > 0:
                 spent[ph].append((at - start).days)
-            ph, start = t, at or start
+            ph, start = t, (at if ph else start) or start
         ph = ph or _phase(x.get("current_phase"))
         if x.get("status") == "active" and ph and start:
             current[ph].append((today - start).days)
