@@ -7,13 +7,13 @@ import { SignWizard } from "@/components/docs/SignWizard";
 
 const pdfName = (t) => `${(t || "document").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "document"}-signed.pdf`;
 
-function DownloadPdf({ api, base, doc, testid }) {
+function DownloadPdf({ api, base, doc, testid, compact }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const go = (e) => { e.stopPropagation(); setBusy(true); setErr(""); api.download(`${base}/${doc.id}/file`, pdfName(doc.title)).catch((x) => setErr(docsErr(x))).finally(() => setBusy(false)); };
   return (<span className="inline-flex items-center gap-2">
-    <button type="button" onClick={go} disabled={busy} data-testid={testid} className="inline-flex items-center gap-1.5 rounded-md border border-[#d4a017]/50 px-2.5 py-1.5 text-xs font-medium text-[#d4a017] hover:bg-[#d4a017]/10 disabled:opacity-50">
-      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Download PDF</button>
+    <button type="button" onClick={go} disabled={busy} data-testid={testid} aria-label="Download PDF" title="Download PDF" className="inline-flex items-center gap-1.5 rounded-md border border-[#d4a017]/50 px-2.5 py-1.5 text-xs font-medium text-[#d4a017] hover:bg-[#d4a017]/10 disabled:opacity-50">
+      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}<span className={compact ? "hidden sm:inline" : ""}>Download PDF</span></button>
     {err && <span data-testid={`${testid}-error`} className="text-xs text-red-300">{err}</span>}
   </span>);
 }
@@ -83,8 +83,8 @@ export function SignList({ api, base, prefix = "my-docs", onCount }) {
         {rows.map((x) => (
           <li key={x.id} className="flex items-center hover:bg-white/[0.03]"><button type="button" onClick={() => setOpen(x.id)} data-testid={`${prefix}-row-${x.id}`} className="flex-1 min-w-0 text-left px-4 py-3 flex items-center gap-3">
             <FileText className="h-4 w-4 shrink-0 text-white/40" /><span className="flex-1 min-w-0 truncate text-white/90">{x.title}</span>
-            <span className={`text-xs ${x.status === "pending" ? "text-[#d4a017]" : "text-emerald-300"}`}>{x.status === "pending" ? (x.kind === "read" ? "To read" : "To sign") : x.status === "excused" ? "Excused" : "Done"}</span>
-          </button>{x.status === "signed" && <span className="shrink-0 pr-3"><DownloadPdf api={api} base={base} doc={x} testid={`${prefix}-download-${x.id}`} /></span>}</li>
+          </button>{x.status === "signed" && <span className="shrink-0 pr-2"><DownloadPdf api={api} base={base} doc={x} compact testid={`${prefix}-download-${x.id}`} /></span>}
+            <span className={`shrink-0 pr-4 text-xs ${x.status === "pending" ? "text-[#d4a017]" : "text-emerald-300"}`}>{x.status === "pending" ? (x.kind === "read" ? "To read" : "To sign") : x.status === "excused" ? "Excused" : "Done"}</span></li>
         ))}
       </ul>
     </div>

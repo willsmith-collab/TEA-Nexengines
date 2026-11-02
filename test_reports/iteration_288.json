@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend test of the 'Download PDF' button for signed docs (shared SignList). Resident portal (More tab, portal-documents) on desktop 1920 and mobile 390: the signed row shows portal-docs-download-<id>. Clicking it starts a real browser download (Playwright expect_download) named 'Official-Letter-of-Verification-Program-Enrollment-signed.pdf', 396527 bytes, the same as GET /api/docs/resident/{qid}/file, which returns %PDF-. No new tab opens, the doc view does not open and the list stays visible. Pending rows have no download button. In an opened signed doc, the 'Open full screen' link is gone and portal-docs-doc-download downloads byte-identical content. The signed note and iframe still render. In an opened pending doc, 'Open full screen' is still there with the 'Fill in & sign' submit button and no download button. On mobile 390px there is no horizontal overflow (scrollWidth 390) and the download works. Staff and partner: there are 0 signed docs in doc_requests for either, so I could not check them with real data. They use the same SignList code path, so I expect the same behaviour, but they were not checked in the UI.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident portal documents list (mobile 390px)", "issues": ["Signed rows truncate the title heavily ('Official Letter o…') because the Done label and the 120px Download PDF button sit on the same line. Consider moving the button below the title on mobile, or using an icon-only button under the sm breakpoint.", "The status labels don't line up: on signed rows 'Done' is pushed left by the download button, while 'To sign' on pending rows sits at the far right."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": ["Optional polish: improve signed-row title truncation and status-label alignment on mobile (see design_issues)."],
+  "critical_code_review_comments": [
+    "SignList.jsx: DownloadPdf calls e.stopPropagation(). The button is a sibling of the row button, not a child, so this is harmless but not needed.",
+    "docsApi.download: the object URL is revoked after 60s, which is fine. The errors are shown inline next to the button with testid <testid>-error."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of testable scope (resident). Staff and partner not checked: no signed data"},
+  "seed_data_creation": "TEST_Leader QA (7e57ead0-0000-4000-8000-00000000a001): issued a fresh portal token via POST /api/re/residents/{id}/portal-token (rp_xnB1LuOmGzoELfwze1UKafdgkpBT4tUiEKwHmNC64-U). Confirmed its docs profile (PUT /api/docs/resident-profile). Marked the welcome tour as seen. Signed doc_request 0e07ef2f-2dc7-4f50-afcf-dcbaad3cba12 ('Official Letter of Verification & Program Enrollment') via the portal API. Its baseline is NOT done, so the portal shows BaselineGate; the test faked the GET /api/re/portal/resident/baseline response in the browser (page.route) to reach the More tab.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "TEST_Leader now has 1 signed resident doc (0e07ef2f...). The portal is gated by Baseline, so fake the /api/re/portal/resident/baseline response with required:false or complete the baseline. When a profile is complete and docs are pending, the SignWizard auto-opens; press Escape. Staff (qa.sa) has 4 pending docs and an incomplete staff profile. No partner has signed docs."
+}
