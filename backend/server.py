@@ -3305,6 +3305,8 @@ from presence import build as build_presence, startup as _presence_startup  # no
 api.include_router(build_presence(db, get_current_user, require_super_admin))  # /api/presence
 from memo_assist import build as build_memo_assist  # noqa: E402
 api.include_router(build_memo_assist(db, get_current_user))  # /api/memo-assist
+from forecast import build as build_forecast  # noqa: E402
+api.include_router(build_forecast(db, get_current_user))  # /api/forecast
 
 # Super-Admin inline content editing (public reads · SA writes)
 from content_labels import build_content_router

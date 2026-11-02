@@ -324,9 +324,11 @@ async def apply_partner_desk(db, user: dict) -> dict:
     out = {**user, "staff_permissions": perms, "partner_permissions": sorted(granted), "visible_cards": cards,
            "allowed_resident_ids": allowed, "role_title": role["title"] if role else "Partner", "role_id": p.get("role_id"),
            "partner_name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip(), "partner_type": p.get("type")}
-    return {**out, **(await resolve_access(db, user, role, cards, granted, partner=True))}
-
-
+    res = {**out, **(await resolve_access(db, user, role, cards, granted, partner=True))}
+    if isinstance(res.get("visible_cards"), list) and "cap_par_05" not in res["visible_cards"]:  # every partner can open Program Stats (Forecast Report)
+        res["visible_cards"] = sorted([*res["visible_cards"], "cap_par_05"])
+        res["card_access"] = {**(res.get("card_access") or {}), "cap_par_05": "view"}
+    return res
 class CardsIn(BaseModel):
     cards: List[str]
 
