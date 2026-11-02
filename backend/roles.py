@@ -45,6 +45,8 @@ def _catalog() -> dict:
 
 async def apply_staff_role(db, user: dict) -> dict:
     """Merge the user's role into their effective permissions and visible cards (super admins always see everything)."""
+    if user.get("role") == "partner_user" and user.get("resident_leader_id"):
+        return await apply_leader_desk(db, user)
     if user.get("role") == "partner_user" and user.get("vendor_id"):
         return await apply_vendor_desk(db, user)
     if user.get("role") == "partner_user":
@@ -257,6 +259,36 @@ async def apply_vendor_desk(db, user: dict) -> dict:
     access = vendor_access(user)
     return {**user, "staff_permissions": [], "partner_permissions": [], "allowed_resident_ids": v.get("resident_ids") or [], "role_title": "Contract Vendor",
             "partner_name": v.get("company") or v.get("name"), "partner_type": "contract_vendor", "card_access": access, "visible_cards": sorted(access)}
+
+
+async def leader_desk_user(db, res: dict) -> dict:
+    """The TEA-desktop account behind a Resident Leader — same phone + PIN as their resident sign-in; only the cards a super admin granted."""
+    uid = f"rl-{res['id']}"
+    name = f"{res.get('preferred_name') or res.get('first_name', '')} {res.get('last_name', '')}".strip() or "Resident Leader"
+    on = res.get("status") == "active" and bool(res.get("resident_leader"))
+    await db.users.update_one({"id": uid}, {"$set": {"email": f"{res['id']}@leader.desk", "name": name, "role": "partner_user", "resident_leader_id": res["id"],
+                                                    "partner_id": None, "status": "active" if on else "disabled"},
+                                           "$setOnInsert": {"created_at": _now(), "password_hash": None, "staff_permissions": []}}, upsert=True)
+    return await db.users.find_one({"id": uid}, {"_id": 0, "password_hash": 0})
+
+
+async def leader_login_extra(db, res: dict, make_token) -> dict:
+    """On a resident's PIN sign-in: a Resident Leader also gets a desk token and lands on the desktop."""
+    if not res.get("resident_leader") or res.get("status") != "active":
+        return {}
+    u = await leader_desk_user(db, res)
+    return {"desk_token": make_token(u["id"], u["email"])}
+
+
+async def apply_leader_desk(db, user: dict) -> dict:
+    rid = user.get("resident_leader_id")
+    res = await db.re_residents.find_one({"id": rid}, {"_id": 0, "status": 1, "resident_leader": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})
+    if not res or res.get("status") != "active" or not res.get("resident_leader"):
+        raise HTTPException(status_code=401, detail="Your Resident Leader access is not active")
+    access = vendor_access(user)
+    others = [x["id"] async for x in db.re_residents.find({"id": {"$ne": rid}}, {"_id": 0, "id": 1})]  # every resident except themselves
+    return {**user, "staff_permissions": [], "partner_permissions": [], "allowed_resident_ids": others, "role_title": "Resident Leader",
+            "partner_name": user.get("name"), "partner_type": "resident_leader", "card_access": access, "visible_cards": sorted(access)}
 
 
 async def partner_desk_user(db, partner: dict) -> dict:

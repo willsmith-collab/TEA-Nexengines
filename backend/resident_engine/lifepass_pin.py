@@ -132,9 +132,10 @@ def build(db, get_user, hash_password, verify_password, create_access_token, use
                 await db[C["portal_tokens"]].insert_one({"resident_id": res["id"], "token_hash": _hash(token), "source": "pin_login",
                                                          "created_by": {"id": res["id"], "name": "pin sign-in", "email": None},
                                                          "created_at": now(), "revoked_at": None, "last_used_at": None})
+                from roles import leader_login_extra  # noqa: PLC0415
                 return {"kind": "resident", "token": token, "resident": {
                     "id": res["id"], "first_name": res.get("first_name"), "last_name": res.get("last_name"),
-                    "preferred_name": res.get("preferred_name"), "phase": res.get("current_phase")}}
+                    "preferred_name": res.get("preferred_name"), "phase": res.get("current_phase")}, **(await leader_login_extra(db, res, create_access_token))}
         flt = {"email": ident.lower()} if is_email else {"mobile_phone_number": phone}
         user = await db.users.find_one({**flt, "pin_hash": {"$nin": [None, ""]}, "status": {"$ne": "disabled"}}, {"_id": 0})
         if user and verify_password(body.pin, user["pin_hash"]):

@@ -30,6 +30,7 @@ function ResidentForm() {
       const { data } = await axios.post(`${API}/lp/auth/login-pin`, { identifier: phone, pin });
       if (data.kind !== "resident") { setError("That's a staff account — choose Staff to sign in."); return; }
       localStorage.setItem(RESIDENT_TOKEN_KEY, data.token);
+      if (data.desk_token) { localStorage.setItem("nex_token", data.desk_token); window.location.href = "/admin"; return; }
       nav("/portal/resident");
     } catch (err) {
       setError(err?.response?.data?.detail || "Something went wrong. Please try again.");

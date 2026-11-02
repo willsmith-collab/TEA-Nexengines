@@ -66,12 +66,14 @@ def build(db, create_access_token, user_public, hash_password, verify_password, 
         return {"kind": "staff", "token": create_access_token(u["id"], u["email"]), "user": user_public(await apply_partner_desk(db, u))}
 
     async def resident_session(res: dict) -> dict:
+        from roles import leader_login_extra  # noqa: PLC0415
         token = f"rp_{secrets.token_urlsafe(32)}"
         who = {"id": res["id"], "name": "pin sign-in", "email": None}
         await db.re_portal_tokens.insert_one({"resident_id": res["id"], "token_hash": _hash(token), "source": "pin_login", "created_by": who,
                                               "created_at": _ts().isoformat(), "revoked_at": None, "last_used_at": None})
         return {"kind": "resident", "token": token, "resident": {"id": res["id"], "first_name": res.get("first_name"), "last_name": res.get("last_name"),
-                                                                 "preferred_name": res.get("preferred_name"), "phase": res.get("current_phase")}}
+                                                                 "preferred_name": res.get("preferred_name"), "phase": res.get("current_phase")},
+                **(await leader_login_extra(db, res, create_access_token))}
 
     async def accounts(email: str) -> list:
         """Every account (staff, partner, resident) that uses this email — one person can be several types."""

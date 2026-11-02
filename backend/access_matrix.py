@@ -7,9 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 import card_access as ca
-from roles import COLL as ROLES, DEFAULT_PARTNER_CARDS, apply_partner_desk, apply_staff_role, legacy_staff, partner_desk_user, resolve_access, vendor_access, vendor_desk_user
+from roles import COLL as ROLES, DEFAULT_PARTNER_CARDS, apply_partner_desk, apply_staff_role, leader_desk_user, legacy_staff, partner_desk_user, resolve_access, vendor_access, vendor_desk_user
 
-Kind = Literal["staff", "partner", "vendor"]
+Kind = Literal["staff", "partner", "vendor", "leader"]
+
+
+class LeaderIn(BaseModel):
+    on: bool
 
 MIG = "card_access_v1"
 ENGINE_LABEL = {"all_engines": "Platform / Desk", "system_console": "Platform / Desk · System Console"}
@@ -41,6 +45,15 @@ async def _partner_people(db) -> list:
             async for p in db.par_partners.find({"status": {"$nin": ["voided", "archived"]}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "email": 1, "type": 1, "status": 1, "role_id": 1}).sort("first_name", 1)]
 
 
+def _res_name(x: dict) -> str:
+    return f"{x.get('preferred_name') or x.get('first_name', '')} {x.get('last_name', '')}".strip()
+
+
+async def _leader_people(db) -> list:
+    return [{"kind": "leader", "id": x["id"], "name": _res_name(x), "status": x.get("status"), "type": "resident_leader"}
+            async for x in db.re_residents.find({"resident_leader": True}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "status": 1}).sort("last_name", 1)]
+
+
 async def _vendor_people(db) -> list:
     return [{"kind": "vendor", "id": v["id"], "name": v.get("name") or v.get("company"), "company": v.get("company"), "status": v.get("status"), "type": "contract_vendor"}
             async for v in db.cv_vendors.find({}, {"_id": 0, "id": 1, "name": 1, "company": 1, "status": 1}).sort("name", 1)]
@@ -48,6 +61,12 @@ async def _vendor_people(db) -> list:
 
 async def _effective(db, kind: str, pid: str) -> tuple:
     """(desk user doc, effective user with card_access, partner/vendor doc or None)."""
+    if kind == "leader":
+        x = await db.re_residents.find_one({"id": pid}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1, "status": 1, "resident_leader": 1})
+        if not x:
+            raise HTTPException(status_code=404, detail="Resident not found")
+        u = await db.users.find_one({"id": f"rl-{pid}"}, {"_id": 0, "password_hash": 0}) or {"id": f"rl-{pid}", "role": "partner_user", "resident_leader_id": pid}
+        return u, {**u, "card_access": vendor_access(u), "partner_name": _res_name(x)}, x
     if kind == "vendor":
         v = await db.cv_vendors.find_one({"id": pid}, {"_id": 0, "pin_hash": 0})
         if not v:
@@ -124,7 +143,7 @@ def build(db, get_user) -> APIRouter:
     @r.get("/people")
     async def people(user=Depends(get_user)):
         sa(user)
-        return {"staff": await _staff_people(db), "partners": await _partner_people(db), "vendors": await _vendor_people(db),
+        return {"staff": await _staff_people(db), "partners": await _partner_people(db), "vendors": await _vendor_people(db), "leaders": await _leader_people(db),
                 "roles": await db[ROLES].find({}, {"_id": 0, "id": 1, "title": 1, "audience": 1, "card_access": 1, "cards": 1}).sort("title", 1).to_list(200)}
 
     @r.get("/person/{kind}/{pid}")
@@ -146,7 +165,11 @@ def build(db, get_user) -> APIRouter:
         valid = {c["id"] for c in await ca.all_cards(db)}
         new = ca.clean(body.card_access, valid, kind != "staff")
         old = eff.get("card_access") or {}
-        if kind == "vendor":
+        if kind == "leader":
+            if not p.get("resident_leader"):
+                raise HTTPException(status_code=422, detail="Make this resident a Resident Leader first")
+            u = await leader_desk_user(db, p)
+        elif kind == "vendor":
             u = await vendor_desk_user(db, p)
         elif kind == "partner" and p.get("status") == "active":
             u = await partner_desk_user(db, p)
@@ -179,6 +202,23 @@ def build(db, get_user) -> APIRouter:
         await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": ca.now(), "actor": _who(user), "target_kind": "role", "target_id": doc["id"],
                                                "target_label": title, "action": "role_saved_from_access_matrix", "changes": {"cards": len(access)}})
         return doc
+
+    @r.put("/leader/{rid}")
+    async def set_leader(rid: str, body: LeaderIn, user=Depends(get_user)):
+        """Elevate a resident to Resident Leader (or step them back). Same phone + PIN; they start with no cards."""
+        sa(user)
+        x = await db.re_residents.find_one({"id": rid}, {"_id": 0, "pin_enc": 0})
+        if not x:
+            raise HTTPException(status_code=404, detail="Resident not found")
+        stamp = {"by": _who(user), "at": ca.now()}
+        if body.on:
+            await db.re_residents.update_one({"id": rid}, {"$set": {"resident_leader": True, "leader_since": stamp["at"], "leader_by": stamp["by"]}})
+        else:
+            await db.re_residents.update_one({"id": rid}, {"$set": {"resident_leader": False}, "$unset": {"leader_since": "", "leader_by": ""}})
+        await leader_desk_user(db, {**x, "resident_leader": body.on})
+        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": stamp["at"], "actor": stamp["by"], "target_kind": "resident", "target_id": rid,
+                                               "target_label": _res_name(x), "action": "resident_leader_on" if body.on else "resident_leader_off", "changes": {"resident_leader": body.on}})
+        return {"id": rid, "resident_leader": body.on, "leader_since": stamp["at"] if body.on else None}
 
     @r.get("/migration")
     async def migration(user=Depends(get_user)):

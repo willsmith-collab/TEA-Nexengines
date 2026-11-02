@@ -52,6 +52,11 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
             <div className="nds-scope w-full" data-testid={demoMode ? "nex-engines-demo-layout" : "nex-engines-core-layout"}>
               {!demoMode && <UnreadMemoBanner />}
               <NdsHeader />
+              {user?.role_title === "Resident Leader" && (
+                <div className="w-full max-w-[1920px] mx-auto px-6 lg:px-10 pt-3 flex items-center gap-3 text-xs text-white/60" data-testid="leader-desk-bar">
+                  <span className="font-mono uppercase tracking-[0.16em] text-[#d4a017]">Resident Leader</span>
+                  <a href="/portal/resident" data-testid="leader-my-portal" className="underline underline-offset-2 hover:text-[#d4a017]">Open my resident portal</a>
+                </div>)}
               <VerticalSelector />
 
               <main className="w-full max-w-[1920px] mx-auto px-6 lg:px-10 py-6 flex flex-col gap-4">

@@ -20,7 +20,11 @@ function useFinish() {
   const nav = useNavigate();
   const from = useLocation().state?.from?.pathname;
   return (d) => {
-    if (d.kind === "resident") { localStorage.setItem(RESIDENT_TOKEN_KEY, d.token); nav("/portal/resident"); return; }
+    if (d.kind === "resident") {
+      localStorage.setItem(RESIDENT_TOKEN_KEY, d.token);
+      if (d.desk_token) { localStorage.setItem("nex_token", d.desk_token); window.location.href = "/admin"; return; }
+      nav("/portal/resident"); return;
+    }
     applySession(d.token, d.user);
     toast.success(`Welcome back, ${(d.user.name || d.user.email).split(" ")[0]}.`);
     nav(from && from.startsWith("/admin") ? from : "/admin", { replace: true });

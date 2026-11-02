@@ -35,6 +35,8 @@ async def identify(db, get_user, authorization: str, request: Request, staff_vie
         from vendor_portal import vendor_for_token  # noqa: PLC0415
         return f"vendor:{(await vendor_for_token(db, tok))['id']}"
     u = await get_user(authorization=authorization, request=request)
+    if u.get("resident_leader_id"):
+        return f"resident:{u['resident_leader_id']}"
     if u.get("vendor_id"):
         return f"vendor:{u['vendor_id']}"
     if u.get("role") == "partner_user":

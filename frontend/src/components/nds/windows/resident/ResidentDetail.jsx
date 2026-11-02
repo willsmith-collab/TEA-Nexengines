@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { MovePersonButton } from "@/components/nds/MovePerson";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { ResidentLeaderControls } from "@/components/console/ResidentLeader";
 import { TestAccountBanner } from "@/components/nds/windows/resident/TestAccounts";
 import { ArrowLeft, Loader2, User2 } from "lucide-react";
 import { reApi, errMsg, INTAKE_LABEL, INTAKE_TONE } from "@/lib/residentApi";
@@ -107,6 +108,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
               <TestAccountBanner resident={resident} isSuper={isSuper} onChanged={refresh} />
             </div>
             <MovePersonButton kind="resident" id={resident.id} onDone={refresh} />
+            <ResidentLeaderControls rid={resident.id} name={`${resident.first_name} ${resident.last_name}`} leader={!!resident.resident_leader} onChanged={refresh} />
             {resident.status === "active" && <StartSessionButton residentId={resident.id} name={`${resident.first_name} ${resident.last_name}`} />}
           </div>
         )}
