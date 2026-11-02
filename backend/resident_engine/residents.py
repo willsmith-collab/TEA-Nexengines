@@ -3,9 +3,13 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from .access import resident_scope, history_entry
+from fastapi.responses import JSONResponse
+
+from .access import require_sa, resident_scope, history_entry
 from .common import C, GOV_ID_KEYS, GOV_ID_STATUSES, PHASES, RESIDENT_STATUSES, actor, assert_bed_free, \
-    encrypt, get_or_404, new_id, now, public_resident
+    decrypt, encrypt, get_or_404, new_id, now, public_resident
+
+SSN_AUDIT = "sys_console_audit"
 
 
 class Housing(BaseModel):
@@ -152,6 +156,27 @@ def build(db, get_user) -> APIRouter:
     @r.get("/{resident_id}")
     async def get_resident(resident_id: str, user=Depends(get_user)):  # noqa: ARG001
         return public_resident(await get_or_404(db, "residents", resident_id, "Resident"))
+
+    @r.post("/{resident_id}/ssn/reveal")
+    async def reveal_ssn(resident_id: str, user=Depends(get_user)):
+        """Super admin only: the full SSN, logged every time (who, which resident, when)."""
+        require_sa(user, "view a full SSN")
+        doc = await get_or_404(db, "residents", resident_id, "Resident")
+        enc = (doc.get("government_ids") or {}).get("ssn")
+        plain = decrypt(enc) if enc else None
+        if not plain:
+            raise HTTPException(status_code=404, detail="No SSN on file for this resident")
+        name = " ".join(x for x in (doc.get("first_name"), doc.get("last_name")) if x)
+        await db[SSN_AUDIT].insert_one({"id": new_id(), "at": now(), "actor": {"id": user.get("id"), "email": user.get("email"), "name": user.get("name")},
+                                        "target_kind": "resident_ssn", "target_id": resident_id, "target_label": name, "action": "viewed_full_ssn", "changes": {}})
+        d = "".join(ch for ch in plain if ch.isdigit())
+        return JSONResponse({"ssn": f"{d[:3]}-{d[3:5]}-{d[5:]}" if len(d) == 9 else plain}, headers={"Cache-Control": "no-store"})
+
+    @r.get("/{resident_id}/ssn/views")
+    async def ssn_views(resident_id: str, user=Depends(get_user)):
+        require_sa(user, "see who viewed a full SSN")
+        rows = await db[SSN_AUDIT].find({"target_kind": "resident_ssn", "target_id": resident_id}, {"_id": 0, "at": 1, "actor": 1}).sort("at", -1).to_list(20)
+        return {"views": rows, "total": await db[SSN_AUDIT].count_documents({"target_kind": "resident_ssn", "target_id": resident_id})}
 
     @r.post("", status_code=201)
     async def post_resident(body: ResidentIn, user=Depends(get_user)):
