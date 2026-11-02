@@ -38,7 +38,7 @@ const DistributionsPage = () => {
       ]);
       setSummary(s.data);
       setHistory(h.data.items);
-      if (s.data.partners?.[0]) setSelectedPartner((prev) => prev || s.data.partners[0].email);
+      if (s.data.payees?.[0]) setSelectedPartner((prev) => prev || s.data.payees[0].email);
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setLoading(false); }
   }, [showArchived]);
@@ -212,7 +212,7 @@ const DistributionsPage = () => {
               </div>
               <div className="grid md:grid-cols-5 gap-3">
                 <select value={selectedPartner} onChange={(e) => setSelectedPartner(e.target.value)} className="input-industrial" data-testid="paid-partner">
-                  {summary.partners.map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}
+                  {(summary.payees || []).map((p) => <option key={p.email} value={p.email}>{p.name}</option>)}
                 </select>
                 <input type="number" step="0.01" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder="Amount" className="input-industrial" data-testid="paid-amount" />
                 <input type="date" value={payDate} onChange={(e) => setPayDate(e.target.value)} className="input-industrial" data-testid="paid-date" />
@@ -259,7 +259,7 @@ const DistributionsPage = () => {
                         <tr key={d.id} className={`border-b border-nex-border/50 hover:bg-white/[0.02] ${d.archived ? "opacity-50" : ""}`} data-testid={`dist-row-${d.id}`}>
                           <td className="px-4 py-3 mono-body text-[11px] text-nex-chrome">{d.paid_at}</td>
                           <td className="px-4 py-3 text-nex-silver">
-                            {d.partner_email}
+                            {(summary.payees || []).find((p) => p.email === d.partner_email)?.name || d.partner_email}
                             {d.archived && <span className="ml-2 mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 bg-nex-border/40 text-nex-muted">Archived</span>}
                           </td>
                           <td className="px-4 py-3 text-right font-medium text-nex-silver">{fmtUsd(d.amount)}</td>

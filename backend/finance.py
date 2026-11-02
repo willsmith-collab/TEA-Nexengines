@@ -274,6 +274,9 @@ def _row_out(doc: dict) -> dict:
 # ============================================================
 # ROUTER FACTORY
 # ============================================================
+RESERVE_PAYEE = "retained-operating-reserve"
+
+
 def build_finance_router(*, db, get_current_user, require_partner, send_email_safe,
                         admin_alert_emails, send_admin_sms_alert):
     """All finance routes wired against the injected NEX auth + comms helpers.
@@ -691,6 +694,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             "expenses": cogs + reserve + op_expenses + other_expenses,  # legacy total for consumers
             "net_distributable": net_distributable,
             "per_partner_share": per_partner_share,
+            "payees": await _payees(),  # who a distribution can be recorded to: the 3 PMC partners + the Retained Operating Reserve
             "partners": [
                 {
                     "email": p["emails"][0],
@@ -703,18 +707,23 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             ],
         }
 
+    async def _payees() -> list:
+        from closeout import RESERVE_LABEL  # noqa: PLC0415
+        out = [{"email": p["email"].lower(), "name": f"{p.get('first_name', '')} {p.get('last_name', '')}".strip()}
+               async for p in db.par_partners.find({"type": "pmc_lead", "status": "active"}, {"_id": 0, "email": 1, "first_name": 1, "last_name": 1}).sort("pmc_order", 1)]
+        return out + [{"email": RESERVE_PAYEE, "name": RESERVE_LABEL}]
+
     @router.post("/distributions/paid")
     async def record_distribution(payload: DistributionPaidIn, current=Depends(require_partner)):
         partner_email = payload.partner_email.lower().strip()
-        # Validate partner_email against known partners so distributions can't be silently
-        # attributed to a stranger's mailbox (would silently vanish from the summary rollup).
-        target = await db.users.find_one({"email": partner_email, "role": "partner"}) or await db.par_partners.find_one({"email": partner_email, "type": "pmc_lead", "status": "active"})
+        # Only the PMC partners and the Retained Operating Reserve can receive a recorded distribution.
+        target = partner_email in {p["email"] for p in await _payees()}
         if payload.kind and payload.kind not in ("equity", "draw", "operational"):
             raise HTTPException(status_code=422, detail="kind must be equity, draw or operational")
         if not target:
             raise HTTPException(
                 status_code=400,
-                detail=f"{partner_email} is not a Partner. Add them via Staff Management + upgrade role.",
+                detail="Distributions can only be recorded to a PMC partner or the Retained Operating Reserve",
             )
         doc = {
             "id": str(uuid.uuid4()),
