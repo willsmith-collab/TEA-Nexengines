@@ -1,0 +1,23 @@
+{
+  "summary": "Tested the super-admin-only 'Show full SSN' feature on TEST_Leader QA only (backend and UI). Backend: 10/10 pytest pass. POST /ssn/reveal works for the SA (200, {ssn:'900-12-3456'}, Cache-Control no-store) and writes one sys_console_audit row (target_kind resident_ssn, action viewed_full_ssn, target_id, target_label 'TEST_Leader QA', actor email/name, at). Plain staff 403 with no audit row; desk partner_user 403; no auth 401/403; resident with no SSN (test-ooo-fa004405) 404; unknown resident 404; GET resident never leaks the full SSN (only ssn_last4). GET /ssn/views: SA 200 with total matching the DB count, newest first; staff/partner 403. UI as SA (1920): masked •••-••-3456 with Show full SSN; the confirm dialog shows the 'Are you sure?' text; Cancel keeps it masked and logs nothing (count unchanged); Yes reveals 900-12-3456, countdown starts at 30, reads 24 after about 5s, and the SSN auto-masks after about 31s; Hide masks it right away; the 'Full SSN viewed N×' list updates after each reveal with QA Super Admin and the time. On the /admin/users Audit log tab, 'VIEWED FULL SSN · resident_ssn · TEST_Leader QA · by QA Super Admin' entries show. As plain staff, the masked SSN shows with no button and no views list, and the full SSN is not in the DOM. Mobile 390: scrollWidth 390, no overflow, reveal and hide work.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident Profile SSN views list", "issues": ["The label says 'Full SSN viewed N×' but only the 3 newest entries show. The '· last N' hint only appears when the total is over 20 (the API limit), so with 4 views the user sees 3 rows and no hint. Consider showing 'last 3' when total > 3."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ssn_reveal.py", "/app/test_reports/pytest/pytest_ssn_reveal.xml"],
+  "action_items": ["Optional: in SsnRow, base the 'last N' hint on the 3 rows shown, not on views.views.length (20)."],
+  "critical_code_review_comments": [
+    "Staff 403s on /ssn/reveal are caught first by the card-access middleware and logged as 'CARD ACCESS DENIED card · cap_00', not as an attempted SSN view. Acceptable, but failed reveal attempts are not specifically labelled as SSN attempts in the audit log.",
+    "Reveal returns no-store and the plain SSN only lives in React state, cleared on hide, timeout or resident change. Good."
+  ],
+  "updated_files": ["/app/backend/tests/test_ssn_reveal.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "No seed data. Testing added about 4 viewed_full_ssn audit rows for TEST_Leader QA (insert-only audit, left in place).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Path to the profile: /admin/login -> signin-choice-staff -> sign in -> /admin/w/campus_residents -> campus-residents-search 'TEST_Leader' -> campus-resident-row-7e57ead0-0000-4000-8000-00000000a001 -> resident-card-profile -> profile-ssn / ssn-show-full / ssn-confirm-yes / ssn-hide / ssn-countdown / ssn-views. The partner test mints a desk JWT for a users.role=partner_user with JWT_SECRET. No-SSN resident: test-ooo-fa004405."
+}

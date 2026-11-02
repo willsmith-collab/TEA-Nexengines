@@ -45,7 +45,7 @@ export function SsnRow({ resident, sa }) {
       {err && <div data-testid="ssn-error" className="text-[11px] text-red-300 mt-1">{err}</div>}
       {sa && views?.total > 0 && (
         <div data-testid="ssn-views" className="mt-2 text-[10px] text-nex-muted space-y-0.5">
-          <div>Full SSN viewed {views.total}×{views.total > views.views.length ? ` · last ${views.views.length}` : ""}</div>
+          <div>Full SSN viewed {views.total}×{views.total > 3 ? " · latest 3 below, all in the Audit log" : ""}</div>
           {views.views.slice(0, 3).map((v, i) => <div key={i} data-testid={`ssn-view-${i}`}>{v.actor?.name || v.actor?.email} · {fmtDateTime(v.at)}</div>)}
         </div>
       )}
