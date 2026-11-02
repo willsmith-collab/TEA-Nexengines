@@ -1253,3 +1253,4 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Rent/PACT charged & collected now read from weekly dues board (finance_engine/dues.py: _residents/_paid/_deferred + statement_paid + apply_moves); excludes legacy attribution-only cm_allocation rows, LOC transfers, Oct-26 catch-up lumps.
 - Charged projection = projected occupancy per week x $175/$125 x non-deferred share; collected projection = charged x recent 12-wk collection rate (settled + pending). Complete weeks only (through last Friday).
 - Not redeployed (user asked to hold).
+- Landlord section (now 'Landlord Rent'): paid = fin_landlord_escrow debit checks since LANDLORD_START (same as /fin/rent-to-landlord totals.checks = $31,218.06); billed = rent charged ($175 x residents/week); projected paid = rent collected not yet paid out + projected rent collected. Cash projection subtracts projected landlord pay. Not redeployed.

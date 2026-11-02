@@ -15,7 +15,7 @@ STAFF_ID = "27026dd8-6d66-47c8-8fd3-f956b62dfee6"
 STAFF_EMAIL = "heather.a@theexchangealliance.com"
 PARTNERS = {"agency_caseworker": "aab5f6e1-24e0-4625-b83d-e14764439039", "volunteer_mentor": "ea2150cd-fd3d-4744-a679-d752d55b291d",
             "org_ambassador": "355712ac-7a92-4444-89e8-312d0ebeae1d", "pmc_lead": "3459aae1-21a2-4f12-84ef-132ab605b5b1"}
-TITLES = ["Residents", "Rent & PACT Fee", "Line of Credit", "Paychecks", "Employer Invoices", "Landlord Invoices",
+TITLES = ["Residents", "Rent & PACT Fee", "Line of Credit", "Paychecks", "Employer Invoices", "Landlord Rent",
           "Operating Expenses & Distributions", "Bills Due", "Cash Position"]
 HZ = ["eom", "eonm", "eoy", "3y", "5y"]
 

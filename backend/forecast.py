@@ -217,9 +217,23 @@ def build(db, get_user) -> APIRouter:
                     {"label": f"{label}: outstanding balance (pipeline)", "kind": "money_bal", "now": out_bal, "projected_value": due_by, "note": "due on or before the horizon"},
                     billed, paid], due_by
         emp_rows, emp_due = inv_rows("receivable", "Employer invoices")
-        ll_rows, ll_due = inv_rows("payable", "Landlord invoices")
+        ll_rows, _ = inv_rows("payable", "Landlord invoices")
+        # Landlord money: same source as the Rent page — rent charged to residents vs every landlord check since the landlord start date
+        ll_ids = [v["id"] async for v in db.fin_vendors.find({"type": "landlord"}, {"_id": 0, "id": 1})]
+        checks = [(_day(e.get("occurred_at")), float(e.get("amount") or 0)) async for e in db.fin_landlord_escrow.find(
+            {"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True}, "occurred_at": {"$gte": LANDLORD_START.isoformat()},
+             "$or": [{"vendor_id": {"$in": ll_ids}}, {"vendor_id": None}]}, {"_id": 0, "amount": 1, "occurred_at": 1})]
+        rent_c_row, rent_a_row = dues_out[0], dues_out[1]
+        ll_billed = money_metric("payable_billed", "Rent owed to landlord ($175 × residents each week)", [x for x in dues_rows["rent_due"] if x[0] >= LANDLORD_START], upto=last_fri)
+        ll_billed.update(projected=rent_a_row["projected"], note=f"since {LANDLORD_START.isoformat()} · projected = projected rent charged")
+        ll_paid = money_metric("payable_paid", "Paid to landlord (checks, same as the Rent page)", checks)
+        owed_now = round(rent_c_row["to_date"] - ll_paid["to_date"], 2)
+        ll_due = round(max(owed_now, 0.0) + (rent_c_row["projected"] or 0), 2)
+        ll_paid.update(projected=ll_due, note="projected = rent collected not yet paid out now + projected rent collected")
+        ll_rows = [*ll_rows[:2], {"label": "Rent collected not yet paid to landlord", "kind": "money_bal", "now": owed_now, "projected_value": 0.0,
+                                 "note": "rent received from residents − landlord checks; projected assumes all collected rent is paid out by the horizon"}, ll_billed, ll_paid]
         sections.append({"title": "Employer Invoices", "rows": emp_rows})
-        sections.append({"title": "Landlord Invoices", "rows": ll_rows})
+        sections.append({"title": "Landlord Rent", "rows": ll_rows})
 
         # Expenses, distributions, bills, cash
         exp = [(_day(x.get("date") or x.get("created_at")), float(x.get("amount") or 0)) async for x in db.fin_expenses.find({"status": {"$nin": ["rejected", "removed"]}}, {"_id": 0})]
@@ -247,7 +261,7 @@ def build(db, get_user) -> APIRouter:
                     "with no operating expenses recorded yet, the long-range cash figure is likely too high.")
         sections.append({"title": "Cash Position", "rows": [*[{"label": f"{a.get('nickname')} ··{a.get('last4') or ''}", "kind": "money_bal", "now": round(float(a.get('balance') or 0), 2)} for a in accts],
                                                            {"label": "Total cash (all bank accounts)", "kind": "money_bal", "now": cash, "projected_value": proj_cash,
-                                                            "note": "now + projected PACT Fee and rent collected − landlord invoices due − bills due − projected expenses − projected distributions"}]})
+                                                            "note": "now + projected PACT Fee and rent collected − projected rent paid to landlord − bills due − projected expenses − projected distributions"}]})
         gaps.append("Cash projection: employer paycheck money is left out because most of it passes through to residents; "
                     "only PACT Fee and rent stay with TEA. The platform doesn't yet tag which share of each deposit is TEA's own money.")
         return {"horizon": h, "horizon_label": LABELS[h], "as_of": today.isoformat(), "end": end.isoformat(), "weeks_ahead": round(n_weeks, 1),
