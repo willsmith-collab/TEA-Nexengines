@@ -77,6 +77,7 @@ import DemoPreviewPage from "@/pages/DemoPreviewPage";
 
 import { AuthProvider, ProtectedRoute } from "@/lib/auth";
 import { PresencePinger } from "@/lib/presence";
+import { PreviewBanner, PreviewStart } from "@/components/console/PreviewAs";
 import LiveUsersPage from "@/pages/admin/LiveUsersPage";
 import { AllyContextProvider } from "@/lib/allyContext";
 import AllyOS from "@/components/ally/AllyOS";
@@ -100,6 +101,7 @@ const AppRoutes = () => {
   const bareRoute =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/preview/") ||
+    pathname === "/preview-start" ||
     pathname.startsWith("/checkout") ||
     pathname.startsWith("/c/") ||
     pathname.startsWith("/r/") ||
@@ -123,11 +125,13 @@ const AppRoutes = () => {
 
   return (
     <div className="App min-h-screen">
+      <PreviewBanner />
       {isLegacyPath(pathname) ? (
         <LegacySite />
       ) : bareRoute ? (
         <Routes>
           {/* Admin */}
+          <Route path="/preview-start" element={<PreviewStart />} />
           <Route path="/admin/login" element={<SignInPage />} />
           <Route path="/admin/forgot-password" element={<Navigate to="/login" replace />} />
           <Route path="/admin/reset-password" element={<Navigate to="/login" replace />} />

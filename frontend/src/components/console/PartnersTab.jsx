@@ -6,6 +6,7 @@ import { apiClient, formatApiError } from "@/lib/auth";
 import { Btn, Pill, when } from "./kit";
 import { PartnerEditDialog } from "./PartnerEditDialog";
 import { LoginPinButton, PinStatus, useLoginPinRefresh } from "./LoginPin";
+import { PreviewAsButton } from "./PreviewAs";
 
 export const PartnersTab = ({ meta }) => {
   const [rows, setRows] = useState([]);
@@ -30,7 +31,7 @@ export const PartnersTab = ({ meta }) => {
                 <td className="p-3"><Pill v={p.status} testId={`partner-status-${p.id}`} /></td>
                 <td className="p-3 text-[11px] text-white/50">{when(p.last_login_at)}</td>
                 <td className="p-3 text-[11px]"><PinStatus row={p} testId={`partner-pin-${p.id}`} /></td>
-                <td className="p-3 text-right whitespace-nowrap"><LoginPinButton kind="partner" id={p.id} name={`${p.first_name} ${p.last_name}`} login={p.email} source="console_users_partner" className="mr-2" /><PartnerCardsButton partner={p} onDone={load} /><MovePersonButton kind="partner" id={p.id} onDone={load} className="mr-2" /><Btn tone="muted" data-testid={`partner-edit-${p.id}`} onClick={() => setEdit(p.id)}><Pencil size={12} /> Edit</Btn></td>
+                <td className="p-3 text-right whitespace-nowrap"><LoginPinButton kind="partner" id={p.id} name={`${p.first_name} ${p.last_name}`} login={p.email} source="console_users_partner" className="mr-2" /><PreviewAsButton kind="partner" id={p.id} name={`${p.first_name} ${p.last_name}`} className="mr-2" /><PartnerCardsButton partner={p} onDone={load} /><MovePersonButton kind="partner" id={p.id} onDone={load} className="mr-2" /><Btn tone="muted" data-testid={`partner-edit-${p.id}`} onClick={() => setEdit(p.id)}><Pencil size={12} /> Edit</Btn></td>
               </tr>
             ))}
             {!rows.length && <tr><td colSpan={6} className="p-6 text-center text-white/40">No partner accounts yet</td></tr>}

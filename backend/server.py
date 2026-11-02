@@ -109,13 +109,14 @@ def verify_password(pw: str, hashed: str) -> bool:
         return False
 
 
-def create_access_token(user_id: str, email: str) -> str:
+def create_access_token(user_id: str, email: str, extra: Optional[dict] = None, ttl: Optional[timedelta] = None) -> str:
     payload = {
         "sub": user_id,
         "email": email,
         "type": "access",
         "iat": int(datetime.now(timezone.utc).timestamp()),
-        "exp": datetime.now(timezone.utc) + timedelta(days=ACCESS_TTL_DAYS),
+        "exp": datetime.now(timezone.utc) + (ttl or timedelta(days=ACCESS_TTL_DAYS)),
+        **(extra or {}),
     }
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGO)
 
@@ -128,6 +129,8 @@ async def get_current_user(authorization: Optional[str] = Header(None), request:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGO])
         if payload.get("type") != "access":
             raise HTTPException(status_code=401, detail="Invalid token type")
+        if payload.get("ro") and request is not None and request.method not in ("GET", "HEAD", "OPTIONS"):
+            raise HTTPException(status_code=403, detail="This is a read-only preview — nothing can be changed here")
         user = await db.users.find_one({"id": payload["sub"]}, {"_id": 0, "password_hash": 0})
         if not user:
             raise HTTPException(status_code=401, detail="User not found")
@@ -138,6 +141,8 @@ async def get_current_user(authorization: Optional[str] = Header(None), request:
             raise HTTPException(status_code=401, detail="Your password was changed. Please sign in again.")
         from roles import apply_staff_role, partner_path_ok  # noqa: PLC0415
         user = await apply_staff_role(db, user)
+        if payload.get("ro"):
+            user = {**user, "preview_by": payload.get("preview_by")}
         if user.get("role") == "partner_user" and request is not None:
             from roles import partner_resident_ok  # noqa: PLC0415
             if request.url.path.startswith("/api/re/contacts"):
@@ -1107,6 +1112,7 @@ def _user_public(u: dict) -> dict:
         "staff_permissions": u.get("staff_permissions") or [],
         "role_id": u.get("role_id"),
         "role_title": u.get("role_title"),
+        "preview_by": u.get("preview_by"),
         "visible_cards": u.get("visible_cards"),
         "card_access": u.get("card_access"),
         "partner_id": u.get("partner_id"),

@@ -4,11 +4,13 @@ import { Navigate, useLocation } from "react-router-dom";
 
 export const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const TOKEN_KEY = "nex_token";
+export const PREVIEW_KEY = "nex_preview_token";  // tab-only (sessionStorage): a super admin's read-only "view as" session
+export const getToken = () => sessionStorage.getItem(PREVIEW_KEY) || localStorage.getItem(TOKEN_KEY);
 
 // Axios instance with token auto-attach
 export const apiClient = axios.create({ baseURL: API });
 apiClient.interceptors.request.use((cfg) => {
-  const t = localStorage.getItem(TOKEN_KEY);
+  const t = getToken();
   if (t) cfg.headers.Authorization = `Bearer ${t}`;
   return cfg;
 });
@@ -20,7 +22,7 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
 
   const check = useCallback(async () => {
-    const t = localStorage.getItem(TOKEN_KEY);
+    const t = getToken();
     if (!t) {
       setUser(null);
       setLoading(false);
@@ -30,7 +32,8 @@ export const AuthProvider = ({ children }) => {
       const { data } = await apiClient.get("/auth/me");
       setUser(data);
     } catch {
-      localStorage.removeItem(TOKEN_KEY);
+      if (sessionStorage.getItem(PREVIEW_KEY)) sessionStorage.removeItem(PREVIEW_KEY);
+      else localStorage.removeItem(TOKEN_KEY);
       setUser(null);
     } finally {
       setLoading(false);
@@ -80,6 +83,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    if (sessionStorage.getItem(PREVIEW_KEY)) { exitPreview(); return; }
     localStorage.removeItem(TOKEN_KEY);
     setUser(null);
   };
@@ -88,6 +92,13 @@ export const AuthProvider = ({ children }) => {
 };
 
 export const useAuth = () => useContext(AuthCtx);
+
+/** Leave a "view as" preview: this tab closes (or falls back to your own desktop). Your real session is untouched. */
+export const exitPreview = () => {
+  sessionStorage.removeItem(PREVIEW_KEY);
+  window.close();
+  setTimeout(() => { window.location.href = "/admin"; }, 150);
+};
 
 export const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();

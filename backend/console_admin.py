@@ -364,7 +364,7 @@ def build(db, get_user, hash_password: Callable, normalize_phone: Callable, owne
 
     @r.get("/residents")
     async def list_residents():
-        rows = await db[RC["residents"]].find({}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "resident_leader": 1, "leader_since": 1,
+        rows = await db[RC["residents"]].find({}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "resident_leader": 1, "leader_since": 1, "tea_phone": 1,
                                                    "preferred_name": 1, "status": 1, "current_phase": 1, "pin_hash": 1, "pin_set_at": 1, "mobile_phone_last4": 1}
                                               ).sort("last_name", 1).to_list(5000)
         toks = {t["resident_id"]: t async for t in db[RC["portal_tokens"]].find(

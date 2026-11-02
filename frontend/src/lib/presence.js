@@ -15,6 +15,7 @@ export const setPresenceSection = (s) => {
 };
 
 export const tokenFor = (path) => {
+  if (sessionStorage.getItem("nex_preview_token")) return null;  // a super admin's read-only preview never counts as that person being online
   if (path.startsWith("/vendor")) return localStorage.getItem("tea_vendor_token");
   if (path.startsWith("/portal/resident")) return localStorage.getItem("tea_resident_token") || new URLSearchParams(window.location.search).get("token");
   return localStorage.getItem("nex_token");

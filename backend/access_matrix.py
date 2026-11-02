@@ -222,6 +222,42 @@ def build(db, get_user) -> APIRouter:
                                                "target_label": _res_name(x), "action": "resident_leader_on" if body.on else "resident_leader_off", "changes": {"resident_leader": body.on}})
         return {"id": rid, "resident_leader": body.on, "leader_since": stamp["at"] if body.on else None}
 
+    @r.post("/preview/{kind}/{pid}")
+    async def preview(kind: Literal["staff", "partner"], pid: str, user=Depends(get_user)):
+        """A read-only, 1-hour desk token for seeing the platform exactly as this staff member or partner does. The super admin stays signed in as themselves."""
+        from datetime import timedelta  # noqa: PLC0415
+        from server import create_access_token  # noqa: PLC0415
+        sa(user)
+        if kind == "partner":
+            p = await db.par_partners.find_one({"id": pid}, {"_id": 0, "pin_hash": 0})
+            if not p:
+                raise HTTPException(status_code=404, detail="Partner not found")
+            u = await partner_desk_user(db, p)
+            label = f"{p.get('first_name', '')} {p.get('last_name', '')}".strip()
+        else:
+            u = await db.users.find_one({"id": pid, "role": {"$ne": "partner_user"}}, {"_id": 0, "password_hash": 0})
+            if not u:
+                raise HTTPException(status_code=404, detail="Staff member not found")
+            label = u.get("name") or u.get("email")
+        if u.get("status") == "disabled":
+            raise HTTPException(status_code=422, detail="This account is disabled, so there is nothing to preview")
+        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": ca.now(), "actor": _who(user), "target_kind": kind, "target_id": pid,
+                                               "target_label": label, "action": "preview_as", "changes": {"read_only": True}})
+        return {"token": create_access_token(u["id"], u["email"], extra={"ro": True, "preview_by": user["id"]}, ttl=timedelta(hours=1)), "name": label}
+
+    @r.put("/tea-phone/{rid}")
+    async def tea_phone(rid: str, body: LeaderIn, user=Depends(get_user)):
+        """Mark a resident as carrying one of TEA's phones (a tag on the resident list)."""
+        sa(user)
+        x = await db.re_residents.find_one({"id": rid}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})
+        if not x:
+            raise HTTPException(status_code=404, detail="Resident not found")
+        stamp = {"by": _who(user), "at": ca.now()}
+        await db.re_residents.update_one({"id": rid}, {"$set": {"tea_phone": body.on, "tea_phone_updated": stamp}})
+        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": stamp["at"], "actor": stamp["by"], "target_kind": "resident", "target_id": rid,
+                                               "target_label": _res_name(x), "action": "tea_phone_on" if body.on else "tea_phone_off", "changes": {"tea_phone": body.on}})
+        return {"id": rid, "tea_phone": body.on}
+
     @r.get("/migration")
     async def migration(user=Depends(get_user)):
         sa(user)

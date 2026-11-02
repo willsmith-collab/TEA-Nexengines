@@ -6,6 +6,7 @@ import { Btn, Pill, inputCls, when } from "./kit";
 import { ResidentEditDialog } from "./ResidentEditDialog";
 import { LoginPinButton, PinStatus, useLoginPinRefresh } from "./LoginPin";
 import { LeaderBadge, ResidentLeaderControls } from "./ResidentLeader";
+import { TeaPhoneTag } from "./PreviewAs";
 
 export const ResidentsTab = ({ meta }) => {
   const [rows, setRows] = useState([]);
@@ -33,7 +34,7 @@ export const ResidentsTab = ({ meta }) => {
           <tbody>
             {shown.map((r) => (
               <tr key={r.id} data-testid={`resident-row-${r.id}`} className="border-b border-white/5 hover:bg-white/[0.02] transition-colors">
-                <td className="p-3 text-white">{r.first_name} {r.last_name}{r.preferred_name && <span className="text-white/40"> “{r.preferred_name}”</span>}{r.resident_leader && <span className="ml-2"><LeaderBadge /></span>}</td>
+                <td className="p-3 text-white">{r.first_name} {r.last_name}{r.preferred_name && <span className="text-white/40"> “{r.preferred_name}”</span>}{r.resident_leader && <span className="ml-2"><LeaderBadge /></span>}{r.tea_phone && <span className="ml-2"><TeaPhoneTag id={r.id} /></span>}</td>
                 <td className="p-3"><Pill v={r.status} /></td>
                 <td className="p-3 font-mono text-[11px] text-white/70">{r.current_phase || "—"}</td>
                 <td className="p-3 text-[11px] text-white/60">{r.portal_active ? `active · used ${when(r.portal_last_used_at)}` : "—"}</td>

@@ -64,7 +64,7 @@ function ResidentRow({ r, onOpen, checked, onCheck }) {
         className="flex-1 min-w-0 text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
         <div className="h-9 w-9 rounded-full grid place-items-center bg-nex-gold/15 text-nex-gold"><User2 className="h-4 w-4" /></div>
         <div className="flex-1 min-w-0">
-          <div className="text-nex-silver font-medium truncate">{fullName(r)}{r.preferred_name ? ` “${r.preferred_name}”` : ""}{r.is_test && <TestBadge />}</div>
+          <div className="text-nex-silver font-medium truncate">{fullName(r)}{r.preferred_name ? ` “${r.preferred_name}”` : ""}{r.is_test && <TestBadge />}{r.tea_phone && <span className="ml-2"><TeaPhoneTag id={r.id} /></span>}</div>
           <div className="font-mono text-[10px] tracking-[0.14em] uppercase text-nex-muted truncate">{r.housing_label || "No housing"}</div>
         </div>
         <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full border border-white/15 font-mono text-[9px] tracking-[0.2em] uppercase text-nex-muted">Phase {r.current_phase}</span>

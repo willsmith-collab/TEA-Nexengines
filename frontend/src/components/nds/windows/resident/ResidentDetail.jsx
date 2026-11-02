@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { MovePersonButton } from "@/components/nds/MovePerson";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { ResidentLeaderControls } from "@/components/console/ResidentLeader";
+import { TeaPhoneTag, TeaPhoneToggle } from "@/components/console/PreviewAs";
 import { TestAccountBanner } from "@/components/nds/windows/resident/TestAccounts";
 import { ArrowLeft, Loader2, User2 } from "lucide-react";
 import { reApi, errMsg, INTAKE_LABEL, INTAKE_TONE } from "@/lib/residentApi";
@@ -102,6 +103,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
               <div className="flex flex-wrap gap-2 mt-1">
                 <Pill tone={resident.status === "active" ? "green" : resident.status === "archived" ? "yellow" : "dim"} data-testid="resident-detail-status">{resident.status}</Pill>
                 <Pill data-testid="resident-detail-phase">Phase {resident.current_phase}</Pill>
+                {resident.tea_phone && <TeaPhoneTag id={resident.id} />}
                 <Pill tone={INTAKE_TONE[resident.intake_status || "not_started"]} data-testid="resident-detail-intake">Intake · {INTAKE_LABEL[resident.intake_status || "not_started"]}</Pill>
                 {docCount != null && <Pill tone="dim" data-testid="resident-detail-doc-count">{docCount} active doc{docCount === 1 ? "" : "s"}</Pill>}
               </div>
@@ -109,6 +111,7 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
             </div>
             <MovePersonButton kind="resident" id={resident.id} onDone={refresh} />
             <ResidentLeaderControls rid={resident.id} name={`${resident.first_name} ${resident.last_name}`} leader={!!resident.resident_leader} onChanged={refresh} />
+            <TeaPhoneToggle rid={resident.id} on={!!resident.tea_phone} onChanged={refresh} />
             {resident.status === "active" && <StartSessionButton residentId={resident.id} name={`${resident.first_name} ${resident.last_name}`} />}
           </div>
         )}
