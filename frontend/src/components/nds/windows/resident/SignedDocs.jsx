@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, Download, Loader2 } from "lucide-react";
+import { CheckCircle2, Download, Loader2, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import ReplaceSigned from "./ReplaceSigned";
 import { reApi, errMsg, fmtDateTime, saveBlob } from "@/lib/residentApi";
 import { ErrorLine } from "./ui";
 
@@ -11,7 +13,10 @@ export default function SignedDocs({ resident }) {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const [hidden, setHidden] = useState(false);
-  useEffect(() => { reApi.get("/documents/signed", { resident_id: resident.id }).then((d) => setRows(d.signed)).catch((e) => (e?.response?.status === 403 ? setHidden(true) : setError(errMsg(e)))); }, [resident.id]);
+  const [canReplace, setCanReplace] = useState(false);
+  const [replacing, setReplacing] = useState(null);
+  const load = () => reApi.get("/documents/signed", { resident_id: resident.id }).then((d) => { setRows(d.signed); setCanReplace(!!d.can_replace); }).catch((e) => (e?.response?.status === 403 ? setHidden(true) : setError(errMsg(e))));
+  useEffect(() => { load(); }, [resident.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const download = async (q) => {
     setBusy(q.id); setError(null);
     try { saveBlob(await reApi.blob(`/documents/signed/${q.id}/file`), fileName(q.title, resident.name || resident.full_name)); }
@@ -36,10 +41,15 @@ export default function SignedDocs({ resident }) {
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-nex-gold/50 px-2 py-1 text-[11px] text-nex-gold hover:bg-nex-gold/10 disabled:opacity-50">
                 {busy === q.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}<span className="hidden sm:inline">Download PDF</span>
               </button>
+              {canReplace && <button type="button" onClick={() => setReplacing(q)} data-testid={`signed-doc-replace-${q.id}`} aria-label="Replace"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-sm border border-white/15 px-2 py-1 text-[11px] text-nex-muted hover:text-white hover:border-white/30">
+                <RefreshCw className="h-3 w-3" /><span className="hidden sm:inline">Replace</span></button>}
             </li>
           ))}
         </ul>
       )}
+      {replacing && <ReplaceSigned doc={replacing} onClose={() => setReplacing(null)}
+        onDone={() => { toast.success(`Deleted. "${replacing.title}" was sent back to the resident to sign again.`); setReplacing(null); load(); }} />}
     </section>
   );
 }

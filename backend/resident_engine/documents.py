@@ -93,7 +93,7 @@ def build(db, get_user) -> APIRouter:
         await _read_resident(resident_id, user)
         rows = await db.doc_requests.find({"person_type": "resident", "person_id": resident_id, "status": "signed"},
                                           {"_id": 0, "id": 1, "title": 1, "kind": 1, "signed_at": 1, "signed_at_local": 1}).sort("signed_at", -1).to_list(500)
-        return {"signed": rows}
+        return {"signed": rows, "can_replace": has(user, "case_manager")}
 
     @r.get("/signed/{qid}/file")
     async def signed_file(qid: str, user=Depends(get_user)):
@@ -108,6 +108,56 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=409, detail="This signed copy doesn't match its tamper seal. Contact a super admin.")
         name = f'{q.get("title") or "document"} - {q.get("person_name") or ""} (signed).pdf'.replace('"', "")
         return Response(content=data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    class ReplaceIn(BaseModel):
+        reason: str
+        details: dict = {}
+
+    DETAIL_KEYS = ("first_name", "last_name", "preferred_name", "email", "dob")
+
+    @r.get("/signed/{qid}/replace")
+    async def replace_info(qid: str, user=Depends(get_user)):
+        require_cm(user)
+        q = await db.doc_requests.find_one({"id": qid, "person_type": "resident", "status": "signed"}, {"_id": 0, "person_id": 1, "title": 1})
+        if not q:
+            raise HTTPException(status_code=404, detail="Signed document not found")
+        res = await db[C["residents"]].find_one({"id": q["person_id"]}, {"_id": 0, **{k: 1 for k in DETAIL_KEYS}})
+        return {"title": q["title"], "details": {k: (res or {}).get(k) or "" for k in DETAIL_KEYS}}
+
+    @r.post("/signed/{qid}/replace")
+    async def replace_signed(qid: str, body: ReplaceIn, user=Depends(get_user)):
+        """Permanently delete a wrong signed copy, optionally fix the resident's details, and send the same document to sign again."""
+        require_cm(user)
+        if len(body.reason.strip()) < 3:
+            raise HTTPException(status_code=422, detail="Write the reason for replacing it")
+        q = await db.doc_requests.find_one({"id": qid, "person_type": "resident", "status": "signed"}, {"_id": 0})
+        if not q:
+            raise HTTPException(status_code=404, detail="Signed document not found")
+        rid = q["person_id"]
+        await _read_resident(rid, user)
+        lib = await db.doc_library.find_one({"id": q["library_id"]}, {"_id": 0})
+        if not lib or lib.get("status") != "active":
+            raise HTTPException(status_code=409, detail="This document is archived in the Document Center, so it can't be sent again")
+        fix = {k: " ".join(str(v or "").split())[:200] for k, v in (body.details or {}).items() if k in DETAIL_KEYS}
+        for k in ("first_name", "last_name"):
+            if k in fix and not fix[k]:
+                raise HTTPException(status_code=422, detail=f"{k.replace('_', ' ').capitalize()} can't be empty")
+        if fix.get("email") and "@" not in fix["email"]:
+            raise HTTPException(status_code=422, detail="Enter a valid email")
+        if fix:
+            await db[C["residents"]].update_one({"id": rid}, {"$set": {**fix, "updated_at": now(), "updated_by": actor(user)}})
+        if q.get("signed_path"):  # storage has no delete: overwrite the file so the wrong copy is gone for good
+            await asyncio.to_thread(put_object, q["signed_path"], b"", "application/pdf")
+        await db.doc_requests.delete_one({"id": qid, "status": "signed"})
+        res = await db[C["residents"]].find_one({"id": rid}, {"_id": 0, "first_name": 1, "last_name": 1, "email": 1})
+        row = {"id": new_id(), "library_id": lib["id"], "title": lib["title"], "kind": lib["kind"], "version": lib["version"], "min_version": lib.get("min_version", 1),
+               "person_type": "resident", "person_id": rid, "person_name": f"{res.get('first_name', '')} {res.get('last_name', '')}".strip(), "person_email": res.get("email"),
+               "status": "pending", "sent_at": now(), "sent_by": actor(user), "reminders": [], "replaces": qid}
+        if not await db.doc_requests.find_one({"library_id": lib["id"], "person_id": rid, "status": "pending"}):
+            await db.doc_requests.insert_one(dict(row))
+        await db.doc_replacements.insert_one({"id": new_id(), "deleted_request_id": qid, "new_request_id": row["id"], "resident_id": rid, "title": q["title"],
+                                              "signed_at": q.get("signed_at"), "reason": body.reason.strip(), "details_fixed": sorted(fix), "by": actor(user), "at": now()})
+        return {"ok": True, "new_request_id": row["id"], "title": lib["title"]}
 
     @r.get("/{document_id}/file")
     async def download(document_id: str, user=Depends(get_user)):
