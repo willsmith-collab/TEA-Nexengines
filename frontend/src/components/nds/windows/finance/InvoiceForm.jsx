@@ -31,7 +31,8 @@ export default function InvoiceForm({ onDone, onCancel, vendorId }) {
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
   const L = ({ label, children }) => <label className="space-y-1 block"><span className="nds-label-dim text-[9px]">{label}</span>{children}</label>;
-  const shown = residents.filter((r) => (q ? `${r.first_name} ${r.last_name}`.toLowerCase().includes(q.toLowerCase()) : !isArchived(r) || f.resident_ids.includes(r.id))).slice(0, 40);
+  const picked = residents.filter((r) => f.resident_ids.includes(r.id));
+  const shown = [...picked, ...residents.filter((r) => !f.resident_ids.includes(r.id) && (q ? `${r.first_name} ${r.last_name}`.toLowerCase().includes(q.toLowerCase()) : !isArchived(r)))].slice(0, 60);
 
   return (
     <form onSubmit={submit} data-testid="fin-inv-form" className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">

@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend test of archived residents on invoice forms (SA qa.sa, /admin/w/fin_invoicing, TEST Roofing LLC vendor e5a5b8ea). Labor Invoice form: PASS. labor-add-resident has optgroups 'Current residents' (45, no suffix) then 'Archived residents' (107, every option ends ' (Archived)'). Adding archived Aaron Chasteen makes labor-row-518caa1a... named 'Aaron Chasteen (Archived)' and takes him out of the select. Submitting a labor invoice with that archived resident returned POST 201 (approved, $12, resident_ids set). Other invoice form: mostly PASS, one bug. With an empty search there are 40 chips and none are archived. Searching 'Chasteen' shows the chip with an 'Archived' tag, and clicking it sets aria-pressed=true. BUG: after clearing the search, the selected archived chip is NOT shown (the counter still says '1 selected'). Create draft with the archived resident returned POST /api/fin/invoices 201 with resident_ids=[archived id]. Cleanup: draft DELETEd (GET then returned 404) and labor invoice 39B73677 voided. Mobile 390: scrollWidth 390 on both forms, no overflow. No page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "InvoiceForm.jsx line 34 (shown)", "issue": "A selected archived resident disappears after the search is cleared. The list is sorted with current residents first (byStatus), and .slice(0, 40) runs after the filter. There are 45 current residents, so selected archived ones (sorted last) are always cut off. The 5 last current residents A-Z are also never shown without a search (this part was already there before). Fix: put selected residents first before slicing, e.g. [...residents.filter(r=>f.resident_ids.includes(r.id)), ...rest].slice(0,40), or keep selected chips outside the slice.", "selector": "[data-testid=fin-inv-form-res-<archivedId>]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Labor invoice with archived resident → Resident paychecks", "issue": "The invoice detail shows 'Aaron Chasteen · Not created: no active resident'. expected_paychecks.py line 28 only makes Expected paycheck entries for status=='active'. The user's case (a resident left before their last check) still gets no expected paycheck. This may be intended, but the main agent should confirm it matches what the user wants.", "affected_selectors": ["Resident paychecks panel on FinInvoiceDetail"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Fix InvoiceForm 'shown' so selected residents (especially archived ones) always appear after the search is cleared. Right now slice(0,40) drops them because there are 45 current residents.",
+    "Decide whether expected paychecks should be created for archived residents on labor invoices (expected_paychecks.py line 28 skips any resident whose status is not active)."
+  ],
+  "critical_code_review_comments": [
+    "InvoiceForm: slice(0,40) with no search hides the 5 last current residents. Consider showing all of them or adding a 'type to find more' hint.",
+    "The console warning about <span> inside <option> comes from the visual-editor dev instrumentation, not from app code."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "90%"},
+  "seed_data_creation": "None kept. A draft TEST_ARCH_INV_1 was created and deleted. Labor invoice 39B73677 (id 489758b0-461c-436f-9b3e-b54749676c74, TEST Roofing LLC, $12) was created and voided, so it now shows under Archived/Voided.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "UI: /admin/login -> signin-choice-staff -> signin-identifier/pin/submit, then /admin/w/fin_invoicing. Buttons fin-inv-new-labor / fin-inv-new. TEST vendor e5a5b8ea-0507-4cbb-b926-bda378e7a5a4 (TEST Roofing LLC, labor). Archived resident used: Aaron Chasteen 518caa1a-07ba-4d49-88d9-e48a7f3665a0. Delete drafts with DELETE /api/fin/invoices/{id}. Void non-drafts with PATCH /api/fin/invoices/{id}/void {void_reason}."
+}

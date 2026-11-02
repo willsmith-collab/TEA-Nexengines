@@ -21,18 +21,18 @@ def require_fin(user: dict) -> None:
 
 
 async def create_for_invoice(db, inv: dict, lines: list, skip_existing: bool = False) -> dict:
-    """One Expected entry per resident line with pay > 0 and an active resident. Returns {created, skipped}."""
+    """One Expected entry per resident line with pay > 0 (archived residents too — their last check). Returns {created, skipped}."""
     if inv.get("kind") != "resident_labor" or inv.get("status") == "draft":
         return {"created": 0, "skipped": []}
     v = await db[C["vendors"]].find_one({"id": inv.get("vendor_id")}, {"_id": 0, "name": 1}) or {}
-    active = {r["id"] async for r in db.re_residents.find({"id": {"$in": [ln["resident_id"] for ln in lines]}, "status": "active"}, {"_id": 0, "id": 1})}
+    active = {r["id"] async for r in db.re_residents.find({"id": {"$in": [ln["resident_id"] for ln in lines]}}, {"_id": 0, "id": 1})}
     created, skipped = 0, []
     for ln in lines:
         nm, rid, amt = ln.get("resident_name"), ln.get("resident_id"), round(ln.get("line_pay") or 0, 2)
         if amt <= 0:
             continue
         if rid not in active:
-            skipped.append({"resident_id": rid, "resident_name": nm, "reason": "Not created: no active resident"})
+            skipped.append({"resident_id": rid, "resident_name": nm, "reason": "Not created: resident record not found"})
             continue
         if await db[COLL].find_one({"invoice_id": inv["id"], "resident_id": rid}):
             continue
