@@ -1229,3 +1229,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 — Distributions page
 - Removed the October close-out / PMC 25% partner-splits tile + opening ledger (frontend Closeout.jsx deleted, removed from DistributionsPage). Per-Partner Share, Record Distribution Paid, Distribution History and Active Cash Management untouched. Backend /api/fin/closeout endpoints (closeout.py) left in place per user (investigating).
 - Removed the Per-Partner Share table from DistributionsPage (user: "just remove the bottom partner share"). Record Distribution Paid form, Distribution History, Tax Package distributions section, close-out payout backend and saved fin_distributions records all kept as is.
+
+## 2026-06 — Resident Leader role
+- SA elevates a resident (PUT /api/access/leader/{rid} {on}) from the resident profile header or Accounts > Resident portal (badge, Make/Remove leader, Cards dialog). re_residents.resident_leader + leader_since/by. Desk ghost user rl-<rid> (role partner_user + resident_leader_id; partner-level restrictions); cards via PUT /api/access/person/leader/{rid} (also Access Matrix "Resident Leaders" group). Starts with no cards; removal wipes cards and the desk token stops working.
+- Same phone + PIN: resident sign-in (/api/auth/sign-in and /api/lp/auth/login-pin) returns desk_token for leaders -> frontend goes straight to /admin with a Resident Leader bar (Open my resident portal · Sign out). Leaders see all residents except themselves (allowed_resident_ids = all ids minus own, cached 60s).
+- Tested: iteration_284 (backend 13/14 -> re-elevation reset fixed; plurals, sign-out, SA-only message fixed; /login/* routing fix by testing agent).

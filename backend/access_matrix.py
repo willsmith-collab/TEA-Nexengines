@@ -216,6 +216,8 @@ def build(db, get_user) -> APIRouter:
         else:
             await db.re_residents.update_one({"id": rid}, {"$set": {"resident_leader": False}, "$unset": {"leader_since": "", "leader_by": ""}})
         await leader_desk_user(db, {**x, "resident_leader": body.on})
+        if not body.on:  # stepping back wipes their cards, so a later re-elevation starts with none
+            await db.users.update_one({"id": f"rl-{rid}"}, {"$unset": {"card_access": "", "visible_cards": "", "card_access_updated": ""}})
         await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": stamp["at"], "actor": stamp["by"], "target_kind": "resident", "target_id": rid,
                                                "target_label": _res_name(x), "action": "resident_leader_on" if body.on else "resident_leader_off", "changes": {"resident_leader": body.on}})
         return {"id": rid, "resident_leader": body.on, "leader_since": stamp["at"] if body.on else None}

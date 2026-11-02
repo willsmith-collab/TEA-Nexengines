@@ -26,7 +26,7 @@ export const LeaderCardsDialog = ({ rid, name, onClose }) => {
   };
   return (
     <Modal open title={`Leader cards · ${name}`} onClose={onClose} testId="leader-cards-dialog">
-      <p className="text-xs text-white/50 mb-3" data-testid="leader-cards-count">{access ? Object.keys(access).length : 0} cards granted · they see only these on their desktop, and every resident except themselves</p>
+      <p className="text-xs text-white/50 mb-3" data-testid="leader-cards-count">{(() => { const n = access ? Object.keys(access).length : 0; return `${n} card${n === 1 ? "" : "s"}`; })()} granted · they see only these on their desktop, and every resident except themselves</p>
       {!cat || !access ? <div className="text-sm text-white/50"><Loader2 size={14} className="inline animate-spin mr-2" />Loading cards…</div>
         : <div className="max-h-[55vh] overflow-y-auto space-y-1.5 pr-1">{engines.map((e) => <EngineRow key={e.id} engine={e} access={access} set={set} setMany={setMany} locked={false} />)}</div>}
       <div className="flex justify-end gap-2 mt-4">

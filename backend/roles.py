@@ -3,6 +3,9 @@ Staff roles add to the user's permissions and decide which cards they see; partn
 from datetime import datetime, timezone
 from typing import List, Literal, Optional
 import re
+import time
+
+_RES_IDS = {"at": -1e9, "ids": []}
 import uuid
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -286,7 +289,10 @@ async def apply_leader_desk(db, user: dict) -> dict:
     if not res or res.get("status") != "active" or not res.get("resident_leader"):
         raise HTTPException(status_code=401, detail="Your Resident Leader access is not active")
     access = vendor_access(user)
-    others = [x["id"] async for x in db.re_residents.find({"id": {"$ne": rid}}, {"_id": 0, "id": 1})]  # every resident except themselves
+    now = time.monotonic()
+    if now - _RES_IDS["at"] > 60:  # every resident id, refreshed each minute (not on every request)
+        _RES_IDS.update(at=now, ids=[x["id"] async for x in db.re_residents.find({}, {"_id": 0, "id": 1})])
+    others = [i for i in _RES_IDS["ids"] if i != rid]  # every resident except themselves
     return {**user, "staff_permissions": [], "partner_permissions": [], "allowed_resident_ids": others, "role_title": "Resident Leader",
             "partner_name": user.get("name"), "partner_type": "resident_leader", "card_access": access, "visible_cards": sorted(access)}
 

@@ -187,7 +187,7 @@ def clean(card_access: dict, valid: set, partner: bool) -> dict:
         if c not in valid:
             raise HTTPException(status_code=422, detail=f"Unknown card: {c}")
         if partner and c in SA_ONLY:
-            raise HTTPException(status_code=422, detail="Partners can't be given super-admin-only cards")
+            raise HTTPException(status_code=422, detail="Super-admin-only cards can't be given to partners, contract vendors or Resident Leaders")
         out[c] = lvl
     return out
 

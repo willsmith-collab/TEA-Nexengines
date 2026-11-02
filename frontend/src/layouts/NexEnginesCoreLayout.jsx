@@ -54,8 +54,10 @@ export default function NexEnginesCoreLayout({ children, demoMode = false }) {
               <NdsHeader />
               {user?.role_title === "Resident Leader" && (
                 <div className="w-full max-w-[1920px] mx-auto px-6 lg:px-10 pt-3 flex items-center gap-3 text-xs text-white/60" data-testid="leader-desk-bar">
-                  <span className="font-mono uppercase tracking-[0.16em] text-[#d4a017]">Resident Leader</span>
-                  <a href="/portal/resident" data-testid="leader-my-portal" className="underline underline-offset-2 hover:text-[#d4a017]">Open my resident portal</a>
+                  <span className="font-mono uppercase tracking-[0.16em] text-[#d4a017]">Resident Leader</span><span className="text-white/25">·</span>
+                  <a href="/portal/resident" data-testid="leader-my-portal" className="underline underline-offset-2 hover:text-[#d4a017]">Open my resident portal</a><span className="text-white/25">·</span>
+                  <button type="button" data-testid="leader-sign-out" className="underline underline-offset-2 hover:text-[#d4a017]"
+                    onClick={() => { localStorage.removeItem("nex_token"); localStorage.removeItem("tea_resident_token"); window.location.href = "/login"; }}>Sign out</button>
                 </div>)}
               <VerticalSelector />
 

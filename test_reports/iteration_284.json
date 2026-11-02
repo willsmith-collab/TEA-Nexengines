@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the Resident Leader feature end to end (backend pytest plus Playwright UI). Working: SA elevate/remove (API and UI), Accounts > Resident portal tab (leader count, badge, Make/Remove leader, Cards dialog with am-engine rows, Save persists), resident profile window leader-controls, Access Matrix 'Resident Leaders' group (label 'Resident Leader', 'Save as role' hidden), leader sign-in via /login Resident (desk_token -> /admin, only cap_00 visible, leader-desk-bar plus 'Open my resident portal' -> /portal/resident as TEST_Leader), own record 404 and absent from lists, other resident 200, admin endpoints 403, removal -> desk token 401 and no desk_token on the next sign-in, SA-only card -> 422, non-leader cards PUT -> 422. Found and fixed one routing bug: /login/resident-help (the resident PortalLoginPage) sent users to the homepage. Gap from the spec: a leader who is removed and then made leader again gets their old cards back.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/access/leader/{rid} {on:true}", "issue": "Re-elevating a leader who was removed earlier brings back their old card_access (cap_00 came back), but the spec says 'new leaders start with NO cards'. leader_desk_user upserts users.rl-<rid> and never clears card_access/visible_cards. Fix: on on:false (or on a fresh on:true) $unset card_access/visible_cards/card_access_updated on rl-<rid>."},
+      {"endpoint": "PUT /api/access/person/leader/{rid} with an SA-only card", "issue": "422 is correct, but the message reads 'Partners can't be given super-admin-only cards'. For leaders it should say 'Resident Leaders'."},
+      {"endpoint": "apply_leader_desk (roles.py)", "issue": "Every authenticated leader request loads ALL re_residents ids to build allowed_resident_ids ($ne own id). This is O(N) on every request and grows with the resident count. Consider an exclusion flag (e.g. excluded_resident_ids=[rid]) instead of a full allow-list."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "App.js routing", "issue": "FIXED by testing agent: /login/resident-help (PortalLoginPage, linked from SignInPage 'No email on file? Get help signing in') was missing from bareRoute (only exact '/login' was there), so it redirected to the homepage '/'. Added pathname.startsWith('/login/'). The resident form now loads and leader sign-in from it lands on /admin.", "selector": "[data-testid=resident-login-form]", "priority": "MEDIUM"},
+      {"component": "/portal/login", "issue": "No such route exists (blank page). The review request mentioned it. The real resident form is /login/resident-help?as=resident.", "selector": "n/a", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Accounts > Resident portal / Leader cards dialog", "issues": ["Plurals are wrong: '1 Resident Leaders' (residents-leader-count) and '1 cards granted' (leader-cards-count)"]},
+      {"screen": "Leader desk", "issues": ["The leader-desk-bar reads 'RESIDENT LEADER  Open my resident portal' with no separator. Fine, just noting it.", "No visible sign-out control in the desk header for a leader (same as for partners). Please verify."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_resident_leader.py", "/app/test_reports/pytest/pytest_resident_leader.xml"],
+  "action_items": [
+    "Clear rl-<rid> card_access/visible_cards when a leader is removed, so re-elevated leaders start with no cards",
+    "Change the SA-only 422 message for kind=leader to say 'Resident Leaders'",
+    "Fix the plurals in residents-leader-count and leader-cards-count",
+    "Optional: avoid loading every resident id on each leader request in apply_leader_desk"
+  ],
+  "critical_code_review_comments": [
+    "roles.leader_desk_user: the $set never resets card_access, so it lingers after removal (see minor issue)",
+    "roles.apply_leader_desk: builds a full allow-list of all other residents on every request (performance)",
+    "App.js bareRoute was missing '/login/' sub-paths. Fixed."
+  ],
+  "updated_files": ["/app/frontend/src/App.js", "/app/backend/tests/test_resident_leader.py"],
+  "success_rate": {"backend": "93% (13/14; the failure is the re-elevation card reset)", "frontend": "95% (all requested flows pass after the routing fix)"},
+  "seed_data_creation": "None. Only toggled TEST_Leader QA (off then on, via API and UI). Final state: Resident Leader ON, card_access {cap_00: view}.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: pytest /app/backend/tests/test_resident_leader.py -n 0 (must run serially: it toggles leader state, and the teardown restores leader ON with cap_00 view). test_reelevate_starts_with_no_cards currently fails by design until the card-reset fix. UI: inject the SA token into localStorage 'nex_token' (from POST /api/auth/sign-in), go to /admin/users -> console-tab-residents -> residents-search 'TEST_Leader'. SA Controls: nds-cap-pop-cap_re_sa -> sa-tab-access -> am-person-leader-<rid>. Resident profile: nds-cap-pop-cap_00 -> campus-residents-search -> campus-resident-row-<rid>. Leader sign-in: /login -> signin-choice-resident -> signin-identifier/signin-pin, or /login/resident-help?as=resident -> resident-login-phone/pin/submit."
+}

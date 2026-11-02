@@ -21,7 +21,7 @@ export const ResidentsTab = ({ meta }) => {
   return (
     <div className="space-y-4" data-testid="console-residents-tab">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-white/60">{rows.length} residents · {rows.filter((r) => r.portal_active).length} with an active portal link · <span data-testid="residents-leader-count">{rows.filter((r) => r.resident_leader).length} Resident Leaders</span></p>
+        <p className="text-sm text-white/60">{rows.length} residents · {rows.filter((r) => r.portal_active).length} with an active portal link · <span data-testid="residents-leader-count">{(() => { const n = rows.filter((r) => r.resident_leader).length; return `${n} Resident Leader${n === 1 ? "" : "s"}`; })()}</span></p>
         <div className="relative w-64"><Search size={13} className="absolute left-3 top-3 text-white/40" />
           <input data-testid="residents-search" className={`${inputCls} pl-8`} placeholder="Search residents" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       </div>

@@ -118,7 +118,8 @@ const AppRoutes = () => {
     pathname.startsWith("/schedule") ||
     pathname.startsWith("/watch") ||
     pathname === "/privacy" ||
-    pathname === "/login";
+    pathname === "/login" ||
+    pathname.startsWith("/login/");
 
   return (
     <div className="App min-h-screen">
