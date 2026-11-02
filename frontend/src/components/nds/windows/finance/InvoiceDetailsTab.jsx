@@ -1,5 +1,5 @@
 import React, { useRef, useState } from "react";
-import { CalendarClock, ExternalLink, Upload } from "lucide-react";
+import { CalendarClock, ExternalLink, Printer, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { InvoiceExpected } from "@/components/nds/windows/finance/ExpectedPaychecks";
 import { finApi, finErr, money } from "@/lib/financeApi";
@@ -29,6 +29,12 @@ export default function InvoiceDetailsTab({ inv, reload, onDeleted }) {
     catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
   const open = () => finApi.openFile(inv.document_url).catch((e) => toast.error(finErr(e)));
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const pdf = () => {
+    setPdfBusy(true);
+    finApi.download(`/invoices/${inv.id}/pdf`, {}, `Invoice-${(inv.invoice_number || inv.id.slice(0, 8)).replace(/[/"]/g, "-")}.pdf`)
+      .catch((e) => toast.error(finErr(e))).finally(() => setPdfBusy(false));
+  };
 
   return (
     <div data-testid="fin-inv-details-tab" className="p-5 space-y-5">
@@ -44,6 +50,8 @@ export default function InvoiceDetailsTab({ inv, reload, onDeleted }) {
           <Field label="Paid" testid="fin-inv-detail-paid">{money(inv.paid_amount)}</Field>
           <Field label="Balance due" testid="fin-inv-detail-balance">{money(inv.balance_due)}</Field>
         </div>
+        <button type="button" onClick={pdf} disabled={pdfBusy} data-testid="fin-inv-pdf" className={`${btnGold} inline-flex items-center gap-1.5`}>
+          <Printer className="h-3.5 w-3.5" /> {pdfBusy ? "Making PDF…" : "Print / Download PDF"}</button>
       </div>
       <InvoiceActions inv={inv} onChanged={reload} onDeleted={onDeleted} />
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">

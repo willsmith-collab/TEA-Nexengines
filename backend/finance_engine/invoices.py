@@ -230,6 +230,18 @@ def build(db, get_user) -> APIRouter:
             "document_content_type": ctype, "document_path": path, "updated_at": now()}})
         return _view(await get_or_404(db, "invoices", iid, "Invoice"))
 
+    @r.get("/{iid}/pdf")
+    async def invoice_pdf(iid: str, user=Depends(get_user)):
+        """Print / Download PDF: a clean one-page summary of this invoice."""
+        from .invoice_pdf import invoice_pdf as build_pdf  # noqa: PLC0415
+        inv = await get_invoice(iid, user)
+        ids = inv.get("resident_ids") or []
+        res = {x["id"]: f"{x.get('first_name', '')} {x.get('last_name', '')}".strip()
+               async for x in db[RESIDENTS].find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
+        data = await asyncio.to_thread(build_pdf, inv, [res.get(i, "Unknown resident") for i in ids])
+        name = f"Invoice-{inv.get('invoice_number') or iid[:8]}.pdf".replace('"', "").replace("/", "-")
+        return Response(content=data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
     @r.get("/{iid}/document")
     async def download_document(iid: str, user=Depends(get_user)):  # noqa: ARG001
         inv = await get_or_404(db, "invoices", iid, "Invoice")
