@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { X } from "lucide-react";
-import { finApi, finErr, money } from "@/lib/financeApi";
+import { byStatus, finApi, finErr, isArchived, money } from "@/lib/financeApi";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 
 const iso = (d) => d.toISOString().slice(0, 10);
@@ -37,7 +37,7 @@ export default function LaborInvoiceForm({ onDone, onCancel }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     finApi.get("/vendors", { active: true, type: "labor" }).then((d) => setVendors(d.vendors)).catch(() => {});
-    finApi.get("/residents", { status: "active" }).then((d) => setAll(d.residents)).catch(() => {});
+    finApi.get("/residents", { status: "all" }).then((d) => setAll(byStatus(d.residents))).catch(() => {});
   }, []);
   const pickVendor = async (vid) => {
     setF((x) => ({ ...x, vendor_id: vid }));
@@ -46,7 +46,7 @@ export default function LaborInvoiceForm({ onDone, onCancel }) {
     catch (e) { toast.error(finErr(e)); }
   };
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const addRes = (id) => { const r = all.find((x) => x.id === id); if (r) setRows((x) => [...x, { id, name: `${r.first_name} ${r.last_name}`, reg: "", ot: "", pay: def.pay, bill: def.bill }]); };
+  const addRes = (id) => { const r = all.find((x) => x.id === id); if (r) setRows((x) => [...x, { id, name: `${r.first_name} ${r.last_name}${isArchived(r) ? " (Archived)" : ""}`, reg: "", ot: "", pay: def.pay, bill: def.bill }]); };
   const bill = rows.reduce((s, r) => s + amt(r, r.bill), 0);
   const pay = rows.reduce((s, r) => s + amt(r, r.pay), 0);
   const ready = f.vendor_id && rows.length && rows.every((r) => n(r.pay) > 0 && n(r.bill) > 0 && n(r.reg) + n(r.ot) > 0);
@@ -72,7 +72,8 @@ export default function LaborInvoiceForm({ onDone, onCancel }) {
       {f.vendor_id && <>
         <select value="" onChange={(e) => addRes(e.target.value)} data-testid="labor-add-resident" className={`${field} w-full`}>
           <option value="">+ Select a resident to add a line…</option>
-          {all.filter((r) => !rows.some((x) => x.id === r.id)).map((r) => <option key={r.id} value={r.id}>{r.first_name} {r.last_name}</option>)}</select>
+          {[["Current residents", false], ["Archived residents", true]].map(([label, arch]) => (
+            <optgroup key={label} label={label}>{all.filter((r) => isArchived(r) === arch && !rows.some((x) => x.id === r.id)).map((r) => <option key={r.id} value={r.id}>{r.first_name} {r.last_name}{arch ? " (Archived)" : ""}</option>)}</optgroup>))}</select>
         <ul className="divide-y divide-white/5" data-testid="labor-rows">
           {rows.map((r) => <LaborLine key={r.id} r={r} onChange={(x) => setRows((y) => y.map((z) => (z.id === r.id ? x : z)))} onRemove={() => setRows((y) => y.filter((z) => z.id !== r.id))} />)}
           {!rows.length && <li className="py-2 text-xs text-nex-muted" data-testid="labor-empty">No lines yet. Select a resident above.</li>}

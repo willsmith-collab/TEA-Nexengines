@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { finApi, finErr } from "@/lib/financeApi";
+import { byStatus, finApi, finErr, isArchived } from "@/lib/financeApi";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import { LINE_BUCKETS } from "@/components/nds/windows/finance/InvoiceLinesTab";
 
@@ -15,7 +15,7 @@ export default function InvoiceForm({ onDone, onCancel, vendorId }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     finApi.get("/vendors", { active: true }).then((d) => setVendors(d.vendors)).catch(() => {});
-    finApi.get("/residents", { status: "active" }).then((d) => setResidents(d.residents)).catch(() => {});
+    finApi.get("/residents", { status: "all" }).then((d) => setResidents(byStatus(d.residents))).catch(() => {});
   }, []);
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value }));
   const toggleRes = (id) => setF((x) => ({ ...x, resident_ids: x.resident_ids.includes(id) ? x.resident_ids.filter((r) => r !== id) : [...x.resident_ids, id] }));
@@ -31,7 +31,7 @@ export default function InvoiceForm({ onDone, onCancel, vendorId }) {
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
   const L = ({ label, children }) => <label className="space-y-1 block"><span className="nds-label-dim text-[9px]">{label}</span>{children}</label>;
-  const shown = residents.filter((r) => `${r.first_name} ${r.last_name}`.toLowerCase().includes(q.toLowerCase())).slice(0, 40);
+  const shown = residents.filter((r) => (q ? `${r.first_name} ${r.last_name}`.toLowerCase().includes(q.toLowerCase()) : !isArchived(r) || f.resident_ids.includes(r.id))).slice(0, 40);
 
   return (
     <form onSubmit={submit} data-testid="fin-inv-form" className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">
@@ -51,14 +51,14 @@ export default function InvoiceForm({ onDone, onCancel, vendorId }) {
       </div>
       <div className="space-y-1">
         <span className="nds-label-dim text-[9px]">Linked residents (optional) · {f.resident_ids.length} selected</span>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search residents…" data-testid="fin-inv-form-res-search" className={`${field} w-full !py-1.5`} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search residents (includes archived)…" data-testid="fin-inv-form-res-search" className={`${field} w-full !py-1.5`} />
         <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
           {shown.map((r) => {
             const on = f.resident_ids.includes(r.id);
             return (
               <button key={r.id} type="button" onClick={() => toggleRes(r.id)} data-testid={`fin-inv-form-res-${r.id}`} aria-pressed={on}
                 className={`px-2 py-0.5 rounded-full border text-[11px] transition-colors ${on ? "border-nex-gold bg-nex-gold/15 text-nex-gold" : "border-white/10 text-nex-muted hover:text-nex-silver"}`}>
-                {r.first_name} {r.last_name}
+                {r.first_name} {r.last_name}{isArchived(r) && <span className="ml-1 text-[9px] uppercase tracking-wider opacity-70">Archived</span>}
               </button>
             );
           })}

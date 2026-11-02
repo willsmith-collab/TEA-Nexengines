@@ -42,6 +42,9 @@ export const finErr = (e) => {
 };
 
 export const money = (n) => `${n < 0 ? "−" : ""}$${Math.abs(Number(n) || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const isArchived = (r) => r?.status === "archived" || r?.status === "inactive";
+/** Current residents first, then archived — each group A→Z by name. */
+export const byStatus = (rows = []) => [...rows].sort((a, b) => Number(isArchived(a)) - Number(isArchived(b)) || `${a.first_name} ${a.last_name}`.localeCompare(`${b.first_name} ${b.last_name}`));
 
 const KEY = (k) => `tea_finance_${k}`;
 export const finPref = {
