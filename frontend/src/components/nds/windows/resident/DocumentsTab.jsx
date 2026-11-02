@@ -50,7 +50,7 @@ export default function DocumentsTab({ resident, manage = false }) {
     <div data-testid="documents-tab" className="space-y-4">
       {!manage && <SignedDocs resident={resident} />}
       {!manage && <h4 className="font-mono text-[10px] uppercase tracking-wider text-nex-muted">Uploaded files</h4>}
-      {!manage && <EditToggle editing={editing} setEditing={(v) => { setEditing(v); setEdit(null); }} label="Edit documents" testId="documents" />}
+      {!manage && data.can_edit && <EditToggle editing={editing} setEditing={(v) => { setEditing(v); setEdit(null); }} label="Edit documents" testId="documents" />}
       {!manage && (
         <div className="flex items-center gap-2">
           <p data-testid="documents-readonly-note" className="text-[11px] text-nex-muted">Upload in Document Engine → Resident Files · archive from the Archive card · {data.active_count} active</p>

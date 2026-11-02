@@ -1,0 +1,32 @@
+{
+  "summary": "Tested staff read access to resident documents. Backend: 19/19 pytest passed. Plain staff (TEST_Staff Docs) can list a resident's documents, including a TEST_ court_order PHI doc that SA uploaded and the test then deleted, and can open that PHI file (%PDF). Plain staff can also list signed doc_requests (11 for Kenneth Brown) and download a signed PDF (application/pdf, attachment, %PDF). Upload, archive, edit and delete return 403 for plain staff. Partner_user tokens get 403 and unauthenticated calls get 401. UI: staff sign-in -> campus_residents -> Kenneth Brown -> Documents card shows 'Signed agreements · 11' and 'Uploaded files' (12 active). Signed Download PDF, uploaded-file download and open all work, and the downloaded bytes start with %PDF. The 'Case manager or Super Admin access required' error does not appear. SA (qa.sa) flow is the same. At 390px mobile width there is no horizontal overflow.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/re/documents/signed/{qid}/file", "issue": "The doc_request lookup and 404 happen before the role check, so a partner_user can tell whether a signed qid exists (404 vs 403). There is also no guard for a missing signed_path, which would raise a KeyError and return 500. Low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DocumentsTab", "issue": "Plain staff see the 'Edit documents' toggle and per-row edit pencils. Saving an edit fails with 'You don't have access to this card' (403). Hide the toggle when the user can't edit (not CM/SA).", "selector": "[data-testid='documents-edit']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_staff_resident_documents.py", "/app/test_reports/pytest/staff_docs.xml"],
+  "action_items": [
+    "LOW: hide the Edit documents toggle in DocumentsTab for staff who are not case managers or super admins (the edit endpoint uses require_cm)",
+    "LOW: in DocumentsTab, the open() action has no catch (unhandled promise on error), and the download error shows the generic errMsg of a Blob response",
+    "LOW (pre-existing, not part of this fix): GET /api/re/residents/{rid}/cards returns 403 for plain staff, and /api/problems and /api/par/memos/unread-count return 403 noise in the console"
+  ],
+  "critical_code_review_comments": [
+    "_read_resident blocks only role=='partner_user'. That is fine today (db.users roles are only super_admin, staff and partner_user, and the RL ghost is partner_user), but an allow-list of staff roles would be safer if new roles are added.",
+    "signed_file: check the role before looking up the doc_request, and handle a missing signed_path."
+  ],
+  "updated_files": ["/app/backend/tests/test_staff_resident_documents.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% (core flows); 1 low-priority UX issue"},
+  "seed_data_creation": "The test uploads a TEST_ court_order PHI doc for resident 72362656 as SA and deletes it from re_documents in teardown. The stored object stays in storage.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest /app/backend/tests/test_staff_resident_documents.py. The partner token is minted with JWT_SECRET for the rl-7e57ead0... ghost user (role partner_user). UI: /admin/login -> signin-choice-staff -> signin-identifier/pin/submit -> /admin/w/campus_residents -> campus-residents-search 'Kenneth Brown' -> campus-resident-row-72362656-... -> resident-card-documents."
+}

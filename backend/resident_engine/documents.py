@@ -8,7 +8,7 @@ from fastapi.responses import Response
 
 from documents import APP_NAME, get_object, put_object
 
-from .access import can_phi, require_cm, require_sa, resident_for, resident_scope
+from .access import can_phi, has, require_cm, require_sa, resident_for, resident_scope
 from .common import C, actor, new_id, now
 
 MAX_BYTES = 25 * 1024 * 1024
@@ -60,7 +60,7 @@ def build(db, get_user) -> APIRouter:
         docs = await col.find(flt, HIDE).sort("uploaded_at", -1).to_list(1000)
         active = await col.count_documents({**flt, "status": "active"})
         return {"documents": docs, "types": list(DOC_TYPES), "phi_types": sorted(PHI_TYPES), "active_count": active,
-                "can_view_phi": can_phi(user)}
+                "can_view_phi": can_phi(user), "can_edit": has(user, "case_manager")}
 
     @r.post("/upload", status_code=201)
     async def upload(resident_id: str = Form(...), document_type: str = Form(...), label: str = Form(""),
@@ -97,8 +97,10 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/signed/{qid}/file")
     async def signed_file(qid: str, user=Depends(get_user)):
+        if user.get("role") == "partner_user":
+            raise HTTPException(status_code=403, detail="Staff access required")
         q = await db.doc_requests.find_one({"id": qid, "person_type": "resident", "status": "signed"}, {"_id": 0})
-        if not q:
+        if not q or not q.get("signed_path"):
             raise HTTPException(status_code=404, detail="Signed document not found")
         await _read_resident(q["person_id"], user)
         data, _ = await asyncio.to_thread(get_object, q["signed_path"])
