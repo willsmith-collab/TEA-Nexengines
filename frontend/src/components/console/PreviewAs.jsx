@@ -42,7 +42,7 @@ export function PreviewBanner() {
     <div className="sticky top-0 z-[100] w-full bg-[#d4a017] text-black px-4 py-2 flex flex-wrap items-center gap-3 text-sm" data-testid="preview-banner">
       <Eye size={15} />
       <span className="font-semibold" data-testid="preview-banner-name">Previewing as {user.partner_name || user.name}</span>
-      <span className="text-black/70">{user.role_title || (user.role === "partner_user" ? "Partner" : "Staff")} · read only — nothing can be changed</span>
+      <span className="text-black/70">{user.role_title || (user.role === "partner_user" ? "Partner" : user.role === "super_admin" ? "Super admin" : "Staff")} · read only — nothing can be changed</span>
       <button type="button" onClick={exitPreview} data-testid="preview-exit" className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-black text-[#F4D88A] px-3 py-1 text-xs font-semibold hover:bg-black/80 transition-colors"><X size={12} /> Exit preview</button>
     </div>
   );

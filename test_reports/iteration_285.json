@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the impersonation preview (staff + partner) and the TEA Phone tag, backend and UI. Backend: 17/17 pytest pass. Token is SA-only, expires in 1h and carries ro + preview_by; unknown id gives 404, a bad kind gives 422, non-SA gets 403, a preview token cannot chain another preview, all writes get 403 with the read-only message, and the SA token is unaffected. UI: Preview buttons on the Staff and Partners tabs open a new tab with the gold banner (correct name, staff 65 cards, partner 5 cards). Accounts shows 'Only a Super Admin can manage accounts' in preview. The SA tab stays SA after reload. Exit preview and Sign Out inside the preview both close the preview tab and leave the SA signed in. TEA Phone: the profile crashed on open (fixed by me, see below); after the fix the toggle on/off, the profile pill, the Campus Residents row tag and the Accounts > Resident portal tag all work, and the non-SA preview sees the tag but no toggle. CRITICAL finding: about 36 frontend modules (residentApi, financeApi, pillarApi, schApi and many window components) read localStorage 'nex_token' directly instead of getToken(). In the preview tab these calls go out with the SA's real token, so the preview is neither read-only nor 'exactly as that person sees it' for those data paths.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/access/preview/partner/{pid}", "issue": "Calls partner_desk_user(), which may create or update a desk user record. This is a write caused by the preview itself (also allowed for 'pending' partners). Probably acceptable, but worth confirming."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CampusResidentContent.jsx (ResidentRow)", "issue": "ReferenceError: TeaPhoneTag is not defined. Opening Campus Residents crashed the whole page (runtime overlay). FIXED by testing agent: added the missing import from @/components/console/PreviewAs.", "selector": "[data-testid=campus-residents-search]", "priority": "CRITICAL (fixed)"}
+    ],
+    "integration_issues": [
+      {"flow": "Preview tab read-only and 'see as that person'", "issue": "Many API helpers bypass getToken() and send localStorage nex_token (the SA's token) even in a preview tab. Network capture in a Heather preview: GET re/residents, re/resident-dashboard, problems, re/memos/unread-count, par/memos/unread-count and re/residents/archive/reasons all went out as the REAL SA (sub 293dc85d, no ro claim). Only apiClient calls used the preview token. Result: (a) the preview shows the SA's data/permissions on those paths, not the target's (e.g. a partner preview would get SA-scoped resident data), and (b) writes through reApi/financeApi/pillarApi/schApi (e.g. the 'Archive Resident' and 'Move to…' buttons, which are visible in the preview) would NOT be blocked and would run as the SA. I did not click them, to avoid real writes.", "affected_selectors": ["lib/residentApi.js", "lib/financeApi.js", "lib/pillarApi.js", "lib/schApi.js", "lib/editable.jsx", "components/nds/* (MovePerson, BulkArchiveBar, ProblemsBadge, AskAI, HowToFix, ...)", "pages/admin/* (DocumentCenterPage, ReportsPage, ContactDetailPage, ArchivedFundsPage, LessonVoicePage)"]}
+    ],
+    "design_issues": [
+      {"screen": "Preview banner", "issues": ["The subtitle reads 'Staff · read only' instead of the person's title (e.g. 'Project Management Committee Member'). user.role_title is not present on /auth/me, so it falls back to 'Staff'. Minor."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_preview_as_tea_phone.py", "/app/test_reports/pytest/pytest_preview_tea.xml"],
+  "action_items": [
+    "CRITICAL: Replace every direct localStorage.getItem('nex_token') with getToken() from @/lib/auth (or route the calls through apiClient). That is 36 files; list them with: grep -rln 'getItem(\"nex_token\")' frontend/src. Presence.js can stay as it is, since pings are skipped in preview. After the fix, re-check in a preview tab that every /api request carries the ro token.",
+    "Optional: show role_title (or the staff title) in the preview banner subtitle.",
+    "Optional: when the preview token expires, auth check() clears it and setUser(null), so the preview tab shows a login page. Consider calling exitPreview() there instead."
+  ],
+  "critical_code_review_comments": [
+    "Backend enforcement in get_current_user (403 on non-GET when ro) is correct, and endpoints that decode JWTs themselves (documents download, partner-desk swap) are read-only or type-restricted. nex_os._sa_period calls get_current_user(authorization, None); that skips the ro check, but it is only used on GET.",
+    "The frontend token source is split between getToken() (apiClient) and raw localStorage in many helpers. That split is the root cause of the preview leak above."
+  ],
+  "updated_files": ["/app/frontend/src/components/nds/windows/CampusResidentContent.jsx (added missing TeaPhoneTag import)", "/app/backend/tests/test_preview_as_tea_phone.py (new)"],
+  "success_rate": {"backend": "100% (17/17)", "frontend": "85% (all requested flows pass after the import fix; read-only/impersonation fidelity broken on non-apiClient data paths)"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / PIN 246810 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "None. The TEA phone on TEST_Leader QA was toggled off and back ON (final state ON). Preview audit rows were added to sys_console_audit.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run pytest /app/backend/tests/test_preview_as_tea_phone.py. UI: inject the SA token into localStorage nex_token, go to /admin/users, click preview-as-staff-27026dd8-6d66-47c8-8fd3-f956b62dfee6 (Heather) and use context.expect_page for the new tab. In the preview tab, listen to requests and decode the Authorization JWT: every /api call should have ro=true and sub=target. Before the fix, re/residents etc. used the SA token. Partner to use: James aab5f6e1-24e0-4625-b83d-e14764439039. TEA Phone: cap_00 -> campus-residents-search 'TEST_Leader' -> campus-resident-row-<rid> -> tea-phone-toggle-<rid>.",
+  "rca of the issue": "Preview leak: PREVIEW_KEY (sessionStorage) is only read by getToken(), and only apiClient's interceptor uses getToken(). residentApi.js, financeApi.js and the others build their headers from localStorage.getItem('nex_token'), which in a preview tab still holds the SA's own token. Repro: open a staff preview, open Campus Residents, inspect the Authorization header on GET /api/re/residents: it is the SA's real token with no ro claim. Mitigation: use getToken() everywhere. TeaPhoneTag crash RCA: CampusResidentContent.jsx used <TeaPhoneTag> without importing it."
+}
