@@ -1,0 +1,34 @@
+{
+  "summary": "Tested the Invoice remit-to feature: the platform setting API, the invoice PDF, the resident labor PDF and the SA console tab. Backend pytest: 10/10 passed. GET returns the defaults, with can_edit true for SA and false for plain staff; unauthenticated GET returns 401/403. PUT: SA gets 200, the change persists and is written to the audit log (target_id remit_to); plain staff gets 403; a legal name that is short, whitespace-only or missing gets 422. GET /api/fin/invoices/{id}/pdf contains all the required strings, and after a phone change the next PDF shows the new phone and not the old one. The labor-invoice _pdf(remit_cfg) renders BILLED BY and REMITTANCE from the settings, and falls back to the hardcoded defaults when remit_cfg is None. UI on desktop: all 9 inputs are prefilled, save shows a toast, the change persists on reload, and a short name shows an error toast. On mobile (390px) there is no horizontal overflow. I rendered the PDFs to images to check layout. Labor PDF: clean. Invoice PDF: the new Remit Payment To box overlaps the footer. Settings restored to defaults (DB value equals REMIT_DEFAULT).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/platform-settings/remit-to", "issue": "Saving with no changes still writes a sys_console_audit row with changes {} (audit noise). Skip the insert when changes is empty."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "invoice_pdf.py layout (GET /api/fin/invoices/{id}/pdf)", "issue": "The REMIT PAYMENT TO box goes past the footer. Its height is about 136pt (with the default instructions text it wraps to 3 lines), and it starts at y = min(y-20, 2.4in). Few residents: the box border runs through the 'Generated … · The Exchange Alliance · The Learning Institute…' footer at 0.6in. More than ~20 residents (the list breaks at y<2.6in, so the box moves lower): the last instructions line prints on top of the footer and both become unreadable. Longer instructions (up to 600 chars allowed) would push the box off the page.", "selector": "finance_engine/invoice_pdf.py lines 117-133", "priority": "HIGH"},
+      {"component": "RemitToTab.jsx", "issue": "Race condition: in dev (StrictMode) the GET fires twice. If the user types before the second response arrives, that response replaces their edit (setF(data)) and the save sends the old values. I reproduced this once: the save sent the unchanged phone while the toast still said it was saved. It worked after waiting ~2s. This is a low risk in production, but using an abort/ignore flag in the useEffect would remove it.", "selector": "[data-testid='remit-phone']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_remit_to_settings.py", "/app/test_reports/pytest/pytest_results_291.xml"],
+  "action_items": [
+    "Fix the invoice PDF layout so the Remit Payment To box never overlaps the footer. Work out the remit box height first. Then cap the resident list so it stops above that height plus the footer margin (for example, break when y < box_height + 1.1in) and place the boxes at y = max(box_height + 0.9in, …). Or move the footer lower (around 0.4in) and limit how many instruction lines are printed.",
+    "Optional: skip the audit insert when a remit-to PUT has no changes.",
+    "Optional: guard the RemitToTab useEffect against a stale or double fetch so it does not overwrite user edits."
+  ],
+  "critical_code_review_comments": [
+    "invoice_pdf.py: the remit box height depends on the length of the instructions, which can be up to 600 chars. Nothing limits the height or makes sure it fits above the footer.",
+    "invoice_pdf.py: the period row uses '→', which is not in the WinAnsi encoding of the standard Helvetica font. It rendered fine in pymupdf, but some viewers may show a missing glyph. This was already there before this change.",
+    "GET /platform-settings/remit-to is open to any authenticated user, including partner/resident tokens if get_user accepts them. That is fine for non-secret data, and the response holds no bank numbers today. If ACH details are ever put in the instructions, limit who can read it."
+  ],
+  "updated_files": ["/app/backend/tests/test_remit_to_settings.py"],
+  "success_rate": {"backend": "100% (10/10)", "frontend": "90% (form, toast, persistence and mobile pass; PDF layout overlap found)"},
+  "seed_data_creation": "None. Remit-to was changed temporarily and restored to REMIT_DEFAULT; the platform_settings remit_to doc now exists with the default values. No invoices were created.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_remit_to_settings.py -n 1 (pytest.ini adds xdist; with multiple workers the restore teardown runs concurrently). The module fixture restores the defaults. To check the PDF visually: pip install --target /tmp/pm pymupdf, then render invoice_pdf(inv, residents, REMIT_DEFAULT) with 3 residents and with 40 residents and look at the bottom of the page. Mobile console uses the card deck: console-cards-remit opens the form."
+}

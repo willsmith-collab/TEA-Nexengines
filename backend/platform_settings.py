@@ -86,9 +86,10 @@ def build(db, get_user) -> APIRouter:
         ts = datetime.now(timezone.utc).isoformat()
         await db[COLL].update_one({"key": REMIT}, {"$set": {"key": REMIT, "value": new, "at": ts, "by": user.get("email")}}, upsert=True)
         changes = {k: {"from": old.get(k), "to": v} for k, v in new.items() if old.get(k) != v}
-        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": ts, "actor": {"id": user.get("id"), "email": user.get("email"), "name": user.get("name")},
-                                               "target_kind": "platform_setting", "target_id": REMIT, "target_label": "Invoice remit-to details",
-                                               "action": "update", "changes": changes})
+        if changes:
+            await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": ts, "actor": {"id": user.get("id"), "email": user.get("email"), "name": user.get("name")},
+                                                   "target_kind": "platform_setting", "target_id": REMIT, "target_label": "Invoice remit-to details",
+                                                   "action": "update", "changes": changes})
         return {**new, "can_edit": True}
 
     return r

@@ -29,15 +29,19 @@ def _date(v) -> str:
         return str(v)
 
 
-def _remit_box(c, x, top, bw, remit: dict) -> None:
-    """REMIT PAYMENT TO — the legal for-profit entity (set by a super admin in platform settings)."""
+def _remit_lines(remit: dict, bw: float) -> tuple[list, float]:
     lines = [(remit.get("legal_name") or "", "Helvetica-Bold", 10)]
     lines += [(v, "Helvetica", 9) for v in (remit.get("address"), remit.get("city_state_zip")) if v]
     meta = " · ".join(v for v in (f"EIN {remit['ein']}" if remit.get("ein") else "", remit.get("entity_type")) if v)
     lines += [(v, "Helvetica", 9) for v in (meta, " · ".join(v for v in (remit.get("phone"), remit.get("email")) if v)) if v]
-    for t in simpleSplit(remit.get("instructions") or "", "Helvetica-Oblique", 8, bw - 24):
+    for t in simpleSplit(remit.get("instructions") or "", "Helvetica-Oblique", 8, bw - 24)[:6]:
         lines.append((t, "Helvetica-Oblique", 8))
-    hgt = 26 + sum(12 if sz < 10 else 14 for _, _, sz in lines)
+    return lines, 10 + sum(12 if sz < 10 else 14 for _, _, sz in lines)
+
+
+def _remit_box(c, x, top, bw, remit: dict) -> None:
+    """REMIT PAYMENT TO — the legal for-profit entity (set by a super admin in platform settings)."""
+    lines, hgt = _remit_lines(remit, bw)
     c.setStrokeColor(GOLD)
     c.setLineWidth(1)
     c.rect(x, top - hgt, bw, hgt + 14, fill=0, stroke=1)
@@ -106,20 +110,22 @@ def invoice_pdf(inv: dict, residents: list, remit: dict | None = None) -> bytes:
     if not residents:
         c.drawString(x + 0.15 * inch, y, "None")
         y -= 16
+    bx, bw = w - x - 3.0 * inch, 3.0 * inch
+    rbw = w - 2 * x - bw - 0.25 * inch
+    floor = 0.9 * inch + max(_remit_lines(remit, rbw)[1], 92) + 14  # the bottom boxes must clear the footer
     for i, name in enumerate(residents):
-        if y < 2.6 * inch:
+        if y < floor + 36:
             c.drawString(x + 0.15 * inch, y, f"… and {len(residents) - i} more")
             y -= 16
             break
         c.drawString(x + 0.15 * inch, y, f"•  {name}")
         y -= 16
 
-    y = min(y - 20, 2.4 * inch)
-    bx, bw = w - x - 3.0 * inch, 3.0 * inch
+    y = max(min(y - 20, 2.4 * inch), floor)
     c.setStrokeColor(GOLD)
     c.setLineWidth(1)
     c.rect(bx, y - 78, bw, 92, fill=0, stroke=1)
-    _remit_box(c, x, y + 14 - 14, w - 2 * x - bw - 0.25 * inch, remit)
+    _remit_box(c, x, y, rbw, remit)
     for i, (label, val, bold) in enumerate([("Total", inv.get("total_amount"), False), ("Paid", inv.get("paid_amount"), False),
                                             ("Balance due", inv.get("balance_due"), True)]):
         yy = y - i * 26

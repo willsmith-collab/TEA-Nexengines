@@ -11,7 +11,11 @@ const FIELDS = [["legal_name", "Legal company name", 2], ["entity_type", "Entity
 export const RemitToTab = () => {
   const [f, setF] = useState(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { apiClient.get("/platform-settings/remit-to").then(({ data }) => setF(data)).catch((e) => toast.error(formatApiError(e))); }, []);
+  useEffect(() => {
+    let live = true;
+    apiClient.get("/platform-settings/remit-to").then(({ data }) => live && setF((p) => p || data)).catch((e) => toast.error(formatApiError(e)));
+    return () => { live = false; };
+  }, []);
   if (!f) return <Loader2 className="h-4 w-4 animate-spin text-nex-muted" />;
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
   const save = async (e) => {
