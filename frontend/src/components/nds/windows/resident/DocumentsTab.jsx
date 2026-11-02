@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Archive, ExternalLink, FileText, Loader2, Pencil, RotateCcw, ShieldAlert, Upload } from "lucide-react";
-import { reApi, errMsg, fmtDateTime, pretty } from "@/lib/residentApi";
+import { Archive, Download, ExternalLink, FileText, Loader2, Pencil, RotateCcw, ShieldAlert, Upload } from "lucide-react";
+import { reApi, errMsg, fmtDateTime, pretty, saveBlob } from "@/lib/residentApi";
+import SignedDocs from "./SignedDocs";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { inputCls, GoldButton, GhostButton, Pill, Empty, ErrorLine, EditToggle } from "./ui";
 
@@ -47,6 +48,8 @@ export default function DocumentsTab({ resident, manage = false }) {
 
   return (
     <div data-testid="documents-tab" className="space-y-4">
+      {!manage && <SignedDocs resident={resident} />}
+      {!manage && <h4 className="font-mono text-[10px] uppercase tracking-wider text-nex-muted">Uploaded files</h4>}
       {!manage && <EditToggle editing={editing} setEditing={(v) => { setEditing(v); setEdit(null); }} label="Edit documents" testId="documents" />}
       {!manage && (
         <div className="flex items-center gap-2">
@@ -96,6 +99,7 @@ export default function DocumentsTab({ resident, manage = false }) {
               <span className="text-[11px] text-nex-muted whitespace-nowrap hidden sm:inline">{fmtDateTime(d.uploaded_at)}</span>
               {editing && <GhostButton data-testid={`document-edit-open-${d.id}`} onClick={() => setEdit({ id: d.id, label: d.label || d.file_name || "", document_type: d.document_type, is_phi: !!d.is_phi })} className="!px-1.5" aria-label="Edit document"><Pencil className="h-3 w-3" /></GhostButton>}
               <GhostButton data-testid={`document-open-${d.id}`} onClick={() => open(d)} className="!px-1.5" aria-label="Open document"><ExternalLink className="h-3 w-3" /></GhostButton>
+              <GhostButton data-testid={`document-download-${d.id}`} onClick={() => reApi.fileBlob(d.id).then((b) => saveBlob(b, d.file_name || `${d.label || "document"}`)).catch((e) => setError(errMsg(e)))} className="!px-1.5" aria-label="Download document"><Download className="h-3 w-3" /></GhostButton>
             </li>
           )))}
         </ul>

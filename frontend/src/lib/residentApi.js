@@ -14,6 +14,15 @@ export const reApi = {
   del: (path) => axios.delete(`${BASE}${path}`, { headers: headers() }).then((r) => r.data),
   upload: (form) => axios.post(`${BASE}/documents/upload`, form, { headers: headers() }).then((r) => r.data),
   fileBlob: (id) => axios.get(`${BASE}/documents/${id}/file`, { headers: headers(), responseType: "blob" }).then((r) => r.data),
+  blob: (path) => axios.get(`${BASE}${path}`, { headers: headers(), responseType: "blob" }).then((r) => r.data),
+};
+
+/** Saves a blob to the device as a file (no new tab). */
+export const saveBlob = (blob, name) => {
+  const u = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
 };
 
 export const errMsg = (e) => {

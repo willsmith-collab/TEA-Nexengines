@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 from typing import Optional
 
 from pydantic import BaseModel
@@ -7,7 +8,7 @@ from fastapi.responses import Response
 
 from documents import APP_NAME, get_object, put_object
 
-from .access import can_phi, require_cm, require_sa, resident_for
+from .access import can_phi, require_cm, require_sa, resident_for, resident_scope
 from .common import C, actor, new_id, now
 
 MAX_BYTES = 25 * 1024 * 1024
@@ -38,16 +39,24 @@ def build(db, get_user) -> APIRouter:
         await resident_for(db, user, doc["resident_id"])
         return doc
 
+    async def _read_resident(rid: str, user: dict) -> dict:
+        """Read-only: every staff member (not desk partners) can view a resident's documents, PHI included (owner decision, 2026-11)."""
+        if user.get("role") == "partner_user":
+            raise HTTPException(status_code=403, detail="Staff access required")
+        res = await db[C["residents"]].find_one({"id": rid, **resident_scope(user)}, {"_id": 0, "id": 1})
+        if not res:
+            raise HTTPException(status_code=404, detail="Resident not found")
+        return res
+
     def _hist(user, frm, to, note=""):
         return {"at": now(), "actor": actor(user), "from_status": frm, "to_status": to, "note": note}
 
     @r.get("")
     async def list_documents(resident_id: str, status: Optional[str] = None, document_type: Optional[str] = None,
                              user=Depends(get_user)):
-        await resident_for(db, user, resident_id)
+        await _read_resident(resident_id, user)
         flt = {"resident_id": resident_id, **({"status": status} if status else {}),
-               **({"document_type": document_type} if document_type else {}),
-               **({} if can_phi(user) else {"is_phi": {"$ne": True}})}
+               **({"document_type": document_type} if document_type else {})}
         docs = await col.find(flt, HIDE).sort("uploaded_at", -1).to_list(1000)
         active = await col.count_documents({**flt, "status": "active"})
         return {"documents": docs, "types": list(DOC_TYPES), "phi_types": sorted(PHI_TYPES), "active_count": active,
@@ -79,9 +88,31 @@ def build(db, get_user) -> APIRouter:
         doc.pop("storage_path")
         return doc
 
+    @r.get("/signed")
+    async def signed_list(resident_id: str, user=Depends(get_user)):
+        await _read_resident(resident_id, user)
+        rows = await db.doc_requests.find({"person_type": "resident", "person_id": resident_id, "status": "signed"},
+                                          {"_id": 0, "id": 1, "title": 1, "kind": 1, "signed_at": 1, "signed_at_local": 1}).sort("signed_at", -1).to_list(500)
+        return {"signed": rows}
+
+    @r.get("/signed/{qid}/file")
+    async def signed_file(qid: str, user=Depends(get_user)):
+        q = await db.doc_requests.find_one({"id": qid, "person_type": "resident", "status": "signed"}, {"_id": 0})
+        if not q:
+            raise HTTPException(status_code=404, detail="Signed document not found")
+        await _read_resident(q["person_id"], user)
+        data, _ = await asyncio.to_thread(get_object, q["signed_path"])
+        if hashlib.sha256(data).hexdigest() != q.get("signed_sha256"):
+            raise HTTPException(status_code=409, detail="This signed copy doesn't match its tamper seal. Contact a super admin.")
+        name = f'{q.get("title") or "document"} - {q.get("person_name") or ""} (signed).pdf'.replace('"', "")
+        return Response(content=data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
     @r.get("/{document_id}/file")
     async def download(document_id: str, user=Depends(get_user)):
-        doc = await _load(document_id, user)
+        doc = await col.find_one({"id": document_id}, {"_id": 0})
+        if not doc:
+            raise HTTPException(status_code=404, detail="Document not found")
+        await _read_resident(doc["resident_id"], user)
         data, ctype = await asyncio.to_thread(get_object, doc["storage_path"])
         name = (doc.get("file_name") or "document").replace('"', "")
         return Response(content=data, media_type=doc.get("content_type") or ctype,
