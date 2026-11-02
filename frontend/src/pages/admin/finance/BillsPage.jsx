@@ -43,11 +43,13 @@ const BillsPage = ({ view }) => {
   const [payingBill, setPayingBill] = useState(null);
   const [p_account, setPAccount] = useState("");
   const [p_ref, setPRef] = useState("");
+  const [p_date, setPDate] = useState(today());
 
   // Deposit modal
   const [depositAcct, setDepositAcct] = useState(null);
   const [d_amount, setDAmount] = useState("");
   const [d_memo, setDMemo] = useState("");
+  const [d_date, setDDate] = useState(today());
 
   // Edit bill modal (partner)
   const [editingBill, setEditingBill] = useState(null);
@@ -145,6 +147,7 @@ const BillsPage = ({ view }) => {
     setPayingBill(bill);
     setPAccount(primary.id);
     setPRef("");
+    setPDate(today());
   };
 
   const doPay = async () => {
@@ -154,6 +157,7 @@ const BillsPage = ({ view }) => {
       await apiClient.post(`/finance/bills/${payingBill.id}/pay`, {
         bank_account_id: p_account,
         reference: p_ref,
+        paid_at: p_date,
       });
       toast.success(`Paid $${payingBill.amount.toFixed(2)} to ${payingBill.vendor_name}`);
       setPayingBill(null);
@@ -169,9 +173,10 @@ const BillsPage = ({ view }) => {
       await apiClient.post(`/finance/bank-accounts/${depositAcct.id}/deposit`, {
         amount: Number(d_amount),
         memo: d_memo,
+        date: d_date,
       });
       toast.success(`Deposited ${fmtUsd(d_amount)} to ${depositAcct.nickname}`);
-      setDepositAcct(null); setDAmount(""); setDMemo("");
+      setDepositAcct(null); setDAmount(""); setDMemo(""); setDDate(today());
       await load();
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setBusy(false); }
@@ -449,6 +454,7 @@ const BillsPage = ({ view }) => {
               </select>
             </label>
             <Field label="Bank reference # (optional)" value={p_ref} onChange={setPRef} placeholder="Chase confirm #123" testid="pay-ref" />
+            <Field label="Payment date" value={p_date} onChange={setPDate} type="date" max={today()} testid="pay-date" />
             <button onClick={doPay} disabled={busy} className="tick-btn-primary w-full justify-center" data-testid="pay-confirm">
               {busy ? <Loader2 size={13} className="animate-spin" /> : `Confirm payment of ${fmtUsd(payingBill.amount)}`}
             </button>
@@ -465,6 +471,7 @@ const BillsPage = ({ view }) => {
           <div className="space-y-3">
             <Field label="Amount ($)" value={d_amount} onChange={setDAmount} placeholder="0.00" type="number" testid="deposit-amount" />
             <Field label="Memo"       value={d_memo}   onChange={setDMemo}   placeholder="Optional"           testid="deposit-memo" />
+            <Field label="Deposit date" value={d_date} onChange={setDDate} type="date" max={today()} testid="deposit-date" />
             <button onClick={doDeposit} disabled={busy} className="tick-btn-primary w-full justify-center" data-testid="deposit-confirm">
               {busy ? <Loader2 size={13} className="animate-spin" /> : "Log deposit"}
             </button>
@@ -540,7 +547,9 @@ const Modal = ({ children, onClose, title, testid }) => (
   </>
 );
 
-const Field = ({ label, value, onChange, placeholder, type = "text", testid, maxLength }) => (
+const today = () => new Date().toLocaleDateString("en-CA");  // local YYYY-MM-DD
+
+const Field = ({ label, value, onChange, placeholder, type = "text", testid, maxLength, max }) => (
   <label className="block">
     <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">{label}</div>
     <input
@@ -549,6 +558,7 @@ const Field = ({ label, value, onChange, placeholder, type = "text", testid, max
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
       maxLength={maxLength}
+      max={max}
       className="input-industrial w-full"
       data-testid={testid}
     />

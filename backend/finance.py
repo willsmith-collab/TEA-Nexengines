@@ -266,6 +266,20 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _past_date(d: Optional[str]) -> Optional[str]:
+    """A manually entered transaction date: YYYY-MM-DD, today or earlier (Eastern time)."""
+    if not d:
+        return d
+    from zoneinfo import ZoneInfo  # noqa: PLC0415
+    try:
+        day = datetime.strptime(d[:10], "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Date must be YYYY-MM-DD") from None
+    if day > datetime.now(ZoneInfo("America/New_York")).date():
+        raise HTTPException(status_code=422, detail="The date can't be in the future")
+    return day.isoformat()
+
+
 def _row_out(doc: dict) -> dict:
     """Strip _id from any Mongo doc for API safety."""
     return {k: v for k, v in doc.items() if k != "_id"}
@@ -332,7 +346,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             "source": "manual",
             "amount": float(payload.amount),
             "direction": payload.direction,
-            "date": payload.date,
+            "date": _past_date(payload.date),
             "name": payload.name,
             "category": category,
             "account": payload.account or "Manual",
@@ -348,8 +362,10 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         if not patch:
             raise HTTPException(status_code=400, detail="No fields to update")
         # Guard: amount/direction/date changes are partner-only (they alter the ledger math).
-        if any(k in patch for k in ("amount", "direction", "date")) and not (current.get("role") == "partner"):
+        if any(k in patch for k in ("amount", "direction", "date")) and current.get("role") not in ("partner", "super_admin"):
             raise HTTPException(status_code=403, detail="Amount, direction, and date can only be changed by a partner.")
+        if "date" in patch:
+            patch["date"] = _past_date(patch["date"])
         if patch.get("direction") and patch["direction"] not in ("in", "out"):
             raise HTTPException(status_code=400, detail="direction must be 'in' or 'out'")
         patch["updated_at"] = _now_iso()
@@ -1010,7 +1026,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             raise HTTPException(status_code=404, detail="Account not found")
         if acct.get("kind") == "petty_cash":
             raise HTTPException(status_code=409, detail="Petty Cash is topped up with 'Replenish drawer' (a transfer from TEA-First Reliance), not a deposit")
-        deposit_date = payload.date or _now_iso()[:10]
+        deposit_date = _past_date(payload.date) or _now_iso()[:10]
         from finance_engine.cash_ledger import post as cash_post  # noqa: PLC0415
         await cash_post(db, account_id, float(payload.amount), "manual_deposit", str(uuid.uuid4()), (payload.memo or f"Deposit · {acct['nickname']}").strip(),
                         current["email"], deposit_date, auto=False)
@@ -1198,7 +1214,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         if not acct:
             raise HTTPException(status_code=404, detail="Bank account not found")
 
-        paid_at = (payload.paid_at or _now_iso()[:10])
+        paid_at = (_past_date(payload.paid_at) or _now_iso()[:10])
         tx = await settle_bill(db, bill, acct, current["email"], paid_at, payload.reference)
         return {"success": True, "transaction_id": tx.get("id")}
 

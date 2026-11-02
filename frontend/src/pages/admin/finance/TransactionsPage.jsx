@@ -20,7 +20,7 @@ const TransactionsPage = () => {
   const [showAdd, setShowAdd] = useState(false);
   const [m_amount, setMAmount] = useState("");
   const [m_direction, setMDirection] = useState("in");
-  const [m_date, setMDate] = useState(new Date().toISOString().slice(0, 10));
+  const [m_date, setMDate] = useState(new Date().toLocaleDateString("en-CA"));
   const [m_name, setMName] = useState("");
   const [m_category, setMCategory] = useState("");
   // Edit modal
@@ -162,7 +162,7 @@ const TransactionsPage = () => {
             <option value="in">Income</option>
             <option value="out">Expense</option>
           </select>
-          <input type="date" value={m_date} onChange={(e) => setMDate(e.target.value)} className="input-industrial" data-testid="tx-date" />
+          <input type="date" value={m_date} max={new Date().toLocaleDateString("en-CA")} onChange={(e) => setMDate(e.target.value)} className="input-industrial" data-testid="tx-date" title="Transaction date" />
           <input type="text" value={m_name} onChange={(e) => setMName(e.target.value)} placeholder="Description" className="input-industrial md:col-span-2" data-testid="tx-name" />
           <select value={m_category} onChange={(e) => setMCategory(e.target.value)} className="input-industrial" data-testid="tx-category">
             <option value="">Auto-categorize</option>
@@ -282,7 +282,7 @@ const TransactionsPage = () => {
                 <div className="grid grid-cols-2 gap-3">
                   <label className="block">
                     <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Date</div>
-                    <input type="date" value={e_date} onChange={(ev) => setEDate(ev.target.value)} className="input-industrial w-full" data-testid="edit-tx-date" />
+                    <input type="date" value={e_date} max={new Date().toLocaleDateString("en-CA")} onChange={(ev) => setEDate(ev.target.value)} className="input-industrial w-full" data-testid="edit-tx-date" />
                   </label>
                   <label className="block">
                     <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Category</div>
