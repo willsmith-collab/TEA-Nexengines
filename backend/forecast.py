@@ -119,9 +119,10 @@ def build(db, get_user) -> APIRouter:
         end = _end(h, today)
         n_weeks = max(0.0, (end - today).days / 7)
         gaps, sections = [], []
+        done = today - timedelta(days=today.weekday() + 1)  # last complete week (ends Sunday) — the week in progress would drag averages down
 
-        def money_metric(key, label, points, note="", upto=None):
-            weeks = _series(points, upto or today)
+        def money_metric(key, label, points, note="", upto=None, kind="money"):
+            weeks = _series(points, upto or done)
             p = _project(weeks, n_weeks)
             to_date = round(sum(a for d, a in points if d and d <= today), 2)
             ytd = round(sum(a for d, a in points if d and d.year == today.year and d <= today), 2)
@@ -129,7 +130,7 @@ def build(db, get_user) -> APIRouter:
                 gaps.append(f"{label}: no records yet, so nothing can be projected.")
             elif p["history_weeks"] < 4:
                 gaps.append(f"{label}: only {p['history_weeks']} week(s) of history — the growth trend is not reliable yet.")
-            return {"key": key, "label": label, "kind": "money", "to_date": to_date, "ytd": ytd, **p, "note": note}
+            return {"key": key, "label": label, "kind": kind, "to_date": to_date, "ytd": ytd, **p, "note": note}
 
         # Residents
         res = [x async for x in db.re_residents.find({}, {"_id": 0, "status": 1, "intake_date": 1, "created_at": 1, "archived_at": 1})]
@@ -254,8 +255,8 @@ def build(db, get_user) -> APIRouter:
         cash = round(sum(float(x.get("balance") or 0) for x in accts), 2)
         if not accts:
             gaps.append("Cash position: no bank accounts are set up.")
-        pact_proj = sections[1]["rows"][2].get("projected") or 0
-        rent_proj = sections[1]["rows"][0].get("projected") or 0
+        pact_proj = dues_out[2].get("projected") or 0
+        rent_proj = dues_out[0].get("projected") or 0
         proj_cash = round(cash + pact_proj + rent_proj - (ll_due or 0) - bills_by - (exp_m["projected"] or 0) - (dist_m["projected"] or 0), 2)
         gaps.append("Cash projection: line-of-credit draws are credit given to residents (not cash paid out), so they aren't subtracted; "
                     "with no operating expenses recorded yet, the long-range cash figure is likely too high.")
@@ -264,6 +265,39 @@ def build(db, get_user) -> APIRouter:
                                                             "note": "now + projected PACT Fee and rent collected − projected rent paid to landlord − bills due − projected expenses − projected distributions"}]})
         gaps.append("Cash projection: employer paycheck money is left out because most of it passes through to residents; "
                     "only PACT Fee and rent stay with TEA. The platform doesn't yet tag which share of each deposit is TEA's own money.")
+        def level(weeks):
+            if not weeks:
+                return None
+            p = _project(weeks, 0)
+            k = round(n_weeks)
+            return max(0.0, p["weekly_avg"] + p["trend_per_week"] * PHI * (1 - PHI ** k) / (1 - PHI))
+
+        def rate(key, label, num, den):
+            nb, db_ = defaultdict(float), defaultdict(float)
+            for d, a in num:
+                if d and d <= done:
+                    nb[_monday(d)] += a
+            for d, a in den:
+                if d and d <= done:
+                    db_[_monday(d)] += a
+            ws = sorted(w for w in db_ if db_[w])
+            series = [min(100.0, nb[w] / db_[w] * 100) for w in ws]
+            recent = ws[-RECENT:]
+            lv = level(series) if series else None
+            if not den:
+                gaps.append(f"{label}: no records yet, so the rate can't be calculated.")
+            elif len(series) < 8:
+                gaps.append(f"{label}: only {len(series)} week(s) of history — the projected rate is not reliable yet.")
+            return {"key": key, "label": label, "kind": "pct", "now": round(min(100.0, sum(nb.values()) / sum(db_.values()) * 100), 1) if sum(db_.values()) else None,
+                    "weekly_avg": round(min(100.0, sum(nb[w] for w in recent) / sum(db_[w] for w in recent) * 100), 1) if recent else None,
+                    "trend_per_week": _project(series, 0)["trend_per_week"] if series else None,
+                    "projected_value": round(min(100.0, lv), 1) if lv is not None else None,
+                    "note": "now = all time · recent avg = last 12 weeks · trend in % points per week · projected = weekly rate at the horizon (avg + slowing trend)"}
+
+        from resident_forecast import resident_sections  # noqa: PLC0415
+        sections[1:1] = await resident_sections(db, {"today": today, "n_weeks": n_weeks, "day": _day, "flow": money_metric, "rate": rate, "level": level,
+                                                     "series": lambda pts_, _t: _series(pts_, done), "slope": lambda w: _project(w, 0)["trend_per_week"] if w else None,
+                                                     "gaps": gaps, "active": active, "proj_active": proj_active})
         return {"horizon": h, "horizon_label": LABELS[h], "as_of": today.isoformat(), "end": end.isoformat(), "weeks_ahead": round(n_weeks, 1),
                 "method": f"{RECENT}-week average + growth trend from all history + current pipeline", "sections": sections, "gaps": gaps}
 
@@ -294,13 +328,17 @@ def _fmt(row: dict, field: str) -> str:
 
 
 def _cells(row: dict) -> tuple:
+    if row.get("kind") == "flow":
+        return (row["label"], f"{row['to_date']:,.0f}", f"{row['weekly_avg']:,.1f}/wk" if row.get("weekly_avg") is not None else "—",
+                f"{row['trend_per_week']:+,.2f}" if row.get("trend_per_week") is not None else "—", f"{row['projected']:,.0f}" if row.get("projected") is not None else "—")
     if row.get("kind") == "money":
         return (row["label"], f"${row['to_date']:,.2f}", f"${row['weekly_avg']:,.2f}/wk" if row.get("weekly_avg") is not None else "—",
                 f"{row['trend_per_week']:+,.2f}" if row.get("trend_per_week") is not None else "—", f"${row['projected']:,.2f}" if row.get("projected") is not None else "—")
     now = _fmt(row, "now") + (f" (${row['amount']:,.2f})" if row.get("amount") is not None else "")
     proj = _fmt(row, "projected_value") if "projected_value" in row else (f"{row['projected']:,.1f}" if row.get("projected") is not None else "")
     trend = f"{row['trend_per_week']:+,.2f}" if row.get("trend_per_week") is not None else ""
-    return (row["label"], now, "", trend, proj)
+    avg = _fmt(row, "weekly_avg") if row.get("weekly_avg") is not None else ""
+    return (row["label"], now, avg, trend, proj)
 
 
 def _pdf(f: dict) -> bytes:
@@ -312,12 +350,13 @@ def _pdf(f: dict) -> bytes:
     doc = SimpleDocTemplate(buf, pagesize=letter, leftMargin=40, rightMargin=40, topMargin=40, bottomMargin=40, title="TEA Forecast Report")
     ss = getSampleStyleSheet()
     gold = colors.HexColor("#B8860B")
+    cell = ss["Normal"].clone("cell", fontSize=8, leading=10)
     out = [Paragraph("<b>The Exchange Alliance — Forecast Report</b>", ss["Title"]),
            Paragraph(f"Horizon: <b>{f['horizon_label']}</b> ({f['end']}, {f['weeks_ahead']} weeks ahead) · as of {f['as_of']}", ss["Normal"]),
            Paragraph(f"Method: {f['method']}. Baseline = where things stand right now.", ss["Normal"]), Spacer(1, 10)]
     for s in f["sections"]:
         out.append(Paragraph(f"<b>{s['title']}</b>", ss["Heading3"]))
-        data = [("Figure", "Now / to date", "Recent avg", "Trend/wk", f"Projected by {f['end']}")] + [_cells(x) for x in s["rows"]]
+        data = [("Figure", "Now / to date", "Recent avg", "Trend/wk", f"Projected by {f['end']}")] + [(Paragraph(c[0], cell), *c[1:]) for c in (_cells(x) for x in s["rows"])]
         t = Table(data, colWidths=[190, 110, 80, 60, 92], repeatRows=1)
         t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), gold), ("TEXTCOLOR", (0, 0), (-1, 0), colors.white), ("FONTSIZE", (0, 0), (-1, -1), 8),
                                ("GRID", (0, 0), (-1, -1), 0.3, colors.HexColor("#D1D5DB")), ("ALIGN", (1, 1), (-1, -1), "RIGHT"), ("VALIGN", (0, 0), (-1, -1), "TOP")]))

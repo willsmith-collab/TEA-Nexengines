@@ -11,13 +11,16 @@ const trend = (v) => (v == null ? "" : `${v >= 0 ? "+" : ""}${num(v)}/wk`);
 
 function Row({ r, i }) {
   const money = r.kind === "money";
-  const now = money ? usd(r.to_date) : `${fmt(r, r.now)}${r.amount != null ? ` · ${usd(r.amount)}` : ""}`;
-  const proj = money ? usd(r.projected) : "projected_value" in r ? fmt(r, r.projected_value) : r.projected != null ? num(r.projected) : "";
+  const flow = money || r.kind === "flow";
+  const f = (v) => (money ? usd(v) : num(v));
+  const now = flow ? f(r.to_date) : `${fmt(r, r.now)}${r.amount != null ? ` · ${usd(r.amount)}` : ""}`;
+  const proj = flow ? f(r.projected) : "projected_value" in r ? fmt(r, r.projected_value) : r.projected != null ? num(r.projected) : "";
+  const avg = r.weekly_avg == null ? "" : flow ? `${f(r.weekly_avg)}/wk` : fmt(r, r.weekly_avg);
   return (
     <tr className="border-t border-white/5" data-testid={`forecast-row-${i}`}>
       <td className="py-1.5 pr-3 text-nex-silver">{r.label}{r.note && <div className="text-[10px] text-nex-muted">{r.note}</div>}</td>
       <td className="py-1.5 pr-3 text-right font-mono text-white">{now}</td>
-      <td className="py-1.5 pr-3 text-right font-mono text-nex-muted">{money && r.weekly_avg != null ? `${usd(r.weekly_avg)}/wk` : ""}</td>
+      <td className="py-1.5 pr-3 text-right font-mono text-nex-muted">{avg}</td>
       <td className="py-1.5 pr-3 text-right font-mono text-nex-muted">{trend(r.trend_per_week)}</td>
       <td className="py-1.5 text-right font-mono text-nex-gold">{proj}</td>
     </tr>
