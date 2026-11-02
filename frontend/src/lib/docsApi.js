@@ -12,6 +12,13 @@ const client = (auth) => {
     put: (p, body) => axios.put(`${BASE}${p}`, body, cfg()).then((r) => r.data),
     del: (p) => axios.delete(`${BASE}${p}`, cfg()).then((r) => r.data),
     blobUrl: (p) => axios.get(`${BASE}${p}`, cfg({ blob: true })).then((r) => URL.createObjectURL(r.data)),
+    /** Saves the PDF to the device (no new tab). */
+    download: (p, name) => axios.get(`${BASE}${p}`, cfg({ blob: true })).then((r) => {
+      const u = URL.createObjectURL(new Blob([r.data], { type: "application/pdf" }));
+      const a = document.createElement("a");
+      a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 60000);
+    }),
     /** Opens the tab inside the click (so popup blockers allow it), then loads the PDF into it. */
     openPdf: (p) => {
       const w = window.open("", "_blank");

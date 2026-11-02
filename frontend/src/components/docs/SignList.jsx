@@ -1,9 +1,22 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, ExternalLink, FileText, Loader2, PenLine } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Download, ExternalLink, FileText, Loader2, PenLine } from "lucide-react";
 import { docsErr } from "@/lib/docsApi";
 import { ProfileStep } from "@/components/docs/ProfileStep";
 import { FilledPages } from "@/components/docs/FilledPages";
 import { SignWizard } from "@/components/docs/SignWizard";
+
+const pdfName = (t) => `${(t || "document").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "document"}-signed.pdf`;
+
+function DownloadPdf({ api, base, doc, testid }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const go = (e) => { e.stopPropagation(); setBusy(true); setErr(""); api.download(`${base}/${doc.id}/file`, pdfName(doc.title)).catch((x) => setErr(docsErr(x))).finally(() => setBusy(false)); };
+  return (<span className="inline-flex items-center gap-2">
+    <button type="button" onClick={go} disabled={busy} data-testid={testid} className="inline-flex items-center gap-1.5 rounded-md border border-[#d4a017]/50 px-2.5 py-1.5 text-xs font-medium text-[#d4a017] hover:bg-[#d4a017]/10 disabled:opacity-50">
+      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} Download PDF</button>
+    {err && <span data-testid={`${testid}-error`} className="text-xs text-red-300">{err}</span>}
+  </span>);
+}
 
 const btn = "inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium disabled:opacity-40";
 
@@ -24,7 +37,8 @@ function SignOne({ api, base, doc, onDone, onBack, prefix }) {
     <div data-testid={`${prefix}-view`} className="space-y-3">
       <button type="button" onClick={onBack} data-testid={`${prefix}-back`} className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white"><ArrowLeft className="h-4 w-4" /> All documents</button>
       <div className="flex items-center gap-2"><h3 className="text-lg text-white font-medium flex-1" data-testid={`${prefix}-title`}>{doc.title}</h3>
-        {url && <a href={url} target="_blank" rel="noreferrer" data-testid={`${prefix}-open-full`} className="text-xs text-[#d4a017] inline-flex items-center gap-1">Open full screen <ExternalLink className="h-3 w-3" /></a>}</div>
+        {doc.status === "signed" ? <DownloadPdf api={api} base={base} doc={doc} testid={`${prefix}-download`} />
+          : url && <a href={url} target="_blank" rel="noreferrer" data-testid={`${prefix}-open-full`} className="text-xs text-[#d4a017] inline-flex items-center gap-1">Open full screen <ExternalLink className="h-3 w-3" /></a>}</div>
       {filled ? <>
         <p className="text-xs text-white/60" data-testid={`${prefix}-filled-note`}>Your details are already filled in.{blanks.length ? ` Fill in the ${blanks.length} yellow box${blanks.length > 1 ? "es" : ""}.` : ""} Scroll to read every page.</p>
         <div className="max-h-[60vh] overflow-y-auto rounded-md border border-white/10 bg-slate-200 p-2 sm:p-4"><FilledPages api={api} base={base} qid={doc.id} form={form} fills={fills} setFills={setFills} typedName={name} prefix={prefix} /></div>
@@ -67,10 +81,10 @@ export function SignList({ api, base, prefix = "my-docs", onCount }) {
       {waiting.length > 0 && <button type="button" onClick={() => setWizard(true)} data-testid={`${prefix}-start`} className={`${btn} bg-[#d4a017] text-black`}><PenLine className="h-4 w-4" /> Start signing</button>}
       <ul className="divide-y divide-white/5 rounded-md border border-white/10">
         {rows.map((x) => (
-          <li key={x.id}><button type="button" onClick={() => setOpen(x.id)} data-testid={`${prefix}-row-${x.id}`} className="w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-white/[0.03]">
-            <FileText className="h-4 w-4 text-white/40" /><span className="flex-1 min-w-0 truncate text-white/90">{x.title}</span>
+          <li key={x.id} className="flex items-center hover:bg-white/[0.03]"><button type="button" onClick={() => setOpen(x.id)} data-testid={`${prefix}-row-${x.id}`} className="flex-1 min-w-0 text-left px-4 py-3 flex items-center gap-3">
+            <FileText className="h-4 w-4 shrink-0 text-white/40" /><span className="flex-1 min-w-0 truncate text-white/90">{x.title}</span>
             <span className={`text-xs ${x.status === "pending" ? "text-[#d4a017]" : "text-emerald-300"}`}>{x.status === "pending" ? (x.kind === "read" ? "To read" : "To sign") : x.status === "excused" ? "Excused" : "Done"}</span>
-          </button></li>
+          </button>{x.status === "signed" && <span className="shrink-0 pr-3"><DownloadPdf api={api} base={base} doc={x} testid={`${prefix}-download-${x.id}`} /></span>}</li>
         ))}
       </ul>
     </div>
