@@ -10,6 +10,8 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
+from finance_engine.dues import CM, LANDLORD_START, RENT, _deferred, _paid, _residents, apply_moves
+
 Horizon = Literal["eom", "eonm", "eoy", "3y", "5y"]
 LABELS = {"eom": "End of This Month", "eonm": "End of Next Month", "eoy": "End of Year", "3y": "3 Years Out", "5y": "5 Years Out"}
 RECENT = 12  # weeks in the "recent average"
@@ -90,14 +92,36 @@ def build(db, get_user) -> APIRouter:
         return [(_day(t.get("created_at")), float(t.get("amount") or 0))
                 async for t in db.fin_transactions.find({"voided": {"$ne": True}, "void_of": None, **match}, {"_id": 0, "created_at": 1, "amount": 1})]
 
+    async def dues_weeks(today: date) -> dict:
+        """(week Friday, amount) points for rent / PACT Fee owed and paid, from the weekly dues board."""
+        res = await _residents(db)
+        paid, dfr = await _paid(db), await _deferred(db)
+        from finance_engine.statements import statement_paid  # noqa: PLC0415
+        await statement_paid(db, paid)
+        await apply_moves(db, paid)
+        out = {"rent_due": [], "cm_due": [], "rent_paid": [], "cm_paid": [], "rent_pending": [], "cm_pending": [], "rent_deferred": [], "cm_deferred": []}
+        for x in res:
+            dx = dfr.get(x["id"], set())
+            for w in x["weeks"]:
+                for k, rate in (("rent", RENT), ("cm", CM)):
+                    if w <= today:
+                        out[f"{k}_due" if (w, k) not in dx else f"{k}_deferred"].append((w, rate))
+        for wp in paid.values():  # same totals as the dues board: every settled week, rent from the landlord start date
+            for w, v in wp.items():
+                for k in ("rent", "cm"):
+                    if w <= today and not (k == "rent" and w < LANDLORD_START):
+                        out[f"{k}_paid"].append((w, float(v[k] or 0)))
+                        out[f"{k}_pending"].append((w, float(v[f"{k}_pending"] or 0)))
+        return out
+
     async def compute(h: str) -> dict:
         today = datetime.now(timezone.utc).date()
         end = _end(h, today)
         n_weeks = max(0.0, (end - today).days / 7)
         gaps, sections = [], []
 
-        def money_metric(key, label, points, note=""):
-            weeks = _series(points, today)
+        def money_metric(key, label, points, note="", upto=None):
+            weeks = _series(points, upto or today)
             p = _project(weeks, n_weeks)
             to_date = round(sum(a for d, a in points if d and d <= today), 2)
             ytd = round(sum(a for d, a in points if d and d.year == today.year and d <= today), 2)
@@ -118,8 +142,10 @@ def build(db, get_user) -> APIRouter:
         pin, pout = _project(_series(ins, today), n_weeks), _project(_series(outs, today), n_weeks)
         rate = (pout["weekly_avg"] or 0) / active if active else 0  # share of residents who move out each week
         occ, per_wk = float(active), (pin["projected"] or 0) / n_weeks if n_weeks else 0
+        occ_path = []  # projected residents living there in each week ahead
         for _ in range(int(round(n_weeks))):
             occ = max(0.0, occ + per_wk - rate * occ)
+            occ_path.append(occ)
         proj_active = round(occ)
         pout = {**pout, "projected": round(max(0.0, active + (pin["projected"] or 0) - occ), 2)}
         gaps.append("Residents: no bed capacity is recorded, so projected occupancy isn't capped at the number of beds.")
@@ -135,11 +161,8 @@ def build(db, get_user) -> APIRouter:
         if not stays:
             gaps.append("Residents: no completed stays with both move-in and move-out dates — average stay can't be calculated.")
 
-        # Resident money (ledger)
-        rent_c = await tx_points({"bucket": "escrow", "direction": "credit", "type": {"$nin": ["correction", "archive_sweep", "adjustment"]}})
-        rent_a = await tx_points({"bucket": "escrow", "direction": "debit", "type": "assessment"})
-        pact_c = await tx_points({"bucket": "program_fee", "direction": "credit", "type": {"$nin": ["correction", "archive_sweep", "adjustment"]}})
-        pact_a = await tx_points({"bucket": "program_fee", "direction": "debit", "type": "assessment"})
+        # Rent & PACT Fee — read from the weekly dues board (same source staff use)
+        dues_rows = await dues_weeks(today)
         loc_out = await tx_points({"bucket": "loan", "direction": "debit", "type": "loan_taken"})
         loc_in = await tx_points({"bucket": "loan", "direction": "credit", "type": {"$in": ["loan_repaid"]}})
         loc_net_all = await db.fin_transactions.aggregate([{"$match": {"voided": {"$ne": True}, "void_of": None, "bucket": "loan"}},
@@ -147,9 +170,25 @@ def build(db, get_user) -> APIRouter:
         loc_bal = round(sum(g["s"] for g in loc_net_all if g["_id"] == "debit") - sum(g["s"] for g in loc_net_all if g["_id"] == "credit"), 2)
         gaps.append("Line of credit: outstanding balance is the net of all loan ledger rows (draws minus repayments and corrections); "
                     "the per-resident line-of-credit engine isn't summed here yet.")
-        sections.append({"title": "Rent & PACT Fee", "rows": [
-            money_metric("rent_collected", "Rent collected", rent_c), money_metric("rent_charged", "Rent charged (weekly assessments)", rent_a),
-            money_metric("pact_collected", "PACT Fee collected", pact_c), money_metric("pact_charged", "PACT Fee charged (weekly assessments)", pact_a)]})
+        dues_out, last_fri = [], today - timedelta(days=(today.weekday() - 4) % 7)  # dues weeks end Friday: count complete weeks only
+        for k, name, rate in (("rent", "Rent", RENT), ("cm", "PACT Fee", CM)):
+            charged = money_metric(f"{'pact' if k == 'cm' else k}_charged", f"{name} charged (${rate:,.0f} × residents each week)", dues_rows[f"{k}_due"], upto=last_fri)
+            collected = money_metric(f"{'pact' if k == 'cm' else k}_collected", f"{name} collected", dues_rows[f"{k}_paid"], upto=last_fri)
+            due_w = _series(dues_rows[f"{k}_due"], last_fri)[-RECENT:]
+            paid_w = _series(dues_rows[f"{k}_paid"] + dues_rows[f"{k}_pending"], last_fri)[-RECENT:]  # pending = employer money already on its way
+            dfr_w = sum(a for d, a in dues_rows[f"{k}_deferred"] if d and d <= last_fri and _monday(d) >= _monday(last_fri) - timedelta(weeks=len(due_w) - 1))
+            share = sum(due_w) / (sum(due_w) + dfr_w) if sum(due_w) else 1.0  # recent share of resident-weeks not deferred
+            coll_rate = min(1.0, sum(paid_w) / sum(due_w)) if sum(due_w) else 0.0
+            path = occ_path + [occ_path[-1] if occ_path else float(active)] * (n_weeks > len(occ_path))
+            frac = [1.0] * len(occ_path) + [n_weeks - len(occ_path)] * (n_weeks > len(occ_path))
+            charged["projected"] = round(sum(o * f * rate * min(share, 1.0) for o, f in zip(path, frac)), 2)
+            last = due_w[-1] if due_w else 0.0
+            charged["note"] = (f"latest week: {round(last / rate)} residents × ${rate:,.0f} = ${last:,.0f} · recent avg is the last {len(due_w)} weeks; "
+                               f"projected = projected residents each week × ${rate:,.0f} (deferred weeks excluded)")
+            collected["projected"] = round(charged["projected"] * coll_rate, 2)
+            collected["note"] = f"projected charged × {coll_rate * 100:.1f}% recent collection rate (last {len(due_w)} weeks, settled + pending employer pay)"
+            dues_out += [collected, charged]
+        sections.append({"title": "Rent & PACT Fee", "rows": dues_out})
         loc_draw, loc_rep = money_metric("loc_draw", "Line of credit drawn", loc_out), money_metric("loc_repaid", "Line of credit repaid", loc_in)
         loc_proj = round(max(0.0, loc_bal + (loc_draw["projected"] or 0) - (loc_rep["projected"] or 0)), 2)
         sections.append({"title": "Line of Credit", "rows": [{"label": "Outstanding balance", "kind": "money_bal", "now": loc_bal, "projected_value": loc_proj}, loc_draw, loc_rep]})

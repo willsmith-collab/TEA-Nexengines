@@ -1248,3 +1248,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - backend/forecast.py: GET /api/forecast?horizon=eom|eonm|eoy|3y|5y and /api/forecast/pdf (reportlab). Access: super_admin or any partner desk user (partner_user + partner_id); partners always get the Program Stats card (cap_par_05) via apply_partner_desk. Sections: Residents (occupancy simulated with weekly exit rate), Rent & PACT Fee, Line of Credit, Paychecks, Employer/Landlord Invoices (approved/paid/outstanding pipeline; paid capped at outstanding+billed), Expenses & Distributions, Bills Due, Cash Position (test accounts excluded). Projection = 12-week avg + damped full-history trend (phi 0.98, capped 3x best week) + pipeline. Gaps list in JSON + PDF.
 - Frontend: components/nds/windows/partner/ForecastReport.jsx at top of Program Stats window (SA also sees old stats below; partners see the forecast).
 - Tested: iteration_286 (backend 15/15, frontend 100%); paid>billed and cash LOC fixes after.
+
+## 2026-11-02 Forecast Rent & PACT Fee fix
+- Rent/PACT charged & collected now read from weekly dues board (finance_engine/dues.py: _residents/_paid/_deferred + statement_paid + apply_moves); excludes legacy attribution-only cm_allocation rows, LOC transfers, Oct-26 catch-up lumps.
+- Charged projection = projected occupancy per week x $175/$125 x non-deferred share; collected projection = charged x recent 12-wk collection rate (settled + pending). Complete weeks only (through last Friday).
+- Not redeployed (user asked to hold).
