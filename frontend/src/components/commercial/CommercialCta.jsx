@@ -29,7 +29,7 @@ export function CommercialCta({ className, style, source = "hero" }) {
   return (
     <>
       <button type="button" onClick={start} data-testid={`${source}-commercial-cta`} className={className} style={style}>
-        <Play className="h-4 w-4 fill-current" /> Watch the commercial
+        <Play className="h-4 w-4 fill-current" /> The Mission
       </button>
       {open && createPortal(
         <div className="fixed inset-0 z-[9999] bg-black flex items-center justify-center" data-testid={`${source}-commercial-fullscreen`}>

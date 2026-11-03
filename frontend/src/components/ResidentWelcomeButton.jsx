@@ -3,7 +3,7 @@ import { HeartHandshake } from "lucide-react";
 import { ProspectWelcome } from "@/components/nds/partnerWelcome/ProspectWelcome";
 
 /** Public "Resident Welcome": the narrated welcome partners play for new referrals. No login, nothing recorded. */
-export const ResidentWelcomeButton = ({ className = "", style, label = "Resident Welcome", testid = "resident-welcome-btn", children }) => {
+export const ResidentWelcomeButton = ({ className = "", style, label = "The Journey", testid = "resident-welcome-btn", children }) => {
   const [open, setOpen] = useState(false);
   return (
     <>
