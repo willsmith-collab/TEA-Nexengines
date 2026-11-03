@@ -107,7 +107,13 @@ def build(db, get_user) -> APIRouter:
     async def resident_balances(rid: str, user=Depends(get_user)):  # noqa: ARG001
         res = await resident_or_404(db, rid)
         bal = await derive_balances(rid, db)
-        return {"resident": res, "balances": bal, "total": round(sum(v for b, v in bal.items() if b not in TRACKING_BUCKETS), 2)}
+        from .dues import weeks_for  # noqa: PLC0415
+        try:
+            loc = (await weeks_for(db, rid)).get("line_of_credit")  # same figure as "Line of Credit · total" on the week board
+        except HTTPException:
+            loc = None  # no stay to count weeks for: fall back to the ledger bucket
+        return {"resident": res, "balances": bal, "line_of_credit_total": loc,
+                "total": round(sum(v for b, v in bal.items() if b not in TRACKING_BUCKETS), 2)}
 
     @r.get("/transactions")
     async def list_transactions(resident_id: Optional[str] = None, bucket: Optional[str] = None,

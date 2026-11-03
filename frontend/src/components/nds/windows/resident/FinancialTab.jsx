@@ -178,7 +178,7 @@ export default function FinancialTab({ resident, focus }) {
         { params: { view: views.expense }, headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } }).then((r) => r.data).catch(() => ({ expenses: [] })),
       inSession ? Promise.resolve(null) : finApi.get(`/residents/${rid}/ledger`, { page_size: 200, scope: "fees" }).catch(() => null),
       canDefer ? finApi.get(`/flow/dues/${rid}`).catch(() => null) : Promise.resolve(null),
-    ]).then(([b, l, p, s, g, x, f, du]) => setD({ balances: b?.balances || {}, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x, fees: f, dues: du }));
+    ]).then(([b, l, p, s, g, x, f, du]) => setD({ balances: b?.balances || {}, locTotal: b?.line_of_credit_total, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x, fees: f, dues: du }));
   }, [resident.id, tick, views, inSession, canDefer, src, lf]);
   if (!d) return <p data-testid="financial-loading" className="text-sm text-nex-muted">Loading…</p>;
   const rows = d.ledger?.items || d.ledger?.rows || d.ledger?.transactions || [];
@@ -253,7 +253,7 @@ export default function FinancialTab({ resident, focus }) {
       {staffish && <FinancialReviewToggle rid={resident.id} />}
       {sa && <p className="text-[11px] text-nex-muted">Super admins can edit, archive or permanently delete any money line here. Archiving takes it out of balances; unarchiving puts it back.</p>}
       <div data-testid="financial-balances" className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-4">
-        {BUCKETS.map(([k, l]) => <BalanceTile key={k} k={k} label={l} v={d.balances[k]} />)}
+        {BUCKETS.map(([k, l]) => <BalanceTile key={k} k={k} label={l} v={k === "loan" && d.locTotal != null ? -d.locTotal : d.balances[k]} />)}
       </div>
       {focus?.paycheckId && d.paychecks.some((p) => p.id === focus.paycheckId) && (
         <Section title="Editing paycheck" testId="financial-focus-paycheck">
