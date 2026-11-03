@@ -17,8 +17,11 @@ SAMPLE = "If you fund systems, fund the one that works. The Exchange Alliance."
 _jobs: dict = {}
 
 
+MIX_V = 2  # bump when the commercial mix levels change: older custom-voice renders are rebuilt
+
+
 def soundtrack_path(voice: str) -> str:
-    return f"nex-engines/commercial/soundtrack-{voice}.mp3"
+    return f"nex-engines/commercial/soundtrack-{voice}-m{MIX_V}.mp3"
 
 
 async def voice_for(db, video: str) -> str:
@@ -38,7 +41,15 @@ async def _render_commercial(db, voice: str) -> None:
     from scripts.commercial_build import render_voice  # noqa: PLC0415
     data = await render_voice(voice)
     await asyncio.to_thread(put_object, soundtrack_path(voice), data, "audio/mpeg")
-    await db[COLL].update_one({"key": "commercial"}, {"$set": {"ready": voice, "ready_at": time.time()}})
+    await db[COLL].update_one({"key": "commercial"}, {"$set": {"ready": voice, "ready_mix": MIX_V, "ready_at": time.time()}})
+
+
+async def remix_if_stale(db) -> None:
+    """A custom commercial voice rendered with older levels is rebuilt in the background; the default mix plays meanwhile."""
+    d = await db[COLL].find_one({"key": "commercial"}, {"_id": 0}) or {}
+    v = d.get("ready")
+    if v and v != DEFAULT["commercial"] and d.get("ready_mix") != MIX_V and not _jobs.get("commercial"):
+        asyncio.get_event_loop().create_task(_run(db, "commercial", v, v))
 
 
 async def _render_tour() -> None:
@@ -96,13 +107,14 @@ def build(db, get_user) -> APIRouter:
     async def public_info():
         d = await db[COLL].find_one({"key": "commercial"}, {"_id": 0}) or {}
         v = d.get("ready")
-        return {"voice": v or DEFAULT["commercial"], "custom": bool(v and v != DEFAULT["commercial"])}
+        custom = bool(v and v != DEFAULT["commercial"] and d.get("ready_mix") == MIX_V)
+        return {"voice": v if custom else DEFAULT["commercial"], "custom": custom, "mix": MIX_V}
 
     @r.get("/public/commercial/soundtrack.mp3")
     async def public_soundtrack():
         from documents import get_object  # noqa: PLC0415
         d = await db[COLL].find_one({"key": "commercial"}, {"_id": 0}) or {}
-        if not d.get("ready"):
+        if not d.get("ready") or d.get("ready_mix") != MIX_V:
             raise HTTPException(status_code=404, detail="Default soundtrack is served with the website")
         data, _ = await asyncio.to_thread(get_object, soundtrack_path(d["ready"]))
         return Response(data, media_type="audio/mpeg", headers={"Cache-Control": "public, max-age=300"})

@@ -2,6 +2,7 @@
 Writes frontend/public/commercial/soundtrack.mp3 and vo_timing.json. Run: python -m scripts.commercial_build [music|sfx|vo|mix|all]"""
 import asyncio
 import json
+import re
 import os
 import subprocess
 import sys
@@ -131,25 +132,44 @@ def dur(p: Path) -> float:
     return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(p)]).strip())
 
 
+VOICE_LUFS = -16.0        # narration target
+MUSIC_UNDER_VOICE = -40.0  # music while someone speaks: ~24 dB under the voice, barely there
+MUSIC_BETWEEN = -33.0      # music between lines: still a quiet bed, never competing
+AMBIENCE_LUFS = -36.0      # city / crowd / church beds
+SFX_LUFS = -27.0           # short hits, stamps, whooshes
+PAD = 0.35                 # music drops this long before a line starts and stays down this long after
+
+
+def lufs(p: Path) -> float:
+    out = subprocess.run(["ffmpeg", "-nostdin", "-i", str(p), "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", out)[-1])
+
+
+def gain(target: float, measured: float) -> float:
+    return round(10 ** ((target - measured) / 20), 5)
+
+
 def mix(vo_dir: Path = WORK, out: Path = OUT / "soundtrack.mp3", timing_file: bool = True):
+    """Levels are set from each file's measured loudness, so the voice always sits far above the music."""
     inputs, filt, labels = ["-i", str(WORK / "music.mp3")], [], []
-    # music in at 0:05, 1-second pause at 0:19, gently ducked during voiceover
-    duck = "+".join(f"between(t,{s - 5:.2f},{s - 5 + dur(vo_dir / f'vo_{k}.mp3'):.2f})" for k, _, s in VO)
-    filt.append(f"[0:a]volume='if(between(t,14,15),0,if({duck},0.22,0.6))':eval=frame,adelay=5000|5000[m]")
+    m = lufs(WORK / "music.mp3")
+    # music in at 0:05 (track time t is shifted by the 5 s delay), 1-second pause at 0:19, held low under every voiceover line
+    duck = "+".join(f"between(t,{s - 5 - PAD:.2f},{s - 5 + dur(vo_dir / f'vo_{k}.mp3') + PAD:.2f})" for k, _, s in VO)
+    filt.append(f"[0:a]volume='if(between(t,14,15),0,if({duck},{gain(MUSIC_UNDER_VOICE, m)},{gain(MUSIC_BETWEEN, m)}))':eval=frame,adelay=5000|5000[m]")
     labels.append("[m]")
     i = 1
     timing = []
     for k, _, s in VO:
         inputs += ["-i", str(vo_dir / f"vo_{k}.mp3")]
         ms = int(s * 1000)
-        filt.append(f"[{i}:a]volume=1.6,adelay={ms}|{ms}[v{i}]")
+        filt.append(f"[{i}:a]volume={gain(VOICE_LUFS, lufs(vo_dir / f'vo_{k}.mp3'))},adelay={ms}|{ms}[v{i}]")
         labels.append(f"[v{i}]")
         timing.append({"key": k, "start": s, "end": round(s + dur(vo_dir / f"vo_{k}.mp3"), 2)})
         i += 1
     for k, s in SFX_AT:
         inputs += ["-i", str(WORK / f"sfx_{k}.mp3")]
         ms = int(s * 1000)
-        filt.append(f"[{i}:a]volume={0.9 if k in ('city', 'crowd', 'church') else 1.2},adelay={ms}|{ms}[s{i}]")
+        filt.append(f"[{i}:a]volume={gain(AMBIENCE_LUFS if k in ('city', 'crowd', 'church') else SFX_LUFS, lufs(WORK / f'sfx_{k}.mp3'))},adelay={ms}|{ms}[s{i}]")
         labels.append(f"[s{i}]")
         i += 1
     filt.append(f"{''.join(labels)}amix=inputs={len(labels)}:normalize=0,alimiter=limit=0.95,atrim=0:120.5,afade=t=out:st=119.6:d=0.9[out]")

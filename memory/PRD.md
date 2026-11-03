@@ -1290,3 +1290,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-11 Undo Replenish (NOT deployed)
 - Super admin "Undo replenish" on Petty Cash drawer register rows: POST /api/fin/cash/petty/replenish/{ref}/undo archives both rows (drawer + ...1403), restores both balances, recomputes balance_after, audits petty_replenish_undone. Blocked if drawer holds less than the amount.
 - Also removed the all-accounts savings sub-line (deployed).
+
+## 2026-11 Mission video music levels (2nd report, NOT deployed)
+- Root cause: voiceover stems are ~-26 LUFS, music -12 LUFS; old fixed gains (VO x1.6, music x0.22 ducked) left voice only ~3 dB above music.
+- scripts/commercial_build.py mix() now sets gains from measured loudness: voice -16 LUFS, music -40 under voice (+0.35s pad) / -33 between lines, ambience -36, sfx -27. Verify with scripts/commercial_levels.py (voice 20-60 dB above music in every line).
+- media_voices MIX_V=2: custom-voice renders re-made on startup; default static soundtrack.mp3 re-mixed; player cache-bust v=voice-first.

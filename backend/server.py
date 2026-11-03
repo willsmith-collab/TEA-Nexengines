@@ -3394,6 +3394,12 @@ api.include_router(_build_media_voices(db, get_current_user))  # /api/sa/media-v
 
 
 @app.on_event("startup")
+async def _commercial_remix():
+    from media_voices import remix_if_stale  # noqa: PLC0415
+    await remix_if_stale(db)
+
+
+@app.on_event("startup")
 async def _access_matrix_startup():
     await _run_access_migration(db)
     from rebrand_pact import startup as _pact_startup  # noqa: PLC0415
