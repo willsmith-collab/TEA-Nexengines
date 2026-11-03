@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the super-admin transaction edit feature and custom categories on the backend and in the UI. Backend: 9/9 pytest tests pass. PATCH returns 200 for a super admin and 403 for a temporary user with role 'partner' and for plain staff. It returns 422 for an empty description, an empty source, a category that doesn't match the direction, and a future date, and 404 for an unknown id. The audit row in sys_console_audit has target_kind 'transaction', changes {field:{from,to}}, actor and at. A save that changes nothing writes no audit row. An amount change on an income row updates the 10% reserve hold (amount and source_amount). Categories: a super admin gets 201; partner and staff get 403; duplicate label (case-insensitive, also against built-in labels) gets 409; a bad direction gets 400. GET /transactions returns category_groups split into in/out, plus a sources list. UI as super admin: clicking a row opens edit-tx-modal with the right values. The category dropdown shows only income categories for an income row, plus '+ New income category…'. The source datalist is filled. Save is disabled while the new-category input is open. After adding a category it is selected and appears in the Add form and filter dropdowns. Saving updates the row and shows a toast. The Audit log tab on /admin/users shows both the category creation and the field changes as old → new. UI as partner: rows have no pointer cursor, clicking a row opens no modal, there is no pencil, and archive/restore works.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "DELETE /api/finance/transactions/{id}", "issue": "Not role-gated and not audited. Plain staff (verified: 200) and partners can void any transaction, and the void writes no sys_console_audit row. This gets around 'partners cannot edit' and 'every edit logged'. The UI also shows the trash button to partners and staff."},
+      {"endpoint": "PATCH /api/finance/transactions/{id}", "issue": "A PATCH that only changes direction (e.g. {direction:'out'}) is accepted and leaves an income category (other_income) on an expense row. The category is checked only when 'category' is in the payload. The UI avoids this by picking a matching category automatically, but the API doesn't enforce it."},
+      {"endpoint": "PATCH /api/finance/transactions/{id}", "issue": "Changing direction in→out voids the reserve hold, but changing it back out→in does not restore it. update_many filters on voided != True, so the voided hold stays voided and no new hold is created. The same happens for a row created as expense and later switched to income."},
+      {"endpoint": "PATCH /api/finance/transactions/{id}", "issue": "The reserve hold uses round(amount*0.1, 2) on floats, so 555.55 gives 55.55 rather than 55.56 (float half-even rounding). Minor cent drift."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Audit log tab (/admin/users)", "issues": ["Category changes show raw keys (e.g. 'test_grants → test_ui_sponsorship', 'other_income → consultation') instead of labels. Store or render the labels for a readable log."]},
+      {"screen": "Transactions page", "issues": ["The Add form category dropdown (tx-category) lists all income and expense categories whatever the selected direction. The user asked that grouped categories show only for matching transactions. Filter it by m_direction using category_groups.", "Rows whose category key isn't in the category map show the raw key (e.g. OPERATING_OVERHEAD on a bill_pay row). This was already the case before this change."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_tx_edit_categories.py", "/app/test_reports/pytest/pytest_tx_edit.xml"],
+  "action_items": [
+    "Gate DELETE /finance/transactions/{id} (super admin, or super admin/partner per policy) and write a sys_console_audit row for voids. Hide delete-tx-* for roles that aren't allowed.",
+    "In PATCH, when direction changes without a category, check that the existing category belongs to the new direction (422) or reset it.",
+    "When direction changes out→in, un-void the existing hold or insert a new one at 10%.",
+    "Optional: show category labels instead of keys in the transaction audit changes; filter the Add form category list by direction."
+  ],
+  "critical_code_review_comments": [
+    "finance.py is 1650+ lines and should be split into modules (transactions, bills, distributions, reports).",
+    "No user with role 'partner' exists in the DB (real partners are partner_user). require_partner and the frontend's role==='partner' check only apply to the 'partner' role, so I tested with a temporary TEST user with role 'partner' and a minted JWT.",
+    "add_category's key collision check runs across both directions, so the same name can't be used once as income and once as expense. That's acceptable, but worth knowing."
+  ],
+  "updated_files": ["/app/backend/tests/test_tx_edit_categories.py"],
+  "success_rate": {"backend": "100% (9/9; 4 minor issues found outside the requested checks)", "frontend": "100%"},
+  "seed_data_creation": "Temporary user test-partner-txedit-0001 (role partner) and TEST_PYT* and 'TEST UI Sponsorship' categories were created and then removed. 'TEST Grants' was also deleted per the cleanup rule. TEST_txedit and TEST_edge rows were voided. The TEST_edit row 2 row (ed319bc0…) was restored via PATCH to name 'TEST_edit row 2', amount 250, source grant, category other_income (this added audit entries).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the pytest file with -n0. With xdist, the module-scoped category cleanup fixture runs in another worker and deletes categories mid-test. Partner tests need a temporary users doc with role 'partner' and a JWT signed with JWT_SECRET (HS256, type 'access'). Sign in with POST /api/auth/sign-in and put the token in localStorage 'nex_token'."
+}

@@ -39,6 +39,7 @@ import io
 import os
 import re
 import uuid
+from decimal import ROUND_HALF_UP, Decimal
 import logging
 from datetime import datetime, date, timezone, timedelta
 from typing import List, Optional, Any
@@ -411,21 +412,26 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             patch["date"] = _past_date(patch["date"])
         if patch.get("direction") and patch["direction"] not in ("in", "out"):
             raise HTTPException(status_code=400, detail="direction must be 'in' or 'out'")
-        if "category" in patch:
-            _, groups = await _categories()
-            if patch["category"] not in groups[patch.get("direction") or old.get("direction")]:
+        cats, groups = await _categories()
+        if "category" in patch or "direction" in patch:
+            if patch.get("category", old.get("category")) not in groups[patch.get("direction") or old.get("direction")]:
                 raise HTTPException(status_code=422, detail="Pick a category that matches income or expense")
         if "amount" in patch:
             patch["amount"] = round(float(patch["amount"]), 2)
         changes = {k: {"from": old.get(k), "to": v} for k, v in patch.items() if old.get(k) != v}
         if not changes:
             return old
+        if "category" in changes:  # readable labels in the audit log
+            changes["category"] = {"from": cats.get(old.get("category"), old.get("category")), "to": cats.get(patch["category"], patch["category"])}
         ts = _now_iso()
         await db.fin_bank_transactions.update_one({"id": tx_id}, {"$set": {**patch, "updated_at": ts, "updated_by": current["email"]}})
         new = {**old, **patch}
         if new.get("direction") == "in" and ("amount" in changes or "direction" in changes):  # keep the 10% reserve hold in step
-            await db.fin_reserve_movements.update_many({"source_tx_id": tx_id, "type": "hold", "voided": {"$ne": True}},
-                                                       {"$set": {"amount": round(new["amount"] * RESERVE_RATE, 2), "source_amount": new["amount"], "updated_at": ts}})
+            hold = float((Decimal(str(new["amount"])) * Decimal(str(RESERVE_RATE))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+            r = await db.fin_reserve_movements.update_many({"source_tx_id": tx_id, "type": "hold"},
+                                                           {"$set": {"amount": hold, "source_amount": new["amount"], "voided": False, "updated_at": ts}, "$unset": {"voided_at": ""}})
+            if not r.matched_count:
+                await _upsert_transaction(db, {k: v for k, v in new.items() if k != "_id"})
         elif new.get("direction") == "out" and "direction" in changes:
             await db.fin_reserve_movements.update_many({"source_tx_id": tx_id, "type": "hold"}, {"$set": {"voided": True, "voided_at": ts}})
         await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": ts, "actor": {"id": current.get("id"), "email": current.get("email"), "name": current.get("name")},
@@ -434,10 +440,17 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         return await db.fin_bank_transactions.find_one({"id": tx_id}, {"_id": 0})
 
     @router.delete("/transactions/{tx_id}")
-    async def delete_transaction(tx_id: str, _=Depends(get_current_user)):
-        r = await db.fin_bank_transactions.update_one({"id": tx_id}, {"$set": {"removed": True, "updated_at": _now_iso()}})
-        if r.matched_count == 0:
+    async def delete_transaction(tx_id: str, current=Depends(get_current_user)):
+        if current.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only super admins can void transactions")
+        old = await db.fin_bank_transactions.find_one({"id": tx_id, "removed": {"$ne": True}}, {"_id": 0})
+        if not old:
             raise HTTPException(status_code=404, detail="Transaction not found")
+        ts = _now_iso()
+        await db.fin_bank_transactions.update_one({"id": tx_id}, {"$set": {"removed": True, "updated_at": ts, "updated_by": current["email"]}})
+        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": ts, "actor": {"id": current.get("id"), "email": current.get("email"), "name": current.get("name")},
+                                               "target_kind": "transaction", "target_id": tx_id, "target_label": f"{old.get('date')} · {old.get('name')}",
+                                               "action": "void", "changes": {"status": {"from": "active", "to": "voided"}, "amount": {"from": old.get("amount"), "to": None}}})
         # Also void any reserve movement tied to it (audit-preserving, not hard delete)
         await db.fin_reserve_movements.update_many(
             {"source_tx_id": tx_id}, {"$set": {"voided": True, "voided_at": _now_iso()}},
@@ -1353,7 +1366,7 @@ async def _upsert_transaction(db, base: dict) -> dict:
     if doc.get("direction") == "in" and not doc.get("removed"):
         already = await db.fin_reserve_movements.find_one({"source_tx_id": doc["id"], "type": "hold"})
         if not already:
-            hold_amount = round(float(doc["amount"]) * RESERVE_RATE, 2)
+            hold_amount = float((Decimal(str(doc["amount"])) * Decimal(str(RESERVE_RATE))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
             await db.fin_reserve_movements.insert_one({
                 "id": str(uuid.uuid4()),
                 "type": "hold",

@@ -174,7 +174,7 @@ const TransactionsPage = () => {
       {showAdd && (
         <form onSubmit={addManual} className="card-industrial corner-tick p-5 mb-6 grid md:grid-cols-6 gap-3" data-testid="add-tx-form">
           <input type="number" step="0.01" value={m_amount} onChange={(e) => setMAmount(e.target.value)} placeholder="Amount" className="input-industrial" data-testid="tx-amount" />
-          <select value={m_direction} onChange={(e) => setMDirection(e.target.value)} className="input-industrial" data-testid="tx-direction">
+          <select value={m_direction} onChange={(e) => { setMDirection(e.target.value); setMCategory(""); }} className="input-industrial" data-testid="tx-direction">
             <option value="in">Income</option>
             <option value="out">Expense</option>
           </select>
@@ -182,7 +182,7 @@ const TransactionsPage = () => {
           <input type="text" value={m_name} onChange={(e) => setMName(e.target.value)} placeholder="Description" className="input-industrial md:col-span-2" data-testid="tx-name" />
           <select value={m_category} onChange={(e) => setMCategory(e.target.value)} className="input-industrial" data-testid="tx-category">
             <option value="">Auto-categorize</option>
-            {Object.entries(categories).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(groups[m_direction] || {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           <button type="submit" disabled={busy} className="tick-btn-primary md:col-span-6 justify-center" data-testid="tx-save">
             {busy ? <Loader2 size={13} className="animate-spin" /> : "Save transaction"}
@@ -261,9 +261,9 @@ const TransactionsPage = () => {
                           </button>
                         </>
                       )}
-                      <button onClick={() => removeTx(tx.id)} className="text-nex-muted hover:text-red-300" data-testid={`delete-tx-${tx.id}`}>
+                      {isSuper && <button onClick={() => removeTx(tx.id)} className="text-nex-muted hover:text-red-300" data-testid={`delete-tx-${tx.id}`}>
                         <Trash2 size={14} />
-                      </button>
+                      </button>}
                     </td>
                   </tr>
                 ))}
