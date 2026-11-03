@@ -1,0 +1,18 @@
+{
+  "summary": "Short focused run of 3 finance fixes. (A) 35% safety-floor dues: Kelsea's week 2026-11-06 shows floor=true, rent_due=cm_due=86.45, week_rent_owed=week_cm_owed=0. All standard weeks stay at rent_due 175 / cm_due 125, and line_of_credit is 1200.0. PASS. (B) Payday float: on_paycheck_verified with the invoiced fake paycheck TEST-pf-1 posted payroll_float -90 to Petty Cash Clearing and nothing to ...1403 (Petty went 2000 -> 1910). on_paycheck_voided posted payroll_float_reversal +90 on Petty. After the TEST rows were archived, Petty is back at 2000.0 and 1403 is unchanged at 2138.06. PASS. (C) Transactions: GET returns accounts [{id,label}] including the 3 real accounts, plus the sources dict with all 8 labels. A bogus account or source returns 422. Setting the account to Citizens ...5039 posted a manual_tx -12.34 row. Editing the amount reversed that row (+12.34) and reposted it (-20). DELETE reversed it (+20), and the balance is back to 175.0. UI: edit-tx-account and edit-tx-source are <select> elements with the expected options. Choosing Petty Cash Clearing + Cash and saving persisted both and posted manual_tx -7.77 to Petty. PASS.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "GET /api/finance/transactions (accounts)", "issue": "5 leftover non-archived bank_accounts named 'TEST_TempDeposit ...9999' (from earlier test runs) appear in the Account dropdown. They should be archived, or test accounts filtered out of the list."}
+  ]},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": [
+    {"screen": "Edit Transaction modal", "issues": ["A transaction created via POST with no category shows the raw key 'other_expense' in the Category select instead of a readable label. Cosmetic.", "The Date field uses the browser's native date picker, not the shadcn calendar. Cosmetic."]}
+  ]},
+  "test_report_links": ["/app/backend/tests/test_iter299_finance_fixes.py", "/app/backend/tests/iter299_payday_float_db.py", "/app/test_reports/pytest/iter299.xml"],
+  "action_items": ["Optional: archive the 5 stray 'TEST_TempDeposit ...9999' bank_accounts, or hide test accounts from the Transactions account dropdown"],
+  "critical_code_review_comments": ["finance.py is about 1690 lines; consider splitting the transactions routes into their own module.", "update_transaction accepts the old free-text account value (e.g. 'Manual') unchanged; this is fine, and the UI marks it as '(old text — not a real account)'."],
+  "updated_files": ["/app/backend/tests/test_iter299_finance_fixes.py", "/app/backend/tests/iter299_payday_float_db.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None kept. The TEST transactions 'TEST_ledger tx' and 'TEST_UI ledger tx' were voided (removed=true). Their register rows and the TEST-pf-1 rows were archived with archive_reason 'TEST cleanup'. Final balances: Petty 2000.0, Citizens 5039 175.0, 1403 2138.06.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Server date is 2026-11-03, so transaction dates must be on or before today (otherwise 422 'The date can't be in the future'). Sign in with POST /api/auth/sign-in and set localStorage 'nex_token' for UI tests. Register: GET /api/fin/cash/register?account_id=... returns {account, rows}. Run the DB script: python tests/iter299_payday_float_db.py <optional tx id to clean>."
+}

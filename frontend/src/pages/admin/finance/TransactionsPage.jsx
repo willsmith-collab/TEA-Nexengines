@@ -307,7 +307,7 @@ const TransactionsPage = () => {
                     <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Category</div>
                     {newCat === null ? (
                       <select value={e_category} onChange={(ev) => (ev.target.value === "__new" ? setNewCat("") : setECategory(ev.target.value))} className="input-industrial w-full" data-testid="edit-tx-category">
-                        {e_category && !groups[e_direction]?.[e_category] && <option value={e_category}>{categories[e_category] || e_category}</option>}
+                        {e_category && !groups[e_direction]?.[e_category] && <option value={e_category}>{categories[e_category] || e_category.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}</option>}
                         {Object.entries(groups[e_direction] || {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                         <option value="__new">+ New {e_direction === "in" ? "income" : "expense"} category…</option>
                       </select>
