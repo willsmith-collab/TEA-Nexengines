@@ -74,7 +74,8 @@ const Memo = ({ m, manage, info, onDone }) => {
 
 export default function MemoBoardTab({ resident, manage: manageProp, onChanged }) {
   const { user } = useAuth();
-  const manage = manageProp ?? (user?.role !== "partner_user" && user?.role !== "resident");
+  const leaderEdit = user?.role_title === "Resident Leader" && ["cap_re_memos", "cap_00"].some((c) => user?.card_access?.[c] === "edit");
+  const manage = manageProp ?? (leaderEdit || (user?.role !== "partner_user" && user?.role !== "resident"));
   const [memos, setMemos] = useState(null);
   const [archived, setArchived] = useState(false);
   const [error, setError] = useState(null);

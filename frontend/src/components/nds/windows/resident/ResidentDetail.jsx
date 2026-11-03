@@ -58,7 +58,8 @@ export default function ResidentDetail({ residentId, onBack, onChanged, focus })
   const [error, setError] = useState(null);
   const { user } = useAuth();
   const granted = user?.partner_permissions || [];
-  const tabs = user?.role === "partner_user"
+  const leader = user?.role_title === "Resident Leader";  // works granted cards like staff (archive stays staff-only)
+  const tabs = leader ? TABS.filter(([id]) => id !== "archive") : user?.role === "partner_user"
     ? TABS.filter(([id]) => granted.includes(PARTNER_PERM[id])).map(([id, l, C]) => [id, l, id === "financial" ? PartnerFinance : C]) : TABS;
   const [tab, setTab] = useState(focus?.tab || null);
   useEffect(() => setTab(focus?.tab || null), [residentId, focus?.tab]); // eslint-disable-line react-hooks/exhaustive-deps

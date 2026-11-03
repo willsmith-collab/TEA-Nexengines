@@ -49,6 +49,11 @@ async def partner_resident(db, user: dict, rid: str, perm: str | None = None) ->
     return res
 
 
+def desk_partner(user: dict) -> bool:
+    """A partner or vendor on the desk. Resident Leaders work their granted cards like staff."""
+    return user.get("role") == "partner_user" and user.get("partner_type") != "resident_leader"
+
+
 def is_sa(user: dict) -> bool:
     return user.get("role") == "super_admin"
 

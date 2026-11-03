@@ -9,7 +9,7 @@ from fastapi.responses import Response
 
 from documents import APP_NAME, get_object, put_object
 
-from .access import can_phi, has, require_cm, require_sa, resident_for, resident_scope
+from .access import can_phi, desk_partner, has, require_cm, require_sa, resident_for, resident_scope
 from .common import C, actor, new_id, now
 
 MAX_BYTES = 25 * 1024 * 1024
@@ -42,7 +42,7 @@ def build(db, get_user) -> APIRouter:
 
     async def _read_resident(rid: str, user: dict) -> dict:
         """Read-only: every staff member (not desk partners) can view a resident's documents, PHI included (owner decision, 2026-11)."""
-        if user.get("role") == "partner_user":
+        if desk_partner(user):
             raise HTTPException(status_code=403, detail="Staff access required")
         res = await db[C["residents"]].find_one({"id": rid, **resident_scope(user)}, {"_id": 0, "id": 1})
         if not res:
@@ -98,7 +98,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/signed/{qid}/file")
     async def signed_file(qid: str, user=Depends(get_user)):
-        if user.get("role") == "partner_user":
+        if desk_partner(user):
             raise HTTPException(status_code=403, detail="Staff access required")
         q = await db.doc_requests.find_one({"id": qid, "person_type": "resident", "status": "signed"}, {"_id": 0})
         if not q or not q.get("signed_path"):

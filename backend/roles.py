@@ -231,6 +231,8 @@ def partner_path_ok(path: str, user: dict, method: str = "GET") -> bool:
     """Partners on the desk can't reach admin/money APIs — money only if the SA gave them a Finance card."""
     if method == "GET" and path.startswith(PARTNER_READ_OK):
         return True
+    if user.get("partner_type") == "resident_leader" and path.startswith(("/api/re/intake", "/api/re/properties")):
+        return True  # Resident Leaders work these like staff; the card matrix decides
     cards = user.get("visible_cards")
     if path.startswith("/api/fin") and (cards is None or any(c.startswith("cap_fin") or c.startswith("sys_admin_finance_") for c in cards)):
         return True
@@ -293,7 +295,10 @@ async def apply_leader_desk(db, user: dict) -> dict:
     if now - _RES_IDS["at"] > 60:  # every resident id, refreshed each minute (not on every request)
         _RES_IDS.update(at=now, ids=[x["id"] async for x in db.re_residents.find({}, {"_id": 0, "id": 1})])
     others = [i for i in _RES_IDS["ids"] if i != rid]  # every resident except themselves
-    return {**user, "staff_permissions": [], "partner_permissions": [], "allowed_resident_ids": others, "role_title": "Resident Leader",
+    import card_access as ca  # noqa: PLC0415
+    # Same as staff: a granted resident card works like a case manager's (reads on See; writes still need Edit on the card)
+    perms = ["case_manager"] if set(access) & set(ca.STAFF_PERM_CARDS["case_manager"]) else []
+    return {**user, "staff_permissions": perms, "partner_permissions": [], "allowed_resident_ids": others, "role_title": "Resident Leader",
             "partner_name": user.get("name"), "partner_type": "resident_leader", "card_access": access, "visible_cards": sorted(access)}
 
 

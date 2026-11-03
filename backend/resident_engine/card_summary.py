@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 
 from finance_engine.common import derive_balances
 
-from .access import PARTNER_CARD_PERM, partner_resident, resident_for
+from .access import PARTNER_CARD_PERM, desk_partner, partner_resident, resident_for
 from .baseline import DRAFT, REC
 
 
@@ -39,7 +39,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/{rid}/cards")
     async def cards(rid: str, user=Depends(get_user)):
-        partner = user.get("role") == "partner_user"
+        partner = desk_partner(user)
         res = await (partner_resident(db, user, rid) if partner else resident_for(db, user, rid))
         q = {"resident_id": rid}
         now = datetime.now(timezone.utc)
