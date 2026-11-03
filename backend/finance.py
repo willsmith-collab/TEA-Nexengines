@@ -174,6 +174,8 @@ class CategoryIn(BaseModel):
 
 
 TX_CATEGORIES = "fin_tx_categories"
+TX_SOURCES = {"manual": "Manual entry", "deposit": "Bank deposit", "check": "Check", "cash": "Cash", "bill_pay": "Bill payment",
+              "csv_import": "CSV import", "employer_payment": "Employer payment", "transfer": "Transfer"}
 
 
 class AllocationConfigIn(BaseModel):
@@ -345,7 +347,9 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         docs = await db.fin_bank_transactions.find(q, {"_id": 0}).sort("date", -1).to_list(length=limit)
         cats, groups = await _categories()
         return {"count": len(docs), "items": docs, "categories": cats, "category_groups": groups,
-                "sources": sorted({d.get("source") for d in docs if d.get("source")} | {"manual", "csv_import", "bill_pay"})}
+                "sources": TX_SOURCES,
+                "accounts": [{"id": a["id"], "label": f"{a.get('nickname') or a['id']}" + (f" ...{a['last4']}" if str(a.get("last4") or "").isdigit() else "")}
+                             async for a in db.bank_accounts.find({"archived": {"$ne": True}}, {"_id": 0, "id": 1, "nickname": 1, "last4": 1})]}
 
     async def _categories():
         custom = await db[TX_CATEGORIES].find({}, {"_id": 0}).sort("label", 1).to_list(500)
@@ -418,14 +422,24 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
                 raise HTTPException(status_code=422, detail="Pick a category that matches income or expense")
         if "amount" in patch:
             patch["amount"] = round(float(patch["amount"]), 2)
+        accts = {a["id"]: f"{a.get('nickname') or a['id']}" + (f" ...{a['last4']}" if str(a.get("last4") or "").isdigit() else "")
+                 async for a in db.bank_accounts.find({"archived": {"$ne": True}}, {"_id": 0, "id": 1, "nickname": 1, "last4": 1})}
+        if "account" in patch and patch["account"] not in accts and patch["account"] != old.get("account"):
+            raise HTTPException(status_code=422, detail="Pick one of the platform's bank accounts")
+        if "source" in patch and patch["source"] not in TX_SOURCES and patch["source"] != old.get("source"):
+            raise HTTPException(status_code=422, detail="Pick a source from the list")
         changes = {k: {"from": old.get(k), "to": v} for k, v in patch.items() if old.get(k) != v}
         if not changes:
             return old
+        if "account" in changes:
+            changes["account"] = {"from": accts.get(old.get("account"), old.get("account")), "to": accts.get(patch["account"], patch["account"])}
         if "category" in changes:  # readable labels in the audit log
             changes["category"] = {"from": cats.get(old.get("category"), old.get("category")), "to": cats.get(patch["category"], patch["category"])}
         ts = _now_iso()
         await db.fin_bank_transactions.update_one({"id": tx_id}, {"$set": {**patch, "updated_at": ts, "updated_by": current["email"]}})
         new = {**old, **patch}
+        if {"account", "amount", "direction", "date"} & set(changes) and (new.get("account") in accts or old.get("ledger_ref")):
+            await _ledger_sync(new, current["email"])
         if new.get("direction") == "in" and ("amount" in changes or "direction" in changes):  # keep the 10% reserve hold in step
             hold = float((Decimal(str(new["amount"])) * Decimal(str(RESERVE_RATE))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
             r = await db.fin_reserve_movements.update_many({"source_tx_id": tx_id, "type": "hold"},
@@ -439,6 +453,20 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
                                                "action": "update", "changes": changes})
         return await db.fin_bank_transactions.find_one({"id": tx_id}, {"_id": 0})
 
+    async def _ledger_sync(tx: dict, by: str) -> None:
+        """Keep the picked bank account's cash ledger in step: reverse the old posting, post the current amount / date / account."""
+        from finance_engine.cash_ledger import post as cash_post, reverse  # noqa: PLC0415
+        if tx.get("ledger_ref"):
+            await reverse(db, "manual_tx", tx["ledger_ref"], by, "transaction edited")
+        upd = {"ledger_ref": None}
+        if tx.get("account") and not tx.get("removed") and await db.bank_accounts.find_one({"id": tx["account"]}, {"_id": 1}):
+            ver = (tx.get("ledger_ver") or 0) + 1
+            ref = f"{tx['id']}#{ver}"
+            await cash_post(db, tx["account"], tx["amount"] * (1 if tx.get("direction") == "in" else -1), "manual_tx", ref,
+                            f"{tx.get('name') or 'Transaction'} · from Transactions", by, tx.get("date"), auto=False, extra={"transaction_id": tx["id"]})
+            upd = {"ledger_ref": ref, "ledger_ver": ver}
+        await db.fin_bank_transactions.update_one({"id": tx["id"]}, {"$set": upd})
+
     @router.delete("/transactions/{tx_id}")
     async def delete_transaction(tx_id: str, current=Depends(get_current_user)):
         if current.get("role") != "super_admin":
@@ -448,6 +476,8 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             raise HTTPException(status_code=404, detail="Transaction not found")
         ts = _now_iso()
         await db.fin_bank_transactions.update_one({"id": tx_id}, {"$set": {"removed": True, "updated_at": ts, "updated_by": current["email"]}})
+        if old.get("ledger_ref"):
+            await _ledger_sync({**old, "removed": True}, current["email"])
         await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": ts, "actor": {"id": current.get("id"), "email": current.get("email"), "name": current.get("name")},
                                                "target_kind": "transaction", "target_id": tx_id, "target_label": f"{old.get('date')} · {old.get('name')}",
                                                "action": "void", "changes": {"status": {"from": "active", "to": "voided"}, "amount": {"from": old.get("amount"), "to": None}}})

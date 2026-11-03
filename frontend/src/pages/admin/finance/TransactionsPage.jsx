@@ -34,7 +34,8 @@ const TransactionsPage = () => {
   const [e_account, setEAccount] = useState("");
   const [e_source, setESource] = useState("");
   const [groups, setGroups] = useState({ in: {}, out: {} });
-  const [sources, setSources] = useState([]);
+  const [sources, setSources] = useState({});
+  const [accounts, setAccounts] = useState([]);
   const [newCat, setNewCat] = useState(null);
   const isSuper = user?.role === "super_admin";
 
@@ -49,7 +50,8 @@ const TransactionsPage = () => {
       setItems(data.items);
       setCategories(data.categories);
       setGroups(data.category_groups || { in: {}, out: {} });
-      setSources(data.sources || []);
+      setSources(data.sources || {});
+      setAccounts(data.accounts || []);
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setLoading(false); }
   }, [direction, category, search, showArchived]);
@@ -251,7 +253,7 @@ const TransactionsPage = () => {
                     <td className={`px-4 py-3 text-right font-medium ${tx.direction === "in" ? "text-emerald-300" : "text-nex-chrome"}`}>
                       {tx.direction === "in" ? "+" : "−"}{fmtUsd(tx.amount)}
                     </td>
-                    <td className="px-4 py-3 mono-body text-[10px] uppercase text-nex-muted">{tx.source}</td>
+                    <td className="px-4 py-3 mono-body text-[10px] uppercase text-nex-muted">{sources[tx.source] || tx.source}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
                       {isSuper && <button onClick={() => openEdit(tx)} className="text-nex-chrome hover:text-nex-gold mr-3" data-testid={`edit-tx-${tx.id}`} title="Edit"><Pencil size={14} /></button>}
                       {(isSuper || user?.role === "partner") && (
@@ -325,12 +327,19 @@ const TransactionsPage = () => {
                 </label>
                 <label className="block">
                   <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Source</div>
-                  <input list="tx-sources" type="text" value={e_source} onChange={(ev) => setESource(ev.target.value)} className="input-industrial w-full" data-testid="edit-tx-source" />
-                  <datalist id="tx-sources">{sources.map((x) => <option key={x} value={x} />)}</datalist>
+                  <select value={e_source} onChange={(ev) => setESource(ev.target.value)} className="input-industrial w-full" data-testid="edit-tx-source">
+                    {e_source && !sources[e_source] && <option value={e_source}>{e_source}</option>}
+                    {Object.entries(sources).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
                 </label>
                 <label className="block">
                   <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Account</div>
-                  <input type="text" value={e_account} onChange={(ev) => setEAccount(ev.target.value)} className="input-industrial w-full" data-testid="edit-tx-account" />
+                  <select value={e_account} onChange={(ev) => setEAccount(ev.target.value)} className="input-industrial w-full" data-testid="edit-tx-account">
+                    {!e_account && <option value="">Choose an account…</option>}
+                    {e_account && !accounts.some((a) => a.id === e_account) && <option value={e_account}>{e_account} (old text — not a real account)</option>}
+                    {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+                  </select>
+                  <span className="block text-[10px] text-nex-muted mt-1">Picking an account posts this transaction into that account's cash ledger.</span>
                 </label>
                 <label className="block">
                   <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Notes</div>
