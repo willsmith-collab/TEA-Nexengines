@@ -6,7 +6,8 @@ import { PlatformTab } from "@/components/vendor/PlatformTab";
 import { TeaLogo } from "@/components/TeaLogo";
 import { SignList } from "@/components/docs/SignList";
 import { vendorDocsApi } from "@/lib/docsApi";
-import { VENDOR_TOKEN_KEY, cvApi, signOutVendor } from "@/lib/vendorApi";
+import { VENDOR_IMP_KEY, cvApi, signOutVendor, vendorToken } from "@/lib/vendorApi";
+import { LoginAsBar, exitLoginAs } from "@/components/console/PreviewAs";
 import { VendorOnboard } from "@/components/vendor/VendorOnboard";
 import { WorkerDetail, WorkerList } from "@/components/vendor/Workers";
 import { HoursTab, InvoicesTab } from "@/components/vendor/HoursInvoices";
@@ -58,15 +59,17 @@ export default function VendorPortalPage() {
   const nav = useNavigate();
   const [me, setMe] = useState(null);
   const load = useCallback(() => cvApi.get("/me").then(setMe).catch(() => { signOutVendor(); nav("/vendor/login"); }), [nav]);
-  useEffect(() => { if (!localStorage.getItem(VENDOR_TOKEN_KEY)) nav("/vendor/login"); else load(); }, [load, nav]);
+  useEffect(() => { if (!vendorToken()) nav("/vendor/login"); else load(); }, [load, nav]);
+  const exitAs = async () => { await exitLoginAs(sessionStorage.getItem(VENDOR_IMP_KEY)); sessionStorage.removeItem(VENDOR_IMP_KEY); window.close(); setTimeout(() => { window.location.href = "/admin"; }, 150); };
   if (!me) return <div className="min-h-screen bg-[#07080a]" />;
   return (
     <div className="min-h-screen bg-[#07080a] text-white" data-testid="vendor-portal">
+      {me.login_as_by && sessionStorage.getItem(VENDOR_IMP_KEY) && <LoginAsBar name={me.vendor.name || me.vendor.company} onExit={exitAs} />}
       <header className="border-b border-white/10 px-5 sm:px-10 py-4 flex items-center gap-3">
         <TeaLogo size={36} testid="vendor-portal-logo" />
         <div className="flex-1 min-w-0"><div className="font-mono text-[10px] tracking-[0.3em] uppercase text-[#d4a017]">Contract Vendor Portal</div>
           <div className="font-semibold truncate" data-testid="vendor-portal-name">{me.vendor.company || me.vendor.name}</div></div>
-        <button type="button" onClick={() => { signOutVendor(); nav("/vendor/login"); }} data-testid="vendor-signout" className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white"><LogOut className="h-4 w-4" /> Sign out</button>
+        <button type="button" onClick={() => { if (me.login_as_by) { exitAs(); return; } signOutVendor(); nav("/vendor/login"); }} data-testid="vendor-signout" className="inline-flex items-center gap-1 text-sm text-white/60 hover:text-white"><LogOut className="h-4 w-4" /> Sign out</button>
       </header>
       <main className="max-w-4xl mx-auto px-5 sm:px-10 py-8"><Body me={me} reload={load} /></main>
     </div>

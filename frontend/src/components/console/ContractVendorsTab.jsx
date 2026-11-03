@@ -5,6 +5,7 @@ import { apiClient, formatApiError } from "@/lib/auth";
 import { Btn } from "./kit";
 import { LoginPinButton, PinStatus, useLoginPinRefresh } from "./LoginPin";
 import { VendorDialog } from "./VendorDialog";
+import { LoginAsButton } from "./PreviewAs";
 import { VendorReview } from "./VendorReview";
 import { TimesheetReview } from "./TimesheetReview";
 
@@ -36,7 +37,7 @@ export const ContractVendorsTab = () => {
                 <td className="p-3 text-xs" data-testid={`cv-residents-${v.id}`}>{v.residents.length ? v.residents.map((r) => r.name).join(", ") : <span className="text-white/40">None</span>}</td>
                 <td className="p-3 text-xs" data-testid={`cv-docs-${v.id}`}>{v.docs_waiting ? <span className="text-amber-300">{v.docs_waiting} to sign</span> : <span className="text-emerald-300">Complete</span>}</td>
                 <td className="p-3 text-[11px]"><PinStatus row={v} testId={`cv-pin-${v.id}`} /></td>
-                <td className="p-3 text-right whitespace-nowrap"><LoginPinButton kind="contract_vendor" id={v.id} name={v.name} login={v.phone} source="console_users_vendor" className="mr-2" />
+                <td className="p-3 text-right whitespace-nowrap"><LoginPinButton kind="contract_vendor" id={v.id} name={v.name} login={v.phone} source="console_users_vendor" className="mr-2" /><LoginAsButton kind="contract_vendor" id={v.id} name={v.name || v.company} className="mr-2" />
                   <Btn tone="muted" data-testid={`cv-edit-${v.id}`} onClick={() => setEdit(v)}><Pencil size={12} /> Edit</Btn></td>
               </tr>
             ))}

@@ -6,7 +6,7 @@ import secrets
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from resident_engine.access import has
@@ -61,19 +61,24 @@ async def vendor_session(db, v: dict) -> dict:
     return {"kind": AUD, "token": token, "vendor": {"id": v["id"], "name": v.get("name"), "company": v.get("company")}}
 
 
-async def vendor_for_token(db, token: str) -> dict:
+async def vendor_for_token(db, token: str, request=None) -> dict:
     if not token.startswith("cv_"):
         raise HTTPException(status_code=401, detail="Sign in again")
     s = await db[SESS].find_one({"token_hash": _hash(token), "revoked_at": None}, {"_id": 0})
     v = await db[V].find_one({"id": s["vendor_id"]}, {"_id": 0, "pin_hash": 0}) if s else None
     if not v or v.get("status") != "active":
         raise HTTPException(status_code=401, detail="Sign in again")
+    if s.get("login_as"):
+        from login_as import active, tag  # noqa: PLC0415
+        la = await active(db, s["login_as"])
+        tag(request, la)
+        v = {**v, "login_as_by": la["by"]}
     return v
 
 
 def vendor_dep(db):
-    async def dep(authorization: str = Header(""), token: str = ""):
-        return await vendor_for_token(db, (authorization.split(" ", 1)[1] if authorization.lower().startswith("bearer ") else "") or token)
+    async def dep(request: Request, authorization: str = Header(""), token: str = ""):
+        return await vendor_for_token(db, (authorization.split(" ", 1)[1] if authorization.lower().startswith("bearer ") else "") or token, request)
     return dep
 
 
@@ -320,7 +325,7 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
     @r.get("/portal/me")
     async def me(v=Depends(me_dep)):
         waiting = await docs_waiting(db, v["id"])
-        return {"vendor": {k: v.get(k) for k in ("id", "name", "company", "email", "fin_vendor_id", "onboarded_at")},
+        return {"vendor": {k: v.get(k) for k in ("id", "name", "company", "email", "fin_vendor_id", "onboarded_at")}, "login_as_by": v.get("login_as_by"),
                 "onboarded": bool(v.get("onboarded_at")), "docs_waiting": waiting, "residents": len(v.get("resident_ids") or []),
                 "ready": bool(v.get("onboarded_at")) and not waiting, "portal_cards": portal_cards(v), "platform_cards": await platform_cards(v)}
 

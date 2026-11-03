@@ -143,6 +143,11 @@ async def get_current_user(authorization: Optional[str] = Header(None), request:
         user = await apply_staff_role(db, user)
         if payload.get("ro"):
             user = {**user, "preview_by": payload.get("preview_by")}
+        if payload.get("las"):
+            from login_as import active, tag  # noqa: PLC0415
+            s = await active(db, payload["las"])
+            tag(request, s)
+            user = {**user, "login_as_by": s["by"], "login_as_name": s["target_label"]}
         if user.get("role") == "partner_user" and request is not None:
             from roles import partner_resident_ok  # noqa: PLC0415
             if request.url.path.startswith("/api/re/contacts"):
@@ -1113,6 +1118,8 @@ def _user_public(u: dict) -> dict:
         "role_id": u.get("role_id"),
         "role_title": u.get("role_title"),
         "preview_by": u.get("preview_by"),
+        "login_as_by": u.get("login_as_by"),
+        "login_as_name": u.get("login_as_name"),
         "visible_cards": u.get("visible_cards"),
         "card_access": u.get("card_access"),
         "partner_id": u.get("partner_id"),
@@ -3303,7 +3310,9 @@ from vendor_portal import build as build_vendor_router, startup as _cv_startup  
 from vendor_portal import staff_guard as _cv_staff  # noqa: E402
 from vendor_timesheets import build as build_timesheets, startup as _ts_startup  # noqa: E402
 # Timesheets first: vendor_portal's /cv/admin/{kind}/{sid}/review would otherwise swallow /cv/admin/timesheets/{id}/review
-api.include_router(build_timesheets(db, _cv_staff(get_current_user)))  # /api/cv/portal/timesheets · /api/cv/admin/timesheets
+api.include_router(build_timesheets(db, _cv_staff(get_current_user)))
+from login_as import build as build_login_as, startup as _las_startup  # noqa: E402
+api.include_router(build_login_as(db, get_current_user))  # /api/access/login-as/*  # /api/cv/portal/timesheets · /api/cv/admin/timesheets
 api.include_router(build_vendor_router(db, get_current_user, sms_engine, _login_pin_router))  # /api/cv/*
 from presence import build as build_presence, startup as _presence_startup  # noqa: E402
 api.include_router(build_presence(db, get_current_user, require_super_admin))  # /api/presence
@@ -3341,6 +3350,7 @@ async def _resident_engine_startup():
     await _re_startup(db)
     await _cv_startup(db)
     await _ts_startup(db)
+    await _las_startup(db)
     await _presence_startup(db)
     from finance_engine.paychecks_owed import link_invoice_paychecks  # noqa: PLC0415
     await link_invoice_paychecks(db)
@@ -3556,6 +3566,8 @@ async def _portal_staff_audit(request, call_next):
         response = await call_next(request)
     finally:
         ACTING.reset(tok)
+    from login_as import audit_write  # noqa: PLC0415
+    await audit_write(db, request, response.status_code)
     if holder.get("staff") and request.method not in ("GET", "HEAD", "OPTIONS"):
         await db.re_portal_staff_actions.insert_one({"id": str(uuid.uuid4()), "resident_id": holder["resident_id"], "staff": holder["staff"],
                                                      "method": request.method, "path": request.url.path, "status_code": response.status_code,
