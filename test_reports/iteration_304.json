@@ -1,0 +1,39 @@
+{
+  "summary": "Tested vendor timesheets end to end (backend + UI). I found one CRITICAL bug and fixed it: a route conflict meant every staff review action returned 422. With the fix in, every requested flow passes. Vendor portal: the Submit Hours tab shows first, the worker list has only TEST_VendorWorker Res, picking a Thursday sets the Mon–Sun week, the live total reads 14.50 h · $217.50 + $20.00 tips, submitting adds a Submitted row, and a duplicate shows a 409 toast. Mobile at 390px has no overflow. Backend validation covers 404, 422 (no hours, day outside week, future week, wage 0 or negative, >24h, bad date) and 409. Staff page: per-day hours, pay and the split (35% floor, Rent 76.12, PACT 76.12, Cash in hand 85.26 incl. tips) all match. Start review → Under review, Approve → Approved, and Send back needs a note, then shows as Sent back with the note on the vendor side. Create invoice opens a correctly prefilled InvoiceForm. Create draft makes a fin_invoices draft (INV-20261103-FB86) and the timesheet becomes Invoiced; the vendor sees Invoiced. /invoiced before approval → 409. Vendor, resident and anonymous callers get 401/403 on admin routes. On the schedule board the API and the UI grid both show green Vendor hours items (8 h · TEST Roofing LLC, from 9 AM, conflict false), and returned weeks disappear. fin_paychecks stayed at 459 (0 for the test resident). Cleanup done.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/cv/admin/timesheets/{id}/review", "issue": "FIXED by testing agent. vendor_portal's earlier route POST /cv/admin/{kind}/{sid}/review captured kind='timesheets' and returned 422 'Approve or return an hours entry or invoice', so Start review, Approve and Send back all failed. Fix: server.py now registers the timesheets router before the vendor_portal router.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/cv/admin/timesheets/{id}/invoiced", "issue": "Takes any fin_invoices id: voided ones, an invoice for a different vendor or resident, or one already linked to another timesheet. It does not check that the invoice matches the timesheet."},
+      {"endpoint": "GET /api/cv/admin/timesheets", "issue": "Does not check the status query param. An unknown value just returns an empty list. Hard cap of 500 rows with no paging."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Create invoice from timesheet", "issue": "The invoice is created first, then /invoiced is called. If /invoiced fails (e.g. 409 because the timesheet changed), the draft invoice is left orphaned and the dialog stays open, so a retry creates a second invoice.", "affected_selectors": ["fin-inv-form-submit", "ts-invoice-dialog-<id>"]}
+    ],
+    "design_issues": [
+      {"screen": "Vendor Submit Hours / Invoice dialog", "issues": ["Week picker and the invoice date fields use the browser's native date input instead of the shadcn Calendar", "The staff 'Sent back' row does not show the review note (only the vendor sees it)", "In TimesheetReview, invoice_date defaults to new Date().toISOString() (UTC), so it can be off by a day in the evening ET"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_vendor_timesheets.py", "/app/test_reports/pytest/vendor_timesheets.xml"],
+  "action_items": [
+    "Review the route-order fix in server.py (timesheets router is now included before build_vendor_router) and keep it",
+    "Optional: in /invoiced, check that the invoice's vendor_id equals the timesheet's fin_vendor_id, its status is not voided, and it is not already linked to another timesheet",
+    "Optional: handle a failed /invoiced after the invoice is created (roll back, or show a retry-link option)"
+  ],
+  "critical_code_review_comments": [
+    "Route shadowing: generic path params (/admin/{kind}/{sid}/review) in vendor_portal will swallow any new /cv/admin/<x>/<id>/review route included after it. Validate kind with a Literal, or always include specific routers first.",
+    "The future-week check uses server date.today() (UTC), so late Sunday evenings ET may behave differently. Acceptable.",
+    "The InvoiceForm vendor <option> hydration warning comes from the visual-edit tooling's span wrapper, not app code"
+  ],
+  "updated_files": ["/app/backend/server.py", "/app/backend/tests/test_vendor_timesheets.py"],
+  "success_rate": {"backend": "100% after fix (20/20, 1 skipped: /cv/portal/workers route name not probed)", "frontend": "100%"},
+  "seed_data_creation": "None kept. Created timesheets for TEST vendor 36ac21d9 and invoice fb86810d (INV-20261103-FB86) plus 1 line; all deleted. The 3 pre-existing voided invoices for finance vendor e5a5b8ea were left untouched. fin_paychecks count 459 unchanged.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... pytest tests/test_vendor_timesheets.py -n 0. Weeks 2026-10-26 and 2026-10-19 must be free first, so delete cv_timesheets for vendor 36ac21d9 before and after. Staff login at /admin/login: click signin-choice-staff, then signin-identifier / signin-pin. Scheduler grid: set sessionStorage tea_sch_residents_293dc85d-6327-46de-923c-db55950ff745 = [resident id], open /admin/w/sch_calendar, click sch-view-grid and then sch-prev.",
+  "rca of the issue": "server.py included build_vendor_router (which defines POST /cv/admin/{kind}/{sid}/review) before build_timesheets. Starlette matches routes in order, so /cv/admin/timesheets/<id>/review went to vendor_portal.review with kind='timesheets', which raised 422. Repro: POST /api/cv/admin/timesheets/<any>/review {action:'start'} returned 422 'Approve or return an hours entry or invoice'. Mitigation applied: swapped the include order. Verified: review returns 200 and unknown ids return 404."
+}

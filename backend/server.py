@@ -3300,10 +3300,11 @@ from login_pin import build as build_login_pin_router  # noqa: E402
 _login_pin_router = build_login_pin_router(db, get_current_user, hash_password, ADMIN_EMAIL.lower())
 api.include_router(_login_pin_router)  # /api/accounts/login-pin
 from vendor_portal import build as build_vendor_router, startup as _cv_startup  # noqa: E402
-api.include_router(build_vendor_router(db, get_current_user, sms_engine, _login_pin_router))  # /api/cv/*
 from vendor_portal import staff_guard as _cv_staff  # noqa: E402
 from vendor_timesheets import build as build_timesheets, startup as _ts_startup  # noqa: E402
+# Timesheets first: vendor_portal's /cv/admin/{kind}/{sid}/review would otherwise swallow /cv/admin/timesheets/{id}/review
 api.include_router(build_timesheets(db, _cv_staff(get_current_user)))  # /api/cv/portal/timesheets · /api/cv/admin/timesheets
+api.include_router(build_vendor_router(db, get_current_user, sms_engine, _login_pin_router))  # /api/cv/*
 from presence import build as build_presence, startup as _presence_startup  # noqa: E402
 api.include_router(build_presence(db, get_current_user, require_super_admin))  # /api/presence
 from memo_assist import build as build_memo_assist  # noqa: E402

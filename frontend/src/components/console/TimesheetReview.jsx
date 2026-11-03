@@ -6,7 +6,7 @@ import { TS_STATUS } from "@/components/vendor/Timesheets";
 import { Btn, Modal, inputCls } from "./kit";
 
 const money = (n) => `$${Number(n || 0).toFixed(2)}`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 const prefill = (x) => ({ vendor_id: x.fin_vendor_id || "", resident_ids: [x.resident_id], period_start: x.week_start, period_end: x.week_end, invoice_date: today(),
   line: { description: `${x.resident_name} · ${x.total_hours} hrs`, quantity: String(x.total_hours), unit_amount: String(x.hourly_wage), bucket: "payroll" } });
@@ -21,7 +21,7 @@ const Actions = ({ x, onDone }) => {
   };
   const linked = async (invoiceId) => {
     try { await apiClient.post(`/cv/admin/timesheets/${x.id}/invoiced`, { invoice_id: invoiceId }); toast.success("Invoice created from the timesheet"); setInv(false); onDone(); }
-    catch (e) { toast.error(formatApiError(e)); }
+    catch (e) { toast.error(`Invoice was created but not linked: ${formatApiError(e)}. Don't create it again — reload and check Finance → Invoices.`); setInv(false); onDone(); }
   };
   return (
     <>
@@ -52,7 +52,7 @@ const Row = ({ x, onDone }) => {
       <td className="p-2 whitespace-nowrap" data-testid={`ts-review-pay-${x.id}`}>{x.total_hours} h × {money(x.hourly_wage)} = <b>{money(x.wages)}</b>{x.tips > 0 && <div className="text-white/50">+ {money(x.tips)} tips</div>}</td>
       <td className="p-2 text-[10px] text-white/60 whitespace-nowrap" data-testid={`ts-review-split-${x.id}`}>{x.split.rule === "safety_floor" ? "35% floor" : "Standard"} · Rent {money(x.split.rent)} · PACT {money(x.split.case_management)}
         <div>Cash in hand {money(x.split.cash_in_hand)}{x.tips > 0 ? " (incl. tips)" : ""}</div></td>
-      <td className={`p-2 text-[11px] ${c}`} data-testid={`ts-review-status-${x.id}`}>{l}{x.notes ? <div className="text-white/40 max-w-[180px] truncate">{x.notes}</div> : null}</td>
+      <td className={`p-2 text-[11px] ${c}`} data-testid={`ts-review-status-${x.id}`}>{l}{x.status === "returned" && x.review_note ? <div className="text-red-300/80 max-w-[180px]" data-testid={`ts-review-note-${x.id}`}>{x.review_note}</div> : null}{x.notes ? <div className="text-white/40 max-w-[180px] truncate">{x.notes}</div> : null}</td>
       <td className="p-2 text-right whitespace-nowrap"><Actions x={x} onDone={onDone} /></td>
     </tr>
   );

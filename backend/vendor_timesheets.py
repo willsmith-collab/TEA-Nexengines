@@ -98,6 +98,8 @@ def build(db, staff_dep) -> APIRouter:
 
     @r.get("/admin/timesheets")
     async def queue(status: str = "open", user=Depends(staff_dep)):  # noqa: ARG001
+        if status not in ("open", "all", "invoiced", "returned", *OPEN):
+            raise HTTPException(status_code=422, detail="Unknown status")
         flt = {} if status == "all" else {"status": {"$in": list(OPEN)}} if status == "open" else {"status": status}
         return {"timesheets": [view(x) for x in await db[TS].find(flt, {"_id": 0}).sort("created_at", -1).to_list(500)]}
 
@@ -124,9 +126,16 @@ def build(db, staff_dep) -> APIRouter:
 
     @r.post("/admin/timesheets/{tid}/invoiced")
     async def invoiced(tid: str, body: InvoicedIn, user=Depends(staff_dep)):
-        inv = await db.fin_invoices.find_one({"id": body.invoice_id}, {"_id": 0, "id": 1, "invoice_number": 1})
-        if not inv:
-            raise HTTPException(status_code=404, detail="Invoice not found")
+        inv = await db.fin_invoices.find_one({"id": body.invoice_id}, {"_id": 0, "id": 1, "invoice_number": 1, "vendor_id": 1, "resident_ids": 1, "status": 1, "voided": 1})
+        t = await db[TS].find_one({"id": tid}, {"_id": 0})
+        if not inv or not t:
+            raise HTTPException(status_code=404, detail="Invoice not found" if t else "Timesheet not found")
+        if inv.get("voided") or inv.get("status") == "voided":
+            raise HTTPException(status_code=409, detail="That invoice is voided")
+        if t["resident_id"] not in (inv.get("resident_ids") or []) or (t.get("fin_vendor_id") and inv["vendor_id"] != t["fin_vendor_id"]):
+            raise HTTPException(status_code=422, detail="The invoice must be for this vendor and resident")
+        if await db[TS].find_one({"invoice_id": inv["id"], "id": {"$ne": tid}}, {"_id": 1}):
+            raise HTTPException(status_code=409, detail="That invoice is already linked to another timesheet")
         return await move(tid, ("approved",), "invoiced", {"invoice_id": inv["id"], "invoice_number": inv.get("invoice_number")}, user)
 
     return r

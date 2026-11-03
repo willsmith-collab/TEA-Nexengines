@@ -1275,3 +1275,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-11 Resident Leader card permissions fixed
 - RLs work granted cards like staff: View = open residents, memos, documents, impact, financial (read-only); Edit = post/reply. Own file stays hidden; console/finance admin stays blocked.
 - Memo Board controls follow Edit on cap_re_memos; Start session needs Edit on check-ins or a pillar card. Tested iterations 301-303.
+
+## 2026-11 Vendor timesheets (NOT deployed yet)
+- Vendor portal "Submit Hours" card (always on): pick an assigned resident, week, hours per day, hourly wage, tips. Collection cv_timesheets.
+- Hours show on the scheduler Resident grid as green Vendor hours items (from 9 AM) unless sent back.
+- Staff: /admin/contract-vendors -> Vendor timesheets: Start review / Approve / Send back; Create invoice (approved only) opens the invoice form prefilled; saving marks Invoiced. Split preview uses floor_split; tips go to Cash in hand and are never split. No paycheck posting.
+- Statuses: submitted, under_review, approved, invoiced, returned. Tested iteration 304.
