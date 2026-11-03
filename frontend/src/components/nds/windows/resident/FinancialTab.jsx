@@ -27,7 +27,7 @@ const Tools = ({ on, kind, row, onChanged, children, sel }) => (on
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString() : "—");
 const words = (s) => (s ? String(s).replace(/_/g, " ") : "—");
 const labelCls = "font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted mb-2";
-const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Line of Credit · ledger"], ["escrow", "Rent"], ["program_fee", "PACT Fee"]];
+const BUCKETS = [["checking", "Cash in Hand"], ["savings", "Savings"], ["loan", "Line of Credit · total"], ["escrow", "Rent"], ["program_fee", "PACT Fee"]];
 
 const TILE_ICON = { checking: Wallet, savings: PiggyBank, loan: Landmark, escrow: Home, program_fee: Briefcase };
 

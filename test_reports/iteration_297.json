@@ -1,0 +1,29 @@
+{
+  "summary": "Verified the Line of Credit tile fix. GET /api/fin/residents/{rid}/balances now returns line_of_credit_total, which equals GET /api/fin/flow/dues/{rid}.line_of_credit. Simulated the mismatch on TEST_Leader QA by inserting fin_transactions TEST-locfix-1 (loan debit 300, reference_type week_loc). Ledger balances.loan went from 0 to -300, while line_of_credit_total and dues.line_of_credit both stayed at 0.0. In the UI as SA (Financial tab), financial-balance-loan-value showed $0.00, matching the weeks card ($0.00) and the flow-duesr-loc box ($0.00), not the ledger $300. Spot-check of real residents: API checks on ab858666 ($549.32), 83712329 ($260.00) and 539d616b ($2,609.13), and UI checks on ab858666 and 539d616b. Tile, weeks card and LOC box all match. Read-only scan of all 152 non-test residents: 0 mismatches between balances.line_of_credit_total and dues.line_of_credit for active residents, and 0 non-200 responses. Cleaned up TEST-locfix-1 (0 left). TEST_Leader is back to loan 0.0 and LOC 0.0. Timing: p50 0.17s, p95 0.21s, max 0.63s on a clean pass. One earlier pass had transient spikes (11-68s) on a few archived residents. They did not come back on repeat (0.16s each), so they look like server load rather than this endpoint.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/fin/residents/{rid}/balances", "issue": "Transient slow responses (11-68s) on 4 archived residents in 1 of 3 full scans. Not reproducible: the same IDs return in about 0.16s, and a full rescan maxed at 0.63s. Likely backend contention or a background job. Flaky, about 5% of calls in that one pass."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident Financial tab balance tiles", "issues": ["The tile label still says 'Line of Credit · ledger', but it now shows the week-board total, not the ledger bucket. Consider renaming it to 'Line of Credit · total' to avoid confusion."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_loc_balance_tile.py", "/app/test_reports/pytest/pytest_loc_tile.xml"],
+  "action_items": ["Optional: rename the loan tile label from 'Line of Credit · ledger' to 'Line of Credit · total' (BUCKETS in FinancialTab.jsx)."],
+  "critical_code_review_comments": [
+    "resident_balances now runs the full weeks_for computation on every balances call. It is fine today (about 0.17s), but it is heavier than the old derive_balances. Watch it if balances is polled often.",
+    "The fallback only catches HTTPException. Any other exception in weeks_for would make the whole balances endpoint return 500, not fall back to the ledger. Consider a broader except with logging.",
+    "The frontend falls back to the ledger bucket when locTotal is null, which is good. For inactive residents, weeks_for uses ledger_loc, so the tile equals the ledger figure there."
+  ],
+  "updated_files": ["/app/backend/tests/test_loc_balance_tile.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Inserted and then deleted fin_transactions id TEST-locfix-1 for TEST_Leader QA. Confirmed removed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run pytest with -n0 to see printed values (pytest.ini adds xdist). Navigation: set localStorage nex_token, go to /admin/w/campus_residents, click campus-resident-row-<rid>, then resident-card-financial. Tile: financial-balance-loan-value. Weeks card: financial-card-weeks (live stat financial-card-weeks-live). Click it to see flow-duesr-loc."
+}
