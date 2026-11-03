@@ -90,9 +90,10 @@ export const CashLedgerCard = ({ onChange }) => {
       {held && (
         <div className="mb-4 border border-amber-400/40 bg-amber-400/[0.06] px-3 py-2 text-sm flex flex-wrap items-center justify-between gap-2" data-testid="resident-savings-held">
           <div><span className="font-semibold">Resident Savings Held</span> <span className="mono-label text-[10px] text-amber-300 ml-1">LIABILITY</span>
-            <div className="text-xs text-nex-muted">Held in TEA-First Reliance ...1403 on behalf of {held.residents} current resident{held.residents === 1 ? "" : "s"} — belongs to the residents, not TEA.</div></div>
+            <div className="text-xs text-nex-muted">Held in TEA-First Reliance ...1403 — set at {fmtUsd(held.baseline)} on {String(held.baseline_as_of || "").slice(0, 10)}{held.change_since ? `, ${held.change_since > 0 ? "+" : "−"}${fmtUsd(Math.abs(held.change_since))} savings activity since` : ""}. Belongs to the residents, not TEA.</div>
+            <div className="text-xs text-nex-muted" data-testid="resident-savings-all-total">All current residents' savings, every account: {fmtUsd(held.all_total)} ({held.residents} resident{held.residents === 1 ? "" : "s"})</div></div>
           <div className="text-right"><span className="serif-head text-xl text-amber-200" data-testid="resident-savings-held-total">{fmtUsd(held.total)}</span>
-            <div className="text-xs text-nex-muted" data-testid="resident-savings-held-net">...1403 less savings held: {fmtUsd((op.account?.balance || 0) - held.total)}</div></div>
+            <div className="text-xs text-nex-muted" data-testid="resident-savings-held-net">Usable ...1403 balance: <span className="text-white font-semibold">{fmtUsd((op.account?.balance || 0) - held.total)}</span></div></div>
         </div>
       )}
       <div className="grid lg:grid-cols-3 gap-5">

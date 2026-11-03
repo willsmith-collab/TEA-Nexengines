@@ -179,9 +179,52 @@ class ReplenishIn(BaseModel):
     amount: float | None = Field(default=None, gt=0)
 
 
+async def savings_held(db) -> dict:
+    """Liability: the super-admin set amount held in ...1403, adjusted by every savings deposit/withdrawal since it was set.
+    `all_total` is current residents' savings across every account (moved-out residents' savings were forfeited)."""
+    from platform_settings import get_held  # noqa: PLC0415
+    base = await get_held(db)
+    ids = [x["id"] async for x in db.re_residents.find({"status": "active", "is_test": {"$ne": True}, "first_name": {"$not": {"$regex": "^TEST"}}}, {"_id": 0, "id": 1})]
+    signed = {"$cond": [{"$eq": ["$direction", "credit"]}, "$amount", {"$multiply": ["$amount", -1]}]}
+    per = await db.fin_transactions.aggregate([
+        {"$match": {"resident_id": {"$in": ids}, "bucket": "savings", "excluded_from_balance": {"$ne": True}}},
+        {"$group": {"_id": "$resident_id", "s": {"$sum": signed}, "since": {"$sum": {"$cond": [{"$gt": ["$created_at", base["as_of"]]}, signed, 0]}}}}]).to_list(2000)
+    held = [p for p in per if p["s"] > 0.005]
+    since = r2(sum(p["since"] for p in per))
+    return {"total": r2(max(base["amount"] + since, 0)), "baseline": r2(base["amount"]), "baseline_as_of": base["as_of"], "change_since": since,
+            "all_total": r2(sum(p["s"] for p in held)), "residents": len(held), "account_id": OPERATING}
+
+
+async def move_floats_to_petty(db) -> int:
+    """Payday floats are fronted from the Petty Cash drawer: move any float (or its reversal) still on ...1403 and fix both balances."""
+    q = {"account_id": OPERATING, "archived": {"$ne": True}, "$or": [{"kind": {"$in": ["payroll_float", "payroll_float_reversal"]}}, {"memo": {"$regex": "^Payday float", "$options": "i"}}]}
+    rows = await db[REG].find(q, {"_id": 0}).to_list(500)
+    if not rows or not await db.bank_accounts.find_one({"id": PETTY}, {"_id": 1}):
+        return 0
+    petty = await db.bank_accounts.find_one({"id": PETTY}, {"_id": 0, "nickname": 1})
+    for x in rows:
+        key = x["key"].replace(OPERATING, PETTY, 1)
+        if await db[REG].find_one({"key": key}, {"_id": 1}):
+            key = f"{key}|moved|{x['id']}"
+        await db[REG].update_one({"id": x["id"]}, {"$set": {"account_id": PETTY, "account": petty["nickname"], "key": key, "moved_from": OPERATING, "moved_at": _now()}})
+        await db.bank_accounts.update_one({"id": OPERATING}, {"$inc": {"balance": -x["amount"]}})
+        await db.bank_accounts.update_one({"id": PETTY}, {"$inc": {"balance": x["amount"]}})
+    for acct in (OPERATING, PETTY):  # re-run the running balance so each row's balance_after is right again
+        run, rows2 = 0.0, await db[REG].find({"account_id": acct, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "amount": 1, "kind": 1}).sort("at", 1).to_list(5000)
+        for y in rows2:
+            run = r2(y["amount"] if y["kind"] in ("opening_balance", "opening_deposit") else run + y["amount"])
+            await db[REG].update_one({"id": y["id"]}, {"$set": {"balance_after": run}})
+        b = await db.bank_accounts.find_one({"id": acct}, {"_id": 0, "balance": 1})
+        await db.bank_accounts.update_one({"id": acct}, {"$set": {"balance": r2(b["balance"])}})
+    await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "action": "payday_float_moved", "actor": "system", "at": _now(), "target_kind": "bank_account", "target_id": OPERATING,
+                                           "target_label": "Payday floats → Petty Cash Clearing", "changes": {"moved": [{"id": x["id"], "date": x["date"], "amount": x["amount"], "memo": x["memo"]} for x in rows]}})
+    return len(rows)
+
+
 async def startup(db) -> None:
     await db[REG].create_index("key", unique=True)
     await db[REG].create_index([("account_id", 1), ("at", -1)])
+    await move_floats_to_petty(db)
 
 
 async def protected_account(db, account_id: str) -> bool:
@@ -204,13 +247,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/resident-savings")
     async def resident_savings(user=Depends(get_user)):  # noqa: ARG001
-        """Liability: savings held in ...1403 on behalf of current residents (moved-out residents' savings were forfeited)."""
-        ids = [x["id"] async for x in db.re_residents.find({"status": "active", "is_test": {"$ne": True}, "first_name": {"$not": {"$regex": "^TEST"}}}, {"_id": 0, "id": 1})]
-        per = await db.fin_transactions.aggregate([
-            {"$match": {"resident_id": {"$in": ids}, "bucket": "savings", "excluded_from_balance": {"$ne": True}}},
-            {"$group": {"_id": "$resident_id", "s": {"$sum": {"$cond": [{"$eq": ["$direction", "credit"]}, "$amount", {"$multiply": ["$amount", -1]}]}}}}]).to_list(2000)
-        held = [p for p in per if p["s"] > 0.005]
-        return {"total": r2(sum(p["s"] for p in held)), "residents": len(held), "account_id": OPERATING}
+        return await savings_held(db)
 
     @r.get("/split-preview")
     async def split_preview(gross: float, user=Depends(get_user)):  # noqa: ARG001

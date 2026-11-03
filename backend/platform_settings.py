@@ -18,6 +18,15 @@ REMIT_DEFAULT = {  # from the L.I.F.E. invoices already on the platform
 }
 
 
+HELD = "savings_held_1403"
+HELD_SEED = 2296.76  # owner-verified resident savings sitting in ...1403; later savings activity adjusts it
+
+
+async def get_held(db) -> dict:
+    d = await db[COLL].find_one({"key": HELD}, {"_id": 0})
+    return {"amount": d["value"], "as_of": d["as_of"], "by": d.get("by")} if d else {"amount": HELD_SEED, "as_of": datetime.now(timezone.utc).isoformat(), "by": None}
+
+
 async def get_remit(db) -> dict:
     d = await db[COLL].find_one({"key": REMIT}, {"_id": 0, "value": 1})
     return {**REMIT_DEFAULT, **((d or {}).get("value") or {})}
@@ -32,10 +41,16 @@ async def seed(db) -> None:
     """Insert-only: never flips a value a super admin already chose."""
     for k, v in DEFAULTS.items():
         await db[COLL].update_one({"key": k}, {"$setOnInsert": {"key": k, "value": v, "at": datetime.now(timezone.utc).isoformat(), "by": "seed"}}, upsert=True)
+    ts = datetime.now(timezone.utc).isoformat()
+    await db[COLL].update_one({"key": HELD}, {"$setOnInsert": {"key": HELD, "value": HELD_SEED, "as_of": ts, "at": ts, "by": "seed"}}, upsert=True)
 
 
 class FlagIn(BaseModel):
     enabled: bool
+
+
+class HeldIn(BaseModel):
+    amount: float
 
 
 class RemitIn(BaseModel):
@@ -91,5 +106,26 @@ def build(db, get_user) -> APIRouter:
                                                    "target_kind": "platform_setting", "target_id": REMIT, "target_label": "Invoice remit-to details",
                                                    "action": "update", "changes": changes})
         return {**new, "can_edit": True}
+
+    @r.get("/savings-held")
+    async def get_savings_held(user=Depends(get_user)):
+        from finance_engine.cash_ledger import savings_held  # noqa: PLC0415
+        return {**await savings_held(db), "can_edit": user.get("role") == "super_admin"}
+
+    @r.put("/savings-held")
+    async def put_savings_held(body: HeldIn, user=Depends(get_user)):
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only super admins can change this")
+        if body.amount < 0:
+            raise HTTPException(status_code=422, detail="Amount can't be negative")
+        from finance_engine.cash_ledger import savings_held  # noqa: PLC0415
+        old = (await savings_held(db))["total"]
+        new = round(body.amount, 2)
+        ts = datetime.now(timezone.utc).isoformat()
+        await db[COLL].update_one({"key": HELD}, {"$set": {"key": HELD, "value": new, "as_of": ts, "at": ts, "by": user.get("email")}}, upsert=True)
+        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": ts, "actor": {"id": user.get("id"), "email": user.get("email"), "name": user.get("name")},
+                                               "target_kind": "platform_setting", "target_id": HELD, "target_label": "Resident savings held in ...1403",
+                                               "action": "update", "changes": {"amount": {"from": old, "to": new}}})
+        return {**await savings_held(db), "can_edit": True}
 
     return r
