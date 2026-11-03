@@ -1300,3 +1300,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Mix: music no longer delayed 5s and no 1s pause; MUSIC_CHAIN skips the track silent lead-in (atrim 2.5s), atempo 0.95 to cover the 2 min, 0.3s fade-in. MIX_V=3.
 - Player: hit shake moved to an inner wrapper (it overrode the stage scale and made the frame jump); phone ring in "No answer" scene now continuous (no 0.25s holds).
 - Verified: music present from 0.3s, no gaps until natural end ~113s; voice 19-83 dB over music; audio/scene time advances smoothly 13.5-17.5s.
+
+## 2026-11 Mission video spoken opening (NOT deployed)
+- 6 new VO lines over 0:01-0:19 (cracks, shelter, rejected, foodline, unanswered, alone) so "What if one secure bridge changed all of that?" follows. _vo(only_missing=True) records just new lines. MIX_V=4. Verified by transcription of first 27s.

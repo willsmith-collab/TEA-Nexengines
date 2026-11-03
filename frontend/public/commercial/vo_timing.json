@@ -1,5 +1,35 @@
 [
  {
+  "key": "cracks",
+  "start": 1.0,
+  "end": 4.07
+ },
+ {
+  "key": "shelter",
+  "start": 4.8,
+  "end": 6.36
+ },
+ {
+  "key": "rejected",
+  "start": 8.3,
+  "end": 9.91
+ },
+ {
+  "key": "foodline",
+  "start": 11.3,
+  "end": 12.98
+ },
+ {
+  "key": "unanswered",
+  "start": 14.8,
+  "end": 16.26
+ },
+ {
+  "key": "alone",
+  "start": 17.8,
+  "end": 19.34
+ },
+ {
   "key": "disrupt",
   "start": 20.8,
   "end": 26.08

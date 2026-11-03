@@ -87,6 +87,12 @@ SFX = {
 }
 
 VO = [  # (key, text, start seconds)
+    ("cracks", "Every year, thousands of people fall through the cracks.", 1.0),
+    ("shelter", "A shelter bed, but no plan.", 4.8),
+    ("rejected", "A job application, rejected.", 8.3),
+    ("foodline", "A food line that never ends.", 11.3),
+    ("unanswered", "Calls that go unanswered.", 14.8),
+    ("alone", "Every system, working alone.", 17.8),
     ("disrupt", "What if one secure bridge changed all of that? Not a program. Not a charity. Infrastructure.", 20.8),
     ("housing", "Stable housing, coordinated in real time.", 39.5),
     ("work", "Workforce readiness, connected directly to employers who are hiring.", 49.5),
@@ -120,10 +126,12 @@ def build_sfx():
         save(res["audio"]["url"], WORK / f"sfx_{k}.mp3")
 
 
-async def _vo(voice: str = "onyx", vo_dir: Path = WORK):
+async def _vo(voice: str = "onyx", vo_dir: Path = WORK, only_missing: bool = False):
     from emergentintegrations.llm.openai import OpenAITextToSpeech  # noqa: PLC0415
     tts = OpenAITextToSpeech(api_key=KEY)
     for k, text, _ in VO:
+        if only_missing and (vo_dir / f"vo_{k}.mp3").exists():
+            continue
         audio = await tts.generate_speech(text=text, model="tts-1-hd", voice=voice, speed=1.08, response_format="mp3")
         (vo_dir / f"vo_{k}.mp3").write_bytes(audio)
 
