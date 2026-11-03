@@ -1,5 +1,6 @@
 """Clean one-page PDF of an invoice: vendor, number, date, period, linked residents, total, paid, balance due (Print / Download PDF)."""
 import io
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,6 +15,38 @@ LOGO = Path(__file__).resolve().parent.parent / "brand" / "tea-medallion.png"
 GOLD = colors.HexColor("#B8860B")
 INK = colors.HexColor("#111827")
 MUTED = colors.HexColor("#6B7280")
+
+
+OT_X = 1.5
+HRS = re.compile(r"([\d.]+)\s*hrs(?:\s*\(\+([\d.]+)\s*OT\))?")
+
+
+def resident_rows(lines: list, names: dict, resident_ids: list) -> list:
+    """Per-resident line: hours (regular + overtime), bill rate per hour, line total. Hours come from the line, or its description on older imports."""
+    out = []
+    for ln in lines:
+        desc = ln.get("description") or ""
+        reg, ot = ln.get("reg_hours"), ln.get("ot_hours")
+        if reg is None and (m := HRS.search(desc)):
+            reg, ot = float(m.group(1)), float(m.group(2) or 0)
+        total = round(float(ln.get("line_total") or 0), 2)
+        rate = ln.get("bill_rate")
+        if rate is None and reg:
+            rate = round(total / (reg + OT_X * (ot or 0)), 2)
+        name = ln.get("resident_name") or names.get(ln.get("resident_id")) or desc.split(" · ")[0]
+        item = "" if reg is not None else " · ".join(desc.split(" · ")[1:])
+        out.append({"resident_id": ln.get("resident_id"), "name": name, "item": item, "reg_hours": reg, "ot_hours": ot or 0 if reg is not None else None,
+                    "rate": rate, "total": total})
+    seen = {r["resident_id"] for r in out}
+    out += [{"resident_id": i, "name": names.get(i, "Unknown resident"), "item": "", "reg_hours": None, "ot_hours": None, "rate": None, "total": None}
+            for i in resident_ids if i not in seen]
+    return out
+
+
+def _hours(r: dict) -> str:
+    if r["reg_hours"] is None:
+        return "—"
+    return f"{r['reg_hours']:g}" + (f" + {r['ot_hours']:g} OT" if r.get("ot_hours") else "")
 
 
 def _money(v) -> str:
@@ -56,7 +89,7 @@ def _remit_box(c, x, top, bw, remit: dict) -> None:
         yy -= 12 if sz < 10 else 14
 
 
-def invoice_pdf(inv: dict, residents: list, remit: dict | None = None) -> bytes:
+def invoice_pdf(inv: dict, res_rows: list, remit: dict | None = None) -> bytes:
     remit = remit or {}
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=letter)
@@ -101,26 +134,56 @@ def invoice_pdf(inv: dict, residents: list, remit: dict | None = None) -> bytes:
         y -= 20
 
     y -= 10
-    c.setFont("Helvetica", 9)
-    c.setFillColor(MUTED)
-    c.drawString(x, y, f"LINKED RESIDENTS ({len(residents)})")
-    y -= 16
-    c.setFont("Helvetica", 11)
-    c.setFillColor(INK)
-    if not residents:
-        c.drawString(x + 0.15 * inch, y, "None")
-        y -= 16
     bx, bw = w - x - 3.0 * inch, 3.0 * inch
     rbw = w - 2 * x - bw - 0.25 * inch
     floor = 0.9 * inch + max(_remit_lines(remit, rbw)[1], 92) + 14  # the bottom boxes must clear the footer
-    for i, name in enumerate(residents):
-        if y < floor + 36:
-            c.drawString(x + 0.15 * inch, y, f"… and {len(residents) - i} more")
-            y -= 16
-            break
-        c.drawString(x + 0.15 * inch, y, f"•  {name}")
-        y -= 16
+    cols = [x, x + 3.5 * inch, x + 5.0 * inch, w - x]  # resident | hours | rate/hr | total (right edge)
 
+    def head(yy):
+        c.setFont("Helvetica-Bold", 8.5)
+        c.setFillColor(MUTED)
+        c.drawString(cols[0] + 4, yy, f"RESIDENTS ({len({r['resident_id'] for r in res_rows})})")
+        c.drawRightString(cols[2] - 12, yy, "HOURS")
+        c.drawRightString(cols[3] - 1.05 * inch, yy, "COST / HOUR")
+        c.drawRightString(cols[3] - 4, yy, "TOTAL")
+        c.setStrokeColor(GOLD)
+        c.setLineWidth(0.6)
+        c.line(x, yy - 5, w - x, yy - 5)
+        return yy - 18
+
+    y = head(y)
+    if not res_rows:
+        c.setFont("Helvetica", 10)
+        c.setFillColor(INK)
+        c.drawString(x + 4, y, "None")
+        y -= 16
+    for r in res_rows:
+        if y < 1.0 * inch:
+            c.showPage()
+            y = head(h - 0.75 * inch)
+        c.setFont("Helvetica", 10)
+        c.setFillColor(INK)
+        label = r["name"] + (f"  ·  {r['item']}" if r["item"] else "")
+        c.drawString(cols[0] + 4, y, label[:58])
+        c.drawRightString(cols[2] - 12, y, _hours(r))
+        c.drawRightString(cols[3] - 1.05 * inch, y, f"{_money(r['rate'])}/hr" if r["rate"] is not None else "—")
+        c.drawRightString(cols[3] - 4, y, _money(r["total"]) if r["total"] is not None else "—")
+        c.setStrokeColor(colors.HexColor("#E5E7EB"))
+        c.setLineWidth(0.4)
+        c.line(x, y - 5, w - x, y - 5)
+        y -= 17
+    if any(r["reg_hours"] is not None for r in res_rows):
+        c.setFont("Helvetica-Bold", 10)
+        c.setFillColor(INK)
+        reg = sum(r["reg_hours"] or 0 for r in res_rows)
+        ot = sum(r["ot_hours"] or 0 for r in res_rows)
+        c.drawString(cols[0] + 4, y, "Total hours")
+        c.drawRightString(cols[2] - 12, y, f"{reg:g}" + (f" + {ot:g} OT" if ot else ""))
+        c.drawRightString(cols[3] - 4, y, _money(sum(r["total"] or 0 for r in res_rows)))
+        y -= 17
+    if y - 20 < floor:
+        c.showPage()
+        y = h - 0.75 * inch + 20
     y = max(min(y - 20, 2.4 * inch), floor)
     c.setStrokeColor(GOLD)
     c.setLineWidth(1)

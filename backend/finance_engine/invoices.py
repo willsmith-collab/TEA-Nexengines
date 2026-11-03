@@ -198,7 +198,12 @@ def build(db, get_user) -> APIRouter:
         hidden = await db._raw[line_c].count_documents({"invoice_id": iid}) - len(lines) if hasattr(db, "_raw") else 0
         real = round(sum(x["line_total"] for x in lines), 2)
         extra = {"test_lines_hidden": hidden, "total_amount": real, "balance_due": round(real - (inv.get("paid_amount") or 0), 2)} if hidden else {"test_lines_hidden": 0}
-        return {**(await _with_vendor([inv]))[0], "lines": lines, **extra}
+        ids = inv.get("resident_ids") or []
+        need = list({*ids, *(x.get("resident_id") for x in lines if x.get("resident_id"))})
+        names = {x["id"]: f"{x.get('first_name', '')} {x.get('last_name', '')}".strip()
+                 async for x in db[RESIDENTS].find({"id": {"$in": need}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
+        from .invoice_pdf import resident_rows  # noqa: PLC0415
+        return {**(await _with_vendor([inv]))[0], "lines": lines, "resident_breakdown": resident_rows(lines, names, ids), **extra}
 
     @r.post("/{iid}/lines", status_code=201)
     async def add_line(iid: str, body: LineIn, user=Depends(get_user)):  # noqa: ARG001
@@ -235,11 +240,8 @@ def build(db, get_user) -> APIRouter:
         """Print / Download PDF: a clean one-page summary of this invoice."""
         from .invoice_pdf import invoice_pdf as build_pdf  # noqa: PLC0415
         inv = await get_invoice(iid, user)
-        ids = inv.get("resident_ids") or []
-        res = {x["id"]: f"{x.get('first_name', '')} {x.get('last_name', '')}".strip()
-               async for x in db[RESIDENTS].find({"id": {"$in": ids}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
         from platform_settings import get_remit  # noqa: PLC0415
-        data = await asyncio.to_thread(build_pdf, inv, [res.get(i, "Unknown resident") for i in ids], await get_remit(db))
+        data = await asyncio.to_thread(build_pdf, inv, inv["resident_breakdown"], await get_remit(db))
         name = f"Invoice-{inv.get('invoice_number') or iid[:8]}.pdf".replace('"', "").replace("/", "-")
         return Response(content=data, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
