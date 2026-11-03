@@ -23,7 +23,8 @@ export default function PaycheckForm({ residentId, onDone, onCancel }) {
   const [touched, setTouched] = useState({});
   const prefill = (x) => {
     const g = Number(x.gross_amount) || 0;
-    if (x.source !== "outside_income" || g <= 0) return x;
+    const auto = Object.keys(RENT_KEYS).filter((k) => !touched[k]);
+    if (x.source !== "outside_income" || g <= 0) return { ...x, split: { ...x.split, ...Object.fromEntries(auto.map((k) => [k, ""])) } };
     const std = standardSplit(g);
     return { ...x, split: { ...x.split, ...Object.fromEntries(Object.entries(std).filter(([k]) => !touched[k]).map(([k, v]) => [k, String(v)])) } };
   };

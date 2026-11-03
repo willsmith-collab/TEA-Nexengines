@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only test of the Outside income auto-fill on PaycheckForm, signed in as QA SA. I opened the form for TEST_Leader QA (7e57ead0-...a001) through /admin/w/fin_paycheck_form?k=<key>, which renders the same PaycheckForm component, with the payload set in localStorage. All 4 requested scenarios pass. (1) Outside income with gross 600 gives rent 175, PACT 125, '$300.00 left to split', and the split-rule label is visible. (2) Gross 400 gives 140/140, '$120.00 left to split', and the loc-note reads 'the $20.00 short of $175 + $125 goes to the Line of Credit.' (3) Typing rent 150 by hand and then changing gross to 700 keeps rent at 150 and moves PACT to 125; remaining updated live ($425.00, then $25.00 after Cash in Hand 400). Submit stays disabled until the split balances. (4) Employer paycheck on a fresh form with gross 600 leaves all fields blank and shows no rule label. Extra checks: typing gross first and then switching to Outside income fills the fields (175/125). Gross 428.57 gives 175/125, 428.56 gives 150/150 with no LOC note, and 100 gives 35/35 with $230 short. No paychecks were submitted, so nothing needed voiding.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PaycheckForm", "issue": "If you clear the gross field after an auto-fill, Rent and PACT keep their old values (e.g. 150/150) instead of clearing. Cosmetic: the form can't be submitted without a gross amount.", "selector": "[data-testid='fin-paycheck-form-split-rent']", "priority": "LOW"},
+      {"component": "PaycheckForm", "issue": "Switching Source from Outside income back to Employer paycheck keeps the auto-filled Rent/PACT values. This is within the spec ('fresh form stays blank'), but staff may expect them to clear if they were never edited.", "selector": "[data-testid='fin-paycheck-form-source']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: when gross is cleared, or when source switches away from outside_income, clear Rent/PACT values that were auto-filled and not edited (touched == false)",
+    "Optional: the LOC shortfall is $300 minus the entered Rent + PACT. A manual override changes it (gross 400 with rent edited to 150 shows $10 short). Check this matches what the backend actually rolls to the Line of Credit."
+  ],
+  "critical_code_review_comments": [
+    "The prefill logic is correct: the touched flags are per key, and the closure over touched is fresh on each render.",
+    "standardSplit uses gross >= 428.57. 428.56*0.35 rounds to 150.00, so the shortfall is 0 at that edge, which is fine."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None. Nothing was submitted.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To open PaycheckForm quickly: get a token from POST /api/auth/sign-in, set localStorage nex_token=<token> and nex_popout_<k>={\"payload\":{\"residentId\":\"<rid>\"}}, then go to /admin/w/fin_paycheck_form?k=<k>."
+}
