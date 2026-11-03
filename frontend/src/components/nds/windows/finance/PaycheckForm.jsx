@@ -8,14 +8,30 @@ export const SPLIT_KEYS = [
   ["savings", "Savings", "→ Savings"], ["checking", "Cash in Hand", "Kept by resident"],
 ];
 const today = () => new Date().toISOString().slice(0, 10);
+const RENT = 175, PACT = 125, FLOOR = 428.57;  // 35% / 35% / 30% — the flat amounts apply from $428.57 gross up
+const r2 = (v) => Math.round(v * 100) / 100;
+/** Standard Outside income split: $175 Rent + $125 PACT Fee, or 35% each when gross is under the safety floor. */
+export const standardSplit = (gross) => (gross >= FLOOR ? { rent: RENT, case_management: PACT } : { rent: r2(gross * 0.35), case_management: r2(gross * 0.35) });
 const blank = () => ({ pay_period_start: today(), pay_period_end: today(), employer: "", source: "employer_paycheck", gross_amount: "", notes: "",
   split: { tithe: "", rent: "", case_management: "", savings: "", checking: "" } });
+
+const RENT_KEYS = { rent: 1, case_management: 1 };
 
 export default function PaycheckForm({ residentId, onDone, onCancel }) {
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const setSplit = (k) => (e) => setF((x) => ({ ...x, split: { ...x.split, [k]: e.target.value } }));
+  const [touched, setTouched] = useState({});
+  const prefill = (x) => {
+    const g = Number(x.gross_amount) || 0;
+    if (x.source !== "outside_income" || g <= 0) return x;
+    const std = standardSplit(g);
+    return { ...x, split: { ...x.split, ...Object.fromEntries(Object.entries(std).filter(([k]) => !touched[k]).map(([k, v]) => [k, String(v)])) } };
+  };
+  const set = (k) => (e) => { const v = e.target.value; setF((x) => (k === "gross_amount" || k === "source" ? prefill({ ...x, [k]: v }) : { ...x, [k]: v })); };
+  const setSplit = (k) => (e) => { const v = e.target.value; if (k in RENT_KEYS) setTouched((t) => ({ ...t, [k]: true })); setF((x) => ({ ...x, split: { ...x.split, [k]: v } })); };
+  const gross = Number(f.gross_amount) || 0;
+  const outside = f.source === "outside_income";
+  const short = outside && gross > 0 && gross < FLOOR ? r2(RENT + PACT - (Number(f.split.rent) || 0) - (Number(f.split.case_management) || 0)) : 0;
   const total = Object.values(f.split).reduce((a, v) => a + (Number(v) || 0), 0);
   const remaining = Math.round(((Number(f.gross_amount) || 0) - total) * 100) / 100;
 
@@ -46,6 +62,12 @@ export default function PaycheckForm({ residentId, onDone, onCancel }) {
           <input type="number" min="0.01" step="0.01" required value={f.gross_amount} onChange={set("gross_amount")} data-testid="fin-paycheck-form-gross" className={`${field} w-full`} /></label>
       </div>
       <input value={f.employer} onChange={set("employer")} placeholder="Employer" data-testid="fin-paycheck-form-employer" className={`${field} w-full`} />
+      {outside && (
+        <div data-testid="fin-paycheck-form-split-rule" className="font-mono text-[10px] text-nex-gold/90">
+          Standard split: 35% Rent · 35% PACT Fee · 30% resident — $175 Rent + $125 PACT Fee from ${FLOOR} gross; below that, 35% each. Edit if needed.
+          {short > 0 && <span data-testid="fin-paycheck-form-loc-note" className="block text-nex-muted">Below the safety floor: the ${short.toFixed(2)} short of $175 + $125 goes to the Line of Credit.</span>}
+        </div>
+      )}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {SPLIT_KEYS.map(([k, label, hint]) => (
           <label key={k} className="space-y-1"><span className="nds-label-dim text-[9px]">{label}</span>
