@@ -202,6 +202,16 @@ def build(db, get_user) -> APIRouter:
         rows = await db[REG].find({"account_id": account_id, "archived": {"$ne": True}}, {"_id": 0, "key": 0}).sort("at", -1).to_list(300)
         return {"account": acct, "rows": rows}
 
+    @r.get("/resident-savings")
+    async def resident_savings(user=Depends(get_user)):  # noqa: ARG001
+        """Liability: savings held in ...1403 on behalf of current residents (moved-out residents' savings were forfeited)."""
+        ids = [x["id"] async for x in db.re_residents.find({"status": "active", "is_test": {"$ne": True}, "first_name": {"$not": {"$regex": "^TEST"}}}, {"_id": 0, "id": 1})]
+        per = await db.fin_transactions.aggregate([
+            {"$match": {"resident_id": {"$in": ids}, "bucket": "savings", "excluded_from_balance": {"$ne": True}}},
+            {"$group": {"_id": "$resident_id", "s": {"$sum": {"$cond": [{"$eq": ["$direction", "credit"]}, "$amount", {"$multiply": ["$amount", -1]}]}}}}]).to_list(2000)
+        held = [p for p in per if p["s"] > 0.005]
+        return {"total": r2(sum(p["s"] for p in held)), "residents": len(held), "account_id": OPERATING}
+
     @r.get("/split-preview")
     async def split_preview(gross: float, user=Depends(get_user)):  # noqa: ARG001
         return {"gross": r2(gross), **floor_split(gross), "threshold": round(300 / 0.7, 2)}

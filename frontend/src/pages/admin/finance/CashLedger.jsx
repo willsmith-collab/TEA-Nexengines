@@ -50,17 +50,24 @@ export const CashLedgerCard = ({ onChange }) => {
   const [op, setOp] = useState(null);
   const [petty, setPetty] = useState(null);
   const [cz, setCz] = useState(null);
+  const [held, setHeld] = useState(null);
   const [busy, setBusy] = useState(false);
   const sa = canEditCard(user, BANK_CARD);
   const load = useCallback(() => {
     apiClient.get("/fin/cash/register", { params: { account_id: OPERATING } }).then((r) => setOp(r.data)).catch(() => {});
     apiClient.get("/fin/cash/register", { params: { account_id: PETTY } }).then((r) => setPetty(r.data)).catch(() => {});
+    apiClient.get("/fin/cash/resident-savings").then((r) => setHeld(r.data)).catch(() => {});
     apiClient.get("/finance/bank-accounts").then((r) => {
       const c = (r.data.items || []).find((a) => a.retained_for);
       if (c) apiClient.get("/fin/cash/register", { params: { account_id: c.id } }).then((x) => setCz(x.data));
     }).catch(() => {});
   }, []);
   useEffect(() => { if (sa) load(); }, [sa, load]);
+  useEffect(() => {  // savings change as paychecks and withdrawals post: keep the liability line current
+    if (!sa) return undefined;
+    const t = setInterval(() => apiClient.get("/fin/cash/resident-savings").then((r) => setHeld(r.data)).catch(() => {}), 60000);
+    return () => clearInterval(t);
+  }, [sa]);
   if (!sa || !op || !petty) return null;
 
   const act = async (path, msg) => {
@@ -80,6 +87,14 @@ export const CashLedgerCard = ({ onChange }) => {
           : <button type="button" disabled={busy} onClick={() => act("/fin/cash/petty/open", () => "Petty Cash Clearing opened at $2,000.00")} className="tick-btn-primary text-xs !py-2 !px-3" data-testid="petty-open-btn">Open Petty Cash ($2,000 float)</button>}
       </div>
       <div className="mb-4 text-sm" data-testid="cash-total">Starting cash across active accounts: <span className="font-semibold">{fmtUsd((op.account?.balance || 0) + (petty.account?.balance || 0) + (cz?.account?.balance || 0))}</span></div>
+      {held && (
+        <div className="mb-4 border border-amber-400/40 bg-amber-400/[0.06] px-3 py-2 text-sm flex flex-wrap items-center justify-between gap-2" data-testid="resident-savings-held">
+          <div><span className="font-semibold">Resident Savings Held</span> <span className="mono-label text-[10px] text-amber-300 ml-1">LIABILITY</span>
+            <div className="text-xs text-nex-muted">Held in TEA-First Reliance ...1403 on behalf of {held.residents} current resident{held.residents === 1 ? "" : "s"} — belongs to the residents, not TEA.</div></div>
+          <div className="text-right"><span className="serif-head text-xl text-amber-200" data-testid="resident-savings-held-total">{fmtUsd(held.total)}</span>
+            <div className="text-xs text-nex-muted" data-testid="resident-savings-held-net">...1403 less savings held: {fmtUsd((op.account?.balance || 0) - held.total)}</div></div>
+        </div>
+      )}
       <div className="grid lg:grid-cols-3 gap-5">
         <Register title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" />
         {cz && <Register title={`${cz.account.nickname} ...${cz.account.last4} · ${cz.account.legal_name || "legacy"}`} data={cz} testid="register-citizens" />}

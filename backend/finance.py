@@ -713,34 +713,29 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         start = f"{year}-01-01"
         end = f"{year}-12-31"
 
-        # Revenue (income transactions this year)
-        rev_agg = db.fin_bank_transactions.aggregate([
-            {"$match": {"direction": "in", "removed": {"$ne": True}, "date": {"$gte": start, "$lte": end}}},
-            {"$group": {"_id": None, "total": {"$sum": "$amount"}}},
-        ])
-        revenue = 0.0
-        async for r in rev_agg:
-            revenue = float(r.get("total", 0))
-
-        # Category-driven expense buckets (all from manual entries in the
-        # Expenses ledger — no auto-percentages). Approved expenses only,
-        # grouped by category so the dashboard is a mirror of what the
-        # partners actually booked.
-        buckets = {"cogs": 0.0, "reserve": 0.0, "operating": 0.0, "other": 0.0}
-        async for r in db.fin_expenses.aggregate([
-            {"$match": {"status": "approved", "incurred_at": {"$gte": start, "$lte": end}, "archived": {"$ne": True}}},
-            {"$group": {"_id": "$category", "total": {"$sum": "$amount"}}},
-        ]):
-            cat = (r["_id"] or "").lower()
-            key = cat if cat in ("cogs", "reserve", "operating") else "other"
-            buckets[key] += float(r.get("total", 0))
-
-        cogs = buckets["cogs"]
-        reserve = buckets["reserve"]
-        op_expenses = buckets["operating"]
-        other_expenses = buckets["other"]
+        # From the bank ledger (TEA-First Reliance ...1403, same rows as Bills & Banking), year to date.
+        # Transfers between TEA's own accounts, the opening balance and PMC payouts are not revenue or cost.
+        from finance_engine.cash_ledger import OPERATING, PETTY, REG  # noqa: PLC0415
+        skip = {"opening_deposit", "petty_replenish", "imprest_open", "pmc_payout"}
+        cogs_kinds = {"payroll_float", "landlord_escrow", "cash_back"}  # resident pay advanced, rent passed to the landlord, resident cash back
+        revenue = cogs = op_expenses = 0.0
+        async for x in db[REG].find({"account_id": {"$in": [OPERATING, PETTY]}, "archived": {"$ne": True}, "date": {"$gte": start, "$lte": end}},
+                                    {"_id": 0, "account_id": 1, "kind": 1, "amount": 1}):
+            kind = (x.get("kind") or "").removesuffix("_reversal")
+            amt = float(x.get("amount") or 0)
+            if kind in skip or (x["account_id"] == PETTY and kind not in cogs_kinds):
+                continue
+            if kind in cogs_kinds:
+                cogs -= amt
+            elif kind in ("check_deposit", "employer_payment", "manual_deposit") or (amt > 0 and kind != "bill_payment"):
+                revenue += amt
+            else:
+                op_expenses -= amt
+        revenue, cogs, op_expenses = round(revenue, 2), round(cogs, 2), round(op_expenses, 2)
+        reserve = round(revenue * RESERVE_RATE, 2)  # 10% Working Capital Reserve on revenue
+        other_expenses = 0.0
         # Real balance — NO floor at $0. Partners see actual position.
-        net_distributable = revenue - (cogs + reserve + op_expenses + other_expenses)
+        net_distributable = round(revenue - (cogs + reserve + op_expenses), 2)
 
         # Partners known to the system — dedupe by name so accounts with
         # multiple emails (e.g. workspace + personal) count once.

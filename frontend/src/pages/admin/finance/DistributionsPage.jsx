@@ -164,33 +164,33 @@ const DistributionsPage = () => {
                 <Metric
                   label="Revenue"
                   value={fmtUsd(summary.revenue)}
-                  onClick={() => navigate("/admin/finance/transactions?direction=in")}
+                  onClick={() => navigate("/admin/finance/bills")}
                   testid="dist-metric-revenue"
-                  hint="From Income transactions"
+                  hint="Bank ledger ...1403 · check deposits + employer payments (YTD)"
                 />
                 <Metric
                   label="COGS"
                   value={fmtUsd(summary.cogs)}
                   muted
-                  onClick={() => navigate("/admin/finance/expenses?category=cogs")}
+                  onClick={() => navigate("/admin/finance/bills")}
                   testid="dist-metric-cogs"
-                  hint="Expenses · category COGS"
+                  hint="Payday advances, landlord rent, resident cash back"
                 />
                 <Metric
                   label="Reserve"
                   value={fmtUsd(summary.reserve)}
                   muted
-                  onClick={() => navigate("/admin/finance/expenses?category=reserve")}
+                  onClick={() => navigate("/admin/finance/bills")}
                   testid="dist-metric-reserve"
-                  hint="Expenses · category Reserve"
+                  hint="10% Working Capital Reserve on revenue"
                 />
                 <Metric
                   label="OP Expenses"
                   value={fmtUsd(summary.op_expenses)}
                   muted
-                  onClick={() => navigate("/admin/finance/expenses?category=operating")}
+                  onClick={() => navigate("/admin/finance/bills")}
                   testid="dist-metric-op"
-                  hint="Expenses · category Operating"
+                  hint="Bills and other ...1403 outflows (YTD)"
                 />
                 <Metric
                   label="Net Distributable"
