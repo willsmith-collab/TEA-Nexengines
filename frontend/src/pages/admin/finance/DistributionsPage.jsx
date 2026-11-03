@@ -130,7 +130,7 @@ const DistributionsPage = () => {
           </div>
           <h1 className="serif-head text-3xl">Distributions</h1>
           <p className="text-nex-chrome mt-2 text-sm">
-            Every figure is pulled directly from what you booked in Transactions and Expenses — no auto-percentages, no floor. Click any tile to jump to the ledger it&apos;s pulled from.
+            Every figure is pulled from the TEA-First Reliance ...1403 bank ledger, year to date — transfers between TEA accounts and the opening balance are left out. Reserve is 10% of revenue. Click any tile to open the bank ledger.
           </p>
         </div>
         <button
@@ -197,6 +197,7 @@ const DistributionsPage = () => {
                   value={fmtUsd(effectiveNet)}
                   accent={effectiveNet < 0 ? "red" : "gold"}
                   testid="dist-metric-net"
+                  onClick={() => navigate("/admin/finance/bills")}
                   hint={`Liquid Cash ${fmtUsd(liquidCash)} − Alloc ${fmtUsd(allocated.total)}`}
                 />
               </div>

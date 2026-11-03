@@ -716,7 +716,7 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
         # From the bank ledger (TEA-First Reliance ...1403, same rows as Bills & Banking), year to date.
         # Transfers between TEA's own accounts, the opening balance and PMC payouts are not revenue or cost.
         from finance_engine.cash_ledger import OPERATING, PETTY, REG  # noqa: PLC0415
-        skip = {"opening_deposit", "petty_replenish", "imprest_open", "pmc_payout"}
+        skip = {"opening_deposit", "opening_balance", "petty_replenish", "imprest_open", "pmc_payout"}
         cogs_kinds = {"payroll_float", "landlord_escrow", "cash_back"}  # resident pay advanced, rent passed to the landlord, resident cash back
         revenue = cogs = op_expenses = 0.0
         async for x in db[REG].find({"account_id": {"$in": [OPERATING, PETTY]}, "archived": {"$ne": True}, "date": {"$gte": start, "$lte": end}},

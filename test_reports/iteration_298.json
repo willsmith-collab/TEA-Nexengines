@@ -1,0 +1,29 @@
+{
+  "summary": "Tested the Distributions summary built from the ...1403 bank ledger and the new Resident Savings Held liability line. Backend: 8/8 pytest pass. I summed fin_cash_register myself in Mongo and got the same figures: revenue 3550.00 (13 check_deposit rows), cogs 2110.00 (13 Petty cash_back rows), reserve 355.00, op_expenses 258.94 (2 bill_payment rows), net 826.06. Skipped kinds (opening_deposit 1875, petty_replenish ±1673, imprest_open) are left out correctly. year=2024 returns 0. Both endpoints return 401/403 without auth. resident-savings returns 6946.92 across 11 residents, which matches my own calculation (11 active residents; 5 archived residents totalling 612.36 are excluded). A temporary credit of 10 on TEST_Leader did not change the total, so the TEST name filter works. A temporary credit of 10 on a real active resident raised the total by exactly 10. Both temporary rows were removed. Frontend: the 5 Distributions tiles show $3,550.00 / $2,110.00 / $355.00 / $258.94 / $826.06, and clicking Revenue, COGS, Reserve or Op Expenses goes to /admin/finance/bills. On the Bills page, the cash ledger card shows Resident Savings Held with a LIABILITY tag, $6,946.92, '11 current residents', and '...1403 less savings held: -$3,453.86' (3493.06 - 6946.92, correct). At 390px wide there is no horizontal overflow (scrollWidth 390) and the card fits.",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "/api/finance/distributions/summary", "issue": "All 13 check_deposit (revenue) rows and all 13 cash_back (COGS) rows in 2026 belong to test residents and employers (TEST Employer, TEST Third, TEST UI). Partner distribution figures currently come from test activity. This is a data issue, not a code bug; the code has no test-data filter."},
+    {"endpoint": "/api/finance/distributions/summary", "issue": "The skip set has 'opening_deposit' but not 'opening_balance'. A positive opening_balance row on ...1403 would count as revenue. Today 'opening_balance' only appears on Petty (which is skipped) and on Citizens (not queried), so there is no effect yet."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Distributions page", "issues": ["The subtitle still says 'Every figure is pulled directly from what you booked in Transactions and Expenses', but the figures now come from the ...1403 bank ledger. The copy is out of date.", "The Net Distributable tile (dist-metric-net) has no click-through, while the subtitle says 'Click any tile to jump to the ledger'."]}]
+  },
+  "test_report_links": ["/app/backend/tests/test_iter298_distributions_savings.py", "/app/test_reports/pytest/iter298.xml"],
+  "action_items": [
+    "Update the Distributions page subtitle to say the figures come from the TEA-First Reliance ...1403 bank ledger",
+    "Optional: give dist-metric-net a click-through to /admin/finance/bills, or reword 'click any tile'",
+    "Optional: add 'opening_balance' to the distributions skip set",
+    "Be aware that 2026 revenue and COGS are made up entirely of TEST_ paycheck rows"
+  ],
+  "critical_code_review_comments": [
+    "The resident_savings filter excludes TEST residents by first_name regex '^TEST' and also by is_test. This is consistent with the request.",
+    "Reversal rows work through removesuffix('_reversal') because their amounts carry the opposite sign. This was checked by reading the code; no reversal rows exist in the data to test against."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter298_distributions_savings.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary fin_transactions rows TEST-sav-1 and TEST-sav-2 were inserted and then deleted inside the test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "SA sign-in: POST /api/auth/sign-in {identifier, pin} returns a token; set localStorage nex_token for the UI. The ...1403 balance is 3493.06. Resident Savings Held total is 6946.92 across 11 residents. Distributions 2026: 3550 / 2110 / 355 / 258.94 / 826.06."
+}
