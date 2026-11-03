@@ -32,7 +32,6 @@ export default function PaycheckForm({ residentId, onDone, onCancel }) {
   const setSplit = (k) => (e) => { const v = e.target.value; if (k in RENT_KEYS) setTouched((t) => ({ ...t, [k]: true })); setF((x) => ({ ...x, split: { ...x.split, [k]: v } })); };
   const gross = Number(f.gross_amount) || 0;
   const outside = f.source === "outside_income";
-  const short = outside && gross > 0 && gross < FLOOR ? r2(RENT + PACT - (Number(f.split.rent) || 0) - (Number(f.split.case_management) || 0)) : 0;
   const total = Object.values(f.split).reduce((a, v) => a + (Number(v) || 0), 0);
   const remaining = Math.round(((Number(f.gross_amount) || 0) - total) * 100) / 100;
 
@@ -66,7 +65,7 @@ export default function PaycheckForm({ residentId, onDone, onCancel }) {
       {outside && (
         <div data-testid="fin-paycheck-form-split-rule" className="font-mono text-[10px] text-nex-gold/90">
           Standard split: 35% Rent · 35% PACT Fee · 30% resident — $175 Rent + $125 PACT Fee from ${FLOOR} gross; below that, 35% each. Edit if needed.
-          {short > 0 && <span data-testid="fin-paycheck-form-loc-note" className="block text-nex-muted">Below the safety floor: the ${short.toFixed(2)} short of $175 + $125 goes to the Line of Credit.</span>}
+          {gross > 0 && gross < FLOOR && <span data-testid="fin-paycheck-form-floor-note" className="block text-nex-muted">35% rule in effect: Rent and PACT Fee are each 35% of gross — nothing is short and nothing goes to the Line of Credit.</span>}
         </div>
       )}
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">

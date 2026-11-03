@@ -127,7 +127,7 @@ export function DuesView({ params, onResident, onCheck }) {
         <Box testid="flow-dues-count-cm" label={`Late on case mgmt this ${per}`} value={`${P.cm_late} of ${P.due}`} sub={`${d.counts.cm_unpaid} carry case mgmt on their Line of Credit overall`} tone="text-amber-200" />
         <Box testid="flow-dues-total-behind" label={`Up to date this ${per}`} value={`${P.due - P.late} of ${P.due}`} sub={`Total Rent & PACT Fee Line of Credit ${money(d.line_of_credit)}`} tone="text-emerald-300" />
       </div>
-      <p className="text-xs text-nex-muted">Every week (ending Friday) from move-in until a resident leaves owes $175 rent + $125 PACT Fee. Employer labor invoices pay it on the Friday after the work week — PACT Fee first, then rent — and count as settled once the employer pays (pending until then). A logged paycheck only counts in a week with no invoice. Anything unpaid, plus NCN fees and advances less repayments, is the Line of Credit The Exchange Alliance extends to the resident. Leadership can defer a week's rent or PACT Fee to take it off the total. Everything is as of the end of the period you picked, for residents living in the program then.</p>
+      <p className="text-xs text-nex-muted">Every week (ending Friday) from move-in until a resident leaves owes $175 rent + $125 PACT Fee — or, when the 35% rule is in effect (gross under $428.57), exactly 35% of gross each, with nothing short. Employer labor invoices pay it on the Friday after the work week — PACT Fee first, then rent — and count as settled once the employer pays (pending until then). A logged paycheck only counts in a week with no invoice. Anything unpaid, plus NCN fees and advances less repayments, is the Line of Credit The Exchange Alliance extends to the resident. Leadership can defer a week's rent or PACT Fee to take it off the total. Everything is as of the end of the period you picked, for residents living in the program then.</p>
       <div className="flex flex-wrap gap-2">
         <div className="relative flex-1 min-w-[200px]"><Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-nex-muted" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search resident" data-testid="flow-dues-search" className={`${field} w-full pl-8`} /></div>
         {[["behind", `Late this ${per}`], ["rent", "Rent late"], ["cm", "Case mgmt late"], ["all", "Everyone"]].map(([k, l]) => (
@@ -181,7 +181,7 @@ const LedgerNote = ({ w }) => {
 
 function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name, focus }) {
   const offR = w.rent_deferred || w.rent_waived, offC = w.cm_deferred || w.cm_waived;
-  const short = w.due && ((!offR && w.rent_paid + w.rent_pending < 175) || (!offC && w.cm_paid + w.cm_pending < 125));
+  const short = w.due && ((!offR && w.rent_paid + w.rent_pending < (w.rent_due ?? 175) - 0.005) || (!offC && w.cm_paid + w.cm_pending < (w.cm_due ?? 125) - 0.005));
   const pending = w.rent_pending + w.cm_pending > 0;
   return (
     <div data-testid={`flow-duesr-week-${w.week_ending}`} className={`p-3 rounded-md border text-sm space-y-1.5 ${short ? "border-amber-400/30 bg-amber-500/[0.04]" : "border-white/10"}`}>

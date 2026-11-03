@@ -123,6 +123,26 @@ def _iso_friday(iso_week: str) -> date:
     return date.fromisocalendar(int(y), int(w), 5)
 
 
+FLOOR_GROSS = round(300 / 0.7, 2)  # $428.57: under this the Prorated Safety Floor takes 35% Rent + 35% PACT Fee
+
+
+def floor_week(v: dict | None) -> float | None:
+    """A week paid under the safety floor (gross < $428.57, Rent and PACT Fee each 35% of gross): the 35% amount IS what's due — no shortfall."""
+    g = (v or {}).get("gross") or 0
+    paid = lambda k: (v.get(k) or 0) + (v.get(f"{k}_pending") or 0) + (v.get(f"hold_{k}") or 0)  # noqa: E731
+    if not g and v and 0.005 < paid("cm") < CM - 0.005 and abs(paid("rent") - paid("cm")) <= 0.02:
+        return round(paid("cm"), 2)  # gross not on the week (moved / shifted money): equal Rent & PACT Fee under $125 only comes from the 35% rule
+    if not (0 < g < FLOOR_GROSS - 0.005):
+        return None
+    due = round(0.35 * g, 2)
+    return due if abs(paid("rent") - due) <= 0.02 and abs(paid("cm") - due) <= 0.02 else None
+
+
+def due(v: dict | None, k: str) -> float:
+    f = floor_week(v)
+    return f if f is not None else (RENT if k == "rent" else CM)
+
+
 def _blank():
     return {"rent": 0.0, "cm": 0.0, "rent_pending": 0.0, "cm_pending": 0.0, "source": None, "invoices": [], "refs": []}
 
@@ -172,6 +192,7 @@ async def _paid(db, rid: str | None = None) -> dict:
         if d and out[p["resident_id"]][friday(d)]["source"] in (None, "paycheck"):
             v = out[p["resident_id"]][friday(d)]
             v["source"] = "paycheck"
+            v["gross"] = (v.get("gross") or 0) + (p.get("gross_amount") or 0)
             v["rent_pending" if wait else "rent"] += sp.get("rent", 0) or 0
             v["cm_pending" if wait else "cm"] += sp.get("case_management", 0) or 0
             v["refs"].append({"kind": "paycheck", "waiting": wait, "funding": "pending_employer" if wait else "received", "id": p["id"], "label": f"{p.get('employer') or 'Paycheck'} · gross ${p.get('gross_amount') or 0:,.2f} · period ending {p.get('pay_period_end')}",
@@ -196,6 +217,7 @@ async def apply_moves(db, out, rid: str | None = None, extra: list | None = None
                                            {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "gross_amount": 1, "split": 1, "pay_period_end": 1, "for_week": 1, "vendor_status": 1}):
         wait, sp = p.get("vendor_status") == "waiting" or p["id"] in pend, p.get("split") or {}
         v = out[p["resident_id"]][date.fromisoformat(p["for_week"])]  # logged in 'Fix this week': counts in the picked week, on top of any statement
+        v["gross"] = (v.get("gross") or 0) + (p.get("gross_amount") or 0)
         v["rent_pending" if wait else "rent"] += sp.get("rent", 0) or 0
         v["cm_pending" if wait else "cm"] += sp.get("case_management", 0) or 0
         v["refs"].append({"kind": "paycheck", "waiting": wait, "funding": "pending_employer" if wait else "received", "id": p["id"], "label": f"{p.get('employer') or 'Paycheck'} · gross ${p.get('gross_amount') or 0:,.2f} · logged in Fix this week",
@@ -344,7 +366,8 @@ def _line(r: dict, paid: dict, dfr: set, other: float = 0.0, loc: float | None =
     n, ws = len(r["weeks"]), set(r["weeks"])
     dr, dc = sum(1 for w, k in dfr if k == "rent" and w in ws), sum(1 for w, k in dfr if k == "cm" and w in ws)
     tot = {k: sum(v[k] for w, v in paid.items() if w in r["weeks"]) for k in ("rent", "cm", "rent_pending", "cm_pending")}
-    ro, co = (n - dr) * RENT, (n - dc) * CM
+    ro = round(sum(due(paid.get(w), "rent") for w in r["weeks"] if (w, "rent") not in dfr), 2)
+    co = round(sum(due(paid.get(w), "cm") for w in r["weeks"] if (w, "cm") not in dfr), 2)
     br, bc = round(ro - tot["rent"] - tot["rent_pending"], 2), round(co - tot["cm"] - tot["cm_pending"], 2)
     return {"id": r["id"], "name": r["name"], "status": r["status"], "move_in": r["move_in"].isoformat(), "weeks": n,
             "paid_weeks": sum(1 for w, v in paid.items() if w in r["weeks"] and v["source"]),
@@ -364,9 +387,9 @@ def _in_period(r: dict, paid: dict, dfr: set, f: date, t: date, other: float) ->
     ws = [w for w in r["weeks"] if f <= w <= t]
     out = {"weeks": len(ws)}
     for k, rate in (("rent", RENT), ("cm", CM)):
-        due = sum(rate for w in ws if (w, k) not in dfr)
+        owe = sum(due(paid.get(w), k) for w in ws if (w, k) not in dfr)
         got = sum((paid.get(w) or _blank())[k] + (paid.get(w) or _blank())[f"{k}_pending"] for w in ws)
-        out.update({f"{k}_due": round(due, 2), f"{k}_paid": round(got, 2), f"{k}_short": round(max(due - got, 0), 2)})
+        out.update({f"{k}_due": round(owe, 2), f"{k}_paid": round(got, 2), f"{k}_short": round(max(owe - got, 0), 2)})
     out["other"] = round(other, 2)
     out["added"] = round(out["rent_short"] + out["cm_short"] + other, 2)
     out["late"] = out["rent_short"] > 0 or out["cm_short"] > 0
@@ -415,7 +438,7 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     await apply_moves(db, allp, rid, extra=(sim or {}).get("fixes"), skip=(sim or {}).get("skip_fixes"), pins=(sim or {}).get("pins"))
     paid, dfr = allp.get(rid, {}), (await _deferred(db, rid)).get(rid, set())
     weeks_all = sorted(set(x["weeks"]) | {w for w, v in paid.items() if v["source"] and (not upto or w <= upto)})
-    lp = week_loc.plan([{"week": w, "charge": {k: (0 if (w, k) in dfr or w not in x["weeks"] else rate) for k, rate in (("rent", RENT), ("cm", CM))},
+    lp = week_loc.plan([{"week": w, "charge": {k: (0 if (w, k) in dfr or w not in x["weeks"] else due(paid.get(w), k)) for k in ("rent", "cm")},
                          "paid": {k: (paid.get(w) or _blank())[k] + (paid.get(w) or _blank())[f"{k}_pending"] + ((paid.get(w) or {}).get(f"hold_{k}") or 0) for k in ("rent", "cm")}} for w in weeks_all])
     if sync and not upto and not sim and x["status"] == "active":  # only the scheduled roll writes; a board load never does
         await week_loc.sync(db, rid, lp, dfr)
@@ -440,25 +463,26 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     rows, br, bc, lb = [], 0.0, 0.0, 0.0
     extra = {w for w in lw if not upto or w <= upto}
     for w in sorted(set(weeks_all) | extra):
-        due = w in x["weeks"]
+        in_stay = w in x["weeks"]
         dr, dc = (w, "rent") in dfr, (w, "cm") in dfr
         v = paid.get(w) or _blank()
         if not v.get("ledger") and ledger_week(w):  # an empty week from the cutover is still a ledger week
             v = {**_blank(), "ledger": True, "logged": 0.0, "cash": 0.0, "went": []}
         if v.get("ledger"):
             logged[w], cash[w] = v["logged"], v["cash"]
-        if due:
-            br += (0 if dr else RENT) - v["rent"] - v["rent_pending"]
-            bc += (0 if dc else CM) - v["cm"] - v["cm_pending"]
+        if in_stay:
+            br += (0 if dr else due(v, "rent")) - v["rent"] - v["rent_pending"]
+            bc += (0 if dc else due(v, "cm")) - v["cm"] - v["cm_pending"]
         o, pw = lw.get(w, {"owed": 0.0, "paid": 0.0, "ncn": 0.0, "behalf": 0.0, "typed": 0.0}), lp.get(w) or {"rent_owed": 0, "cm_owed": 0, "rent_repaid": 0, "cm_repaid": 0}
         lo = {"owed": o["owed"] + pw["rent_owed"] + pw["cm_owed"], "paid": o["paid"] + pw["rent_repaid"] + pw["cm_repaid"]}
         lb += lo["owed"] - lo["paid"]
-        rows.append({"week_rent_owed": pw["rent_owed"], "week_cm_owed": pw["cm_owed"], "week_rent_repaid": pw["rent_repaid"], "week_cm_repaid": pw["cm_repaid"],
+        fw = floor_week(v)
+        rows.append({"floor": fw is not None, "rent_due": due(v, "rent"), "cm_due": due(v, "cm"), "week_rent_owed": pw["rent_owed"], "week_cm_owed": pw["cm_owed"], "week_rent_repaid": pw["rent_repaid"], "week_cm_repaid": pw["cm_repaid"],
                      "loc_other_owed": round(o["owed"], 2), "loc_other_paid": round(o["paid"], 2), "loc_ncn": round(o["ncn"], 2), "loc_behalf": round(o["behalf"], 2), "loc_typed": round(o["typed"], 2),
                      "paycheck_logged": round(logged.get(w, 0.0), 2), "cash_in_hand": round(cash.get(w, 0.0), 2),
                      "paychecks_went": v["went"] if v.get("ledger") else went.get(w.isoformat(), []), "ledger": bool(v.get("ledger")), "awaiting": bool(v.get("awaiting")),
                      "old_rent": v.get("old_rent"), "old_cm": v.get("old_cm"), "hold_rent": v.get("hold_rent") or 0.0, "hold_cm": v.get("hold_cm") or 0.0, "gap_rent": v.get("gap_rent") or 0.0, "gap_cm": v.get("gap_cm") or 0.0,
-                     "not_in_ledger": [f["id"] for f in fixes.get(w.isoformat(), []) if v.get("ledger") and f["action"] in ("adjust", "move")], "savings_to_date": round(sum(a for d_, a in sav if d_ <= w), 2),"week_ending": w.isoformat(), "relinked": bool(v.get("relinked")), "due": due, "paycheck": bool(v["source"]), "source": v["source"], "override": bool(v.get("override")),
+                     "not_in_ledger": [f["id"] for f in fixes.get(w.isoformat(), []) if v.get("ledger") and f["action"] in ("adjust", "move")], "savings_to_date": round(sum(a for d_, a in sav if d_ <= w), 2),"week_ending": w.isoformat(), "relinked": bool(v.get("relinked")), "due": in_stay, "paycheck": bool(v["source"]), "source": v["source"], "override": bool(v.get("override")),
                      "invoices": v["invoices"], "rent_deferred": dr, "cm_deferred": dc, "rent_waived": (w, "rent") in waived, "cm_waived": (w, "cm") in waived,
                      "rent_paid": round(v["rent"], 2), "cm_paid": round(v["cm"], 2), "rent_pending": round(v["rent_pending"], 2), "cm_pending": round(v["cm_pending"], 2),
                      "rent_balance": round(br, 2), "cm_balance": round(bc, 2),
@@ -491,9 +515,10 @@ def build(db, get_user) -> APIRouter:
         m = {"rent_expected": 0.0, "rent_collected": 0.0, "cm_expected": 0.0, "cm_collected": 0.0, "rent_deferred": 0.0, "cm_deferred": 0.0, "rent_pending": 0.0, "cm_pending": 0.0}
         for x in res:
             ws, dx = [w for w in x["weeks"] if f <= w <= t], dfr.get(x["id"], set())
+            px = paid.get(x["id"], {})
             for k, rate in (("rent", RENT), ("cm", CM)):
                 d = sum(1 for w in ws if (w, k) in dx)
-                m[f"{k}_expected"] += (len(ws) - d) * rate
+                m[f"{k}_expected"] += sum(due(px.get(w), k) for w in ws if (w, k) not in dx)
                 m[f"{k}_deferred"] += d * rate
         by_src = defaultdict(lambda: {"rent": 0.0, "cm": 0.0, "rent_pending": 0.0, "cm_pending": 0.0})
         for weeks_paid in paid.values():

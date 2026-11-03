@@ -1,7 +1,7 @@
 """Cash ledger for TEA-First Reliance ...1403 (operating) and Petty Cash Clearing (the $2,000 imprest drawer).
 Every posting is one row in fin_cash_register (account, signed amount, running balance) and moves bank_accounts.balance.
 Automatic flows count from Nov 1 2026 (Eastern): self-pay check deposits (+gross to 1403, cash-back out of Petty Cash),
-payday float on invoiced weeks (−net from 1403), employer invoice payments (+), landlord escrow payments (−). PMC payouts,
+payday float on invoiced weeks (−net from the Petty Cash drawer), employer invoice payments (+), landlord escrow payments (−). PMC payouts,
 drawer replenishments and close-out funding are explicit super-admin actions. Each posting is recorded once (kind + ref)."""
 import uuid
 from datetime import datetime, timezone
@@ -143,7 +143,7 @@ async def on_paycheck_verified(db, pc: dict, by: str) -> None:
     who = f"{pc.get('employer') or 'Paycheck'} · {pc['pay_period_start']}→{pc['pay_period_end']}"
     meta = {"resident_id": pc["resident_id"], "paycheck_id": pc["id"]}
     if await is_invoiced(db, pc):
-        await post(db, OPERATING, -n, "payroll_float", pc["id"], f"Payday float · net pay fronted before the employer pays · {who}", by, on, extra=meta)
+        await post(db, PETTY, -n, "payroll_float", pc["id"], f"Payday float · cash-back fronted from the Petty Cash drawer before the employer pays · {who}", by, on, extra=meta)
         return
     await post(db, OPERATING, g, "check_deposit", pc["id"], f"Self-pay check deposited · {who}", by, on, extra=meta)
     await post(db, PETTY, -n, "cash_back", pc["id"], f"Cash-back to resident · {who}", by, on, extra=meta)

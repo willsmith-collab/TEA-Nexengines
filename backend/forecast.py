@@ -10,7 +10,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 
-from finance_engine.dues import CM, LANDLORD_START, RENT, _deferred, _paid, _residents, apply_moves
+from finance_engine.dues import CM, LANDLORD_START, RENT, due, _deferred, _paid, _residents, apply_moves
 
 Horizon = Literal["eom", "eonm", "eoy", "3y", "5y"]
 LABELS = {"eom": "End of This Month", "eonm": "End of Next Month", "eoy": "End of Year", "3y": "3 Years Out", "5y": "5 Years Out"}
@@ -106,7 +106,7 @@ def build(db, get_user) -> APIRouter:
             for w in x["weeks"]:
                 for k, rate in (("rent", RENT), ("cm", CM)):
                     if w <= today:
-                        out[f"{k}_due" if (w, k) not in dx else f"{k}_deferred"].append((w, rate))
+                        out[f"{k}_due" if (w, k) not in dx else f"{k}_deferred"].append((w, rate if (w, k) in dx else due((paid.get(x["id"]) or {}).get(w), k)))
         for wp in paid.values():  # same totals as the dues board: every settled week, rent from the landlord start date
             for w, v in wp.items():
                 for k in ("rent", "cm"):
