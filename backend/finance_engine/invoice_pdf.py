@@ -160,7 +160,10 @@ def invoice_pdf(inv: dict, res_rows: list, remit: dict | None = None) -> bytes:
     for r in res_rows:
         if y < 1.0 * inch:
             c.showPage()
-            y = head(h - 0.75 * inch)
+            c.setFont("Helvetica", 8.5)
+            c.setFillColor(MUTED)
+            c.drawString(x, h - 0.55 * inch, f"Invoice {inv.get('invoice_number') or ''} · {inv.get('vendor_name') or ''} · continued")
+            y = head(h - 0.85 * inch)
         c.setFont("Helvetica", 10)
         c.setFillColor(INK)
         label = r["name"] + (f"  ·  {r['item']}" if r["item"] else "")

@@ -1,0 +1,33 @@
+{
+  "summary": "Tested the per-resident invoice breakdown (hours, cost/hour, total) in the API, the PDF and the Details tab. Backend: 7/7 pytest pass. GET /api/fin/invoices/{id} returns resident_breakdown for all 134 invoices. For each one the breakdown sum equals the sum of its lines, every resident_id appears, and rows without hours have a null rate. Core Linen 7859f97c: Angelia Glover 40 + 2.33 OT, $14.00/hr, $608.93. 40*14 + 2.33*21 = 608.93, and the 7 rows sum to $3,682.70, which matches the total. Hours are parsed from descriptions on old imported lines, and the rate comes from bill_rate. Payable landlord 1b9a3bc3: 11 rent rows show '—' for hours and rate, plus the item text, and no Total hours row. PDF: the RESIDENTS (N) | HOURS | COST / HOUR | TOTAL table and the Total hours row come before Remit Payment To and the totals. Checked on Core Linen, payable landlord, receivable landlord, the largest real invoice (9 residents), and a new resident_labor invoice on TEST Roofing LLC (40 + 3.5 OT at $12.50/hr; voided afterwards). Long invoices: synthetic runs of 12/16/18/20/22/30/45/75 rows (in tests/synth_inv_pdf294.py) were rendered to PNG and inspected. Up to 16 rows stay on 1 page; 18+ rows put the remit and totals boxes on page 2 with no overlap; 75 rows use 3 pages, each starting with a repeated header. UI as SA, desktop 1920: /admin/w/fin_invoicing, open an invoice, Details tab. fin-inv-breakdown has 7 rows with correct hours, rate and total, plus fin-inv-breakdown-sum (249.82 + 8.82 OT, $3,682.70). Print / Download PDF downloads Invoice-F055252C.pdf. No console errors. Mobile 390: open the Details card. documentElement.scrollWidth stays at 390 (no page overflow), and the breakdown box (348px wide, content 460px, overflow-x auto) scrolls sideways (scrollLeft reached 112).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/fin/invoices/{id}/pdf", "issue": "Pages after the first (2nd/3rd) show only the column header. They have no invoice number, 'continued' label or page X of Y, and the 'Generated …' footer appears only on the last page. Cosmetic."},
+      {"endpoint": "/api/fin/invoices/{id}/pdf", "issue": "Existing before this change: every PDF says 'Landlord & vendor invoice' and 'REMIT PAYMENT TO <TEA LLC>', even on payable landlord invoices (rent the landlord bills to TEA), where TEA is the payer, not the payee."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoice Details, mobile 390", "issues": ["The TOTAL column starts off-screen. You have to scroll sideways inside the table to see it, and nothing hints that you can. Consider showing the total under the name on narrow screens, or a fade or scroll cue.", "On payable rent invoices the 'COST / HOUR' header wraps onto 2 lines."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_invoice_resident_breakdown.py", "/app/backend/tests/synth_inv_pdf294.py", "/app/test_reports/pytest/pytest_iter294.xml"],
+  "action_items": [
+    "Optional: add the invoice number and 'Page X of Y' to continued PDF pages.",
+    "Optional: add a scroll cue on mobile, or move Total into view in the breakdown table."
+  ],
+  "critical_code_review_comments": [
+    "invoice_pdf.resident_rows line 38: `ot or 0 if reg is not None else None` parses as `ot or (0 if … else None)`. The result is correct today, but add parentheses so the intent is clear.",
+    "PDF row label is cut at 58 chars at 10pt (about 4.4in), while the HOURS text ends near x+4.8in. A row with both hours and a long name or item could overlap the HOURS column. Hour rows have no item today, so the risk is low. A width-based cut with simpleSplit would be safer.",
+    "The new-page check before each row (y < 1.0in) does not cover the 'Total hours' row, which can land at about 0.78in. It cannot hit the footer, because the totals box then moves to a new page, but it sits tight against the bottom margin."
+  ],
+  "updated_files": ["/app/backend/tests/test_invoice_resident_breakdown.py", "/app/backend/tests/synth_inv_pdf294.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created one resident_labor invoice, 0e93d786-d39b-4659-aa2f-9794c35068bd, on TEST Roofing LLC (TEST_Leader QA 40 + 3.5 OT, TEST_VendorWorker 5 hrs), then voided it with reason 'TEST iteration 294 breakdown check'. Its 2 fin_expected_paychecks rows still read 'expected' in the database; the app treats them as cancelled because the invoice is voided.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Desk route: /admin/login → signin-identifier/signin-pin → /admin/w/fin_invoicing → fin-inv-row-<id>. Desktop opens the Details tab directly. Mobile shows cards: click the text 'Details'. The new-labor-invoice pytest creates and voids a TEST Roofing invoice on every run. Use -k 'not new_labor' to skip it."
+}
