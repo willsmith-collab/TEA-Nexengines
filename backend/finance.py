@@ -37,6 +37,7 @@ from __future__ import annotations
 import csv
 import io
 import os
+import re
 import uuid
 import logging
 from datetime import datetime, date, timezone, timedelta
@@ -163,6 +164,15 @@ class TransactionUpdate(BaseModel):
     amount: Optional[float] = Field(default=None, gt=0)
     date: Optional[str] = None
     account: Optional[str] = None
+    source: Optional[str] = None
+
+
+class CategoryIn(BaseModel):
+    label: str = Field(min_length=2, max_length=60)
+    direction: str
+
+
+TX_CATEGORIES = "fin_tx_categories"
 
 
 class AllocationConfigIn(BaseModel):
@@ -332,7 +342,33 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
                 {"notes": {"$regex": rx, "$options": "i"}},
             ]
         docs = await db.fin_bank_transactions.find(q, {"_id": 0}).sort("date", -1).to_list(length=limit)
-        return {"count": len(docs), "items": docs, "categories": ALL_CATEGORIES}
+        cats, groups = await _categories()
+        return {"count": len(docs), "items": docs, "categories": cats, "category_groups": groups,
+                "sources": sorted({d.get("source") for d in docs if d.get("source")} | {"manual", "csv_import", "bill_pay"})}
+
+    async def _categories():
+        custom = await db[TX_CATEGORIES].find({}, {"_id": 0}).sort("label", 1).to_list(500)
+        groups = {"in": {**INCOME_CATEGORIES, **{c["key"]: c["label"] for c in custom if c["direction"] == "in"}},
+                  "out": {**EXPENSE_CATEGORIES, **{c["key"]: c["label"] for c in custom if c["direction"] == "out"}}}
+        return {**groups["in"], **groups["out"]}, groups
+
+    @router.post("/transaction-categories", status_code=201)
+    async def add_category(body: CategoryIn, current=Depends(get_current_user)):
+        if current.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only super admins can add categories")
+        if body.direction not in ("in", "out"):
+            raise HTTPException(status_code=400, detail="direction must be 'in' or 'out'")
+        label = " ".join(body.label.split())
+        key = re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")[:40]
+        cats, _ = await _categories()
+        if not key or key in cats or label.lower() in {v.lower() for v in cats.values()}:
+            raise HTTPException(status_code=409, detail="That category already exists")
+        doc = {"key": key, "label": label, "direction": body.direction, "created_at": _now_iso(), "created_by": current.get("email")}
+        await db[TX_CATEGORIES].insert_one(dict(doc))
+        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": doc["created_at"], "actor": {"id": current.get("id"), "email": current.get("email"), "name": current.get("name")},
+                                               "target_kind": "transaction_category", "target_id": key, "target_label": label, "action": "create",
+                                               "changes": {"category": {"from": None, "to": f"{label} ({'Income' if body.direction == 'in' else 'Expense'})"}}})
+        return doc
 
     @router.post("/transactions")
     async def create_manual_transaction(payload: TransactionCreate, current=Depends(get_current_user)):
@@ -358,23 +394,44 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
 
     @router.patch("/transactions/{tx_id}")
     async def update_transaction(tx_id: str, payload: TransactionUpdate, current=Depends(get_current_user)):
-        patch = {k: v for k, v in payload.model_dump().items() if v is not None}
+        """Super admins only. Every change is logged in the audit log (field, before, after, who, when)."""
+        if current.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only super admins can edit transactions")
+        patch = {k: (v.strip() if isinstance(v, str) else v) for k, v in payload.model_dump().items() if v is not None}
         if not patch:
             raise HTTPException(status_code=400, detail="No fields to update")
-        # Guard: amount/direction/date changes are partner-only (they alter the ledger math).
-        if any(k in patch for k in ("amount", "direction", "date")) and current.get("role") not in ("partner", "super_admin"):
-            raise HTTPException(status_code=403, detail="Amount, direction, and date can only be changed by a partner.")
+        old = await db.fin_bank_transactions.find_one({"id": tx_id, "removed": {"$ne": True}}, {"_id": 0})
+        if not old:
+            raise HTTPException(status_code=404, detail="Transaction not found")
+        if "name" in patch and not patch["name"]:
+            raise HTTPException(status_code=422, detail="Description can't be empty")
+        if "source" in patch and not patch["source"]:
+            raise HTTPException(status_code=422, detail="Source can't be empty")
         if "date" in patch:
             patch["date"] = _past_date(patch["date"])
         if patch.get("direction") and patch["direction"] not in ("in", "out"):
             raise HTTPException(status_code=400, detail="direction must be 'in' or 'out'")
-        patch["updated_at"] = _now_iso()
-        patch["updated_by"] = current["email"]
-        r = await db.fin_bank_transactions.update_one({"id": tx_id}, {"$set": patch})
-        if r.matched_count == 0:
-            raise HTTPException(status_code=404, detail="Transaction not found")
-        doc = await db.fin_bank_transactions.find_one({"id": tx_id}, {"_id": 0})
-        return doc
+        if "category" in patch:
+            _, groups = await _categories()
+            if patch["category"] not in groups[patch.get("direction") or old.get("direction")]:
+                raise HTTPException(status_code=422, detail="Pick a category that matches income or expense")
+        if "amount" in patch:
+            patch["amount"] = round(float(patch["amount"]), 2)
+        changes = {k: {"from": old.get(k), "to": v} for k, v in patch.items() if old.get(k) != v}
+        if not changes:
+            return old
+        ts = _now_iso()
+        await db.fin_bank_transactions.update_one({"id": tx_id}, {"$set": {**patch, "updated_at": ts, "updated_by": current["email"]}})
+        new = {**old, **patch}
+        if new.get("direction") == "in" and ("amount" in changes or "direction" in changes):  # keep the 10% reserve hold in step
+            await db.fin_reserve_movements.update_many({"source_tx_id": tx_id, "type": "hold", "voided": {"$ne": True}},
+                                                       {"$set": {"amount": round(new["amount"] * RESERVE_RATE, 2), "source_amount": new["amount"], "updated_at": ts}})
+        elif new.get("direction") == "out" and "direction" in changes:
+            await db.fin_reserve_movements.update_many({"source_tx_id": tx_id, "type": "hold"}, {"$set": {"voided": True, "voided_at": ts}})
+        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": ts, "actor": {"id": current.get("id"), "email": current.get("email"), "name": current.get("name")},
+                                               "target_kind": "transaction", "target_id": tx_id, "target_label": f"{old.get('date')} · {old.get('name')}",
+                                               "action": "update", "changes": changes})
+        return await db.fin_bank_transactions.find_one({"id": tx_id}, {"_id": 0})
 
     @router.delete("/transactions/{tx_id}")
     async def delete_transaction(tx_id: str, _=Depends(get_current_user)):

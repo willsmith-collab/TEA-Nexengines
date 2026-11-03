@@ -32,6 +32,11 @@ const TransactionsPage = () => {
   const [e_category, setECategory] = useState("");
   const [e_notes, setENotes] = useState("");
   const [e_account, setEAccount] = useState("");
+  const [e_source, setESource] = useState("");
+  const [groups, setGroups] = useState({ in: {}, out: {} });
+  const [sources, setSources] = useState([]);
+  const [newCat, setNewCat] = useState(null);
+  const isSuper = user?.role === "super_admin";
 
   const load = useCallback(async () => {
     try {
@@ -43,6 +48,8 @@ const TransactionsPage = () => {
       const { data } = await apiClient.get(`/finance/transactions?${params.toString()}`);
       setItems(data.items);
       setCategories(data.categories);
+      setGroups(data.category_groups || { in: {}, out: {} });
+      setSources(data.sources || []);
     } catch (err) { toast.error(formatApiError(err)); }
     finally { setLoading(false); }
   }, [direction, category, search, showArchived]);
@@ -87,6 +94,20 @@ const TransactionsPage = () => {
     setECategory(tx.category || "");
     setENotes(tx.notes || "");
     setEAccount(tx.account || "");
+    setESource(tx.source || "");
+    setNewCat(null);
+  };
+
+  const addCategory = async () => {
+    const label = (newCat || "").trim();
+    if (label.length < 2) return toast.error("Type a category name");
+    try {
+      const { data } = await apiClient.post("/finance/transaction-categories", { label, direction: e_direction });
+      toast.success(`Category "${data.label}" added`);
+      setNewCat(null);
+      await load();
+      setECategory(data.key);
+    } catch (err) { toast.error(formatApiError(err)); }
   };
 
   const saveEdit = async (e) => {
@@ -94,15 +115,10 @@ const TransactionsPage = () => {
     if (!editing) return;
     setBusy(true);
     try {
-      await apiClient.patch(`/finance/transactions/${editing.id}`, {
-        amount: Number(e_amount),
-        direction: e_direction,
-        date: e_date,
-        name: e_name,
-        category: e_category,
-        notes: e_notes,
-        account: e_account,
-      });
+      const next = { amount: Number(e_amount), direction: e_direction, date: e_date, name: e_name, category: e_category, notes: e_notes, account: e_account, source: e_source };
+      const body = Object.fromEntries(Object.entries(next).filter(([k, v]) => v !== (k === "amount" ? Number(editing.amount) : editing[k] ?? "")));
+      if (!Object.keys(body).length) { setEditing(null); return; }
+      await apiClient.patch(`/finance/transactions/${editing.id}`, body);
       toast.success("Transaction updated");
       setEditing(null);
       await load();
@@ -189,13 +205,13 @@ const TransactionsPage = () => {
           {Object.entries(categories).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
       </div>
-      {user?.role === "partner" && (
+      {(isSuper || user?.role === "partner") && (
         <div className="mb-4 flex items-center gap-3">
           <label className="flex items-center gap-2 text-nex-chrome text-xs cursor-pointer select-none">
             <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} data-testid="tx-show-archived" className="accent-nex-gold" />
             Show archived
           </label>
-          <span className="mono-body text-[10px] uppercase tracking-widest text-nex-gold">// PARTNER MODE · EDIT / ARCHIVE / DELETE ANY ROW</span>
+          <span className="mono-body text-[10px] uppercase tracking-widest text-nex-gold">{isSuper ? "// SUPER ADMIN · CLICK A ROW TO EDIT · EVERY CHANGE IS LOGGED" : "// PARTNER MODE · ARCHIVE ROWS · EDITING IS SUPER ADMIN ONLY"}</span>
         </div>
       )}
 
@@ -219,7 +235,8 @@ const TransactionsPage = () => {
               </thead>
               <tbody>
                 {items.map((tx) => (
-                  <tr key={tx.id} className={`border-b border-nex-border/50 hover:bg-white/[0.02] ${tx.archived ? "opacity-50" : ""}`} data-testid={`tx-row-${tx.id}`}>
+                  <tr key={tx.id} onClick={isSuper ? () => openEdit(tx) : undefined} title={isSuper ? "Click to edit" : undefined}
+                    className={`border-b border-nex-border/50 hover:bg-white/[0.02] ${isSuper ? "cursor-pointer" : ""} ${tx.archived ? "opacity-50" : ""}`} data-testid={`tx-row-${tx.id}`}>
                     <td className="px-4 py-3 mono-body text-[11px] text-nex-chrome whitespace-nowrap">{tx.date}</td>
                     <td className="px-4 py-3">
                       <div className="text-nex-silver flex items-center gap-2">
@@ -235,10 +252,10 @@ const TransactionsPage = () => {
                       {tx.direction === "in" ? "+" : "−"}{fmtUsd(tx.amount)}
                     </td>
                     <td className="px-4 py-3 mono-body text-[10px] uppercase text-nex-muted">{tx.source}</td>
-                    <td className="px-4 py-3 text-right whitespace-nowrap">
-                      {user?.role === "partner" && (
+                    <td className="px-4 py-3 text-right whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
+                      {isSuper && <button onClick={() => openEdit(tx)} className="text-nex-chrome hover:text-nex-gold mr-3" data-testid={`edit-tx-${tx.id}`} title="Edit"><Pencil size={14} /></button>}
+                      {(isSuper || user?.role === "partner") && (
                         <>
-                          <button onClick={() => openEdit(tx)} className="text-nex-chrome hover:text-nex-gold mr-3" data-testid={`edit-tx-${tx.id}`} title="Edit"><Pencil size={14} /></button>
                           <button onClick={() => archiveTx(tx)} className="text-nex-chrome hover:text-nex-gold mr-3" data-testid={`archive-tx-${tx.id}`} title={tx.archived ? "Restore" : "Archive"}>
                             {tx.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
                           </button>
@@ -273,7 +290,7 @@ const TransactionsPage = () => {
                   </label>
                   <label className="block">
                     <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Direction</div>
-                    <select value={e_direction} onChange={(ev) => setEDirection(ev.target.value)} className="input-industrial w-full" data-testid="edit-tx-direction">
+                    <select value={e_direction} onChange={(ev) => { setEDirection(ev.target.value); if (!groups[ev.target.value]?.[e_category]) setECategory(Object.keys(groups[ev.target.value] || {})[0] || ""); }} className="input-industrial w-full" data-testid="edit-tx-direction">
                       <option value="in">Income</option>
                       <option value="out">Expense</option>
                     </select>
@@ -286,14 +303,30 @@ const TransactionsPage = () => {
                   </label>
                   <label className="block">
                     <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Category</div>
-                    <select value={e_category} onChange={(ev) => setECategory(ev.target.value)} className="input-industrial w-full" data-testid="edit-tx-category">
-                      {Object.entries(categories).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                    </select>
+                    {newCat === null ? (
+                      <select value={e_category} onChange={(ev) => (ev.target.value === "__new" ? setNewCat("") : setECategory(ev.target.value))} className="input-industrial w-full" data-testid="edit-tx-category">
+                        {e_category && !groups[e_direction]?.[e_category] && <option value={e_category}>{categories[e_category] || e_category}</option>}
+                        {Object.entries(groups[e_direction] || {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                        <option value="__new">+ New {e_direction === "in" ? "income" : "expense"} category…</option>
+                      </select>
+                    ) : (
+                      <div className="flex gap-1">
+                        <input autoFocus value={newCat} onChange={(ev) => setNewCat(ev.target.value)} onKeyDown={(ev) => { if (ev.key === "Enter") { ev.preventDefault(); addCategory(); } }}
+                          placeholder="New category name" className="input-industrial w-full min-w-0" data-testid="edit-tx-new-category" />
+                        <button type="button" onClick={addCategory} className="tick-btn-primary !px-2 text-xs" data-testid="edit-tx-new-category-save">Add</button>
+                        <button type="button" onClick={() => setNewCat(null)} className="text-nex-muted hover:text-white px-1" data-testid="edit-tx-new-category-cancel"><X size={14} /></button>
+                      </div>
+                    )}
                   </label>
                 </div>
                 <label className="block">
                   <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Description</div>
                   <input type="text" value={e_name} onChange={(ev) => setEName(ev.target.value)} className="input-industrial w-full" data-testid="edit-tx-name" />
+                </label>
+                <label className="block">
+                  <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Source</div>
+                  <input list="tx-sources" type="text" value={e_source} onChange={(ev) => setESource(ev.target.value)} className="input-industrial w-full" data-testid="edit-tx-source" />
+                  <datalist id="tx-sources">{sources.map((x) => <option key={x} value={x} />)}</datalist>
                 </label>
                 <label className="block">
                   <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Account</div>
@@ -303,7 +336,8 @@ const TransactionsPage = () => {
                   <div className="mono-body text-[10px] uppercase tracking-widest text-nex-chrome mb-1">Notes</div>
                   <input type="text" value={e_notes} onChange={(ev) => setENotes(ev.target.value)} className="input-industrial w-full" data-testid="edit-tx-notes" />
                 </label>
-                <button type="submit" disabled={busy} className="tick-btn-primary w-full justify-center mt-2" data-testid="edit-tx-save">
+                <p className="text-[11px] text-nex-muted">Every change is recorded in the Audit log with the old and new value.</p>
+                <button type="submit" disabled={busy || newCat !== null} className="tick-btn-primary w-full justify-center mt-2" data-testid="edit-tx-save">
                   {busy ? <Loader2 size={13} className="animate-spin" /> : "Save changes"}
                 </button>
               </form>
