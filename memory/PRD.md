@@ -1281,3 +1281,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Hours show on the scheduler Resident grid as green Vendor hours items (from 9 AM) unless sent back.
 - Staff: /admin/contract-vendors -> Vendor timesheets: Start review / Approve / Send back; Create invoice (approved only) opens the invoice form prefilled; saving marks Invoiced. Split preview uses floor_split; tips go to Cash in hand and are never split. No paycheck posting.
 - Statuses: submitted, under_review, approved, invoiced, returned. Tested iteration 304.
+
+## 2026-11 Login As (partners + vendors)
+- SA-only Login As button on Partners and Contract Vendors rows (staff + partners keep read-only Preview). Opens new tab, full acting session, no time limit; banner "Logged in as [Name] — Exit".
+- sys_login_as sessions; partner JWT claim las; vendor cv_session.login_as. Every write audited as login_as_action "Done by SA as Name"; start/exit audited. Exit/sign-out ends server session.
+- Tested iterations 305-306.

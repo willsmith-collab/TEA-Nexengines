@@ -196,3 +196,18 @@ def test_exit_with_normal_token_noop(sa):
     r = requests.post(f"{API}/access/login-as/exit", headers=h(sa), timeout=30)
     assert r.status_code == 200
     assert requests.get(f"{API}/auth/me", headers=h(sa), timeout=30).status_code == 200
+
+
+# --- iteration 306: 422 for inactive partner or desk_login=false ---
+@pytest.mark.parametrize("fields", [{"status": "inactive"}, {"status": "active", "desk_login": False}])
+def test_partner_not_signable_422(sa, fields):
+    pid = f"test-las-422-{uuid.uuid4()}"
+    db.par_partners.insert_one({"id": pid, "first_name": "TEST_LA422", "last_name": "P", "email": f"{pid}@example.com",
+                                "type": "volunteer_mentor", "created_at": "2026-11-03T00:00:00+00:00", **fields})
+    try:
+        r = requests.post(f"{API}/access/login-as/partner/{pid}", headers=h(sa), timeout=30)
+        assert r.status_code == 422, r.text
+        assert not db.sys_login_as.find_one({"account_id": pid})
+    finally:
+        db.par_partners.delete_one({"id": pid})
+        db.users.delete_one({"id": f"par-{pid}"})

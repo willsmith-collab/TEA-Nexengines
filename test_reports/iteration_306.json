@@ -1,0 +1,23 @@
+{
+  "summary": "Retested the 5 fixes from iteration 305. All pass. Backend: the iteration 305 suite plus 2 new parametrized tests for the 422 case: 20/20 pass. Frontend (Playwright, 1920px): (1) Vendor Login As: both Exit (login-as-exit) and Sign out (vendor-signout) send POST /access/login-as/exit with the cv_ token. Afterwards that cv_ token returns 401 on /api/cv/portal/me (it returned 200 before the click), and login_as_exit is audited. The real vendor token in localStorage 'tea_vendor_token' is left alone and still returns 200. (2) Partner Login As, using a TEST_ partner who has never seen the tour: no partner-welcome overlay, no /partner-welcome requests, the banner shows 'Logged in as TEST_LAUI Partner', and Exit can be clicked. After Exit the token returns 401, the super admin token still returns 200, and the original tab stays signed in. (3) Desk Sign Out (logout-btn on /admin/briefs) during a partner Login As calls /access/login-as/exit; the token then returns 401 and the exit is audited. (4) The Partners tab action buttons wrap onto 2-3 lines inside the table at 1920px; nothing overflows or is cut off. (5) Login As for a partner with status inactive, or with desk_login=false, returns 422 and creates no sys_login_as session.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin/users Partners tab", "issues": ["Cosmetic: the wrapped action buttons have a ragged right edge. The Edit button on the third line sits about 8px further right than the Preview and Move to… buttons above it, because those carry mr-2 and Edit does not. Low priority."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_login_as_iter305.py", "/app/test_reports/pytest/pytest_iter306.xml"],
+  "action_items": ["Optional, cosmetic: line up the right edge of the Partners tab action buttons"],
+  "critical_code_review_comments": [
+    "AdminDashboard doLogout calls logout() without awaiting it and then navigates straight away. It works today because axios sends the exit request first, but awaiting logout() would be safer.",
+    "The partner desk shell (/admin for partner_user) has no sign-out control of its own. During Login As the only ways out are the banner Exit or /admin/briefs logout-btn. That is fine, but worth knowing."
+  ],
+  "updated_files": ["/app/backend/tests/test_login_as_iter305.py (added test_partner_not_signable_422)"],
+  "success_rate": {"backend": "100% (20/20)", "frontend": "100% (5/5 fixes verified)"},
+  "seed_data_creation": "Temporary TEST_ partner test-las-ui-0306 and its desk user par-test-las-ui-0306 were created and then removed. Pytest TEST_ partners clean themselves up. One partner Login As session left open by a probe script was ended by its id. There are now 0 open sys_login_as sessions. Audit rows were left in place.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && pytest tests/test_login_as_iter305.py -n 0. For the UI, put the super admin token in localStorage 'nex_token'. Partner tab token: sessionStorage 'nex_preview_token'. Vendor tab token: sessionStorage 'tea_vendor_login_as'. Desk sign-out button: logout-btn on /admin/briefs."
+}
