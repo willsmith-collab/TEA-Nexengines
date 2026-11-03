@@ -1271,3 +1271,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-11 update
 - Resident Savings Held liability shows only the ...1403 amount (SA-set, seeded $2,296.76, auto-adjusted by later savings activity; System Console > Savings held). Usable ...1403 balance subtracts it.
 - All existing Payday Float rows on ...1403 moved to Petty Cash Clearing via startup migration.
+
+## 2026-11 Resident Leader card permissions fixed
+- RLs work granted cards like staff: View = open residents, memos, documents, impact, financial (read-only); Edit = post/reply. Own file stays hidden; console/finance admin stays blocked.
+- Memo Board controls follow Edit on cap_re_memos; Start session needs Edit on check-ins or a pillar card. Tested iterations 301-303.

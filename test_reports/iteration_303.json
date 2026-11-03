@@ -1,0 +1,23 @@
+{
+  "summary": "Frontend-only retest of the 2 open items from iteration 302. Both now PASS. (1) StartSessionButton: an RL with cap_00 View + cap_re_memos View sees 0 [data-testid^=start-session-] in the Campus Resident roster (44 rows) and 0 in the Danny Harris detail header. With cap_00 Edit there are still 0, which matches the spec: only cap_re_checkin or a pillar card counts. The QA SA sees 45. (2) Memo Board: an RL with View/View sees no compose and no Reply/Close, and the note reads 'Read-only · you can view memos but not post or reply · memos from the old platform are in Notes → Memo'. With cap_00 Edit + cap_re_memos View: no compose, Reply or Close, both on the Memo Board card and on the resident-detail Memo Board tile, and the read-only note shows. The frontend now matches the backend. With cap_re_memos Edit: compose, Reply and Close are visible, there is no read-only banner on the Memo Board card, and Post stays disabled until both subject and body are filled. The QA SA Memo Board still has compose and Reply. Regression: the RL opens the resident detail tile grid with no page errors. No memos were posted.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Campus Resident window → resident detail → Memo Board tile (RL with cap_00 View + cap_re_memos Edit)", "issues": ["The compose form, Reply and Close appear under the Campus Resident window's 'Read only. You can look, but you can't change anything on this card.' banner. This is functionally correct, because the backend authorises on cap_re_memos, but the banner contradicts the controls. Cosmetic, low priority."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": ["Optional (low): when the RL has Edit on cap_re_memos, hide or soften the cap_00 read-only banner inside the Memo Board tile, or add a note saying memo posting comes from Memo Board access."],
+  "critical_code_review_comments": [
+    "MemoBoardTab leaderEdit depends on user.role_title === 'Resident Leader'. The users doc has no role_title (role is partner_user), so /auth/me must keep deriving it. If it stops, a cap_re_memos Edit RL silently loses compose in the resident detail.",
+    "PostMemo 'Also text the resident' is still checked by default (carried over from iteration 302)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "skipped (frontend only)", "frontend": "100% (all requested checks pass)"},
+  "seed_data_creation": "None. The RL card_access was toggled only through the users doc id rl-7e57ead0-0000-4000-8000-00000000a001 and restored to {cap_00:'view', cap_re_memos:'view'} with visible_cards ['cap_00','cap_re_memos'] (verified). No memos were posted, replied to or closed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Toggle RL access with the pymongo script /tmp/rl.py, using a JSON card_access argument or 'show'. Staff login: /login → signin-choice-staff. Resident login: signin-choice-resident. The resident detail memo tile is [data-testid=resident-card-memos]. Danny Harris 4d12bc20-bfca-4642-9f1a-5266ddd7ebd3 has an open memo; inspect it only."
+}
