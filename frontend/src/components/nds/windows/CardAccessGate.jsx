@@ -5,7 +5,7 @@ import { useNexOs } from "@/lib/nexOs";
 import { isSuperAdminUser } from "@/lib/placement";
 
 const SKIP_KINDS = new Set(["open_module", "quickForms", "quickEdit", "cardConfig", "step_coaching"]);
-const WRITE_RE = /^\s*(\+|save|add|new|create|delete|remove|post|submit|void|verify|approve|reject|sign|upload|edit|move|pay|record|assign|unassign|archive|unarchive|mark|flag|send|apply|confirm|book|restore|issue|reset|correct|defer|hand out|update|import|publish|schedule|reschedule|cancel event|check in)\b/i;
+const WRITE_RE = /^\s*(\+|save|add|new|create|delete|remove|post|submit|void|verify|approve|reject|sign|upload|edit|move|pay|record|assign|unassign|archive|unarchive|mark|flag|send|apply|confirm|book|restore|issue|reset|correct|defer|hand out|update|import|publish|schedule|reschedule|cancel event|check in|start)\b/i;
 
 /** Highest level the user has on any card that opens this window kind: "edit" | "view" | "none" | null (no gate). */
 export function levelForKind(user, schema, kind) {

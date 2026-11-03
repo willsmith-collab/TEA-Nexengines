@@ -190,6 +190,7 @@ async def seed_leadership(db) -> None:
 PARTNER_BLOCKED = ("/api/console", "/api/cv/admin", "/api/admin", "/api/roles", "/api/people", "/api/re/sa/", "/api/re/mistakes", "/api/fin",
                    "/api/lp/admin", "/api/problems", "/api/re/intake", "/api/re/properties", "/api/sch/audit")
 PARTNER_READ_OK = ("/api/admin/ops/cards", "/api/admin/ops/layout", "/api/admin/ops/forms", "/api/admin/ops/counters")
+LEADER_FIN_READ = ("/api/fin/residents/", "/api/fin/paychecks", "/api/fin/expected-paychecks", "/api/fin/savings/requests")
 UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
@@ -233,6 +234,8 @@ def partner_path_ok(path: str, user: dict, method: str = "GET") -> bool:
         return True
     if user.get("partner_type") == "resident_leader" and path.startswith(("/api/re/intake", "/api/re/properties")):
         return True  # Resident Leaders work these like staff; the card matrix decides
+    if user.get("partner_type") == "resident_leader" and method == "GET" and path.startswith(LEADER_FIN_READ):
+        return True  # a resident's money, read-only, the same way staff see it from the Resident card
     cards = user.get("visible_cards")
     if path.startswith("/api/fin") and (cards is None or any(c.startswith("cap_fin") or c.startswith("sys_admin_finance_") for c in cards)):
         return True

@@ -37,7 +37,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/re/residents/{rid}/service-value")
     async def resident(rid: str, user=Depends(get_user)):
-        if user.get("role") == "partner_user":
+        if user.get("role") == "partner_user" and user.get("partner_type") != "resident_leader":
             from resident_engine.access import partner_resident  # noqa: PLC0415
             await partner_resident(db, user, rid, "view_resident_pillar")
         elif user.get("role") == "resident":

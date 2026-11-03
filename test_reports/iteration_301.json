@@ -1,0 +1,41 @@
+{
+  "summary": "Tested Resident Leader (RL) card permissions (View vs Edit) on the backend and the frontend. Backend: 9/9 pytest pass (tests/test_rl_card_permissions.py). RL with View can GET resident detail, /cards, memos list, compose-info and documents. POST /re/memos, PATCH /memos/{id}/archive and POST /memos/{id}/replies return 403 'Read only on this card'. The RL's own file returns 404 with both View and Edit. /api/console and /api/fin return 403. With Edit, the RL created a memo on TEST_VendorWorker (201, no SMS sent); the memo was then deleted. Partner desk limits and plain staff are unchanged. UI: the RL signs in at /login (Resident choice) and lands on /admin with two cards. In Campus Resident, clicking a resident opens the detail with every staff tab and no Archive tab. Profile, Notes, Memo Board (read-only note), Documents, Check-ins, Calendar, Phase, Vocation, Roadmap, Life Skills, Reviews and GED all load with no errors. With Edit, the Memo Board card shows the compose form, Post enabled, Reply and Close, and no read-only banner. Three issues found: the Impact tab shows an error, the Financial tab shows $0.00 for everything because all /api/fin calls are 403, and the Memo Board card shows the compose, Reply and Close controls to View-only users.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/re/residents/{rid}/service-value (finance_engine/service_value.py:40)", "issue": "Returns 403 'Your partner access doesn't include this' for RL. It checks user.role == 'partner_user' instead of desk_partner(user), so the RL falls into partner_resident(...,'view_resident_pillar') with partner_permissions []. Plain staff with cap_00 view get 200. The RL's Impact tab shows this error text, which is the same class of bug as the original report.", "priority": "HIGH"},
+      {"endpoint": "GET /api/fin/residents/{rid}/balances, /legacy, /ledger, /reconcile, /api/fin/paychecks, /expected-paychecks, /savings/requests", "issue": "All return 403 'Not available for partner accounts' for RL (roles.partner_path_ok blocks /api/fin unless the RL has a finance card). Plain staff with only cap_00 view get 200 on /api/fin/residents/{rid}/balances. The RL's Financial tab still renders but shows $0.00 for every balance. That is misleading: the card summary for the same resident says LINE OF CREDIT $1,200. Either allow RL resident-scoped /api/fin reads the same way staff get them via cap_00, or hide the Financial tab or show a 'no access' state.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/par/memos/unread-count, /api/par/memos?resident_id=", "issue": "Polled on the desk and in MemoBoardTab (ResidentPartnerMemos) for the RL and for plain staff without cap_par_06. Repeated 403s in the console."},
+      {"endpoint": "roles.apply_leader_desk _RES_IDS cache", "issue": "allowed_resident_ids is a list of every resident id, cached for 60s. A resident created in the last 60s returns 404 for the RL, and the list is O(N) on every request. Consider a 'not self' scope instead of a full id list."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ReMemosContent.jsx (Memo Board card)", "issue": "Renders <MemoBoardTab manage /> unconditionally, so a View-only RL sees the full compose form (Subject, Body, Talk, Fix wording, 'Also text the resident'). CardAccessGate disables only 'Post memo'. 'Reply', 'Close memo' and 'Close it' stay enabled because WRITE_RE doesn't match 'Reply' or 'Close'. The backend correctly returns 403, but the requirement said no compose or manage controls with View. Fix: manage={levelForKind(...)==='edit'} or canEditCard(user,'cap_re_memos'), and add reply/close to the guard.", "selector": "[data-testid=memo-post-form], [data-testid^=memo-reply-open-], [data-testid^=memo-close-]", "priority": "MEDIUM"},
+      {"component": "ImpactTab in ResidentDetail (RL)", "issue": "Shows the red text 'Your partner access doesn't include this' (backend service-value bug above).", "selector": "[data-testid=resident-card-impact]", "priority": "HIGH"},
+      {"component": "Campus Resident roster (View)", "issue": "The 'Start session' buttons are enabled for View-only users because WRITE_RE doesn't include 'start'. Not clicked; this is probably a write.", "selector": "[data-testid^=start-session-]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "RL Financial tab", "issue": "15 x 403 on /api/fin/* and the tab silently shows $0.00 balances", "affected_selectors": ["[data-testid=resident-card-financial]"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_rl_card_permissions.py", "/app/test_reports/pytest/pytest_rl_cards.xml"],
+  "action_items": [
+    "finance_engine/service_value.py: use desk_partner(user) instead of role=='partner_user' so the RL Impact tab loads like staff",
+    "Decide RL Financial tab behaviour: allow resident-scoped /api/fin GETs for RL with cap_00 (same as staff), or hide the tab or show a no-access message instead of $0.00",
+    "ReMemosContent: pass manage only when the user has Edit on cap_re_memos (or SA); hide Reply and Close for View",
+    "Optional: add 'reply', 'close' and 'start' to CardAccessGate WRITE_RE; stop polling /api/par/memos when the user lacks cap_par_06"
+  ],
+  "critical_code_review_comments": [
+    "69 remaining user.role=='partner_user' checks across the backend (e.g. service_value.py, welcome_video.py, lifepass_money.py, resident_contacts NO_ACCESS) don't use desk_partner(), so RLs get partner treatment there. Audit the ones reachable from the resident-file tabs.",
+    "MemoBoardTab leaderEdit treats Edit on cap_00 as memo-edit even when cap_re_memos is View. The backend rule for /api/re/memos accepts cap_re_memos or RES cards, so it is consistent, but confirm this is intended."
+  ],
+  "updated_files": ["/app/backend/tests/test_rl_card_permissions.py"],
+  "success_rate": {"backend": "100% of the 9 pytest tests pass; service-value and /api/fin parity gaps found by manual probes", "frontend": "~80% (core RL detail, memos tab and Edit controls work; Impact error, Financial zeros and Memo card View controls fail)"},
+  "seed_data_creation": "None kept. A temporary TEST memo on TEST_VendorWorker was deleted by id. Temporary TEST_RLReg/TEST_RLRegUI partners, their users and their assignments were deleted. No memos were posted to real residents; 'Close it' on Danny Harris's memo was not clicked.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "RL card_access was restored to {cap_00:'view', cap_re_memos:'view'} with visible_cards ['cap_00','cap_re_memos'] (verified in the DB). The RL UI login is /login → signin-choice-resident → phone + PIN, and lands on /admin. Open cards via nds-cap-pop-cap_00 and nds-cap-pop-cap_re_memos. Resident rows: campus-resident-row-{id}; tabs: resident-card-{tab}; Memo picker: re-memos-picker-row-{id}. Safe write target: TEST_VendorWorker 5ce83c84-1d8b-4ac1-9df5-59031d1645f6 (no phone). For a partner desk UI, mint a JWT for a par-{id} user and set localStorage nex_token; remove the [data-testid=partner-welcome] overlay first."
+}
