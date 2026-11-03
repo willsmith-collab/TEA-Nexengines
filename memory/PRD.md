@@ -1286,3 +1286,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - SA-only Login As button on Partners and Contract Vendors rows (staff + partners keep read-only Preview). Opens new tab, full acting session, no time limit; banner "Logged in as [Name] — Exit".
 - sys_login_as sessions; partner JWT claim las; vendor cv_session.login_as. Every write audited as login_as_action "Done by SA as Name"; start/exit audited. Exit/sign-out ends server session.
 - Tested iterations 305-306.
+
+## 2026-11 Undo Replenish (NOT deployed)
+- Super admin "Undo replenish" on Petty Cash drawer register rows: POST /api/fin/cash/petty/replenish/{ref}/undo archives both rows (drawer + ...1403), restores both balances, recomputes balance_after, audits petty_replenish_undone. Blocked if drawer holds less than the amount.
+- Also removed the all-accounts savings sub-line (deployed).

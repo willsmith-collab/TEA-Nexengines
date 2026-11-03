@@ -27,7 +27,7 @@ const SplitSample = ({ gross }) => {
   );
 };
 
-const Register = ({ title, data, testid }) => (
+const Register = ({ title, data, testid, onUndo }) => (
   <div data-testid={testid}>
     <div className="flex justify-between items-baseline mb-1">
       <span className="mono-label">{title}{data?.account?.opening_balance?.locked && <span className="text-emerald-400 normal-case tracking-normal ml-2" data-testid={`${testid}-opening-locked`}>· opening {fmtUsd(data.account.opening_balance.amount)} locked {data.account.opening_balance.as_of}</span>}</span>
@@ -38,7 +38,11 @@ const Register = ({ title, data, testid }) => (
       {(data?.rows || []).map((x) => (
         <div key={x.id} className="flex justify-between gap-3 px-3 py-2 border-b border-nex-border/30 text-xs">
           <span><span className="text-nex-muted">{x.date}</span> · {KIND[x.kind] || x.kind.replace(/_/g, " ")}<span className="text-nex-muted block">{x.memo}</span></span>
-          <span className={`tabular-nums shrink-0 ${x.amount < 0 ? "text-red-300" : "text-emerald-300"}`}>{fmtUsd(x.amount)}<span className="text-nex-muted block text-right">{fmtUsd(x.balance_after)}</span></span>
+          <span className="flex items-start gap-2 shrink-0">
+            {onUndo && x.kind === "petty_replenish" && x.amount > 0 && <button type="button" onClick={() => onUndo(x)} data-testid={`petty-undo-replenish-${x.ref}`}
+              className="px-2 py-0.5 text-[10px] font-mono uppercase border border-red-400/40 text-red-300 hover:bg-red-500/10 transition-colors rounded-sm">Undo replenish</button>}
+            <span className={`tabular-nums ${x.amount < 0 ? "text-red-300" : "text-emerald-300"}`}>{fmtUsd(x.amount)}<span className="text-nex-muted block text-right">{fmtUsd(x.balance_after)}</span></span>
+          </span>
         </div>
       ))}
     </div>
@@ -75,6 +79,10 @@ export const CashLedgerCard = ({ onChange }) => {
     try { const r = await apiClient.post(path, {}); toast.success(msg(r.data)); load(); onChange?.(); }
     catch (e) { toast.error(formatApiError(e)); } finally { setBusy(false); }
   };
+  const undo = (x) => {
+    if (!window.confirm(`Undo the ${fmtUsd(x.amount)} replenishment from ${x.date}? It comes off the drawer, goes back to ...1403, and is logged as undone by you.`)) return;
+    act(`/fin/cash/petty/replenish/${x.ref}/undo`, (d) => `Replenishment undone · ${fmtUsd(d.amount)} back to ...1403`);
+  };
   const short = petty?.account ? Math.max((petty.account.imprest || 2000) - petty.account.balance, 0) : 0;
 
   return (
@@ -98,7 +106,7 @@ export const CashLedgerCard = ({ onChange }) => {
       <div className="grid lg:grid-cols-3 gap-5">
         <Register title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" />
         {cz && <Register title={`${cz.account.nickname} ...${cz.account.last4} · ${cz.account.legal_name || "legacy"}`} data={cz} testid="register-citizens" />}
-        <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" />
+        <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" onUndo={user?.role === "super_admin" && !user?.preview_by && !user?.login_as_by ? undo : null} />
       </div>
       <div className="mt-5">
         <div className="mono-label mb-2 flex items-center gap-2"><Calculator size={13} /> Paycheck split · Prorated Safety Floor (under $428.57 → 35% Rent · 35% PACT Fee · 30% resident)</div>

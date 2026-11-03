@@ -195,6 +195,16 @@ async def savings_held(db) -> dict:
             "all_total": r2(sum(p["s"] for p in held)), "residents": len(held), "account_id": OPERATING}
 
 
+async def rebalance(db, acct: str) -> None:
+    """Re-run the running balance so each visible row's balance_after is right again."""
+    run, rows = 0.0, await db[REG].find({"account_id": acct, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "amount": 1, "kind": 1}).sort("at", 1).to_list(5000)
+    for y in rows:
+        run = r2(y["amount"] if y["kind"] in ("opening_balance", "opening_deposit") else run + y["amount"])
+        await db[REG].update_one({"id": y["id"]}, {"$set": {"balance_after": run}})
+    b = await db.bank_accounts.find_one({"id": acct}, {"_id": 0, "balance": 1})
+    await db.bank_accounts.update_one({"id": acct}, {"$set": {"balance": r2(b["balance"])}})
+
+
 async def move_floats_to_petty(db) -> int:
     """Payday floats are fronted from the Petty Cash drawer: move any float (or its reversal) still on ...1403 and fix both balances."""
     q = {"account_id": OPERATING, "archived": {"$ne": True}, "$or": [{"kind": {"$in": ["payroll_float", "payroll_float_reversal"]}}, {"memo": {"$regex": "^Payday float", "$options": "i"}}]}
@@ -209,13 +219,8 @@ async def move_floats_to_petty(db) -> int:
         await db[REG].update_one({"id": x["id"]}, {"$set": {"account_id": PETTY, "account": petty["nickname"], "key": key, "moved_from": OPERATING, "moved_at": _now()}})
         await db.bank_accounts.update_one({"id": OPERATING}, {"$inc": {"balance": -x["amount"]}})
         await db.bank_accounts.update_one({"id": PETTY}, {"$inc": {"balance": x["amount"]}})
-    for acct in (OPERATING, PETTY):  # re-run the running balance so each row's balance_after is right again
-        run, rows2 = 0.0, await db[REG].find({"account_id": acct, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "amount": 1, "kind": 1}).sort("at", 1).to_list(5000)
-        for y in rows2:
-            run = r2(y["amount"] if y["kind"] in ("opening_balance", "opening_deposit") else run + y["amount"])
-            await db[REG].update_one({"id": y["id"]}, {"$set": {"balance_after": run}})
-        b = await db.bank_accounts.find_one({"id": acct}, {"_id": 0, "balance": 1})
-        await db.bank_accounts.update_one({"id": acct}, {"$set": {"balance": r2(b["balance"])}})
+    for acct in (OPERATING, PETTY):
+        await rebalance(db, acct)
     await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "action": "payday_float_moved", "actor": "system", "at": _now(), "target_kind": "bank_account", "target_id": OPERATING,
                                            "target_label": "Payday floats → Petty Cash Clearing", "changes": {"moved": [{"id": x["id"], "date": x["date"], "amount": x["amount"], "memo": x["memo"]} for x in rows]}})
     return len(rows)
@@ -268,5 +273,31 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail=f"Replenishing more than ${short:,.2f} would put the drawer over its $2,000.00 float")
         rows = await transfer(db, OPERATING, PETTY, amount, "petty_replenish", str(uuid.uuid4()), f"Petty Cash replenished from TEA-First Reliance ...1403 · ${amount:,.2f}", user.get("email"))
         return {"amount": amount, "rows": rows}
+
+    @r.post("/petty/replenish/{ref}/undo")
+    async def undo_replenish(ref: str, user=Depends(get_user)):
+        """Super admin: reverse a replenishment recorded by mistake. Both rows are removed from the registers and both balances go back."""
+        if user.get("role") != "super_admin" or user.get("preview_by") or user.get("login_as_by"):
+            raise HTTPException(status_code=403, detail="Only a super admin can undo a replenishment")
+        rows = await db[REG].find({"kind": "petty_replenish", "ref": ref, "archived": {"$ne": True}}, {"_id": 0}).to_list(5)
+        into = next((x for x in rows if x["account_id"] == PETTY), None)
+        if not into:
+            raise HTTPException(status_code=404, detail="Replenishment not found or already undone")
+        petty = await db.bank_accounts.find_one({"id": PETTY}, {"_id": 0, "balance": 1})
+        if petty["balance"] < into["amount"] - 0.005:
+            raise HTTPException(status_code=409, detail=f"The drawer only holds ${petty['balance']:,.2f} — less than the ${into['amount']:,.2f} replenishment, so it can't be undone")
+        ts, who = _now(), {"id": user.get("id"), "email": user.get("email"), "name": user.get("name")}
+        claimed = await db[REG].update_many({"kind": "petty_replenish", "ref": ref, "archived": {"$ne": True}},
+                                            {"$set": {"archived": True, "archived_at": ts, "archive_reason": "Replenishment undone", "undone_by": who}})
+        if claimed.modified_count != len(rows):
+            raise HTTPException(status_code=409, detail="This replenishment changed — reload and try again")
+        for x in rows:
+            await db.bank_accounts.update_one({"id": x["account_id"]}, {"$inc": {"balance": -x["amount"]}, "$set": {"updated_at": ts}})
+        for acct in {x["account_id"] for x in rows}:
+            await rebalance(db, acct)
+        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": ts, "actor": who, "target_kind": "bank_account", "target_id": PETTY,
+                                               "target_label": "Petty Cash Clearing Drawer", "action": "petty_replenish_undone",
+                                               "changes": {"ref": ref, "amount": into["amount"], "date": into["date"], "memo": into["memo"], "rows": [x["id"] for x in rows]}})
+        return {"amount": into["amount"], "undone": len(rows)}
 
     return r
