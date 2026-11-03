@@ -148,3 +148,63 @@ class TestRegression:
             db.users.delete_one({"id": uid})
             db.par_assignments.delete_one({"id": f"TEST_{pid}"})
             db.par_partners.delete_one({"id": pid})
+
+
+# Iteration 302 retest: service-value (Impact tab) and RL read-only /api/fin parity with staff
+class TestRLFinAndImpact:
+    def test_service_value_rl(self):
+        h = rl_headers()
+        rid = any_real_resident(h)["id"]
+        r = requests.get(f"{API}/re/residents/{rid}/service-value", headers=h)
+        assert r.status_code == 200, r.text
+        assert "rates" in r.json() and "pillars" in r.json()
+        # own file still blocked
+        assert requests.get(f"{API}/re/residents/{LEADER}/service-value", headers=h).status_code in (403, 404)
+
+    def test_fin_reads_rl(self):
+        h = rl_headers()
+        rid = any_real_resident(h)["id"]
+        for p, params in [(f"/fin/residents/{rid}/balances", None), (f"/fin/residents/{rid}/ledger", None),
+                          (f"/fin/residents/{rid}/legacy", None), (f"/fin/residents/{rid}/reconcile", None),
+                          ("/fin/paychecks", {"resident_id": rid}), ("/fin/savings/requests", {"resident_id": rid})]:
+            r = requests.get(f"{API}{p}", headers=h, params=params)
+            print(p, r.status_code, r.text[:120])
+            assert r.status_code == 200, (p, r.text)
+
+    def test_fin_balances_match_staff(self):
+        h = rl_headers()
+        rid = any_real_resident(h)["id"]
+        sh = {"Authorization": f"Bearer {sign_in('test.staffdocs@theexchangealliance.org', '975310')['token']}"}
+        a = requests.get(f"{API}/fin/residents/{rid}/balances", headers=h)
+        b = requests.get(f"{API}/fin/residents/{rid}/balances", headers=sh)
+        assert a.status_code == b.status_code == 200
+        assert a.json() == b.json()
+
+    def test_expected_paychecks_same_as_staff(self):
+        h = rl_headers()
+        sh = {"Authorization": f"Bearer {sign_in('test.staffdocs@theexchangealliance.org', '975310')['token']}"}
+        a = requests.get(f"{API}/fin/expected-paychecks", headers=h)
+        b = requests.get(f"{API}/fin/expected-paychecks", headers=sh)
+        print("expected", a.status_code, a.text[:100], b.status_code, b.text[:100])
+        assert a.status_code == b.status_code
+
+    def test_fin_own_file_blocked(self):
+        r = requests.get(f"{API}/fin/residents/{LEADER}/balances", headers=rl_headers())
+        print("own fin", r.status_code, r.text[:100])
+        assert r.status_code in (403, 404)
+
+    def test_fin_writes_blocked(self):
+        h = rl_headers()
+        rid = any_real_resident(h)["id"]
+        for m, p in [("post", "/fin/paychecks"), ("post", "/fin/savings/requests"), ("post", "/fin/transactions")]:
+            r = getattr(requests, m)(f"{API}{p}", headers=h, json={"resident_id": SAFE_RES, "amount": 1})
+            print(m, p, r.status_code, r.text[:100])
+            assert r.status_code == 403, (p, r.status_code)
+        assert requests.get(f"{API}/fin/transactions", headers=h).status_code == 403
+
+    def test_memo_reply_and_archive_view_blocked(self):
+        h = rl_headers()
+        r1 = requests.post(f"{API}/re/memos/nonexistent-id/replies", headers=h, json={"body": "TEST_x", "send_text": False})
+        r2 = requests.patch(f"{API}/re/memos/nonexistent-id/archive", headers=h, json={"reason": "TEST_x"})
+        print(r1.status_code, r1.text[:80], r2.status_code, r2.text[:80])
+        assert r1.status_code == 403 and r2.status_code == 403

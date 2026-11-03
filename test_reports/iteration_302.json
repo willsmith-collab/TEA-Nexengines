@@ -1,0 +1,36 @@
+{
+  "summary": "Retest of the iteration-301 RL card-permission fixes. Backend: 16/16 pytest pass (test_rl_card_permissions.py extended with 7 tests). (a) PASS: service-value returns 200 for RL, the Impact tab renders and the RL's own file is blocked. (b) PASS: RL GETs on /fin/residents/{rid}/balances, ledger, legacy and reconcile, /fin/paychecks and /fin/savings/requests return 200, and balances are identical to plain staff. The Financial tab shows real data (Line of credit $1,200, 1 paycheck, 20 ledger entries). RL POSTs to /fin/paychecks, /fin/savings/requests and /fin/transactions return 403. GET /fin/transactions returns 403. GET /fin/expected-paychecks returns the same status as staff. The RL's own /fin file returns 404. (c) PASS for View: the Memo Board card shows the read-only note, no compose form and no Reply/Close. With Edit on cap_re_memos: compose, Reply and Close are present and enabled, with no read-only banner. MISMATCH with Edit on cap_00 only (cap_re_memos View): the UI shows compose, Reply and Close under a 'Read only' banner, but the backend rejects the post with 403 'Read only on this card'. (d) FAIL: the Start session buttons (44/44) are still enabled for View-only RL. Clicking one opens the Sit-Down Session window, which shows 'You don't have access to this card' (no write possible). Regression: the RL still opens the resident detail with every tab except Archive, the RL's own file returns 404, plain staff and partner desk limits are unchanged.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/re/memos (card_access.py ROUTES _r(r'^/api/re/memos', ['cap_re_memos', *RES]))", "issue": "_r() uses cards[:1] for writes, so memo writes need Edit on cap_re_memos only. Edit on cap_00 does not count. The frontend (ReMemosContent manage=[cap_re_memos, cap_00].some(canEditCard) and MemoBoardTab leaderEdit) treats cap_00 Edit as memo-edit. Result: an RL with cap_00 Edit and cap_re_memos View sees the compose, Reply and Close controls, and posting returns 403. Make the two sides agree: either write=['cap_re_memos', 'cap_00'] in the backend rule, or check only cap_re_memos in the frontend."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "StartSessionButton.jsx in the Campus Resident roster and the resident header (View-only)", "issue": "Still enabled. RCA: StartSessionButton renders a <span role='button'>, and the CardAccessGate useReadOnlyGuard sweep only queries 'button, input[type=submit]'. Adding 'start' to WRITE_RE has no effect, and setting .disabled on a span does nothing anyway. Fix: in StartSessionButton, use useWindowLevel or canEditCard(user,'cap_00') and hide it or render it aria-disabled with no onClick. Or extend the guard to [role=button] and set aria-disabled plus pointer-events:none. The session window it opens shows 'You don't have access to this card' (re/checkins 403), so this is a UX issue only, not a data leak.", "selector": "[data-testid^=start-session-]", "priority": "LOW"},
+      {"component": "ReMemosContent / MemoBoardTab with cap_00 Edit + cap_re_memos View", "issue": "The 'Read only' banner and the compose, Reply and Close controls show together, and Post fails with 403 (see backend minor).", "selector": "[data-testid=memo-post-form], [data-testid=card-access-readonly-banner]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Memo Board card (View)", "issues": ["The read-only note says 'post and reply on the Memo Board card' while the user is already on the Memo Board card. The wording is confusing in this context."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_rl_card_permissions.py", "/app/test_reports/pytest/pytest_rl_cards.xml"],
+  "action_items": [
+    "StartSessionButton: gate on card level (cap_00 edit or staff equivalent); the span[role=button] is not covered by the CardAccessGate sweep",
+    "Align memo-edit rule: backend card_access /api/re/memos write cards (currently cap_re_memos only) vs frontend ReMemosContent/MemoBoardTab (cap_re_memos OR cap_00)",
+    "Optional: adjust memo-readonly-note copy when rendered inside the Memo Board card"
+  ],
+  "critical_code_review_comments": [
+    "card_access._r writes default to cards[:1]. Any frontend check that treats the RES (cap_00) fallback as write-capable will drift from the backend. Audit the other routes (case-notes, conduct, intake) for the same frontend/backend mismatch.",
+    "LEADER_FIN_READ includes /api/fin/expected-paychecks, but the endpoint still returns 403 'Finance access needed' because of its own route-level check (same as staff, so acceptable). The prefix entry is dead code.",
+    "The PostMemo 'Also text the resident' checkbox is checked by default. A real SMS is one click away once SMS is configured; consider defaulting it to off."
+  ],
+  "updated_files": ["/app/backend/tests/test_rl_card_permissions.py"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "~80% ((a), (b) and the (c) View/cap_re_memos-Edit cases pass; (d) fails; the (c) cap_00-only Edit case mismatches)"},
+  "seed_data_creation": "None kept. Temporary TEST_RL memos on TEST_VendorWorker (no phone) were deleted by id. No memos were posted to real residents; Danny Harris's memo was only inspected. A temporary TEST_RLReg partner, user and assignment were deleted. RL card_access was restored to {cap_00:'view', cap_re_memos:'view'} with visible_cards ['cap_00','cap_re_memos'] (verified in the DB).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run pytest with REACT_APP_BACKEND_URL exported from frontend/.env and -n0. RL UI login: /login → signin-choice-resident → signin-identifier/signin-pin. Cards: nds-cap-pop-cap_00 and nds-cap-pop-cap_re_memos. Memo picker row: re-memos-picker-row-{rid}. Danny Harris 4d12bc20-bfca-4642-9f1a-5266ddd7ebd3 has open memo 43096d2a-e0ee-494c-b38e-e7abf1f3b453 (inspect only, never click). The browser automation sandbox has no pymongo, so toggle RL access with a bash script between runs."
+}

@@ -17,7 +17,7 @@ export default function ReMemosContent({ win }) {
         <>
           <button type="button" onClick={() => setRes(null)} data-testid="re-memos-back" className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.22em] uppercase text-nex-gold"><ArrowLeft className="h-3.5 w-3.5" /> Residents</button>
           <h3 data-testid="re-memos-resident" className="text-lg font-semibold text-nex-silver">{res.first_name} {res.last_name}</h3>
-          <MemoBoardTab key={res.id} resident={res} manage={["cap_re_memos", "cap_00"].some((c) => canEditCard(user, c))} />
+          <MemoBoardTab key={res.id} resident={res} manage={canEditCard(user, "cap_re_memos")} />
         </>
       ) : <ResidentPicker prefKey="memos" onPick={setRes} testid="re-memos-picker" />}
     </div>

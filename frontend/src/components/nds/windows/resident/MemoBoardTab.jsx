@@ -74,7 +74,7 @@ const Memo = ({ m, manage, info, onDone }) => {
 
 export default function MemoBoardTab({ resident, manage: manageProp, onChanged }) {
   const { user } = useAuth();
-  const leaderEdit = user?.role_title === "Resident Leader" && ["cap_re_memos", "cap_00"].some((c) => user?.card_access?.[c] === "edit");
+  const leaderEdit = user?.role_title === "Resident Leader" && user?.card_access?.cap_re_memos === "edit";
   const manage = manageProp ?? (leaderEdit || (user?.role !== "partner_user" && user?.role !== "resident"));
   const [memos, setMemos] = useState(null);
   const [archived, setArchived] = useState(false);
@@ -87,7 +87,7 @@ export default function MemoBoardTab({ resident, manage: manageProp, onChanged }
   return (
     <div data-testid="memo-board" className="space-y-3">
       {manage ? <PostMemo rid={resident.id} sms={info?.sms} onDone={done} />
-        : <p data-testid="memo-readonly-note" className="text-[11px] text-nex-muted">Read-only · post and reply on the Memo Board card · memos from the old platform are in Notes → Memo</p>}
+        : <p data-testid="memo-readonly-note" className="text-[11px] text-nex-muted">Read-only · you can view memos but not post or reply · memos from the old platform are in Notes → Memo</p>}
       {manage && <ResidentPartnerMemos rid={resident.id} />}
       <ErrorLine testId="memo-error">{error}</ErrorLine>
       <label className="text-[11px] text-nex-muted inline-flex items-center gap-1.5"><input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} data-testid="memo-show-archived" /> Show closed</label>

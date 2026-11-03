@@ -1,11 +1,16 @@
 import React from "react";
 import { MessagesSquare } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
+import { useAuth } from "@/lib/auth";
+import { canEditCard } from "@/lib/placement";
+
+const SESSION_CARDS = ["cap_re_checkin", "cap_pillar_board", "cap_p1", "cap_p2", "cap_p3", "cap_p4"];
 
 /** Opens the Sit-Down Session for one resident: conversation, every fix, then submit the weekly check-in. */
 export function StartSessionButton({ residentId, name, className = "", onOpened }) {
   const { openWindow } = useFloatingWindows();
-  if (!residentId) return null;
+  const { user } = useAuth();
+  if (!residentId || !SESSION_CARDS.some((c) => canEditCard(user, c))) return null;
   const open = (e) => {
     e.stopPropagation();
     e.preventDefault();
