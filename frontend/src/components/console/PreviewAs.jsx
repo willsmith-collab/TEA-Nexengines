@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Eye, Loader2, LogIn, Phone, X } from "lucide-react";
 import { toast } from "sonner";
-import { PREVIEW_KEY, apiClient, exitPreview, formatApiError, useAuth } from "@/lib/auth";
+import { PREVIEW_KEY, apiClient, exitLoginAs, exitPreview, formatApiError, useAuth } from "@/lib/auth";
 import { VENDOR_IMP_KEY } from "@/lib/vendorApi";
 import { Btn } from "@/components/console/kit";
 
@@ -55,10 +55,7 @@ export function VendorLoginAsStart() {
   return <div className="min-h-screen bg-[#0B0F19] grid place-items-center text-white/60 text-sm" data-testid="vendor-login-as-start">Opening vendor portal…</div>;
 }
 
-/** Ends a Login As session on the server (called with that session's own token). */
-export const exitLoginAs = async (token) => {
-  try { await apiClient.post("/access/login-as/exit", null, { headers: { Authorization: `Bearer ${token}` } }); } catch { /* the tab closes either way */ }
-};
+export { exitLoginAs };
 
 export const LoginAsBar = ({ name, onExit }) => (
   <div className="sticky top-0 z-[100] w-full bg-[#d4a017] text-black px-4 py-2 flex flex-wrap items-center gap-3 text-sm" data-testid="login-as-banner">

@@ -82,8 +82,8 @@ export const AuthProvider = ({ children }) => {
     setUser(u);
   };
 
-  const logout = () => {
-    if (sessionStorage.getItem(PREVIEW_KEY)) { exitPreview(); return; }
+  const logout = async () => {
+    if (sessionStorage.getItem(PREVIEW_KEY)) { if (user?.login_as_by) await exitLoginAs(sessionStorage.getItem(PREVIEW_KEY)); exitPreview(); return; }
     localStorage.removeItem(TOKEN_KEY);
     setUser(null);
   };
@@ -92,6 +92,12 @@ export const AuthProvider = ({ children }) => {
 };
 
 export const useAuth = () => useContext(AuthCtx);
+
+/** Ends a super admin's Login As session on the server, using that session's own token (never the desk interceptor's). */
+export const exitLoginAs = async (token) => {
+  if (!token) return;
+  try { await axios.post(`${API}/access/login-as/exit`, null, { headers: { Authorization: `Bearer ${token}` } }); } catch { /* the tab closes either way */ }
+};
 
 /** Leave a "view as" preview: this tab closes (or falls back to your own desktop). Your real session is untouched. */
 export const exitPreview = () => {

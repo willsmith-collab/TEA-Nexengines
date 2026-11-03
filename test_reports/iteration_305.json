@@ -1,0 +1,41 @@
+{
+  "summary": "Tested super admin Login As for partners and contract vendors on both backend and frontend. Backend: wrote 18 pytest tests and all 18 pass. They cover starting a session, who is allowed (403/401/404/422), blocking a Login As from inside another Login As, /auth/me and /cv/portal/me returning login_as_by, partner writes working while partner path limits still apply, the audit entries (login_as_start, login_as_action with 'Done by .. as ..', login_as_exit), exit then 401, and regressions (Preview stays read-only, a real vendor login is unaffected). Frontend: the Partners tab and Contract Vendors tab show the Login As buttons, the confirm dialog appears, a new tab opens with the gold 'Logged in as <Name>' banner, the super admin's original tab stays signed in, staff Preview still works, and /vendor/login renders. Found 2 real bugs: (1) vendor Exit / Sign out does NOT end the vendor session on the server; (2) for a partner who has never watched the welcome tour, the tour covers the Login As banner and its Exit button.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/access/login-as/partner/{id}", "issue": "No check on par_partners.status or desk_login. A token is issued for an inactive partner or one with desk_login=false, then every call returns 401 from apply_partner_desk. It should return 422 at start, the same way vendors do."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PartnerWelcomeGate (components/nds/partnerWelcome/PartnerWelcome.jsx) vs LoginAsBar", "issue": "When the partner has not seen the welcome tour (for example Will Smith, Heather Alexander, Andrew McDonald, who have never logged in), a full-screen narrated tour that cannot be closed (fixed inset-0, z-[200]) covers the Login As banner (z-[100]). The super admin cannot see the banner or click Exit; a Playwright click was intercepted by PartnerWelcome. Finishing the tour also sends POST /partner-welcome/seen as the partner, which marks it seen for the real person. Fix: skip PartnerWelcomeGate when user.login_as_by or user.preview_by is set, and/or raise the banner above z-200.", "selector": "[data-testid='partner-welcome'] covering [data-testid='login-as-exit']", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Vendor Login As → Exit / Sign out", "issue": "RCA: exitLoginAs() in PreviewAs.jsx posts through apiClient. The apiClient request interceptor (lib/auth.jsx) always overwrites cfg.headers.Authorization with getToken(). In the vendor tab that returns the super admin's localStorage nex_token, not the cv_ token. The server treats the call as a no-op, returns {ok:true}, and the cv_ Login As session is never ended (verified: the cv_ token still returns 200 on /cv/portal/me after Sign out, and no login_as_exit audit is written). With no time limit, the vendor session stays live forever. The partner tab is not affected because getToken() returns the same token from sessionStorage. Fix: call exit with plain axios (not apiClient), or change the interceptor so it only sets Authorization when none is already set.", "affected_selectors": ["[data-testid='login-as-exit']", "[data-testid='vendor-signout']"]},
+      {"flow": "Partner Login As → desk Sign out", "issue": "logout() in lib/auth.jsx (line 86) only calls exitPreview() when a sessionStorage token exists. It never calls /access/login-as/exit, so signing out from the desk menu during a partner Login As leaves the server session open with no exit audit. It should call exitLoginAs first when user.login_as_by is set."}
+    ],
+    "design_issues": [
+      {"screen": "/admin/users Partners tab", "issues": ["The action column overflows the table width; the 'Move to...' button is cut off at the right edge at 1920px now that Login As is added"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_login_as_iter305.py", "/app/test_reports/pytest/pytest_iter305.xml"],
+  "action_items": [
+    "HIGH: make exitLoginAs send the Login As token itself (use plain axios, or have the apiClient interceptor keep an Authorization header that is already set). Today vendor Exit and Sign out never end the server session.",
+    "HIGH: do not show PartnerWelcomeGate during Login As or Preview (user.login_as_by / user.preview_by), or put LoginAsBar above z-200; also make sure the super admin cannot mark the tour seen for the partner",
+    "MEDIUM: in desk logout(), call /access/login-as/exit when user.login_as_by is set",
+    "LOW: in Login As start, return 422 for a partner whose status is not active or whose desk_login is false",
+    "LOW: fix the Partners tab action column overflow"
+  ],
+  "critical_code_review_comments": [
+    "Login As partner JWT lasts 3650 days. It is revocable only through the sys_login_as session; acceptable, but there is no admin UI to list or force-end open Login As sessions (bug #1 already leaves some open)",
+    "audit_write runs for every write that carries request.state.login_as, including 403/422 responses. That is fine, but the endpoint does not confirm the session's super admin still has the super_admin role during the session",
+    "Starting a partner Login As calls partner_desk_user, which upserts users par-<id>. This is a side effect even if the session is never used (the existing Preview does the same)"
+  ],
+  "updated_files": ["/app/backend/tests/test_login_as_iter305.py"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "75% (partner and vendor tab open, banner and original-session checks pass; vendor Exit/Sign out does not end the session; partner Exit blocked by the welcome overlay)"},
+  "seed_data_creation": "Temporary TEST_ partners test-las-<uuid> (from pytest) and test-las-ui-0001 (UI), each with its desk user par-<id>: all removed. 3 Login As sessions left open by the UI bugs were ended by id in sys_login_as and cv_sessions. The TEST timesheet (notes TEST_login_as, week 2026-08-03) was deleted by id. Audit rows were left in place.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... pytest tests/test_login_as_iter305.py -n 0. To retest the UI, insert a TEST_ par_partners record (status active), sign in at /admin/login (choose Staff), go to /admin/users, open console-tab-partners / console-tab-vendors, click login-as-<kind>-<id> and accept the dialog. After vendor Exit, check that the cv_ token from sessionStorage 'tea_vendor_login_as' returns 401 on /api/cv/portal/me (today it returns 200). The partner welcome overlay testid is 'partner-welcome'.",
+  "rca of the issue": "Vendor exit: apiClient's interceptor overrides the explicit Authorization header with the super admin's localStorage token, because getToken() checks only sessionStorage nex_preview_token and then localStorage nex_token. Reproduce: Login As the vendor, click Sign out or Exit, then GET /api/cv/portal/me with the old cv_ token: it returns 200. Partner overlay: PartnerWelcomeGate shows a tour that cannot be closed, at z-200, whenever /partner-welcome reports seen=false; the Login As bar sits at z-100."
+}

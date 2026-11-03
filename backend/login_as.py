@@ -49,6 +49,8 @@ def build(db, get_user) -> APIRouter:
             p = await db.par_partners.find_one({"id": pid}, {"_id": 0, "pin_hash": 0})
             if not p:
                 raise HTTPException(status_code=404, detail="Partner not found")
+            if p.get("status") != "active" or p.get("desk_login") is False:
+                raise HTTPException(status_code=422, detail="This partner can't sign in to the desk right now")
             u = await partner_desk_user(db, p)
             if u.get("status") == "disabled" or u.get("role") == "super_admin":
                 raise HTTPException(status_code=422, detail="This account can't be signed into")
