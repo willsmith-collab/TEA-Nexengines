@@ -27,8 +27,7 @@ def rms(p, a, b):
 
 
 m = c.lufs(W / "music.mp3")
-duck = "+".join(f"between(t,{s - 5 - c.PAD:.2f},{s - 5 + c.dur(W / f'vo_{k}.mp3') + c.PAD:.2f})" for k, _, s in c.VO)
-run(["-i", str(W / "music.mp3")], [f"[0:a]volume='if(between(t,14,15),0,if({duck},{c.gain(c.MUSIC_UNDER_VOICE, m)},{c.gain(c.MUSIC_BETWEEN, m)}))':eval=frame,adelay=5000|5000,atrim=0:120.5[out]"], T / "music.wav")
+run(["-i", str(W / "music.mp3")], [f"[0:a]{c.MUSIC_CHAIN},volume='if({c.duck_expr(W)},{c.gain(c.MUSIC_UNDER_VOICE, m)},{c.gain(c.MUSIC_BETWEEN, m)})':eval=frame,atrim=0:120.5[out]"], T / "music.wav")
 ins, f, lab = [], [], []
 for i, (k, _, s) in enumerate(c.VO):
     ins += ["-i", str(W / f"vo_{k}.mp3")]
@@ -52,4 +51,7 @@ for k, _, s in c.VO:
     worst = min(worst, v - mu)
     print(f"{k:<10}{v:>9.1f}{mu:>9.1f}{v - mu:>6.1f}{fx:>8.1f}")
 print(f"music between lines (0:30-0:37): {rms(T / 'music.wav', 30, 37):.1f} dB · worst voice-over-music gap {worst:.1f} dB")
+sil = subprocess.run(["ffmpeg", "-nostdin", "-i", str(T / "music.wav"), "-af", "silencedetect=n=-60dB:d=0.2", "-f", "null", "-"], capture_output=True, text=True).stderr
+print("music gaps (silence > 0.2 s) start at:", re.findall(r"silence_start: ([\d.]+)", sil) or "none")
+print(f"music 0.3-1 s: {rms(T / 'music.wav', 0.3, 1.0):.1f} dB · 14-16 s: {rms(T / 'music.wav', 14, 16):.1f} dB · 18-21 s: {rms(T / 'music.wav', 18, 21):.1f} dB")
 print(f"final mix integrated loudness: {c.lufs(c.OUT / 'soundtrack.mp3'):.1f} LUFS")

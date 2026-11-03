@@ -17,7 +17,7 @@ SAMPLE = "If you fund systems, fund the one that works. The Exchange Alliance."
 _jobs: dict = {}
 
 
-MIX_V = 2  # bump when the commercial mix levels change: older custom-voice renders are rebuilt
+MIX_V = 3  # bump when the commercial mix levels change: older custom-voice renders are rebuilt
 
 
 def soundtrack_path(voice: str) -> str:

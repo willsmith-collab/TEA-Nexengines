@@ -1295,3 +1295,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Root cause: voiceover stems are ~-26 LUFS, music -12 LUFS; old fixed gains (VO x1.6, music x0.22 ducked) left voice only ~3 dB above music.
 - scripts/commercial_build.py mix() now sets gains from measured loudness: voice -16 LUFS, music -40 under voice (+0.35s pad) / -33 between lines, ambience -36, sfx -27. Verify with scripts/commercial_levels.py (voice 20-60 dB above music in every line).
 - media_voices MIX_V=2: custom-voice renders re-made on startup; default static soundtrack.mp3 re-mixed; player cache-bust v=voice-first.
+
+## 2026-11 Mission video: music from 0s + no stutter at ~15s (NOT deployed)
+- Mix: music no longer delayed 5s and no 1s pause; MUSIC_CHAIN skips the track silent lead-in (atrim 2.5s), atempo 0.95 to cover the 2 min, 0.3s fade-in. MIX_V=3.
+- Player: hit shake moved to an inner wrapper (it overrode the stage scale and made the frame jump); phone ring in "No answer" scene now continuous (no 0.25s holds).
+- Verified: music present from 0.3s, no gaps until natural end ~113s; voice 19-83 dB over music; audio/scene time advances smoothly 13.5-17.5s.

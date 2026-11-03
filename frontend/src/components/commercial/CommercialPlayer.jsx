@@ -30,8 +30,8 @@ export default function CommercialPlayer({ autoPlay = false, onEnded }) {
 
   useEffect(() => {
     const api = `${process.env.REACT_APP_BACKEND_URL}/api/public/commercial`;
-    fetch(api).then((r) => r.json()).then((d) => setSrc(d.custom ? `${api}/soundtrack.mp3?v=${d.voice}-m${d.mix}` : "/commercial/soundtrack.mp3?v=voice-first"))
-      .catch(() => setSrc("/commercial/soundtrack.mp3?v=voice-first"));
+    fetch(api).then((r) => r.json()).then((d) => setSrc(d.custom ? `${api}/soundtrack.mp3?v=${d.voice}-m${d.mix}` : "/commercial/soundtrack.mp3?v=music-from-start"))
+      .catch(() => setSrc("/commercial/soundtrack.mp3?v=music-from-start"));
   }, []);
 
   useEffect(() => {
@@ -52,8 +52,8 @@ export default function CommercialPlayer({ autoPlay = false, onEnded }) {
     <div ref={box} data-testid="commercial-player" className="relative w-full aspect-video overflow-hidden rounded-2xl bg-black select-none shadow-2xl shadow-[#D4AF37]/10 ring-1 ring-[#D4AF37]/30">
       {src && <audio ref={audio} src={src} preload="auto" muted={muted} onEnded={() => { setPlaying(false); onEnded?.(); }} data-testid="commercial-audio" />}
       <div className={`absolute inset-0 ${dark ? "bg-black" : "tea-cm-brandbg"}`} />
-      <div className={`absolute left-0 top-0 origin-top-left ${hit ? "tea-cm-shake" : ""}`} style={{ width: W, height: 720, transform: `scale(${k})`, "--cm-safe": `${Math.max(64, 52 / k)}px` }}>
-        {started && at(SCENES, t).map((s) => <MotionScene key={s.from} s={s} t={t} />)}
+      <div className="absolute left-0 top-0 origin-top-left" style={{ width: W, height: 720, transform: `scale(${k})`, "--cm-safe": `${Math.max(64, 52 / k)}px` }}>
+        <div className={`absolute inset-0 ${hit ? "tea-cm-shake" : ""}`}>{started && at(SCENES, t).map((s) => <MotionScene key={s.from} s={s} t={t} />)}</div>
       </div>
       {hit && <div className="absolute inset-0 bg-white/20 pointer-events-none" />}
       {!started && (

@@ -52,7 +52,7 @@ function FoodLine() {
 function PhoneScene() {
   return (
     <div className="absolute inset-x-0 bottom-[var(--cm-safe)] flex flex-col items-center justify-center gap-6" style={{ top: TOP }}>
-      <motion.div animate={{ rotate: [0, -14, 14, -14, 14, 0] }} transition={{ duration: 0.6, repeat: 3, repeatDelay: 0.25 }}
+      <motion.div animate={{ rotate: [0, -12, 12, -12, 12, 0] }} transition={{ duration: 0.75, repeat: Infinity, ease: "easeInOut" }}
         className="w-32 h-32 rounded-full bg-red-500/15 border border-red-400/50 flex items-center justify-center"><Phone className="w-16 h-16 text-red-300" /></motion.div>
       <div className="flex gap-3">{[0, 1, 2].map((i) => <motion.div key={i} {...pop(0.6 + i * 0.5)} className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 text-white/70 text-sm"><PhoneMissed className="w-4 h-4 text-red-300" /> Missed call</motion.div>)}</div>
     </div>

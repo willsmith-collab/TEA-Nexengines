@@ -140,6 +140,14 @@ SFX_LUFS = -27.0           # short hits, stamps, whooshes
 PAD = 0.35                 # music drops this long before a line starts and stays down this long after
 
 
+# music plays from the first second with no gaps: skip the track's silent lead-in and slow fade, stretch it (pitch kept) to cover the full 2 minutes
+MUSIC_CHAIN = "atrim=start=2.5,asetpts=PTS-STARTPTS,atempo=0.95,afade=t=in:d=0.3"
+
+
+def duck_expr(vo_dir: Path) -> str:
+    return "+".join(f"between(t,{s - PAD:.2f},{s + dur(vo_dir / f'vo_{k}.mp3') + PAD:.2f})" for k, _, s in VO)
+
+
 def lufs(p: Path) -> float:
     out = subprocess.run(["ffmpeg", "-nostdin", "-i", str(p), "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True).stderr
     return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", out)[-1])
@@ -153,9 +161,7 @@ def mix(vo_dir: Path = WORK, out: Path = OUT / "soundtrack.mp3", timing_file: bo
     """Levels are set from each file's measured loudness, so the voice always sits far above the music."""
     inputs, filt, labels = ["-i", str(WORK / "music.mp3")], [], []
     m = lufs(WORK / "music.mp3")
-    # music in at 0:05 (track time t is shifted by the 5 s delay), 1-second pause at 0:19, held low under every voiceover line
-    duck = "+".join(f"between(t,{s - 5 - PAD:.2f},{s - 5 + dur(vo_dir / f'vo_{k}.mp3') + PAD:.2f})" for k, _, s in VO)
-    filt.append(f"[0:a]volume='if(between(t,14,15),0,if({duck},{gain(MUSIC_UNDER_VOICE, m)},{gain(MUSIC_BETWEEN, m)}))':eval=frame,adelay=5000|5000[m]")
+    filt.append(f"[0:a]{MUSIC_CHAIN},volume='if({duck_expr(vo_dir)},{gain(MUSIC_UNDER_VOICE, m)},{gain(MUSIC_BETWEEN, m)})':eval=frame[m]")
     labels.append("[m]")
     i = 1
     timing = []
