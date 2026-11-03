@@ -22,7 +22,16 @@ PORTAL_DEFAULT = ["workers", "docs"]
 
 
 def portal_cards(v: dict) -> list:
-    return v["portal_cards"] if v.get("portal_cards") is not None else list(PORTAL_DEFAULT)
+    cards = v["portal_cards"] if v.get("portal_cards") is not None else list(PORTAL_DEFAULT)
+    return [*cards, "timesheets"] if "timesheets" not in cards else cards  # Submit Hours is on for every vendor
+
+
+def staff_guard(get_user):
+    async def dep(user=Depends(get_user)):
+        if user.get("role") in ("partner_user", "resident") or not has(user, PERM):
+            raise HTTPException(status_code=403, detail="You don't have permission to manage contract vendors")
+        return user
+    return dep
 
 
 def need(v: dict, *cards: str) -> None:
@@ -360,7 +369,7 @@ def build(db, get_user, sms, login_pin) -> APIRouter:
 
     @r.get("/portal/residents")
     async def my_residents(v=Depends(me_dep)):
-        need(v, "workers", "hours", "invoices", "messages")
+        need(v, "workers", "hours", "invoices", "messages", "timesheets")
         await gate(v)
         ids = (await db[V].find_one({"id": v["id"]}, {"_id": 0, "resident_ids": 1}) or {}).get("resident_ids") or []
         return {"residents": [await card(x) async for x in db.re_residents.find({"id": {"$in": ids}}, SAFE_RES).sort("last_name", 1)]}

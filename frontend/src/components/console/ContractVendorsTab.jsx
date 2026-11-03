@@ -6,6 +6,7 @@ import { Btn } from "./kit";
 import { LoginPinButton, PinStatus, useLoginPinRefresh } from "./LoginPin";
 import { VendorDialog } from "./VendorDialog";
 import { VendorReview } from "./VendorReview";
+import { TimesheetReview } from "./TimesheetReview";
 
 const CHIP = { "Can sign in": "bg-emerald-500/15 text-emerald-300", "Needs documents": "bg-amber-500/15 text-amber-300", Inactive: "bg-red-500/15 text-red-300", "No residents assigned": "bg-white/10 text-white/60" };
 const phone = (p) => { const d = String(p || "").replace(/\D/g, "").slice(-10); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : "—"; };
@@ -43,6 +44,7 @@ export const ContractVendorsTab = () => {
           </tbody>
         </table>
       </div>
+      <TimesheetReview />
       <VendorReview />
       {edit !== undefined && <VendorDialog vendor={edit} onClose={() => setEdit(undefined)} onSaved={load} />}
     </div>

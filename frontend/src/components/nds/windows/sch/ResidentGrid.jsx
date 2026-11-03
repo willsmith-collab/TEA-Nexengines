@@ -6,7 +6,7 @@ import { useSchChanged } from "@/components/nds/windows/sch/SchWindows";
 import { btnGold } from "@/components/nds/windows/finance/parts";
 
 const SRC = { work: ["Work", "border-sky-400/50 bg-sky-500/10 text-sky-100"], calendar: ["Calendar", "border-violet-400/50 bg-violet-500/10 text-violet-100"],
-  event: ["Event", "border-amber-400/50 bg-amber-500/10 text-amber-100"] };
+  event: ["Event", "border-amber-400/50 bg-amber-500/10 text-amber-100"], vendor: ["Vendor hours", "border-emerald-400/50 bg-emerald-500/10 text-emerald-100"] };
 const HOURS = Array.from({ length: 15 }, (_, i) => 7 + i);
 const ymd = (iso) => iso.slice(0, 10);
 const hm = (iso) => iso.slice(11, 16);
@@ -31,7 +31,7 @@ const Item = ({ it }) => {
       className={`px-1 py-0.5 rounded-sm border text-[10px] leading-tight ${cls}`}>
       <div className="flex items-center gap-1">
         {it.conflict && <AlertTriangle className="h-3 w-3 text-red-300 shrink-0" data-testid={`sch-grid-conflict-${it.id}`} />}
-        <span className="truncate">{hm(it.start)} {it.title}</span>
+        <span className="truncate">{it.source === "vendor" ? it.title : `${hm(it.start)} ${it.title}`}</span>
       </div>
       {it.unconfirmed && <span data-testid={`sch-grid-unconfirmed-${it.id}`} className="font-mono text-[8px] uppercase text-amber-300">unconfirmed</span>}
     </div>

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut, Users, Clock, Receipt, MessageSquare, FileSignature, LayoutGrid } from "lucide-react";
+import { LogOut, Users, Clock, ClipboardList, Receipt, MessageSquare, FileSignature, LayoutGrid } from "lucide-react";
 import { setPresenceSection } from "@/lib/presence";
 import { PlatformTab } from "@/components/vendor/PlatformTab";
 import { TeaLogo } from "@/components/TeaLogo";
@@ -10,10 +10,11 @@ import { VENDOR_TOKEN_KEY, cvApi, signOutVendor } from "@/lib/vendorApi";
 import { VendorOnboard } from "@/components/vendor/VendorOnboard";
 import { WorkerDetail, WorkerList } from "@/components/vendor/Workers";
 import { HoursTab, InvoicesTab } from "@/components/vendor/HoursInvoices";
+import { TimesheetsTab } from "@/components/vendor/Timesheets";
 import { MessagesTab } from "@/components/vendor/Messages";
 
-const TABS = [["workers", "My workers", Users], ["hours", "Hours", Clock], ["invoices", "Invoices", Receipt], ["messages", "Memos", MessageSquare], ["docs", "Agreements", FileSignature], ["platform", "Platform", LayoutGrid]];
-const NEEDS_WORKERS = ["workers", "hours", "invoices", "messages"];
+const TABS = [["timesheets", "Submit Hours", ClipboardList], ["workers", "My workers", Users], ["hours", "Hours", Clock], ["invoices", "Invoices", Receipt], ["messages", "Memos", MessageSquare], ["docs", "Agreements", FileSignature], ["platform", "Platform", LayoutGrid]];
+const NEEDS_WORKERS = ["timesheets", "workers", "hours", "invoices", "messages"];
 
 const Body = ({ me, reload }) => {
   const tabs = TABS.filter(([k]) => (k === "platform" ? (me.platform_cards || []).length > 0 : (me.portal_cards || []).includes(k)));
@@ -42,6 +43,7 @@ const Body = ({ me, reload }) => {
             className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm border transition-colors ${tab === k ? "bg-[#d4a017] text-black border-[#d4a017]" : "border-white/15 text-white/70 hover:text-white"}`}><Icon className="h-4 w-4" /> {l}</button>))}
       </nav>
       {tab === "workers" && (open ? <WorkerDetail id={open} onBack={() => setOpen(null)} onMessage={message} /> : <WorkerList rows={workers} onOpen={setOpen} />)}
+      {tab === "timesheets" && <TimesheetsTab workers={workers} />}
       {tab === "hours" && <HoursTab workers={workers} />}
       {tab === "invoices" && <InvoicesTab workers={workers} />}
       {tab === "messages" && <MessagesTab workers={workers} to={to} />}

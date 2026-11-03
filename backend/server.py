@@ -3301,6 +3301,9 @@ _login_pin_router = build_login_pin_router(db, get_current_user, hash_password, 
 api.include_router(_login_pin_router)  # /api/accounts/login-pin
 from vendor_portal import build as build_vendor_router, startup as _cv_startup  # noqa: E402
 api.include_router(build_vendor_router(db, get_current_user, sms_engine, _login_pin_router))  # /api/cv/*
+from vendor_portal import staff_guard as _cv_staff  # noqa: E402
+from vendor_timesheets import build as build_timesheets, startup as _ts_startup  # noqa: E402
+api.include_router(build_timesheets(db, _cv_staff(get_current_user)))  # /api/cv/portal/timesheets · /api/cv/admin/timesheets
 from presence import build as build_presence, startup as _presence_startup  # noqa: E402
 api.include_router(build_presence(db, get_current_user, require_super_admin))  # /api/presence
 from memo_assist import build as build_memo_assist  # noqa: E402
@@ -3336,6 +3339,7 @@ api.include_router(_lp_pin.build(db, get_current_user, hash_password, verify_pas
 async def _resident_engine_startup():
     await _re_startup(db)
     await _cv_startup(db)
+    await _ts_startup(db)
     await _presence_startup(db)
     from finance_engine.paychecks_owed import link_invoice_paychecks  # noqa: PLC0415
     await link_invoice_paychecks(db)

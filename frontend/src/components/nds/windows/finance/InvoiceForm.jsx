@@ -6,12 +6,13 @@ import { LINE_BUCKETS } from "@/components/nds/windows/finance/InvoiceLinesTab";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export default function InvoiceForm({ onDone, onCancel, vendorId }) {
+export default function InvoiceForm({ onDone, onCancel, vendorId, prefill }) {
   const [vendors, setVendors] = useState([]);
   const [residents, setResidents] = useState([]);
   const [q, setQ] = useState("");
-  const [f, setF] = useState({ vendor_id: vendorId || "", invoice_number: "", invoice_date: today(), period_start: today(), period_end: today(), self_reported: false, resident_ids: [] });
-  const [line, setLine] = useState({ description: "", quantity: "1", unit_amount: "", bucket: "escrow" });
+  const { line: preLine, ...preF } = prefill || {};
+  const [f, setF] = useState({ vendor_id: vendorId || "", invoice_number: "", invoice_date: today(), period_start: today(), period_end: today(), self_reported: false, resident_ids: [], ...preF });
+  const [line, setLine] = useState(preLine || { description: "", quantity: "1", unit_amount: "", bucket: "escrow" });
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     finApi.get("/vendors", { active: true }).then((d) => setVendors(d.vendors)).catch(() => {});

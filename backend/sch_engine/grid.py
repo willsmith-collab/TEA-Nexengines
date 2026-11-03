@@ -114,11 +114,17 @@ def build(db, get_user) -> APIRouter:
                 if rid in items:
                     items[rid].append({"source": "event", "id": e["id"], "title": e.get("title") or e.get("event_type"), "start": _et(e["start_time"]).isoformat(),
                                        "end": _et(e["end_time"]).isoformat(), "event_type": e.get("event_type"), "category": e.get("category"), "status": e["status"]})
+        async for t in db.cv_timesheets.find({"resident_id": {"$in": keep}, "status": {"$ne": "returned"}, "week_start": {"$in": weeks}}, {"_id": 0}):
+            for d in t["days"]:
+                a = datetime.fromisoformat(f"{d['date']}T09:00").replace(tzinfo=ET)  # vendors log hours, not clock times: shown from 9 AM
+                if lo <= a < hi:
+                    items[t["resident_id"]].append({"source": "vendor", "id": f"{t['id']}::{d['date']}", "title": f"{d['hours']:g} h · {t.get('company') or t.get('vendor_name')}",
+                                                    "start": a.isoformat(), "end": (a + timedelta(hours=d["hours"])).isoformat(), "hours": d["hours"], "status": t["status"]})
         out = []
         for rid in keep:
             row = sorted(items[rid], key=lambda x: x["start"])
             for a in row:
-                a["conflict"] = any(b is not a and _et(b["start"]) < _et(a["end"]) and _et(a["start"]) < _et(b["end"]) for b in row)
+                a["conflict"] = a["source"] != "vendor" and any(b is not a and b["source"] != "vendor" and _et(b["start"]) < _et(a["end"]) and _et(a["start"]) < _et(b["end"]) for b in row)
             out.append({"resident_id": rid, "name": _name(res[rid]), "items": row})
         return {"start": start, "end": end, "tz": "America/New_York", "residents": out, "dropped": [i for i in ids if i not in res]}
 
