@@ -99,7 +99,7 @@ async def set_opening(db, account_id: str, amount: float, as_of: str, by: str, l
 async def reverse(db, kind: str, ref: str, by: str, reason: str) -> int:
     """Undo every posting for (kind, ref) on any account — used when the source record is voided or reversed."""
     n = 0
-    async for x in db[REG].find({"kind": kind, "ref": ref}, {"_id": 0}):
+    async for x in db[REG].find({"kind": kind, "ref": ref, "archived": {"$ne": True}}, {"_id": 0}):  # a removed entry has nothing left to reverse
         if await post(db, x["account_id"], -x["amount"], f"{kind}_reversal", ref, f"Reversed · {reason}", by, auto=False, extra={"reverses": x["id"]}):
             n += 1
     return n

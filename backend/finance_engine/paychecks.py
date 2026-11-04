@@ -266,8 +266,7 @@ def build(db, get_user) -> APIRouter:
         if body and body.no_cash:
             if user.get("role") != "super_admin":
                 raise HTTPException(status_code=403, detail="Only a super admin can mark a historical correction")
-            await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"no_cash": True}})
-            pc = {**pc, "no_cash": True}
+            pc = {**pc, "no_cash": True}  # saved with the approval below, so a failed approve leaves nothing behind
         w = pc.get("waterfall") or {}
         new_path = bool(w.get("order_skipped"))
         if w.get("breaks") and not w.get("reviewed"):
@@ -287,7 +286,7 @@ def build(db, get_user) -> APIRouter:
         _balanced(pc["split"], pc["gross_amount"])
         claim = await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]},
                                                     {"$set": {"status": "verified", "verified_by": actor(user),
-                                                              "verified_at": now()},
+                                                              "verified_at": now(), **({"no_cash": True} if pc.get("no_cash") else {})},
                                                      "$push": {"history": history_entry(user, pc["status"], "verified", "Approved · posted to ledger" + (" · historical correction, no cash movement" if pc.get("no_cash") else ""))}})
         if not claim.modified_count:
             raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")

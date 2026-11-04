@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the 'Historical correction (no cash)' paycheck flag and the register 'Remove — Correction Entry' button, backend and UI. Backend: 9 of 10 pytest cases pass. no_cash on POST: staff gets 403, SA gets 201 with no_cash true. no_cash on verify: staff gets 403; SA gets verified, resident fin_transactions are created, there are 0 fin_cash_register rows for the paycheck, both bank balances stay the same and the history note contains 'historical correction, no cash movement'. Control paycheck without no_cash: check_deposit +403 on ...1403 and cash_back -103 on petty. remove-correction: SA archives the row, the ...1403 balance returns to its earlier value and balance_after is rebuilt. The audit row correction_entry_removed has actor and triggered_by {paycheck_id, employer, period, logged_by, approved_by}. Second call gives 404, staff gets 403, and manual_deposit / petty_replenish / bill_payment rows give 404. Startup migration sys_migrations drop_correction_postings_20261104 is recorded with removed 0. UI as SA: ss-pc-no-cash toggle with the correct label shows in the Log paycheck form (Campus Residents > Financial > Log paycheck). fin-paycheck-no-cash-<id> shows next to Approve. Approving with it on gives the toast 'Approved · ledger only, no cash movement' and creates 0 register rows. On /admin/finance/bank, register-remove-correction-<id> buttons show only on automatic rows: 14 on ...1403, 15 on petty, 0 on Citizens. The confirm dialog leads to the toast 'Correction entry removed · 1 row', the row disappears and the balance updates. As staff: no toggle in the log form, and the bank page shows no cash-ledger card or remove buttons. One bug was found: voiding a paycheck after its deposit was removed takes the money off the bank balance a second time.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/fin/paychecks/{id}/void-posted (cash_ledger.reverse / on_paycheck_voided)", "issue": "reverse() queries fin_cash_register by {kind, ref} without archived:{$ne:true}. After an SA uses 'Remove — Correction Entry' on a paycheck's check_deposit (row archived, balance already backed out), voiding that paycheck posts a check_deposit_reversal of -gross. ...1403 then drops by the gross a second time (reproduced: 2138.06 -> 1735.06 after remove +403 then void). The orphan reversal row has kind check_deposit_reversal, which is not in AUTO_KINDS, so it cannot be removed from the UI either. Fix: add 'archived': {'$ne': True} to the find in reverse() (also covers employer_payment and payroll_float).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "PATCH /api/fin/paychecks/{id}/verify", "issue": "no_cash:true is saved on the paycheck before the waterfall/note check (422) and before the claim (409). If the approve fails, the paycheck stays marked no_cash even though it was never approved. Move the $set into the same claim update_one."},
+      {"endpoint": "POST /api/fin/cash/register/{row_id}/remove-correction", "issue": "Removing a paycheck's check_deposit leaves its cash_back (petty) row in place; each must be removed separately. This is acceptable if intended, but the confirm text does not say the other side stays."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "StaffLogPaycheck form", "issues": ["Period start/end and Pay date use the browser's native date input (mm/dd/yyyy) instead of the shadcn calendar. This was there before this change."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_no_cash_correction_iter308.py", "/app/test_reports/pytest/pytest_iter308.xml"],
+  "action_items": [
+    "HIGH: cash_ledger.reverse(): skip archived register rows (add archived != True to the find) so voiding a paycheck/invoice after 'Remove — Correction Entry' does not reverse money that was already removed",
+    "Optional: in verify_paycheck, save no_cash in the same atomic claim update so a failed approve does not leave no_cash set"
+  ],
+  "critical_code_review_comments": [
+    "cash_ledger.reverse() ignores archived rows: this double-counts after remove_correction and after drop_correction_postings, because the migration's archived rows would also be reversed if those paychecks or invoices are later voided",
+    "verify_paycheck saves no_cash before validation succeeds (not atomic)",
+    "Remove buttons appear on every automatic row, including real residents' live postings. This matches the spec, but the button is only one confirm away from changing the real bank balance."
+  ],
+  "updated_files": ["/app/backend/tests/test_no_cash_correction_iter308.py"],
+  "success_rate": {"backend": "90% (9/10; the failing case is the void-after-remove bug)", "frontend": "100%"},
+  "seed_data_creation": "4 TEST paychecks (employer 'TEST_Employer NoCash') on TEST resident 5ce83c84. All removed, along with their 15 fin_transactions, 10 fin_funding_events, 4 fin_audit_log funding_status rows, 6 fin_cash_register rows and 2 sys_console_audit correction_entry_removed rows. The bank balances and every register row's balance_after were restored from a snapshot and rebalance() was run on both accounts. Before/after: ...1403 2138.06/2138.06, petty 2000.00/2000.00, rows 19/27 unchanged, no balance_after differences. No real resident was touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=https://dynamic-engine-1.preview.emergentagent.com pytest tests/test_no_cash_correction_iter308.py -n 0 -s. Before running, snapshot the balances (/tmp/snapsave.py pattern). After running, clean up by deleting paychecks with employer 'TEST_Employer NoCash' and the rows linked to them (see /tmp/cleanup308.py logic), restore the balances and run rebalance. The last test (void after remove) fails until reverse() skips archived rows. UI: set localStorage nex_token from /api/auth/sign-in, open /admin/w/campus_residents, check show-test-accounts, search TEST_VendorWorker, open campus-resident-row-5ce83c84..., then resident-card-financial, then financial-card-log or financial-card-paychecks. Registers are at /admin/finance/bank.",
+  "rca of the issue": "Repro: SA verifies a non-invoiced paycheck, which posts check_deposit +G. SA clicks Remove — Correction Entry on it: the row is archived and the balance goes back by G. SA then calls void-posted on the paycheck: on_paycheck_voided calls reverse('check_deposit', pid), which finds the archived row (no archived filter), and post() inserts check_deposit_reversal -G (its key is unused), so the balance drops by another G. Mitigation: filter archived rows in reverse()."
+}

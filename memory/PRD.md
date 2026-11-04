@@ -1311,3 +1311,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - passthrough(): paid-through = max(manual date, latest landlord rent payment covers_to / rent-month end from fin_landlord_escrow debits source pay_landlord|landlord_payout|landlord_payout_backfill). Per-week ticks still override.
 - passed(): negative (moved) rent weeks now net into "already paid to landlord" so owed never goes negative.
 - Resident Ledger date input re-syncs after reload. Preview now 2026-10-31.
+
+## 2026-11 Historical correction (no cash) + Remove correction entry + Nov 4 cleanup (NOT deployed)
+- Paycheck no_cash flag (SA only) on Log paycheck form (ss-pc-no-cash) and Approve (fin-paycheck-no-cash-<id>); on_paycheck_verified skips cash posting.
+- POST /api/fin/cash/register/{row_id}/remove-correction (SA): archives automatic row + its reversal, rebuilds balance, audits correction_entry_removed with triggered_by. reverse() ignores archived rows.
+- Startup one-time drop_correction_postings (sys_migrations drop_correction_postings_20261104): prod had 18 auto paycheck rows on 2026-11-04 by will.s (Fix this week, Oct periods); live impact bank +1150 / petty -250 to be backed out.
+- Tested iteration 308 + fix (10/10).

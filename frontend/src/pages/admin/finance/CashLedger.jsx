@@ -89,7 +89,7 @@ export const CashLedgerCard = ({ onChange }) => {
   };
   const isSa = user?.role === "super_admin" && !user?.preview_by && !user?.login_as_by;
   const remove = (x) => {
-    if (!window.confirm(`Remove this ${fmtUsd(x.amount)} entry from ${x.date}? It came from a resident ledger correction, not real cash. It (and its reversal, if any) comes off the register, the balance is rebuilt, and the removal is logged as done by you.`)) return;
+    if (!window.confirm(`Remove this ${fmtUsd(x.amount)} entry from ${x.date}? It came from a resident ledger correction, not real cash. It (and its reversal, if any) comes off this register, the balance is rebuilt, and the removal is logged as done by you. The matching entry on the other account (deposit or cash-back) stays until you remove it too.`)) return;
     act(`/fin/cash/register/${x.id}/remove-correction`, (d) => `Correction entry removed · ${d.removed} row${d.removed === 1 ? "" : "s"}`);
   };
   const short = petty?.account ? Math.max((petty.account.imprest || 2000) - petty.account.balance, 0) : 0;
