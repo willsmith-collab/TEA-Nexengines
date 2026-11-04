@@ -1,3 +1,4 @@
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import React, { useEffect, useState } from "react";
 import { FileDown, FileSpreadsheet, Play } from "lucide-react";
 import { toast } from "sonner";
@@ -7,6 +8,7 @@ import ReportTable from "@/components/nds/windows/finance/ReportTable";
 
 const KINDS = [["period_summary", "Whole month"], ["resident_ledger", "One resident"], ["category", "One category"], ["staff_payroll", "Staff payroll"],
   ["penalties", "Penalties"], ["rent_roll", "Rent roll"], ["program_fees", "Program fees"], ["invoice_aging", "Invoice aging"], ["agency_distributions", "Agency distributions"], ["clearinghouse", "Clearinghouse"]];
+const BANK = ["bank_report", "Bank Report"];
 
 function Preview({ name, params }) {
   const [state, load] = useLoad(() => finApi.get(`/reports/${name}`, params), [name, JSON.stringify(params)]);
@@ -24,13 +26,16 @@ export function PullReport({ from: f0, to: t0, categories }) {
   const [cat, setCat] = useState(categories[0]?.key || "paychecks");
   const [residents, setResidents] = useState([]);
   const [run, setRun] = useState(null);
+  const isSuper = useIsSuper();
+  const bank = name === "bank_report";
   useEffect(() => { finApi.get("/residents", { status: "all" }).then((d) => setResidents(d.residents)).catch(() => {}); }, []);
   const params = { date_from: from, date_to: to, ...(name === "resident_ledger" ? { resident_id: rid } : {}), ...(name === "category" ? { category: cat } : {}) };
   const ready = from && to && from <= to && (name !== "resident_ledger" || rid);
-  const dl = (fmt) => finApi.download(`/reports/${name}/${fmt}`, params, `tea_${name}_${from}_${to}.${fmt}`).catch((e) => toast.error(finErr(e)));
+  const dl = (fmt) => (bank ? finApi.download("/bank-report/pdf", { date_from: from, date_to: to }, `TEA_Bank_Report_${from}_to_${to}.pdf`)
+    : finApi.download(`/reports/${name}/${fmt}`, params, `tea_${name}_${from}_${to}.${fmt}`)).catch((e) => toast.error(finErr(e)));
   return (
     <div className="space-y-4" data-testid="flow-report">
-      <div className="grid gap-2 grid-cols-2 sm:grid-cols-5">{KINDS.map(([k, l]) => (
+      <div className="grid gap-2 grid-cols-2 sm:grid-cols-5">{(isSuper ? [...KINDS, BANK] : KINDS).map(([k, l]) => (
         <button key={k} type="button" onClick={() => { setName(k); setRun(null); }} data-testid={`flow-rep-kind-${k}`}
           className={`p-3 rounded-md border text-left text-sm transition-colors ${name === k ? "border-nex-gold bg-nex-gold/10 text-nex-gold" : "border-white/10 text-nex-silver hover:border-white/30"}`}>{l}</button>))}</div>
       <div className="flex flex-wrap items-end gap-2">
@@ -42,9 +47,10 @@ export function PullReport({ from: f0, to: t0, categories }) {
           {categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></label>}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={!ready} onClick={() => setRun({ name, params })} data-testid="flow-rep-run" className={`${btnGold} inline-flex items-center gap-1.5`}><Play className="h-3 w-3" /> Preview</button>
-        <button type="button" disabled={!ready} onClick={() => dl("pdf")} data-testid="flow-rep-pdf" className={`${btnGold} inline-flex items-center gap-1.5`}><FileDown className="h-3 w-3" /> PDF</button>
-        <button type="button" disabled={!ready} onClick={() => dl("csv")} data-testid="flow-rep-csv" className={`${btnGold} inline-flex items-center gap-1.5`}><FileSpreadsheet className="h-3 w-3" /> Spreadsheet</button>
+        {bank && <p className="w-full text-[11px] text-nex-muted" data-testid="flow-rep-bank-note">Bank-ready PDF for loan applications and cash-flow verification: cover page, cash flow summary, ...1403 and Petty Cash balances and history, payroll and vendor payments, income by source, and liabilities.</p>}
+        {!bank && <button type="button" disabled={!ready} onClick={() => setRun({ name, params })} data-testid="flow-rep-run" className={`${btnGold} inline-flex items-center gap-1.5`}><Play className="h-3 w-3" /> Preview</button>}
+        <button type="button" disabled={!ready} onClick={() => dl("pdf")} data-testid="flow-rep-pdf" className={`${btnGold} inline-flex items-center gap-1.5`}><FileDown className="h-3 w-3" /> {bank ? "Generate Bank Report" : "PDF"}</button>
+        {!bank && <button type="button" disabled={!ready} onClick={() => dl("csv")} data-testid="flow-rep-csv" className={`${btnGold} inline-flex items-center gap-1.5`}><FileSpreadsheet className="h-3 w-3" /> Spreadsheet</button>}
       </div>
       {run && <Preview name={run.name} params={run.params} />}
     </div>
