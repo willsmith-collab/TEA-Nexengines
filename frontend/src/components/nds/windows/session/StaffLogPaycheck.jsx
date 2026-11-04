@@ -6,6 +6,7 @@ import { btnGold, field } from "@/components/nds/windows/finance/parts";
 import { SPLIT_KEYS } from "@/components/nds/windows/finance/PaycheckForm";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { OrderWarning, letters } from "./OrderWarning";
+import { NoCashToggle } from "@/components/nds/windows/finance/NoCashToggle";
 
 const LBL = Object.fromEntries(SPLIT_KEYS);
 // Payment order: PACT Fee → Rent → Line of Credit → Cash in Hand (savings / tithe only if staff choose).
@@ -59,6 +60,7 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
   const [anyway, setAnyway] = useState(false);
   const [orderNote, setOrderNote] = useState("");
   const isSuper = useIsSuper();
+  const [noCash, setNoCash] = useState(false);
   const saving = useRef(false);
   const token = useRef(null);
   useEffect(() => {
@@ -120,8 +122,8 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
       const base = pick ? `${base0} · from invoice #${pick.invoice_number} (${pick.vendor_name})${changed ? ` · amount changed from ${money(pick.amount)}` : ""}` : base0;
       token.current = token.current || (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`);
       const pc = await finApi.post("/paychecks", { ...rest, hours: hours === "" ? null : Number(hours), resident_id: residentId, gross_amount: Number(f.gross_amount), split, notes: note.trim() ? `${base} · ${note.trim()}` : base, legacy_backfill: backfill, ...(week ? { for_week: week } : {}),
-        ...(skipped && noteOk ? { order_note: orderNote.trim() } : {}), client_token: token.current });
-      if (pc.status !== "verified") await finApi.patch(`/paychecks/${pc.id}/verify`, {}); pcId = pc.id;
+        ...(skipped && noteOk ? { order_note: orderNote.trim() } : {}), client_token: token.current, ...(isSuper && noCash ? { no_cash: true } : {}) });
+      if (pc.status !== "verified") await finApi.patch(`/paychecks/${pc.id}/verify`, isSuper && noCash ? { no_cash: true } : {}); pcId = pc.id;
       if (pick) {
         const mark = () => finApi.post(`/expected-paychecks/${pick.id}/posted`, { paycheck_id: pc.id, amount: Number(f.gross_amount) });
         await mark().catch(mark); locked = false;
@@ -180,6 +182,7 @@ export default function StaffLogPaycheck({ residentId, onDone, backfill = false,
             <input type="number" min="0" step="0.01" placeholder="0.00" value={f.split[k]} onChange={(e) => { setTouched(true); setF({ ...f, split: { ...f.split, [k]: e.target.value } }); }} data-testid={`ss-pc-split-${k}`} className={`${field} w-32 text-right`} /></label>))}
         {left > 0 && <button type="button" onClick={() => setF({ ...f, split: { ...f.split, checking: String(Math.round(((Number(f.split.checking) || 0) + left) * 100) / 100) } })} data-testid="ss-pc-rest-checking" className="font-mono text-[10px] uppercase tracking-[0.14em] text-nex-gold">Put the rest in Cash in Hand</button>}
         {!edit && warn.length > 0 && left !== 0 && warn.map((w) => <p key={w} data-testid="ss-pc-waterfall-warn" className="text-[11px] text-amber-300">{w}</p>)}
+        {isSuper && !edit && <NoCashToggle on={noCash} set={setNoCash} testid="ss-pc-no-cash" />}
         {skipped && <OrderWarning warn={warn} split={f.split} normal={allocate(f.gross_amount, capped)} keys={KEYS} anyway={anyway} setAnyway={setAnyway} note={orderNote} setNote={setOrderNote} onNormal={useNormal} isSuper={isSuper} />}
       </div>
       <div className="flex justify-end gap-3">

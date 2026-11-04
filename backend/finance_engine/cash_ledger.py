@@ -139,6 +139,8 @@ async def is_invoiced(db, pc: dict) -> bool:
 
 
 async def on_paycheck_verified(db, pc: dict, by: str) -> None:
+    if pc.get("no_cash"):  # historical correction: the resident's ledger only, never the bank or petty cash
+        return
     on, g, n = pc.get("verified_at") or _now(), pc["gross_amount"], cash_out(pc["split"])
     who = f"{pc.get('employer') or 'Paycheck'} · {pc['pay_period_start']}→{pc['pay_period_end']}"
     meta = {"resident_id": pc["resident_id"], "paycheck_id": pc["id"]}
@@ -312,6 +314,38 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail=f"Replenishing more than ${short:,.2f} would put the drawer over its $2,000.00 float")
         rows = await transfer(db, OPERATING, PETTY, amount, "petty_replenish", str(uuid.uuid4()), f"Petty Cash replenished from TEA-First Reliance ...1403 · ${amount:,.2f}", user.get("email"))
         return {"amount": amount, "rows": rows}
+
+    @r.post("/register/{row_id}/remove-correction")
+    async def remove_correction(row_id: str, user=Depends(get_user)):
+        """Super admin: an automatic paycheck / invoice posting that came from a resident ledger correction, not real cash, comes off the
+        register in one click (with its reversal, if any). Both balances are rebuilt; the removal is audited with the correction behind it."""
+        if user.get("role") != "super_admin" or user.get("preview_by") or user.get("login_as_by"):
+            raise HTTPException(status_code=403, detail="Only a super admin can remove a correction entry")
+        x = await db[REG].find_one({"id": row_id, "archived": {"$ne": True}}, {"_id": 0})
+        if not x or x["kind"] not in AUTO_KINDS:
+            raise HTTPException(status_code=404, detail="Only automatic paycheck or invoice entries can be removed this way")
+        pair = await db[REG].find({"kind": f"{x['kind']}_reversal", "ref": x["ref"], "account_id": x["account_id"], "archived": {"$ne": True}}, {"_id": 0}).to_list(5)
+        rows, ts = [x, *pair], _now()
+        who = {"id": user.get("id"), "email": user.get("email"), "name": user.get("name")}
+        claim = await db[REG].update_many({"id": {"$in": [y["id"] for y in rows]}, "archived": {"$ne": True}},
+                                          {"$set": {"archived": True, "archived_at": ts, "archive_reason": "Removed · correction entry, not a cash movement", "removed_by": who}})
+        if claim.modified_count != len(rows):
+            raise HTTPException(status_code=409, detail="This entry changed — reload and try again")
+        for y in rows:
+            await db.bank_accounts.update_one({"id": y["account_id"]}, {"$inc": {"balance": -y["amount"]}, "$set": {"updated_at": ts}})
+        await rebalance(db, x["account_id"])
+        src = {}
+        if x["kind"] == "employer_payment":
+            i = await db.fin_invoices.find_one({"id": x["ref"].split(":")[0]}, {"_id": 0, "id": 1, "invoice_number": 1, "period_start": 1, "period_end": 1})
+            src = {"invoice_id": (i or {}).get("id"), "invoice_number": (i or {}).get("invoice_number"), "period": f"{(i or {}).get('period_start')}→{(i or {}).get('period_end')}"}
+        else:
+            p = await db.fin_paychecks.find_one({"id": x["ref"]}, {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "pay_period_start": 1, "pay_period_end": 1, "notes": 1, "self_reported_by": 1, "verified_by": 1, "status": 1})
+            src = {"paycheck_id": x["ref"], "resident_id": (p or {}).get("resident_id"), "employer": (p or {}).get("employer"), "period": f"{(p or {}).get('pay_period_start')}→{(p or {}).get('pay_period_end')}",
+                   "notes": (p or {}).get("notes"), "logged_by": ((p or {}).get("self_reported_by") or {}).get("name"), "approved_by": ((p or {}).get("verified_by") or {}).get("name"), "status": (p or {}).get("status")}
+        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "at": ts, "actor": who, "target_kind": "bank_account", "target_id": x["account_id"], "target_label": x.get("account"),
+                                               "action": "correction_entry_removed", "changes": {"rows": [{"id": y["id"], "kind": y["kind"], "amount": y["amount"], "date": y["date"], "memo": y["memo"]} for y in rows],
+                                                                                                 "triggered_by": src}})
+        return {"removed": len(rows), "amount": r2(sum(y["amount"] for y in rows))}
 
     @r.post("/petty/replenish/{ref}/undo")
     async def undo_replenish(ref: str, user=Depends(get_user)):

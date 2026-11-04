@@ -12,6 +12,7 @@ import { letters } from "@/components/nds/windows/session/OrderWarning";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import { HowToFix } from "@/components/nds/HowToFix";
 import { useFloatingWindows } from "@/lib/floatingWindows";
+import { NoCashToggle } from "./NoCashToggle";
 
 function WaterfallAlert({ pc, onChanged }) {
   const [note, setNote] = useState("");
@@ -46,6 +47,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
   const [busy, setBusy] = useState(false);
   const needNote = !!pc.waterfall?.breaks?.length && !pc.waterfall?.reviewed && !isSuper;
   const vOk = letters(vnote) >= 5;
+  const [noCash, setNoCash] = useState(false);
   const act = async (path, body, msg) => {
     setBusy(true);
     try { await finApi.patch(`/paychecks/${pc.id}/${path}`, body); toast.success(msg); onChanged(); }
@@ -117,7 +119,8 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
             </>
           ) : <>
           {needNote && <input value={vnote} onChange={(e) => setVnote(e.target.value)} placeholder="Split skips the payment order — reason to approve (5+ letters)" data-testid={`fin-paycheck-verify-note-${pc.id}`} className={`${field} flex-1 min-w-[220px] !py-1.5`} />}
-          <button type="button" disabled={busy || (needNote && !vOk)} onClick={() => act("verify", needNote ? { note: vnote.trim() } : undefined, pc.ledger_already_posted ? "Kept · nothing posted again" : "Approved · posted to ledger")} data-testid={`fin-paycheck-verify-${pc.id}`} className={btnGreen}>Approve</button>
+          {isSuper && !pc.ledger_already_posted && <NoCashToggle on={noCash} set={setNoCash} testid={`fin-paycheck-no-cash-${pc.id}`} />}
+          <button type="button" disabled={busy || (needNote && !vOk)} onClick={() => act("verify", needNote || noCash ? { ...(needNote ? { note: vnote.trim() } : {}), ...(noCash ? { no_cash: true } : {}) } : undefined, pc.ledger_already_posted ? "Kept · nothing posted again" : noCash ? "Approved · ledger only, no cash movement" : "Approved · posted to ledger")} data-testid={`fin-paycheck-verify-${pc.id}`} className={btnGreen}>Approve</button>
           <button type="button" disabled={busy} onClick={() => (inCampus ? setEditing(true) : editInCampus())} data-testid={`fin-paycheck-edit-${pc.id}`} className={btnGold}>Edit</button>
           {onLog && <button type="button" onClick={onLog} data-testid={`fin-paycheck-log-new-${pc.id}`} className={`${btnGold} inline-flex items-center gap-1.5`}><Plus className="h-3 w-3" /> Log paycheck</button>}
           {!voiding ? <button type="button" disabled={busy} onClick={() => setVoiding(true)} data-testid={`fin-paycheck-void-${pc.id}`} className={btnRed}>Void</button> : (

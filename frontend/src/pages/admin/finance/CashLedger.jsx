@@ -27,7 +27,9 @@ const SplitSample = ({ gross }) => {
   );
 };
 
-const Register = ({ title, data, testid, onUndo }) => (
+const AUTO_KINDS = ["check_deposit", "cash_back", "payroll_float", "employer_payment"];
+
+const Register = ({ title, data, testid, onUndo, onRemove }) => (
   <div data-testid={testid}>
     <div className="flex justify-between items-baseline mb-1">
       <span className="mono-label">{title}{data?.account?.opening_balance?.locked && <span className="text-emerald-400 normal-case tracking-normal ml-2" data-testid={`${testid}-opening-locked`}>· opening {fmtUsd(data.account.opening_balance.amount)} locked {data.account.opening_balance.as_of}</span>}</span>
@@ -39,6 +41,8 @@ const Register = ({ title, data, testid, onUndo }) => (
         <div key={x.id} className="flex justify-between gap-3 px-3 py-2 border-b border-nex-border/30 text-xs">
           <span><span className="text-nex-muted">{x.date}</span> · {KIND[x.kind] || x.kind.replace(/_/g, " ")}<span className="text-nex-muted block">{x.memo}</span></span>
           <span className="flex items-start gap-2 shrink-0">
+            {onRemove && AUTO_KINDS.includes(x.kind) && <button type="button" onClick={() => onRemove(x)} data-testid={`register-remove-correction-${x.id}`}
+              className="px-2 py-0.5 text-[10px] font-mono uppercase border border-amber-400/40 text-amber-200 hover:bg-amber-500/10 transition-colors rounded-sm">Remove — Correction Entry</button>}
             {onUndo && x.kind === "petty_replenish" && x.amount > 0 && <button type="button" onClick={() => onUndo(x)} data-testid={`petty-undo-replenish-${x.ref}`}
               className="px-2 py-0.5 text-[10px] font-mono uppercase border border-red-400/40 text-red-300 hover:bg-red-500/10 transition-colors rounded-sm">Undo replenish</button>}
             <span className={`tabular-nums ${x.amount < 0 ? "text-red-300" : "text-emerald-300"}`}>{fmtUsd(x.amount)}<span className="text-nex-muted block text-right">{fmtUsd(x.balance_after)}</span></span>
@@ -83,6 +87,11 @@ export const CashLedgerCard = ({ onChange }) => {
     if (!window.confirm(`Undo the ${fmtUsd(x.amount)} replenishment from ${x.date}? It comes off the drawer, goes back to ...1403, and is logged as undone by you.`)) return;
     act(`/fin/cash/petty/replenish/${x.ref}/undo`, (d) => `Replenishment undone · ${fmtUsd(d.amount)} back to ...1403`);
   };
+  const isSa = user?.role === "super_admin" && !user?.preview_by && !user?.login_as_by;
+  const remove = (x) => {
+    if (!window.confirm(`Remove this ${fmtUsd(x.amount)} entry from ${x.date}? It came from a resident ledger correction, not real cash. It (and its reversal, if any) comes off the register, the balance is rebuilt, and the removal is logged as done by you.`)) return;
+    act(`/fin/cash/register/${x.id}/remove-correction`, (d) => `Correction entry removed · ${d.removed} row${d.removed === 1 ? "" : "s"}`);
+  };
   const short = petty?.account ? Math.max((petty.account.imprest || 2000) - petty.account.balance, 0) : 0;
 
   return (
@@ -104,9 +113,9 @@ export const CashLedgerCard = ({ onChange }) => {
         </div>
       )}
       <div className="grid lg:grid-cols-3 gap-5">
-        <Register title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" />
+        <Register onRemove={isSa ? remove : null} title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" />
         {cz && <Register title={`${cz.account.nickname} ...${cz.account.last4} · ${cz.account.legal_name || "legacy"}`} data={cz} testid="register-citizens" />}
-        <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" onUndo={user?.role === "super_admin" && !user?.preview_by && !user?.login_as_by ? undo : null} />
+        <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" onUndo={isSa ? undo : null} onRemove={isSa ? remove : null} />
       </div>
       <div className="mt-5">
         <div className="mono-label mb-2 flex items-center gap-2"><Calculator size={13} /> Paycheck split · Prorated Safety Floor (under $428.57 → 35% Rent · 35% PACT Fee · 30% resident)</div>

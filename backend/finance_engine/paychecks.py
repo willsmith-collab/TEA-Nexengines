@@ -41,10 +41,12 @@ class PaycheckIn(BaseModel):
     override_reason: Optional[str] = None  # super admin only: log a self-log on an unpaid invoice week, or a split out of payment order
     order_note: Optional[str] = None  # staff reason (5+ letters) when the split skips the payment order
     client_token: Optional[str] = None  # one save = one paycheck (double-click guard)
+    no_cash: bool = False  # super admin: historical correction — updates the resident's ledger only, never the bank or petty cash
 
 
 class VerifyIn(BaseModel):
     note: Optional[str] = None  # needed to approve an out-of-order split that has no reason yet
+    no_cash: bool = False  # super admin: historical correction — no bank / petty cash posting
 
 
 class FlagIn(BaseModel):
@@ -179,6 +181,8 @@ def build(db, get_user) -> APIRouter:
         split = {k: round(v, 2) for k, v in body.split.model_dump().items()}
         _balanced(split, body.gross_amount)
         await resident_or_404(db, body.resident_id)
+        if body.no_cash and user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only a super admin can mark a historical correction")
         from .waterfall import letters, record_skip  # noqa: PLC0415
         if body.client_token:
             same = await db[C["paychecks"]].find_one({"client_token": body.client_token}, {"_id": 0})
@@ -259,6 +263,11 @@ def build(db, get_user) -> APIRouter:
     @r.patch("/{pid}/verify")
     async def verify_paycheck(pid: str, body: Optional[VerifyIn] = None, user=Depends(get_user)):
         pc = await _editable(db, pid)
+        if body and body.no_cash:
+            if user.get("role") != "super_admin":
+                raise HTTPException(status_code=403, detail="Only a super admin can mark a historical correction")
+            await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"no_cash": True}})
+            pc = {**pc, "no_cash": True}
         w = pc.get("waterfall") or {}
         new_path = bool(w.get("order_skipped"))
         if w.get("breaks") and not w.get("reviewed"):
@@ -279,7 +288,7 @@ def build(db, get_user) -> APIRouter:
         claim = await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]},
                                                     {"$set": {"status": "verified", "verified_by": actor(user),
                                                               "verified_at": now()},
-                                                     "$push": {"history": history_entry(user, pc["status"], "verified", "Approved · posted to ledger")}})
+                                                     "$push": {"history": history_entry(user, pc["status"], "verified", "Approved · posted to ledger" + (" · historical correction, no cash movement" if pc.get("no_cash") else ""))}})
         if not claim.modified_count:
             raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")
         ids = []
