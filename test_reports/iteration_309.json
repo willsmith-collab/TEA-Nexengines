@@ -1,0 +1,30 @@
+{
+  "summary": "Tested the Bank Report export, backend and UI. Backend: 6/6 pytest pass. No auth gives 401/403. Staff (test.staffdocs) gets 403. A start date after the end date gives 422, and a bad date format or missing param also gives 422. SA with 2026-10-01..2026-11-30 gets 200 application/pdf with Content-Disposition TEA_Bank_Report_2026-10-01_to_2026-11-30.pdf. The PDF has 6 pages, 'Page X of Y' on every page, and all section headings (1 to 6, plus 6a/6b/6c). An empty 2020 range still builds a valid PDF. UI as QA SA (/admin/w/fin_reports > flow-open-report): the Bank Report tile shows. Selecting it hides Preview and Spreadsheet, shows flow-rep-bank-note, and changes the button label to 'Generate Bank Report'. Clicking it downloads TEA_Bank_Report_2026-10-01_to_2026-11-30.pdf, and the network call GET /api/fin/bank-report/pdf?date_from=2026-10-01&date_to=2026-11-30 returns 200 application/pdf. Regression check: switching back to Whole month brings back Preview, PDF and Spreadsheet, hides the note, and Preview renders flow-rep-table. As staff, the whole Finance Report window shows flow-forbidden ('Only a Super Admin can view the finance report'), so the tile cannot be reached.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/bank-report/pdf (data)", "issue": "The bank-facing PDF for Oct–Nov 2026 includes leftover non-archived TEST register rows on the real ...1403 and Petty Cash accounts. They come from earlier test runs: about 20 check_deposit and cash_back rows on 2026-11-01 with memos 'TEST Employer', 'TEST Third', 'TEST_LoanEmp' and 'TEST UI', plus a cash_back -103 and its reversal for 'TEST_Employer NoCash' on 2026-11-04. These rows inflate money in/out and payroll totals in the report. This is a data-hygiene issue, not a code bug. Options: clean these rows up (after confirming with the owner), or have gather() exclude register rows whose paycheck/resident is a test record."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PullReport", "issues": ["From/To use the browser's native date input instead of the shadcn calendar. This was there before this change."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_bank_report_iter309.py", "/app/test_reports/pytest/pytest_iter309.xml"],
+  "action_items": [
+    "Decide how to keep TEST_ register residue out of the bank-ready PDF: clean up the leftover TEST rows on ...1403/Petty, or filter test-linked rows in bank_report.gather()"
+  ],
+  "critical_code_review_comments": [
+    "gather(): the line-of-credit loop calls weeks_for() once per active resident (N+1). This is fine at current scale but slow if there are many residents.",
+    "The resident filter for the line of credit excludes TEST names and is_test, but the register rows are not filtered the same way. As a result, test postings appear in the report while test residents' line-of-credit balances do not."
+  ],
+  "updated_files": ["/app/backend/tests/test_bank_report_iter309.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. Read-only testing.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> pytest tests/test_bank_report_iter309.py -n 0 -s. UI: set localStorage nex_token from /api/auth/sign-in, open /admin/w/fin_reports, click flow-open-report, then flow-rep-kind-bank_report."
+}

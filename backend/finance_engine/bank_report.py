@@ -55,6 +55,7 @@ async def gather(db, start: str, end: str) -> dict:
         acct = await db.bank_accounts.find_one({"id": aid}, {"_id": 0, "balance": 1, "nickname": 1, "last4": 1}) or {}
         prev = await db[REG].find({"account_id": aid, "archived": {"$ne": True}, "date": {"$lt": start}}, {"_id": 0, "balance_after": 1}).sort([("date", -1), ("at", -1)]).limit(1).to_list(1)
         rows = await db[REG].find({"account_id": aid, "archived": {"$ne": True}, "date": {"$gte": start, "$lte": end}}, {"_id": 0}).sort([("date", 1), ("at", 1)]).to_list(20000)
+        rows = [x for x in rows if not str(x.get("memo") or "").upper().startswith(("TEST", "PAYCHECK · TEST"))]  # QA records never go to a bank
         opening = (prev[0].get("balance_after") or 0.0) if prev else 0.0
         opening = r2(opening + sum(x["amount"] for x in rows if x["kind"] in OPENING))  # an account opened inside the period starts from its opening deposit
         flow = [x for x in rows if x["kind"] not in TRANSFER and x["kind"] not in OPENING]

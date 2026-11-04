@@ -1323,3 +1323,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11 Add transaction: Account dropdown (NOT deployed)
 - Transactions Add form has tx-account select (bank accounts incl. Petty Cash Clearing, or "No bank account — record only"); POST /api/finance/transactions with account = bank id posts into that cash ledger via _ledger_sync. Open to anyone who can add transactions. Verified: petty 2000 -> 1995 on add, back on delete.
+
+## 2026-11 Bank Report PDF (deployed)
+- finance_engine/bank_report.py GET /api/fin/bank-report/pdf?date_from&date_to (SA only): cover, cash flow summary, ...1403 + Petty Cash balances/history, payroll & vendor payments, income by source, liabilities (fin_debts, savings held, residents LOC via weeks_for). Page X of Y. Finance Report → Reports → "Bank Report" tile (PullReport.jsx). Tested iteration 309.
