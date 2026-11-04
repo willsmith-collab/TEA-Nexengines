@@ -193,7 +193,7 @@ def invoice_pdf(inv: dict, res_rows: list, remit: dict | None = None) -> bytes:
     c.rect(bx, y - 78, bw, 92, fill=0, stroke=1)
     _remit_box(c, x, y, rbw, remit)
     for i, (label, val, bold) in enumerate([("Total", inv.get("total_amount"), False), ("Paid", inv.get("paid_amount"), False),
-                                            ("Balance due", inv.get("balance_due"), True)]):
+                                            ("Balance due", max(inv.get("balance_due") or 0, 0), True)]):
         yy = y - i * 26
         c.setFont("Helvetica-Bold" if bold else "Helvetica", 12 if bold else 11)
         c.setFillColor(INK if bold else MUTED)

@@ -26,8 +26,7 @@ async def collect(db) -> list:
             p["resident_id"], p.get("updated_at") or p.get("self_reported_at"), paycheckId=p["id"])
     async for c in db.fin_clearinghouse.find({"status": "flagged", "archived": {"$ne": True}}, {"_id": 0}):
         add("clearinghouse_flagged", c["id"], "Clearinghouse period flagged", f"{c.get('label')} · {c.get('flag_reason') or ''}", since=c.get("updated_at"), periodId=c["id"])
-    async for i in db.fin_invoices.find({"archived": {"$ne": True}, "$expr": {"$gt": ["$paid_amount", "$total_amount"]}}, {"_id": 0}):
-        add("invoice_overpaid", i["id"], "Invoice overpaid", f"{i.get('invoice_number') or 'Invoice'} · overpaid by ${i['paid_amount'] - i['total_amount']:,.2f}", since=i.get("updated_at"), invoiceId=i["id"])
+    # Paid above the invoice total is intentional margin (overhead retained), not a problem — never flagged.
     now = datetime.now(timezone.utc)
     async for o in db.re_campus_checkouts.find({"returned_at": None, "archived": {"$ne": True}, "resident_id": {"$in": list(res)}}, {"_id": 0}):
         try:

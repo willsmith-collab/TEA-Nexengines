@@ -49,7 +49,7 @@ export function StatusTabs({ invoices, tab, setTab }) {
       {STATUS_TABS.map(([id, label, match]) => {
         const rows = invoices.filter(match);
         const total = rows.reduce((s, i) => s + i.total_amount, 0);
-        const due = rows.filter((i) => i.status !== "voided").reduce((s, i) => s + i.balance_due, 0);
+        const due = rows.filter((i) => i.status !== "voided").reduce((s, i) => s + Math.max(i.balance_due, 0), 0);
         const on = tab === id;
         return (
           <button key={id} type="button" onClick={() => setTab(id)} data-testid={`fin-inv-tab-${id}`} aria-pressed={on}

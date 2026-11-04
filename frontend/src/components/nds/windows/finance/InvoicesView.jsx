@@ -30,7 +30,7 @@ export function InvoiceRow({ inv, onOpen, onChanged }) {
         </span>
         <span className="w-28 shrink-0 text-right">
           <span className="block font-mono text-sm text-nex-silver">{money(inv.total_amount)}</span>
-          <span data-testid={`fin-inv-balance-${inv.id}`} className={`font-mono text-[10px] ${inv.balance_due < 0 ? "text-orange-300" : "text-nex-muted"}`}>{inv.balance_due < 0 ? `${money(-inv.balance_due)} overpaid` : `${money(inv.balance_due)} due`}</span>
+          <span data-testid={`fin-inv-balance-${inv.id}`} className="font-mono text-[10px] text-nex-muted">{inv.balance_due < 0 ? `${money(-inv.balance_due)} margin` : `${money(inv.balance_due)} due`}</span>
         </span>
       </div>
       <InvoiceActions inv={inv} onChanged={onChanged} />

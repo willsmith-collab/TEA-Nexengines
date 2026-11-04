@@ -5,7 +5,6 @@ import { InvoiceExpected } from "@/components/nds/windows/finance/ExpectedPayche
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, when } from "@/components/nds/windows/finance/parts";
 import InvoiceActions, { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
-import { HowToFix } from "@/components/nds/HowToFix";
 import { PaymentsList, ReceivePaymentForm } from "@/components/nds/windows/finance/InvoicePayments";
 import { ResidentBreakdown } from "@/components/nds/windows/finance/ResidentBreakdown";
 
@@ -49,7 +48,9 @@ export default function InvoiceDetailsTab({ inv, reload, onDeleted }) {
         <div className="ml-auto grid grid-cols-3 gap-6 text-right">
           <Field label="Total" testid="fin-inv-detail-total">{money(inv.total_amount)}{inv.test_lines_hidden > 0 && <span data-testid="fin-inv-test-lines-note" className="ml-1.5 text-[10px] text-fuchsia-300">includes {inv.test_lines_hidden} test line{inv.test_lines_hidden === 1 ? "" : "s"} hidden</span>}</Field>
           <Field label="Paid" testid="fin-inv-detail-paid">{money(inv.paid_amount)}</Field>
-          <Field label="Balance due" testid="fin-inv-detail-balance">{money(inv.balance_due)}</Field>
+          {inv.balance_due < 0
+            ? <Field label="Margin · overhead retained" testid="fin-inv-detail-margin">{money(-inv.balance_due)}</Field>
+            : <Field label="Balance due" testid="fin-inv-detail-balance">{money(inv.balance_due)}</Field>}
         </div>
         <button type="button" onClick={pdf} disabled={pdfBusy} data-testid="fin-inv-pdf" className={`${btnGold} inline-flex items-center gap-1.5`}>
           <Printer className="h-3.5 w-3.5" /> {pdfBusy ? "Making PDF…" : "Print / Download PDF"}</button>
@@ -76,8 +77,7 @@ export default function InvoiceDetailsTab({ inv, reload, onDeleted }) {
           <p className="text-[11px] text-nex-muted">Imported from the old platform · the original PDF is attached and no resident ledger rows are posted.</p>
           {isSuper && inv.flow === "receivable" && inv.status === "approved" && <ReceivePaymentForm inv={inv} onDone={reload} />}
           <PaymentsList inv={inv} onDone={reload} />
-          {inv.balance_due < 0 && <p data-testid="fin-inv-overpaid" className="text-[11px] text-orange-300">Overpaid by {money(-inv.balance_due)} · reverse the duplicate payment with a note.</p>}
-          {inv.balance_due < 0 && <HowToFix code="invoice_overpaid" testid="fix-invoice-overpaid" details={`invoice ${inv.invoice_number} overpaid by ${-inv.balance_due}`} />}
+          {inv.balance_due < 0 && <p data-testid="fin-inv-margin-note" className="text-[11px] text-nex-muted">Margin {money(-inv.balance_due)} · the amount received above the invoice total is overhead retained (insurance, workers' comp) and stays in the deposit to ...1403.</p>}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-white/5">
