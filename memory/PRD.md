@@ -1303,3 +1303,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11 Mission video spoken opening (NOT deployed)
 - 6 new VO lines over 0:01-0:19 (cracks, shelter, rejected, foodline, unanswered, alone) so "What if one secure bridge changed all of that?" follows. _vo(only_missing=True) records just new lines. MIX_V=4. Verified by transcription of first 27s.
+
+## 2026-11 Invoice margin instead of overpaid (NOT deployed)
+- invoice_overpaid problem removed; paid above total shows neutrally as "Margin · overhead retained" (details, list "$X margin", PDF balance due floored at $0). Whole check stays in the ...1403 deposit; no separate posting. Tested iteration 307.

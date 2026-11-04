@@ -1,0 +1,18 @@
+{
+  "summary": "Invoice overpayment -> neutral Margin display verified end-to-end. Backend: GET /api/problems has no invoice_overpaid items (and the string is absent from the response); invoice a22c1bd0 (68C62473) total $85 / paid $170 / balance_due -85; PDF GET /api/fin/invoices/{id}/pdf shows Balance due $0.00, no negative amounts and no 'overpaid'. Frontend (desk card nds-cap-cap_fin_05 'Landlord Invoicing' -> POP): list row fin-inv-balance-<id> = '$85.00 margin' with class text-nex-muted (not orange); 134 rows, 0 contain 'overpaid', 3 show margin (68C62473, B424DD66, 4A9CDD75). Details: fin-inv-detail-margin '$85.00' labelled 'Margin · overhead retained', no fin-inv-detail-balance, fin-inv-margin-note present with neutral ...1403 text, no fin-inv-overpaid / fix-invoice-overpaid. Status tabs due values: all/awaiting $19,515.85 due, others $0.00 due, none orange or negative. Regression: approved unpaid invoice 6FFF9F54 shows 'Balance due $2,118.48' and '$2,118.48 due' in the list. No invoice data was modified.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_invoice_margin_iter307.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "InvoiceTabs.jsx line 61 still has a dead 'overpaid' branch plus orange styling. It can never run because due uses Math.max(balance_due, 0), but delete it to finish the cleanup.",
+    "Leftover references: invoice_overpaid in problems.py ORDER and the elif at line ~249, frontend fixGuides.js ('This invoice is overpaid'), fixFlows.js and ProblemObsolete.jsx. They are harmless because nothing is emitted any more, but they are dead code.",
+    "fin-inv-margin-note only renders inside the legacy_import block. A non-legacy invoice with paid > total would show the Margin field but no note. That is fine for now, because all 3 current cases are legacy."
+  ],
+  "updated_files": ["/app/backend/tests/test_invoice_margin_iter307.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Invoices UI: on /admin with nex_token in localStorage, scroll to [data-testid=nds-cap-cap_fin_05] and click its 'Pop' button; this opens the Landlord Invoicing window (fin-inv-status-tabs, fin-inv-row-<id>). Run the tests with: cd /app/backend && REACT_APP_BACKEND_URL=... pytest tests/test_invoice_margin_iter307.py -n 0 (uses pypdf)."
+}
