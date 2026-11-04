@@ -1320,3 +1320,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11 Vendor checks: self-pay only (NOT deployed)
 - finance_engine/vendor_checks.py billed_ids(): paychecks whose resident has an active (non-voided, receivable) invoice with a vendor matching the paycheck employer, or is_invoiced(pc), are hidden from Record vendor check / waiting list / waiting summary and rejected (409) on POST.
+
+## 2026-11 Add transaction: Account dropdown (NOT deployed)
+- Transactions Add form has tx-account select (bank accounts incl. Petty Cash Clearing, or "No bank account — record only"); POST /api/finance/transactions with account = bank id posts into that cash ledger via _ledger_sync. Open to anyone who can add transactions. Verified: petty 2000 -> 1995 on add, back on delete.

@@ -36,6 +36,7 @@ const TransactionsPage = () => {
   const [groups, setGroups] = useState({ in: {}, out: {} });
   const [sources, setSources] = useState({});
   const [accounts, setAccounts] = useState([]);
+  const [m_account, setMAccount] = useState("");
   const [newCat, setNewCat] = useState(null);
   const isSuper = user?.role === "super_admin";
 
@@ -61,6 +62,7 @@ const TransactionsPage = () => {
   const addManual = async (e) => {
     e.preventDefault();
     if (!m_amount || !m_name) return toast.error("Amount and description required");
+    if (m_account === "") return toast.error("Pick an account, or 'No bank account'");
     setBusy(true);
     try {
       await apiClient.post("/finance/transactions", {
@@ -69,9 +71,10 @@ const TransactionsPage = () => {
         date: m_date,
         name: m_name,
         category: m_category || null,
+        ...(m_account !== "none" ? { account: m_account } : {}),
       });
-      toast.success("Transaction added");
-      setMAmount(""); setMName(""); setMCategory("");
+      toast.success(m_account !== "none" ? `Transaction added · posted to ${accounts.find((a) => a.id === m_account)?.label || "the account"}` : "Transaction added");
+      setMAmount(""); setMName(""); setMCategory(""); setMAccount("");
       setShowAdd(false);
       await load();
     } catch (err) { toast.error(formatApiError(err)); }
@@ -185,6 +188,11 @@ const TransactionsPage = () => {
           <select value={m_category} onChange={(e) => setMCategory(e.target.value)} className="input-industrial" data-testid="tx-category">
             <option value="">Auto-categorize</option>
             {Object.entries(groups[m_direction] || {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <select value={m_account} onChange={(e) => setMAccount(e.target.value)} className="input-industrial md:col-span-6" data-testid="tx-account">
+            <option value="">Which account did the money move through?</option>
+            {accounts.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+            <option value="none">No bank account — record only (no balance changes)</option>
           </select>
           <button type="submit" disabled={busy} className="tick-btn-primary md:col-span-6 justify-center" data-testid="tx-save">
             {busy ? <Loader2 size={13} className="animate-spin" /> : "Save transaction"}

@@ -395,6 +395,9 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             "removed": False,
             "created_by": current["email"],
         })
+        if payload.account and await db.bank_accounts.find_one({"id": payload.account, "archived": {"$ne": True}}, {"_id": 1}):
+            await _ledger_sync(doc, current["email"])  # posts it into that account's cash ledger (e.g. the Petty Cash drawer)
+            doc = await db.fin_bank_transactions.find_one({"id": doc["id"]}, {"_id": 0})
         return {"success": True, "transaction": doc}
 
     @router.patch("/transactions/{tx_id}")
