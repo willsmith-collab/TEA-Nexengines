@@ -1326,3 +1326,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11 Bank Report PDF (deployed)
 - finance_engine/bank_report.py GET /api/fin/bank-report/pdf?date_from&date_to (SA only): cover, cash flow summary, ...1403 + Petty Cash balances/history, payroll & vendor payments, income by source, liabilities (fin_debts, savings held, residents LOC via weeks_for). Page X of Y. Finance Report → Reports → "Bank Report" tile (PullReport.jsx). Tested iteration 309.
+
+## 2026-06 Bank Report test-record filter
+- Bank Report PDF now excludes register rows tied to test residents (is_test / TEST names) or TEST-labelled memos (e.g. "TEST Employer", "TEST_dep"). Verified: 0 test rows in 2026 report. Needs redeploy to reach production.

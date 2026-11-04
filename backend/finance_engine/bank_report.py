@@ -1,6 +1,7 @@
 """Bank Report (super admin): a bank-ready PDF for loan applications, cash-flow verification and account activity review.
 Built from the real cash registers (TEA-First Reliance ...1403 and the Petty Cash drawer), the debt schedule and resident balances."""
 import io
+import re
 from collections import defaultdict
 from datetime import datetime, timezone
 
@@ -51,11 +52,14 @@ def _d(s: str) -> str:
 
 async def gather(db, start: str, end: str) -> dict:
     out = {"accounts": []}
+    test_ids = {x["id"] async for x in db.re_residents.find({"$or": [{"is_test": True}, {"first_name": {"$regex": "^TEST", "$options": "i"}},
+                                                                    {"last_name": {"$regex": "^TEST", "$options": "i"}}]}, {"_id": 0, "id": 1})}
+    is_test = re.compile(r"(^|[\s·])TEST([\s_]|$)")
     for aid, name in ACCTS:
         acct = await db.bank_accounts.find_one({"id": aid}, {"_id": 0, "balance": 1, "nickname": 1, "last4": 1}) or {}
         prev = await db[REG].find({"account_id": aid, "archived": {"$ne": True}, "date": {"$lt": start}}, {"_id": 0, "balance_after": 1}).sort([("date", -1), ("at", -1)]).limit(1).to_list(1)
         rows = await db[REG].find({"account_id": aid, "archived": {"$ne": True}, "date": {"$gte": start, "$lte": end}}, {"_id": 0}).sort([("date", 1), ("at", 1)]).to_list(20000)
-        rows = [x for x in rows if not str(x.get("memo") or "").upper().startswith(("TEST", "PAYCHECK · TEST"))]  # QA records never go to a bank
+        rows = [x for x in rows if x.get("resident_id") not in test_ids and not is_test.search(str(x.get("memo") or ""))]  # QA records never go to a bank
         opening = (prev[0].get("balance_after") or 0.0) if prev else 0.0
         opening = r2(opening + sum(x["amount"] for x in rows if x["kind"] in OPENING))  # an account opened inside the period starts from its opening deposit
         flow = [x for x in rows if x["kind"] not in TRANSFER and x["kind"] not in OPENING]
