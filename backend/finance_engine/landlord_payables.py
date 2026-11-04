@@ -25,12 +25,37 @@ async def passthrough(db, rid: Optional[str] = None) -> tuple:
     cfg = await db[PASS].find_one({"key": "paid_through"}, {"_id": 0}) or {}
     q = {"key": "tick", "cleared": {"$ne": True}, **({"resident_id": rid} if rid else {})}
     ticks = {(t["resident_id"], t["week"]): bool(t.get("checked")) async for t in db[PASS].find(q, {"_id": 0, "resident_id": 1, "week": 1, "checked": 1})}
-    return cfg.get("date") or "2026-09-01", ticks
+    return max(cfg.get("date") or "2026-09-01", await paid_through_from_checks(db)), ticks
+
+
+MONTHS = {m: i for i, m in enumerate(("january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"), 1)}
+
+
+def _month_end(cycle: str) -> Optional[str]:
+    """'2026-10' or 'October 2026' → '2026-10-31'."""
+    import calendar  # noqa: PLC0415
+    c = (cycle or "").strip().lower()
+    m = re.match(r"^(\d{4})-(\d{2})$", c) or re.match(r"^([a-z]+) (\d{4})$", c)
+    if not m:
+        return None
+    y, mo = (int(m[1]), int(m[2])) if m[1].isdigit() else (int(m[2]), MONTHS.get(m[1]))
+    return f"{y:04d}-{mo:02d}-{calendar.monthrange(y, mo)[1]:02d}" if mo else None
+
+
+async def paid_through_from_checks(db) -> str:
+    """The last day covered by any landlord rent payment on record (its 'covers to' date, else the end of its rent month)."""
+    best = ""
+    async for e in db["fin_landlord_escrow"].find({"kind": "debit", "voided": {"$ne": True}, "archived": {"$ne": True},
+                                                    "source": {"$in": ["pay_landlord", "landlord_payout", "landlord_payout_backfill"]}},
+                                                   {"_id": 0, "covers_to": 1, "cycle": 1}):
+        d = (e.get("covers_to") or "")[:10] or _month_end(e.get("cycle"))
+        best = max(best, d or "")
+    return best
 
 
 def passed(pt: str, ticks: dict, rid: str, wk: str, rent: float) -> bool:
     """No rent collected → nothing could reach the landlord. A staff tick / untick wins; else weeks up to the paid-through date count."""
-    if rent <= 0.004:
+    if abs(rent) <= 0.004:  # a negative week is rent moved elsewhere: it nets against what was passed, like it nets against what came in
         return False
     return ticks.get((rid, wk), wk <= pt)
 

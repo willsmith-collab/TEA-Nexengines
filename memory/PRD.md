@@ -1306,3 +1306,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11 Invoice margin instead of overpaid (NOT deployed)
 - invoice_overpaid problem removed; paid above total shows neutrally as "Margin · overhead retained" (details, list "$X margin", PDF balance due floored at $0). Whole check stays in the ...1403 deposit; no separate posting. Tested iteration 307.
+
+## 2026-11 Landlord paid-through auto (NOT deployed)
+- passthrough(): paid-through = max(manual date, latest landlord rent payment covers_to / rent-month end from fin_landlord_escrow debits source pay_landlord|landlord_payout|landlord_payout_backfill). Per-week ticks still override.
+- passed(): negative (moved) rent weeks now net into "already paid to landlord" so owed never goes negative.
+- Resident Ledger date input re-syncs after reload. Preview now 2026-10-31.

@@ -31,6 +31,7 @@ function RentToLandlord({ r, a }) {
 function PaidThrough({ value, onSaved }) {
   const sa = useIsSuper();
   const [v, setV] = useState(value);
+  useEffect(() => { setV(value); }, [value]);
   if (!sa) return null;
   const save = async () => {
     try { await finApi.post("/landlord-passthrough/paid-through", { date: v, note: "Set from the Resident Ledger" }); toast.success(`Landlord paid through ${v}`); onSaved?.(); }
@@ -40,6 +41,7 @@ function PaidThrough({ value, onSaved }) {
     <div className="flex flex-wrap items-center gap-2 pt-1 text-[10px] text-nex-muted">
       Landlord paid through <input type="date" value={v} onChange={(e) => setV(e.target.value)} data-testid="fin-ledger-paid-through" className="bg-black/40 border border-white/10 rounded-sm px-1.5 py-0.5 text-nex-silver" />
       {v !== value && <button type="button" onClick={save} data-testid="fin-ledger-paid-through-save" className="text-nex-gold hover:underline">Save</button>}
+      <span data-testid="fin-ledger-paid-through-auto">· moves forward on its own with each landlord rent payment</span>
     </div>
   );
 }
