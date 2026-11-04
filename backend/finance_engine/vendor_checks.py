@@ -56,8 +56,35 @@ async def amounts(db, ids: list) -> dict:
 WAITING_Q = {"vendor_status": "waiting", "status": "verified", "archived": {"$ne": True}}
 
 
+def _norm(s: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", (s or "").lower())
+
+
+async def billed_ids(db, pcs: list) -> set:
+    """Paychecks whose employer bills through TEA invoicing (an active invoice covers this resident with this employer, or the
+    paycheck is tied to an invoice line). Their money arrives as an invoice payment, so they never go on a vendor check."""
+    from .cash_ledger import is_invoiced  # noqa: PLC0415
+    if not pcs:
+        return set()
+    vend = {v["id"]: _norm(v.get("name")) async for v in db.fin_vendors.find({}, {"_id": 0, "id": 1, "name": 1})}
+    pairs = set()
+    async for i in db.fin_invoices.find({"flow": {"$ne": "payable"}, "status": {"$in": ["draft", "approved", "paid", "submitted", "sent"]}, "voided": {"$ne": True},
+                                         "archived": {"$ne": True}, "resident_ids": {"$in": list({p["resident_id"] for p in pcs})}},
+                                        {"_id": 0, "vendor_id": 1, "resident_ids": 1}):
+        for rid in i.get("resident_ids") or []:
+            pairs.add((rid, vend.get(i.get("vendor_id"), "")))
+    out = set()
+    for p in pcs:
+        e = _norm(p.get("employer"))
+        if (e and any(rid == p["resident_id"] and v and (v == e or v.startswith(e) or e.startswith(v)) for rid, v in pairs)) or await is_invoiced(db, p):
+            out.add(p["id"])
+    return out
+
+
 async def waiting_summary(db) -> dict:
-    pcs = await db[C["paychecks"]].find(WAITING_Q, {"_id": 0, "id": 1, "gross_amount": 1}).to_list(20000)
+    pcs = await db[C["paychecks"]].find(WAITING_Q, {"_id": 0}).to_list(20000)
+    skip = await billed_ids(db, pcs)
+    pcs = [p for p in pcs if p["id"] not in skip]
     amt = await amounts(db, [p["id"] for p in pcs]) if pcs else {}
     return {"amount": round(sum(amt.get(p["id"], p.get("gross_amount") or 0) for p in pcs), 2), "count": len(pcs)}
 
@@ -78,7 +105,9 @@ def build(db, get_user) -> APIRouter:
         q = dict(WAITING_Q)
         if employer:
             q["employer"] = {"$regex": f"^{re.escape(employer.strip())}$", "$options": "i"}
-        pcs = await P.find(q, {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "pay_period_start": 1, "pay_period_end": 1, "gross_amount": 1, "created_at": 1, "status": 1}).to_list(5000)
+        pcs = await P.find(q, {"_id": 0}).to_list(5000)
+        skip = await billed_ids(db, pcs)  # invoiced employers are paid through TEA invoicing, never by vendor check
+        pcs = [{k: p.get(k) for k in ("id", "resident_id", "employer", "pay_period_start", "pay_period_end", "gross_amount", "created_at", "status")} for p in pcs if p["id"] not in skip]
         amt = await amts([p["id"] for p in pcs])
         res = {x["id"]: f"{x.get('first_name', '')} {x.get('last_name', '')}".strip() async for x in db.re_residents.find({"id": {"$in": list({p["resident_id"] for p in pcs})}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
         today = datetime.now(ET).date()
@@ -107,6 +136,9 @@ def build(db, get_user) -> APIRouter:
         bad = [i for i in ids if i not in pcs or pcs[i].get("vendor_status") != "waiting" or pcs[i].get("status") != "verified"]
         if bad:
             raise HTTPException(status_code=409, detail=f"{len(bad)} of these paychecks are no longer waiting (already on a check, voided or removed). Refresh and try again.")
+        billed = await billed_ids(db, await P.find({"id": {"$in": ids}}, {"_id": 0}).to_list(500))
+        if billed:
+            raise HTTPException(status_code=409, detail=f"{len(billed)} of these paychecks are billed through TEA invoicing — record that money as the invoice payment, not a vendor check")
         total = round(sum(amt.get(i, round(pcs[i].get("gross_amount") or 0, 2)) for i in ids), 2)
         diff = round(body.amount - total, 2)
         if abs(diff) >= 0.005 and not body.with_difference:

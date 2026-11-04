@@ -1317,3 +1317,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - POST /api/fin/cash/register/{row_id}/remove-correction (SA): archives automatic row + its reversal, rebuilds balance, audits correction_entry_removed with triggered_by. reverse() ignores archived rows.
 - Startup one-time drop_correction_postings (sys_migrations drop_correction_postings_20261104): prod had 18 auto paycheck rows on 2026-11-04 by will.s (Fix this week, Oct periods); live impact bank +1150 / petty -250 to be backed out.
 - Tested iteration 308 + fix (10/10).
+
+## 2026-11 Vendor checks: self-pay only (NOT deployed)
+- finance_engine/vendor_checks.py billed_ids(): paychecks whose resident has an active (non-voided, receivable) invoice with a vendor matching the paycheck employer, or is_invoiced(pc), are hidden from Record vendor check / waiting list / waiting summary and rejected (409) on POST.

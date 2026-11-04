@@ -80,6 +80,7 @@ export function RecordCheck({ onDone, isSuper }) {
         <datalist id="vc-employers">{(d?.employers || []).map((x) => <option key={x} value={x} />)}</datalist>
       </div>
       <div className={`text-sm font-mono ${match ? "text-emerald-300" : "text-amber-200"}`} data-testid="vc-selected">Selected {money(total)} of check {money(amt)}</div>
+      <p className="text-[11px] text-nex-muted" data-testid="vc-self-pay-note">Only self-pay employers are listed. Residents whose employer is billed through TEA invoicing are paid by the invoice payment, so they never appear here.</p>
       <div className="max-h-72 overflow-y-auto border border-white/10 rounded-sm" data-testid="vc-list">
         {!d ? <Loading testid="vc-loading" /> : !rows.length ? <Empty testid="vc-empty">No waiting paychecks{f.employer ? " for this employer" : ""}.</Empty> : rows.map((x) => (
           <label key={x.id} className="flex items-center gap-2 px-3 py-1.5 border-b border-white/5 text-sm cursor-pointer" data-testid={`vc-row-${x.id}`}>
