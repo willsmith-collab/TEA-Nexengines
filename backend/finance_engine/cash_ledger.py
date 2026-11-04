@@ -226,10 +226,49 @@ async def move_floats_to_petty(db) -> int:
     return len(rows)
 
 
+AUTO_KINDS = ("check_deposit", "cash_back", "payroll_float", "employer_payment")
+CORRECTION_DAY = "2026-11-04"
+
+
+async def drop_correction_postings(db) -> int:
+    """One-time cleanup: automatic paycheck / invoice cash postings dated Nov 4, 2026 came from resident ledger corrections to
+    historical weeks, not real cash. They come off the ...1403 and Petty Cash registers (archived, kept for the record) and both
+    balances are rebuilt. Typed entries (deposits, transactions, bills, replenishments, openings) are never touched."""
+    if await db.sys_migrations.find_one({"id": "drop_correction_postings_20261104"}):
+        return 0
+    kinds = [*AUTO_KINDS, *(f"{k}_reversal" for k in AUTO_KINDS)]
+    rows = await db[REG].find({"account_id": {"$in": [OPERATING, PETTY]}, "date": CORRECTION_DAY, "kind": {"$in": kinds}, "archived": {"$ne": True}}, {"_id": 0}).to_list(5000)
+    pids = {x["ref"] for x in rows if x["kind"].split("_reversal")[0] in ("check_deposit", "cash_back", "payroll_float")}
+    pcs = {p["id"]: p async for p in db.fin_paychecks.find({"id": {"$in": list(pids)}}, {"_id": 0, "id": 1, "pay_period_end": 1})}
+    iids = {x["ref"].split(":")[0] for x in rows if x["kind"].startswith("employer_payment")}
+    invs = {i["id"]: i async for i in db.fin_invoices.find({"id": {"$in": list(iids)}}, {"_id": 0, "id": 1, "period_end": 1})}
+
+    def historical(x: dict) -> bool:  # the money is for a week before Nov 1, 2026
+        if x["kind"].startswith("employer_payment"):
+            return ((invs.get(x["ref"].split(":")[0]) or {}).get("period_end") or "9999") < START
+        return ((pcs.get(x["ref"]) or {}).get("pay_period_end") or "9999") < START
+
+    drop = [x for x in rows if historical(x)]
+    ts = _now()
+    for x in drop:
+        await db[REG].update_one({"id": x["id"]}, {"$set": {"archived": True, "archived_at": ts, "archive_reason": "Resident ledger correction · not a cash movement"}})
+        await db.bank_accounts.update_one({"id": x["account_id"]}, {"$inc": {"balance": -x["amount"]}})
+    for acct in {x["account_id"] for x in drop}:
+        await rebalance(db, acct)
+    await db.sys_migrations.insert_one({"id": "drop_correction_postings_20261104", "at": ts, "removed": len(drop)})
+    if drop:
+        await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "action": "correction_postings_removed", "actor": "system", "at": ts, "target_kind": "bank_account", "target_id": OPERATING,
+                                               "target_label": "Ledger-correction postings (Nov 4, 2026) removed from ...1403 / Petty Cash",
+                                               "changes": {"removed": [{"id": x["id"], "account_id": x["account_id"], "kind": x["kind"], "amount": x["amount"], "memo": x["memo"]} for x in drop],
+                                                           "kept": [x["id"] for x in rows if not historical(x)]}})
+    return len(drop)
+
+
 async def startup(db) -> None:
     await db[REG].create_index("key", unique=True)
     await db[REG].create_index([("account_id", 1), ("at", -1)])
     await move_floats_to_petty(db)
+    await drop_correction_postings(db)
 
 
 async def protected_account(db, account_id: str) -> bool:
