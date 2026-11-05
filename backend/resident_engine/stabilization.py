@@ -5,12 +5,14 @@ import json
 import logging
 import os
 import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .access import history_entry, log_resident
+from .answer_rule import MIN_ANSWER_CHARS, answer_len
 from .common import C, actor, now
 from .portal import issue_token, resident_for_token, staff_stamp
 
@@ -57,9 +59,9 @@ def _open(res: dict) -> list:
     for s in (res.get("roadmap") or {}).get("stabilization") or []:
         if s.get("status") in DONE:
             continue
-        qs = [{"index": i, "label": q.get("label"), "prompt": q.get("prompt"), "help": q.get("help"), "min_chars": q.get("min_chars") or 60,
+        qs = [{"index": i, "label": q.get("label"), "prompt": q.get("prompt"), "help": q.get("help"), "min_chars": MIN_ANSWER_CHARS,
                "answer": ans_text(q.get("answer")), "accepted": bool((q.get("answer") or {}).get("accepted")) if isinstance(q.get("answer"), dict) else bool(q.get("answer")),
-               "feedback": ((q.get("answer") or {}).get("ai") or {}).get("feedback", "") if isinstance(q.get("answer"), dict) else ""} for i, q in enumerate(s.get("questions") or [])]
+               "feedback": ""} for i, q in enumerate(s.get("questions") or [])]  # the AI's suggestion is for staff only
         out.append({"stage": s["stage"], "title": s.get("title") or "Stabilization Roadmap", "sent_at": s.get("sent_at"), "questions": qs,
                     "answered": sum(1 for q in qs if q["accepted"]), "of": len(qs)})
     return out
@@ -94,13 +96,17 @@ def build(db, get_user) -> APIRouter:
         if not 0 <= body.index < len(qs):
             raise HTTPException(status_code=404, detail="Question not found")
         q, text = qs[body.index], body.text.strip()
-        need = q.get("min_chars") or 60
-        if len(text) < need:
-            raise HTTPException(status_code=422, detail=f"Please write at least {need} characters")
+        n = answer_len(text)
+        if n < MIN_ANSWER_CHARS:
+            log.warning("roadmap answer rejected: resident=%s stage=%s q=%s counted=%s min=%s", res["id"], stage, body.index, n, MIN_ANSWER_CHARS)
+            raise HTTPException(status_code=422, detail=f"Add {MIN_ANSWER_CHARS - n} more character{'s' if MIN_ANSWER_CHARS - n != 1 else ''} to send this answer")
         prev = q.get("answer") if isinstance(q.get("answer"), dict) else {}
-        ai = await ai_check(q.get("label", ""), q.get("prompt", ""), q.get("help", ""), text)
-        ok = ai["verdict"] == "accepted"
-        ans = {"value": text, "accepted": ok, "attempts": (prev.get("attempts") or 0) + 1, "answered_at": now(), "ai": ai, "source": "lifepass", **staff_stamp()}
+        if prev.get("accepted") and prev.get("value") == text and (prev.get("answered_at") or "") >= (datetime.now(timezone.utc) - timedelta(seconds=30)).isoformat():
+            return {"accepted": True, "feedback": "", "completed": False, "tasks": _open(res)}  # double tap: one submission
+        ts = now()
+        ans = {"value": text, "accepted": True, "status": "submitted", "needs_review": True, "attempts": (prev.get("attempts") or 0) + 1, "answered_at": ts,
+               "ai": {"verdict": "pending", "source": "ai", "advisory": True}, "source": "lifepass", **staff_stamp()}
+        ok = True
         qs[body.index] = {**q, "answer": ans}
         done = all(isinstance(x.get("answer"), dict) and x["answer"].get("accepted") for x in qs)
         upd = {f"roadmap.stabilization.{si}.questions.{body.index}.answer": ans, f"roadmap.stabilization.{si}.activity_at": now()}
@@ -116,7 +122,13 @@ def build(db, get_user) -> APIRouter:
             await db.intake_flows.update_one({"id": flow["id"]}, {"$set": fu})
         if done:
             await log_resident(db, res["id"], history_entry(None, "roadmap_completed", "in_progress", "completed", f"{s.get('title') or stage} finished in the PACT Life Pass"))
-        return {"accepted": ok, "feedback": ai["feedback"], "completed": done, "tasks": _open(await R.find_one({"id": res["id"]}, {"_id": 0}))}
+
+        async def advise() -> None:  # the AI reads it afterwards and leaves a note for staff; it never blocks the resident
+            ai = {**await ai_check(q.get("label", ""), q.get("prompt", ""), q.get("help", ""), text), "advisory": True}
+            await R.update_one({"id": res["id"], f"roadmap.stabilization.{si}.questions.{body.index}.answer.answered_at": ts},
+                               {"$set": {f"roadmap.stabilization.{si}.questions.{body.index}.answer.ai": ai}})
+        asyncio.create_task(advise())
+        return {"accepted": ok, "feedback": "", "completed": done, "tasks": _open(await R.find_one({"id": res["id"]}, {"_id": 0}))}
 
     @r.post("/re/residents/{rid}/roadmap/{stage}/resend")
     async def resend(rid: str, stage: str, user=Depends(get_user)):

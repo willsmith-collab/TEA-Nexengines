@@ -40,7 +40,8 @@ const Stabilization = ({ stage, rid, onChanged }) => (
     {stage.questions.map((x, i) => (
       <div key={i} data-testid={`roadmap-stage-q-${i}`} className="text-xs py-1 border-b border-white/5">
         <span className="text-nex-silver">{x.label}:</span> <span className="text-nex-muted">{x.prompt}</span>
-        <div data-testid={`roadmap-stage-a-${stage.stage}-${i}`} className={ansText(x.answer) ? "text-nex-silver mt-0.5" : "text-nex-muted italic mt-0.5"}>{ansText(x.answer) || "Not answered"}{x.answer?.accepted === false && <span className="text-amber-300 not-italic"> · needs more</span>}</div>
+        <div data-testid={`roadmap-stage-a-${stage.stage}-${i}`} className={ansText(x.answer) ? "text-nex-silver mt-0.5" : "text-nex-muted italic mt-0.5"}>{ansText(x.answer) || "Not answered"}{x.answer?.accepted === false && <span className="text-amber-300 not-italic"> · needs more</span>}{x.answer?.needs_review && <span className="text-sky-300 not-italic"> · submitted, needs review</span>}</div>
+        {x.answer?.ai?.advisory && x.answer.ai.verdict === "needs_more" && x.answer.ai.feedback && <div data-testid={`roadmap-stage-ai-${stage.stage}-${i}`} className="text-[11px] text-nex-muted mt-0.5">AI note for staff: {x.answer.ai.feedback}</div>}
       </div>
     ))}
   </div>

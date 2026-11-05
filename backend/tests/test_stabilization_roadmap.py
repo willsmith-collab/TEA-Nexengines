@@ -55,8 +55,8 @@ class TestTasks:
 
 class TestAnswer:
     def test_short_422(self, ptoken):
-        r = requests.post(f"{BASE_URL}/api/lp/portal/resident/roadmap-tasks/day30/answer", params={"token": ptoken}, json={"index": 2, "text": "too short"})
-        assert r.status_code == 422
+        r = requests.post(f"{BASE_URL}/api/lp/portal/resident/roadmap-tasks/day30/answer", params={"token": ptoken}, json={"index": 2, "text": "  ok  "})
+        assert r.status_code == 422 and "3 more characters" in r.json()["detail"]
 
     def test_bad_index_404(self, ptoken):
         r = requests.post(f"{BASE_URL}/api/lp/portal/resident/roadmap-tasks/day30/answer", params={"token": ptoken}, json={"index": 99, "text": "x" * 80})
@@ -66,16 +66,16 @@ class TestAnswer:
         r = requests.post(f"{BASE_URL}/api/lp/portal/resident/roadmap-tasks/day99/answer", params={"token": ptoken}, json={"index": 2, "text": "x" * 80})
         assert r.status_code == 404
 
-    def test_filler_rejected(self, ptoken, staff):
+    def test_filler_goes_to_review(self, ptoken, staff):  # the AI only advises staff now
         filler = "I think empathy is good and important and stuff and I try to be nice to people sometimes I guess yes ok."
         r = requests.post(f"{BASE_URL}/api/lp/portal/resident/roadmap-tasks/day30/answer", params={"token": ptoken}, json={"index": 2, "text": filler}, timeout=90)
         assert r.status_code == 200, r.text
         d = r.json()
         print("filler:", d["accepted"], d["feedback"])
-        assert d["accepted"] is False and d["feedback"]
+        assert d["accepted"] is True and d["feedback"] == ""
         s = _q(staff, 2)
-        assert s["questions"][2]["answer"]["accepted"] is False
-        assert s["questions"][2]["answer"]["ai"]["source"] == "ai"
+        assert s["questions"][2]["answer"]["accepted"] is True and s["questions"][2]["answer"]["status"] == "submitted"
+        assert s["questions"][2]["answer"]["ai"]["advisory"] is True
 
     def test_genuine_accepted(self, ptoken, staff):
         r = requests.post(f"{BASE_URL}/api/lp/portal/resident/roadmap-tasks/day30/answer", params={"token": ptoken}, json={"index": 2, "text": GENUINE}, timeout=90)

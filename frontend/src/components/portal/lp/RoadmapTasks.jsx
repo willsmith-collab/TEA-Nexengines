@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Loader2, CheckCircle2, Flag } from "lucide-react";
 import { toast } from "sonner";
 import { lpApi, lpErr, card, h2, input, btn } from "@/components/portal/lp/lpApi";
@@ -11,25 +11,32 @@ export function useRoadmapTasks(token) {
   return [tasks, setTasks, reload];
 }
 
+export const answerLen = (t) => (t || "").split(/\s+/).filter(Boolean).join(" ").length;  // same rule as the server: trimmed, spaces collapsed, every character counts
+
 function Question({ q, stage, token, onSaved }) {
-  const [text, setText] = useState(q.accepted ? "" : q.answer);
+  const [text, setText] = useState(q.answer || "");
+  const [editing, setEditing] = useState(!q.accepted);
   const [busy, setBusy] = useState(false);
-  const [fb, setFb] = useState(q.feedback);
-  const n = text.trim().length;
+  const box = useRef(null);
+  const n = answerLen(text);
+  const short = q.min_chars - n;
   const save = async () => {
+    if (busy) return;
+    const value = box.current?.value ?? text;  // read the box at click time
+    if (answerLen(value) < q.min_chars) return;
     setBusy(true);
     try {
-      const d = await lpApi(token).post(`/portal/resident/roadmap-tasks/${stage}/answer`, { index: q.index, text });
-      setFb(d.feedback);
-      d.accepted ? toast.success(d.completed ? "Roadmap complete. Great work!" : "Answer saved") : toast.message("Add a little more, then send it again");
+      const d = await lpApi(token).post(`/portal/resident/roadmap-tasks/${stage}/answer`, { index: q.index, text: value });
+      toast.success(d.completed ? "Roadmap complete. Great work!" : "Sent. Your case manager will review it");
       onSaved(d.tasks);
     } catch (e) { toast.error(lpErr(e)); }
     setBusy(false);
   };
-  if (q.accepted) return (
+  if (q.accepted && !editing) return (
     <div data-testid={`rm-q-done-${stage}-${q.index}`} className="text-sm border-b border-white/5 pb-2">
-      <div className="flex items-center gap-1.5 text-emerald-300"><CheckCircle2 className="h-4 w-4" />{q.label}</div>
-      <p className="text-white/50 text-xs mt-1 line-clamp-2">{q.answer}</p>
+      <div className="flex items-center gap-1.5 text-emerald-300"><CheckCircle2 className="h-4 w-4" />{q.label} · sent for review
+        <button type="button" onClick={() => setEditing(true)} className="ml-auto text-xs text-white/60 underline" data-testid={`rm-q-edit-${stage}-${q.index}`}>Edit</button></div>
+      <p className="text-white/50 text-xs mt-1 line-clamp-2 whitespace-pre-wrap" data-testid={`rm-q-saved-${stage}-${q.index}`}>{q.answer}</p>
     </div>
   );
   return (
@@ -37,12 +44,12 @@ function Question({ q, stage, token, onSaved }) {
       <div className="text-xs uppercase tracking-[0.2em] text-[#d4a017]">{q.label}</div>
       <p className="font-medium">{q.prompt}</p>
       {q.help && <p className="text-xs text-white/50">{q.help}</p>}
-      <textarea rows={4} value={text} onChange={(e) => setText(e.target.value)} className={input} data-testid={`rm-q-input-${stage}-${q.index}`} placeholder="Write your answer…" />
-      {fb && <p data-testid={`rm-q-feedback-${stage}-${q.index}`} className="text-xs text-amber-200">{fb}</p>}
+      <textarea ref={box} rows={4} value={text} onChange={(e) => setText(e.target.value)} className={input} data-testid={`rm-q-input-${stage}-${q.index}`} placeholder="Write your answer…" />
       <div className="flex items-center gap-3">
-        <span className={`text-xs ${n >= q.min_chars ? "text-emerald-300" : "text-white/50"}`}>{n}/{q.min_chars}</span>
-        <button type="button" onClick={save} disabled={busy || n < q.min_chars} className={`${btn} ml-auto`} data-testid={`rm-q-submit-${stage}-${q.index}`}>
-          {busy && <Loader2 className="h-4 w-4 animate-spin" />}{busy ? "Checking…" : "Send answer"}
+        <span data-testid={`rm-q-counter-${stage}-${q.index}`} className={`text-xs ${short <= 0 ? "text-emerald-300" : "text-white/50"}`}>{n} / {q.min_chars} minimum</span>
+        {short > 0 && n > 0 && <span data-testid={`rm-q-short-${stage}-${q.index}`} className="text-xs text-amber-200">Add {short} more character{short === 1 ? "" : "s"}</span>}
+        <button type="button" onClick={save} disabled={busy || short > 0} className={`${btn} ml-auto`} data-testid={`rm-q-submit-${stage}-${q.index}`}>
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />}{busy ? "Sending…" : "Send answer"}
         </button>
       </div>
     </div>
