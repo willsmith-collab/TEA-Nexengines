@@ -1364,3 +1364,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - New residents store added_by {name, role Resident Leader, resident_id}; Profile shows Added by. Leader allowed ids include residents created in last 3 min (multi-worker).
 - IntakeEditor no longer wipes typed draft on a repeated load.
 - iteration_312 passed.
+
+## 2026-06 Life Pass Homework Send answer fix
+- Root cause: Homework "Send answer" = 30-Day Stabilization Roadmap (re_residents.roadmap.stabilization), not re_homework_tasks. Counting was correct (trimmed chars) but min 60 and an AI reviewer (needs_more) blocked acceptance -> "Add a little more, then send it again" (16/54 answers turned back).
+- Now: resident_engine/answer_rule.py MIN_ANSWER_CHARS=5, answer_len (trim, collapse whitespace, all chars); client mirrors via min_chars. 5+ always saved accepted, status submitted, needs_review; AI runs after as advisory note for staff (RoadmapTab "AI note for staff"), never shown to resident. Rejects logged with counted length. Atomic double-tap guard. Edit allowed until roadmap completes.
+- Pillar question 100-char rule unchanged; pillar verify/$75 spend untouched. pillar_overdue (homework due dates) not affected by this flow: preview 7 before/after.
+- Tests: tests/test_lp_roadmap_answer.py, test_roadmap_min5_iter.py, test_stabilization_roadmap.py updated. iteration_313.

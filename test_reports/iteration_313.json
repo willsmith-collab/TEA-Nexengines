@@ -1,0 +1,29 @@
+{
+  "summary": "Tested the Roadmap Homework 'Send answer' fix (5-character minimum, AI advice only for staff) as David Esse (day30). Backend: 16/16 new tests pass and the main agent's 23 existing tests pass. 'ok' gets 422 'Add 3 more characters to send this answer' and the log line 'counted=2 min=5'. Blank text, 'abcd' and ' a  b ' are rejected with the right counts. '3 jobs', '12345', '  3   jobs  ' (stored as '3   jobs'), emoji and a long answer all get 200 with accepted true and empty feedback. Stored answers have status submitted, needs_review true and ai.advisory true. The AI note appeared about 2s later. The resident-facing API never returns it. A double send makes one attempt. UI (390px wide): the counter, the 'Add N more characters' message, the disabled states, the toast, 'sent for review', the saved text, long and number-only answers all work. The old 'Add a little more' message never shows. The staff Roadmap tab shows ' · submitted, needs review' and the 'AI note for staff'. ONE UI BUG: after Edit and resend, the question stays in edit mode instead of going back to 'sent for review'. David's roadmap.stabilization and the intake_flows doc were snapshotted and restored exactly (checked equal).",
+  "backend_issues": {"critical": [], "minor": [
+    {"endpoint": "POST /api/lp/portal/resident/roadmap-tasks/{stage}/answer", "issue": "The double-send guard is read-then-write with no atomic condition. Two sends at the same moment both pass the check. attempts still ended up +1 in my test because both requests read the same previous value, but both writes ran and two AI advise tasks started. Low impact."}
+  ]},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "RoadmapTasks.jsx Question (Edit then resend)", "issue": "After Edit and Send, the save works (toast shown, DB value updated, attempts +1), but the item stays as an open textarea instead of switching back to the 'sent for review' row. Cause: the React key is `${q.index}-${q.accepted}`. accepted is still true, so the component is not remounted and its local editing state stays true. Fix: call setEditing(false) after a successful save (or put answered_at or the answer in the key). A reload shows it correctly.", "selector": "[data-testid=rm-q-done-day30-1] missing after rm-q-edit-day30-1 + rm-q-submit-day30-1", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Life Pass Homework", "issues": ["The disabled 'Send answer' button looks almost the same as the enabled one (only slightly dimmer gold). Add stronger disabled styling, such as opacity-40 or a grey look."]}]
+  },
+  "test_report_links": ["/app/backend/tests/test_roadmap_min5_iter.py", "/app/test_reports/pytest/roadmap_min5.xml"],
+  "action_items": [
+    "RoadmapTasks.jsx Question.save: call setEditing(false) after a successful post so an edited answer goes back to the 'sent for review' row",
+    "Optional: make the double-send guard atomic, and make the disabled Send button look clearly disabled"
+  ],
+  "critical_code_review_comments": [
+    "stabilization.py answer(): the double-send check reads prev from a stale document. Two requests at once both write and both schedule advise(). Use a conditional update_one on answered_at.",
+    "Pillar answers are unchanged: pillars.py MIN_REASON=100, and ResidentPortalPage portal-submit-{id} is still disabled under 100 characters (checked in code; David had no open pillar question on screen, so I did not submit one)",
+    "Existing tests test_lp_roadmap_answer.py and test_stabilization_roadmap.py need REACT_APP_BACKEND_URL exported in the shell, because they do not load frontend/.env"
+  ],
+  "updated_files": ["/app/backend/tests/test_roadmap_min5_iter.py"],
+  "success_rate": {"backend": "100%", "frontend": "92% (1 bug in the Edit/resend flow)"},
+  "seed_data_creation": "None kept. Test answers went into David Esse's day30 questions and were restored from a snapshot (/app/test_reports/david_roadmap_snapshot.json), checked equal. A few portal tokens were issued for David.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Snapshot and restore David's roadmap with /tmp/rm/snap.py (snap|restore|show); a copy of the snapshot is in /app/test_reports/david_roadmap_snapshot.json. On mobile, reach Homework through the bottom-nav text 'Program' (the portal-toptab-program button is hidden at 390px), then program-tile-homework. The staff Roadmap tab is at /admin/w/campus_residents > David Esse > Roadmap."
+}

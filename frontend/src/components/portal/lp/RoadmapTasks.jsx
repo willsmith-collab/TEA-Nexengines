@@ -28,6 +28,7 @@ function Question({ q, stage, token, onSaved }) {
     try {
       const d = await lpApi(token).post(`/portal/resident/roadmap-tasks/${stage}/answer`, { index: q.index, text: value });
       toast.success(d.completed ? "Roadmap complete. Great work!" : "Sent. Your case manager will review it");
+      setEditing(false);
       onSaved(d.tasks);
     } catch (e) { toast.error(lpErr(e)); }
     setBusy(false);
@@ -48,7 +49,7 @@ function Question({ q, stage, token, onSaved }) {
       <div className="flex items-center gap-3">
         <span data-testid={`rm-q-counter-${stage}-${q.index}`} className={`text-xs ${short <= 0 ? "text-emerald-300" : "text-white/50"}`}>{n} / {q.min_chars} minimum</span>
         {short > 0 && n > 0 && <span data-testid={`rm-q-short-${stage}-${q.index}`} className="text-xs text-amber-200">Add {short} more character{short === 1 ? "" : "s"}</span>}
-        <button type="button" onClick={save} disabled={busy || short > 0} className={`${btn} ml-auto`} data-testid={`rm-q-submit-${stage}-${q.index}`}>
+        <button type="button" onClick={save} disabled={busy || short > 0} className={`${btn} ml-auto disabled:opacity-40 disabled:grayscale disabled:cursor-not-allowed`} data-testid={`rm-q-submit-${stage}-${q.index}`}>
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}{busy ? "Sending…" : "Send answer"}
         </button>
       </div>

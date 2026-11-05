@@ -112,7 +112,9 @@ def build(db, get_user) -> APIRouter:
         upd = {f"roadmap.stabilization.{si}.questions.{body.index}.answer": ans, f"roadmap.stabilization.{si}.activity_at": now()}
         if done:
             upd.update({f"roadmap.stabilization.{si}.status": "completed", f"roadmap.stabilization.{si}.flow_status": "completed", f"roadmap.stabilization.{si}.completed_at": now()})
-        await R.update_one({"id": res["id"]}, {"$set": upd})
+        won = await R.update_one({"id": res["id"], f"roadmap.stabilization.{si}.questions.{body.index}.answer.answered_at": prev.get("answered_at")}, {"$set": upd})
+        if not won.modified_count:  # a second tap landed at the same moment: the first one already saved it
+            return {"accepted": True, "feedback": "", "completed": False, "tasks": _open(await R.find_one({"id": res["id"]}, {"_id": 0}))}
         kind = f"roadmap_{stage.replace('day', '')}"
         flow = await db.intake_flows.find_one({"resident_id": res["id"], "kind": kind}, {"_id": 0, "id": 1, "steps": 1})
         if flow and body.index < len(flow.get("steps") or []):
