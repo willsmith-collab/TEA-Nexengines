@@ -155,7 +155,8 @@ async def _paid(db, rid: str | None = None) -> dict:
     out = defaultdict(lambda: defaultdict(_blank))
     lines = await db["fin_invoice_lines"].find(q or {"resident_id": {"$ne": None}}, {"_id": 0, "id": 1, "resident_id": 1, "invoice_id": 1, "line_pay": 1}).to_list(20000)
     inv = {i["id"]: i async for i in db[C["invoices"]].find({"id": {"$in": list({x["invoice_id"] for x in lines})}, "flow": "receivable", "voided": {"$ne": True}, "status": {"$ne": "voided"}},
-                                                              {"_id": 0, "id": 1, "status": 1, "period_start": 1, "period_end": 1, "pay_date": 1, "invoice_date": 1, "invoice_number": 1, "flow": 1, "legacy_import": 1, "total_amount": 1, "paid_amount": 1})}
+                                                              {"_id": 0, "id": 1, "status": 1, "period_start": 1, "period_end": 1, "pay_date": 1, "invoice_date": 1, "invoice_number": 1, "flow": 1, "legacy_import": 1, "total_amount": 1, "paid_amount": 1, "board_week": 1})}
+    from .selflog_undo import pay_week  # noqa: PLC0415
     groups, worked = defaultdict(list), defaultdict(list)
     relinked = set(await db["fin_selflog_undo"].distinct("line_id", {**q, "status": "done"}))
     for x in lines:
@@ -163,7 +164,7 @@ async def _paid(db, rid: str | None = None) -> dict:
         end = i and (_d(i.get("period_end")) or _d(i.get("invoice_date")))
         if end:
             worked[x["resident_id"]].append((_d(i.get("period_start")) or end, end))
-            groups[(x["resident_id"], friday(end + timedelta(days=7)))].append((x.get("line_pay") or 0, i))
+            groups[(x["resident_id"], pay_week(i))].append((x.get("line_pay") or 0, i))
     for (r, w), items in groups.items():
         v, need = out[r][w], {"cm": CM, "rent": RENT}
         v["source"] = "invoice"

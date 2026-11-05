@@ -143,7 +143,7 @@ def build(db, get_user) -> APIRouter:
         doc = {"id": iid, "vendor_id": body.vendor_id, "resident_ids": rids,
                "invoice_number": body.invoice_number.strip() or f"INV-{ts[:10].replace('-', '')}-{iid[:4].upper()}",
                "invoice_date": body.invoice_date, "period_start": body.period_start, "period_end": body.period_end,
-               "pay_date": pay_friday(body.period_end, body.self_reported), "self_reported": body.self_reported,
+               "pay_date": pay_friday(body.period_end, body.self_reported), "board_week": pay_friday(body.period_end, body.self_reported), "self_reported": body.self_reported,
                "status": "draft", "voided": False, "total_amount": 0.0, "paid_amount": 0.0, "payments": [],
                "document_url": None, "submitted_by": None, "submitted_at": None, "approved_by": None,
                "approved_at": None, "paid_by": None, "paid_at": None, "void_reason": None,
@@ -361,7 +361,7 @@ def build(db, get_user) -> APIRouter:
         res = await db[inv_c].update_one({"id": iid, "paid_amount": inv["paid_amount"], f"payments.{idx}.reversed": {"$ne": True}}, {"$set": {
             "paid_amount": paid, "status": status, "updated_at": ts, "paid_by": last and last.get("paid_by"),
             "paid_at": last and last.get("paid_at"),
-            "pay_date": (last.get("received_on") or (last.get("paid_at") or "")[:10]) if last else inv["period_end"], f"payments.{idx}.reversed": True,
+            "pay_date": (last.get("received_on") or (last.get("paid_at") or "")[:10]) if last else (inv.get("board_week") or pay_friday(inv["period_end"], bool(inv.get("self_reported")))), f"payments.{idx}.reversed": True,
             f"payments.{idx}.reversed_by": actor(user), f"payments.{idx}.reversed_at": ts, f"payments.{idx}.reverse_reason": reason}})
         if not res.modified_count:
             raise HTTPException(status_code=409, detail="Invoice changed — reload and try again")

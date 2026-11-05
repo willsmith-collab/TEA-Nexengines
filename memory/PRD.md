@@ -1334,3 +1334,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - statements.statement_paid: in locked statement months, Rent/CM settled for a week = what that week's verified paychecks actually posted to escrow/program_fee (pc_place.placed_weeks, same week as "Paycheck went to"). Statement rent/cm lines only fill weeks with no paycheck placement, and lines whose #ref matches a logged paycheck are skipped (no double count).
 - One-time startup repair finance_engine.repair_rent_escrow (sys_migrations key rent_escrow_repair_v1): posts the missing Rent share (escrow credit, resident ledger only, no bank/petty cash) for verified paychecks whose split.rent never reached the ledger, capped at unplaced. Preview: 204 paychecks, $31,654.57. Runs in production on next deploy.
 - Many tests in tests/test_fin_dues*.py were already failing before (stale fixtures); same failure count after change.
+
+## 2026-06 Invoiced paychecks one week late (board week)
+- Root cause: board placed invoice pay with friday(period_end+7) (selflog_undo.pay_week, dues._paid) instead of the pay-date rule pay_friday (period_end + 3 business days → Friday). Weeks ending Sat/Sun/Fri landed one week late.
+- Fix: invoices store board_week (= pay_friday) at creation (invoices.py, labor_invoice.py, portal_check.py); pay_week uses board_week; startup finance_engine.invoice_board_weeks backfills unsettled receivable invoices only (paid/partly paid keep legacy week). Payment reversal now restores pay_date to the pay Friday instead of period_end (that bug left EE614318/0B966825 pay_date = period_end).
+- NOT yet deployed (user asked not to redeploy).

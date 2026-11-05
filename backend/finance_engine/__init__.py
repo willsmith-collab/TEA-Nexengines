@@ -24,6 +24,7 @@ async def startup(db) -> None:
     await link_arrears_to_paychecks(db)
     await repair_savings(db)
     await repair_rent_escrow(db)
+    await invoice_board_weeks(db)
     await dues.import_overrides(db)
     await dues.fix_bad_intake(db)
     await statements.reclassify_tracking(db)
@@ -98,6 +99,17 @@ async def repair_rent_escrow(db) -> None:
                        reference_id=p["id"], reference_type="paycheck_correction", reason="Paycheck split rent never posted · historical correction, no cash movement", paycheck_id=p["id"])
         posted, total = posted + 1, total + gap
     await db.sys_migrations.insert_one({"key": key, "posted": posted, "total": round(total, 2)})
+
+
+async def invoice_board_weeks(db) -> None:
+    """Unsettled employer invoices land on the week of their pay Friday (period end + 3 business days). A pay date left on
+    the period end by a reversed payment is put back on that Friday. Paid / partly paid invoices are never touched."""
+    from .common import pay_friday  # noqa: PLC0415
+    async for i in db.fin_invoices.find({"flow": "receivable", "board_week": None, "voided": {"$ne": True}, "status": {"$nin": ["paid", "voided"]},
+                                         "paid_amount": {"$in": [0, 0.0, None]}, "period_end": {"$nin": [None, ""]}}, {"_id": 0, "id": 1, "period_end": 1, "pay_date": 1, "self_reported": 1}):
+        wk = pay_friday(i["period_end"], bool(i.get("self_reported")))
+        fix = {"pay_date": wk} if not i.get("pay_date") or i["pay_date"] == i["period_end"][:10] else {}
+        await db.fin_invoices.update_one({"id": i["id"]}, {"$set": {"board_week": wk, **fix}})
 
 
 async def link_arrears_to_paychecks(db) -> None:

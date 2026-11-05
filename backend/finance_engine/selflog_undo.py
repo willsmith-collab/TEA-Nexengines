@@ -18,6 +18,9 @@ GONE = ("archived", "exited", "discharged")
 
 
 def pay_week(inv: dict) -> Optional[date]:
+    """Week an invoiced paycheck lands in: the stored board week (its pay Friday); older settled invoices keep the Friday a week after the work week."""
+    if inv.get("board_week"):
+        return date.fromisoformat(inv["board_week"])
     end = _d(inv.get("period_end")) or _d(inv.get("invoice_date"))
     return friday(end + timedelta(days=7)) if end else None
 
@@ -31,7 +34,7 @@ async def lines_for(db, rid: Optional[str] = None) -> list:
     """Receivable invoice lines (with their invoice) per resident, voided invoices left out."""
     lines = await db[C["invoice_lines"]].find({"resident_id": rid} if rid else {"resident_id": {"$ne": None}}, {"_id": 0, "id": 1, "invoice_id": 1, "resident_id": 1, "line_pay": 1}).to_list(50000)
     inv = {i["id"]: i async for i in db[C["invoices"]].find({"id": {"$in": list({x["invoice_id"] for x in lines})}, "flow": "receivable", "voided": {"$ne": True}, "status": {"$ne": "voided"}},
-                                                              {"_id": 0, "id": 1, "invoice_number": 1, "status": 1, "period_start": 1, "period_end": 1, "invoice_date": 1, "paid_amount": 1, "total_amount": 1})}
+                                                              {"_id": 0, "id": 1, "invoice_number": 1, "status": 1, "period_start": 1, "period_end": 1, "invoice_date": 1, "paid_amount": 1, "total_amount": 1, "board_week": 1})}
     return [{**x, "inv": inv[x["invoice_id"]]} for x in lines if x["invoice_id"] in inv]
 
 

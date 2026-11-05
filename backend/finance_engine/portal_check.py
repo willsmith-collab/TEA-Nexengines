@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from documents import APP_NAME, put_object
 
-from .common import C, actor, new_id, now, require_super
+from .common import C, actor, new_id, now, pay_friday, require_super
 from .portal_read import parse
 from .statements import _norm, _residents
 
@@ -234,7 +234,7 @@ async def _add(db, user: dict, it: dict, x: dict) -> None:
              "line_total": ln["billed"], "bucket": "payroll", "reg_hours": ln["hours"], "ot_hours": ln["ot"], "bill_rate": ln["bill_rate"], "pay_rate": ln["pay_rate"],
              "line_bill": ln["billed"], "line_pay": ln["wages"], "agency_overhead": ln["overhead"], "created_at": now()} for ln in x["lines"]]
     doc = {"id": iid, "invoice_number": x["invoice_number"], "vendor_id": vid, "resident_ids": sorted({r["resident_id"] for r in rows if r["resident_id"]}),
-           "invoice_date": x["issued"], "period_start": x["period_start"], "period_end": x["period_end"], "cycle": x["cycle"], "flow": "receivable",
+           "invoice_date": x["issued"], "period_start": x["period_start"], "period_end": x["period_end"], "board_week": pay_friday(x["period_end"], False), "cycle": x["cycle"], "flow": "receivable",
            "kind": "resident_labor", "total_amount": x["total"], "total_pay": round(sum(ln["wages"] for ln in x["lines"]), 2),
            "agency_margin": round(sum(ln["overhead"] for ln in x["lines"]), 2), "paid_amount": 0.0, "payments": [], "source": "employer_invoice_report",
            "legacy_import": True, "created_by": actor(user), "created_at": now(), **_status_set({**x, "receipts": it.get("receipts")}, user)}

@@ -214,7 +214,7 @@ def build(db, get_user) -> APIRouter:
         total_pay = round(sum(ln["line_pay"] for ln in lines), 2)
         inv = {"id": iid, "vendor_id": v["id"], "flow": "receivable", "kind": "resident_labor", "cycle": idt.strftime("%B %Y"),
                "resident_ids": rids, "invoice_number": num, "invoice_date": body.invoice_date, "period_start": body.period_start,
-               "period_end": body.period_end, "due_date": (idt + timedelta(days=15)).isoformat(), "pay_date": pay_friday(body.period_end, False),
+               "period_end": body.period_end, "due_date": (idt + timedelta(days=15)).isoformat(), "pay_date": pay_friday(body.period_end, False), "board_week": pay_friday(body.period_end, False),
                "self_reported": False, "status": "approved", "voided": False, "total_amount": total, "total_pay": total_pay, "agency_margin": round(total - total_pay, 2), "paid_amount": 0.0, "payments": [],
                "memo": "", "submitted_by": actor(user), "submitted_at": ts, "approved_by": actor(user), "approved_at": ts,
                "paid_by": None, "paid_at": None, "void_reason": None, "voided_by": None, "voided_at": None,
