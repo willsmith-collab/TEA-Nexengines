@@ -180,7 +180,15 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("", status_code=201)
     async def post_resident(body: ResidentIn, user=Depends(get_user)):
-        return public_resident(await create_resident(db, body, user))
+        doc = await create_resident(db, body, user)
+        if user.get("partner_type") == "resident_leader":
+            import roles  # noqa: PLC0415
+            tag = {"id": user.get("id"), "name": user.get("name"), "role": "Resident Leader", "resident_id": user.get("resident_leader_id"),
+                   **({"login_as_by": user["login_as_by"]} if user.get("login_as_by") else {})}
+            await db[C["residents"]].update_one({"id": doc["id"]}, {"$set": {"added_by": tag}})
+            doc["added_by"] = tag
+            roles._RES_IDS["at"] = 0  # the leader can open the new resident right away
+        return public_resident(doc)
 
     @r.patch("/{resident_id}")
     async def patch_resident(resident_id: str, body: ResidentPatch, user=Depends(get_user)):

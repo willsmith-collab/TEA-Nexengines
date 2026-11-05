@@ -31,7 +31,8 @@ function NewResident({ onCreated }) {
 const TABS = [["intake", "Intake (staff)"], ["questionnaire", "Referral questionnaire"]];
 
 export default function ReIntakeFormContent() {
-  const partner = useAuth().user?.role === "partner_user";
+  const u = useAuth().user;
+  const partner = u?.role === "partner_user" && !(u?.role_title === "Resident Leader" && u?.card_access?.cap_re_intake === "edit");  // leaders with Edit on Intake work it like staff
   const [tab, setTab] = useState(partner ? "questionnaire" : "intake");
   return (
     <div data-testid="re-intake-content" className="h-full overflow-y-auto p-5 space-y-4">

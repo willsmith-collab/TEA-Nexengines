@@ -197,7 +197,7 @@ UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 async def partner_resident_ok(db, request, user: dict) -> bool:
     """Any resident id in the path or query must be one of the partner's assigned residents; partners can't create residents."""
     if request.method == "POST" and request.url.path.rstrip("/") == "/api/re/residents":
-        return False
+        return user.get("partner_type") == "resident_leader" and (user.get("card_access") or {}).get("cap_re_intake") == "edit"  # leaders with Edit on Intake add residents
     allowed = set(user.get("allowed_resident_ids") or [])
     cand = [s for s in request.url.path.split("/") if UUID.match(s)] + [v for k, v in request.query_params.items() if "resident" in k and UUID.match(v or "")]
     if request.method in ("POST", "PUT", "PATCH", "DELETE") and "json" in (request.headers.get("content-type") or ""):
@@ -301,6 +301,8 @@ async def apply_leader_desk(db, user: dict) -> dict:
     import card_access as ca  # noqa: PLC0415
     # Same as staff: a granted resident card works like a case manager's (reads on See; writes still need Edit on the card)
     perms = ["case_manager"] if set(access) & set(ca.STAFF_PERM_CARDS["case_manager"]) else []
+    if access.get("cap_re_intake") == "edit":  # completing intakes needs the whole form, Health & Legal included
+        perms.append("view_resident_phi")
     return {**user, "staff_permissions": perms, "partner_permissions": [], "allowed_resident_ids": others, "role_title": "Resident Leader",
             "partner_name": user.get("name"), "partner_type": "resident_leader", "card_access": access, "visible_cards": sorted(access)}
 

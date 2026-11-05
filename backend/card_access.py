@@ -103,6 +103,7 @@ ROUTES = [  # first match wins: keep specific rules above the general ones (e.g.
     _r(r"^/api/re/phase-history(/|$)", RES),
     _r(r"^/api/re/resident-dashboard(/|$)", RES, read_open=True),
     _r(r"^/api/re/sanctuary/", ["cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"], RES, write=["cap_re_properties", "cap_re_room_assignments", "cap_re_incidents"]),
+    _r(r"^/api/re/residents/?$", RES, read_open=True, write=["cap_re_intake", *RES]),  # adding a resident: Edit on Intake or on Campus Resident
     _r(r"^/api/re/residents(/|$)", RES, read_open=True),
     _r(r"^/api/lp/residents/[^/]+/", RES),
     _r(r"^/api/fin/penalties(/|$)", ["cap_fin_04"], ["cap_fin_01", "cap_fin_res_actions", *RES]),

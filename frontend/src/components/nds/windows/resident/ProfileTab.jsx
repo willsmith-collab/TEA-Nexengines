@@ -33,6 +33,7 @@ function ProfileView({ resident, housingLabel, sa }) {
     <div className="space-y-5">
       <div className="grid sm:grid-cols-2 gap-3">
         <Row label="Move-in / intake date" testId="profile-intake-date">{fmtDate(resident.intake_date)}</Row>
+        {(resident.added_by || resident.created_by) && <Row label="Added by" testId="profile-added-by">{[(resident.added_by || resident.created_by)?.name, resident.added_by?.role].filter(Boolean).join(" · ")}</Row>}
         <Row label="Case manager" testId="profile-case-manager">{[resident.case_manager?.name, resident.case_manager?.email].filter(Boolean).join(" · ")}</Row>
         <Row label="Housing (unit · room · bed)" testId="profile-housing">{housingLabel}</Row>
         <SsnRow resident={resident} sa={sa} />
