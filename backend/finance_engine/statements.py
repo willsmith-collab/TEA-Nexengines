@@ -436,8 +436,13 @@ async def statement_paid(db, paid: dict, rid: str | None = None, placed: dict | 
     stmts = await locked(db)
     if not stmts:
         return
-    for st in stmts:
-        ps, pe = date.fromisoformat(st["header"]["period_start"]), date.fromisoformat(st["header"]["period_end"])
+    from .selflog_undo import _refs  # noqa: PLC0415
+    from .pc_place import placed_weeks  # noqa: PLC0415
+    pcw, pc_refs = await placed_weeks(db, rid), defaultdict(set)
+    async for p in db[C["paychecks"]].find({**({"resident_id": rid} if rid else {}), "status": "verified", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "resident_id": 1, "legacy": 1, "statement_ref": 1}):
+        pc_refs[p["resident_id"]] |= _refs(p)
+    spans = [(date.fromisoformat(st["header"]["period_start"]), date.fromisoformat(st["header"]["period_end"])) for st in stmts]
+    for ps, pe in spans:
         for weeks in paid.values():
             for w, v in weeks.items():
                 if ps <= w <= pe:
@@ -464,12 +469,19 @@ async def statement_paid(db, paid: dict, rid: str | None = None, placed: dict | 
             touched.add(x["resident_id"])
         w = placed.get(x["id"], w)
         v = paid[x["resident_id"]][w] if isinstance(paid.get(x["resident_id"]), dict) and w in paid[x["resident_id"]] else None
+        if w in pcw.get(x["resident_id"], {}) or (x.get("reference") or "").upper() in pc_refs[x["resident_id"]]:
+            continue  # a logged paycheck decides this week; its money isn't counted twice
         if v is None:
             paid.setdefault(x["resident_id"], {})[w] = v = _blank()
         v[x["type"]] += x["amount"]
         v["source"] = "statement"
     for r in touched:
         _cap(paid[r], _blank)
+    for r, weeks in pcw.items():  # locked months: Rent / CM settled = what the week's logged paychecks put in Rent / CM
+        for w, a in weeks.items():
+            if any(ps <= w <= pe for ps, pe in spans):
+                v = paid.setdefault(r, {}).setdefault(w, _blank())
+                v.update(rent=a["rent"], cm=a["cm"], rent_pending=0.0, cm_pending=0.0, source="paycheck", invoices=[])
 
 
 async def statement_checks(db, checks: list, upto: str) -> list:

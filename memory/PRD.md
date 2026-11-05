@@ -1329,3 +1329,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 Bank Report test-record filter
 - Bank Report PDF now excludes register rows tied to test residents (is_test / TEST names) or TEST-labelled memos (e.g. "TEST Employer", "TEST_dep"). Verified: 0 test rows in 2026 report. Needs redeploy to reach production.
+
+## 2026-06 Locked-month paychecks count (Rent/CM settled)
+- statements.statement_paid: in locked statement months, Rent/CM settled for a week = what that week's verified paychecks actually posted to escrow/program_fee (pc_place.placed_weeks, same week as "Paycheck went to"). Statement rent/cm lines only fill weeks with no paycheck placement, and lines whose #ref matches a logged paycheck are skipped (no double count).
+- One-time startup repair finance_engine.repair_rent_escrow (sys_migrations key rent_escrow_repair_v1): posts the missing Rent share (escrow credit, resident ledger only, no bank/petty cash) for verified paychecks whose split.rent never reached the ledger, capped at unplaced. Preview: 204 paychecks, $31,654.57. Runs in production on next deploy.
+- Many tests in tests/test_fin_dues*.py were already failing before (stale fixtures); same failure count after change.

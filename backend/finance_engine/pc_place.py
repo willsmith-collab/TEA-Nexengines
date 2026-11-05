@@ -28,6 +28,21 @@ def order_note(p: dict) -> dict:
     return {"order_note": {"by": by.get("name") or by.get("email") or "staff", "note": wf.get("note") or (wf.get("reviewed") or {}).get("note")}}
 
 
+async def placed_weeks(db, rid: str | None = None) -> dict:
+    """resident → week → {rent, cm} the week's verified paychecks actually posted to Rent (escrow) / CM (program fee)."""
+    q = {"resident_id": rid} if rid else {}
+    pcs = {p["id"]: p async for p in db[C["paychecks"]].find({**q, "status": "verified", "archived": {"$ne": True}}, {"_id": 0, "legacy": 0, "history": 0})}
+    out = {}
+    async for t in db[C["transactions"]].find({**q, "reference_id": {"$in": list(pcs)}, "bucket": {"$in": ["escrow", "program_fee"]}, "excluded_from_balance": {"$ne": True}},
+                                              {"_id": 0, "reference_id": 1, "bucket": 1, "amount": 1, "direction": 1}):
+        p = pcs[t["reference_id"]]
+        w = pc_week(p)
+        if w:
+            a = out.setdefault(p["resident_id"], {}).setdefault(w, {"rent": 0.0, "cm": 0.0})
+            a["rent" if t["bucket"] == "escrow" else "cm"] += t["amount"] if t["direction"] == "credit" else -t["amount"]
+    return out
+
+
 async def went_to(db, rid: str) -> dict:
     """week → [{paycheck, gross, parts (from the ledger lines it posted), unplaced}] — not recalculated."""
     pcs = await db[C["paychecks"]].find({"resident_id": rid, "status": "verified", "archived": {"$ne": True}}, {"_id": 0, "legacy": 0, "history": 0}).to_list(2000)

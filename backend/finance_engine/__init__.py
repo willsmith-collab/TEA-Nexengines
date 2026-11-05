@@ -23,6 +23,7 @@ async def startup(db) -> None:
     await purge_legacy_deleted(db)
     await link_arrears_to_paychecks(db)
     await repair_savings(db)
+    await repair_rent_escrow(db)
     await dues.import_overrides(db)
     await dues.fix_bad_intake(db)
     await statements.reclassify_tracking(db)
@@ -72,6 +73,31 @@ async def repair_savings(db) -> None:
                        reference_id=p["id"], reference_type="paycheck_savings_repair", reason="Paycheck split savings never posted", paycheck_id=p["id"])
         posted += 1
     await db.sys_migrations.insert_one({"key": key, "removed": removed, "posted": posted})
+
+
+async def repair_rent_escrow(db) -> None:
+    """One time: a verified paycheck whose split Rent share never reached the escrow (rent) bucket gets the missing amount
+    posted — resident ledger only, no bank or petty cash movement. Capped at the paycheck's unplaced money."""
+    from .common import post_row  # noqa: PLC0415
+    from .pc_place import SKIP  # noqa: PLC0415
+    key = "rent_escrow_repair_v1"
+    if await db.sys_migrations.find_one({"key": key}):
+        return
+    sysu = {"id": None, "name": "System · rent share repair"}
+    posted, total = 0, 0.0
+    async for p in db.fin_paychecks.find({"status": "verified", "archived": {"$ne": True}, "split.rent": {"$gt": 0}}, {"_id": 0, "history": 0}):
+        rows = await db.fin_transactions.find({"reference_id": p["id"], "excluded_from_balance": {"$ne": True}}, {"_id": 0, "bucket": 1, "amount": 1, "direction": 1}).to_list(200)
+        signed = lambda t: t["amount"] if t["direction"] == "credit" else -t["amount"]  # noqa: E731
+        escrow = sum(signed(t) for t in rows if t["bucket"] == "escrow")
+        placed = sum(signed(t) for t in rows if t["bucket"] not in SKIP) + ((p.get("split") or {}).get("tithe") or 0)
+        gap = round(min(p["split"]["rent"] - escrow, (p.get("gross_amount") or 0) - placed), 2)
+        if gap < 0.01:
+            continue
+        await post_row(db, sysu, resident_id=p["resident_id"], type="correction", bucket="escrow", amount=gap, direction="credit",
+                       description=f"Paycheck rent share · {p.get('pay_period_start')} → {p.get('pay_period_end')} · was missing from the ledger",
+                       reference_id=p["id"], reference_type="paycheck_correction", reason="Paycheck split rent never posted · historical correction, no cash movement", paycheck_id=p["id"])
+        posted, total = posted + 1, total + gap
+    await db.sys_migrations.insert_one({"key": key, "posted": posted, "total": round(total, 2)})
 
 
 async def link_arrears_to_paychecks(db) -> None:
