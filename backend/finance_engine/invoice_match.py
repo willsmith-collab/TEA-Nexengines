@@ -40,10 +40,14 @@ async def scan(db) -> dict:
         if p.get("invoice_id") or self_logged(p) or not _d(p.get("pay_period_end")):
             continue
         pe = _d(p["pay_period_end"])
+        num = str((p.get("source_info") or {}).get("invoice_short_id") or "").upper()
         cands = []
         for x in by_res.get(p["resident_id"], []):
             end = _d(inv[x["invoice_id"]].get("period_end")) or _d(inv[x["invoice_id"]].get("invoice_date"))
-            if end and abs(round(x["line_pay"], 2) - round(p["gross_amount"], 2)) < 0.005 and abs((end - pe).days) <= 7:
+            if num:  # the paycheck names its invoice: only that invoice's line can match
+                if (inv[x["invoice_id"]].get("invoice_number") or "").upper() == num and end:
+                    cands.append((abs((end - pe).days), x))
+            elif end and abs(round(x["line_pay"], 2) - round(p["gross_amount"], 2)) < 0.005 and abs((end - pe).days) <= 7:
                 cands.append((abs((end - pe).days), x))
         if not cands:
             continue
@@ -75,6 +79,30 @@ async def link_exact(db, user: dict | None = None) -> dict:
         await db.fin_audit_log.insert_one({"id": new_id(), "action": "invoice_paycheck_auto_link", "by": by, "at": now(), "count": len(res["sure"]),
                                            "links": [{"paycheck_id": x["paycheck_id"], "line_id": x["candidates"][0]["line_id"]} for x in res["sure"]]})
     return {"linked": len(res["sure"]), "review": res["review"]}
+
+
+async def relink_by_number(db) -> int:
+    """A paycheck that names its invoice (source_info.invoice_short_id) but is linked to a different invoice's line is moved
+    to its own invoice's line for the same resident (or unlinked when that line is taken). Paid invoices aren't touched."""
+    inv = {i["id"]: i async for i in db[C["invoices"]].find({"flow": "receivable"}, {"_id": 0, "id": 1, "invoice_number": 1, "status": 1, "paid_amount": 1})}
+    by_num = {(i.get("invoice_number") or "").upper(): i for i in inv.values()}
+    fixed = 0
+    async for p in db[C["paychecks"]].find({"invoice_id": {"$nin": [None, ""]}, "source_info.invoice_short_id": {"$nin": [None, ""]}, "status": {"$ne": "voided"}},
+                                           {"_id": 0, "id": 1, "resident_id": 1, "invoice_id": 1, "invoice_line_id": 1, "source_info": 1}):
+        num, cur = p["source_info"]["invoice_short_id"].upper(), inv.get(p["invoice_id"])
+        if not cur or (cur.get("invoice_number") or "").upper() == num or cur.get("status") == "paid" or (cur.get("paid_amount") or 0) > 0:
+            continue
+        own = by_num.get(num)
+        line = own and await db[C["invoice_lines"]].find_one({"invoice_id": own["id"], "resident_id": p["resident_id"], "paycheck_id": {"$in": [None, ""]}}, {"_id": 0, "id": 1})
+        await db[C["invoice_lines"]].update_one({"id": p["invoice_line_id"], "paycheck_id": p["id"]}, {"$set": {"paycheck_id": None}})
+        if line:
+            await db[C["invoice_lines"]].update_one({"id": line["id"]}, {"$set": {"paycheck_id": p["id"]}})
+        await db[C["paychecks"]].update_one({"id": p["id"]}, {"$set": {"invoice_id": own["id"] if line else None, "invoice_line_id": line["id"] if line else None,
+                                                                       "invoice_link": {"by": {"name": "System · invoice match"}, "at": now(), "how": f"re-pointed to its own invoice {num}"}}})
+        await db.fin_audit_log.insert_one({"id": new_id(), "action": "invoice_paycheck_relink", "at": now(), "paycheck_id": p["id"], "from_invoice": cur.get("invoice_number"),
+                                           "to_invoice": num if line else None})
+        fixed += 1
+    return fixed
 
 
 def build(db, get_user) -> APIRouter:

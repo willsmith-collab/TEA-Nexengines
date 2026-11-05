@@ -25,6 +25,8 @@ async def startup(db) -> None:
     await repair_savings(db)
     await repair_rent_escrow(db)
     await invoice_board_weeks(db)
+    from .invoice_match import relink_by_number  # noqa: PLC0415
+    await relink_by_number(db)
     await dues.import_overrides(db)
     await dues.fix_bad_intake(db)
     await statements.reclassify_tracking(db)
@@ -98,7 +100,7 @@ async def repair_rent_escrow(db) -> None:
                        description=f"Paycheck rent share · {p.get('pay_period_start')} → {p.get('pay_period_end')} · was missing from the ledger",
                        reference_id=p["id"], reference_type="paycheck_correction", reason="Paycheck split rent never posted · historical correction, no cash movement", paycheck_id=p["id"])
         posted, total = posted + 1, total + gap
-    await db.sys_migrations.insert_one({"key": key, "posted": posted, "total": round(total, 2)})
+    await db.sys_migrations.update_one({"key": key}, {"$setOnInsert": {"key": key, "posted": posted, "total": round(total, 2)}}, upsert=True)
 
 
 async def invoice_board_weeks(db) -> None:

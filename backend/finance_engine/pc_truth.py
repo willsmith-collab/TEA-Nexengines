@@ -51,16 +51,32 @@ async def plan(db, rid: str | None = None) -> list:
         if w and p.get("supersede_override") != "keep" and not (p.get("waterfall") or {}).get("order_skipped"):  # out-of-order path never supersedes
             groups[(p["resident_id"], w.isoformat())].append(p)
     out = []
-    for (_, week), pcs in groups.items():
+    pins = {x["resident_id"] async for x in db["fin_pay_source_pins"].find({"mode": "self_logs", **({"resident_id": rid} if rid else {})}, {"_id": 0, "resident_id": 1})}
+    for (r, week), pcs in groups.items():
+        rank = (lambda p: {2: 1, 1: 2}.get(tier(p), tier(p))) if r in pins else tier  # pinned to self-logs: the resident's own logs win
         live = [p for p in pcs if not p.get("archived") or (p.get("superseded") or {}).get("auto")]
-        wins = sorted([p for p in live if p.get("status") == "verified"], key=lambda p: (tier(p), p.get("created_at") or ""))
-        if not wins:
-            continue
-        best = tier(wins[0])
-        losers = [p for p in live if tier(p) > best]
-        if losers:
-            out.append((wins[0], losers, week))
+        wins = sorted([p for p in live if p.get("status") == "verified"], key=lambda p: (rank(p), p.get("created_at") or ""))
+        by_win = defaultdict(list)
+        for p in live:  # a paycheck only loses to a better one from the same employer — two jobs in one week both count
+            w = next((x for x in wins if rank(x) < rank(p) and same_job(x, p)), None)
+            if w:
+                by_win[w["id"]].append(p)
+        out += [(next(x for x in wins if x["id"] == wid), losers, week) for wid, losers in by_win.items()]
     return out
+
+
+GENERIC = {"the", "inc", "llc", "co", "and", "of", "services", "service", "cleaning", "enterprises", "solutions", "resort", "grounds", "eng", "home", "manual", "payment", "group", "company"}
+
+
+def _job(p: dict) -> set:
+    from .invoice_match import self_logged  # noqa: PLC0415
+    words = {w for w in "".join(c if c.isalnum() else " " for c in (p.get("employer") or "").lower()).split() if w not in GENERIC and len(w) > 1}
+    return set() if self_logged(p) else words
+
+
+def same_job(a: dict, b: dict) -> bool:
+    ja, jb = _job(a), _job(b)
+    return not ja or not jb or bool(ja & jb)
 
 
 async def _hide(db, p: dict, winner: dict) -> dict:

@@ -1344,3 +1344,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - New finance_engine/week_locks.py (fin_dues_week_locks): SA "Type the correct numbers and lock this week" saves rent_paid, cm_paid, rent_due, cm_due, paycheck_logged, cash_in_hand, savings_week, loc_owed, loc_paid exactly; apply_locks runs last in apply_moves (after ledger_override) so weeks_for, Rent & CM board, KPIs, landlord payables all read it. Posts dues_week_adjust correction rows (week_lock=True) to resident buckets, never bank/petty cash. LOC correction computed after Rent/CM roll. Blocked (409) when a live invoice is tied to the week (tied_invoice). Unlock voids corrections. Locked weeks block /fix, /defer, for_week paycheck logs; UI hides pencils/defer.
 - Savings slot on every week card (SavingsSlot): shows savings_week, SA "+ Assign to savings" posts bucket move checking→savings for that week.
 - Tests: iteration_310 + 311 all pass. Not deployed.
+
+## 2026-06 Robert/James live board fixes (after prod RCA)
+- invoice_match.scan: a paycheck naming its invoice (source_info.invoice_short_id) only matches that invoice line (bug: f9d2460d EE614318 auto-linked to 93B0C913 by amount/date).
+- invoice_match.relink_by_number (startup, before link_exact): re-points mis-linked paychecks on unpaid invoices to their own invoice line; audit fin_audit_log action invoice_paycheck_relink.
+- pc_truth.plan: honors fin_pay_source_pins self_logs (self-logs outrank invoice-backed); a paycheck only supersedes another from the same job (employer word overlap, generic words ignored; blank/self-reported employer matches any) — two jobs in one week both count.
+- rent_escrow_repair_v1 sys_migrations upsert (no duplicate docs).
+- Not deployed yet.
