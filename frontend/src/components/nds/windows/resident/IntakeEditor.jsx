@@ -23,8 +23,11 @@ export default function IntakeEditor({ resident, onChanged }) {
   const [draft, setDraft] = useState({});
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
-  const load = () => reApi.get(`/residents/${resident.id}/intake-form`).then((d) => { setForm(d); setDraft(d.sections || {}); }).catch((e) => setError(errMsg(e)));
-  useEffect(() => { load(); }, [resident.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    let live = true;  // a late or repeated load never wipes what's already being typed
+    reApi.get(`/residents/${resident.id}/intake-form`).then((d) => { if (!live) return; setForm((f) => { if (!f) setDraft(d.sections || {}); return d; }); }).catch((e) => live && setError(errMsg(e)));
+    return () => { live = false; };
+  }, [resident.id]);
   if (!form) return error ? <ErrorLine testId="intake-error">{error}</ErrorLine> : <Loader2 className="h-4 w-4 animate-spin text-nex-gold" />;
   const set = (sk, k) => (v) => setDraft((d) => ({ ...d, [sk]: { ...(d[sk] || {}), [k]: v } }));
   const save = async (sk) => {

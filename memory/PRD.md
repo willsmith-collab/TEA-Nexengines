@@ -1357,3 +1357,10 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - paychecks_owed.autolog_pending (startup, once, sys_migrations invoice_autolog_v1): for every unpaid invoice line with no paycheck, creates a verified invoice paycheck (split Rent 175 then CM 125, rest unplaced, like EE614318), no_cash, posts escrow/program_fee rows, funding.evaluate → pending employer. Preview: 25 paychecks, 11 residents, 0 cash register rows.
 - ledger_weeks.ledger_map: Paycheck logged now counts verified paychecks even while awaiting the employer (settled stays pending).
 - Not deployed. test_ledger_week_board::test_tina_oct16_pending expects old logged=0 behavior.
+
+## 2026-06 Resident Leaders: intakes + add residents
+- Leader with Edit on Intake card (cap_re_intake) can POST /api/re/residents (roles.partner_resident_ok; card_access rule ^/api/re/residents/?$ write [cap_re_intake, cap_00]); others get 403 "Adding residents needs Edit on the Intake card".
+- Such leaders get view_resident_phi (full intake incl. Health & Legal) and see Intake (staff) tab + New resident (ReIntakeFormContent uses role_title Resident Leader).
+- New residents store added_by {name, role Resident Leader, resident_id}; Profile shows Added by. Leader allowed ids include residents created in last 3 min (multi-worker).
+- IntakeEditor no longer wipes typed draft on a repeated load.
+- iteration_312 passed.

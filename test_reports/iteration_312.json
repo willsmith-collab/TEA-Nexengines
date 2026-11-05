@@ -1,0 +1,34 @@
+{
+  "summary": "Tested Resident Leader intake and adding residents in the backend and the UI. Backend: the new tests/test_leader_intake_add.py passes 6/6. With cap_re_intake=edit, the leader's POST /api/re/residents returns 201 and stores added_by {name 'TEST_Leader QA', role 'Resident Leader', resident_id 7e57ead0...}. The leader can GET the new resident right away. GET intake-form returns can_view_phi true and all 5 schema sections (personal, housing, employment, health, agreement). PUT saves the health section encrypted (phi:) and the status goes to in_progress. POST /complete returns status complete. Denials: a leader with cap_re_intake=view or with no Intake card is rejected, but with 404 'Resident not found' rather than 403, and no resident is created. Plain staff get 403. SA gets 201 with created_by and no added_by. UI: the leader signs in at /login (Resident, phone + PIN) and lands on /admin. Opening the Intake Form card with POP shows the 'Intake (staff)' and 'Referral questionnaire' tabs. New resident > first/last > Create & start intake creates the resident (201, added_by present) and opens the IntakeEditor with all 5 sections. The Health & Legal section is shown, with no 'PHI hidden' note. Saving personal, health and agreement and then Mark complete gives COMPLETE. A view-only leader gets the read-only banner, sees no tabs, no picker and no New resident button, and sees only the questionnaire. Profile 'Added by' shows 'TEST_Leader QA · Resident Leader' for a leader-created resident and 'QA Super Admin' for an SA-created one. One minor UI race was found (details below).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/re/residents (leader without Edit on Intake)", "issue": "Rejected with 404 'Resident not found' because server.py get_user turns partner_resident_ok=False into a 404. It should be a 403 with a clear message such as 'Needs Edit on the Intake card'."},
+      {"endpoint": "roles._RES_IDS cache", "issue": "post_resident resets _RES_IDS['at']=0 only in the current process. With more than one uvicorn worker, a leader could get a 404 on the new resident for up to 60s on the other workers."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "IntakeEditor (right after Create & start intake)", "issue": "GET /intake-form fires twice on mount (React.StrictMode double effect in dev). The second response runs setDraft(d.sections) and wipes anything typed in the first ~1s. Reproduced: a leader typed a legal name right after creating the resident, the field reset to empty, the Save sent nulls, and Mark complete then failed with 'Complete the required fields first'. Fix: cancel/ignore stale loads (AbortController or an 'active' flag), or don't overwrite a dirty draft. Low impact in production builds, which have no StrictMode double effect.", "selector": "[data-testid=intake-personal-legal_name]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_leader_intake_add.py", "/app/test_reports/pytest/leader_intake.xml"],
+  "action_items": [
+    "Optional: return 403 (not 404) for leader/partner POST /api/re/residents without Edit on Intake",
+    "Optional: guard IntakeEditor load() against stale/duplicate responses overwriting the user's draft",
+    "Be aware: a leader with cap_re_intake=edit gets view_resident_phi on every resident except themselves (Health & Legal for all). This is intended per the request, but it is a broad PHI grant"
+  ],
+  "critical_code_review_comments": [
+    "apply_leader_desk grants view_resident_phi globally when cap_re_intake=edit. PHI access is not limited to residents the leader added or is doing an intake for.",
+    "partner_resident_ok's POST short-circuit only checks card_access; card_access.enforce then also checks write=[cap_re_intake, cap_00]. Both layers agree.",
+    "ReIntakeFormContent's partner gating depends on role_title === 'Resident Leader', a display string. Using partner_type would be sturdier."
+  ],
+  "updated_files": ["/app/backend/tests/test_leader_intake_add.py"],
+  "success_rate": {"backend": "100% (6/6)", "frontend": "95% (all flows pass; 1 minor input-reset race)"},
+  "seed_data_creation": "Created and then deleted: TEST_LdrT1, TEST_LdrView/None (not created, rejected), TEST_SaAdd, TEST_LdrUI, TEST_LdrRace, TEST_SaProf and their re_intake docs. The main agent's TEST_LeaderAdd QA (c45bba52) was left in place. The leader users doc card_access was restored to {cap_00:'view', cap_re_memos:'view'}.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_leader_intake_add.py -p no:xdist -o addopts='' -s. It toggles users rl-7e57ead0-0000-4000-8000-00000000a001 card_access through edit/view/none and restores it at the end. UI: /login > signin-choice-resident > signin-identifier 8435550188 / signin-pin 135790 > Enter lands on /admin. Hover nds-cap-cap_re_intake and click nds-cap-pop-cap_re_intake (FULL opens a new tab). Profile: open-resident-re-intake-picker-<rid> > the 'Profile' card > profile-added-by."
+}

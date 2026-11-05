@@ -157,6 +157,8 @@ async def get_current_user(authorization: Optional[str] = Header(None), request:
             if not partner_path_ok(request.url.path, user, request.method):
                 raise HTTPException(status_code=403, detail="Not available for partner accounts")
             if user.get("allowed_resident_ids") is not None and not await partner_resident_ok(db, request, user):
+                if request.method == "POST" and request.url.path.rstrip("/") == "/api/re/residents":
+                    raise HTTPException(status_code=403, detail="Adding residents needs Edit on the Intake card")
                 raise HTTPException(status_code=404, detail="Resident not found")
         import card_access as _ca  # noqa: PLC0415
         await _ca.enforce(db, user, request)

@@ -1,6 +1,6 @@
 """Custom roles (Super Admin): create a role with a title, give it permissions (and, for staff, which desktop cards they see), assign people.
 Staff roles add to the user's permissions and decide which cards they see; partner roles replace the partner-type defaults."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Literal, Optional
 import re
 import time
@@ -298,6 +298,8 @@ async def apply_leader_desk(db, user: dict) -> dict:
     if now - _RES_IDS["at"] > 60:  # every resident id, refreshed each minute (not on every request)
         _RES_IDS.update(at=now, ids=[x["id"] async for x in db.re_residents.find({}, {"_id": 0, "id": 1})])
     others = [i for i in _RES_IDS["ids"] if i != rid]  # every resident except themselves
+    fresh = (datetime.now(timezone.utc) - timedelta(minutes=3)).isoformat()  # just-added residents, before the minute cache refreshes (any worker)
+    others += [x["id"] async for x in db.re_residents.find({"created_at": {"$gte": fresh}, "id": {"$ne": rid}}, {"_id": 0, "id": 1}) if x["id"] not in set(others)]
     import card_access as ca  # noqa: PLC0415
     # Same as staff: a granted resident card works like a case manager's (reads on See; writes still need Edit on the card)
     perms = ["case_manager"] if set(access) & set(ca.STAFF_PERM_CARDS["case_manager"]) else []
