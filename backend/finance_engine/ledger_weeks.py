@@ -106,7 +106,7 @@ async def ledger_map(db, rid: str | None = None) -> dict:
         for w, v in weeks.items():
             for pid in v["went"]:
                 v["gross"] = (v.get("gross") or 0) + (pcs[pid].get("gross_amount") or 0)  # for the 35% safety-floor check
-                if pcs[pid]["status"] == "verified" and not pcs[pid].get("archived") and not v["went"][pid]["pending"]:  # awaiting-employer pay isn't logged money yet
+                if pcs[pid]["status"] == "verified" and not pcs[pid].get("archived"):  # logged even while the employer hasn't paid; settled stays pending until it does
                     v["logged"] += pcs[pid].get("gross_amount") or 0
             v["went"] = [{**g, "parts": {k: a for k, a in g["parts"].items() if abs(a) > 0.004}, **order_note(pcs[g["paycheck_id"]])} for g in v["went"].values()]
     await _awaiting(db, out, rid)

@@ -5,8 +5,8 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .common import C, ENGINE, RESIDENTS, actor, history_entry, new_id, now, require_note
-from .paychecks import Split, _balanced
+from .common import C, ENGINE, RESIDENTS, actor, history_entry, new_id, now, post_row, require_note
+from .paychecks import SOURCES, SPLIT_BUCKET, Split, _balanced
 
 RENT, CM = 175.0, 125.0
 
@@ -50,8 +50,8 @@ async def owed_rows(db, resident_ids: Optional[List[str]] = None) -> List[dict]:
                                                       {"_id": 0, "id": 1, "invoice_number": 1, "period_start": 1, "period_end": 1, "vendor_id": 1, "legacy_import": 1})}
     vendors = {v["id"]: v["name"] async for v in db[C["vendors"]].find({}, {"_id": 0, "id": 1, "name": 1})}
     pcs = {}
-    async for p in db[pc_c].find({"resident_id": {"$in": list({ln["resident_id"] for ln in lines})}, "status": {"$ne": "voided"}},
-                                 {"_id": 0, "id": 1, "resident_id": 1, "pay_period_start": 1, "pay_period_end": 1, "gross_amount": 1, "source_info": 1}):
+    async for p in db[pc_c].find({"resident_id": {"$in": list({ln["resident_id"] for ln in lines})}, "status": {"$ne": "voided"}, "archived": {"$ne": True}},
+                                 {"_id": 0, "id": 1, "resident_id": 1, "pay_period_start": 1, "pay_period_end": 1, "gross_amount": 1, "source_info": 1, "invoice_id": 1}):
         if not (p.get("source_info") or {}).get("line_id"):  # line-linked paychecks belong to their own line only
             pcs.setdefault(p["resident_id"], []).append(p)
     used, out = set(), []
@@ -60,7 +60,10 @@ async def owed_rows(db, resident_ids: Optional[List[str]] = None) -> List[dict]:
         if not inv:
             continue
         if inv.get("legacy_import"):  # old platform: match an existing paycheck by invoice #, amount near the week, or overlapping week
-            hit = next((p for p in pcs.get(ln["resident_id"], []) if p["id"] not in used and (
+            def other(p):  # a paycheck that names or is linked to a different invoice is never this line's paycheck
+                num = (p.get("source_info") or {}).get("invoice_short_id")
+                return (num and num != inv["invoice_number"]) or (p.get("invoice_id") and p["invoice_id"] != inv["id"])
+            hit = next((p for p in pcs.get(ln["resident_id"], []) if p["id"] not in used and not other(p) and (
                 (p.get("source_info") or {}).get("invoice_short_id") == inv["invoice_number"]
                 or (abs(p["gross_amount"] - ln["line_pay"]) < 0.01 and _days(p["pay_period_start"], inv["period_start"]) <= 30)
                 or _overlap(p["pay_period_start"], p["pay_period_end"], inv["period_start"], inv["period_end"]) >= 4)), None)
@@ -73,6 +76,44 @@ async def owed_rows(db, resident_ids: Optional[List[str]] = None) -> List[dict]:
                     "period_start": inv["period_start"], "period_end": inv["period_end"], "reg_hours": ln.get("reg_hours"), "ot_hours": ln.get("ot_hours"),
                     "pay_rate": ln.get("pay_rate"), "line_pay": ln["line_pay"], "legacy": bool(inv.get("legacy_import")), "split": default_split(ln["line_pay"], ln.get("resident_id"))})
     return sorted(out, key=lambda x: (x["period_start"], x["resident_name"]), reverse=True)
+
+
+async def autolog_pending(db) -> None:
+    """One time: every pending (unpaid) invoice line with no paycheck gets an approved invoice paycheck, split like the old
+    imports — Rent then PACT Fee, the rest left Unplaced for staff — posted to the resident ledger only (no bank / petty cash)."""
+    key = "invoice_autolog_v1"
+    if await db.sys_migrations.find_one({"key": key}):
+        return
+    await db.sys_migrations.insert_one({"key": key, "started_at": now()})
+    sysu = {"id": None, "name": "System · invoice paycheck auto-log", "role": "super_admin"}
+    unpaid = {i["id"] async for i in db[C["invoices"]].find({"flow": "receivable", "status": {"$nin": ["paid", "voided"]}, "voided": {"$ne": True}, "paid_amount": {"$in": [0, 0.0, None]}}, {"_id": 0, "id": 1})}
+    made, rids = 0, set()
+    for row in [x for x in await owed_rows(db) if x["invoice_id"] in unpaid]:
+        ts, pid, g = now(), new_id(), round(row["line_pay"], 2)
+        rent = min(RENT, g)
+        split = {"rent": rent, "case_management": round(min(CM, g - rent), 2), "savings": 0.0, "checking": 0.0, "tithe": 0.0}
+        if not (await db[C["invoice_lines"]].update_one({"id": row["line_id"], "paycheck_id": row["prev_paycheck_id"]}, {"$set": {"paycheck_id": pid}})).modified_count:
+            continue
+        what = f"Auto-logged from labor invoice {row['invoice_number']} · ledger only, no cash movement"
+        await db[C["paychecks"]].insert_one({
+            "id": pid, "resident_id": row["resident_id"], "pay_period_start": row["period_start"], "pay_period_end": row["period_end"], "employer": row["vendor_name"],
+            "gross_amount": g, "source": "employer_paycheck", "split": split, "notes": what,
+            "source_info": {"kind": "invoice", "invoice_id": row["invoice_id"], "invoice_short_id": row["invoice_number"], "line_id": row["line_id"],
+                            "label": f"Labor invoice {row['invoice_number']} · work {row['period_start']} → {row['period_end']}", "work_start": row["period_start"], "work_end": row["period_end"]},
+            "invoice_id": row["invoice_id"], "invoice_line_id": row["line_id"], "status": "verified", "no_cash": True, "self_reported_at": ts, "self_reported_by": sysu,
+            "verified_by": sysu, "verified_at": ts, "engine_recommendation": ENGINE, "created_at": ts, "history": [history_entry(sysu, None, "verified", what)]})
+        ids = []
+        for k, amt in split.items():
+            if amt > 0:
+                t = await post_row(db, sysu, resident_id=row["resident_id"], type=SOURCES["employer_paycheck"], bucket=SPLIT_BUCKET[k], amount=amt, direction="credit",
+                                   description=f"{row['vendor_name']} · {k.replace('_', ' ')} · {row['period_start']}→{row['period_end']}", reference_id=pid, reference_type="fin_paychecks")
+                ids.append(t["id"])
+        await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"ledger_txn_ids": ids}})
+        made, rids = made + 1, rids | {row["resident_id"]}
+    from .funding import evaluate  # noqa: PLC0415
+    for rid in rids:
+        await evaluate(db, sysu, rid, "invoice paychecks auto-logged")
+    await db.sys_migrations.update_one({"key": key}, {"$set": {"created": made, "residents": len(rids), "done_at": now()}})
 
 
 async def link_invoice_paychecks(db) -> int:

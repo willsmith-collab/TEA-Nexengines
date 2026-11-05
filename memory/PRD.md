@@ -1351,3 +1351,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - pc_truth.plan: honors fin_pay_source_pins self_logs (self-logs outrank invoice-backed); a paycheck only supersedes another from the same job (employer word overlap, generic words ignored; blank/self-reported employer matches any) — two jobs in one week both count.
 - rent_escrow_repair_v1 sys_migrations upsert (no duplicate docs).
 - Not deployed yet.
+
+## 2026-06 Auto-log invoice paychecks
+- Cause: EE614318 had an imported verified paycheck linked to its line; 93B0C913/547D944A/0B966825 had none. 0B966825 hidden from Paychecks owed because owed_rows legacy matcher accepted archived or other-invoice paychecks (dc57e0e3) — now excluded.
+- paychecks_owed.autolog_pending (startup, once, sys_migrations invoice_autolog_v1): for every unpaid invoice line with no paycheck, creates a verified invoice paycheck (split Rent 175 then CM 125, rest unplaced, like EE614318), no_cash, posts escrow/program_fee rows, funding.evaluate → pending employer. Preview: 25 paychecks, 11 residents, 0 cash register rows.
+- ledger_weeks.ledger_map: Paycheck logged now counts verified paychecks even while awaiting the employer (settled stays pending).
+- Not deployed. test_ledger_week_board::test_tina_oct16_pending expects old logged=0 behavior.

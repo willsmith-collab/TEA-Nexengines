@@ -32,6 +32,8 @@ async def startup(db) -> None:
     await statements.reclassify_tracking(db)
     await statements.resume_reading(db)
     await invoice_match.link_exact(db)
+    from .paychecks_owed import autolog_pending  # noqa: PLC0415
+    await autolog_pending(db)
     await life_llc.sync(db)
     await invoice_truth.run(db)
     await ncn_backfill.startup(db)
