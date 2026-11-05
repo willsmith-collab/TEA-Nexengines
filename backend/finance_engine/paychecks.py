@@ -205,6 +205,8 @@ def build(db, get_user) -> APIRouter:
                 raise HTTPException(status_code=422, detail="for_week must be a date") from None
             if wk != _fri(wk):
                 raise HTTPException(status_code=422, detail="for_week must be a week-ending Friday")
+            if await db["fin_dues_week_locks"].find_one({"resident_id": body.resident_id, "week": wk.isoformat(), "active": True}, {"_id": 1}):
+                raise HTTPException(status_code=409, detail="That week was manually corrected and is locked — unlock it first, or type the paycheck into Correct this week")
             seen = arrived_at(wk)
         doc = {"id": new_id(), **body.model_dump(), "gross_amount": round(body.gross_amount, 2), "split": split,
                "self_reported_at": seen, "self_reported_by": actor(user), "verified_by": None, "verified_at": None,

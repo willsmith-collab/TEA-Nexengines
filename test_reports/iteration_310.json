@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the week lock ('Type the correct numbers and lock this week') in the backend and the UI. Backend: 7/7 pytest pass. (1) GET check for James 2026-07-10 returns invoice CF344D1D; for Robert 2026-11-06 it returns null. (2) Locking James's week returns 409 'void invoice #CF344D1D first' and creates no lock. (3) Validation: a note under 5 letters, empty values, an unknown field or a negative amount each return 422. (4) Staff (test.staffdocs) gets 403 on check, lock and unlock. (5) Robert round trip: the row shows locked:true, source 'manual', and exactly the 8 typed numbers. rent_balance and cm_balance flow from the typed due and paid amounts. Balances moved by exactly the differences: escrow +17.25, program_fee +3.5, checking +4. Counts in fin_cash_register, bank_accounts and the petty cash collections did not change. Board month_totals rent_collected and cm_collected moved by +17.25 and +3.5. /fix bucket on the locked week returns 409 'locked'. A partial re-lock {rent_paid} keeps the other 7 values, and escrow then shows +18.25. Unlock brings back every row value (including rent, cm and loc balances), every resident balance and the board totals exactly. A second unlock returns 404. UI as QA SA (/admin/w/fin_reports > flow-open-dues > search > resident): 'Fix this week' > fixw-open-lock opens lockw-form, filled with the current values. Save stays disabled until the note has 5 letters. Saving shows the toast and the 'Manually corrected · locked' chip, and the row shows the typed $11.11 / $2.22 / $333.33. Opening 'Fix this week' again on the locked week goes straight to the lock form. Unlock with a note and Confirm removes the chip, and the row goes back to $0.00. FixLog shows 'Corrected & locked' and 'Unlocked' entries. On James 2026-07-10, lockw-invoice-block shows with the CF344D1D text and no form. All locks are removed at the end, and there are 0 active locks and 0 lock corrections still in effect.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/flow/dues/{rid}/defer", "issue": "This endpoint does not check for a week lock. A super admin can still tick Defer rent or Defer case mgmt on a locked week. A deferred week adds no due to rent_balance or cm_balance, so the typed rent_due and cm_due stop counting in the running balance. The locked 'what's owed' figure can still be changed this way. The Defer checkboxes also still show on locked rows."},
+      {"endpoint": "Paycheck logging / invoice creation for a locked week", "issue": "Nothing stops a new paycheck (StaffLogPaycheck) or an employer invoice from landing in a locked week after it was locked. tied_invoice runs only at lock time. The paycheck's waterfall would post to the resident's balances while the board keeps the locked numbers, so the two drift apart with no warning. Consider blocking these with a 409, or warning the user."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Dues week row (locked)", "issue": "The inline EditMoney pencils (rent settled, cash in hand, LOC, savings) and the Defer checkboxes still show on a locked week. The pencils would fail with a 409 (fix() is blocked). The Defer checkboxes still work and change the week (see the backend minor issue). Hide or disable them when w.locked.", "selector": "flow-duesr-week-{week}", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Lock form", "issues": ["The UI always sends all 8 fields, including LOC fields the user never touched. On Robert, saving only a rent/cm change also locked LOC owed at $300, while the automatic roll would have been $286.67. This posted a +$13.33 loan correction that shows as 'Typed on card $13.33'. Consider sending only the fields that changed, since the backend already merges values."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_week_locks.py", "/app/test_reports/pytest/pytest_iter310.xml"],
+  "action_items": [
+    "Block /defer on locked weeks (409), or show the Defer checkboxes as disabled when w.locked",
+    "Hide the EditMoney pencils on locked weeks",
+    "Decide what happens when a paycheck or invoice lands in an already-locked week (block it or warn)",
+    "LockWeek.save: send only the fields that changed, so untouched LOC is not locked and gets no surprise correction"
+  ],
+  "critical_code_review_comments": [
+    "week_locks.lock: the LOC correction is measured against the 'mid' board, after the new rent/cm lock is applied. The resident 'loan' balance therefore moves by a different amount than the week row's loc_balance (Robert: loan +228.13 vs row loc_balance -293.33). This looks intentional, to match the later scheduled roll, but it is hard to follow. Add a note in the UI.",
+    "Unlock voids the correction transactions but keeps the FIXES audit entries. Robert 2026-11-06 FixLog now carries about 10 QA/TEST_ entries from the main agent's and this run's tests. These are audit records, so they were left in place.",
+    "lock(): the values dict has no upper-bound check; a huge typo (e.g. 1e9) is accepted."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_week_locks.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "No seed data. Locked and unlocked Robert 2026-11-06 three times (API x2 relocks + UI x1); all unlocked, corrections voided. FixLog audit entries with TEST_ notes remain on that week.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> pytest tests/test_fin_week_locks.py -n0 -s. The test always unlocks in finally. UI: set localStorage nex_token from /api/auth/sign-in, open /admin/w/fin_reports > flow-open-dues > flow-dues-search 'Robert Jefferson' > flow-dues-res-856289bf-... > flow-duesr-fix-2026-11-06 > fixw-open-lock. James invoiced week 2026-07-10 shows lockw-invoice-block."
+}

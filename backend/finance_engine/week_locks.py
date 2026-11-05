@@ -15,9 +15,9 @@ from .common import C, actor, now, post_row, require_super
 LOCKS = "fin_dues_week_locks"
 # field → (balance bucket, direction that raises it) — None: board-only figure, no balance behind it
 FIELDS = {"rent_paid": ("escrow", "credit"), "cm_paid": ("program_fee", "credit"), "rent_due": None, "cm_due": None, "paycheck_logged": None,
-          "cash_in_hand": ("checking", "credit"), "loc_owed": ("loan", "debit"), "loc_paid": ("loan", "credit")}
+          "cash_in_hand": ("checking", "credit"), "savings_week": ("savings", "credit"), "loc_owed": ("loan", "debit"), "loc_paid": ("loan", "credit")}
 LABEL = {"rent_paid": "Rent settled", "cm_paid": "Case mgmt settled", "rent_due": "Rent owed", "cm_due": "PACT Fee owed", "paycheck_logged": "Paycheck logged",
-         "cash_in_hand": "Cash in Hand", "loc_owed": "LOC owed", "loc_paid": "LOC paid"}
+         "cash_in_hand": "Cash in Hand", "savings_week": "Savings this week", "loc_owed": "LOC owed", "loc_paid": "LOC paid"}
 
 
 class LockIn(BaseModel):

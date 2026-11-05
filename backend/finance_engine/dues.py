@@ -466,7 +466,7 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     async for fx in db[FIXES].find({"resident_id": rid}, {"_id": 0}).sort("at", 1):
         for w in {fx.get("week"), fx.get("source_week"), fx.get("target_week")} - {None}:
             fixes[w].append(fx)
-    rows, br, bc, lb, loc_shift = [], 0.0, 0.0, 0.0, 0.0
+    rows, br, bc, lb, loc_shift, sav_shift = [], 0.0, 0.0, 0.0, 0.0, 0.0
     extra = {w for w in lw if not upto or w <= upto}
     for w in sorted(set(weeks_all) | extra):
         in_stay = w in x["weeks"]
@@ -501,6 +501,11 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
                      "loc_owed": round(lo["owed"], 2), "loc_paid": round(lo["paid"], 2), "loc_balance": round(lb, 2),
                      "refs": [r for r in v.get("refs", []) if r["kind"] in ("moved_in", "moved_out")], "fixes": fixes.get(w.isoformat(), []),
                      "locked": bool(v.get("lock")), "lock": v.get("lock")})
+        sw = round(sum(a for d_, a in sav if d_ == w), 2)
+        if "savings_week" in lk:  # locked: the typed amount is this week's savings; the difference carries into savings to date
+            sav_shift += lk["savings_week"] - sw
+            sw = lk["savings_week"]
+        rows[-1].update(savings_week=sw, savings_to_date=round(rows[-1]["savings_to_date"] + sav_shift, 2))
     if x["status"] == "active":
         loc = round(loc + loc_shift, 2)
     from .landlord_payables import passed, passthrough  # noqa: PLC0415
@@ -613,6 +618,8 @@ def build(db, get_user) -> APIRouter:
         x = next((y for y in await _residents(db) if y["id"] == rid), None)
         if not x or w not in x["weeks"]:
             raise HTTPException(status_code=404, detail="That week isn't in this resident's stay")
+        if await db["fin_dues_week_locks"].find_one({"resident_id": rid, "week": w.isoformat(), "active": True}, {"_id": 1}):
+            raise HTTPException(status_code=409, detail="This week was manually corrected and is locked — unlock it first to defer it")
         key = {"resident_id": rid, "week": w.isoformat(), "kind": body.kind}
         if body.deferred:
             await db[DEFER].update_one(key, {"$setOnInsert": {**key, "by": actor(user), "at": now()}}, upsert=True)

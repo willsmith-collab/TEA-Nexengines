@@ -15,7 +15,7 @@ export function EditMoney({ rid, w, field: f, value, className = "text-nex-silve
   const [busy, setBusy] = useState(false);
   const id = `${f}-${w.week_ending}`;
   const show = <span className={`font-mono ${className}`} data-testid={`weekedit-value-${id}`}>{money(value || 0)}</span>;
-  if (!sa || w.ledger) return show;  // from the cutover the board reads only the ledger: no typed amounts
+  if (!sa || w.ledger || w.locked) return show;  // ledger weeks read only the ledger; locked weeks change only through Correct this week
   if (!open) return <>{show}<button type="button" onClick={() => { setAmt(String(value || 0)); setNote(""); setOpen(true); }} aria-label="Type the correct amount" data-testid={`weekedit-open-${id}`}
     className="ml-1 inline-flex align-middle text-nex-muted hover:text-nex-gold"><Pencil className="h-3 w-3" /></button></>;
   const num = Number(String(amt).replace(/[$,\s]/g, ""));

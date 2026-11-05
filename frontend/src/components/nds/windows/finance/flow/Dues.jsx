@@ -11,7 +11,7 @@ import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck"
 import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
 import { useAuth } from "@/lib/auth";
 import { FixLog, FixWeek } from "@/components/nds/windows/finance/flow/FixWeek";
-import { UnlockWeek } from "@/components/nds/windows/finance/flow/LockWeek";
+import { SavingsSlot, UnlockWeek } from "@/components/nds/windows/finance/flow/LockWeek";
 import { UndoSelfLog } from "@/components/nds/windows/finance/flow/UndoSelfLog";
 import { LandlordTick } from "@/components/nds/windows/finance/flow/LandlordTick";
 import { PlacementPanel } from "@/components/nds/windows/finance/flow/PlacementPanel";
@@ -181,6 +181,7 @@ const LedgerNote = ({ w }) => {
 };
 
 function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name, focus }) {
+  const sa = useIsSuper();
   const offR = w.rent_deferred || w.rent_waived, offC = w.cm_deferred || w.cm_waived;
   const short = w.due && ((!offR && w.rent_paid + w.rent_pending < (w.rent_due ?? 175) - 0.005) || (!offC && w.cm_paid + w.cm_pending < (w.cm_due ?? 125) - 0.005));
   const pending = w.rent_pending + w.cm_pending > 0;
@@ -206,12 +207,13 @@ function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name, focus }) {
         <span>LOC paid <span data-testid={`flow-duesr-loc-paid-${w.week_ending}`}><EditMoney rid={rid} w={w} field="loc_paid" value={w.loc_paid} className="text-emerald-300" onDone={onDone} /></span></span>
         <span>Savings <span data-testid={`flow-duesr-savings-${w.week_ending}`}><EditMoney rid={rid} w={w} field="savings_to_date" value={w.savings_to_date} className="text-sky-200" onDone={onDone} /></span></span>
         <span>Balance <span className="font-mono text-nex-silver" data-testid={`flow-duesr-loc-balance-${w.week_ending}`}>{money(w.loc_balance)}</span></span></div>
+      {w.due && <SavingsSlot rid={rid} w={w} sa={sa} onDone={onDone} />}
       {w.loc_owed > 0 && <div className="flex flex-wrap gap-x-3 text-[10px] font-mono text-nex-muted" data-testid={`flow-duesr-loc-pieces-${w.week_ending}`}>
         {[["rent", "Rent short", w.week_rent_owed], ["cm", "PACT Fee short", w.week_cm_owed], ["ncn", "NCN & penalties", w.loc_ncn], ["behalf", "Paid on behalf", w.loc_behalf], ...(w.loc_typed ? [["typed", "Typed on card", w.loc_typed]] : [])].map(([k, l, v]) => (
           <span key={k} data-testid={`flow-duesr-loc-${k}-${w.week_ending}`} className={v > 0 ? "text-amber-200/80" : ""}>{l} {money(v || 0)}</span>))}</div>}
       {w.due && <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-white/5">
-        {w.rent_waived ? <span className="text-[11px] text-emerald-300">Rent cleared</span> : <DeferBox on={w.rent_deferred} label="rent" busy={busy} onToggle={() => onDefer(w, "rent", !w.rent_deferred)} testid={`flow-duesr-defer-rent-${w.week_ending}`} />}
-        {w.cm_waived ? <span className="text-[11px] text-emerald-300">Case mgmt cleared</span> : <DeferBox on={w.cm_deferred} label="case mgmt" busy={busy} onToggle={() => onDefer(w, "cm", !w.cm_deferred)} testid={`flow-duesr-defer-cm-${w.week_ending}`} />}
+        {w.locked ? null : w.rent_waived ? <span className="text-[11px] text-emerald-300">Rent cleared</span> : <DeferBox on={w.rent_deferred} label="rent" busy={busy} onToggle={() => onDefer(w, "rent", !w.rent_deferred)} testid={`flow-duesr-defer-rent-${w.week_ending}`} />}
+        {w.locked ? null : w.cm_waived ? <span className="text-[11px] text-emerald-300">Case mgmt cleared</span> : <DeferBox on={w.cm_deferred} label="case mgmt" busy={busy} onToggle={() => onDefer(w, "cm", !w.cm_deferred)} testid={`flow-duesr-defer-cm-${w.week_ending}`} />}
         <span className="ml-auto flex items-center gap-3"><UndoSelfLog rid={rid} w={w} onDone={onDone} autoPaycheck={focus?.undoWeek === w.week_ending ? focus.undoPaycheckId : null} /><UnlockWeek rid={rid} w={w} onDone={onDone} /><FixWeek rid={rid} w={w} weeks={weeks} name={name} onDone={onDone} /></span></div>}
       <FixLog w={w} />
     </div>);
