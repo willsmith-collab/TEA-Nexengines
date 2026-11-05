@@ -1,0 +1,23 @@
+{
+  "summary": "Re-tested the week lock fixes and tested the new savings slot on Robert (rid 856289bf, week 2026-11-06), in the backend and the UI. Backend: the new tests/test_fin_week_lock_savings.py passes 4/4 and the iteration 310 regression test_fin_week_locks.py passes 7/7. On a locked week: defer rent and defer cm return 409 'locked', with no deferral written. POST /api/fin/paychecks with for_week set to the locked week returns 409, with no paycheck created. A /fix bucket returns 409. Locking savings_week 0 to 6.5 with cash_in_hand -6.5 works: the row shows savings_week 6.5, savings_to_date goes up by 6.5, and balances move by savings +6.5 and checking -6.5. LOC was not sent, so loc_owed and loc_paid are unchanged and are not stored in the lock values. Unlock brings back every row value and balance exactly. A savings slot move (checking to savings, $2.25) raises savings_week and savings_to_date by 2.25, and balances move by checking -2.25 and savings +2.25. Reversing it (savings to checking) restores everything. Staff get 403. UI as QA SA: 18 in-stay week cards each show flow-duesr-savings-slot. Assigning to savings stays disabled until the note has 5 letters. Saving $3.10 updates 'Saved this week' to $3.10 and Savings to date to $3,844.96, and the balances matched. Lock form: setting Savings this week to 7.25 changes Cash in Hand to -7.25 automatically. Once Cash in Hand has been typed, changing savings no longer changes it. The POST body did not contain loc_owed or loc_paid. On the locked card: the chip shows, the slot shows 'locked · change it in Correct this week', and there is no assign button, no Defer checkboxes and no pencils. Unlocking through the UI restores everything. All test locks and savings moves were reversed. Active locks are 0, and Robert's balances are back to checking 841.94 and savings 3841.86.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dues week card savings slot", "issues": ["'Saved this week' can show a negative amount when savings was withdrawn that week (for example, Robert's week before 2026-11-06 shows -$1.50). Consider a label like 'Savings change this week', or show withdrawals separately.", "The FixLog under the card is very long on Robert's 2026-11-06 week because of QA lock/unlock and savings entries. A savings reversal shows as a separate 'Moved' entry, not as 'reverted'. There is no undo for a savings slot assignment, so the only way back is a manual savings->checking bucket fix."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_week_lock_savings.py", "/app/backend/tests/test_fin_week_locks.py", "/app/test_reports/pytest/pytest_iter311.xml"],
+  "action_items": ["Optional: add an undo for a savings slot assignment, or a 'reverted' marker", "Optional: decide how to label a negative 'Saved this week' value"],
+  "critical_code_review_comments": [
+    "The EditMoney pencils being hidden on locked weeks was checked by code review only (WeekEdit.jsx line 18: !sa || w.ledger || w.locked). Robert's 2026-11-06 is a ledger week, so its pencils are hidden anyway.",
+    "The lock endpoint accepts a negative cash_in_hand (by design, it is excluded from the >=0 check). The UI auto-adjust can also produce a negative Cash in Hand. That is OK, but there is no warning when savings goes above the cash available."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_week_lock_savings.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. Temporary locks and savings moves on Robert 2026-11-06 were all unlocked or reversed. The fix-log entries (fin_dues_week_fixes) and voided or offsetting transactions remain as audit history.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && export MONGO_URL/DB_NAME from .env and REACT_APP_BACKEND_URL; pytest tests/test_fin_week_lock_savings.py tests/test_fin_week_locks.py -n 0 -s. UI: page.request needs absolute URLs; set localStorage nex_token; /admin/w/fin_reports > flow-open-dues > flow-dues-search 'Robert Jefferson' > flow-dues-res-<rid> > flow-duesr-fix-<wk> > fixw-open-lock. Robert's baseline balances are checking 841.94 and savings 3841.86."
+}

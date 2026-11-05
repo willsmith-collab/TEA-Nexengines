@@ -1339,3 +1339,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Root cause: board placed invoice pay with friday(period_end+7) (selflog_undo.pay_week, dues._paid) instead of the pay-date rule pay_friday (period_end + 3 business days → Friday). Weeks ending Sat/Sun/Fri landed one week late.
 - Fix: invoices store board_week (= pay_friday) at creation (invoices.py, labor_invoice.py, portal_check.py); pay_week uses board_week; startup finance_engine.invoice_board_weeks backfills unsettled receivable invoices only (paid/partly paid keep legacy week). Payment reversal now restores pay_date to the pay Friday instead of period_end (that bug left EE614318/0B966825 pay_date = period_end).
 - NOT yet deployed (user asked not to redeploy).
+
+## 2026-06 Locked week corrections + savings slot
+- New finance_engine/week_locks.py (fin_dues_week_locks): SA "Type the correct numbers and lock this week" saves rent_paid, cm_paid, rent_due, cm_due, paycheck_logged, cash_in_hand, savings_week, loc_owed, loc_paid exactly; apply_locks runs last in apply_moves (after ledger_override) so weeks_for, Rent & CM board, KPIs, landlord payables all read it. Posts dues_week_adjust correction rows (week_lock=True) to resident buckets, never bank/petty cash. LOC correction computed after Rent/CM roll. Blocked (409) when a live invoice is tied to the week (tied_invoice). Unlock voids corrections. Locked weeks block /fix, /defer, for_week paycheck logs; UI hides pencils/defer.
+- Savings slot on every week card (SavingsSlot): shows savings_week, SA "+ Assign to savings" posts bucket move checking→savings for that week.
+- Tests: iteration_310 + 311 all pass. Not deployed.

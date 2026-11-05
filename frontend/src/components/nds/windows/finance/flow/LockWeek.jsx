@@ -71,7 +71,7 @@ export function SavingsSlot({ rid, w, sa, onDone }) {
   };
   return (
     <div className="flex flex-wrap items-center gap-2 text-[11px] text-nex-muted" data-testid={`flow-duesr-savings-slot-${w.week_ending}`}>
-      <span>Saved this week <span className="font-mono text-sky-200" data-testid={`flow-duesr-savings-week-${w.week_ending}`}>{money(w.savings_week || 0)}</span></span>
+      <span>{(w.savings_week || 0) < 0 ? "Taken from savings this week" : "Saved this week"} <span className="font-mono text-sky-200" data-testid={`flow-duesr-savings-week-${w.week_ending}`}>{money(Math.abs(w.savings_week || 0))}</span></span>
       {sa && !w.locked && !open && <button type="button" onClick={() => setOpen(true)} data-testid={`flow-duesr-savings-assign-${w.week_ending}`} className="text-nex-gold hover:underline">+ Assign to savings</button>}
       {sa && w.locked && <span className="text-nex-muted/70">locked · change it in Correct this week</span>}
       {open && <>
