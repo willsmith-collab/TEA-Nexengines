@@ -139,6 +139,9 @@ def floor_week(v: dict | None) -> float | None:
 
 
 def due(v: dict | None, k: str) -> float:
+    lk = ((v or {}).get("lock") or {}).get("values") or {}
+    if f"{k}_due" in lk:  # typed by a super admin on a locked week
+        return lk[f"{k}_due"]
     f = floor_week(v)
     return f if f is not None else (RENT if k == "rent" else CM)
 
@@ -258,6 +261,8 @@ async def apply_moves(db, out, rid: str | None = None, extra: list | None = None
     if ledger:  # weeks from the cutover on read only the ledger
         from .ledger_weeks import ledger_override  # noqa: PLC0415
         await ledger_override(db, out, rid)
+    from .week_locks import apply_locks  # noqa: PLC0415
+    await apply_locks(db, out, rid)  # a super admin's locked week wins over everything
 
 
 async def ledger_loc(db, rid: str | None = None, upto: date | None = None) -> dict:
@@ -461,21 +466,27 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     async for fx in db[FIXES].find({"resident_id": rid}, {"_id": 0}).sort("at", 1):
         for w in {fx.get("week"), fx.get("source_week"), fx.get("target_week")} - {None}:
             fixes[w].append(fx)
-    rows, br, bc, lb = [], 0.0, 0.0, 0.0
+    rows, br, bc, lb, loc_shift = [], 0.0, 0.0, 0.0, 0.0
     extra = {w for w in lw if not upto or w <= upto}
     for w in sorted(set(weeks_all) | extra):
         in_stay = w in x["weeks"]
         dr, dc = (w, "rent") in dfr, (w, "cm") in dfr
         v = paid.get(w) or _blank()
-        if not v.get("ledger") and ledger_week(w):  # an empty week from the cutover is still a ledger week
+        if not v.get("ledger") and not v.get("lock") and ledger_week(w):  # an empty week from the cutover is still a ledger week
             v = {**_blank(), "ledger": True, "logged": 0.0, "cash": 0.0, "went": []}
         if v.get("ledger"):
             logged[w], cash[w] = v["logged"], v["cash"]
+        lk = (v.get("lock") or {}).get("values") or {}
+        logged[w], cash[w] = lk.get("paycheck_logged", logged.get(w, 0.0)), lk.get("cash_in_hand", cash.get(w, 0.0))
         if in_stay:
             br += (0 if dr else due(v, "rent")) - v["rent"] - v["rent_pending"]
             bc += (0 if dc else due(v, "cm")) - v["cm"] - v["cm_pending"]
         o, pw = lw.get(w, {"owed": 0.0, "paid": 0.0, "ncn": 0.0, "behalf": 0.0, "typed": 0.0}), lp.get(w) or {"rent_owed": 0, "cm_owed": 0, "rent_repaid": 0, "cm_repaid": 0}
         lo = {"owed": o["owed"] + pw["rent_owed"] + pw["cm_owed"], "paid": o["paid"] + pw["rent_repaid"] + pw["cm_repaid"]}
+        for k in ("owed", "paid"):
+            if f"loc_{k}" in lk:  # locked: exactly what was typed; the difference carries into the running and total LOC
+                loc_shift += (lk[f"loc_{k}"] - lo[k]) * (1 if k == "owed" else -1)
+                lo[k] = lk[f"loc_{k}"]
         lb += lo["owed"] - lo["paid"]
         fw = floor_week(v)
         rows.append({"floor": fw is not None, "rent_due": due(v, "rent"), "cm_due": due(v, "cm"), "week_rent_owed": pw["rent_owed"], "week_cm_owed": pw["cm_owed"], "week_rent_repaid": pw["rent_repaid"], "week_cm_repaid": pw["cm_repaid"],
@@ -488,7 +499,10 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
                      "rent_paid": round(v["rent"], 2), "cm_paid": round(v["cm"], 2), "rent_pending": round(v["rent_pending"], 2), "cm_pending": round(v["cm_pending"], 2),
                      "rent_balance": round(br, 2), "cm_balance": round(bc, 2),
                      "loc_owed": round(lo["owed"], 2), "loc_paid": round(lo["paid"], 2), "loc_balance": round(lb, 2),
-                     "refs": [r for r in v.get("refs", []) if r["kind"] in ("moved_in", "moved_out")], "fixes": fixes.get(w.isoformat(), [])})
+                     "refs": [r for r in v.get("refs", []) if r["kind"] in ("moved_in", "moved_out")], "fixes": fixes.get(w.isoformat(), []),
+                     "locked": bool(v.get("lock")), "lock": v.get("lock")})
+    if x["status"] == "active":
+        loc = round(loc + loc_shift, 2)
     from .landlord_payables import passed, passthrough  # noqa: PLC0415
     pt, ticks = await passthrough(db, rid)
     for row in rows:

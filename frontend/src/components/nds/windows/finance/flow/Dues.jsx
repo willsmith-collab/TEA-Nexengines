@@ -11,6 +11,7 @@ import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck"
 import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
 import { useAuth } from "@/lib/auth";
 import { FixLog, FixWeek } from "@/components/nds/windows/finance/flow/FixWeek";
+import { UnlockWeek } from "@/components/nds/windows/finance/flow/LockWeek";
 import { UndoSelfLog } from "@/components/nds/windows/finance/flow/UndoSelfLog";
 import { LandlordTick } from "@/components/nds/windows/finance/flow/LandlordTick";
 import { PlacementPanel } from "@/components/nds/windows/finance/flow/PlacementPanel";
@@ -186,7 +187,7 @@ function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name, focus }) {
   return (
     <div data-testid={`flow-duesr-week-${w.week_ending}`} className={`p-3 rounded-md border text-sm space-y-1.5 ${short ? "border-amber-400/30 bg-amber-500/[0.04]" : "border-white/10"}`}>
       <div className="flex items-center gap-2"><span className="text-nex-silver font-medium flex-1">Week ending {day(w.week_ending)}</span>
-        {!w.due ? <Chip tone="grey">Outside stay</Chip> : w.rent_waived && w.cm_waived ? <Chip tone="green">Cleared · waived</Chip> : offR && offC ? <Chip tone="blue">Deferred · not owed, not paid</Chip> : w.awaiting && pending ? <Chip tone="blue">Awaiting employer{w.invoices?.[0] ? ` · #${w.invoices[0].number}${w.invoices[0].due_date ? ` · expected ${day(w.invoices[0].due_date)}` : ""}` : ""}</Chip> : short ? <Chip tone="yellow">{w.relinked && pending ? "Awaiting employer · short" : w.rent_paid + w.cm_paid > 0 ? "Partly covered" : w.paycheck ? "Short" : "No pay"} · on credit</Chip> : pending ? <Chip tone="blue">Awaiting employer</Chip> : <Chip tone="green">Covered</Chip>}</div>
+        {w.locked && <span data-testid={`flow-duesr-locked-${w.week_ending}`} title={`Locked by ${w.lock?.by?.name || w.lock?.by?.email || "super admin"} · ${w.lock?.note || ""}`}><Chip tone="blue">Manually corrected · locked</Chip></span>}{!w.due ? <Chip tone="grey">Outside stay</Chip> : w.rent_waived && w.cm_waived ? <Chip tone="green">Cleared · waived</Chip> : offR && offC ? <Chip tone="blue">Deferred · not owed, not paid</Chip> : w.awaiting && pending ? <Chip tone="blue">Awaiting employer{w.invoices?.[0] ? ` · #${w.invoices[0].number}${w.invoices[0].due_date ? ` · expected ${day(w.invoices[0].due_date)}` : ""}` : ""}</Chip> : short ? <Chip tone="yellow">{w.relinked && pending ? "Awaiting employer · short" : w.rent_paid + w.cm_paid > 0 ? "Partly covered" : w.paycheck ? "Short" : "No pay"} · on credit</Chip> : pending ? <Chip tone="blue">Awaiting employer</Chip> : <Chip tone="green">Covered</Chip>}</div>
       <div className="grid grid-cols-2 gap-2 text-xs text-nex-muted"><span>Rent settled <EditMoney rid={rid} w={w} field="rent_paid" value={w.rent_paid} onDone={onDone} />{w.rent_pending > 0 && <span className="text-sky-300"> + {money(w.rent_pending)} pending</span>}</span>
         <span>Case mgmt settled <EditMoney rid={rid} w={w} field="cm_paid" value={w.cm_paid} onDone={onDone} />{w.cm_pending > 0 && <span className="text-sky-300"> + {money(w.cm_pending)} pending</span>}</span>
         {w.due && <><span>Rent behind to date <Behind v={w.rent_balance} testid={`flow-duesr-rent-behind-${w.week_ending}`} /></span><span>PACT Fee behind to date <Behind v={w.cm_balance} testid={`flow-duesr-cm-behind-${w.week_ending}`} /></span></>}
@@ -211,7 +212,7 @@ function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name, focus }) {
       {w.due && <div className="flex flex-wrap items-center gap-4 pt-1 border-t border-white/5">
         {w.rent_waived ? <span className="text-[11px] text-emerald-300">Rent cleared</span> : <DeferBox on={w.rent_deferred} label="rent" busy={busy} onToggle={() => onDefer(w, "rent", !w.rent_deferred)} testid={`flow-duesr-defer-rent-${w.week_ending}`} />}
         {w.cm_waived ? <span className="text-[11px] text-emerald-300">Case mgmt cleared</span> : <DeferBox on={w.cm_deferred} label="case mgmt" busy={busy} onToggle={() => onDefer(w, "cm", !w.cm_deferred)} testid={`flow-duesr-defer-cm-${w.week_ending}`} />}
-        <span className="ml-auto flex items-center gap-3"><UndoSelfLog rid={rid} w={w} onDone={onDone} autoPaycheck={focus?.undoWeek === w.week_ending ? focus.undoPaycheckId : null} /><FixWeek rid={rid} w={w} weeks={weeks} name={name} onDone={onDone} /></span></div>}
+        <span className="ml-auto flex items-center gap-3"><UndoSelfLog rid={rid} w={w} onDone={onDone} autoPaycheck={focus?.undoWeek === w.week_ending ? focus.undoPaycheckId : null} /><UnlockWeek rid={rid} w={w} onDone={onDone} /><FixWeek rid={rid} w={w} weeks={weeks} name={name} onDone={onDone} /></span></div>}
       <FixLog w={w} />
     </div>);
 }

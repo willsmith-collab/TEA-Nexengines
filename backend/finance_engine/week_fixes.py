@@ -152,6 +152,9 @@ def build(db, get_user) -> APIRouter:
         fid, who, ts = str(uuid.uuid4()), actor(user), now()
         doc = {"id": fid, "resident_id": rid, "action": body.action, "note": note, "by": who, "at": ts}
         from .ledger_weeks import ledger_week  # noqa: PLC0415
+        from .week_locks import LOCKS  # noqa: PLC0415
+        if await db[LOCKS].find_one({"resident_id": rid, "active": True, "week": {"$in": [v for v in (body.week, body.source_week, body.target_week) if v]}}, {"_id": 1}):
+            raise HTTPException(status_code=409, detail="This week was manually corrected and is locked — use Correct this week to change it, or unlock it first")
         if body.action in ("adjust", "move") and any(v and ledger_week(_fri(v, "week")) for v in (body.week, body.source_week, body.target_week)):
             raise HTTPException(status_code=422, detail="From Oct 1, 2026 the week board reads only the ledger, so a typed amount can't change it. "
                                                         "Use Move money (from Cash in Hand, Savings or Line of Credit) so balanced ledger rows post")
