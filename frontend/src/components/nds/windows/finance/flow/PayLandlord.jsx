@@ -9,8 +9,8 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/
 const L = ({ t, children }) => <label className="block min-w-0 space-y-1"><span className="text-[11px] text-nex-muted">{t}</span>{children}</label>;
 
 function Owed({ o }) {
-  const cards = [["Rent collected", o.rent_collected], ["On invoices not paid yet (held back)", -o.rent_waiting], ["Paid to landlord", -o.landlord_paid],
-    ["Costs landlord reimburses (Wi-Fi etc.)", -o.deducted], ["Owed from money received", o.owed_received]];
+  const cards = [["Rent received", o.rent_received], ["Paid to landlord", -o.landlord_paid],
+    ["Costs landlord reimburses (Wi-Fi etc.)", -o.deducted], ["Waiting on employer invoices (not counted yet)", o.rent_waiting], ["Owed from money received", o.owed_received]];
   return (
     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2" data-testid="pay-ll-owed">
       {cards.map(([k, v], i) => (

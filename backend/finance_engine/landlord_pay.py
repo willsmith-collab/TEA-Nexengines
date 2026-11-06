@@ -61,13 +61,32 @@ def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/landlord/pay", tags=["finance-landlord"])
 
     async def owed(user) -> dict:
-        """What's owed out of money actually received: rent sitting on invoices the employer hasn't paid yet is held back."""
+        """What's owed out of money actually received. Board rent already leaves out rent still waiting on an employer invoice
+        (it's counted as pending), so nothing is taken off twice."""
         b = (await DUES["board"](month=date.today().strftime("%Y-%m"), week=None, user=user))["to_date"]
         out = {k: b[k] for k in ("rent_collected", "landlord_paid", "deducted", "owed_to_landlord", "since")}
         w = await rent_waiting(b["since"], date.today().isoformat())
-        out.update({"rent_waiting": w["waiting"], "rent_waiting_count": w["count"], "rent_received": round(b["rent_collected"] - w["waiting"], 2),
-                    "owed_received": round(b["owed_to_landlord"] - w["waiting"], 2)})
+        out.update({"rent_waiting": round(b["rent_pending"], 2), "rent_waiting_count": w["count"], "rent_received": round(b["rent_collected"], 2),
+                    "owed_received": b["owed_to_landlord"], "owed_to_landlord": round(b["owed_to_landlord"] + b["rent_pending"], 2)})
         return out
+
+    @r.get("/by-month")
+    async def by_month(user=Depends(get_user)):
+        """Owed to the landlord month by month (weeks ending in the month), newest first, with a running total."""
+        require_super(user, "see what's owed to the landlord")
+        b0 = await DUES["board"](month=date.today().strftime("%Y-%m"), week=None, user=user)
+        y, m = map(int, b0["to_date"]["since"][:7].split("-"))
+        months, rows, run = [], [], 0.0
+        while (y, m) <= (date.today().year, date.today().month):
+            months.append(f"{y:04d}-{m:02d}")
+            y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+        for mo in months:
+            p = b0["period"] if mo == months[-1] else (await DUES["board"](month=mo, week=None, user=user))["period"]
+            owe = round(p["rent_collected"] - p["landlord_paid"] - p["deducted"], 2)
+            run = round(run + owe, 2)
+            rows.append({"month": mo, "rent_collected": p["rent_collected"], "rent_waiting": p["rent_pending"], "landlord_paid": p["landlord_paid"],
+                         "deducted": p["deducted"], "owed": owe, "running": run, "checks": p["checks"]})
+        return {"months": rows[::-1], "total_owed": run, "since": b0["to_date"]["since"]}
 
     @r.get("")
     async def screen(user=Depends(get_user)):
