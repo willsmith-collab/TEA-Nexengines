@@ -86,10 +86,21 @@ def test_sum_of_months_matches_to_date(bm, screen):
 def test_expected_preview_values(bm):
     by = {m["month"]: m for m in bm["months"]}
     print("nov", by.get("2026-11"), "oct", by.get("2026-10"))
-    assert abs(bm["total_owed"] - 9714.89) < 0.011
-    assert abs(by["2026-11"]["owed"] - 0.00) < 0.011
-    assert abs(by["2026-11"]["rent_waiting"] - 1944.50) < 0.011
-    assert abs(by["2026-10"]["owed"] - 1540.30) < 0.011
+    # money-arrived basis (iteration 315)
+    assert abs(bm["total_owed"] - (-3195.12)) < 0.011
+    assert abs(by["2026-11"]["owed"] - 1654.75) < 0.011
+    assert abs(by["2026-11"]["rent_waiting"] - 3244.50) < 0.011
+
+
+def test_months_match_board_period(sa, bm):
+    # each by-month row equals Finance Report board period (owed_to_landlord = home card flow-dues-card-landlord)
+    for m in bm["months"]:
+        r = sa.get(f"{BASE_URL}/api/fin/flow/dues", params={"month": m["month"]}, timeout=120)
+        assert r.status_code == 200, r.text
+        p = r.json()["period"]
+        print(m["month"], m["rent_collected"], p["rent_escrow_received"], m["owed"], p["owed_to_landlord"])
+        assert abs(m["rent_collected"] - p["rent_escrow_received"]) < 0.011
+        assert abs(m["owed"] - p["owed_to_landlord"]) < 0.011
 
 
 def test_staff_forbidden(staff):

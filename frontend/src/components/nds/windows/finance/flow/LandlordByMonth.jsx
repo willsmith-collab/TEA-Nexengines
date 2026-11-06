@@ -36,7 +36,7 @@ export function LandlordByMonth({ reload, onPaid }) {
                 <td className="whitespace-nowrap px-3 py-2 text-right text-amber-200">{x.rent_waiting ? money(x.rent_waiting) : "—"}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-right">{x.landlord_paid ? `−${money(x.landlord_paid)}` : "—"}{x.checks ? <span className="text-nex-muted"> · {x.checks}</span> : null}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-right">{x.deducted ? `−${money(x.deducted)}` : "—"}</td>
-                <td className={`px-3 py-2 text-right ${x.owed < 0 ? "text-sky-300" : "text-nex-gold"}`} data-testid={`ll-month-owed-${x.month}`}>{money(x.owed)}</td>
+                <td className={`whitespace-nowrap px-3 py-2 text-right ${x.owed < 0 ? "text-sky-300" : "text-nex-gold"}`} data-testid={`ll-month-owed-${x.month}`}>{money(x.owed)}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-right text-nex-silver">{money(x.running)}</td>
               </tr>))}
           </tbody>

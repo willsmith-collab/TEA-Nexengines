@@ -1,7 +1,8 @@
 """Pay landlord (super admin): records a real payment to the landlord as a fin_landlord_escrow debit, the same collection the
 Rent & case management board, the Finance Report (unlocked months) and the landlord history already read. The screen shows
 what our records say is owed (rent collected since tracking started − landlord payments − deductions) so it can be cleared."""
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,6 +13,10 @@ from .dues import DUES, RESIDENTS
 from .flow import FLOW
 
 COLL = "fin_landlord_escrow"
+
+
+def _today() -> date:
+    return datetime.now(ZoneInfo("America/New_York")).date()  # months turn over at Eastern midnight
 METHODS = ("check", "ach", "cash", "money_order", "card", "other")
 
 
@@ -64,10 +69,10 @@ def build(db, get_user) -> APIRouter:
         """Owed out of money actually received — rent counts when it lands: the employer's invoice payment date or a logged
         self-pay paycheck's pay date (same rule as the Org Ledger and the Finance Report month card)."""
         from .org_ledger import rent_escrow_received  # noqa: PLC0415
-        b = (await DUES["board"](month=date.today().strftime("%Y-%m"), week=None, user=user))["to_date"]
+        b = (await DUES["board"](month=_today().strftime("%Y-%m"), week=None, user=user))["to_date"]
         out = {k: b[k] for k in ("landlord_paid", "deducted", "since")}
-        got = await rent_escrow_received(db, b["since"], date.today().isoformat())
-        w = await rent_waiting(b["since"], date.today().isoformat())
+        got = await rent_escrow_received(db, b["since"], _today().isoformat())
+        w = await rent_waiting(b["since"], _today().isoformat())
         owe = round(got - b["landlord_paid"] - b["deducted"], 2)
         out.update({"rent_collected": got, "rent_received": got, "rent_waiting": w["waiting"], "rent_waiting_count": w["count"],
                     "owed_received": owe, "owed_to_landlord": round(owe + w["waiting"], 2)})
@@ -77,10 +82,10 @@ def build(db, get_user) -> APIRouter:
     async def by_month(user=Depends(get_user)):
         """Owed to the landlord month by month by when the rent money arrived, newest first, with a running total."""
         require_super(user, "see what's owed to the landlord")
-        b0 = await DUES["board"](month=date.today().strftime("%Y-%m"), week=None, user=user)
+        b0 = await DUES["board"](month=_today().strftime("%Y-%m"), week=None, user=user)
         y, m = map(int, b0["to_date"]["since"][:7].split("-"))
         months, rows, run = [], [], 0.0
-        while (y, m) <= (date.today().year, date.today().month):
+        while (y, m) <= (_today().year, _today().month):
             months.append(f"{y:04d}-{m:02d}")
             y, m = (y + 1, 1) if m == 12 else (y, m + 1)
         for mo in months:
