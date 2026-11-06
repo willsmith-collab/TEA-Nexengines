@@ -13,7 +13,7 @@ from .common import C, actor, new_id, now, post_row, require_super
 from .flow import _et
 
 CUTOVER = date(2026, 10, 1)
-NOT_MONEY = {"weekly_assessment", "week_loc", "week_loc_pair", "dues_week_adjust"}  # charges, LOC rolls and typed-fix mirrors
+NOT_MONEY = {"weekly_assessment", "week_loc", "week_loc_pair", "dues_week_adjust", "rent_roll"}  # charges, LOC rolls, typed-fix mirrors, Rent roll bill settlements
 PAY_REFS = {"fin_paychecks", "legacy:paycheck_backfill", "paycheck_correction", "selflog_undo"}
 PART = {"program_fee": "PACT Fee", "escrow": "Rent", "loan": "Line of Credit", "checking": "Cash in Hand", "savings": "Savings", "tithe": "Tithe"}
 DIFF = "fin_ledger_diff"

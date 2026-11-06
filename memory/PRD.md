@@ -1373,3 +1373,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11-06 Live→Preview mirror re-enabled
 - Nightly mirror turned ON (sys_data_sync_settings nightly enabled). Manual mirror run 7337fd28: inserted 11,341 · updated 52,004 · removed 6,502 · dup_skipped 16 (done_with_skips). Live source LIVE_APP_URL https://floating-windows-hub.emergent.host. Preview weekly-dues cron skips while nightly is on. Preview-only test records may be removed by mirror (qa.* users kept).
+
+## 2026-11-06 Rent roll Record payment no longer moves week board
+- ledger_weeks.NOT_MONEY += "rent_roll": Rent roll bill payments (escrow debit, reference_type rent_roll) only update the bill status and resident escrow balance; week board Rent settled unchanged. Verified on James Shaw ($1 pay → escrow -1, settled unchanged; voided). No existing rent_roll payment rows, so no history changed. Not deployed.
