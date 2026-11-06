@@ -33,8 +33,9 @@ class HoursIn(BaseModel):
     resident_id: str
     reg_hours: float = Field(ge=0, le=168)
     ot_hours: float = Field(default=0, ge=0, le=168)
-    pay_rate: float = Field(gt=0, le=500)
+    pay_rate: float = Field(default=0, ge=0, le=500)
     bill_rate: float = Field(gt=0, le=500)
+    exact_pay: Optional[float] = Field(default=None, ge=0, le=100000)  # typed resident pay: replaces hours × pay rate
 
 
 class LaborInvoiceIn(BaseModel):
@@ -188,9 +189,11 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Enter real dates for the pay period and invoice date")
         if ps > pe:
             raise HTTPException(status_code=422, detail="Pay period start must be on or before the end")
-        rows = [x for x in body.lines if x.reg_hours + x.ot_hours > 0]
+        rows = [x for x in body.lines if x.reg_hours + x.ot_hours > 0 or x.exact_pay is not None]
         if not rows:
-            raise HTTPException(status_code=422, detail="Enter hours for at least one resident")
+            raise HTTPException(status_code=422, detail="Enter hours or an exact pay amount for at least one resident")
+        if any(x.exact_pay is None and x.pay_rate <= 0 for x in rows):
+            raise HTTPException(status_code=422, detail="Enter a pay rate, or an exact pay amount, for every resident")
         rids = [x.resident_id for x in rows]
         if len(set(rids)) != len(rids):
             raise HTTPException(status_code=422, detail="Each resident can only appear once")
@@ -204,12 +207,12 @@ def build(db, get_user) -> APIRouter:
             nm = _name(res[x.resident_id])
             rate, pay_rate = round(x.bill_rate, 2), round(x.pay_rate, 2)
             bill = round(x.reg_hours * rate + x.ot_hours * rate * OT_X, 2)
-            pay = round(x.reg_hours * pay_rate + x.ot_hours * pay_rate * OT_X, 2)
+            pay = round(x.exact_pay, 2) if x.exact_pay is not None else round(x.reg_hours * pay_rate + x.ot_hours * pay_rate * OT_X, 2)
             desc = f"{nm} · {x.reg_hours:g} hrs" + (f" (+{x.ot_hours:g} OT)" if x.ot_hours else "")
             lines.append({"id": new_id(), "invoice_id": iid, "resident_id": x.resident_id, "resident_name": nm, "description": desc,
                           "quantity": 1, "unit_amount": bill, "line_total": bill, "bucket": "payroll", "bill_rate": rate,
                           "reg_hours": x.reg_hours, "ot_hours": x.ot_hours, "line_bill": bill,
-                          "pay_rate": pay_rate, "line_pay": pay, "agency_overhead": round(bill - pay, 2), "engine_recommendation": ENGINE, "created_at": ts})
+                          "pay_rate": pay_rate, "line_pay": pay, "exact_pay": x.exact_pay is not None, "agency_overhead": round(bill - pay, 2), "engine_recommendation": ENGINE, "created_at": ts})
         total = round(sum(ln["line_bill"] for ln in lines), 2)
         total_pay = round(sum(ln["line_pay"] for ln in lines), 2)
         inv = {"id": iid, "vendor_id": v["id"], "flow": "receivable", "kind": "resident_labor", "cycle": idt.strftime("%B %Y"),
@@ -231,7 +234,7 @@ def build(db, get_user) -> APIRouter:
                     "document_name": f"{slug}-{body.invoice_date}-{num.lower()}.pdf", "document_content_type": "application/pdf"})
         await db[C["invoices"]].insert_one(dict(inv))
         await db[C["invoice_lines"]].insert_many([dict(ln) for ln in lines])
-        keep = {k: lines[0][k] for k in ("bill_rate", "pay_rate") if not v.get(k)}
+        keep = {k: lines[0][k] for k in ("bill_rate", "pay_rate") if not v.get(k) and lines[0][k]}
         if keep:
             await db[C["vendors"]].update_one({"id": v["id"]}, {"$set": {**keep, "updated_at": ts}})
         inv.pop("document_path")

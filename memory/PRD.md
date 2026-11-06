@@ -1382,3 +1382,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Pay landlord owed() uses the same money-arrived basis (owed_received = received − paid − deducted; owed_to_landlord adds waiting). Toast uses owed_received.
 - Preview: Nov 2026 owed 1,654.75, waiting 3,244.50; all months −3,195.12 (old-portal months suspect per user). iteration_314 tested the panel (before basis switch). Not deployed.
 - 2026-11-06: added "Pay this month" (ll-month-pay) prefilling Pay landlord (amount, covers month, memo); months use Eastern date. iteration_315 passed. Deploy dispatched.
+
+## 2026-11-06 Labor invoice exact resident pay
+- HoursIn.exact_pay (optional): replaces hours × pay rate for line_pay; hours may be 0; pay_rate optional when exact given; line stores exact_pay flag; vendor default pay_rate not saved as 0. Bill stays hours × bill rate. LaborInvoiceForm: "Exact pay $ (optional)" column, pay rate disabled when exact typed. Curl-verified + voided test invoice. Not deployed.
