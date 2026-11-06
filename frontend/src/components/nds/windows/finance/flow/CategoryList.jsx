@@ -43,7 +43,7 @@ export function CategoryList({ cat, params, onOpen, part: partIn, onPart }) {
         {pk === "rent" && <PayLandlordButton onChanged={load} />}
         {parts.find((p) => p.key === pk)?.limit && <span className="text-[11px] text-nex-muted" data-testid="flow-cat-limit">Lines or weekly totals over {money(parts.find((p) => p.key === pk).limit)} get a Check amount tag</span>}
       </div>}
-      {pk === "rent" && <LandlordByMonth reload={state} />}
+      {pk === "rent" && <LandlordByMonth reload={state} onPaid={load} />}
       <div className="grid grid-cols-2 gap-3">
         <div className="p-3 rounded-md border border-emerald-400/20 bg-emerald-500/5"><div className="nds-label-dim text-[9px]">{cat.in_label}</div><div data-testid="flow-cat-in" className="font-mono text-lg text-emerald-300">{money(sum("credit"))}</div></div>
         <div className="p-3 rounded-md border border-red-400/20 bg-red-500/5"><div className="nds-label-dim text-[9px]">{cat.out_label}</div><div data-testid="flow-cat-out" className="font-mono text-lg text-red-300">{money(sum("debit"))}</div></div>

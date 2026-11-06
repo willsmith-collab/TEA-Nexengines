@@ -2,11 +2,12 @@ import React, { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { finApi, money } from "@/lib/financeApi";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import { PayLandlordButton } from "@/components/nds/windows/finance/flow/PayLandlord";
 
 const label = (m) => new Date(`${m}-15T12:00:00`).toLocaleDateString("en-US", { month: "short", year: "numeric" });
 
 /** Rent escrow tab: what's owed to the landlord month by month, newest first, with a running total. */
-export function LandlordByMonth({ reload }) {
+export function LandlordByMonth({ reload, onPaid }) {
   const sa = useIsSuper();
   const [d, setD] = useState(null);
   useEffect(() => { if (sa) finApi.get("/landlord/pay/by-month").then(setD).catch(() => setD({ months: [] })); }, [sa, reload]);
@@ -18,6 +19,8 @@ export function LandlordByMonth({ reload }) {
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 py-3 border-b border-white/10">
         <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-nex-gold">Owed to landlord by month</span>
         {cur && <span className="text-xs text-nex-silver" data-testid="ll-month-current">{label(cur.month)}: <b className="font-mono">{money(cur.owed)}</b> owed now{cur.rent_waiting > 0 && <> · <span className="text-amber-200">{money(cur.rent_waiting)} more once employers pay</span></>}</span>}
+        {cur && cur.owed > 0 && <PayLandlordButton testid="ll-month-pay" label="Pay this month" onChanged={onPaid}
+          prefill={{ amount: cur.owed.toFixed(2), covers_from: `${cur.month}-01`, covers_to: new Date(+cur.month.slice(0, 4), +cur.month.slice(5, 7), 0).toLocaleDateString("en-CA"), memo: `Rent received ${label(cur.month)}` }} />}
         <span className="ml-auto text-xs text-nex-muted" data-testid="ll-month-total">All months since {d.since}: <b className="font-mono text-nex-silver">{money(d.total_owed)}</b></span>
       </div>
       <div className="overflow-x-auto">
