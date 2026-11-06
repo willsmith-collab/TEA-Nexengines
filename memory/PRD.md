@@ -1376,3 +1376,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11-06 Rent roll Record payment no longer moves week board
 - ledger_weeks.NOT_MONEY += "rent_roll": Rent roll bill payments (escrow debit, reference_type rent_roll) only update the bill status and resident escrow balance; week board Rent settled unchanged. Verified on James Shaw ($1 pay → escrow -1, settled unchanged; voided). No existing rent_roll payment rows, so no history changed. Not deployed.
+
+## 2026-11-06 Landlord owed by month (Rent escrow tab)
+- GET /api/fin/landlord/pay/by-month (SA): per month rent received by when money arrived (org_ledger.rent_escrow_received: invoice payment date or self-pay paycheck pay date) minus landlord checks and reimbursed costs that month; waiting = Rent escrow tab invoice-waiting rows for the month; running total. LandlordByMonth.jsx panel on Finance Report > Cash & rent escrow > Rent escrow.
+- Pay landlord owed() uses the same money-arrived basis (owed_received = received − paid − deducted; owed_to_landlord adds waiting). Toast uses owed_received.
+- Preview: Nov 2026 owed 1,654.75, waiting 3,244.50; all months −3,195.12 (old-portal months suspect per user). iteration_314 tested the panel (before basis switch). Not deployed.

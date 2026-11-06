@@ -1,0 +1,42 @@
+{
+  "summary": "Tested the landlord 'Owed by month' feature and the owed() fix, without recording any payments. Backend: 7 of 8 new read-only tests pass; the 403 test for non-super-admins was skipped because the TEST_Staff Docs PIN in the credentials file is wrong. by-month returns May to Nov 2026, newest first. In every row owed = rent_collected - landlord_paid - deducted. The running total is correct, and total_owed is 9714.89, the same as /landlord/pay owed.owed_received. The month sums match the to-date figures (rent 36207.95, paid 25476.06, deducted 1017, waiting 6727.63), and owed_to_landlord = owed_received + rent_waiting (16442.52). The values match what was expected: Nov owed 0.00 with 1944.50 waiting, Oct 1540.30. Without a login it returns 401/403. Frontend, as super admin: the ll-month panel appears only on the Rent escrow tab, not on Cash in hand. It shows the current-month header ('Nov 2026: $0.00 owed now · $1,944.50 more once employers pay'), the total, 7 rows with Nov first and highlighted, all column headers and check counts. In the Pay landlord dialog the 5 cards read 36,207.95 / -25,476.06 / -1,017.00 / 6,727.63 / 9,714.89, and the last one equals the by-month total. At 390px the page does not overflow (scrollWidth 390) and the table scrolls sideways (591 vs 348), but the cells wrap badly. The main problem is that other figures for Nov 2026 on the Finance Report disagree with the new panel.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/landlord/pay/by-month vs board period.owed_to_landlord", "issue": "The two use different rules for which month money belongs to. by-month counts rent in the month its work week ends (period.rent_collected). The board's period.owed_to_landlord counts rent escrow in the month the money arrived (rent_escrow_received, dues.py:573-579). So the Finance Report home card 'Rent & PACT Fee > Owed to landlord · this month' (flow-dues-card-landlord) shows $1,654.75 for Nov 2026, while the new panel shows Nov 2026 $0.00. The Rent escrow tab cards for Nov also show IN $4,937.50 and waiting $3,244.50, while the panel's Nov row shows $0.00 received and $1,944.50 waiting. The running totals agree (9,714.89). The user asked specifically to get Nov 2026 right, so this needs one rule or a clear label on each figure."},
+      {"endpoint": "GET /api/fin/landlord/pay owed()", "issue": "The rent_waiting amount comes from the board's to_date rent_pending, but rent_waiting_count comes from the separate rent_waiting() helper (category_rows). They could disagree. The count shows 24 and was not cross-checked."},
+      {"endpoint": "by_month", "issue": "Uses date.today() (server UTC) to decide the current month. In the last hours of a month (Eastern time) it will already show the next month. Use America/New_York as the rest of the app does."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PayLandlord success toast", "issue": "After saving, the toast shows 'owed now ${r.owed.owed_to_landlord}'. That field now includes rent still waiting on invoices (16,442.52), so it disagrees with the 'Owed from money received' card and the by-month total. It should use owed_received.", "selector": "PayLandlord.jsx line 43", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Finance Report Nov 2026 landlord figures", "issue": "The home card flow-dues-card-landlord shows $1,654.75 and ll-month-owed-2026-11 shows $0.00 for the same month and screen area (see the backend minor issue above).", "affected_selectors": ["flow-dues-card-landlord", "ll-month-owed-2026-11", "flow-cat-in"]}
+    ],
+    "design_issues": [
+      {"screen": "Rent escrow tab at 390px", "issues": ["Table cells wrap: 'Nov 2026' takes 2 lines, and '−$3,200.00 · 3' takes 3 lines with the minus sign alone on the first line. Add whitespace-nowrap to th/td, since the table already scrolls sideways.", "The header line 'Nov 2026: $0.00 owed now · $1,944.50 more once employers pay' wraps over 2 lines. This is acceptable."]},
+      {"screen": "Pay landlord dialog", "issues": ["The third card reads 'Costs landlord reimburses (Wi-Fi etc.)', not 'Costs reimbursed' as in the brief. This is cosmetic and fine."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_landlord_by_month.py", "/app/test_reports/pytest/landlord_by_month.xml"],
+  "action_items": [
+    "Use one rule for which month landlord rent belongs to, or clearly label each figure: by-month uses the week-ending month, while the board's period.owed_to_landlord (Finance Report home card, $1,654.75 for Nov) uses the month the money arrived.",
+    "PayLandlord.jsx toast: use r.owed.owed_received instead of owed_to_landlord.",
+    "LandlordByMonth.jsx: add whitespace-nowrap to the table cells so they don't wrap on mobile.",
+    "Update /app/backend/tests/test_landlord_pay.py::test_screen. It asserts rent_collected - landlord_paid - deducted == owed_to_landlord, which is now false (owed_to_landlord includes waiting rent). It should assert against owed_received. It was not run because the same file records payments.",
+    "Fix the TEST_Staff Docs PIN in /app/memory/test_credentials.md: 975310 now returns 'PIN don't match'."
+  ],
+  "critical_code_review_comments": [
+    "by_month calls DUES['board'] once per month (7 calls). Fine today (about 4s for the whole suite), but the cost grows as months are added.",
+    "by_month uses date.today() (UTC) while the frontend uses the America/New_York timezone."
+  ],
+  "updated_files": ["/app/backend/tests/test_landlord_by_month.py"],
+  "success_rate": {"backend": "100% (7/7 run, 1 skipped)", "frontend": "90%"},
+  "test_credentials": "SA qa.sa@theexchangealliance.org / 246810 works. TEST_Staff Docs 975310 fails sign-in.",
+  "seed_data_creation": "None. No landlord payments were recorded.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Route: /admin/login > 'Staff' card > signin-identifier/signin-pin/signin-submit, then go to /admin/w/fin_reports > flow-cat-accounts > flow-cat-part-rent. test_landlord_by_month.py is read-only. Do not run test_landlord_pay.py roundtrip tests on mirrored live data unless allowed."
+}
