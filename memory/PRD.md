@@ -1370,3 +1370,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Now: resident_engine/answer_rule.py MIN_ANSWER_CHARS=5, answer_len (trim, collapse whitespace, all chars); client mirrors via min_chars. 5+ always saved accepted, status submitted, needs_review; AI runs after as advisory note for staff (RoadmapTab "AI note for staff"), never shown to resident. Rejects logged with counted length. Atomic double-tap guard. Edit allowed until roadmap completes.
 - Pillar question 100-char rule unchanged; pillar verify/$75 spend untouched. pillar_overdue (homework due dates) not affected by this flow: preview 7 before/after.
 - Tests: tests/test_lp_roadmap_answer.py, test_roadmap_min5_iter.py, test_stabilization_roadmap.py updated. iteration_313.
+
+## 2026-11-06 Live→Preview mirror re-enabled
+- Nightly mirror turned ON (sys_data_sync_settings nightly enabled). Manual mirror run 7337fd28: inserted 11,341 · updated 52,004 · removed 6,502 · dup_skipped 16 (done_with_skips). Live source LIVE_APP_URL https://floating-windows-hub.emergent.host. Preview weekly-dues cron skips while nightly is on. Preview-only test records may be removed by mirror (qa.* users kept).
