@@ -55,6 +55,19 @@ class VoidIn(BaseModel):
     reason: str
 
 
+class CardIn(BaseModel):
+    last4: Optional[str] = Field(default=None, pattern=r"^\d{4}$")
+    limit: Optional[float] = Field(default=None, ge=0, le=1000000)
+    opening_balance: Optional[float] = Field(default=None, ge=-1000000, le=1000000)
+    as_of: Optional[str] = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _not_future(d: str) -> None:
+    from zoneinfo import ZoneInfo  # noqa: PLC0415
+    if d > datetime.now(ZoneInfo("America/New_York")).date().isoformat():
+        raise HTTPException(status_code=422, detail="That date is in the future")
+
+
 async def people(db) -> list:
     out = [{"type": "resident", "id": r["id"], "name": f"{r.get('first_name', '')} {r.get('last_name', '')}".strip(), "group": "Residents" if r.get("status") != "archived" else "Archived residents"}
            async for r in db.re_residents.find({"is_test": {"$ne": True}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1})]
@@ -93,6 +106,7 @@ def build(db, get_user) -> APIRouter:
     @r.post("/charge")
     async def charge(body: ChargeIn, user=Depends(get_user)):
         _leader(user)
+        _not_future(body.date)
         if body.category not in CATS:
             raise HTTPException(status_code=422, detail="Pick a category")
         who = next((p for p in await people(db) if p["type"] == body.person_type and p["id"] == body.person_id), None)
@@ -114,6 +128,7 @@ def build(db, get_user) -> APIRouter:
     @r.post("/payment")
     async def payment(body: PaymentIn, user=Depends(get_user)):
         _leader(user)
+        _not_future(body.date)
         tid = str(uuid.uuid4())
         await cl.post(db, cl.OPERATING, -round(body.amount, 2), "ministry_card_payment", tid, f"Ministry Card …4933 payment · {body.note.strip()}".strip(" ·"),
                       actor(user).get("name") or "", on=f"{body.date}T17:00:00+00:00", auto=False)
@@ -138,9 +153,9 @@ def build(db, get_user) -> APIRouter:
         return await summary(db)
 
     @r.patch("")
-    async def settings(body: dict, user=Depends(get_user)):
+    async def settings(body: CardIn, user=Depends(get_user)):
         _leader(user)
-        upd = {k: body[k] for k in ("last4", "limit", "opening_balance", "as_of") if k in body}
+        upd = body.model_dump(exclude_none=True)
         await db[SET].update_one({"id": "ministry-card"}, {"$set": upd})
         return await summary(db)
 

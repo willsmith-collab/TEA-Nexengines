@@ -25,7 +25,7 @@ function ChargeForm({ d, onSaved }) {
   };
   return (
     <form onSubmit={save} className="grid grid-cols-2 md:grid-cols-6 gap-2 items-end" data-testid="mc-charge-form">
-      <input type="date" required value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inp} data-testid="mc-date" />
+      <input type="date" required max={today()} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inp} data-testid="mc-date" />
       <input type="number" step="0.01" min="0.01" required placeholder="Amount" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${inp} font-mono`} data-testid="mc-amount" />
       <input required placeholder="Merchant (e.g. Shell)" value={f.merchant} onChange={(e) => setF({ ...f, merchant: e.target.value })} className={inp} data-testid="mc-merchant" />
       <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })} className={inp} data-testid="mc-category">{d.categories.map((c) => <option key={c}>{c}</option>)}</select>
@@ -60,6 +60,7 @@ export const MinistryCard = ({ onChange }) => {
   const { user } = useAuth();
   const [d, setD] = useState(null);
   const [pay, setPay] = useState({ date: today(), amount: "", note: "" });
+  const [showVoid, setShowVoid] = useState(false);
   const load = useCallback(() => { apiClient.get("/fin/ministry-card").then((r) => setD(r.data)).catch(() => setD(false)); }, []);
   useEffect(() => { if (leader(user)) load(); }, [user, load]);
   if (!leader(user) || !d) return null;
@@ -72,6 +73,7 @@ export const MinistryCard = ({ onChange }) => {
   const voidIt = async (x) => {
     const reason = window.prompt("Why void this entry? (at least 5 letters)");
     if (!reason) return;
+    if ((reason.match(/[A-Za-z]/g) || []).length < 5) { toast.error("Write a reason of at least 5 letters"); return; }
     try { await apiClient.post(`/fin/ministry-card/${x.id}/void`, { reason }); toast.success("Voided"); done(); } catch (err) { toast.error(formatApiError(err)); }
   };
   return (
@@ -86,13 +88,14 @@ export const MinistryCard = ({ onChange }) => {
       <ChargeForm d={d} onSaved={done} />
       <form onSubmit={payNow} className="flex flex-wrap items-center gap-2" data-testid="mc-pay-form">
         <span className="mono-label">Pay the card from …1403</span>
-        <input type="date" required value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} className={inp} data-testid="mc-pay-date" />
+        <input type="date" required max={today()} value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} className={inp} data-testid="mc-pay-date" />
         <input type="number" step="0.01" min="0.01" required placeholder="Amount" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} className={`${inp} font-mono w-28`} data-testid="mc-pay-amount" />
         <input placeholder="Note / confirmation #" value={pay.note} onChange={(e) => setPay({ ...pay, note: e.target.value })} className={`${inp} flex-1 min-w-[160px]`} data-testid="mc-pay-note" />
         <button type="submit" className="tick-btn-primary text-xs !py-2" data-testid="mc-pay-save">Record payment</button>
       </form>
       <div className="max-h-72 overflow-y-auto" data-testid="mc-rows">
-        {d.rows.length ? d.rows.map((x) => <Row key={x.id} x={x} onVoid={voidIt} />) : <p className="text-xs text-nex-muted py-2" data-testid="mc-empty">No charges yet.</p>}
+        <label className="flex items-center gap-1.5 text-[10px] text-nex-muted mb-1"><input type="checkbox" checked={showVoid} onChange={(e) => setShowVoid(e.target.checked)} data-testid="mc-show-voided" />Show voided</label>
+        {d.rows.length ? d.rows.filter((x) => showVoid || !x.voided).map((x) => <Row key={x.id} x={x} onVoid={voidIt} />) : <p className="text-xs text-nex-muted py-2" data-testid="mc-empty">No charges yet.</p>}
       </div>
     </div>
   );

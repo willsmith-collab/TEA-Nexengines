@@ -1385,3 +1385,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11-06 Labor invoice exact resident pay
 - HoursIn.exact_pay (optional): replaces hours × pay rate for line_pay; hours may be 0; pay_rate optional when exact given; line stores exact_pay flag; vendor default pay_rate not saved as 0. Bill stays hours × bill rate. LaborInvoiceForm: "Exact pay $ (optional)" column, pay rate disabled when exact typed. Curl-verified + voided test invoice. Not deployed.
+
+## 2026-11-07 Ministry Card (…4933)
+- finance_engine/ministry_card.py: fin_ministry_card (seed last4 4933, limit 2700, opening 1801.38 as of 2026-11-07, statement $0 due 11/22, 470.42 available) + fin_ministry_card_tx. Charges (date, amount, merchant, category, required person from residents/staff/PMC/partners), "Charge the resident" posts loan_taken debit to resident LOC (reference_type ministry_card). Payments post −amount on …1403 register (kind ministry_card_payment). Void reverses LOC/register. Gate: super_admin or staff perm pmc (Heather, Andrew); card_access enforce skips the path. UI MinistryCard.jsx under Cash ledger on Bills & Banking. iteration_316 passed; fixes: PATCH validated, no future dates, hide voided toggle. Not deployed.

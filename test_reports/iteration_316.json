@@ -1,0 +1,36 @@
+{
+  "summary": "Ministry Card (…4933) tested end-to-end. Backend: 10/10 pytest pass, covering the summary (owed 1801.38, limit 2700, available 898.62), the people list with its groups (PMC leadership 3, Residents 42, Staff 1, Archived residents 95), validation (bad person, bad category, amount 0, bad date format, a staff person with charge_resident -> 422), a resident charge that adds to the Line of Credit (loan -12.34) and its void (loan back to 0, a second void -> 404, a reason under 5 letters -> 422), a staff charge that touches no resident, a payment that posts -3.21 on the …1403 register and moves the account balance, and the payment void that puts the balance back. The 403 gate works on GET/POST/PATCH/void for a plain staff user with no 'pmc' permission. Frontend at /admin/finance/bills, verified as SA: the panel shows Owed $1,801.38, Limit, Available $898.62 and the statement line. Category defaults to Gas. Add charge is disabled until a person is picked. The Charge-the-resident checkbox stays disabled for staff and turns on for residents. A UI charge of 11.11 with the checkbox ticked raised Owed to 1,812.49 and the resident's loan to -11.11, and the row shows 'charged to resident (Line of Credit)'. A UI payment of 2.22 lowered Owed and the …1403 register showed the row. Voiding through window.prompt reversed both: Owed back to 1,801.38, loan back to 0, …1403 back to 6,739.98. All created tx docs were voided and then deleted. Owed is back to 1801.38 with 0 tx rows.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/fin/ministry-card", "issue": "Takes a raw dict with no Pydantic validation. A value like limit:'abc' or opening_balance:null would be saved and then break summary() (TypeError -> 500) for every GET. Not exercised on live data."},
+      {"endpoint": "POST /api/fin/ministry-card/charge|payment", "issue": "Future dates are accepted (e.g. 2026-11-10 while today is 2026-11-07). A charge over the limit (available going negative) and a payment larger than what's owed (owed going negative) are also accepted with no warning."},
+      {"endpoint": "POST /api/fin/ministry-card/{tid}/void (payment)", "issue": "The reversal row on …1403 is dated today, not the payment's date. The register keeps the payment and its reversal as permanent pairs, even after the tx docs are deleted."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Bills & Banking > Ministry Card", "issues": ["Voided rows stay in the list (struck through, 40% opacity) with no option to hide them, so the list gets cluttered quickly", "Rows are sorted by entry date, so a new charge dated today can sit below older future-dated entries and the user may not see it after saving", "The void reason is not checked in the browser (window.prompt); a short reason only shows the backend 422 toast"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_ministry_card_iter316.py", "/app/backend/tests/_mc_tmp_staff.py", "/app/test_reports/pytest/ministry_card_iter316.xml"],
+  "action_items": [
+    "Add a Pydantic model to PATCH /fin/ministry-card (limit/opening_balance as positive floats, as_of as a date pattern, last4 as 4 digits)",
+    "Optional: block future dates, or at least warn about them, and warn when a charge goes over the limit or a payment is larger than what's owed",
+    "test_credentials.md is out of date: test.staffdocs@theexchangealliance.org no longer exists in users (sign-in returns 401), and the TEST_Leader QA resident 7e57ead0-... returns 'Resident not found'. Update the file or recreate these accounts",
+    "Your earlier curl check charged a REAL resident (James Shaw ab858666-...). His fin_transactions still holds the loan_taken row and its void row (net 0). Decide whether to remove them"
+  ],
+  "critical_code_review_comments": [
+    "ministry_card.people() runs three full collection scans on every GET and again on every POST /charge just to check one person. It works, but a direct lookup would be cheaper",
+    "Payment void is not atomic: cl.reverse runs before the tx is marked voided. Two void calls at the same moment could both pass the voided!=true check, although the register key (kind|ref) stops a double reversal",
+    "MinistryCard.jsx: the load() catch sets d=false and the panel then silently renders null; there is no error state"
+  ],
+  "updated_files": ["/app/backend/tests/test_ministry_card_iter316.py", "/app/backend/tests/_mc_tmp_staff.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "A temporary staff user test-mc-staff-iter316 (test.mcstaff316@..., no permissions) is created and deleted by the pytest fixture. Ministry Card charges and payments went against archived TEST resident 2cf21d2a-cc4a-4ff2-938f-9eeb471d7637; all were voided and the tx docs deleted. Net-zero leftovers remain: LOC loan/void pairs on that TEST resident and payment/reversal pairs in fin_cash_register.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=... python -m pytest tests/test_ministry_card_iter316.py -n0. It needs Owed=1801.38 at the start (fin_ministry_card_tx empty). After running, delete the voided TEST_ docs: db.fin_ministry_card_tx.deleteMany({voided:true,$or:[{merchant:/^TEST_/},{note:/^TEST_/}]}). UI: set localStorage nex_token from /api/auth/sign-in, then open /admin/finance/bills; the void prompt needs page.on('dialog', async handler)."
+}
