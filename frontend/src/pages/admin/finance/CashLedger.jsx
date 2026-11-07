@@ -3,6 +3,7 @@ import { apiClient, formatApiError, useAuth } from "@/lib/auth";
 import { toast } from "sonner";
 import { Wallet, Calculator } from "lucide-react";
 import { fmtUsd } from "./FinanceLayout";
+import { MinistryCard } from "./MinistryCard";
 import { BANK_CARD, canEditCard } from "@/lib/placement";
 
 const OPERATING = "acct-tea-first-reliance-1403";
@@ -117,6 +118,7 @@ export const CashLedgerCard = ({ onChange }) => {
         {cz && <Register title={`${cz.account.nickname} ...${cz.account.last4} · ${cz.account.legal_name || "legacy"}`} data={cz} testid="register-citizens" />}
         <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" onUndo={isSa ? undo : null} onRemove={isSa ? remove : null} />
       </div>
+      <MinistryCard onChange={load} />
       <div className="mt-5">
         <div className="mono-label mb-2 flex items-center gap-2"><Calculator size={13} /> Paycheck split · Prorated Safety Floor (under $428.57 → 35% Rent · 35% PACT Fee · 30% resident)</div>
         <div className="grid grid-cols-2 gap-3"><SplitSample gross={350} /><SplitSample gross={600} /></div>

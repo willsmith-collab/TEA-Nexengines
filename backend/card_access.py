@@ -205,6 +205,8 @@ async def enforce(db, user: dict, request) -> None:
     """403 unless the person has the needed level on a card that owns this route. Super admins always pass."""
     if user.get("role") == "super_admin" or request is None or request.method == "OPTIONS":
         return
+    if request.url.path.startswith("/api/fin/ministry-card"):  # gated in the route itself: PMC leadership only
+        return
     need = rule_for(request.method, request.url.path)
     if not need:
         if user.get("vendor_id") and request.url.path.startswith(VENDOR_BLOCKED):
