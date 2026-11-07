@@ -51,27 +51,53 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/residents")
     async def residents_with_balances(status: str = Query("active", pattern="^(active|archived|inactive|all)$"),
-                                      user=Depends(get_user)):  # noqa: ARG001
+                                      week_start: Optional[str] = None, user=Depends(get_user)):  # noqa: ARG001
+        from datetime import date, timedelta  # noqa: PLC0415
+
         from resident_engine.archive import view_filter  # noqa: PLC0415
-        flt = view_filter(status)
+
         from .pay_source import ET, _pc_day  # noqa: PLC0415
+        flt = view_filter(status)
         rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "fin_employed": 1}) \
             .sort([("first_name", 1), ("last_name", 1)]).to_list(5000)
         bals = await asyncio.gather(*(derive_balances(x["id"], db) for x in rows))
         counts = {s: await db[RESIDENTS].count_documents(view_filter(s)) for s in ("active", "archived", "all")}
         counts["inactive"] = counts["archived"]
-        from datetime import timedelta  # noqa: PLC0415
         today = datetime.now(ET).date()
-        mon = today - timedelta(days=(today.weekday() - 5) % 7)  # Sat → Fri pay week
-        sun = mon + timedelta(days=6)
+        current = today - timedelta(days=(today.weekday() - 5) % 7)  # Sat → Fri pay week
+        sat = current
+        if week_start:
+            try:
+                sat = date.fromisoformat(week_start)
+            except ValueError:
+                raise HTTPException(status_code=422, detail="week_start must be a date") from None
+            if sat.weekday() != 5:
+                raise HTTPException(status_code=422, detail="week_start must be a Saturday")
+            if sat > current:
+                raise HTTPException(status_code=422, detail="Can't go past the current week")
+        ws, we = sat.isoformat(), (sat + timedelta(days=6)).isoformat()
+        rids = [x["id"] for x in rows]
         this_week = set()
-        async for p in db[C["paychecks"]].find({"resident_id": {"$in": [x["id"] for x in rows]}, "status": {"$ne": "voided"}, "archived": {"$ne": True}, "source": {"$ne": "outside_income"}},
+        async for p in db[C["paychecks"]].find({"resident_id": {"$in": rids}, "status": {"$ne": "voided"}, "archived": {"$ne": True}, "source": {"$ne": "outside_income"}},
                                                {"_id": 0, "resident_id": 1, "pay_date": 1, "for_week": 1, "source_info": 1, "self_reported_at": 1, "created_at": 1}):
-            if mon.isoformat() <= (_pc_day(p) or "") <= sun.isoformat():
+            if ws <= (_pc_day(p) or "") <= we:
                 this_week.add(p["resident_id"])
-        return {"residents": [{**{k: v for k, v in x.items() if k != "fin_employed"}, "employed": bool(x.get("fin_employed")), "paycheck_this_week": x["id"] in this_week, "balances": b}
-                              for x, b in zip(rows, bals)],
-                "buckets": list(BUCKETS), "counts": counts, "week": {"start": mon.isoformat(), "end": sun.isoformat()}}
+        invs = {i["id"]: i async for i in db[C["invoices"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}, "pay_date": {"$gte": ws, "$lte": we}},
+                                                                {"_id": 0, "id": 1, "invoice_number": 1, "vendor_id": 1, "pay_date": 1, "status": 1})}
+        vendors = {v["id"]: v["name"] async for v in db[C["vendors"]].find({"id": {"$in": list({i["vendor_id"] for i in invs.values()})}}, {"_id": 0, "id": 1, "name": 1})}
+        inv_by = {}
+        async for ln in db[C["invoice_lines"]].find({"invoice_id": {"$in": list(invs)}, "resident_id": {"$in": rids}},
+                                                    {"_id": 0, "invoice_id": 1, "resident_id": 1, "line_pay": 1, "line_total": 1}):
+            i = invs[ln["invoice_id"]]
+            cur = inv_by.setdefault((ln["resident_id"], i["id"]), {"invoice_id": i["id"], "invoice_number": i["invoice_number"], "vendor_name": vendors.get(i["vendor_id"], ""),
+                                                                    "pay_date": i["pay_date"], "status": i["status"], "amount": 0})
+            cur["amount"] = round(cur["amount"] + (ln.get("line_pay") or ln.get("line_total") or 0), 2)
+        week_inv = {}
+        for (rid, _), v in inv_by.items():
+            week_inv.setdefault(rid, []).append(v)
+        return {"residents": [{**{k: v for k, v in x.items() if k != "fin_employed"}, "employed": bool(x.get("fin_employed")), "paycheck_this_week": x["id"] in this_week,
+                               "week_invoices": week_inv.get(x["id"], []), "balances": b} for x, b in zip(rows, bals)],
+                "buckets": list(BUCKETS), "counts": counts, "week": {"start": ws, "end": we, "current": sat == current, "current_start": current.isoformat()}}
 
     @r.patch("/residents/{rid}/employed")
     async def set_employed(rid: str, body: EmployedIn, user=Depends(get_user)):

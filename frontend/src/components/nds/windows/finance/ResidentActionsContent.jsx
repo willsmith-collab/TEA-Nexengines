@@ -13,7 +13,7 @@ export default function ResidentActionsContent() {
       {caps.length ? (
         <ArrangeBoard board="resident_actions" label="cards" ids={caps.map((c) => c.id)} labels={Object.fromEntries(caps.map((c) => [c.id, c.label]))}
           gridClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" testid="resident-actions-board"
-          renderTile={(id) => <DeskCapTile cap={byId[id]} />} />
+          renderTile={(id) => <DeskCapTile cap={byId[id]} fromFolder />} />
       ) : <p data-testid="resident-actions-empty" className="text-sm text-nex-muted">You don't have access to any resident cards.</p>}
     </div>
   );

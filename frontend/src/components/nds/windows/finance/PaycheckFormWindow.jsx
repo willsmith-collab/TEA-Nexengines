@@ -27,7 +27,7 @@ export default function PaycheckFormWindow({ win }) {
               .map((r) => <option key={r.id} value={r.id}>{r.first_name} {r.last_name}{arch ? " (Archived)" : ""}</option>)}</optgroup>))}
         </select>
       )}
-      {rid && <PaycheckForm key={rid} residentId={rid} onDone={done} onCancel={() => closeWindow(win.id)} />}
+      {rid && <PaycheckForm key={`${rid}-${win.payload?.prefill?.pay_period_end || ""}`} residentId={rid} prefill={win.payload?.prefill} onDone={done} onCancel={() => closeWindow(win.id)} />}
     </div>
   );
 }

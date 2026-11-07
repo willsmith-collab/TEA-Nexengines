@@ -17,8 +17,8 @@ const blank = () => ({ pay_period_start: today(), pay_period_end: today(), emplo
 
 const RENT_KEYS = { rent: 1, case_management: 1 };
 
-export default function PaycheckForm({ residentId, onDone, onCancel }) {
-  const [f, setF] = useState(blank);
+export default function PaycheckForm({ residentId, prefill, onDone, onCancel }) {
+  const [f, setF] = useState(() => ({ ...blank(), ...(prefill || {}) }));
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState({});
   const prefill = (x) => {

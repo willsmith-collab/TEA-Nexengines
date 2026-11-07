@@ -640,14 +640,14 @@ function TierPriceChip({ tier, price, chip }) {
 }
 
 /** A desk card rendered elsewhere (e.g. inside the Resident Actions folder): same tile, live badge, Pop and Full. */
-export function DeskCapTile({ cap }) {
+export function DeskCapTile({ cap, fromFolder = false }) {
   const { capMetrics } = useNexOs();
   const { fireTileAction, openTileEditor } = useNdsEditor();
   const metric = capMetrics?.[cap.id];
   return (
     <CapabilityTile cap={cap} target={null} category={CATEGORIES[CAP_CATEGORY[cap.id] || "system"]} metric={metric}
       isLive={metric?.is_live !== undefined ? metric.is_live : cap.tone === "live"} onEdit={openTileEditor}
-      onAction={() => fireTileAction({ kind: cap.modal_kind || "open_module", title: cap.label, description: cap.description, href: cap.href })} />
+      onAction={() => fireTileAction({ kind: cap.modal_kind || "open_module", title: cap.label, description: cap.description, href: cap.href, ...(fromFolder ? { fromFolder: true } : {}) })} />
   );
 }
 

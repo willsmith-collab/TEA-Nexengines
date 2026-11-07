@@ -9,7 +9,7 @@
  *   • Close removes the window from the manager.
  */
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { GripVertical, Minus, X, ExternalLink } from "lucide-react";
+import { ArrowLeft, GripVertical, Minus, X, ExternalLink } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { popOutWindow } from "@/lib/compactLayout";
 
@@ -24,7 +24,11 @@ const clamp = (win) => {
 };
 
 export default function FloatingWindow({ win, kicker, title, subtitle, popoutHref, children }) {
-  const { focusWindow, updateWindow, minimizeWindow, closeWindow } = useFloatingWindows();
+  const { focusWindow, updateWindow, minimizeWindow, closeWindow, windows, openWindow } = useFloatingWindows();
+  const backToFolder = () => {
+    const folder = windows.find((w) => w.kind === "fin_resident_actions");
+    if (folder) focusWindow(folder.id); else openWindow("fin_resident_actions", { kind: "fin_resident_actions", title: "Resident Actions" });
+  };
   const [dragging, setDragging] = useState(false);
   const dragOffset = useRef({ dx: 0, dy: 0 });
   const localPos = useRef({ x: win.x, y: win.y });
@@ -140,6 +144,12 @@ export default function FloatingWindow({ win, kicker, title, subtitle, popoutHre
           </div>
         </div>
         <div className="flex items-center gap-0.5">
+          {win.payload?.fromFolder && (
+            <button type="button" data-window-btn onClick={backToFolder} data-testid={`nds-floating-window-back-${win.kind}`}
+              className="w-7 h-7 grid place-items-center hover:bg-white/5 text-nex-gold" aria-label="Back to Resident Actions" title="Back to Resident Actions">
+              <ArrowLeft className="w-3.5 h-3.5" />
+            </button>
+          )}
           {!popoutHref && (
             <button
               type="button"

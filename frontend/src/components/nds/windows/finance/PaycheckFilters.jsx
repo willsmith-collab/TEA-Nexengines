@@ -1,16 +1,39 @@
 import React from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr } from "@/lib/financeApi";
 
 const GROUPS = [
-  ["pc", "Paycheck this week", [["all", "All"], ["yes", "Has paycheck"], ["no", "No paycheck"]]],
+  ["pc", "Paycheck", [["all", "All"], ["yes", "Has paycheck"], ["no", "No paycheck"]]],
   ["job", "Employment", [["all", "All"], ["yes", "Employed"], ["no", "Not employed"]]],
 ];
 
 export const matchFilters = (r, f) => (f.pc === "all" || r.paycheck_this_week === (f.pc === "yes"))
   && (f.job === "all" || r.employed === (f.job === "yes"));
 
-export function PaycheckFilters({ value, onChange, residents, week }) {
+const shift = (iso, days) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+
+/** Log-paycheck defaults for the picked week: Sat→Fri dates, the week's invoice pay, and (past weeks) the week it counts in. */
+export const weekPrefill = (wk, r) => {
+  const iv = (r.week_invoices || [])[0];
+  return { pay_period_start: wk.start, pay_period_end: wk.end, ...(wk.current ? {} : { for_week: wk.end }),
+    ...(iv ? { gross_amount: String(iv.amount), employer: iv.vendor_name } : {}) };
+};
+
+function WeekNav({ week, onWeek, busy }) {
+  const go = (iso) => onWeek(iso === week.current_start ? "" : iso);
+  const btn = "p-1 border border-white/15 rounded-sm text-nex-muted hover:text-nex-gold hover:border-nex-gold/50 transition-colors disabled:opacity-30 disabled:pointer-events-none";
+  return (
+    <div className="ml-auto flex items-center gap-1.5">
+      <button type="button" disabled={busy} onClick={() => go(shift(week.start, -7))} data-testid="fin-paycheck-week-prev" aria-label="Previous week" className={btn}><ChevronLeft className="h-3.5 w-3.5" /></button>
+      <span data-testid="fin-paycheck-filter-week" className={`font-mono text-[10px] px-1 ${week.current ? "text-nex-muted" : "text-nex-gold"}`}>{week.current ? "This week" : "Week"} · Sat {week.start} → Fri {week.end}</span>
+      <button type="button" disabled={busy || week.current} onClick={() => go(shift(week.start, 7))} data-testid="fin-paycheck-week-next" aria-label="Next week" className={btn}><ChevronRight className="h-3.5 w-3.5" /></button>
+      {!week.current && <button type="button" onClick={() => onWeek("")} data-testid="fin-paycheck-week-current" className="font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-1 border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10 transition-colors">This week</button>}
+    </div>
+  );
+}
+
+export function PaycheckFilters({ value, onChange, residents, week, onWeek, busy }) {
   const count = (k, v) => residents.filter((r) => matchFilters(r, { ...value, [k]: v })).length;
   return (
     <div data-testid="fin-paycheck-filters" className="px-5 py-2 border-b border-white/10 flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -25,7 +48,7 @@ export function PaycheckFilters({ value, onChange, residents, week }) {
           ))}
         </div>
       ))}
-      {week && <span data-testid="fin-paycheck-filter-week" className="ml-auto font-mono text-[10px] text-nex-muted">Week {week.start} → {week.end}</span>}
+      {week && <WeekNav week={week} onWeek={onWeek} busy={busy} />}
     </div>
   );
 }
