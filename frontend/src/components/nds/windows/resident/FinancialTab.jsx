@@ -39,8 +39,8 @@ const BalanceTile = ({ k, label, v }) => {
     <div data-testid={`financial-balance-${k}`} className="nds-card p-5 relative">
       <div className="flex items-start justify-between gap-2"><div className="nds-label">{label}</div>
         <div className="w-9 h-9 grid place-items-center bg-nex-navy text-nex-goldbright rounded-sm shrink-0"><Icon className="w-4 h-4" strokeWidth={1.8} /></div></div>
-      <div data-testid={`financial-balance-${k}-value`} className={`mt-4 text-2xl md:text-3xl nds-num tabular-nums ${k !== "loan" && owe < 0 ? "!text-amber-200" : ""}`}>{money(Math.abs(owe))}</div>
-      <div className="mt-2 font-mono text-[0.65rem] text-nex-muted tracking-widest uppercase">{k === "loan" ? "owed" : k === "escrow" || k === "program_fee" ? "paid from paychecks" : "balance"}</div>
+      <div data-testid={`financial-balance-${k}-value`} className={`mt-4 text-2xl md:text-3xl nds-num tabular-nums ${k !== "loan" && owe < 0 ? "!text-amber-200" : ""}`}>{k !== "loan" && owe < 0 ? "−" : ""}{money(Math.abs(owe))}</div>
+      <div className="mt-2 font-mono text-[0.65rem] text-nex-muted tracking-widest uppercase">{k === "loan" ? "owed" : owe < 0 ? "overdrawn · withdrawals beyond paychecks" : k === "escrow" || k === "program_fee" ? "paid from paychecks" : "balance"}</div>
     </div>
   );
 };
@@ -253,7 +253,7 @@ export default function FinancialTab({ resident, focus }) {
         {BUCKETS.map(([k, l]) => <BalanceTile key={k} k={k} label={l} v={k === "loan" && d.locTotal != null ? -d.locTotal : d.balances[k]} />)}
       </div>
       {d.boxDetail && <p data-testid="financial-box-detail" className="text-[11px] text-nex-muted -mt-3">
-        From {d.boxDetail.paychecks} approved paycheck{d.boxDetail.paychecks === 1 ? "" : "s"} only. Line of Credit = {money(d.boxDetail.uncovered)} for weeks paychecks didn't cover ({d.boxDetail.stay_weeks} weeks of stay × $300)
+        From {d.boxDetail.paychecks} approved paycheck{d.boxDetail.paychecks === 1 ? "" : "s"} only. Line of Credit = {money(d.boxDetail.uncovered)} for {d.boxDetail.uncovered_weeks} of {d.boxDetail.stay_weeks} stay weeks that paychecks didn't fully cover ($300 a week)
         {d.boxDetail.borrowed ? ` + ${money(d.boxDetail.borrowed)} borrowed or paid for them` : ""}{d.boxDetail.repaid ? ` − ${money(d.boxDetail.repaid)} paid back` : ""}.
         {d.boxDetail.withdrawn_cash || d.boxDetail.withdrawn_savings ? ` Withdrawals taken out: cash ${money(d.boxDetail.withdrawn_cash)}, savings ${money(d.boxDetail.withdrawn_savings)}.` : ""}
       </p>}

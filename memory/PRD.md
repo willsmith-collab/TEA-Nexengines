@@ -1406,3 +1406,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: SA paycheck Archive (void+reverse money, archived), Restore, Delete (reverse, audit snapshot, unlink invoice lines) — POST /fin/paychecks/{id}/archive|unarchive|delete. Paychecks tab hides voided by default + Archived view. Tested iteration_324.
 
 - 2026-06: Expected-paycheck banners on resident Financial tab now open Paycheck Intake at that week + auto-open the Log paycheck form; expected entries with a linked non-voided paycheck read as posted; owed_rows include_archived for intake/picker. Tested iterations 325-326.
+
+- 2026-06: Resident 5 boxes now paycheck-only (finance_engine/box_truth.py paycheck_boxes/display_balances): Rent/PACT Fee = total paid from verified paychecks; Savings/Cash = paychecks − withdrawals; LOC = uncovered stay weeks ($300) + borrowed − repaid. Used by /fin/residents/{rid}/balances, roster, Life Pass, card summary, partner portal, review data, paycheck LOC payback cap. Ledger-based validations (Move money, savings approval) still use derive_balances. Tested iteration_327.

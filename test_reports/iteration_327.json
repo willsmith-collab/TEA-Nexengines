@@ -1,0 +1,38 @@
+{
+  "summary": "Tested the paycheck-only resident money boxes (box_truth.paycheck_boxes) in the backend and the UI. All 8 pytest tests pass (/app/backend/tests/test_paycheck_boxes_iter327.py). The hand calculation is a separate script that reads Mongo directly (tests/hand_boxes.py) and does not call box_truth. TINA MILLS: GET /api/fin/residents/{rid}/balances returns checking 303.75, savings 45.44, escrow 875, program_fee 625, loan -2700, line_of_credit_total 2700, boxes_from='paychecks', box_detail {paychecks 5, stay_weeks 14, uncovered 2700}. This matches the hand calculation and the expected numbers. All of Tina's loan rows are week_loc, which are correctly left out of 'borrowed', so they are not counted twice. SPOT CHECKS: 3 more residents (83712329, ab858666, and 42581652 Mark Nesbitt, who is archived) match the hand calculation on all 4 boxes, paycheck count, stay weeks and uncovered amount. For archived residents the code stops counting stay weeks at archived_at. ROSTER: /api/fin/residents?status=all returns the same 5 box figures for all 4 residents (137 rows, 0.41s). CARD SUMMARY: /api/re/residents/{Tina}/cards shows financial.stat '$45' and the note 'line of credit $2,700'. TEST RESIDENT FLOW (inserted TEST_T1-box-*, intake 15 days ago, 3 stay weeks): (1) Before any paychecks, boxes are 0 and LOC is 900. (2) An outside_income paycheck with entry=paycheck_intake that is still pending leaves the boxes unchanged. (3) After verify with no_cash=true the boxes are rent 175, PACT 125, savings 40, cash 60, LOC 600. The roster and the LP portal /api/lp/portal/resident/financials/v2 (resident token from POST /re/residents/{rid}/portal-token) return identical figures. (4) I inserted ledger rows directly in Mongo: savings_withdrawal 15, withdrawal 20, a voided withdrawal 5 (correctly ignored), loan_taken resident_advance 50, loan_taken week_loc 300 (correctly ignored) and loan_repaid manual 20. Result: savings 25, cash 40, LOC 630. (5) void-posted takes rent and PACT back to 0 and LOC to 930. (6) A second paycheck covering $225 of a week leaves $75 of that week owed (LOC 705); archiving it brings rent back to 0 and LOC back to 930. All TEST data was cleaned up by resident id (0 rows left). UI: as QA SA I opened Tina's Financial tab (Resident Actions → Paycheck Intake → Open resident → Financial). It shows Cash in Hand $303.75, Savings $45.44, Line of Credit $2,700.00 owed, and Rent $875.00 / PACT Fee $625.00, both labelled 'PAID FROM PAYCHECKS'. financial-box-detail is present and reads 'From 5 approved paychecks only. Line of Credit = $2,700.00 for weeks paychecks didn't cover (14 weeks of stay × $300). Withdrawals taken out: cash $457.00, savings $207.00.' There were 0 console errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "box_truth.paycheck_boxes", "issue": "Uses date.today() (server time, UTC) while the rest of finance uses ET. On Friday after about 8pm ET, UTC is already Saturday, so friday(today) moves to the next week and the next week's $300 is added to LOC about 4 hours early."},
+      {"endpoint": "GET /api/fin/residents (real data)", "issue": "10 of 137 residents now show negative Savings and/or Cash in Hand boxes. Examples: Kenneth savings -1449.04 and checking -1030; Gloria savings -1041.52; George savings -819.08; Brian savings -389.87. Their withdrawals in the ledger were funded by money other than paychecks (legacy deposits and similar). This follows the formula the user chose, but the product owner should confirm it is acceptable."},
+      {"endpoint": "POST /api/fin/paychecks (split.loan validation)", "issue": "The Line of Credit payback cap still checks against the old ledger loan balance (derive_balances), not the new paycheck-based LOC. The UI can show 'owed $2,700' while the paycheck form rejects or allows payback based on a different figure. This is similar to the 'known and intended' Move money / savings exceptions, but it is not in that list."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FinancialTab BalanceTile", "issue": "Negative Savings or Cash in Hand is shown as money(Math.abs(v)) in amber with no minus sign. A box at -$1,449.04 reads '$1,449.04 BALANCE', which looks like a positive balance. Show a '-' or a word such as 'overdrawn'.", "selector": "[data-testid=financial-balance-savings-value]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Resident Financial tab · financial-box-detail", "issues": ["The text 'Line of Credit = $2,700.00 for weeks paychecks didn't cover (14 weeks of stay × $300)' suggests 14 × $300 = $4,200. Reword it, for example: '9 uncovered weeks out of 14 weeks of stay × $300', or give the number of uncovered weeks."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_paycheck_boxes_iter327.py", "/app/backend/tests/hand_boxes.py", "/app/test_reports/pytest/iter327.xml"],
+  "action_items": [
+    "Show a minus sign (or 'overdrawn') for negative Savings or Cash in Hand tiles in FinancialTab BalanceTile. 10 real residents are negative now.",
+    "Use ET 'today' (same as pay_source.ET) in box_truth.paycheck_boxes instead of date.today().",
+    "Decide whether the paycheck split.loan cap should use the new paycheck-based LOC (paycheck_boxes line_of_credit) rather than the ledger loan.",
+    "Reword the financial-box-detail LOC sentence so the numbers add up (state the number of uncovered weeks)."
+  ],
+  "critical_code_review_comments": [
+    "box_truth.display_balances runs derive_balances + paycheck_boxes (3 queries) per resident inside asyncio.gather on the roster. It is acceptable now (0.41s for 137 residents) but grows with the number of residents.",
+    "Paychecks whose for_week or pay_period_end falls before move-in (for example Mark Nesbitt's 05-01 and 05-08) count toward the Rent and PACT totals but cover no stay week. This is consistent with the spec but worth knowing.",
+    "BORROW_REFS includes None, '' and 'manual'. Any untyped loan_taken row counts as borrowed, and only week_loc and legacy:* rows are left out. This is correct for the current data. New loan reference types must be added to the list on purpose."
+  ],
+  "updated_files": ["/app/backend/tests/test_paycheck_boxes_iter327.py", "/app/backend/tests/hand_boxes.py"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100% (box values, sublabels and detail line verified; 0 console errors)"},
+  "seed_data_creation": "Temporary TEST resident TEST_T1-box-<tag> (inserted in Mongo) with paychecks and ledger rows. Removed by resident_id at module teardown; verified 0 rows left.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: export REACT_APP_BACKEND_URL=...; cd /app/backend && python -m pytest tests/test_paycheck_boxes_iter327.py -n 0. hand_boxes.py <rid> prints an independent Mongo calculation. Tina has Financial Review ON, so LP portal calls for her return 423; the LP check uses a TEST resident instead. UI path: /admin/login → signin-choice-staff → nds-cap-pop-cap_fin_res_actions → nds-cap-pop-cap_fin_02 → search input → fin-paycheck-row-<rid> [aria-label='Open resident'] → resident-card-financial → financial-balance-<k>, financial-box-detail."
+}

@@ -221,7 +221,8 @@ def build(db, get_user) -> APIRouter:
         await _no_duplicate(db, body)
         inv_ov = await invoice_pending(db, user, body.resident_id, body.pay_period_end, body.gross_amount) if body.source == "employer_paycheck" else None
         if split["loan"]:
-            owed = round(-(await derive_balances(body.resident_id, db))["loan"], 2)
+            from .box_truth import paycheck_boxes  # noqa: PLC0415
+            owed = (await paycheck_boxes(db, body.resident_id))["line_of_credit"]
             if split["loan"] > owed + 0.005:
                 raise HTTPException(status_code=422, detail=f"Line of credit payback is more than what's owed (${max(owed, 0):,.2f})")
         ts = now()

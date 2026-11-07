@@ -2,7 +2,7 @@
 Rent / PACT Fee = total paid from paychecks. Savings / Cash in Hand = paychecks minus withdrawals.
 Line of Credit owed = each stay week paychecks didn't fully cover ($175 + $125) + money borrowed or paid on the resident's behalf − repayments."""
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime
 
 from .common import C, RESIDENTS
 
@@ -51,13 +51,15 @@ async def paycheck_boxes(db, rid: str) -> dict:
             else:
                 out["repaid"] += t["amount"] if t["direction"] == "credit" else -t["amount"]
     res = await db[RESIDENTS].find_one({"id": rid}, {"_id": 0, "intake_date": 1, "created_at": 1, "status": 1, "archived_at": 1}) or {}
-    today = date.today()
+    from .pay_source import ET  # noqa: PLC0415
+    today = datetime.now(ET).date()
     until = min(today, date.fromisoformat(res["archived_at"][:10])) if res.get("status") == "archived" and res.get("archived_at") else today
     stay = weeks(move_in(res, today), friday(until)) if res else []
-    short = sum(max(0.0, RENT + CM - per_week.get(w, 0.0)) for w in stay)
+    gaps = [max(0.0, RENT + CM - per_week.get(w, 0.0)) for w in stay]
+    short = sum(gaps)
     owed = max(0.0, short + out["borrowed"] - out["repaid"] - tot["loan"])
     r2 = lambda v: round(v, 2)  # noqa: E731
     return {"checking": r2(tot["checking"] - out["cash"]), "savings": r2(tot["savings"] - out["savings"]), "escrow": r2(tot["rent"]),
             "program_fee": r2(tot["case_management"]), "loan": r2(-owed), "line_of_credit": r2(owed),
-            "detail": {"paychecks": len(pcs), "stay_weeks": len(stay), "uncovered": r2(short), "borrowed": r2(out["borrowed"]),
+            "detail": {"paychecks": len(pcs), "stay_weeks": len(stay), "uncovered_weeks": sum(1 for g in gaps if g > 0.005), "uncovered": r2(short), "borrowed": r2(out["borrowed"]),
                        "repaid": r2(out["repaid"] + tot["loan"]), "withdrawn_cash": r2(out["cash"]), "withdrawn_savings": r2(out["savings"])}}
