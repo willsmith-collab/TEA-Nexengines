@@ -91,10 +91,12 @@ def build(db, get_user) -> APIRouter:
             i = invs[ln["invoice_id"]]
             cur = inv_by.setdefault((ln["resident_id"], i["id"]), {"invoice_id": i["id"], "invoice_number": i["invoice_number"], "vendor_name": vendors.get(i["vendor_id"], ""),
                                                                     "pay_date": i["pay_date"], "status": i["status"], "amount": 0})
-            cur["amount"] = round(cur["amount"] + (ln.get("line_pay") or ln.get("line_total") or 0), 2)
+            cur["amount"] = round(cur["amount"] + (ln["line_pay"] if ln.get("line_pay") is not None else (ln.get("line_total") or 0)), 2)
         week_inv = {}
         for (rid, _), v in inv_by.items():
             week_inv.setdefault(rid, []).append(v)
+        for v in week_inv.values():
+            v.sort(key=lambda x: x["pay_date"])
         return {"residents": [{**{k: v for k, v in x.items() if k != "fin_employed"}, "employed": bool(x.get("fin_employed")), "paycheck_this_week": x["id"] in this_week,
                                "week_invoices": week_inv.get(x["id"], []), "balances": b} for x, b in zip(rows, bals)],
                 "buckets": list(BUCKETS), "counts": counts, "week": {"start": ws, "end": we, "current": sat == current, "current_start": current.isoformat()}}

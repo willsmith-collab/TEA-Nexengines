@@ -46,10 +46,10 @@ def test_residents_shape(roster):
     assert "buckets" in roster
 
 
-def test_week_is_mon_sun_et(roster):
+def test_week_is_sat_fri_et(roster):  # week changed to Sat→Fri pay week (iteration 319)
     wk = roster["week"]
     s, e = date.fromisoformat(wk["start"]), date.fromisoformat(wk["end"])
-    assert s.weekday() == 0 and e - s == timedelta(days=6)
+    assert s.weekday() == 5 and e - s == timedelta(days=6)
     today = datetime.now(ZoneInfo("America/New_York")).date()
     assert s <= today <= e
 

@@ -1,7 +1,7 @@
 import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
-import { finApi, finErr } from "@/lib/financeApi";
+import { finApi, finErr, money } from "@/lib/financeApi";
 
 const GROUPS = [
   ["pc", "Paycheck", [["all", "All"], ["yes", "Has paycheck"], ["no", "No paycheck"]]],
@@ -15,10 +15,22 @@ const shift = (iso, days) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCD
 
 /** Log-paycheck defaults for the picked week: Sat→Fri dates, the week's invoice pay, and (past weeks) the week it counts in. */
 export const weekPrefill = (wk, r) => {
-  const iv = (r.week_invoices || [])[0];
+  const ivs = r.week_invoices || [];
   return { pay_period_start: wk.start, pay_period_end: wk.end, ...(wk.current ? {} : { for_week: wk.end }),
-    ...(iv ? { gross_amount: String(iv.amount), employer: iv.vendor_name } : {}) };
+    ...(ivs.length === 1 ? { gross_amount: String(ivs[0].amount), employer: ivs[0].vendor_name } : {}) };
 };
+
+export function WeekInvoiceChip({ resident: r }) {
+  const ivs = r.week_invoices || [];
+  if (!ivs.length) return null;
+  const total = ivs.reduce((a, x) => a + x.amount, 0);
+  return (
+    <span data-testid={`fin-paycheck-week-invoice-${r.id}`} title={ivs.map((x) => `${x.invoice_number} · ${x.vendor_name} · ${money(x.amount)}`).join("\n")}
+      className="inline-flex px-2 py-0.5 rounded-full border border-sky-400/40 text-sky-300 font-mono text-[9px] tracking-[0.2em] uppercase whitespace-nowrap">
+      {ivs.length === 1 ? ivs[0].invoice_number : `${ivs.length} invoices`} · {money(total)}
+    </span>
+  );
+}
 
 function WeekNav({ week, onWeek, busy }) {
   const go = (iso) => onWeek(iso === week.current_start ? "" : iso);

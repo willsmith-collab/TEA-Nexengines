@@ -17,18 +17,18 @@ const blank = () => ({ pay_period_start: today(), pay_period_end: today(), emplo
 
 const RENT_KEYS = { rent: 1, case_management: 1 };
 
-export default function PaycheckForm({ residentId, prefill, onDone, onCancel }) {
+export default function PaycheckForm({ residentId, prefill, invoices = [], onDone, onCancel }) {
   const [f, setF] = useState(() => ({ ...blank(), ...(prefill || {}) }));
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState({});
-  const prefill = (x) => {
+  const autoSplit = (x) => {
     const g = Number(x.gross_amount) || 0;
     const auto = Object.keys(RENT_KEYS).filter((k) => !touched[k]);
     if (x.source !== "outside_income" || g <= 0) return { ...x, split: { ...x.split, ...Object.fromEntries(auto.map((k) => [k, ""])) } };
     const std = standardSplit(g);
     return { ...x, split: { ...x.split, ...Object.fromEntries(Object.entries(std).filter(([k]) => !touched[k]).map(([k, v]) => [k, String(v)])) } };
   };
-  const set = (k) => (e) => { const v = e.target.value; setF((x) => (k === "gross_amount" || k === "source" ? prefill({ ...x, [k]: v }) : { ...x, [k]: v })); };
+  const set = (k) => (e) => { const v = e.target.value; setF((x) => (k === "gross_amount" || k === "source" ? autoSplit({ ...x, [k]: v }) : { ...x, [k]: v })); };
   const setSplit = (k) => (e) => { const v = e.target.value; if (k in RENT_KEYS) setTouched((t) => ({ ...t, [k]: true })); setF((x) => ({ ...x, split: { ...x.split, [k]: v } })); };
   const gross = Number(f.gross_amount) || 0;
   const outside = f.source === "outside_income";
@@ -49,6 +49,18 @@ export default function PaycheckForm({ residentId, prefill, onDone, onCancel }) 
 
   return (
     <form onSubmit={submit} data-testid="fin-paycheck-form" className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">
+      {invoices.length > 1 && (
+        <div data-testid="fin-paycheck-form-invoices" className="flex flex-wrap items-center gap-1.5">
+          <span className="nds-label-dim text-[9px]">This week's invoices · tap one to fill pay</span>
+          {invoices.map((iv) => (
+            <button key={iv.invoice_id} type="button" data-testid={`fin-paycheck-form-invoice-${iv.invoice_id}`}
+              onClick={() => setF((x) => autoSplit({ ...x, gross_amount: String(iv.amount), employer: iv.vendor_name }))}
+              className={`font-mono text-[10px] px-2 py-1 border rounded-sm transition-colors ${f.gross_amount === String(iv.amount) ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
+              {iv.invoice_number} · {iv.pay_date} · {money(iv.amount)}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <label className="space-y-1"><span className="nds-label-dim text-[9px]">Period start</span>
           <input type="date" required value={f.pay_period_start} onChange={set("pay_period_start")} data-testid="fin-paycheck-form-start" className={`${field} w-full`} /></label>

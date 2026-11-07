@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect } from "react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { Plus, Wallet } from "lucide-react";
-import { finApi, money } from "@/lib/financeApi";
+import { finApi } from "@/lib/financeApi";
 import { Chip, ErrorBox, FinRoster, Loading, PAYCHECK_CHIP, useLoad, useView } from "@/components/nds/windows/finance/parts";
 import FinPaycheckDetail from "@/components/nds/windows/finance/FinPaycheckDetail";
-import { EmployedBox, matchFilters, PaycheckFilters, weekPrefill } from "@/components/nds/windows/finance/PaycheckFilters";
+import { EmployedBox, matchFilters, PaycheckFilters, WeekInvoiceChip, weekPrefill } from "@/components/nds/windows/finance/PaycheckFilters";
 
 export default function FinPaycheckContent({ win }) {
   const [view, setView] = useView("paycheck_view");
@@ -45,7 +45,7 @@ export default function FinPaycheckContent({ win }) {
               <div className="flex items-center gap-3">
               <EmployedBox resident={r} onChanged={onEmployed} />
               <button type="button" data-testid={`fin-paycheck-log-${r.id}`}
-                onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${wk.current ? "" : ` · week ${wk.start} → ${wk.end}`}`, residentId: r.id, prefill: weekPrefill(wk, r) })}
+                onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${wk.current ? "" : ` · week ${wk.start} → ${wk.end}`}`, residentId: r.id, prefill: weekPrefill(wk, r), invoices: r.week_invoices || [] })}
                 aria-label="Log paycheck" title="Log paycheck"
                 className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10"><Plus className="h-3.5 w-3.5" /><span className="hidden sm:inline">Log paycheck</span></button>
               </div>
@@ -55,7 +55,7 @@ export default function FinPaycheckContent({ win }) {
               const [tone, label] = PAYCHECK_CHIP[pc?.status || "none"];
               return (
                 <>
-                  {(r.week_invoices || []).map((iv) => <Chip key={iv.invoice_id} tone="blue" data-testid={`fin-paycheck-week-invoice-${r.id}-${iv.invoice_id}`}>{iv.invoice_number} · {money(iv.amount)}</Chip>)}
+                  <WeekInvoiceChip resident={r} />
                   {pc && <span className="font-mono text-[10px] text-nex-muted">{pc.pay_period_end}</span>}
                   <Chip tone={tone} data-testid={`fin-paycheck-chip-${r.id}`}>{label}</Chip>
                 </>

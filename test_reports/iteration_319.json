@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the Paycheck Intake week navigation (Sat→Fri) and the Resident Actions back arrow, on both backend and UI. BLOCKER FOUND AND FIXED: PaycheckForm.jsx declared `const prefill` inside the component, and the prop is also named `prefill`. That is a Babel parse error ('Identifier prefill has already been declared'), so webpack failed to compile. I renamed the inner helper to `autoSplit`, and the build is now clean. After the fix, everything requested passes. Backend: 15 of 15 tests pass, 1 skipped (resident-role 403, already known). Default call = current week 2026-11-07..13 (Sat..Fri, current=true). The past week 2026-10-31 has 11 paid and 22 invoice entries. A non-Saturday, a non-date and a future Saturday each return 422. A paycheck with for_week=Friday counts in that week. UI: the week label reads 'This week · Sat 2026-11-07 → Fri 2026-11-13'. Next is disabled on the current week, and the This week button shows only on past weeks. Going back changes the Has/No counts from 1/41 to 11/31, and 22 invoice chips show. Prev, Next and This week all work. The current-week form fills in 11-07/11-13, and the POST has no for_week. On the past week, the form title includes 'week 2026-10-31 → 2026-11-06', the dates are 10-31/11-06, and gross 282.25 and employer 'Core Linen Services' are filled in for Holly Marcus (real resident; cancelled, nothing submitted). A row with no invoice gets blank gross and employer. Through the UI on the archived TEST resident, week 10-17..10-23: the POST sent for_week=2026-10-23 and got 201. Has paycheck went from 16 to 17, and the row is listed under Has. Both test paychecks were voided. Back arrow: shown on Paycheck Intake and Ledger opened from Resident Actions. Clicking it raises Resident Actions above the child (z-index 55>54, 59>58) and the child stays open. After Resident Actions is closed, clicking back reopens it with its 6 child tiles. It also restores Resident Actions when minimized. There is no arrow on a desk card opened directly (Landlord Invoicing) or on the Log paycheck form opened from a child. Regression: Has/No/Employed filters combine correctly (11/31; No+Employed 14; All 42). No console errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/residents", "issue": "Invoice amount uses `line_pay or line_total`. A line_pay of 0 falls through to line_total (the billed amount), which can overstate pay. Also, every call scans all non-voided paychecks of all roster residents with no date filter, which gets slower as the data grows."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PaycheckForm.jsx", "issue": "FIXED BY T1: the prop `prefill` was redeclared as a local const, which is a compile error, so the frontend build failed. The inner function is now named autoSplit.", "selector": "fin-paycheck-form", "priority": "CRITICAL"},
+      {"component": "FinPaycheckContent row (past weeks)", "issue": "Rows with several week-invoice chips (e.g. Angelia Glover, 3 chips) overflow at the default 1920 window width. The resident name drops out of view, and the chips overlap the date, the status chip and the Employed checkbox.", "selector": "fin-paycheck-row-a4195c8f-68e3-4dc6-924d-c19a6caef538", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Past-week Log paycheck prefill", "issue": "weekPrefill uses only week_invoices[0]. A resident with 2–3 invoices in the week (Holly Marcus: $282.25 + $371.25; Angelia: 3 invoices) gets only the first amount, and the order is arbitrary (Mongo order, not sorted by pay_date). Decide whether to sum the amounts, pick the latest pay_date, or let staff choose.", "affected_selectors": ["fin-paycheck-form-gross", "fin-paycheck-form-employer"]}
+    ],
+    "design_issues": [
+      {"screen": "Resident Actions back arrow", "issues": ["When Resident Actions has to be reopened, it appears at a new cascade position rather than where it was. Minor."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_paycheck_week_nav.py", "/app/backend/tests/test_fin_paycheck_filters.py", "/app/test_reports/pytest/pytest_results_319.xml"],
+  "action_items": [
+    "Review the PaycheckForm.jsx rename (prefill → autoSplit helper) that T1 made to fix the compile error",
+    "Fix row layout overflow when a resident has several week-invoice chips (wrap the chips or truncate them)",
+    "Decide how prefill handles several invoices in one week (sum or latest) instead of taking week_invoices[0]",
+    "Update /app/memory/test_credentials.md: TEST_VendorWorker Res (5ce83c84...) and TEST_Leader QA (7e57ead0...a001) no longer exist in re_residents. POST /api/fin/paychecks returns 404 'Resident not found' for both"
+  ],
+  "critical_code_review_comments": [
+    "PaycheckForm.jsx: a local const shadowing a destructured prop is a SyntaxError. Run a lint or compile check before handing off.",
+    "weekPrefill: picks invoice [0] with no sort; backend week_invoices order is not deterministic.",
+    "transactions.py residents_with_balances: the `line_pay or line_total` fallback treats a 0 pay as missing.",
+    "FloatingWindow backToFolder hard-codes the kind 'fin_resident_actions'. That is fine for now, but fromFolder is a boolean, so a second folder card would need the folder kind in the payload."
+  ],
+  "updated_files": ["/app/frontend/src/components/nds/windows/finance/PaycheckForm.jsx", "/app/backend/tests/test_fin_paycheck_week_nav.py", "/app/backend/tests/test_fin_paycheck_filters.py"],
+  "success_rate": {"backend": "100% (15/15, 1 skipped)", "frontend": "100% of requested flows (after the compile fix); 2 minor issues"},
+  "seed_data_creation": "Created 2 paychecks on the archived TEST resident TEST_Fin Resident_d738f4 (2cf21d2a-cc4a-4ff2-938f-9eeb471d7637): e2dbb275-... (API, for_week 2026-10-30) and e72f3f5d-... (UI, for_week 2026-10-23). Both are VOIDED. No Employed boxes were touched, and no real resident's data was changed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Path: /admin → 'Staff' → placeholders 'Work email'/'6-digit PIN' → Sign in → FINANCE ENGINE → nds-cap-pop-cap_fin_res_actions → inside the Resident Actions window click nds-cap-pop-cap_fin_02 (window kind fin_paychecks; the back button is nds-floating-window-back-fin_paychecks). Child windows open on top of Resident Actions and cover its tiles; use the back arrow before clicking the next tile. Test residents TEST_VendorWorker and TEST_Leader no longer exist. Use the archived TEST_Fin Resident_d738f4 (2cf21d2a-...) with the Archived view (fin-paycheck-filter-archived) for submit tests, and void afterwards. test_fin_paycheck_filters.py's week test was updated to Sat→Fri."
+}
