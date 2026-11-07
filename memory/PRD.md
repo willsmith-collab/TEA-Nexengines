@@ -1388,3 +1388,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-11-07 Ministry Card (…4933)
 - finance_engine/ministry_card.py: fin_ministry_card (seed last4 4933, limit 2700, opening 1801.38 as of 2026-11-07, statement $0 due 11/22, 470.42 available) + fin_ministry_card_tx. Charges (date, amount, merchant, category, required person from residents/staff/PMC/partners), "Charge the resident" posts loan_taken debit to resident LOC (reference_type ministry_card). Payments post −amount on …1403 register (kind ministry_card_payment). Void reverses LOC/register. Gate: super_admin or staff perm pmc (Heather, Andrew); card_access enforce skips the path. UI MinistryCard.jsx under Cash ledger on Bills & Banking. iteration_316 passed; fixes: PATCH validated, no future dates, hide voided toggle. Not deployed.
+
+- 2026-06: Rent Roll / Program Fees "Hide period" view-only filter (localStorage per browser, nothing deleted). Tested iteration_317.

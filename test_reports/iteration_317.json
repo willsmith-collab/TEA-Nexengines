@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend test of the view-only 'Hide period' filter on Rent Roll (fin-rent) and Program Fees (fin-fee), the shared ObligationContent screen. Signed in as QA super admin with a token. Opened each window from the desk card POP button (nds-cap-pop-cap_fin_07 / cap_fin_08). Every requested behaviour works. Hide period: dropdown resets to All periods, the period leaves the options, its rows leave the All list (Rent 207->203 after hiding 2026-05-01; Fees 207->203 after hiding 2026-06-05). Show hidden (1) puts the period back in the list as '(hidden)' and shows its rows. Selecting the hidden period shows Unhide period, which restores it, clears localStorage and removes the Show hidden button. The hidden state survives a reload (key tea_finance_<key>_hidden). Each roll stores its own key, so Rent and Fees do not affect each other. The backend still returns 207 records on GET /api/fin/rent-roll and 207 on /api/fin/program-fees, so nothing was deleted. No regressions: the status filter counts follow the hidden filter (overdue 120->116). Generate period opens and cancels; it was not submitted because periods already exist. Row click opens the detail, and Back returns to the list with the hidden state kept.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Rent Roll / Program Fees header", "issues": [
+        "The summary chip (e.g. '121 OVERDUE · $21,175.00') comes from /summary and ignores hidden periods. After hiding 2026-05-01 (4 overdue rows) the chip still says 121 while the Overdue status chip says 116. This may be intended since hiding is view-only, but users could be confused. Consider a small 'incl. hidden' hint.",
+        "Already there before this change: the summary chip says 121 overdue while the Overdue status filter counts 120 with nothing hidden. The summary endpoint and list probably use different filters (e.g. archived or test residents). Worth checking."
+      ]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: show that the summary chip includes hidden periods, or leave as is",
+    "Optional: check why the rent-roll summary overdue_count (121) differs from the list overdue count (120)"
+  ],
+  "critical_code_review_comments": [
+    "ObligationContent.jsx is 120 lines and the hide logic is small and clean. A hidden period that is currently selected is kept in the options (p === period) so the select value stays valid. Good.",
+    "showHidden is not saved, so it resets to off on reload. That seems fine.",
+    "Hidden periods are stored as a comma-joined string. That is safe because period_start values are ISO dates."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (frontend only; record counts checked unchanged)", "frontend": "100%"},
+  "seed_data_creation": "None. No periods were generated. The localStorage hidden/period/status keys were cleared after the tests.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Sign in: POST /api/auth/sign-in {identifier:'qa.sa@theexchangealliance.org', pin:'246810'} then set localStorage nex_token, go to /admin, and click nds-cap-pop-cap_fin_07 (Rent Roll) or nds-cap-pop-cap_fin_08 (Program Fees). Testid prefixes are fin-rent and fin-fee. localStorage keys are tea_finance_rent_roll_hidden and tea_finance_program_fees_hidden. Each roll had 207 records across 9 periods (2026-05-01 .. 2026-12-04)."
+}
