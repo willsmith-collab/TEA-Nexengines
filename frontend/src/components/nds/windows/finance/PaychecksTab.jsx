@@ -150,25 +150,76 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
           ))}
         </div>
       )}
+      {isSuper && <SuperTools pc={pc} onChanged={onChanged} />}
     </li>
   );
 }
 
+function SuperTools({ pc, onChanged }) {
+  const [mode, setMode] = useState(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = async (path, body, msg) => {
+    setBusy(true);
+    try { await finApi.post(`/paychecks/${pc.id}/${path}`, body); toast.success(msg); setMode(null); onChanged(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
+  };
+  const money_ = pc.status === "verified" && !pc.archived ? " Its money is reversed first." : "";
+  if (pc.archived) return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-[11px] text-nex-muted">Archived{pc.archive_note ? ` · ${pc.archive_note}` : ""}</span>
+      <button type="button" disabled={busy} onClick={() => run("unarchive", undefined, "Restored to the list (stays voided)")} data-testid={`fin-paycheck-unarchive-${pc.id}`} className={btnGold}>Restore</button>
+      {mode !== "delete" && <button type="button" onClick={() => setMode("delete")} data-testid={`fin-paycheck-delete-${pc.id}`} className={btnRed}>Delete</button>}
+      {mode === "delete" && <NoteConfirm note={note} setNote={setNote} busy={busy} label="Delete forever" testid={`fin-paycheck-delete-confirm-${pc.id}`} onCancel={() => setMode(null)}
+        onGo={() => run("delete", { notes: note }, "Paycheck deleted")} />}
+    </div>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-testid={`fin-paycheck-super-${pc.id}`}>
+      {!mode && <>
+        <button type="button" onClick={() => setMode("archive")} data-testid={`fin-paycheck-archive-${pc.id}`} className={btnGold}>Archive</button>
+        <button type="button" onClick={() => setMode("delete")} data-testid={`fin-paycheck-delete-${pc.id}`} className={btnRed}>Delete</button>
+      </>}
+      {mode && <span className="text-[11px] text-amber-200">{mode === "archive" ? "Takes it off the list." : "Gone for good (a copy stays in the audit log)."}{money_}</span>}
+      {mode && <NoteConfirm note={note} setNote={setNote} busy={busy} label={mode === "archive" ? "Confirm archive" : "Delete forever"} testid={`fin-paycheck-${mode}-confirm-${pc.id}`}
+        onCancel={() => setMode(null)} onGo={() => run(mode, { notes: note }, mode === "archive" ? "Paycheck archived" : "Paycheck deleted")} />}
+    </div>
+  );
+}
+
+function NoteConfirm({ note, setNote, busy, label, testid, onGo, onCancel }) {
+  return <>
+    <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why? e.g. duplicate of the Sep 27 check" data-testid={`${testid}-note`} className={`${field} flex-1 min-w-[200px] !py-1.5`} />
+    <button type="button" disabled={busy || letters(note) < 5} onClick={onGo} data-testid={testid} className={btnRed}>{label}</button>
+    <button type="button" onClick={onCancel} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
+  </>;
+}
+
 export default function PaychecksTab({ resident }) {
   const [adding, setAdding] = useState(false);
-  const [state, load] = useLoad(() => finApi.get("/paychecks", { resident_id: resident.id }), [resident.id]);
+  const [showVoided, setShowVoided] = useState(false);
+  const [archived, setArchived] = useState(false);
+  const isSuper = useIsSuper();
+  const [state, load] = useLoad(() => finApi.get("/paychecks", { resident_id: resident.id, view: archived ? "archived" : "active" }), [resident.id, archived]);
+  const all = state.data?.paychecks || [];
+  const voided = all.filter((p) => p.status === "voided").length;
+  const list = archived || showVoided ? all : all.filter((p) => p.status !== "voided");
   return (
     <div data-testid="fin-paychecks-tab" className="p-5 space-y-3">
-      {!adding ? (
-        <button type="button" onClick={() => setAdding(true)} data-testid="fin-paycheck-new" className={`${btnGold} inline-flex items-center gap-1.5`}><Plus className="h-3 w-3" /> New paycheck</button>
-      ) : <PaycheckForm residentId={resident.id} onCancel={() => setAdding(false)} onDone={() => { setAdding(false); load(); }} />}
+      <div className="flex flex-wrap items-center gap-3">
+        {!adding && !archived && <button type="button" onClick={() => setAdding(true)} data-testid="fin-paycheck-new" className={`${btnGold} inline-flex items-center gap-1.5`}><Plus className="h-3 w-3" /> New paycheck</button>}
+        <label className="ml-auto inline-flex items-center gap-1.5 font-mono text-[10px] uppercase text-nex-muted cursor-pointer">
+          <input type="checkbox" checked={showVoided} disabled={archived} onChange={(e) => setShowVoided(e.target.checked)} data-testid="fin-paychecks-show-voided" className="accent-[#d4af37]" /> Show voided ({archived ? "—" : voided})
+        </label>
+        {isSuper && <button type="button" onClick={() => setArchived((v) => !v)} data-testid="fin-paychecks-archived-toggle" className="font-mono text-[10px] uppercase tracking-[0.15em] text-nex-muted hover:text-nex-gold">{archived ? "Back to paychecks" : "Archived"}</button>}
+      </div>
+      {adding && <PaycheckForm residentId={resident.id} onCancel={() => setAdding(false)} onDone={() => { setAdding(false); load(); }} />}
       {state.loading && !state.data ? <Loading testid="fin-paychecks-loading" />
         : state.error ? <ErrorBox testid="fin-paychecks-error" error={state.error} onRetry={load} />
-        : state.data.paychecks.length ? (
+        : list.length ? (
           <ul data-testid="fin-paychecks-list" className="border border-white/10 rounded-sm divide-y divide-white/5">
-            {state.data.paychecks.map((pc) => <PaycheckRow key={pc.id} pc={pc} onChanged={load} />)}
+            {list.map((pc) => <PaycheckRow key={pc.id} pc={pc} onChanged={load} />)}
           </ul>
-        ) : <Empty testid="fin-paychecks-empty">No paychecks submitted yet.</Empty>}
+        ) : <Empty testid="fin-paychecks-empty">{archived ? "No archived paychecks." : "No paychecks to show."}</Empty>}
     </div>
   );
 }

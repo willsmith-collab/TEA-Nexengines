@@ -491,6 +491,70 @@ def build(db, get_user) -> APIRouter:
         await truth(db, out["resident_id"])
         return out
 
+    async def _reverse(pc: dict, user: dict, note: str) -> int:
+        """Reverse every ledger row a verified paycheck posted (and its Petty Cash / bank rows)."""
+        pid = pc["id"]
+        n = 0
+        for t in await _ledger_rows(pc):
+            if t.get("voided") or t.get("void_of"):
+                continue
+            row = await post_row(db, user, resident_id=t["resident_id"], type="correction", bucket=t["bucket"], amount=t["amount"],
+                                 direction="credit" if t["direction"] == "debit" else "debit", description=f"Paycheck voided · {pc['pay_period_end']} · {note}",
+                                 reference_id=pid, reference_type="paycheck_correction", reason=note, original_txn_id=t["id"], void_of=t["id"])
+            await db[C["transactions"]].update_one({"id": t["id"]}, {"$set": {"voided": True, "voided_by_txn": row["id"]}})
+            n += 1
+        await db.fin_expected_paychecks.update_many({"paycheck_id": pid, "status": "posted"}, {"$set": {"status": "expected", "locked_at": None, "reopened_at": now()},
+                                                                                              "$unset": {"paycheck_id": 1, "ledger_txn_ids": 1, "posted_amount": 1, "posted_at": 1}})
+        from .cash_ledger import on_paycheck_voided  # noqa: PLC0415
+        await on_paycheck_voided(db, pid, user.get("email"), note)
+        await truth(db, pc["resident_id"])
+        return n
+
+    async def _take_down(pid: str, user: dict, note: str, verb: str) -> dict:
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail=f"Only a super admin can {verb} a paycheck")
+        pc = await get_or_404(db, "paychecks", pid, "Paycheck")
+        if pc["status"] == "verified" and not pc.get("archived"):
+            claim = await db[C["paychecks"]].update_one({"id": pid, "status": "verified"}, {
+                "$set": {"status": "voided", "voided_by": actor(user), "voided_at": now(), "updated_at": now()},
+                "$push": {"history": history_entry(user, "verified", "voided", f"Voided to {verb} · ledger reversed · {note}")}})
+            if not claim.modified_count:
+                raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")
+            await _reverse(pc, user, note)
+        elif pc["status"] in EDITABLE:
+            await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"status": "voided", "voided_by": actor(user), "voided_at": now()},
+                                                             "$push": {"history": history_entry(user, pc["status"], "voided", f"Voided to {verb} · {note}")}})
+        return pc
+
+    @r.post("/{pid}/archive")
+    async def archive_paycheck(pid: str, body: FlagIn, user=Depends(get_user)):
+        note = require_note(body.notes, "archive a paycheck")
+        pc = await _take_down(pid, user, note, "archive")
+        await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"archived": True, "archived_by": actor(user), "archived_at": now(), "archive_note": note},
+                                                         "$push": {"history": history_entry(user, "voided", "voided", f"Archived · {note}")}})
+        await truth(db, pc["resident_id"])
+        return await get_or_404(db, "paychecks", pid, "Paycheck")
+
+    @r.post("/{pid}/unarchive")
+    async def unarchive_paycheck(pid: str, user=Depends(get_user)):
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only a super admin can restore a paycheck")
+        await get_or_404(db, "paychecks", pid, "Paycheck")
+        await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"archived": False}, "$push": {"history": history_entry(user, "voided", "voided", "Restored from archive · stays voided")}})
+        return await get_or_404(db, "paychecks", pid, "Paycheck")
+
+    @r.post("/{pid}/delete")
+    async def delete_paycheck(pid: str, body: FlagIn, user=Depends(get_user)):
+        note = require_note(body.notes, "delete a paycheck")
+        pc = await _take_down(pid, user, note, "delete")
+        final = await get_or_404(db, "paychecks", pid, "Paycheck")
+        await db.fin_audit_log.insert_one({"id": new_id(), "action": "paycheck_deleted", "by": actor(user), "at": now(), "note": note,
+                                           "resident_id": pc["resident_id"], "paycheck_id": pid, "snapshot": final})
+        await db[C["invoice_lines"]].update_many({"paycheck_id": pid}, {"$unset": {"paycheck_id": 1}})
+        await db[C["paychecks"]].delete_one({"id": pid})
+        await truth(db, pc["resident_id"])
+        return {"ok": True, "deleted": pid}
+
     @r.post("/{pid}/void-posted")
     async def void_posted(pid: str, body: FlagIn, user=Depends(get_user)):
         """Void a verified paycheck: every ledger row it posted is reversed, then the paycheck is marked voided."""
@@ -506,20 +570,7 @@ def build(db, get_user) -> APIRouter:
             "$push": {"history": history_entry(user, "verified", "voided", f"Voided · ledger reversed · {note}")}})
         if not claim.modified_count:
             raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")
-        n = 0
-        for t in await _ledger_rows(pc):
-            if t.get("voided") or t.get("void_of"):
-                continue
-            row = await post_row(db, user, resident_id=t["resident_id"], type="correction", bucket=t["bucket"], amount=t["amount"],
-                                 direction="credit" if t["direction"] == "debit" else "debit", description=f"Paycheck voided · {pc['pay_period_end']} · {note}",
-                                 reference_id=pid, reference_type="paycheck_correction", reason=note, original_txn_id=t["id"], void_of=t["id"])
-            await db[C["transactions"]].update_one({"id": t["id"]}, {"$set": {"voided": True, "voided_by_txn": row["id"]}})
-            n += 1
-        await db.fin_expected_paychecks.update_many({"paycheck_id": pid, "status": "posted"}, {"$set": {"status": "expected", "locked_at": None, "reopened_at": now()},
-                                                                                              "$unset": {"paycheck_id": 1, "ledger_txn_ids": 1, "posted_amount": 1, "posted_at": 1}})
-        from .cash_ledger import on_paycheck_voided  # noqa: PLC0415
-        await on_paycheck_voided(db, pid, user.get("email"), note)
-        await truth(db, pc["resident_id"])
+        n = await _reverse(pc, user, note)
         return {**await get_or_404(db, "paychecks", pid, "Paycheck"), "reversed_rows": n}
 
     return r
