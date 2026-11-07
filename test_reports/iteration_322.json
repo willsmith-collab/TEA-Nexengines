@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the Super Admin 'Hand out cash' button on auto-logged (no_cash) invoice paychecks, and the guard that stops a typed paycheck from counting a week's invoice pay twice. UI (SA, 1920x1080): For Tina Mills, paycheck 2ccb5f64 (already handed out by the main agent) has no cash row and no button, and shows Cash in Hand $167.25. For Timothy Downs, paycheck 5b50c633 ($601.62, split $300, so $301.62 unplaced) showed fin-paycheck-cash-row with 'Cash in Hand ($301.62)'. The confirm read 'Hand out $301.62 cash? Petty Cash goes down by this amount.' After accepting it, the toast 'Cash handed out · Petty Cash updated' appeared, the row went away, and the card showed Cash in Hand $301.62. Petty Cash went from 1634.87 to 1333.25, down exactly 301.62. This was the only real auto-logged paycheck I used. Backend: 18 of 18 tests pass. Staff gets 403. Calling again on 2ccb5f64 or 5b50c633 gives 409. A pending paycheck gives 409 and writes no register row. A synthetic zero-cash paycheck gives 422 and nothing changes. An unknown id gives 404. There is exactly 1 Cash in Hand credit of 301.62 on the ledger, and exactly 1 fin_cash_register row: payroll_float, acct-petty-cash-clearing, -301.62. Double-count guard: an employer_paycheck whose pay_period_end or for_week falls in the Sat→Fri week of a live labor invoice's pay_date returns 409 'already has invoice pay' for both SA and staff. It also returns 409 on real resident 83712329 for week 11-06, where nothing was created. outside_income on that week returns 201. A week with no invoice returns 201. A voided invoice does not block. Everything I created was voided and then deleted by id. One gap: a Super Admin who sends override_reason (5+ letters) gets past the guard (201). That goes against 'nobody can type a paycheck that double counts'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/paychecks", "issue": "The invoice-week guard is skipped when a super_admin sends override_reason with 5+ letters (paychecks.py line 203: `not _override_ok(user, body.override_reason)`). A typed employer_paycheck on an invoice week returned 201, so a Super Admin can still double count. The user confirmed 'nobody can type a paycheck that double counts', so either remove the override for this check or confirm the bypass is intended."},
+      {"endpoint": "POST /api/fin/paychecks/{id}/hand-out-cash", "issue": "Race: the unplaced-remainder ledger credit (post_row) is written before the atomic claim update_one({id, no_cash:True}). If two calls run at the same time, both post the Cash in Hand credit and one then returns 409, which leaves a duplicate checking credit on the resident ledger. The Petty Cash register row is keyed and safe. Fix: run the claim first (or claim with a 'handing' flag), then post the ledger row."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Paycheck Intake resident detail · paycheck card", "issues": ["After the cash is handed out, the card's notes still say 'Auto-logged from labor invoice … · ledger only, no cash movement', which is now stale. The 'Cash handed out' entry exists only in the collapsed history. Consider a small 'Cash handed out by X on date' line."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_hand_out_cash_iter322.py", "/app/test_reports/pytest/pytest_iter322.xml"],
+  "action_items": [
+    "Decide whether the SA override_reason may bypass the 'already has invoice pay' guard. The user said nobody may double count, so remove the override for this check.",
+    "In hand_out_cash, claim the paycheck atomically before posting the unplaced Cash in Hand ledger row, so two concurrent calls cannot double-credit.",
+    "Optional: show the cash-handed-out info on the card and drop or adjust the stale 'ledger only, no cash movement' note."
+  ],
+  "critical_code_review_comments": [
+    "paychecks.py hand_out_cash: post_row for the unplaced remainder runs before the claim (race / duplicate credit).",
+    "paychecks.py submit_paycheck: _override_ok lets an SA bypass the double-count guard.",
+    "_week_invoice reads invoice_lines without filtering voided or archived lines (only the invoice-level status is checked). This is low risk.",
+    "The frontend cash calculation (gross - sum(split) + checking + tithe) matches the backend cash_out after the remainder is placed. Good."
+  ],
+  "updated_files": ["/app/backend/tests/test_hand_out_cash_iter322.py"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "100%"},
+  "test_credentials": "QA SA sign-in works. TEST_Staff Docs (test.staffdocs@theexchangealliance.org / 975310) still does not exist ('PIN don't match'), so the tests mint a temporary TEST_ staff JWT with JWT_SECRET and delete that user afterwards.",
+  "seed_data_creation": "Only temporary data: a TEST_hoc resident, a TEST invoice and line, TEST paychecks and a TEST staff user, all deleted by id. Real data change, as the task asked: paycheck 5b50c633 (Timothy Downs) was handed out, which wrote a +301.62 checking credit and moved Petty Cash 1634.87 → 1333.25.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "16 auto-logged no_cash paychecks remain. Handed out so far: 2ccb5f64 (main agent) and 5b50c633 (iteration 322). ba0ab0ad and 90069eda have $0 cash (button disabled, 422). The tests in test_hand_out_cash_iter322.py check 5b50c633 (override with the HANDED_PID env var). Run: export REACT_APP_BACKEND_URL=...; pytest tests/test_hand_out_cash_iter322.py -n0. UI path: /admin/login → signin-choice-staff → FINANCE ENGINE → nds-cap-pop-cap_fin_res_actions → nds-cap-pop-cap_fin_02. Click fin-paycheck-row-{rid} at position x=40 (the centre hits OpenResidentButton and opens Campus Residents instead)."
+}

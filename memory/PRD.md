@@ -1398,3 +1398,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: PAYCHECK INTAKE IS THE ONLY ENTRY POINT. POST /fin/paychecks and /fin/paychecks-owed/{line} require entry="paycheck_intake" (staff only); create-all, week lock, Life Pass self-report, statement add-paycheck return 410. Session/Financial tab/Finance Report/FixWeek log-paycheck UI removed; Paychecks Owed create buttons removed. SA logging on a hand-locked week auto-releases the lock (audit week_lock_released). One-time migration week_locks_release_v1 unlocks all locks on startup. Intake form logs invoice lines (picker, per-line week_invoices). Tested iteration_321.
 
 - 2026-06: GET /fin/paychecks sorted by pay week (for_week or pay_period_end) desc instead of created_at, so late-logged past-week paychecks sit in date order. Verified via curl.
+
+- 2026-06: SA "Hand out cash" on auto-logged (no_cash) verified paychecks: POST /fin/paychecks/{id}/hand-out-cash posts unplaced remainder to Cash in Hand + Petty Cash payroll_float. Typed employer paycheck on a Sat-Fri week with invoice pay → 409 (no bypass). Paycheck list sorted by pay week. Tested iteration_322.

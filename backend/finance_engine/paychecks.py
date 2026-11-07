@@ -200,7 +200,7 @@ def build(db, get_user) -> APIRouter:
     @r.post("", status_code=201)
     async def submit_paycheck(body: PaycheckIn, user=Depends(get_user)):
         require_intake(body.entry, user)
-        if body.source == "employer_paycheck" and not _override_ok(user, body.override_reason):
+        if body.source == "employer_paycheck":
             num = await _week_invoice(db, body)
             if num:
                 raise HTTPException(status_code=409, detail=f"This week already has invoice pay (#{num}). Pick that invoice in the form instead of typing a paycheck — otherwise the pay counts twice.")
@@ -367,9 +367,6 @@ def build(db, get_user) -> APIRouter:
         split = dict(pc["split"])
         unplaced = round(pc["gross_amount"] - sum(v or 0 for v in split.values()), 2)
         if unplaced >= 0.01:  # auto-log left the rest unplaced: it is the resident's Cash in Hand
-            await post_row(db, user, resident_id=pc["resident_id"], type=SOURCES[pc["source"]], bucket="checking", amount=unplaced, direction="credit",
-                           description=f"{pc.get('employer') or 'Paycheck'} · checking · {pc['pay_period_start']}→{pc['pay_period_end']} · cash handed out",
-                           reference_id=pid, reference_type="fin_paychecks")
             split["checking"] = round((split.get("checking") or 0) + unplaced, 2)
         n = cash_out(split)
         if n <= 0:
@@ -379,6 +376,10 @@ def build(db, get_user) -> APIRouter:
             "$push": {"history": history_entry(user, "verified", "verified", f"Cash handed out · ${n:,.2f} from the Petty Cash drawer")}})
         if not claim.modified_count:
             raise HTTPException(status_code=409, detail="Cash was already handed out — reload")
+        if unplaced >= 0.01:
+            await post_row(db, user, resident_id=pc["resident_id"], type=SOURCES[pc["source"]], bucket="checking", amount=unplaced, direction="credit",
+                           description=f"{pc.get('employer') or 'Paycheck'} · checking · {pc['pay_period_start']}→{pc['pay_period_end']} · cash handed out",
+                           reference_id=pid, reference_type="fin_paychecks")
         await on_paycheck_verified(db, {**pc, "split": split, "no_cash": False, "verified_at": now()}, user.get("email"))
         return await get_or_404(db, "paychecks", pid, "Paycheck")
 

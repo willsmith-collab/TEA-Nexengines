@@ -83,6 +83,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       <div className="text-[11px] text-nex-muted">
         Reported {when(pc.self_reported_at)} by {pc.self_reported_by?.name || "—"}
         {pc.verified_at && <> · Verified {when(pc.verified_at)} by {pc.verified_by?.name}</>}
+        {pc.cash_handed_at && <span data-testid={`fin-paycheck-cash-handed-${pc.id}`} className="text-emerald-300"> · Cash handed out {when(pc.cash_handed_at)} by {pc.cash_handed_by?.name || "—"}</span>}
         {pc.notes && <> · <span className="text-nex-silver/80">{pc.notes}</span></>}
       </div>
       {pc.status === "flagged" && !pc.archived && (
