@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the Super Admin-only paycheck Archive, Unarchive and Delete in both backend and UI. Backend: 9 of 10 pytest tests pass. UI: all flows pass. The one real bug: the backend accepts a note shorter than 5 letters on archive and delete. Only the UI enforces the 5-letter rule. The suggested test residents (TEST_VendorWorker 5ce83c84…, TEST_Leader 7e57ead0…) do NOT exist in this DB, so all tests ran on the archived test resident TEST_Fin Resident_d738f4 (2cf21d2a-cc4a-4ff2-938f-9eeb471d7637). Confirmed working: (1) TEST_Staff Docs gets 403 on archive, delete and unarchive. (2) Archiving a pending paycheck makes it voided and archived:true with no ledger rows. It leaves the active list and appears with view=archived. Unarchive sets archived:false and it stays voided. (3) Archiving a paycheck verified with no_cash:true reverses every ledger row: the original row is marked voided:true and a reversal row with void_of is added. The resident's balances in GET /api/fin/residents return exactly to the earlier values. Archiving a second time does not reverse again. Archiving an unknown id gives 404. (4) Delete on a no_cash-verified paycheck: money reversed, GET returns 404, and fin_audit_log has action=paycheck_deleted with the note and a snapshot (status voided). Delete on a pending paycheck removes paycheck_id from the invoice line. (5) Delete on a paycheck approved with a normal verify: the cash register rows (check_deposit +gross to Operating, cash_back −cash from Petty Cash) are each reversed (*_reversal), they sum to 0, and the bank account balances and resident balances are back to the earlier values. (6) Archive and then delete does not reverse twice. UI (1920x1080, Paycheck Intake → All view → TEST_Fin → Paychecks tab): fin-paychecks-show-voided is unticked by default with label 'Show voided (9)', and only 2 rows show (Verified and Pending). Ticking it shows all 11. SA sees fin-paycheck-archive-/delete- on every row, including voided ones. The archive confirm stays disabled when the note is empty or has 3 letters, and turns on with 'TEST_T1 dup'. The hint reads 'Takes it off the list. Its money is reversed first.' Toasts seen: 'Paycheck archived' (the row left the list); then fin-paychecks-archived-toggle → 'Back to paychecks', where the show-voided box is disabled and the row has Restore and Delete but no Ledger correction; 'Restored to the list (stays voided)' (count went to 10); and on the pending paycheck, delete with a note → 'Paycheck deleted' (row gone, audit log row saved). TEST_Staff Docs (staff, edit access to cap_fin_res_actions and cap_fin_02) sees 0 super tools, 0 archive/delete buttons and no Archived toggle. Regression: Ledger correction (fin-paycheck-correction-), Void paycheck (fin-paycheck-void-posted-), Hand out cash (fin-paycheck-hand-cash-) on a ledger-only verified paycheck, and Approve, Edit, Void and Flag on a pending one all still render.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/fin/paychecks/{id}/archive and POST /api/fin/paychecks/{id}/delete", "issue": "A note shorter than 5 letters is accepted (200), not rejected with 422. require_note() in finance_engine/common.py only checks that the note is not empty, so notes:'abc' archives the paycheck and reverses its money. The 5-letter rule is only enforced in the UI (NoteConfirm).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/fin/paychecks/{id}/unarchive", "issue": "Does not check that the paycheck is archived or voided. Calling it on a verified or pending paycheck still pushes a history entry 'voided→voided · Restored from archive · stays voided', which is misleading. It should return 409 if not archived."},
+      {"endpoint": "_take_down (pending/flagged branch)", "issue": "The update_one to voided has no status guard ({'id': pid} only), so it can race with a concurrent verify. The verified branch is guarded correctly."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PaychecksTab SuperTools / NoteConfirm", "issues": ["The Cancel button in NoteConfirm has no data-testid", "A voided-but-not-archived row shows both Archive and Delete in the same row style as live rows. This is fine, but there is no visual hint that the money was already reversed (money_ text is shown only for verified rows, which is correct)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_paycheck_archive_delete_iter324.py", "/app/backend/tests/t1_seed_ui_324.py", "/app/test_reports/pytest/iter324.xml"],
+  "action_items": [
+    "Enforce 5+ letters on the backend for archive and delete: in archive_paycheck and delete_paycheck, after require_note, raise 422 if letters(note) < 5 (the same letters() helper as waterfall.letters). Consider doing this in void and void-posted too, for consistency.",
+    "unarchive: return 409 unless pc.archived is True",
+    "Add a status guard to _take_down's EDITABLE update ({'id': pid, 'status': pc['status']}) and return 409 on modified_count 0",
+    "Add data-testid to the NoteConfirm Cancel button"
+  ],
+  "critical_code_review_comments": [
+    "paychecks.py require_note() is reused for archive and delete, but the product rule is 5+ letters. Backend and UI disagree.",
+    "_reverse is idempotent (it skips rows that are voided or have void_of), and cash_ledger.reverse uses unique keys. Double archive and archive-then-delete do not post twice. Verified.",
+    "delete_paycheck clears invoice_lines.paycheck_id but does not touch fin_expected_paychecks for non-verified paychecks (only _reverse reopens posted ones). This is probably fine, but worth confirming."
+  ],
+  "updated_files": ["/app/backend/tests/test_paycheck_archive_delete_iter324.py", "/app/backend/tests/t1_seed_ui_324.py"],
+  "success_rate": {"backend": "90% (9/10)", "frontend": "100%"},
+  "seed_data_creation": "All TEST_T1 paychecks were created on TEST_Fin Resident_d738f4 (2cf21d2a…, archived test resident). All of them are now voided, archived or deleted, and the resident has 0 non-voided paychecks. One normal-verify paycheck briefly moved Operating (+gross) and Petty Cash (−cash, $5–9). Both were reversed, and the balances were asserted back to their original values. A temporary TEST_Staff Docs user (id test-staff-docs-0001, staff, card_access cap_00/cap_fin_res_actions/cap_fin_02) was inserted and then deleted. A temporary TEST_T1 invoice line was inserted and then deleted.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The suggested residents 5ce83c84… and 7e57ead0… are missing from re_residents. Use TEST_Fin Resident_d738f4 (2cf21d2a-cc4a-4ff2-938f-9eeb471d7637). UI path: /admin/login → signin-choice-staff → FINANCE ENGINE → nds-cap-pop-cap_fin_res_actions → nds-cap-pop-cap_fin_02 → fin-paycheck-filter-all → fin-paycheck-row-{rid} (click at position x=8,y=8; a center click hits the Open-resident button) → Paychecks tab is the default. Run pytest with -n 0, because the tests compare balances on one shared resident. To check that staff cannot see the SA tools, TEST_Staff Docs must be recreated with card_access cap_fin_res_actions and cap_fin_02. Retest: archive and delete with notes:'abc' should return 422."
+}

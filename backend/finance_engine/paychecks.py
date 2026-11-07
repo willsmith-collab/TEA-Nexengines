@@ -513,6 +513,9 @@ def build(db, get_user) -> APIRouter:
     async def _take_down(pid: str, user: dict, note: str, verb: str) -> dict:
         if user.get("role") != "super_admin":
             raise HTTPException(status_code=403, detail=f"Only a super admin can {verb} a paycheck")
+        from .waterfall import letters  # noqa: PLC0415
+        if letters(note) < 5:
+            raise HTTPException(status_code=422, detail=f"Say why you {verb} it (5+ letters)")
         pc = await get_or_404(db, "paychecks", pid, "Paycheck")
         if pc["status"] == "verified" and not pc.get("archived"):
             claim = await db[C["paychecks"]].update_one({"id": pid, "status": "verified"}, {
@@ -522,7 +525,7 @@ def build(db, get_user) -> APIRouter:
                 raise HTTPException(status_code=409, detail="Paycheck changed — reload and try again")
             await _reverse(pc, user, note)
         elif pc["status"] in EDITABLE:
-            await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"status": "voided", "voided_by": actor(user), "voided_at": now()},
+            await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]}, {"$set": {"status": "voided", "voided_by": actor(user), "voided_at": now()},
                                                              "$push": {"history": history_entry(user, pc["status"], "voided", f"Voided to {verb} · {note}")}})
         return pc
 
@@ -539,7 +542,8 @@ def build(db, get_user) -> APIRouter:
     async def unarchive_paycheck(pid: str, user=Depends(get_user)):
         if user.get("role") != "super_admin":
             raise HTTPException(status_code=403, detail="Only a super admin can restore a paycheck")
-        await get_or_404(db, "paychecks", pid, "Paycheck")
+        if not (await get_or_404(db, "paychecks", pid, "Paycheck")).get("archived"):
+            raise HTTPException(status_code=409, detail="That paycheck isn't archived")
         await db[C["paychecks"]].update_one({"id": pid}, {"$set": {"archived": False}, "$push": {"history": history_entry(user, "voided", "voided", "Restored from archive · stays voided")}})
         return await get_or_404(db, "paychecks", pid, "Paycheck")
 

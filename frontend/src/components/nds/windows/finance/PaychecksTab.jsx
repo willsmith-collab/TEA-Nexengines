@@ -190,7 +190,7 @@ function NoteConfirm({ note, setNote, busy, label, testid, onGo, onCancel }) {
   return <>
     <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why? e.g. duplicate of the Sep 27 check" data-testid={`${testid}-note`} className={`${field} flex-1 min-w-[200px] !py-1.5`} />
     <button type="button" disabled={busy || letters(note) < 5} onClick={onGo} data-testid={testid} className={btnRed}>{label}</button>
-    <button type="button" onClick={onCancel} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
+    <button type="button" onClick={onCancel} data-testid={`${testid}-cancel`} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
   </>;
 }
 

@@ -1402,3 +1402,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: SA "Hand out cash" on auto-logged (no_cash) verified paychecks: POST /fin/paychecks/{id}/hand-out-cash posts unplaced remainder to Cash in Hand + Petty Cash payroll_float. Typed employer paycheck on a Sat-Fri week with invoice pay → 409 (no bypass). Paycheck list sorted by pay week. Tested iteration_322.
 
 - 2026-06: Paycheck Intake "Missing from old portal" (SA): legacy invoice lines with no paycheck grouped by resident; type split → Add (pending via paychecks-owed/{line} entry), Hide via dismiss note, full paycheck list per resident with Hide voided. Tested iteration_323 (block-unmount bug fixed after).
+
+- 2026-06: SA paycheck Archive (void+reverse money, archived), Restore, Delete (reverse, audit snapshot, unlink invoice lines) — POST /fin/paychecks/{id}/archive|unarchive|delete. Paychecks tab hides voided by default + Archived view. Tested iteration_324.
