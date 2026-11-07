@@ -25,6 +25,7 @@ export default function FinPaycheckContent({ win }) {
     if (r) setSelected(r);
   }, [focusId, win?.payload?.nonce, state.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = useCallback(() => load(), [load]);
+  useEffect(() => { setEmpOverride({}); }, [state.data]);
   useEffect(() => { window.addEventListener("fin:paycheck-logged", refresh); return () => window.removeEventListener("fin:paycheck-logged", refresh); }, [refresh]);
   if (selected) return <FinPaycheckDetail resident={selected} onBack={() => { setSelected(null); load(); }} />;
   const all = (state.data?.residents || []).map((r) => (r.id in empOverride ? { ...r, employed: empOverride[r.id] } : r));

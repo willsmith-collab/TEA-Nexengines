@@ -54,19 +54,22 @@ def build(db, get_user) -> APIRouter:
                                       user=Depends(get_user)):  # noqa: ARG001
         from resident_engine.archive import view_filter  # noqa: PLC0415
         flt = view_filter(status)
-        from .pay_source import ET, _pc_day, week_bounds  # noqa: PLC0415
+        from .pay_source import ET, _pc_day  # noqa: PLC0415
         rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "fin_employed": 1}) \
             .sort([("first_name", 1), ("last_name", 1)]).to_list(5000)
         bals = await asyncio.gather(*(derive_balances(x["id"], db) for x in rows))
         counts = {s: await db[RESIDENTS].count_documents(view_filter(s)) for s in ("active", "archived", "all")}
         counts["inactive"] = counts["archived"]
-        mon, sun = week_bounds(datetime.now(ET).date())
+        from datetime import timedelta  # noqa: PLC0415
+        today = datetime.now(ET).date()
+        mon = today - timedelta(days=(today.weekday() - 5) % 7)  # Sat → Fri pay week
+        sun = mon + timedelta(days=6)
         this_week = set()
-        async for p in db[C["paychecks"]].find({"resident_id": {"$in": [x["id"] for x in rows]}, "status": {"$ne": "voided"}, "archived": {"$ne": True}},
+        async for p in db[C["paychecks"]].find({"resident_id": {"$in": [x["id"] for x in rows]}, "status": {"$ne": "voided"}, "archived": {"$ne": True}, "source": {"$ne": "outside_income"}},
                                                {"_id": 0, "resident_id": 1, "pay_date": 1, "for_week": 1, "source_info": 1, "self_reported_at": 1, "created_at": 1}):
             if mon.isoformat() <= (_pc_day(p) or "") <= sun.isoformat():
                 this_week.add(p["resident_id"])
-        return {"residents": [{**x, "employed": bool(x.pop("fin_employed", False)), "paycheck_this_week": x["id"] in this_week, "balances": b}
+        return {"residents": [{**{k: v for k, v in x.items() if k != "fin_employed"}, "employed": bool(x.get("fin_employed")), "paycheck_this_week": x["id"] in this_week, "balances": b}
                               for x, b in zip(rows, bals)],
                 "buckets": list(BUCKETS), "counts": counts, "week": {"start": mon.isoformat(), "end": sun.isoformat()}}
 

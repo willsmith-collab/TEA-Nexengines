@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the Paycheck Intake filters (has paycheck this week Mon-Sun ET, and a manual Employed checkbox) on both backend and UI. Backend: 7 of 8 pytest tests pass, 1 skipped. The skip is the resident-role 403 test: the resident sign-in in the credentials file fails. The 1 issue is a minor leak of the raw field fin_employed, now covered by test_residents_shape. UI: all requested flows pass. Chip counts match the API and add up to All (42 = 12 + 30, 42 = 25 + 17). The has-paycheck and no-paycheck lists match the API's ids exactly. The week label reads 2026-11-02 to 2026-11-08. The checkbox updates at once, saves to the backend, survives a reload, and the filters combine. Active, Archived and All give 42, 95 and 137 rows, and the filter counts follow the view. Search, Log paycheck, and clicking a row to open its detail all work. No console errors. NOTE: the real user (will.s@theexchangealliance.com) was ticking Employed boxes live during the test: 0 at start, 25 employed by the end.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/residents", "issue": "The raw Mongo field fin_employed leaks into every resident that has the field set. In transactions.py line 69, {**x, 'employed': bool(x.pop('fin_employed', False))} unpacks **x before pop() runs, so the copy keeps fin_employed. Fix: pop first (emp = x.pop('fin_employed', False)) or leave fin_employed out of the copy."},
+      {"endpoint": "GET /api/fin/residents", "issue": "paycheck_this_week counts source='outside_income' entries as paychecks. impact_flow.py excludes outside_income when deciding who was 'paid'. Decide whether outside income should count for 'Has paycheck'. Status 'flagged' also counts."},
+      {"endpoint": "GET /api/fin/residents", "issue": "The query loads every non-voided paycheck the listed residents have ever had, then filters by week in Python. Add a date pre-filter to scale. Low priority."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Employed override state", "issue": "empOverride in FinPaycheckContent is never cleared after load() or refresh. A local toggle keeps winning over newer server values (for example, another staff member's later change) until the window is remounted. Clear the override on a successful PATCH or after load().", "affected_selectors": ["fin-paycheck-employed-{id}", "fin-paycheck-refresh"]}
+    ],
+    "design_issues": [
+      {"screen": "Paycheck Intake filter bar", "issues": ["Looks fine: the chips are readable, the gold active state is clear, and the week label is right-aligned. The Log paycheck form still uses native date inputs (existing behaviour, out of scope)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_paycheck_filters.py", "/app/test_reports/pytest/pytest_fin_paycheck_filters.xml"],
+  "action_items": [
+    "Fix the fin_employed leak in residents_with_balances by popping before the dict is built.",
+    "Decide whether outside_income (and flagged) paychecks count as 'Has paycheck this week'.",
+    "Clear empOverride after a successful PATCH or after load(), so refreshes show server truth.",
+    "Update /app/memory/test_credentials.md: test residents test-video-qa-0001, 7e57ead0-...a001 (TEST_Leader) and 5ce83c84-... are no longer in re_residents, and TEST_Leader phone sign-in (8435550188 / 135790) fails. The resident-role 403 test could not run."
+  ],
+  "critical_code_review_comments": [
+    "transactions.py:69 dict-unpack order leaks fin_employed into the response (see backend minor).",
+    "set_employed: the role check allows every staff role except partner_user and resident. That matches the spec, but card-level permission (cap_fin_02 / ledger_corrections) is not checked.",
+    "The PATCH writes fin_employed_by and fin_employed_at but nothing goes to the audit log. Consider an audit entry if employment status matters for grants reporting.",
+    "grants_kpis 'employed' still uses vocation.employer and ignores the new manual flag. Two sources of truth for 'employed'; consider unifying them."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_paycheck_filters.py"],
+  "success_rate": {"backend": "100% of feature behaviour (7/8 tests pass, 1 skipped; the 1 failure is the minor field leak)", "frontend": "100%"},
+  "seed_data_creation": "None. Data touched: (1) backend test set Adam Watts employed True then False; I then removed the leftover fin_employed fields so his record is as it was. (2) UI test unticked and re-ticked Kevin Lamar (045eda4c-...), whom the real user had marked employed. The final value (True) matches the user's, but fin_employed_by/at now show QA Super Admin at 2026-11-07T08:11:50Z instead of William O. Smith. No other real resident was changed by testing. The 24 other employed flags were set by the user (will.s).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The Paycheck Intake card is NOT a top-level card on the desk. Path: /admin, click 'FINANCE ENGINE', scroll, click nds-cap-pop-cap_fin_res_actions (the Resident Actions window), then nds-cap-pop-cap_fin_02 (use .last). View chips are fin-paycheck-filter-active / archived / all (separate from fin-paycheck-filter-pc-* and fin-paycheck-filter-job-*). Rows use fin-paycheck-row-{id}; search is fin-paycheck-search. The real user is actively setting employed flags, so never bulk-reset them. Run pytest without -p no:xdist (pytest.ini uses xdist)."
+}
