@@ -23,7 +23,7 @@ export default function PaycheckReviewContent() {
     return finApi.get("/paychecks", { status: "flagged" }).then((d) => setRows(d.paychecks)).catch((e) => setError(finErr(e)));
   };
   const { openWindow } = useFloatingWindows();
-  const logFor = (rid) => openWindow("fin_paycheck_form", rid ? { title: `Log paycheck · ${names[rid] || "Resident"}`, residentId: rid } : { title: "Log paycheck" });
+  const logFor = (rid) => openWindow("fin_paychecks", rid ? { title: "Paycheck Intake", residentId: rid, nonce: Date.now() } : { title: "Paycheck Intake" });
   useEffect(() => {
     window.addEventListener("fin:paycheck-logged", load);
     return () => window.removeEventListener("fin:paycheck-logged", load);

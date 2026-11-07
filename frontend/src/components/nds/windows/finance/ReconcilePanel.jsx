@@ -49,8 +49,8 @@ export default function ReconcilePanel({ residentId, onChanged }) {
         <ul className="divide-y divide-white/10">{d.duplicates.map((x) => <PaycheckRow key={x.extra.id} pc={x.extra} onChanged={changed} inCampus />)}</ul></Sec>}
       {d.pending.length > 0 && <Sec title={`Waiting for verification · ${d.pending.length}`} testid="reconcile-pending">
         <ul className="divide-y divide-white/10">{d.pending.map((p) => <PaycheckRow key={p.id} pc={p} onChanged={changed} inCampus />)}</ul></Sec>}
-      {gross < 0 && <Sec title={`Gross is ${money(-gross)} short — add the missing old-portal paycheck(s)`} testid="reconcile-missing">
-        <StaffLogPaycheck residentId={residentId} backfill label="Log missing paycheck" onDone={changed} /></Sec>}
+      {gross < 0 && <Sec title={`Gross is ${money(-gross)} short — add the missing paycheck(s) in Paycheck Intake`} testid="reconcile-missing">
+        <p className="text-[11px] text-nex-muted">Paychecks are logged only from the Paycheck Intake card. Go back to the week there and log it.</p></Sec>}
       <Sec title={`Paychecks in the comparison · ${d.count} — edit a split if rent or PACT Fee is off`} testid="reconcile-all">
         <button type="button" onClick={() => setShowAll(!showAll)} data-testid="reconcile-all-toggle" className="text-nex-silver underline underline-offset-2">{showAll ? "Hide" : "Show"} paychecks</button>
         {showAll && <ul className="divide-y divide-white/10">{d.paychecks.map((p) => <PaycheckRow key={p.id} pc={p} onChanged={changed} inCampus />)}</ul>}

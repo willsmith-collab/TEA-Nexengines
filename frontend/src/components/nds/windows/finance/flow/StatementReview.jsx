@@ -27,7 +27,7 @@ function Values({ it }) {
   );
 }
 
-const addable = (it) => it.state === "pdf_only" && (it.type !== "paycheck" || it.pdf?.gross !== undefined);
+const addable = (it) => it.state === "pdf_only" && it.type !== "paycheck";
 
 
 /** Run one action on many selected lines; reports what worked. */

@@ -852,6 +852,8 @@ def build(db, get_user) -> APIRouter:
         it = next((z for z in (await compare(db, st))["items"] if z["key"] == body.key), None)
         if not it:
             raise HTTPException(status_code=404, detail="That line changed — reload the review")
+        if body.action == "add" and it.get("type") == "paycheck":
+            raise HTTPException(status_code=410, detail="Paychecks are logged only from the Paycheck Intake card")
         if body.action == "add" and it["state"] == "pdf_only" and body.allocations:
             if it["type"] not in ("paycheck", "move"):
                 raise HTTPException(status_code=422, detail="Only paychecks and resident money can be split between residents")

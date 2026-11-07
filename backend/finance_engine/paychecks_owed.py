@@ -6,13 +6,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from .common import C, ENGINE, RESIDENTS, actor, history_entry, new_id, now, post_row, require_note
-from .paychecks import SOURCES, SPLIT_BUCKET, Split, _balanced
+from .paychecks import ONLY_INTAKE, SOURCES, SPLIT_BUCKET, Split, _balanced, require_intake
 
 RENT, CM = 175.0, 125.0
 
 
 class CreateIn(BaseModel):
     split: Optional[Split] = None
+    entry: Optional[str] = None
 
 
 class AllIn(BaseModel):
@@ -161,11 +162,13 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("/{line_id}", status_code=201)
     async def create_one(line_id: str, body: Optional[CreateIn] = None, user=Depends(get_user)):
+        require_intake(body.entry if body else None, user)
         split = {k: round(v, 2) for k, v in body.split.model_dump().items()} if body and body.split else None
         return await _make(line_id, split, user)
 
     @r.post("/bulk/create-all", status_code=201)
-    async def create_all(body: AllIn, user=Depends(get_user)):
+    async def create_all(body: AllIn, user=Depends(get_user)):  # noqa: ARG001
+        raise HTTPException(status_code=410, detail=ONLY_INTAKE)
         made, skipped = [], []
         for lid in dict.fromkeys(body.line_ids):
             try:

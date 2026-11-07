@@ -162,6 +162,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("/portal/resident/financials/paychecks", status_code=201)
     async def report_paycheck(body: PaycheckAppIn, token: Optional[str] = None):
+        raise HTTPException(status_code=410, detail="Paychecks are logged by staff in Paycheck Intake")
         res = await money_resident(token)
         if body.line_id:
             doc = await _from_invoice(res, body)

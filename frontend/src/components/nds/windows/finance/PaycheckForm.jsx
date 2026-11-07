@@ -17,9 +17,30 @@ const blank = () => ({ pay_period_start: today(), pay_period_end: today(), emplo
 
 const RENT_KEYS = { rent: 1, case_management: 1 };
 
+const fromLine = (x, iv) => ({ ...x, source: "employer_paycheck", gross_amount: String(iv.amount), employer: iv.vendor_name,
+  pay_period_start: iv.period_start || x.pay_period_start, pay_period_end: iv.period_end || x.pay_period_end,
+  split: { ...x.split, ...Object.fromEntries(Object.entries(iv.split || {}).map(([k, v]) => [k, v ? String(v) : ""])) } });
+
+function InvoicePicker({ invoices, line, onPick, onClear }) {
+  return (
+    <div data-testid="fin-paycheck-form-invoices" className="flex flex-wrap items-center gap-1.5">
+      <span className="nds-label-dim text-[9px]">This week's invoice pay · tap one to log it</span>
+      {invoices.map((iv) => (
+        <button key={iv.line_id} type="button" disabled={iv.logged} data-testid={`fin-paycheck-form-invoice-${iv.line_id}`} onClick={() => onPick(iv)}
+          className={`font-mono text-[10px] px-2 py-1 border rounded-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${line?.line_id === iv.line_id ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
+          {iv.invoice_number} · {iv.pay_date} · {money(iv.amount)}{iv.logged ? " · logged" : ""}
+        </button>
+      ))}
+      {line && <button type="button" onClick={onClear} data-testid="fin-paycheck-form-invoice-clear" className="font-mono text-[10px] text-nex-muted underline">Not from an invoice</button>}
+    </div>
+  );
+}
+
 export default function PaycheckForm({ residentId, prefill, invoices = [], onDone, onCancel }) {
-  const [f, setF] = useState(() => ({ ...blank(), ...(prefill || {}) }));
-  const [picked, setPicked] = useState(null);
+  const open = invoices.filter((x) => !x.logged);
+  const first = invoices.length === 1 && open.length === 1 ? open[0] : null;
+  const [line, setLine] = useState(first);
+  const [f, setF] = useState(() => { const x = { ...blank(), ...(prefill || {}) }; return first ? fromLine(x, first) : x; });
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState({});
   const autoSplit = (x) => {
@@ -31,6 +52,8 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
   };
   const set = (k) => (e) => { const v = e.target.value; setF((x) => (k === "gross_amount" || k === "source" ? autoSplit({ ...x, [k]: v }) : { ...x, [k]: v })); };
   const setSplit = (k) => (e) => { const v = e.target.value; if (k in RENT_KEYS) setTouched((t) => ({ ...t, [k]: true })); setF((x) => ({ ...x, split: { ...x.split, [k]: v } })); };
+  const pick = (iv) => { setLine(iv); setF((x) => fromLine(x, iv)); };
+  const clear = () => { setLine(null); setF({ ...blank(), ...(prefill || {}) }); };
   const gross = Number(f.gross_amount) || 0;
   const outside = f.source === "outside_income";
   const total = Object.values(f.split).reduce((a, v) => a + (Number(v) || 0), 0);
@@ -40,41 +63,33 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
     e.preventDefault();
     setBusy(true);
     try {
-      const pc = await finApi.post("/paychecks", { ...f, resident_id: residentId, gross_amount: Number(f.gross_amount),
-        split: Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0])) });
-      toast.success("Paycheck submitted for verification");
+      const split = Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0]));
+      const pc = line ? await finApi.post(`/paychecks-owed/${line.line_id}`, { entry: "paycheck_intake", split })
+        : await finApi.post("/paychecks", { ...f, entry: "paycheck_intake", resident_id: residentId, gross_amount: Number(f.gross_amount), split });
+      toast.success(line ? `Invoice ${line.invoice_number} pay logged · waiting for verification` : "Paycheck submitted for verification");
       if (pc.notice) toast.info(pc.notice, { id: "pc-invoice-pending" });
       onDone();
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
+  const ro = !!line;
 
   return (
     <form onSubmit={submit} data-testid="fin-paycheck-form" className="p-4 border border-nex-gold/30 rounded-sm space-y-3 bg-white/[0.02]">
-      {invoices.length > 1 && (
-        <div data-testid="fin-paycheck-form-invoices" className="flex flex-wrap items-center gap-1.5">
-          <span className="nds-label-dim text-[9px]">This week's invoices · tap one to fill pay</span>
-          {invoices.map((iv) => (
-            <button key={iv.invoice_id} type="button" data-testid={`fin-paycheck-form-invoice-${iv.invoice_id}`}
-              onClick={() => { setPicked(iv.invoice_id); setF((x) => autoSplit({ ...x, gross_amount: String(iv.amount), employer: iv.vendor_name })); }}
-              className={`font-mono text-[10px] px-2 py-1 border rounded-sm transition-colors ${picked === iv.invoice_id ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
-              {iv.invoice_number} · {iv.pay_date} · {money(iv.amount)}
-            </button>
-          ))}
-        </div>
-      )}
+      {invoices.length > 0 && <InvoicePicker invoices={invoices} line={line} onPick={pick} onClear={clear} />}
+      {line && <p data-testid="fin-paycheck-form-from-invoice" className="font-mono text-[10px] text-sky-300">From invoice {line.invoice_number} · {line.vendor_name} · pay and dates come from the invoice</p>}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         <label className="space-y-1"><span className="nds-label-dim text-[9px]">Period start</span>
-          <input type="date" required value={f.pay_period_start} onChange={set("pay_period_start")} data-testid="fin-paycheck-form-start" className={`${field} w-full`} /></label>
+          <input type="date" required readOnly={ro} value={f.pay_period_start} onChange={set("pay_period_start")} data-testid="fin-paycheck-form-start" className={`${field} w-full`} /></label>
         <label className="space-y-1"><span className="nds-label-dim text-[9px]">Period end</span>
-          <input type="date" required value={f.pay_period_end} onChange={set("pay_period_end")} data-testid="fin-paycheck-form-end" className={`${field} w-full`} /></label>
+          <input type="date" required readOnly={ro} value={f.pay_period_end} onChange={set("pay_period_end")} data-testid="fin-paycheck-form-end" className={`${field} w-full`} /></label>
         <label className="space-y-1"><span className="nds-label-dim text-[9px]">Source</span>
-          <select value={f.source} onChange={set("source")} data-testid="fin-paycheck-form-source" className={`${field} w-full`}>
+          <select disabled={ro} value={f.source} onChange={set("source")} data-testid="fin-paycheck-form-source" className={`${field} w-full`}>
             <option value="employer_paycheck">Employer paycheck</option><option value="outside_income">Outside income</option>
           </select></label>
         <label className="space-y-1"><span className="nds-label-dim text-[9px]">Gross amount</span>
-          <input type="number" min="0.01" step="0.01" required value={f.gross_amount} onChange={set("gross_amount")} data-testid="fin-paycheck-form-gross" className={`${field} w-full`} /></label>
+          <input type="number" min="0.01" step="0.01" required readOnly={ro} value={f.gross_amount} onChange={set("gross_amount")} data-testid="fin-paycheck-form-gross" className={`${field} w-full`} /></label>
       </div>
-      <input value={f.employer} onChange={set("employer")} placeholder="Employer" data-testid="fin-paycheck-form-employer" className={`${field} w-full`} />
+      <input readOnly={ro} value={f.employer} onChange={set("employer")} placeholder="Employer" data-testid="fin-paycheck-form-employer" className={`${field} w-full`} />
       {outside && (
         <div data-testid="fin-paycheck-form-split-rule" className="font-mono text-[10px] text-nex-gold/90">
           Standard split: 35% Rent · 35% PACT Fee · 30% resident — $175 Rent + $125 PACT Fee from ${FLOOR} gross; below that, 35% each. Edit if needed.

@@ -181,7 +181,6 @@ export default function MoneyTab({ token }) {
   if (!s) return <p className="text-white/50 text-sm">Loading your money…</p>;
   const close = () => setScreen(null);
   const SCREENS = {
-    paycheck: ["Log paycheck", <LogPaycheck api={api} onDone={() => { load(); close(); }} />],
     withdraw: ["Savings & withdrawals", <Withdraw api={api} savings={s.sv} onDone={load} />],
     expense: ["Expenses", <Expenses api={api} d={s.x} onDone={load} />],
     paychecks: ["My paychecks", <PaycheckHistory rows={s.p} />],
@@ -192,7 +191,6 @@ export default function MoneyTab({ token }) {
       {review?.staff_view && <p data-testid="money-review-staff-note" className="text-[11px] px-3 py-2 rounded-lg bg-amber-400/15 text-amber-200 border border-amber-300/30">Staff view · Financial Review is on, so the resident sees a holding message here.</p>}
       <Balances d={s.o} />
       <div className="grid grid-cols-2 gap-2">
-        <Tile icon={Banknote} label="Log paycheck" sub="Put every dollar where it goes" accent onClick={() => setScreen("paycheck")} testid="money-tile-paycheck" />
         <Tile icon={PiggyBank} label="Savings" sub={`${money(s.sv.available)} available`} onClick={() => setScreen("withdraw")} testid="money-tile-withdraw" />
         <Tile icon={Receipt} label="Expenses" sub={`${money(s.x.this_month_total)} this month`} onClick={() => setScreen("expense")} testid="money-tile-expense" />
         <Tile icon={History} label="My paychecks" sub={pending ? `${pending} waiting for staff` : `${s.p.length} logged`} onClick={() => setScreen("paychecks")} testid="money-tile-paychecks" />

@@ -35,7 +35,7 @@ export function FixWeek({ rid, w, weeks, name, onDone, label = "Fix this week", 
   const [step, setStep] = useState("pay");
   const [wk, setWk] = useState(w.week_ending);
   const saved = useRef(false);
-  if (!sa || !w.due) return null;
+  if (!sa || !w.due || first !== "move") return null;  // paychecks and week fixes live in Paycheck Intake; only Move money stays here
   const x = weeks.find((y) => y.week_ending === wk);
   const refresh = () => { onDone?.(); window.dispatchEvent(new CustomEvent("fin:money-changed")); window.dispatchEvent(new CustomEvent("fin:paycheck-logged")); };
   const close = () => { setOpen(false); if (saved.current) refresh(); saved.current = false; };

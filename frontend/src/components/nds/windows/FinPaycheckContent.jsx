@@ -45,7 +45,7 @@ export default function FinPaycheckContent({ win }) {
               <div className="flex items-center gap-3">
               <EmployedBox resident={r} onChanged={onEmployed} />
               <button type="button" data-testid={`fin-paycheck-log-${r.id}`}
-                onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${wk.current ? "" : ` · week ${wk.start} → ${wk.end}`}`, residentId: r.id, prefill: weekPrefill(wk, r), invoices: r.week_invoices || [] })}
+                onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${wk.current ? "" : ` · week ${wk.start} → ${wk.end}`}`, residentId: r.id, prefill: weekPrefill(wk), invoices: r.week_invoices || [] })}
                 aria-label="Log paycheck" title="Log paycheck"
                 className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10"><Plus className="h-3.5 w-3.5" /><span className="hidden sm:inline">Log paycheck</span></button>
               </div>

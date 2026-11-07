@@ -66,6 +66,33 @@ def _note(s: str) -> str:
     return s
 
 
+async def release(db, lk: dict, who: dict, note: str) -> None:
+    """Unlock one hand-locked week: void its corrections so the week goes back to what its paychecks say."""
+    from .dues import FIXES  # noqa: PLC0415
+    from .week_loc import _void  # noqa: PLC0415
+    for tid in lk.get("txn_ids") or []:
+        t = await db[C["transactions"]].find_one({"id": tid}, {"_id": 0})
+        if t and not t.get("voided"):
+            await _void(db, t, f"Week unlocked · {note}")
+    ts = now()
+    await db[LOCKS].update_one({"id": lk["id"]}, {"$set": {"active": False, "unlocked_by": who, "unlocked_at": ts, "unlock_note": note}})
+    await db[FIXES].insert_one({"id": str(uuid.uuid4()), "resident_id": lk["resident_id"], "action": "unlock", "week": lk["week"], "lock_id": lk["id"], "note": note, "by": who, "at": ts})
+    await db.fin_audit_log.insert_one({"id": str(uuid.uuid4()), "action": "week_lock_released", "by": who, "at": ts, "resident_id": lk["resident_id"], "week": lk["week"], "lock_id": lk["id"], "note": note})
+
+
+async def release_all(db) -> None:
+    """One time: Paycheck Intake is the only source — every hand-locked week is unlocked."""
+    key = "week_locks_release_v1"
+    if await db.sys_migrations.find_one({"key": key}):
+        return
+    await db.sys_migrations.insert_one({"key": key, "started_at": now()})
+    sysu, n = {"id": None, "name": "System · Paycheck Intake is the only source", "role": "super_admin"}, 0
+    for lk in await locks_for(db):
+        await release(db, lk, sysu, "All hand-fixed weeks released — paychecks from Paycheck Intake decide every week")
+        n += 1
+    await db.sys_migrations.update_one({"key": key}, {"$set": {"released": n, "done_at": now()}})
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/flow/dues", tags=["finance-flow"])
     from .dues import FIXES, weeks_for  # noqa: PLC0415
@@ -86,6 +113,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("/{rid}/lock")
     async def lock(rid: str, body: LockIn, user=Depends(get_user)):
+        raise HTTPException(status_code=410, detail="Fix this week was removed — log or fix the paycheck for that week in Paycheck Intake")
         require_super(user, "correct a week")
         note, wk = _note(body.note), body.week
         bad = [k for k in body.values if k not in FIELDS]
@@ -143,15 +171,8 @@ def build(db, get_user) -> APIRouter:
         if not lk:
             raise HTTPException(status_code=404, detail="This week isn't locked")
         b0, _ = await _row(rid, wk)
-        for tid in lk.get("txn_ids") or []:
-            t = await db[C["transactions"]].find_one({"id": tid}, {"_id": 0})
-            if t and not t.get("voided"):
-                await _void(db, t, f"Week unlocked · {note}")
-        who, ts = actor(user), now()
-        await db[LOCKS].update_one({"id": lk["id"]}, {"$set": {"active": False, "unlocked_by": who, "unlocked_at": ts, "unlock_note": note}})
+        await release(db, lk, actor(user), note)
         b1 = await weeks_for(db, rid)
-        await db[FIXES].insert_one({"id": str(uuid.uuid4()), "resident_id": rid, "action": "unlock", "week": wk, "lock_id": lk["id"], "note": note, "by": who, "at": ts,
-                                    "before": _snap(b0, wk), "after": _snap(b1, wk)})
         return {"ok": True, "board": b1}
 
     return r

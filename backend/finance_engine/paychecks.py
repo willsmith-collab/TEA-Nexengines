@@ -14,6 +14,14 @@ SPLIT_KEYS = ("tithe", "rent", "case_management", "savings", "loan", "checking")
 SPLIT_BUCKET = {"rent": "escrow", "case_management": "program_fee", "savings": "savings", "loan": "loan", "checking": "checking"}
 STATUSES = {"pending_verification", "verified", "flagged", "voided"}
 EDITABLE = ("pending_verification", "flagged")
+INTAKE = "paycheck_intake"
+ONLY_INTAKE = "Paychecks are logged only from the Paycheck Intake card"
+
+
+def require_intake(entry: Optional[str], user: dict) -> None:
+    """Paycheck Intake is the one place a paycheck can be created."""
+    if entry != INTAKE or user.get("role") in ("resident", "partner_user"):
+        raise HTTPException(status_code=403, detail=ONLY_INTAKE)
 
 
 class Split(BaseModel):
@@ -41,6 +49,7 @@ class PaycheckIn(BaseModel):
     override_reason: Optional[str] = None  # super admin only: log a self-log on an unpaid invoice week, or a split out of payment order
     order_note: Optional[str] = None  # staff reason (5+ letters) when the split skips the payment order
     client_token: Optional[str] = None  # one save = one paycheck (double-click guard)
+    entry: Optional[str] = None  # must be 'paycheck_intake'
     no_cash: bool = False  # super admin: historical correction — updates the resident's ledger only, never the bank or petty cash
 
 
@@ -174,6 +183,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("", status_code=201)
     async def submit_paycheck(body: PaycheckIn, user=Depends(get_user)):
+        require_intake(body.entry, user)
         if body.source not in SOURCES:
             raise HTTPException(status_code=422, detail=f"source must be one of {sorted(SOURCES)}")
         if body.pay_period_start > body.pay_period_end:
@@ -205,8 +215,12 @@ def build(db, get_user) -> APIRouter:
                 raise HTTPException(status_code=422, detail="for_week must be a date") from None
             if wk != _fri(wk):
                 raise HTTPException(status_code=422, detail="for_week must be a week-ending Friday")
-            if await db["fin_dues_week_locks"].find_one({"resident_id": body.resident_id, "week": wk.isoformat(), "active": True}, {"_id": 1}):
-                raise HTTPException(status_code=409, detail="That week was manually corrected and is locked — unlock it first, or type the paycheck into Correct this week")
+            lk = await db["fin_dues_week_locks"].find_one({"resident_id": body.resident_id, "week": wk.isoformat(), "active": True}, {"_id": 0})
+            if lk:
+                if user.get("role") != "super_admin":
+                    raise HTTPException(status_code=409, detail="That week was hand-locked — only a Super Admin can log a paycheck on it")
+                from .week_locks import release  # noqa: PLC0415
+                await release(db, lk, actor(user), "Paycheck logged from Paycheck Intake — the paycheck now decides this week")
             seen = arrived_at(wk)
         doc = {"id": new_id(), **body.model_dump(), "gross_amount": round(body.gross_amount, 2), "split": split,
                "self_reported_at": seen, "self_reported_by": actor(user), "verified_by": None, "verified_at": None,

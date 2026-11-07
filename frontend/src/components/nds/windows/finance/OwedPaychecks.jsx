@@ -36,7 +36,6 @@ function OwedRow({ o, onDone }) {
         <button type="button" onClick={() => setDismiss(null)} className="font-mono text-[10px] uppercase text-nex-muted">Cancel</button>
       </div>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy || left !== 0} onClick={create} data-testid={`owed-create-${o.line_id}`} className={btnGold}>{busy ? "Creating…" : "Create paycheck"}</button>
         <button type="button" onClick={() => setSplit(split ? null : { ...o.split })} data-testid={`owed-edit-split-${o.line_id}`} className="px-3 py-1.5 border border-white/15 rounded-sm font-mono text-[10px] uppercase tracking-[0.14em] text-nex-silver">{split ? "Use default split" : "Edit split"}</button>
         {dismiss === null && <button type="button" onClick={() => setDismiss("")} data-testid={`owed-dismiss-${o.line_id}`} className="px-3 py-1.5 border border-white/15 rounded-sm font-mono text-[10px] uppercase tracking-[0.14em] text-nex-muted">Already paid</button>}
       </div>
@@ -56,9 +55,8 @@ export function OwedPaychecks({ data, reload }) {
     <div className="space-y-2" data-testid="owed-paychecks">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-nex-silver" data-testid="owed-summary">{data.count} paychecks owed · {money(data.total)}</span>
-        {data.count > 0 && <button type="button" disabled={busy} onClick={all} data-testid="owed-create-all" className={`${btnGold} ml-auto inline-flex items-center gap-1.5`}><CheckCheck className="h-3 w-3" /> {busy ? "Creating…" : "Create all"}</button>}
       </div>
-      <p className="text-[11px] text-nex-muted">From each vendor invoice's resident pay. Default split: Rent $175, PACT Fee $125, the rest Cash in Hand. New paychecks wait for verification before anything posts to the ledger.</p>
+      <p className="text-[11px] text-nex-muted" data-testid="owed-intake-note">From each vendor invoice's resident pay. Log these in Paycheck Intake: go to the invoice's pay week on the resident's row and tap Log paycheck.</p>
       {data.count ? <ul className="divide-y divide-white/10">{data.owed.map((o) => <OwedRow key={o.line_id} o={o} onDone={reload} />)}</ul>
         : <p className="text-sm text-nex-muted" data-testid="owed-empty">Every invoice line has a paycheck.</p>}
     </div>

@@ -85,16 +85,18 @@ def build(db, get_user) -> APIRouter:
         invs = {i["id"]: i async for i in db[C["invoices"]].find({"status": {"$ne": "voided"}, "archived": {"$ne": True}, "pay_date": {"$gte": ws, "$lte": we}},
                                                                 {"_id": 0, "id": 1, "invoice_number": 1, "vendor_id": 1, "pay_date": 1, "status": 1})}
         vendors = {v["id"]: v["name"] async for v in db[C["vendors"]].find({"id": {"$in": list({i["vendor_id"] for i in invs.values()})}}, {"_id": 0, "id": 1, "name": 1})}
-        inv_by = {}
-        async for ln in db[C["invoice_lines"]].find({"invoice_id": {"$in": list(invs)}, "resident_id": {"$in": rids}},
-                                                    {"_id": 0, "invoice_id": 1, "resident_id": 1, "line_pay": 1, "line_total": 1}):
-            i = invs[ln["invoice_id"]]
-            cur = inv_by.setdefault((ln["resident_id"], i["id"]), {"invoice_id": i["id"], "invoice_number": i["invoice_number"], "vendor_name": vendors.get(i["vendor_id"], ""),
-                                                                    "pay_date": i["pay_date"], "status": i["status"], "amount": 0})
-            cur["amount"] = round(cur["amount"] + (ln["line_pay"] if ln.get("line_pay") is not None else (ln.get("line_total") or 0)), 2)
+        from .paychecks_owed import owed_rows  # noqa: PLC0415
+        owed = {o["line_id"]: o for o in await owed_rows(db, rids)}
         week_inv = {}
-        for (rid, _), v in inv_by.items():
-            week_inv.setdefault(rid, []).append(v)
+        async for ln in db[C["invoice_lines"]].find({"invoice_id": {"$in": list(invs)}, "resident_id": {"$in": rids}},
+                                                    {"_id": 0, "id": 1, "invoice_id": 1, "resident_id": 1, "line_pay": 1, "line_total": 1}):
+            i = invs[ln["invoice_id"]]
+            o = owed.get(ln["id"])
+            week_inv.setdefault(ln["resident_id"], []).append({
+                "line_id": ln["id"], "invoice_id": i["id"], "invoice_number": i["invoice_number"], "vendor_name": vendors.get(i["vendor_id"], ""),
+                "pay_date": i["pay_date"], "status": i["status"], "logged": o is None, "split": o["split"] if o else None,
+                "period_start": o["period_start"] if o else None, "period_end": o["period_end"] if o else None,
+                "amount": round(ln["line_pay"] if ln.get("line_pay") is not None else (ln.get("line_total") or 0), 2)})
         for v in week_inv.values():
             v.sort(key=lambda x: x["pay_date"])
         return {"residents": [{**{k: v for k, v in x.items() if k != "fin_employed"}, "employed": bool(x.get("fin_employed")), "paycheck_this_week": x["id"] in this_week,

@@ -241,7 +241,6 @@ export function DuesResident({ rid, quiet, params, focus }) {
   return (
     <div className="space-y-4" data-testid="flow-dues-resident">
       {!quiet && <div className="flex flex-wrap items-start gap-3" data-testid="flow-duesr-actions">
-        <StaffLogPaycheck residentId={rid} label="Log paycheck" where="from the Finance Report" onDone={refresh} />
         {canMove && bal.data && <MoveMoney residentId={rid} balances={bal.data.balances} onDone={refresh} />}
         <PanelBtn onClick={() => setPanel(true)} testid="flow-duesr-open-panel" label="Full Financial page · pay history & ledger fixes" />
         <ResidentMoneyPanel rid={rid} name={d.name} open={panel} onClose={() => { setPanel(false); refresh(); }} />
@@ -253,7 +252,6 @@ export function DuesResident({ rid, quiet, params, focus }) {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         {d.weeks_detail.find((x) => x.due) && <>
-          <FixWeek rid={rid} w={d.weeks_detail.find((x) => x.due)} weeks={d.weeks_detail} name={d.name} onDone={refresh} label="Log paycheck" first="pay" testid="flow-duesr-log-paycheck" />
           <FixWeek rid={rid} w={d.weeks_detail.find((x) => x.due)} weeks={d.weeks_detail} name={d.name} onDone={refresh} label="Move money" first="move" testid="flow-duesr-move-money" /></>}
         <PlacementPanel rid={rid} weeks={d.weeks_detail} onDone={refresh} />
       </div>

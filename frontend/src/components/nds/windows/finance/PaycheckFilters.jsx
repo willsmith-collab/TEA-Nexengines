@@ -14,11 +14,7 @@ export const matchFilters = (r, f) => (f.pc === "all" || r.paycheck_this_week ==
 const shift = (iso, days) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 
 /** Log-paycheck defaults for the picked week: Sat→Fri dates, the week's invoice pay, and (past weeks) the week it counts in. */
-export const weekPrefill = (wk, r) => {
-  const ivs = r.week_invoices || [];
-  return { pay_period_start: wk.start, pay_period_end: wk.end, ...(wk.current ? {} : { for_week: wk.end }),
-    ...(ivs.length === 1 ? { gross_amount: String(ivs[0].amount), employer: ivs[0].vendor_name } : {}) };
-};
+export const weekPrefill = (wk) => ({ pay_period_start: wk.start, pay_period_end: wk.end, ...(wk.current ? {} : { for_week: wk.end }) });
 
 export function WeekInvoiceChip({ resident: r }) {
   const ivs = r.week_invoices || [];
