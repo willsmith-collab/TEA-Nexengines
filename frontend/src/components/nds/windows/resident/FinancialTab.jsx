@@ -253,7 +253,7 @@ export default function FinancialTab({ resident, focus }) {
         {BUCKETS.map(([k, l]) => <BalanceTile key={k} k={k} label={l} v={k === "loan" && d.locTotal != null ? -d.locTotal : d.balances[k]} />)}
       </div>
       {d.boxDetail && <p data-testid="financial-box-detail" className="text-[11px] text-nex-muted -mt-3">
-        From {d.boxDetail.paychecks} approved paycheck{d.boxDetail.paychecks === 1 ? "" : "s"} only. Line of Credit = {money(d.boxDetail.uncovered)} for {d.boxDetail.uncovered_weeks} of {d.boxDetail.stay_weeks} stay weeks that paychecks didn't fully cover ($300 a week)
+        From {d.boxDetail.paychecks} approved paycheck{d.boxDetail.paychecks === 1 ? "" : "s"} only. Line of Credit = {money(d.boxDetail.charged)} charged ({d.boxDetail.stay_weeks} stay weeks{d.boxDetail.waived_weeks ? `, ${d.boxDetail.waived_weeks} waived` : ""}) − {money(d.boxDetail.paid_rent_cm)} Rent + PACT Fee paid = {money(d.boxDetail.uncovered)} not covered
         {d.boxDetail.borrowed ? ` + ${money(d.boxDetail.borrowed)} borrowed or paid for them` : ""}{d.boxDetail.repaid ? ` − ${money(d.boxDetail.repaid)} paid back` : ""}.
         {d.boxDetail.withdrawn_cash || d.boxDetail.withdrawn_savings ? ` Withdrawals taken out: cash ${money(d.boxDetail.withdrawn_cash)}, savings ${money(d.boxDetail.withdrawn_savings)}.` : ""}
       </p>}
