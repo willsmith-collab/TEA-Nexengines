@@ -252,7 +252,7 @@ export function DuesResident({ rid, quiet, params, focus }) {
       </div>
       <div className="flex flex-wrap items-center gap-3">
         {d.weeks_detail.find((x) => x.due) && <>
-          <FixWeek rid={rid} w={d.weeks_detail.find((x) => x.due)} weeks={d.weeks_detail} name={d.name} onDone={refresh} label="Move money" first="move" testid="flow-duesr-move-money" /></>}
+          <FixWeek rid={rid} w={d.weeks_detail.find((x) => x.due)} weeks={d.weeks_detail} name={d.name} onDone={refresh} label="Move between weeks" first="move" testid="flow-duesr-move-money" /></>}
         <PlacementPanel rid={rid} weeks={d.weeks_detail} onDone={refresh} />
       </div>
       <div className={`grid gap-2 ${quiet ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>{d.weeks_detail.map((w) => <WeekCard key={w.week_ending} w={w} busy={busy} onDefer={onDefer} onDone={refresh} rid={rid} weeks={d.weeks_detail} name={d.name} focus={focus} />)}</div>

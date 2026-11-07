@@ -169,13 +169,6 @@ def build(db, get_user) -> APIRouter:
     @r.post("/bulk/create-all", status_code=201)
     async def create_all(body: AllIn, user=Depends(get_user)):  # noqa: ARG001
         raise HTTPException(status_code=410, detail=ONLY_INTAKE)
-        made, skipped = [], []
-        for lid in dict.fromkeys(body.line_ids):
-            try:
-                made.append((await _make(lid, None, user))["id"])
-            except HTTPException:
-                skipped.append(lid)
-        return {"created": len(made), "paycheck_ids": made, "skipped": skipped}
 
     @r.post("/{line_id}/dismiss")
     async def dismiss(line_id: str, body: DismissIn, user=Depends(get_user)):

@@ -1,0 +1,40 @@
+{
+  "summary": "Tested 'Paycheck Intake is the only source'. Backend: 19 of 19 pass in the new file test_paycheck_intake_only_iter321.py. It uses a temporary active TEST_ resident, temporary TEST_ staff, resident and partner users, and a temporary TEST_ partner, all deleted afterwards. Gates: POST /fin/paychecks with no entry or a wrong entry returns 403 ('Paychecks are logged only from the Paycheck Intake card'). SA with entry returns 201. Resident and partner_user with entry return 403. Paychecks-owed/{line_id} with no body or {} returns 403. With {entry, split} it returns 201 and makes a linked invoice paycheck (invoice_id, invoice_line_id, source_info.kind=invoice, the split as given, and the line's paycheck_id set). create-all, dues lock, Life Pass report_paycheck and statement act add on a paycheck item all return 410. Dues unlock still works. Locked week: non-SA staff gets 409 and the lock stays active. SA gets 201, the lock becomes active:false and a week_lock_released audit row is written. A for_week that is not a Friday returns 422. week_invoices for 2026-10-31 are per line with all 11 fields; logged goes false then true after the create, and back to false after a void. Regression: edit then void on a pending paycheck, and verify then void-posted, both work. UI (SA, 1920x1080): Paycheck Intake week nav works (Next disabled on the current week, This week shows only on past weeks), filters work, there are 42 Employed checkboxes, and the manual form opens and balances. Quashawn Burgess (1 open and 1 logged line on 10-31): the logged button is disabled and marked 'logged'. Picking the open line fills gross 546.88, HILTON GROUNDS and the invoice dates as read-only, disables Source, prefills the split 175/125/246.88 and shows the from-invoice notice. 'Not from an invoice' clears back to manual with the week dates. Only the picked line is highlighted, so the iteration 320 bug where same-amount lines both lit up is fixed. Demell (single open line) is auto-prefilled. Paycheck Review's Log paycheck opens the Paycheck Intake window. Finance Report resident dues view (Quashawn and Demell): no flow-duesr-log-paycheck, no flow-duesr-fix-*, no 'Fix this week' text, and flow-duesr-move-money is present and opens 'Step 2 · Move money'. Checked in code only, not in the UI: Session Money step, resident Financial tab, Paychecks Owed (owed-intake-note present, no create buttons), Life Pass Money tab (no money-tile-paycheck) and StatementReview (addable excludes paycheck). All forms were cancelled and nothing was submitted on real residents. No console errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/paychecks-owed/{line_id}", "issue": "Ignores for_week and hand-locked weeks. An invoice-line paycheck never releases a lock and never returns 409 for non-SA. Low risk now, because locks can't be created (410) and the migration released them all."},
+      {"endpoint": "POST /api/fin/paychecks (entry gate)", "issue": "'entry: paycheck_intake' is a string the client sends. Any staff client can send it from anywhere, so the gate only works because the UI cooperates. It is not real enforcement."},
+      {"endpoint": "week_locks.lock / paychecks_owed.create_all / lifepass_money.report_paycheck", "issue": "Unreachable code is left after 'raise HTTPException(410)'. Ruff and pyright will flag it, and it hides intent."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Paycheck Intake current week", "issue": "weekPrefill leaves out for_week on the current week, so the server lock check never runs for the current week. Low risk, since no locks can exist now.", "affected_selectors": ["fin-paycheck-log-{rid}"]}
+    ],
+    "design_issues": [
+      {"screen": "Finance Report resident dues view", "issues": ["Two buttons are both labelled 'MOVE MONEY'. The top one is resident/MoveMoney (buckets). The second is flow-duesr-move-money (moves between weeks). They do different things, so rename one, e.g. 'Move between weeks'."]},
+      {"screen": "Life Pass Money tab", "issues": ["Now 3 tiles in a 2-column grid. 'My paychecks' sits alone on the second row."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_paycheck_intake_only_iter321.py", "/app/test_reports/pytest/pytest_iter321.xml"],
+  "action_items": [
+    "Remove dead code: the StaffLogPaycheck imports in Dues.jsx, SessionContent.jsx, FinancialTab.jsx and ReconcilePanel.jsx; OwedPaychecks.all (create-all); MoneyTab LogPaycheck; the FixWeek pay/lock steps and LockWeek links (fixw-open-lock / fixw-goto-lock call a 410 endpoint); the backend code after the 410 raises.",
+    "StaffLogPaycheck still POSTs /fin/paychecks with no entry (it would get 403). It is only reachable through the now-hidden FixWeek pay step. RowTools still uses it for the resplit edit. Strip the create path or add entry.",
+    "Optional: send for_week with the invoice-line create, and on the current week too, so lock release is consistent.",
+    "Rename one of the two 'Move money' buttons on the dues resident view."
+  ],
+  "critical_code_review_comments": [
+    "The entry gate is advisory (a client-supplied string). If true single-source is needed, gate on the caller's card or permission (cap_fin_02 edit) instead.",
+    "Old tests that POST /fin/paychecks without entry (test_paychecks_owed.py, test_fin_paycheck_edit.py, test_paycheck_placement.py and others) will fail now, as intended. Update them to send entry, or retire them.",
+    "FixWeek still renders LockWeek and the 'Correct it again' link when x.locked. These call the 410 lock endpoint. Locks are all released now, but the code path is still there."
+  ],
+  "updated_files": ["/app/backend/tests/test_paycheck_intake_only_iter321.py"],
+  "success_rate": {"backend": "100% (19/19)", "frontend": "100% of flows tested in the UI; the other removals were checked in code"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org / 246810 works. TEST_Staff Docs (test.staffdocs@...) does NOT exist in this DB, so sign-in fails. TEST_Leader QA, TEST_Video QA and TEST_VendorWorker residents also do not exist. Only archived TEST_ residents remain. Update /app/memory/test_credentials.md.",
+  "seed_data_creation": "None kept. The test file makes a temporary active TEST_intake_res_* resident, TEST_ users (staff, resident, partner_user), a TEST_par_* partner, TEST_inv_*/TEST_line_* invoices and TEMP locks, and deletes all of them by id at teardown (verified as 0 left).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the backend tests with: export REACT_APP_BACKEND_URL=...; pytest tests/test_paycheck_intake_only_iter321.py -n0. The file mints JWTs with JWT_SECRET from backend/.env for temporary users, because TEST_Staff Docs is missing. UI path: /admin/login, signin-choice-staff, FINANCE ENGINE, nds-cap-pop-cap_fin_res_actions, then nds-cap-pop-cap_fin_02 (Intake) or cap_fin_review (Review). Finance Report: pulse-tile-total_cash, then flow-back until flow-open-dues, then flow-dues-res-{rid}. Week 2026-10-31: Quashawn 83712329 has 1 open and 1 logged line; Demell 1ee20e0d, Jason Sisk 1c592477 and Justin Baker 0c547673 have a single open line."
+}
