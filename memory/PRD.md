@@ -1396,3 +1396,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: Paycheck Intake week nav (Sat-Fri, prev/next/this week, stops at current) — past-week Log paycheck prefills dates, for_week=Friday, matching invoice pay (picker when several). Resident Actions back arrow on child card windows (payload.fromFolder). Tested iterations 319-320.
 
 - 2026-06: PAYCHECK INTAKE IS THE ONLY ENTRY POINT. POST /fin/paychecks and /fin/paychecks-owed/{line} require entry="paycheck_intake" (staff only); create-all, week lock, Life Pass self-report, statement add-paycheck return 410. Session/Financial tab/Finance Report/FixWeek log-paycheck UI removed; Paychecks Owed create buttons removed. SA logging on a hand-locked week auto-releases the lock (audit week_lock_released). One-time migration week_locks_release_v1 unlocks all locks on startup. Intake form logs invoice lines (picker, per-line week_invoices). Tested iteration_321.
+
+- 2026-06: GET /fin/paychecks sorted by pay week (for_week or pay_period_end) desc instead of created_at, so late-logged past-week paychecks sit in date order. Verified via curl.
