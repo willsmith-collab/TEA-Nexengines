@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect } from "react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
-import { Plus, Wallet } from "lucide-react";
+import { History, Plus, Wallet } from "lucide-react";
+import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import LegacyMissing from "@/components/nds/windows/finance/LegacyMissing";
 import { finApi } from "@/lib/financeApi";
 import { Chip, ErrorBox, FinRoster, Loading, PAYCHECK_CHIP, useLoad, useView } from "@/components/nds/windows/finance/parts";
 import FinPaycheckDetail from "@/components/nds/windows/finance/FinPaycheckDetail";
@@ -12,6 +14,8 @@ export default function FinPaycheckContent({ win }) {
   const [filters, setFilters] = React.useState({ pc: "all", job: "all" });
   const [empOverride, setEmpOverride] = React.useState({});
   const [weekStart, setWeekStart] = React.useState("");
+  const [legacy, setLegacy] = React.useState(false);
+  const isSuper = useIsSuper();
   const [state, load] = useLoad(() => Promise.all([finApi.get("/residents", { status: view, ...(weekStart ? { week_start: weekStart } : {}) }), finApi.get("/paychecks")])
     .then(([r, p]) => {
       const latest = {};
@@ -29,6 +33,7 @@ export default function FinPaycheckContent({ win }) {
   useEffect(() => { setEmpOverride({}); }, [state.data]);
   useEffect(() => { window.addEventListener("fin:paycheck-logged", refresh); return () => window.removeEventListener("fin:paycheck-logged", refresh); }, [refresh]);
   if (selected) return <FinPaycheckDetail resident={selected} onBack={() => { setSelected(null); load(); }} />;
+  if (legacy) return <LegacyMissing onBack={() => { setLegacy(false); load(); }} />;
   const all = (state.data?.residents || []).map((r) => (r.id in empOverride ? { ...r, employed: empOverride[r.id] } : r));
   const onEmployed = (id, v) => setEmpOverride((m) => ({ ...m, [id]: v }));
   const wk = state.data?.week || {};
@@ -38,6 +43,11 @@ export default function FinPaycheckContent({ win }) {
         : state.error ? <ErrorBox testid="fin-paycheck-error" error={state.error} onRetry={load} />
         : (
           <>
+          {isSuper && (
+            <div className="px-5 pt-2">
+              <button type="button" onClick={() => setLegacy(true)} data-testid="fin-paycheck-legacy-open" className="inline-flex items-center gap-1.5 font-mono text-[10px] tracking-[0.15em] uppercase px-2 py-1 border border-amber-400/50 text-amber-200 hover:bg-amber-400/10 transition-colors"><History className="h-3 w-3" /> Missing from old portal</button>
+            </div>
+          )}
           <PaycheckFilters value={filters} onChange={setFilters} residents={all} week={state.data.week} onWeek={setWeekStart} busy={state.loading} />
           <FinRoster prefix="fin-paycheck" icon={Wallet} view={view} setView={setView} counts={state.data.counts}
             residents={all.filter((r) => matchFilters(r, filters))} onOpen={setSelected} onRefresh={load} dateOf={(r) => state.data.latest[r.id]?.pay_period_end}
