@@ -79,6 +79,22 @@ def _override_ok(user: dict, reason: Optional[str]) -> bool:
 PENDING_NOTICE = "Invoice not yet paid — paycheck logged as pending vendor payment."
 
 
+async def _week_invoice(db, body) -> Optional[str]:
+    """Invoice # of a live labor-invoice line for this resident whose pay date falls in the paycheck's Sat→Fri week."""
+    from datetime import timedelta  # noqa: PLC0415
+
+    from .dues import friday as _fri  # noqa: PLC0415
+    try:
+        fri = date.fromisoformat(body.for_week) if body.for_week else _fri(date.fromisoformat(body.pay_period_end))
+    except ValueError:
+        return None
+    sat = (fri - timedelta(days=6)).isoformat()
+    ids = await db[C["invoice_lines"]].distinct("invoice_id", {"resident_id": body.resident_id})
+    inv = await db[C["invoices"]].find_one({"id": {"$in": ids}, "status": {"$ne": "voided"}, "voided": {"$ne": True}, "archived": {"$ne": True},
+                                            "pay_date": {"$gte": sat, "$lte": fri.isoformat()}}, {"_id": 0, "invoice_number": 1})
+    return inv["invoice_number"] if inv else None
+
+
 async def invoice_pending(db, user: dict, rid: str, ppe: str, gross: float) -> Optional[dict]:
     """A paycheck on an unpaid invoice line is allowed; it's tagged as pending vendor payment."""
     from .selflog_undo import unpaid_line_on  # noqa: PLC0415
@@ -184,6 +200,10 @@ def build(db, get_user) -> APIRouter:
     @r.post("", status_code=201)
     async def submit_paycheck(body: PaycheckIn, user=Depends(get_user)):
         require_intake(body.entry, user)
+        if body.source == "employer_paycheck" and not _override_ok(user, body.override_reason):
+            num = await _week_invoice(db, body)
+            if num:
+                raise HTTPException(status_code=409, detail=f"This week already has invoice pay (#{num}). Pick that invoice in the form instead of typing a paycheck — otherwise the pay counts twice.")
         if body.source not in SOURCES:
             raise HTTPException(status_code=422, detail=f"source must be one of {sorted(SOURCES)}")
         if body.pay_period_start > body.pay_period_end:
@@ -334,6 +354,34 @@ def build(db, get_user) -> APIRouter:
         if not new_path:
             await truth(db, pc["resident_id"])
         return await get_or_404(db, "paychecks", pid, "Paycheck")
+
+    @r.post("/{pid}/hand-out-cash")
+    async def hand_out_cash(pid: str, user=Depends(get_user)):
+        """Auto-logged invoice paychecks were approved ledger-only; a super admin hands out the Cash in Hand now and Petty Cash drops by it."""
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only a super admin can hand out cash")
+        pc = await get_or_404(db, "paychecks", pid, "Paycheck")
+        if pc["status"] != "verified" or not pc.get("no_cash") or pc.get("archived"):
+            raise HTTPException(status_code=409, detail="Only an approved, ledger-only paycheck can have its cash handed out")
+        from .cash_ledger import cash_out, on_paycheck_verified  # noqa: PLC0415
+        split = dict(pc["split"])
+        unplaced = round(pc["gross_amount"] - sum(v or 0 for v in split.values()), 2)
+        if unplaced >= 0.01:  # auto-log left the rest unplaced: it is the resident's Cash in Hand
+            await post_row(db, user, resident_id=pc["resident_id"], type=SOURCES[pc["source"]], bucket="checking", amount=unplaced, direction="credit",
+                           description=f"{pc.get('employer') or 'Paycheck'} · checking · {pc['pay_period_start']}→{pc['pay_period_end']} · cash handed out",
+                           reference_id=pid, reference_type="fin_paychecks")
+            split["checking"] = round((split.get("checking") or 0) + unplaced, 2)
+        n = cash_out(split)
+        if n <= 0:
+            raise HTTPException(status_code=422, detail="This paycheck has no Cash in Hand — fix the split with a ledger correction first")
+        claim = await db[C["paychecks"]].update_one({"id": pid, "no_cash": True}, {
+            "$set": {"no_cash": False, "split": split, "cash_handed_by": actor(user), "cash_handed_at": now()},
+            "$push": {"history": history_entry(user, "verified", "verified", f"Cash handed out · ${n:,.2f} from the Petty Cash drawer")}})
+        if not claim.modified_count:
+            raise HTTPException(status_code=409, detail="Cash was already handed out — reload")
+        await on_paycheck_verified(db, {**pc, "split": split, "no_cash": False, "verified_at": now()}, user.get("email"))
+        return await get_or_404(db, "paychecks", pid, "Paycheck")
+
 
     @r.patch("/{pid}/flag")
     async def flag_paycheck(pid: str, body: FlagIn, user=Depends(get_user)):
