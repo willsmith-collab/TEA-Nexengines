@@ -1,11 +1,16 @@
 """fin_transactions — append-only resident ledger. Rows are never deleted; amounts are never edited."""
 import asyncio
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from .common import BUCKETS, C, DIRECTIONS, REASON_REQUIRED, RESIDENTS, TRACKING_BUCKETS, TYPES, derive_balances, post_row, resident_or_404
+from .common import BUCKETS, C, DIRECTIONS, REASON_REQUIRED, RESIDENTS, TRACKING_BUCKETS, TYPES, actor, derive_balances, now, post_row, resident_or_404
+
+
+class EmployedIn(BaseModel):
+    employed: bool
 
 
 class TransactionIn(BaseModel):
@@ -49,13 +54,29 @@ def build(db, get_user) -> APIRouter:
                                       user=Depends(get_user)):  # noqa: ARG001
         from resident_engine.archive import view_filter  # noqa: PLC0415
         flt = view_filter(status)
-        rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1}) \
+        from .pay_source import ET, _pc_day, week_bounds  # noqa: PLC0415
+        rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "fin_employed": 1}) \
             .sort([("first_name", 1), ("last_name", 1)]).to_list(5000)
         bals = await asyncio.gather(*(derive_balances(x["id"], db) for x in rows))
         counts = {s: await db[RESIDENTS].count_documents(view_filter(s)) for s in ("active", "archived", "all")}
         counts["inactive"] = counts["archived"]
-        return {"residents": [{**x, "balances": b} for x, b in zip(rows, bals)],
-                "buckets": list(BUCKETS), "counts": counts}
+        mon, sun = week_bounds(datetime.now(ET).date())
+        this_week = set()
+        async for p in db[C["paychecks"]].find({"resident_id": {"$in": [x["id"] for x in rows]}, "status": {"$ne": "voided"}, "archived": {"$ne": True}},
+                                               {"_id": 0, "resident_id": 1, "pay_date": 1, "for_week": 1, "source_info": 1, "self_reported_at": 1, "created_at": 1}):
+            if mon.isoformat() <= (_pc_day(p) or "") <= sun.isoformat():
+                this_week.add(p["resident_id"])
+        return {"residents": [{**x, "employed": bool(x.pop("fin_employed", False)), "paycheck_this_week": x["id"] in this_week, "balances": b}
+                              for x, b in zip(rows, bals)],
+                "buckets": list(BUCKETS), "counts": counts, "week": {"start": mon.isoformat(), "end": sun.isoformat()}}
+
+    @r.patch("/residents/{rid}/employed")
+    async def set_employed(rid: str, body: EmployedIn, user=Depends(get_user)):
+        if user.get("role") in ("partner_user", "resident"):
+            raise HTTPException(status_code=403, detail="Staff only")
+        await resident_or_404(db, rid)
+        await db[RESIDENTS].update_one({"id": rid}, {"$set": {"fin_employed": body.employed, "fin_employed_by": actor(user), "fin_employed_at": now()}})
+        return {"id": rid, "employed": body.employed}
 
     @r.get("/residents/{rid}/ledger")
     async def resident_ledger(rid: str, bucket: Optional[str] = None, type: Optional[str] = None,  # noqa: A002

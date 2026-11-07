@@ -4,10 +4,13 @@ import { Plus, Wallet } from "lucide-react";
 import { finApi } from "@/lib/financeApi";
 import { Chip, ErrorBox, FinRoster, Loading, PAYCHECK_CHIP, useLoad, useView } from "@/components/nds/windows/finance/parts";
 import FinPaycheckDetail from "@/components/nds/windows/finance/FinPaycheckDetail";
+import { EmployedBox, matchFilters, PaycheckFilters } from "@/components/nds/windows/finance/PaycheckFilters";
 
 export default function FinPaycheckContent({ win }) {
   const [view, setView] = useView("paycheck_view");
   const [selected, setSelected] = React.useState(null);
+  const [filters, setFilters] = React.useState({ pc: "all", job: "all" });
+  const [empOverride, setEmpOverride] = React.useState({});
   const [state, load] = useLoad(() => Promise.all([finApi.get("/residents", { status: view }), finApi.get("/paychecks")])
     .then(([r, p]) => {
       const latest = {};
@@ -24,18 +27,25 @@ export default function FinPaycheckContent({ win }) {
   const refresh = useCallback(() => load(), [load]);
   useEffect(() => { window.addEventListener("fin:paycheck-logged", refresh); return () => window.removeEventListener("fin:paycheck-logged", refresh); }, [refresh]);
   if (selected) return <FinPaycheckDetail resident={selected} onBack={() => { setSelected(null); load(); }} />;
+  const all = (state.data?.residents || []).map((r) => (r.id in empOverride ? { ...r, employed: empOverride[r.id] } : r));
+  const onEmployed = (id, v) => setEmpOverride((m) => ({ ...m, [id]: v }));
   return (
     <div data-testid="fin-paycheck-content" className="flex flex-col h-full">
       {state.loading && !state.data ? <Loading testid="fin-paycheck-loading" label="Loading paychecks…" />
         : state.error ? <ErrorBox testid="fin-paycheck-error" error={state.error} onRetry={load} />
         : (
+          <>
+          <PaycheckFilters value={filters} onChange={setFilters} residents={all} week={state.data.week} />
           <FinRoster prefix="fin-paycheck" icon={Wallet} view={view} setView={setView} counts={state.data.counts}
-            residents={state.data.residents} onOpen={setSelected} onRefresh={load} dateOf={(r) => state.data.latest[r.id]?.pay_period_end}
+            residents={all.filter((r) => matchFilters(r, filters))} onOpen={setSelected} onRefresh={load} dateOf={(r) => state.data.latest[r.id]?.pay_period_end}
             rowAction={(r) => (
+              <div className="flex items-center gap-3">
+              <EmployedBox resident={r} onChanged={onEmployed} />
               <button type="button" data-testid={`fin-paycheck-log-${r.id}`}
                 onClick={() => openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}`, residentId: r.id })}
                 aria-label="Log paycheck" title="Log paycheck"
                 className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1.5 border border-nex-gold/50 text-nex-gold hover:bg-nex-gold/10"><Plus className="h-3.5 w-3.5" /><span className="hidden sm:inline">Log paycheck</span></button>
+              </div>
             )}
             renderRight={(r) => {
               const pc = state.data.latest[r.id];
@@ -47,6 +57,7 @@ export default function FinPaycheckContent({ win }) {
                 </>
               );
             }} />
+          </>
         )}
     </div>
   );
