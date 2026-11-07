@@ -1,0 +1,35 @@
+{
+  "summary": "Frontend test of the Super Admin 'Missing from old portal' list in Paycheck Intake, at 1920x1080. 1) The SA sees fin-paycheck-legacy-open. TEST_Staff Docs does not see it. That user was missing from the DB, so I created it temporarily (role staff, cap_fin_02 view) and deleted it afterwards. 2) legacy-missing shows 10 lines across 6 residents: Angelia Glover 1, Holly Marcus 1, James Shaw 4, Kenneth Brown 2, Q Burgess 1, Tina Mills 1. This matches GET /api/fin/paychecks-owed with legacy=true. All split inputs start blank. Every legacy-left shows the full line pay. Every legacy-add stays disabled until the split balances. It also stays disabled when the split is over (shows '−$53.12 left to split'). 3) Add on Q Burgess C095028E ($546.88 = Rent 175 + PACT Fee 125 + Cash in Hand 246.88) showed the toast 'Invoice C095028E paycheck added · waiting for approval', and the line left the list. The DB has a pending_verification paycheck with that split and no ledger rows. Because Q Burgess had only one missing line, the whole resident block disappeared, so the new PENDING paycheck could NOT be seen or voided from this screen (see ui_bugs). I voided it from the Paycheck Intake resident detail and got the toast 'Paycheck voided · nothing posted'. I added a second paycheck on James Shaw 7BA0C4D6 ($100 = 35/35/30), who has 4 lines. That one worked as specified: the line left the list, and a new Pending row appeared in legacy-pcs-{rid} with Approve, Edit and Void. Voiding it with a note brought the line straight back, and the hide-voided label went from (0) to (1). 4) legacy-hide-voided is ticked by default and shows the count. Unticking it shows the Voided row. 5) Hide · not needed on Angelia Glover's line: Confirm stays disabled with 3 characters and turns on at 5 or more. It showed the toast 'Hidden from the list' and the line and block went away. I then restored the line in Mongo by unsetting the paycheck_dismissed* fields. 6) legacy-back returns to the roster. End state: 10 legacy lines, 13 owed lines in total, same as at the start. Both test paychecks are voided with no ledger rows, and nothing was approved.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/paychecks-owed, POST /api/fin/paychecks-owed/{line_id}/dismiss", "issue": "Neither endpoint checks for Super Admin. Plain staff got 200 on GET (verified). dismiss only needs a note, so any staff member can hide old-portal lines through the API. Only the UI is limited to Super Admin."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LegacyMissing ResidentBlock", "issue": "Residents are grouped only from their still-missing lines. When a resident's last (or only) missing line gets a paycheck or is hidden, the whole block, including legacy-pcs-{rid}, unmounts at once. The new PENDING paycheck then cannot be seen, approved, edited or voided from this list. This affects Q Burgess, Tina Mills, Holly Marcus and Angelia Glover, each of whom has 1 line. It goes against the spec: 'a new PENDING paycheck appears in that resident's paycheck list'. Fix: keep residents visible for the session (track touched resident ids), or also list residents who have pending invoice paychecks from legacy lines.", "selector": "[data-testid^=legacy-pcs-]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Missing from old portal · line", "issues": ["When the split is over the line pay, the label reads '−$53.12 left to split'. Consider '$53.12 over'."]}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Keep the resident block (and its paycheck list) visible after the resident's last missing line is added or hidden, so the new pending paycheck can be approved or voided right there.",
+    "Add a super_admin check on the backend for GET /fin/paychecks-owed (or at least for the legacy rows) and for POST /fin/paychecks-owed/{line_id}/dismiss."
+  ],
+  "critical_code_review_comments": [
+    "LegacyMissing.jsx: groups = owed.filter(legacy). Residents with no missing lines left disappear, and so does their paycheck list (root cause of the UI bug).",
+    "paychecks_owed.py dismiss/owed: no role gate. create_one uses require_intake, which only blocks residents and partners.",
+    "Voided paychecks stay linked through fin_invoice_lines.paycheck_id. owed_rows treats them as owed again, which is correct and verified."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend only)", "frontend": "90% (1 of 10 checks failed: the pending paycheck is not visible for single-line residents)"},
+  "test_credentials": "QA SA works. TEST_Staff Docs (test.staffdocs@theexchangealliance.org / 975310) does NOT exist in users. I created it temporarily as id test-staff-docs-0001 (role staff, card_access cap_00/cap_fin_res_actions/cap_fin_02 view) and deleted it after the test. Main agent should seed it properly or update test_credentials.md.",
+  "seed_data_creation": "Created 2 pending paychecks from the UI and voided both: 7870693e (Q Burgess, line e35c0d2e) and e43d4084 (James Shaw, line 62c55612). Those lines now carry paycheck_id pointing at the voided paychecks, and they are owed again as designed. Hid line 16c34d1e (Angelia Glover) and restored it by unsetting paycheck_dismissed, _note, _by and _at. Temp staff user was created and deleted.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "UI path: /admin/login → staff → FINANCE ENGINE → nds-cap-pop-cap_fin_res_actions → nds-cap-pop-cap_fin_02 → fin-paycheck-legacy-open. Legacy lines: Q Burgess e35c0d2e, Kenneth Brown 0bdaa367/58548367, Tina Mills dbeacfca, Holly Marcus 9978f17b, Angelia Glover 16c34d1e, James Shaw 62c55612/40f96ed2/60719099/6d274491. Retest the add flow on a single-line resident (e.g. Q Burgess) and check that the pending paycheck appears in legacy-pcs-{rid}. Void anything you add, and never approve."
+}
