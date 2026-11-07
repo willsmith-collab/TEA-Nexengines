@@ -6,6 +6,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from finance_engine.box_truth import display_balances
 from finance_engine.common import C as FC, derive_balances
 from finance_engine.paychecks import PaycheckIn, Split
 from finance_engine.paychecks import build as build_paychecks
@@ -138,7 +139,7 @@ def build(db, get_user) -> APIRouter:
     @r.get("/portal/resident/financials/v2")
     async def overview(token: Optional[str] = None):
         res = await money_resident(token)
-        bal = await derive_balances(res["id"], db)
+        bal = await display_balances(res["id"], db)
         reqs, exp = await _requests(res["id"]), await _expenses(res["id"])
         return {"balances": bal, "savings": bal["savings"], "checking": bal["checking"], "loan": bal["loan"],
                 "recent_paychecks": await _paychecks(res["id"], 5), "pending_withdrawals": [x for x in reqs if x["status"] == "pending"],
@@ -147,7 +148,7 @@ def build(db, get_user) -> APIRouter:
     @r.get("/portal/resident/savings")
     async def savings(token: Optional[str] = None):
         res = await money_resident(token)
-        bal = await derive_balances(res["id"], db)
+        bal = await display_balances(res["id"], db)
         reqs = await _requests(res["id"])
         pending = round(sum(x["amount"] for x in reqs if x["status"] == "pending"), 2)
         txns = await db[FC["transactions"]].find({"resident_id": res["id"], "bucket": "savings"}, {"_id": 0}).sort("created_at", -1).to_list(200)

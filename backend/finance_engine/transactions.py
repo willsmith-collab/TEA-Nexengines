@@ -60,7 +60,8 @@ def build(db, get_user) -> APIRouter:
         flt = view_filter(status)
         rows = await db[RESIDENTS].find(flt, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1, "fin_employed": 1}) \
             .sort([("first_name", 1), ("last_name", 1)]).to_list(5000)
-        bals = await asyncio.gather(*(derive_balances(x["id"], db) for x in rows))
+        from .box_truth import display_balances  # noqa: PLC0415
+        bals = await asyncio.gather(*(display_balances(x["id"], db) for x in rows))
         counts = {s: await db[RESIDENTS].count_documents(view_filter(s)) for s in ("active", "archived", "all")}
         counts["inactive"] = counts["archived"]
         today = datetime.now(ET).date()
@@ -160,13 +161,10 @@ def build(db, get_user) -> APIRouter:
     @r.get("/residents/{rid}/balances")
     async def resident_balances(rid: str, user=Depends(get_user)):  # noqa: ARG001
         res = await resident_or_404(db, rid)
-        bal = await derive_balances(rid, db)
-        from .dues import weeks_for  # noqa: PLC0415
-        try:
-            loc = (await weeks_for(db, rid)).get("line_of_credit")  # same figure as "Line of Credit · total" on the week board
-        except HTTPException:
-            loc = None  # no stay to count weeks for: fall back to the ledger bucket
-        return {"resident": res, "balances": bal, "line_of_credit_total": loc,
+        from .box_truth import paycheck_boxes  # noqa: PLC0415
+        boxes = await paycheck_boxes(db, rid)
+        bal = {**await derive_balances(rid, db), **{k: boxes[k] for k in ("checking", "savings", "escrow", "program_fee", "loan")}}
+        return {"resident": res, "balances": bal, "line_of_credit_total": boxes["line_of_credit"], "boxes_from": "paychecks", "box_detail": boxes["detail"],
                 "total": round(sum(v for b, v in bal.items() if b not in TRACKING_BUCKETS), 2)}
 
     @r.get("/transactions")

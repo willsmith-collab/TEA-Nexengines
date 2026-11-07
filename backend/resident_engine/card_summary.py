@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends
 
+from finance_engine.box_truth import display_balances
 from finance_engine.common import derive_balances
 
 from .access import PARTNER_CARD_PERM, desk_partner, partner_resident, resident_for
@@ -50,7 +51,7 @@ def build(db, get_user) -> APIRouter:
                                                       "start_time": {"$gte": now.isoformat(), "$lt": (now + timedelta(days=7)).isoformat()}})
         ls_done = await db.re_life_skills_progress.count_documents({**q, "status": "complete"})
         hw_open = await db.re_homework_tasks.count_documents({**q, "archived": {"$ne": True}, "status": {"$in": ["pending_resident_response", "overdue", "awaiting_verification", "flagged"]}})
-        bal = await derive_balances(rid, db)
+        bal = await display_balances(rid, db)
         notes = await db.re_case_notes.count_documents({**q, "archived": {"$ne": True}})
         last_note = await db.re_case_notes.find_one({**q, "archived": {"$ne": True}}, {"_id": 0, "created_at": 1}, sort=[("created_at", -1)])
         memos = await db.re_memos.count_documents({**q, "status": "open"})
@@ -94,6 +95,6 @@ def build(db, get_user) -> APIRouter:
         await partner_resident(db, user, rid, "view_resident_finance")
         rows = await db.fin_transactions.find({"resident_id": rid, "excluded_from_balance": {"$ne": True}, "archived": {"$ne": True}},
                                               {"_id": 0, "id": 1, "bucket": 1, "type": 1, "direction": 1, "amount": 1, "description": 1, "created_at": 1}).sort("created_at", -1).to_list(50)
-        return {"balances": await derive_balances(rid, db), "recent": rows}
+        return {"balances": await display_balances(rid, db), "recent": rows}
 
     return r

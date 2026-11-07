@@ -1,6 +1,7 @@
 """Everything that happened with a resident in the last N days, as counts + plain-text lines for the AI review."""
 from datetime import datetime, timedelta, timezone
 
+from finance_engine.box_truth import display_balances
 from finance_engine.common import derive_balances
 
 from .common import C
@@ -85,7 +86,7 @@ async def gather(db, rid: str, days: int) -> tuple[dict, str, list]:
     docs = await _find(db, C["documents"], {"resident_id": rid, "$or": [{"uploaded_at": {"$gte": since}},
                                             {"uploaded_at": {"$exists": False}, "created_at": {"$gte": since}}]}, "created_at")
     phases = await _find(db, C["phase_history"], q("changed_at"), "changed_at")
-    bal = await derive_balances(rid, db)
+    bal = await display_balances(rid, db)
 
     by_cat, flow = {}, {}
     for n in notes:

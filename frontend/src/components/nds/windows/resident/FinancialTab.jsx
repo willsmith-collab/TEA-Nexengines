@@ -40,7 +40,7 @@ const BalanceTile = ({ k, label, v }) => {
       <div className="flex items-start justify-between gap-2"><div className="nds-label">{label}</div>
         <div className="w-9 h-9 grid place-items-center bg-nex-navy text-nex-goldbright rounded-sm shrink-0"><Icon className="w-4 h-4" strokeWidth={1.8} /></div></div>
       <div data-testid={`financial-balance-${k}-value`} className={`mt-4 text-2xl md:text-3xl nds-num tabular-nums ${k !== "loan" && owe < 0 ? "!text-amber-200" : ""}`}>{money(Math.abs(owe))}</div>
-      <div className="mt-2 font-mono text-[0.65rem] text-nex-muted tracking-widest uppercase">{k === "loan" ? "owed" : owe < 0 ? "due this week" : "balance"}</div>
+      <div className="mt-2 font-mono text-[0.65rem] text-nex-muted tracking-widest uppercase">{k === "loan" ? "owed" : k === "escrow" || k === "program_fee" ? "paid from paychecks" : "balance"}</div>
     </div>
   );
 };
@@ -178,7 +178,7 @@ export default function FinancialTab({ resident, focus }) {
         { params: { view: views.expense }, headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } }).then((r) => r.data).catch(() => ({ expenses: [] })),
       inSession ? Promise.resolve(null) : finApi.get(`/residents/${rid}/ledger`, { page_size: 200, scope: "fees" }).catch(() => null),
       canDefer ? finApi.get(`/flow/dues/${rid}`).catch(() => null) : Promise.resolve(null),
-    ]).then(([b, l, p, s, g, x, f, du]) => setD({ balances: b?.balances || {}, locTotal: b?.line_of_credit_total, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x, fees: f, dues: du }));
+    ]).then(([b, l, p, s, g, x, f, du]) => setD({ balances: b?.balances || {}, locTotal: b?.line_of_credit_total, boxDetail: b?.box_detail, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x, fees: f, dues: du }));
   }, [resident.id, tick, views, inSession, canDefer, src, lf]);
   if (!d) return <p data-testid="financial-loading" className="text-sm text-nex-muted">Loading…</p>;
   const rows = d.ledger?.items || d.ledger?.rows || d.ledger?.transactions || [];
@@ -252,6 +252,11 @@ export default function FinancialTab({ resident, focus }) {
       <div data-testid="financial-balances" className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-4">
         {BUCKETS.map(([k, l]) => <BalanceTile key={k} k={k} label={l} v={k === "loan" && d.locTotal != null ? -d.locTotal : d.balances[k]} />)}
       </div>
+      {d.boxDetail && <p data-testid="financial-box-detail" className="text-[11px] text-nex-muted -mt-3">
+        From {d.boxDetail.paychecks} approved paycheck{d.boxDetail.paychecks === 1 ? "" : "s"} only. Line of Credit = {money(d.boxDetail.uncovered)} for weeks paychecks didn't cover ({d.boxDetail.stay_weeks} weeks of stay × $300)
+        {d.boxDetail.borrowed ? ` + ${money(d.boxDetail.borrowed)} borrowed or paid for them` : ""}{d.boxDetail.repaid ? ` − ${money(d.boxDetail.repaid)} paid back` : ""}.
+        {d.boxDetail.withdrawn_cash || d.boxDetail.withdrawn_savings ? ` Withdrawals taken out: cash ${money(d.boxDetail.withdrawn_cash)}, savings ${money(d.boxDetail.withdrawn_savings)}.` : ""}
+      </p>}
       {focus?.paycheckId && d.paychecks.some((p) => p.id === focus.paycheckId) && (
         <Section title="Editing paycheck" testId="financial-focus-paycheck">
           <ul className="border border-nex-gold/40 rounded-sm"><PaycheckRow pc={d.paychecks.find((p) => p.id === focus.paycheckId)} inCampus startEditing onChanged={changedPc} /></ul>

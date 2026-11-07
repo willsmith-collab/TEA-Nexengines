@@ -5,6 +5,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from finance_engine.box_truth import display_balances
 from finance_engine.common import derive_balances, history_entry, new_id, now
 from resident_engine.common import decrypt
 from resident_engine.pillar_logic import recompute_state
@@ -84,7 +85,7 @@ def build(db, get_partner) -> APIRouter:
     async def finance(rid: str, partner=Depends(get_partner)):
         await _resident(partner, rid, "view_resident_finance")
         txns = await db.fin_transactions.find({"resident_id": rid}, {"_id": 0}).sort("created_at", -1).to_list(50)
-        return {"balances": await derive_balances(rid, db), "recent": txns}
+        return {"balances": await display_balances(rid, db), "recent": txns}
 
     @r.get("/agency-distributions")
     async def agency(partner=Depends(get_partner)):
