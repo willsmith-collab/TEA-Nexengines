@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the change that turns the 'Ready to log / Coming up' expected-paycheck banners into buttons that open Paycheck Intake, plus the backend rule that an entry whose invoice already has a paycheck reads as posted. Backend: 5/5 pytest passed. Tina Mills' 497.75 and 467.25 entries are posted with a paycheck_id, and the default status=expected returns nothing for her. UI as SA on Dustin Culberth's Financial tab: both banners read 'tap to log it in Paycheck Intake'. The 10-30 banner opened the week Sat 2026-10-24 → Fri 2026-10-30 and the form 'Log paycheck · Dustin Culberth · week 2026-10-24 → 2026-10-30'. The 11-06 banner opened the week 10-31 → 11-06 and the matching form. CANCEL closed the form; nothing was submitted. No console errors, and the roster and This-week button still work afterwards. Two real problems, both because Dustin is ARCHIVED: (1) if the Paycheck Intake view is set to Active, which is the default, the Log paycheck form never opens and nothing tells the user why; (2) in the picker, the invoice lines show '· logged' and are disabled even though no paycheck exists, so the user can't pick the line.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/residents (week_invoices[].logged)", "issue": "'logged' is set as `o is None` against owed_rows(), and owed_rows only looks at residents with status 'active' (paychecks_owed.py line 43). Every invoice line for an archived resident is therefore marked logged=true even when it has no paycheck_id. Dustin's line 8ee0adc7 on invoice D97A72A9 has no paycheck_id, but the picker shows 'D97A72A9 · 2026-10-30 · $400.38 · logged' and disables it. Same for ABCC15ED on 11-06. This contradicts the expected entry, which says 'expected / Ready to log', and create_for_invoice deliberately makes expected entries for archived residents ('their last check')."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FinPaycheckContent auto-open (logFor)", "issue": "When the paycheck_view preference is 'active' (the default, localStorage tea_finance_paycheck_view), the new Paycheck Intake window loads /fin/residents?status=active. An archived resident such as Dustin is not in state.data.residents, so the logFor effect finds nothing and the Log paycheck form silently never opens. Seen in the UI: the week opened correctly at 10-24 → 10-30, but there was no form window and no picker. It only works when the view is Archived or All.", "selector": "[data-testid=fin-paycheck-form-invoices]", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "Banner → Log paycheck picker", "issue": "The picker shows the invoice line but disables it as '· logged' for archived residents (see the backend minor issue), so the one-tap 'log this invoice line' path is unusable for Dustin.", "affected_selectors": ["[data-testid^=fin-paycheck-form-invoice-]"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_expected_paychecks_banner.py"],
+  "action_items": [
+    "In FinPaycheckContent: when payload.logFor is set, make sure the resident gets loaded whatever the view. Options: pass a view override in the payload (ComingUp could send view:'all', or 'archived' when the resident is archived), or fetch with status=all whenever logFor is set. Otherwise show a toast if the resident isn't found.",
+    "In the week_invoices 'logged' flag (transactions.py /residents): don't rely on owed_rows' active-only filter. Either compute logged from the line's paycheck_id plus a non-voided paycheck, or let owed_rows include the requested resident_ids whatever their status, so archived residents' unpaid lines can be picked.",
+    "Minor: ComingUp works out 'today' with toISOString (UTC), while the backend week uses ET. Between 7 and 8 PM ET (around 20:00 ET or later) the 'Ready to log' cutoff and satOf's current week can be a day ahead of the backend; the backend returns 422 'Can't go past the current week' if satOf ever gives a future Saturday on a Friday evening ET."
+  ],
+  "critical_code_review_comments": [
+    "satOf() uses the UTC date for 'now'. On Friday after 7-8 PM ET it gives the next Saturday, which the backend week is still behind, and /fin/residents?week_start= returns 422, so the Paycheck Intake window shows an error.",
+    "openWindow('fin_paychecks') opens a new Paycheck Intake window on every banner tap; repeated taps stack windows. You may want single-instance behaviour like fin_reports.",
+    "Backend _view correctly treats a non-voided paycheck with an invoice_id as posted. Paychecks logged without an invoice_id (for example a manual entry for the same period) still leave the banner up. That's acceptable, but worth knowing."
+  ],
+  "updated_files": ["/app/backend/tests/test_expected_paychecks_banner.py"],
+  "success_rate": {"backend": "100%", "frontend": "75%"},
+  "seed_data_creation": "None. No paychecks were submitted; all forms were cancelled.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Dustin Culberth (bf5c9736…) is ARCHIVED. UI path: /admin/login → staff → FINANCE ENGINE → nds-cap-pop-cap_fin_res_actions → nds-cap-pop-cap_fin_02 → fin-paycheck-filter-archived → search 'Dustin' → '[data-testid=fin-paycheck-row-{id}] [aria-label=\"Open resident\"]' → resident-card-financial → financial-coming-up-b6a81227… (10-30) / 8d074509… (11-06). Set localStorage tea_finance_paycheck_view='active' before tapping a banner to reproduce the form not opening. Run pytest with -n 0."
+}

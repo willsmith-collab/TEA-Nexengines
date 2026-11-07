@@ -86,7 +86,7 @@ def build(db, get_user) -> APIRouter:
                                                                 {"_id": 0, "id": 1, "invoice_number": 1, "vendor_id": 1, "pay_date": 1, "status": 1})}
         vendors = {v["id"]: v["name"] async for v in db[C["vendors"]].find({"id": {"$in": list({i["vendor_id"] for i in invs.values()})}}, {"_id": 0, "id": 1, "name": 1})}
         from .paychecks_owed import owed_rows  # noqa: PLC0415
-        owed = {o["line_id"]: o for o in await owed_rows(db, rids)}
+        owed = {o["line_id"]: o for o in await owed_rows(db, rids, include_archived=True)}
         week_inv = {}
         async for ln in db[C["invoice_lines"]].find({"invoice_id": {"$in": list(invs)}, "resident_id": {"$in": rids}},
                                                     {"_id": 0, "id": 1, "invoice_id": 1, "resident_id": 1, "line_pay": 1, "line_total": 1}):

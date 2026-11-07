@@ -38,9 +38,9 @@ def _overlap(a1: str, a2: str, b1: str, b2: str) -> int:
     return (min(date.fromisoformat(a2), date.fromisoformat(b2)) - max(date.fromisoformat(a1), date.fromisoformat(b1))).days + 1
 
 
-async def owed_rows(db, resident_ids: Optional[List[str]] = None) -> List[dict]:
+async def owed_rows(db, resident_ids: Optional[List[str]] = None, include_archived: bool = False) -> List[dict]:
     lines_c, inv_c, pc_c = C["invoice_lines"], C["invoices"], C["paychecks"]
-    rq = {"status": "active", **({"id": {"$in": resident_ids}} if resident_ids is not None else {})}
+    rq = {**({} if include_archived else {"status": "active"}), **({"id": {"$in": resident_ids}} if resident_ids is not None else {})}
     active = {x["id"]: x async for x in db[RESIDENTS].find(rq, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "preferred_name": 1})}
     lines = await db[lines_c].find({"line_pay": {"$gt": 0}, "resident_id": {"$in": list(active)}, "paycheck_dismissed": {"$ne": True}},
                                    {"_id": 0}).to_list(5000)
@@ -132,7 +132,8 @@ def build(db, get_user) -> APIRouter:
         return await owed_rows(db)
 
     async def _make(line_id: str, split: Optional[dict], user) -> dict:
-        row = next((x for x in await _owed() if x["line_id"] == line_id), None)
+        ln = await db[lines_c].find_one({"id": line_id}, {"_id": 0, "resident_id": 1}) or {}
+        row = next((x for x in await owed_rows(db, [ln.get("resident_id")], include_archived=True) if x["line_id"] == line_id), None)
         if not row:
             raise HTTPException(status_code=409, detail="This invoice line already has a paycheck (or was cleared). Reload.")
         split = split or row["split"]

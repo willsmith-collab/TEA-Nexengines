@@ -3,7 +3,8 @@ import { useFloatingWindows } from "@/lib/floatingWindows";
 import { History, Plus, Wallet } from "lucide-react";
 import { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
 import LegacyMissing from "@/components/nds/windows/finance/LegacyMissing";
-import { finApi } from "@/lib/financeApi";
+import { toast } from "sonner";
+import { finApi, finErr } from "@/lib/financeApi";
 import { Chip, ErrorBox, FinRoster, Loading, PAYCHECK_CHIP, useLoad, useView } from "@/components/nds/windows/finance/parts";
 import FinPaycheckDetail from "@/components/nds/windows/finance/FinPaycheckDetail";
 import { EmployedBox, matchFilters, PaycheckFilters, WeekInvoiceChip, weekPrefill } from "@/components/nds/windows/finance/PaycheckFilters";
@@ -34,12 +35,15 @@ export default function FinPaycheckContent({ win }) {
   const handled = React.useRef(null);
   useEffect(() => { if (win?.payload?.weekStart) setWeekStart(win.payload.weekStart); }, [win?.payload?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const w = state.data?.week;
-    const r = logFor && w && w.start === win.payload.weekStart && state.data.residents.find((x) => x.id === logFor);
-    if (!r || handled.current === win.payload.nonce) return;
-    handled.current = win.payload.nonce;
-    openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${w.current ? "" : ` · week ${w.start} → ${w.end}`}`, residentId: r.id, prefill: weekPrefill(w), invoices: r.week_invoices || [] });
-  }, [state.data, logFor]); // eslint-disable-line react-hooks/exhaustive-deps
+    const p = win?.payload;
+    if (!p?.logFor || handled.current === p.nonce) return;
+    handled.current = p.nonce;
+    finApi.get("/residents", { status: "all", ...(p.weekStart ? { week_start: p.weekStart } : {}) }).then((d) => {
+      const r = d.residents.find((x) => x.id === p.logFor);
+      const w = d.week;
+      if (r) openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${w.current ? "" : ` · week ${w.start} → ${w.end}`}`, residentId: r.id, prefill: weekPrefill(w), invoices: r.week_invoices || [] });
+    }).catch((e) => toast.error(finErr(e)));
+  }, [logFor, win?.payload?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setEmpOverride({}); }, [state.data]);
   useEffect(() => { window.addEventListener("fin:paycheck-logged", refresh); return () => window.removeEventListener("fin:paycheck-logged", refresh); }, [refresh]);
   if (selected) return <FinPaycheckDetail resident={selected} onBack={() => { setSelected(null); load(); }} />;
