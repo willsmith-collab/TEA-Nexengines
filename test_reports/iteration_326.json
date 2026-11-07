@@ -1,0 +1,18 @@
+{
+  "summary": "Retest of the iteration_325 issues: both fixes verified in the UI as QA SA. FIX 1: with localStorage tea_finance_paycheck_view='active' (the default), clicking Dustin Culberth's (ARCHIVED) 2026-10-30 'Ready to log' banner on the Financial tab opens a Paycheck Intake window (roster query status=active, week_start=2026-10-24). The logFor effect separately calls /fin/residents?status=all&week_start=2026-10-24 and opens 'Log paycheck · Dustin Culberth · week 2026-10-24 → 2026-10-30' with fin-paycheck-form-invoices visible. FIX 2: line 8ee0adc7 'D97A72A9 · 2026-10-30 · $400.38' is enabled, with no '· logged'. Picking it fills gross 400.38, start 2026-10-16, end 2026-10-22 and employer KINGSTON EMBASSY SUITES, all with the readonly attribute, and shows the note 'From invoice D97A72A9 … pay and dates come from the invoice'. Cancel closed the form; nothing was submitted. API: week_invoices[].logged=false for Dustin's line. Backend POST /paychecks-owed/{line_id} for an archived resident was checked by reading the code only: _make calls owed_rows(..., include_archived=True), and no TEST archived resident with an invoice line was used. Regression: the roster shows 42 active rows, matching counts.active=42. Week nav prev/prev/next/This week works (11-07→11-13, 10-31→11-06, 10-24→10-30, back to current), and Next is disabled on the current week. Missing from old portal opens with 6 residents and 10 lines, Dustin is not in it, and Back returns to the roster. GET /paychecks-owed returns 13 rows, all for active residents, without Dustin. Earlier pytest test_expected_paychecks_banner.py: 5/5 passed. No console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_expected_paychecks_banner.py", "/app/test_reports/pytest/pytest_results_326.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "The logFor effect calls /fin/residents with status=all, which pulls every resident (137) just to find one. That works, but a resident_id filter on that endpoint, if it exists, would be cheaper.",
+    "Still open from iteration_325 (not part of this retest): satOf/ComingUp use the UTC 'today', so they can be a day ahead of the backend's ET week after about 7-8 PM ET; and each banner tap opens a new Paycheck Intake window, so repeated taps stack windows.",
+    "Other owed_rows callers (lifepass_money, session_help, mistakes, resident_dashboard) stay active-only. That looks intended for resident-facing views."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. No paycheck was submitted for Dustin; the form was cancelled.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "UI path: /admin/login → signin-choice-staff → signin-identifier/signin-pin/signin-submit → text 'FINANCE ENGINE' → nds-cap-pop-cap_fin_res_actions → nds-cap-pop-cap_fin_02 → fin-paycheck-filter-archived → search 'Dustin' → [data-testid=fin-paycheck-row-bf5c9736-ad98-49d0-a828-4be093142b67] [aria-label='Open resident'] → resident-card-financial → financial-coming-up-b6a81227-d234-48de-b6ff-512b8ed699c5 (10-30). Line testid: fin-paycheck-form-invoice-8ee0adc7-bdcf-4162-8045-b510343f6c2a. To run pytest, export REACT_APP_BACKEND_URL and use -n 0."
+}

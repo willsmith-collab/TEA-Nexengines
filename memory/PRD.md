@@ -1404,3 +1404,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: Paycheck Intake "Missing from old portal" (SA): legacy invoice lines with no paycheck grouped by resident; type split → Add (pending via paychecks-owed/{line} entry), Hide via dismiss note, full paycheck list per resident with Hide voided. Tested iteration_323 (block-unmount bug fixed after).
 
 - 2026-06: SA paycheck Archive (void+reverse money, archived), Restore, Delete (reverse, audit snapshot, unlink invoice lines) — POST /fin/paychecks/{id}/archive|unarchive|delete. Paychecks tab hides voided by default + Archived view. Tested iteration_324.
+
+- 2026-06: Expected-paycheck banners on resident Financial tab now open Paycheck Intake at that week + auto-open the Log paycheck form; expected entries with a linked non-voided paycheck read as posted; owed_rows include_archived for intake/picker. Tested iterations 325-326.
