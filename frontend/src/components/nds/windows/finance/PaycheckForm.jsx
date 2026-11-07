@@ -19,6 +19,7 @@ const RENT_KEYS = { rent: 1, case_management: 1 };
 
 export default function PaycheckForm({ residentId, prefill, invoices = [], onDone, onCancel }) {
   const [f, setF] = useState(() => ({ ...blank(), ...(prefill || {}) }));
+  const [picked, setPicked] = useState(null);
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState({});
   const autoSplit = (x) => {
@@ -54,8 +55,8 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
           <span className="nds-label-dim text-[9px]">This week's invoices · tap one to fill pay</span>
           {invoices.map((iv) => (
             <button key={iv.invoice_id} type="button" data-testid={`fin-paycheck-form-invoice-${iv.invoice_id}`}
-              onClick={() => setF((x) => autoSplit({ ...x, gross_amount: String(iv.amount), employer: iv.vendor_name }))}
-              className={`font-mono text-[10px] px-2 py-1 border rounded-sm transition-colors ${f.gross_amount === String(iv.amount) ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
+              onClick={() => { setPicked(iv.invoice_id); setF((x) => autoSplit({ ...x, gross_amount: String(iv.amount), employer: iv.vendor_name })); }}
+              className={`font-mono text-[10px] px-2 py-1 border rounded-sm transition-colors ${picked === iv.invoice_id ? "border-nex-gold text-nex-gold bg-nex-gold/10" : "border-white/15 text-nex-muted hover:text-nex-silver"}`}>
               {iv.invoice_number} · {iv.pay_date} · {money(iv.amount)}
             </button>
           ))}

@@ -1392,3 +1392,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: Rent Roll / Program Fees "Hide period" view-only filter (localStorage per browser, nothing deleted). Tested iteration_317.
 
 - 2026-06: Paycheck Intake filters: Paycheck this week (Sat-Fri pay week, excludes outside income) + manual Employed checkbox (re_residents.fin_employed, PATCH /api/fin/residents/{rid}/employed). Tested iteration_318.
+
+- 2026-06: Paycheck Intake week nav (Sat-Fri, prev/next/this week, stops at current) — past-week Log paycheck prefills dates, for_week=Friday, matching invoice pay (picker when several). Resident Actions back arrow on child card windows (payload.fromFolder). Tested iterations 319-320.

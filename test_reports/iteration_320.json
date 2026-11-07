@@ -1,0 +1,34 @@
+{
+  "summary": "Retest of the Paycheck Intake week follow-ups. Backend: 18 passed, 1 skipped (resident-role 403, already known). The new test file covers three things. (1) week_invoices are sorted by pay_date with one entry per invoice; checked on every resident for week 2026-10-31. (2) Holly Marcus has 2 or more invoices. (3) line_pay=0 is no longer replaced by line_total: a temporary TEST_ invoice on the archived TEST resident had a line with line_pay 0 / line_total 50 and a line with line_pay None / line_total 7.5, and the amount came back 7.5. That TEST_ invoice and its lines were deleted by id. UI at 1920x1080, week 2026-10-31: 12 chips. Each multi-invoice row shows ONE chip reading 'N INVOICES · $total' (e.g. Angelia '3 INVOICES · $1,060.37', Tina '3 INVOICES · $1,580.69', Holly '2 INVOICES · $653.50'). Each tooltip lists every invoice as number · vendor · amount. None of the 42 rows overflows (scrollWidth == clientWidth == 620). However, some names are cut off with an ellipsis: 'Angelia ...' (71 of 107px), 'Holly Mar...', 'Robert ...'. Tina Mills fits. Single-invoice row (Demell Cameron Pipkin): gross 262.5 and employer HILTON GROUNDS are prefilled, dates 10-31/11-06, no picker. Multi-invoice row (Holly Marcus): gross and employer are blank and the picker shows 5ACCE876 · 2026-11-01 · $371.25, then 18D28435 · 2026-11-04 · $282.25, sorted by pay_date. Clicking each fills gross and employer (Core Linen Services) and highlights only the one picked. All forms were cancelled; no paycheck POST was made. Regression passed: Next is disabled on the current week; prev x2, next and This week all work; the This week button is hidden on the current week; filters on the past week give Has 11 / No 31 / No+Employed 14 / All 42. The back arrow (nds-floating-window-back-fin_paychecks) brings Resident Actions forward and keeps the child open. The arrow also shows on Penalties opened from Resident Actions. No console errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/residents", "issue": "Still loads every non-voided paycheck for all roster residents with no date filter on each call. This is a performance concern carried over from iteration 319."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PaycheckForm invoices picker", "issue": "The highlight is decided by comparing f.gross_amount with String(iv.amount). When two invoices have the same amount, both are highlighted after one is picked. Seen on Quashawn Burgess (C095028E and 4BC2CF1B, both $546.88) and Robert Jefferson Smith Jr. (2 x $501.50). Typing a gross by hand that matches an amount also highlights that invoice. Track the picked invoice_id in state instead.", "selector": "fin-paycheck-form-invoice-{invoiceId}", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Paycheck Intake row (default 700px window at 1920)", "issues": ["Rows no longer overflow, but names are cut to about 71-85px: 'Angelia ...', 'Holly Mar...', 'Robert ...', 'James Sh...'. The first name stays visible, the full name does not. The name span (parts.jsx line 69, truncate) has no title attribute, so the full name cannot be seen on hover. Add title={full name}, or give the name a min width, or move the chips and Employed onto a second line."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_paycheck_week_invoices_iter320.py", "/app/backend/tests/test_fin_paycheck_week_nav.py", "/app/backend/tests/test_fin_paycheck_filters.py", "/app/test_reports/pytest/pytest_results_320.xml"],
+  "action_items": [
+    "Optional: add a title tooltip with the full name on the roster name span, and/or give the name more room on rows with chips",
+    "Optional: highlight the picked invoice by tracking invoice_id in state, not by matching the amount (fixes the double highlight when amounts are equal)",
+    "Rewrite tests/test_fin_paycheck_filters.py::test_patch_employed_real_resident_reflects_in_get to use a TEST resident. It toggles a REAL resident's Employed on then off. The value goes back to False, but fin_employed_by and fin_employed_at are overwritten. This run did that again for the first not-employed active resident."
+  ],
+  "critical_code_review_comments": [
+    "transactions.py: the line_pay None check is correct, and the sort is by pay_date only. Invoices with the same pay_date keep Mongo order; add invoice_number as a tie-break if a fixed order matters.",
+    "PaycheckForm: picking an invoice overwrites gross and employer silently, which is fine. The picked state comes from the amount (see ui_bugs)."
+  ],
+  "updated_files": ["/app/backend/tests/test_fin_paycheck_week_invoices_iter320.py"],
+  "success_rate": {"backend": "100% (18/18, 1 skipped)", "frontend": "95% (all requested flows work; name truncation and double highlight are minor)"},
+  "seed_data_creation": "A temporary TEST_ fin_invoices record and 2 TEST_ fin_invoice_lines for TEST resident 2cf21d2a-... were inserted and then deleted by id (verified 0 left). No paychecks were created.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Path: /admin, Staff, sign in, FINANCE ENGINE, nds-cap-pop-cap_fin_res_actions, then nds-cap-pop-cap_fin_02 for Paycheck Intake. Week 2026-10-31 has multi-invoice residents: Holly Marcus 42f24ad8 (2), Angelia a4195c8f (3), Tina 9423e474 (3), Quashawn 83712329 (2, same amounts). Single invoice: Demell 1ee20e0d. test_fin_paycheck_filters.py toggles a real resident's Employed (restored afterwards); avoid running it until it is moved to a TEST resident."
+}

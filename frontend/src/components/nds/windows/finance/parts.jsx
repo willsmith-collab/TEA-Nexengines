@@ -66,7 +66,7 @@ export function FinRoster({ prefix, icon: Icon, view, setView, counts, residents
           <li key={r.id} className="flex items-center">
             <button type="button" onClick={() => onOpen(r)} data-testid={`${prefix}-row-${r.id}`}
               className="flex-1 min-w-0 text-left px-5 py-3 flex items-center gap-4 hover:bg-nex-gold/5 transition-colors">
-              <span className="flex-1 min-w-0 truncate text-nex-silver font-medium">{r.first_name} {r.last_name}</span>
+              <span title={`${r.first_name} ${r.last_name}`} className="flex-1 min-w-[9rem] truncate text-nex-silver font-medium">{r.first_name} {r.last_name}</span>
               <OpenResidentButton residentId={r.id} name={`${r.first_name} ${r.last_name}`} testid={`open-resident-${prefix}-${r.id}`} />
               {r.status === "archived" && <Chip tone="orange" data-testid={`${prefix}-archived-${r.id}`}>Archived</Chip>}
               {renderRight(r)}
