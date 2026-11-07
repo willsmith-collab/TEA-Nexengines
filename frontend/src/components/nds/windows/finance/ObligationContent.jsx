@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { CalendarPlus, RotateCw } from "lucide-react";
+import { CalendarPlus, Eye, EyeOff, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { finApi, finErr, finPref, money } from "@/lib/financeApi";
 import { btnGold, Chip, Empty, ErrorBox, field, Loading, OBLIGATION_CHIP, StatusFilter, SummaryChip, useLoad } from "@/components/nds/windows/finance/parts";
@@ -56,12 +56,21 @@ export default function ObligationContent({ cfg }) {
   const setPeriod = (v) => { finPref.set(`${cfg.key}_period`, v); setPeriodState(v); };
   const [state, load] = useLoad(() => Promise.all([finApi.get(cfg.api), finApi.get(`${cfg.api}/summary`)])
     .then(([l, s]) => ({ records: l.records, summary: s })), [cfg.api]);
-  const periods = useMemo(() => [...new Set((state.data?.records || []).map((r) => r.period_start))].sort().reverse(), [state.data]);
+  const [hidden, setHiddenState] = useState(() => finPref.get(`${cfg.key}_hidden`, "").split(",").filter(Boolean));
+  const [showHidden, setShowHidden] = useState(false);
+  const setHidden = (v) => { finPref.set(`${cfg.key}_hidden`, v.join(",")); setHiddenState(v); };
+  const allPeriods = useMemo(() => [...new Set((state.data?.records || []).map((r) => r.period_start))].sort().reverse(), [state.data]);
+  const periods = allPeriods.filter((p) => showHidden || !hidden.includes(p) || p === period);
+  const togglePeriod = () => {
+    if (hidden.includes(period)) { setHidden(hidden.filter((p) => p !== period)); toast.success(`Period ${period} unhidden`); return; }
+    setHidden([...hidden, period]); setPeriod(""); toast.success(`Period ${period} hidden from the list`);
+  };
 
   if (selected) return <ObligationDetail cfg={cfg} recordId={selected} onBack={() => { setSelected(null); load(); }} />;
   if (state.loading && !state.data) return <Loading testid={`${cfg.testid}-loading`} label={`Loading ${cfg.label.toLowerCase()}…`} />;
   if (state.error) return <ErrorBox testid={`${cfg.testid}-error`} error={state.error} onRetry={load} />;
-  const inPeriod = state.data.records.filter((r) => !period || r.period_start === period);
+  const inPeriod = state.data.records.filter((r) => (period ? r.period_start === period : showHidden || !hidden.includes(r.period_start)));
+  const hiddenCount = hidden.filter((p) => allPeriods.includes(p)).length;
   const counts = { all: inPeriod.length };
   inPeriod.forEach((r) => { counts[r.status] = (counts[r.status] || 0) + 1; });
   const list = sortRows(status === "all" ? inPeriod : inPeriod.filter((r) => r.status === status), OGET, sort, q);
@@ -73,8 +82,10 @@ export default function ObligationContent({ cfg }) {
           <SummaryChip tone={cfg.summaryTone} testid={`${cfg.testid}-summary`}>{cfg.summaryText(state.data.summary)}</SummaryChip>
           <select value={period} onChange={(e) => setPeriod(e.target.value)} data-testid={`${cfg.testid}-period`} aria-label="Period" className={`${field} !py-1 ml-auto`}>
             <option value="">All periods</option>
-            {periods.map((p) => <option key={p} value={p}>{p}</option>)}
+            {periods.map((p) => <option key={p} value={p}>{p}{hidden.includes(p) ? " (hidden)" : ""}</option>)}
           </select>
+          {period && <button type="button" onClick={togglePeriod} data-testid={`${cfg.testid}-period-hide`} className="inline-flex items-center gap-1 font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted hover:text-nex-gold transition-colors">{hidden.includes(period) ? <><Eye className="h-3 w-3" /> Unhide period</> : <><EyeOff className="h-3 w-3" /> Hide period</>}</button>}
+          {hiddenCount > 0 && <button type="button" onClick={() => setShowHidden((v) => !v)} data-testid={`${cfg.testid}-show-hidden`} className="font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted hover:text-nex-gold transition-colors">{showHidden ? "Hide hidden" : `Show hidden (${hiddenCount})`}</button>}
           {isSuper && !generating && <button type="button" onClick={() => setGenerating(true)} data-testid={`${cfg.testid}-generate`} className={`${btnGold} inline-flex items-center gap-1.5`}><CalendarPlus className="h-3 w-3" /> Generate period</button>}
           <button type="button" onClick={load} data-testid={`${cfg.testid}-refresh`} aria-label="Refresh" className="p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
         </div>
