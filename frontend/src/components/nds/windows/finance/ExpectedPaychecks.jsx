@@ -2,25 +2,35 @@ import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { useAuth } from "@/lib/auth";
+import { useFloatingWindows } from "@/lib/floatingWindows";
 
 const TONE = { expected: "text-sky-200 border-sky-400/40", posted: "text-emerald-300 border-emerald-400/40", cancelled: "text-slate-400 border-white/15" };
 
 /** Resident Financial card: 'Coming up' line for Expected paychecks from labor invoices. */
 export function ComingUp({ residentId, tick }) {
   const [rows, setRows] = useState([]);
+  const { openWindow } = useFloatingWindows();
   useEffect(() => { finApi.get("/expected-paychecks", { resident_id: residentId }).then((d) => setRows(d.entries || [])).catch(() => setRows([])); }, [residentId, tick]);
   if (!rows.length) return null;
   const today = new Date().toISOString().slice(0, 10);
+  const open = (e) => openWindow("fin_paychecks", { kind: "fin_paychecks", title: "Paycheck Intake", logFor: residentId, weekStart: satOf(e.pay_date), nonce: Date.now() });
   return (
     <div className="space-y-1" data-testid="financial-coming-up">
       {rows.map((e) => {
         const ready = e.pay_date && e.pay_date <= today;
-        return <div key={e.id} data-testid={`financial-coming-up-${e.id}`} className={`text-xs px-2 py-1 rounded-sm border ${ready ? "border-amber-400/50 bg-amber-500/10 text-amber-200" : "border-white/10 text-nex-muted"}`}>
-          {ready ? "Ready to log · " : "Coming up · "}Expected {money(e.amount)} on {e.pay_date} from {e.vendor_name || "invoice"} — open Log paycheck to confirm</div>;
+        return <button type="button" key={e.id} onClick={() => open(e)} data-testid={`financial-coming-up-${e.id}`} className={`w-full text-left text-xs px-2 py-1 rounded-sm border transition-colors hover:bg-amber-500/20 ${ready ? "border-amber-400/50 bg-amber-500/10 text-amber-200" : "border-white/10 text-nex-muted"}`}>
+          {ready ? "Ready to log · " : "Coming up · "}Expected {money(e.amount)} on {e.pay_date} from {e.vendor_name || "invoice"} — <span className="underline">tap to log it in Paycheck Intake</span></button>;
       })}
     </div>
   );
 }
+
+const satOf = (iso) => {
+  const s = (x) => { const d = new Date(`${x}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 1) % 7)); return d.toISOString().slice(0, 10); };
+  const now = s(new Date().toISOString().slice(0, 10));
+  const w = s(iso || now);
+  return w > now ? now : w;  // future pay dates open the current week
+};
 
 /** Invoice detail: each resident's expected paycheck and its status, plus the SA backfill button for older invoices. */
 export function InvoiceExpected({ inv }) {

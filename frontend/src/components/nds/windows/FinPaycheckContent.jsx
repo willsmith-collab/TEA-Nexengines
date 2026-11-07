@@ -30,6 +30,16 @@ export default function FinPaycheckContent({ win }) {
     if (r) setSelected(r);
   }, [focusId, win?.payload?.nonce, state.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = useCallback(() => load(), [load]);
+  const logFor = win?.payload?.logFor;
+  const handled = React.useRef(null);
+  useEffect(() => { if (win?.payload?.weekStart) setWeekStart(win.payload.weekStart); }, [win?.payload?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const w = state.data?.week;
+    const r = logFor && w && w.start === win.payload.weekStart && state.data.residents.find((x) => x.id === logFor);
+    if (!r || handled.current === win.payload.nonce) return;
+    handled.current = win.payload.nonce;
+    openWindow("fin_paycheck_form", { title: `Log paycheck · ${r.first_name} ${r.last_name}${w.current ? "" : ` · week ${w.start} → ${w.end}`}`, residentId: r.id, prefill: weekPrefill(w), invoices: r.week_invoices || [] });
+  }, [state.data, logFor]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setEmpOverride({}); }, [state.data]);
   useEffect(() => { window.addEventListener("fin:paycheck-logged", refresh); return () => window.removeEventListener("fin:paycheck-logged", refresh); }, [refresh]);
   if (selected) return <FinPaycheckDetail resident={selected} onBack={() => { setSelected(null); load(); }} />;

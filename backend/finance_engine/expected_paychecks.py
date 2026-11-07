@@ -53,11 +53,15 @@ async def _view(db, entries: list) -> list:
     iids = list({e["invoice_id"] for e in entries})
     invs = {i["id"]: i async for i in db[C["invoices"]].find({"id": {"$in": iids}}, {"_id": 0, "id": 1, "status": 1, "voided": 1, "archived": 1, "pay_date": 1})}
     pays = {(ln["invoice_id"], ln["resident_id"]): ln.get("line_pay") async for ln in db[C["invoice_lines"]].find({"invoice_id": {"$in": iids}}, {"_id": 0, "invoice_id": 1, "resident_id": 1, "line_pay": 1})}
+    logged = {(p["invoice_id"], p["resident_id"]): p["id"] async for p in db[C["paychecks"]].find(
+        {"invoice_id": {"$in": iids}, "status": {"$ne": "voided"}}, {"_id": 0, "id": 1, "invoice_id": 1, "resident_id": 1})}
     out = []
     for e in entries:
         inv, pay = invs.get(e["invoice_id"]) or {}, pays.get((e["invoice_id"], e["resident_id"]))
         x = dict(e)
-        if e["status"] != "posted":
+        if e["status"] != "posted" and (e["invoice_id"], e["resident_id"]) in logged:  # logged another way (Paycheck Intake / auto-log)
+            x.update(status="posted", paycheck_id=logged[(e["invoice_id"], e["resident_id"])])
+        elif e["status"] != "posted":
             dead = not inv or inv.get("voided") or inv.get("status") == "voided" or inv.get("archived") or not pay or pay <= 0
             x["status"] = "cancelled" if dead else "expected"
             if not dead:
