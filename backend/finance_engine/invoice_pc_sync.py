@@ -32,9 +32,9 @@ async def _plan(db, rid: str | None = None) -> tuple:
     todo = [x for x in lines if x["invoice_id"] in invs and x.get("paycheck_id") not in kept]
     num = {i["invoice_number"]: i["id"] for i in invs.values()}
 
-    def names(p):  # invoice a paycheck says it belongs to
+    def names(p):  # invoice a paycheck says it belongs to (the old portal's invoice # on it wins over a link)
         n = (p.get("source_info") or {}).get("invoice_short_id")
-        return p.get("invoice_id") or (num.get(n) if n else None) or ("?" if n else None)
+        return (num.get(n) if n else None) or p.get("invoice_id") or ("?" if n else None)
 
     link, make, review = [], [], []
     for ln in sorted(todo, key=lambda x: (invs[x["invoice_id"]].get("period_end") or "")):
@@ -49,6 +49,8 @@ async def _plan(db, rid: str | None = None) -> tuple:
         if hit:
             taken.add(hit["id"])
             link.append((ln, inv, hit))
+        elif any(names(p) == inv["id"] for p in pcs.values() if p["resident_id"] == ln["resident_id"]):
+            review.append((ln, inv))  # a paycheck names this invoice but is held by another line: staff decide
         elif end and any(_d(p.get("pay_period_end")) and end - timedelta(days=3) <= _d(p["pay_period_end"]) <= end + timedelta(days=10) for p in mine if not names(p)):
             review.append((ln, inv))  # a paycheck of another amount sits in that week (old portal often paid several lines as one): staff decide in Invoice Paychecks
         else:
@@ -65,7 +67,77 @@ async def invoice_weeks(db, rid: str | None = None) -> dict:
     return {lpc[x["id"]]: pins.get(x["id"]) or pay_week(x["inv"]) for x in await lines_for(db, rid) if lpc.get(x["id"])}
 
 
+async def relink_by_name(db, rid: str | None = None, dry: bool = False) -> list:
+    """Old-portal imports linked some lines to the paycheck one week over; each paycheck names its true invoice — follow that."""
+    lc, pc = C["invoice_lines"], C["paychecks"]
+    q = {"resident_id": rid} if rid else {"resident_id": {"$nin": [None, ""]}}
+    lines = await db[lc].find({**q, "line_pay": {"$gt": 0}}, {"_id": 0, "id": 1, "invoice_id": 1, "resident_id": 1, "paycheck_id": 1, "line_pay": 1}).to_list(50000)
+    num = {i["invoice_number"]: i["id"] async for i in db[C["invoices"]].find({"id": {"$in": list({x["invoice_id"] for x in lines})}, "voided": {"$ne": True}, "status": {"$ne": "voided"}},
+                                                                                 {"_id": 0, "id": 1, "invoice_number": 1})}
+    pcs = {p["id"]: p async for p in db[pc].find({"resident_id": {"$in": list({x["resident_id"] for x in lines})}, "status": {"$ne": "voided"}, "archived": {"$ne": True}},
+                                                 {"_id": 0, "id": 1, "resident_id": 1, "gross_amount": 1, "source_info": 1, "auto_logged_by_sync": 1})}
+    named = lambda p: num.get((p.get("source_info") or {}).get("invoice_short_id") or "")  # noqa: E731
+    cur = {x["id"]: x.get("paycheck_id") for x in lines}
+    moves = []
+    for _ in range(8):
+        held = {cur[x["id"]] for x in lines if cur[x["id"]] in pcs and named(pcs[cur[x["id"]]]) == x["invoice_id"]}
+        changed = False
+        for x in lines:
+            p0 = pcs.get(cur[x["id"]])
+            if p0 and named(p0) in (None, x["invoice_id"]) and not p0.get("auto_logged_by_sync"):
+                continue
+            if not p0 and cur[x["id"]]:
+                continue  # linked to an archived / voided paycheck: leave it
+            cand = sorted([p for p in pcs.values() if p["resident_id"] == x["resident_id"] and named(p) == x["invoice_id"] and p["id"] not in held
+                           and p["id"] != cur[x["id"]] and not p.get("auto_logged_by_sync")],
+                          key=lambda p: abs((p.get("gross_amount") or 0) - x["line_pay"]))
+            if cand:
+                for y in lines:  # whoever held it wrongly lets go
+                    if cur[y["id"]] == cand[0]["id"]:
+                        cur[y["id"]] = None
+                moves.append((x["id"], cur[x["id"]], cand[0]["id"]))
+                cur[x["id"]] = cand[0]["id"]
+                held.add(cand[0]["id"])
+                changed = True
+        if not changed:
+            break
+    if dry:
+        return moves
+    final = {x["id"]: cur[x["id"]] for x in lines if cur[x["id"]] != x.get("paycheck_id")}
+    for lid, new in final.items():
+        await db[lc].update_one({"id": lid}, {"$set": {"paycheck_id": new, "paycheck_linked_by": "invoice_pc_sync_relink", "paycheck_linked_at": now()}})
+        if new:
+            inv_id = next(x["invoice_id"] for x in lines if x["id"] == lid)
+            await db[pc].update_one({"id": new}, {"$set": {"invoice_id": inv_id, "invoice_line_id": lid}})
+    if final:
+        await db.fin_audit_log.insert_one({"id": new_id(), "action": "invoice_paycheck_relink", "at": now(), "by": SYS["name"], "resident_id": rid,
+                                           "moves": [{"line_id": k, "was": next(x.get("paycheck_id") for x in lines if x["id"] == k), "now": v} for k, v in final.items()]})
+    return list(final.items())
+
+
+async def drop_orphans(db, rid: str | None = None) -> int:
+    """A paycheck this sync auto-logged whose line now has its real paycheck is voided and its ledger rows reversed."""
+    lc, pc = C["invoice_lines"], C["paychecks"]
+    held = set(await db[lc].distinct("paycheck_id", {"paycheck_id": {"$nin": [None, ""]}}))
+    n = 0
+    async for p in db[pc].find({**({"resident_id": rid} if rid else {}), "auto_logged_by_sync": True, "status": "verified", "id": {"$nin": list(held)}}, {"_id": 0}):
+        note = "Duplicate — the invoice line was re-linked to its real old-portal paycheck"
+        if not (await db[pc].update_one({"id": p["id"], "status": "verified"}, {"$set": {"status": "voided", "voided_by": SYS, "voided_at": now(), "updated_at": now()},
+                                                                                "$push": {"history": history_entry(SYS, "verified", "voided", note)}})).modified_count:
+            continue
+        async for t in db[C["transactions"]].find({"id": {"$in": p.get("ledger_txn_ids") or []}, "voided": {"$ne": True}}, {"_id": 0}):
+            row = await post_row(db, SYS, resident_id=t["resident_id"], type="correction", bucket=t["bucket"], amount=t["amount"], direction="credit" if t["direction"] == "debit" else "debit",
+                                 description=f"Paycheck voided · {p['pay_period_end']} · {note}", reference_id=p["id"], reference_type="paycheck_correction", reason=note,
+                                 original_txn_id=t["id"], void_of=t["id"])
+            await db[C["transactions"]].update_one({"id": t["id"]}, {"$set": {"voided": True, "voided_by_txn": row["id"]}})
+        n += 1
+    return n
+
+
 async def sync(db, rid: str | None = None, dry: bool = False) -> dict:
+    if not dry:
+        await relink_by_name(db, rid)
+        await drop_orphans(db, rid)
     link, make, review = await _plan(db, rid)
     if dry:
         return {"link": [(ln["resident_id"], inv["invoice_number"], p["id"]) for ln, inv, p in link], "make": [(ln["resident_id"], inv["invoice_number"], ln["line_pay"]) for ln, inv in make],

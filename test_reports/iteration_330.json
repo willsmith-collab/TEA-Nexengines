@@ -1,0 +1,39 @@
+{
+  "summary": "Read-only check of the invoice paycheck sync (invoice_pc_sync.py), plus an idempotency check and a frontend smoke test. All 11 pytest checks pass. Quashawn Burgess's weeks match the expected values: Jun 26 = 400, rent 135, cm 125. Aug 21 = 546.88, rent 175, cm 125. Oct 2 = C095028E, 546.88. Oct 23 = 284726D5, staff-pinned. Calling dues and paychecks-owed twice each created nothing new (53 auto_logged_by_sync paychecks and 3 invoice_paycheck_sync audit rows, before and after). GET /api/fin/paychecks-owed returns count 0. A DB check found 0 invoice lines for active residents without a live paycheck. Balances (Quashawn + 2 others) and the dues board (with ?week=) return 200. UI: Paycheck Intake and 'Missing from old portal' ('Every old-portal invoice has a paycheck.') load for the super admin with no 5xx. HOWEVER, a data audit found that the Aug 21 fix for Quashawn is a DUPLICATE paycheck, not his real one. More detail in rca.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "finance_engine/invoice_pc_sync.py _plan (startup / dues / paychecks-owed)", "issue": "Sync trusts invoice-line links that already exist, even when the linked paycheck's source_info.invoice_short_id names a DIFFERENT invoice. Quashawn has an off-by-one chain of links. F4ECF3CB is linked to ef3adb0f, which names 1767C2FF. 1767C2FF is linked to a4ba45cd, which names E8A414D0. E8A414D0 is linked to ac04d7b0, which names 72A49229. So line 72A49229 looked unpaid, and the sync AUTO-LOGGED a duplicate: 20ba30d0, $546.88, no_cash, ledger credits rent 175 + cm 125. The real paycheck for 72A49229 is ac04d7b0. Also, 2db980dc ($526.88, source_info says 'Labor invoice F4ECF3CB … $546.88') is still unlinked, and it counts in week 2026-07-24 alongside a273c92f. That week shows paycheck_logged 1073.76 and rent 350 / cm 250, so it is double-counted. Net result: Quashawn has 21 paychecks for 20 invoice lines (Jun–Oct) and $300 of phantom rent/PACT ledger credit.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "invoice_pc_sync._plan make branch", "issue": "Before auto-logging, the sync never checks whether another live paycheck of that resident already names the same invoice (via source_info.invoice_short_id or invoice_id) but is linked to a different line. Any such line should go to review, not be auto-created. Only 1 case exists today: Quashawn's 72A49229."},
+      {"endpoint": "invoice_pc_sync sync make branch", "issue": "The 'known' check only tests that the resident exists, not that they are active. Auto-logs are created for inactive or archived residents too. This may be intended, but paychecks-owed lists active residents only."},
+      {"endpoint": "selflog_undo.pay_week", "issue": "Invoice 52B0AF2C runs 2026-10-02→2026-10-09 (8 days, ending on a Friday). It lands in week 2026-10-16. The user listed 'week ending Oct 9' as one of Quashawn's invoice weeks, but the board's Oct 9 week now has no paycheck or invoice. Confirm the rule for a period_end that falls on a Friday."},
+      {"endpoint": "GET /api/fin/flow/dues", "issue": "Returns 422 'Pick a month or a week' when called without params (this is by design; tests now pass ?week=)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [{"screen": "Paycheck Intake > owed list", "issues": ["The button and view are still labelled 'Missing from old portal' / 'Every old-portal invoice has a paycheck', not 'Invoice Paychecks' as the request calls them."]}]
+  },
+  "test_report_links": ["/app/backend/tests/test_invoice_pc_sync_iter330.py", "/app/backend/tests/_sync_audit.py", "/app/backend/tests/_qb_weeks.py", "/app/test_reports/pytest/iter330.xml"],
+  "action_items": [
+    "In invoice_pc_sync._plan: when a line's existing paycheck names another invoice of the same resident via source_info.invoice_short_id, re-link by name. For Quashawn that means 2db980dc→F4ECF3CB, ef3adb0f→1767C2FF, a4ba45cd→E8A414D0 and ac04d7b0→72A49229. Then void the duplicate auto-logged paycheck 20ba30d0 and reverse its 2 ledger rows (31c09011…, 2a1e7a9e…). After that, Aug 21 is covered by the real ac04d7b0 and week 07-24 is no longer double-counted.",
+    "Add a guard in the make branch: skip (or send to review) when any live paycheck of the resident already names that invoice.",
+    "Re-run tests/_sync_audit.py afterwards. Expect 0 mislinked lines (the 237A21C8 links that name the voided 7F73071A replacement are fine) and 0 duplicate auto-logs.",
+    "Confirm whether an invoice period ending on a Friday (52B0AF2C, ends 10-09) should land that same Friday or the next one."
+  ],
+  "critical_code_review_comments": [
+    "_plan: `kept`/`taken` treats every existing line→paycheck link as correct. Nothing checks it against source_info.invoice_short_id, and that is the cause of the duplicate.",
+    "The `hit` lookup by name requires the paycheck's invoice_line_id to be empty or equal to this line. A paycheck that names this invoice but is wrongly linked elsewhere is silently skipped, and the sync falls through to auto-create.",
+    "Auto-logged split: only rent and cm are credited (savings/checking 0). The rest of the gross (e.g. 246.88) shows as 'unplaced' on the week. This may be intended for no_cash, but it is worth confirming.",
+    "sync() runs on every GET of dues and paychecks-owed, so a GET writes to the DB. update_one with a paycheck_id guard makes it race-safe, but a GET with side effects that post ledger rows is risky. Consider limiting it to startup plus an explicit action."
+  ],
+  "updated_files": ["/app/backend/tests/test_invoice_pc_sync_iter330.py", "/app/backend/tests/_sync_audit.py", "/app/backend/tests/_qb_weeks.py"],
+  "success_rate": {"backend": "100% of requested checks pass (11/11); 1 HIGH data-integrity bug found by audit", "frontend": "100% smoke"},
+  "seed_data_creation": "None. Read-only testing; no paychecks or invoices were created, voided or deleted by the tester.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: export REACT_APP_BACKEND_URL=...; cd /app/backend && python -m pytest tests/test_invoice_pc_sync_iter330.py -p no:xdist -o addopts='' -s. Diagnostics: python tests/_sync_audit.py lists lines whose linked paycheck names another invoice, and auto-logged duplicates. python tests/_qb_weeks.py prints Quashawn's weeks. UI path: /admin/login → Staff → signin-identifier/signin-pin → nds-cap-pop-cap_fin_res_actions → nds-cap-pop-cap_fin_02 → fin-paycheck-legacy-open (legacy-missing).",
+  "rca of the issue": "The old-portal import linked Quashawn's paychecks to invoice lines one week off for Jul 24 – Aug 20. Each paycheck's source_info.invoice_short_id gives its true invoice, and the work_start/work_end in its label confirms it. The new sync accepts the existing links, so line 72A49229 looked unpaid. The paycheck that really belongs to it (ac04d7b0) carries invoice_line_id for E8A414D0, so the name-match was rejected, and the sync auto-created 20ba30d0. The real paycheck for F4ECF3CB (2db980dc, $526.88) stays unlinked and counts by received date in 07-24, which doubles that week. To reproduce: python tests/_sync_audit.py. To fix: re-link by name, void 20ba30d0 and reverse its ledger rows, and add the make-branch guard."
+}
