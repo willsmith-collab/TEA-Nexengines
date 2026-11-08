@@ -84,9 +84,19 @@ async def ensure_overhead_bills(db) -> int:
     return made
 
 
+async def clear_bank_rows(db, bill_id: str, reason: str) -> int:
+    """Take an unpaid bill's payment off the bank: remove its register rows (and any reversal), give the money back, drop its bank transactions."""
+    from finance_engine.cash_ledger import REG as CASH  # noqa: PLC0415
+    rows = [x async for x in db[CASH].find({"ref": bill_id, "kind": {"$in": ["bill_payment", "bill_payment_reversal"]}, "archived": {"$ne": True}}, {"_id": 0})]
+    for x in rows:
+        await db[CASH].update_one({"id": x["id"]}, {"$set": {"archived": True, "archived_at": _now(), "archive_reason": reason, "key": f"{x['key']}|removed|{x['id']}"}})
+        await db.bank_accounts.update_one({"id": x["account_id"]}, {"$inc": {"balance": -x["amount"]}})
+    await db.fin_bank_transactions.update_many({"bill_id": bill_id, "removed": {"$ne": True}}, {"$set": {"removed": True, "removed_reason": reason, "removed_at": _now()}})
+    return len(rows)
+
+
 async def unpay_bill(db, b: dict, by: str, reason: str) -> None:
-    """Put a paid bill back to unpaid: reverse its bank posting, drop its bank transaction, clear the paid fields."""
-    from finance_engine.cash_ledger import reverse  # noqa: PLC0415
+    """Put a paid bill back to unpaid: take its payment off the bank and clear the paid fields."""
     if b.get("reimbursement"):
         raise HTTPException(status_code=409, detail="This bill was recorded as an operating reimbursement — it can't be marked unpaid here")
     claim = await db.bills.update_one({"id": b["id"], "status": "paid"}, {"$set": {"status": "pending", "auto_paid": False, "updated_at": _now(),
@@ -94,7 +104,7 @@ async def unpay_bill(db, b: dict, by: str, reason: str) -> None:
                                                                          "$unset": {"paid_at": "", "paid_by": "", "paid_from_account_id": "", "reference": "", "transaction_id": ""}})
     if not claim.modified_count:
         return
-    await reverse(db, "bill_payment", b["id"], by, reason)
+    await clear_bank_rows(db, b["id"], reason)
     if b.get("transaction_id"):
         await db.fin_bank_transactions.update_one({"id": b["transaction_id"]}, {"$set": {"removed": True, "removed_reason": reason, "removed_at": _now()}})
     if b.get("document_id"):
@@ -115,6 +125,10 @@ async def undo_auto_drafts(db) -> int:
     async for b in db.bills.find({"auto_paid": True, "status": "paid", "reimbursement": None}, {"_id": 0}):
         await unpay_bill(db, b, "system", "Auto-draft removed — not confirmed as physically paid")
         n += 1
+    from finance_engine.cash_ledger import REG as CASH  # noqa: PLC0415
+    for bid in await db[CASH].distinct("ref", {"kind": "bill_payment", "archived": {"$ne": True}}):  # unpaid bill still showing on the bank
+        if await db.bills.find_one({"id": bid, "status": {"$ne": "paid"}}, {"_id": 1}):
+            await clear_bank_rows(db, bid, "Bill is unpaid — payment taken off the bank")
     return n
 
 
