@@ -84,62 +84,77 @@ async def ensure_overhead_bills(db) -> int:
     return made
 
 
-async def clear_bank_rows(db, bill_id: str, reason: str) -> int:
-    """Take an unpaid bill's payment off the bank: remove its register rows (and any reversal), give the money back, drop its bank transactions."""
+R_AUTO = "Auto-draft removed — not confirmed as physically paid"
+R_CLEAN = "Bill is unpaid — payment taken off the bank"
+
+
+async def restore_auto_drafts(db) -> int:
+    """Put back every bill and bank row the Nov 8 'undo auto-draft' change touched — money stays exactly as it was."""
+    from pymongo.errors import DuplicateKeyError  # noqa: PLC0415
+
     from finance_engine.cash_ledger import REG as CASH  # noqa: PLC0415
-    rows = [x async for x in db[CASH].find({"ref": bill_id, "kind": {"$in": ["bill_payment", "bill_payment_reversal"]}, "archived": {"$ne": True}}, {"_id": 0})]
-    for x in rows:
-        await db[CASH].update_one({"id": x["id"]}, {"$set": {"archived": True, "archived_at": _now(), "archive_reason": reason, "key": f"{x['key']}|removed|{x['id']}"}})
+    if await db.fin_settings.find_one({"key": "auto_draft_restore_v1"}, {"_id": 1}):
+        return 0
+    ts, n = _now(), 0
+    async for x in db[CASH].find({"archived": True, "archive_reason": {"$in": [R_AUTO, R_CLEAN, "Not physically paid"]}}, {"_id": 0}):
+        try:
+            await db[CASH].update_one({"id": x["id"]}, {"$set": {"archived": False, "key": x["key"].split("|removed|")[0]},
+                                                        "$unset": {"archived_at": "", "archive_reason": ""}})
+        except DuplicateKeyError:
+            continue
+        await db.bank_accounts.update_one({"id": x["account_id"]}, {"$inc": {"balance": x["amount"]}})
+    async for x in db[CASH].find({"kind": "bill_payment_reversal", "by": "system", "memo": f"Reversed · {R_AUTO}", "archived": {"$ne": True}}, {"_id": 0}):
+        await db[CASH].update_one({"id": x["id"]}, {"$set": {"archived": True, "archived_at": ts, "archive_reason": "Reversal undone — auto-draft payment restored",
+                                                             "key": f"{x['key']}|undone|{x['id']}"}})
         await db.bank_accounts.update_one({"id": x["account_id"]}, {"$inc": {"balance": -x["amount"]}})
-    await db.fin_bank_transactions.update_many({"bill_id": bill_id, "removed": {"$ne": True}}, {"$set": {"removed": True, "removed_reason": reason, "removed_at": _now()}})
-    return len(rows)
+    await db.fin_bank_transactions.update_many({"removed": True, "removed_reason": {"$in": [R_AUTO, R_CLEAN]}},
+                                               {"$set": {"removed": False}, "$unset": {"removed_reason": "", "removed_at": ""}})
+    async for b in db.bills.find({"status": "pending", "unpaid_reason": R_AUTO, "unpaid_by": "system"}, {"_id": 0}):
+        au = await db.sys_console_audit.find_one({"action": "bill_marked_unpaid", "target_id": b["id"], "actor": "system"}, {"_id": 0, "changes": 1}, sort=[("at", 1)])
+        tx = await db.fin_bank_transactions.find_one({"bill_id": b["id"], "removed": {"$ne": True}}, {"_id": 0, "id": 1})
+        await db.bills.update_one({"id": b["id"]}, {"$set": {"status": "paid", "paid_at": ((au or {}).get("changes") or {}).get("was_paid_at") or b["due_date"], "paid_by": "auto-draft",
+                                                            "paid_from_account_id": ACCOUNT_ID, "reference": "Auto-draft", "auto_paid": True, "updated_at": ts,
+                                                            "transaction_id": (tx or {}).get("id")},
+                                                   "$unset": {"unpaid_at": "", "unpaid_by": "", "unpaid_reason": ""}})
+        if b.get("document_id"):
+            await db.documents.update_one({"id": b["document_id"]}, {"$set": {"invoice_status": "paid"}})
+        n += 1
+    await db.fin_settings.insert_one({"key": "auto_draft_restore_v1", "at": ts, "bills_restored": n})
+    return n
 
 
-async def unpay_bill(db, b: dict, by: str, reason: str) -> None:
-    """Put a paid bill back to unpaid: take its payment off the bank and clear the paid fields."""
-    if b.get("reimbursement"):
-        raise HTTPException(status_code=409, detail="This bill was recorded as an operating reimbursement — it can't be marked unpaid here")
-    claim = await db.bills.update_one({"id": b["id"], "status": "paid"}, {"$set": {"status": "pending", "auto_paid": False, "updated_at": _now(),
-                                                                                  "unpaid_at": _now(), "unpaid_by": by, "unpaid_reason": reason},
-                                                                         "$unset": {"paid_at": "", "paid_by": "", "paid_from_account_id": "", "reference": "", "transaction_id": ""}})
-    if not claim.modified_count:
-        return
-    await clear_bank_rows(db, b["id"], reason)
-    if b.get("transaction_id"):
-        await db.fin_bank_transactions.update_one({"id": b["transaction_id"]}, {"$set": {"removed": True, "removed_reason": reason, "removed_at": _now()}})
-    if b.get("document_id"):
-        await db.documents.update_one({"id": b["document_id"]}, {"$set": {"invoice_status": "unpaid", "invoice_status_updated_at": _now(), "invoice_status_updated_by": by}})
-    await db.sys_console_audit.insert_one({"id": str(uuid.uuid4()), "action": "bill_marked_unpaid", "actor": by, "at": _now(), "target_kind": "finance",
-                                           "target_id": b["id"], "target_label": b.get("vendor_name"), "changes": {"amount": b.get("amount"), "was_paid_at": b.get("paid_at"), "reason": reason}})
+async def match_bank(db) -> None:
+    """A bill the unpaid change touched whose payment is on the bank again reads as paid (bank and bill always agree)."""
+    from finance_engine.cash_ledger import REG as CASH  # noqa: PLC0415
+    async for b in db.bills.find({"status": "pending", "unpaid_reason": {"$exists": True}}, {"_id": 0, "id": 1, "due_date": 1}):
+        row = await db[CASH].find_one({"ref": b["id"], "kind": "bill_payment", "archived": {"$ne": True}}, {"_id": 0})
+        if not row:
+            continue
+        await db.fin_bank_transactions.update_many({"bill_id": b["id"], "removed": True, "removed_reason": {"$in": [R_AUTO, R_CLEAN, "Not physically paid"]}},
+                                                   {"$set": {"removed": False}, "$unset": {"removed_reason": "", "removed_at": ""}})
+        tx = await db.fin_bank_transactions.find_one({"bill_id": b["id"], "removed": {"$ne": True}}, {"_id": 0, "id": 1})
+        auto = row.get("by") == "auto-draft"
+        await db.bills.update_one({"id": b["id"]}, {"$set": {"status": "paid", "paid_at": row.get("date") or b["due_date"], "paid_by": row.get("by"), "paid_from_account_id": row["account_id"],
+                                                            "reference": "Auto-draft" if auto else "", "auto_paid": auto, "transaction_id": (tx or {}).get("id"), "updated_at": _now()},
+                                                   "$unset": {"unpaid_at": "", "unpaid_by": "", "unpaid_reason": ""}})
 
 
-async def undo_auto_drafts(db) -> int:
-    """No more auto-drafts: every bill the system paid by itself goes back to unpaid until someone marks it paid."""
+async def remove_auto_drafts(db) -> None:
+    """No auto-drafts going forward: nothing is paid by the system and no bill is labelled auto-draft. Past payments are untouched."""
     await db.bills.update_many({"category": {"$in": ["debt_service", "operating_overhead"]}, "autopay": True}, {"$set": {"autopay": False}})
     await db[REG].update_many({"autopay": True}, {"$set": {"autopay": False}})
     await db.fin_debts.update_many({"autopay": True}, {"$set": {"autopay": False}})
     for tail in (" · auto-pay on", " · manual pay", " · auto-draft from ...1403"):
         async for b in db.bills.find({"memo": {"$regex": tail.replace(".", "\\.") + "$"}}, {"_id": 0, "id": 1, "memo": 1}):
             await db.bills.update_one({"id": b["id"]}, {"$set": {"memo": b["memo"][: -len(tail)]}})
-    n = 0
-    async for b in db.bills.find({"auto_paid": True, "status": "paid", "reimbursement": None}, {"_id": 0}):
-        await unpay_bill(db, b, "system", "Auto-draft removed — not confirmed as physically paid")
-        n += 1
-    from finance_engine.cash_ledger import REG as CASH  # noqa: PLC0415
-    for bid in await db[CASH].distinct("ref", {"kind": "bill_payment", "archived": {"$ne": True}}):  # unpaid bill still showing on the bank
-        if await db.bills.find_one({"id": bid, "status": {"$ne": "paid"}}, {"_id": 1}):
-            await clear_bank_rows(db, bid, "Bill is unpaid — payment taken off the bank")
-    return n
 
 
 async def refresh(db) -> None:
     if await db[REG].find_one({"active": True}, {"_id": 1}):
         await ensure_overhead_bills(db)
-    await undo_auto_drafts(db)
-
-
-class UnpayIn(BaseModel):
-    reason: str | None = ""
+    await remove_auto_drafts(db)
+    await restore_auto_drafts(db)
+    await match_bank(db)
 
 
 class ReimburseIn(BaseModel):
@@ -172,18 +187,6 @@ def build(db, get_user) -> APIRouter:
         return {"month": month, "account_id": ACCOUNT_ID, "days": out, "totals": {"debt_service": tot("debt_service"), "exhibit_a": tot("debt_service", "A"), "exhibit_b": tot("debt_service", "B"),
                                                          "operating_overhead": tot("operating_overhead"), "all": round(run, 2)},
                 "account_balance": (acct or {}).get("balance"), "excluded": EXCLUDED}
-
-    @r.post("/bills/{bill_id}/unpay")
-    async def unpay(bill_id: str, body: UnpayIn, user=Depends(get_user)):
-        if user.get("role") not in ("super_admin", "partner"):
-            raise HTTPException(status_code=403, detail="Only a super admin can mark a bill unpaid")
-        b = await db.bills.find_one({"id": bill_id, "category": {"$in": ["debt_service", "operating_overhead"]}}, {"_id": 0})
-        if not b:
-            raise HTTPException(status_code=404, detail="Recurring bill not found")
-        if b.get("status") != "paid":
-            raise HTTPException(status_code=409, detail="This bill isn't marked paid")
-        await unpay_bill(db, b, user.get("email"), (body.reason or "").strip() or "Not physically paid")
-        return {"ok": True}
 
     @r.post("/reimburse")
     async def reimburse(body: ReimburseIn, user=Depends(get_user)):

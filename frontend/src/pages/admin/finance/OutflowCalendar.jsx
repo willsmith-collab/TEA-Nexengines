@@ -27,29 +27,6 @@ export const ReimburseButton = ({ bill, onDone }) => {
   );
 };
 
-const PaidToggle = ({ bill, accountId, onDone }) => {
-  const [busy, setBusy] = useState(false);
-  if (bill.reimbursement) return null;
-  const paid = bill.status === "paid";
-  const go = async () => {
-    const day = paid ? null : window.prompt(`Date ${bill.vendor_name} (${fmtUsd(bill.amount)}) was paid from ...1403 (YYYY-MM-DD):`, new Date().toISOString().slice(0, 10));
-    if (!paid && !day) return;
-    setBusy(true);
-    try {
-      if (paid) await apiClient.post(`/fin/recurring/bills/${bill.id}/unpay`, { reason: "Not physically paid" });
-      else await apiClient.post(`/finance/bills/${bill.id}/pay`, { bank_account_id: accountId, paid_at: day });
-      toast.success(`${bill.vendor_name} marked ${paid ? "unpaid" : "paid"}`);
-      onDone();
-    } catch (e) { toast.error(formatApiError(e)); } finally { setBusy(false); }
-  };
-  return (
-    <button type="button" disabled={busy} onClick={go} data-testid={`outflow-${paid ? "unpay" : "pay"}-${bill.id}`}
-      className={`mono-body text-[9px] uppercase tracking-widest px-1.5 border transition-colors ${paid ? "border-nex-border text-nex-muted hover:text-red-300" : "border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/10"}`}>
-      {paid ? "Mark unpaid" : "Mark paid"}
-    </button>
-  );
-};
-
 export const OutflowCalendar = ({ reloadKey }) => {
   const { user } = useAuth();
   const [c, setC] = useState(null);
@@ -75,8 +52,7 @@ export const OutflowCalendar = ({ reloadKey }) => {
                 <div key={b.id} className="flex flex-wrap items-center gap-x-2">
                   <span className={`mono-label text-[9px] ${tone(b)}`}>{tag(b)}</span>
                   <span>{b.vendor_name}</span>
-                  <span className="text-nex-muted" data-testid={`outflow-status-${b.id}`}>{fmtUsd(b.amount)} · {b.status === "paid" ? "paid" : "unpaid"}</span>
-                  <PaidToggle bill={b} accountId={c.account_id} onDone={load} />
+                  <span className="text-nex-muted" data-testid={`outflow-status-${b.id}`}>{fmtUsd(b.amount)}{b.status === "paid" ? " · paid" : ""}</span>
                 </div>
               ))}
             </div>
