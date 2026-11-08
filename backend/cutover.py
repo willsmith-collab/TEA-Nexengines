@@ -71,8 +71,8 @@ def _bill_fields(d: dict, y: int, m: int) -> dict:
     """The parts of a monthly debt bill that follow the registry (kept in sync on pending bills)."""
     return {"vendor_name": d["lender"] + (f" {d['account_ref']}" if d.get("account_ref") else ""), "amount": d["amount"],
             "due_date": f"{y:04d}-{m:02d}-{d['due_day']:02d}", "memo": f"{d['exhibit_label']} · {'minimum payment' if d['minimum'] else 'monthly payment'}"
-            + {True: " · auto-pay on", False: " · manual pay"}.get(d.get("autopay"), ""), "category": "debt_service", "excluded_from_program_overhead": True,
-            "exhibit": d["exhibit"], "exhibit_label": d["exhibit_label"], "amount_needed": False, "autopay": d.get("autopay"),
+            , "category": "debt_service", "excluded_from_program_overhead": True,
+            "exhibit": d["exhibit"], "exhibit_label": d["exhibit_label"], "amount_needed": False, "autopay": False,
             "recurring": {"frequency": "monthly", "due_day": d["due_day"], "period": f"{y:04d}-{m:02d}"}}
 
 
@@ -100,7 +100,7 @@ async def sync_debts(db, by: str) -> dict:
     for i, (key, lender, ref, amt, day, ex, minimum, bal, auto) in enumerate(DEBTS):
         await db.fin_debts.update_one({"key": key}, {"$set": {"lender": lender, "account_ref": ref, "amount": amt, "due_day": day, "due_label": f"Due {day}",
                                                               "exhibit": ex, "exhibit_label": EXHIBIT[ex], "minimum": minimum, "current_balance": bal,
-                                                              "balance_as_of": "2026-10-31" if bal is not None else None, "autopay": auto, "category": "debt_service",
+                                                              "balance_as_of": "2026-10-31" if bal is not None else None, "autopay": False, "category": "debt_service",
                                                               "excluded_from_program_overhead": True, "active": True, "order": i, "pay_from_account_id": ACCOUNT_ID,
                                                               "updated_at": ts, "updated_by": by},
                                                      "$setOnInsert": {"id": str(uuid.uuid4()), "key": key, "starts": START, "created_at": ts, "created_by": by}}, upsert=True)

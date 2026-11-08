@@ -7,10 +7,10 @@ import { DEBT_CARD, canEditCard } from "@/lib/placement";
 
 export const ExhibitPill = ({ bill }) => bill.exhibit ? (
   <span data-testid={`bill-exhibit-${bill.id}`} className={`mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 ${bill.exhibit === "A" ? "bg-sky-500/15 text-sky-300" : "bg-amber-500/15 text-amber-300"}`}>
-    {bill.exhibit_label}{bill.amount_needed ? " · amount needed" : ""}{bill.autopay === true ? " · auto-pay" : bill.autopay === false ? " · manual" : ""}
+    {bill.exhibit_label}{bill.amount_needed ? " · amount needed" : ""}
   </span>
 ) : bill.classification_label ? (
-  <span data-testid={`bill-class-${bill.id}`} className="mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 bg-teal-500/15 text-teal-300">{bill.classification_label} · auto-draft</span>
+  <span data-testid={`bill-class-${bill.id}`} className="mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 bg-teal-500/15 text-teal-300">{bill.classification_label}</span>
 ) : null;
 
 export const CutoverCard = ({ onDone }) => {
