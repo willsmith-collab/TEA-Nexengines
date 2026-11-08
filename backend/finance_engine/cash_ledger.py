@@ -144,6 +144,9 @@ async def on_paycheck_verified(db, pc: dict, by: str) -> None:
     on, g, n = pc.get("verified_at") or _now(), pc["gross_amount"], cash_out(pc["split"])
     who = f"{pc.get('employer') or 'Paycheck'} · {pc['pay_period_start']}→{pc['pay_period_end']}"
     meta = {"resident_id": pc["resident_id"], "paycheck_id": pc["id"]}
+    if pc.get("source") == "cash_payment":
+        await post(db, PETTY, g, "cash_receipt", pc["id"], f"Cash payment from the resident into the Petty Cash drawer · {who}", by, on, extra=meta)
+        return
     if await is_invoiced(db, pc):
         await post(db, PETTY, -n, "payroll_float", pc["id"], f"Payday float · cash-back fronted from the Petty Cash drawer before the employer pays · {who}", by, on, extra=meta)
         return
@@ -152,7 +155,7 @@ async def on_paycheck_verified(db, pc: dict, by: str) -> None:
 
 
 async def on_paycheck_voided(db, pid: str, by: str, reason: str) -> None:
-    for k in ("payroll_float", "check_deposit", "cash_back"):
+    for k in ("payroll_float", "check_deposit", "cash_back", "cash_receipt"):
         await reverse(db, k, pid, by, f"paycheck voided · {reason}")
 
 
@@ -228,7 +231,7 @@ async def move_floats_to_petty(db) -> int:
     return len(rows)
 
 
-AUTO_KINDS = ("check_deposit", "cash_back", "payroll_float", "employer_payment")
+AUTO_KINDS = ("check_deposit", "cash_back", "payroll_float", "employer_payment", "cash_receipt")
 CORRECTION_DAY = "2026-11-04"
 
 

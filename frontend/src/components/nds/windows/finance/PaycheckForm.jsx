@@ -46,6 +46,10 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
   const autoSplit = (x) => {
     const g = Number(x.gross_amount) || 0;
     const auto = Object.keys(RENT_KEYS).filter((k) => !touched[k]);
+    if (x.source === "cash_payment") {  // rent first, then PACT Fee, the rest to Savings; nothing comes back as cash
+      const rent = r2(Math.min(g, RENT)), cm = r2(Math.min(g - rent, PACT));
+      return { ...x, split: { tithe: "", checking: "", rent: rent ? String(rent) : "", case_management: cm ? String(cm) : "", savings: g - rent - cm > 0 ? String(r2(g - rent - cm)) : "" } };
+    }
     if (x.source !== "outside_income" || g <= 0) return { ...x, split: { ...x.split, ...Object.fromEntries(auto.map((k) => [k, ""])) } };
     const std = standardSplit(g);
     return { ...x, split: { ...x.split, ...Object.fromEntries(Object.entries(std).filter(([k]) => !touched[k]).map(([k, v]) => [k, String(v)])) } };
@@ -66,7 +70,7 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
       const split = Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0]));
       const pc = line ? await finApi.post(`/paychecks-owed/${line.line_id}`, { entry: "paycheck_intake", split })
         : await finApi.post("/paychecks", { ...f, entry: "paycheck_intake", resident_id: residentId, gross_amount: Number(f.gross_amount), split });
-      toast.success(line ? `Invoice ${line.invoice_number} pay logged · waiting for verification` : "Paycheck submitted for verification");
+      toast.success(line ? `Invoice ${line.invoice_number} pay logged · waiting for verification` : f.source === "cash_payment" ? `Cash payment recorded · Petty Cash +${money(Number(f.gross_amount))}` : "Paycheck submitted for verification");
       if (pc.notice) toast.info(pc.notice, { id: "pc-invoice-pending" });
       onDone();
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
@@ -84,12 +88,17 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
           <input type="date" required readOnly={ro} value={f.pay_period_end} onChange={set("pay_period_end")} data-testid="fin-paycheck-form-end" className={`${field} w-full`} /></label>
         <label className="space-y-1"><span className="nds-label-dim text-[9px]">Source</span>
           <select disabled={ro} value={f.source} onChange={set("source")} data-testid="fin-paycheck-form-source" className={`${field} w-full`}>
-            <option value="employer_paycheck">Employer paycheck</option><option value="outside_income">Outside income</option>
+            <option value="employer_paycheck">Employer paycheck</option><option value="outside_income">Outside income</option><option value="cash_payment">Cash payment (into Petty Cash)</option>
           </select></label>
         <label className="space-y-1"><span className="nds-label-dim text-[9px]">Gross amount</span>
           <input type="number" min="0.01" step="0.01" required readOnly={ro} value={f.gross_amount} onChange={set("gross_amount")} data-testid="fin-paycheck-form-gross" className={`${field} w-full`} /></label>
       </div>
       <input readOnly={ro} value={f.employer} onChange={set("employer")} placeholder="Employer" data-testid="fin-paycheck-form-employer" className={`${field} w-full`} />
+      {f.source === "cash_payment" && (
+        <div data-testid="fin-paycheck-form-cash-rule" className="font-mono text-[10px] text-emerald-300">
+          Cash the resident handed you · Rent first, then PACT Fee, the rest to Savings. It counts right away and Petty Cash goes up by the full amount — no approval needed.
+        </div>
+      )}
       {outside && (
         <div data-testid="fin-paycheck-form-split-rule" className="font-mono text-[10px] text-nex-gold/90">
           Standard split: 35% Rent · 35% PACT Fee · 30% resident — $175 Rent + $125 PACT Fee from ${FLOOR} gross; below that, 35% each. Edit if needed.

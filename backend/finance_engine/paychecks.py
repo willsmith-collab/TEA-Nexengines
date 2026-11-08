@@ -9,7 +9,7 @@ from pymongo.errors import DuplicateKeyError
 
 from .common import BUCKETS, C, ENGINE, actor, derive_balances, get_or_404, history_entry, new_id, now, post_row, require_note, resident_or_404
 
-SOURCES = {"employer_paycheck": "paycheck_split", "outside_income": "outside_income"}
+SOURCES = {"employer_paycheck": "paycheck_split", "outside_income": "outside_income", "cash_payment": "deposit"}
 SPLIT_KEYS = ("tithe", "rent", "case_management", "savings", "loan", "checking")
 SPLIT_BUCKET = {"rent": "escrow", "case_management": "program_fee", "savings": "savings", "loan": "loan", "checking": "checking"}
 STATUSES = {"pending_verification", "verified", "flagged", "voided"}
@@ -200,6 +200,8 @@ def build(db, get_user) -> APIRouter:
     @r.post("", status_code=201)
     async def submit_paycheck(body: PaycheckIn, user=Depends(get_user)):
         require_intake(body.entry, user)
+        if body.source == "cash_payment" and ((body.split.checking or 0) > 0 or (body.split.tithe or 0) > 0):
+            raise HTTPException(status_code=422, detail="A cash payment stays with TEA — put it in Rent, PACT Fee, Line of Credit payback or Savings, not Cash in Hand or tithe")
         if body.source == "employer_paycheck":
             num = await _week_invoice(db, body)
             if num:
@@ -274,9 +276,9 @@ def build(db, get_user) -> APIRouter:
             await db.fin_audit_log.insert_one({"id": new_id(), "action": "paycheck_on_unpaid_invoice", "by": actor(user), "at": now(), "resident_id": body.resident_id, "paycheck_id": doc["id"],
                                                "pay_period_end": body.pay_period_end, "gross": doc["gross_amount"], "invoice_id": inv_ov["invoice_id"]})
             doc["notice"] = PENDING_NOTICE
+        if body.source == "cash_payment":  # cash handed over in person: counts right away, Petty Cash goes up
+            return await verify_paycheck(doc["id"], VerifyIn(note="Cash payment from the resident — counts right away"), user)
         return doc
-
-    @r.get("")
     async def list_paychecks(resident_id: Optional[str] = None, status: Optional[str] = None, view: str = "active",
                              limit: int = Query(1000, ge=1, le=5000), user=Depends(get_user)):
         if status and status not in STATUSES:
@@ -289,7 +291,7 @@ def build(db, get_user) -> APIRouter:
         pcs = await db[C["paychecks"]].find(flt, {"_id": 0}).sort("created_at", -1).to_list(limit)
         pcs.sort(key=lambda p: (p.get("for_week") or p.get("pay_period_end") or "", p.get("created_at") or ""), reverse=True)  # by pay week, not by when it was typed
         from .cash_ledger import PETTY, REG  # noqa: PLC0415
-        on_reg = set(await db[REG].distinct("ref", {"account_id": PETTY, "kind": {"$in": ["payroll_float", "cash_back"]}, "archived": {"$ne": True},
+        on_reg = set(await db[REG].distinct("ref", {"account_id": PETTY, "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt"]}, "archived": {"$ne": True},
                                                     "ref": {"$in": [p["id"] for p in pcs if p.get("status") == "verified"]}}))
         for p in pcs:
             p["cash_registered"] = p["id"] in on_reg
@@ -368,7 +370,7 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=403, detail="Only a super admin can hand out cash")
         pc = await get_or_404(db, "paychecks", pid, "Paycheck")
         from .cash_ledger import PETTY, REG  # noqa: PLC0415
-        posted = await db[REG].find_one({"account_id": PETTY, "kind": {"$in": ["payroll_float", "cash_back"]}, "ref": pid, "archived": {"$ne": True}}, {"_id": 1})
+        posted = await db[REG].find_one({"account_id": PETTY, "kind": {"$in": ["payroll_float", "cash_back", "cash_receipt"]}, "ref": pid, "archived": {"$ne": True}}, {"_id": 1})
         if pc["status"] != "verified" or pc.get("archived") or (posted and not pc.get("no_cash")):
             raise HTTPException(status_code=409, detail="Only an approved paycheck whose cash isn't on the Petty Cash register yet can be recorded")
         from .cash_ledger import cash_out  # noqa: PLC0415

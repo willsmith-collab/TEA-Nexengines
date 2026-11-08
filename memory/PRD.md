@@ -1412,3 +1412,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: LOC fix — box_truth now uses TOTAL charged for the stay (weeks via dues.move_in..friday(today), $175+$125, minus fin_dues_deferrals waived/deferred weeks) − total Rent+PACT Fee paid by verified non-archived paychecks (no per-week matching, which mis-mapped Sun→Sat pay periods). Verified via curl (Tina preview: 14 wks, 4 waived, 3000 charged).
 
 - 2026-06: Hand out cash now also works for ANY approved paycheck with no Petty Cash register row (cash_registered flag on GET /fin/paychecks); posts only the Petty Cash row (payroll_float/cash_back), never a bank deposit; pre-Nov-1 approvals warn. Mirror sync fix: unique-key clash in mirror mode → live row wins (preview-only clashing row deleted). Verified via curl.
+
+- 2026-06: Paycheck Intake source "cash_payment" (resident hands cash): form auto-splits Rent→PACT Fee→Savings (no Cash in Hand/tithe, 422 otherwise); auto-verified on save; Petty Cash +gross (cash_receipt, reversed on void/archive/delete); counts in paycheck-only boxes. Verified via curl end-to-end + cleanup.
