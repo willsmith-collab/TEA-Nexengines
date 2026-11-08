@@ -94,11 +94,11 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
       {pc.status === "verified" && pc.ledger_already_posted && (
         <div data-testid={`fin-paycheck-locked-${pc.id}`} className="text-[11px] text-nex-muted">Locked · money already in the ledger. Fix with a ledger correction.</div>
       )}
-      {pc.status === "verified" && pc.no_cash && !pc.archived && isSuper && (() => {
+      {pc.status === "verified" && (pc.no_cash || !pc.cash_registered) && !pc.archived && isSuper && (() => {
         const cash = Math.round((pc.gross_amount - Object.values(pc.split).reduce((a, v) => a + (v || 0), 0) + (pc.split.checking || 0) + (pc.split.tithe || 0)) * 100) / 100;
         return (
         <div className="flex flex-wrap items-center gap-2" data-testid={`fin-paycheck-cash-row-${pc.id}`}>
-          <span className="text-[11px] text-amber-200">Ledger only · the Cash in Hand ({money(cash)}) hasn't come out of Petty Cash yet.</span>
+          <span className="text-[11px] text-amber-200">{pc.no_cash ? "Ledger only · " : "Not on the Petty Cash register · "}the Cash in Hand ({money(cash)}) hasn't come out of Petty Cash yet.{pc.verified_at && pc.verified_at < "2026-11-01" ? " Approved before the register started (Nov 1) — only record it if you handed this cash out after Nov 1." : ""}</span>
           <button type="button" disabled={busy || !(cash > 0)} data-testid={`fin-paycheck-hand-cash-${pc.id}`} className={btnGreen}
             onClick={async () => { if (!window.confirm(`Hand out ${money(cash)} cash? Petty Cash goes down by this amount.`)) return; setBusy(true); try { await finApi.post(`/paychecks/${pc.id}/hand-out-cash`); toast.success("Cash handed out · Petty Cash updated"); onChanged(); } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); } }}>Hand out cash</button>
         </div>);

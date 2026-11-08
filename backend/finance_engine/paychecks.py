@@ -288,6 +288,11 @@ def build(db, get_user) -> APIRouter:
             flt.update(not_archived(await archived_ids(db)))
         pcs = await db[C["paychecks"]].find(flt, {"_id": 0}).sort("created_at", -1).to_list(limit)
         pcs.sort(key=lambda p: (p.get("for_week") or p.get("pay_period_end") or "", p.get("created_at") or ""), reverse=True)  # by pay week, not by when it was typed
+        from .cash_ledger import PETTY, REG  # noqa: PLC0415
+        on_reg = set(await db[REG].distinct("ref", {"account_id": PETTY, "kind": {"$in": ["payroll_float", "cash_back"]}, "archived": {"$ne": True},
+                                                    "ref": {"$in": [p["id"] for p in pcs if p.get("status") == "verified"]}}))
+        for p in pcs:
+            p["cash_registered"] = p["id"] in on_reg
         lines = {}
         async for t in db[C["transactions"]].find({"bucket": "loan", "paycheck_id": {"$in": [p["id"] for p in pcs]}, "excluded_from_balance": {"$ne": True}, "archived": {"$ne": True}},
                                                   {"_id": 0, "id": 1, "paycheck_id": 1, "amount": 1, "direction": 1, "reason": 1, "description": 1, "created_by": 1, "created_at": 1}).sort("created_at", 1):
@@ -362,9 +367,11 @@ def build(db, get_user) -> APIRouter:
         if user.get("role") != "super_admin":
             raise HTTPException(status_code=403, detail="Only a super admin can hand out cash")
         pc = await get_or_404(db, "paychecks", pid, "Paycheck")
-        if pc["status"] != "verified" or not pc.get("no_cash") or pc.get("archived"):
-            raise HTTPException(status_code=409, detail="Only an approved, ledger-only paycheck can have its cash handed out")
-        from .cash_ledger import cash_out, on_paycheck_verified  # noqa: PLC0415
+        from .cash_ledger import PETTY, REG  # noqa: PLC0415
+        posted = await db[REG].find_one({"account_id": PETTY, "kind": {"$in": ["payroll_float", "cash_back"]}, "ref": pid, "archived": {"$ne": True}}, {"_id": 1})
+        if pc["status"] != "verified" or pc.get("archived") or (posted and not pc.get("no_cash")):
+            raise HTTPException(status_code=409, detail="Only an approved paycheck whose cash isn't on the Petty Cash register yet can be recorded")
+        from .cash_ledger import cash_out  # noqa: PLC0415
         split = dict(pc["split"])
         unplaced = round(pc["gross_amount"] - sum(v or 0 for v in split.values()), 2)
         if unplaced >= 0.01:  # auto-log left the rest unplaced: it is the resident's Cash in Hand
@@ -372,7 +379,7 @@ def build(db, get_user) -> APIRouter:
         n = cash_out(split)
         if n <= 0:
             raise HTTPException(status_code=422, detail="This paycheck has no Cash in Hand — fix the split with a ledger correction first")
-        claim = await db[C["paychecks"]].update_one({"id": pid, "no_cash": True}, {
+        claim = await db[C["paychecks"]].update_one({"id": pid, "no_cash": pc.get("no_cash"), "cash_handed_at": {"$exists": False}}, {
             "$set": {"no_cash": False, "split": split, "cash_handed_by": actor(user), "cash_handed_at": now()},
             "$push": {"history": history_entry(user, "verified", "verified", f"Cash handed out · ${n:,.2f} from the Petty Cash drawer")}})
         if not claim.modified_count:
@@ -381,7 +388,11 @@ def build(db, get_user) -> APIRouter:
             await post_row(db, user, resident_id=pc["resident_id"], type=SOURCES[pc["source"]], bucket="checking", amount=unplaced, direction="credit",
                            description=f"{pc.get('employer') or 'Paycheck'} · checking · {pc['pay_period_start']}→{pc['pay_period_end']} · cash handed out",
                            reference_id=pid, reference_type="fin_paychecks")
-        await on_paycheck_verified(db, {**pc, "split": split, "no_cash": False, "verified_at": now()}, user.get("email"))
+        from .cash_ledger import PETTY as _P, is_invoiced, post as reg_post  # noqa: PLC0415
+        inv = await is_invoiced(db, pc)
+        await reg_post(db, _P, -n, "payroll_float" if inv else "cash_back", pid,
+                       f"{'Payday float' if inv else 'Cash-back to resident'} · cash handed out by a super admin · {pc.get('employer') or 'Paycheck'} · {pc['pay_period_start']}→{pc['pay_period_end']}",
+                       user.get("email"), now(), auto=False, extra={"resident_id": pc["resident_id"], "paycheck_id": pid})
         return await get_or_404(db, "paychecks", pid, "Paycheck")
 
 

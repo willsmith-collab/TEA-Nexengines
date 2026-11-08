@@ -151,6 +151,16 @@ async def _mirror_batch(db, name: str, docs: list, cache: dict, skips: Skips) ->
         ins, upd = e.details.get("nUpserted", 0), e.details.get("nModified", 0)
         for w in e.details.get("writeErrors", []):
             src = docs_ok[w["index"]]
+            kv = w.get("keyValue") or {}
+            if w.get("code") == 11000 and kv and name != "users" and not set(w.get("keyPattern") or {}) <= {"_id", "id"} and src.get("id") is not None:
+                # live wins: a preview-only row holding the same unique key (e.g. a register posting made on both sides) gives way
+                await db[name].delete_many({**kv, "id": {"$ne": src["id"]}})
+                try:
+                    await db[name].replace_one({"id": src["id"]}, {k: v for k, v in src.items() if k != "_id"}, upsert=True)
+                    ins += 1
+                    continue
+                except Exception:  # noqa: BLE001
+                    pass
             await _dup_error(db, name, {**w, "op": src}, skips)
     return ins, upd, len(docs) - ins - upd - (len(skips) - before)
 
