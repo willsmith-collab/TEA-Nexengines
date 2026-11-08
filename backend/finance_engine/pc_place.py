@@ -16,7 +16,11 @@ SKIP = ("payroll", "overhead", "life_llc", "payout", "penalty")
 
 def pc_week(p: dict) -> date | None:
     d = _d(p["vendor_received_at"]) if p.get("vendor_received_at") and p.get("vendor_status") != "waiting" else received(p)
-    return date.fromisoformat(p["for_week"]) if p.get("for_week") else (friday(d) if d else None)
+    if p.get("for_week"):
+        return date.fromisoformat(p["for_week"])
+    if p.get("invoice_week"):  # an invoice's paycheck counts in the invoice's week
+        return date.fromisoformat(p["invoice_week"])
+    return friday(d) if d else None
 
 
 def order_note(p: dict) -> dict:

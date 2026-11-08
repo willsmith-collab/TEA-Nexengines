@@ -186,10 +186,10 @@ async def _paid(db, rid: str | None = None) -> dict:
                                   "balance_due": round((i.get("total_amount") or 0) - (i.get("paid_amount") or 0), 2)})
     from .funding import pending_paychecks  # noqa: PLC0415
     pend = await pending_paychecks(db, rid)
-    async for p in db[C["paychecks"]].find({**q, "status": "verified", "archived": {"$ne": True}, "for_week": None}, {"_id": 0, "id": 1, "employer": 1, "gross_amount": 1, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1, "vendor_status": 1, "vendor_received_at": 1}):
+    async for p in db[C["paychecks"]].find({**q, "status": "verified", "archived": {"$ne": True}, "for_week": None}, {"_id": 0, "id": 1, "employer": 1, "gross_amount": 1, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1, "vendor_status": 1, "vendor_received_at": 1, "invoice_week": 1}):
         wait = p.get("vendor_status") == "waiting" or p["id"] in pend  # vendor check or employer invoice not paid yet: pending, not collected
         sp = p.get("split") or {}
-        d = _d(p["vendor_received_at"]) if p.get("vendor_received_at") and not wait else received(p)
+        d = _d(p.get("invoice_week")) or (_d(p["vendor_received_at"]) if p.get("vendor_received_at") and not wait else received(p))
         pe = _d(p.get("pay_period_end"))
         if pe and any(a <= pe <= b for a, b in worked.get(p["resident_id"], [])):
             continue
@@ -411,13 +411,14 @@ async def _week_cash(db, rid: str) -> tuple:
 async def _week_cash_map(db, rid: str) -> tuple:
     logged, cash, recv = defaultdict(float), defaultdict(float), {}
     async for p in db[C["paychecks"]].find({"resident_id": rid}, {"_id": 0, "id": 1, "status": 1, "archived": 1, "gross_amount": 1, "vendor_status": 1, "vendor_received_at": 1,
-                                                                   "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1}):
+                                                                   "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1, "for_week": 1, "invoice_week": 1}):
         d = _d(p["vendor_received_at"]) if p.get("vendor_received_at") and p.get("vendor_status") != "waiting" else received(p)
-        if not d:
+        wk = date.fromisoformat(p.get("for_week") or p.get("invoice_week")) if p.get("for_week") or p.get("invoice_week") else (friday(d) if d else None)  # an invoice's paycheck counts in the invoice's week
+        if not wk:
             continue
-        recv[p["id"]] = friday(d)
+        recv[p["id"]] = wk
         if p.get("status") == "verified" and not p.get("archived"):
-            logged[friday(d)] += p.get("gross_amount") or 0
+            logged[wk] += p.get("gross_amount") or 0
     async for t in db[C["transactions"]].find({"resident_id": rid, "bucket": "checking", "excluded_from_balance": {"$ne": True}, "reference_id": {"$in": list(recv)}},
                                               {"_id": 0, "amount": 1, "direction": 1, "reference_id": 1}):
         cash[recv[t["reference_id"]]] += t["amount"] if t["direction"] == "credit" else -t["amount"]
@@ -599,6 +600,8 @@ def build(db, get_user) -> APIRouter:
     @r.get("/{rid}")
     async def resident_weeks(rid: str, month: Optional[str] = None, week: Optional[str] = None, user=Depends(get_user)):
         _need(user)
+        from .invoice_pc_sync import sync  # noqa: PLC0415
+        await sync(db, rid)
         out = await _weeks(rid, date.fromisoformat(period(month, week)[1]) if month or week else None)
         if user.get("role") in ("partner_user", "resident"):  # out-of-order reason is staff-only
             for w in out.get("weeks_detail") or []:

@@ -18,11 +18,9 @@ GONE = ("archived", "exited", "discharged")
 
 
 def pay_week(inv: dict) -> Optional[date]:
-    """Week an invoiced paycheck lands in: the stored board week (its pay Friday); older settled invoices keep the Friday a week after the work week."""
-    if inv.get("board_week"):
-        return date.fromisoformat(inv["board_week"])
+    """Week an invoiced paycheck lands in: the Friday right after the work week ends (owner's rule, Nov 2026)."""
     end = _d(inv.get("period_end")) or _d(inv.get("invoice_date"))
-    return friday(end + timedelta(days=7)) if end else None
+    return friday(end + timedelta(days=1)) if end else None
 
 
 def split_line(amount: float) -> tuple:
