@@ -1,0 +1,35 @@
+{
+  "summary": "Tested the Old-portal sweep. Backend: 10/10 pytest tests pass (tests/test_legacy_sweep_iter328.py). GET /api/fin/legacy-sweep as SA returns {old_total:132, missing:[]} in about 5s. Non-SA staff gets 403 and no token gets 401/403. POST /import as non-SA returns 403. POST /import with the already-imported 90b32e31-... returns 409 'Nothing to import — those invoices are already here', and the invoice count for 90B32E31 stays at 1 before and after. A bogus id returns 409 and a bad body returns 422. Invoice 90B32E31 in /api/fin/invoices: status approved, total 2125.76, vendor Core Linen Services, legacy_import true, period 2026-10-11 → 2026-10-17, pay_date 2026-10-23. Its 4 lines are Angelia Glover, Holly Marcus, Tina Mills and Timothy Downs, and they sum to 2125.76. /document returns a real PDF (%PDF). UI as QA SA: Landlord Invoicing (nds-cap-pop-cap_fin_05) shows fin-inv-legacy-sweep. Clicking it shows fin-inv-legacy-panel with the loading state, then the summary '132 labor invoices on the old site · 0 not here' and fin-inv-legacy-clean 'Every old-site labor invoice is here.' Close removes the panel and brings the button back. The row for 90B32E31 is in the list: Core Linen Services · Awaiting payment · Billed by TEA · Old platform · $2,125.76 due. 0 console errors. Non-SA: a temporary TEST_ staff user can open the card read-only and sees no sweep button.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/fin/legacy-sweep/import", "issue": "Partial import on failure. The vendor-exists check and the status map {paid,pending,void}[x['status']] run inside the insert loop. If a later invoice in the batch has an unknown vendor, it raises 409, and an unexpected status raises KeyError → 500, after earlier invoices were already inserted. Validate every picked invoice before inserting any of them."},
+      {"endpoint": "POST /api/fin/legacy-sweep/import", "issue": "There is no unique index or guard on legacy.source_id, so two imports running at the same time (for example a double click from two tabs) can both pass _missing() and insert duplicates. The busy flag only protects a single panel."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Landlord Invoicing row (existing issue, not from this change)", "issues": ["Pay date and expected-paycheck text run together with no gap, e.g. '2026-11-130 of 1 posted' (fin-inv-paydate + fin-inv-expected spans are inline)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_legacy_sweep_iter328.py", "/app/test_reports/pytest/iter328.xml"],
+  "action_items": [
+    "Optional: in legacy_sweep.import_missing, check the vendor and status of every picked invoice before the first insert so a batch import cannot be left half done.",
+    "Optional: add a guard or unique index on fin invoices legacy.source_id to prevent duplicate imports when two run at once.",
+    "Update /app/memory/test_credentials.md: test.staffdocs@theexchangealliance.org (TEST_Staff Docs) no longer exists in db.users, so the plain-staff sign-in fails."
+  ],
+  "critical_code_review_comments": [
+    "Frontend useIsSuper also accepts user.is_super_admin, but the backend _sa only accepts role == 'super_admin'. A user with is_super_admin who is not a super_admin by role would see the button and then get 403.",
+    "The GET sweep fetches the whole export on every open (paged, 90s timeout per page). This is fine at 132 invoices. Import fetches the invoices and all receipts again.",
+    "put_object (the PDF upload) runs before insert_one. If the insert fails, an orphan PDF object is left. This is low impact."
+  ],
+  "updated_files": ["/app/backend/tests/test_legacy_sweep_iter328.py"],
+  "success_rate": {"backend": "100% (10/10)", "frontend": "100%"},
+  "seed_data_creation": "Temporary staff user id test-t1-sweep-staff-0001 (test.t1sweep@theexchangealliance.org, role staff, PIN 975310) inserted in db.users for the non-SA checks. Deleted by id afterwards (1 deleted). No invoice data was created.",
+  "test_credentials": "QA SA works. TEST_Staff Docs (test.staffdocs@...) is missing from db.users, so the documented credential is stale.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: export REACT_APP_BACKEND_URL=...; cd /app/backend && python -m pytest tests/test_legacy_sweep_iter328.py -n 0. The non-SA tests need a staff account with PIN 975310 at test.t1sweep@theexchangealliance.org; re-insert a temporary one (role staff, bcrypt pin_hash), otherwise those tests skip. UI path: /admin/login → signin-identifier/signin-pin → nds-cap-pop-cap_fin_05 → fin-inv-legacy-sweep → fin-inv-legacy-summary/clean → fin-inv-legacy-close. The import-of-a-truly-missing invoice path was not exercised because 0 are missing."
+}

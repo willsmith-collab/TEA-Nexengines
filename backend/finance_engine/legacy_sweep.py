@@ -75,11 +75,17 @@ def build(db, get_user) -> APIRouter:
         for rc in await asyncio.to_thread(_fetch, "landlord_labor_receipts"):
             rcpts.setdefault(rc.get("invoice_id"), []).append(rc)
         vids = set(await db[C["vendors"]].distinct("id"))
-        ts, who, done = now(), {"id": user.get("id"), "name": user.get("name"), "email": user.get("email")}, []
-        for x in pick:
+        smap = {"paid": "paid", "pending": "approved", "void": "voided"}
+        for x in pick:  # check every one before writing any
             if x.get("vendor_id") not in vids:
                 raise HTTPException(status_code=409, detail=f"Invoice {x['id'][:8].upper()}: its vendor isn't on this site")
-            iid, status = str(uuid.uuid4()), {"paid": "paid", "pending": "approved", "void": "voided"}[x["status"]]
+            if x.get("status") not in smap:
+                raise HTTPException(status_code=409, detail=f"Invoice {x['id'][:8].upper()}: unknown old-site status '{x.get('status')}'")
+        ts, who, done = now(), {"id": user.get("id"), "name": user.get("name"), "email": user.get("email")}, []
+        for x in pick:
+            if await db[C["invoices"]].find_one({"legacy.source_id": x["id"]}, {"_id": 1}):
+                continue  # imported meanwhile (another tab)
+            iid, status = str(uuid.uuid4()), smap[x["status"]]
             rs = rcpts.get(x["id"], [])
             paid = sum(rc["amount"] for rc in rs) if status != "voided" else 0.0
             lines = [{"id": str(uuid.uuid4()), "invoice_id": iid, "resident_id": ln["resident_id"], "resident_name": ln["resident_name"],

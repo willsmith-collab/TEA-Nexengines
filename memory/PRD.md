@@ -1416,3 +1416,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: Paycheck Intake source "cash_payment" (resident hands cash): form auto-splits Rent→PACT Fee→Savings (no Cash in Hand/tithe, 422 otherwise); auto-verified on save; Petty Cash +gross (cash_receipt, reversed on void/archive/delete); counts in paycheck-only boxes. Verified via curl end-to-end + cleanup.
 
 - LEARNING: when using search_replace near route decorators, never include the next @r.get line in old_str without re-adding it (caused prod 405 on GET /fin/paychecks).
+
+- 2026-06: Old-portal sweep (SA, Invoices card): GET /api/fin/legacy-sweep lists old-site landlord_labor_invoices not imported (by legacy.source_id), POST /import imports with lines/PDF/receipts (ported from scripts/legacy_landlord.py). Root cause of missing 90B32E31: created on old site Oct 20, after Oct 16 import. Sweep found only that 1 of 132 labor invoices missing. Old-site paychecks: 494 vs 315 imported (179 not imported, many mirror/dup rows — not yet analyzed). Tested iteration_328.
