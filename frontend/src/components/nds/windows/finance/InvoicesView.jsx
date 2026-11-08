@@ -3,7 +3,8 @@ import { Plus, RotateCw } from "lucide-react";
 import { finApi, money } from "@/lib/financeApi";
 import { btnGold, Chip, Empty, ErrorBox, INVOICE_CHIP, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { applyFilters, InvoiceFilters, STATUS_TABS, StatusTabs } from "@/components/nds/windows/finance/InvoiceTabs";
-import InvoiceActions from "@/components/nds/windows/finance/InvoiceActions";
+import InvoiceActions, { useIsSuper } from "@/components/nds/windows/finance/InvoiceActions";
+import LegacySweep from "@/components/nds/windows/finance/LegacySweep";
 import InvoiceForm from "@/components/nds/windows/finance/InvoiceForm";
 import LaborInvoiceForm from "@/components/nds/windows/finance/LaborInvoiceForm";
 
@@ -47,6 +48,7 @@ export default function InvoicesView({ onOpen }) {
   const setTab = (t) => { kept.tab = t; setTabState(t); };
   const setF = (fn) => setFState((x) => { kept.f = typeof fn === "function" ? fn(x) : fn; return kept.f; });
   const [state, load] = useLoad(() => finApi.get("/invoices"), []);
+  const isSuper = useIsSuper();
   const filtered = applyFilters(state.data?.invoices || [], f);
   const list = filtered.filter(STATUS_TABS.find(([id]) => id === tab)[2]);
   return (
@@ -57,6 +59,7 @@ export default function InvoicesView({ onOpen }) {
         <InvoiceFilters invoices={state.data?.invoices || []} f={f} setF={setF} />
         <span data-testid="fin-inv-count" className="font-mono text-[10px] text-nex-muted">{list.length} shown</span>
         <button type="button" onClick={load} data-testid="fin-inv-refresh" aria-label="Refresh" className="ml-auto p-1.5 text-nex-muted hover:text-nex-gold"><RotateCw className="h-3.5 w-3.5" /></button>
+        {isSuper && !adding && <LegacySweep onDone={load} />}
       </div>
       {state.data && <div className="px-5 py-3 border-b border-white/5"><StatusTabs invoices={filtered} tab={tab} setTab={setTab} /></div>}
       {adding === "labor" && <div className="px-5 pt-3"><LaborInvoiceForm onCancel={() => setAdding(false)} onDone={(id) => { setAdding(false); load(); onOpen(id); }} /></div>}
