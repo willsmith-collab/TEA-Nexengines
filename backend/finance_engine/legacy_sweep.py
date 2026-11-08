@@ -203,6 +203,11 @@ def build(db, get_user) -> APIRouter:
         left = round(float(p.get("gross_pay") or 0) - sum(sp.values()), 2)
         if left > 0:
             sp["checking"] = round(sp["checking"] + left, 2)
+        for k in ("checking", "tithe", "savings", "loan", "case_management", "rent"):  # old split over gross: trim least-essential first
+            if left >= 0:
+                break
+            cut = min(sp[k], -left)
+            sp[k], left = round(sp[k] - cut, 2), round(left + cut, 2)
         return sp
 
     @r.get("/paychecks")

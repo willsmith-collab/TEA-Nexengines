@@ -1,0 +1,42 @@
+{
+  "summary": "Tested the Missing Week Alerts (gaps) and the Old-Portal Paycheck Sweep, backend and UI. Backend: 9 of 10 pytest tests pass. GET /api/fin/legacy-sweep returns 26 gaps, every one with a Sunday week_start and week_end = start + 6. The dismiss endpoint hides the gap on the next GET, and the dismissal doc was removed afterwards. Non-SA gets 403 on all 4 endpoints. The paycheck sweep matches the expected numbers exactly: old_total 494, deleted_on_old 167, imported 315, 16 missing, 1 already_here (Charisse Farris, verified), 2 with resident_name null, really_missing 13. Unknown-resident import returns 409 and a bogus id returns 409. Imported Davon Belle 2026-06-19 ($100): it arrives pending_verification with legacy.collection resident_financial_literacy.paychecks, the old source_id, for_week = old Friday, and a split equal to gross. The sweep then shows 316 imported and 15 missing, and re-import returns 409. PATCH verify (with note and no_cash) returns 200 → verified. POST delete returns 200. Cleanup is complete and the sweep lists the row again. One failure: Bobby Smith's 2026-06-26 old record has a split that adds up to more than gross (330 vs 300), and _split does not fix it. UI: the Invoices sweep panel shows 26 gap rows, and 'No work that week' removes the row (26→25) and it stays hidden after reopening. Paycheck Intake shows both buttons. The sweep view shows the summary, 16 rows, 13 import buttons, 1 'Already here (verified)' label and 13 invoice hints. Importing from the UI shows a toast and updates the counts (316 already here / 12 really missing). Back and 'Missing from old portal' both work. No console errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET/POST /api/fin/legacy-sweep/paychecks(/import)", "issue": "_split() only adds the leftover to checking when gross minus split is above 0. When the old record's split is larger than gross (Bobby Smith, 2026-06-26: gross 300, tithe 30 + rent 175 + CM 125 = 330), the row is shown and would be imported as pending with a split larger than gross. The spec says the split must equal gross. Either take the extra off (checking first, then tithe) or show a warning and block the import."},
+      {"endpoint": "POST /api/fin/legacy-sweep/paychecks/import", "issue": "The server doesn't block rows the sweep marks already_here (e.g. Charisse Farris af811856…). Only the UI hides the button, so a direct API call creates a duplicate paycheck. Re-check for the ±3-day / same-gross match on the server."},
+      {"endpoint": "POST /api/fin/legacy-sweep/paychecks/import", "issue": "p['pay_period_friday'][:10] gives a KeyError/TypeError (500) if an old record has no pay_period_friday. date.fromisoformat has no guard either."},
+      {"endpoint": "POST /api/fin/legacy-sweep/gaps/dismiss", "issue": "vendor_id and week are not validated. Any string is accepted, including a week that isn't a Sunday or a vendor that doesn't exist, and gets saved."},
+      {"endpoint": "GET /api/fin/legacy-sweep (gaps)", "issue": "On the server date (Sunday 2026-11-08), the week that ended yesterday (2026-11-01→11-07) already shows as missing for 3 vendors. That is probably too early, since invoices are usually entered after the week closes. Consider a grace period of a few days."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Invoices · Old-portal sweep panel", "issues": ["26 gap rows are listed flat, which pushes the old-site invoice import list a long way down. Consider grouping by vendor or collapsing the list."]},
+      {"screen": "Paycheck sweep", "issues": ["13 of 13 importable rows show the 'Invoice #… covers this week — may already be logged from it' hint, so it doesn't help tell rows apart. Consider showing it only when that invoice actually has no paycheck linked for that week."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_legacy_sweep_gaps_paychecks_iter329.py", "/app/test_reports/pytest/pytest_iter329.xml"],
+  "action_items": [
+    "Fix _split so an over-allocated old split (Bobby Smith 2026-06-26, 330 vs 300) is brought back down to gross, or flag it",
+    "Block import of already_here rows on the server",
+    "Guard the missing pay_period_friday case in paycheck_sweep/paycheck_import",
+    "Validate the dismiss body (Sunday ISO week, vendor exists)",
+    "Optional: add a grace period before flagging the week that just ended",
+    "Test credentials: test.staffdocs@theexchangealliance.org / 975310 does NOT exist in the users collection (sign-in fails: 'That email/number and PIN don't match'). Re-create it or update /app/memory/test_credentials.md"
+  ],
+  "critical_code_review_comments": [
+    "legacy_sweep.py _split: negative leftover is ignored, so the split can be larger than gross",
+    "paycheck_import trusts the client to skip already_here rows",
+    "_gaps uses date.today() (server-local date), not the TEA business timezone",
+    "Approving an imported pending paycheck without no_cash posts to the bank / Petty Cash for a historical (May–Oct) week. Consider defaulting legacy_import paychecks to no_cash, or prompting the admin"
+  ],
+  "updated_files": ["/app/backend/tests/test_legacy_sweep_gaps_paychecks_iter329.py"],
+  "success_rate": {"backend": "90% (9/10)", "frontend": "100%"},
+  "seed_data_creation": "A temporary staff user test-t1sweep-329 (test.t1sweep329@theexchangealliance.org, PIN 975310) was created and then deleted. 2 test imports of Davon Belle's old paycheck (pids b06c8606…, b58a4ce9…) were deleted through the API, along with their 3 ledger rows and 1 fin_funding_event. 2 gap dismissals were created and deleted. The fin_invoice_gap_dismissals collection is now empty. Audit-log entries were left in place.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: export REACT_APP_BACKEND_URL=...; cd /app/backend && python -m pytest tests/test_legacy_sweep_gaps_paychecks_iter329.py -n 0 -s. The non-SA tests need a staff user with email test.t1sweep329@theexchangealliance.org and PIN 975310 (bcrypt pin_hash in users, role staff, status active); without it they skip. test_import_verify_delete imports, verifies (no_cash) and deletes Davon Belle's old paycheck sa-mirror-404c4088…, cleaning up after itself. Paycheck Intake UI path: nds-cap-pop-cap_fin_res_actions → nds-cap-pop-cap_fin_02 → fin-paycheck-sweep-open. Sign-in: /admin/login → click 'Staff' → signin-identifier/signin-pin → Enter."
+}
