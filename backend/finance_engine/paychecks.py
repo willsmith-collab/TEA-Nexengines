@@ -279,6 +279,8 @@ def build(db, get_user) -> APIRouter:
         if body.source == "cash_payment":  # cash handed over in person: counts right away, Petty Cash goes up
             return await verify_paycheck(doc["id"], VerifyIn(note="Cash payment from the resident — counts right away"), user)
         return doc
+
+    @r.get("")
     async def list_paychecks(resident_id: Optional[str] = None, status: Optional[str] = None, view: str = "active",
                              limit: int = Query(1000, ge=1, le=5000), user=Depends(get_user)):
         if status and status not in STATUSES:

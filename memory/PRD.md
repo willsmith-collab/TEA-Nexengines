@@ -1414,3 +1414,5 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-06: Hand out cash now also works for ANY approved paycheck with no Petty Cash register row (cash_registered flag on GET /fin/paychecks); posts only the Petty Cash row (payroll_float/cash_back), never a bank deposit; pre-Nov-1 approvals warn. Mirror sync fix: unique-key clash in mirror mode → live row wins (preview-only clashing row deleted). Verified via curl.
 
 - 2026-06: Paycheck Intake source "cash_payment" (resident hands cash): form auto-splits Rent→PACT Fee→Savings (no Cash in Hand/tithe, 422 otherwise); auto-verified on save; Petty Cash +gross (cash_receipt, reversed on void/archive/delete); counts in paycheck-only boxes. Verified via curl end-to-end + cleanup.
+
+- LEARNING: when using search_replace near route decorators, never include the next @r.get line in old_str without re-adding it (caused prod 405 on GET /fin/paychecks).
