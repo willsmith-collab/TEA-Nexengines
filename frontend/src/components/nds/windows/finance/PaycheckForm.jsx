@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { finApi, finErr, money } from "@/lib/financeApi";
 import { btnGold, field } from "@/components/nds/windows/finance/parts";
 
 export const SPLIT_KEYS = [
   ["tithe", "Tithe", "Recorded only"], ["rent", "Rent", "→ Rent"], ["case_management", "PACT Fee", "→ PACT Fee"],
-  ["savings", "Savings", "→ Savings"], ["checking", "Cash in Hand", "Kept by resident"],
+  ["savings", "Savings", "→ Savings"], ["loan", "Pay off LOC", "→ Line of Credit"], ["checking", "Cash in Hand", "Kept by resident"],
 ];
 const today = () => new Date().toISOString().slice(0, 10);
 const RENT = 175, PACT = 125, FLOOR = 428.57;  // 35% / 35% / 30% — the flat amounts apply from $428.57 gross up
@@ -13,7 +13,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 /** Standard Outside income split: $175 Rent + $125 PACT Fee, or 35% each when gross is under the safety floor. */
 export const standardSplit = (gross) => (gross >= FLOOR ? { rent: RENT, case_management: PACT } : { rent: r2(gross * 0.35), case_management: r2(gross * 0.35) });
 const blank = () => ({ pay_period_start: today(), pay_period_end: today(), employer: "", source: "employer_paycheck", gross_amount: "", notes: "",
-  split: { tithe: "", rent: "", case_management: "", savings: "", checking: "" }, received: { check: "", cash: "" } });
+  split: { tithe: "", rent: "", case_management: "", savings: "", loan: "", checking: "" }, received: { check: "", cash: "" } });
 
 const Received = ({ f, setF, gross }) => {
   const set = (k) => (e) => setF((x) => ({ ...x, received: { ...x.received, [k]: e.target.value } }));
@@ -60,6 +60,8 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
   const first = invoices.length === 1 && open.length === 1 ? open[0] : null;
   const [line, setLine] = useState(first);
   const [f, setF] = useState(() => { const x = { ...blank(), ...(prefill || {}) }; return first ? fromLine(x, first) : x; });
+  const [loc, setLoc] = useState(null);
+  useEffect(() => { finApi.get(`/residents/${residentId}/balances`).then((d) => setLoc(Math.max(Math.round((d.line_of_credit_total || 0) * 100) / 100, 0))).catch(() => {}); }, [residentId]);
   const [busy, setBusy] = useState(false);
   const [touched, setTouched] = useState({});
   const autoSplit = (x) => {
@@ -132,7 +134,8 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
         {SPLIT_KEYS.map(([k, label, hint]) => (
           <label key={k} className="space-y-1"><span className="nds-label-dim text-[9px]">{label}</span>
             <input type="number" min="0" step="0.01" value={f.split[k]} onChange={setSplit(k)} data-testid={`fin-paycheck-form-split-${k}`} className={`${field} w-full`} />
-            <span className="block font-mono text-[9px] text-nex-muted">{hint}</span></label>
+            {k === "loan" && loc != null ? <span data-testid="fin-paycheck-form-loc-owed" className="block font-mono text-[9px] text-amber-200">{loc > 0 ? <>Owes {money(loc)} · <button type="button" onClick={() => setF((x) => ({ ...x, split: { ...x.split, loan: String(loc) } }))} data-testid="fin-paycheck-form-loc-all" className="underline hover:text-nex-gold">pay all</button></> : "No LOC owed"}</span>
+              : <span className="block font-mono text-[9px] text-nex-muted">{hint}</span>}</label>
         ))}
       </div>
       <input value={f.notes} onChange={set("notes")} placeholder="Notes (optional)" data-testid="fin-paycheck-form-notes" className={`${field} w-full`} />
