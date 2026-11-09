@@ -8,7 +8,7 @@ import { BANK_CARD, canEditCard } from "@/lib/placement";
 
 const OPERATING = "acct-tea-first-reliance-1403";
 const PETTY = "acct-petty-cash-clearing";
-const KIND = { check_deposit: "Self-pay check deposit", payroll_float: "Payday float", employer_payment: "Employer invoice payment", landlord_escrow: "Landlord escrow", bill_payment: "Bill payment",
+const KIND = { loc_repayment: "Line of Credit repayment", check_deposit: "Self-pay check deposit", payroll_float: "Payday float", employer_payment: "Employer invoice payment", landlord_escrow: "Landlord escrow", bill_payment: "Bill payment",
   pmc_payout: "PMC payout", closeout_funding: "Close-out funding", petty_replenish: "Petty Cash replenish", cash_back: "Resident cash-back", imprest_open: "Imprest float opened", opening_deposit: "Opening deposit", manual_deposit: "Deposit" };
 
 const SplitSample = ({ gross }) => {

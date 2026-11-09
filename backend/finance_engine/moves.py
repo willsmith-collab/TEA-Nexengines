@@ -24,6 +24,7 @@ class MoveIn(BaseModel):
     payee: str = ""
     category: str = ""
     date: Optional[str] = None
+    deposit_to: Optional[Literal["petty", "bank"]] = None
 
 
 def build(db, get_user) -> APIRouter:
@@ -36,7 +37,8 @@ def build(db, get_user) -> APIRouter:
         note = require_note(body.note, "move money")
         res = await resident_or_404(db, rid)
         amt, src, dst = round(body.amount, 2), body.from_bucket, body.to_bucket
-        bal = await derive_balances(rid, db)
+        from .box_truth import display_balances  # noqa: PLC0415
+        bal = await display_balances(rid, db)
         owed = round(-bal["loan"], 2)
         allowed = {"transfer": HOLD, "loan_repay": HOLD, "withdraw": ("checking", "savings"), "pay_for": (*HOLD, "loan"), "loan_add": (None,), "advance": (None,)}[body.kind]
         if src not in allowed:
@@ -47,6 +49,8 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Pick a different bucket to move the money into")
         if body.kind == "loan_repay" and amt > owed + 0.005:
             raise HTTPException(status_code=422, detail=f"That's more than the line of credit owed (${max(owed, 0):,.2f})")
+        if body.kind == "loan_repay" and not body.deposit_to:
+            raise HTTPException(status_code=422, detail="Pick where the money goes: Petty Cash or the bank")
         if body.kind == "pay_for" and not body.payee.strip():
             raise HTTPException(status_code=422, detail="Say who was paid")
         kw = {"reason": note, "reference_type": "staff_money_move"}
@@ -58,6 +62,10 @@ def build(db, get_user) -> APIRouter:
         elif body.kind == "loan_repay":
             rows += [await row(type="transfer", bucket=src, direction="debit", description=f"Paid toward line of credit · {note}"),
                      await row(type="loan_repaid", bucket="loan", direction="credit", description=f"Line of credit repayment from {LABEL[src]} · {note}")]
+            from . import cash_ledger as cl  # noqa: PLC0415
+            name = f"{res.get('first_name', '')} {res.get('last_name', '')}".strip()
+            await cl.post(db, cl.PETTY if body.deposit_to == "petty" else cl.OPERATING, amt, "loc_repayment", rows[1]["id"],
+                          f"Line of credit repayment · {name} · {note}", actor(user).get("name") or "", auto=False, extra={"resident_id": rid})
         elif body.kind == "advance":
             cat = body.category.strip()
             if cat and cat not in ADVANCE_CATS:
@@ -78,7 +86,7 @@ def build(db, get_user) -> APIRouter:
                                         "created_at": now(), "created_by": actor(user)})
         from .funding import evaluate  # noqa: PLC0415
         await evaluate(db, user, rid, f"money move · {body.kind}")
-        return {"rows": rows, "balances": await derive_balances(rid, db)}
+        return {"rows": rows, "balances": await display_balances(rid, db)}
 
     return r
 

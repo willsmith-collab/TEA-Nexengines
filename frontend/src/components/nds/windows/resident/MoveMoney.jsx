@@ -10,7 +10,7 @@ const NAMES = { checking: "Cash in Hand", savings: "Savings", escrow: "Rent", pr
 const HOLD = ["checking", "savings", "escrow", "program_fee"];
 const FROM = { transfer: HOLD, loan_repay: HOLD, withdraw: ["checking", "savings"], pay_for: [...HOLD, "loan"], advance: [] };
 const ADVANCE_CATS = ["Work supplies", "Prescription co-pay", "Transportation", "Clothing", "Food", "Phone", "Other"];
-const blank = { kind: "transfer", from_bucket: "checking", to_bucket: "savings", amount: "", note: "", payee: "", category: "", date: "" };
+const blank = { kind: "transfer", from_bucket: "checking", to_bucket: "savings", amount: "", note: "", payee: "", category: "", date: "", deposit_to: "petty" };
 
 /** Staff with the Move money permission move a resident's money; bills paid for them also land in TEA's spending. */
 export default function MoveMoney({ residentId, balances, onDone, startOpen = false, onCancel }) {
@@ -29,7 +29,7 @@ export default function MoveMoney({ residentId, balances, onDone, startOpen = fa
   const send = async (e) => {
     e.preventDefault(); setBusy(true);
     try {
-      await finApi.post(`/moves/${residentId}`, { ...f, amount: amt, from_bucket: f.from_bucket || null, to_bucket: f.to_bucket || null, date: f.date || null });
+      await finApi.post(`/moves/${residentId}`, { ...f, amount: amt, from_bucket: f.from_bucket || null, to_bucket: f.to_bucket || null, date: f.date || null, deposit_to: f.kind === "loan_repay" ? f.deposit_to : null });
       toast.success(`${KINDS.find(([k]) => k === f.kind)[1]} · ${money(amt)} done`); setF(blank); setOpen(false); onDone?.();
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
@@ -49,6 +49,8 @@ export default function MoveMoney({ residentId, balances, onDone, startOpen = fa
       <div className="grid grid-cols-2 gap-2">
         {FROM[f.kind].length > 0 && L("From", sel("from_bucket", FROM[f.kind], "move-money-from"))}
         {f.kind === "transfer" && L("To", sel("to_bucket", HOLD, "move-money-to"))}
+        {f.kind === "loan_repay" && L("Deposit into", <select value={f.deposit_to} onChange={set("deposit_to")} data-testid="move-money-deposit-to" className={`${field} w-full`}>
+          <option value="petty">Petty Cash</option><option value="bank">Bank · TEA-First Reliance …1403</option></select>)}
         {L("Amount $", <input type="number" min="0.01" step="0.01" required value={f.amount} onChange={set("amount")} data-testid="move-money-amount" className={`${field} w-full`} />)}
         {f.kind === "advance" && L("Item category", <select value={f.category} onChange={set("category")} required data-testid="move-money-advance-category" className={`${field} w-full`}>
           <option value="">Pick one…</option>{ADVANCE_CATS.map((c) => <option key={c} value={c}>{c}</option>)}</select>)}

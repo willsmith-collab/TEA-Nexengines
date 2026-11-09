@@ -38,10 +38,13 @@ async def paycheck_boxes(db, rid: str) -> dict:
             per_week[wk] += (s.get("rent") or 0) + (s.get("case_management") or 0)
     out = defaultdict(float)
     async for t in db[C["transactions"]].find({"resident_id": rid, "voided": {"$ne": True}, "archived": {"$ne": True},
-                                                "type": {"$in": ["withdrawal", "savings_withdrawal", "loan_taken", "loan_repaid"]}},
+                                                "type": {"$in": ["withdrawal", "savings_withdrawal", "loan_taken", "loan_repaid", "transfer"]}},
                                                {"_id": 0, "type": 1, "bucket": 1, "amount": 1, "direction": 1, "reference_type": 1}):
         sign = 1 if t["direction"] == "debit" else -1
-        if t["type"] == "withdrawal" and t["bucket"] == "checking":
+        if t["type"] == "transfer":
+            if t.get("reference_type") == "staff_money_move" and t["bucket"] in ("checking", "savings"):  # staff moves out of / into Cash in Hand or Savings
+                out["cash" if t["bucket"] == "checking" else "savings"] += sign * t["amount"]
+        elif t["type"] == "withdrawal" and t["bucket"] == "checking":
             out["cash"] += sign * t["amount"]
         elif t["type"] == "savings_withdrawal" and t["bucket"] == "savings":
             out["savings"] += sign * t["amount"]

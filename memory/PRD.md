@@ -1441,3 +1441,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 Ministry Card charge edit
 - PUT /api/fin/ministry-card/{tid} edits all charge fields (PMC/SA via _leader). Line of Credit: old LOC txn voided, new one posted if charge_resident. No reason/history (user choice). UI: Edit button per charge row opens inline ChargeForm (testids mc-edit-{id}, mc-edit-{id}-charge-save/cancel).
+
+## 2026-06 Move money fixes
+- moves.py validates against display_balances (paycheck boxes) — fixes "Cash in Hand only has $0" mismatch.
+- loan_repay requires deposit_to petty|bank → cash_ledger post kind loc_repayment tagged resident_id.
+- box_truth counts staff_money_move transfers on checking/savings (past + future).
