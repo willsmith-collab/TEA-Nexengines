@@ -16,7 +16,7 @@ export function EventPill({ ev, onOpen, showTime = true }) {
     <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(ev); }} data-testid={`sch-event-${ev.id}`}
       className={`w-full text-left truncate rounded-sm px-1.5 py-0.5 text-[11px] leading-tight border-l-2 hover:brightness-125 transition ${ev.status !== "active" ? "opacity-50 line-through" : ""}`}
       style={{ borderColor: c, background: `${c}22`, color: "#e5e7eb" }}>
-      {showTime && <span className="font-mono text-[10px] opacity-70 mr-1">{fmtTime(ev.start_time)}</span>}
+      {showTime && !ev.all_day && <span className="font-mono text-[10px] opacity-70 mr-1">{fmtTime(ev.start_time)}</span>}
       {ev.title}
       {ev.has_conflicts && <span className="ml-1 text-red-300">⚠</span>}
     </button>

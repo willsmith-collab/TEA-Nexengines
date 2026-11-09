@@ -1,0 +1,80 @@
+import React, { useEffect, useRef, useState } from "react";
+import { Archive, ArrowLeft, Pencil, RotateCcw, Send } from "lucide-react";
+import { toast } from "sonner";
+import { schApi, schErr } from "@/lib/schApi";
+import { ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
+import { fmtDateTime } from "@/lib/residentApi";
+import { useAuth } from "@/lib/auth";
+import { inputCls } from "@/components/nds/windows/resident/ui";
+import { schChanged } from "@/components/nds/windows/sch/SchWindows";
+import ActionItems from "./ActionItems";
+import CardForm from "./CardForm";
+
+const Bubble = ({ m, mine }) => (
+  <div data-testid={`comm-msg-${m.id}`} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+    <div className={`max-w-[80%] px-3 py-2 rounded-lg ${mine ? "bg-nex-gold/15 border border-nex-gold/30" : "bg-white/[0.04] border border-white/10"}`}>
+      <div className="text-[10px] text-nex-muted mb-0.5">{mine ? "You" : m.author?.name} · {fmtDateTime(m.at)}</div>
+      <p className="text-[13px] text-nex-silver whitespace-pre-wrap">{m.body}</p>
+    </div>
+  </div>
+);
+
+const Thread = ({ card, onSent }) => {
+  const me = useAuth().user?.id;
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const end = useRef(null);
+  useEffect(() => { end.current?.scrollIntoView({ block: "nearest" }); }, [card.messages.length]);
+  const send = async () => {
+    setBusy(true);
+    try { await schApi.post(`/comm/cards/${card.id}/messages`, { body }); setBody(""); onSent(); } catch (e) { toast.error(schErr(e)); } finally { setBusy(false); }
+  };
+  return (
+    <section data-testid="comm-thread" className="space-y-2">
+      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-nex-gold">Thread · {card.messages.length}</p>
+      <div className="space-y-2 max-h-[45vh] overflow-auto pr-1">
+        {!card.messages.length && <p className="text-nex-muted text-[12px]">No messages yet — start the plan.</p>}
+        {card.messages.map((m) => <Bubble key={m.id} m={m} mine={m.author?.id === me} />)}
+        <div ref={end} />
+      </div>
+      {!card.archived && (
+        <div className="flex gap-2 items-end">
+          <textarea rows={2} value={body} onChange={(e) => setBody(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && body.trim()) send(); }}
+            placeholder="Message the project team…" data-testid="comm-msg-input" className={inputCls} />
+          <button type="button" onClick={send} disabled={busy || !body.trim()} data-testid="comm-msg-send" className="p-2.5 bg-nex-gold text-black rounded-sm disabled:opacity-40 hover:brightness-110 transition"><Send className="h-4 w-4" /></button>
+        </div>
+      )}
+    </section>
+  );
+};
+
+/** One project card: header, members, action items, thread. Only members reach this. */
+export default function CardView({ id, onBack }) {
+  const [res, reload] = useLoad(() => schApi.get(`/comm/cards/${id}`), [id]);
+  const [editing, setEditing] = useState(false);
+  if (res.error) return <div className="p-5"><ErrorBox testid="comm-card-error" error={res.error} onRetry={reload} /></div>;
+  if (!res.data) return <Loading testid="comm-card-loading" />;
+  const c = res.data;
+  if (editing) return <CardForm card={c} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} />;
+  const flip = async () => {
+    if (!c.archived && !window.confirm("Archive this project? It leaves the active list and its calendar entries; it stays searchable under Archived.")) return;
+    try { await schApi.post(`/comm/cards/${c.id}/${c.archived ? "restore" : "archive"}`); schChanged(); toast.success(c.archived ? "Project restored" : "Project archived"); onBack(); } catch (e) { toast.error(schErr(e)); }
+  };
+  return (
+    <div data-testid="comm-card-view" className="p-5 space-y-4 text-xs">
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={onBack} data-testid="comm-card-back" className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase text-nex-muted hover:text-nex-gold"><ArrowLeft className="h-3 w-3" /> All projects</button>
+        {c.pmc && !c.archived && <button type="button" onClick={() => setEditing(true)} data-testid="comm-card-edit" className="ml-auto inline-flex items-center gap-1 font-mono text-[10px] uppercase text-nex-muted hover:text-nex-gold"><Pencil className="h-3 w-3" /> Edit</button>}
+        {c.pmc && <button type="button" onClick={flip} data-testid={c.archived ? "comm-card-restore" : "comm-card-archive"} className={`${c.archived ? "ml-auto" : ""} inline-flex items-center gap-1 font-mono text-[10px] uppercase text-nex-muted hover:text-amber-200`}>
+          {c.archived ? <><RotateCcw className="h-3 w-3" /> Restore</> : <><Archive className="h-3 w-3" /> Archive</>}</button>}
+      </div>
+      <div>
+        <h3 data-testid="comm-card-title" className="text-base text-white font-semibold">{c.title}{c.archived && <span className="ml-2 font-mono text-[10px] uppercase text-amber-200">archived</span>}</h3>
+        {c.description && <p data-testid="comm-card-description" className="text-[13px] text-nex-silver/80 whitespace-pre-wrap mt-1">{c.description}</p>}
+        <p data-testid="comm-card-members" className="font-mono text-[10px] text-nex-muted mt-2">Members · {c.members.map((m) => m.name).join(", ")}</p>
+      </div>
+      <ActionItems card={c} onChanged={reload} />
+      <Thread card={c} onSent={reload} />
+    </div>
+  );
+}

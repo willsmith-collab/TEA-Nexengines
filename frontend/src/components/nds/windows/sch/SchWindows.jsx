@@ -42,6 +42,8 @@ export const openEventForm = (openWindow, { rec, startAt, residentIds } = {}) =>
 
 export const openEventDetail = (openWindow, ev) => openWindow("sch_event_detail", { title: ev.title || "Event", id: ev.id });
 
+export const openComm = (openWindow, cardId) => openWindow("sch_comm", { title: "Communications", cardId });
+
 export const openTaskForm = (openWindow, { task, date } = {}) => openWindow("sch_task_form", { title: task ? `Edit task · ${task.title}` : "New task", task, date });
 
 export const SchEventFormWindow = withMeta(({ win, meta }) => {

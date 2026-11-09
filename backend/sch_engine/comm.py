@@ -1,0 +1,246 @@
+"""Scheduler · Communications: PMC project cards with a members-only thread and dated action items.
+The card is the single source of truth — action items are read straight onto the calendar (never copied into sch_events)."""
+import html
+from datetime import datetime, timedelta
+from typing import List, Optional
+from zoneinfo import ZoneInfo
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+
+from .common import TZ, new_id, now, to_utc
+
+CARDS, MSGS, ITEMS, READS = "sch_comm_cards", "sch_comm_messages", "sch_comm_items", "sch_comm_reads"
+PMC_EMAILS = {"will.s@theexchangealliance.com", "heather.a@theexchangealliance.com", "andrew.m@theexchangealliance.com"}
+
+
+def is_pmc(user: dict) -> bool:
+    return user.get("role") == "super_admin" or (user.get("email") or "").lower() in PMC_EMAILS
+
+
+def _who(u: dict) -> dict:
+    return {"id": u.get("id"), "name": u.get("name") or u.get("email")}
+
+
+class CardIn(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    description: str = Field("", max_length=4000)
+    member_ids: List[str] = []
+
+
+class CardPatch(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=160)
+    description: Optional[str] = Field(None, max_length=4000)
+    member_ids: Optional[List[str]] = None
+
+
+class MsgIn(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+class ItemIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    due_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    start_time: Optional[str] = None  # set both start and end → an event: blocks the time on everyone's calendar
+    end_time: Optional[str] = None
+
+
+class ItemPatch(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    due_date: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    start_time: Optional[str] = None
+    end_time: Optional[str] = None
+    done: Optional[bool] = None
+
+
+def _times(due: str, s: Optional[str], e: Optional[str]) -> dict:
+    if bool(s) != bool(e):
+        raise HTTPException(status_code=400, detail="Give both a start and an end time, or neither")
+    if not s:
+        day = datetime.fromisoformat(due).replace(tzinfo=ZoneInfo(TZ))
+        return {"start_time": to_utc(day.isoformat()), "end_time": to_utc((day + timedelta(days=1)).isoformat()), "all_day": True}
+    st, en = to_utc(s), to_utc(e)
+    if en <= st:
+        raise HTTPException(status_code=400, detail="End time must be after the start time")
+    return {"start_time": st, "end_time": en, "all_day": False}
+
+
+async def calendar_entries(db, user: dict, start: Optional[str], end: Optional[str]) -> list:
+    """Action items of active cards as calendar entries: full detail for members, a bare 'Busy' block for timed events otherwise."""
+    q = {"archived": {"$ne": True}}
+    if start:
+        q["end_time"] = {"$gt": to_utc(start)}
+    if end:
+        q["start_time"] = {"$lt": to_utc(end)}
+    items = await db[ITEMS].find(q, {"_id": 0}).to_list(2000)
+    cards = {c["id"]: c async for c in db[CARDS].find({"id": {"$in": list({i["card_id"] for i in items})}, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "title": 1, "member_ids": 1})}
+    out = []
+    for i in items:
+        c = cards.get(i["card_id"])
+        if not c:
+            continue
+        base = {"id": f"comm-{i['id']}", "start_time": i["start_time"], "end_time": i["end_time"], "all_day": i.get("all_day", False), "readonly": True,
+                "status": "completed" if i.get("done") else "active"}
+        if user.get("id") in c["member_ids"]:
+            out.append({**base, "title": i["title"], "category": "comm", "event_type": "comm_action", "comm_card_id": c["id"], "comm_card_title": c["title"],
+                        "done": i.get("done", False), "location": c["title"]})
+        elif not i.get("all_day"):
+            out.append({**base, "title": "Busy", "category": "busy", "event_type": "busy", "busy": True})
+    return out
+
+
+def build_comm(db, get_user, send_email) -> APIRouter:
+    r = APIRouter(prefix="/sch/comm", tags=["scheduler-comm"])
+
+    async def _card(cid: str, user: dict, pmc: bool = False) -> dict:
+        c = await db[CARDS].find_one({"id": cid}, {"_id": 0})
+        if not c or user.get("id") not in c["member_ids"]:
+            raise HTTPException(status_code=404, detail="Card not found")
+        if pmc and not is_pmc(user):
+            raise HTTPException(status_code=403, detail="Only PMC can do this")
+        return c
+
+    async def _members(ids: List[str], me: dict) -> List[str]:
+        ids = list(dict.fromkeys([me["id"], *ids]))
+        found = set(await db.users.distinct("id", {"id": {"$in": ids}}))
+        if found != set(ids):
+            raise HTTPException(status_code=400, detail="Some assigned people weren't found")
+        return ids
+
+    async def _notify(c: dict, me: dict, subject: str, line: str):
+        to = [u["email"] async for u in db.users.find({"id": {"$in": [m for m in c["member_ids"] if m != me.get("id")]}, "email": {"$nin": [None, ""]}}, {"_id": 0, "email": 1})]
+        if to:
+            body = (f"<p><b>{html.escape(me.get('name') or me.get('email') or 'Someone')}</b> · {html.escape(c['title'])}</p><p>{html.escape(line).replace(chr(10), '<br>')}</p>"
+                    "<p style='color:#888'>Open the Scheduler → Communications to reply.</p>")
+            await send_email(to, subject, body)
+
+    @r.get("/people")
+    async def people(user=Depends(get_user)):
+        us = await db.users.find({"active": {"$ne": False}, "status": {"$nin": ["disabled", "archived"]}}, {"_id": 0, "id": 1, "name": 1, "email": 1, "role": 1}).sort("name", 1).to_list(1000)
+        return {"pmc": is_pmc(user), "people": [{"id": u["id"], "name": u.get("name") or u["email"], "kind": "partner" if u.get("role") == "partner_user" else "staff",
+                                                 "pmc": is_pmc(u)} for u in us]}
+
+    @r.get("/cards")
+    async def cards(archived: bool = False, q: Optional[str] = None, user=Depends(get_user)):
+        f = {"member_ids": user.get("id"), "archived": True if archived else {"$ne": True}}
+        if q:
+            f["$or"] = [{"title": {"$regex": q, "$options": "i"}}, {"description": {"$regex": q, "$options": "i"}}]
+        rows = await db[CARDS].find(f, {"_id": 0}).sort("last_activity_at", -1).to_list(500)
+        reads = {x["card_id"]: x["at"] async for x in db[READS].find({"user_id": user.get("id")}, {"_id": 0})}
+        ids = [c["id"] for c in rows]
+        if q and archived:  # search inside the thread too
+            hit = set(await db[MSGS].distinct("card_id", {"body": {"$regex": q, "$options": "i"}}))
+            more = await db[CARDS].find({"id": {"$in": list(hit - set(ids))}, "member_ids": user.get("id"), "archived": True}, {"_id": 0}).to_list(500)
+            rows += more
+            ids += [c["id"] for c in more]
+        for c in rows:
+            c["unread"] = await db[MSGS].count_documents({"card_id": c["id"], "author.id": {"$ne": user.get("id")}, "at": {"$gt": reads.get(c["id"], "")}})
+            c["open_items"] = await db[ITEMS].count_documents({"card_id": c["id"], "done": {"$ne": True}, "deleted": {"$ne": True}})
+        return {"pmc": is_pmc(user), "cards": rows}
+
+    @r.get("/unread")
+    async def unread(user=Depends(get_user)):
+        reads = {x["card_id"]: x["at"] async for x in db[READS].find({"user_id": user.get("id")}, {"_id": 0})}
+        n = 0
+        async for c in db[CARDS].find({"member_ids": user.get("id"), "archived": {"$ne": True}}, {"_id": 0, "id": 1}):
+            n += await db[MSGS].count_documents({"card_id": c["id"], "author.id": {"$ne": user.get("id")}, "at": {"$gt": reads.get(c["id"], "")}})
+        return {"unread": n}
+
+    @r.post("/cards")
+    async def create(body: CardIn, user=Depends(get_user)):
+        if not is_pmc(user):
+            raise HTTPException(status_code=403, detail="Only PMC can create project cards")
+        ts = now()
+        c = {"id": new_id(), "title": body.title.strip(), "description": body.description.strip(), "member_ids": await _members(body.member_ids, user),
+             "created_by": _who(user), "created_at": ts, "updated_at": ts, "last_activity_at": ts, "archived": False}
+        await db[CARDS].insert_one({**c})
+        await _notify(c, user, f"Added to project: {c['title']}", c["description"] or "You were added to this project card.")
+        return c
+
+    @r.get("/cards/{cid}")
+    async def get_card(cid: str, user=Depends(get_user)):
+        c = await _card(cid, user)
+        await db[READS].update_one({"card_id": cid, "user_id": user.get("id")}, {"$set": {"at": now()}}, upsert=True)
+        names = {u["id"]: u.get("name") or u["email"] async for u in db.users.find({"id": {"$in": c["member_ids"]}}, {"_id": 0, "id": 1, "name": 1, "email": 1})}
+        return {**c, "pmc": is_pmc(user), "members": [{"id": m, "name": names.get(m, "Removed user")} for m in c["member_ids"]],
+                "messages": await db[MSGS].find({"card_id": cid}, {"_id": 0}).sort("at", 1).to_list(5000),
+                "items": await db[ITEMS].find({"card_id": cid, "deleted": {"$ne": True}}, {"_id": 0}).sort([("done", 1), ("start_time", 1)]).to_list(500)}
+
+    @r.patch("/cards/{cid}")
+    async def edit(cid: str, body: CardPatch, user=Depends(get_user)):
+        c = await _card(cid, user, pmc=True)
+        if c.get("archived"):
+            raise HTTPException(status_code=409, detail="Restore the card before editing it")
+        patch = {k: v.strip() for k, v in body.model_dump(exclude_none=True, exclude={"member_ids"}).items()}
+        if body.member_ids is not None:
+            patch["member_ids"] = await _members(body.member_ids, user)
+        patch["updated_at"] = now()
+        await db[CARDS].update_one({"id": cid}, {"$set": patch})
+        added = set(patch.get("member_ids", [])) - set(c["member_ids"])
+        if added:
+            await _notify({**c, "member_ids": list(added)}, user, f"Added to project: {c['title']}", c["description"] or "You were added to this project card.")
+        return {**c, **patch}
+
+    @r.post("/cards/{cid}/archive")
+    async def archive(cid: str, user=Depends(get_user)):
+        await _card(cid, user, pmc=True)
+        await db[CARDS].update_one({"id": cid}, {"$set": {"archived": True, "archived_at": now(), "archived_by": _who(user)}})
+        await db[ITEMS].update_many({"card_id": cid}, {"$set": {"archived": True}})
+        return {"ok": True}
+
+    @r.post("/cards/{cid}/restore")
+    async def restore(cid: str, user=Depends(get_user)):
+        await _card(cid, user, pmc=True)
+        await db[CARDS].update_one({"id": cid}, {"$set": {"archived": False, "updated_at": now()}, "$unset": {"archived_at": "", "archived_by": ""}})
+        await db[ITEMS].update_many({"card_id": cid, "deleted": {"$ne": True}}, {"$set": {"archived": False}})
+        return {"ok": True}
+
+    @r.post("/cards/{cid}/messages")
+    async def post_msg(cid: str, body: MsgIn, user=Depends(get_user)):
+        c = await _card(cid, user)
+        if c.get("archived"):
+            raise HTTPException(status_code=409, detail="This project is archived")
+        m = {"id": new_id(), "card_id": cid, "author": _who(user), "body": body.body.strip(), "at": now()}
+        await db[MSGS].insert_one({**m})
+        await db[CARDS].update_one({"id": cid}, {"$set": {"last_activity_at": m["at"]}})
+        await db[READS].update_one({"card_id": cid, "user_id": user.get("id")}, {"$set": {"at": m["at"]}}, upsert=True)
+        await _notify(c, user, f"New message · {c['title']}", m["body"])
+        return m
+
+    @r.post("/cards/{cid}/items")
+    async def add_item(cid: str, body: ItemIn, user=Depends(get_user)):
+        c = await _card(cid, user, pmc=True)
+        if c.get("archived"):
+            raise HTTPException(status_code=409, detail="This project is archived")
+        i = {"id": new_id(), "card_id": cid, "title": body.title.strip(), "due_date": body.due_date, **_times(body.due_date, body.start_time, body.end_time),
+             "done": False, "archived": False, "created_by": _who(user), "created_at": now()}
+        await db[ITEMS].insert_one({**i})
+        await db[CARDS].update_one({"id": cid}, {"$set": {"last_activity_at": i["created_at"]}})
+        await _notify(c, user, f"New action item · {c['title']}", f"{i['title']} — due {i['due_date']}")
+        return i
+
+    @r.patch("/items/{iid}")
+    async def edit_item(iid: str, body: ItemPatch, user=Depends(get_user)):
+        i = await db[ITEMS].find_one({"id": iid, "deleted": {"$ne": True}}, {"_id": 0})
+        if not i:
+            raise HTTPException(status_code=404, detail="Action item not found")
+        await _card(i["card_id"], user, pmc=True)
+        patch = body.model_dump(exclude_unset=True)
+        if body.done is not None:
+            patch["done_at"] = now() if body.done else None
+        if {"due_date", "start_time", "end_time"} & set(patch):
+            patch.update(_times(patch.get("due_date") or i["due_date"], patch.get("start_time", i.get("start_time") if not i.get("all_day") else None),
+                                patch.get("end_time", i.get("end_time") if not i.get("all_day") else None)))
+        await db[ITEMS].update_one({"id": iid}, {"$set": patch})
+        return {**i, **patch}
+
+    @r.delete("/items/{iid}")
+    async def del_item(iid: str, user=Depends(get_user)):
+        i = await db[ITEMS].find_one({"id": iid, "deleted": {"$ne": True}}, {"_id": 0})
+        if not i:
+            raise HTTPException(status_code=404, detail="Action item not found")
+        await _card(i["card_id"], user, pmc=True)
+        await db[ITEMS].update_one({"id": iid}, {"$set": {"deleted": True, "archived": True, "deleted_at": now(), "deleted_by": _who(user)}})
+        return {"ok": True}
+
+    return r

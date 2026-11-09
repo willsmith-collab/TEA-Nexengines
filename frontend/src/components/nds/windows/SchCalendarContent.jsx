@@ -3,14 +3,15 @@ import { addDays, addMonths, addWeeks, format } from "date-fns";
 import { CalendarDays, ChevronLeft, ChevronRight, ListTodo, Plus, SlidersHorizontal } from "lucide-react";
 import { schApi, schPref } from "@/lib/schApi";
 import { ErrorBox, Loading, btnGold, useLoad } from "@/components/nds/windows/finance/parts";
-import { Legend } from "@/components/nds/windows/sch/parts";
+import { EventPill, Legend } from "@/components/nds/windows/sch/parts";
 import MonthView, { monthRange } from "@/components/nds/windows/sch/MonthView";
 import TimeGridView, { dayRange, weekRange } from "@/components/nds/windows/sch/TimeGridView";
 import Filters, { ScheduleFields, TypeChecklist } from "@/components/nds/windows/sch/Filters";
 import { CardDeck, CardsBack, useCardTabs } from "@/components/nds/TabCards";
 import { Briefcase, Building2, CalendarRange, Sparkles, User2, Users, UserSearch } from "lucide-react";
 import TasksBar from "@/components/nds/windows/sch/TasksBar";
-import { openEventDetail, openEventForm, openTaskForm, useSchChanged } from "@/components/nds/windows/sch/SchWindows";
+import { openComm, openEventDetail, openEventForm, openTaskForm, useSchChanged } from "@/components/nds/windows/sch/SchWindows";
+import { MessagesSquare } from "lucide-react";
 import { useFloatingWindows } from "@/lib/floatingWindows";
 import { useAuth } from "@/lib/auth";
 import ResidentGrid from "@/components/nds/windows/sch/ResidentGrid";
@@ -66,9 +67,11 @@ export default function SchCalendarContent({ residentId }) {
   const [tasks, reloadTasks] = useLoad(() => schApi.get("/tasks", tq), [JSON.stringify(tq)]);
   const { event_type, ...wq } = query("week", new Date(), filters, me); // eslint-disable-line no-unused-vars
   const [week, reloadWeek] = useLoad(() => (ct.compact ? schApi.get("/events", wq) : Promise.resolve(null)), [ct.compact, JSON.stringify(wq)]);
-  useSchChanged(useCallback(() => { reload(); reloadTasks(); reloadMeta(); reloadWeek(); }, [reload, reloadTasks, reloadMeta, reloadWeek]));
+  const [unread, reloadUnread] = useLoad(() => (locked ? Promise.resolve(null) : schApi.get("/comm/unread")), [locked]);
+  useSchChanged(useCallback(() => { reload(); reloadTasks(); reloadMeta(); reloadWeek(); reloadUnread(); }, [reload, reloadTasks, reloadMeta, reloadWeek, reloadUnread]));
   const newEvent = (startAt) => openEventForm(openWindow, { residentIds: locked ? [residentId] : undefined, startAt: startAt || (view === "day" ? new Date(new Date(anchor).setHours(9, 0, 0, 0)) : null) });
-  const showEvent = (e) => openEventDetail(openWindow, e);
+  const showEvent = (e) => (e.busy ? null : e.comm_card_id ? openComm(openWindow, e.comm_card_id) : openEventDetail(openWindow, e));
+  const nUnread = unread.data?.unread || 0;
   if (meta.loading && !meta.data) return <Loading testid="sch-loading" />;
   if (meta.error) return <ErrorBox testid="sch-error" error={meta.error} onRetry={reloadMeta} />;
   const events = evs.data?.events || [];
@@ -91,13 +94,14 @@ export default function SchCalendarContent({ residentId }) {
       { id: "schedule", label: "My schedule", icon: UserSearch, tone: "system", desc: "Add staff or residents, pick a location and a date range", stat: who.length ? who.length : "Me", note: who.join(", ") || "just my schedule" },
       { id: "calendar_open", label: "My calendar", icon: CalendarRange, tone: "financial", desc: "Day, week and month views with New event and New task",
         stat: week.data ? wk.filter((e) => e.start_time && format(new Date(e.start_time), "yyyy-MM-dd") === today).length : "…", note: `today · ${wk.length} this week` },
+      { id: "communications", label: "Communications", icon: MessagesSquare, tone: "comms", desc: "Project cards · team thread · action items on the calendar", stat: nUnread, note: "unread messages" },
       { id: "availability", label: "Availability", icon: Grid3x3, tone: "people", desc: "Who's free at a glance · tap a green slot to quick-book", stat: "Day · Week · Month", note: "staff and residents" },
     ];
     const cur = cards.find((c) => c.id === ct.tab);
     return (
       <div ref={ct.ref} data-testid="sch-calendar" className="p-5 space-y-3 text-xs">
         {week.error && <ErrorBox testid="sch-cards-error" error={week.error} onRetry={reloadWeek} />}
-        {ct.deck ? <CardDeck testid="sch-cards" items={cards} onOpen={(id) => ct.open(id === "calendar_open" ? "calendar" : id)} />
+        {ct.deck ? <CardDeck testid="sch-cards" items={cards} onOpen={(id) => (id === "communications" ? openComm(openWindow) : ct.open(id === "calendar_open" ? "calendar" : id))} />
           : <>
             <CardsBack testid="sch-cards-back" label={cur?.label} onClick={ct.close} />
             {ct.tab === "availability" ? <AvailabilityCard /> : ct.tab === "schedule" ? <div data-testid="sch-cards-schedule" className="space-y-3"><ScheduleFields meta={meta.data} value={filters} onChange={setFilters} me={me} />
@@ -135,7 +139,9 @@ export default function SchCalendarContent({ residentId }) {
         {!locked && !ct.compact && <button type="button" onClick={() => setAvail((v) => !v)} aria-pressed={avail} data-testid="sch-availability-toggle"
           className={`inline-flex items-center gap-1 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.15em] border ${avail ? "bg-nex-gold text-black border-nex-gold" : "border-white/10 text-nex-muted hover:text-white"}`}><Grid3x3 className="h-3 w-3" /> Availability</button>}
         <span data-testid="sch-count" className={`text-xs text-nex-muted ${view === "grid" ? "hidden" : ""}`}>{evs.loading ? "Loading…" : `${events.length} event${events.length === 1 ? "" : "s"}`}</span>
-        {!locked && <button type="button" onClick={() => openTaskForm(openWindow, { date: format(view === "month" ? new Date() : anchor, "yyyy-MM-dd") })} data-testid="sch-new-task" className={`${btnGold} ml-auto inline-flex items-center gap-1`}><ListTodo className="h-3 w-3" /> New task</button>}
+        {!locked && <button type="button" onClick={() => openComm(openWindow)} data-testid="sch-open-comm" className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.15em] border border-white/10 text-nex-muted hover:text-white">
+          <MessagesSquare className="h-3 w-3" /> Communications{nUnread > 0 && <span data-testid="sch-comm-unread" className="ml-1 px-1.5 rounded-full bg-nex-gold text-black">{nUnread}</span>}</button>}
+        {!locked && <button type="button" onClick={() => openTaskForm(openWindow, { date: format(view === "month" ? new Date() : anchor, "yyyy-MM-dd") })} data-testid="sch-new-task" className={`${btnGold} inline-flex items-center gap-1`}><ListTodo className="h-3 w-3" /> New task</button>}
         <button type="button" onClick={() => newEvent()} data-testid="sch-new" className={`${btnGold} ${locked ? "ml-auto" : ""} inline-flex items-center gap-1`}><Plus className="h-3 w-3" /> New event</button>
       </div>
       <div className="px-4 py-1.5 border-b border-white/10"><Legend meta={meta.data} /></div>
@@ -147,7 +153,8 @@ export default function SchCalendarContent({ residentId }) {
           {evs.error ? <ErrorBox testid="sch-events-error" error={evs.error} onRetry={reload} />
             : view === "grid" ? <ResidentGrid anchor={anchor} dayMode={gridDay} residentIds={filters.resident_ids || []} onBook={(ids, startAt) => openEventForm(openWindow, { residentIds: ids, startAt })} />
             : view === "month" ? <MonthView anchor={anchor} events={events} tasks={locked ? null : tasks.data} onOpen={showEvent} onPickDay={(d) => { setAnchor(d); setView("day"); }} />
-            : <TimeGridView anchor={anchor} days={view === "week" ? 7 : 1} events={events} onOpen={showEvent} onSlot={newEvent} />}
+            : <>{events.some((e) => e.all_day) && <div data-testid="sch-allday-strip" className="px-3 py-1.5 border-b border-white/10 flex flex-wrap gap-1.5"><span className="font-mono text-[9px] uppercase text-nex-muted self-center">Due</span>{events.filter((e) => e.all_day).map((e) => <div key={e.id} className="w-auto max-w-[220px]"><EventPill ev={{ ...e, title: `${format(new Date(e.start_time), "EEE")} · ${e.title}` }} onOpen={showEvent} /></div>)}</div>}
+              <TimeGridView anchor={anchor} days={view === "week" ? 7 : 1} events={events.filter((e) => !e.all_day)} onOpen={showEvent} onSlot={newEvent} /></>}
         </div>
       </div>)}
     </div>

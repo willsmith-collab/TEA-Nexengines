@@ -76,6 +76,7 @@ import LifePassContent from "@/components/nds/windows/LifePassContent";
 import PillarBoardContent from "@/components/nds/windows/pillar/PillarBoardContent";
 import SchCalendarContent from "@/components/nds/windows/SchCalendarContent";
 import { SchEventDetailWindow, SchEventFormWindow, SchTaskFormWindow } from "@/components/nds/windows/sch/SchWindows";
+import CommWindow from "@/components/nds/windows/sch/comm/CommWindow";
 import SchConflictsContent from "@/components/nds/windows/SchConflictsContent";
 import OpsProblemsContent from "@/components/nds/windows/OpsProblemsContent";
 import FixDuplicateContent from "@/components/nds/windows/FixDuplicateContent";
@@ -160,6 +161,7 @@ export const KIND_MAP = {
   sch_event_form: { Content: SchEventFormWindow, kicker: "// SCHEDULER · EVENT" },
   sch_event_detail: { Content: SchEventDetailWindow, kicker: "// SCHEDULER · EVENT DETAIL" },
   sch_task_form: { Content: SchTaskFormWindow, kicker: "// SCHEDULER · DAY TASK" },
+  sch_comm: { Content: CommWindow, kicker: "// SCHEDULER · COMMUNICATIONS" },
   sch_conflicts: { Content: SchConflictsContent, kicker: "// SCHEDULER · CONFLICTS & OVERRIDES" },
   sch_audit: { Content: SchAuditContent, kicker: "// SCHEDULER · AUDIT LOG" },
   sch_availability: { Content: SchAvailabilityContent, kicker: "// SCHEDULER · AVAILABILITY" },

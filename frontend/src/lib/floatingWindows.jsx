@@ -87,6 +87,7 @@ const DEFAULT_SIZE = {
   sch_calendar: { w: 1320, h: 860 },
   sch_event_form: { w: 760, h: 820 },
   sch_event_detail: { w: 440, h: 680 },
+  sch_comm: { w: 640, h: 780 },
   sch_task_form: { w: 620, h: 640 },
   fin_paycheck_form: { w: 640, h: 720 },
   sch_conflicts: { w: 900, h: 760 },

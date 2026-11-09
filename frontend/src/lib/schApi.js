@@ -25,6 +25,8 @@ export const CAT_COLOR = {
   work: "#38bdf8",
   pillar: "#10b981",
   public_partner: "#e879f9",
+  comm: "#2dd4bf",
+  busy: "#64748b",
 };
 export const colorOf = (ev) => CAT_COLOR[ev.category] || "#94a3b8";
 export const isAdminUser = (u) => ["super_admin", "admin"].includes(u?.role);
