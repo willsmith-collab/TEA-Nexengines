@@ -1,0 +1,29 @@
+{
+  "summary": "Backend-only test of iteration 332 changes: 20/20 pytest pass. (1) Jeffrey Childers: balances.loan=-300, line_of_credit_total=300, uncovered=300. stay_weeks=16 (move-in 07-20 to 11-13 is 17 weeks; the in-progress 11-13 week is left out). (2) Weekly board /api/fin/flow/dues/{rid}: 11-06 owed 0/0 (paid 175/125), 11-13 owed 0/0, and 08-07 is the only full gap ($300). Paycheck d3c26371 now maps to 11-06. (3) pc_week rules confirmed with unit tests: for_week wins, invoice_week beats pay_period_end, and a paycheck with no vendor check maps to friday(pay_period_end). (4) outside_employment returns True for self_logs and False for an 'invoiced' pin and for a resident with invoice lines and no pin. An invoiced resident's stay_weeks still counts the current week. (5) moves loan_repay: missing deposit_to gives 422 'Pick where the money goes'. An invalid deposit_to and an amount over Cash in Hand also give 422. petty and bank both return 201 and post a fin_cash_register loc_repayment row with resident_id, adding +$1 to the right bank_accounts balance. Tested on Claudia and fully reverted (txns, register row, funding events, audit, bank $inc). A collection-count snapshot before and after showed no other changes. (6) GET /api/sch/comm/cards: cards with unread messages come first, then by last_activity_at desc, checked with 4 temp TEST cards and on the full list. Temp data deleted.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/fin/flow/dues/{rid} vs GET /api/fin/residents/{rid}/balances", "issue": "Jeffrey's LOC differs between screens. Balances give loan -300, but the board gives line_of_credit=66.07, week_line_of_credit=366.07, other_credit=-272.74. The board also shows week 2026-08-28 week_rent_owed=38.81 (rent_paid 136.19) as well as the 08-07 gap of $300. Staff could see $66.07, $300 or $366.07 depending on the screen."},
+      {"endpoint": "POST /api/fin/moves/{rid}", "issue": "funding.evaluate() writes fin_funding_events rows (from:null) for the resident's existing txns on every move. Claudia still has 15 such events plus 1 funding_status audit row from the main agent's own loan_repay test at 2026-11-09T15:04:47. These are leftovers from that test that were never cleaned up. I removed only the rows from my own run."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_iter332_pc_week_loc_moves_comm.py", "/app/test_reports/pytest/iter332.xml"],
+  "action_items": [
+    "Optional: line up the board's line_of_credit (66.07 / 366.07) with the paycheck-box LOC (300) for Jeffrey, or label the two figures clearly.",
+    "Clean up the leftover fin_funding_events (changed_at 2026-11-09T15:04:47.006705+00:00, reason 'money move · loan_repay…') and the funding_status audit row on Claudia d41b6e77 from your earlier test."
+  ],
+  "critical_code_review_comments": [
+    "moves.py: the loan_repay validation order checks from_bucket, then the amount owed, then deposit_to. A request with no from_bucket gets 'Pick where the money comes from' before the deposit_to message. This is fine but worth knowing for UI error copy.",
+    "moves.py: the two fin_transactions rows and the cash_ledger post are not atomic. If cl.post returns None (account missing or duplicate key), the LOC repayment is still booked but no cash register row is written. Consider checking the return value.",
+    "box_truth.paycheck_boxes per_week uses for_week or pay_period_end and ignores invoice_week and pc_week. It looks unused for totals, but it doesn't follow the 'same week rule everywhere' comment.",
+    "dues.py ~192: d = invoice_week or vendor_received_at or pc_week(p) repeats the logic already in pc_week. pc_week(p) alone would do."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter332_pc_week_loc_moves_comm.py"],
+  "success_rate": {"backend": "100% (20/20)", "frontend": "not tested (backend only)"},
+  "test_credentials": "QA SA qa.sa@theexchangealliance.org PIN 246810 via /api/auth/sign-in. The test residents listed in test_credentials.md (5ce83c84…, 7e57ead0…, test-video-qa-0001) return 404 on /api/fin/residents/{id}/balances. They don't exist on preview, so Claudia was used with a full revert.",
+  "seed_data_creation": "None persistent. Temp TEST_QACOMM_* cards, messages and reads were deleted. Claudia's $1 loan_repay rows (both destinations) were deleted and bank balances $inc'd back (verified equal).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Today on preview is 2026-11-09 (Mon), so the in-progress week is 2026-11-13. Run: cd /app/backend && python -m pytest tests/test_iter332_pc_week_loc_moves_comm.py -p no:xdist -o addopts=''. The loan_repay test writes to Claudia and self-reverts, including fin_funding_events from that run. The board endpoint is /api/fin/flow/dues/{rid} (weeks_detail keyed by week_ending)."
+}
