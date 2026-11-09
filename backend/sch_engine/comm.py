@@ -17,8 +17,13 @@ _BG: set = set()  # keep fire-and-forget email tasks alive
 PMC_EMAILS = {"will.s@theexchangealliance.com", "heather.a@theexchangealliance.com", "andrew.m@theexchangealliance.com"}
 
 
+PMC_PARTNER_NAMES = {"andrew mcdonald"}
+
+
 def is_pmc(user: dict) -> bool:
-    return user.get("role") == "super_admin" or (user.get("email") or "").lower() in PMC_EMAILS
+    if user.get("role") == "super_admin" or (user.get("email") or "").lower() in PMC_EMAILS:
+        return True
+    return user.get("role") == "partner_user" and " ".join((user.get("name") or "").lower().split()) in PMC_PARTNER_NAMES
 
 
 def _who(u: dict) -> dict:

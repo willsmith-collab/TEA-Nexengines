@@ -1435,3 +1435,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - 2026-11: Log paycheck form now has a 'Pay off LOC' split box (backend Split.loan already existed, posts loan_repaid; capped at LOC owed). Shows 'Owes $X · pay all' from GET /fin/residents/{rid}/balances line_of_credit_total. SPLIT_KEYS gained loan, so edit/legacy/owed/split views show it too.
 - 2026-11: Owner rule: an APPROVED paycheck settles the resident's Rent/PACT week even while the employer invoice is unpaid (dues._paid, apply_moves, ledger_weeks.ledger_map no longer split into *_pending). Landlord owed still waits for received money (rent_escrow_received unchanged).
 - 2026-11: Register lines show 'Resident · name' (cash_ledger._with_residents: paycheck ref → resident, employer_payment ref → invoice line residents, bill.resident_id, or manual tag). SA can '+ Tag resident' / change / clear on any line: POST /api/fin/cash/register/{id}/residents {resident_ids} (reference only, no money). GET /api/fin/cash/residents-list.
+
+## 2026-06 Comm cards PMC fix
+- sch_engine/comm.py is_pmc: super_admin, 3 named lead emails (Will, Heather, Andrew), plus Andrew McDonald partner_user account (PMC_PARTNER_NAMES). staff_permissions pmc intentionally NOT used (user choice).
