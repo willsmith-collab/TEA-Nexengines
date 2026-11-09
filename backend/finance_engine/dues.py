@@ -197,8 +197,8 @@ async def _paid(db, rid: str | None = None) -> dict:
             v = out[p["resident_id"]][friday(d)]
             v["source"] = "paycheck"
             v["gross"] = (v.get("gross") or 0) + (p.get("gross_amount") or 0)
-            v["rent_pending" if wait else "rent"] += sp.get("rent", 0) or 0
-            v["cm_pending" if wait else "cm"] += sp.get("case_management", 0) or 0
+            v["rent"] += sp.get("rent", 0) or 0  # an approved paycheck settles the week even before the employer pays (owner's rule)
+            v["cm"] += sp.get("case_management", 0) or 0
             v["refs"].append({"kind": "paycheck", "waiting": wait, "funding": "pending_employer" if wait else "received", "id": p["id"], "label": f"{p.get('employer') or 'Paycheck'} · gross ${p.get('gross_amount') or 0:,.2f} · period ending {p.get('pay_period_end')}",
                               "rent": sp.get("rent", 0) or 0, "cm": sp.get("case_management", 0) or 0})
     async for o in db[OVR].find({**q, "deleted_at": None, "column": {"$in": ["rent_collected", "cm_collected"]}, "value": {"$gt": 0}}, {"_id": 0}):
@@ -222,8 +222,8 @@ async def apply_moves(db, out, rid: str | None = None, extra: list | None = None
         wait, sp = p.get("vendor_status") == "waiting" or p["id"] in pend, p.get("split") or {}
         v = out[p["resident_id"]][date.fromisoformat(p["for_week"])]  # logged in 'Fix this week': counts in the picked week, on top of any statement
         v["gross"] = (v.get("gross") or 0) + (p.get("gross_amount") or 0)
-        v["rent_pending" if wait else "rent"] += sp.get("rent", 0) or 0
-        v["cm_pending" if wait else "cm"] += sp.get("case_management", 0) or 0
+        v["rent"] += sp.get("rent", 0) or 0  # approved = settled for the resident, employer pending or not
+        v["cm"] += sp.get("case_management", 0) or 0
         v["refs"].append({"kind": "paycheck", "waiting": wait, "funding": "pending_employer" if wait else "received", "id": p["id"], "label": f"{p.get('employer') or 'Paycheck'} · gross ${p.get('gross_amount') or 0:,.2f} · logged in Fix this week",
                           "rent": sp.get("rent", 0) or 0, "cm": sp.get("case_management", 0) or 0})
         v["source"] = v["source"] or "paycheck"

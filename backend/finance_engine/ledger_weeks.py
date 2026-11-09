@@ -89,7 +89,7 @@ async def ledger_map(db, rid: str | None = None) -> dict:
         v, a = out[t["resident_id"]][w], (t["amount"] if t["direction"] == "credit" else -t["amount"])
         if t["bucket"] in ("escrow", "program_fee"):
             k = "rent" if t["bucket"] == "escrow" else "cm"
-            v[f"{k}_pending" if fund.get(t["id"]) == "pending_employer" else k] += a
+            v[k] += a  # approved paycheck = settled for the resident even while the employer invoice is unpaid (landlord owed still waits for the money)
             v["source"] = v["source"] or "ledger"
             v["refs"].append({"kind": "ledger", "id": t["id"], "label": (t.get("description") or "")[:120], "rent": a if k == "rent" else 0.0, "cm": a if k == "cm" else 0.0,
                               "funding": fund.get(t["id"]) or "received", "date": t["created_at"][:10]})
@@ -117,8 +117,13 @@ async def _awaiting(db, out, rid) -> None:
     """An unpaid employer invoice line paid in this week with no settled money behind it reads Awaiting employer."""
     from .selflog_undo import lines_for, pay_week, pinned, split_line, unpaid  # noqa: PLC0415
     pins = {p["line_id"]: date.fromisoformat(p["week"]) for p in await pinned(db, rid)}
-    pcs = {p["id"]: p["status"] async for p in db[C["paychecks"]].find({"id": {"$in": [x.get("paycheck_id") for x in await db[C["invoice_lines"]].find(
-        {"resident_id": rid} if rid else {"resident_id": {"$ne": None}}, {"_id": 0, "paycheck_id": 1}).to_list(50000) if x.get("paycheck_id")]}}, {"_id": 0, "id": 1, "status": 1})}
+    fw = {}
+    pcs = {}
+    async for p in db[C["paychecks"]].find({"id": {"$in": [x.get("paycheck_id") for x in await db[C["invoice_lines"]].find(
+            {"resident_id": rid} if rid else {"resident_id": {"$ne": None}}, {"_id": 0, "paycheck_id": 1}).to_list(50000) if x.get("paycheck_id")]}}, {"_id": 0, "id": 1, "status": 1, "for_week": 1}):
+        pcs[p["id"]] = p["status"]
+        if p.get("for_week"):
+            fw[p["id"]] = date.fromisoformat(p["for_week"])
     lp = {x["id"]: x.get("paycheck_id") async for x in db[C["invoice_lines"]].find({"resident_id": rid} if rid else {"resident_id": {"$ne": None}}, {"_id": 0, "id": 1, "paycheck_id": 1})}
     due = {i["id"]: i.get("due_date") async for i in db[C["invoices"]].find({"flow": "receivable"}, {"_id": 0, "id": 1, "due_date": 1})}
     for x in await lines_for(db, rid):
