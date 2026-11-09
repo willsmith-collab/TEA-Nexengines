@@ -18,7 +18,8 @@ const Row = ({ c, i, onOpen }) => {
       <div className="flex items-start justify-between gap-2">
         <div className={`w-8 h-8 grid place-items-center rounded-lg border border-slate-800 bg-navy-950 ${t.icon}`}><MessagesSquare className="w-3.5 h-3.5" strokeWidth={1.8} /></div>
         <div className="flex items-center gap-1.5">
-          {c.unread > 0 && <span data-testid={`comm-card-unread-${c.id}`} className="px-1.5 rounded-full bg-nex-gold text-black font-mono text-[10px]">{c.unread} new</span>}
+          {c.unread > 0 && <span data-testid={`comm-card-unread-${c.id}`} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-nex-gold text-black font-mono text-[9px] font-bold uppercase tracking-[0.14em] shadow-[0_0_12px_rgba(212,175,55,0.55)] animate-pulse">
+            <span className="w-1.5 h-1.5 rounded-full bg-black" />New message{c.unread > 1 ? ` · ${c.unread}` : ""}</span>}
           {c.archived ? <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-amber-200 border border-amber-400/40 px-1.5 py-0.5 rounded-sm">Archived</span> : <ChevronRight className="h-4 w-4 text-slate-500" />}
         </div>
       </div>

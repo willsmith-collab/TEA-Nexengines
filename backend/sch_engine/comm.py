@@ -147,6 +147,7 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         for c in rows:
             c["unread"] = await db[MSGS].count_documents({"card_id": c["id"], "author.id": {"$ne": user.get("id")}, "at": {"$gt": reads.get(c["id"], "")}})
             c["open_items"] = await db[ITEMS].count_documents({"card_id": c["id"], "done": {"$ne": True}, "deleted": {"$ne": True}})
+        rows.sort(key=lambda c: c["unread"] == 0)  # cards with new messages first, otherwise latest activity
         return {"pmc": is_pmc(user), "cards": rows}
 
     @r.get("/unread")

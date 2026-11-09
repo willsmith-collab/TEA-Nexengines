@@ -1446,3 +1446,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - moves.py validates against display_balances (paycheck boxes) — fixes "Cash in Hand only has $0" mismatch.
 - loan_repay requires deposit_to petty|bank → cash_ledger post kind loc_repayment tagged resident_id.
 - box_truth counts staff_money_move transfers on checking/savings (past + future).
+
+## 2026-06 Comm chip + outside-employment week
+- Comm board: NEW MESSAGE chip (comm-card-unread-{id}); /sch/comm/cards sorts unread cards first.
+- box_truth: outside_employment(rid) (pin self_logs, or no invoice lines) → current in-progress week not charged to LOC until its Friday passes. User chose: paycheck covers the week worked.
+- Jeffrey Childers preview: LOC 600→300; remaining 300 = week ending 2026-08-07 has no paycheck. Production data check sent to deployer (pending).

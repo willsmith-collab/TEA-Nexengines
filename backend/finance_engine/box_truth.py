@@ -17,6 +17,15 @@ def _f(d) -> date | None:
         return None
 
 
+async def outside_employment(db, rid: str) -> bool:
+    """Paid by an outside employer (logs own paychecks), not through invoices TEA creates."""
+    from .pay_source import PINS  # noqa: PLC0415
+    pin = await db[PINS].find_one({"resident_id": rid}, {"_id": 0, "mode": 1})
+    if pin and pin.get("mode") in ("invoiced", "self_logs"):
+        return pin["mode"] == "self_logs"
+    return not await db[C["invoice_lines"]].find_one({"resident_id": rid}, {"_id": 1})
+
+
 async def display_balances(rid: str, db) -> dict:
     """Ledger balances with the 5 resident boxes replaced by their paycheck-only figures."""
     from .common import derive_balances  # noqa: PLC0415
@@ -58,6 +67,8 @@ async def paycheck_boxes(db, rid: str) -> dict:
     today = datetime.now(ET).date()
     until = min(today, date.fromisoformat(res["archived_at"][:10])) if res.get("status") == "archived" and res.get("archived_at") else today
     stay = weeks(move_in(res, today), friday(until)) if res else []
+    if stay and stay[-1] >= today and await outside_employment(db, rid):  # its paycheck isn't due until the work week ends
+        stay = stay[:-1]
     from .dues import DEFER  # noqa: PLC0415
     off = {(d["week"], d["kind"]) async for d in db[DEFER].find({"resident_id": rid}, {"_id": 0, "week": 1, "kind": 1})}  # waived / deferred weeks
     charged = sum((0 if (w.isoformat(), "rent") in off else RENT) + (0 if (w.isoformat(), "cm") in off else CM) for w in stay)
