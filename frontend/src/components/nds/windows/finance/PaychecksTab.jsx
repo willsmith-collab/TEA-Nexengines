@@ -63,6 +63,7 @@ export function PaycheckRow({ pc, onChanged, onLog, inCampus = false, startEditi
         <span className="font-mono text-[10px] text-nex-muted">{pc.pay_period_start} → {pc.pay_period_end}{pc.pay_date ? ` · paid ${pc.pay_date}` : ""}{pc.hours != null ? ` · ${pc.hours} hrs` : ""}</span>
         <Chip tone={tone} data-testid={`fin-paycheck-item-status-${pc.id}`}>{label}</Chip>
         {pc.legacy_import && <Chip tone="grey" data-testid={`fin-paycheck-item-imported-${pc.id}`}>Imported</Chip>}
+        {pc.received && <span data-testid={`fin-paycheck-item-received-${pc.id}`} className="font-mono text-[10px] text-sky-200">Paid by {[pc.received.check ? `check ${money(pc.received.check)} → bank` : "", pc.received.cash ? `cash ${money(pc.received.cash)} → Petty Cash` : ""].filter(Boolean).join(" + ")}</span>}
         {pc.source_info?.kind === "invoice" && (
           <span title={pc.source_info.label || ""} data-testid={`fin-paycheck-item-invoice-${pc.id}`}
             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-400/50 bg-emerald-500/10 text-emerald-300 font-mono text-[9px] tracking-[0.16em] uppercase">

@@ -33,6 +33,11 @@ class Split(BaseModel):
     checking: float = Field(0, ge=0)
 
 
+class Received(BaseModel):
+    check: float = Field(0, ge=0)  # deposited into the bank (...1403)
+    cash: float = Field(0, ge=0)  # into the Petty Cash drawer
+
+
 class PaycheckIn(BaseModel):
     resident_id: str
     pay_period_start: str
@@ -51,6 +56,7 @@ class PaycheckIn(BaseModel):
     client_token: Optional[str] = None  # one save = one paycheck (double-click guard)
     entry: Optional[str] = None  # must be 'paycheck_intake'
     no_cash: bool = False  # super admin: historical correction — updates the resident's ledger only, never the bank or petty cash
+    received: Optional[Received] = None  # how the resident paid us: check → bank, cash → Petty Cash (must add up to the gross)
 
 
 class VerifyIn(BaseModel):
@@ -68,6 +74,7 @@ class PaycheckPatch(BaseModel):
     employer: Optional[str] = None
     gross_amount: Optional[float] = Field(None, gt=0)
     split: Optional[Split] = None
+    received: Optional[Received] = None
     notes: Optional[str] = None
     reason: str
 
@@ -194,6 +201,16 @@ async def truth(db, rid: str) -> None:
     await after_change(db, rid)
 
 
+def _received(rec, gross: float) -> dict:
+    """Check + cash the resident handed over must add up to the paycheck."""
+    if rec is None:
+        raise HTTPException(status_code=422, detail="Enter how the resident paid: the check amount (goes to the bank) and the cash amount (goes to Petty Cash)")
+    out = {"check": round(rec.check, 2), "cash": round(rec.cash, 2)}
+    if abs(out["check"] + out["cash"] - round(gross, 2)) > 0.005:
+        raise HTTPException(status_code=422, detail=f"Check ${out['check']:,.2f} + cash ${out['cash']:,.2f} must add up to the paycheck ${gross:,.2f}")
+    return out
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/paychecks", tags=["finance-engine"])
 
@@ -245,7 +262,11 @@ def build(db, get_user) -> APIRouter:
                 from .week_locks import release  # noqa: PLC0415
                 await release(db, lk, actor(user), "Paycheck logged from Paycheck Intake — the paycheck now decides this week")
             seen = arrived_at(wk)
-        doc = {"id": new_id(), **body.model_dump(), "gross_amount": round(body.gross_amount, 2), "split": split,
+        from .cash_ledger import is_invoiced  # noqa: PLC0415
+        rec = None
+        if not body.no_cash and not body.legacy_backfill and not await is_invoiced(db, {"resident_id": body.resident_id, "pay_period_end": body.pay_period_end, "invoice_pending": inv_ov}):
+            rec = _received(body.received, body.gross_amount)
+        doc = {"id": new_id(), **body.model_dump(), "received": rec, "gross_amount": round(body.gross_amount, 2), "split": split,
                "self_reported_at": seen, "self_reported_by": actor(user), "verified_by": None, "verified_at": None,
                "status": "pending_verification", "ledger_txn_ids": [], "engine_recommendation": ENGINE,
                "created_at": ts, "history": [history_entry(user, None, "pending_verification", "Submitted")],
@@ -430,6 +451,10 @@ def build(db, get_user) -> APIRouter:
         if merged["pay_period_start"] > merged["pay_period_end"]:
             raise HTTPException(status_code=422, detail="Pay period start must be on or before the end")
         _balanced(merged["split"], merged["gross_amount"])
+        if merged.get("received"):
+            new["received"] = _received(Received(**merged["received"]), merged["gross_amount"])
+        elif "gross_amount" in new and pc.get("received"):
+            raise HTTPException(status_code=422, detail="Update the check and cash amounts to match the new paycheck amount")
         entry = {**history_entry(user, pc["status"], pc["status"], reason), "changes": changes}
         res = await db[C["paychecks"]].update_one({"id": pid, "status": pc["status"]},
                                                   {"$set": {**new, "updated_at": now()}, "$push": {"history": entry}})

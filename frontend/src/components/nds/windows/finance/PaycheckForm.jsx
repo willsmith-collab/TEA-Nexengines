@@ -13,7 +13,26 @@ const r2 = (v) => Math.round(v * 100) / 100;
 /** Standard Outside income split: $175 Rent + $125 PACT Fee, or 35% each when gross is under the safety floor. */
 export const standardSplit = (gross) => (gross >= FLOOR ? { rent: RENT, case_management: PACT } : { rent: r2(gross * 0.35), case_management: r2(gross * 0.35) });
 const blank = () => ({ pay_period_start: today(), pay_period_end: today(), employer: "", source: "employer_paycheck", gross_amount: "", notes: "",
-  split: { tithe: "", rent: "", case_management: "", savings: "", checking: "" } });
+  split: { tithe: "", rent: "", case_management: "", savings: "", checking: "" }, received: { check: "", cash: "" } });
+
+const Received = ({ f, setF, gross }) => {
+  const set = (k) => (e) => setF((x) => ({ ...x, received: { ...x.received, [k]: e.target.value } }));
+  const left = r2(gross - (Number(f.received.check) || 0) - (Number(f.received.cash) || 0));
+  return (
+    <div data-testid="fin-paycheck-form-received" className="p-2.5 border border-sky-400/30 rounded-sm space-y-1.5 bg-sky-500/[0.04]">
+      <span className="nds-label-dim text-[9px]">How the resident paid us · required</span>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="space-y-1"><span className="font-mono text-[9px] text-sky-200">Check → bank (...1403)</span>
+          <input type="number" min="0" step="0.01" value={f.received.check} onChange={set("check")} placeholder="0.00" data-testid="fin-paycheck-form-received-check" className={`${field} w-full`} /></label>
+        <label className="space-y-1"><span className="font-mono text-[9px] text-emerald-200">Cash → Petty Cash</span>
+          <input type="number" min="0" step="0.01" value={f.received.cash} onChange={set("cash")} placeholder="0.00" data-testid="fin-paycheck-form-received-cash" className={`${field} w-full`} /></label>
+      </div>
+      <span data-testid="fin-paycheck-form-received-left" className={`block font-mono text-[10px] ${left === 0 && gross ? "text-emerald-300" : "text-yellow-300"}`}>
+        {!gross ? "Enter the gross amount first" : left === 0 ? "Check + cash match the paycheck · Cash in Hand comes out of their cash first" : `${money(Math.abs(left))} ${left > 0 ? "still to place as check or cash" : "more than the paycheck"}`}
+      </span>
+    </div>
+  );
+};
 
 const RENT_KEYS = { rent: 1, case_management: 1 };
 
@@ -62,6 +81,8 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
   const outside = f.source === "outside_income";
   const total = Object.values(f.split).reduce((a, v) => a + (Number(v) || 0), 0);
   const remaining = Math.round(((Number(f.gross_amount) || 0) - total) * 100) / 100;
+  const askRec = !line && !f.legacy_backfill && !f.no_cash;
+  const recOk = !askRec || (f.received.check !== "" || f.received.cash !== "") && r2(gross - (Number(f.received.check) || 0) - (Number(f.received.cash) || 0)) === 0;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -69,8 +90,9 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
     try {
       const split = Object.fromEntries(Object.entries(f.split).map(([k, v]) => [k, Number(v) || 0]));
       const pc = line ? await finApi.post(`/paychecks-owed/${line.line_id}`, { entry: "paycheck_intake", split })
-        : await finApi.post("/paychecks", { ...f, entry: "paycheck_intake", resident_id: residentId, gross_amount: Number(f.gross_amount), split });
-      toast.success(line ? `Invoice ${line.invoice_number} pay logged · waiting for verification` : f.source === "cash_payment" ? `Cash payment recorded · Petty Cash +${money(Number(f.gross_amount))}` : "Paycheck submitted for verification");
+        : await finApi.post("/paychecks", { ...f, entry: "paycheck_intake", resident_id: residentId, gross_amount: Number(f.gross_amount), split,
+          received: askRec ? { check: Number(f.received.check) || 0, cash: Number(f.received.cash) || 0 } : null });
+      toast.success(line ? `Invoice ${line.invoice_number} pay logged · waiting for verification` : f.source === "cash_payment" ? "Cash payment recorded · it counts right away" : "Paycheck submitted for verification");
       if (pc.notice) toast.info(pc.notice, { id: "pc-invoice-pending" });
       onDone();
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
@@ -94,9 +116,10 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
           <input type="number" min="0.01" step="0.01" required readOnly={ro} value={f.gross_amount} onChange={set("gross_amount")} data-testid="fin-paycheck-form-gross" className={`${field} w-full`} /></label>
       </div>
       <input readOnly={ro} value={f.employer} onChange={set("employer")} placeholder="Employer" data-testid="fin-paycheck-form-employer" className={`${field} w-full`} />
+      {askRec && <Received f={f} setF={setF} gross={gross} />}
       {f.source === "cash_payment" && (
         <div data-testid="fin-paycheck-form-cash-rule" className="font-mono text-[10px] text-emerald-300">
-          Cash the resident handed you · Rent first, then PACT Fee, the rest to Savings. It counts right away and Petty Cash goes up by the full amount — no approval needed.
+          Cash the resident handed you · Rent first, then PACT Fee, the rest to Savings. It counts right away — no approval needed.
         </div>
       )}
       {outside && (
@@ -118,7 +141,7 @@ export default function PaycheckForm({ residentId, prefill, invoices = [], onDon
           {!f.gross_amount ? "Enter the gross amount" : remaining === 0 ? "Split balanced" : `${money(remaining)} left to split`}
         </span>
         <button type="button" onClick={onCancel} data-testid="fin-paycheck-form-cancel" className="ml-auto font-mono text-[10px] tracking-[0.2em] uppercase text-nex-muted hover:text-nex-silver">Cancel</button>
-        <button type="submit" disabled={busy || remaining !== 0 || !f.gross_amount} data-testid="fin-paycheck-form-submit" className={btnGold}>Submit paycheck</button>
+        <button type="submit" disabled={busy || remaining !== 0 || !f.gross_amount || !recOk} data-testid="fin-paycheck-form-submit" className={btnGold}>Submit paycheck</button>
       </div>
     </form>
   );
