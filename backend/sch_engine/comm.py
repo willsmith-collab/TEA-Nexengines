@@ -1,6 +1,8 @@
 """Scheduler · Communications: PMC project cards with a members-only thread and dated action items.
 The card is the single source of truth — action items are read straight onto the calendar (never copied into sch_events)."""
+import asyncio
 import html
+import re
 from datetime import datetime, timedelta
 from typing import List, Optional
 from zoneinfo import ZoneInfo
@@ -11,6 +13,7 @@ from pydantic import BaseModel, Field
 from .common import TZ, new_id, now, to_utc
 
 CARDS, MSGS, ITEMS, READS = "sch_comm_cards", "sch_comm_messages", "sch_comm_items", "sch_comm_reads"
+_BG: set = set()  # keep fire-and-forget email tasks alive
 PMC_EMAILS = {"will.s@theexchangealliance.com", "heather.a@theexchangealliance.com", "andrew.m@theexchangealliance.com"}
 
 
@@ -59,7 +62,7 @@ def _times(due: str, s: Optional[str], e: Optional[str]) -> dict:
     if not s:
         day = datetime.fromisoformat(due).replace(tzinfo=ZoneInfo(TZ))
         return {"start_time": to_utc(day.isoformat()), "end_time": to_utc((day + timedelta(days=1)).isoformat()), "all_day": True}
-    st, en = to_utc(s), to_utc(e)
+    st, en = (to_utc(x if re.search(r"(Z|[+-]\d{2}:\d{2})$", x) else datetime.fromisoformat(x).replace(tzinfo=ZoneInfo(TZ)).isoformat()) for x in (s, e))  # no offset → Eastern
     if en <= st:
         raise HTTPException(status_code=400, detail="End time must be after the start time")
     return {"start_time": st, "end_time": en, "all_day": False}
@@ -112,7 +115,9 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         if to:
             body = (f"<p><b>{html.escape(me.get('name') or me.get('email') or 'Someone')}</b> · {html.escape(c['title'])}</p><p>{html.escape(line).replace(chr(10), '<br>')}</p>"
                     "<p style='color:#888'>Open the Scheduler → Communications to reply.</p>")
-            await send_email(to, subject, body)
+            t = asyncio.create_task(send_email(to, subject, body))
+            _BG.add(t)
+            t.add_done_callback(_BG.discard)
 
     @r.get("/people")
     async def people(user=Depends(get_user)):
@@ -123,6 +128,7 @@ def build_comm(db, get_user, send_email) -> APIRouter:
     @r.get("/cards")
     async def cards(archived: bool = False, q: Optional[str] = None, user=Depends(get_user)):
         f = {"member_ids": user.get("id"), "archived": True if archived else {"$ne": True}}
+        q = re.escape(q.strip()) if q and q.strip() else None
         if q:
             f["$or"] = [{"title": {"$regex": q, "$options": "i"}}, {"description": {"$regex": q, "$options": "i"}}]
         rows = await db[CARDS].find(f, {"_id": 0}).sort("last_activity_at", -1).to_list(500)
@@ -224,8 +230,9 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         i = await db[ITEMS].find_one({"id": iid, "deleted": {"$ne": True}}, {"_id": 0})
         if not i:
             raise HTTPException(status_code=404, detail="Action item not found")
-        await _card(i["card_id"], user, pmc=True)
-        patch = body.model_dump(exclude_unset=True)
+        if (await _card(i["card_id"], user, pmc=True)).get("archived"):
+            raise HTTPException(status_code=409, detail="This project is archived")
+        patch = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k in ("start_time", "end_time")}
         if body.done is not None:
             patch["done_at"] = now() if body.done else None
         if {"due_date", "start_time", "end_time"} & set(patch):
@@ -239,7 +246,8 @@ def build_comm(db, get_user, send_email) -> APIRouter:
         i = await db[ITEMS].find_one({"id": iid, "deleted": {"$ne": True}}, {"_id": 0})
         if not i:
             raise HTTPException(status_code=404, detail="Action item not found")
-        await _card(i["card_id"], user, pmc=True)
+        if (await _card(i["card_id"], user, pmc=True)).get("archived"):
+            raise HTTPException(status_code=409, detail="This project is archived")
         await db[ITEMS].update_one({"id": iid}, {"$set": {"deleted": True, "archived": True, "deleted_at": now(), "deleted_by": _who(user)}})
         return {"ok": True}
 

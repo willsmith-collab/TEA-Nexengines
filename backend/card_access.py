@@ -143,7 +143,7 @@ ROUTES = [  # first match wins: keep specific rules above the general ones (e.g.
     _r(r"^/api/sch/(events|tasks|availability|resident-grid|stats|meta)(/|$)|^/api/lp/calendar(/|$)|^/api/lp/residents/[^/]+/(calendar-events|work-schedule)(/|$)",
        ["cap_sch_01", "cap_sch_02"], [*RES, "cap_sch_03"], write=["cap_sch_01", "cap_sch_02"]),
     _r(r"^/api/sch/availability-grid(/|$)", ["cap_sch_01", "cap_sch_04"]),
-    _r(r"^/api/sch/(?!portal|public|residents-picker)", ["cap_sch_01", "cap_sch_02", "cap_sch_04"], [*RES, "cap_sch_03"], write=["cap_sch_01", "cap_sch_02", "cap_sch_04"]),
+    _r(r"^/api/sch/(?!portal|public|residents-picker|comm/)", ["cap_sch_01", "cap_sch_02", "cap_sch_04"], [*RES, "cap_sch_03"], write=["cap_sch_01", "cap_sch_02", "cap_sch_04"]),
     _r(r"^/api/sms/(log|log\.csv|people|rules|webhooks|simulate-reply)(/|$)", ["cap_sms"]),
     _r(r"^/api/problems(/|$)", ["cap_ops_problems"]),
     _r(r"^/api/crm/", ["cap_15", "cap_03"], write=["cap_15", "cap_03"]),

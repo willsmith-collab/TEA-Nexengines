@@ -14,7 +14,7 @@ const AddItem = ({ cardId, onDone }) => {
     setBusy(true);
     try {
       const timed = f.from && f.to;
-      await schApi.post(`/comm/cards/${cardId}/items`, { title: f.title, due_date: f.due_date, ...(timed ? { start_time: new Date(`${f.due_date}T${f.from}`).toISOString(), end_time: new Date(`${f.due_date}T${f.to}`).toISOString() } : {}) });
+      await schApi.post(`/comm/cards/${cardId}/items`, { title: f.title, due_date: f.due_date, ...(timed ? { start_time: `${f.due_date}T${f.from}`, end_time: `${f.due_date}T${f.to}` } : {}) });
       setF({ title: "", due_date: "", from: "", to: "" }); schChanged(); onDone();
     } catch (e) { toast.error(schErr(e)); } finally { setBusy(false); }
   };

@@ -174,9 +174,10 @@ def build(db, get_user) -> APIRouter:
         if conflicts_only:
             q["has_conflicts"] = True
         evs = await db[C["events"]].find(q, {"_id": 0}).sort("start_time", 1).to_list(3000)
-        if _.get("allowed_resident_ids") is None and not rids and not location and not conflicts_only and (not event_type or "comm_action" in event_type):
+        if not rids and not location and not conflicts_only and (not sids or _.get("id") in sids) and (not event_type or "comm_action" in event_type):
             from .comm import calendar_entries  # noqa: PLC0415
-            evs = sorted(evs + await calendar_entries(db, _, start, end), key=lambda e: e.get("start_time") or "")
+            ok = set(status.split(",")) if status else {"active", "completed"}
+            evs = sorted(evs + [e for e in await calendar_entries(db, _, start, end) if e["status"] in ok], key=lambda e: e.get("start_time") or "")
         return {"events": evs}
 
     @r.get("/events/{eid}")

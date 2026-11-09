@@ -52,6 +52,8 @@ const Thread = ({ card, onSent }) => {
 export default function CardView({ id, onBack }) {
   const [res, reload] = useLoad(() => schApi.get(`/comm/cards/${id}`), [id]);
   const [editing, setEditing] = useState(false);
+  const seen = res.data?.id;
+  useEffect(() => { if (seen) schChanged(); }, [seen]); // opening marks it read → refresh unread badges
   if (res.error) return <div className="p-5"><ErrorBox testid="comm-card-error" error={res.error} onRetry={reload} /></div>;
   if (!res.data) return <Loading testid="comm-card-loading" />;
   const c = res.data;

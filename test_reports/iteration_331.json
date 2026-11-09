@@ -1,0 +1,49 @@
+{
+  "summary": "Tested Scheduler Communications end to end, backend and frontend. Backend: 18 pytest checks in tests/test_sch_comm.py, 15 pass and 3 fail. Frontend: Playwright tests as the SA (PMC) and as a non-PMC staff member, and all requested UI flows work. Cards are PMC-only and members-only (non-PMC gets 403, non-member gets 404). The creator is added automatically. Action items are validated (only one time given → 400, end<=start → 400). Each item shows on the calendar once as 'comm-<id>', with no sch_events docs written. Done items are 'completed' and strike through. Deleting an item removes it from the card and the calendar. Non-members see a bare 'Busy' block for timed items and nothing for all-day items. Archiving hides the card's items. The archived search finds cards by words in the thread. Restore brings back the items that were not deleted. Unread counts and marking as read work. UI checks: header button and badge, create form with member picker, action items, thread, edit, remove, archive, archived search, restore. Clicking a comm entry in month view opens the card. In week view, all-day items go in sch-allday-strip, and timed items go in the grid. Non-PMC users don't see the PMC controls. FINDINGS: (1) HIGH: card members who only have 'view' on the Scheduler cards cannot post in the thread (403 'Read only on this card'). This is the default for staff and most partners. (2) HIGH: outside partners on the desk never get comm calendar entries. (3) Invalid search text causes a 500. (4) PATCH item {title:null} wipes the title.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/sch/comm/cards/{id}/messages (and every comm write by non-PMC members)", "issue": "card_access.enforce runs on every /api/sch/* route via the catch-all rule (^/api/sch/(?!portal|public|residents-picker), write needs edit on cap_sch_01/02/04). An assigned member with only 'view' on those cards gets 403 'Read only on this card' when replying. That is the default staff role and most partner desk accounts (e.g. William Smith, Andrew McDonald partners: cap_sch_01=view). So assigned people can see the card but cannot take part in it. Fix: exempt ^/api/sch/comm from card_access write gating (membership and PMC checks already live in comm.py), or add a special rule for it.", "priority": "HIGH"},
+      {"endpoint": "GET /api/sch/events (events.py list_events line 177)", "issue": "calendar_entries is only merged when user.allowed_resident_ids is None. Partner desk accounts always have allowed_resident_ids set (roles.py:337). So a partner assigned to a card never sees its action items on the calendar, and never sees Busy blocks either. This goes against the spec: assignees include outside partners, and members see action items.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "GET /api/sch/comm/cards?q=", "issue": "q goes into $regex without re.escape. q='(' gives 500 (pymongo OperationFailure 'missing closing parenthesis'), confirmed in the backend log. Applies to the title, description and thread searches."},
+      {"endpoint": "PATCH /api/sch/comm/items/{iid}", "issue": "model_dump(exclude_unset=True) keeps explicit nulls. {\"title\": null} returns 200 and sets title=None, so the item has no name on the card and the calendar. Drop None for title and due_date. Also, PATCH and DELETE of items on an ARCHIVED card are not blocked with 409 (add_item is)."},
+      {"endpoint": "GET /api/sch/events with staff_id / status / event_type filters", "issue": "Comm entries are still merged when filtering by staff_id=<other staff>, and status filters are ignored for them. So the 'X's schedule' view shows the caller's own comm items, not X's."},
+      {"endpoint": "seed card TEST_COMM Roof repair", "issue": "member_ids includes test-staff-docs-0001, but that user no longer exists in db.users. test.staffdocs sign-in returns 401 and the card shows 'Removed user'. The TEST_Staff Docs account in test_credentials.md is gone, and the tester did not delete it."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SchCalendarContent header unread badge", "issue": "After a member opens a card (which marks it read on the server), sch-comm-unread still shows the old count until the next reload or schChanged. CardView does not call schChanged() after the GET marks the card read.", "selector": "[data-testid='sch-comm-unread']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Member replies in thread (non-PMC)", "issue": "A 'Read only on this card' toast appears and the message is not sent. Root cause is the backend card_access gate above.", "affected_selectors": ["comm-msg-send"]}
+    ],
+    "design_issues": [
+      {"screen": "Comm action item form", "issues": ["Uses the browser's native date and time pickers (type=date/time) instead of the shadcn Calendar/Popover."]},
+      {"screen": "Week/Day view sch-allday-strip", "issues": ["All-day items sit in a single strip on the left, labelled 'Tue · …', not under their day column. This is fine for a few items but hard to scan with many."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_sch_comm.py", "/app/test_reports/pytest/iter331.xml"],
+  "action_items": [
+    "Let assigned comm-card members write regardless of Scheduler card level: exempt ^/api/sch/comm/ from card_access write rules, or give it its own rule. Membership and PMC checks are already enforced in comm.py.",
+    "In events.list_events, merge calendar_entries for partner desk users too (don't gate it on allowed_resident_ids). Also consider skipping the merge when staff_id filters to other people.",
+    "re.escape(q) in the GET /comm/cards regex filters (title, description, message body).",
+    "ItemPatch/CardPatch: ignore null for title and due_date. Return 409 on item PATCH/DELETE when the card is archived.",
+    "Call schChanged() (or refresh unread) after CardView loads, so the header badge clears.",
+    "Recreate the TEST_Staff Docs account (test-staff-docs-0001), or update /app/memory/test_credentials.md. It no longer exists."
+  ],
+  "critical_code_review_comments": [
+    "comm.py _notify awaits send_email in the request path for every message. With many members or a slow Resend, posting is slow. Consider BackgroundTasks.",
+    "GET /cards runs 2 count_documents per card (N+1), and /unread runs one per card. Fine now, but use an aggregate as the number of cards grows.",
+    "Frontend AddItem builds start_time from new Date(`${date}T${from}`), which is the BROWSER's local time zone, while all-day items use server TZ (ET). A PMC in another time zone gets shifted times. Acceptable if all users are ET.",
+    "A non-member POSTing to a card gets 403 from card_access before the membership 404. No data leaks, but the responses are inconsistent."
+  ],
+  "updated_files": ["/app/backend/tests/test_sch_comm.py"],
+  "success_rate": {"backend": "83% (15/18)", "frontend": "95% (all requested flows work; the member reply fails because of the backend gate)"},
+  "seed_data_creation": "Temporarily inserted user test-comm-staff-0001 (TEST_COMM Staff, role staff, PIN 975310), because test.staffdocs no longer exists; it has now been deleted. Created cards 'TEST_COMM API card' x3 and 'TEST_COMM UI card edited'. All are archived now (2 of the API cards were left active by earlier partial runs, then archived). The seed card TEST_COMM Roof repair was left active and unchanged.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: export REACT_APP_BACKEND_URL=$(grep REACT_APP_BACKEND_URL /app/frontend/.env|cut -d= -f2); cd /app/backend && python -m pytest tests/test_sch_comm.py -n 0. The test needs a non-PMC staff user test-comm-staff-0001 / test.commstaff@theexchangealliance.org PIN 975310. Recreate it with /tmp/mk.py make (insert into db.users, bcrypt pin_hash) and remove it after with 'rm', or switch to test.staffdocs once that account is restored. UI: /admin/login → signin-choice-staff → signin-identifier/signin-pin → /admin/w/sch_calendar → sch-open-comm.",
+  "rca of the issue": "Member reply 403: server.get_current_user → card_access.enforce → the rule ^/api/sch/(?!portal|public|residents-picker) needs edit on cap_sch_01/02/04 for POST. Staff and partners usually have view, so the comm thread write is rejected before comm.py membership logic runs. To reproduce: create a card with a view-only staff member, sign in as them, POST /api/sch/comm/cards/{id}/messages → 403 'Read only on this card'. Partner calendar: events.py:177 skips the comm merge whenever allowed_resident_ids is not None, and that is always true for partner_user (roles.py:337)."
+}
