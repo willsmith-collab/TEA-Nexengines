@@ -5,7 +5,7 @@ Line of Credit with The Exchange Alliance. Rent collected is held for the landlo
 import math
 import re
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -189,7 +189,8 @@ async def _paid(db, rid: str | None = None) -> dict:
     async for p in db[C["paychecks"]].find({**q, "status": "verified", "archived": {"$ne": True}, "for_week": None}, {"_id": 0, "id": 1, "employer": 1, "gross_amount": 1, "resident_id": 1, "split": 1, "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1, "vendor_status": 1, "vendor_received_at": 1, "invoice_week": 1}):
         wait = p.get("vendor_status") == "waiting" or p["id"] in pend  # vendor check or employer invoice not paid yet: pending, not collected
         sp = p.get("split") or {}
-        d = _d(p.get("invoice_week")) or (_d(p["vendor_received_at"]) if p.get("vendor_received_at") and not wait else received(p))
+        from .pc_place import pc_week  # noqa: PLC0415
+        d = _d(p.get("invoice_week")) or (_d(p["vendor_received_at"]) if p.get("vendor_received_at") and not wait else pc_week(p))
         pe = _d(p.get("pay_period_end"))
         if pe and any(a <= pe <= b for a, b in worked.get(p["resident_id"], [])):
             continue
@@ -412,8 +413,8 @@ async def _week_cash_map(db, rid: str) -> tuple:
     logged, cash, recv = defaultdict(float), defaultdict(float), {}
     async for p in db[C["paychecks"]].find({"resident_id": rid}, {"_id": 0, "id": 1, "status": 1, "archived": 1, "gross_amount": 1, "vendor_status": 1, "vendor_received_at": 1,
                                                                    "pay_period_end": 1, "self_reported_at": 1, "created_at": 1, "legacy_import": 1, "for_week": 1, "invoice_week": 1}):
-        d = _d(p["vendor_received_at"]) if p.get("vendor_received_at") and p.get("vendor_status") != "waiting" else received(p)
-        wk = date.fromisoformat(p.get("for_week") or p.get("invoice_week")) if p.get("for_week") or p.get("invoice_week") else (friday(d) if d else None)  # an invoice's paycheck counts in the invoice's week
+        from .pc_place import pc_week  # noqa: PLC0415
+        wk = pc_week(p)  # same week rule everywhere: Fix-this-week pick, invoice week, else the week worked
         if not wk:
             continue
         recv[p["id"]] = wk
@@ -445,7 +446,10 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     await apply_moves(db, allp, rid, extra=(sim or {}).get("fixes"), skip=(sim or {}).get("skip_fixes"), pins=(sim or {}).get("pins"))
     paid, dfr = allp.get(rid, {}), (await _deferred(db, rid)).get(rid, set())
     weeks_all = sorted(set(x["weeks"]) | {w for w, v in paid.items() if v["source"] and (not upto or w <= upto)})
-    lp = week_loc.plan([{"week": w, "charge": {k: (0 if (w, k) in dfr or w not in x["weeks"] else due(paid.get(w), k)) for k in ("rent", "cm")},
+    from .box_truth import outside_employment  # noqa: PLC0415
+    today = datetime.now(ET).date()
+    wait_wk = {w for w in weeks_all if w >= today and not (paid.get(w) or {}).get("source")} if await outside_employment(db, rid) else set()  # work week not over: its paycheck isn't due yet
+    lp = week_loc.plan([{"week": w, "charge": {k: (0 if (w, k) in dfr or w not in x["weeks"] or w in wait_wk else due(paid.get(w), k)) for k in ("rent", "cm")},
                          "paid": {k: (paid.get(w) or _blank())[k] + (paid.get(w) or _blank())[f"{k}_pending"] + ((paid.get(w) or {}).get(f"hold_{k}") or 0) for k in ("rent", "cm")}} for w in weeks_all])
     if sync and not upto and not sim and x["status"] == "active":  # only the scheduled roll writes; a board load never does
         await week_loc.sync(db, rid, lp, dfr)

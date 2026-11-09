@@ -20,6 +20,8 @@ def pc_week(p: dict) -> date | None:
         return date.fromisoformat(p["for_week"])
     if p.get("invoice_week"):  # an invoice's paycheck counts in the invoice's week
         return date.fromisoformat(p["invoice_week"])
+    if not (p.get("vendor_received_at") and p.get("vendor_status") != "waiting") and _d(p.get("pay_period_end")):
+        return friday(_d(p["pay_period_end"]))  # outside-employment paycheck covers the week worked, even if logged late
     return friday(d) if d else None
 
 

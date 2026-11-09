@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from resident_engine.access import has
-from .common import actor, derive_balances, new_id, now, post_row, require_note, resident_or_404
+from .common import actor, new_id, now, post_row, require_note, resident_or_404
 
 PERM = "move_money"
 HOLD = ("checking", "savings", "escrow", "program_fee")
