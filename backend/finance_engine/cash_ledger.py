@@ -292,6 +292,30 @@ async def protected_account(db, account_id: str) -> bool:
         or bool(await db[REG].find_one({"account_id": account_id}, {"_id": 1}))
 
 
+async def _with_residents(db, rows: list) -> None:
+    """Tag each register line with the resident(s) the money came from / went to (paycheck, invoice lines, or a resident on the row)."""
+    from .common import C, RESIDENTS  # noqa: PLC0415
+    refs = {x.get("ref") for x in rows if x.get("ref")}
+    pcs = {p["id"]: p["resident_id"] async for p in db[C["paychecks"]].find({"id": {"$in": list(refs)}}, {"_id": 0, "id": 1, "resident_id": 1})}
+    inv_ids = {r.split(":")[0] for r in refs if ":" in r}
+    lines = {}
+    async for ln in db[C["invoice_lines"]].find({"invoice_id": {"$in": list(inv_ids)}, "resident_id": {"$nin": [None, ""]}}, {"_id": 0, "invoice_id": 1, "resident_id": 1}):
+        lines.setdefault(ln["invoice_id"], []).append(ln["resident_id"])
+    bills = {b["id"]: b["resident_id"] async for b in db.bills.find({"id": {"$in": list(refs)}, "resident_id": {"$nin": [None, ""]}}, {"_id": 0, "id": 1, "resident_id": 1})}
+    rid_of = {}
+    for x in rows:
+        ref = x.get("ref") or ""
+        rid_of[x["id"]] = x.get("resident_ids") or ([pcs[ref]] if ref in pcs else [bills[ref]] if ref in bills else lines.get(ref.split(":")[0], []) if ":" in ref else []) or ([x["resident_id"]] if x.get("resident_id") else [])
+    ids = {r for v in rid_of.values() for r in v}
+    names = {r["id"]: f"{r.get('first_name', '')} {r.get('last_name', '')}".strip() async for r in db[RESIDENTS].find({"id": {"$in": list(ids)}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
+    for x in rows:
+        x["residents"] = [{"id": r, "name": names.get(r, "Unknown resident")} for r in dict.fromkeys(rid_of[x["id"]])]
+
+
+class TagIn(BaseModel):
+    resident_ids: list = []
+
+
 class RemoveIn(BaseModel):
     reason: str = ""
 
@@ -305,7 +329,27 @@ def build(db, get_user) -> APIRouter:
         await recurring_refresh(db)
         acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0})
         rows = await db[REG].find({"account_id": account_id, "archived": {"$ne": True}}, {"_id": 0, "key": 0}).sort("at", -1).to_list(300)
+        await _with_residents(db, rows)
         return {"account": acct, "rows": rows}
+
+    @r.get("/residents-list")
+    async def residents_list(user=Depends(get_user)):  # noqa: ARG001
+        from .common import RESIDENTS  # noqa: PLC0415
+        rs = await db[RESIDENTS].find({}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1, "status": 1}).sort([("first_name", 1), ("last_name", 1)]).to_list(5000)
+        return {"residents": [{"id": x["id"], "name": f"{x.get('first_name', '')} {x.get('last_name', '')}".strip(), "status": x.get("status")} for x in rs]}
+
+    @r.post("/register/{row_id}/residents")
+    async def tag_residents(row_id: str, body: TagIn, user=Depends(get_user)):
+        """Super admin: name the resident(s) a bank / Petty Cash line came from or went to (reference only — no money moves)."""
+        if user.get("role") != "super_admin":
+            raise HTTPException(status_code=403, detail="Only a super admin can tag a resident")
+        from .common import RESIDENTS  # noqa: PLC0415
+        ids = [str(i) for i in body.resident_ids][:20]
+        if ids and await db[RESIDENTS].count_documents({"id": {"$in": ids}}) != len(set(ids)):
+            raise HTTPException(status_code=400, detail="Resident not found")
+        if not (await db[REG].update_one({"id": row_id, "archived": {"$ne": True}}, {"$set": {"resident_ids": ids, "residents_tagged_by": user.get("email"), "residents_tagged_at": _now()}})).matched_count:
+            raise HTTPException(status_code=404, detail="Entry not found")
+        return {"ok": True}
 
     @r.get("/resident-savings")
     async def resident_savings(user=Depends(get_user)):  # noqa: ARG001

@@ -33,7 +33,28 @@ const SOURCE = (k) => (["check_deposit", "cash_back", "cash_receipt", "payroll_f
   : k.startsWith("bill_payment") ? "the bill is marked unpaid" : k.startsWith("employer_payment") ? "the invoice payment is reversed" : k.startsWith("manual_tx") ? "the transaction is removed"
   : k.startsWith("landlord_escrow") ? "the landlord payment is voided" : "nothing else is linked to it");
 
-const Register = ({ title, data, testid, onUndo, onRemove }) => (
+const TagResident = ({ x, people, onSaved }) => {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const save = async (ids) => {
+    try { await apiClient.post(`/fin/cash/register/${x.id}/residents`, { resident_ids: ids }); setOpen(false); setQ(""); onSaved(); } catch (e) { toast.error(formatApiError(e)); }
+  };
+  const cur = (x.residents || []).map((r) => r.id);
+  if (!open) return <button type="button" onClick={() => setOpen(true)} data-testid={`register-tag-resident-${x.id}`} className="block text-[10px] font-mono uppercase text-nex-muted hover:text-sky-200">{cur.length ? "Change resident" : "+ Tag resident"}</button>;
+  const hits = q.trim() ? people.filter((p) => p.name.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : [];
+  return (
+    <span className="block mt-1 space-y-1" data-testid={`register-tag-box-${x.id}`}>
+      <span className="flex gap-1">
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find resident…" data-testid={`register-tag-search-${x.id}`} className="bg-transparent border border-nex-border/60 px-1.5 py-0.5 text-[11px] w-40" />
+        {cur.length > 0 && <button type="button" onClick={() => save([])} data-testid={`register-tag-clear-${x.id}`} className="text-[10px] font-mono uppercase text-red-300">Clear</button>}
+        <button type="button" onClick={() => setOpen(false)} className="text-[10px] font-mono uppercase text-nex-muted">Cancel</button>
+      </span>
+      {hits.map((p) => <button key={p.id} type="button" onClick={() => save([...cur.filter((c) => c !== p.id), p.id])} data-testid={`register-tag-pick-${x.id}-${p.id}`} className="block text-left text-[11px] text-sky-200 hover:underline">{p.name}{p.status !== "active" ? ` · ${p.status}` : ""}</button>)}
+    </span>
+  );
+};
+
+const Register = ({ title, data, testid, onUndo, onRemove, people, onTagged }) => (
   <div data-testid={testid}>
     <div className="flex justify-between items-baseline mb-1">
       <span className="mono-label">{title}{data?.account?.opening_balance?.locked && <span className="text-emerald-400 normal-case tracking-normal ml-2" data-testid={`${testid}-opening-locked`}>· opening {fmtUsd(data.account.opening_balance.amount)} locked {data.account.opening_balance.as_of}</span>}</span>
@@ -43,7 +64,8 @@ const Register = ({ title, data, testid, onUndo, onRemove }) => (
       {(data?.rows || []).length === 0 && <div className="p-3 text-xs text-nex-muted">No postings yet. Automatic postings start Nov 1, 2026.</div>}
       {(data?.rows || []).map((x) => (
         <div key={x.id} className="flex justify-between gap-3 px-3 py-2 border-b border-nex-border/30 text-xs">
-          <span><span className="text-nex-muted">{x.date}</span> · {KIND[x.kind] || x.kind.replace(/_/g, " ")}<span className="text-nex-muted block">{x.memo}</span></span>
+          <span><span className="text-nex-muted">{x.date}</span> · {KIND[x.kind] || x.kind.replace(/_/g, " ")}<span className="text-nex-muted block">{x.memo}</span>{x.residents?.length > 0 && <span data-testid={`register-resident-${x.id}`} className="block text-sky-200">Resident · {x.residents.length > 3 ? `${x.residents.slice(0, 3).map((r) => r.name).join(", ")} +${x.residents.length - 3} more` : x.residents.map((r) => r.name).join(", ")}</span>}
+            {onRemove && people && !FIXED.includes(x.kind) && <TagResident x={x} people={people} onSaved={onTagged} />}</span>
           <span className="flex items-start gap-2 shrink-0">
             {onRemove && !FIXED.includes(x.kind) && <button type="button" onClick={() => onRemove(x)} data-testid={`register-remove-correction-${x.id}`}
               className="px-2 py-0.5 text-[10px] font-mono uppercase border border-amber-400/40 text-amber-200 hover:bg-amber-500/10 transition-colors rounded-sm">Remove — Correction</button>}
@@ -80,6 +102,9 @@ export const CashLedgerCard = ({ onChange }) => {
     const t = setInterval(() => apiClient.get("/fin/cash/resident-savings").then((r) => setHeld(r.data)).catch(() => {}), 60000);
     return () => clearInterval(t);
   }, [sa]);
+  const [people, setPeople] = useState(null);
+  const saOnly = user?.role === "super_admin" && !user?.preview_by && !user?.login_as_by;
+  useEffect(() => { if (saOnly) apiClient.get("/fin/cash/residents-list").then((r) => setPeople(r.data.residents)).catch(() => {}); }, [saOnly]);
   if (!sa || !op || !petty) return null;
 
   const act = async (path, msg, body = {}) => {
@@ -119,9 +144,9 @@ export const CashLedgerCard = ({ onChange }) => {
         </div>
       )}
       <div className="grid lg:grid-cols-3 gap-5">
-        <Register onRemove={isSa ? remove : null} title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" />
-        {cz && <Register title={`${cz.account.nickname} ...${cz.account.last4} · ${cz.account.legal_name || "legacy"}`} data={cz} testid="register-citizens" onRemove={isSa ? remove : null} />}
-        <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" onUndo={isSa ? undo : null} onRemove={isSa ? remove : null} />
+        <Register onRemove={isSa ? remove : null} people={people} onTagged={load} title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" />
+        {cz && <Register title={`${cz.account.nickname} ...${cz.account.last4} · ${cz.account.legal_name || "legacy"}`} data={cz} testid="register-citizens" onRemove={isSa ? remove : null} people={people} onTagged={load} />}
+        <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" onUndo={isSa ? undo : null} onRemove={isSa ? remove : null} people={people} onTagged={load} />
       </div>
       <MinistryCard onChange={load} />
       <div className="mt-5">
