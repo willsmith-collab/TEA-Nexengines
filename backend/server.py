@@ -3232,6 +3232,8 @@ api.include_router(build_closeout(db, get_current_user))  # /api/fin/closeout/*
 from finance_engine.cash_ledger import build as build_cash  # noqa: E402
 from finance_engine.bank_report import build as build_bank_report  # noqa: E402
 api.include_router(build_bank_report(db, get_current_user))  # /api/fin/bank-report/pdf
+from finance_engine.spend_report import build as build_spend_report  # noqa: E402
+api.include_router(build_spend_report(db, get_current_user))  # /api/fin/spend-report/*
 api.include_router(build_cash(db, get_current_user))  # /api/fin/cash/*
 from recurring import build as build_recurring  # noqa: E402
 api.include_router(build_recurring(db, get_current_user))  # /api/fin/recurring/*

@@ -5,6 +5,7 @@ import { CutoverCard, ExhibitPill } from "./Cutover";
 import { CashLedgerCard } from "./CashLedger";
 import { OutflowCalendar, ReimburseButton } from "./OutflowCalendar";
 import { RecurringBillsPanel, RecurringPill, MakeRecurringButton, isPmc } from "./RecurringBills";
+import { SpendReport } from "@/components/nds/windows/finance/flow/SpendReport";
 import { BANK_CARD, DEBT_CARD, canEditCard } from "@/lib/placement";
 import {
   Plus, Loader2, Trash2, Building2, Landmark, Wallet, Receipt,
@@ -248,6 +249,10 @@ const BillsPage = ({ view }) => {
       {!bank && !debt && <div className="card-industrial p-6 text-sm text-nex-chrome" data-testid="bills-no-access">You don't have access to this card. Ask a super admin to turn it on in Roles.</div>}
       {debt && <CutoverCard onDone={load} />}
       {bank && <CashLedgerCard onChange={load} />}
+      {bank && <div className="card-industrial p-5 mb-8" data-testid="bank-spend-report-card">
+        <div className="mono-label mb-3">SPENDING REPORT · BANK, PETTY CASH &amp; MINISTRY CARD</div>
+        <SpendReport />
+      </div>}
       {debt && <OutflowCalendar reloadKey={bills.length} />}
       {debt && <div className="grid md:grid-cols-4 gap-3 mb-6" data-testid="bills-summary">
         <SummaryCard label="Pending bills"    value={summary.pending_count}                     tone="amber"   Icon={Receipt} />

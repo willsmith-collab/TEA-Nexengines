@@ -5,10 +5,14 @@ import { toast } from "sonner";
 import { finApi, finErr } from "@/lib/financeApi";
 import { btnGold, Empty, ErrorBox, field, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import ReportTable from "@/components/nds/windows/finance/ReportTable";
+import { SpendReport } from "@/components/nds/windows/finance/flow/SpendReport";
+import { useAuth } from "@/lib/auth";
+import { BANK_CARD } from "@/lib/placement";
 
 const KINDS = [["period_summary", "Whole month"], ["resident_ledger", "One resident"], ["category", "One category"], ["staff_payroll", "Staff payroll"],
   ["penalties", "Penalties"], ["rent_roll", "Rent roll"], ["program_fees", "Program fees"], ["invoice_aging", "Invoice aging"], ["agency_distributions", "Agency distributions"], ["clearinghouse", "Clearinghouse"]];
 const BANK = ["bank_report", "Bank Report"];
+const SPEND = ["spend_report", "Spending Report"];
 
 function Preview({ name, params }) {
   const [state, load] = useLoad(() => finApi.get(`/reports/${name}`, params), [name, JSON.stringify(params)]);
@@ -27,6 +31,8 @@ export function PullReport({ from: f0, to: t0, categories }) {
   const [residents, setResidents] = useState([]);
   const [run, setRun] = useState(null);
   const isSuper = useIsSuper();
+  const { user } = useAuth();
+  const bankAccess = isSuper || ["edit", "view"].includes(user?.card_access?.[BANK_CARD]);
   const bank = name === "bank_report";
   useEffect(() => { finApi.get("/residents", { status: "all" }).then((d) => setResidents(d.residents)).catch(() => {}); }, []);
   const params = { date_from: from, date_to: to, ...(name === "resident_ledger" ? { resident_id: rid } : {}), ...(name === "category" ? { category: cat } : {}) };
@@ -35,9 +41,10 @@ export function PullReport({ from: f0, to: t0, categories }) {
     : finApi.download(`/reports/${name}/${fmt}`, params, `tea_${name}_${from}_${to}.${fmt}`)).catch((e) => toast.error(finErr(e)));
   return (
     <div className="space-y-4" data-testid="flow-report">
-      <div className="grid gap-2 grid-cols-2 sm:grid-cols-5">{(isSuper ? [...KINDS, BANK] : KINDS).map(([k, l]) => (
+      <div className="grid gap-2 grid-cols-2 sm:grid-cols-5">{[...KINDS, ...(isSuper ? [BANK] : []), ...(bankAccess ? [SPEND] : [])].map(([k, l]) => (
         <button key={k} type="button" onClick={() => { setName(k); setRun(null); }} data-testid={`flow-rep-kind-${k}`}
           className={`p-3 rounded-md border text-left text-sm transition-colors ${name === k ? "border-nex-gold bg-nex-gold/10 text-nex-gold" : "border-white/10 text-nex-silver hover:border-white/30"}`}>{l}</button>))}</div>
+      {name === "spend_report" ? <SpendReport /> : <>
       <div className="flex flex-wrap items-end gap-2">
         <label className="space-y-1"><span className="nds-label-dim text-[9px] block">From</span><input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} data-testid="flow-rep-from" className={`${field} !py-1`} /></label>
         <label className="space-y-1"><span className="nds-label-dim text-[9px] block">To</span><input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} data-testid="flow-rep-to" className={`${field} !py-1`} /></label>
@@ -53,6 +60,7 @@ export function PullReport({ from: f0, to: t0, categories }) {
         {!bank && <button type="button" disabled={!ready} onClick={() => dl("csv")} data-testid="flow-rep-csv" className={`${btnGold} inline-flex items-center gap-1.5`}><FileSpreadsheet className="h-3 w-3" /> Spreadsheet</button>}
       </div>
       {run && <Preview name={run.name} params={run.params} />}
+      </>}
     </div>
   );
 }

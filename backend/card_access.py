@@ -122,6 +122,7 @@ ROUTES = [  # first match wins: keep specific rules above the general ones (e.g.
     _r(r"^/api/fin/(reports|portal-reports)(/|$)|^/api/finance/reports(/|$)", ["cap_fin_15"], ["cap_fin_16"]),
     _r(r"^/api/fin/recap(/|$)", ["cap_fin_16"]),
     _r(r"^/api/fin/cash/(register|petty)(/|$)", [BANK]),
+    _r(r"^/api/fin/spend-report(/|$)", [BANK]),
     _r(r"^/api/finance/bank-accounts(/|$)", [BANK], [DEBT]),
     _r(r"^/api/fin/bank-ledger(/|$)", ["cap_fin_17"]),
     _r(r"^/api/fin/(cutover|recurring)(/|$)|^/api/finance/bills(/|$)", [DEBT]),
