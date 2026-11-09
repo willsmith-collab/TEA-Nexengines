@@ -1438,3 +1438,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 Comm cards PMC fix
 - sch_engine/comm.py is_pmc: super_admin, 3 named lead emails (Will, Heather, Andrew), plus Andrew McDonald partner_user account (PMC_PARTNER_NAMES). staff_permissions pmc intentionally NOT used (user choice).
+
+## 2026-06 Ministry Card charge edit
+- PUT /api/fin/ministry-card/{tid} edits all charge fields (PMC/SA via _leader). Line of Credit: old LOC txn voided, new one posted if charge_resident. No reason/history (user choice). UI: Edit button per charge row opens inline ChargeForm (testids mc-edit-{id}, mc-edit-{id}-charge-save/cancel).

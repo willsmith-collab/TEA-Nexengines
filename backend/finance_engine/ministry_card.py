@@ -103,9 +103,7 @@ def build(db, get_user) -> APIRouter:
             await db[SET].update_one({"id": "ministry-card"}, {"$setOnInsert": SEED}, upsert=True)
         return {**await summary(db), "people": await people(db)}
 
-    @r.post("/charge")
-    async def charge(body: ChargeIn, user=Depends(get_user)):
-        _leader(user)
+    async def _fields(body: ChargeIn) -> dict:
         _not_future(body.date)
         if body.category not in CATS:
             raise HTTPException(status_code=422, detail="Pick a category")
@@ -114,15 +112,44 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Pick who this charge is for")
         if body.charge_resident and body.person_type != "resident":
             raise HTTPException(status_code=422, detail="Only a resident can be charged")
+        return {"date": body.date, "amount": round(body.amount, 2), "merchant": body.merchant.strip(), "category": body.category,
+                "person": who, "charge_resident": body.charge_resident, "note": body.note.strip()}
+
+    async def _loc(user: dict, tid: str, f: dict) -> Optional[str]:
+        if not f["charge_resident"]:
+            return None
+        t = await post_row(db, user, resident_id=f["person"]["id"], type="loan_taken", bucket="loan", amount=f["amount"], direction="debit",
+                           description=f"Ministry Card · {f['category']} · {f['merchant']} · {f['date']}", reference_id=tid, reference_type="ministry_card",
+                           reason=f["note"] or None)
+        return t["id"]
+
+    async def _unloc(x: dict, why: str) -> None:
+        if x.get("loc_txn_id"):
+            from .week_loc import _void  # noqa: PLC0415
+            t = await db[C["transactions"]].find_one({"id": x["loc_txn_id"]}, {"_id": 0})
+            if t and not t.get("voided"):
+                await _void(db, t, why)
+
+    @r.post("/charge")
+    async def charge(body: ChargeIn, user=Depends(get_user)):
+        _leader(user)
+        f = await _fields(body)
         tid = str(uuid.uuid4())
-        doc = {"id": tid, "kind": "charge", "date": body.date, "amount": round(body.amount, 2), "merchant": body.merchant.strip(), "category": body.category,
-               "person": who, "charge_resident": body.charge_resident, "note": body.note.strip(), "by": actor(user), "at": _now()}
-        if body.charge_resident:
-            t = await post_row(db, user, resident_id=who["id"], type="loan_taken", bucket="loan", amount=doc["amount"], direction="debit",
-                               description=f"Ministry Card · {body.category} · {doc['merchant']} · {body.date}", reference_id=tid, reference_type="ministry_card",
-                               reason=body.note.strip() or None)
-            doc["loc_txn_id"] = t["id"]
+        doc = {"id": tid, "kind": "charge", **f, "by": actor(user), "at": _now()}
+        if lid := await _loc(user, tid, f):
+            doc["loc_txn_id"] = lid
         await db[TX].insert_one(dict(doc))
+        return await summary(db)
+
+    @r.put("/{tid}")
+    async def edit_charge(tid: str, body: ChargeIn, user=Depends(get_user)):
+        _leader(user)
+        x = await db[TX].find_one({"id": tid, "kind": "charge", "voided": {"$ne": True}}, {"_id": 0})
+        if not x:
+            raise HTTPException(status_code=404, detail="Charge not found")
+        f = await _fields(body)
+        await _unloc(x, "Ministry Card charge edited")
+        await db[TX].update_one({"id": tid}, {"$set": {**f, "loc_txn_id": await _loc(user, tid, f), "edited_by": actor(user), "edited_at": _now()}})
         return await summary(db)
 
     @r.post("/payment")
@@ -142,11 +169,7 @@ def build(db, get_user) -> APIRouter:
         x = await db[TX].find_one({"id": tid, "voided": {"$ne": True}}, {"_id": 0})
         if not x:
             raise HTTPException(status_code=404, detail="Entry not found")
-        if x.get("loc_txn_id"):
-            from .week_loc import _void  # noqa: PLC0415
-            t = await db[C["transactions"]].find_one({"id": x["loc_txn_id"]}, {"_id": 0})
-            if t and not t.get("voided"):
-                await _void(db, t, f"Ministry Card charge voided · {why}")
+        await _unloc(x, f"Ministry Card charge voided · {why}")
         if x["kind"] == "payment":
             await cl.reverse(db, "ministry_card_payment", tid, actor(user).get("name") or "", why)
         await db[TX].update_one({"id": tid}, {"$set": {"voided": True, "void_reason": why, "voided_by": actor(user), "voided_at": _now()}})
