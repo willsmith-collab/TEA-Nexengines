@@ -1126,11 +1126,12 @@ def build_finance_router(*, db, get_current_user, require_partner, send_email_sa
             raise HTTPException(status_code=409, detail="Petty Cash is topped up with 'Replenish drawer' (a transfer from TEA-First Reliance), not a deposit")
         deposit_date = _past_date(payload.date) or _now_iso()[:10]
         from finance_engine.cash_ledger import post as cash_post  # noqa: PLC0415
-        await cash_post(db, account_id, float(payload.amount), "manual_deposit", str(uuid.uuid4()), (payload.memo or f"Deposit · {acct['nickname']}").strip(),
+        dep_ref = str(uuid.uuid4())
+        await cash_post(db, account_id, float(payload.amount), "manual_deposit", dep_ref, (payload.memo or f"Deposit · {acct['nickname']}").strip(),
                         current["email"], deposit_date, auto=False)
-        # Ledger entry so it lands in Transactions + reserve rule fires
+        # Ledger entry so it lands in Transactions + reserve rule fires (own external id: a shared None id overwrote one row every time)
         await _upsert_transaction(db, {
-            "external_id": None,
+            "external_id": f"deposit:{dep_ref}",
             "source": "deposit",
             "amount": float(payload.amount),
             "direction": "in",
@@ -1334,7 +1335,7 @@ async def settle_bill(db, bill: dict, acct: dict, by: str, paid_at: str, referen
     await cash_post(db, acct["id"], -amount, "bill_payment", bill["id"], f"{'Auto-draft' if auto else 'Bill paid'} · {bill['vendor_name']}" + (f" · {BILL_CATEGORIES[cat]}" if cat else ""),
                     by, paid_at, auto=False, extra={"bill_id": bill["id"], "category": cat})
     tx = await _upsert_transaction(db, {
-        "external_id": None, "source": "bill_pay", "amount": amount, "direction": "out", "date": paid_at, "name": f"Bill · {bill['vendor_name']}",
+        "external_id": f"bill:{bill['id']}", "source": "bill_pay", "amount": amount, "direction": "out", "date": paid_at, "name": f"Bill · {bill['vendor_name']}",
         "category": cat or "other_expense", "account": acct["nickname"], "bank_account_id": acct["id"], "bill_id": bill["id"],
         "pending": False, "removed": False, "raw": None,
     })

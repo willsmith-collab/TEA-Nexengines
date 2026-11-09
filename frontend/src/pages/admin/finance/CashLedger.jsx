@@ -28,7 +28,10 @@ const SplitSample = ({ gross }) => {
   );
 };
 
-const AUTO_KINDS = ["check_deposit", "cash_back", "payroll_float", "employer_payment"];
+const FIXED = ["opening_balance", "imprest_open"];
+const SOURCE = (k) => (["check_deposit", "cash_back", "cash_receipt", "payroll_float"].some((p) => k.startsWith(p)) ? "the paycheck goes back to waiting for approval and its ledger entries are reversed"
+  : k.startsWith("bill_payment") ? "the bill is marked unpaid" : k.startsWith("employer_payment") ? "the invoice payment is reversed" : k.startsWith("manual_tx") ? "the transaction is removed"
+  : k.startsWith("landlord_escrow") ? "the landlord payment is voided" : "nothing else is linked to it");
 
 const Register = ({ title, data, testid, onUndo, onRemove }) => (
   <div data-testid={testid}>
@@ -42,8 +45,8 @@ const Register = ({ title, data, testid, onUndo, onRemove }) => (
         <div key={x.id} className="flex justify-between gap-3 px-3 py-2 border-b border-nex-border/30 text-xs">
           <span><span className="text-nex-muted">{x.date}</span> · {KIND[x.kind] || x.kind.replace(/_/g, " ")}<span className="text-nex-muted block">{x.memo}</span></span>
           <span className="flex items-start gap-2 shrink-0">
-            {onRemove && AUTO_KINDS.includes(x.kind) && <button type="button" onClick={() => onRemove(x)} data-testid={`register-remove-correction-${x.id}`}
-              className="px-2 py-0.5 text-[10px] font-mono uppercase border border-amber-400/40 text-amber-200 hover:bg-amber-500/10 transition-colors rounded-sm">Remove — Correction Entry</button>}
+            {onRemove && !FIXED.includes(x.kind) && <button type="button" onClick={() => onRemove(x)} data-testid={`register-remove-correction-${x.id}`}
+              className="px-2 py-0.5 text-[10px] font-mono uppercase border border-amber-400/40 text-amber-200 hover:bg-amber-500/10 transition-colors rounded-sm">Remove — Correction</button>}
             {onUndo && x.kind === "petty_replenish" && x.amount > 0 && <button type="button" onClick={() => onUndo(x)} data-testid={`petty-undo-replenish-${x.ref}`}
               className="px-2 py-0.5 text-[10px] font-mono uppercase border border-red-400/40 text-red-300 hover:bg-red-500/10 transition-colors rounded-sm">Undo replenish</button>}
             <span className={`tabular-nums ${x.amount < 0 ? "text-red-300" : "text-emerald-300"}`}>{fmtUsd(x.amount)}<span className="text-nex-muted block text-right">{fmtUsd(x.balance_after)}</span></span>
@@ -79,9 +82,9 @@ export const CashLedgerCard = ({ onChange }) => {
   }, [sa]);
   if (!sa || !op || !petty) return null;
 
-  const act = async (path, msg) => {
+  const act = async (path, msg, body = {}) => {
     setBusy(true);
-    try { const r = await apiClient.post(path, {}); toast.success(msg(r.data)); load(); onChange?.(); }
+    try { const r = await apiClient.post(path, body); toast.success(msg(r.data)); load(); onChange?.(); }
     catch (e) { toast.error(formatApiError(e)); } finally { setBusy(false); }
   };
   const undo = (x) => {
@@ -90,8 +93,10 @@ export const CashLedgerCard = ({ onChange }) => {
   };
   const isSa = user?.role === "super_admin" && !user?.preview_by && !user?.login_as_by;
   const remove = (x) => {
-    if (!window.confirm(`Remove this ${fmtUsd(x.amount)} entry from ${x.date}? It came from a resident ledger correction, not real cash. It (and its reversal, if any) comes off this register, the balance is rebuilt, and the removal is logged as done by you. The matching entry on the other account (deposit or cash-back) stays until you remove it too.`)) return;
-    act(`/fin/cash/register/${x.id}/remove-correction`, (d) => `Correction entry removed · ${d.removed} row${d.removed === 1 ? "" : "s"}`);
+    const reason = window.prompt(`Remove this ${fmtUsd(x.amount)} entry from ${x.date}?\n\n${x.memo}\n\nIt comes off the register (with its reversal and any matching line on the other account), the balance moves back, and ${SOURCE(x.kind)}. Logged as done by you.\n\nWhy are you removing it?`);
+    if (reason === null) return;
+    if (reason.trim().length < 3) { toast.error("Write a short reason"); return; }
+    act(`/fin/cash/register/${x.id}/remove-correction`, (d) => `Removed ${d.removed} line${d.removed === 1 ? "" : "s"} · ${d.undone}`, { reason });
   };
   const short = petty?.account ? Math.max((petty.account.imprest || 2000) - petty.account.balance, 0) : 0;
 
@@ -115,7 +120,7 @@ export const CashLedgerCard = ({ onChange }) => {
       )}
       <div className="grid lg:grid-cols-3 gap-5">
         <Register onRemove={isSa ? remove : null} title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" />
-        {cz && <Register title={`${cz.account.nickname} ...${cz.account.last4} · ${cz.account.legal_name || "legacy"}`} data={cz} testid="register-citizens" />}
+        {cz && <Register title={`${cz.account.nickname} ...${cz.account.last4} · ${cz.account.legal_name || "legacy"}`} data={cz} testid="register-citizens" onRemove={isSa ? remove : null} />}
         <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" onUndo={isSa ? undo : null} onRemove={isSa ? remove : null} />
       </div>
       <MinistryCard onChange={load} />

@@ -149,12 +149,32 @@ async def remove_auto_drafts(db) -> None:
             await db.bills.update_one({"id": b["id"]}, {"$set": {"memo": b["memo"][: -len(tail)]}})
 
 
+async def backfill_bill_txns(db) -> None:
+    """Bill payments all shared one Transactions row (external id None, overwritten each time): give every paid bill its own row."""
+    if await db.fin_settings.find_one({"key": "bill_txn_backfill_v1"}, {"_id": 1}):
+        return
+    from finance import _upsert_transaction  # noqa: PLC0415
+    n = 0
+    await db.fin_bank_transactions.update_many({"external_id": None, "source": "bill_pay"}, [{"$set": {"external_id": {"$concat": ["bill:", "$bill_id"]}}}])
+    async for b in db.bills.find({"status": "paid", "paid_from_account_id": {"$nin": [None, ""]}, "reimbursement": None}, {"_id": 0}):
+        if await db.fin_bank_transactions.find_one({"external_id": f"bill:{b['id']}"}, {"_id": 1}):
+            continue
+        acct = await db.bank_accounts.find_one({"id": b["paid_from_account_id"]}, {"_id": 0, "id": 1, "nickname": 1}) or {"id": b["paid_from_account_id"], "nickname": ""}
+        tx = await _upsert_transaction(db, {"external_id": f"bill:{b['id']}", "source": "bill_pay", "amount": b["amount"], "direction": "out", "date": b.get("paid_at") or b["due_date"],
+                                            "name": f"Bill · {b['vendor_name']}", "category": b.get("category") or "other_expense", "account": acct["nickname"], "bank_account_id": acct["id"],
+                                            "bill_id": b["id"], "pending": False, "removed": False, "raw": None})
+        await db.bills.update_one({"id": b["id"]}, {"$set": {"transaction_id": tx["id"]}})
+        n += 1
+    await db.fin_settings.insert_one({"key": "bill_txn_backfill_v1", "at": _now(), "created": n})
+
+
 async def refresh(db) -> None:
     if await db[REG].find_one({"active": True}, {"_id": 1}):
         await ensure_overhead_bills(db)
     await remove_auto_drafts(db)
     await restore_auto_drafts(db)
     await match_bank(db)
+    await backfill_bill_txns(db)
 
 
 class ReimburseIn(BaseModel):
