@@ -4,11 +4,12 @@ import FinanceLayout, { fmtUsd } from "./FinanceLayout";
 import { CutoverCard, ExhibitPill } from "./Cutover";
 import { CashLedgerCard } from "./CashLedger";
 import { OutflowCalendar, ReimburseButton } from "./OutflowCalendar";
+import { RecurringBillsPanel, RecurringPill, MakeRecurringButton, isPmc } from "./RecurringBills";
 import { BANK_CARD, DEBT_CARD, canEditCard } from "@/lib/placement";
 import {
   Plus, Loader2, Trash2, Building2, Landmark, Wallet, Receipt,
   AlertTriangle, CheckCircle2, DollarSign, Star, StarOff,
-  Pencil, Archive, ArchiveRestore, X,
+  Pencil, Archive, ArchiveRestore, X, Repeat,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -58,6 +59,7 @@ const BillsPage = ({ view }) => {
   const [eb_due, setEbDue] = useState("");
   const [eb_memo, setEbMemo] = useState("");
   const [showBillsArchived, setShowBillsArchived] = useState(false);
+  const [showRecurring, setShowRecurring] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -234,6 +236,9 @@ const BillsPage = ({ view }) => {
           {bank && <button onClick={() => setShowAddAcct(true)} className="tick-btn-secondary text-xs !py-2 !px-3" data-testid="add-account-btn">
             <Landmark size={13} /> Add bank account
           </button>}
+          {debt && <button onClick={() => setShowRecurring(true)} className="tick-btn-secondary text-xs !py-2 !px-3" data-testid="recurring-bills-btn">
+            <Repeat size={13} /> Recurring bills
+          </button>}
           {debt && <button onClick={() => setShowAddBill(true)} className="tick-btn-primary text-xs !py-2 !px-3" data-testid="add-bill-btn">
             <Plus size={13} /> New bill
           </button>}
@@ -356,6 +361,7 @@ const BillsPage = ({ view }) => {
                         <div className="flex items-center gap-2">
                           {bill.vendor_name}
                           <ExhibitPill bill={bill} />
+                          <RecurringPill bill={bill} />
                           {bill.archived && <span className="mono-body text-[9px] uppercase tracking-widest px-1.5 py-0.5 bg-nex-border/40 text-nex-muted">Archived</span>}
                         </div>
                       </td>
@@ -383,6 +389,7 @@ const BillsPage = ({ view }) => {
                           <span className="mono-body text-[10px] text-emerald-300 mr-2">Paid {bill.paid_at}</span>
                         )}
                         <ReimburseButton bill={bill} onDone={load} />
+                        {isPmc(user) && <MakeRecurringButton bill={bill} onDone={load} />}
                         {user?.is_partner && (
                           <>
                             <button onClick={() => openEditBill(bill)} className="text-nex-chrome hover:text-nex-gold mr-3" data-testid={`edit-bill-${bill.id}`} title="Edit"><Pencil size={14} /></button>
@@ -406,6 +413,8 @@ const BillsPage = ({ view }) => {
           )}
         </div>
       </div>}
+
+      {showRecurring && <RecurringBillsPanel user={user} onClose={() => setShowRecurring(false)} onChange={load} />}
 
       {/* ── ADD ACCOUNT MODAL ── */}
       {showAddAcct && (

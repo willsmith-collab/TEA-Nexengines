@@ -1452,3 +1452,9 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - box_truth: outside_employment(rid) (pin self_logs, or no invoice lines) → current in-progress week not charged to LOC until its Friday passes. User chose: paycheck covers the week worked.
 - Jeffrey Childers preview: LOC 600→300; remaining 300 = week ending 2026-08-07 has no paycheck. Production data check sent to deployer (pending).
 - Live check (deployer RCA): Jeffrey paycheck d3c26371 (11-06) was counted in week 11-13 because self-logged paychecks used the logged date. Fixed: pc_week uses friday(pay_period_end) when no for_week/invoice_week/received vendor check; dues.py lines ~192 and _week_cash_map use pc_week; weeks_for skips charging the in-progress week for outside-employment residents (wait_wk). Iteration 332 passed 20/20. Known: Jeffrey LOC differs between screens ($300 balance card vs $66.07/$366.07 weekly board) — pre-existing; not fixed.
+
+## 2026-06 Recurring bills + register date order
+- recurring.py: fin_recurring_overhead is now editable (flag fin_settings overhead_editable_v1 stops sync_overhead from resetting). Endpoints GET/POST /api/fin/recurring/items, PATCH /items/{id}, POST /items/{id}/stop (cancels unpaid future bills), POST /from-bill/{bill_id}. PMC/SA only. Monthly on a day; creates unpaid bills (no autopay) through next month.
+- UI: BillsPage "Recurring bills" button (RecurringBills.jsx panel), Repeat icon make-recurring-{id} per bill, RecurringPill.
+- cash_ledger register list + rebalance sort by (date, at); running balance computed by register date.
+- Note: preview ...1403 register sum 4886.19 != bank_accounts balance 2800.69 (pre-existing, not changed).

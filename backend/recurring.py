@@ -46,12 +46,21 @@ def _next_month() -> str:
 
 
 def _bill_fields(o: dict, y: int, m: int) -> dict:
-    return {"vendor_name": o["vendor"], "amount": o["amount"], "due_date": due_on(y, m, o["due_day"]), "memo": f"{LABEL} · {o['purpose']} · paid from ...1403",
-            "category": "operating_overhead", "classification_label": LABEL, "autopay": False, "default_account_id": ACCOUNT_ID,
+    cat = o.get("category") or "operating_overhead"
+    memo = f"{LABEL} · {o['purpose']} · paid from ...1403" if cat == "operating_overhead" and o["key"] in KEYS else o.get("purpose") or ""
+    return {"vendor_name": o["vendor"], "amount": o["amount"], "due_date": due_on(y, m, o["due_day"]), "memo": memo,
+            "category": cat, "classification_label": LABEL if cat == "operating_overhead" else o.get("classification_label"), "autopay": False,
+            "default_account_id": o.get("pay_from_account_id") or ACCOUNT_ID,
             "recurring": {"frequency": "monthly", "due_day": o["due_day"], "period": f"{y:04d}-{m:02d}"}}
 
 
+KEYS = {x[0] for x in OVERHEAD}
+EDITABLE = "overhead_editable_v1"  # once set, the 12 seeded items live only in the editable list (PMC can change or stop them)
+
+
 async def sync_overhead(db, by: str) -> dict:
+    if await db.fin_settings.find_one({"key": EDITABLE}, {"_id": 1}):
+        return {"overhead_items": await db[REG].count_documents({"active": True}), "excluded": EXCLUDED}
     ts, keys = _now(), [x[0] for x in OVERHEAD]
     for i, (key, vendor, amt, day, purpose) in enumerate(OVERHEAD):
         await db[REG].update_one({"key": key}, {"$set": {"vendor": vendor, "amount": amt, "due_day": day, "purpose": purpose, "category": "operating_overhead",
@@ -76,7 +85,10 @@ async def ensure_overhead_bills(db) -> int:
     made = 0
     for y, m in _months(_next_month()):
         for o in items:
-            bid = f"opx-{o['key']}-{y:04d}-{m:02d}"
+            per = f"{y:04d}-{m:02d}"
+            if per < (o.get("starts") or START)[:7] or await db.bills.find_one({"overhead_key": o["key"], "recurring.period": per}, {"_id": 1}):
+                continue
+            bid = f"opx-{o['key']}-{per}"
             doc = {"id": bid, **_bill_fields(o, y, m), "overhead_key": o["key"], "overhead_id": o["id"], "document_id": None, "contact_id": None, "status": "pending",
                    "created_at": _now(), "created_by": "recurring-overhead", "updated_at": _now()}
             r = await db.bills.update_one({"id": bid}, {"$setOnInsert": doc}, upsert=True)
@@ -170,6 +182,7 @@ async def backfill_bill_txns(db) -> None:
 
 async def refresh(db) -> None:
     if await db[REG].find_one({"active": True}, {"_id": 1}):
+        await db.fin_settings.update_one({"key": EDITABLE}, {"$setOnInsert": {"key": EDITABLE, "at": _now()}}, upsert=True)
         await ensure_overhead_bills(db)
     await remove_auto_drafts(db)
     await restore_auto_drafts(db)
@@ -191,7 +204,7 @@ def build(db, get_user) -> APIRouter:
     @r.get("/calendar")
     async def outflow_calendar(month: str = "2026-11", user=Depends(get_user)):
         await refresh(db)
-        bills = await db.bills.find({"category": {"$in": ["debt_service", "operating_overhead"]}, "recurring.period": month, "archived": {"$ne": True}},
+        bills = await db.bills.find({"$or": [{"category": {"$in": ["debt_service", "operating_overhead"]}}, {"overhead_key": {"$exists": True}}], "recurring.period": month, "archived": {"$ne": True}},
                                     {"_id": 0, "id": 1, "vendor_name": 1, "amount": 1, "due_date": 1, "category": 1, "exhibit": 1, "exhibit_label": 1, "status": 1,
                                      "autopay": 1, "paid_from_account_id": 1, "reimbursement": 1}).sort([("due_date", 1), ("category", 1), ("vendor_name", 1)]).to_list(200)
         days, run = {}, 0.0
@@ -220,7 +233,7 @@ def build(db, get_user) -> APIRouter:
         ref = body.bill_id or str(uuid.uuid4())
         if body.bill_id:
             b = await db.bills.find_one({"id": body.bill_id}, {"_id": 0})
-            if not b or b.get("category") not in ("debt_service", "operating_overhead"):
+            if not b or (b.get("category") not in ("debt_service", "operating_overhead") and not b.get("overhead_key")):
                 raise HTTPException(status_code=404, detail="Recurring bill not found")
             if b.get("reimbursement"):
                 raise HTTPException(status_code=409, detail="This bill is already recorded as an operating reimbursement")
@@ -249,4 +262,83 @@ def build(db, get_user) -> APIRouter:
                                                "target_id": ref, "target_label": payee, "changes": info})
         return {**info, "rows": rows}
 
+    def _pmc(user: dict) -> None:
+        if user.get("role") != "super_admin" and "pmc" not in (user.get("staff_permissions") or []):
+            raise HTTPException(status_code=403, detail="Only PMC and Super Admins can change recurring bills")
+
+    async def _resync(o: dict) -> None:
+        async for b in db.bills.find({"overhead_key": o["key"], "status": "pending", "archived": {"$ne": True}}, {"_id": 0, "id": 1, "recurring": 1}):
+            y, m = (int(x) for x in b["recurring"]["period"].split("-"))
+            await db.bills.update_one({"id": b["id"]}, {"$set": {**_bill_fields(o, y, m), "updated_at": _now()}})
+
+    def _first_period(day: int) -> str:
+        t = date.fromisoformat(today_et())
+        return f"{t.year:04d}-{t.month:02d}" if day >= t.day else _next_month()
+
+    @r.get("/items")
+    async def list_items(user=Depends(get_user)):
+        items = await db[REG].find({}, {"_id": 0}).sort([("active", -1), ("due_day", 1), ("vendor", 1)]).to_list(500)
+        return {"items": items, "monthly_total": round(sum(x["amount"] for x in items if x.get("active")), 2)}
+
+    @r.post("/items")
+    async def create_item(body: ItemIn, user=Depends(get_user)):
+        _pmc(user)
+        ts, by = _now(), user.get("email")
+        o = {"id": str(uuid.uuid4()), "key": f"rb-{uuid.uuid4().hex[:10]}", "vendor": body.vendor.strip(), "amount": round(body.amount, 2), "due_day": body.due_day,
+             "purpose": (body.purpose or "").strip(), "category": "operating_overhead", "pay_from_account_id": ACCOUNT_ID, "autopay": False, "active": True,
+             "starts": f"{_first_period(body.due_day)}-01", "order": 999, "created_at": ts, "created_by": by, "updated_at": ts, "updated_by": by}
+        await db[REG].insert_one(dict(o))
+        await ensure_overhead_bills(db)
+        return o
+
+    @r.patch("/items/{iid}")
+    async def edit_item(iid: str, body: ItemIn, user=Depends(get_user)):
+        _pmc(user)
+        o = await db[REG].find_one({"id": iid, "active": True}, {"_id": 0})
+        if not o:
+            raise HTTPException(status_code=404, detail="Recurring bill not found")
+        upd = {"vendor": body.vendor.strip(), "amount": round(body.amount, 2), "due_day": body.due_day, "purpose": (body.purpose or "").strip(),
+               "updated_at": _now(), "updated_by": user.get("email")}
+        await db[REG].update_one({"id": iid}, {"$set": upd})
+        await _resync({**o, **upd})
+        return {**o, **upd}
+
+    @r.post("/items/{iid}/stop")
+    async def stop_item(iid: str, user=Depends(get_user)):
+        _pmc(user)
+        o = await db[REG].find_one({"id": iid, "active": True}, {"_id": 0})
+        if not o:
+            raise HTTPException(status_code=404, detail="Recurring bill not found")
+        ts = _now()
+        await db[REG].update_one({"id": iid}, {"$set": {"active": False, "removed_at": ts, "removed_by": user.get("email")}})
+        res = await db.bills.update_many({"overhead_key": o["key"], "status": "pending", "archived": {"$ne": True}, "due_date": {"$gt": today_et()}},
+                                         {"$set": {"archived": True, "status": "cancelled", "archived_at": ts, "archive_reason": "Recurring bill stopped"}})
+        return {"stopped": True, "future_bills_cancelled": res.modified_count}
+
+    @r.post("/from-bill/{bill_id}")
+    async def make_recurring(bill_id: str, user=Depends(get_user)):
+        _pmc(user)
+        b = await db.bills.find_one({"id": bill_id, "archived": {"$ne": True}}, {"_id": 0})
+        if not b:
+            raise HTTPException(status_code=404, detail="Bill not found")
+        if b.get("overhead_key") or b.get("category") == "debt_service":
+            raise HTTPException(status_code=409, detail="This bill already repeats every month")
+        ts, by, day = _now(), user.get("email"), int(b["due_date"][8:10])
+        o = {"id": str(uuid.uuid4()), "key": f"rb-{uuid.uuid4().hex[:10]}", "vendor": b["vendor_name"], "amount": b["amount"], "due_day": day, "purpose": b.get("memo") or "",
+             "category": b.get("category") or "other_expense", "classification_label": b.get("classification_label"),
+             "pay_from_account_id": b.get("default_account_id") or ACCOUNT_ID, "autopay": False, "active": True, "starts": f"{b['due_date'][:7]}-01", "order": 999,
+             "from_bill_id": bill_id, "created_at": ts, "created_by": by, "updated_at": ts, "updated_by": by}
+        await db[REG].insert_one(dict(o))
+        await db.bills.update_one({"id": bill_id}, {"$set": {"overhead_key": o["key"], "overhead_id": o["id"], "category": o["category"],
+                                                             "recurring": {"frequency": "monthly", "due_day": day, "period": b["due_date"][:7]}, "updated_at": ts}})
+        await ensure_overhead_bills(db)
+        return o
+
     return r
+
+
+class ItemIn(BaseModel):
+    vendor: str = Field(min_length=1, max_length=120)
+    amount: float = Field(gt=0, le=1000000)
+    due_day: int = Field(ge=1, le=31)
+    purpose: str | None = Field(default="", max_length=300)

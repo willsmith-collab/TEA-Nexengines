@@ -211,7 +211,7 @@ async def savings_held(db) -> dict:
 
 async def rebalance(db, acct: str) -> None:
     """Re-run the running balance so each visible row's balance_after is right again."""
-    run, rows = 0.0, await db[REG].find({"account_id": acct, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "amount": 1, "kind": 1}).sort("at", 1).to_list(5000)
+    run, rows = 0.0, await db[REG].find({"account_id": acct, "archived": {"$ne": True}}, {"_id": 0, "id": 1, "amount": 1, "kind": 1}).sort([("date", 1), ("at", 1)]).to_list(5000)
     for y in rows:
         run = r2(y["amount"] if y["kind"] in ("opening_balance", "opening_deposit") else run + y["amount"])
         await db[REG].update_one({"id": y["id"]}, {"$set": {"balance_after": run}})
@@ -328,7 +328,12 @@ def build(db, get_user) -> APIRouter:
         from recurring import refresh as recurring_refresh  # noqa: PLC0415
         await recurring_refresh(db)
         acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0})
-        rows = await db[REG].find({"account_id": account_id, "archived": {"$ne": True}}, {"_id": 0, "key": 0}).sort("at", -1).to_list(300)
+        rows = await db[REG].find({"account_id": account_id, "archived": {"$ne": True}}, {"_id": 0, "key": 0}).sort([("date", 1), ("at", 1)]).to_list(5000)
+        run = 0.0
+        for y in rows:  # running balance follows the register date, not when the line was typed in
+            run = r2(y["amount"] if y["kind"] in ("opening_balance", "opening_deposit") else run + y["amount"])
+            y["balance_after"] = run
+        rows = rows[::-1][:300]
         await _with_residents(db, rows)
         return {"account": acct, "rows": rows}
 
