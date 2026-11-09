@@ -70,10 +70,11 @@ export default function CardView({ id, onBack }) {
         {c.pmc && <button type="button" onClick={flip} data-testid={c.archived ? "comm-card-restore" : "comm-card-archive"} className={`${c.archived ? "ml-auto" : ""} inline-flex items-center gap-1 font-mono text-[10px] uppercase text-nex-muted hover:text-amber-200`}>
           {c.archived ? <><RotateCcw className="h-3 w-3" /> Restore</> : <><Archive className="h-3 w-3" /> Archive</>}</button>}
       </div>
-      <div>
-        <h3 data-testid="comm-card-title" className="text-base text-white font-semibold">{c.title}{c.archived && <span className="ml-2 font-mono text-[10px] uppercase text-amber-200">archived</span>}</h3>
-        {c.description && <p data-testid="comm-card-description" className="text-[13px] text-nex-silver/80 whitespace-pre-wrap mt-1">{c.description}</p>}
-        <p data-testid="comm-card-members" className="font-mono text-[10px] text-nex-muted mt-2">Members · {c.members.map((m) => m.name).join(", ")}</p>
+      <div className="relative overflow-hidden bg-[rgba(17,26,46,0.75)] border border-white/[0.08] shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] pt-4 pb-3 px-4">
+        <span className="absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r from-cyan-400 to-teal-500" />
+        <h3 data-testid="comm-card-title" className="font-serif text-lg font-bold text-slate-100 leading-tight">{c.title}{c.archived && <span className="ml-2 font-mono text-[10px] uppercase text-amber-200">archived</span>}</h3>
+        {c.description && <p data-testid="comm-card-description" className="text-[13px] text-slate-400 whitespace-pre-wrap mt-1">{c.description}</p>}
+        <p data-testid="comm-card-members" className="border-t border-white/5 pt-2 mt-2 font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500">Members · <span className="normal-case tracking-normal text-slate-300">{c.members.map((m) => m.name).join(", ")}</span></p>
       </div>
       <ActionItems card={c} onChanged={reload} />
       <Thread card={c} onSent={reload} />

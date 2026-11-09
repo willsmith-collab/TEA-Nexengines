@@ -20,7 +20,7 @@ const ICONS = {
   mine: FileSignature, grid: LayoutGrid, library: FolderOpen, signed: FileText, all: Send, partners: Users, audit: History,
   link: Link2, forms: BookOpen, display: Palette,
 };
-const ROTATE = ["ops", "data", "financial", "comms", "people", "content", "system"];
+export const ROTATE = ["ops", "data", "financial", "comms", "people", "content", "system"];
 
 function scrollBox(start) {
   for (let el = start; el; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;

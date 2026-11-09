@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Archive, Plus, Search } from "lucide-react";
+import { Archive, ChevronRight, MessagesSquare, Plus, Search } from "lucide-react";
+import { ROTATE, TONES } from "@/components/nds/TabCards";
 import { schApi } from "@/lib/schApi";
 import { ErrorBox, Loading, useLoad } from "@/components/nds/windows/finance/parts";
 import { fmtDateTime } from "@/lib/residentApi";
@@ -8,17 +9,28 @@ import CardForm from "./CardForm";
 import CardView from "./CardView";
 import { useSchChanged } from "@/components/nds/windows/sch/SchWindows";
 
-const Row = ({ c, onOpen }) => (
-  <button type="button" onClick={() => onOpen(c.id)} data-testid={`comm-card-${c.id}`}
-    className="w-full text-left p-3 border border-white/10 rounded-sm hover:border-nex-gold/50 hover:bg-white/[0.02] transition-colors space-y-1">
-    <div className="flex items-center gap-2">
-      <span className="text-sm text-white truncate">{c.title}</span>
-      {c.unread > 0 && <span data-testid={`comm-card-unread-${c.id}`} className="ml-auto shrink-0 px-1.5 rounded-full bg-nex-gold text-black font-mono text-[10px]">{c.unread}</span>}
-    </div>
-    {c.description && <p className="text-[12px] text-nex-muted line-clamp-2">{c.description}</p>}
-    <p className="font-mono text-[10px] text-nex-muted">{c.member_ids.length} member{c.member_ids.length === 1 ? "" : "s"} · {c.open_items} open action item{c.open_items === 1 ? "" : "s"} · {c.archived ? `archived ${fmtDateTime(c.archived_at)}` : `active ${fmtDateTime(c.last_activity_at)}`}</p>
-  </button>
-);
+const Row = ({ c, i, onOpen }) => {
+  const t = TONES[ROTATE[i % ROTATE.length]];
+  return (
+    <button type="button" onClick={() => onOpen(c.id)} data-testid={`comm-card-${c.id}`}
+      className="nds-cap-tile relative overflow-hidden bg-[rgba(17,26,46,0.75)] border border-white/[0.08] shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] text-left pt-4 pb-3 px-4 flex flex-col gap-2 hover:border-white/20 active:scale-[0.99] transition-[transform,border-color]">
+      <span className={`absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r ${t.bar}`} />
+      <div className="flex items-start justify-between gap-2">
+        <div className={`w-8 h-8 grid place-items-center rounded-lg border border-slate-800 bg-navy-950 ${t.icon}`}><MessagesSquare className="w-3.5 h-3.5" strokeWidth={1.8} /></div>
+        <div className="flex items-center gap-1.5">
+          {c.unread > 0 && <span data-testid={`comm-card-unread-${c.id}`} className="px-1.5 rounded-full bg-nex-gold text-black font-mono text-[10px]">{c.unread} new</span>}
+          {c.archived ? <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-amber-200 border border-amber-400/40 px-1.5 py-0.5 rounded-sm">Archived</span> : <ChevronRight className="h-4 w-4 text-slate-500" />}
+        </div>
+      </div>
+      <div className="font-serif text-[0.95rem] font-bold text-slate-100 leading-tight">{c.title}</div>
+      {c.description && <p className="text-xs text-slate-400 leading-snug line-clamp-2">{c.description}</p>}
+      <div className="mt-auto border-t border-white/5 pt-2 flex items-baseline gap-2 min-w-0">
+        <span className="font-mono text-sm text-slate-100 shrink-0">{c.open_items}</span>
+        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-slate-500 truncate">open item{c.open_items === 1 ? "" : "s"} · {c.member_ids.length} member{c.member_ids.length === 1 ? "" : "s"} · {c.archived ? `archived ${fmtDateTime(c.archived_at)}` : fmtDateTime(c.last_activity_at)}</span>
+      </div>
+    </button>
+  );
+};
 
 /** Scheduler · Communications: project cards only their members can see. */
 export default function CommCenter({ initialCardId }) {
@@ -50,7 +62,7 @@ export default function CommCenter({ initialCardId }) {
       {list.error ? <ErrorBox testid="comm-error" error={list.error} onRetry={reload} />
         : !list.data ? <Loading testid="comm-loading" />
         : !list.data.cards.length ? <p data-testid="comm-empty" className="text-nex-muted py-6 text-center">{archived ? "No archived projects." : pmc ? "No active projects yet — create the first card." : "You're not on any active project yet."}</p>
-        : <div className="space-y-2">{list.data.cards.map((c) => <Row key={c.id} c={c} onOpen={setOpen} />)}</div>}
+        : <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{list.data.cards.map((c, i) => <Row key={c.id} c={c} i={i} onOpen={setOpen} />)}</div>}
     </div>
   );
 }
