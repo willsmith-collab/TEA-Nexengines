@@ -77,7 +77,7 @@ export function RecurringBillsPanel({ user, onClose, onChange }) {
   useEffect(() => { load(); }, [load]);
   const done = () => { setEditing(null); load(); onChange(); };
   const stop = async (o) => {
-    if (!window.confirm(`Stop "${o.vendor}"? Unpaid bills after today are cancelled. Past and paid bills stay.`)) return;
+    if (!window.confirm(`Stop "${o.vendor}"? Unpaid bills due after today are cancelled. Bills due today or overdue stay open so you can pay them. Paid bills stay.`)) return;
     try { const r = await apiClient.post(`/fin/recurring/items/${o.id}/stop`); toast.success(`Stopped · ${r.data.future_bills_cancelled} upcoming bill(s) cancelled`); done(); }
     catch (e) { toast.error(formatApiError(e)); }
   };

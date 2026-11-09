@@ -44,7 +44,7 @@ export function PullReport({ from: f0, to: t0, categories }) {
       <div className="grid gap-2 grid-cols-2 sm:grid-cols-5">{[...KINDS, ...(isSuper ? [BANK] : []), ...(bankAccess ? [SPEND] : [])].map(([k, l]) => (
         <button key={k} type="button" onClick={() => { setName(k); setRun(null); }} data-testid={`flow-rep-kind-${k}`}
           className={`p-3 rounded-md border text-left text-sm transition-colors ${name === k ? "border-nex-gold bg-nex-gold/10 text-nex-gold" : "border-white/10 text-nex-silver hover:border-white/30"}`}>{l}</button>))}</div>
-      {name === "spend_report" ? <SpendReport /> : <>
+      {name === "spend_report" ? <SpendReport key={f0} start={f0} /> : <>
       <div className="flex flex-wrap items-end gap-2">
         <label className="space-y-1"><span className="nds-label-dim text-[9px] block">From</span><input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} data-testid="flow-rep-from" className={`${field} !py-1`} /></label>
         <label className="space-y-1"><span className="nds-label-dim text-[9px] block">To</span><input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} data-testid="flow-rep-to" className={`${field} !py-1`} /></label>

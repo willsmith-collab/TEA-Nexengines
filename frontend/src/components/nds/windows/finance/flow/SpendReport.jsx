@@ -50,10 +50,10 @@ function Snapshot({ s }) {
 }
 
 /** Spending Report: itemized money in / out for Bank ...1403, Petty Cash and the Ministry Card, by week, month or year. */
-export function SpendReport() {
+export function SpendReport({ start }) {
   const [kind, setKind] = useState("month");
-  const [anchor, setAnchor] = useState(iso(new Date()));
-  const [[cf, ct], setCustom] = useState(rangeFor("month", iso(new Date())));
+  const [anchor, setAnchor] = useState(start || iso(new Date()));
+  const [[cf, ct], setCustom] = useState(rangeFor("month", start || iso(new Date())));
   const [ai, setAi] = useState(true);
   const [s, setS] = useState(null);
   const [busy, setBusy] = useState(false);

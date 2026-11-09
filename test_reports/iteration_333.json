@@ -1,0 +1,41 @@
+{
+  "summary": "Tested the Spending Report and Recurring Bills, backend and UI. Backend: 13/13 pytest pass. One test failed on the first run because of a test bug: POST /finance/bills returns {bill:{id}}, not {id}. Fixed and re-run. Spend report, Nov 2026: 37 items; money in $19,095.81, money out $12,406.64, net $6,689.17, transfers $2,419.00 not counted. by_source has all 3 accounts and the in/out sums match the items. A reversed range and bad dates give 422. Budgets: Gas 200 scales to 197.12 for 30 days, over/under is right, and 0 clears it. PDF with ai=false takes 0.2s. PDF with AI takes about 20s and is 5 pages with a real AI analysis (not the fallback text). Access: plain staff gets 403 on data, pdf, categories and budgets. Staff with the Bank card gets 200. Recurring: 12 seeded items, $2,673.76. Create makes unpaid opx-<key>-2026-11 and -2026-12 bills. PATCH updates the pending bills (amount, vendor and due day). Stop cancelled 2 bills, and stopping again gives 404. from-bill works, a second try gives 409 and an unknown bill gives 404. Validation gives 422. Non-PMC writes get 403. UI as SA: the bank page card works. Week is Sat→Fri (11-07→11-13, 11-14→11-20, 11-30→11-28..12-04). Month and Year (01-01→12-31) are right. Custom matches the API. The PDF download works with and without AI ('Writing analysis…' shows while busy). The budgets grid (16 inputs) saves, and the snapshot shows 'over $2,143.12' for a 3000 Operating budget. Clearing it works. The Flow Pull Report 'Spending Report' tile shows the same component. The Debt page Recurring bills panel shows 12 rows and the total. Create, edit and stop through the UI all work, and the total updates. Bills show the 'Monthly · day N' pill. A TEST one-off bill shows the make-recurring button, and clicking it turns it into the pill.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "bills collection (pre-existing data)", "issue": "There are 2 bill docs with the SAME id 'opx-google-workspace-2026-12'. Both are pending, created Nov 1 at 06:28 and 19:54. bills has no unique index on id. The Debt and Bills lists show Google Workspace (HOH2) for 2026-12-01 twice, and pending totals double-count $230.21. Every update_one({id}) only touches one doc. That is why the duplicate still has the old ' · auto-draft from ...1403' memo tail that remove_auto_drafts should have removed. Paying one leaves the other pending. Not caused by this test."},
+      {"endpoint": "POST /api/fin/spend-report/budgets", "issue": "The UI posts every category, blank ones as 0. Each save upserts a monthly:0 doc for each of the ~16 categories, which fills the collection with empty rows. Harmless because reads filter monthly>0, but only changed or >0 values should be stored, or 0 should delete the row. Category keys also have no length or count limit."},
+      {"endpoint": "GET /api/fin/spend-report/categories", "issue": "Runs gather() over 2000-01-01..2999-12-31, which loads all users, residents, bills and register rows on every open of the budgets grid. This will get slow as data grows. A distinct query would be cheaper."},
+      {"endpoint": "POST /api/fin/recurring/items/{id}/stop", "issue": "Only cancels pending bills due AFTER today. A pending bill due today, or overdue in the current period, stays open. That may be intended, but the UI confirm text should say so."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Flow Pull Report → Spending Report", "issue": "The SpendReport inside the Flow window ignores the window's own Month/Week/All-time selector and month picker. It always starts on today's month, so the two period controls can disagree.", "affected_selectors": ["flow-rep-kind-spend_report", "spend-anchor"]}
+    ],
+    "design_issues": [
+      {"screen": "Spending report snapshot / budgets grid", "issues": ["Category labels made by _label() read oddly: 'Cogs' should be 'COGS', and 'Pmc monthly distribution' should be 'PMC monthly distribution'.", "Date inputs are the browser's native date picker (spend-anchor, spend-from, spend-to), not the shadcn calendar. This matches the rest of the finance pages."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_spend_report_recurring.py", "/app/backend/tests/staff_fixture_iter333.py", "/app/test_reports/pytest/iter333.xml"],
+  "action_items": [
+    "Remove the duplicate bill doc with id opx-google-workspace-2026-12 (keep the one without the auto-draft memo tail), and add a unique index on bills.id so ensure_overhead_bills or races can't create duplicates again",
+    "Spend budgets: only send changed values from the UI, or delete the row server-side when monthly <= 0",
+    "Optional: pass the Flow window's period into SpendReport so the two period controls agree",
+    "Optional: replace the full-history gather() in /spend-report/categories with distinct queries"
+  ],
+  "critical_code_review_comments": [
+    "recurring.py: class ItemIn is defined at the bottom, after build(). It works only because build() runs after the module loads. Move it above build() for clarity.",
+    "recurring.py from-bill: makes the bill's category 'other_expense' when it has none, so these bills never show 'Record as operating reimbursement' and fall outside the debt_service/operating_overhead calendar totals. The calendar does include them via overhead_key, but totals.all counts them while no category bucket does.",
+    "recurring.py create_item: when due_day < today the first bill lands next month. Correct, but the UI doesn't tell the user which month the first bill falls in.",
+    "spend_report.py: the TEST filter only checks the memo and the resident name. A bill payment whose memo lacks 'TEST' but whose vendor_name starts with TEST_ would be counted."
+  ],
+  "updated_files": ["/app/backend/tests/test_spend_report_recurring.py", "/app/backend/tests/staff_fixture_iter333.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Two temp staff users (test-iter333-plain, test-iter333-bank) were created and removed. All TEST_iter333 bills and recurring items, and every fin_spend_budgets row written by this run, were deleted. fin_spend_budgets is back to empty (0 docs) and the active recurring list is back to 12 / $2,673.76.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python3 tests/staff_fixture_iter333.py make && python3 -m pytest tests/test_spend_report_recurring.py -p no:xdist -o addopts='' -s ; python3 tests/staff_fixture_iter333.py rm. Note that the UI budgets save writes 0-rows for every category: delete fin_spend_budgets rows with monthly 0 and updated_by qa.sa after UI tests. Flow report: set localStorage nex_token, open /admin/w/fin_reports, click flow-open-report, then flow-rep-kind-spend_report. Today on preview is 2026-11-09.",
+  "rca of the issue": "Duplicate opx-google-workspace-2026-12: bills has only the _id index. ensure_overhead_bills upserts on {id}, but the two docs were created at different times on Nov 1 (06:28 with the old auto-draft memo, 19:54 without). Most likely an insert path that skipped the upsert, or a race, at a time when find_one({overhead_key, period}) missed. Fix: dedupe it and add a unique index on bills.id."
+}

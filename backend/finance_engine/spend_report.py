@@ -6,7 +6,7 @@ import os
 import re
 import uuid
 from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -36,7 +36,8 @@ TEST = re.compile(r"(^|[\s·_])TEST([\s_]|$)", re.I)
 
 
 def _label(s: str) -> str:
-    return (s or "Other").replace("_", " ").strip().capitalize()
+    t = (s or "Other").replace("_", " ").strip().capitalize()
+    return re.sub(r"\b(Cogs|Pmc|Tea|Loc)\b", lambda m: m.group(1).upper(), re.sub(r"\b(cogs|pmc|tea|loc)\b", lambda m: m.group(1).upper(), t))
 
 
 async def gather(db, start: str, end: str) -> list:
@@ -181,7 +182,7 @@ def build_pdf(items: list, s: dict, notes: str, by: str) -> bytes:
 
 
 class BudgetIn(BaseModel):
-    budgets: dict[str, float] = Field(default_factory=dict)
+    budgets: dict[str, float] = Field(default_factory=dict, max_length=200)
 
 
 def build(db, get_user) -> APIRouter:
@@ -203,14 +204,17 @@ def build(db, get_user) -> APIRouter:
     @r.get("/categories")
     async def categories(user=Depends(get_user)):  # noqa: ARG001
         from .ministry_card import CATS  # noqa: PLC0415
-        seen = {x["category"] for x in await gather(db, "2000-01-01", "2999-12-31") if x["flow"] == "out"}
+        seen = {x["category"] for x in await gather(db, (date.today() - timedelta(days=400)).isoformat(), "2999-12-31") if x["flow"] == "out"}
         b = await _budgets()
         return {"categories": sorted(seen | set(CATS) | set(b)), "budgets": b}
 
     @r.post("/budgets")
     async def save_budgets(body: BudgetIn, user=Depends(get_user)):
         ts = datetime.now(timezone.utc).isoformat()
-        for k, v in body.budgets.items():
+        have = set(await _budgets())
+        for k, v in list(body.budgets.items())[:200]:
+            if not (v and v > 0) and k not in have:
+                continue
             await db[BUDGETS].update_one({"category": k}, {"$set": {"category": k, "monthly": round(v, 2) if v and v > 0 else 0, "updated_at": ts, "updated_by": user.get("email")}}, upsert=True)
         return {"budgets": await _budgets()}
 

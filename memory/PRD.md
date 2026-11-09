@@ -1458,3 +1458,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - UI: BillsPage "Recurring bills" button (RecurringBills.jsx panel), Repeat icon make-recurring-{id} per bill, RecurringPill.
 - cash_ledger register list + rebalance sort by (date, at); running balance computed by register date.
 - Note: preview ...1403 register sum 4886.19 != bank_accounts balance 2800.69 (pre-existing, not changed).
+
+## 2026-06 Spending Report
+- backend finance_engine/spend_report.py: /api/fin/spend-report/data|categories|budgets(POST)|pdf (ai=true → Claude Sonnet 5.5 notes). Sources: register (...1403 + Petty) + fin_ministry_card_tx charges. Transfers (petty_replenish, ministry card payments) excluded from in/out. Budgets in fin_spend_budgets (monthly; scaled by days/30.4375). Access: card_access route → Bank card (SA always).
+- UI: SpendReport.jsx on /admin/finance/bank (bank-spend-report-card) and Pull Report tile "Spending Report". Week = Sat→Fri.
+- Iteration 333: 100% backend+frontend. Known pre-existing: preview has 2 bills with same id opx-google-workspace-2026-12 (duplicate pending, double counts $230.21).
