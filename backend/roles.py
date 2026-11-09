@@ -79,6 +79,8 @@ async def resolve_access(db, user: dict, role: Optional[dict], legacy_visible, p
     if partner:
         access = {c: v for c, v in access.items() if c not in ca.SA_ONLY}
     access = {**access, **{c: "edit" for c in (role or {}).get("special_cards") or [] if c in ca.GRANT_ONLY}}
+    if "cap_sch_01" in access and "cap_sch_05" not in access:  # Communications rides with the Calendar (cards are members-only anyway)
+        access["cap_sch_05"] = "view"
     return {"card_access": access, "visible_cards": sorted(access)}
 
 
@@ -242,7 +244,7 @@ def partner_path_ok(path: str, user: dict, method: str = "GET") -> bool:
     return not path.startswith(PARTNER_BLOCKED)
 
 
-DEFAULT_PARTNER_CARDS = ["cap_00", "cap_sch_01", "cap_doc_center", "cap_re_intake", "cap_par_06"]  # Campus Resident, Calendar, Documents, Intake (referral questionnaire), Partner Memos
+DEFAULT_PARTNER_CARDS = ["cap_00", "cap_sch_01", "cap_sch_05", "cap_doc_center", "cap_re_intake", "cap_par_06"]  # Campus Resident, Calendar, Documents, Intake (referral questionnaire), Partner Memos
 
 
 async def vendor_desk_user(db, vendor: dict) -> dict:
