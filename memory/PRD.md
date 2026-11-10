@@ -1463,3 +1463,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - backend finance_engine/spend_report.py: /api/fin/spend-report/data|categories|budgets(POST)|pdf (ai=true → Claude Sonnet 5.5 notes). Sources: register (...1403 + Petty) + fin_ministry_card_tx charges. Transfers (petty_replenish, ministry card payments) excluded from in/out. Budgets in fin_spend_budgets (monthly; scaled by days/30.4375). Access: card_access route → Bank card (SA always).
 - UI: SpendReport.jsx on /admin/finance/bank (bank-spend-report-card) and Pull Report tile "Spending Report". Week = Sat→Fri.
 - Iteration 333: 100% backend+frontend. Known pre-existing: preview has 2 bills with same id opx-google-workspace-2026-12 (duplicate pending, double counts $230.21).
+
+## 2026-06 Resident Leader impersonation
+- POST /api/access/preview/leader/{rid} (read-only 1h) and POST /api/access/login-as/leader/{rid} (acting, audited) via access_matrix.leader_target → rl-<rid> desk user. Buttons preview-as-leader-{rid} / login-as-leader-{rid} on SA Console Residents tab for active leaders. TEST_Leader QA resident no longer exists on preview; real leaders: Charisse Farris, Susan Horton.

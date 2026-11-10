@@ -33,6 +33,17 @@ def _who(u: dict) -> dict:
     return {"id": u.get("id"), "name": u.get("name") or u.get("email"), "email": u.get("email")}
 
 
+async def leader_target(db, rid: str) -> tuple:
+    """The rl- desk account behind a Resident Leader, for Preview As / Login As."""
+    x = await db.re_residents.find_one({"id": rid}, {"_id": 0})
+    if not x or not x.get("resident_leader"):
+        raise HTTPException(status_code=404, detail="Resident Leader not found")
+    if x.get("status") != "active":
+        raise HTTPException(status_code=422, detail="This Resident Leader isn't active, so their desk is off")
+    u = await leader_desk_user(db, x)
+    return u, f"{x.get('preferred_name') or x.get('first_name', '')} {x.get('last_name', '')}".strip()
+
+
 async def _staff_people(db) -> list:
     return [{"kind": "staff", "id": u["id"], "name": u.get("name") or u.get("email"), "email": u.get("email"), "role": u.get("role"),
              "is_super_admin": u.get("role") == "super_admin", "role_id": u.get("role_id")}
@@ -223,12 +234,14 @@ def build(db, get_user) -> APIRouter:
         return {"id": rid, "resident_leader": body.on, "leader_since": stamp["at"] if body.on else None}
 
     @r.post("/preview/{kind}/{pid}")
-    async def preview(kind: Literal["staff", "partner"], pid: str, user=Depends(get_user)):
-        """A read-only, 1-hour desk token for seeing the platform exactly as this staff member or partner does. The super admin stays signed in as themselves."""
+    async def preview(kind: Literal["staff", "partner", "leader"], pid: str, user=Depends(get_user)):
+        """A read-only, 1-hour desk token for seeing the platform exactly as this staff member, partner or Resident Leader does. The super admin stays signed in as themselves."""
         from datetime import timedelta  # noqa: PLC0415
         from server import create_access_token  # noqa: PLC0415
         sa(user)
-        if kind == "partner":
+        if kind == "leader":
+            u, label = await leader_target(db, pid)
+        elif kind == "partner":
             p = await db.par_partners.find_one({"id": pid}, {"_id": 0, "pin_hash": 0})
             if not p:
                 raise HTTPException(status_code=404, detail="Partner not found")

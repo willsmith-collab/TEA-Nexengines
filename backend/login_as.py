@@ -40,12 +40,15 @@ def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/access/login-as", tags=["login-as"])
 
     @r.post("/{kind}/{pid}")
-    async def start(kind: Literal["partner", "contract_vendor"], pid: str, user=Depends(get_user)):
-        from access_matrix import _who, partner_desk_user  # noqa: PLC0415
+    async def start(kind: Literal["partner", "contract_vendor", "leader"], pid: str, user=Depends(get_user)):
+        from access_matrix import _who, leader_target, partner_desk_user  # noqa: PLC0415
         if user.get("role") != "super_admin" or user.get("preview_by") or user.get("login_as_by"):
             raise HTTPException(status_code=403, detail="Only a super admin can use Login As")
         sid, who = str(uuid.uuid4()), _who(user)
-        if kind == "partner":
+        if kind == "leader":
+            u, label = await leader_target(db, pid)
+            target = u["id"]
+        elif kind == "partner":
             p = await db.par_partners.find_one({"id": pid}, {"_id": 0, "pin_hash": 0})
             if not p:
                 raise HTTPException(status_code=404, detail="Partner not found")
@@ -66,7 +69,7 @@ def build(db, get_user) -> APIRouter:
             label, target = v.get("name") or v.get("company") or "Vendor", v["id"]
         doc = {"id": sid, "kind": kind, "target_id": target, "account_id": pid, "target_label": label, "by": who, "started_at": _now(), "ended_at": None}
         await db[SESS].insert_one(dict(doc))
-        if kind == "partner":
+        if kind != "contract_vendor":
             from server import create_access_token  # noqa: PLC0415
             token = create_access_token(u["id"], u["email"], extra={"las": sid}, ttl=timedelta(days=3650))
         else:

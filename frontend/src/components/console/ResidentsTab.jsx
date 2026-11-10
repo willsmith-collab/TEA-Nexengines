@@ -6,6 +6,7 @@ import { Btn, Pill, inputCls, when } from "./kit";
 import { ResidentEditDialog } from "./ResidentEditDialog";
 import { LoginPinButton, PinStatus, useLoginPinRefresh } from "./LoginPin";
 import { LeaderBadge, ResidentLeaderControls } from "./ResidentLeader";
+import { PreviewAsButton, LoginAsButton } from "./PreviewAs";
 import { TeaPhoneTag } from "./PreviewAs";
 
 export const ResidentsTab = ({ meta }) => {
@@ -39,7 +40,7 @@ export const ResidentsTab = ({ meta }) => {
                 <td className="p-3 font-mono text-[11px] text-white/70">{r.current_phase || "—"}</td>
                 <td className="p-3 text-[11px] text-white/60">{r.portal_active ? `active · used ${when(r.portal_last_used_at)}` : "—"}</td>
                 <td className="p-3 text-[11px]"><PinStatus row={r} testId={`resident-pin-${r.id}`} /></td>
-                <td className="p-3 text-right whitespace-nowrap align-top"><ResidentLeaderControls rid={r.id} name={`${r.first_name} ${r.last_name}`} leader={!!r.resident_leader} onChanged={load} compact /><span className="mr-2" /><LoginPinButton kind="resident" id={r.id} name={`${r.first_name} ${r.last_name}`} status={r.status} source="console_users_resident" className="mr-2" /><Btn tone="muted" data-testid={`resident-edit-${r.id}`} onClick={() => setEdit(r)}><Pencil size={12} /> Edit</Btn></td>
+                <td className="p-3 text-right whitespace-nowrap align-top"><ResidentLeaderControls rid={r.id} name={`${r.first_name} ${r.last_name}`} leader={!!r.resident_leader} onChanged={load} compact /><span className="mr-2" />{r.resident_leader && r.status === "active" && <><PreviewAsButton kind="leader" id={r.id} name={`${r.first_name} ${r.last_name}`} className="mr-2" /><LoginAsButton kind="leader" id={r.id} name={`${r.first_name} ${r.last_name}`} className="mr-2" /></>}<LoginPinButton kind="resident" id={r.id} name={`${r.first_name} ${r.last_name}`} status={r.status} source="console_users_resident" className="mr-2" /><Btn tone="muted" data-testid={`resident-edit-${r.id}`} onClick={() => setEdit(r)}><Pencil size={12} /> Edit</Btn></td>
               </tr>
             ))}
           </tbody>
