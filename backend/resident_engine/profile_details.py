@@ -7,7 +7,7 @@ from typing import Any, Dict
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from .access import can_phi, history_entry, log_resident, require_sa
+from .access import can_phi, history_entry, log_resident, require_phi_lead, require_sa
 from .common import C, PHASES, actor, decrypt, encrypt, get_or_404, new_id, now
 from .intake import QUESTIONS, SENSITIVE
 from .intake_v2 import SECTIONS
@@ -106,7 +106,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/{rid}/details")
     async def get_details(rid: str, user=Depends(get_user)):
-        require_sa(user, "edit intake details")
+        require_phi_lead(user, "see the full intake")
         res = await get_or_404(db, "residents", rid, "Resident")
         v2, leg = await _docs(rid)
         phi = can_phi(user)

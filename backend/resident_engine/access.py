@@ -62,8 +62,19 @@ def has(user: dict, key: str) -> bool:
     return is_sa(user) or key in (user.get("staff_permissions") or [])
 
 
+def phi_lead(user: dict) -> bool:
+    """Super admins and the 3 named PMC leads see all private resident info (PHI, full intake, full SSN)."""
+    from sch_engine.comm import is_pmc  # noqa: PLC0415
+    return is_pmc(user)
+
+
 def can_phi(user: dict) -> bool:
-    return has(user, "view_resident_phi")
+    return has(user, "view_resident_phi") or phi_lead(user)
+
+
+def require_phi_lead(user: dict, what: str) -> None:
+    if not phi_lead(user):
+        raise HTTPException(status_code=403, detail=f"Only a Super Admin or PMC lead can {what}")
 
 
 def require_sa(user: dict, what: str = "do that") -> None:

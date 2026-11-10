@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from fastapi.responses import JSONResponse
 
-from .access import require_sa, resident_scope, history_entry
+from .access import require_phi_lead, resident_scope, history_entry
 from .common import C, GOV_ID_KEYS, GOV_ID_STATUSES, PHASES, RESIDENT_STATUSES, actor, assert_bed_free, \
     decrypt, encrypt, get_or_404, new_id, now, public_resident
 
@@ -159,8 +159,8 @@ def build(db, get_user) -> APIRouter:
 
     @r.post("/{resident_id}/ssn/reveal")
     async def reveal_ssn(resident_id: str, user=Depends(get_user)):
-        """Super admin only: the full SSN, logged every time (who, which resident, when)."""
-        require_sa(user, "view a full SSN")
+        """Super admin / PMC lead only: the full SSN, logged every time (who, which resident, when)."""
+        require_phi_lead(user, "view a full SSN")
         doc = await get_or_404(db, "residents", resident_id, "Resident")
         enc = (doc.get("government_ids") or {}).get("ssn")
         plain = decrypt(enc) if enc else None
@@ -174,7 +174,7 @@ def build(db, get_user) -> APIRouter:
 
     @r.get("/{resident_id}/ssn/views")
     async def ssn_views(resident_id: str, user=Depends(get_user)):
-        require_sa(user, "see who viewed a full SSN")
+        require_phi_lead(user, "see who viewed a full SSN")
         rows = await db[SSN_AUDIT].find({"target_kind": "resident_ssn", "target_id": resident_id}, {"_id": 0, "at": 1, "actor": 1}).sort("at", -1).to_list(20)
         return {"views": rows, "total": await db[SSN_AUDIT].count_documents({"target_kind": "resident_ssn", "target_id": resident_id})}
 

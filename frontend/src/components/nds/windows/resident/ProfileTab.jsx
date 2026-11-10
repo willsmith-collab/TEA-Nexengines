@@ -93,7 +93,9 @@ function ProfileForm({ form, setForm, props }) {
 }
 
 export default function ProfileTab({ resident, onChanged }) {
-  const sa = useAuth().user?.role === "super_admin";
+  const me = useAuth().user;
+  const sa = me?.role === "super_admin" || !!me?.phi_lead; // PMC leads see all private info, same as SA
+  const canEditIntake = me?.role === "super_admin";
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(() => toForm(resident));
   const [details, setDetails] = useState(null);
@@ -140,7 +142,7 @@ export default function ProfileTab({ resident, onChanged }) {
       </div>
       <ErrorLine testId="profile-error">{error}</ErrorLine>
       {editing ? <ProfileForm form={form} setForm={setForm} props={props} /> : <ProfileView resident={resident} housingLabel={housingLabel} sa={sa} />}
-      {sa && <IntakeDetails data={details} values={editing ? dv : details?.values || {}} onChange={editing ? (k, v) => setDv((x) => ({ ...x, [k]: v })) : null} />}
+      {sa && <IntakeDetails data={details} values={editing ? dv : details?.values || {}} onChange={editing && canEditIntake ? (k, v) => setDv((x) => ({ ...x, [k]: v })) : null} />}
     </div>
   );
 }

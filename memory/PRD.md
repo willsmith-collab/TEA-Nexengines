@@ -1466,3 +1466,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 Resident Leader impersonation
 - POST /api/access/preview/leader/{rid} (read-only 1h) and POST /api/access/login-as/leader/{rid} (acting, audited) via access_matrix.leader_target → rl-<rid> desk user. Buttons preview-as-leader-{rid} / login-as-leader-{rid} on SA Console Residents tab for active leaders. TEST_Leader QA resident no longer exists on preview; real leaders: Charisse Farris, Susan Horton.
+
+## 2026-06 PMC leads see all PHI
+- resident_engine/access.py phi_lead(user)=sch_engine.comm.is_pmc (SA + 3 named PMC emails + Andrew partner acct). can_phi includes phi_lead. SSN reveal/views + GET /residents/{id}/details use require_phi_lead. Intake EDIT stays SA-only. /auth/me returns phi_lead; ProfileTab shows SSN reveal + full intake for phi_lead.

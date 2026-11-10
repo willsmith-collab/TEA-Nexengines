@@ -1104,6 +1104,11 @@ async def reject_brief(brief_id: str, _=Depends(get_current_user)):
 # ============================================================
 # STAFF / USER MANAGEMENT (admin-only CRUD)
 # ============================================================
+def _phi_lead(u: dict) -> bool:
+    from resident_engine.access import phi_lead  # noqa: PLC0415
+    return phi_lead(u)
+
+
 def _user_public(u: dict) -> dict:
     return {
         "id": u.get("id"),
@@ -1112,6 +1117,7 @@ def _user_public(u: dict) -> dict:
         "role": u.get("role", "staff"),
         "is_partner": u.get("role") in ("partner", "super_admin"),
         "is_super_admin": u.get("role") == "super_admin",
+        "phi_lead": _phi_lead(u),
         "has_pin": bool(u.get("pin_hash")),
         "must_change_password": bool(u.get("must_change_password")),
         "mobile_phone_number": u.get("mobile_phone_number", ""),
