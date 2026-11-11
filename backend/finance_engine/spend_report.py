@@ -22,6 +22,7 @@ from .cash_ledger import OPERATING, PETTY, REG
 from .invoice_pdf import GOLD, INK, MUTED
 
 BUDGETS = "fin_spend_budgets"
+_BUDGETS_NONE: dict = {}
 DAY = r"^\d{4}-\d{2}-\d{2}$"
 MODEL = ("anthropic", "claude-sonnet-5-5")
 SRC = {OPERATING: "Bank ...1403", PETTY: "Petty Cash"}

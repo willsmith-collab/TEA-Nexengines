@@ -8,6 +8,7 @@ import { CategoryList } from "@/components/nds/windows/finance/flow/CategoryList
 import { TxnDetail } from "@/components/nds/windows/finance/flow/TxnDetail";
 import { AttentionList } from "@/components/nds/windows/finance/flow/AttentionList";
 import { PullReport } from "@/components/nds/windows/finance/flow/PullReport";
+import { StatementTile } from "@/components/nds/windows/finance/flow/StatementTile";
 import { DuesCard, DuesResident, DuesView } from "@/components/nds/windows/finance/flow/Dues";
 import ArrangeBoard from "@/components/nds/ArrangeBoard";
 import { ServiceCard } from "@/components/nds/windows/finance/flow/ServiceCard";
@@ -124,6 +125,7 @@ function Home({ d, go, params }) {
           <div className="flex-1"><div className="text-nex-silver font-semibold">Pull a report</div><div className="text-xs text-nex-muted">One resident, staff payroll, a category, a week or a month, as PDF or spreadsheet</div></div>
           <ArrowRight className="h-4 w-4 text-nex-gold" />
         </button>
+        <StatementTile d={d} params={params} />
       </div>
       <ArrangeBoard board="finance_report" label="report cards" gridClass="grid-cols-1" ids={["dues", "statements", "portal", "service"]} labels={{ dues: "Rent & case management", statements: "Monthly statement check", portal: "Employer invoice report check", service: "Subsidized Service Delivery" }} renderTile={(id) => ({
         dues: <DuesCard s={dues} onOpen={() => go({ v: "dues" })} />,

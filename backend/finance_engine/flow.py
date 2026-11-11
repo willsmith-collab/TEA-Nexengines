@@ -486,6 +486,41 @@ def build(db, get_user) -> APIRouter:
                 "attention": len(await attention_items(f, t)),
                 "internal": internal(agg), "statement": stmt}
 
+    def _pretty(o: dict) -> dict:
+        k, lb = o["kind"], o["label"]
+        o["label"] = "All time" if k == "all" else f"Week ending {_nice(o['date_to'])}" if k == "week" else datetime.strptime(o["date_from"][:7], "%Y-%m").strftime("%B %Y") if k == "month" else lb
+        return o
+
+    @r.get("/statement-pdf")
+    async def statement_pdf(month: Optional[str] = None, week: Optional[str] = None, ai: bool = True, user=Depends(get_user)):
+        """Financial Statement PDF for a bank, lender or investor: this month / week / all time vs the one before, totals only."""
+        from fastapi.responses import Response  # noqa: PLC0415
+        from . import statement_pdf as sp  # noqa: PLC0415
+        from .ministry_card import summary as card_summary  # noqa: PLC0415
+        from .spend_report import _BUDGETS_NONE, gather, summarize  # noqa: PLC0415
+        sup(user)
+        ov = _pretty(await overview(month=month, week=week, start=None, end=None, user=user))
+        _, _, _, pm, pw = period(month, week)
+        pov = _pretty(await overview(month=pm, week=pw, start=None, end=None, user=user)) if (pm or pw) else None
+        org = summarize(await gather(db, ov["date_from"], ov["date_to"]), ov["date_from"], ov["date_to"], _BUDGETS_NONE)
+        porg = summarize(await gather(db, pov["date_from"], pov["date_to"]), pov["date_from"], pov["date_to"], _BUDGETS_NONE) if pov else None
+        cash, card = await sp.cash_at(db, ov["date_to"]), await card_summary(db)
+        first = await db[sp.REG].find_one({"archived": {"$ne": True}}, {"_id": 0, "date": 1}, sort=[("date", 1)])
+        org_start = (first or {}).get("date")
+        notes = ""
+        if ai:
+            facts = {"period": ov["label"], "previous_period": pov and pov["label"], "org_registers_start": org_start, "org": {k: org[k] for k in ("money_in", "money_out", "net", "income")},
+                     "org_expenses": [[c["category"], c["spent"]] for c in org["categories"]][:12], "org_previous": porg and {k: porg[k] for k in ("money_in", "money_out", "net")},
+                     "program": ov["summary"] | {"residents_served": ov.get("residents_active")}, "program_previous": pov and pov["summary"] | {"residents_served": pov.get("residents_active")},
+                     "cash_accounts": cash, "ministry_card_owed": card.get("owed")}
+            try:
+                notes = await sp.summary_text(facts)
+            except Exception:  # noqa: BLE001
+                notes = ""
+        body = sp.build(ov, pov, org, porg, cash, card, notes, user.get("name") or user.get("email") or "TEA", org_start)
+        tag = ov["label"].replace(" ", "_").replace(",", "")
+        return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="TEA_Financial_Statement_{tag}.pdf"'})
+
     async def rows_view(rows: list) -> list:
         nm = await names([x["resident_id"] for x in rows])
         return [{**x, "category": cat_of(x), "resident_name": nm.get(x["resident_id"], {}).get("name", "—"), "type_label": SHORT.get(x["type"], x["type"])} for x in rows]

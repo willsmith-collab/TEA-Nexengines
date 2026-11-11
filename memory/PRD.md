@@ -1482,3 +1482,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 Invoice line assign
 - Live INV-20261106-3E08 (Darrin Long b8998e68): $600 escrow line had no resident; generic invoices have no flow → pc sync skips. POST /api/fin/invoices/{iid}/lines/{lid}/assign {resident_id,pay_amount?} → line becomes payroll w/ line_pay, invoice flow=receivable kind=resident_labor, runs invoice_pc_sync.sync(rid). Approve now 422 if a header resident has no pay line. UI: ResidentBreakdown AssignLine (fin-inv-assign-*).
+
+## 2026-06 Financial Statement PDF (banker/investor)
+- GET /api/fin/flow/statement-pdf?month=YYYY-MM|all&week=&ai= (SA). finance_engine/statement_pdf.py: cover, AI exec summary (Claude Sonnet 5.5), key figures vs previous period, statement of activities (spend_report gather on registers), program activity (flow overview categories), cash position (register balance at period end, Ministry Card, trust buckets, LOC), notes. No resident names. UI StatementTile on Finance Report home (flow-statement-pdf).
+- Note: program figures mirror Finance Report overview (Nov 2026 preview shows $0 employer pay in; escrow held $59k) — verify those numbers with user.
