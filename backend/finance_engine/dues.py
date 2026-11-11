@@ -459,9 +459,20 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
     logged, cash = await _week_cash(db, rid)
     from .pc_place import went_to  # noqa: PLC0415
     went = await went_to(db, rid)
-    sav = sorted([(friday(_et(t["created_at"])), t["amount"] if t["direction"] == "credit" else -t["amount"])
-                  async for t in db[C["transactions"]].find({"resident_id": rid, "bucket": "savings", "excluded_from_balance": {"$ne": True}}, {"_id": 0, "amount": 1, "direction": 1, "created_at": 1})
+    sav = sorted([(date.fromisoformat(t["dues_week"]) if t.get("dues_week") else friday(_et(t["created_at"])), t["amount"] if t["direction"] == "credit" else -t["amount"])
+                  async for t in db[C["transactions"]].find({"resident_id": rid, "bucket": "savings", "excluded_from_balance": {"$ne": True}}, {"_id": 0, "amount": 1, "direction": 1, "created_at": 1, "dues_week": 1})
                   if t.get("created_at")], key=lambda z: z[0])
+    smoves = defaultdict(list)  # staff money moves, grouped per move, on the week they count in
+    async for t in db[C["transactions"]].find({"resident_id": rid, "reference_type": "staff_money_move", "voided": {"$ne": True}},
+                                              {"_id": 0, "id": 1, "bucket": 1, "direction": 1, "amount": 1, "description": 1, "created_at": 1, "dues_week": 1, "move_id": 1, "created_by": 1}).sort("created_at", 1):
+        g = smoves[t.get("move_id") or f"{(t.get('created_by') or {}).get('email')}|{t['created_at'][:18]}"]
+        g.append(t)
+    moves_by_week = defaultdict(list)
+    for ts in smoves.values():
+        wk = date.fromisoformat(ts[0]["dues_week"]) if ts[0].get("dues_week") else friday(_et(ts[0]["created_at"]))
+        moves_by_week[wk].append({"txn_ids": [t["id"] for t in ts], "amount": ts[0]["amount"], "entered": ts[0]["created_at"][:10], "moved": bool(ts[0].get("dues_week")),
+                                  "from": next((t["bucket"] for t in ts if t["direction"] == "debit"), None), "to": next((t["bucket"] for t in ts if t["direction"] == "credit"), None),
+                                  "label": (ts[0].get("description") or "")[:90]})
     if x["status"] == "active":
         loc = round(other + sum(v["rent_owed"] + v["cm_owed"] - v["rent_repaid"] - v["cm_repaid"] for v in lp.values()), 2)
     else:
@@ -510,7 +521,7 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
         if "savings_week" in lk:  # locked: the typed amount is this week's savings; the difference carries into savings to date
             sav_shift += lk["savings_week"] - sw
             sw = lk["savings_week"]
-        rows[-1].update(savings_week=sw, savings_to_date=round(rows[-1]["savings_to_date"] + sav_shift, 2))
+        rows[-1].update(savings_week=sw, savings_to_date=round(rows[-1]["savings_to_date"] + sav_shift, 2), staff_moves=moves_by_week.get(w, []))
     if x["status"] == "active":
         loc = round(loc + loc_shift, 2)
     from .landlord_payables import passed, passthrough  # noqa: PLC0415

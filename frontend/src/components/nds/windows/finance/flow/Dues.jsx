@@ -11,7 +11,7 @@ import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck"
 import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
 import { useAuth } from "@/lib/auth";
 import { FixLog, FixWeek } from "@/components/nds/windows/finance/flow/FixWeek";
-import { SavingsSlot, UnlockWeek } from "@/components/nds/windows/finance/flow/LockWeek";
+import { SavingsSlot, StaffMoves, UnlockWeek } from "@/components/nds/windows/finance/flow/LockWeek";
 import { UndoSelfLog } from "@/components/nds/windows/finance/flow/UndoSelfLog";
 import { LandlordTick } from "@/components/nds/windows/finance/flow/LandlordTick";
 import { PlacementPanel } from "@/components/nds/windows/finance/flow/PlacementPanel";
@@ -208,6 +208,7 @@ function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name, focus }) {
         <span>Savings <span data-testid={`flow-duesr-savings-${w.week_ending}`}><EditMoney rid={rid} w={w} field="savings_to_date" value={w.savings_to_date} className="text-sky-200" onDone={onDone} /></span></span>
         <span>Balance <span className="font-mono text-nex-silver" data-testid={`flow-duesr-loc-balance-${w.week_ending}`}>{money(w.loc_balance)}</span></span></div>
       {w.due && <SavingsSlot rid={rid} w={w} sa={sa} onDone={onDone} />}
+      <StaffMoves rid={rid} w={w} weeks={weeks.filter((x) => x.due)} onDone={onDone} />
       {w.loc_owed > 0 && <div className="flex flex-wrap gap-x-3 text-[10px] font-mono text-nex-muted" data-testid={`flow-duesr-loc-pieces-${w.week_ending}`}>
         {[["rent", "Rent short", w.week_rent_owed], ["cm", "PACT Fee short", w.week_cm_owed], ["ncn", "NCN & penalties", w.loc_ncn], ["behalf", "Paid on behalf", w.loc_behalf], ...(w.loc_typed ? [["typed", "Typed on card", w.loc_typed]] : [])].map(([k, l, v]) => (
           <span key={k} data-testid={`flow-duesr-loc-${k}-${w.week_ending}`} className={v > 0 ? "text-amber-200/80" : ""}>{l} {money(v || 0)}</span>))}</div>}

@@ -29,7 +29,7 @@ export default function MoveMoney({ residentId, balances, onDone, startOpen = fa
   const send = async (e) => {
     e.preventDefault(); setBusy(true);
     try {
-      await finApi.post(`/moves/${residentId}`, { ...f, amount: amt, from_bucket: f.from_bucket || null, to_bucket: f.to_bucket || null, date: f.date || null, deposit_to: f.kind === "loan_repay" ? f.deposit_to : null });
+      await finApi.post(`/moves/${residentId}`, { ...f, amount: amt, from_bucket: f.from_bucket || null, to_bucket: f.to_bucket || null, date: f.date || null, for_week: f.kind === "transfer" ? f.for_week || null : null, deposit_to: f.kind === "loan_repay" ? f.deposit_to : null });
       toast.success(`${KINDS.find(([k]) => k === f.kind)[1]} · ${money(amt)} done`); setF(blank); setOpen(false); onDone?.();
     } catch (err) { toast.error(finErr(err)); } finally { setBusy(false); }
   };
@@ -52,6 +52,7 @@ export default function MoveMoney({ residentId, balances, onDone, startOpen = fa
         {f.kind === "loan_repay" && L("Deposit into", <select value={f.deposit_to} onChange={set("deposit_to")} data-testid="move-money-deposit-to" className={`${field} w-full`}>
           <option value="petty">Petty Cash</option><option value="bank">Bank · TEA-First Reliance …1403</option></select>)}
         {L("Amount $", <input type="number" min="0.01" step="0.01" required value={f.amount} onChange={set("amount")} data-testid="move-money-amount" className={`${field} w-full`} />)}
+        {f.kind === "transfer" && L("Counts in week ending (optional)", <input type="date" value={f.for_week || ""} onChange={set("for_week")} data-testid="move-money-for-week" className={`${field} w-full`} />)}
         {f.kind === "advance" && L("Item category", <select value={f.category} onChange={set("category")} required data-testid="move-money-advance-category" className={`${field} w-full`}>
           <option value="">Pick one…</option>{ADVANCE_CATS.map((c) => <option key={c} value={c}>{c}</option>)}</select>)}
         {f.kind === "pay_for" && <>

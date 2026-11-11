@@ -1472,3 +1472,7 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 Register reconcile checkbox
 - POST /api/fin/cash/register/{id}/cleared {cleared} (Bank card access via card_access route). Register GET returns reconcile {cleared_balance, not_cleared_total, not_cleared_count}; opening rows auto-cleared. UI checkbox register-cleared-{id}, totals {testid}-reconcile.
+
+## 2026-06 Re-week staff money moves
+- Cause (live, Christopher Scott Hyder c279cedd): savings→Rent $175 + savings→PACT $125 staff moves on 11/11 landed on week 11/13 (week = created_at). Move-between-weeks only scans statement rent/cm lines.
+- Fix: fin_transactions.dues_week honored for staff moves (ledger_weeks already did; dues.py savings list now too). POST /api/fin/moves/{rid}/week {txn_ids, week} re-weeks a move (logs week_history). weeks_detail rows carry staff_moves[]; UI StaffMoves (LockWeek.jsx) "Count in week… → Move" (testids flow-duesr-staff-move-*). MoveMoney transfer has optional "Counts in week ending" (for_week). New moves get move_id.

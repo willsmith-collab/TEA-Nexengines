@@ -1,12 +1,13 @@
 """Staff money moves from a resident's Financial page: bucket transfers, line of credit add / pay down, cash handed to the
 resident, and bills TEA pays on the resident's behalf (also recorded as TEA spending so it isn't entered twice)."""
+from datetime import date
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from resident_engine.access import has
-from .common import actor, new_id, now, post_row, require_note, resident_or_404
+from .common import C, actor, new_id, now, post_row, require_note, resident_or_404
 
 PERM = "move_money"
 HOLD = ("checking", "savings", "escrow", "program_fee")
@@ -25,6 +26,21 @@ class MoveIn(BaseModel):
     category: str = ""
     date: Optional[str] = None
     deposit_to: Optional[Literal["petty", "bank"]] = None
+    for_week: Optional[str] = None  # week ending (Friday) this move counts in; blank = the week it's entered
+
+
+class WeekIn(BaseModel):
+    txn_ids: list[str] = Field(min_length=1, max_length=10)
+    week: str
+
+
+def _friday(s: str) -> str:
+    from .dues import friday  # noqa: PLC0415
+    try:
+        d = date.fromisoformat(s)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Pick a week ending date") from None
+    return friday(d).isoformat()
 
 
 def build(db, get_user) -> APIRouter:
@@ -53,7 +69,9 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Pick where the money goes: Petty Cash or the bank")
         if body.kind == "pay_for" and not body.payee.strip():
             raise HTTPException(status_code=422, detail="Say who was paid")
-        kw = {"reason": note, "reference_type": "staff_money_move"}
+        kw = {"reason": note, "reference_type": "staff_money_move", "move_id": new_id()}
+        if body.for_week:
+            kw["dues_week"] = _friday(body.for_week)
         row = lambda **a: post_row(db, user, resident_id=rid, amount=amt, **{**kw, **a})  # noqa: E731
         rows = []
         if body.kind == "transfer":
@@ -87,6 +105,20 @@ def build(db, get_user) -> APIRouter:
         from .funding import evaluate  # noqa: PLC0415
         await evaluate(db, user, rid, f"money move · {body.kind}")
         return {"rows": rows, "balances": await display_balances(rid, db)}
+
+    @r.post("/{rid}/week")
+    async def move_week(rid: str, body: WeekIn, user=Depends(get_user)):
+        """Count an existing staff money move in a different week · no new money moves, only the week it shows on changes."""
+        if not has(user, PERM):
+            raise HTTPException(status_code=403, detail="Only a super admin or staff with the Move money permission can change a move's week")
+        wk = _friday(body.week)
+        q = {"id": {"$in": body.txn_ids}, "resident_id": rid, "reference_type": "staff_money_move", "voided": {"$ne": True}}
+        rows = await db[C["transactions"]].find(q, {"_id": 0, "id": 1, "dues_week": 1, "created_at": 1}).to_list(10)
+        if len(rows) != len(set(body.txn_ids)):
+            raise HTTPException(status_code=404, detail="That money move wasn't found")
+        await db[C["transactions"]].update_many(q, {"$set": {"dues_week": wk}, "$push": {"week_history": {"from": rows[0].get("dues_week") or rows[0]["created_at"][:10],
+                                                                                                          "to": wk, "by": actor(user), "at": now()}}})
+        return {"week": wk, "moved": len(rows)}
 
     return r
 

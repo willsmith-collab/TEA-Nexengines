@@ -56,6 +56,41 @@ export function LockWeek({ rid, x, onDone, onCancel }) {
 }
 
 /** The week card's savings slot: what went to savings this week, and (super admin) assign more from Cash in Hand. */
+const BK = { checking: "Cash in Hand", savings: "Savings", escrow: "Rent", program_fee: "PACT Fee", loan: "Line of Credit", tithe: "Tithe" };
+
+/** Staff money moves counted in this week, each can be counted in another week (no new money moves). */
+export function StaffMoves({ rid, w, weeks, onDone }) {
+  const [pick, setPick] = useState({});
+  const [busy, setBusy] = useState(false);
+  if (!w.staff_moves?.length) return null;
+  const save = async (m) => {
+    setBusy(true);
+    try {
+      await finApi.post(`/moves/${rid}/week`, { txn_ids: m.txn_ids, week: pick[m.txn_ids[0]] });
+      toast.success(`Move now counts in week ending ${day(pick[m.txn_ids[0]])} · no new bank transaction`);
+      onDone?.(); window.dispatchEvent(new CustomEvent("fin:money-changed"));
+    } catch (e) { toast.error(finErr(e)); } finally { setBusy(false); }
+  };
+  return (
+    <div className="space-y-1 text-[11px]" data-testid={`flow-duesr-staff-moves-${w.week_ending}`}>
+      {w.staff_moves.map((m) => {
+        const k = m.txn_ids[0], v = pick[k] || "";
+        return (
+          <div key={k} className="flex flex-wrap items-center gap-2 text-nex-muted" data-testid={`flow-duesr-staff-move-${k}`}>
+            <span className="text-sky-200">{BK[m.from] || m.from || "—"} → {BK[m.to] || m.to || "—"} <span className="font-mono">{money(m.amount)}</span></span>
+            <span>entered {day(m.entered)}{m.moved ? " · moved here" : ""}</span>
+            <select value={v} onChange={(e) => setPick({ ...pick, [k]: e.target.value })} className={`${field} !py-0.5`} data-testid={`flow-duesr-staff-move-week-${k}`}>
+              <option value="">Count in week…</option>
+              {weeks.filter((x) => x.week_ending !== w.week_ending).map((x) => <option key={x.week_ending} value={x.week_ending}>{day(x.week_ending)}</option>)}
+            </select>
+            {v && <button type="button" disabled={busy} onClick={() => save(m)} className="text-nex-gold hover:underline" data-testid={`flow-duesr-staff-move-save-${k}`}>{busy ? "…" : "Move"}</button>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SavingsSlot({ rid, w, sa, onDone }) {
   const [open, setOpen] = useState(false);
   const [amt, setAmt] = useState("");
