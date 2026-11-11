@@ -530,6 +530,13 @@ def build(db, get_user) -> APIRouter:
                           and o["date_from"] <= (x.get("date_moved") or x.get("date_earned") or "") <= o["date_to"]))
         for o in filter(None, (ov, pov)):
             o["internal"] = [{**x, "amount": _r(x["amount"] + cm_alloc(o))} if x["key"] == "cm" else x for x in o["internal"]]
+            # Rent held in trust = all rent withheld from pay to date − all landlord rent checks to date (the raw escrow bucket also carries
+            # historical 'rent share repair' corrections and weekly charges, so it overstates what TEA actually holds)
+            a = await month_cats("2000-01-01", o["date_to"], await received_map(db))
+            hb = o["summary"].get("held_by_bucket") or {}
+            rent_held = _r(a["rent"]["in"] - a["rent"]["out"])
+            o["summary"] = {**o["summary"], "held_by_bucket": {"savings": hb.get("savings", 0), "escrow": rent_held},
+                            "held": _r(hb.get("savings", 0) + rent_held), "cash_in_hand": hb.get("checking", 0)}
         first = await db[sp.REG].find_one({"archived": {"$ne": True}}, {"_id": 0, "date": 1}, sort=[("date", 1)])
         org_start = (first or {}).get("date")
         notes = ""

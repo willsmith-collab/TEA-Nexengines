@@ -18,7 +18,7 @@ from .invoice_pdf import GOLD, INK, MUTED
 
 ORG = "The Exchange Alliance"
 MODEL = ("anthropic", "claude-sonnet-5-5")
-BUCKET = {"savings": "Resident savings (held in trust)", "escrow": "Rent escrow (held in trust)", "checking": "Resident cash in hand (held in trust)"}
+BUCKET = {"savings": "Resident savings (held in trust)", "escrow": "Rent collected, not yet paid to landlords"}
 
 
 async def cash_at(db, end: str) -> list:
@@ -153,7 +153,8 @@ def build(ov: dict, pov: dict | None, org: dict, porg: dict | None, cash: list, 
         *([f"TEA's bank, petty cash and Ministry Card registers begin on {_d(org_start)}. Organization income and expenses before that date are not in this statement; "
            "program activity (section 4) covers the full period."] if org_start and ov["date_from"] < org_start else []),
         "Basis: cash basis. Amounts are recorded when money moves; weekly rent and fee charges that have not been paid are shown as resident line of credit, not income.",
-        "Resident funds held in trust (savings, rent escrow, cash in hand) belong to residents and are not TEA operating funds.",
+        "Resident funds held in trust are residents' savings plus rent withheld from their pay that has not yet been paid to landlords (all rent withheld to date minus all "
+        "landlord rent checks to date). They belong to residents and are not TEA operating funds. Cash already handed to residents is not counted.",
         "Organization income and expenses come from TEA's bank, petty cash and Ministry Card registers; transfers between these accounts are not income or expense.",
         "Program activity comes from TEA's resident ledger, built from verified paychecks and employer invoices. Wages earned count every verified paycheck in its pay period; "
         "employer pay received counts only money employers have actually paid (invoices marked paid), so it can trail wages earned until invoices are collected.",

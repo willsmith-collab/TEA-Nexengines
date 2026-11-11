@@ -1494,3 +1494,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 Statement PDF: PACT Fee
 - Key figures now list Rent collected, PACT Fee (case management fee) collected, Resident payouts, Landlord rent checks. PACT = flow internal cm + old-portal locked-statement "cm allocation" lines (not removed). Oct preview: 5,699 + 2,968.75 = 8,667.75. Old portal raw Oct cm retained 10,049 includes 4,350 lines staff REMOVED in statement review.
+
+## 2026-06 Trust funds fix (statement PDF)
+- Cause: 2026-11-05 "System · rent share repair" posted 212 escrow correction credits ($32.8k) backfilling missing rent splits of May–Oct paychecks; raw escrow bucket (credits − weekly assessments) never matches cash held. Statement now: held = savings bucket + (all rent withheld to date − all landlord checks to date) via month_cats(2000-01-01, t); cash in hand excluded. Nov preview 64,259 → 19,971; Oct 21,043. Finance Report card itself still shows raw buckets.
