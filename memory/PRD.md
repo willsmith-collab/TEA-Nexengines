@@ -1469,3 +1469,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 PMC leads see all PHI
 - resident_engine/access.py phi_lead(user)=sch_engine.comm.is_pmc (SA + 3 named PMC emails + Andrew partner acct). can_phi includes phi_lead. SSN reveal/views + GET /residents/{id}/details use require_phi_lead. Intake EDIT stays SA-only. /auth/me returns phi_lead; ProfileTab shows SSN reveal + full intake for phi_lead.
+
+## 2026-06 Register reconcile checkbox
+- POST /api/fin/cash/register/{id}/cleared {cleared} (Bank card access via card_access route). Register GET returns reconcile {cleared_balance, not_cleared_total, not_cleared_count}; opening rows auto-cleared. UI checkbox register-cleared-{id}, totals {testid}-reconcile.

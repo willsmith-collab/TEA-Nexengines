@@ -29,6 +29,7 @@ const SplitSample = ({ gross }) => {
 };
 
 const FIXED = ["opening_balance", "imprest_open"];
+const FIXED_OPEN = ["opening_balance", "opening_deposit", "imprest_open"];
 const SOURCE = (k) => (["check_deposit", "cash_back", "cash_receipt", "payroll_float"].some((p) => k.startsWith(p)) ? "the paycheck goes back to waiting for approval and its ledger entries are reversed"
   : k.startsWith("bill_payment") ? "the bill is marked unpaid" : k.startsWith("employer_payment") ? "the invoice payment is reversed" : k.startsWith("manual_tx") ? "the transaction is removed"
   : k.startsWith("landlord_escrow") ? "the landlord payment is voided" : "nothing else is linked to it");
@@ -54,12 +55,16 @@ const TagResident = ({ x, people, onSaved }) => {
   );
 };
 
-const Register = ({ title, data, testid, onUndo, onRemove, people, onTagged }) => (
+const Register = ({ title, data, testid, onUndo, onRemove, people, onTagged, onClear }) => (
   <div data-testid={testid}>
     <div className="flex justify-between items-baseline mb-1">
       <span className="mono-label">{title}{data?.account?.opening_balance?.locked && <span className="text-emerald-400 normal-case tracking-normal ml-2" data-testid={`${testid}-opening-locked`}>· opening {fmtUsd(data.account.opening_balance.amount)} locked {data.account.opening_balance.as_of}</span>}</span>
       <span className="serif-head text-xl" data-testid={`${testid}-balance`}>{fmtUsd(data?.account?.balance || 0)}</span>
     </div>
+    {data?.reconcile && <div className="flex flex-wrap justify-between gap-2 mb-1 text-[11px] font-mono" data-testid={`${testid}-reconcile`}>
+      <span className="text-emerald-300">Cleared balance <span data-testid={`${testid}-cleared-balance`}>{fmtUsd(data.reconcile.cleared_balance)}</span></span>
+      <span className={data.reconcile.not_cleared_count ? "text-amber-200" : "text-nex-muted"}>Not cleared <span data-testid={`${testid}-not-cleared`}>{fmtUsd(data.reconcile.not_cleared_total)}</span> · {data.reconcile.not_cleared_count} item{data.reconcile.not_cleared_count === 1 ? "" : "s"}</span>
+    </div>}
     <div className="max-h-56 overflow-y-auto border border-nex-border/40">
       {(data?.rows || []).length === 0 && <div className="p-3 text-xs text-nex-muted">No postings yet. Automatic postings start Nov 1, 2026.</div>}
       {(data?.rows || []).map((x) => (
@@ -72,6 +77,11 @@ const Register = ({ title, data, testid, onUndo, onRemove, people, onTagged }) =
             {onUndo && x.kind === "petty_replenish" && x.amount > 0 && <button type="button" onClick={() => onUndo(x)} data-testid={`petty-undo-replenish-${x.ref}`}
               className="px-2 py-0.5 text-[10px] font-mono uppercase border border-red-400/40 text-red-300 hover:bg-red-500/10 transition-colors rounded-sm">Undo replenish</button>}
             <span className={`tabular-nums ${x.amount < 0 ? "text-red-300" : "text-emerald-300"}`}>{fmtUsd(x.amount)}<span className="text-nex-muted block text-right">{fmtUsd(x.balance_after)}</span></span>
+            <label className={`flex flex-col items-center gap-0.5 ${onClear && !FIXED_OPEN.includes(x.kind) ? "cursor-pointer" : "opacity-60"}`} title={x.cleared ? `Cleared${x.cleared_by ? ` · ${x.cleared_by}` : ""}${x.cleared_at ? ` · ${x.cleared_at.slice(0, 10)}` : ""}` : "Not cleared yet"}>
+              <input type="checkbox" checked={!!x.cleared} disabled={!onClear || FIXED_OPEN.includes(x.kind)} onChange={(e) => onClear(x, e.target.checked)}
+                data-testid={`register-cleared-${x.id}`} className="h-4 w-4 accent-emerald-400 cursor-pointer" />
+              <span className={`text-[8px] font-mono uppercase ${x.cleared ? "text-emerald-300" : "text-nex-muted"}`}>{x.cleared ? "Cleared" : "Clear"}</span>
+            </label>
           </span>
         </div>
       ))}
@@ -124,6 +134,12 @@ export const CashLedgerCard = ({ onChange }) => {
     act(`/fin/cash/register/${x.id}/remove-correction`, (d) => `Removed ${d.removed} line${d.removed === 1 ? "" : "s"} · ${d.undone}`, { reason });
   };
   const short = petty?.account ? Math.max((petty.account.imprest || 2000) - petty.account.balance, 0) : 0;
+  const canClear = !user?.preview_by;
+  const clear = async (x, on) => {
+    try { await apiClient.post(`/fin/cash/register/${x.id}/cleared`, { cleared: on }); load(); }
+    catch (e) { toast.error(formatApiError(e)); }
+  };
+  const ck = canClear ? clear : null;
 
   return (
     <div className="card-industrial p-5 mb-6" data-testid="cash-ledger-card">
@@ -144,9 +160,9 @@ export const CashLedgerCard = ({ onChange }) => {
         </div>
       )}
       <div className="grid lg:grid-cols-3 gap-5">
-        <Register onRemove={isSa ? remove : null} people={people} onTagged={load} title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" />
-        {cz && <Register title={`${cz.account.nickname} ...${cz.account.last4} · ${cz.account.legal_name || "legacy"}`} data={cz} testid="register-citizens" onRemove={isSa ? remove : null} people={people} onTagged={load} />}
-        <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" onUndo={isSa ? undo : null} onRemove={isSa ? remove : null} people={people} onTagged={load} />
+        <Register onRemove={isSa ? remove : null} people={people} onTagged={load} title="TEA-First Reliance ...1403 · operating" data={op} testid="register-operating" onClear={ck} />
+        {cz && <Register title={`${cz.account.nickname} ...${cz.account.last4} · ${cz.account.legal_name || "legacy"}`} data={cz} testid="register-citizens" onRemove={isSa ? remove : null} people={people} onTagged={load} onClear={ck} />}
+        <Register title="Petty Cash Clearing · drawer" data={petty} testid="register-petty" onUndo={isSa ? undo : null} onRemove={isSa ? remove : null} people={people} onTagged={load} onClear={ck} />
       </div>
       <MinistryCard onChange={load} />
       <div className="mt-5">

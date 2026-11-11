@@ -320,6 +320,13 @@ class RemoveIn(BaseModel):
     reason: str = ""
 
 
+class ClearedIn(BaseModel):
+    cleared: bool
+
+
+FIXED_KINDS = ("imprest_open",)
+
+
 def build(db, get_user) -> APIRouter:
     r = APIRouter(prefix="/fin/cash", tags=["finance-cash"])
 
@@ -329,13 +336,29 @@ def build(db, get_user) -> APIRouter:
         await recurring_refresh(db)
         acct = await db.bank_accounts.find_one({"id": account_id}, {"_id": 0})
         rows = await db[REG].find({"account_id": account_id, "archived": {"$ne": True}}, {"_id": 0, "key": 0}).sort([("date", 1), ("at", 1)]).to_list(5000)
-        run = 0.0
+        run = cl_run = 0.0
         for y in rows:  # running balance follows the register date, not when the line was typed in
-            run = r2(y["amount"] if y["kind"] in ("opening_balance", "opening_deposit") else run + y["amount"])
+            base = y["kind"] in ("opening_balance", "opening_deposit")
+            run = r2(y["amount"] if base else run + y["amount"])
             y["balance_after"] = run
+            if base or y["kind"] in FIXED_KINDS:
+                y["cleared"] = True
+            if y.get("cleared"):
+                cl_run = r2(y["amount"] if base else cl_run + y["amount"])
+        pending = [y for y in rows if not y.get("cleared")]
+        recon = {"cleared_balance": cl_run, "not_cleared_total": r2(sum(y["amount"] for y in pending)), "not_cleared_count": len(pending)}
         rows = rows[::-1][:300]
         await _with_residents(db, rows)
-        return {"account": acct, "rows": rows}
+        return {"account": acct, "rows": rows, "reconcile": recon}
+
+    @r.post("/register/{row_id}/cleared")
+    async def set_cleared(row_id: str, body: ClearedIn, user=Depends(get_user)):
+        x = await db[REG].find_one({"id": row_id, "archived": {"$ne": True}}, {"_id": 0, "id": 1})
+        if not x:
+            raise HTTPException(status_code=404, detail="Register line not found")
+        await db[REG].update_one({"id": row_id}, {"$set": {"cleared": body.cleared, "cleared_at": _now() if body.cleared else None,
+                                                           "cleared_by": user.get("name") or user.get("email") if body.cleared else None}})
+        return {"id": row_id, "cleared": body.cleared}
 
     @r.get("/residents-list")
     async def residents_list(user=Depends(get_user)):  # noqa: ARG001
