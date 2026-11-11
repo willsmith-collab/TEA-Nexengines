@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { WeekPick } from "@/components/nds/windows/finance/flow/WeekPick";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
@@ -32,6 +33,7 @@ function RequestRow({ req, isSuper, onChanged }) {
   const [denying, setDenying] = useState(false);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  const [wk, setWk] = useState("");
   const act = async (path, body, msg) => {
     setBusy(true);
     try { await finApi.patch(`/savings/requests/${req.id}/${path}`, body); toast.success(msg); onChanged(); }
@@ -53,7 +55,8 @@ function RequestRow({ req, isSuper, onChanged }) {
       </div>
       {req.status === "pending" && (
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" disabled={busy} onClick={() => act("approve", {}, "Approved · posted to ledger")} data-testid={`fin-savings-approve-${req.id}`} className={btnGreen}>Approve</button>
+          <span className="w-56"><WeekPick value={wk} onChange={(e) => setWk(e.target.value)} testid={`fin-savings-week-${req.id}`} /></span>
+          <button type="button" disabled={busy} onClick={() => act("approve", { for_week: wk || null }, "Approved · posted to ledger")} data-testid={`fin-savings-approve-${req.id}`} className={btnGreen}>Approve</button>
           {!denying ? <button type="button" disabled={busy} onClick={() => setDenying(true)} data-testid={`fin-savings-deny-${req.id}`} className={btnRed}>Deny</button> : (
             <>
               <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Review notes (required)" data-testid={`fin-savings-deny-notes-${req.id}`} className={`${field} flex-1 min-w-[180px] !py-1.5`} />

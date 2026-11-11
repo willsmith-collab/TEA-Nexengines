@@ -1476,3 +1476,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 Re-week staff money moves
 - Cause (live, Christopher Scott Hyder c279cedd): savings→Rent $175 + savings→PACT $125 staff moves on 11/11 landed on week 11/13 (week = created_at). Move-between-weeks only scans statement rent/cm lines.
 - Fix: fin_transactions.dues_week honored for staff moves (ledger_weeks already did; dues.py savings list now too). POST /api/fin/moves/{rid}/week {txn_ids, week} re-weeks a move (logs week_history). weeks_detail rows carry staff_moves[]; UI StaffMoves (LockWeek.jsx) "Count in week… → Move" (testids flow-duesr-staff-move-*). MoveMoney transfer has optional "Counts in week ending" (for_week). New moves get move_id.
+
+## 2026-06 Week picker everywhere
+- WeekPick.jsx (this week + next + last 16 Fridays) on Move Money (all kinds → for_week → dues_week on every row) and Savings request Approve (ReviewIn.for_week). dues._loc_weeks + _other_loan honor dues_week.

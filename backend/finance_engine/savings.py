@@ -19,6 +19,7 @@ class RequestIn(BaseModel):
 
 class ReviewIn(BaseModel):
     review_notes: str = ""
+    for_week: Optional[str] = None  # week ending this approval counts in; blank = the week it's approved
 
 
 def build(db, get_user) -> APIRouter:
@@ -78,6 +79,9 @@ def build(db, get_user) -> APIRouter:
         from_savings = round(min(amt, available), 2)
         shortfall = round(amt - from_savings, 2)
         ref = {"reference_id": req_id, "reference_type": "fin_savings_requests"}
+        if body and body.for_week:
+            from .moves import _friday  # noqa: PLC0415
+            ref["dues_week"] = _friday(body.for_week)
         rows = []
         if from_savings > 0:
             rows.append(await post_row(db, user, resident_id=rid, type="savings_withdrawal", bucket="savings",

@@ -286,7 +286,7 @@ async def _other_loan(db, rid: str | None = None) -> list:
     from .week_loc import REF, replaced  # noqa: PLC0415
     rows = await db[C["transactions"]].find({**({"resident_id": rid} if rid else {"resident_id": {"$ne": None}}), "bucket": "loan", "excluded_from_balance": {"$ne": True},
                                              "voided": {"$ne": True}, "void_of": None, "reference_type": {"$ne": REF}},
-                                            {"_id": 0, "resident_id": 1, "amount": 1, "direction": 1, "created_at": 1, "description": 1, "reference_type": 1, "adj_field": 1}).to_list(50000)
+                                            {"_id": 0, "resident_id": 1, "amount": 1, "direction": 1, "created_at": 1, "description": 1, "reference_type": 1, "adj_field": 1, "dues_week": 1}).to_list(50000)
     return [t for t in rows if t.get("created_at") and not replaced(t)]
 
 
@@ -297,7 +297,7 @@ def _loc_weeks(rows: list) -> dict:
     """week Friday → {owed, paid, ncn, behalf} from the non-week LOC rows, by their Eastern date."""
     out = defaultdict(lambda: {"owed": 0.0, "paid": 0.0, "ncn": 0.0, "behalf": 0.0, "typed": 0.0})
     for t in rows:
-        v, a = out[friday(_et(t["created_at"]))], t.get("amount") or 0
+        v, a = out[date.fromisoformat(t["dues_week"]) if t.get("dues_week") else friday(_et(t["created_at"]))], t.get("amount") or 0
         if t.get("adj_field") in ("loc_owed", "loc_paid"):  # typed on the week card: lowering a figure lowers that same figure
             s = 1 if t["direction"] == ("debit" if t["adj_field"] == "loc_owed" else "credit") else -1
             v["owed" if t["adj_field"] == "loc_owed" else "paid"] += s * a
