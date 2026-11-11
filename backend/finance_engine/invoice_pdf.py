@@ -35,7 +35,7 @@ def resident_rows(lines: list, names: dict, resident_ids: list) -> list:
             rate = round(total / (reg + OT_X * (ot or 0)), 2)
         name = ln.get("resident_name") or names.get(ln.get("resident_id")) or desc.split(" · ")[0]
         item = "" if reg is not None else " · ".join(desc.split(" · ")[1:])
-        out.append({"resident_id": ln.get("resident_id"), "name": name, "item": item, "reg_hours": reg, "ot_hours": ot or 0 if reg is not None else None,
+        out.append({"line_id": ln.get("id"), "resident_id": ln.get("resident_id"), "name": name, "item": item, "reg_hours": reg, "ot_hours": ot or 0 if reg is not None else None,
                     "rate": rate, "total": total})
     seen = {r["resident_id"] for r in out}
     out += [{"resident_id": i, "name": names.get(i, "Unknown resident"), "item": "", "reg_hours": None, "ot_hours": None, "rate": None, "total": None}

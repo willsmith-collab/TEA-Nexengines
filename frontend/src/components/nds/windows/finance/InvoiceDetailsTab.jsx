@@ -71,7 +71,7 @@ export default function InvoiceDetailsTab({ inv, reload, onDeleted }) {
         {inv.cycle && <Field label="Cycle">{inv.cycle}</Field>}
         {inv.memo && <Field label="Memo">{inv.memo}</Field>}
       </div>
-      <ResidentBreakdown rows={inv.resident_breakdown} />
+      <ResidentBreakdown rows={inv.resident_breakdown} iid={inv.id} canAssign={isSuper && !inv.legacy_import && inv.status !== "voided"} onDone={reload} />
       {inv.legacy_import && (
         <div data-testid="fin-inv-legacy-note" className="space-y-2 p-3 border border-white/10 rounded-sm bg-white/[0.02]">
           <p className="text-[11px] text-nex-muted">Imported from the old platform · the original PDF is attached and no resident ledger rows are posted.</p>

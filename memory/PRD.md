@@ -1479,3 +1479,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 Week picker everywhere
 - WeekPick.jsx (this week + next + last 16 Fridays) on Move Money (all kinds → for_week → dues_week on every row) and Savings request Approve (ReviewIn.for_week). dues._loc_weeks + _other_loan honor dues_week.
+
+## 2026-06 Invoice line assign
+- Live INV-20261106-3E08 (Darrin Long b8998e68): $600 escrow line had no resident; generic invoices have no flow → pc sync skips. POST /api/fin/invoices/{iid}/lines/{lid}/assign {resident_id,pay_amount?} → line becomes payroll w/ line_pay, invoice flow=receivable kind=resident_labor, runs invoice_pc_sync.sync(rid). Approve now 422 if a header resident has no pay line. UI: ResidentBreakdown AssignLine (fin-inv-assign-*).

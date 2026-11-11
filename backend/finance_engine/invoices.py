@@ -27,6 +27,11 @@ class LineIn(BaseModel):
     bucket: str
 
 
+class AssignIn(BaseModel):
+    resident_id: str
+    pay_amount: Optional[float] = Field(default=None, gt=0)
+
+
 class InvoiceIn(BaseModel):
     vendor_id: str
     resident_ids: List[str] = []
@@ -213,6 +218,36 @@ def build(db, get_user) -> APIRouter:
         await _retotal(iid)
         return line
 
+    @r.post("/{iid}/lines/{lid}/assign")
+    async def assign_line(iid: str, lid: str, body: AssignIn, user=Depends(get_user)):
+        """Make an invoice line a resident's pay: their paycheck is created and linked from it (no void, same invoice number)."""
+        require_super(user, "assign invoice lines")
+        inv = await get_or_404(db, "invoices", iid, "Invoice")
+        if inv["status"] == "voided" or inv.get("voided"):
+            raise HTTPException(status_code=409, detail="Invoice is voided")
+        ln = await db[line_c].find_one({"id": lid, "invoice_id": iid}, {"_id": 0})
+        if not ln:
+            raise HTTPException(status_code=404, detail="Line not found")
+        if ln.get("paycheck_id"):
+            raise HTTPException(status_code=409, detail="This line already has a paycheck")
+        r_ = await db[RESIDENTS].find_one({"id": body.resident_id}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})
+        if not r_:
+            raise HTTPException(status_code=404, detail="Resident not found")
+        nm, bill = f"{r_.get('first_name', '')} {r_.get('last_name', '')}".strip(), round(float(ln.get("line_total") or 0), 2)
+        pay = round(body.pay_amount if body.pay_amount else bill, 2)
+        if pay <= 0:
+            raise HTTPException(status_code=422, detail="This line has no amount to pay")
+        ts = now()
+        await db[line_c].update_one({"id": lid}, {"$set": {"resident_id": r_["id"], "resident_name": nm, "bucket": "payroll", "line_bill": bill, "line_pay": pay,
+                                                          "agency_overhead": round(bill - pay, 2), "assigned_by": actor(user), "assigned_at": ts}})
+        fix = {"updated_at": ts, "flow": "receivable", "kind": inv.get("kind") or "resident_labor"}
+        await db[inv_c].update_one({"id": iid}, {"$set": fix, "$addToSet": {"resident_ids": r_["id"]}})
+        from .invoice_pc_sync import sync  # noqa: PLC0415
+        res = await sync(db, r_["id"])
+        await db.fin_audit_log.insert_one({"id": new_id(), "action": "invoice_line_assigned", "at": ts, "by": actor(user), "invoice_id": iid, "line_id": lid,
+                                           "resident_id": r_["id"], "pay": pay, "sync": res})
+        return {"assigned": True, "resident": nm, "pay": pay, **res}
+
     @r.post("/{iid}/document", status_code=201)
     async def upload_document(iid: str, file: UploadFile = File(...), user=Depends(get_user)):  # noqa: ARG001
         inv = await get_or_404(db, "invoices", iid, "Invoice")
@@ -266,6 +301,10 @@ def build(db, get_user) -> APIRouter:
     async def approve_invoice(iid: str, user=Depends(get_user)):
         require_super(user, "approve invoices")
         inv = await _require(iid, "submitted")
+        paid_rids = {x["resident_id"] for x in await _lines(iid) if x.get("resident_id") and (x.get("line_pay") or 0) > 0}
+        if missing := [r for r in inv.get("resident_ids") or [] if r not in paid_rids]:
+            nm = {x["id"]: f"{x.get('first_name', '')} {x.get('last_name', '')}".strip() async for x in db[RESIDENTS].find({"id": {"$in": missing}}, {"_id": 0, "id": 1, "first_name": 1, "last_name": 1})}
+            raise HTTPException(status_code=422, detail=f"No pay line for {', '.join(nm.get(r, 'a resident') for r in missing)} · use 'Assign to resident' on the line that is their pay, so their paycheck is created")
         return _view(await _move(inv, "submitted", "approved", {"approved_by": actor(user), "approved_at": now()}))
 
     @r.patch("/{iid}/pay")
