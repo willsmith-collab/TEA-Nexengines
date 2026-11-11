@@ -352,15 +352,23 @@ def build(db, get_user) -> APIRouter:
     async def vendor_rows(f: str, t: str) -> list:
         """New-portal paychecks have no employer-pay ledger row: they show under Paychecks from their own record — Received ones on the
         vendor check date (Money in), Waiting ones on the day they were logged (listed, never counted)."""
-        pcs = await db[C["paychecks"]].find({"status": "verified", "archived": {"$ne": True}, "$or": [{"vendor_status": "waiting"}, {"vendor_check_id": {"$nin": [None, ""]}}]},
+        pcs = await db[C["paychecks"]].find({"status": "verified", "archived": {"$ne": True}, "$or": [{"vendor_status": "waiting"}, {"vendor_check_id": {"$nin": [None, ""]}},
+                                                                                                    {"invoice_id": {"$nin": [None, ""]}}]},
                                             {"_id": 0, "id": 1, "resident_id": 1, "employer": 1, "gross_amount": 1, "vendor_status": 1, "vendor_received_at": 1, "created_at": 1,
-                                             "self_reported_at": 1, "pay_period_start": 1, "pay_period_end": 1}).to_list(20000)
+                                             "self_reported_at": 1, "pay_period_start": 1, "pay_period_end": 1, "invoice_id": 1, "vendor_check_id": 1}).to_list(20000)
+        inv_paid = {i["id"]: _et(i["paid_at"]).isoformat() async for i in db[C["invoices"]].find(
+            {"id": {"$in": list({p["invoice_id"] for p in pcs if p.get("invoice_id")})}, "status": "paid", "paid_at": {"$nin": [None, ""]}}, {"_id": 0, "id": 1, "paid_at": 1})}
         has_pay = set(await T.distinct("reference_id", {"reference_id": {"$in": [p["id"] for p in pcs]}, "bucket": "payroll"})) if pcs else set()
+        from .statements import locked  # noqa: PLC0415
+        stmts = await locked(db)
         out = []
         for p in pcs:
             if p["id"] in has_pay:
                 continue
-            d = (p.get("vendor_received_at") or "")[:10] if p.get("vendor_status") == "received" else received_on(p).isoformat()
+            by_inv = p.get("invoice_id") and not p.get("vendor_check_id") and p.get("vendor_status") != "waiting"
+            if by_inv and (p["invoice_id"] not in inv_paid or in_locked_(stmts, inv_paid[p["invoice_id"]])):
+                continue  # employer hasn't paid the invoice yet (not cash in), or the month's locked statement already counts it
+            d = inv_paid[p["invoice_id"]] if by_inv else (p.get("vendor_received_at") or "")[:10] if p.get("vendor_status") == "received" else received_on(p).isoformat()
             if d and f <= d <= t:
                 out.append({"id": f"pc:{p['id']}", "resident_id": p["resident_id"], "type": "paycheck_received", "bucket": "payroll", "category": "paychecks",
                             "amount": round(p.get("gross_amount") or 0, 2), "direction": "credit", "effective_date": d, "created_at": p["created_at"], "from_vendor": True,
@@ -505,13 +513,23 @@ def build(db, get_user) -> APIRouter:
         org = summarize(await gather(db, ov["date_from"], ov["date_to"]), ov["date_from"], ov["date_to"], _BUDGETS_NONE)
         porg = summarize(await gather(db, pov["date_from"], pov["date_to"]), pov["date_from"], pov["date_to"], _BUDGETS_NONE) if pov else None
         cash, card = await sp.cash_at(db, ov["date_to"]), await card_summary(db)
+
+        async def earned(o):
+            if not o:
+                return None
+            q = {"status": "verified", "archived": {"$ne": True}, "pay_period_end": {"$gte": o["date_from"], "$lte": o["date_to"] + "T23:59:59"}}
+            return _r(sum([p.get("gross_amount") or 0 async for p in db[C["paychecks"]].find(q, {"_id": 0, "gross_amount": 1})]))
+        ov["earned"] = await earned(ov)
+        if pov:
+            pov["earned"] = await earned(pov)
         first = await db[sp.REG].find_one({"archived": {"$ne": True}}, {"_id": 0, "date": 1}, sort=[("date", 1)])
         org_start = (first or {}).get("date")
         notes = ""
         if ai:
             facts = {"period": ov["label"], "previous_period": pov and pov["label"], "org_registers_start": org_start, "org": {k: org[k] for k in ("money_in", "money_out", "net", "income")},
                      "org_expenses": [[c["category"], c["spent"]] for c in org["categories"]][:12], "org_previous": porg and {k: porg[k] for k in ("money_in", "money_out", "net")},
-                     "program": ov["summary"] | {"residents_served": ov.get("residents_active")}, "program_previous": pov and pov["summary"] | {"residents_served": pov.get("residents_active")},
+                     "program": ov["summary"] | {"residents_served": ov.get("residents_active"), "wages_earned_verified_paychecks": ov.get("earned"), "employer_pay_received": ov["summary"]["in"]},
+                     "program_previous": pov and pov["summary"] | {"residents_served": pov.get("residents_active"), "wages_earned_verified_paychecks": pov.get("earned")},
                      "cash_accounts": cash, "ministry_card_owed": card.get("owed")}
             try:
                 notes = await sp.summary_text(facts)

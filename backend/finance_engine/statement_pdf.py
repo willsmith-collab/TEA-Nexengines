@@ -95,7 +95,8 @@ def build(ov: dict, pov: dict | None, org: dict, porg: dict | None, cash: list, 
             table(head, [row3("Organization income", org["money_in"], (porg or {}).get("money_in")),
                          row3("Organization expenses", org["money_out"], (porg or {}).get("money_out")),
                          row3("Organization net", org["net"], (porg or {}).get("net")),
-                         row3("Wages earned by residents (employer pay)", s["in"], ps.get("in")),
+                         row3("Wages earned by residents (verified paychecks, by pay period)", ov.get("earned") or 0, (pov or {}).get("earned")),
+                         row3("Employer pay received for resident labor (cash in)", s["in"], ps.get("in")),
                          row3("Paid out for residents (payouts, rent, program spending)", s["out"], ps.get("out")),
                          row3("Resident funds held in trust (period end)", s.get("held", 0), ps.get("held")),
                          row3("Line of credit owed by residents (period end)", s.get("loans_out", 0), ps.get("loans_out"))]
@@ -142,7 +143,8 @@ def build(ov: dict, pov: dict | None, org: dict, porg: dict | None, cash: list, 
         "Basis: cash basis. Amounts are recorded when money moves; weekly rent and fee charges that have not been paid are shown as resident line of credit, not income.",
         "Resident funds held in trust (savings, rent escrow, cash in hand) belong to residents and are not TEA operating funds.",
         "Organization income and expenses come from TEA's bank, petty cash and Ministry Card registers; transfers between these accounts are not income or expense.",
-        "Program activity comes from TEA's resident ledger, built from verified paychecks and employer invoices.",
+        "Program activity comes from TEA's resident ledger, built from verified paychecks and employer invoices. Wages earned count every verified paycheck in its pay period; "
+        "employer pay received counts only money employers have actually paid (invoices marked paid), so it can trail wages earned until invoices are collected.",
         "This statement is internal and unaudited. Figures may change if late paychecks, invoices or corrections are recorded for the period.",
         "Resident names and personal details are withheld."], 1)]
 

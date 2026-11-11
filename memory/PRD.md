@@ -1486,3 +1486,8 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 ## 2026-06 Financial Statement PDF (banker/investor)
 - GET /api/fin/flow/statement-pdf?month=YYYY-MM|all&week=&ai= (SA). finance_engine/statement_pdf.py: cover, AI exec summary (Claude Sonnet 5.5), key figures vs previous period, statement of activities (spend_report gather on registers), program activity (flow overview categories), cash position (register balance at period end, Ministry Card, trust buckets, LOC), notes. No resident names. UI StatementTile on Finance Report home (flow-statement-pdf).
 - Note: program figures mirror Finance Report overview (Nov 2026 preview shows $0 employer pay in; escrow held $59k) — verify those numbers with user.
+
+## 2026-06 Wage figures fix
+- Cause: flow.vendor_rows only counted paychecks with vendor_check_id/waiting; invoice-generated paychecks (invoice_id, no ledger payroll row) were never "money in". Now counted on invoice paid_at date when invoice status=paid, skipped on locked-statement days (May–Oct locked) and when unpaid. Locked months unchanged (Sep 45,745.99 / Oct 31,188.95). Nov preview 0→3,361.94.
+- Statement PDF: new row Wages earned (verified paychecks by pay_period_end) + Employer pay received (cash in).
+- OPEN: held-in-trust escrow jumps to $59k in Nov from 212 escrow "correction" credits (reference_type paycheck_correction, $32.8k) created in Nov — needs investigation before statement goes to a bank.
