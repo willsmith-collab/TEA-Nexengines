@@ -522,13 +522,22 @@ def build(db, get_user) -> APIRouter:
         ov["earned"] = await earned(ov)
         if pov:
             pov["earned"] = await earned(pov)
+        from .statements import locked as _locked  # noqa: PLC0415
+        lk = await _locked(db)
+
+        def cm_alloc(o):  # PACT Fee paid out of residents' accounts on the old portal (statement 'cm allocation' lines)
+            return _r(sum(x["amount"] for st in lk for x in st["lines"] if not x.get("removed") and "cm allocation" in (x.get("category") or "").lower()
+                          and o["date_from"] <= (x.get("date_moved") or x.get("date_earned") or "") <= o["date_to"]))
+        for o in filter(None, (ov, pov)):
+            o["internal"] = [{**x, "amount": _r(x["amount"] + cm_alloc(o))} if x["key"] == "cm" else x for x in o["internal"]]
         first = await db[sp.REG].find_one({"archived": {"$ne": True}}, {"_id": 0, "date": 1}, sort=[("date", 1)])
         org_start = (first or {}).get("date")
         notes = ""
         if ai:
             facts = {"period": ov["label"], "previous_period": pov and pov["label"], "org_registers_start": org_start, "org": {k: org[k] for k in ("money_in", "money_out", "net", "income")},
                      "org_expenses": [[c["category"], c["spent"]] for c in org["categories"]][:12], "org_previous": porg and {k: porg[k] for k in ("money_in", "money_out", "net")},
-                     "program": ov["summary"] | {"residents_served": ov.get("residents_active"), "wages_earned_verified_paychecks": ov.get("earned"), "employer_pay_received": ov["summary"]["in"]},
+                     "program": ov["summary"] | {"residents_served": ov.get("residents_active"), "wages_earned_verified_paychecks": ov.get("earned"), "employer_pay_received": ov["summary"]["in"],
+                                                 "rent_collected": sp._int(ov, "rent"), "pact_fee_case_management_collected": sp._int(ov, "cm")},
                      "program_previous": pov and pov["summary"] | {"residents_served": pov.get("residents_active"), "wages_earned_verified_paychecks": pov.get("earned")},
                      "cash_accounts": cash, "ministry_card_owed": card.get("owed")}
             try:

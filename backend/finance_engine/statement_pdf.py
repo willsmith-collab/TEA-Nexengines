@@ -34,6 +34,14 @@ async def cash_at(db, end: str) -> list:
     return out
 
 
+def _int(o: dict | None, key: str) -> float | None:
+    return None if o is None else next((x["amount"] for x in o.get("internal") or [] if x["key"] == key), 0.0)
+
+
+def _part(o: dict | None, key: str) -> float | None:
+    return None if o is None else next((x["amount"] for x in (o.get("summary") or {}).get("out_parts") or [] if x["key"] == key), 0.0)
+
+
 def _chg(a: float, b: float) -> str:
     if not b:
         return "—" if not a else "new"
@@ -97,6 +105,10 @@ def build(ov: dict, pov: dict | None, org: dict, porg: dict | None, cash: list, 
                          row3("Organization net", org["net"], (porg or {}).get("net")),
                          row3("Wages earned by residents (verified paychecks, by pay period)", ov.get("earned") or 0, (pov or {}).get("earned")),
                          row3("Employer pay received for resident labor (cash in)", s["in"], ps.get("in")),
+                         row3("Rent collected from residents", _int(ov, "rent"), _int(pov, "rent")),
+                         row3("PACT Fee (case management fee) collected", _int(ov, "cm"), _int(pov, "cm")),
+                         row3("Resident payouts (net wages paid to residents)", _part(ov, "payouts"), _part(pov, "payouts")),
+                         row3("Landlord rent checks paid", _part(ov, "landlord"), _part(pov, "landlord")),
                          row3("Paid out for residents (payouts, rent, program spending)", s["out"], ps.get("out")),
                          row3("Resident funds held in trust (period end)", s.get("held", 0), ps.get("held")),
                          row3("Line of credit owed by residents (period end)", s.get("loans_out", 0), ps.get("loans_out"))]

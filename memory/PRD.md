@@ -1491,3 +1491,6 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 - Cause: flow.vendor_rows only counted paychecks with vendor_check_id/waiting; invoice-generated paychecks (invoice_id, no ledger payroll row) were never "money in". Now counted on invoice paid_at date when invoice status=paid, skipped on locked-statement days (May–Oct locked) and when unpaid. Locked months unchanged (Sep 45,745.99 / Oct 31,188.95). Nov preview 0→3,361.94.
 - Statement PDF: new row Wages earned (verified paychecks by pay_period_end) + Employer pay received (cash in).
 - OPEN: held-in-trust escrow jumps to $59k in Nov from 212 escrow "correction" credits (reference_type paycheck_correction, $32.8k) created in Nov — needs investigation before statement goes to a bank.
+
+## 2026-06 Statement PDF: PACT Fee
+- Key figures now list Rent collected, PACT Fee (case management fee) collected, Resident payouts, Landlord rent checks. PACT = flow internal cm + old-portal locked-statement "cm allocation" lines (not removed). Oct preview: 5,699 + 2,968.75 = 8,667.75. Old portal raw Oct cm retained 10,049 includes 4,350 lines staff REMOVED in statement review.
