@@ -264,6 +264,8 @@ async def apply_moves(db, out, rid: str | None = None, extra: list | None = None
         await ledger_override(db, out, rid)
     from .week_locks import apply_locks  # noqa: PLC0415
     await apply_locks(db, out, rid)  # a super admin's locked week wins over everything
+    from .legacy_mirror import apply_mirror  # noqa: PLC0415
+    await apply_mirror(db, out, rid)  # weeks up to a resident's old-portal switch-over show the old portal exactly
 
 
 async def ledger_loc(db, rid: str | None = None, upto: date | None = None) -> dict:
@@ -516,7 +518,7 @@ async def weeks_for(db, rid: str, upto: date | None = None, sim: dict | None = N
                      "rent_balance": round(br, 2), "cm_balance": round(bc, 2),
                      "loc_owed": round(lo["owed"], 2), "loc_paid": round(lo["paid"], 2), "loc_balance": round(lb, 2),
                      "refs": [r for r in v.get("refs", []) if r["kind"] in ("moved_in", "moved_out")], "fixes": fixes.get(w.isoformat(), []),
-                     "locked": bool(v.get("lock")), "lock": v.get("lock")})
+                     "locked": bool(v.get("lock")), "lock": v.get("lock"), "old_portal": bool((v.get("lock") or {}).get("old_portal"))})
         sw = round(sum(a for d_, a in sav if d_ == w), 2)
         if "savings_week" in lk:  # locked: the typed amount is this week's savings; the difference carries into savings to date
             sav_shift += lk["savings_week"] - sw

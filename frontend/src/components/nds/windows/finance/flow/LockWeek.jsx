@@ -123,7 +123,7 @@ export function UnlockWeek({ rid, w, onDone }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  if (!w.locked) return null;
+  if (!w.locked || w.old_portal) return null;
   const go = async () => {
     setBusy(true);
     try {

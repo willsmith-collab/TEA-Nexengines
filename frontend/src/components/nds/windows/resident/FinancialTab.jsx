@@ -16,10 +16,11 @@ import { BulkBar, RowTools } from "@/components/nds/windows/resident/RowTools";
 import FinancialReviewToggle from "@/components/nds/windows/resident/FinancialReviewToggle";
 import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
 import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
+import OldPortalSync from "@/components/nds/windows/finance/flow/OldPortalSync";
 import { CardTile } from "@/components/nds/windows/resident/ResidentCards";
 import ArrangeBoard from "@/components/nds/ArrangeBoard";
 import { LedgerFilters, EMPTY_LEDGER_FILTERS } from "@/components/nds/windows/finance/LedgerFilters";
-import { ArrowLeft, Banknote, ArrowLeftRight, CalendarRange, Receipt, PiggyBank, ShoppingBag, BookText, Landmark, History, Wallet, Home, Briefcase } from "lucide-react";
+import { ArrowLeft, Banknote, ArrowLeftRight, CalendarRange, Receipt, PiggyBank, ShoppingBag, BookText, Landmark, History, Wallet, Home, Briefcase, FileStack } from "lucide-react";
 
 const Tools = ({ on, kind, row, onChanged, children, sel }) => (on
   ? <RowTools kind={kind} row={row} onChanged={onChanged} checked={sel?.[kind]?.includes(row.id)} onCheck={sel?.toggle(kind)}>{children}</RowTools> : children);
@@ -178,7 +179,8 @@ export default function FinancialTab({ resident, focus }) {
         { params: { view: views.expense }, headers: { Authorization: `Bearer ${localStorage.getItem("nex_token")}` } }).then((r) => r.data).catch(() => ({ expenses: [] })),
       inSession ? Promise.resolve(null) : finApi.get(`/residents/${rid}/ledger`, { page_size: 200, scope: "fees" }).catch(() => null),
       canDefer ? finApi.get(`/flow/dues/${rid}`).catch(() => null) : Promise.resolve(null),
-    ]).then(([b, l, p, s, g, x, f, du]) => setD({ balances: b?.balances || {}, locTotal: b?.line_of_credit_total, boxDetail: b?.box_detail, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x, fees: f, dues: du }));
+      finApi.get(`/legacy-mirror/${rid}`).catch(() => null),
+    ]).then(([b, l, p, s, g, x, f, du, om]) => setD({ oldPortal: om, balances: b?.balances || {}, locTotal: b?.line_of_credit_total, boxDetail: b?.box_detail, ledger: l, paychecks: p.paychecks, requests: s.requests, legacy: g, expenses: x, fees: f, dues: du }));
   }, [resident.id, tick, views, inSession, canDefer, src, lf]);
   if (!d) return <p data-testid="financial-loading" className="text-sm text-nex-muted">Loading…</p>;
   const rows = d.ledger?.items || d.ledger?.rows || d.ledger?.transactions || [];
@@ -198,6 +200,9 @@ export default function FinancialTab({ resident, focus }) {
     staffish && canMove && ["move", "Move money", ArrowLeftRight, "data", "Between buckets, Line of Credit, cash out, resident advances, bills",
       money(d.balances.checking || 0), "cash in hand", false,
       <MoveMoney residentId={resident.id} balances={d.balances} startOpen onCancel={close} onDone={() => { bump(); close(); }} />],
+    d.oldPortal?.allowed && ["oldportal", "Old portal sync", FileStack, "system", "Make the weeks match the old portal's invoice ledger PDF",
+      d.oldPortal.mirror ? "Synced" : "Not synced", d.oldPortal.mirror ? `through ${d.oldPortal.mirror.cutover}` : "upload a PDF to compare", false,
+      <OldPortalSync rid={resident.id} onChanged={bump} />],
     ["paychecks", "Paychecks", Receipt, "financial", "Every paycheck: edit, correct, void or archive",
       String(pcs.length), waiting ? `${waiting} waiting for review` : "all reviewed", waiting > 0,
       <PaycheckList key={`pl-${tick}`} resident={resident} hideId={focus?.paycheckId} onMoney={() => setTick((n) => n + 1)} />],
