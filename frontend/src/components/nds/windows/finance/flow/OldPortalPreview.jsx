@@ -18,6 +18,13 @@ export function OldPortalPreview({ p, totals, match }) {
   return (
     <div className="space-y-4" data-testid="oldportal-preview">
       <p className="text-xs text-nex-silver" data-testid="oldportal-differing">{p.differing} of {p.weeks.length} weeks differ through {p.cutover}. Gold = old portal (what it will become), struck red = new portal now.</p>
+      {p.warnings?.length > 0 && (
+        <div className="border border-red-400/40 bg-red-500/[0.06] rounded-sm p-3 text-xs text-red-200 space-y-1" data-testid="oldportal-warnings">
+          <b>The new portal has pay the old portal doesn't — these weeks would be wiped to $0:</b>
+          {p.warnings.map((w) => <div key={w.week} data-testid={`oldportal-warning-${w.week}`}>Week ending {w.week}{w.invoices.length ? ` · invoice ${w.invoices.filter(Boolean).map((n) => `#${n}`).join(", ")}` : ""}</div>)}
+          <div className="text-nex-muted">If the new portal had already taken over, set the switch-over date to the Friday before the first of these.</div>
+        </div>
+      )}
       <div className="overflow-x-auto border border-white/10 rounded-sm">
         <table className="w-full text-xs">
           <thead className="text-nex-muted font-mono text-[10px] uppercase"><tr><th className="text-left p-1.5">Friday</th>{K.map(([, l]) => <th key={l} className="text-right p-1.5">{l}</th>)}</tr></thead>

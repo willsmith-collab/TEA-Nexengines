@@ -240,6 +240,7 @@ async def plan(db, rid: str, weeks: list, cutover: date) -> dict:
                      "new": {**b, "loc_owed": n.get("loc_owed", 0.0), "invoices": [i.get("number") for i in n.get("invoices") or []]},
                      "differs": any(abs((a[k] or 0) - (b[k] or 0)) >= 0.005 for k in a)})
     return {"cutover": cutover.isoformat(), "weeks": diff, "steps": steps, "differing": sum(1 for d in diff if d["differs"]),
+            "warnings": [{"week": d["week"], "invoices": d["new"]["invoices"]} for d in diff if not d["old"]["gross"] and (d["new"]["gross"] or d["new"]["invoices"])],
             "counts": {k: sum(1 for s in steps if s["action"] == k) for k in ("match", "create", "void", "retire", "leave", "unfix")},
             "line_of_credit_now": bal.get("line_of_credit"), "balances_now": {b: bal.get(b, 0.0) for b in proj}, "balances_after": {b: round(v, 2) for b, v in proj.items()}}
 

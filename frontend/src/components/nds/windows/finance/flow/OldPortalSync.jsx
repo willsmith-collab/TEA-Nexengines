@@ -48,7 +48,7 @@ export default function OldPortalSync({ rid, onChanged }) {
     setBusy(true);
     try {
       const d = await finApi.upload(`/legacy-mirror/${rid}/parse`, f);
-      setDoc(d); setWeeks(d.weeks); setCut(d.weeks[d.weeks.length - 1]?.week || "");
+      setDoc(d); setWeeks(d.weeks); setCut([...d.weeks].reverse().find((w) => w.gross > 0)?.week || d.weeks[d.weeks.length - 1]?.week || "");
       if (!d.name_matches) toast.warning(`This PDF is for ${d.resident_name} — check it's the right resident`);
     } catch (e) { toast.error(finErr(e)); }
     setBusy(false);
