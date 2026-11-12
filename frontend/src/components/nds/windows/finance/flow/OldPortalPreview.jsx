@@ -13,7 +13,8 @@ const Cell = ({ a, b }) => (
 );
 
 /** Old portal (top) vs new portal now (struck through) per Friday, then every paycheck / ledger step the sync will take. */
-export function OldPortalPreview({ p, totals }) {
+export function OldPortalPreview({ p, totals, match }) {
+  const after = (k) => (match && totals && k === "checking" ? totals["RES CASH"] ?? p.balances_after[k] : match && totals && k === "savings" ? totals["SAVINGS BUCKET"] ?? p.balances_after[k] : p.balances_after[k]);
   return (
     <div className="space-y-4" data-testid="oldportal-preview">
       <p className="text-xs text-nex-silver" data-testid="oldportal-differing">{p.differing} of {p.weeks.length} weeks differ through {p.cutover}. Gold = old portal (what it will become), struck red = new portal now.</p>
@@ -40,7 +41,7 @@ export function OldPortalPreview({ p, totals }) {
         {BAL.map(([k, l]) => (
           <div key={k} className="border border-white/10 rounded-sm p-2 text-xs">
             <div className="text-nex-muted">{l}</div>
-            <div className="font-mono text-nex-silver">{money(p.balances_now[k])} → <span className="text-nex-gold">{money(p.balances_after[k])}</span></div>
+            <div className="font-mono text-nex-silver">{money(p.balances_now[k])} → <span className="text-nex-gold">{money(after(k))}</span></div>
           </div>))}
       </div>
       {totals && <p className="text-[11px] text-nex-muted" data-testid="oldportal-old-totals">Old portal totals{totals.generated ? ` (as of ${totals.generated})` : ""}: Cash {money(totals["RES CASH"] || 0)} · Savings {money(totals["SAVINGS BUCKET"] || 0)} · Loan accrual {money(totals["LOAN ACCRUAL"] || 0)}. Line of Credit now {money(p.line_of_credit_now || 0)} — it is recalculated from the old weeks after the sync.</p>}

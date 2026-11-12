@@ -211,22 +211,22 @@ async def plan(db, rid: str, weeks: list, cutover: date) -> dict:
                                               "void_of": None, "excluded_from_balance": {"$ne": True}}, {"_id": 0}).sort("created_at", 1).to_list(2000)
     for t in fixes:
         steps.append({"action": "unfix", "txn_id": t["id"], "week": t["dues_week"], "bucket": t["bucket"], "amount": t["amount"], "direction": t["direction"], "why": (t.get("description") or "")[:120]})
-    from .common import derive_balances  # noqa: PLC0415
-    bal = await derive_balances(rid, db)
+    from .box_truth import paycheck_boxes  # noqa: PLC0415
+    bal = await paycheck_boxes(db, rid)  # same numbers as the resident's balance tiles
     proj = {b: bal.get(b, 0.0) for b in ("checking", "savings", "escrow", "program_fee")}
+    sk = {"checking": "checking", "savings": "savings", "escrow": "rent", "program_fee": "case_management"}
     for s in steps:
         if s["action"] == "match":
-            for b, v in s["delta"].items():
-                proj[b] = proj.get(b, 0.0) + v
+            sp = (await db[C["paychecks"]].find_one({"id": s["paycheck_id"]}, {"_id": 0, "split": 1}) or {}).get("split") or {}
+            for b in proj:
+                proj[b] += s["target"][b] - (sp.get(sk[b]) or 0) + (-(sp.get("tithe") or 0) if b == "checking" else 0)
         elif s["action"] == "create":
             for b in proj:
                 proj[b] += s["target"].get(b, 0.0)
         elif s["action"] == "void":
-            for b, v in _net(await _rows(db, {"id": s["paycheck_id"], "resident_id": rid, **(await db[C["paychecks"]].find_one({"id": s["paycheck_id"]}, {"_id": 0, "ledger_txn_ids": 1, "correction_txn_ids": 1}) or {})})).items():
-                if b in proj:
-                    proj[b] -= v
-        elif s["action"] == "unfix" and s["bucket"] in proj:
-            proj[s["bucket"]] -= s["amount"] if s["direction"] == "credit" else -s["amount"]
+            sp = (await db[C["paychecks"]].find_one({"id": s["paycheck_id"]}, {"_id": 0, "split": 1}) or {}).get("split") or {}
+            for b in proj:
+                proj[b] -= sp.get(sk[b]) or 0
     board = await weeks_for(db, rid)
     now_w = {w["week_ending"]: w for w in board["weeks_detail"]}
     oldw = {w["week"]: w for w in old}
@@ -241,7 +241,7 @@ async def plan(db, rid: str, weeks: list, cutover: date) -> dict:
                      "differs": any(abs((a[k] or 0) - (b[k] or 0)) >= 0.005 for k in a)})
     return {"cutover": cutover.isoformat(), "weeks": diff, "steps": steps, "differing": sum(1 for d in diff if d["differs"]),
             "counts": {k: sum(1 for s in steps if s["action"] == k) for k in ("match", "create", "void", "retire", "leave", "unfix")},
-            "line_of_credit_now": board.get("line_of_credit"), "balances_now": {b: bal.get(b, 0.0) for b in proj}, "balances_after": {b: round(v, 2) for b, v in proj.items()}}
+            "line_of_credit_now": bal.get("line_of_credit"), "balances_now": {b: bal.get(b, 0.0) for b in proj}, "balances_after": {b: round(v, 2) for b, v in proj.items()}}
 
 
 # ---------- apply / undo ----------
@@ -313,15 +313,15 @@ async def apply(db, user: dict, rid: str, weeks: list, cutover: date, note: str,
                         reason=tag, original_txn_id=t["id"], void_of=t["id"], created_at=t["created_at"], dues_week=t.get("dues_week"), mirror_id=mid)
             await db[C["transactions"]].update_one({"id": t["id"]}, {"$set": {"voided": True, "voided_by_txn": posted[-1]}})
     if match_totals:
-        from .common import derive_balances  # noqa: PLC0415
-        bal = await derive_balances(rid, db)
+        from .box_truth import paycheck_boxes  # noqa: PLC0415
+        bal = await paycheck_boxes(db, rid)
         last = max((w["week"] for w in weeks if date.fromisoformat(w["week"]) <= cutover), default=cutover.isoformat())
-        for b, k in (("checking", "RES CASH"), ("savings", "SAVINGS BUCKET")):
+        for b, k, ty in (("checking", "RES CASH", "withdrawal"), ("savings", "SAVINGS BUCKET", "savings_withdrawal")):
             want = (header.get("totals") or {}).get(k)
             d = round((want or 0) - bal.get(b, 0.0), 2) if want is not None else 0
-            if abs(d) >= 0.005:
-                await _post(db, user, posted, resident_id=rid, type="correction", bucket=b, amount=abs(d), direction="credit" if d > 0 else "debit",
-                            description=f"Old portal sync · {'Cash in Hand' if b == 'checking' else 'Savings'} set to the old portal's ${want:,.2f}"[:300],
+            if abs(d) >= 0.005:  # what the old portal paid out (or put in) that the new portal never got
+                await _post(db, user, posted, resident_id=rid, type=ty, bucket=b, amount=abs(d), direction="credit" if d > 0 else "debit",
+                            description=f"Old portal sync · {'Cash in Hand' if b == 'checking' else 'Savings'} {'withdrawals' if d < 0 else 'deposits'} on the old portal · set to ${want:,.2f}"[:300],
                             reference_type="legacy_mirror", reason=tag, created_at=arrived_at(date.fromisoformat(last)), mirror_id=mid)
     keep = {w["week"]: {k: w[k] for k in ("gross", "cm", "rent", "savings", "cash", "pending", "status", "invoices")} for w in weeks if date.fromisoformat(w["week"]) <= cutover}
     await db[COLL].insert_one({"id": mid, "resident_id": rid, "active": True, "cutover": cutover.isoformat(), "filename": filename, "header": header, "weeks": keep, "note": note,
@@ -353,8 +353,10 @@ async def undo(db, user: dict, rid: str, note: str) -> dict:
         st = {k: v for k, v in c["prev"].items() if v is not None}
         un = {k: "" for k, v in c["prev"].items() if v is None}
         await pcc.update_one({"id": c["id"]}, {"$set": st, "$unset": {**un, "legacy_mirror_id": ""}, "$push": {"history": history_entry(user, "verified", "verified", why)}})
-    for pid in m["created_pcs"]:
-        await pcc.update_one({"id": pid}, {"$set": {"status": "voided", "voided_by": who, "voided_at": ts}, "$push": {"history": history_entry(user, "verified", "voided", why)}})
+    if m["created_pcs"]:  # paychecks the sync itself logged (their lines are already gone)
+        await db.fin_audit_log.insert_one({"id": new_id(), "action": "legacy_mirror_paychecks_removed", "by": who, "at": ts, "resident_id": rid, "mirror_id": m["id"],
+                                           "paychecks": await pcc.find({"id": {"$in": m["created_pcs"]}}, {"_id": 0}).to_list(500)})
+        await pcc.delete_many({"id": {"$in": m["created_pcs"]}, "legacy_mirror_id": m["id"]})
     await db[COLL].update_one({"id": m["id"]}, {"$set": {"active": False, "undone_by": who, "undone_at": ts, "undo_note": note}})
     from .row_admin import rebuild_balances  # noqa: PLC0415
     await rebuild_balances(db, rid)

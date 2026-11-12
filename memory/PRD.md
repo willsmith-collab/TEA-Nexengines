@@ -1497,3 +1497,11 @@ The platform has been fully rebranded from **NEX / NexEngines** to **The Exchang
 
 ## 2026-06 Trust funds fix (statement PDF)
 - Cause: 2026-11-05 "System · rent share repair" posted 212 escrow correction credits ($32.8k) backfilling missing rent splits of May–Oct paychecks; raw escrow bucket (credits − weekly assessments) never matches cash held. Statement now: held = savings bucket + (all rent withheld to date − all landlord checks to date) via month_cats(2000-01-01, t); cash in hand excluded. Nov preview 64,259 → 19,971; Oct 21,043. Finance Report card itself still shows raw buckets.
+
+
+## 2026-06 Old Portal Sync (per resident, SA + PMC)
+- finance_engine/legacy_mirror.py · /api/fin/legacy-mirror/{rid}: GET status, POST parse (old-portal "Invoice-Driven Ledger" PDF, pypdf deterministic parser), POST preview {weeks, cutover}, POST apply {weeks, cutover, note, header, match_totals}, POST undo {note}. Collection fin_legacy_mirrors (one active per resident).
+- Apply (weeks <= switch-over date): matched paychecks get for_week = old Friday + old split (+ ledger correction rows, reference_type legacy_mirror); missing ones logged (source_info.kind old_portal); unlinked extras voided; auto-superseded dupes closed; staff week fixes (dues_week_adjust/dues_week_bucket) counter-booked; optional Cash/Savings set to old totals via withdrawal / savings_withdrawal rows; LOC re-synced. Board overlay: dues.apply_moves -> apply_mirror (after locks) shows old figures; rows flagged old_portal.
+- Undo: deletes only the sync's own posted rows + created paychecks (copied to fin_audit_log), restores paycheck fields/statuses. Verified exact round-trip.
+- UI: Financial tab card "Old portal sync" (OldPortalSync/Grid/Preview.jsx). Robert Smith tested in preview and left UNDONE for the user. Sample PDF /app/memory/samples/robert_old_portal.pdf.
+- Note: balance tiles (box_truth.paycheck_boxes), board LOC and ledger loan are 3 different LOC numbers (pre-existing).

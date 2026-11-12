@@ -1,0 +1,46 @@
+{
+  "summary": "Tested the Old portal sync (legacy mirror) on Robert Jefferson Smith Jr., backend and UI. Backend: 13/14 pytest pass. Status, parse, preview, apply, 409 guards, 422 validation and undo all work. The preview counts are exactly {match:14, create:1, void:0, retire:2, leave:1, unfix:19}. After apply, every week up to 2026-10-31 on the dues board equals the PDF and has old_portal:true (07-24 803.75/175/125/303.75/200; 10-16 rent_pending 175, cm_pending 125, cash 100.38). Undo restores every bucket and every dues-board week exactly. One test FAILS: after apply with match_totals, GET /api/fin/residents/{rid}/balances shows checking 2908.07 and savings 2540.55, not the old portal's 2706.57 and 1238.93. The ledger (derive_balances) does reach 2706.57 / 1238.93, but the balances endpoint and the Financial tab tiles use paycheck_boxes, which ignores the sync's correction rows. UI as SA, desktop: upload, grid (18 rows), switch-over date, compare, preview (18 diff rows, steps, balances), note gating, apply (toast, applied card, 'Synced' stat), 17 'Old portal' chips on the weeks board, then undo (short note disables the button; toast; back to the upload state) all work. At 390px there is no page overflow and the grid scrolls inside its box. Robert is left UNDONE: no active mirror, balances back to checking 2521.88 / savings 2424.68 / LOC 731.62.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/fin/legacy-mirror/{rid}/apply (match_totals=true) + GET /api/fin/residents/{rid}/balances", "issue": "The 'set Cash in Hand and Savings to the old portal's totals' step has no visible effect. Apply posts type='correction', reference_type='legacy_mirror' rows sized against derive_balances (the ledger). The balances endpoint and the Financial tab tiles take checking/savings/escrow/program_fee/loan from box_truth.paycheck_boxes. That function only counts paycheck splits plus withdrawal/savings_withdrawal/loan/staff_money_move rows, so it ignores these corrections. Result after apply: shown 2908.07 / 2540.55; ledger 2706.57 / 1238.93; old PDF 2706.57 / 1238.93.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /preview", "issue": "balances_now/balances_after come from derive_balances (ledger), so the preview shows Cash in Hand -$238.24 → $2,908.07 while the tiles above show $2,521.88. balances_after also ignores match_totals: it shows $2,908.07 next to a checkbox promising $2,706.57. Use the same source as the tiles (paycheck_boxes) and add the match_totals effect."},
+      {"endpoint": "apply response / dues board vs balances", "issue": "There are 3 different Line of Credit numbers after apply. The toast and the weeks card show $1,011.62 (board). The LOC tile, the /balances line_of_credit_total and the 'Balance' line on each week card show $411.62. The ledger loan is -1011.62. The preview says 'Line of Credit now $3,324.54' (board) while the tile says $731.62."},
+      {"endpoint": "POST /undo", "issue": "The paychecks the sync created (source_info.kind old_portal) are only set to voided and keep legacy_mirror_id. Every apply/undo cycle leaves another voided 'Old portal ledger' paycheck on the resident (Robert now has 2). Consider hard-deleting them, as is already done for the txns."},
+      {"endpoint": "POST /undo (void steps)", "issue": "Not exercised (void=0 for Robert). Apply calls cash_ledger.on_paycheck_voided for 'void' steps, but undo never reverses that side effect. Check it with a resident that has a void step."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FinancialTab balance tiles after apply", "issue": "In the screenshot taken right after the success toast, the tiles still showed the pre-apply values ($2,521.88 / $731.62). They were correct after a reload, and after undo they refreshed. This is probably refetch timing; low priority.", "selector": "[data-testid=financial-balance-checking-value]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Apply with 'Also set Cash in Hand and Savings to old portal totals'", "issue": "The tiles show $2,908.07 / $2,540.55, not the promised $2,706.57 / $1,238.93 (see backend critical).", "affected_selectors": ["oldportal-match-totals", "financial-balance-checking-value", "financial-balance-savings-value"]}
+    ],
+    "design_issues": [
+      {"screen": "Old portal sync at 390px", "issues": ["The floating 'Ally OS' button covers the right edge of the note textarea and grid inputs (minor)", "The grid needs horizontal scroll inside its box on mobile (acceptable)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_legacy_mirror_oldportal_iter334.py", "/app/test_reports/pytest/legacy_mirror_iter334.xml"],
+  "action_items": [
+    "Make match_totals change what the user sees. Either post the Cash/Savings adjustments as rows paycheck_boxes counts (e.g. type withdrawal on checking / savings_withdrawal on savings, debit when lowering), or teach paycheck_boxes to count reference_type='legacy_mirror' rows. Size the delta against paycheck_boxes, not derive_balances.",
+    "Compute preview balances_now/after from the same source as the Financial tab tiles, and include the match_totals effect.",
+    "Reconcile the Line of Credit: board 1011.62 vs paycheck_boxes 411.62 after the sync; pre-sync preview $3,324.54 vs tile $731.62.",
+    "Optional: on undo, hard-delete the paychecks the sync created; check that the on_paycheck_voided side effects are reversed on undo."
+  ],
+  "critical_code_review_comments": [
+    "legacy_mirror.apply: the match_totals delta uses derive_balances, but the user-facing balances come from box_truth.paycheck_boxes. These are two different truths.",
+    "legacy_mirror.undo: it does not undo cash_ledger.on_paycheck_voided for 'void' steps.",
+    "legacy_mirror.undo: created paychecks stay as voided records with legacy_mirror_id (clutter on repeated syncs).",
+    "OldPortalGrid edits store string values (e.target.value). The backend _clean casts them with float, so it works, but a non-numeric entry like '-' would 500 at float().",
+    "The undo endpoint does not call _res(rid); a bad rid returns 404 'No old-portal sync' (fine)."
+  ],
+  "updated_files": ["/app/backend/tests/test_legacy_mirror_oldportal_iter334.py"],
+  "success_rate": {"backend": "93% (13/14)", "frontend": "95%"},
+  "seed_data_creation": "A temporary plain staff user (test-comm-staff-0001 / test.commstaff@theexchangealliance.org, PIN 975310) was created through /tmp/mk.py for the 403 test and deleted afterwards. Robert was applied and undone twice (API + UI). That left 2 fin_legacy_mirrors docs (both active:false), 2 voided old-portal paychecks and fin_audit_log entries. No active mirror; balances are original.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python3 /tmp/mk.py make (recreate the script if missing: it upserts users id test-comm-staff-0001, role staff, staff_permissions [], bcrypt pin 975310) && REACT_APP_BACKEND_URL=... pytest tests/test_legacy_mirror_oldportal_iter334.py -n 0 -s ; python3 /tmp/mk.py rm. The suite applies and then undoes (a safety-undo fixture runs on failure). UI path: set localStorage nex_token, open /admin/w/campus_residents, search Robert, click campus-resident-row-<rid>, then resident-card-financial, then financial-card-oldportal. Pre-sync /balances: checking 2521.88, savings 2424.68, loan -731.62, escrow 2843.38, program_fee 2125. Ledger pre-sync: -238.24 / 631.87 / -3324.54 / 525 / 1875. Always leave Robert undone.",
+  "rca of the issue": "Two balance engines exist. common.derive_balances folds every fin_transactions row. box_truth.paycheck_boxes (used by GET /residents/{rid}/balances and the tiles) rebuilds checking/savings from paycheck splits plus only withdrawal/savings_withdrawal/loan/staff_money_move transfer rows. The sync's match_totals rows are type 'correction' / reference_type 'legacy_mirror', so paycheck_boxes skips them. Reproduce: apply with match_totals=true and GET balances: checking 2908.07, not 2706.57. Ledger sum = 2706.57."
+}

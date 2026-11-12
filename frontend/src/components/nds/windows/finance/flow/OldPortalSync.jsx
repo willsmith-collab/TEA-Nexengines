@@ -78,7 +78,7 @@ export default function OldPortalSync({ rid, onChanged }) {
         <button type="button" disabled={busy || !cut} onClick={compare} data-testid="oldportal-compare" className={btnGold}>{busy && !p ? "Comparing…" : "Compare with the new portal"}</button>
       </>}
       {p && <>
-        <OldPortalPreview p={p} totals={doc.totals} />
+        <OldPortalPreview p={p} totals={doc.totals} match={match} />
         <label className="flex items-center gap-2 text-xs text-nex-silver"><input type="checkbox" checked={match} onChange={(e) => setMatch(e.target.checked)} data-testid="oldportal-match-totals" />
           Also set Cash in Hand and Savings to the old portal's totals ({money(doc.totals["RES CASH"] || 0)} / {money(doc.totals["SAVINGS BUCKET"] || 0)}) — covers withdrawals the new portal never got</label>
         <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (required) — e.g. Mirror old portal through switch-over" data-testid="oldportal-note" className={`${field} w-full min-h-[50px] text-xs`} />
