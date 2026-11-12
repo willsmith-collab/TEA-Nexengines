@@ -50,6 +50,9 @@ async def plan(db, rid: str | None = None) -> list:
         w = work_week(p)
         if w and p.get("supersede_override") != "keep" and not (p.get("waterfall") or {}).get("order_skipped"):  # out-of-order path never supersedes
             groups[(p["resident_id"], w.isoformat())].append(p)
+    from .legacy_mirror import frozen  # noqa: PLC0415
+    fz = await frozen(db, rid)
+    groups = {k: v for k, v in groups.items() if not (k[0] in fz and k[1] <= fz[k[0]])}  # weeks under an old-portal sync are the old portal's
     out = []
     pins = {x["resident_id"] async for x in db["fin_pay_source_pins"].find({"mode": "self_logs", **({"resident_id": rid} if rid else {})}, {"_id": 0, "resident_id": 1})}
     for (r, week), pcs in groups.items():
@@ -101,8 +104,13 @@ async def apply(db, rid: str | None = None, run_id: str | None = None) -> dict:
     want = await plan(db, rid)
     keep_out = {lo["id"] for _, losers, _ in want for lo in losers}
     restored = 0
+    from .legacy_mirror import frozen  # noqa: PLC0415
+    fz = await frozen(db, rid)
     q = {"superseded.auto": True, "archived": True, **({"resident_id": rid} if rid else {})}
     async for p in db[C["paychecks"]].find(q, {"_id": 0, "history": 0}):
+        w = work_week(p)
+        if p["resident_id"] in fz and w and w.isoformat() <= fz[p["resident_id"]]:
+            continue
         if p["id"] not in keep_out:
             await _restore(db, p)
             await db[C["paychecks"]].update_one({"id": p["id"]}, {"$set": {"archived": False, "superseded.auto": False, "superseded.restored_at": now()}})

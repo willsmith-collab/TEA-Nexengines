@@ -109,6 +109,11 @@ def _need(user: dict) -> None:
         raise HTTPException(status_code=403, detail="Only a super admin or PMC can sync a resident with the old portal")
 
 
+async def frozen(db, rid: Optional[str] = None) -> dict:
+    """resident -> switch-over date for active syncs; the duplicate-paycheck checker leaves those weeks alone."""
+    return {m["resident_id"]: m["cutover"] async for m in db[COLL].find({**({"resident_id": rid} if rid else {}), "active": True}, {"_id": 0, "resident_id": 1, "cutover": 1})}
+
+
 # ---------- board overlay ----------
 
 async def apply_mirror(db, out: dict, rid: Optional[str] = None) -> None:
@@ -326,7 +331,7 @@ async def apply(db, user: dict, rid: str, weeks: list, cutover: date, note: str,
                             reference_type="legacy_mirror", reason=tag, created_at=arrived_at(date.fromisoformat(last)), mirror_id=mid)
     keep = {w["week"]: {k: w[k] for k in ("gross", "cm", "rent", "savings", "cash", "pending", "status", "invoices")} for w in weeks if date.fromisoformat(w["week"]) <= cutover}
     await db[COLL].insert_one({"id": mid, "resident_id": rid, "active": True, "cutover": cutover.isoformat(), "filename": filename, "header": header, "weeks": keep, "note": note,
-                               "by": who, "at": ts, "posted_txn_ids": posted, "voided_pcs": voided, "changed_pcs": changed, "created_pcs": created, "counts": p["counts"]})
+                               "by": who, "at": ts, "match_totals": match_totals, "posted_txn_ids": posted, "voided_pcs": voided, "changed_pcs": changed, "created_pcs": created, "counts": p["counts"]})
     from .row_admin import rebuild_balances  # noqa: PLC0415
     await rebuild_balances(db, rid)
     from .dues import weeks_for  # noqa: PLC0415
@@ -358,6 +363,12 @@ async def undo(db, user: dict, rid: str, note: str) -> dict:
         await db.fin_audit_log.insert_one({"id": new_id(), "action": "legacy_mirror_paychecks_removed", "by": who, "at": ts, "resident_id": rid, "mirror_id": m["id"],
                                            "paychecks": await pcc.find({"id": {"$in": m["created_pcs"]}}, {"_id": 0}).to_list(500)})
         await pcc.delete_many({"id": {"$in": m["created_pcs"]}, "legacy_mirror_id": m["id"]})
+    from .pc_truth import _hide  # noqa: PLC0415
+    async for p in pcc.find({"resident_id": rid, "superseded.restored_at": {"$gte": m["at"]}, "archived": False, "status": "verified"}, {"_id": 0, "history": 0}):
+        # set-aside duplicates the checker brought back while this sync was on go back aside
+        h = await _hide(db, p, {"id": p["superseded"].get("by")})
+        await pcc.update_one({"id": p["id"]}, {"$set": {"archived": True, "superseded.auto": True, "superseded.hidden_rows": h["hidden_rows"], "superseded.hidden_net": h["hidden_net"]},
+                                               "$unset": {"superseded.restored_at": ""}, "$push": {"history": history_entry(user, "verified", "verified", f"Set aside again as a duplicate · {why}")}})
     await db[COLL].update_one({"id": m["id"]}, {"$set": {"active": False, "undone_by": who, "undone_at": ts, "undo_note": note}})
     from .row_admin import rebuild_balances  # noqa: PLC0415
     await rebuild_balances(db, rid)
@@ -381,6 +392,10 @@ class ApplyIn(PlanIn):
 
 class UndoIn(BaseModel):
     note: str
+
+
+class CutIn(UndoIn):
+    cutover: str
 
 
 def _cut(s: str) -> date:
@@ -426,7 +441,9 @@ def build(db, get_user) -> APIRouter:
     async def status(rid: str, user=Depends(get_user)):
         _need(user)
         await _res(rid)
-        m = await db[COLL].find_one({"resident_id": rid, "active": True}, {"_id": 0, "weeks": 0, "posted_txn_ids": 0})
+        m = await db[COLL].find_one({"resident_id": rid, "active": True}, {"_id": 0, "posted_txn_ids": 0})
+        if m:
+            m["last_pay_week"] = max((k for k, v in m.pop("weeks").items() if v.get("gross")), default=None)
         hist = await db[COLL].find({"resident_id": rid}, {"_id": 0, "id": 1, "active": 1, "at": 1, "by": 1, "cutover": 1, "filename": 1, "undone_at": 1, "counts": 1}).sort("at", -1).to_list(20)
         return {"allowed": True, "mirror": m, "history": hist}
 
@@ -460,6 +477,24 @@ def build(db, get_user) -> APIRouter:
         if await db[COLL].find_one({"resident_id": rid, "active": True}, {"_id": 1}):
             raise HTTPException(status_code=409, detail="An old-portal sync is already applied to this resident — undo it first, then sync again")
         return await apply(db, user, rid, _clean(body.weeks), _cut(body.cutover), note, body.filename, body.header, body.match_totals)
+
+    @r.post("/{rid}/cutover")
+    async def move_cutover(rid: str, body: CutIn, user=Depends(get_user)):
+        """Re-run the active sync with a new switch-over date from the weeks it already holds — no re-upload."""
+        _need(user)
+        note = _letters(body.note)
+        m = await db[COLL].find_one({"resident_id": rid, "active": True}, {"_id": 0})
+        if not m:
+            raise HTTPException(status_code=404, detail="No old-portal sync is applied to this resident")
+        cut = _cut(body.cutover)
+        if cut.isoformat() > m["cutover"]:
+            raise HTTPException(status_code=422, detail=f"This sync only reaches {m['cutover']} — pick that date or earlier (undo and re-upload to go later)")
+        weeks = _clean([{"week": k, **v} for k, v in m["weeks"].items()])
+        mt = m.get("match_totals")
+        if mt is None:
+            mt = bool(await db[C["transactions"]].find_one({"id": {"$in": m["posted_txn_ids"]}, "type": {"$in": ["withdrawal", "savings_withdrawal"]}}, {"_id": 1}))
+        await undo(db, user, rid, f"Switch-over moved to {cut} · {note}")
+        return await apply(db, user, rid, weeks, cut, note, m.get("filename") or "", m.get("header") or {}, mt)
 
     @r.post("/{rid}/undo")
     async def do_undo(rid: str, body: UndoIn, user=Depends(get_user)):

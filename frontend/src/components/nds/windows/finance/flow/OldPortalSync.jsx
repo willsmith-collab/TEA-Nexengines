@@ -10,7 +10,13 @@ const ok = (s) => (s || "").replace(/[^A-Za-z]/g, "").length >= 5;
 
 function Applied({ m, rid, onDone }) {
   const [note, setNote] = useState("");
+  const [cut, setCut] = useState(m.last_pay_week && m.last_pay_week < m.cutover ? m.last_pay_week : m.cutover);
   const [busy, setBusy] = useState(false);
+  const move = async () => {
+    setBusy(true);
+    try { await finApi.post(`/legacy-mirror/${rid}/cutover`, { cutover: cut, note }); toast.success(`Old portal now ends ${cut} · later weeks show the new portal`); onDone(); } catch (e) { toast.error(finErr(e)); }
+    setBusy(false);
+  };
   const undo = async () => {
     setBusy(true);
     try { await finApi.post(`/legacy-mirror/${rid}/undo`, { note }); toast.success("Old-portal sync undone"); onDone(); } catch (e) { toast.error(finErr(e)); }
@@ -20,8 +26,14 @@ function Applied({ m, rid, onDone }) {
     <div className="space-y-3 border border-nex-gold/30 rounded-sm p-4" data-testid="oldportal-applied">
       <p className="text-sm text-nex-silver">Weeks through <b>{m.cutover}</b> mirror the old portal ({m.filename || "ledger PDF"}).</p>
       <p className="text-xs text-nex-muted">Synced by {m.by?.name || m.by?.email} · {when(m.at)} · {Object.entries(m.counts || {}).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(" · ")}</p>
-      <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Why undo (required)" data-testid="oldportal-undo-note" className={`${field} w-full min-h-[50px] text-xs`} />
-      <button type="button" disabled={busy || !ok(note)} onClick={undo} data-testid="oldportal-undo" className={btnRed}><Undo2 className="h-3 w-3 inline mr-1" />{busy ? "Undoing…" : "Undo this sync"}</button>
+      {m.last_pay_week && m.last_pay_week < m.cutover && <p className="text-xs text-amber-200" data-testid="oldportal-trailing">The old portal has no pay after {m.last_pay_week} — weeks after that are showing $0 over the new portal's paychecks. Move the switch-over to {m.last_pay_week}.</p>}
+      <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (required)" data-testid="oldportal-undo-note" className={`${field} w-full min-h-[50px] text-xs`} />
+      <div className="flex flex-wrap items-center gap-2">
+        <input type="date" value={cut} max={m.cutover} onChange={(e) => setCut(e.target.value)} data-testid="oldportal-new-cutover" className={`${field} py-1 text-xs`} />
+        <button type="button" disabled={busy || !ok(note) || !cut || cut === m.cutover} onClick={move} data-testid="oldportal-move-cutover" className={btnGold}>{busy ? "Working…" : "Change switch-over date"}</button>
+        <button type="button" disabled={busy || !ok(note)} onClick={undo} data-testid="oldportal-undo" className={btnRed}><Undo2 className="h-3 w-3 inline mr-1" />{busy ? "Undoing…" : "Undo this sync"}</button>
+      </div>
+      <p className="text-[11px] text-nex-muted">Changing the date keeps the old-portal weeks you already loaded — no re-upload. Weeks after the new date go back to the new portal.</p>
     </div>
   );
 }
