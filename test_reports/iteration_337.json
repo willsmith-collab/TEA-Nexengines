@@ -1,0 +1,42 @@
+{
+  "summary": "Tested the Financial Admin role and card (cap_fin_20) end to end, backend and UI. Backend: GET /api/fin/fin-admin returns 12 Fridays. Each week has paid, unpaid, due, full, partial, earned, potential, missed and payout, and the math holds every week (earns = 15*min(paid+pending,125)/125, earned = sum of earns, potential = 15*due, missed = potential - earned, no TEST residents). n=2 works, n=99 gives 422, no auth gives 401/403, and plain staff get 403. Pay to petty or bank posts a negative fin_cash_register row (kind fin_admin_pay) to acct-petty-cash-clearing or acct-tea-first-reliance-1403. A second pay gives 409. Unpay with a short note gives 422; a valid unpay posts a +amount fin_admin_pay_reversal and sets voided; a second unpay gives 404. A bad week gives 422 and a bad account gives 422. The role is seeded: Financial Admin with ['financial_admin'] and ['cap_fin_20']. CRITICAL BUG FOUND AND FIXED: a staff user holding only the Financial Admin role got 403 'You don't have access to this card'. Root cause: card_access.ROUTES had no rule for /api/fin/fin-admin, so it fell through to the general ^/api/fin/ rule, which needs FIN_ALL cards (cap_fin_01..18 etc.), and cap_fin_20 is not in that list. I added a specific rule. After the fix, the role holder gets 200, can_pay=false, staff_permissions include financial_admin, visible_cards=['cap_fin_20'], and pay/unpay give 403. UI (SA): Finance Engine tab > Financial Admin card > POP opens the fin-admin window, and /admin/w/fin_admin also works. Tiles, both lists, the week select (12 options) and history row clicks (they switch the week) all work. Pay from Petty Cash shows fin-admin-paid, the Paid out tile, '· paid' in the select and the amount in the history row. Undo stays disabled until the note has 5 letters, then returns to the pay box. As the role holder, the UI shows only the cap_fin_20 card, a read-only banner, 'Not paid out yet' and no pay box. At 390px there is no horizontal overflow, but there is one layout bug (below). All test data removed; bank balances unchanged (1403 $2800.69, petty $803.98).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/fin/fin-admin (card gate)", "issue": "FIXED by testing agent: staff holding only the Financial Admin role got 403 from card_access.enforce because /api/fin/fin-admin matched the general ^/api/fin/ rule (FIN_ALL, which has no cap_fin_20). Added _r(r\"^/api/fin/fin-admin(/|$)\", [\"cap_fin_20\"], [*FIN_ALL], write=[\"cap_fin_20\",\"cap_fin_01\",\"cap_fin_res_actions\"]). The write list keeps the edit cards PMC had before, so PMC can still pay.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/fin/fin-admin/pay", "issue": "Pay checks for an existing payout, then inserts, with no unique index on week in fin_fin_admin_payouts. The cash_ledger key uses a fresh pid, so two pays at the same moment could both post outflows. Add a unique partial index on {week} where voided != true, or upsert."},
+      {"endpoint": "POST /api/fin/fin-admin/pay", "issue": "If cl.post returns None (bank account missing), the payout doc is still saved with cash_entry_id null: a payout with no money moved. Raise 500/422 instead."},
+      {"endpoint": "GET /api/fin/fin-admin", "issue": "Calls weeks_for for every resident on each request, and pay calls board() again. Works now (~2-4s); keep an eye on it as residents grow."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FinAdminContent People (paid list) at 390px", "issue": "The resident name disappears in paid rows. The name span (flex-1 truncate) shrinks to 0 width because the 'PACT $125.00 · waiting on employer' span takes all the space. Seen with Kevin Lamar Harris: the row shows only the PACT text and $15.00. Fix: add min-w-[96px] or basis to the name, and let the PACT text wrap or shrink (min-w-0, text-right).", "selector": "[data-testid^='fin-admin-paid-list-']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/admin/w/fin_admin full page header", "issues": ["Title reads '// FINANCE · FINANCIALADMIN' with no space between FINANCIAL and ADMIN (the kicker above shows the space correctly)"]},
+      {"screen": "Unpaid list", "issues": ["Every unpaid row is hardcoded to 'owes $125.00 · she misses $15.00'. Fine while PACT is always $125, but it ignores any resident-specific due amount"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_fin_admin_iter337.py", "/app/backend/tests/staff_fixture_iter337.py", "/app/test_reports/pytest/iter337.xml"],
+  "action_items": [
+    "Review and keep the card_access.py rule added for /api/fin/fin-admin (without it the Financial Admin role can't open the card)",
+    "Fix the 390px paid-list row so the resident name stays visible",
+    "Optional: unique index or guard against a double pay of the same week; fail the pay if the cash register post returns None",
+    "Optional: fix the 'FINANCIALADMIN' missing space in the full-page title"
+  ],
+  "critical_code_review_comments": [
+    "Any new /api/fin/* route for a card outside FIN_ALL needs its own ROUTES entry in card_access.py; otherwise role-only users get 403",
+    "pay() is a check-then-insert race with no unique constraint",
+    "pay() records a payout even when cl.post returns None"
+  ],
+  "updated_files": ["/app/backend/card_access.py", "/app/backend/tests/test_fin_admin_iter337.py", "/app/backend/tests/staff_fixture_iter337.py"],
+  "success_rate": {"backend": "100% (10/10 after card_access fix; 9/10 before)", "frontend": "95% (all flows work; one mobile layout bug)"},
+  "seed_data_creation": "None left. Temp users test-iter337-plain / test-iter337-finadmin were created and removed, along with their 12 sys_console_audit denial rows. All fin_admin_pay* register rows and fin_fin_admin_payouts docs created were deleted (each pay was reversed first, so bank balances net to 0).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_fin_admin_iter337.py -p no:xdist -o addopts=''. The fixture creates and removes the temp staff (python3 tests/staff_fixture_iter337.py make|rm), and the pay test cleans up its own rows. After tests, delete sys_console_audit rows with actor.id in the iter337 ids. UI: /admin/w/fin_admin or Finance Engine tab > nds-cap-pop-cap_fin_20. Current week 2026-11-13 earned $15 (Kevin Lamar Harris, pending employer).",
+  "rca of the issue": "Financial Admin role holder got 403: card_access.enforce matches ROUTES in order; ^/api/fin/fin-admin fell through to ^/api/fin/, whose read cards are FIN_ALL + cap_00, and cap_fin_20 is not in FIN_ALL. The user's card_access was {cap_fin_20: view}, so access was denied before the route's own can_view check ran. Reproduced with a temp staff user that had the role_id; fixed by adding a specific route rule; retested and got 200."
+}

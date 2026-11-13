@@ -45,7 +45,7 @@ async def startup(db) -> None:
     await selflog_undo.startup(db)
     await ledger_weeks.startup(db)
     await legacy_mirror.startup(db)
-    await fin_admin.seed_role(db)
+    await fin_admin.startup(db)
     attention_cleanup.start(db)
     pc_truth.start(db)
     if not await db.sys_migrations.find_one({"key": "vendor_status_v1"}):

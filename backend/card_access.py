@@ -128,6 +128,7 @@ ROUTES = [  # first match wins: keep specific rules above the general ones (e.g.
     _r(r"^/api/fin/(cutover|recurring)(/|$)|^/api/finance/bills(/|$)", [DEBT]),
     _r(r"^/api/fin/landlord-payables(/|$)", ["cap_fin_18"]),
     _r(r"^/api/fin/org-ledger(/|$)", ["cap_fin_19"]),
+    _r(r"^/api/fin/fin-admin(/|$)", ["cap_fin_20"], [*FIN_ALL], write=["cap_fin_20", "cap_fin_01", "cap_fin_res_actions"]),  # role gate (financial_admin / SA / PMC) lives in the route
     _r(r"^/api/finance/distributions(/|$)|^/api/fin/closeout(/|$)", ["cap_18"]),
     _r(r"^/api/finance/forecast(/|$)", ["cap_19"]),
     _r(r"^/api/fin/statements(/|$)", ["cap_fin_01", "cap_fin_res_actions"], [*RES, "cap_fin_15"], write=["cap_fin_01", "cap_fin_res_actions"]),

@@ -100,11 +100,18 @@ def build(db, get_user) -> APIRouter:
             raise HTTPException(status_code=422, detail="Nothing earned that week")
         pid, who = new_id(), actor(user)
         acct = cl.PETTY if body.account == "petty" else cl.OPERATING
+        try:  # one live payout per Friday, even if two people press Pay at once
+            await db[COLL].insert_one({"id": pid, "week": body.week, "claim": True, "voided": False, "at": now()})
+        except Exception:  # noqa: BLE001
+            raise HTTPException(status_code=409, detail="This week is already paid") from None
         row = await cl.post(db, acct, -w["earned"], KIND, pid, f"Financial Admin pay · week ending {body.week} · {len(w['paid'])} PACT Fees collected", user.get("email") or who.get("name"),
                             auto=False, extra={"week": body.week})
+        if not row:
+            await db[COLL].delete_one({"id": pid, "claim": True})
+            raise HTTPException(status_code=500, detail="Couldn't post to that account — check the Bank / Petty Cash account exists")
         doc = {"id": pid, "week": body.week, "amount": w["earned"], "account": body.account, "residents": len(w["paid"]), "due": w["due"], "note": body.note.strip(),
                "paid_by": who, "paid_at": now(), "cash_entry_id": (row or {}).get("id")}
-        await db[COLL].insert_one({**doc})
+        await db[COLL].update_one({"id": pid}, {"$set": doc, "$unset": {"claim": ""}})
         return doc
 
     @r.post("/unpay")
@@ -123,6 +130,11 @@ def build(db, get_user) -> APIRouter:
         return {"ok": True}
 
     return r
+
+
+async def startup(db) -> None:
+    await db[COLL].create_index("week", unique=True, partialFilterExpression={"voided": False})
+    await seed_role(db)
 
 
 async def seed_role(db) -> None:

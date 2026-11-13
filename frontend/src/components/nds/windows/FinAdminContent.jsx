@@ -22,9 +22,9 @@ function People({ title, rows, tone, tid, unpaid }) {
         <ul className="divide-y divide-white/5 max-h-[300px] overflow-y-auto">
           {rows.map((x) => (
             <li key={x.resident_id} className="px-3 py-2 flex items-center gap-3 text-xs" data-testid={`${tid}-${x.resident_id}`}>
-              <span className="flex-1 truncate text-nex-silver">{x.name}</span>
+              <span className="flex-1 min-w-[96px] truncate text-nex-silver">{x.name}</span>
               {unpaid ? <span className="font-mono text-red-300">owes {money(125)} · she misses {money(15)}</span> : <>
-                <span className="font-mono text-nex-muted">PACT {money(x.pact)}{x.pact < 125 ? ` of ${money(125)}` : ""}{x.pending > 0 ? " · waiting on employer" : ""}</span>
+                <span className="font-mono text-nex-muted min-w-0 text-right">PACT {money(x.pact)}{x.pact < 125 ? ` of ${money(125)}` : ""}{x.pending > 0 ? " · waiting on employer" : ""}</span>
                 <span className="font-mono text-emerald-300 w-16 text-right">{money(x.earns)}</span>
               </>}
             </li>
