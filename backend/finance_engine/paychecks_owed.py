@@ -76,7 +76,8 @@ async def autolog_pending(db) -> None:
     for row in [x for x in await owed_rows(db) if x["invoice_id"] in unpaid]:
         ts, pid, g = now(), new_id(), round(row["line_pay"], 2)
         rent = min(RENT, g)
-        split = {"rent": rent, "case_management": round(min(CM, g - rent), 2), "savings": 0.0, "checking": 0.0, "tithe": 0.0}
+        cm = round(min(CM, g - rent), 2)
+        split = {"rent": rent, "case_management": cm, "savings": 0.0, "checking": round(g - rent - cm, 2), "tithe": 0.0}
         if not (await db[C["invoice_lines"]].update_one({"id": row["line_id"], "paycheck_id": row["prev_paycheck_id"]}, {"$set": {"paycheck_id": pid}})).modified_count:
             continue
         what = f"Auto-logged from labor invoice {row['invoice_number']} · ledger only, no cash movement"

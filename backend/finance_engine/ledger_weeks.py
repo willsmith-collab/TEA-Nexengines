@@ -59,7 +59,10 @@ async def ledger_map(db, rid: str | None = None) -> dict:
     from .selflog_undo import lines_for, pay_week, pinned  # noqa: PLC0415
     pins = {p["line_id"]: date.fromisoformat(p["week"]) for p in await pinned(db, rid)}
     lpc = {x["id"]: x.get("paycheck_id") async for x in db[C["invoice_lines"]].find(q, {"_id": 0, "id": 1, "paycheck_id": 1})}
-    inv_wk = {lpc[x["id"]]: pins.get(x["id"]) or pay_week(x["inv"]) for x in await lines_for(db, rid) if lpc.get(x["id"])}  # employer-invoice pay lands in the invoice's pay week
+    from .selflog_undo import unpaid  # noqa: PLC0415
+    lns = await lines_for(db, rid)
+    inv_wk = {lpc[x["id"]]: pins.get(x["id"]) or pay_week(x["inv"]) for x in lns if lpc.get(x["id"])}  # employer-invoice pay lands in the invoice's pay week
+    waiting = {lpc[x["id"]] for x in lns if lpc.get(x["id"]) and unpaid(x["inv"])}  # employer hasn't paid the invoice yet
     from .selflog_undo import _refs  # noqa: PLC0415
     pre = await _pre_refs(db)  # paychecks the old statements already counted before the cutover: their rows must not count twice
     pre_pc = {pid for pid, p in pcs.items() if _refs(p) & pre}
@@ -89,7 +92,11 @@ async def ledger_map(db, rid: str | None = None) -> dict:
         v, a = out[t["resident_id"]][w], (t["amount"] if t["direction"] == "credit" else -t["amount"])
         if t["bucket"] in ("escrow", "program_fee"):
             k = "rent" if t["bucket"] == "escrow" else "cm"
-            v[k] += a  # approved paycheck = settled for the resident even while the employer invoice is unpaid (landlord owed still waits for the money)
+            if pid in waiting:  # owner, Jun 2026: rent / PACT Fee stay pending until the employer pays the invoice
+                v[f"{k}_pending"] += a
+                v["awaiting"] = True
+            else:
+                v[k] += a
             v["source"] = v["source"] or "ledger"
             v["refs"].append({"kind": "ledger", "id": t["id"], "label": (t.get("description") or "")[:120], "rent": a if k == "rent" else 0.0, "cm": a if k == "cm" else 0.0,
                               "funding": fund.get(t["id"]) or "received", "date": t["created_at"][:10]})
