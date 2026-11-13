@@ -10,6 +10,7 @@ import ResidentMoneyPanel from "@/components/nds/windows/resident/ResidentMoneyP
 import StaffLogPaycheck from "@/components/nds/windows/session/StaffLogPaycheck";
 import MoveMoney from "@/components/nds/windows/resident/MoveMoney";
 import { useAuth } from "@/lib/auth";
+import { InvoiceWeek } from "@/components/nds/windows/finance/flow/InvoiceWeek";
 import { FixLog, FixWeek } from "@/components/nds/windows/finance/flow/FixWeek";
 import { SavingsSlot, StaffMoves, UnlockWeek } from "@/components/nds/windows/finance/flow/LockWeek";
 import { UndoSelfLog } from "@/components/nds/windows/finance/flow/UndoSelfLog";
@@ -198,6 +199,7 @@ function WeekCard({ w, busy, onDefer, onDone, rid, weeks, name, focus }) {
       {(w.invoices?.length > 0 || w.source === "paycheck" || w.source === "ledger" || w.override) && <div className="text-[10px] font-mono text-nex-muted break-words" data-testid={`flow-duesr-source-${w.week_ending}`}>
         {w.source === "ledger" && !w.invoices?.length ? "From the ledger" : w.source === "paycheck" ? "From logged paycheck" : w.source === "override" ? "Old-site amount" : w.invoices.map((i) => `#${i.number} ${money(i.amount)}${i.settled ? "" : " (pending)"}`).join(" · ")}{w.override && w.source !== "override" ? " · old-site amount" : ""}</div>}
       <InvoicePay w={w} onDone={onDone} />
+      <InvoiceWeek w={w} onDone={onDone} />
       <WentTo w={w} />
       <LedgerNote w={w} />
       <LandlordTick rid={rid} w={w} onDone={onDone} />
